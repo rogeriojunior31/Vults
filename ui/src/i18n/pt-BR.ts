@@ -1210,6 +1210,8 @@ export default {
   "A conversation keeps its model; New starts another.": "Uma conversa mantém o modelo dela; Novo começa outra.",
   "The model and effort for new conversations in this folder.": "O modelo e o esforço das novas conversas nesta pasta.",
   "Clean": "Limpo",
+  "Search settings": "Buscar nas configurações",
+  "No setting matches.": "Nenhuma configuração corresponde.",
   "Monthly spend": "Gasto mensal",
   "Monthly credit limit": "Limite mensal de créditos",
   "{model}, weekly": "{model}, semanal",

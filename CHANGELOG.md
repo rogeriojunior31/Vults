@@ -34,6 +34,7 @@ What changed in each release, newest first. Each release's notes on GitHub come 
 
 ### Added
 
+- **Search settings**: a field atop the Settings sidebar finds any row by a word of its title, in English or the app's language, and opens its page at that row; the index is generated from the pages and checked.
 - **Every plan window**: a model's own weekly allowance, Claude's monthly spend cap, a Free or Go plan's monthly Codex window and Codex's monthly credit limit, from the answers Vults already asks for.
 - **Tokens and pace like t3code's**: tokens read 1.25K, 12.5K or 1.2M everywhere; each plan window says whether it is ahead of, on or under pace (Records, the chat's usage tooltip).
 - **Quitting mid-turn asks first**: from the tray, while a turn runs in any chat.

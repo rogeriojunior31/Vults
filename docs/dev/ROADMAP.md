@@ -33,7 +33,7 @@ Agents page and shorter copy (3).
 
 **A. Quick wins** (no dependency outside their section)
 - [ ] T1 · New-conversation engine and model in Settings · P1 · S
-- [ ] X3 · Palette over conversations, Settings pages and themes; Settings search · P1 · S-M
+- [ ] X3b · The Nest's palette over conversations, Settings pages and themes (Settings search is done) · P1 · S
 - [ ] X4 · Fallback model when an engine is at its limit (new conversations only) · P1 · S
 - [ ] X10b · Save a cut turn's partial reply and offer *Continue* (asking before quitting is done) · P2 · S
 - [ ] U2 · Codex's reset credits (count left, next expiry) from the same read · P1 · S
