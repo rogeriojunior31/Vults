@@ -346,6 +346,8 @@ const FOLLOW_PX = 28;
 const QUICK_REST = 200;
 /** Rows a markdown table shows in Quick before handing the rest to the Room. */
 const QUICK_TABLE_ROWS = 6;
+/** Models the picker lists before *More models*. */
+const PICKER_FIRST = 6;
 const QUICK_MENU_ROOM = 330;
 const SCROLL_COOLDOWN_MS = 150;
 const REFUSED: Record<Refused["reason"], (name: string) => string> = {
@@ -589,6 +591,8 @@ export class ChatPanel {
   private browsing: ChatProvider | null = null;
   /** What the picker's model search holds. */
   private modelQuery = "";
+  /** The picker shows every model, not only the first ones (its *More models* was opened). */
+  private modelsAll = false;
   /** Starred models, `engine:model`, first in the picker; kept on this computer for every window. */
   private favorites = readFavorites();
   private modelOpen = false;
@@ -792,6 +796,7 @@ export class ChatPanel {
       if (this.opts.specialist) {
         if (this.started || this.navigating || this.historyPending || this.specialistChoiceSaving) return;
         this.modelOpen = !this.modelOpen;
+        this.modelsAll = false;
         if (this.modelOpen) {
           this.specialistChoiceDraft = structuredClone(this.specialistDefaults());
           this.specialistUseDefaults = !this.opts.specialist.choice;
@@ -802,6 +807,7 @@ export class ChatPanel {
       }
       // It is the engine's pill too, in both windows: the engine can change whatever was said.
       this.modelOpen = !this.modelOpen;
+      this.modelsAll = false;
       this.menuOpen = this.accessOpen = this.historyOpen = false;
       // Model and effort change any time: the next turn runs with them (the API chat has none).
       if (this.modelOpen) {
@@ -3504,7 +3510,7 @@ export class ChatPanel {
         class: `menu-item engine-row${p === browsing ? " on" : ""}${p === this.provider ? " current" : ""}`,
         onclick: () => {
           if (p === "api") { this.modelOpen = false; switchTo(p); this.paintHead(); this.changed(); return; }
-          this.browsing = p; this.modelQuery = "";
+          this.browsing = p; this.modelQuery = ""; this.modelsAll = false;
           this.paintHead();
           [...this.modelMenu.querySelectorAll<HTMLElement>(".engine-row")].find(n => n.dataset.choice === `engine:${p}`)?.focus({ preventScroll: true });
         },
@@ -3522,7 +3528,7 @@ export class ChatPanel {
     const enginesPane = el("div", { class: "picker-engines" },
       ...providers.map(engineRow),
       settings ? el("button", { class: "menu-item engine-settings", onclick: () => { this.modelOpen = false; this.paintHead(); this.changed(); settings(); } },
-        icon("gear", 13, 2), el("span", { text: t("Engines in Settings") })) : null);
+        icon("gear", 13, 2), el("span", { text: t("Settings") })) : null);
     enginesPane.setAttribute("role", "group");
     enginesPane.setAttribute("aria-label", t("Engines"));
 
@@ -3586,10 +3592,18 @@ export class ChatPanel {
     const failed = this.modelsFailed[browsing];
     const list = el("div", { class: "picker-list" },
       ...(query ? [] : [modelRow(t("Default model"), browsing === this.provider ? !bpick.model : false, { effort: bpick.effort }, "model:default")]),
-      ...bchoices.map((m) => modelRow(m.label, browsing === this.provider && m.id === bpick.model, {
-        model: m.id,
-        effort: bpick.effort && m.efforts.includes(bpick.effort) ? bpick.effort : null,
-      }, `model:${m.id}`, m.id)),
+      // The first models (the CLI lists its newest first), the starred and the chosen one; the
+      // rest behind *More models*, so a long catalog never fills the picker. A search sees all.
+      ...bchoices
+        .filter((m, i) => query || this.modelsAll || i < PICKER_FIRST || this.favorites.has(`${browsing}:${m.id}`) || (browsing === this.provider && m.id === bpick.model))
+        .map((m) => modelRow(m.label, browsing === this.provider && m.id === bpick.model, {
+          model: m.id,
+          effort: bpick.effort && m.efforts.includes(bpick.effort) ? bpick.effort : null,
+        }, `model:${m.id}`, m.id)),
+      ...(!query && !this.modelsAll && bchoices.length > PICKER_FIRST + 1
+        ? [this.choice(el("button", { class: "menu-item picker-more", onclick: () => { this.modelsAll = true; this.paintHead(); } },
+            el("span", { text: t("More models ({n})", { n: bchoices.length - PICKER_FIRST }) }), icon("chevronDown", 12, 2)), "model:more")]
+        : []),
       ...(failed ? [el("p", { class: "picker-note", text: t("{name} did not list its models.", { name: this.name(browsing) }) })]
         : query && !bchoices.length ? [el("p", { class: "picker-note", text: t("No model matches.") })] : []),
     );
