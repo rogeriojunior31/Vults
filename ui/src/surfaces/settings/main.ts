@@ -2190,6 +2190,42 @@ function chatPage(): HTMLElement[] {
 }
 
 
+function testButton(id: string): HTMLElement {
+  const busy = !!voiceTest && (voiceTest.phase === "recording" || voiceTest.phase === "transcribing");
+  const b = button(voiceTest?.id === id && busy ? t("Testing…") : t("Test"), () => testVoice(id));
+  (b as HTMLButtonElement).disabled = busy;
+  b.title = t("Records four seconds and shows what this model heard. Nothing is saved.");
+  return b;
+}
+
+/** Settings' *Test* on a voice model: recording, then transcribing, then what it heard. */
+let voiceTest: { id: string; phase: "recording" | "transcribing" | "done" | "failed"; text: string } | null = null;
+
+function testVoice(id: string): void {
+  if (voiceTest && (voiceTest.phase === "recording" || voiceTest.phase === "transcribing")) return;
+  const run = { id, phase: "recording" as "recording" | "transcribing" | "done" | "failed", text: "" };
+  voiceTest = run;
+  render();
+  // The app records four seconds, then transcribes: the note follows the same clock.
+  window.setTimeout(() => { if (voiceTest === run && run.phase === "recording") { run.phase = "transcribing"; render(); } }, 4000);
+  Bridge.voiceTest(id).then(
+    text => { if (voiceTest === run) { run.phase = "done"; run.text = text.trim(); render(); } },
+    e => { if (voiceTest === run) { run.phase = "failed"; run.text = failure(t("Could not test the model."), e); render(); } },
+  );
+}
+
+function voiceTestNote(id: string): HTMLElement | null {
+  if (voiceTest?.id !== id) return null;
+  const { phase, text } = voiceTest;
+  const say = phase === "recording" ? t("Speak now: recording four seconds…")
+    : phase === "transcribing" ? t("Transcribing…")
+    : phase === "failed" ? text
+    : text ? t("It heard: “{text}”", { text }) : t("It heard nothing. Check the microphone in Dictation.");
+  const note = el("p", { class: `note${phase === "failed" ? " error" : ""} voice-test-note`, text: say });
+  note.setAttribute("role", "status");
+  return note;
+}
+
 function voiceRows(): HTMLElement[] {
   if (!voice) return [];
   const status = voice;
@@ -2226,9 +2262,11 @@ function voiceRows(): HTMLElement[] {
     const progress = downloading.get(m.id);
     // At 100% the file is whole and being checked against its hash before use.
     if (progress !== undefined) control = el("span", { class: "muted", text: progress >= 100 ? t("Verifying…") : t("Downloading… {pct}%", { pct: progress }) });
-    else if (m.installed && status.selected === m.id && status.ready) control = badge(t("In use"), "ok");
+    else if (m.installed && status.selected === m.id && status.ready)
+      control = el("div", { class: "actions" }, badge(t("In use"), "ok"), testButton(m.id));
     else if (m.installed)
       control = el("div", { class: "actions" },
+        testButton(m.id),
         button(t("Use"), async () => {
           await Bridge.voiceSelect(m.id);
           await refreshVoice();
@@ -2271,6 +2309,8 @@ function voiceRows(): HTMLElement[] {
     const modelRow = row(t(VOICE_MODEL_LABELS[m.id] ?? m.label), m.installed ? t("{size}, on this computer", { size: mb }) : t("{size} whisper.cpp model from Hugging Face, checked before use", { size: mb }), control);
     modelRow.classList.add("model-row");
     modelRow.querySelector(".row-title")?.after(el("div", { class: "model-tags" }, ...tags.map(([text, kind]) => badge(text, kind as "ok" | "off"))));
+    const heard = voiceTestNote(m.id);
+    if (heard) modelRow.querySelector(".row-text")?.append(heard);
     return modelRow;
   });
   return [intro, language, ...models, ...(voiceError ? [el("p", { class: "note error", text: voiceError })] : [])];

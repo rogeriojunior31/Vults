@@ -48,6 +48,8 @@ What changed in each release, newest first. Each release's notes on GitHub come 
 
 ### Added
 
+- **Dictation → Voice → Test**: an installed model records four seconds and shows what it heard; nothing is saved.
+
 - **Settings → Agents → In Zeca's chat → Models**: how many models the picker shows, the one new conversations start with, a filter, and a checkbox per model to keep it out of the chat's picker.
 
 - **Settings → Agents**: each agent whose CLI has one update command shows it, with *Copy* (`mise upgrade <tool>` when mise installed it); Vults never runs it.

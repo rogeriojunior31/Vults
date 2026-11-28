@@ -839,6 +839,7 @@ export const Bridge = {
   /** `tap`: a click started it, so `onVoiceSilence` says when the user stopped talking. */
   voiceStart: (tap: boolean, generation?: number) => invoke<void>("voice_start", { tap, generation }),
   voiceStop: () => invoke<string>("voice_stop"),
+  voiceTest: (id: string) => invoke<string>("voice_test", { id }),
   voiceCancel: () => invoke<void>("voice_cancel"),
   /** The last usage read, for an island that loads after it. */
   usage: () => invoke<UsageWindow[]>("usage"),
