@@ -37,7 +37,7 @@ Agents page and shorter copy (3).
 - [ ] X4 · Fallback model when an engine is at its limit (new conversations only) · P1 · S
 - [ ] X10b · Save a cut turn's partial reply and offer *Continue* (asking before quitting is done) · P2 · S
 - [ ] U2 · Codex's reset credits (count left, next expiry) from the same read · P1 · S
-- [ ] X12, X13, X14, X15 · Skills in `/`; pace on quotas; favorite models; Nest hotkeys · P2 · S
+- [ ] X14, X15 · Favorite models; Nest hotkeys · P2 · S
 - [ ] X8, X9 · Remove a voice model and space used; logs folder and a copied report · P2 · S
 - [ ] Section 3, Providers 4-5 and Voice 3-4 · Models detail; version advisory; microphone test; *Test model* · P2 · S-M
 

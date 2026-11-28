@@ -59,13 +59,14 @@ const chunk = bundles[0].output.find(part => part.type === "chunk");
 const { ChatPanel } = await import(`data:text/javascript;base64,${Buffer.from(chunk.code).toString("base64")}`);
 const nodes = element => [element, ...element.children.flatMap(nodes)];
 const tick = () => new Promise(resolve => setImmediate(resolve));
-const asked = [], pastes = [];
+const asked = [], pastes = [], skillsAsked = [];
 const panel = new ChatPanel({
   models: async () => [], pick: async () => ({}), saveDraft: async () => {}, keyboard() {},
   paste: async (name, bytes) => { pastes.push([name, bytes.length]); return `/inbox/${name}`; },
   paths: async (folder, query) => { asked.push([folder, query]); return [{ path: "src/auth", dir: true }, { path: "src/auth token.rs", dir: false }]; },
   checkFolder: async path => { if (path === "/nowhere") throw "That folder doesn't exist."; return path.replace(/\/$/, ""); },
   recentFolders: async () => ["/work/site", "/work/api"],
+  skills: async folder => (skillsAsked.push(folder), [{ name: "review", about: "Review the change" }, { name: "remember", about: "a skill named as a command" }]),
   pickFolder: async () => "/work/picked",
 }, () => {});
 await tick();
@@ -124,11 +125,16 @@ assert.equal(panel.files.length, 0, "a folder is not an attachment");
 // "/" at the start lists the chat's commands; picking one puts it in the draft.
 await typeAt("/re");
 const commands = nodes(menu()).filter(node => node.tag === "button");
-assert.deepEqual(commands.map(b => b.children[0].textContent), ["/remember"], "only the commands that match");
+assert.deepEqual(commands.map(b => b.children[0].textContent), ["/remember", "/review"], "the commands, then your Claude Code skills, that match");
+assert.equal(skillsAsked.at(-1), panel.folder, "skills are read for the conversation's folder");
 commands[0].listeners.click();
 assert.equal(input.value, "/remember ", "the command waits for its words");
 await typeAt("/");
-assert.equal(nodes(menu()).filter(node => node.tag === "button").length, 4, "all four commands");
+assert.equal(nodes(menu()).filter(node => node.tag === "button").length, 5, "all four commands and the one skill; a skill never shadows a command");
+panel.setNative(false);
+await typeAt("/");
+assert.equal(nodes(menu()).filter(node => node.tag === "button").length, 4, "without your setup, no skills");
+panel.setNative(true);
 await typeAt("Say /re");
 assert.ok(!menu().className.split(" ").includes("on") || !nodes(menu()).some(n => n.tag === "button" && n.textContent.startsWith("/")), "a / mid-sentence is just text");
 // A long paste becomes an attached file; a short one stays text in the draft.
@@ -145,4 +151,4 @@ assert.equal(prevented, false, "a short paste is left to the draft");
 input.listeners.paste({ clipboardData: { files: [{ type: "image/png", name: "shot.png", arrayBuffer: async () => new ArrayBuffer(3) }], getData: () => "" }, preventDefault() {} });
 await tick(); await tick(); await tick();
 assert.deepEqual(pastes.at(-1), ["shot.png", 3]);
-console.log("check-chat-paths: @ lists the conversation folder's files and folders and puts the chosen path in the draft; a folder dropped first sets the place, later it goes in by its path; the place menu offers recent folders, a checked typed path and the chooser; / lists the chat's commands; long pastes and images attach");
+console.log("check-chat-paths: @ lists the conversation folder's files and folders and puts the chosen path in the draft; a folder dropped first sets the place, later it goes in by its path; the place menu offers recent folders, a checked typed path and the chooser; / lists the chat's commands and, with your setup, your Claude Code skills; long pastes and images attach");

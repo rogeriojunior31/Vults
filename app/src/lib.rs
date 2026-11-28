@@ -209,6 +209,7 @@ pub fn run() {
             chat::chat_pick_folder,
             chat::chat_check_folder,
             chat::chat_recent_folders,
+            chat::chat_skills,
             chat::chat_reset,
             chat::chat_switch_engine,
             chat::chat_sign_in,

@@ -1210,6 +1210,7 @@ export default {
   "A conversation keeps its model; New starts another.": "Uma conversa mantém o modelo dela; Novo começa outra.",
   "The model and effort for new conversations in this folder.": "O modelo e o esforço das novas conversas nesta pasta.",
   "Clean": "Limpo",
+  "A Claude Code skill": "Uma skill do Claude Code",
   "Search settings": "Buscar nas configurações",
   "No setting matches.": "Nenhuma configuração corresponde.",
   "Monthly spend": "Gasto mensal",
