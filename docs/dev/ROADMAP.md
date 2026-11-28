@@ -34,7 +34,7 @@ Agents page and shorter copy (3).
 **A. Quick wins** (no dependency outside their section)
 - [ ] T1 · New-conversation engine and model in Settings · P1 · S
 - [ ] X8b · One *Space used* line: models, meeting assets, the database, logs · P3 · S
-- [ ] Section 3, Providers 4-5 and Voice 3-4 · Models detail; version advisory; microphone test; *Test model* · P2 · S-M
+- [ ] Section 3, Providers 4-5 and Voice 4 · Models detail; version advisory; *Test model* · P2 · S-M
 
 **B. Connections: read, review and approve** (section 12)
 - [ ] C1, C2 · UI reads for an item; the detail pane (header, labels, body, timeline, linked PRs); moves the pane to `ui/src/pane.ts` · P1 · M
