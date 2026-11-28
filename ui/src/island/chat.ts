@@ -648,7 +648,8 @@ export class ChatPanel {
     class: "mic",
     onclick: () => void this.toggleVoice(),
   });
-  private readonly wave = el("div", { class: "wave" });
+  /** The voice wave takes the draft's place only while recording; hidden from the start. */
+  private readonly wave = Object.assign(el("div", { class: "wave" }), { hidden: true });
   /** Files just dropped: carried across the drop zone, then on the next message. */
   private carried: { paths: string[] } | null = null;
   private readonly dropBody = el("div", { class: "drop-body" });
