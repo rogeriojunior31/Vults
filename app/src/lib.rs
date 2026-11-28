@@ -331,6 +331,7 @@ pub fn run() {
             issue_acts::github_issue_propose,
             issue_acts::github_issue_confirm,
             issue_acts::github_issue_cancel,
+            issue_acts::github_pr_propose,
             connectors::github_calendar,
             settings::app_settings,
             settings::set_sounds,

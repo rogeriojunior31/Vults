@@ -1,5 +1,5 @@
 # Conectores
-<!-- source: cee26b05e335 -->
+<!-- source: 0b6bba8bffa3 -->
 
 No Nest, Connections mostra uma lista de triagem ao lado do detalhe selecionado. Marcas de
 repositório identificam as linhas, o detalhe mostra a barra de alterações e cada check, e
@@ -209,6 +209,13 @@ define os responsáveis. Cada mudança primeiro lê o GitHub e mostra o que vai 
 (*This changes owner/repo#7 on GitHub: Comment on it, as @você*), citando o comentário; só o seu
 clique a executa. O GitHub é lido de novo antes e depois da escrita, uma proposta com mais de dez
 minutos não é executada, e toda mudança fica no log de auditoria como sua.
+
+O detalhe de um pull request tem duas abas: **Summary** (a descrição, as reações, as issues que ele
+fecha, os comentários de revisão com arquivo e linha, resolvidos ou não) e **Timeline** (tudo o que
+aconteceu com ele). Enquanto está aberto, **Your review** envia **Comment**, **Approve** ou **Request
+changes**: um comentário ou um pedido de mudanças precisa de um resumo. A prévia diz para qual commit
+é o veredito (*Approve it at commit abc1234, as @você*), e se o pull request avançar antes do seu
+clique, nada é enviado.
 
 Com o Zeca ligado, uma linha pode perguntar a ele sobre ela:
 

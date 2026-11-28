@@ -181,6 +181,7 @@ const nest = createNest(
         confirm: id => Bridge.githubIssueConfirm(id),
         cancel: id => Bridge.githubIssueCancel(id),
         labels: repository => Bridge.githubRepoLabels(repository),
+        review: act => Bridge.githubPrPropose(act),
       },
       onMerged: (cb) => Bridge.onRowMerged(cb),
     },

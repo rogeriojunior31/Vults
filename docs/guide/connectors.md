@@ -188,6 +188,13 @@ as which account (*This changes owner/repo#7 on GitHub: Comment on it, as @you*)
 only your click runs it. GitHub is read again before the write and after it, a proposal older than
 ten minutes is not run, and every change is in the audit log as yours.
 
+A pull request's detail has two tabs: **Summary** (the description, reactions, the issues it closes,
+its review comments with their file and line, resolved or not) and **Timeline** (everything that
+happened to it). While it is open, **Your review** sends **Comment**, **Approve** or **Request
+changes**: a comment or a request for changes needs a summary. The preview names the commit the
+verdict is for (*Approve it at commit abc1234, as @you*), and if the pull request moves on before
+your click, nothing is sent.
+
 With Zeca on, a row can ask him about it:
 
 - **Review with Zeca**, on a review waiting for you: he reads the diff and tells you the risks

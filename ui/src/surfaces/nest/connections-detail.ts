@@ -21,6 +21,12 @@ export type ItemDetail = {
   state: string; draft: boolean; author: string | null; createdAt: string | null; updatedAt: string | null;
   body: Text; labels: Label[]; assignees: string[]; reactions: { content: string; count: number }[];
   linked: Ref[]; timeline: { total: number; events: TimelineEvent[]; older: string | null };
+  pr?: {
+    base: string; head: string; headOid: string | null; additions: number; deletions: number; changedFiles: number;
+    reviewDecision: string | null; threadsTotal: number;
+    threads: { path: string; line: number | null; resolved: boolean; outdated: boolean; more: number;
+      comments: { actor: string | null; at: string; body: Text; url: string }[] }[];
+  } | null;
 };
 export type ReadItem = (repository: string, number: number, before: string | null) => Promise<ItemDetail>;
 /** An issue action the Nest proposes (C4, C5); the app reads GitHub before anything is written. */
@@ -34,7 +40,11 @@ export type IssueActs = {
   confirm: (id: number) => Promise<unknown>;
   cancel: (id: number) => Promise<void> | void;
   labels: (repository: string) => Promise<Label[]>;
+  /** A pull request's review (C7): proposed like an issue action; the preview names the commit. */
+  review: (act: { operation: "review"; repository: string; number: number; event: ReviewEvent; body: string }) =>
+    Promise<{ id: number; login: string | null; head: string | null }>;
 };
+export type ReviewEvent = "COMMENT" | "APPROVE" | "REQUEST_CHANGES";
 
 /** `pr:owner/repo#12` (the board's key) → the repository and number the read takes. */
 export function itemRef(item: string): { repository: string; number: number } | null {
@@ -115,11 +125,14 @@ export function createItemDetail(read: ReadItem, redraw: () => void, fid: <E ext
     preview: { lines: string[]; ids: number[]; verb: string } | null;
     labels: { all: Label[] | null; on: Set<string> } | null;
     assignees: string | null;
+    /** A pull request's tab, and its review draft. */
+    tab: "summary" | "timeline";
+    verdict: ReviewEvent;
   };
   const work = new Map<string, Work>();
   const workOf = (k: string): Work => {
     let w = work.get(k);
-    if (!w) work.set(k, w = { draft: "", busy: false, note: null, failed: false, preview: null, labels: null, assignees: null });
+    if (!w) work.set(k, w = { draft: "", busy: false, note: null, failed: false, preview: null, labels: null, assignees: null, tab: "summary", verdict: "COMMENT" });
     return w;
   };
   const cache = new Map<string, Entry>();
@@ -193,12 +206,91 @@ export function createItemDetail(read: ReadItem, redraw: () => void, fid: <E ext
         : null,
       events.length ? el("ol", { class: "item-events" }, ...events.map(line)) : el("p", { class: "muted", text: t("No activity yet.") }));
     const refresh = fid(el("button", { class: "ghost item-refresh", text: t("Refresh"), onclick: () => { load(ref.repository, ref.number); redraw(); } }), "act:item-refresh");
+    if (it.kind === "pr" && it.pr) {
+      // A pull request reads in two tabs (C6): what it is and what is said on its code, then all
+      // that happened to it.
+      const w = workOf(k);
+      const tabs = el("div", { class: "nest-subs item-tabs" }, ...([["summary", t("Summary")], ["timeline", t("Timeline")]] as const).map(([id, word]) => {
+        const b = fid(el("button", { class: `nest-sub${w.tab === id ? " on" : ""}`, text: word, onclick: () => { w.tab = id; redraw(); } }), `act:pr-tab:${id}`);
+        b.setAttribute("aria-pressed", String(w.tab === id));
+        return b;
+      }));
+      tabs.setAttribute("role", "group");
+      tabs.setAttribute("aria-label", t("Pull request"));
+      const pr = it.pr;
+      const threads = pr.threads.length
+        ? el("section", { class: "item-threads" },
+            el("h4", { text: t("Review comments ({n})", { n: pr.threadsTotal }) }),
+            el("ol", { class: "item-events" }, ...pr.threads.map(th => el("li", { class: `item-thread${th.resolved ? " resolved" : ""}` },
+              el("div", { class: "item-event-head" },
+                el("code", { class: "item-thread-where", text: th.line ? `${th.path}:${th.line}` : th.path }),
+                el("span", { class: "muted", text: th.resolved ? t("Resolved") : th.outdated ? t("Outdated") : t("Open") })),
+              ...th.comments.map(c => el("div", { class: "item-thread-comment" },
+                el("span", { class: "muted", text: `${c.actor ?? t("Someone")} · ${when(c.at)}` }), body(c.body, ""))),
+              th.more ? el("p", { class: "muted", text: t("{n} more in this thread on GitHub", { n: th.more }) }) : null))))
+        : null;
+      const summary = [body(it.body, t("No description.")), reactions, linked, threads,
+        acts ? reviewForm(it, k, () => load(ref.repository, ref.number)) : null];
+      return el("div", { class: "item-detail" },
+        people, labels, assignees, tabs,
+        ...(w.tab === "summary" ? summary : [timeline]),
+        refresh);
+    }
     return el("div", { class: "item-detail" },
       people, labels, assignees,
       body(it.body, t("No description.")),
       reactions, linked, timeline,
       acts && it.kind === "issue" ? issueActions(it, k, () => load(ref.repository, ref.number)) : null,
       refresh);
+  };
+
+  /** A pull request's review (C7): Comment, Approve or Request changes; a summary is needed to ask
+   *  for changes. The preview names the head commit the verdict is for. */
+  const reviewForm = (it: ItemDetail, k: string, reread: () => void): HTMLElement | null => {
+    if (!acts || it.state !== "open") return null;
+    const w = workOf(k);
+    const ref = `${it.repository}#${it.number}`;
+    if (w.preview) return previewBox(w, ref, reread);
+    const VERDICTS: [ReviewEvent, string][] = [["COMMENT", t("Comment")], ["APPROVE", t("Approve")], ["REQUEST_CHANGES", t("Request changes")]];
+    const choices = el("div", { class: "nest-subs item-verdicts" }, ...VERDICTS.map(([v, word]) => {
+      const b = fid(el("button", { class: `nest-sub${w.verdict === v ? " on" : ""}`, text: word, onclick: () => { w.verdict = v; redraw(); } }), `act:verdict:${v}`);
+      b.setAttribute("role", "radio");
+      b.setAttribute("aria-checked", String(w.verdict === v));
+      return b;
+    }));
+    choices.setAttribute("role", "radiogroup");
+    choices.setAttribute("aria-label", t("Your verdict"));
+    const text = fid(el("textarea", { class: "field issue-comment" }), "act:review-body") as HTMLTextAreaElement;
+    text.value = w.draft;
+    text.rows = 3;
+    text.placeholder = w.verdict === "APPROVE" ? t("A note with the approval (optional)") : t("What you saw in this pull request…");
+    text.setAttribute("aria-label", t("Review summary for {ref}", { ref }));
+    text.addEventListener("input", () => { w.draft = text.value; });
+    const word = VERDICTS.find(([v]) => v === w.verdict)![1];
+    const send = fid(el("button", { class: "outline", text: t("Review"), onclick: async () => {
+      const body = w.draft.trim();
+      if (w.verdict !== "APPROVE" && !body) { w.note = t("Write what you saw: a comment or a request for changes needs a summary."); w.failed = true; redraw(); return; }
+      if (!acts || w.busy) return;
+      w.busy = true; w.note = null; w.failed = false; redraw();
+      try {
+        const got = await acts.review({ operation: "review", repository: it.repository, number: it.number, event: w.verdict, body });
+        const at = got.head ? got.head.slice(0, 7) : "";
+        const line = w.verdict === "APPROVE" ? t("Approve it at commit {sha}", { sha: at })
+          : w.verdict === "REQUEST_CHANGES" ? t("Request changes at commit {sha}", { sha: at })
+          : t("Comment on it at commit {sha}", { sha: at });
+        w.preview = { lines: [got.login ? t("{action}, as @{login}", { action: line, login: got.login }) : line], ids: [got.id], verb: t("Submit review") };
+      } catch (e) {
+        w.note = t("GitHub did not accept it: {error}", { error: String(e) }); w.failed = true;
+      }
+      w.busy = false; redraw();
+    } }), "act:review-send");
+    send.disabled = w.busy;
+    send.setAttribute("aria-label", t("Review: {verdict}", { verdict: word }));
+    return el("section", { class: "issue-actions" },
+      el("h4", { text: t("Your review") }),
+      w.note ? el("p", { class: `note${w.failed ? " error" : " ok"}`, text: w.note }) : null,
+      choices, text, el("div", { class: "conn-acts" }, send),
+      el("p", { class: "muted issue-actions-hint", text: t("The review shows what it will send and for which commit first, and goes only on your click. If the pull request moves on, it is not sent.") }));
   };
 
   /** Proposes `list` in order; the preview names each and waits for one click to run them all. */
@@ -221,39 +313,42 @@ export function createItemDetail(read: ReadItem, redraw: () => void, fid: <E ext
     w.busy = false; redraw();
   };
 
+  /** A proposal's preview: what it changes and as whom, then the one click that runs it, or Cancel. */
+  const previewBox = (w: Work, ref: string, reread: () => void): HTMLElement => {
+    const p = w.preview!;
+    const go = fid(el("button", { class: "primary", text: p.verb, onclick: async () => {
+      if (w.busy || !acts) return;
+      w.busy = true; redraw();
+      try {
+        for (const id of p.ids) await acts.confirm(id);
+        w.preview = null; w.draft = ""; w.labels = null; w.assignees = null;
+        w.note = t("Done on GitHub."); w.failed = false;
+        reread();
+      } catch (e) {
+        w.preview = null; w.note = t("GitHub did not take it: {error}", { error: String(e) }); w.failed = true;
+      }
+      w.busy = false; redraw();
+    } }), "act:issue-confirm");
+    go.disabled = w.busy;
+    const cancel = fid(el("button", { class: "outline", text: t("Cancel"), onclick: () => {
+      for (const id of p.ids) void acts?.cancel(id);
+      w.preview = null; redraw();
+    } }), "act:issue-cancel");
+    const box = el("div", { class: "issue-preview" },
+      el("p", { class: "issue-preview-title", text: t("This changes {ref} on GitHub:", { ref }) }),
+      el("ul", {}, ...p.lines.map(l => el("li", { text: l }))),
+      w.draft.trim() ? el("blockquote", { class: "issue-preview-quote", text: w.draft }) : null,
+      el("div", { class: "conn-acts" }, go, cancel));
+    box.setAttribute("role", "alertdialog");
+    box.setAttribute("aria-label", t("Confirm the change on GitHub"));
+    return box;
+  };
+
   const issueActions = (it: ItemDetail, k: string, reread: () => void): HTMLElement => {
     const w = workOf(k);
     const target = { repository: it.repository, number: it.number };
     const ref = `${it.repository}#${it.number}`;
-    if (w.preview) {
-      const p = w.preview;
-      const go = fid(el("button", { class: "primary", text: p.verb, onclick: async () => {
-        if (w.busy || !acts) return;
-        w.busy = true; redraw();
-        try {
-          for (const id of p.ids) await acts.confirm(id);
-          w.preview = null; w.draft = ""; w.labels = null; w.assignees = null;
-          w.note = t("Done on GitHub."); w.failed = false;
-          reread();
-        } catch (e) {
-          w.preview = null; w.note = t("GitHub did not take it: {error}", { error: String(e) }); w.failed = true;
-        }
-        w.busy = false; redraw();
-      } }), "act:issue-confirm");
-      go.disabled = w.busy;
-      const cancel = fid(el("button", { class: "outline", text: t("Cancel"), onclick: () => {
-        for (const id of p.ids) void acts?.cancel(id);
-        w.preview = null; redraw();
-      } }), "act:issue-cancel");
-      const box = el("div", { class: "issue-preview" },
-        el("p", { class: "issue-preview-title", text: t("This changes {ref} on GitHub:", { ref }) }),
-        el("ul", {}, ...p.lines.map(l => el("li", { text: l }))),
-        w.draft && p.ids.length === 1 && p.verb === t("Post comment") ? el("blockquote", { class: "issue-preview-quote", text: w.draft }) : null,
-        el("div", { class: "conn-acts" }, go, cancel));
-      box.setAttribute("role", "alertdialog");
-      box.setAttribute("aria-label", t("Confirm the change on GitHub"));
-      return box;
-    }
+    if (w.preview) return previewBox(w, ref, reread);
     const note = w.note ? el("p", { class: `note${w.failed ? " error" : " ok"}`, text: w.note }) : null;
     // Comment (C4).
     const text = fid(el("textarea", { class: "field issue-comment" }), "act:issue-comment") as HTMLTextAreaElement;

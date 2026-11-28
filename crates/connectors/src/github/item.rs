@@ -59,7 +59,9 @@ fn query() -> String {
       }}
       ... on PullRequest {{
         {common}
-        isDraft baseRefName headRefName additions deletions changedFiles reviewDecision
+        isDraft baseRefName headRefName headRefOid additions deletions changedFiles reviewDecision
+        reviewThreads(first: 30) {{ totalCount nodes {{ isResolved isOutdated path line
+          comments(first: 5) {{ totalCount nodes {{ body createdAt url author {{ login }} }} }} }} }}
         closingIssuesReferences(first: 10) {{ nodes {{ number title url state repository {{ nameWithOwner }} }} }}
         timelineItems(last: {TIMELINE_PAGE}, before: $before) {{
           totalCount pageInfo {{ hasPreviousPage startCursor }}
@@ -179,6 +181,25 @@ fn event(v: &Value) -> Option<Value> {
     })
 }
 
+/// A review thread: where it sits, whether it is settled, and its first comments.
+fn thread(v: &Value) -> Option<Value> {
+    let comments: Vec<Value> = v["comments"]["nodes"]
+        .as_array()?
+        .iter()
+        .filter_map(|c| {
+            Some(json!({ "actor": login(&c["author"]), "at": c["createdAt"].as_str()?, "body": text(&c["body"], MAX_COMMENT), "url": c["url"] }))
+        })
+        .collect();
+    Some(json!({
+        "path": v["path"].as_str()?,
+        "line": v["line"].as_u64(),
+        "resolved": v["isResolved"] == true,
+        "outdated": v["isOutdated"] == true,
+        "comments": comments,
+        "more": v["comments"]["totalCount"].as_u64().unwrap_or(0).saturating_sub(5),
+    }))
+}
+
 fn detail_answer(success: bool, stdout: &[u8], stderr: &[u8]) -> Result<Value, Error> {
     if !success {
         return Err(gh_error(false, stderr));
@@ -250,6 +271,9 @@ fn detail_answer(success: bool, stdout: &[u8], stderr: &[u8]) -> Result<Value, E
             "base": item["baseRefName"], "head": item["headRefName"],
             "additions": item["additions"], "deletions": item["deletions"], "changedFiles": item["changedFiles"],
             "reviewDecision": item["reviewDecision"].as_str().map(str::to_lowercase),
+            "headOid": item["headRefOid"],
+            "threads": item["reviewThreads"]["nodes"].as_array().into_iter().flatten().filter_map(thread).collect::<Vec<_>>(),
+            "threadsTotal": item["reviewThreads"]["totalCount"],
         })),
         "timeline": { "total": timeline["totalCount"], "events": events, "older": older },
     }))
@@ -306,7 +330,10 @@ mod tests {
         let got = answer(json!({
             "__typename": "PullRequest", "number": 3, "title": "Add", "url": "u", "state": "MERGED", "isDraft": false,
             "body": "", "author": { "login": "ana" }, "labels": { "nodes": [] }, "assignees": { "nodes": [] }, "reactionGroups": [],
-            "baseRefName": "main", "headRefName": "feat", "additions": 10, "deletions": 2, "changedFiles": 1, "reviewDecision": "APPROVED",
+            "baseRefName": "main", "headRefName": "feat", "headRefOid": "abc1234def",
+            "reviewThreads": { "totalCount": 1, "nodes": [{ "isResolved": false, "isOutdated": false, "path": "src/a.rs", "line": 12,
+                "comments": { "totalCount": 1, "nodes": [{ "body": "why?", "createdAt": "t", "url": "c", "author": { "login": "bia" } }] } }] },
+            "additions": 10, "deletions": 2, "changedFiles": 1, "reviewDecision": "APPROVED",
             "closingIssuesReferences": { "nodes": [] },
             "timelineItems": { "totalCount": 2, "pageInfo": { "hasPreviousPage": false, "startCursor": "x" }, "nodes": [
                 { "__typename": "PullRequestReview", "createdAt": "t1", "state": "APPROVED", "body": "ok", "url": "r", "author": { "login": "bia" } },
@@ -315,6 +342,9 @@ mod tests {
         })).unwrap();
         assert_eq!(got["kind"], "pr");
         assert_eq!(got["pr"]["reviewDecision"], "approved");
+        assert_eq!(got["pr"]["headOid"], "abc1234def");
+        assert_eq!(got["pr"]["threads"][0]["path"], "src/a.rs");
+        assert_eq!(got["pr"]["threads"][0]["comments"][0]["actor"], "bia");
         assert_eq!(got["timeline"]["events"][0]["state"], "approved");
         assert_eq!(got["timeline"]["older"], Value::Null, "no older page");
     }

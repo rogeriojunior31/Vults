@@ -1,4 +1,5 @@
-//! The Nest's issue actions (C4, C5): comment, close, reopen, labels, assignees. Each is the existing
+//! The Nest's GitHub actions: an issue's comment, close, reopen, labels and assignees (C4, C5), and a
+//! pull request's review (C7). Each is the existing
 //! prepared write: *propose* reads GitHub and binds the account, repository and issue as they are;
 //! the Nest shows that preview; only a click *confirms*, which checks the binding again, writes,
 //! reads back, and audits the act as the user's. Nothing here runs on its own.
@@ -10,7 +11,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 use tauri::{AppHandle, Manager};
-use vults_connectors::github::IssueWrite;
+use vults_connectors::github::{IssueWrite, PullRequestWrite, ReviewEvent};
 use vults_core::audit::{Act, Actor, Audit};
 
 /// A proposal older than this is not confirmed: the issue may have moved since its preview.
@@ -95,8 +96,45 @@ impl From<IssueAct> for IssueWrite {
     }
 }
 
+/// A pull request action the Nest proposes: a review with its verdict (inline comments come later).
+#[derive(Debug, serde::Deserialize)]
+#[serde(tag = "operation", rename_all = "snake_case")]
+pub enum PullRequestAct {
+    Review {
+        repository: String,
+        number: u32,
+        event: ReviewEvent,
+        body: String,
+    },
+}
+
+impl From<PullRequestAct> for PullRequestWrite {
+    fn from(act: PullRequestAct) -> Self {
+        match act {
+            PullRequestAct::Review {
+                repository,
+                number,
+                event,
+                body,
+            } => Self::SubmitReview {
+                repository,
+                number,
+                event,
+                body,
+                comments: Vec::new(),
+            },
+        }
+    }
+}
+
+/// What a proposal will write once clicked.
+enum Write {
+    Issue(IssueWrite),
+    PullRequest(PullRequestWrite),
+}
+
 struct Pending {
-    action: IssueWrite,
+    action: Write,
     preview: Value,
     hash: String,
     at: Instant,
@@ -135,7 +173,24 @@ fn nest_only(window: &tauri::Webview) -> Result<(), String> {
     }
 }
 
-fn audit(action: &IssueWrite, hash: &str, outcome: &str) {
+fn audit(action: &Write, hash: &str, outcome: &str) {
+    let action = match action {
+        Write::Issue(action) => action,
+        Write::PullRequest(action) => {
+            crate::audit::keep(Audit::new(
+                Actor::Human,
+                Act::ExternalWrite,
+                "you",
+                action.repository(),
+                action.tool_name(),
+                &format!(
+                    "pull request #{} · sha256:{hash} · {outcome}",
+                    action.number().unwrap_or(0)
+                ),
+            ));
+            return;
+        }
+    };
     let (repository, number, tool) = match action {
         IssueWrite::Comment {
             repository, number, ..
@@ -194,7 +249,7 @@ pub async fn github_issue_propose(
     map.insert(
         id,
         Pending {
-            action,
+            action: Write::Issue(action),
             preview,
             hash,
             at: Instant::now(),
@@ -224,13 +279,21 @@ pub async fn github_issue_confirm(app: AppHandle, window: tauri::Webview, id: u6
         gate: crate::gate::shared(&app),
         app: app.clone(),
     };
-    let result = vults_connectors::github::execute_issue_write(
-        &gate,
-        &pending.action,
-        &pending.preview,
-        &pending.hash,
-    )
-    .await;
+    let result = match &pending.action {
+        Write::Issue(action) => {
+            vults_connectors::github::execute_issue_write(&gate, action, &pending.preview, &pending.hash)
+                .await
+        }
+        Write::PullRequest(action) => {
+            vults_connectors::github::execute_pull_request_write(
+                &gate,
+                action,
+                &pending.preview,
+                &pending.hash,
+            )
+            .await
+        }
+    };
     audit(
         &pending.action,
         &pending.hash,
@@ -241,6 +304,47 @@ pub async fn github_issue_confirm(app: AppHandle, window: tauri::Webview, id: u6
         },
     );
     result.map_err(|e| e.to_string())
+}
+
+/// Reads GitHub for a pull request review and keeps it as a proposal: the preview names the account
+/// and the exact head commit the verdict is for; the write later checks that commit again.
+#[tauri::command]
+pub async fn github_pr_propose(
+    app: AppHandle,
+    window: tauri::Webview,
+    act: PullRequestAct,
+) -> Result<Value, String> {
+    nest_only(&window)?;
+    if !github_on(&app) {
+        return Err("Turn on the GitHub connector first (Settings → Connections).".into());
+    }
+    let action: PullRequestWrite = act.into();
+    let gate = UserGate {
+        gate: crate::gate::shared(&app),
+        app: app.clone(),
+    };
+    let preview = vults_connectors::github::prepare_pull_request_write(&gate, &action)
+        .await
+        .map_err(|e| e.to_string())?;
+    let login = preview["source"]["account"].clone();
+    let head = preview["pullRequest"]["head"]["sha"].clone();
+    let id = NEXT.fetch_add(1, Ordering::Relaxed);
+    let hash = action.request_hash();
+    let mut pending = PENDING
+        .lock()
+        .map_err(|_| "The proposal could not be kept.".to_string())?;
+    let map = pending.get_or_insert_with(HashMap::new);
+    map.retain(|_, p| p.at.elapsed() < FRESH);
+    map.insert(
+        id,
+        Pending {
+            action: Write::PullRequest(action),
+            preview,
+            hash,
+            at: Instant::now(),
+        },
+    );
+    Ok(json!({ "id": id, "login": login, "head": head }))
 }
 
 /// The preview's *Cancel*: the proposal is dropped, nothing was written.
@@ -267,6 +371,20 @@ mod tests {
             IssueWrite::from(act),
             IssueWrite::Comment { number: 2, .. }
         ));
+        let review: PullRequestAct = serde_json::from_value(json!({ "operation": "review", "repository": "o/r", "number": 3, "event": "APPROVE", "body": "" })).unwrap();
+        assert!(matches!(
+            PullRequestWrite::from(review),
+            PullRequestWrite::SubmitReview {
+                event: ReviewEvent::Approve,
+                ..
+            }
+        ));
+        assert!(
+            serde_json::from_value::<PullRequestAct>(
+                json!({ "operation": "merge", "repository": "o/r", "number": 3 })
+            )
+            .is_err()
+        );
         for refused in ["create", "edit", "edit_comment", "merge"] {
             assert!(
                 serde_json::from_value::<IssueAct>(
@@ -288,7 +406,7 @@ mod tests {
         PENDING.lock().unwrap().get_or_insert_with(HashMap::new).insert(
             999_001,
             Pending {
-                action,
+                action: Write::Issue(action),
                 preview: Value::Null,
                 hash,
                 at: Instant::now(),

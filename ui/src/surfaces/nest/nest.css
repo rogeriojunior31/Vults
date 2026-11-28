@@ -3273,3 +3273,12 @@ body:has(#nest.full) .settings-scrim { border-radius: 0; }
 .issue-preview-title { margin: 0; font-weight: 600; }
 .issue-preview ul { margin: 0; padding-left: 18px; }
 .issue-preview-quote { margin: 0; padding: 8px 10px; border-left: 2px solid var(--line); white-space: pre-wrap; overflow-wrap: anywhere; color: var(--fg-dim); max-height: 160px; overflow-y: auto; }
+/* A pull request's tabs and review threads (C6), and its verdict (C7). */
+.item-tabs, .item-verdicts { display: inline-flex; gap: 2px; padding: 2px; border-radius: 8px; background: var(--raised); justify-self: start; }
+.item-tabs .nest-sub, .item-verdicts .nest-sub { min-height: 26px; padding: 0 10px; }
+.item-threads h4 { margin: 0 0 6px; font-size: 12px; font-weight: 600; color: var(--fg-dim); }
+.item-thread { display: grid; gap: 6px; }
+.item-thread.resolved { opacity: .65; }
+.item-thread-where { font-size: 11.5px; overflow-wrap: anywhere; }
+.item-thread-comment { display: grid; gap: 4px; font-size: 12px; }
+.item-thread-comment .item-body { padding: 8px 10px; border-radius: 8px; background: var(--raised); font-size: 12.5px; }

@@ -209,3 +209,38 @@ console.log("check-item-detail: board keys, item parts, untrusted text as text, 
   assert.match(pane.view("issue:me/app#7").textContent, /Use GitHub logins/);
   console.log("check-item-detail: issue actions propose first, preview, confirm on click, cancel, labels as a difference, logins checked");
 }
+
+// A pull request (C6, C7): Summary and Timeline tabs, review threads, a verdict proposed with its commit.
+{
+  const calls = [];
+  const acts = {
+    propose: () => Promise.reject("no"), cancel: id => calls.push(["cancel", id]), labels: () => Promise.resolve([]),
+    confirm: id => { calls.push(["confirm", id]); return Promise.resolve({}); },
+    review: act => { calls.push(["review", act]); return Promise.resolve({ id: 41, login: "me", head: "abc1234def" }); },
+  };
+  const pr = item({ kind: "pr", timeline: { total: 1, older: null, events: [{ kind: "merged", at: "2026-11-02T00:00:00Z", actor: "ana" }] },
+    pr: { base: "main", head: "feat", headOid: "abc1234def", additions: 1, deletions: 0, changedFiles: 1, reviewDecision: null, threadsTotal: 1,
+      threads: [{ path: "src/a.rs", line: 12, resolved: false, outdated: false, more: 2, comments: [{ actor: "bia", at: "2026-11-02T00:00:00Z", body: { text: "why?", cut: false }, url: "c" }] }] } });
+  const pane = createItemDetail(() => Promise.resolve(pr), () => {}, e => e, acts);
+  pane.view("pr:me/app#7"); await tick();
+  let view = pane.view("pr:me/app#7");
+  const button = (v, text) => v.querySelectorAll("button").find(b => b.textContent === text);
+  assert.match(view.textContent, /src\/a\.rs:12/);
+  assert.match(view.textContent, /2 more in this thread on GitHub/);
+  assert.ok(!view.textContent.includes("ana merged it"), "Summary leaves the timeline to its tab");
+  button(view, "Timeline").click();
+  assert.match(pane.view("pr:me/app#7").textContent, /ana merged it/);
+  button(pane.view("pr:me/app#7"), "Summary").click();
+  view = pane.view("pr:me/app#7");
+  button(view, "Review").click(); await tick();
+  assert.equal(calls.length, 0, "a comment without a summary is not proposed");
+  assert.match(pane.view("pr:me/app#7").textContent, /needs a summary/);
+  button(pane.view("pr:me/app#7"), "Approve").click();
+  button(pane.view("pr:me/app#7"), "Review").click(); await tick();
+  assert.deepEqual(calls.at(-1), ["review", { operation: "review", repository: "me/app", number: 7, event: "APPROVE", body: "" }], "an approval may go without a note");
+  view = pane.view("pr:me/app#7");
+  assert.match(view.textContent, /Approve it at commit abc1234, as @me/, "the preview names the commit");
+  button(view, "Submit review").click(); await tick(); await tick();
+  assert.deepEqual(calls.at(-1), ["confirm", 41]);
+  console.log("check-item-detail: pull request tabs, review threads, a summary for changes, the verdict's commit in the preview");
+}

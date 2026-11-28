@@ -48,6 +48,8 @@ What changed in each release, newest first. Each release's notes on GitHub come 
 
 ### Added
 
+- **Connections → a pull request's Summary and Timeline, and your review**: review comments with file and line, everything that happened, and Comment, Approve or Request changes, previewed with the commit it is for and sent only on your click.
+
 - **Connections → an issue's actions**: comment, close or reopen, labels (from the repository's) and assignees. Each reads GitHub first and shows what it will do and as whom; only a click runs it, GitHub is checked again before and after, and every change is audited as yours.
 
 - **Connections → Issues**: the GitHub issues you take part in, grouped by repository, with state, involvement, sort, a GitHub search on Enter, a label filter and *Load more*; each opens in the item detail with *Open in GitHub* and *Ask Zeca about it*.
