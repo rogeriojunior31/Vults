@@ -204,7 +204,8 @@ so and leaves it to GitHub.
 While the pull request is open, a line's number in **Code** opens a comment on that line (a removed
 line on its old number). **Add to review** keeps it, dashed, in the code; up to ten go with **Your
 review**, and its preview counts them (*With 2 comments on lines*). Once GitHub has the review, they
-are cleared.
+are cleared. Each review thread in **Summary** has **Resolve** (or **Reopen**): the preview names the
+file and line and your account, GitHub is read again before and after, and it is audited.
 
 With Zeca on, a row can ask him about it:
 

@@ -48,6 +48,8 @@ What changed in each release, newest first. Each release's notes on GitHub come 
 
 ### Added
 
+- **Connections → Resolve a review thread** (or reopen it), previewed with its file, line and your account, checked again on GitHub before and after the click, and audited.
+
 - **Connections → comments on lines**: in an open pull request's Code tab, a line's number opens a comment that goes with your review (up to ten), counted in its preview.
 
 - **Connections → a pull request's Code tab**: changed files a hundred at a time, each patch with line numbers and the review comments at their line, and *Viewed* per file, kept on this computer for the commit.
