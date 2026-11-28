@@ -58,6 +58,8 @@ What changed in each release, newest first. Each release's notes on GitHub come 
 
 ### Changed
 
+- **The model picker**: two panes, the engines on the left and the browsed engine's models on the right with search, stars and a check, and its effort in one row; no more cramped three columns or cut names.
+
 - **Chat, Quick and the Room**: one rounded composer, the draft on top and a quiet footer under it with the attachment, engine and model, folder, access, microphone and a filled Send; the header keeps who it talks to and the conversation. A turn's activity reads *Worked for 12s · 3 tools* and, while it runs, what runs now; *Scroll to the end* is a quiet pill; the long keyboard hint under the Room's composer is gone.
 
 - **Settings → Agents**: every agent and API provider in one page, as t3code's Providers: a list with each mark and state beside the chosen agent's hooks and its engine in Zeca's chat (Sign in, Check again); the API providers below. Chat & voice keeps permissions, web and voice.
