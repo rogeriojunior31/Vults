@@ -1210,6 +1210,8 @@ export default {
   "A conversation keeps its model; New starts another.": "一段对话会保持它的模型；新建可开始另一段。",
   "The model and effort for new conversations in this folder.": "此文件夹中新对话的模型和力度。",
   "Clean": "干净",
+  "Add {model} to favorites": "将 {model} 加入收藏",
+  "Remove {model} from favorites": "从收藏中移除 {model}",
   "Starts a new chat conversation in the Room, as /new does.": "在房间中开始新的聊天对话，与 /new 相同。",
   "Frees {size}. Downloading it again is one click.": "释放 {size}。重新下载只需一次点击。",
   "Could not remove the model.": "无法移除该模型。",

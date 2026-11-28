@@ -1,5 +1,5 @@
 # Conversando com o Zeca
-<!-- source: 73cdccb3f280 -->
+<!-- source: ea04ea2584d7 -->
 
 Os painéis laterais redimensionáveis seguem o ponteiro que iniciou o arraste, ignoram toques adicionais e encerram o arraste quando a janela perde o foco. O cancelamento preserva a largura atual e mantém os rascunhos. Quando o espaço limita um painel, o arraste e o redimensionamento pelo teclado partem da largura visível; reduzir apenas o espaço disponível não sobrescreve a largura salva. Os controles de redimensionar e recolher usam a mesma cor de foco de teclado que o restante do tema selecionado.
 
@@ -116,7 +116,8 @@ Ao lado da pasta (na ilha, no botão abaixo do rascunho), *Default model ▾* es
 Codex. O Claude oferece Opus, Sonnet e Haiku (os nomes do Claude Code para o mais recente de cada
 um); o Codex lista os modelos que o seu próprio `codex` oferece, perguntados na primeira vez que você
 abre o seletor com o Codex. O esforço vai de **Low** a **Max**, só com os que o modelo escolhido
-aceita. **Default** deixa cada um para a CLI, como as suas configurações definem.
+aceita. **Default** deixa cada um para a CLI, como as suas configurações definem. A estrela ao lado
+de um modelo o mantém no topo da lista, em todas as janelas (guardada neste computador).
 
 No Quick e no Nest, um anel e a porcentagem ao lado do modelo mostram a janela ativa mais
 cheia do plano da CLI selecionada. **0%** é um zero informado; janelas ausentes ou expiradas

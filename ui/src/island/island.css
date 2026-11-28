@@ -4119,3 +4119,11 @@ body.still .chat .approval-enter { animation: none; }
 .specialist-choice, .specialist-choice-fields :is(input, select) { box-sizing: border-box; }
 .specialist-choice { min-width: 0; overflow-x: hidden; }
 .specialist-choice-fields { min-width: 0; }
+
+/* Starred models come first; the star shows on hover, always when starred. */
+.model-row { display: flex; align-items: center; }
+.model-row > .menu-item { flex: 1; min-width: 0; }
+.model-star { flex: none; opacity: 0; color: var(--fg-muted); }
+.model-row:hover .model-star, .model-star:focus-visible, .model-star.on { opacity: 1; }
+.model-star.on { color: var(--warn); }
+.model-star.on svg { fill: currentColor; }

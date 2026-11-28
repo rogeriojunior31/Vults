@@ -112,7 +112,8 @@ Beside the folder (on the island, in the control below the draft), *Default mode
 Codex. Claude offers Opus, Sonnet and Haiku (Claude Code's names for the latest of each); Codex
 lists the models your own `codex` offers, asked the first time you open the picker with Codex.
 The effort goes from **Low** to **Max**, with only the ones the chosen model takes. **Default**
-leaves either to the CLI, as your own settings set it.
+leaves either to the CLI, as your own settings set it. The star beside a model keeps it at the top
+of the list, in every window (kept on this computer).
 
 In Quick and the Nest, a ring and percentage beside the model show the selected CLI's
 fullest active plan window. **0%** is a reported zero; missing or expired windows show no

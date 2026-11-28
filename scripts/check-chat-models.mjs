@@ -96,6 +96,20 @@ await tick();
 assert.equal(calls, 3);
 assert.ok(panel.element.textContent.includes("Sonnet"));
 assert.ok(!panel.element.textContent.includes("did not list its models"));
+// A star keeps a model first, in every window: kept on this computer.
+{
+  const store = new Map();
+  globalThis.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) };
+  const star = nodes(panel.element).find(n => n.className.split(" ").includes("model-star"));
+  assert.ok(star, "each listed model has a star");
+  assert.equal(star.attributes["aria-label"], "Add Sonnet to favorites");
+  star.listeners.click();
+  assert.deepEqual(JSON.parse(store.get("vults.chat.favorite-models")), ["claude:sonnet"], "the star is saved by engine and model");
+  const starred = nodes(panel.element).find(n => n.className.split(" ").includes("model-star"));
+  assert.equal(starred.attributes["aria-pressed"], "true");
+  starred.listeners.click();
+  assert.deepEqual(JSON.parse(store.get("vults.chat.favorite-models")), [], "and taken back");
+}
 panel.relabel();
 await tick();
 assert.equal(calls, 3, "A successful read is reused");

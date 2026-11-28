@@ -347,6 +347,21 @@ const REFUSED: Record<Refused["reason"], (name: string) => string> = {
   unreadable: (n) => t("{name} couldn't be read.", { name: n }),
 };
 
+const FAVORITES_KEY = "vults.chat.favorite-models";
+
+function readFavorites(): Set<string> {
+  try {
+    const saved = JSON.parse(localStorage.getItem(FAVORITES_KEY) ?? "[]");
+    return new Set(Array.isArray(saved) ? saved.filter((x): x is string => typeof x === "string").slice(0, 100) : []);
+  } catch {
+    return new Set();
+  }
+}
+
+function saveFavorites(favorites: Set<string>): void {
+  try { localStorage.setItem(FAVORITES_KEY, JSON.stringify([...favorites])); } catch { /* private mode: kept for this window */ }
+}
+
 /** The chat's own commands, for the `/` menu: what each does, in a few words. */
 const COMMANDS: { name: string; about: string }[] = [
   { name: "remember", about: tk("Zeca keeps a fact in his memory") },
@@ -555,6 +570,8 @@ export class ChatPanel {
   private usageTimer: number | undefined;
   private selectionLabel = "";
   private readonly modelMenu = el("div", { class: "menu model-menu" });
+  /** Starred models, `engine:model`, first in the picker; kept on this computer for every window. */
+  private favorites = readFavorites();
   private modelOpen = false;
   private specialistChoiceSaving = false;
   private specialistChoiceRequest = 0;
@@ -3457,12 +3474,25 @@ export class ChatPanel {
         ...(this.modelsFailed[this.provider]
           ? [el("span", { class: "menu-label", text: t("{name} did not list its models.", { name: this.name(this.provider) }) })]
           : []),
-        ...choices.map((m) =>
-          item(m.label, m.id === pick.model, {
-            model: m.id,
-            effort: pick.effort && m.efforts.includes(pick.effort) ? pick.effort : null,
-          }, `model:${m.id}`),
-        ),
+        ...[...choices]
+          .sort((a, b) => Number(this.favorites.has(`${this.provider}:${b.id}`)) - Number(this.favorites.has(`${this.provider}:${a.id}`)))
+          .map((m) => {
+            const key = `${this.provider}:${m.id}`;
+            const starred = this.favorites.has(key);
+            const star = el("button", { class: `ghost icon model-star${starred ? " on" : ""}`, onclick: () => {
+              if (starred) this.favorites.delete(key); else this.favorites.add(key);
+              saveFavorites(this.favorites);
+              this.paintHead();
+            } }, icon("star", 12, 2));
+            star.setAttribute("aria-label", starred ? t("Remove {model} from favorites", { model: m.label }) : t("Add {model} to favorites", { model: m.label }));
+            star.setAttribute("aria-pressed", String(starred));
+            return el("div", { class: "model-row" },
+              item(m.label, m.id === pick.model, {
+                model: m.id,
+                effort: pick.effort && m.efforts.includes(pick.effort) ? pick.effort : null,
+              }, `model:${m.id}`),
+              star);
+          }),
       ),
       el(
         "div",
