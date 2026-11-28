@@ -1293,3 +1293,17 @@ console.log("check-chat-models: New/Open single flight, save/reset failure reten
  assert.equal(resets,0);assert.equal(startup.input.value,"An external source during startup");assert.equal(startup.generation,22);
  startup.toggle(false);
 }
+
+// The picker shows the browsed engine's own models, never the current engine's.
+{
+  const lists = { claude: [{ id: "opus", label: "Opus 5.5", efforts: [] }], codex: [{ id: "gpt-6", label: "GPT-6", efforts: [] }] };
+  const panel = new ChatPanel({ models: async p => lists[p] ?? [], pick: async () => ({}), keyboard() {} }, () => {}, { window: "nest" });
+  await tick();
+  panel.toggle?.(true);
+  nodes(panel.element).find(n => n.classList.contains("model")).click(); await tick(); await tick();
+  const names = () => nodes(panel.element).filter(n => n.className === "model-item-name").map(n => n.textContent);
+  assert.ok(names().includes("Opus 5.5"));
+  nodes(panel.element).find(n => n.dataset?.choice === "engine:codex").click(); await tick(); await tick();
+  assert.ok(names().includes("GPT-6") && !names().includes("Opus 5.5"), "Browsing Codex lists Codex's models");
+  console.log("check-chat-models: the picker lists the browsed engine's own models");
+}

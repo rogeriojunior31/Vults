@@ -3448,7 +3448,7 @@ export class ChatPanel {
           if (p === "api") { this.modelOpen = false; switchTo(p); this.paintHead(); this.changed(); return; }
           this.browsing = p; this.modelQuery = "";
           this.paintHead();
-          this.modelMenu.querySelector<HTMLElement>(`[data-choice="engine:${CSS.escape(p)}"]`)?.focus({ preventScroll: true });
+          [...this.modelMenu.querySelectorAll<HTMLElement>(".engine-row")].find(n => n.dataset.choice === `engine:${p}`)?.focus({ preventScroll: true });
         },
       },
         brandMark(p === "api" ? this.api.label : p, this.engineName(p), 16),
@@ -3525,7 +3525,7 @@ export class ChatPanel {
     const failed = this.modelsFailed[browsing];
     const list = el("div", { class: "picker-list" },
       ...(query ? [] : [modelRow(t("Default model"), browsing === this.provider ? !bpick.model : false, { effort: bpick.effort }, "model:default")]),
-      ...choices.map((m) => modelRow(m.label, browsing === this.provider && m.id === bpick.model, {
+      ...bchoices.map((m) => modelRow(m.label, browsing === this.provider && m.id === bpick.model, {
         model: m.id,
         effort: bpick.effort && m.efforts.includes(bpick.effort) ? bpick.effort : null,
       }, `model:${m.id}`, m.id)),
