@@ -36,7 +36,10 @@ version, whether its hooks are in and current (and, for Codex, trusted), and wha
 Vults. Where its CLI has one update command (Claude Code, Codex, OpenCode, Qwen Code, Copilot CLI,
 Cursor, Gemini CLI), *Update* shows it with **Copy**, to run in a terminal (`mise upgrade <tool>` when mise installed
 the CLI, for any agent): Vults never runs it and
-asks nothing online. **Check again** asks anew; the answer is kept ten minutes. On Windows, Vults also looks in
+asks nothing online. Under *In Zeca's chat*, **Show models** lists the engine's models: how many the
+picker shows, the one new conversations start with, a filter, and a checkbox per model; a model you
+clear stays out of the chat's picker on this computer (the one a conversation uses always shows).
+**Check again** asks anew; the answer is kept ten minutes. On Windows, Vults also looks in
 the usual per-user CLI folders that exist, after your `PATH`: `%USERPROFILE%\.local\bin`
 (Claude Code's installer), `%APPDATA%\npm`, `%LOCALAPPDATA%\pnpm`, `%USERPROFILE%\.bun\bin`,
 mise's `shims`, Scoop's `shims` and winget's `Links`, and in the PATH Windows saved since you

@@ -35,6 +35,7 @@ import { createGitea } from "./gitea";
 import { createGithubCheck } from "./github-check";
 import { createWindowsShortcuts } from "./windows-shortcuts";
 import { LANGUAGES as APP_LANGUAGES, locale, setLang, t, tk } from "../../i18n";
+import { readHiddenModels, setModelHidden } from "../../model-prefs";
 import { historyCard, type Activity, type ActivityActions } from "./activity";
 import { createBudget } from "./budget";
 import { phoneEvent, phonePage, refreshPhone } from "./phone";
@@ -202,6 +203,8 @@ let nativeChat = true;
 let chatFallback: ChatProvider | null = null;
 /** The engine *New conversation* starts with (null: the one before), and its model for new ones. */
 let chatEngine: ChatProvider | null = null;
+/** Each engine's models in Settings → Agents, read on a click (an ACP engine starts a session to list them). */
+const engineModels = new Map<string, { models: ModelChoice[] | null; failed: boolean; filter: string; def: string | null }>();
 let newModels: { engine: ChatProvider; models: ModelChoice[] | null; model: string | null } | null = null;
 let dictationInsert = false;
 let dictationCaption = true;
@@ -919,6 +922,64 @@ let agentSelected: string | null = null;
 
 /** One agent in Zeca's chat: how its engine stands and its own sign-in; none for one that is not an
  *  engine. One still in Labs says so. */
+/** An engine's models: how many, what a new conversation starts with, a filter, and which ones the
+ *  chat's picker leaves out (kept on this computer, beside the favorites). */
+function engineModelRows(engine: ChatProvider): HTMLElement[] {
+  const known = engineModels.get(engine);
+  const load = () => {
+    engineModels.set(engine, { models: null, failed: false, filter: "", def: null });
+    render();
+    void Promise.all([Bridge.chatModels(engine), Bridge.chatPick(null).catch(() => ({}) as Record<string, { model?: string | null }>)]).then(
+      ([models, picks]) => {
+        const key = engine.startsWith("acp:") ? engine.slice(4) : engine;
+        engineModels.set(engine, { models, failed: false, filter: "", def: picks[key]?.model ?? null });
+        render();
+      },
+      () => { engineModels.set(engine, { models: [], failed: true, filter: "", def: null }); render(); },
+    );
+  };
+  if (!known) return [row(t("Models"), t("What this engine offers in the chat, and which ones its picker shows."), button(t("Show models"), load))];
+  if (!known.models) return [row(t("Models"), t("Reading the models…"), el("span"))];
+  if (known.failed || !known.models.length)
+    return [row(t("Models"), known.failed ? t("This engine did not list its models.") : t("This engine lists no models."), button(t("Read again"), load))];
+  const models = known.models;
+  const hidden = readHiddenModels();
+  const shown = models.filter(m => !hidden.has(`${engine}:${m.id}`)).length;
+  const def = known.def ? models.find(m => m.id === known.def)?.label ?? known.def : t("Default model");
+  const filter = known.filter.trim().toLowerCase();
+  const list = el("div", { class: "engine-models" });
+  list.setAttribute("role", "group");
+  list.setAttribute("aria-label", t("Models"));
+  const paint = () => {
+    const now = readHiddenModels();
+    list.replaceChildren(...models
+      .filter(m => !filter || `${m.label} ${m.id}`.toLowerCase().includes(filter))
+      .map(m => {
+        const box = el("input") as HTMLInputElement;
+        box.type = "checkbox";
+        box.checked = !now.has(`${engine}:${m.id}`);
+        box.addEventListener("change", () => { setModelHidden(engine, m.id, !box.checked); render(); });
+        return el("label", { class: "engine-model" }, box,
+          el("span", { class: "engine-model-name", text: m.label }),
+          ...(m.id === known.def ? [el("span", { class: "badge", text: t("New conversations") })] : []));
+      }));
+  };
+  paint();
+  const search = el("input", { class: "field engine-models-filter" }) as HTMLInputElement;
+  search.type = "search";
+  search.placeholder = t("Filter models");
+  search.value = known.filter;
+  search.setAttribute("aria-label", t("Filter models"));
+  search.addEventListener("input", () => { known.filter = search.value; render(); queueMicrotask(() => { const again = document.querySelector<HTMLInputElement>(".engine-models-filter"); again?.focus(); again?.setSelectionRange(search.value.length, search.value.length); }); });
+  return [
+    row(t("Models"),
+      t("{shown} of {total} in the picker. New conversations start with {model}.", { shown, total: models.length, model: def }),
+      button(t("Read again"), load)),
+    el("div", { class: "engine-models-box" }, ...(models.length > 6 ? [search] : []), list,
+      el("p", { class: "note", text: t("A model you clear stays out of the chat's picker on this computer. The one a conversation uses always shows.") })),
+  ];
+}
+
 function agentEngine(kind: string): HTMLElement | null {
   const id = kind === "claude" || kind === "codex" ? kind : `acp:${kind}`;
   const lab = LABS.find(l => l.id === `acp-${kind}`);
@@ -945,7 +1006,8 @@ function agentEngine(kind: string): HTMLElement | null {
     el("div", { class: "row engine-row" },
       el("div", { class: "row-about engine-state" }, dot(summary.dot), el("span", { text: summary.headline })),
       el("div", { class: "engine-actions" }, ...(signIn ? [signIn] : []), button(enginesLoading ? t("Checking…") : t("Check again"), () => checkEngines()))),
-    enginesNote ? el("p", { class: "note", text: enginesNote }) : null);
+    enginesNote ? el("p", { class: "note", text: enginesNote }) : null,
+    ...engineModelRows(id as ChatProvider));
 }
 
 function agentCards(): HTMLElement[] {

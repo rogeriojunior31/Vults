@@ -19,6 +19,7 @@ import { icon } from "./icons";
 import { clickOnly, refuseAllowKey } from "./allow-key";
 import { renderFull } from "./markdown";
 import { copyTextButton } from "../clipboard";
+import { HIDDEN_MODELS_KEY, readHiddenModels } from "../model-prefs";
 import { locale, t, tk } from "../i18n";
 import { pace, paceLabel, tokens, usageLabel, usageLevel, usageWindowLabel } from "../cost";
 
@@ -599,6 +600,8 @@ export class ChatPanel {
   private modelsAll = false;
   /** Starred models, `engine:model`, first in the picker; kept on this computer for every window. */
   private favorites = readFavorites();
+  /** Models hidden from the picker in Settings → Agents (`engine:model`). */
+  private hiddenModels = readHiddenModels();
   private modelOpen = false;
   private specialistChoiceSaving = false;
   private specialistChoiceRequest = 0;
@@ -693,6 +696,12 @@ export class ChatPanel {
       this.paintUsage();
     });
     window.addEventListener?.("resize", () => this.sizeMentions());
+    // Settings hides a model in another window: the picker follows.
+    window.addEventListener?.("storage", (event: StorageEvent) => {
+      if (event.key !== HIDDEN_MODELS_KEY) return;
+      this.hiddenModels = readHiddenModels();
+      if (this.modelOpen) this.paintHead();
+    });
     this.setup.type = "button";
     this.setupMenu.tabIndex = 0;
     this.setupExplanation.tabIndex = 0;
@@ -3558,6 +3567,8 @@ export class ChatPanel {
     const all = this.models[browsing] ?? [];
     const query = this.modelQuery.trim().toLowerCase();
     const bchoices = all
+      // A hidden model stays out unless it is the one in use.
+      .filter((m) => !this.hiddenModels.has(`${browsing}:${m.id}`) || (browsing === this.provider && m.id === bpick.model))
       .filter((m) => !query || `${m.label} ${m.id}`.toLowerCase().includes(query))
       .sort((x, y) => Number(this.favorites.has(`${browsing}:${y.id}`)) - Number(this.favorites.has(`${browsing}:${x.id}`)));
     const choose = (next: ChatPick) => {

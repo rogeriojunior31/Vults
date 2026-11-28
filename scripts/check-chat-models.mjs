@@ -135,6 +135,18 @@ console.log("check-chat-models: ok (failed read settles, repaint without retry, 
   assert.equal(text().length, 9, "More models shows the rest");
 }
 console.log("check-chat-models: a long catalog stays short and groups by provider");
+// A model hidden in Settings → Agents stays out of the picker.
+{
+  const store = new Map([["vults.chat.hidden-models", JSON.stringify(["claude:haiku"])]]);
+  globalThis.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) };
+  const hiding = new ChatPanel({ models: async () => [{ id: "opus", label: "Opus", efforts: [] }, { id: "haiku", label: "Haiku", efforts: [] }], pick: async () => ({}) }, () => {});
+  await tick();
+  nodes(hiding.element).find(node => node.className.split(" ").includes("model")).listeners.click();
+  await tick();
+  const names = nodes(hiding.element).filter(n => n.className?.includes?.("model-item-name")).map(n => n.textContent);
+  assert.ok(names.includes("Opus") && !names.includes("Haiku"), "a hidden model is not offered");
+}
+console.log("check-chat-models: a model hidden in Settings stays out of the picker");
 
 const kept = { text: "Saved before opening", files: ["/work/note.txt"], folder: "/work", provider: "codex" };
 const conversation = { provider: "codex", label: "Codex", folder: "/work", started: true,

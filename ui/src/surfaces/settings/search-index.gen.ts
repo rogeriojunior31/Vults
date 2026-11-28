@@ -16,6 +16,7 @@ export const SETTINGS_INDEX: { place: string; title: string }[] = [
   { place: "chat", title: "Search engine" },
   { place: "chat", title: "Search key" },
   { place: "chat", title: "Voice model and language" },
+  { place: "agents", title: "Models" },
   { place: "agents", title: "Model" },
   { place: "agents", title: "What each agent can do" },
   { place: "general", title: "Start with the desktop" },

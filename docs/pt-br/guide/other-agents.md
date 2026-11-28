@@ -1,5 +1,5 @@
 # Outros agentes
-<!-- source: ec4817913145 -->
+<!-- source: 1209619d4e93 -->
 
 Claude Code, Codex, Antigravity, OpenCode, Hermes Agent, Qwen Code, Copilot CLI, Cursor, Factory Droid e Kimi Code já vêm integrados (**Settings →
 Agents**). Qualquer outra ferramenta também pode colocar suas sessões no fio, se ela rodar um
@@ -40,7 +40,10 @@ hooks estão instalados e atualizados (e, no Codex, confiáveis), e o que ele co
 Vults. Quando a CLI tem um único comando de atualização (Claude Code, Codex, OpenCode, Qwen Code,
 Copilot CLI, Cursor, Gemini CLI), *Update* o mostra com **Copy**, para rodar num terminal (`mise upgrade <ferramenta>` quando o mise
 instalou a CLI, para qualquer agente): o Vults
-nunca o executa e não consulta nada online. **Check again** pergunta de novo; a resposta fica guardada por dez minutos. No Windows, o
+nunca o executa e não consulta nada online. Em *In Zeca's chat*, **Show models** lista os modelos do motor: quantos
+o seletor mostra, aquele com que as conversas novas começam, um filtro e uma caixa por modelo; um
+modelo desmarcado fica fora do seletor do chat neste computador (o que uma conversa usa sempre
+aparece). **Check again** pergunta de novo; a resposta fica guardada por dez minutos. No Windows, o
 Vults também procura, depois do seu `PATH`, nas pastas de CLIs por usuário que existirem:
 `%USERPROFILE%\.local\bin` (o instalador do Claude Code), `%APPDATA%\npm`, `%LOCALAPPDATA%\pnpm`,
 `%USERPROFILE%\.bun\bin`, os `shims` do mise, os `shims` do Scoop e os `Links` do winget, e no PATH
