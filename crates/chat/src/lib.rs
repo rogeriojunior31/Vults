@@ -293,6 +293,60 @@ pub async fn acp_models(key: &str, dir: &std::path::Path) -> Result<Vec<ModelCho
         .collect())
 }
 
+/// The models the user's Claude Code offers, from its own `initialize` answer (as t3code reads
+/// them): every one `--model` takes, by its name, with the efforts it lists. The aliases when the
+/// CLI does not answer.
+pub async fn claude_models_live(dir: &Path) -> Vec<ModelChoice> {
+    let read = tokio::time::timeout(USAGE_TIMEOUT, claude_account::initialize(dir)).await;
+    let listed = read
+        .ok()
+        .and_then(Result::ok)
+        .map(|init| claude_choices(&init))
+        .unwrap_or_default();
+    if listed.is_empty() {
+        claude_models()
+    } else {
+        listed
+    }
+}
+
+/// `initialize`'s `models`: `value` is what `--model` takes, `displayName` its name; efforts from
+/// `supportedEffortLevels` when given. An unusable id is left out.
+pub fn claude_choices(init: &serde_json::Value) -> Vec<ModelChoice> {
+    let all: Vec<&'static str> = Effort::ALL.iter().map(|e| e.name()).collect();
+    init["models"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|m| {
+            let id = m["value"].as_str()?.trim();
+            // "default" is the picker's own first row, not a model to list twice.
+            if id.is_empty() || id == "default" || !valid_model(id) {
+                return None;
+            }
+            let label = m["displayName"]
+                .as_str()
+                .filter(|s| !s.trim().is_empty())
+                .unwrap_or(id);
+            let efforts = match m["supportedEffortLevels"].as_array() {
+                Some(levels) => all
+                    .iter()
+                    .copied()
+                    .filter(|a| levels.iter().any(|l| l.as_str() == Some(*a)))
+                    .collect(),
+                None if m["supportsEffort"] == false => Vec::new(),
+                None => all.clone(),
+            };
+            Some(ModelChoice {
+                id: id.into(),
+                label: label.trim().into(),
+                efforts,
+            })
+        })
+        .take(64)
+        .collect()
+}
+
 /// Claude Code's aliases for the latest of each model; `--model` takes them.
 pub fn claude_models() -> Vec<ModelChoice> {
     let all: Vec<&'static str> = Effort::ALL.iter().map(|e| e.name()).collect();
@@ -2047,6 +2101,20 @@ mod tests {
             }]
         );
         assert!(claude_models().iter().all(|m| valid_model(&m.id)));
+        let init = serde_json::json!({ "models": [
+            { "value": "default", "displayName": "Default (recommended)" },
+            { "value": "claude-opus-5-5", "displayName": "Opus 5.5", "supportedEffortLevels": ["low", "high", "bogus"] },
+            { "value": "claude-haiku-5-5", "displayName": "Haiku 5.5", "supportsEffort": false },
+            { "value": "bad model; rm", "displayName": "x" },
+        ] });
+        let got = claude_choices(&init);
+        assert_eq!(
+            got.iter().map(|m| m.id.as_str()).collect::<Vec<_>>(),
+            ["claude-opus-5-5", "claude-haiku-5-5"]
+        );
+        assert_eq!(got[0].label, "Opus 5.5");
+        assert_eq!(got[0].efforts, ["low", "high"]);
+        assert!(got[1].efforts.is_empty());
     }
 
     #[test]

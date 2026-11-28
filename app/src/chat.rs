@@ -1512,7 +1512,19 @@ static CODEX_MODELS: std::sync::Mutex<Option<Vec<vults_chat::ModelChoice>>> = st
 #[tauri::command]
 pub async fn chat_models(provider: Provider) -> Result<Vec<vults_chat::ModelChoice>, String> {
     match provider {
-        Provider::Claude => Ok(vults_chat::claude_models()),
+        // The user's Claude Code lists its own, once a session asks; kept until the app quits.
+        Provider::Claude => {
+            static KNOWN: std::sync::Mutex<Option<Vec<vults_chat::ModelChoice>>> =
+                std::sync::Mutex::new(None);
+            if let Some(known) = KNOWN.lock().ok().and_then(|m| m.clone()) {
+                return Ok(known);
+            }
+            let models = vults_chat::claude_models_live(&paths::chat_dir()).await;
+            if let Ok(mut m) = KNOWN.lock() {
+                *m = Some(models.clone());
+            }
+            Ok(models)
+        }
         Provider::Codex => {
             if let Some(known) = CODEX_MODELS.lock().ok().and_then(|m| m.clone()) {
                 return Ok(known);

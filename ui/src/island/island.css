@@ -4371,3 +4371,20 @@ body.still .chat .approval-enter { animation: none; }
 #island .composer-foot .place-box > .place > :not(svg:first-child) { display: none; }
 #island .composer-foot .engine-labels .engine-model { max-width: 140px; }
 #island .composer-foot > .access-box > .place { max-width: 140px; }
+/* Quick's older three-column model menu rule must not reach the two-pane picker. */
+#island .composer-foot .engine-box > .model-menu.picker.on {
+  display: grid;
+  grid-template-columns: minmax(118px, 136px) minmax(0, 1fr);
+  gap: 0;
+  padding: 0;
+  max-height: max(240px, min(340px, var(--chat-menu-height, 300px)));
+  overflow: hidden;
+}
+#island .model-menu.picker .menu-item { white-space: nowrap; overflow-wrap: normal; }
+/* In the picker the chosen row is marked by its check and a fill, not a side bar. */
+.chat .model-menu.picker .menu-item.on { box-shadow: none; }
+.model-menu.picker .engine-row.on,
+.model-menu.picker .model-item.on { background: var(--raised); }
+.model-menu.picker .effort-item.on { background: var(--raised); box-shadow: inset 0 0 0 1px var(--control-border); }
+
+#island .composer-foot { position: static; }

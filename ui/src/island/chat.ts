@@ -342,6 +342,9 @@ const STREAM_MS = 80;
 const SHOW_ELAPSED_MS = 3000;
 /** Closer than this to the end of the log counts as reading the end: new text keeps it in view. */
 const FOLLOW_PX = 28;
+/** Quick's transcript height when it opens, and while a footer menu is open (CSS px). */
+const QUICK_REST = 200;
+const QUICK_MENU_ROOM = 330;
 const SCROLL_COOLDOWN_MS = 150;
 const REFUSED: Record<Refused["reason"], (name: string) => string> = {
   folder: (n) => t("{name} is a folder. Drop the files inside it instead.", { name: n }),
@@ -2585,7 +2588,10 @@ export class ChatPanel {
     this.log.style.height = "auto";
     const content = this.messages.length || this.busy || this.provider === "api" ? this.log.scrollHeight : 0;
     this.log.style.height = height;
-    this.element.style.setProperty("--chat-content-height", `${Math.ceil(content)}px`);
+    // Quick opens with room to read and a footer menu opens with room to show itself: a resting
+    // height, more while the model, folder or access menu is open (they open above the composer).
+    const menu = this.modelOpen || this.menuOpen || this.accessOpen ? QUICK_MENU_ROOM : QUICK_REST;
+    this.element.style.setProperty("--chat-content-height", `${Math.ceil(Math.max(content, menu))}px`);
     const foot = this.element.querySelector<HTMLElement>(".composer");
     this.element.style.setProperty("--chat-menu-height", `${Math.max(0, this.element.clientHeight - (foot?.offsetHeight ?? 0) - 16)}px`);
     this.log.scrollTop = this.following && performance.now() - this.lastScrollInput >= SCROLL_COOLDOWN_MS

@@ -31,7 +31,28 @@ pub(crate) async fn read(dir: &Path) -> Result<Value, String> {
     read_command(crate::dies_with_app(&mut cmd).current_dir(dir)).await
 }
 
+/// The CLI's own `initialize` answer: its models (what `--model` takes, with their names and
+/// efforts) and commands. No user message, tool or model turn.
+pub(crate) async fn initialize(dir: &Path) -> Result<Value, String> {
+    let mut cmd = command();
+    request(
+        crate::dies_with_app(&mut cmd).current_dir(dir),
+        "vults-initialize",
+        json!({"subtype":"initialize"}),
+    )
+    .await
+}
+
 async fn read_command(cmd: &mut Command) -> Result<Value, String> {
+    request(
+        cmd,
+        "vults-account-usage",
+        json!({"subtype":"get_usage","skip_behaviors":true}),
+    )
+    .await
+}
+
+async fn request(cmd: &mut Command, id: &str, body: Value) -> Result<Value, String> {
     let mut child = crate::spawn_owned(
         cmd.stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -41,8 +62,7 @@ async fn read_command(cmd: &mut Command) -> Result<Value, String> {
     .map_err(|e| e.to_string())?;
     let mut stdin = child.stdin.take().ok_or("Claude usage: no stdin")?;
     let stdout = child.stdout.take().ok_or("Claude usage: no stdout")?;
-    const ID: &str = "vults-account-usage";
-    let request = json!({"type":"control_request","request_id":ID,"request":{"subtype":"get_usage","skip_behaviors":true}});
+    let request = json!({"type":"control_request","request_id":id,"request":body});
     stdin
         .write_all(format!("{request}\n").as_bytes())
         .await
@@ -58,7 +78,7 @@ async fn read_command(cmd: &mut Command) -> Result<Value, String> {
             continue;
         };
         let response = &message["response"];
-        if message["type"] == "control_response" && response["request_id"] == ID {
+        if message["type"] == "control_response" && response["request_id"] == id {
             break if response["subtype"] == "success" {
                 Ok(response["response"].clone())
             } else {

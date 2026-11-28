@@ -226,9 +226,9 @@ truth when that theme changes. Keep `--agent-*` colors as agent identity.
   history, New), never the executor. Quick keeps a small animated companion beside its
   conversation actions. The
   minimum Nest uses a smaller composer while retaining at least 40 px of transcript space.
-- Empty Quick Chat stays short, with its greeting beside Zeca. Actual messages grow
-  its transcript up to the overlay limit. Selectors overlay the existing surface;
-  opening or loading them never reserves extra chat height.
+- Quick Chat opens with a resting transcript height (200 CSS px), its greeting beside Zeca.
+  Actual messages grow it up to the overlay limit. A footer menu (model, folder, access) opens
+  above the composer and the chat grows to 330 px while it is open, so the menu is never clipped.
 - Suggested prompts fill a draft and leave sending to the user. Show them only
   in Room's empty state; a growing transcript should not compete with a persistent row of
   the same prompts.
