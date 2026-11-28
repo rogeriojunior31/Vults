@@ -6,6 +6,8 @@ What changed in each release, newest first. Each release's notes on GitHub come 
 
 ### Fixed
 
+- **Chat**: the *new text* button no longer stays on after you scroll to the end while a reply streams; it shows only when there is more below, and following resumes once you stop scrolling.
+
 - **Settings**: Dictation's sound and feedback rows sit under Recording as meant; its Windows notes show once instead of in every group; Gitea's empty address no longer reads *undefined*; About's logo hides when its image is missing; Chat & voice no longer names the old Flock & Zeca page.
 
 - **Settings → Chat & voice**: *Who answers Zeca's cards* no longer says destructive commands ask under full access.

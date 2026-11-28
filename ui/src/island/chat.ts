@@ -527,6 +527,8 @@ export class ChatPanel {
   private reactionTimer: number | undefined;
   /** The pending repaint of the reply being streamed. */
   private streaming: number | undefined;
+  /** A follow waiting for the user's scrolling to settle. */
+  private followTimer: number | undefined;
   private dragOver = false;
   /** The drop zone shown from the + tab, until a file comes or it is dismissed. */
   /** Asking before a new conversation clears this one: what was asked for. */
@@ -2533,8 +2535,20 @@ export class ChatPanel {
   /** After the log changed: keep following the end, or say there is more below. */
   private after(follow: boolean): void {
     // Check again after a queued stream repaint: user input outranks the earlier snapshot.
-    if (follow && this.following && performance.now() - this.lastScrollInput >= SCROLL_COOLDOWN_MS) this.toEnd();
-    else this.jump.classList.add("on");
+    const wait = SCROLL_COOLDOWN_MS - (performance.now() - this.lastScrollInput);
+    if (follow && this.following) {
+      if (wait <= 0) { this.toEnd(); return; }
+      // Scrolling at the end right now: follow once the input settles, with no button meanwhile.
+      window.clearTimeout(this.followTimer);
+      this.followTimer = window.setTimeout(() => {
+        this.followTimer = undefined;
+        if (this.following && performance.now() - this.lastScrollInput >= SCROLL_COOLDOWN_MS) this.toEnd();
+        else this.jump.classList.toggle("on", !this.atEnd());
+      }, wait);
+      return;
+    }
+    // The button only says there is more below what is on screen.
+    this.jump.classList.toggle("on", !this.atEnd());
   }
 
   /** Measure content before the island measures its native hit region; menus never size the log. */

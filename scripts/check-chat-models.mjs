@@ -273,6 +273,7 @@ try {
       now += 100;
       repaint.fn();
       assert.equal(log.scrollTop, 800, `${event}: a queued repaint cannot steal the viewport during the cooldown`);
+      assert.ok(!jump.className.split(" ").includes("on"), `${event}: at the end, no "new text" button while scrolling`);
       now += 51;
       panel.receive({ kind: "tool", tool: "Read" });
       assert.equal(log.scrollTop, 1000, `${event}: follow resumes at the end after the cooldown`);
@@ -282,6 +283,7 @@ try {
       now += 1000;
       panel.receive({ kind: "tool", tool: "Read" });
       assert.equal(log.scrollTop, 600, "Reading older content stays unpinned after the cooldown");
+      assert.ok(jump.className.split(" ").includes("on"), "Reading above, the button says there is more below");
       jump.listeners.click();
       assert.equal(log.scrollTop, 1000, "The explicit jump always returns to the latest content");
       panel.receive({ kind: "text", text: "Next reply" });
