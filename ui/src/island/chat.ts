@@ -3707,6 +3707,7 @@ export class ChatPanel {
     this.paintAccess(api);
     this.place.classList.toggle("fixed", this.started);
     this.place.replaceChildren(
+      icon("folder", 12, 2),
       el("span", {
         text: this.folder ? t("in {folder}", { folder: folderName(this.folder) }) : t("in an empty folder"),
       }),

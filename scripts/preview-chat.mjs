@@ -4,7 +4,7 @@
 // then open <out-dir>/nest.html#chat, or shoot it with a headless Chromium. Nothing here reaches
 // the network or the real app.
 import { fileURLToPath } from "node:url";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { build } from "vite";
 
@@ -57,6 +57,28 @@ export const Bridge = new Proxy({}, { get: (_o, name) => {
 } });
 `;
 
+// Quick: the real ChatPanel in compact mode, inside the island's frame and CSS, at Quick's
+// chat width (492 CSS px). A throwaway page in ui/, removed after the build.
+const quickPage = join(ui, "preview-quick.html");
+writeFileSync(quickPage, `<!doctype html><html lang="en"><head><meta charset="UTF-8" />
+<link rel="stylesheet" href="/src/island/island.css" />
+<style>body { margin: 0; background: #222; } #island { width: 492px; height: 520px; display: flex; flex-direction: column; } #island .main { display: flex; flex: 1; min-height: 0; }</style>
+</head><body><main id="island" class="is-open"><div class="main"></div></main>
+<script type="module">
+import { ChatPanel } from "/src/island/chat.ts";
+import { Bridge } from "/src/bridge.ts";
+const chat = new ChatPanel({
+  draft: Bridge.chatDraft, current: Bridge.chatCurrent, saveDraft: async () => {}, send: async () => {}, decide() {}, stop() {},
+  reset: Bridge.chatReset, models: Bridge.chatModels, conversations: Bridge.chatConversations, open: Bridge.chatOpen,
+  rename: async () => {}, remove: async () => true, pick: Bridge.chatPick, setPick: async () => {}, keyboard() {},
+  setAccess: async () => {}, openSettings() {}, setNative: async () => {}, engines: Bridge.chatEngines, openNest() {},
+  recentFolders: async () => ["/home/me/work/vults"], skills: async () => [],
+}, () => {}, { window: "island" });
+document.querySelector("#island .main").append(chat.element);
+chat.toggle(true);
+chat.setUsage([{ agent: "claude", minutes: 300, used_percent: 32, resets_at: Math.floor(Date.now() / 1000) + 7200 }]);
+chat.setAccess(new URLSearchParams(location.search).get("access") ?? "full");
+</script></body></html>`);
 await build({
   configFile: false, root: ui, logLevel: "warn", base: "./",
   plugins: [{
@@ -75,7 +97,8 @@ await build({
       if (id === "\0preview-version") return 'export const getVersion = async () => "0.1.9";';
     },
   }],
-  build: { outDir: out, emptyOutDir: true, minify: false, rollupOptions: { input: join(ui, "nest.html") } },
+  build: { outDir: out, emptyOutDir: true, minify: false, rollupOptions: { input: { nest: join(ui, "nest.html"), quick: quickPage } } },
 });
-writeFileSync(join(out, "README.txt"), "Open nest.html#chat; <html data-theme> picks the theme.\n");
+rmSync(quickPage, { force: true });
+writeFileSync(join(out, "README.txt"), "Open nest.html#chat (the Room) or preview-quick.html (Quick); <html data-theme> picks the theme.\n");
 console.log(`preview-chat: ${out}`);
