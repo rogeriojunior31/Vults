@@ -270,4 +270,17 @@ panel.historyOpen = false;
   assert.ok(more && more.textContent.includes("See all 10 rows in the Nest"), "the rest is offered in the Nest");
   more.click(); assert.equal(opened, 1);
 }
+// An engine's empty thinking leaves no activity line once the turn ends: it is not saved either.
+{
+  const quiet = new ChatPanel({ models: async () => [], pick: async () => ({}), keyboard() {}, send: async () => {} }, () => {});
+  await tick();
+  quiet.messages = [{ who: "you", text: "e dit", files: [] }];
+  quiet.busy = true;
+  quiet.receive({ kind: "activity", event: { type: "reasoning", text: "" } });
+  quiet.receive({ kind: "text", text: "What did you mean?" });
+  quiet.receive({ kind: "done" });
+  quiet.paint();
+  const line = nodes(quiet.element).find(n => n.className?.includes?.("chat-activity"));
+  assert.ok(!line || line.hidden, "an empty stretch shows nothing once ended");
+}
 console.log("check-chat-thread: the context meter follows the engine; edits show their diff and counts, the status line says what runs, turns say how long they ran, nodes are kept, ↑/↓ walk earlier messages, Edit puts the last back, Ctrl+F finds and steps");

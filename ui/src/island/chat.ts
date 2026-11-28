@@ -2780,6 +2780,9 @@ export class ChatPanel {
       this.activityNodes.set(m, kept);
     }
     const { data } = m;
+    // An ended stretch with nothing in it (an engine's empty thinking) is not saved, so it does not
+    // show either: the conversation reads the same live and reopened.
+    kept.node.hidden = m.ended && !data.reasoning.trim() && !data.tools.length && !data.decisions.length && !data.plan?.length;
     // How the turn worked, in one line: how long, how many tools, and while it runs, what it runs.
     const count = data.tools.length === 1 ? t("1 tool") : data.tools.length ? t("{n} tools", { n: data.tools.length }) : "";
     const running = !m.ended ? [...data.tools].reverse().find(tool => tool.ok === null) : undefined;

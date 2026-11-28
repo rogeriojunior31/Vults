@@ -6,6 +6,8 @@ What changed in each release, newest first. Each release's notes on GitHub come 
 
 ### Fixed
 
+- **Chat**: a turn whose engine sent empty thinking no longer shows an *Activity* line that vanished on reopening; the conversation reads the same live and reopened.
+
 - **Quick**: the folder button always opens its menu (in a conversation already going, another folder starts a new conversation there, and the menu says so); clicking Zeca works again once he sits small in the header; a new conversation's header stays on one row.
 
 - **Chat**: the attach and open-in-Room buttons are named in the app's language (they kept English); *Open Flock* reads *Abrir Bando* in Portuguese and *Abrir Bandada* in Spanish.
