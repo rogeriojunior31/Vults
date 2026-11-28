@@ -5,7 +5,7 @@
 // then open <out-dir>/quick-chat.html?state=<thread|running|ask|empty>&theme=<dark|light|…>,
 // or shoot it with a headless Chromium. Nothing here reaches the network or the real app.
 import { fileURLToPath } from "node:url";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { build } from "vite";
 
@@ -114,6 +114,13 @@ const size = () => {
   island.style.height = Math.ceil(r.height) + "px";
 };
 size(); setTimeout(size, 50); setTimeout(size, 300);
+// ?open=1 opens every disclosure; ?scroll=<px> scrolls the transcript from its top.
+setTimeout(() => {
+  if (query.get("open")) for (const d of panel.element.querySelectorAll("details")) d.open = true;
+  size();
+  const log = panel.element.querySelector(".log");
+  if (log && query.has("scroll")) log.scrollTop = Number(query.get("scroll"));
+}, 400);
 `;
 
 const tmp = join(out, ".entry");
@@ -124,8 +131,11 @@ await build({
   build: { outDir: join(out, "assets"), emptyOutDir: true, cssCodeSplit: false,
     lib: { entry: join(tmp, "entry.ts"), formats: ["es"], fileName: () => "quick-chat.js" } },
 });
+const css = readdirSync(join(out, "assets")).filter(f => f.endsWith(".css")).map(f => readFileSync(join(out, "assets", f), "utf8")).join("\n");
+// Inlined: a module script from file:// is refused by the browser.
+const js = readFileSync(join(out, "assets", "quick-chat.js"), "utf8").replaceAll("</script", "<\\/script");
 writeFileSync(join(out, "quick-chat.html"), `<!doctype html><html lang="en"><head><meta charset="UTF-8">
-<link rel="stylesheet" href="assets/style.css"><style>.preview-header{height:28px;display:flex;align-items:center;padding:0 8px;color:var(--fg-dim);font-size:12px;border-bottom:1px solid var(--border)}
+<style>${css}</style><style>.preview-header{height:28px;display:flex;align-items:center;padding:0 8px;color:var(--fg-dim);font-size:12px;border-bottom:1px solid var(--border)}
 #island{transition:none}</style></head>
-<body><main id="island"></main><script type="module" src="assets/quick-chat.js"></script></body></html>`);
+<body><main id="island"></main><script type="module">${js}</script></body></html>`);
 console.log(`preview-quick-chat: ${out}`);

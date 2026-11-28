@@ -244,7 +244,8 @@ With the memory on, what Zeca remembers and recalls joins as well: see [Zeca's m
 - **Enter** sends, **Shift+Enter** starts a new line. While a reply comes, **Enter** queues the
   message above the draft (**×** takes it out); when the turn ends well the queue goes, in order,
   one turn each. After **Stop** or an error nothing goes on its own: the queued words come back into
-  the draft. **↑** in an empty composer brings back your last message, and each **↑** after it an
+  the draft. The queue is kept with the draft: closing Quick or the Room and coming back, or opening
+  the other, still shows it, and each queued message goes once. **↑** in an empty composer brings back your last message, and each **↑** after it an
   earlier one; **↓** comes forward again, past the newest to an empty draft. Your last message also
   offers **Edit and send again** while no turn runs, and every message of yours can be copied. **/** at the start of the draft lists the chat's commands:
   `/remember`, `/forget`, `/continue` and `/new`, which starts a new conversation at once. With Claude

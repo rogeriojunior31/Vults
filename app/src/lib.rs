@@ -243,6 +243,7 @@ pub fn run() {
             chat::chat_current,
             chat::chat_draft,
             chat::chat_draft_set,
+            chat::chat_take_queued,
             chat::chat_prepare_zeca,
             nest_connections_place,
             nest_connections_place_set,

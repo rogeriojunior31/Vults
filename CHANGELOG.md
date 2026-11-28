@@ -6,6 +6,8 @@ What changed in each release, newest first. Each release's notes on GitHub come 
 
 ### Fixed
 
+- **Chat**: messages queued while a turn runs are kept with the draft, so closing Quick or the Room and coming back keeps them; with both open, each goes once.
+
 - **Chat**: the *new text* button no longer stays on after you scroll to the end while a reply streams; it shows only when there is more below, and following resumes once you stop scrolling.
 
 - **Settings**: Dictation's sound and feedback rows sit under Recording as meant; its Windows notes show once instead of in every group; Gitea's empty address no longer reads *undefined*; About's logo hides when its image is missing; Chat & voice no longer names the old Flock & Zeca page.

@@ -133,6 +133,21 @@ pub struct Draft {
     provider: Option<Provider>,
     #[serde(default)]
     mentions: Vec<crate::mentions::Mention>,
+    /// Messages written while a turn ran, in order: kept with the draft so leaving a window or
+    /// opening the other keeps them, and taken one at a time (`chat_take_queued`) so only one
+    /// window sends each.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    queued: Vec<Queued>,
+}
+
+/// A message waiting for the turn that runs to end.
+#[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
+pub struct Queued {
+    text: String,
+    #[serde(default)]
+    files: Vec<String>,
+    #[serde(default)]
+    mentions: Vec<crate::mentions::Mention>,
 }
 
 impl Draft {
@@ -146,10 +161,17 @@ impl Draft {
             || self.files.len() > 256
             || self.files.iter().any(|f| f.len() > 4096)
             || self.folder.as_ref().is_some_and(|f| f.len() > 4096)
+            || self.queued.len() > 20
+            || self.queued.iter().any(|q| {
+                q.text.len() > 1024 * 1024 || q.files.len() > 256 || q.files.iter().any(|f| f.len() > 4096)
+            })
         {
             return Err("Chat draft is too large.".into());
         }
-        crate::mentions::validate(&self.mentions)
+        crate::mentions::validate(&self.mentions)?;
+        self.queued
+            .iter()
+            .try_for_each(|q| crate::mentions::validate(&q.mentions))
     }
 }
 
@@ -194,6 +216,37 @@ pub fn chat_draft_set(
         },
     );
     Ok(())
+}
+
+/// The next queued message, taken out of the saved draft: the window that gets it sends it, and
+/// the other window, told by the sync, does not. None when the queue is empty (taken already).
+#[tauri::command]
+pub fn chat_take_queued(
+    window: tauri::Webview,
+    state: tauri::State<'_, ChatState>,
+    generation: u32,
+) -> Result<Option<Queued>, String> {
+    if !crate::runtime::card_host(&window) {
+        return Err("Chat draft belongs to the island or Nest.".into());
+    }
+    let (next, draft) = {
+        let mut saved = state.draft.lock().map_err(|e| e.to_string())?;
+        state.check_generation(generation)?;
+        if saved.queued.is_empty() {
+            return Ok(None);
+        }
+        let next = saved.queued.remove(0);
+        (next, saved.clone())
+    };
+    sync(
+        window.app_handle(),
+        Sync::Draft {
+            generation,
+            from: window.label().into(),
+            draft,
+        },
+    );
+    Ok(Some(next))
 }
 
 /// Preparing a question never resets a conversation or grants permission to send it.
@@ -4586,9 +4639,15 @@ mod tests {
                     id: "exact-session".into(),
                 },
             }],
+            queued: vec![Queued {
+                text: "Then update the docs".into(),
+                ..Queued::default()
+            }],
         };
         draft.validate().unwrap();
         let restored: Draft = serde_json::from_str(&serde_json::to_string(&draft).unwrap()).unwrap();
+        assert_eq!(restored.queued.len(), 1, "the queue is kept with the draft");
+        assert_eq!(restored.queued[0].text, "Then update the docs");
         assert_eq!(restored.text, draft.text);
         assert_eq!(restored.files, draft.files);
         assert_eq!(restored.folder, draft.folder);
@@ -4597,6 +4656,19 @@ mod tests {
         let old: Draft =
             serde_json::from_str(r#"{"text":"old draft","files":[],"folder":null,"provider":null}"#).unwrap();
         assert!(old.mentions.is_empty());
+        assert!(
+            old.queued.is_empty(),
+            "a draft from before the queue reads with none"
+        );
+        assert!(
+            Draft {
+                queued: vec![Queued::default(); 21],
+                ..Draft::default()
+            }
+            .validate()
+            .is_err(),
+            "the queue is bounded"
+        );
         assert!(
             Draft {
                 text: "x".repeat(1024 * 1024 + 1),

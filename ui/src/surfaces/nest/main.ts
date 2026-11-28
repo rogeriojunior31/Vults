@@ -27,6 +27,7 @@ const nest = createNest(
       draft: Bridge.chatDraft,
       current: Bridge.chatCurrent,
       saveDraft: Bridge.chatDraftSet,
+    takeQueued: (generation) => Bridge.chatTakeQueued(generation),
       prepareZeca: Bridge.chatPrepareZeca,
       send: (text, files, folder, mentions, generation) => Bridge.chatSend(text, files, folder, mentions, generation),
       decide: (id, answer) => void Bridge.chatDecide(id, answer),

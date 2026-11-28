@@ -1,5 +1,5 @@
 # Conversando com o Zeca
-<!-- source: 96de82bd74f2 -->
+<!-- source: 47df39049b97 -->
 
 Os painéis laterais redimensionáveis seguem o ponteiro que iniciou o arraste, ignoram toques adicionais e encerram o arraste quando a janela perde o foco. O cancelamento preserva a largura atual e mantém os rascunhos. Quando o espaço limita um painel, o arraste e o redimensionamento pelo teclado partem da largura visível; reduzir apenas o espaço disponível não sobrescreve a largura salva. Os controles de redimensionar e recolher usam a mesma cor de foco de teclado que o restante do tema selecionado.
 
@@ -265,7 +265,8 @@ Com a memória ligada, o que o Zeca lembra e o que ele recupera também entram: 
 - **Enter** envia, **Shift+Enter** começa uma nova linha. Enquanto uma resposta chega, **Enter** põe
   a mensagem numa fila acima do rascunho (**×** tira da fila); quando o turno termina bem, a fila
   sai, em ordem, um turno para cada uma. Depois de **Stop** ou de um erro nada sai sozinho: as
-  palavras da fila voltam para o rascunho. **↑** com o campo vazio traz
+  palavras da fila voltam para o rascunho. A fila fica guardada com o rascunho: fechar o Quick ou a
+  Sala e voltar, ou abrir a outra, ainda a mostra, e cada mensagem da fila sai uma vez. **↑** com o campo vazio traz
   de volta a sua última mensagem, e cada **↑** seguinte uma anterior; **↓** volta para frente, até
   um rascunho vazio depois da mais nova. A sua última mensagem também oferece **Edit and send
   again** enquanto nenhum turno roda, e toda mensagem sua pode ser copiada. **/** no começo do rascunho

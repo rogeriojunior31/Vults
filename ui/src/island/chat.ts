@@ -48,6 +48,8 @@ export interface ChatBackend {
   prepareZeca?: (generation?: number) => Promise<void>;
   current?: () => Promise<OpenedConversation | null>;
   saveDraft?: (draft: ChatDraft, generation?: number) => Promise<void>;
+  /** Takes the next queued message out of the saved draft; only the window that gets it sends it. */
+  takeQueued?: (generation?: number) => Promise<{ text: string; files: string[]; mentions: ChatMention[] } | null>;
   send(text: string, files: string[], folder: string | null, mentions?: ChatMention[], generation?: number): Promise<void>;
   decide(id: string, answer: ChatAnswer): void | Promise<void>;
   /** Stops the turn running now. */
@@ -423,7 +425,7 @@ export class ChatPanel {
     if (!this.restored && this.backend.draft) return this.restore().then(() => this.flushDraft());
     this.draftEdited = true;
     this.mentions = this.mentions.filter(m => this.input.value.includes(m.token));
-    const draft = { text: this.input.value, files: [...this.files], folder: this.folder, provider: this.provider, ...(this.mentions.length ? { mentions: [...this.mentions] } : {}) };
+    const draft = { text: this.input.value, files: [...this.files], folder: this.folder, provider: this.provider, ...(this.mentions.length ? { mentions: [...this.mentions] } : {}), ...(this.queued.length ? { queued: this.queued.map(q => ({ ...q, files: [...q.files], mentions: [...q.mentions] })) } : {}) };
     const generation = this.generation;
     this.draftSaved = this.draftSaved.catch(() => {}).then(() => this.backend.saveDraft?.(draft, generation));
     return this.draftSaved;
@@ -447,6 +449,9 @@ export class ChatPanel {
       this.picked = true;
     }
     if (!this.started && draft.provider) this.provider = draft.provider;
+    // The queue comes with the draft: what was written mid-turn survives leaving and the other window.
+    this.queued = (draft.queued ?? []).map(q => ({ text: q.text, files: [...q.files], mentions: [...(q.mentions ?? [])] }));
+    this.paintQueue();
     this.grow();
     this.paint();
     this.changed();
@@ -2042,8 +2047,8 @@ export class ChatPanel {
       for (const message of this.messages) if (message.who === "activity") message.ended = true;
       // The queue moves on after a turn that ended well; Stop or an error hands it back to the draft.
       if (this.queued.length) {
-        if (d.kind === "done") queueMicrotask(() => this.sendQueued());
-        else this.unqueue();
+        if (d.kind === "done") queueMicrotask(() => void this.sendQueued());
+        else void this.unqueue();
       }
       // Anything still waiting is a no now: it can't be answered any more.
       for (const m of this.messages)
@@ -2222,7 +2227,7 @@ export class ChatPanel {
     this.queueBox.setAttribute("aria-label", t("Queued messages"));
     this.queueBox.replaceChildren(...this.queued.map((q, i) => {
       const words = q.text || t("{n} files", { n: q.files.length });
-      const remove = el("button", { class: "queue-remove", onclick: () => { this.queued.splice(i, 1); this.paintQueue(); this.changed(); } });
+      const remove = el("button", { class: "queue-remove", onclick: () => { this.queued.splice(i, 1); this.paintQueue(); this.keepDraft(); this.changed(); } });
       remove.replaceChildren(icon("close", 10, 2.2));
       remove.title = t("Remove from the queue");
       remove.setAttribute("aria-label", remove.title);
@@ -2230,9 +2235,18 @@ export class ChatPanel {
     }));
   }
 
-  /** The next queued message goes, as if typed and sent now. */
-  private sendQueued(): void {
-    const next = this.queued.shift();
+  /** The next queued message goes, as if typed and sent now. With both windows open, the one that
+   *  takes it from the saved draft sends it; the other only sees the queue shrink. */
+  private async sendQueued(): Promise<void> {
+    if (this.busy || !this.queued.length) return;
+    let next: { text: string; files: string[]; mentions: ChatMention[] } | undefined;
+    if (this.backend.takeQueued) {
+      await this.flushDraft().catch(() => {});
+      const taken = await this.backend.takeQueued(this.generation).catch(() => null);
+      if (!taken) return;
+      next = { text: taken.text, files: [...taken.files], mentions: [...(taken.mentions ?? [])] };
+      this.queued.shift();
+    } else next = this.queued.shift();
     this.paintQueue();
     if (!next || this.busy) { if (next) this.queued.unshift(next); this.paintQueue(); return; }
     const draft = { text: this.input.value, files: this.files, mentions: this.mentions };
@@ -2248,11 +2262,19 @@ export class ChatPanel {
     });
   }
 
-  /** Stopped or failed: nothing goes on its own; the queued words come back into the draft. */
-  private unqueue(): void {
-    const text = [...this.queued.map(q => q.text).filter(Boolean), this.input.value].filter(Boolean).join("\n\n");
-    this.files = [...this.queued.flatMap(q => q.files), ...this.files];
-    this.mentions = [...this.queued.flatMap(q => q.mentions), ...this.mentions];
+  /** Stopped or failed: nothing goes on its own; the queued words come back into the draft (taken
+   *  from the saved draft first, so with both windows open they come back once). */
+  private async unqueue(): Promise<void> {
+    let back = this.queued;
+    if (this.backend.takeQueued) {
+      back = [];
+      for (let taken = await this.backend.takeQueued(this.generation).catch(() => null); taken; taken = await this.backend.takeQueued(this.generation).catch(() => null))
+        back.push({ text: taken.text, files: [...taken.files], mentions: [...(taken.mentions ?? [])] });
+      if (!back.length) { this.queued = []; this.paintQueue(); return; }
+    }
+    const text = [...back.map(q => q.text).filter(Boolean), this.input.value].filter(Boolean).join("\n\n");
+    this.files = [...back.flatMap(q => q.files), ...this.files];
+    this.mentions = [...back.flatMap(q => q.mentions), ...this.mentions];
     this.queued = [];
     this.input.value = text;
     this.grow(); this.keepDraft(); this.paintQueue();

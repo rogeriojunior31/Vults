@@ -94,4 +94,34 @@ await tick(); await tick();
 assert.deepEqual(sent.length, 2, "Stop never sends the queue on its own");
 assert.equal(input.value, "Fourth, queued", "after Stop the queued words come back into the draft");
 assert.equal(queue().hidden, true);
-console.log("check-chat-queue: messages queue while a turn runs, go in order after it ends well, can be removed, and return to the draft after Stop");
+// The queue lives with the saved draft: leaving and coming back keeps it, and with Quick and the
+// Room both open the next message goes from one of them only.
+{
+  let saved = { text: "", files: [], folder: null, provider: null };
+  const twoSent = [];
+  const backend = () => ({
+    models: async () => [], pick: async () => ({}), keyboard() {},
+    draft: async () => ({ ...saved, generation: 0 }),
+    saveDraft: async draft => { saved = structuredClone(draft); },
+    takeQueued: async () => saved.queued?.length ? saved.queued.shift() : null,
+    send: async text => { twoSent.push(text); },
+  });
+  const quick = new ChatPanel(backend(), () => {});
+  await tick(); quick.toggle(true); await tick();
+  const quickInput = nodes(quick.element).find(node => node.tag === "textarea");
+  const say = async (text) => { quickInput.value = text; quickInput.listeners.input?.({}); quickInput.listeners.keydown({ key: "Enter", preventDefault() {}, stopPropagation() {} }); await tick(); await tick(); };
+  await say("Start");
+  await say("Then this, queued");
+  assert.deepEqual(saved.queued?.map(q => q.text), ["Then this, queued"], "the queue is saved with the draft");
+  // Leave and come back: a new window reads the draft and shows the queue.
+  const room = new ChatPanel(backend(), () => {}, { window: "nest" });
+  await tick(); room.toggle(true); await tick(); await tick();
+  const roomQueue = nodes(room.element).find(node => node.className === "chat-queue");
+  assert.ok(roomQueue && !roomQueue.hidden && roomQueue.textContent.includes("Then this, queued"), "coming back, the queue is still there");
+  // The turn ends in both windows: the queued message goes once.
+  room.busy = true;
+  quick.receive({ kind: "done" }); room.receive({ kind: "done" });
+  for (let i = 0; i < 8; i++) await tick();
+  assert.deepEqual(twoSent.filter(t => t === "Then this, queued"), ["Then this, queued"], "only one window sends it");
+}
+console.log("check-chat-queue: messages queue while a turn runs, go in order after it ends well, can be removed, and return to the draft after Stop; the queue is kept with the draft and goes once with both windows open");

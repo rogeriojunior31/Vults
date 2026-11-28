@@ -434,7 +434,8 @@ export type OpenedConversation = {
 
 /** What one of the chat's windows did, for the other to show too; each skips its own (`from`). */
 export type ChatMention = { token: string; target: { kind: "session"; agent: string; id: string } | { kind: "project"; cwd: string } };
-export type ChatDraft = { generation?: number; text: string; files: string[]; folder: string | null; provider: ChatProvider | null; mentions?: ChatMention[] };
+export type ChatQueued = { text: string; files: string[]; mentions: ChatMention[] };
+export type ChatDraft = { generation?: number; text: string; files: string[]; folder: string | null; provider: ChatProvider | null; mentions?: ChatMention[]; queued?: ChatQueued[] };
 export type ConnectionsPlace = {
   chosen: string | null;
   picked: string | null;
@@ -904,6 +905,7 @@ export const Bridge = {
   chatDraft: () => invoke<ChatDraft>("chat_draft"),
   chatPrepareZeca: (generation?: number) => invoke<void>("chat_prepare_zeca", { generation }),
   chatDraftSet: (draft: ChatDraft, generation?: number) => invoke<void>("chat_draft_set", { draft, generation }),
+  chatTakeQueued: (generation?: number) => invoke<ChatQueued | null>("chat_take_queued", { generation }),
   connectionsPlace: () => invoke<ConnectionsPlace | null>("nest_connections_place"),
   connectionsPlaceSet: (place: ConnectionsPlace) => invoke<void>("nest_connections_place_set", { place }),
   nestTabSet: (tab: string) => invoke<void>("nest_tab_set", { tab }),
