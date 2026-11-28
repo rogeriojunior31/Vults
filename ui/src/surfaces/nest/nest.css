@@ -3343,3 +3343,7 @@ body:has(#nest.full) .settings-scrim { border-radius: 0; }
 .code-thread.resolved { opacity: .6; }
 .code-thread-comment p { margin: 2px 0 0; font-size: 12.5px; overflow-wrap: anywhere; }
 .code-omitted { margin: 0; padding: 10px; font-size: 12.5px; }
+/* A line number that opens a comment on its line (C9); drafts wait in the code until the review. */
+.code-line .code-n-act { border: 0; background: none; padding: 0 8px 0 0; font: inherit; color: inherit; cursor: pointer; text-align: right; }
+.code-line .code-n-act:hover, .code-line .code-n-act:focus-visible { color: var(--accent); opacity: 1; text-decoration: underline; }
+.code-thread.draft { border-style: dashed; }

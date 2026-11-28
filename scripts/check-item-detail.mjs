@@ -237,7 +237,7 @@ console.log("check-item-detail: board keys, item parts, untrusted text as text, 
   assert.match(pane.view("pr:me/app#7").textContent, /needs a summary/);
   button(pane.view("pr:me/app#7"), "Approve").click();
   button(pane.view("pr:me/app#7"), "Review").click(); await tick();
-  assert.deepEqual(calls.at(-1), ["review", { operation: "review", repository: "me/app", number: 7, event: "APPROVE", body: "" }], "an approval may go without a note");
+  assert.deepEqual(calls.at(-1), ["review", { operation: "review", repository: "me/app", number: 7, event: "APPROVE", body: "", comments: [] }], "an approval may go without a note");
   view = pane.view("pr:me/app#7");
   assert.match(view.textContent, /Approve it at commit abc1234, as @me/, "the preview names the commit");
   button(view, "Submit review").click(); await tick(); await tick();
@@ -278,4 +278,45 @@ console.log("check-item-detail: board keys, item parts, untrusted text as text, 
   assert.deepEqual(pages, [1, 2]);
   assert.match(tab.view("me/app", 7, "abc", threads).textContent, /z\.md/);
   console.log("check-item-detail: the Code tab's numbers, threads in place, omitted patches, Viewed per commit, more files");
+}
+
+// Line comments (C9): drafted on a line in Code, sent with the review on its side, then cleared.
+{
+  const bundle = await build({ configFile: false, root, logLevel: "silent", build: {
+    write: false, minify: false, lib: { entry: `${root}src/surfaces/nest/connections-detail.ts`, formats: ["es"] },
+  } });
+  const code = bundle[0].output.find(part => part.type === "chunk").code;
+  const { createItemDetail: detailWithCode } = await import(`data:text/javascript;base64,${Buffer.from(code).toString("base64")}`);
+  const sent = [];
+  const acts = {
+    propose: () => Promise.reject("no"), cancel() {}, labels: () => Promise.resolve([]),
+    confirm: () => Promise.resolve({}),
+    review: act => { sent.push(act); return Promise.resolve({ id: 5, login: "me", head: "abc1234def" }); },
+  };
+  const pr = item({ kind: "pr", timeline: { total: 0, older: null, events: [] },
+    pr: { base: "main", head: "feat", headOid: "abc1234def", additions: 1, deletions: 1, changedFiles: 1, reviewDecision: null, threadsTotal: 0, threads: [] } });
+  const files = () => Promise.resolve({ next: null, files: [{ path: "src/a.rs", previous: null, status: "modified", additions: 1, deletions: 1, patch: "@@ -1,2 +1,2 @@\n a\n-b\n+c", patchOmitted: false }] });
+  const pane = detailWithCode(() => Promise.resolve(pr), () => {}, e => e, acts, files);
+  pane.view("pr:me/app#7"); await tick();
+  const button = (v, text) => v.querySelectorAll("button").find(b => b.textContent === text);
+  button(pane.view("pr:me/app#7"), "Code").click(); pane.view("pr:me/app#7"); await tick();
+  let view = pane.view("pr:me/app#7");
+  view.querySelectorAll("button").find(b => b.attributes["aria-label"] === "Comment on line 2 of src/a.rs").click(); // the removed line comes first
+  view = pane.view("pr:me/app#7");
+  const box = view.querySelectorAll("textarea")[0];
+  box.value = "why drop b?"; box.listeners.input();
+  button(view, "Add to review").click();
+  view = pane.view("pr:me/app#7");
+  assert.match(view.textContent, /1 line comments go with your review/);
+  button(view, "Summary").click();
+  view = pane.view("pr:me/app#7");
+  button(view, "Approve").click();
+  button(pane.view("pr:me/app#7"), "Review").click(); await tick();
+  assert.deepEqual(sent.at(-1).comments, [{ path: "src/a.rs", line: 2, side: "LEFT", body: "why drop b?" }], "a removed line is commented on its old side");
+  view = pane.view("pr:me/app#7");
+  assert.match(view.textContent, /With 1 comment on a line/);
+  button(view, "Submit review").click(); await tick(); await tick();
+  button(pane.view("pr:me/app#7"), "Code").click();
+  assert.ok(!pane.view("pr:me/app#7").textContent.includes("why drop b?"), "a sent review's line comments are cleared");
+  console.log("check-item-detail: line comments drafted in Code, sent with the review on their side, cleared after");
 }

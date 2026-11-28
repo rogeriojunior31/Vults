@@ -201,6 +201,11 @@ rest wait folded. **Viewed** folds a file and counts it (*3 of 12 files viewed*)
 computer for that commit, so a new push starts them unviewed again. A binary or very large file says
 so and leaves it to GitHub.
 
+While the pull request is open, a line's number in **Code** opens a comment on that line (a removed
+line on its old number). **Add to review** keeps it, dashed, in the code; up to ten go with **Your
+review**, and its preview counts them (*With 2 comments on lines*). Once GitHub has the review, they
+are cleared.
+
 With Zeca on, a row can ask him about it:
 
 - **Review with Zeca**, on a review waiting for you: he reads the diff and tells you the risks

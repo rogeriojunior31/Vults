@@ -11,6 +11,10 @@ export type PrFile = {
 };
 export type FilePage = { files: PrFile[]; next: number | null };
 export type ReadFiles = (repository: string, number: number, page: number) => Promise<FilePage>;
+/** A comment on a line of the diff, drafted here and sent with the review (C9). */
+export type LineComment = { path: string; line: number; side: "LEFT" | "RIGHT"; body: string };
+/** GitHub takes at most this many line comments with one review. */
+export const MAX_LINE_COMMENTS = 10;
 type Thread = { path: string; line: number | null; resolved: boolean; outdated: boolean; more: number;
   comments: { actor: string | null; at: string; body: { text: string; cut: boolean }; url: string }[] };
 
@@ -55,6 +59,9 @@ export function numbered(patch: string): { kind: "hunk" | "add" | "del" | "ctx";
 export function createCode(read: ReadFiles, redraw: () => void, fid: <E extends HTMLElement>(e: E, id: string) => E) {
   type Entry = { files: PrFile[]; next: number | null; state: "loading" | "ready" | "failed"; error: string; more: boolean; open: Set<string> };
   const cache = new Map<string, Entry>();
+  /** Line comments drafted per pull request, and the line whose draft box is open. */
+  const drafts = new Map<string, LineComment[]>();
+  const writing = new Map<string, { path: string; line: number; side: "LEFT" | "RIGHT"; text: string }>();
 
   const load = (repository: string, number: number, k: string) => {
     const e: Entry = { files: [], next: null, state: "loading", error: "", more: false, open: new Set() };
@@ -65,7 +72,7 @@ export function createCode(read: ReadFiles, redraw: () => void, fid: <E extends 
     );
   };
 
-  const fileView = (f: PrFile, threads: Thread[], viewed: Set<string>, scope: string, e: Entry, index: number): HTMLElement => {
+  const fileView = (f: PrFile, threads: Thread[], viewed: Set<string>, scope: string, e: Entry, index: number, k: string, canComment: boolean): HTMLElement => {
     const box = el("input") as HTMLInputElement;
     box.type = "checkbox";
     box.checked = viewed.has(f.path);
@@ -98,12 +105,51 @@ export function createCode(read: ReadFiles, redraw: () => void, fid: <E extends 
     const rows = el("div", { class: "code-lines" });
     rows.setAttribute("role", "table");
     rows.setAttribute("aria-label", t("Changes in {path}", { path: f.path }));
+    const mine = drafts.get(k) ?? [];
+    const open = writing.get(k);
     for (const l of numbered(f.patch)) {
+      // A removed line is commented on its old number (LEFT); any other on its new one (RIGHT).
+      const side: "LEFT" | "RIGHT" = l.kind === "del" ? "LEFT" : "RIGHT";
+      const at = side === "LEFT" ? l.old : l.new;
+      const number = (n: number | null, own: boolean) => {
+        if (n === null || !own || !canComment || l.kind === "hunk" || at === null) return el("span", { class: "code-n", text: n === null ? "" : String(n) });
+        const b = fid(el("button", { class: "code-n code-n-act", text: String(n), onclick: () => {
+          writing.set(k, { path: f.path, line: at, side, text: "" }); redraw();
+        } }), `act:line:${f.path}:${side}:${at}`);
+        b.setAttribute("aria-label", t("Comment on line {line} of {path}", { line: at, path: f.path }));
+        return b;
+      };
       rows.append(el("div", { class: `code-line ${l.kind}` },
-        el("span", { class: "code-n", text: l.old === null ? "" : String(l.old) }),
-        el("span", { class: "code-n", text: l.new === null ? "" : String(l.new) }),
+        number(l.old, side === "LEFT"),
+        number(l.new, side === "RIGHT"),
         el("span", { class: "code-mark", text: l.kind === "add" ? "+" : l.kind === "del" ? "−" : "" }),
         el("span", { class: "code-text", text: l.kind === "hunk" ? l.text.replace(/^@@[^@]*@@\s?/, "") : l.text || " " })));
+      // Drafted comments on this line, then an open draft box.
+      for (const [i, c] of mine.entries()) {
+        if (c.path !== f.path || c.line !== at || c.side !== side || l.kind === "hunk") continue;
+        rows.append(el("div", { class: "code-thread draft" },
+          el("strong", { text: t("Your comment, sent with the review") }), el("p", { text: c.body }),
+          fid(el("button", { class: "ghost", text: t("Remove"), onclick: () => { mine.splice(i, 1); drafts.set(k, mine); redraw(); } }), `act:draft-remove:${i}`)));
+      }
+      if (open && open.path === f.path && open.line === at && open.side === side && l.kind !== "hunk") {
+        const box = fid(el("textarea", { class: "field issue-comment" }), "act:line-draft") as HTMLTextAreaElement;
+        box.value = open.text;
+        box.rows = 3;
+        box.setAttribute("aria-label", t("Comment on line {line} of {path}", { line: at!, path: f.path }));
+        box.addEventListener("input", () => { open.text = box.value; });
+        const add = fid(el("button", { class: "outline", text: t("Add to review"), onclick: () => {
+          const body = open.text.trim();
+          if (!body) return;
+          if (mine.length >= MAX_LINE_COMMENTS) return;
+          drafts.set(k, [...mine, { path: open.path, line: open.line, side: open.side, body }]);
+          writing.delete(k); redraw();
+        } }), "act:line-add");
+        add.disabled = mine.length >= MAX_LINE_COMMENTS;
+        rows.append(el("div", { class: "code-thread draft" }, box,
+          mine.length >= MAX_LINE_COMMENTS ? el("p", { class: "note", text: t("A review takes at most {n} line comments.", { n: MAX_LINE_COMMENTS }) }) : null,
+          el("div", { class: "conn-acts" }, add,
+            fid(el("button", { class: "ghost", text: t("Cancel"), onclick: () => { writing.delete(k); redraw(); } }), "act:line-cancel"))));
+      }
       // A thread on this new-side line sits right under it.
       for (const th of here.filter(th => th.line !== null && th.line === l.new && l.kind !== "del")) {
         rows.append(el("div", { class: `code-thread${th.resolved ? " resolved" : ""}` },
@@ -117,7 +163,8 @@ export function createCode(read: ReadFiles, redraw: () => void, fid: <E extends 
   };
 
   /** The Code tab for `repository#number` at `head`, with the review threads it shows in place. */
-  const view = (repository: string, number: number, head: string | null, threads: Thread[]): HTMLElement => {
+  /** `canComment`: the pull request is open, so a line's number opens a comment for the review. */
+  const view = (repository: string, number: number, head: string | null, threads: Thread[], canComment = false): HTMLElement => {
     const k = `${repository}#${number}`;
     if (!cache.has(k)) load(repository, number, k);
     const e = cache.get(k)!;
@@ -138,8 +185,14 @@ export function createCode(read: ReadFiles, redraw: () => void, fid: <E extends 
       : null;
     return el("section", { class: "item-code" },
       el("p", { class: "code-progress muted", text: t("{done} of {n} files viewed", { done, n: e.files.length }) }),
-      ...e.files.map((f, i) => fileView(f, threads, viewed, scope, e, i)),
+      (drafts.get(k)?.length ?? 0) ? el("p", { class: "code-progress", text: t("{n} line comments go with your review (Summary tab).", { n: drafts.get(k)!.length }) }) : null,
+      ...e.files.map((f, i) => fileView(f, threads, viewed, scope, e, i, k, canComment)),
       more);
   };
-  return { view };
+  return {
+    view,
+    /** The line comments drafted for `repository#number`, for the review to send. */
+    drafts: (repository: string, number: number) => drafts.get(`${repository}#${number}`) ?? [],
+    clear: (repository: string, number: number) => { drafts.delete(`${repository}#${number}`); writing.delete(`${repository}#${number}`); },
+  };
 }

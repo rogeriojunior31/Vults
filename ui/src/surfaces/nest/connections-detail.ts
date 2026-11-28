@@ -42,7 +42,7 @@ export type IssueActs = {
   cancel: (id: number) => Promise<void> | void;
   labels: (repository: string) => Promise<Label[]>;
   /** A pull request's review (C7): proposed like an issue action; the preview names the commit. */
-  review: (act: { operation: "review"; repository: string; number: number; event: ReviewEvent; body: string }) =>
+  review: (act: { operation: "review"; repository: string; number: number; event: ReviewEvent; body: string; comments: import("./connections-code").LineComment[] }) =>
     Promise<{ id: number; login: string | null; head: string | null }>;
 };
 export type ReviewEvent = "COMMENT" | "APPROVE" | "REQUEST_CHANGES";
@@ -123,7 +123,8 @@ export function createItemDetail(read: ReadItem, redraw: () => void, fid: <E ext
    *  preview waiting for a click (each proposal the app kept, with the sentence that names it). */
   type Work = {
     draft: string; busy: boolean; note: string | null; failed: boolean;
-    preview: { lines: string[]; ids: number[]; verb: string } | null;
+    /** `done` runs once GitHub took it all (a review's line comments are spent). */
+    preview: { lines: string[]; ids: number[]; verb: string; done?: () => void } | null;
     labels: { all: Label[] | null; on: Set<string> } | null;
     assignees: string | null;
     /** A pull request's tab, and its review draft. */
@@ -234,7 +235,7 @@ export function createItemDetail(read: ReadItem, redraw: () => void, fid: <E ext
         acts ? reviewForm(it, k, () => load(ref.repository, ref.number)) : null];
       return el("div", { class: "item-detail" },
         people, labels, assignees, tabs,
-        ...(w.tab === "summary" ? summary : w.tab === "code" && code ? [code.view(it.repository, it.number, pr.headOid, pr.threads)] : [timeline]),
+        ...(w.tab === "summary" ? summary : w.tab === "code" && code ? [code.view(it.repository, it.number, pr.headOid, pr.threads, !!acts && it.state === "open")] : [timeline]),
         refresh);
     }
     return el("div", { class: "item-detail" },
@@ -274,12 +275,15 @@ export function createItemDetail(read: ReadItem, redraw: () => void, fid: <E ext
       if (!acts || w.busy) return;
       w.busy = true; w.note = null; w.failed = false; redraw();
       try {
-        const got = await acts.review({ operation: "review", repository: it.repository, number: it.number, event: w.verdict, body });
+        const comments = code?.drafts(it.repository, it.number) ?? [];
+        const got = await acts.review({ operation: "review", repository: it.repository, number: it.number, event: w.verdict, body, comments });
         const at = got.head ? got.head.slice(0, 7) : "";
         const line = w.verdict === "APPROVE" ? t("Approve it at commit {sha}", { sha: at })
           : w.verdict === "REQUEST_CHANGES" ? t("Request changes at commit {sha}", { sha: at })
           : t("Comment on it at commit {sha}", { sha: at });
-        w.preview = { lines: [got.login ? t("{action}, as @{login}", { action: line, login: got.login }) : line], ids: [got.id], verb: t("Submit review") };
+        w.preview = { lines: [got.login ? t("{action}, as @{login}", { action: line, login: got.login }) : line,
+          ...(comments.length ? [comments.length === 1 ? t("With 1 comment on a line") : t("With {n} comments on lines", { n: comments.length })] : [])],
+          ids: [got.id], verb: t("Submit review"), done: () => code?.clear(it.repository, it.number) };
       } catch (e) {
         w.note = t("GitHub did not accept it: {error}", { error: String(e) }); w.failed = true;
       }
@@ -290,7 +294,9 @@ export function createItemDetail(read: ReadItem, redraw: () => void, fid: <E ext
     return el("section", { class: "issue-actions" },
       el("h4", { text: t("Your review") }),
       w.note ? el("p", { class: `note${w.failed ? " error" : " ok"}`, text: w.note }) : null,
-      choices, text, el("div", { class: "conn-acts" }, send),
+      choices, text,
+      (code?.drafts(it.repository, it.number).length ?? 0) ? el("p", { class: "muted", text: t("{n} line comments from the Code tab go with it.", { n: code!.drafts(it.repository, it.number).length }) }) : null,
+      el("div", { class: "conn-acts" }, send),
       el("p", { class: "muted issue-actions-hint", text: t("The review shows what it will send and for which commit first, and goes only on your click. If the pull request moves on, it is not sent.") }));
   };
 
@@ -322,6 +328,7 @@ export function createItemDetail(read: ReadItem, redraw: () => void, fid: <E ext
       w.busy = true; redraw();
       try {
         for (const id of p.ids) await acts.confirm(id);
+        p.done?.();
         w.preview = null; w.draft = ""; w.labels = null; w.assignees = null;
         w.note = t("Done on GitHub."); w.failed = false;
         reread();

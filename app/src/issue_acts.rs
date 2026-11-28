@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 use tauri::{AppHandle, Manager};
-use vults_connectors::github::{IssueWrite, PullRequestWrite, ReviewEvent};
+use vults_connectors::github::{IssueWrite, PullRequestWrite, ReviewComment, ReviewEvent};
 use vults_core::audit::{Act, Actor, Audit};
 
 /// A proposal older than this is not confirmed: the issue may have moved since its preview.
@@ -105,6 +105,9 @@ pub enum PullRequestAct {
         number: u32,
         event: ReviewEvent,
         body: String,
+        /// Comments on lines of the diff, sent with the review (at most ten).
+        #[serde(default)]
+        comments: Vec<ReviewComment>,
     },
 }
 
@@ -116,12 +119,13 @@ impl From<PullRequestAct> for PullRequestWrite {
                 number,
                 event,
                 body,
+                comments,
             } => Self::SubmitReview {
                 repository,
                 number,
                 event,
                 body,
-                comments: Vec::new(),
+                comments,
             },
         }
     }

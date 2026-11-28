@@ -1,5 +1,5 @@
 # Conectores
-<!-- source: 538891298c87 -->
+<!-- source: f7f1eedaf60e -->
 
 No Nest, Connections mostra uma lista de triagem ao lado do detalhe selecionado. Marcas de
 repositório identificam as linhas, o detalhe mostra a barra de alterações e cada check, e
@@ -222,6 +222,11 @@ um com o patch, os números de linha antigos e novos e os comentários de revis�
 primeiros abrem, o resto espera fechado. **Viewed** fecha um arquivo e o conta (*3 of 12 files
 viewed*); fica guardado neste computador para aquele commit, então um push novo recomeça todos como não
 vistos. Um arquivo binário ou grande demais diz isso e deixa para o GitHub.
+
+Enquanto o pull request está aberto, o número de uma linha em **Code** abre um comentário naquela
+linha (uma linha removida, no número antigo dela). **Add to review** o guarda, tracejado, no código;
+até dez vão com **Your review**, e a prévia os conta (*With 2 comments on lines*). Quando o GitHub
+recebe a revisão, eles são apagados.
 
 Com o Zeca ligado, uma linha pode perguntar a ele sobre ela:
 
