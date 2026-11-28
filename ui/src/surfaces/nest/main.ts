@@ -54,6 +54,7 @@ const nest = createNest(
     pickFolder: (title) => Bridge.chatPickFolder(title),
     checkFolder: (path) => Bridge.chatCheckFolder(path),
     recentFolders: () => Bridge.chatRecentFolders(),
+    skills: (folder) => Bridge.chatSkills(folder),
       engines: () => Bridge.chatEngines(),
       openFlock: () => void changeSize(async () => nest.open("flock")),
       pickFiles: (title) => Bridge.chatPickFiles(title),
