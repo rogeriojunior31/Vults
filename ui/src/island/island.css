@@ -4445,3 +4445,18 @@ body.still .chat .approval-enter { animation: none; }
 #island .chat.has-messages .chat-head > img.chat-head-face { display: none; }
 #island .chat.has-messages .chat-head { padding-left: 44px; min-height: 40px; }
 #island .chat.has-messages .chat-head > .place-box { margin-left: auto; }
+
+/* Quick: a long table shows its first rows, and the Room holds the rest. */
+.chat .msg.zeca tr[hidden] { display: none; }
+.chat .msg.zeca .table-more { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; min-height: 28px; padding: 0 10px; border-radius: 7px; color: var(--fg-dim); font-size: 12px; }
+.chat .msg.zeca .table-more:hover { background: var(--raised); color: var(--fg); }
+/* Quick's footer leaves the plan's use to the Flock header and the picker; the context meter
+   says what it measures. */
+#island .composer-foot .model-usage { display: none; }
+.context-meter { white-space: nowrap; }
+/* The picker never rises over Quick's header. */
+#island .composer-foot .engine-box > .model-menu.picker.on { max-height: min(340px, var(--chat-menu-height, 300px)); }
+/* A conversation's rename and delete show where the pointer or focus is, not on every row at once. */
+.saved-row > .ghost.icon { opacity: 0; transition: opacity var(--motion-fast) var(--ease-out); }
+.saved-row:hover > .ghost.icon, .saved-row:focus-within > .ghost.icon, .saved-row > .ghost.icon:focus-visible { opacity: 1; }
+@media (hover: none) { .saved-row > .ghost.icon { opacity: 1; } }

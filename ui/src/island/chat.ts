@@ -344,6 +344,8 @@ const SHOW_ELAPSED_MS = 3000;
 const FOLLOW_PX = 28;
 /** Quick's transcript height when it opens, and while a footer menu is open (CSS px). */
 const QUICK_REST = 200;
+/** Rows a markdown table shows in Quick before handing the rest to the Room. */
+const QUICK_TABLE_ROWS = 6;
 const QUICK_MENU_ROOM = 330;
 const SCROLL_COOLDOWN_MS = 150;
 const REFUSED: Record<Refused["reason"], (name: string) => string> = {
@@ -2613,7 +2615,8 @@ export class ChatPanel {
     const menu = this.modelOpen || this.menuOpen || this.accessOpen ? QUICK_MENU_ROOM : QUICK_REST;
     this.element.style.setProperty("--chat-content-height", `${Math.ceil(Math.max(content, menu))}px`);
     const foot = this.element.querySelector<HTMLElement>(".composer");
-    this.element.style.setProperty("--chat-menu-height", `${Math.max(0, this.element.clientHeight - (foot?.offsetHeight ?? 0) - 16)}px`);
+    const head = this.element.querySelector<HTMLElement>(".chat-head");
+    this.element.style.setProperty("--chat-menu-height", `${Math.max(0, this.element.clientHeight - (foot?.offsetHeight ?? 0) - (head?.offsetHeight ?? 0) - 16)}px`);
     this.log.scrollTop = this.following && performance.now() - this.lastScrollInput >= SCROLL_COOLDOWN_MS
       ? this.log.scrollHeight : top;
   }
@@ -2672,7 +2675,9 @@ export class ChatPanel {
       const b = el("div", { class: `msg zeca${last && !this.busy ? " settled" : ""}` });
       // In the Nest's wide column a turn's reply is signed, so each one reads apart from the next.
       if (this.opts.window === "nest" && this.messages[this.messages.indexOf(m) - 1]?.who !== "zeca") b.append(this.signature());
-      b.append((this.opts.render ?? renderFull)(m.text), el("div", { class: "msg-tools" }, this.copyButton(m.text), stamp(m.at)));
+      const body = (this.opts.render ?? renderFull)(m.text);
+      if (this.compact) this.capTables(body);
+      b.append(body, el("div", { class: "msg-tools" }, this.copyButton(m.text), stamp(m.at)));
       if (last && !this.busy && m.text.trim()) b.append(this.replySuggestions);
       return b;
     }
@@ -3141,7 +3146,10 @@ export class ChatPanel {
     this.historyMenu.classList.toggle("on", this.historyOpen);
     if (!this.historyOpen) return;
     const row = (c: ConversationView): HTMLElement => {
-      const where = c.folder ? t("{engine} in {folder}", { engine: c.label, folder: folderName(c.folder) }) : c.label;
+      const place = c.folder ? t("{engine} in {folder}", { engine: c.label, folder: folderName(c.folder) }) : c.label;
+      // When it was last used tells two conversations of the same title apart.
+      const when = c.updatedMs ? new Date(c.updatedMs).toLocaleDateString(locale(), { day: "numeric", month: "short" }) : "";
+      const where = when ? `${place} · ${when}` : place;
       if (this.renaming === c.id) {
         const input = document.createElement("input");
         input.className = "rename";
@@ -3172,6 +3180,7 @@ export class ChatPanel {
       const edit = el("button", { class: "ghost icon", onclick: () => { if (this.historyPending) return; this.renaming = c.id; this.deleting = null; this.renameDraft = null; this.historyError = ""; this.paintHead(); this.changed(); } });
       edit.append(icon("pencil", 12, 2));
       edit.title = t("Rename");
+      edit.setAttribute("aria-label", t("Rename {title}", { title: c.title }));
       const remove =
         this.deleting === c.id
           ? el("button", {
@@ -3181,8 +3190,10 @@ export class ChatPanel {
             })
           : el("button", { class: "ghost icon", onclick: () => { if (this.historyPending) return; this.deleting = c.id; this.renaming = null; this.historyError = ""; this.paintHead(); this.changed(); } });
       if (this.deleting !== c.id) {
-        remove.append(icon("close", 12, 2.2));
+        // A bin, not a cross: a cross reads as "close", and this one deletes (after a second click).
+        remove.append(icon("trash", 12, 2));
         remove.title = t("Delete");
+        remove.setAttribute("aria-label", t("Delete {title}", { title: c.title }));
       }
       edit.disabled = remove.disabled = !!this.historyPending;
       this.choice(edit, `rename-button:${c.id}`);
@@ -3236,6 +3247,22 @@ export class ChatPanel {
       parts.push(`**${m.who === "you" ? t("You") : this.recipientName()}**`, m.text.trim());
     }
     return parts.join("\n\n") + "\n";
+  }
+
+  /** Quick is for short answers: a table past QUICK_TABLE_ROWS rows shows its first ones and offers
+   *  the whole of it in the Room, where there is room to read it. */
+  private capTables(body: DocumentFragment | HTMLElement): void {
+    for (const table of body.querySelectorAll<HTMLTableElement>("table")) {
+      const rows = [...table.querySelectorAll<HTMLElement>("tr")].filter(row => row.parentElement?.tagName === "TBODY");
+      if (rows.length <= QUICK_TABLE_ROWS) continue;
+      for (const row of rows.slice(QUICK_TABLE_ROWS)) row.hidden = true;
+      const more = el("button", { class: "ghost table-more", onclick: () => this.backend.openNest?.() },
+        el("span", { text: t("See all {n} rows in the Nest", { n: rows.length }) }), icon("openOut", 12, 2));
+      if (!this.backend.openNest) more.hidden = true;
+      // The table sits in its scrolling region (`.table`); the action goes after that region.
+      const region = table.parentElement?.classList.contains("table") ? table.parentElement : table;
+      region.after(more);
+    }
   }
 
   /** Copies a whole reply, as Markdown: what was written, not how it is drawn. */
@@ -3520,6 +3547,8 @@ export class ChatPanel {
       const item = this.choice(el("button", { class: `menu-item model-item${on ? " on" : ""}`, onclick: () => choose(next) },
         el("span", { class: "model-item-name", text: label }),
         on ? icon("check", 13, 2.2) : null), key, on);
+      item.setAttribute("role", "option");
+      item.setAttribute("aria-selected", String(on));
       if (!id) return el("div", { class: "model-row" }, item);
       const favKey = `${browsing}:${id}`;
       const starred = this.favorites.has(favKey);
@@ -3533,6 +3562,7 @@ export class ChatPanel {
       return el("div", { class: "model-row" }, item, star);
     };
     const search = el("input", { class: "picker-search" }) as HTMLInputElement;
+    queueMicrotask(() => { if (this.modelOpen && document.activeElement !== search && !this.modelMenu.contains(document.activeElement)) search.focus({ preventScroll: true }); });
     search.type = "search";
     search.placeholder = t("Search models");
     search.setAttribute("aria-label", t("Search models"));
@@ -3562,6 +3592,8 @@ export class ChatPanel {
       el("div", { class: "picker-effort-options" },
         this.choice(el("button", { class: `menu-item effort-item${!bpick.effort ? " on" : ""}`, text: t("Default"), onclick: () => choose({ model: bpick.model, effort: null }) }), "effort:default", !bpick.effort),
         ...efforts.map((e) => this.choice(el("button", { class: `menu-item effort-item${e === bpick.effort ? " on" : ""}`, text: t(EFFORTS[e] ?? e), onclick: () => choose({ model: bpick.model, effort: e }) }), `effort:${e}`, e === bpick.effort)))) : null;
+    list.setAttribute("role", "listbox");
+    list.setAttribute("aria-label", t("Models"));
     const modelsPane = el("div", { class: "picker-models" },
       el("div", { class: "picker-models-head" }, brandMark(browsing === "api" ? this.api.label : browsing, this.engineName(browsing), 16),
         el("span", { class: "picker-models-title", text: this.engineName(browsing) }), signIn),
@@ -3844,7 +3876,7 @@ export class ChatPanel {
     meter.hidden = used === undefined;
     if (used === undefined) return;
     const share = window ? Math.min(1, used / window) : null;
-    meter.textContent = share === null ? tokens(used) : `${Math.round(share * 100)}%`;
+    meter.textContent = share === null ? t("{tokens} of context", { tokens: tokens(used) }) : t("{pct}% of context", { pct: Math.round(share * 100) });
     meter.style.setProperty("--share", share === null ? "0" : String(share));
     meter.classList.toggle("full", share !== null && share >= 0.8);
     const label = window

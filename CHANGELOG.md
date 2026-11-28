@@ -62,6 +62,8 @@ What changed in each release, newest first. Each release's notes on GitHub come 
 
 ### Changed
 
+- **Quick, after its second critique**: a long table shows its first six rows with *See all N rows in the Nest*; the plan ring leaves the footer (the Flock header and the picker show it) and the context meter says *of context*; the model picker opens on its search, announces the chosen model and never covers the header; each saved conversation shows its date, and its rename and delete (a bin now) appear on hover or focus, named with the conversation's title.
+
 - **Quick**: the folder and access sit in the header beside history and New, so the composer's footer keeps only the attachment, engine, setup, microphone and Send.
 
 - **Quick's chat, after a design critique**: its header keeps your own Zeca, animated and small, once there are messages; tables keep words whole and scroll sideways instead of crushing columns; full access stays in the warning color in the footer; follow-up chips appear only when they fit the reply (simpler for long or dense replies, next after a failure, the Flock when a session is named).

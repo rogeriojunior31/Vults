@@ -30,6 +30,7 @@ class Element {
   append(...nodes) { for (const node of nodes) node.parentElement = this; this.children.push(...nodes); }
   prepend(...nodes) { for (const node of nodes) node.parentElement = this; this.children.unshift(...nodes); }
   replaceChildren(...nodes) { this.text = ""; this.children = []; this.append(...nodes); }
+  after(...nodes) { const p = this.parentElement; const i = p.children.indexOf(this); for (const n of nodes) n.parentElement = p; p.children.splice(i + 1, 0, ...nodes); }
   replaceWith(node) { this.parentElement.children.splice(this.parentElement.children.indexOf(this), 1, node); node.parentElement = this.parentElement; }
   addEventListener(event, fn) { this.listeners[event] = fn; }
   setAttribute(name, value) { this.attributes[name] = value; }
@@ -200,9 +201,9 @@ panel.receive({ kind: "done" }); await tick();
 const meter = byClass("context-meter")[0];
 assert.ok(meter.hidden, "no meter before the engine says");
 panel.receive({ kind: "context", used: 42000, window: null });
-assert.ok(!meter.hidden && meter.textContent === "42K", "tokens alone");
+assert.ok(!meter.hidden && meter.textContent === "42K of context", "tokens alone");
 panel.receive({ kind: "context", used: null, window: 200000 });
-assert.equal(meter.textContent, "21%");
+assert.equal(meter.textContent, "21% of context");
 panel.receive({ kind: "context", used: 170000, window: null });
 assert.ok(meter.classList.contains("full"), "past 80% it warns");
 // Text after a code block is part of the reply: a fence's closing line never swallows what follows.
@@ -255,5 +256,18 @@ panel.historyOpen = false;
   spare.setUsage([{ agent: "claude", minutes: 300, used_percent: 100, resets_at: later }]);
   await tick(); await tick();
   assert.deepEqual(resets, ["codex"], "no fallback chosen, no switch");
+}
+// Quick shows a long table's first six rows and hands the whole of it to the Nest.
+{
+  let opened = 0;
+  const quick = new ChatPanel({ models: async () => [], pick: async () => ({}), keyboard() {}, openNest: () => { opened++; } }, () => {}, { window: "island" });
+  await tick();
+  quick.messages = [{ who: "zeca", text: "| # | Repo |\n|---|---|\n| 1 | repo1 |\n| 2 | repo2 |\n| 3 | repo3 |\n| 4 | repo4 |\n| 5 | repo5 |\n| 6 | repo6 |\n| 7 | repo7 |\n| 8 | repo8 |\n| 9 | repo9 |\n| 10 | repo10 |\n" }];
+  quick.paint();
+  const bodyRows = nodes(quick.element).filter(n => n.tag === "tr" && n.parentElement?.tag === "tbody");
+  assert.equal(bodyRows.filter(r => !r.hidden).length, 6, "six rows show in Quick");
+  const more = nodes(quick.element).find(n => n.className?.includes?.("table-more"));
+  assert.ok(more && more.textContent.includes("See all 10 rows in the Nest"), "the rest is offered in the Nest");
+  more.click(); assert.equal(opened, 1);
 }
 console.log("check-chat-thread: the context meter follows the engine; edits show their diff and counts, the status line says what runs, turns say how long they ran, nodes are kept, ↑/↓ walk earlier messages, Edit puts the last back, Ctrl+F finds and steps");
