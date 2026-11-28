@@ -830,6 +830,7 @@ export const Bridge = {
   voiceStatus: () => invoke<VoiceStatus>("voice_status"),
   voiceDownload: (id: string) => invoke<void>("voice_download", { id }),
   voiceSelect: (id: string) => invoke<void>("voice_select", { id }),
+  voiceRemove: (id: string) => invoke<void>("voice_remove", { id }),
   voiceLanguageSet: (language: string | null) => invoke<void>("voice_language_set", { language }),
   voiceOff: () => invoke<void>("voice_off"),
   /** `tap`: a click started it, so `onVoiceSilence` says when the user stopped talking. */

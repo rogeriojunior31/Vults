@@ -1210,6 +1210,8 @@ export default {
   "A conversation keeps its model; New starts another.": "Uma conversa mantém o modelo dela; Novo começa outra.",
   "The model and effort for new conversations in this folder.": "O modelo e o esforço das novas conversas nesta pasta.",
   "Clean": "Limpo",
+  "Frees {size}. Downloading it again is one click.": "Libera {size}. Baixar de novo é um clique.",
+  "Could not remove the model.": "Não foi possível remover o modelo.",
   "Help": "Ajuda",
   "Logs": "Logs",
   "What happened, day by day, the last five days. Never what it was about.": "O que aconteceu, dia a dia, nos últimos cinco dias. Nunca sobre o que era.",

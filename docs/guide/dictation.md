@@ -10,7 +10,8 @@ is [Meetings](meetings.md).
 ## First dictation
 
 1. Open **Settings > Dictation > Voice** and install a speech model. *Small* is a good start; on a
-   computer with a GPU (Vulkan), *Turbo* is faster and more accurate.
+   computer with a GPU (Vulkan), *Turbo* is faster and more accurate. A model you no longer use can
+   be removed there to free its space (**Remove**, then confirm); the one in use stays.
 2. Accept the desktop's request for the global shortcuts. **Settings > Keyboard shortcuts > Dictation**
    shows the keys actually bound, once dictation has a voice model.
 3. Click in the app where you want the text, **hold Ctrl+Alt+V**, speak, and release.

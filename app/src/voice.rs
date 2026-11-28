@@ -182,6 +182,31 @@ pub async fn voice_download(app: AppHandle, id: String) -> Result<(), String> {
     Ok(())
 }
 
+/// Removes a downloaded model to free its space; the one in use stays (choose another first), and
+/// one downloading can't be removed. Downloading it again is a click.
+#[tauri::command]
+pub fn voice_remove(app: AppHandle, window: tauri::Webview, id: String) -> Result<(), String> {
+    crate::settings_page(&window)?;
+    let model = vults_voice::model(&id).ok_or_else(|| format!("unknown voice model {id}"))?;
+    if settings::voice_model(&app).as_deref() == Some(id.as_str()) {
+        return Err("This model is in use. Choose another first.".into());
+    }
+    let downloading = app
+        .state::<VoiceState>()
+        .downloading
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .contains(&id);
+    if downloading {
+        return Err("This model is still downloading.".into());
+    }
+    match std::fs::remove_file(vults_voice::model_path(&models_dir(), model)) {
+        Ok(()) => Ok(()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(e) => Err(e.to_string()),
+    }
+}
+
 #[tauri::command]
 pub fn voice_select(app: AppHandle, id: String) -> Result<(), String> {
     settings::edit(&app, |s| s.voice_model = Some(id))?;

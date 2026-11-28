@@ -424,6 +424,7 @@ pub fn run() {
             voice::voice_status,
             voice::voice_download,
             voice::voice_select,
+            voice::voice_remove,
             voice::voice_language_set,
             voice::voice_off,
             voice::voice_start,

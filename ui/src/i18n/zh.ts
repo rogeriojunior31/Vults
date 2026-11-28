@@ -1210,6 +1210,8 @@ export default {
   "A conversation keeps its model; New starts another.": "一段对话会保持它的模型；新建可开始另一段。",
   "The model and effort for new conversations in this folder.": "此文件夹中新对话的模型和力度。",
   "Clean": "干净",
+  "Frees {size}. Downloading it again is one click.": "释放 {size}。重新下载只需一次点击。",
+  "Could not remove the model.": "无法移除该模型。",
   "Help": "帮助",
   "Logs": "日志",
   "What happened, day by day, the last five days. Never what it was about.": "最近五天每天发生了什么。从不记录内容。",

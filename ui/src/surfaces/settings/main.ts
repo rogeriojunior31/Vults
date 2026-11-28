@@ -2107,10 +2107,20 @@ function voiceRows(): HTMLElement[] {
     if (progress !== undefined) control = el("span", { class: "muted", text: progress >= 100 ? t("Verifying…") : t("Downloading… {pct}%", { pct: progress }) });
     else if (m.installed && status.selected === m.id && status.ready) control = badge(t("In use"), "ok");
     else if (m.installed)
-      control = button(t("Use"), async () => {
-        await Bridge.voiceSelect(m.id);
-        await refreshVoice();
-      });
+      control = el("div", { class: "actions" },
+        button(t("Use"), async () => {
+          await Bridge.voiceSelect(m.id);
+          await refreshVoice();
+        }),
+        confirmed(t("Remove"), t("Frees {size}. Downloading it again is one click.", { size: mb }), t("Remove"), async () => {
+          voiceError = null;
+          try {
+            await Bridge.voiceRemove(m.id);
+          } catch (e) {
+            voiceError = failure(t("Could not remove the model."), e);
+          }
+          await refreshVoice();
+        }));
     else
       control = button(
         t("Download {size}", { size: mb }),
