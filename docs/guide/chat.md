@@ -415,6 +415,12 @@ The chat runs the `claude` or `codex` command you already logged into, so it use
 subscription and Vults never reads your credentials. Both stream the reply as it is written:
 Claude through `claude -p`, Codex through one long-lived `codex app-server`.
 
+**Settings → Chat & voice → When a plan is at its limit** picks the engine a new conversation starts
+with while Claude Code's or Codex's plan is spent (its 5-hour or weekly window at 100% until a reset
+still ahead): Claude Code, Codex or your API provider, if it is ready and not at its own limit. The
+chat says why (*Claude Code is at its limit until 18:00, so this conversation starts with Codex.*).
+A conversation already going never switches by itself; a model's own weekly row does not count.
+
 ### Your setup
 
 The chat reads your own Claude Code and Codex setup, as in your terminal: your `CLAUDE.md`, skills,

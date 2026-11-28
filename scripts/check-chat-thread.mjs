@@ -219,4 +219,36 @@ assert.ok(copied.includes("Done: **cargo** passes.") && !copied.includes("Switch
 panel.messages = []; panel.paintHistory();
 assert.ok(!nodes(panel.element).some(n => n.classList.contains("saved-copy")), "nothing to copy, no button");
 panel.historyOpen = false;
+// t3code's fallback: an empty conversation leaves an engine at its limit for the one chosen in
+// Settings, says so, and a started one never switches by itself.
+{
+  const resets = [];
+  const spare = new ChatPanel({
+    models: async () => [], pick: async () => ({}), saveDraft: async () => {}, keyboard() {},
+    send: async () => {}, reset: async provider => { resets.push(provider); return provider; },
+  }, () => {});
+  await tick();
+  spare.toggle(true);
+  spare.provider = "claude"; spare.started = false;
+  spare.engines = { claude: "signed-in", codex: "signed-in" };
+  const later = Math.floor(Date.now() / 1000) + 3600;
+  spare.setFallback("codex");
+  spare.setUsage([{ agent: "claude", minutes: 300, used_percent: 100, resets_at: later }]);
+  await tick(); await tick(); await tick();
+  assert.deepEqual(resets, ["codex"], "an empty conversation starts with the fallback");
+  assert.equal(spare.provider, "codex");
+  assert.ok(spare.messages.some(m => m.who === "note" && m.text.startsWith("Claude Code is at its limit until")), "and says why");
+  spare.provider = "claude"; spare.started = true;
+  spare.setUsage([{ agent: "claude", minutes: 300, used_percent: 100, resets_at: later }]);
+  await tick(); await tick();
+  assert.deepEqual(resets, ["codex"], "a started conversation never switches by itself");
+  spare.started = false;
+  spare.setUsage([{ agent: "claude", minutes: 10080, used_percent: 100, resets_at: later, scope: "Opus" }]);
+  await tick(); await tick();
+  assert.deepEqual(resets, ["codex"], "a model's own weekly row is not the plan's limit");
+  spare.setFallback(null);
+  spare.setUsage([{ agent: "claude", minutes: 300, used_percent: 100, resets_at: later }]);
+  await tick(); await tick();
+  assert.deepEqual(resets, ["codex"], "no fallback chosen, no switch");
+}
 console.log("check-chat-thread: the context meter follows the engine; edits show their diff and counts, the status line says what runs, turns say how long they ran, nodes are kept, ↑/↓ walk earlier messages, Edit puts the last back, Ctrl+F finds and steps");

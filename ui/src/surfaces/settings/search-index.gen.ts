@@ -10,6 +10,7 @@ export const SETTINGS_INDEX: { place: string; title: string }[] = [
   { place: "zeca", title: "Vultures of Africa, Europe and Asia" },
   { place: "chat", title: "Your Claude Code and Codex setup" },
   { place: "chat", title: "Who answers Zeca's cards" },
+  { place: "chat", title: "When a plan is at its limit" },
   { place: "chat", title: "Web for Zeca" },
   { place: "chat", title: "Search engine" },
   { place: "chat", title: "Search key" },
