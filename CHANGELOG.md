@@ -64,7 +64,7 @@ What changed in each release, newest first. Each release's notes on GitHub come 
 
 ### Changed
 
-- **Model picker**: a long catalog shows its first six models (plus the starred and the chosen one) and *More models (N)* for the rest; a search still sees all. The effort choices stay on one row at Quick's width, and the link to Settings is no longer cut.
+- **Model picker**: OpenCode's models are grouped under their provider (*opencode*, *openrouter*) and named without its prefix, in the picker and the composer. A long catalog shows its first six models (plus the starred and the chosen one) and *More models (N)* for the rest; a search still sees all. The effort choices stay on one row at Quick's width, and the link to Settings is no longer cut.
 
 - **Quick, after its second critique**: a long table shows its first six rows with *See all N rows in the Nest*; the plan ring leaves the footer (the Flock header and the picker show it) and the context meter says *of context*; the model picker opens on its search, announces the chosen model and never covers the header; each saved conversation shows its date, and its rename and delete (a bin now) appear on hover or focus, named with the conversation's title.
 

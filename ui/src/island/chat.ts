@@ -346,6 +346,10 @@ const FOLLOW_PX = 28;
 const QUICK_REST = 200;
 /** Rows a markdown table shows in Quick before handing the rest to the Room. */
 const QUICK_TABLE_ROWS = 6;
+/** A model's provider when its label reads "provider/Name" (OpenCode's), else null. */
+const modelGroup = (label: string): string | null => /^[\w.-]+\/./.test(label) ? label.slice(0, label.indexOf("/")) : null;
+/** A model's label without its provider prefix. */
+const modelName = (label: string): string => modelGroup(label) === null ? label : label.slice(label.indexOf("/") + 1);
 /** Models the picker lists before *More models*. */
 const PICKER_FIRST = 6;
 const QUICK_MENU_ROOM = 330;
@@ -3468,7 +3472,7 @@ export class ChatPanel {
     const pick = this.picks[this.provider] ?? {};
     const choices = this.models[this.provider] ?? [];
     const current = choices.find((m) => m.id === pick.model);
-    const model = pick.model ? (current?.label ?? pick.model) : t("Default model");
+    const model = pick.model ? modelName(current?.label ?? pick.model) : t("Default model");
     const label = pick.effort ? `${model} · ${t(EFFORTS[pick.effort] ?? pick.effort)}` : model;
     {
       // One control retains the engine, model and effort; Quick stacks its labels to save width.
@@ -3594,12 +3598,18 @@ export class ChatPanel {
       ...(query ? [] : [modelRow(t("Default model"), browsing === this.provider ? !bpick.model : false, { effort: bpick.effort }, "model:default")]),
       // The first models (the CLI lists its newest first), the starred and the chosen one; the
       // rest behind *More models*, so a long catalog never fills the picker. A search sees all.
+      // OpenCode names its models "provider/Name": the provider becomes a heading over its models.
       ...bchoices
         .filter((m, i) => query || this.modelsAll || i < PICKER_FIRST || this.favorites.has(`${browsing}:${m.id}`) || (browsing === this.provider && m.id === bpick.model))
-        .map((m) => modelRow(m.label, browsing === this.provider && m.id === bpick.model, {
-          model: m.id,
-          effort: bpick.effort && m.efforts.includes(bpick.effort) ? bpick.effort : null,
-        }, `model:${m.id}`, m.id)),
+        .flatMap((m, i, shown) => {
+          const group = modelGroup(m.label);
+          const heading = group && group !== modelGroup(shown[i - 1]?.label ?? "")
+            ? [el("span", { class: "menu-label picker-group", text: group })] : [];
+          return [...heading, modelRow(modelName(m.label), browsing === this.provider && m.id === bpick.model, {
+            model: m.id,
+            effort: bpick.effort && m.efforts.includes(bpick.effort) ? bpick.effort : null,
+          }, `model:${m.id}`, m.id)];
+        }),
       ...(!query && !this.modelsAll && bchoices.length > PICKER_FIRST + 1
         ? [this.choice(el("button", { class: "menu-item picker-more", onclick: () => { this.modelsAll = true; this.paintHead(); } },
             el("span", { text: t("More models ({n})", { n: bchoices.length - PICKER_FIRST }) }), icon("chevronDown", 12, 2)), "model:more")]

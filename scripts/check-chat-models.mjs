@@ -116,6 +116,25 @@ assert.equal(calls, 3, "A successful read is reused");
 assert.equal(input.value, "Keep this draft");
 assert.equal(sends, 0);
 console.log("check-chat-models: ok (failed read settles, repaint without retry, explicit retry, recovery, draft retained, no send)");
+// A long catalog shows six models and *More models*; "provider/Name" labels group under their provider.
+{
+  const list = ["opencode/Beam Free", "opencode/Big Pickle", "opencode/Flint", "openrouter/Aion 3.5", "openrouter/Aion Mini", "openrouter/Kimi", "openrouter/Qwen", "openrouter/Mistral"]
+    .map((label, i) => ({ id: `m${i}`, label, efforts: [] }));
+  const grouped = new ChatPanel({ models: async () => list, pick: async () => ({}) }, () => {});
+  await tick();
+  const open = nodes(grouped.element).find(node => node.className.split(" ").includes("model"));
+  open.listeners.click();
+  await tick();
+  const text = () => nodes(grouped.element).filter(n => n.className?.includes?.("model-item-name")).map(n => n.textContent);
+  const heads = () => nodes(grouped.element).filter(n => n.className?.includes?.("picker-group")).map(n => n.textContent);
+  assert.deepEqual(text().slice(1), ["Beam Free", "Big Pickle", "Flint", "Aion 3.5", "Aion Mini", "Kimi"], "six models, named without their provider");
+  assert.deepEqual(heads(), ["opencode", "openrouter"], "each provider heads its models");
+  const more = nodes(grouped.element).find(n => n.className?.includes?.("picker-more"));
+  assert.ok(more.textContent.includes("More models (2)"));
+  more.listeners.click();
+  assert.equal(text().length, 9, "More models shows the rest");
+}
+console.log("check-chat-models: a long catalog stays short and groups by provider");
 
 const kept = { text: "Saved before opening", files: ["/work/note.txt"], folder: "/work", provider: "codex" };
 const conversation = { provider: "codex", label: "Codex", folder: "/work", started: true,

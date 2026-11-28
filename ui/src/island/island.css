@@ -4476,3 +4476,7 @@ body.still .chat .approval-enter { animation: none; }
 .picker-engines .engine-settings > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .picker-list .picker-more { display: flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 8px; color: var(--fg-muted); font-size: 12px; }
 .picker-list .picker-more:hover { background: var(--raised); color: var(--fg); }
+
+/* A provider's heading inside the picker's list (OpenCode groups its models by provider). */
+.picker-list .picker-group { display: block; padding: 8px 8px 2px; }
+.picker-list .picker-group:first-child { padding-top: 2px; }
