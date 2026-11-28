@@ -4245,7 +4245,7 @@ body.still .chat .approval-enter { animation: none; }
 .composer-foot .setup-box > button:hover { background: var(--raised); color: var(--fg); }
 
 /* A turn's activity, one quiet line: a chevron that turns, how long it worked, its tools, and
-   while it runs, what runs now with a soft sheen. */
+   while it runs, what runs now, gently pulsing. */
 .chat-activity > summary { list-style: none; gap: 6px; color: var(--fg-dim); }
 .chat-activity > summary::-webkit-details-marker { display: none; }
 .chat-activity > summary > svg { flex: none; transition: transform var(--motion-fast) var(--ease-out); opacity: 0.7; }
@@ -4261,14 +4261,11 @@ body.still .chat .approval-enter { animation: none; }
   font-size: 11px;
   white-space: nowrap;
   text-overflow: ellipsis;
-  color: var(--fg-muted);
-  background: linear-gradient(90deg, var(--fg-muted) 0%, var(--fg) 50%, var(--fg-muted) 100%) 0 0 / 200% 100% no-repeat text;
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  animation: activity-sheen 2.2s linear infinite;
+  color: var(--fg-dim);
+  animation: activity-live 1.6s ease-in-out infinite alternate;
 }
-@keyframes activity-sheen { from { background-position: 100% 0; } to { background-position: -100% 0; } }
-@media (prefers-reduced-motion: reduce) { .activity-now { animation: none; -webkit-text-fill-color: currentColor; background: none; } }
+@keyframes activity-live { from { opacity: 0.55; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .activity-now { animation: none; } }
 .plan-mark { display: inline-grid; place-items: center; flex: none; width: 12px; height: 12px; box-sizing: border-box; border: 1.5px solid var(--fg-muted); border-radius: 50%; }
 .plan-step.completed > .plan-mark { border-color: var(--ok); background: var(--ok); color: var(--on-accent); }
 .plan-step.in_progress > .plan-mark { border-color: var(--fg); background: conic-gradient(var(--fg) 0 50%, transparent 0); }
