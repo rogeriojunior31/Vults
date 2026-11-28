@@ -218,11 +218,13 @@ truth when that theme changes. Keep `--agent-*` colors as agent identity.
   and switching to a different conversation. Explain that wait visibly without
   assuming Zeca is the recipient. When compact Recent hides the history toggle,
   reclaim its header column while preserving recipient, executor and access.
-- Keep an editable draft, attachments and Send visible. The Nest and Quick composer use one
-  rounded writing row, with attachment on the left and microphone/Send on the right. The Nest
-  rests near 52-54 px high; multiline drafts grow within their bounds and files stay above it. Quick provides at least
-  one comfortable draft line that grows with its content, with a small animated
-  companion beside conversation actions and the executor beside the draft. The
+- Keep an editable draft, attachments and Send visible. The Nest and Quick composer is one
+  rounded box (16 px): the draft on top, then one quiet footer with the attachment, the executor
+  (engine, model and effort), the folder, access and your setup on the left, and the microphone
+  and Send on the right. Send is its one filled action. Multiline drafts grow within their bounds
+  and files stay above them. The header keeps who it talks to and the conversation (recipient,
+  history, New), never the executor. Quick keeps a small animated companion beside its
+  conversation actions. The
   minimum Nest uses a smaller composer while retaining at least 40 px of transcript space.
 - Empty Quick Chat stays short, with its greeting beside Zeca. Actual messages grow
   its transcript up to the overlay limit. Selectors overlay the existing surface;

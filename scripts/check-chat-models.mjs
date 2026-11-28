@@ -353,15 +353,17 @@ for (const surface of ["island", "nest"]) {
   assert.ok(draft.includes("project"));
   assert.equal(document.activeElement, input);
   assert.equal(sends, 0, "A suggestion only prepares the editable draft");
-  input.parentElement.children[0].listeners.click();
+  const foot = all.find(node => node.className === "composer-foot");
+  foot.children[0].listeners.click();
   assert.deepEqual(picked, ["Attach a file"]);
   chat.attach(["/inbox/123-project.plan.md", "/work/.gitignore", "/work/README", "/work/design.review.png"]);
   const files = nodes(composer).find(node => node.className === "chips");
   assert.equal(input.parentElement.className, "composer-row");
   assert.equal(files.parentElement, composer, "File cards belong to the same draft surface");
   assert.equal(files.attributes["aria-label"], "Attachments");
-  assert.equal(tools.parentElement, input.parentElement, "Microphone and Send share the draft row");
-  assert.equal(input.parentElement.children[0].attributes["aria-label"], "Attach a file", "The left attachment action retains its explicit accessible name");
+  assert.equal(tools.parentElement, foot, "Microphone and Send sit in the composer's footer, under the draft");
+  assert.equal(foot.parentElement, composer, "The footer belongs to the same rounded composer");
+  assert.equal(foot.children[0].attributes["aria-label"], "Attach a file", "The attachment action leads the footer with its explicit accessible name");
   assert.deepEqual(files.children.map(file => file.querySelector("small").textContent), ["MD", "File", "File", "PNG"]);
   assert.ok(files.children[0].textContent.includes("project.plan.md"), "Inbox timestamps stay out of the visible name");
   files.children[1].querySelector("button").listeners.click();
@@ -378,7 +380,7 @@ for (const surface of ["island", "nest"]) {
   await tick();
   const greetings = () => nodes(chat.element).filter(node => node.className === "chat-greeting" && !node.parentElement.hidden);
   const engine = nodes(chat.element).find(node => node.className === "model-box engine-box");
-  assert.equal(engine.parentElement.className, surface === "island" ? "chat-foot" : "chat-head", "Only Quick moves its executor beside the draft; Room keeps its existing header");
+  assert.equal(engine.parentElement.className, "composer-foot", "What runs sits under the draft, in Quick and the Room alike");
   assert.equal(greetings().length, 1, "The recipient is introduced once");
   assert.equal(greetings()[0].parentElement.parentElement.className, surface === "island" ? "chat-head" : "hint", "Quick introduces the empty conversation beside its companion; Room keeps its empty state");
   assert.equal(chat.element.classList.contains("has-messages"), false, "An empty chat has no message-state marker");
@@ -404,7 +406,7 @@ console.log("check-chat-models: both surfaces keep the greeting in the empty sta
   await tick();
   chat.element.isConnected = true;
   chat.element.clientHeight = 300;
-  chat.element.querySelector(".chat-foot").offsetHeight = 40;
+  chat.element.querySelector(".composer").offsetHeight = 40;
   const log = chat.element.querySelector(".log");
   let contentHeight = 80;
   Object.defineProperty(log, "scrollHeight", { get: () => log.style.height === "auto" ? contentHeight : Math.max(contentHeight, 200) });

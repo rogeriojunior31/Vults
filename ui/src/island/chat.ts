@@ -618,7 +618,6 @@ export class ChatPanel {
   private queued: { text: string; files: string[]; mentions: ChatMention[] }[] = [];
   private readonly queueBox = el("div", { class: "chat-queue" });
   /** The Nest has the room to say how the composer's keys work. */
-  private readonly composerHint = el("p", { class: "composer-hint" });
   private readonly attachLabel = el("span");
   private readonly input = document.createElement("textarea");
   private mentions: ChatMention[] = [];
@@ -903,7 +902,8 @@ export class ChatPanel {
       this.log.classList.toggle("scrolled", this.log.scrollTop > 2);
       if (this.following) this.jump.classList.remove("on");
     });
-    // Quick keeps conversation actions beside Zeca and the executor beside the draft.
+    // One header for who it talks to and the conversation; what runs and where sits in the
+    // composer's own footer, under the draft, in Quick and the Room alike.
     const compact = this.compact;
     const head = compact
       ? el(
@@ -919,11 +919,6 @@ export class ChatPanel {
       "div",
       { class: "chat-head" },
       this.recipient,
-      // The prototype's engine pill here too (L14), in place of the Claude / Codex switch.
-      el("div", { class: "model-box engine-box" }, this.modelButton, this.modelMenu),
-      el("div", { class: "place-box" }, this.place, this.menu),
-      el("div", { class: "access-box" }, this.accessButton, this.accessMenu),
-      this.setupBox,
       el("div", { class: "history-box" }, this.historyButton, this.historyMenu),
       ...(this.backend.openNest ? [this.nestButton()] : []),
       this.newButton,
@@ -939,11 +934,15 @@ export class ChatPanel {
         this.mentionMenu,
         this.queueBox,
         this.chips,
-        el("div", { class: "composer-row" }, this.opts.specialist && !this.backend.chooseFiles ? null : this.attachButton(), this.input, this.wave,
+        el("div", { class: "composer-row" }, this.input, this.wave),
+        el("div", { class: "composer-foot" },
+          this.opts.specialist && !this.backend.chooseFiles ? null : this.attachButton(),
+          el("div", { class: "model-box engine-box" }, this.modelButton, this.modelMenu),
+          el("div", { class: "place-box" }, this.place, this.menu),
+          el("div", { class: "access-box" }, this.accessButton, this.accessMenu),
+          this.setupBox,
           el("div", { class: "composer-tools" }, this.contextMeter, this.mic, this.send)),
       ),
-      compact ? null : this.composerHint,
-      compact ? el("div", { class: "chat-foot" }, el("div", { class: "model-box engine-box" }, this.modelButton, this.modelMenu), el("div", { class: "place-box" }, this.place, this.menu), el("div", { class: "access-box" }, this.accessButton, this.accessMenu), this.setupBox) : null,
     );
     this.drop.prepend(dashes());
     this.element.append(this.perchSlot, main, this.drop, this.announcement);
@@ -964,7 +963,6 @@ export class ChatPanel {
     this.input.setAttribute("aria-label", this.input.placeholder);
     this.input.title = t("Type @ to reference a file, folder, session or project.");
     this.log.setAttribute("aria-label", t("Chat"));
-    this.composerHint.textContent = t("Enter sends, Shift+Enter starts a new line, ↑ and ↓ go through your earlier messages, Ctrl+F finds in the conversation, and @ references the flock.");
     this.attachLabel.textContent = t("Attach a file");
     this.paintQueue();
     this.chips.setAttribute("role", "group");
@@ -982,10 +980,10 @@ export class ChatPanel {
       this.newButton.title = t("New");
       this.newButton.setAttribute("aria-label", t("New"));
     } else this.newButton.textContent = t("New");
-    this.jump.textContent = t("↓ new text");
+    // A drawn chevron, not a text arrow: the pill says where it goes.
+    this.jump.replaceChildren(icon("chevronDown", 13, 2), el("span", { text: t("Scroll to the end") }));
     if (this.opts.specialist) {
       this.input.title = t("This profile and its pinned skills");
-      this.composerHint.textContent = t("Enter sends, Shift+Enter starts a new line.");
     }
     this.paint();
   }
@@ -2583,7 +2581,7 @@ export class ChatPanel {
     const content = this.messages.length || this.busy || this.provider === "api" ? this.log.scrollHeight : 0;
     this.log.style.height = height;
     this.element.style.setProperty("--chat-content-height", `${Math.ceil(content)}px`);
-    const foot = this.element.querySelector<HTMLElement>(".chat-foot");
+    const foot = this.element.querySelector<HTMLElement>(".composer");
     this.element.style.setProperty("--chat-menu-height", `${Math.max(0, this.element.clientHeight - (foot?.offsetHeight ?? 0) - 16)}px`);
     this.log.scrollTop = this.following && performance.now() - this.lastScrollInput >= SCROLL_COOLDOWN_MS
       ? this.log.scrollHeight : top;
@@ -2726,11 +2724,16 @@ export class ChatPanel {
       this.activityNodes.set(m, kept);
     }
     const { data } = m;
+    // How the turn worked, in one line: how long, how many tools, and while it runs, what it runs.
+    const count = data.tools.length === 1 ? t("1 tool") : data.tools.length ? t("{n} tools", { n: data.tools.length }) : "";
+    const running = !m.ended ? [...data.tools].reverse().find(tool => tool.ok === null) : undefined;
     kept.summary.replaceChildren(
-      el("span", { text: data.tools.length === 1 ? t("Activity · 1 tool") : data.tools.length ? t("Activity · {n} tools", { n: data.tools.length }) : t("Activity") }),
+      icon("chevron", 12, 2),
+      el("span", { class: "activity-headline", text: !m.ended ? t("Working…") : m.took !== undefined ? t("Worked for {time}", { time: duration(m.took) }) : t("Activity") }),
+      ...(count ? [el("span", { class: "activity-took", text: count })] : []),
+      ...(running ? [el("span", { class: "activity-now", text: `${running.tool} ${brief(running.detail)}`.trim() })] : []),
       // How far its plan is, on the closed line too.
       ...(data.plan?.length ? [el("span", { class: "activity-took", text: t("Plan {done} of {total}", { done: data.plan.filter(s => s.status === "completed").length, total: data.plan.length }) })] : []),
-      ...(m.took !== undefined ? [el("span", { class: "activity-took", text: duration(m.took) })] : []),
     );
     const steps = data.plan ?? [];
     kept.plan.hidden = !steps.length;
@@ -2738,7 +2741,7 @@ export class ChatPanel {
     if (kept.plan.dataset.key !== planKey) {
       kept.plan.dataset.key = planKey;
       kept.plan.replaceChildren(...steps.map(s => el("li", { class: `plan-step ${s.status}` },
-        el("span", { class: "plan-mark", text: s.status === "completed" ? "☑" : s.status === "in_progress" ? "◐" : "☐" }),
+        el("span", { class: "plan-mark" }, ...(s.status === "completed" ? [icon("check", 10, 3)] : [])),
         el("span", { text: s.text }))));
     }
     const reasoning = data.reasoning.trim() ? data.reasoning : t("This engine has not provided thinking details.");

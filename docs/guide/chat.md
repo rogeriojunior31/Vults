@@ -108,7 +108,7 @@ instead of working somewhere else.
 
 ## Model and effort
 
-Beside the folder (on the island, in the control below the draft), *Default model ▾* picks the model and how hard it thinks, for Claude and for
+Under the draft, in the composer's footer (in Quick and the Room alike, beside the folder and access), *Default model ▾* picks the model and how hard it thinks, for Claude and for
 Codex. Claude offers Opus, Sonnet and Haiku (Claude Code's names for the latest of each); Codex
 lists the models your own `codex` offers, asked the first time you open the picker with Codex.
 The effort goes from **Low** to **Max**, with only the ones the chosen model takes. **Default**

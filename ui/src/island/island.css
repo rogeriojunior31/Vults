@@ -3462,7 +3462,7 @@ body.still #island .inner:has(.main > .chat) .need-strip.top { animation: none; 
 }
 #island .main:has(> .chat) { display: flex; flex: 1; overflow-y: auto; }
 #island .chat-main { min-height: 0; }
-#island .chat :is(.chat-head, .chat-foot) { flex: none; }
+#island .chat :is(.chat-head, .composer-foot) { flex: none; }
 /* Once a conversation runs, Quick gives the perch's room to the messages. */
 #island .chat.has-messages .chat-perch { display: none; }
 #island .chat.has-messages .chat-head { min-height: 32px; padding-left: 0; }
@@ -3641,10 +3641,10 @@ body.still #island .inner:has(.main > .chat) .need-strip.top { animation: none; 
 #island .chat .chips:empty { display: none; }
 #island .chat .chip { flex: 0 0 188px; max-height: 56px; overflow: hidden; scroll-snap-align: start; }
 #island .chat .file-info { max-height: 44px; overflow-y: auto; }
-#island .chat-foot > .place-box { flex: 1; }
-#island .chat-foot > .place-box > .place { max-width: 100%; }
-#island .chat-foot .place { min-height: 28px; box-sizing: border-box; }
-#island .chat-foot > .setup-box { flex: none; }
+#island .composer-foot > .place-box { flex: 1; }
+#island .composer-foot > .place-box > .place { max-width: 100%; }
+#island .composer-foot .place { min-height: 28px; box-sizing: border-box; }
+#island .composer-foot > .setup-box { flex: none; }
 /* The zone takes the whole chat, Zeca inside it at its left. */
 #island .drop-zone {
   inset: 4px;
@@ -3686,14 +3686,14 @@ body.still #island .inner:has(.main > .chat) .need-strip.top { animation: none; 
   background: var(--raised);
   color: var(--fg);
 }
-.chat-foot {
+.composer-foot {
   display: flex;
   align-items: center;
   gap: 8px;
   min-width: 0;
 }
-.chat-foot > .place-box,
-.chat-foot > .model-box {
+.composer-foot > .place-box,
+.composer-foot > .model-box {
   position: relative;
   flex: 0 1 auto;
   min-width: 0;
@@ -3751,7 +3751,7 @@ body.still #island .inner:has(.main > .chat) .need-strip.top { animation: none; 
 }
 /* Under the composer, its menus open upward: below is the island's edge. The island clips what
    passes its top, so a long list scrolls. */
-.chat-foot .menu {
+.composer-foot .menu {
   top: auto;
   bottom: calc(100% + 4px);
   max-height: 240px;
@@ -3821,9 +3821,9 @@ body.still #island .inner:has(.main > .chat) .need-strip.top { animation: none; 
   color: var(--fg-muted);
 }
 /* The executor belongs beside the draft; its menu is anchored to the full footer width. */
-#island .chat-foot { position: relative; }
-#island .chat-foot > .engine-box { position: static; flex: 0 1 170px; min-width: 0; max-width: 42%; }
-#island .chat-foot > .place-box { min-width: 0; }
+#island .composer-foot { position: relative; }
+#island .composer-foot > .engine-box { position: static; flex: 0 1 170px; min-width: 0; max-width: 42%; }
+#island .composer-foot > .place-box { min-width: 0; }
 #island .engine-box > .menu {
   left: 0;
   right: 0;
@@ -3910,7 +3910,7 @@ body.still #island .inner:has(.main > .chat) .need-strip.top { animation: none; 
 .chat .file-info small { color: var(--fg-dim); font: 11px var(--mono); }
 .chat .chip > button { display: grid; place-items: center; flex: none; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 6px; color: var(--fg-dim); }
 .chat .chip > button:hover { background: var(--float); color: var(--fg); }
-.chat-foot .menu.on { transform-origin: bottom center; }
+.composer-foot .menu.on { transform-origin: bottom center; }
 /* Feather only content above the reading position; pending decisions and keyboard focus stay clear. */
 .log.scrolled {
   mask-image: linear-gradient(to bottom, transparent 0px,
@@ -4127,3 +4127,148 @@ body.still .chat .approval-enter { animation: none; }
 .model-row:hover .model-star, .model-star:focus-visible, .model-star.on { opacity: 1; }
 .model-star.on { color: var(--warn); }
 .model-star.on svg { fill: currentColor; }
+
+/* The composer, Quick and the Room alike: the draft on top, then one quiet footer with the
+   attachment, what runs and where, access, the microphone and Send. One rounded box, one
+   filled action. */
+.chat .composer,
+#island .chat .composer,
+.nest-chat .composer {
+  gap: 4px;
+  padding: 10px 10px 8px 12px;
+  border-radius: 16px;
+}
+.chat .composer > .composer-row,
+#island .chat .composer > .composer-row {
+  display: block;
+}
+.chat .composer > .composer-row > :is(textarea, .wave),
+#island .chat .composer > .composer-row > :is(textarea, .wave) {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 2px 2px 4px;
+}
+.chat .composer > .composer-row > textarea { min-height: 44px; }
+#island .chat .composer > .composer-row > textarea { min-height: 36px; }
+.chat .composer > .composer-row > textarea[hidden],
+.chat .composer > .composer-row > .wave[hidden] { display: none; }
+.composer-foot {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  margin-left: -4px;
+}
+.composer-foot > .composer-tools { margin-left: auto; gap: 4px; }
+.composer-foot > :is(.engine-box, .place-box, .access-box, .setup-box) { position: static; flex: 0 1 auto; min-width: 0; }
+.composer-foot .attach,
+#island .composer-foot .attach,
+.nest-chat .composer-foot .attach {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 7px;
+}
+.composer-foot .attach > span { display: none; }
+.composer-foot .place,
+#island .composer-foot .place,
+.nest-chat .composer-foot .place {
+  min-height: 28px;
+  max-width: 220px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--fg-dim);
+  font-size: 12px;
+}
+.composer-foot .place:not(.fixed):hover { background: var(--raised); color: var(--fg); }
+.composer-foot .place.model.engine { min-height: 28px; padding: 0 8px; gap: 6px; }
+.composer-foot .place.model .brand-mark,
+.composer-foot .place.model .brand-initials { width: 14px; height: 14px; }
+.composer-foot .menu { top: auto; bottom: calc(100% + 6px); max-height: min(320px, 50vh); overflow-y: auto; scrollbar-width: thin; }
+.composer-foot > .engine-box > .menu { left: 0; right: auto; min-width: min(420px, 100%); }
+/* Send is the one filled action; while nothing can go it recedes instead of greying the circle. */
+.composer .send,
+.nest-chat .composer-tools .send {
+  width: 30px;
+  height: 30px;
+  min-height: 30px;
+  margin-left: 2px;
+  background: var(--accent);
+  color: var(--on-accent);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  transition: transform var(--motion-fast) var(--ease-out), background var(--motion-fast) var(--ease-out);
+}
+.composer .send:not(:disabled):hover { transform: rotate(-90deg) scale(1.06); }
+.composer .send:disabled { background: var(--raised); color: var(--fg-muted); box-shadow: none; }
+.composer .send.stop { background: var(--error-text); color: var(--on-accent); }
+.composer .mic,
+.nest-chat .composer-tools .mic { width: 28px; height: 28px; min-height: 28px; }
+/* Scroll to the end: a quiet pill over the transcript, never over the composer. */
+.jump-end {
+  bottom: 10px;
+  display: none;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px 4px 8px;
+  border: 1px solid var(--control-border);
+  background: color-mix(in srgb, var(--float) 88%, transparent);
+  backdrop-filter: blur(8px);
+  color: var(--fg);
+  font-weight: 500;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+}
+.jump-end.on { display: inline-flex; }
+.jump-end:hover { background: var(--raised); }
+/* Focus on the draft: a firm 1 px edge and a soft halo in the focus role, not a second ring. */
+.chat .composer:focus-within,
+#island .chat .composer:focus-within {
+  border-color: var(--focus-border);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 16%, transparent);
+}
+/* Your setup, beside access, as quiet as the other footer controls. */
+.composer-foot .setup-box > button {
+  width: 28px;
+  height: 28px;
+  min-height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--fg-dim);
+}
+.composer-foot .setup-box > button:hover { background: var(--raised); color: var(--fg); }
+
+/* A turn's activity, one quiet line: a chevron that turns, how long it worked, its tools, and
+   while it runs, what runs now with a soft sheen. */
+.chat-activity > summary { list-style: none; gap: 6px; color: var(--fg-dim); }
+.chat-activity > summary::-webkit-details-marker { display: none; }
+.chat-activity > summary > svg { flex: none; transition: transform var(--motion-fast) var(--ease-out); opacity: 0.7; }
+.chat-activity[open] > summary > svg { transform: rotate(90deg); }
+.chat-activity > summary:hover { color: var(--fg); }
+.activity-headline { color: inherit; }
+.activity-took { color: var(--fg-muted); }
+.activity-took::before { content: "·"; margin-right: 6px; }
+.activity-now {
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--mono);
+  font-size: 11px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--fg-muted);
+  background: linear-gradient(90deg, var(--fg-muted) 0%, var(--fg) 50%, var(--fg-muted) 100%) 0 0 / 200% 100% no-repeat text;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: activity-sheen 2.2s linear infinite;
+}
+@keyframes activity-sheen { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+@media (prefers-reduced-motion: reduce) { .activity-now { animation: none; -webkit-text-fill-color: currentColor; background: none; } }
+.plan-mark { display: inline-grid; place-items: center; flex: none; width: 12px; height: 12px; box-sizing: border-box; border: 1.5px solid var(--fg-muted); border-radius: 50%; }
+.plan-step.completed > .plan-mark { border-color: var(--ok); background: var(--ok); color: var(--on-accent); }
+.plan-step.in_progress > .plan-mark { border-color: var(--fg); background: conic-gradient(var(--fg) 0 50%, transparent 0); }

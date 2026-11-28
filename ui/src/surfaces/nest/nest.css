@@ -188,16 +188,9 @@ body.dictation-caption-open #nest { padding-bottom: var(--dictation-caption-spac
 }
 /* One history entry point opens either the sidebar or the narrow view. */
 .chat-titlebar .history-box { display: none; }
-/* Narrow, the pickers take a line of their own under the title. */
+/* The pickers live in the composer's footer now: narrow, the head keeps to the title's line. */
 @media (max-width: 760px) {
-  .chat-titlebar {
-    flex-wrap: wrap;
-  }
-  .chat-titlebar .chat-head {
-    order: 3;
-    flex: 1 0 100%;
-    justify-content: flex-start;
-  }
+  .chat-titlebar .chat-head { flex-wrap: nowrap; }
 }
 @media (min-width: 900px) {
   .nest-chat.no-recent .nest-recent { display: none; }

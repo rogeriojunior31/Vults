@@ -1,5 +1,5 @@
 # Conversando com o Zeca
-<!-- source: 47df39049b97 -->
+<!-- source: 7ed61aa9086f -->
 
 Os painéis laterais redimensionáveis seguem o ponteiro que iniciou o arraste, ignoram toques adicionais e encerram o arraste quando a janela perde o foco. O cancelamento preserva a largura atual e mantém os rascunhos. Quando o espaço limita um painel, o arraste e o redimensionamento pelo teclado partem da largura visível; reduzir apenas o espaço disponível não sobrescreve a largura salva. Os controles de redimensionar e recolher usam a mesma cor de foco de teclado que o restante do tema selecionado.
 
@@ -112,7 +112,7 @@ mensagem com um aviso, em vez de trabalhar em outro lugar.
 
 ## Modelo e esforço
 
-Ao lado da pasta (na ilha, no botão abaixo do rascunho), *Default model ▾* escolhe o modelo e o quanto ele pensa, para o Claude e para o
+Abaixo do rascunho, no rodapé do campo de mensagem (no Quick e na Sala, ao lado da pasta e do acesso), *Default model ▾* escolhe o modelo e o quanto ele pensa, para o Claude e para o
 Codex. O Claude oferece Opus, Sonnet e Haiku (os nomes do Claude Code para o mais recente de cada
 um); o Codex lista os modelos que o seu próprio `codex` oferece, perguntados na primeira vez que você
 abre o seletor com o Codex. O esforço vai de **Low** a **Max**, só com os que o modelo escolhido
