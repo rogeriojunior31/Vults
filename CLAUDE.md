@@ -153,6 +153,7 @@ node scripts/check-chat-paths.mjs  # @ lists the folder's files and folders; a d
 node scripts/check-chat-asks.mjs  # an agent's question gets options; typing while a card waits answers it
 node scripts/check-chat-thread.mjs  # edits show their diff, the status line says what runs, ↑/↓ history, Ctrl+F, kept nodes
 node scripts/check-usage-format.mjs  # tokens as 1.25K or 1M, a plan window's pace
+node scripts/check-item-detail.mjs  # Connections: an item's reading, Issues, Code, every GitHub change previewed then clicked
 cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace

@@ -45,7 +45,7 @@ Agents page and shorter copy (3).
 - [x] C4, C5 · Comment, close or reopen, labels, assignees, each a prepared-write card (built here) · P1 · S-M
 - [x] C6, C7 · PR Summary and Timeline; review with Comment, Approve or Request changes · P1 · M
 - [x] C8, C9, C10, C11 · Code tab with threads; inline comments and Resolve; viewed files; merge method and rerun · P2 · L
-- [ ] C12 · Docs and checks for each slice, in the slice's PR · P1 · M
+- [x] C12 · Docs and checks for each slice, in the slice's PR · P1 · M
 
 **C. The chat as a workspace** (sections 9, 7, 10)
 - [ ] W1, W2 · The workspace bar: repo, branch chip, worktree list with *Chat here* · P1 · S-M
