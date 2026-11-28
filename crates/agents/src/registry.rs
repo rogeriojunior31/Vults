@@ -87,6 +87,21 @@ pub struct Entry {
 /// with OpenCode 1.18.35.
 const OPENCODE_ASK: &str = r#"{"default_agent":"build","permission":{"edit":"ask","bash":"ask","webfetch":"ask","external_directory":"ask","doom_loop":"ask"},"agent":{"build":{"permission":{"edit":"ask","bash":"ask","webfetch":"ask","external_directory":"ask","doom_loop":"ask"}},"plan":{"permission":{"edit":"ask","bash":"ask","webfetch":"ask","external_directory":"ask","doom_loop":"ask"}},"general":{"permission":{"edit":"ask","bash":"ask","webfetch":"ask","external_directory":"ask","doom_loop":"ask"}},"explore":{"permission":{"edit":"ask","bash":"ask","webfetch":"ask","external_directory":"ask","doom_loop":"ask"}}}}"#;
 
+/// The command that updates an agent's CLI, for Settings to show and copy (never run): only the
+/// ones its own docs give. None for an agent that updates itself or has no single command.
+pub fn update_command(id: &str) -> Option<&'static str> {
+    Some(match id {
+        "claude" => "claude update",
+        "codex" => "npm install -g @openai/codex@latest",
+        "opencode" => "opencode upgrade",
+        "qwen" => "npm install -g @qwen-code/qwen-code@latest",
+        "copilot" => "npm install -g @github/copilot@latest",
+        "cursor" => "cursor-agent update",
+        "gemini" => "npm install -g @google/gemini-cli@latest",
+        _ => return None,
+    })
+}
+
 /// Every agent, in the order Settings lists them.
 pub static ALL: [Entry; 11] = [
     Entry {

@@ -1208,6 +1208,8 @@ export default {
   "A conversation keeps its model; New starts another.": "Una conversación mantiene su modelo; Nuevo empieza otra.",
   "The model and effort for new conversations in this folder.": "El modelo y el esfuerzo de las nuevas conversaciones en esta carpeta.",
   "Clean": "Limpio",
+  "Update": "Actualizar",
+  "Could not copy": "No se pudo copiar",
   "Space used": "Espacio usado",
   "Measuring…": "Midiendo…",
   "Could not measure the space used.": "No se pudo medir el espacio usado.",

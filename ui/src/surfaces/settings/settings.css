@@ -279,3 +279,7 @@ body.still #settings .page-enter { animation: none; }
 .shortcut-controls select { min-height: 32px; max-width: 100%; }
 .shortcut-actions { padding: 12px 0; }
 .windows-shortcuts { min-width: 0; }
+
+/* An agent's update command, beside its Copy. */
+.update-command { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.update-command code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

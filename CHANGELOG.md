@@ -48,6 +48,8 @@ What changed in each release, newest first. Each release's notes on GitHub come 
 
 ### Added
 
+- **Settings → Agents**: each agent whose CLI has one update command shows it, with *Copy*; Vults never runs it.
+
 - **Settings → About → Space used**: one line with what voice models, meetings, the database and the logs take on the disk, and *Measure again*.
 
 - **Settings → Chat & voice → Conversations**: the engine *New conversation* starts with (or the last one used) and, for Claude Code and Codex, its model; *Who answers Zeca's cards* and the CLI setup each sit in their own group.

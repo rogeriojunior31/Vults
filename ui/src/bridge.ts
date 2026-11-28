@@ -398,6 +398,7 @@ export type AgentRow = {
   starts: boolean;
   path: string | null;
   version: string | null;
+  update: string | null;
   hooks: "ok" | "outdated" | "missing" | "untrusted" | "error" | "broken";
 };
 

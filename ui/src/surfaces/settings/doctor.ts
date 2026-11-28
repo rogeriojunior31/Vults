@@ -48,6 +48,16 @@ function fact(label: string, value: string): HTMLElement {
   return el("div", { class: "row" }, el("div", { class: "row-title", text: label }), el("span", { class: "muted", text: value }));
 }
 
+/** The command that updates the CLI, to copy into a terminal: the app never runs it. */
+function updateRow(command: string): HTMLElement {
+  const copy = el("button", { class: "btn", text: t("Copy") });
+  copy.addEventListener("click", () => {
+    void navigator.clipboard.writeText(command).then(() => { copy.textContent = t("Copied"); }, () => { copy.textContent = t("Could not copy"); });
+  });
+  return el("div", { class: "row" }, el("div", { class: "row-title", text: t("Update") }),
+    el("div", { class: "update-command" }, el("code", { text: command }), copy));
+}
+
 function card(a: AgentRow): HTMLElement {
   const installed = a.path !== null;
   const entry = AGENTS.find(e => e.id === a.id);
@@ -64,6 +74,7 @@ function card(a: AgentRow): HTMLElement {
       }),
     ),
     installed ? el("p", { class: "note", text: t(HOOKS[a.hooks]) }) : null,
+    installed && a.update ? updateRow(a.update) : null,
     fact(t("Watch sessions"), entry?.watch ? t("Yes") : t("Not supported here")),
     fact(t("Permissions"), t(PERMISSIONS[a.permissions])),
     fact(t("Questions"), t(QUESTIONS[a.questions])),

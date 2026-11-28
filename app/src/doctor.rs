@@ -41,6 +41,8 @@ pub struct Row {
     pub path: Option<String>,
     /// What `--version` printed, first line.
     pub version: Option<String>,
+    /// The command that updates its CLI, to copy.
+    pub update: Option<&'static str>,
     /// `ok`, `outdated`, `missing`, `untrusted` (Codex won't run them), `error` (a config could
     /// not be read) or `broken` (this app's hook program is missing).
     pub hooks: &'static str,
@@ -191,6 +193,7 @@ fn rows() -> Vec<Row> {
                         command: e.command,
                         caps: installed_caps(e.id, caps, version.as_deref()),
                         path: exe.as_deref().map(crate::paths::shown),
+                        update: vults_agents::registry::update_command(e.id),
                         version,
                         hooks: hooks(e.id),
                     }

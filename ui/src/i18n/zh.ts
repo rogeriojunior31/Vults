@@ -1208,6 +1208,8 @@ export default {
   "A conversation keeps its model; New starts another.": "一段对话会保持它的模型；新建可开始另一段。",
   "The model and effort for new conversations in this folder.": "此文件夹中新对话的模型和力度。",
   "Clean": "干净",
+  "Update": "更新",
+  "Could not copy": "无法复制",
   "Space used": "已用空间",
   "Measuring…": "正在计算…",
   "Could not measure the space used.": "无法计算已用空间。",
