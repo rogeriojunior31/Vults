@@ -48,7 +48,7 @@ What changed in each release, newest first. Each release's notes on GitHub come 
 
 ### Added
 
-- **Settings → Agents**: each agent whose CLI has one update command shows it, with *Copy*; Vults never runs it.
+- **Settings → Agents**: each agent whose CLI has one update command shows it, with *Copy* (`mise upgrade <tool>` when mise installed it); Vults never runs it.
 
 - **Settings → About → Space used**: one line with what voice models, meetings, the database and the logs take on the disk, and *Measure again*.
 

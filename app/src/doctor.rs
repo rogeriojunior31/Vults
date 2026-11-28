@@ -41,8 +41,8 @@ pub struct Row {
     pub path: Option<String>,
     /// What `--version` printed, first line.
     pub version: Option<String>,
-    /// The command that updates its CLI, to copy.
-    pub update: Option<&'static str>,
+    /// The command that updates its CLI, to copy: mise's when mise installed it.
+    pub update: Option<String>,
     /// `ok`, `outdated`, `missing`, `untrusted` (Codex won't run them), `error` (a config could
     /// not be read) or `broken` (this app's hook program is missing).
     pub hooks: &'static str,
@@ -162,6 +162,40 @@ fn hooks(id: &str) -> &'static str {
     "ok"
 }
 
+/// The command that updates an agent's CLI where it was found: a CLI that mise installed (its
+/// shim or its install folder) is upgraded by mise, under the tool name mise keeps it as.
+fn update_for(id: &str, command: &str, exe: Option<&Path>) -> Option<String> {
+    let exe = exe?;
+    let parts: Vec<_> = exe
+        .components()
+        .map(|c| c.as_os_str().to_string_lossy().to_lowercase())
+        .collect();
+    let Some(at) = parts.iter().position(|p| p == "mise") else {
+        return vults_agents::registry::update_command(id).map(String::from);
+    };
+    // `…/mise/installs/<tool>/<version>/…` names the tool; a shim (`…/mise/shims/<command>`)
+    // does not, so the install folder that matches the command or the agent's name does.
+    if parts.get(at + 1).is_some_and(|p| p == "installs")
+        && let Some(tool) = parts.get(at + 2)
+    {
+        return Some(format!("mise upgrade {tool}"));
+    }
+    let root: PathBuf = exe.components().take(at + 1).collect();
+    let installs = root.join("installs");
+    let tool = [
+        command.to_string(),
+        id.to_string(),
+        format!("{command}-cli"),
+        format!("{id}-cli"),
+    ]
+    .into_iter()
+    .find(|name| installs.join(name).is_dir());
+    Some(match tool {
+        Some(tool) => format!("mise upgrade {tool}"),
+        None => "mise upgrade".to_string(),
+    })
+}
+
 /// A version-specific capability must never be promised from a different installed version.
 fn installed_caps(id: &str, mut caps: Caps, version: Option<&str>) -> Caps {
     if id == "opencode" {
@@ -193,7 +227,7 @@ fn rows() -> Vec<Row> {
                         command: e.command,
                         caps: installed_caps(e.id, caps, version.as_deref()),
                         path: exe.as_deref().map(crate::paths::shown),
-                        update: vults_agents::registry::update_command(e.id),
+                        update: update_for(e.id, e.command, exe.as_deref()),
                         version,
                         hooks: hooks(e.id),
                     }
@@ -342,6 +376,42 @@ pub fn open_logs(app: tauri::AppHandle, window: tauri::Webview) -> Result<(), St
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_cli_from_mise_is_upgraded_by_mise() {
+        let root = std::env::temp_dir().join(format!("vults-mise-{}", std::process::id()));
+        let mise = root.join("mise");
+        std::fs::create_dir_all(mise.join("installs").join("antigravity-cli")).unwrap();
+        std::fs::create_dir_all(mise.join("shims")).unwrap();
+        let shim = |name: &str| mise.join("shims").join(name);
+        assert_eq!(
+            update_for("antigravity", "agy", Some(&shim("agy.exe"))).as_deref(),
+            Some("mise upgrade antigravity-cli")
+        );
+        let installed = mise
+            .join("installs")
+            .join("codex")
+            .join("0.172.0")
+            .join("codex.exe");
+        assert_eq!(
+            update_for("codex", "codex", Some(&installed)).as_deref(),
+            Some("mise upgrade codex")
+        );
+        assert_eq!(
+            update_for("claude", "claude", Some(&shim("claude.exe"))).as_deref(),
+            Some("mise upgrade")
+        );
+        let npm = root.join("npm").join("codex.cmd");
+        assert_eq!(
+            update_for("codex", "codex", Some(&npm)).as_deref(),
+            Some("npm install -g @openai/codex@latest")
+        );
+        assert_eq!(
+            update_for("hermes", "hermes", Some(&root.join("hermes.exe"))),
+            None
+        );
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
     #[test]
     fn space_used_counts_each_kind_once() {
         let root = std::env::temp_dir().join(format!("vults-space-{}", std::process::id()));

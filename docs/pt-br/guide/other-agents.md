@@ -1,5 +1,5 @@
 # Outros agentes
-<!-- source: 0c293970b408 -->
+<!-- source: ec4817913145 -->
 
 Claude Code, Codex, Antigravity, OpenCode, Hermes Agent, Qwen Code, Copilot CLI, Cursor, Factory Droid e Kimi Code já vêm integrados (**Settings →
 Agents**). Qualquer outra ferramenta também pode colocar suas sessões no fio, se ela rodar um
@@ -38,7 +38,8 @@ termine todo comando de hook em `|| exit 0`, ou uma ferramenta que trata um hook
 **Settings → Agents**, em *What each agent can do*, mostra cada agente embutido: se a CLI dele está no `PATH` e a versão, se os
 hooks estão instalados e atualizados (e, no Codex, confiáveis), e o que ele consegue fazer com o
 Vults. Quando a CLI tem um único comando de atualização (Claude Code, Codex, OpenCode, Qwen Code,
-Copilot CLI, Cursor, Gemini CLI), *Update* o mostra com **Copy**, para rodar num terminal: o Vults
+Copilot CLI, Cursor, Gemini CLI), *Update* o mostra com **Copy**, para rodar num terminal (`mise upgrade <ferramenta>` quando o mise
+instalou a CLI, para qualquer agente): o Vults
 nunca o executa e não consulta nada online. **Check again** pergunta de novo; a resposta fica guardada por dez minutos. No Windows, o
 Vults também procura, depois do seu `PATH`, nas pastas de CLIs por usuário que existirem:
 `%USERPROFILE%\.local\bin` (o instalador do Claude Code), `%APPDATA%\npm`, `%LOCALAPPDATA%\pnpm`,

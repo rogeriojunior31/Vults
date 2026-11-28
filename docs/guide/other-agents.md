@@ -34,7 +34,8 @@ is not installed.
 **Settings → Agents**, under *What each agent can do*, shows each built-in agent: whether its CLI is on the `PATH` and its
 version, whether its hooks are in and current (and, for Codex, trusted), and what it can do with
 Vults. Where its CLI has one update command (Claude Code, Codex, OpenCode, Qwen Code, Copilot CLI,
-Cursor, Gemini CLI), *Update* shows it with **Copy**, to run in a terminal: Vults never runs it and
+Cursor, Gemini CLI), *Update* shows it with **Copy**, to run in a terminal (`mise upgrade <tool>` when mise installed
+the CLI, for any agent): Vults never runs it and
 asks nothing online. **Check again** asks anew; the answer is kept ten minutes. On Windows, Vults also looks in
 the usual per-user CLI folders that exist, after your `PATH`: `%USERPROFILE%\.local\bin`
 (Claude Code's installer), `%APPDATA%\npm`, `%LOCALAPPDATA%\pnpm`, `%USERPROFILE%\.bun\bin`,
