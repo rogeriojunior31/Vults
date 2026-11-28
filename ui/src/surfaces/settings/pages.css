@@ -946,3 +946,15 @@ code {
 .agent-engine { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
 .agent-engine .engine-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 4px 0; }
 .agent-list { max-height: 560px; overflow-y: auto; }
+
+/* Settings search (t3code's): one field above the pages; its results in their place. */
+.settings-search { width: 100%; margin: 0 0 10px; padding: 7px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--raised); color: var(--fg); font: inherit; font-size: 13px; }
+.settings-search:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.settings-results { display: flex; flex-direction: column; gap: 2px; }
+.settings-result { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; height: auto; padding: 6px 10px; text-align: left; }
+.settings-result-title { color: var(--fg); }
+.settings-result-page { color: var(--fg-muted); font-size: 11px; }
+.settings-results-empty { padding: 6px 10px; color: var(--fg-muted); font-size: 12px; }
+.row.found { animation: settings-found 1.6s ease-out; }
+@keyframes settings-found { from { background: color-mix(in srgb, var(--accent, var(--fg)) 14%, transparent); } to { background: transparent; } }
+@media (prefers-reduced-motion: reduce) { .row.found { animation: none; outline: 2px solid var(--focus); } }

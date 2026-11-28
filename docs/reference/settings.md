@@ -1,5 +1,9 @@
 # Settings and files
 
+**Search settings**, at the top of the Settings sidebar, finds a row by any word of its title, in
+English or the app's language, or by its page's name; Enter or a click opens the page at that row.
+Escape clears it.
+
 **Dictation > Diagnostics** provides an explicit six-second, memory-only microphone test,
 current audio/desktop/model status, counters since app start and retained stage timings. It adds no
 persistent setting and requests no desktop grant. See [Diagnostics](../guide/dictation.md#diagnostics).

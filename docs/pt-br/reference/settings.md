@@ -1,5 +1,9 @@
 # Configurações e arquivos
-<!-- source: c75ede449cdb -->
+<!-- source: efe642a917e0 -->
+
+**Search settings**, no topo da barra lateral das Configurações, acha uma linha por qualquer palavra
+do título, em inglês ou no idioma do app, ou pelo nome da página; Enter ou um clique abre a página
+naquela linha. Escape limpa.
 
 **Ditado > Diagnóstico** oferece um teste explícito de microfone de seis segundos,
 somente na memória, estado atual do áudio/desktop/modelos, contadores desde o início do app e tempos

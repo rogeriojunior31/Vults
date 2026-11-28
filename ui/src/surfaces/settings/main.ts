@@ -17,6 +17,7 @@ import { perchOf } from "../../character/zeca";
 import { AGENTS as REGISTRY } from "../../agents";
 import { acpSummary, apiSummary, dot, engineSummary } from "./provider-status";
 import { brandMark } from "../../brands";
+import { createSettingsSearch, type Found } from "./search";
 import { LABS, labOn } from "../../labs";
 import { CONNECTORS, connectorError } from "../../connectors";
 import { el } from "../../dom";
@@ -2645,6 +2646,23 @@ function choosePage(next: Page, section?: "memory"): void {
   render();
 }
 
+/** A page's or Dictation section's name, as a search result says where its row is. */
+function placeName(place: string): string {
+  const section = DICTATION_SETTINGS.find(s => `dictation${s.id}` === place);
+  if (section) return `${t("Dictation")} · ${t(section.label)}`;
+  const p = PAGES.find(p => p.id === place);
+  return p ? t(p.label) : place;
+}
+
+/** The row a search result opened, focused once its page is drawn. */
+let searchTarget: string | null = null;
+const settingsSearch = createSettingsSearch(placeName, (row: Found) => {
+  searchTarget = row.title;
+  const section = DICTATION_SETTINGS.find(s => `dictation${s.id}` === row.place);
+  if (section) chooseDictation(section.id);
+  else choosePage(row.place as Page);
+}, () => render());
+
 const dictationNavigation = createDictationNavigation("dictationstyles", id => void Bridge.openNest(`dictation-${id}`), chooseDictation, () => chooseDictation("voice"));
 
 function render(): void {
@@ -2736,10 +2754,15 @@ function render(): void {
   };
 
   // The Nest's header above already says whose settings these are: groups, then pages.
+  const searching = document.activeElement === settingsSearch.input;
+  settingsSearch.relabel();
   const nav = el(
     "nav",
     { class: "sidebar" },
-    ...GROUPS.flatMap((g) => [el("p", { class: "nav-group", text: t(g.label) }), ...PAGES.filter((p) => p.group === g.id).map(navButton)]),
+    settingsSearch.input,
+    ...(settingsSearch.active()
+      ? [settingsSearch.results()]
+      : GROUPS.flatMap((g) => [el("p", { class: "nav-group", text: t(g.label) }), ...PAGES.filter((p) => p.group === g.id).map(navButton)])),
   );
   sidePanel(nav, "settings", "Settings", 200, "left", 160, 280);
   const picker = el("select", { class: "settings-page-picker" });
@@ -2781,6 +2804,21 @@ function render(): void {
       if (editable) next.value = focus.value;
       next.focus({ preventScroll: true });
       if (editable && focus.selectionStart !== null) next.setSelectionRange(focus.selectionStart, focus.selectionEnd);
+    }
+  }
+  if (searching) settingsSearch.input.focus({ preventScroll: true });
+  if (searchTarget) {
+    const title = searchTarget;
+    searchTarget = null;
+    const control = [...main.querySelectorAll<HTMLElement>("[data-setting]")].find(node => node.dataset.setting === title);
+    const rowNode = control?.closest<HTMLElement>(".row") ?? control;
+    if (rowNode) {
+      if (control?.tagName === "DETAILS") (control as HTMLDetailsElement).open = true;
+      rowNode.scrollIntoView?.({ block: "center" });
+      rowNode.classList.add("found");
+      window.setTimeout(() => rowNode.classList.remove("found"), 1600);
+      (control ?? rowNode).focus({ preventScroll: true });
+      focusDestination = false;
     }
   }
   if (focusDestination) {
