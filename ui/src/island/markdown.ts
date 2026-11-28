@@ -95,11 +95,12 @@ const TABLE_RULE = /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\s*$/;
 /** The same readable reply structure in Quick and Room, including incomplete streamed fences. */
 export function renderFull(text: string): DocumentFragment {
   const frag = document.createDocumentFragment();
-  // The capture keeps each fence's info: [text, info, code, text, …].
+  // Every fence line, opening or closing, splits and leaves its info: [text, info, code, info, text, …].
+  // Even items alternate outside and inside a fence; an odd item is the info of the fence before it.
   const parts = text.split(/^```([^\n]*)\n?/m);
   parts.forEach((part, i) => {
-    if (i % 3 === 1) return;
-    if (i % 3 === 2) {
+    if (i % 2 === 1) return;
+    if ((i / 2) % 2 === 1) {
       frag.append(codeBlock(part.replace(/\n$/, ""), parts[i - 1]));
       return;
     }

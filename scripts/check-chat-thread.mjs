@@ -205,6 +205,11 @@ panel.receive({ kind: "context", used: null, window: 200000 });
 assert.equal(meter.textContent, "21%");
 panel.receive({ kind: "context", used: 170000, window: null });
 assert.ok(meter.classList.contains("full"), "past 80% it warns");
+// Text after a code block is part of the reply: a fence's closing line never swallows what follows.
+panel.messages = [{ who: "zeca", text: "Before.\n\n```ts\nconst a = 1;\n```\n\n- after one\n- after two\n\n```\nsecond\n```\nEnd." }];
+panel.paint();
+for (const words of ["Before.", "const a = 1;", "after one", "after two", "second", "End."])
+  assert.ok(panel.element.textContent.includes(words), `"${words}" is shown`);
 // t3code's Copy thread: the open conversation as Markdown, from the Conversations menu.
 let copied = null;
 Object.defineProperty(globalThis.navigator, "clipboard", { value: { writeText: async text => { copied = text; } }, configurable: true });
