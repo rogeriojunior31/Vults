@@ -1,5 +1,5 @@
 # Conversando com o Zeca
-<!-- source: 03880be68880 -->
+<!-- source: ddfda1d58d51 -->
 
 Os painéis laterais redimensionáveis seguem o ponteiro que iniciou o arraste, ignoram toques adicionais e encerram o arraste quando a janela perde o foco. O cancelamento preserva a largura atual e mantém os rascunhos. Quando o espaço limita um painel, o arraste e o redimensionamento pelo teclado partem da largura visível; reduzir apenas o espaço disponível não sobrescreve a largura salva. Os controles de redimensionar e recolher usam a mesma cor de foco de teclado que o restante do tema selecionado.
 
@@ -466,6 +466,11 @@ rascunho; isso não envia a mensagem.
 O chat roda o comando `claude` ou `codex` em que você já fez login, então ele usa a sua própria
 assinatura e o Vults nunca lê suas credenciais. Os dois transmitem a resposta à medida que ela é
 escrita: o Claude por `claude -p`, o Codex por um único `codex app-server` de longa duração.
+
+**Settings → Chat & voice → Conversations** reúne com o que uma conversa nova começa. *New
+conversations start with* escolhe o motor que *New conversation* usa (Claude Code, Codex ou o seu
+provedor de API), ou o último usado; para Claude Code e Codex, *Its model* escolhe o modelo, a mesma
+escolha que o seletor de modelos do chat salva. *Who answers Zeca's cards* também fica ali.
 
 **Settings → Chat & voice → When a plan is at its limit** escolhe o motor com que uma conversa nova
 começa enquanto o plano do Claude Code ou do Codex está esgotado (a janela de 5 horas ou semanal em

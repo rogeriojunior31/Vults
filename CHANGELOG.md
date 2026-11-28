@@ -48,6 +48,8 @@ What changed in each release, newest first. Each release's notes on GitHub come 
 
 ### Added
 
+- **Settings → Chat & voice → Conversations**: the engine *New conversation* starts with (or the last one used) and, for Claude Code and Codex, its model; *Who answers Zeca's cards* and the CLI setup each sit in their own group.
+
 - **Test the microphone in Voice**: the six-second level test, under the microphone picker.
 - **The Room's palette** (Ctrl+K) also finds saved conversations, New conversation and every Settings page.
 - **Favorite models**: a star keeps a model at the top of the chat's picker.

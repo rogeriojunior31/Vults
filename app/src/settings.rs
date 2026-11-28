@@ -242,6 +242,10 @@ pub struct Settings {
     /// limit (t3code's fallback): `claude`, `codex` or `api`; none keeps the chosen one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub chat_fallback: Option<String>,
+    /// The engine *New conversation* starts with: `claude`, `codex` or `api`; none keeps the one
+    /// the conversation before used.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chat_engine: Option<String>,
     /// Who answers the chat's permissions (ADR 0002, from version 22): a card every time until
     /// the user chooses their policies or full access.
     #[serde(default, skip_serializing_if = "ChatAccess::is_ask")]
@@ -483,6 +487,7 @@ impl Default for Settings {
             update_consent: crate::update::rules::Consent::Unasked,
             native_chat: true,
             chat_fallback: None,
+            chat_engine: None,
             chat_access: ChatAccess::Ask,
             specialist_access: BTreeMap::new(),
             specialist_github: BTreeMap::new(),
@@ -593,6 +598,8 @@ pub struct Public {
     pub native_chat: bool,
     #[serde(rename = "chatFallback")]
     pub chat_fallback: Option<String>,
+    #[serde(rename = "chatEngine")]
+    pub chat_engine: Option<String>,
     #[serde(rename = "chatAccess")]
     pub chat_access: ChatAccess,
     pub memory: bool,
@@ -678,6 +685,7 @@ pub fn app_settings(app: AppHandle, state: tauri::State<'_, SettingsState>) -> P
         price_updates: s.price_updates,
         native_chat: s.native_chat,
         chat_fallback: s.chat_fallback.clone(),
+        chat_engine: s.chat_engine.clone(),
         chat_access: s.chat_access,
         memory: s.memory,
         journal_summary: s.journal_summary,
@@ -1126,6 +1134,21 @@ pub async fn clear_web_key(window: tauri::Webview, engine: String) -> Result<(),
 pub fn native_chat(app: &AppHandle) -> bool {
     let state = app.state::<SettingsState>();
     state.0.lock().map(|s| s.native_chat).unwrap_or(true)
+}
+
+/// The engine *New conversation* starts with; none keeps the one the conversation before used.
+#[tauri::command]
+pub fn set_chat_engine(app: AppHandle, window: tauri::Webview, engine: Option<String>) -> Result<(), String> {
+    crate::settings_page(&window)?;
+    if engine
+        .as_deref()
+        .is_some_and(|e| !matches!(e, "claude" | "codex" | "api"))
+    {
+        return Err("New conversations can't start with that engine.".into());
+    }
+    edit(&app, |s| s.chat_engine = engine.clone())?;
+    let _ = app.emit("settings", serde_json::json!({ "chatEngine": engine }));
+    Ok(())
 }
 
 /// The engine new conversations start with while the chosen one is at its plan's limit; a started
@@ -2739,6 +2762,7 @@ mod tests {
             update_consent: crate::update::rules::Consent::Unasked,
             native_chat: true,
             chat_fallback: None,
+            chat_engine: None,
             chat_access: ChatAccess::Ask,
             specialist_access: BTreeMap::new(),
             specialist_github: BTreeMap::new(),

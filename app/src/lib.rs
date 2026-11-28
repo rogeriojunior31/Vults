@@ -354,6 +354,7 @@ pub fn run() {
             update::check_update_now,
             settings::set_native_chat,
             settings::set_chat_fallback,
+            settings::set_chat_engine,
             settings::set_dictation_insert,
             settings::set_dictation_caption,
             settings::set_dictation_sound,

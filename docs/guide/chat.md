@@ -421,6 +421,11 @@ The chat runs the `claude` or `codex` command you already logged into, so it use
 subscription and Vults never reads your credentials. Both stream the reply as it is written:
 Claude through `claude -p`, Codex through one long-lived `codex app-server`.
 
+**Settings → Chat & voice → Conversations** holds what a new conversation starts with. *New
+conversations start with* picks the engine *New conversation* uses (Claude Code, Codex or your API
+provider), or the last one used; for Claude Code and Codex, *Its model* picks its model, the same
+choice the chat's model picker saves. *Who answers Zeca's cards* is there too.
+
 **Settings → Chat & voice → When a plan is at its limit** picks the engine a new conversation starts
 with while Claude Code's or Codex's plan is spent (its 5-hour or weekly window at 100% until a reset
 still ahead): Claude Code, Codex or your API provider, if it is ready and not at its own limit. The

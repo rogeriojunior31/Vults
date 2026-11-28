@@ -1461,6 +1461,18 @@ fn engine_key(provider: Provider) -> Option<&'static str> {
     }
 }
 
+/// The engine chosen in Settings for new conversations.
+fn new_engine(app: &AppHandle) -> Option<Provider> {
+    let state = app.state::<SettingsState>();
+    let engine = state.0.lock().ok()?.chat_engine.clone()?;
+    match engine.as_str() {
+        "claude" => Some(Provider::Claude),
+        "codex" => Some(Provider::Codex),
+        "api" => Some(Provider::ClaudeApi),
+        _ => None,
+    }
+}
+
 /// The model and effort a new conversation in `dir` starts with.
 fn pick_for(app: &AppHandle, dir: &Path, provider: Provider) -> settings::Pick {
     let Some(engine) = engine_key(provider) else {
@@ -1872,7 +1884,14 @@ pub async fn chat_reset(
     let mut chat = state.navigation(generation)?;
     state.waiting.close_all();
     crate::voice::cancel(window.app_handle());
-    let provider = provider.unwrap_or(chat.provider());
+    // *New conversation* starts with the engine chosen in Settings, if any, else the one before.
+    let provider = provider
+        .or_else(|| {
+            (!chat.is_specialist())
+                .then(|| new_engine(window.app_handle()))
+                .flatten()
+        })
+        .unwrap_or(chat.provider());
     let outside_before = chat.outside().is_some();
     let companion = !chat.is_specialist();
     *chat = Chat::new(provider, paths::chat_dir());

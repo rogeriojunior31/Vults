@@ -32,7 +32,7 @@ running app). Done before this list: Labs (1), Chat folders (2), Settings pages,
 Agents page and shorter copy (3).
 
 **A. Quick wins** (no dependency outside their section)
-- [ ] T1 · New-conversation engine and model in Settings · P1 · S
+- [x] T1 · New-conversation engine and model in Settings · P1 · S
 - [ ] X8b · One *Space used* line: models, meeting assets, the database, logs · P3 · S
 - [ ] Section 3, Providers 4-5 and Voice 4 · Models detail; version advisory; *Test model* · P2 · S-M
 

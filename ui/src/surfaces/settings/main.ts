@@ -9,7 +9,7 @@ import { ISLAND_WIDTHS, restoreWidth, saveWidth, watchWidth } from "../../island
 // Settings, a webview of the Nest's window (ADR 0006): a sidebar and one page per section. Installing hooks always goes through a
 // diff the user reviews first.
 import { getVersion } from "@tauri-apps/api/app";
-import { Bridge, type WebEngine, type WebSettings, type ApiProvider, type ConnectorStatus, type Flock, type InstallAgent, type InstallPreview, type InstallStatus, type Corner, type Presence, type ProjectPrefs, type Rule, type VoiceStatus, type ChatAccess, type ChatProvider, type UpdateStatus, type DictationPermission, type DictationMusic, type Theme } from "../../bridge";
+import { Bridge, type WebEngine, type WebSettings, type ApiProvider, type ConnectorStatus, type Flock, type InstallAgent, type InstallPreview, type InstallStatus, type Corner, type Presence, type ProjectPrefs, type Rule, type VoiceStatus, type ChatAccess, type ChatProvider, type ModelChoice, type UpdateStatus, type DictationPermission, type DictationMusic, type Theme } from "../../bridge";
 import { SPECIES, speciesSet } from "../../character/flock";
 import { LOOK_GROUPS, dress } from "../../character/looks";
 import { drawFrame, frameAt, type Frame } from "../../character/sprites";
@@ -200,6 +200,9 @@ let update: UpdateStatus | null = null;
 let priceStatus: import("../../bridge").ModelPriceStatus | null = null;
 let nativeChat = true;
 let chatFallback: ChatProvider | null = null;
+/** The engine *New conversation* starts with (null: the one before), and its model for new ones. */
+let chatEngine: ChatProvider | null = null;
+let newModels: { engine: ChatProvider; models: ModelChoice[] | null; model: string | null } | null = null;
 let dictationInsert = false;
 let dictationCaption = true;
 let dictationCommands = true, dictationCommandChat = false;
@@ -1962,6 +1965,57 @@ function providerList(): HTMLElement {
   return list;
 }
 
+/** The engine and model *New conversation* starts with (T1). The model is the chat's own pick for
+ *  that engine, the one its picker saves for its empty folder. */
+function newConversationRows(): HTMLElement[] {
+  const engine: ChatProvider | null = chatEngine;
+  const shown = engine === "claude" || engine === "codex" ? engine : null;
+  if (shown && newModels?.engine !== shown) {
+    newModels = { engine: shown, models: null, model: null };
+    void Promise.all([Bridge.chatModels(shown), Bridge.chatPick(null)]).then(([models, picks]) => {
+      if (newModels?.engine !== shown) return;
+      newModels = { engine: shown, models, model: picks[shown]?.model ?? null };
+      render();
+    }, () => { if (newModels?.engine === shown) { newModels = { engine: shown, models: [], model: null }; render(); } });
+  }
+  const rows = [
+    row(
+      t("New conversations start with"),
+      t("The engine New conversation uses. One already going never switches."),
+      dropdown<ChatProvider | null>(
+        [
+          { value: null, label: t("The last one used") },
+          { value: "claude", label: "Claude Code" },
+          { value: "codex", label: "Codex" },
+          { value: "api", label: t("API provider") },
+        ],
+        chatEngine,
+        async (v) => {
+          await Bridge.setChatEngine(v);
+          chatEngine = v;
+          render();
+        },
+      ),
+    ),
+  ];
+  if (shown && newModels?.models?.length) {
+    const models = newModels.models;
+    rows.push(row(
+      t("Its model"),
+      t("What a new conversation with {engine} starts with. The chat's model picker changes it too.", { engine: shown === "claude" ? "Claude Code" : "Codex" }),
+      dropdown<string | null>(
+        [{ value: null, label: t("Default model") }, ...models.map(m => ({ value: m.id, label: m.label }))],
+        newModels.model,
+        async (v) => {
+          await Bridge.setChatPick(null, shown, { model: v, effort: null });
+          if (newModels) newModels.model = v;
+        },
+      ),
+    ));
+  }
+  return rows;
+}
+
 function chatPage(): HTMLElement[] {
   return [
     el("h1", { text: t("Chat & voice") }),
@@ -1970,19 +2024,11 @@ function chatPage(): HTMLElement[] {
       class: "lede",
       text: t("How Zeca's chat asks, searches the web and listens. Its agents and providers are in Agents."),
     }),
-    el("h2", { class: "settings-group-title", text: t("Permissions and setup") }),
+    el("h2", { class: "settings-group-title", text: t("Conversations") }),
     el(
       "section",
       { class: "card rows" },
-      row(
-        t("Your Claude Code and Codex setup"),
-        t("Use your CLI instructions, skills and tools. Changes apply to the next conversation."),
-        toggle(nativeChat, async (on) => {
-          await Bridge.setNativeChat(on);
-          nativeChat = on;
-        }),
-        t("The chat reads your CLI setup: CLAUDE.md, skills, MCP servers, hooks and allow rules, plus project settings in folders you trust in Claude Code. Cards still ask for what your rules don't allow."),
-      ),
+      ...newConversationRows(),
       row(
         t("Who answers Zeca's cards"),
         t("Choose who approves commands and edits. Every answer is audited."),
@@ -2036,6 +2082,17 @@ function chatPage(): HTMLElement[] {
           : []),
       ...(accessNote ? [el("p", { class: "note error", text: accessNote })] : []),
     ),
+    el("h2", { class: "settings-group-title", text: t("Setup") }),
+    el("section", { class: "card rows" },
+      row(
+        t("Your Claude Code and Codex setup"),
+        t("Use your CLI instructions, skills and tools. Changes apply to the next conversation."),
+        toggle(nativeChat, async (on) => {
+          await Bridge.setNativeChat(on);
+          nativeChat = on;
+        }),
+        t("The chat reads your CLI setup: CLAUDE.md, skills, MCP servers, hooks and allow rules, plus project settings in folders you trust in Claude Code. Cards still ask for what your rules don't allow."),
+      )),
     ...(web ? [el("h2", { class: "settings-group-title", text: t("Web") }), el("section", { class: "card rows" }, ...webRows())] : []),
     el("h2", { class: "settings-group-title", text: t("Voice") }),
     el("section", { class: "card rows" },
@@ -2908,6 +2965,7 @@ void Bridge.appSettings().then((s) => {
   void Bridge.updateStatus().then(status => { update = status; if (page === "general") render(); }, () => {});
   nativeChat = s.nativeChat;
   chatFallback = s.chatFallback ?? null;
+  chatEngine = s.chatEngine ?? null;
   if (!dictationInsertChanged) dictationInsert = s.dictationInsert;
   dictationInsertAvailable = s.dictationInsertAvailable;
   dictationWayland = s.dictationWayland;
