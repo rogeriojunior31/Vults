@@ -372,5 +372,242 @@ mod live {
         for e in events.iter().take(6) {
             println!("  {} {}", e["kind"], e["at"]);
         }
+        let page = super::issues(
+            super::Involvement::Involves,
+            super::IssueState::Open,
+            super::IssueSort::Updated,
+            "",
+            None,
+        )
+        .await
+        .unwrap();
+        println!(
+            "issues total={} first={} next={}",
+            page["total"], page["items"][0]["title"], page["next"]
+        );
+    }
+}
+
+/// The web page of `repository`'s issue `number`, built here from checked parts: a page's own text
+/// never chooses where a click goes.
+pub fn issue_url(repository: &str, number: u32) -> Option<String> {
+    (plain_repo(repository) && !repository.starts_with('-') && number > 0)
+        .then(|| format!("https://github.com/{repository}/issues/{number}"))
+}
+
+/// Which issues the Issues tab lists: how the person takes part in them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Involvement {
+    Involves,
+    Assigned,
+    Author,
+    Mentions,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum IssueState {
+    Open,
+    Closed,
+    All,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum IssueSort {
+    Updated,
+    Created,
+}
+
+/// The issues the Issues tab shows a page at a time.
+const ISSUES_PAGE: u32 = 30;
+const MAX_ISSUES_BYTES: usize = 1024 * 1024;
+
+/// GitHub's search query for the tab: the qualifiers the tab's controls set, then the person's own
+/// words as GitHub's search box takes them (`repo:` or `label:` work there too). It only searches
+/// what the account can read.
+pub fn issues_query(
+    involvement: Involvement,
+    state: IssueState,
+    sort: IssueSort,
+    words: &str,
+) -> Result<String, Error> {
+    let words = words.trim();
+    if words.chars().count() > 160 || words.chars().any(char::is_control) {
+        return Err(Error::Other(
+            "Use a search of at most 160 characters, without control characters.".into(),
+        ));
+    }
+    let who = match involvement {
+        Involvement::Involves => "involves:@me",
+        Involvement::Assigned => "assignee:@me",
+        Involvement::Author => "author:@me",
+        Involvement::Mentions => "mentions:@me",
+    };
+    let state = match state {
+        IssueState::Open => " is:open",
+        IssueState::Closed => " is:closed",
+        IssueState::All => "",
+    };
+    let sort = match sort {
+        IssueSort::Updated => "sort:updated-desc",
+        IssueSort::Created => "sort:created-desc",
+    };
+    let mut query = format!("is:issue {who}{state} archived:false {sort}");
+    if !words.is_empty() {
+        query.push(' ');
+        query.push_str(words);
+    }
+    Ok(query)
+}
+
+/// One page of the Issues tab, after `after` when given.
+pub async fn issues(
+    involvement: Involvement,
+    state: IssueState,
+    sort: IssueSort,
+    words: &str,
+    after: Option<&str>,
+) -> Result<Value, Error> {
+    let query = issues_query(involvement, state, sort, words)?;
+    if after.is_some_and(|c| c.is_empty() || c.len() > 512 || c.chars().any(char::is_control)) {
+        return Err(Error::Other("The GitHub search cursor is invalid.".into()));
+    }
+    let graph = format!(
+        r#"query($q: String!, $after: String) {{
+  search(query: $q, type: ISSUE, first: {ISSUES_PAGE}, after: $after) {{
+    issueCount pageInfo {{ hasNextPage endCursor }}
+    nodes {{ ... on Issue {{
+      number title url state createdAt updatedAt
+      author {{ login }}
+      repository {{ nameWithOwner }}
+      labels(first: 10) {{ nodes {{ name color }} }}
+      comments {{ totalCount }}
+    }} }}
+  }}
+}}"#
+    );
+    let mut variables = vec![("q", query.as_str(), false)];
+    if let Some(cursor) = after {
+        variables.push(("after", cursor, false));
+    }
+    let (success, stdout, stderr) = graphql(&graph, &variables, MAX_ISSUES_BYTES).await?;
+    issues_answer(success, &stdout, &stderr)
+}
+
+fn issues_answer(success: bool, stdout: &[u8], stderr: &[u8]) -> Result<Value, Error> {
+    if !success {
+        return Err(gh_error(false, stderr));
+    }
+    let data: Value = serde_json::from_slice(stdout).map_err(|_| gh_error(success, stderr))?;
+    if data["errors"].as_array().is_some_and(|e| !e.is_empty()) {
+        return Err(Error::Partial(
+            "GitHub returned part of the search; try again.".into(),
+        ));
+    }
+    let search = &data["data"]["search"];
+    let Some(total) = search["issueCount"].as_u64() else {
+        return Err(Error::Other("GitHub did not answer the search.".into()));
+    };
+    let page = &search["pageInfo"];
+    let next = (page["hasNextPage"] == true)
+        .then(|| page["endCursor"].as_str())
+        .flatten()
+        .filter(|c| !c.is_empty() && c.len() <= 512);
+    let items: Vec<Value> = search["nodes"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|n| {
+            Some(json!({
+                "repository": n["repository"]["nameWithOwner"].as_str()?,
+                "number": n["number"].as_u64()?,
+                "title": n["title"].as_str()?,
+                "url": n["url"].as_str()?,
+                "state": n["state"].as_str()?.to_lowercase(),
+                "author": login(&n["author"]),
+                "createdAt": n["createdAt"],
+                "updatedAt": n["updatedAt"],
+                "labels": n["labels"]["nodes"].as_array().into_iter().flatten().filter_map(label).collect::<Vec<_>>(),
+                "comments": n["comments"]["totalCount"].as_u64().unwrap_or(0),
+            }))
+        })
+        .collect();
+    Ok(json!({ "total": total, "items": items, "next": next }))
+}
+
+#[cfg(test)]
+mod issues_tests {
+    use super::*;
+
+    #[test]
+    fn an_issue_link_is_built_from_checked_parts() {
+        assert_eq!(
+            issue_url("o/r", 2).as_deref(),
+            Some("https://github.com/o/r/issues/2")
+        );
+        assert_eq!(issue_url("o/r/../x", 2), None);
+        assert_eq!(issue_url("-o/r", 2), None);
+        assert_eq!(issue_url("o/r", 0), None);
+    }
+
+    #[test]
+    fn the_query_holds_only_its_own_qualifiers_and_the_words() {
+        assert_eq!(
+            issues_query(Involvement::Involves, IssueState::Open, IssueSort::Updated, "").unwrap(),
+            "is:issue involves:@me is:open archived:false sort:updated-desc"
+        );
+        assert_eq!(
+            issues_query(
+                Involvement::Assigned,
+                IssueState::All,
+                IssueSort::Created,
+                "  crash  "
+            )
+            .unwrap(),
+            "is:issue assignee:@me archived:false sort:created-desc crash"
+        );
+        assert!(
+            issues_query(
+                Involvement::Author,
+                IssueState::Closed,
+                IssueSort::Updated,
+                "a\nb"
+            )
+            .is_err()
+        );
+        assert!(
+            issues_query(
+                Involvement::Author,
+                IssueState::Closed,
+                IssueSort::Updated,
+                &"x".repeat(161)
+            )
+            .is_err()
+        );
+    }
+
+    #[test]
+    fn a_page_reads_its_items_and_next_cursor() {
+        let body = json!({ "data": { "search": {
+            "issueCount": 31, "pageInfo": { "hasNextPage": true, "endCursor": "n1" },
+            "nodes": [
+                { "number": 2, "title": "Bug", "url": "u", "state": "OPEN", "createdAt": "c", "updatedAt": "u",
+                  "author": { "login": "ana" }, "repository": { "nameWithOwner": "o/r" },
+                  "labels": { "nodes": [{ "name": "bug", "color": "d73a4a" }] }, "comments": { "totalCount": 4 } },
+                {}
+            ]
+        } } });
+        let got = issues_answer(true, body.to_string().as_bytes(), b"").unwrap();
+        assert_eq!(got["total"], 31);
+        assert_eq!(got["next"], "n1");
+        assert_eq!(
+            got["items"].as_array().unwrap().len(),
+            1,
+            "a node GitHub could not fill is skipped"
+        );
+        assert_eq!(got["items"][0]["state"], "open");
+        assert_eq!(got["items"][0]["comments"], 4);
     }
 }

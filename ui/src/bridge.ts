@@ -441,7 +441,7 @@ export type ConnectionsPlace = {
   chosen: string | null;
   picked: string | null;
   repo: string | null;
-  tab: "inbox" | "prs" | "runs" | "rels" | null;
+  tab: "inbox" | "prs" | "runs" | "rels" | "issues" | null;
   detailOpen: boolean;
   zeca?: boolean;
 };
@@ -671,6 +671,9 @@ export const Bridge = {
   closeSettings: () => invoke<void>("close_settings"),
   githubItemDetail: (repository: string, number: number, before: string | null) =>
     invoke<import("./surfaces/nest/connections-detail").ItemDetail>("github_item_detail", { repository, number, before }),
+  githubIssueOpen: (repository: string, number: number) => invoke<void>("github_issue_open", { repository, number }),
+  githubIssues: (q: import("./surfaces/nest/connections-issues").IssueQuery, after: string | null) =>
+    invoke<import("./surfaces/nest/connections-issues").IssuePage>("github_issues", { ...q, after }),
   settingsIsOpen: () => invoke<boolean>("settings_is_open"),
   /** About's Documentation: the app opens its fixed docs address in the browser. */
   openDocs: () => invoke<void>("open_docs"),

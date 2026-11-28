@@ -8,6 +8,7 @@ import type { BoardView, ConnectorStatus, ConnectionsPlace, ConnectorZecaTools }
 import { CONNECTORS, connectorError, withCode } from "../../connectors";
 import { el } from "../../dom";
 import { createItemDetail, type ReadItem } from "./connections-detail";
+import { createIssues, type IssuePage, type IssueQuery } from "./connections-issues";
 import { locale, t, tk } from "../../i18n";
 import { copyTextButton } from "../../clipboard";
 import { viewState } from "./view-state";
@@ -35,6 +36,9 @@ export interface ConnectionsActions {
   merge: (connector: string, item: string) => Promise<void>;
   /** The detail pane's full reading of a GitHub issue or pull request (C1), a timeline page at a time. */
   itemDetail?: ReadItem;
+  /** The Issues tab's search (C3), and an issue's page. */
+  issues?: (q: IssueQuery, after: string | null) => Promise<IssuePage>;
+  openIssue?: (repository: string, number: number) => void;
   /** How each merge went, from the app. */
   onMerged: (cb: (m: { connector: string; item: string; error: string | null; status?: string }) => void) => void;
 }
@@ -44,7 +48,7 @@ export interface ConnectionsAsk {
   ask: ((text: string) => void) | null;
 }
 
-type Tab = "inbox" | "prs" | "runs" | "rels";
+type Tab = "inbox" | "prs" | "runs" | "rels" | "issues";
 /** What waits on the user: a review asked of them, their pull request failing, sent back or ready
  *  to merge, a default branch failing. */
 const needs = (r: RowView) =>
@@ -54,6 +58,8 @@ const TABS: Record<Tab, (r: RowView) => boolean> = {
   prs: (r) => r.group === "yours" || r.group === "to-review",
   runs: (r) => r.group === "branches",
   rels: (r) => r.group === "releases",
+  // Issues are searched on GitHub, not the board's rows.
+  issues: () => false,
 };
 /** The Inbox's sections, in the prototype's order. */
 const INBOX: { label: string; has: (r: RowView) => boolean }[] = [
@@ -132,6 +138,9 @@ export function createConnections(actions: ConnectionsActions & { zeca: () => Co
   const element = el("div", { class: "nest-connections" });
   // The detail pane's reading of a GitHub item, loaded when its row is opened.
   const reading = actions.itemDetail ? createItemDetail(actions.itemDetail, () => draw(), fid) : null;
+  const issueTab = actions.issues
+    ? createIssues({ read: actions.issues, reading, open: (repo, n) => actions.openIssue?.(repo, n), ask: () => actions.zeca(), fid, redraw: () => draw() })
+    : null;
   const search = fid(el("input", { class: "conn-search" }), "act:search");
   search.type = "search";
   const searchKey = "vults.connections-query";
@@ -699,10 +708,11 @@ export function createConnections(actions: ConnectionsActions & { zeca: () => Co
           tabButton("prs", board.connector === "gitlab" ? t("Merge requests") : t("Pull requests"), String(count("prs"))),
           tabButton("runs", board.connector === "gitlab" ? t("Pipelines") : t("Actions"), failing ? t("{n} failing", { n: failing }) : String(count("runs")), failing > 0),
           tabButton("rels", t("Releases"), String(count("rels"))),
+          issueTab && board.connector === "github" ? tabButton("issues", t("Issues"), issueTab.count()?.toString() ?? null) : null,
         ),
-        el("div", { class: "conn-toolbar" }, el("div", { class: "conn-search-box" }, icon("search", 15, 1.8), search), pickRepo,
+        shown === "issues" && issueTab ? issueTab.toolbar() : el("div", { class: "conn-toolbar" }, el("div", { class: "conn-search-box" }, icon("search", 15, 1.8), search), pickRepo,
           el("span", { class: "conn-results", text: t("Results: {shown} of {total}", { shown: rows.length, total: inTab.length }) })),
-        (() => {
+        shown === "issues" && issueTab ? issueTab.body(window.innerWidth < 900, () => draw()) : (() => {
           const narrow = window.innerWidth < 900;
           const showDetail = !!pick && (!narrow || detailOpen);
           return el(

@@ -1,5 +1,5 @@
 # Conectores
-<!-- source: 708aefdfb697 -->
+<!-- source: 6febf5023cb0 -->
 
 No Nest, Connections mostra uma lista de triagem ao lado do detalhe selecionado. Marcas de
 repositório identificam as linhas, o detalhe mostra a barra de alterações e cada check, e
@@ -195,6 +195,14 @@ labels com as cores delas, os responsáveis, a descrição, as reações, as iss
 atividade (comentários, revisões, labels, commits, merges), a mais nova por último, com **Load older
 activity** em cima. O texto é do autor: é mostrado como texto, nunca executado. Essa leitura passa
 pelo `gh`, só com o conector GitHub ligado, e conta nas requisições diárias dele.
+
+A aba **Issues** lista as issues do GitHub de que você participa, agrupadas por repositório:
+**Open issues**, **Closed issues** ou **All issues**; que envolvem você, atribuídas a você, abertas
+por você ou que mencionam você; atualizadas recentemente ou mais novas primeiro. A busca pergunta ao
+GitHub no **Enter** (`repo:` e `label:` funcionam ali como no GitHub), o menu de labels filtra o que
+já foi carregado e **Load more** traz a próxima página. Uma issue abre no mesmo detalhe de um pull
+request, com **Open in GitHub** e, com o Zeca ligado, **Ask Zeca about it**. A aba pesquisa quando
+abre e quando um filtro muda, nunca num intervalo.
 
 Com o Zeca ligado, uma linha pode perguntar a ele sobre ela:
 

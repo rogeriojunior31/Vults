@@ -6,7 +6,7 @@
 
 pub mod diagnose;
 mod item;
-pub use item::item_detail;
+pub use item::{Involvement, IssueSort, IssueState, issue_url, issues, item_detail};
 mod merging;
 pub use merging::{MergeControl, MergeMethod, execute_merge_control, merge_status, prepare_merge_control};
 

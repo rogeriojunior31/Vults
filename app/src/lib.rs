@@ -324,6 +324,8 @@ pub fn run() {
             connectors::set_gitea_connection,
             connectors::connectors_refresh,
             connectors::github_item_detail,
+            connectors::github_issues,
+            connectors::github_issue_open,
             connectors::github_calendar,
             settings::app_settings,
             settings::set_sounds,
@@ -1939,7 +1941,7 @@ impl ConnectionsPlace {
             || self
                 .tab
                 .as_deref()
-                .is_some_and(|t| !matches!(t, "inbox" | "prs" | "runs" | "rels"))
+                .is_some_and(|t| !matches!(t, "inbox" | "prs" | "runs" | "rels" | "issues"))
         {
             return Err("Invalid connection navigation state.".into());
         }

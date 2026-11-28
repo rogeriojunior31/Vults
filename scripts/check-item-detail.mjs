@@ -113,3 +113,41 @@ fail = false;
 view.querySelectorAll("button").find(b => b.textContent === "Try again").click(); await tick();
 assert.match(pane.view("pr:me/app#8").textContent, /ana opened it/, "Try again reads it anew");
 console.log("check-item-detail: board keys, item parts, untrusted text as text, Load older, failure and retry");
+
+// The Issues tab (C3): asks GitHub with its filters, Enter searches, labels filter locally, grouped by repository.
+{
+  const bundle = await build({ configFile: false, root, logLevel: "silent", build: {
+    write: false, minify: false, lib: { entry: `${root}src/surfaces/nest/connections-issues.ts`, formats: ["es"] },
+  } });
+  const code = bundle[0].output.find(part => part.type === "chunk").code;
+  const { createIssues } = await import(`data:text/javascript;base64,${Buffer.from(code).toString("base64")}`);
+  const asked = [];
+  const row = (repository, number, labels = []) => ({ repository, number, title: `T${number}`, url: "u", state: "open", author: "ana", createdAt: null, updatedAt: null, labels, comments: 0 });
+  const read = (q, after) => { asked.push([{ ...q }, after]); return Promise.resolve(after
+    ? { total: 3, next: null, items: [row("me/b", 3)] }
+    : { total: 3, next: "p2", items: [row("me/a", 1, [{ name: "bug", color: null }]), row("me/a", 2)] }); };
+  let draws = 0;
+  const tab = createIssues({ read, reading: null, open() {}, ask: () => null, fid: e => e, redraw: () => { draws++; } });
+  tab.body(false, () => {}); await tick();
+  assert.deepEqual(asked[0], [{ involvement: "involves", state: "open", sort: "updated", words: "" }, null], "open issues involving me, recently updated");
+  let body = tab.body(false, () => {});
+  assert.deepEqual(body.querySelectorAll(".records-head").map(h => h.children[0].textContent), ["me/a"]);
+  assert.equal(tab.count(), 3);
+  body.querySelectorAll("button").find(b => b.textContent === "Load more").click(); await tick();
+  assert.deepEqual(asked.at(-1)[1], "p2");
+  body = tab.body(false, () => {});
+  assert.deepEqual(body.querySelectorAll(".records-head").map(h => h.children[0].textContent), ["me/a", "me/b"], "grouped by repository");
+  const bar = tab.toolbar();
+  const words = bar.querySelectorAll("input")[0];
+  words.value = "crash";
+  words.listeners.keydown({ key: "a" });
+  assert.equal(asked.length, 2, "typing alone asks nothing");
+  words.listeners.keydown({ key: "Enter" }); await tick();
+  assert.equal(asked.at(-1)[0].words, "crash", "Enter searches");
+  bar.querySelectorAll("button").find(b => b.textContent === "Closed issues").click(); await tick();
+  assert.equal(asked.at(-1)[0].state, "closed");
+  const labelPick = tab.toolbar().querySelectorAll("select").find(s => s.attributes["aria-label"] === "Label");
+  labelPick.value = "bug"; labelPick.listeners.change();
+  assert.deepEqual(tab.body(false, () => {}).querySelectorAll("strong").map(s => s.textContent), ["T1"], "a label filters what is loaded");
+  console.log("check-item-detail: the Issues tab's filters, Enter to search, Load more, grouping and label filter");
+}

@@ -514,3 +514,47 @@ pub async fn github_item_detail(
     request.finish(result.is_ok());
     result.map_err(|e| e.to_string())
 }
+
+/// The Issues tab (C3): a page of the issues the person takes part in, searched on GitHub when the tab
+/// opens or a filter changes. Same rules as the detail: the Nest only, the connector on, the gate.
+#[tauri::command]
+pub async fn github_issues(
+    app: AppHandle,
+    window: tauri::Webview,
+    involvement: vults_connectors::github::Involvement,
+    state: vults_connectors::github::IssueState,
+    sort: vults_connectors::github::IssueSort,
+    words: String,
+    after: Option<String>,
+) -> Result<serde_json::Value, String> {
+    if window.label() != crate::NEST {
+        return Err("The issues list belongs to the Nest.".into());
+    }
+    if !github_on(&app) {
+        return Err("Turn on the GitHub connector first (Settings → Connections).".into());
+    }
+    let request = crate::gate::connector_request(&app, "github")
+        .ok_or("The GitHub connector is off or its daily request limit is spent.")?;
+    let result = vults_connectors::github::issues(involvement, state, sort, &words, after.as_deref()).await;
+    request.finish(result.is_ok());
+    result.map_err(|e| e.to_string())
+}
+
+/// An issue's *Open in GitHub* from the Issues tab: its page, built from the repository and number.
+#[tauri::command]
+pub fn github_issue_open(
+    app: AppHandle,
+    window: tauri::Webview,
+    repository: String,
+    number: u32,
+) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    if window.label() != crate::NEST {
+        return Err("Issues open from the Nest.".into());
+    }
+    let url =
+        vults_connectors::github::issue_url(&repository, number).ok_or("That is not a GitHub issue.")?;
+    app.opener()
+        .open_url(url, None::<&str>)
+        .map_err(|e| e.to_string())
+}

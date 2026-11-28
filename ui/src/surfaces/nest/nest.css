@@ -3250,3 +3250,14 @@ body:has(#nest.full) .settings-scrim { border-radius: 0; }
 .item-commit { margin: 0; font-family: var(--mono, ui-monospace, monospace); font-size: 11.5px; }
 .item-refresh { justify-self: start; }
 .item-loading, .item-failed { margin: 4px 0 0; }
+/* The Issues tab's filters: state as a segmented group, then involvement, sort, label and search. */
+.conn-issue-toolbar { flex-wrap: wrap; gap: 8px; }
+.conn-issue-states { display: inline-flex; gap: 2px; padding: 2px; border-radius: 8px; background: var(--raised); }
+.conn-issue-states .nest-sub { min-height: 26px; padding: 0 10px; }
+.conn-issue-toolbar .conn-search-box { flex: 1 1 220px; }
+.conn-row .item-labels { margin-top: 4px; }
+.conn-more { justify-self: center; margin: 8px auto; display: block; }
+.conn-list > .conn-results { text-align: center; font-size: 12px; margin: 4px 0 12px; }
+.item-body .task-item { list-style: none; margin-left: -1.1em; }
+.item-body .task { margin-right: 6px; color: var(--fg-dim); }
+.item-body .task.done { color: var(--ok); }

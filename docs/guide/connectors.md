@@ -175,6 +175,13 @@ its activity (comments, reviews, labels, commits, merges), the newest last with 
 activity** above. The text is the author's: it is drawn as text, never run. This read goes through
 `gh`, only with the GitHub connector on, and counts in its daily requests.
 
+The **Issues** tab lists the GitHub issues you take part in, grouped by repository: **Open issues**,
+**Closed issues** or **All issues**; involving you, assigned to you, opened by you or mentioning you;
+recently updated or newest first. The search box asks GitHub on **Enter** (`repo:` and `label:` work
+there as on GitHub), the label menu filters what is loaded, and **Load more** brings the next page.
+An issue opens in the same detail as a pull request, with **Open in GitHub** and, with Zeca on,
+**Ask Zeca about it**. The tab searches when it opens and when a filter changes, never on a timer.
+
 With Zeca on, a row can ask him about it:
 
 - **Review with Zeca**, on a review waiting for you: he reads the diff and tells you the risks
