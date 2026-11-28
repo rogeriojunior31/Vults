@@ -1,5 +1,5 @@
 # Conectores
-<!-- source: da27270d619b -->
+<!-- source: 708aefdfb697 -->
 
 No Nest, Connections mostra uma lista de triagem ao lado do detalhe selecionado. Marcas de
 repositório identificam as linhas, o detalhe mostra a barra de alterações e cada check, e
@@ -189,6 +189,12 @@ As Connections mantêm a lista completa, inclusive linhas mais tranquilas e rele
 
 Selecione uma linha para ver o detalhe e escolha **Open in GitHub** para seguir o link. Quando um pull request é mergeado ou fechado, ou uma
 solicitação de revisão é retirada, os alertas dele vão junto.
+
+O detalhe de um pull request também o lê no GitHub, ao abri-lo: o estado, quem abriu e quando, as
+labels com as cores delas, os responsáveis, a descrição, as reações, as issues que ele fecha e a
+atividade (comentários, revisões, labels, commits, merges), a mais nova por último, com **Load older
+activity** em cima. O texto é do autor: é mostrado como texto, nunca executado. Essa leitura passa
+pelo `gh`, só com o conector GitHub ligado, e conta nas requisições diárias dele.
 
 Com o Zeca ligado, uma linha pode perguntar a ele sobre ela:
 

@@ -169,6 +169,12 @@ Connections keeps the full list, including quieter rows and releases:
 Select a row for its detail, then choose **Open in GitHub** to follow its link. When a pull request is merged or closed, or a review request
 withdrawn, its alerts go with it.
 
+The detail of a pull request also reads it from GitHub, on opening it: its state, who opened it
+and when, labels in their colors, assignees, the description, reactions, the issues it closes and
+its activity (comments, reviews, labels, commits, merges), the newest last with **Load older
+activity** above. The text is the author's: it is drawn as text, never run. This read goes through
+`gh`, only with the GitHub connector on, and counts in its daily requests.
+
 With Zeca on, a row can ask him about it:
 
 - **Review with Zeca**, on a review waiting for you: he reads the diff and tells you the risks

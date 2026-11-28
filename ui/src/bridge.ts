@@ -669,6 +669,8 @@ export const Bridge = {
   /** Opens Settings, at one page (`agents`…) when given. */
   openSettings: (section?: string) => invoke<void>("open_settings_window", { section: section ?? null }),
   closeSettings: () => invoke<void>("close_settings"),
+  githubItemDetail: (repository: string, number: number, before: string | null) =>
+    invoke<import("./surfaces/nest/connections-detail").ItemDetail>("github_item_detail", { repository, number, before }),
   settingsIsOpen: () => invoke<boolean>("settings_is_open"),
   /** About's Documentation: the app opens its fixed docs address in the browser. */
   openDocs: () => invoke<void>("open_docs"),

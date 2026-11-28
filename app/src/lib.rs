@@ -323,6 +323,7 @@ pub fn run() {
             connectors::gitea_connection,
             connectors::set_gitea_connection,
             connectors::connectors_refresh,
+            connectors::github_item_detail,
             connectors::github_calendar,
             settings::app_settings,
             settings::set_sounds,

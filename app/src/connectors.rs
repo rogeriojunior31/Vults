@@ -482,3 +482,35 @@ mod tool_tests {
         }
     }
 }
+
+/// The GitHub connector is on: the Nest reads its items only then (C1).
+fn github_on(app: &AppHandle) -> bool {
+    app.state::<settings::SettingsState>()
+        .0
+        .lock()
+        .is_ok_and(|s| s.connectors.get("github").copied().unwrap_or(false))
+}
+
+/// The Nest's detail pane (C1): one issue or pull request, its timeline a page at a time (`before`
+/// is the page's cursor, from *Load older*). A read on the user's click, through the gate, only with
+/// the GitHub connector on; the text is untrusted and drawn as DOM.
+#[tauri::command]
+pub async fn github_item_detail(
+    app: AppHandle,
+    window: tauri::Webview,
+    repository: String,
+    number: u32,
+    before: Option<String>,
+) -> Result<serde_json::Value, String> {
+    if window.label() != crate::NEST {
+        return Err("The item's detail belongs to the Nest.".into());
+    }
+    if !github_on(&app) {
+        return Err("Turn on the GitHub connector first (Settings → Connections).".into());
+    }
+    let request = crate::gate::connector_request(&app, "github")
+        .ok_or("The GitHub connector is off or its daily request limit is spent.")?;
+    let result = vults_connectors::github::item_detail(&repository, number, before.as_deref()).await;
+    request.finish(result.is_ok());
+    result.map_err(|e| e.to_string())
+}

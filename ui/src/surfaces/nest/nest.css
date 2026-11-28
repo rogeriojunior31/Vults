@@ -3214,3 +3214,39 @@ button.touched-row:hover,
 body:has(#nest.full) .settings-scrim { border-radius: 0; }
 @media (prefers-reduced-motion: no-preference) { .settings-scrim:not([hidden]) { animation: scrim-in 160ms ease-out; } }
 @keyframes scrim-in { from { opacity: 0; } }
+
+/* The detail pane's reading of a GitHub issue or pull request (C2). */
+.item-detail { display: grid; gap: 12px; margin-top: 4px; padding-top: 12px; border-top: 1px solid var(--line); }
+.item-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; }
+.item-state { display: inline-flex; align-items: center; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; border: 1px solid currentColor; }
+.item-state.open { color: var(--ok); }
+.item-state.closed { color: var(--fg-dim); }
+.item-state.merged { color: var(--info, var(--accent)); }
+.item-state.draft { color: var(--fg-dim); border-style: dashed; }
+.item-state.small { padding: 0 6px; font-size: 11px; font-weight: 500; }
+.item-labels { display: flex; flex-wrap: wrap; gap: 6px; }
+/* GitHub's label color, tinted so its name stays readable on any theme. */
+.item-label { --label: var(--fg-dim); padding: 1px 8px; border-radius: 999px; font-size: 11.5px; color: color-mix(in srgb, var(--label) 55%, var(--fg)); background: color-mix(in srgb, var(--label) 18%, transparent); border: 1px solid color-mix(in srgb, var(--label) 45%, transparent); }
+.item-assignees { margin: 0; font-size: 12px; }
+.item-body { font-size: 13px; line-height: 1.55; overflow-wrap: anywhere; }
+.item-body > :first-child { margin-top: 0; }
+.item-body > :last-child { margin-bottom: 0; }
+.item-body pre { overflow-x: auto; }
+.item-body img { max-width: 100%; }
+.item-reactions { display: flex; flex-wrap: wrap; gap: 6px; }
+.item-reaction { padding: 1px 8px; border-radius: 999px; background: var(--raised); font-size: 12px; }
+.item-linked h4, .item-timeline h4 { margin: 0 0 6px; font-size: 12px; font-weight: 600; color: var(--fg-dim); }
+.item-linked ul { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: 12.5px; }
+.item-linked li { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.item-linked li > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.item-older { justify-self: start; margin-bottom: 8px; }
+.item-events { display: grid; gap: 10px; margin: 0; padding: 0 0 0 12px; list-style: none; border-left: 1px solid var(--line); }
+.item-event { display: grid; gap: 4px; font-size: 12.5px; color: var(--fg-dim); }
+.item-event.speech { color: var(--fg); }
+.item-event-head { display: flex; justify-content: space-between; gap: 8px; }
+.item-event-head time { flex: none; font-size: 11.5px; }
+.item-event.speech .item-body { padding: 8px 10px; border-radius: 8px; background: var(--raised); font-size: 12.5px; }
+.item-event .item-label { justify-self: start; }
+.item-commit { margin: 0; font-family: var(--mono, ui-monospace, monospace); font-size: 11.5px; }
+.item-refresh { justify-self: start; }
+.item-loading, .item-failed { margin: 4px 0 0; }

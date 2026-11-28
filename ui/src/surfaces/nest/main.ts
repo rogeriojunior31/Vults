@@ -173,6 +173,7 @@ const nest = createNest(
       refresh: () => Bridge.connectorsRefresh(),
       settings: () => void Bridge.openSettings("connectors"),
       merge: (connector, item) => Bridge.boardMerge(connector, item),
+      itemDetail: (repository, number, before) => Bridge.githubItemDetail(repository, number, before),
       onMerged: (cb) => Bridge.onRowMerged(cb),
     },
     settings: (section) => void Bridge.openSettings(section),

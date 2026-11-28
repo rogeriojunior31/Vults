@@ -48,6 +48,8 @@ What changed in each release, newest first. Each release's notes on GitHub come 
 
 ### Added
 
+- **Connections → a pull request's detail reads it from GitHub**: state, author, labels in their colors, assignees, the description in Markdown, reactions, the issues it closes, and its activity with *Load older activity*. Read on opening, through `gh` and the gate, only with the GitHub connector on; the text is drawn as text.
+
 - **Dictation → Voice → Test**: an installed model records four seconds and shows what it heard; nothing is saved.
 
 - **Settings → Agents → In Zeca's chat → Models**: how many models the picker shows, the one new conversations start with, a filter, and a checkbox per model to keep it out of the chat's picker.

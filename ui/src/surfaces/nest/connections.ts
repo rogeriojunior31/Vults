@@ -7,6 +7,7 @@ import { sidePanel } from "./panels";
 import type { BoardView, ConnectorStatus, ConnectionsPlace, ConnectorZecaTools } from "../../bridge";
 import { CONNECTORS, connectorError, withCode } from "../../connectors";
 import { el } from "../../dom";
+import { createItemDetail, type ReadItem } from "./connections-detail";
 import { locale, t, tk } from "../../i18n";
 import { copyTextButton } from "../../clipboard";
 import { viewState } from "./view-state";
@@ -32,6 +33,8 @@ export interface ConnectionsActions {
   /** *Squash and merge*, confirmed: the core merges only a row it offered it for. Rejects when the
    *  app did not take it. */
   merge: (connector: string, item: string) => Promise<void>;
+  /** The detail pane's full reading of a GitHub issue or pull request (C1), a timeline page at a time. */
+  itemDetail?: ReadItem;
   /** How each merge went, from the app. */
   onMerged: (cb: (m: { connector: string; item: string; error: string | null; status?: string }) => void) => void;
 }
@@ -127,6 +130,8 @@ export function createConnections(actions: ConnectionsActions & { zeca: () => Co
   select(connector: string, item: string): void;
 } {
   const element = el("div", { class: "nest-connections" });
+  // The detail pane's reading of a GitHub item, loaded when its row is opened.
+  const reading = actions.itemDetail ? createItemDetail(actions.itemDetail, () => draw(), fid) : null;
   const search = fid(el("input", { class: "conn-search" }), "act:search");
   search.type = "search";
   const searchKey = "vults.connections-query";
@@ -372,6 +377,7 @@ export function createConnections(actions: ConnectionsActions & { zeca: () => Co
       confirm,
       merging?.state === "refused" ? el("p", { class: "conn-refused", text: t("GitHub did not merge it: {error}", { error: merging.error }) }) : null,
       checkList ?? (checks ? el("p", { class: "conn-check-summary", text: checks }) : null),
+      b.connector === "github" ? reading?.view(r.item) ?? null : null,
       command || facts.some(([, value]) => !!value) ? technical : null,
     );
     fid(panel, "act:detail");
