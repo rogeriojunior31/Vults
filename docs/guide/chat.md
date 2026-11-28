@@ -224,7 +224,8 @@ are kept, in the same local `vults.sqlite` as the activity history; **Settings â
 Clear history** removes them all. A conversation whose folder is gone can't be opened again.
 
 Quitting Vults from the tray while a turn runs, in Zeca's chat or a specialist's, asks first: quitting
-stops the turn and its unfinished reply is lost.
+stops the turn; what it said so far is kept in the conversation, marked as stopped, and a message
+carries on from there.
 
 <a id="memory"></a>
 

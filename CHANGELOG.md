@@ -45,7 +45,7 @@ What changed in each release, newest first. Each release's notes on GitHub come 
 - **Search settings**: a field atop the Settings sidebar finds any row by a word of its title, in English or the app's language, and opens its page at that row; the index is generated from the pages and checked.
 - **Every plan window**: a model's own weekly allowance, Claude's monthly spend cap, a Free or Go plan's monthly Codex window and Codex's monthly credit limit, from the answers Vults already asks for.
 - **Tokens and pace like t3code's**: tokens read 1.25K, 12.5K or 1.2M everywhere; each plan window says whether it is ahead of, on or under pace (Records, the chat's usage tooltip).
-- **Quitting mid-turn asks first**: from the tray, while a turn runs in any chat.
+- **Quitting mid-turn asks first**: from the tray, while a turn runs in any chat; what it said so far is kept, marked as stopped.
 - **Copy as Markdown** in the chat's Conversations menu: the open conversation, its title and each message under who said it.
 - **Keep the computer awake while agents work** (Settings → General, on): a logind sleep inhibitor while a session or a chat turn works; the screen still locks.
 

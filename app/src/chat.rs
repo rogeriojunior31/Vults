@@ -1706,6 +1706,34 @@ pub fn busy(app: &AppHandle) -> bool {
     app.state::<ChatState>().live.lock().is_ok_and(|l| l.busy)
 }
 
+/// Quitting while a turn runs: what it said so far is kept in its conversation, marked as stopped,
+/// so reopening it shows where it was cut and a message carries on from there. Waits until written.
+pub async fn keep_cut_turns(app: &AppHandle) {
+    let mut states: Vec<ChatState> = app
+        .try_state::<ChatState>()
+        .map(|s| s.inner().clone())
+        .into_iter()
+        .collect();
+    if let Some(specialists) = app.try_state::<SpecialistChatState>()
+        && let Ok(runtimes) = specialists.0.lock()
+    {
+        states.extend(runtimes.values().cloned());
+    }
+    let now = crate::traces::now_ms();
+    for state in states {
+        let id = state.current.lock().ok().and_then(|c| *c);
+        let lines = state.live.lock().ok().filter(|l| l.busy).map(|l| l.lines());
+        let (Some(id), Some(mut lines)) = (id, lines) else {
+            continue;
+        };
+        lines.push(("stopped", String::new()));
+        for (who, text) in lines {
+            crate::writer::send(crate::writer::Job::Say(id, who, text, Vec::new(), now));
+        }
+    }
+    crate::writer::flush().await;
+}
+
 /// A turn runs in Zeca's chat or in any specialist's: quitting now would cut it.
 pub fn any_busy(app: &AppHandle) -> bool {
     busy(app)

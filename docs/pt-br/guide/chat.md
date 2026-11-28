@@ -1,5 +1,5 @@
 # Conversando com o Zeca
-<!-- source: ea04ea2584d7 -->
+<!-- source: 96de82bd74f2 -->
 
 Os painéis laterais redimensionáveis seguem o ponteiro que iniciou o arraste, ignoram toques adicionais e encerram o arraste quando a janela perde o foco. O cancelamento preserva a largura atual e mantém os rascunhos. Quando o espaço limita um painel, o arraste e o redimensionamento pelo teclado partem da largura visível; reduzir apenas o espaço disponível não sobrescreve a largura salva. Os controles de redimensionar e recolher usam a mesma cor de foco de teclado que o restante do tema selecionado.
 
@@ -241,7 +241,8 @@ atividade; **Settings → History and budget → Clear history** apaga todas. Um
 ser aberta de novo.
 
 Sair do Vults pela bandeja enquanto um turno roda, no chat do Zeca ou de um especialista, pergunta antes:
-sair interrompe o turno e a resposta pela metade se perde.
+sair interrompe o turno; o que ele disse até aqui fica na conversa, marcado como interrompido, e uma
+mensagem continua dali.
 
 <a id="what-zeca-knows"></a>
 <a id="memory"></a>
