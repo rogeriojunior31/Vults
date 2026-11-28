@@ -36,6 +36,9 @@ Agents page and shorter copy (3).
 - [x] X8b · One *Space used* line: models, meeting assets, the database, logs · P3 · S
 - [x] Section 3, Providers 4-5 and Voice 4 · Models detail; version advisory; *Test model* · P2 · S-M
 
+**A2. Settings over the work, not instead of it**
+- [ ] Settings as a modal over the main tabs (Flock, Chat, Dictation, Connections, Activity), as t3code opens its settings: the page under it stays where it was (draft, scroll, selection), Esc or the close button returns to it, and a deep link (`dictationvoice`, `about`…) opens the modal on that section. The Settings window and the Nest's Settings route become this modal; search, sidebar and pages are reused · P1 · M
+
 **B. Connections: read, review and approve** (section 12)
 - [ ] C1, C2 · UI reads for an item; the detail pane (header, labels, body, timeline, linked PRs); moves the pane to `ui/src/pane.ts` · P1 · M
 - [ ] C3 · The Issues tab: involves me, state, sort, search, labels, grouped by repository · P1 · M

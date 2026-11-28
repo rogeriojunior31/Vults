@@ -52,7 +52,7 @@ Migration 24 starts independent daily application totals. Older lifetime applica
 preserved; a weekly/monthly breakdown missing those old measurements is labeled partial.
 No transcript, session or window title is added to these usage aggregates. Retained stage timings
 still follow transcript retention and appear in
-[Dictation > Diagnostics](dictation.md#diagnostics). Usage totals and memory-only session
+[Settings > About > Dictation diagnostics](dictation.md#diagnostics). Usage totals and memory-only session
 counters have separate lifetimes. **Dictation settings** opens that configuration page. Room/Full keep the selected statistics period.
 
 ![Dictation statistics with synthetic usage in the native app](../assets/dictation-statistics.png)

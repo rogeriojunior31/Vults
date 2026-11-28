@@ -53,7 +53,7 @@ export function createCommandReadiness(
     button.dataset.setting = `command-readiness-${section}`;
     return button;
   };
-  const voiceLink = link("", "dictationvoice"), keyLink = link("", "dictationkeys"), diagnosticLink = link("", "dictationdiagnostics");
+  const voiceLink = link("", "dictationvoice"), keyLink = link("", "dictationkeys"), diagnosticLink = link("", "about");
   links.append(voiceLink, keyLink, diagnosticLink);
   const entry = (label: string, value: string) => [el("dt", { text: label }), el("dd", { text: value })];
   const paint = () => {

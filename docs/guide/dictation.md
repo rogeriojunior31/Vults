@@ -124,7 +124,7 @@ Word counts and time saved are in [Activity > Dictation](activity.md#dictation-s
 
 ## Diagnostics
 
-**Dictation > Diagnostics** checks the setup without recording: the microphone and its format,
+**Settings > About > Dictation diagnostics** (the one place for diagnostics) checks the setup without recording: the microphone and its format,
 the shortcuts, the keyboard grant on Wayland, the GPU and the speech detector.
 
 **Test microphone** records six seconds: two quiet, four speaking. It reports the background noise,

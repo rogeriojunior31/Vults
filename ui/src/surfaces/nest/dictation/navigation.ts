@@ -16,7 +16,6 @@ export const DICTATION_SETTINGS = [
   { id: "agents", label: tk("Agents"), icon: "flock" },
   { id: "paste", label: tk("Paste"), icon: "sideRight" },
   { id: "privacy", label: tk("Privacy"), icon: "person" },
-  { id: "diagnostics", label: tk("Diagnostics"), icon: "bars" },
 ] as const;
 export type DictationSetting = typeof DICTATION_SETTINGS[number]["id"];
 export const dictationSetting = (route: string): DictationSetting | null => route === "dictation" ? "voice"
@@ -33,7 +32,6 @@ const SETTING_ABOUT: Record<DictationSetting, string> = {
   agents: tk("Set up voice input for an agent's text questions."),
   paste: tk("Choose where your text goes after dictation."),
   privacy: tk("Manage local history, retention and deletion."),
-  diagnostics: tk("Test your microphone and inspect capture and delivery problems."),
 };
 export const dictationSettingAbout = (id: DictationSetting) => t(SETTING_ABOUT[id]);
 
@@ -66,9 +64,6 @@ export function createDictationNavigation(selected: string, work: (page: Dictati
         { id: "dictionary", label: t("Dictionary"), glyph: "file", click: () => work("dictionary") },
         { id: "snippets", label: t("Snippets"), glyph: "tag", click: () => work("snippets") },
         { id: "dictationstyles", label: t("Styles"), glyph: "pencil", click: () => settings("styles") },
-      ] },
-      { label: t("Support"), entries: [
-        { id: "dictationdiagnostics", label: t("Diagnostics"), glyph: "bars", click: () => settings("diagnostics") },
       ] },
     ];
     groups.replaceChildren(); picker.replaceChildren();

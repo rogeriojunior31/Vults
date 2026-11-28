@@ -1,5 +1,5 @@
 # Atividade
-<!-- source: 2dd5bc3daf35 -->
+<!-- source: 26a3e17599fc -->
 
 Week compara os números com a semana anterior do calendário, mostra os turnos registrados por
 agente e identifica os meses e dias da semana na grade anual. Uma base de comparação ausente ou
@@ -60,7 +60,7 @@ A migração 24 inicia os totais diários independentes por aplicativo. Os totai
 período são preservados; o detalhamento semanal/mensal sem essas medições antigas é indicado como
 parcial. Nenhuma transcrição, sessão ou título de janela é acrescentado a esses agregados. Os tempos
 por etapa ainda seguem a retenção das transcrições e aparecem em
-[Ditado > Diagnóstico](dictation.md#diagnostics). Os totais de uso e os contadores
+[Configurações > Sobre > Diagnóstico do ditado](dictation.md#diagnostics). Os totais de uso e os contadores
 somente na memória da execução têm durações independentes. **Configurações do ditado** abre essa página. Room/Full mantêm o período de estatísticas.
 
 ![Estatísticas de ditado com uso sintético no app nativo](../../assets/dictation-statistics.png)

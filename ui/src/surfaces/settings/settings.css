@@ -184,7 +184,8 @@ body.still #settings .page-enter { animation: none; }
 #settings .diagnostic-facts { margin: 0; }
 #settings .diagnostic-fact { display: flex; justify-content: space-between; gap: 16px; border-bottom: 1px solid var(--border); padding: 8px 0; }
 #settings .diagnostic-fact dt, #settings .diagnostic-fact dd { min-width: 0; overflow-wrap: anywhere; }
-#settings .diagnostic-fact dd { margin: 0; text-align: end; color: var(--fg-dim); }
+/* A short state ("Ready", "Off") never breaks mid-word; the label gives way first. */
+#settings .diagnostic-fact dd { margin: 0; text-align: end; color: var(--fg-dim); flex: none; max-width: 60%; overflow-wrap: break-word; }
 #settings .diagnostic-bands { display: flex; gap: 4px; height: 32px; align-items: center; }
 #settings .diagnostic-bands progress { width: 0; min-width: 0; flex: 1; height: 12px; accent-color: var(--accent); }
 #settings .diagnostic-table-scroll { overflow: auto; max-width: 100%; }

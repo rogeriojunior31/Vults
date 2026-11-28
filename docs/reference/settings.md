@@ -8,7 +8,7 @@ Escape clears it.
 report for help: the version, the system and desktop, and each agent's version and hooks state, with
 no paths, names or settings. It only goes to the clipboard.
 
-**Dictation > Diagnostics** provides an explicit six-second, memory-only microphone test,
+**Settings > About > Dictation diagnostics** provides an explicit six-second, memory-only microphone test,
 current audio/desktop/model status, counters since app start and retained stage timings. It adds no
 persistent setting and requests no desktop grant. See [Diagnostics](../guide/dictation.md#diagnostics).
 

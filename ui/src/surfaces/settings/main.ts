@@ -172,7 +172,7 @@ window.addEventListener("keydown", (e) => {
     void Bridge.setSize("room", "settings");
   }
 });
-const asked = (section: string): Page | null => section === "chatmemory" ? "zeca" : dictationSetting(section) ? "dictation" : PAGES.find((p) => p.id === section)?.id ?? null;
+const asked = (section: string): Page | null => section === "chatmemory" ? "zeca" : section === "dictationdiagnostics" ? "about" : dictationSetting(section) ? "dictation" : PAGES.find((p) => p.id === section)?.id ?? null;
 /** The page the app asked for (the tray's Set up agents…), else General until the agents are read:
  *  Agents when one has no hooks yet or older ones (`chooseStart`). */
 let focusDestination = dictationSetting(location.hash.slice(1)) !== null || location.hash.slice(1) === "chatmemory";
@@ -1686,7 +1686,6 @@ function dictationSectionPage(dictationSection: DictationSetting): HTMLElement[]
   if (dictationSection === "agents") return [el("h1", { text: t("Agents") }), questionAgents.element];
   if (dictationSection === "meetings") return [el("h1", { text: t("Meeting settings") }), meetingSettings.element, meetingAssets.element];
   if (dictationSection === "styles") return [el("h1", { text: t("Styles") }), cleanupSettings.element];
-  if (dictationSection === "diagnostics") return [el("h1", { text: t("Diagnostics") }), dictationDoctor.element];
   const microphoneChoices: { value: string | null; label: string }[] = [
     { value: null, label: t("System default microphone") },
     ...(microphones ?? []).map(name => ({ value: name, label: name })),
@@ -1947,7 +1946,7 @@ function dictationSectionPage(dictationSection: DictationSetting): HTMLElement[]
   ];
 }
 
-const dictationTool = () => dictationSection === "styles" || dictationSection === "diagnostics";
+const dictationTool = () => dictationSection === "styles";
 function dictationPage(): HTMLElement[] {
   if (dictationTool()) return dictationSectionPage(dictationSection);
   // The Windows notes are the page's, said once under its lede: kept from the first group only.
@@ -2578,6 +2577,10 @@ function aboutPage(): HTMLElement[] {
       })),
       aboutNote && aboutCopied ? el("p", { class: "note ok", text: aboutNote }) : null,
     ),
+    // Every diagnostic lives here, in one place: the microphone, capture and dictation's delivery.
+    el("h2", { class: "settings-group-title", text: t("Dictation diagnostics") }),
+    el("p", { class: "lede", text: t("Test your microphone and inspect capture and delivery problems.") }),
+    dictationDoctor.element,
   ];
 }
 
@@ -2900,7 +2903,7 @@ function render(): void {
   cleanupSettings.visible(page === "dictation" && dictationSection === "styles" && !document.hidden);
   cleanupSettings.relabel();
   meetingAssets.relabel();
-  dictationDoctor.visible(page === "dictation" && dictationSection === "diagnostics" && !document.hidden);
+  dictationDoctor.visible(page === "about" && !document.hidden);
   dictationDoctor.relabel();
   voiceMicTest.visible(page === "dictation" && !dictationTool() && !document.hidden);
   voiceMicTest.relabel();
@@ -3251,7 +3254,7 @@ document.addEventListener("visibilitychange", () => {
   realtimeSettings.visible(page === "dictation" && !dictationTool() && !document.hidden);
   meetingSettings.visible(page === "dictation" && !dictationTool() && !document.hidden);
   cleanupSettings.visible(page === "dictation" && dictationSection === "styles" && !document.hidden);
-  dictationDoctor.visible(page === "dictation" && dictationSection === "diagnostics" && !document.hidden);
+  dictationDoctor.visible(page === "about" && !document.hidden);
   voiceMicTest.visible(page === "dictation" && !dictationTool() && !document.hidden);
   if (!document.hidden) void refreshConnectors();
 });

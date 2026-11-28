@@ -1,5 +1,5 @@
 # Ditado
-<!-- source: ea089d6cea67 -->
+<!-- source: d292816acc69 -->
 
 Fale e suas palavras viram texto no aplicativo que você estava usando. Tudo roda neste computador:
 o modelo de fala é local, o áudio fica na memória e nada é enviado com Enter. O ditado funciona com
@@ -145,7 +145,7 @@ sua área de transferência. Contagem de palavras e tempo economizado ficam em
 
 ## Diagnóstico
 
-**Ditado > Diagnóstico** confere a configuração sem gravar: o microfone e o formato dele, os atalhos,
+**Configurações > Sobre > Diagnóstico do ditado** (o único lugar dos diagnósticos) confere a configuração sem gravar: o microfone e o formato dele, os atalhos,
 o acesso ao teclado no Wayland, a GPU e o detector de fala.
 
 **Testar microfone** grava seis segundos: dois em silêncio, quatro falando. Ele mostra o ruído de

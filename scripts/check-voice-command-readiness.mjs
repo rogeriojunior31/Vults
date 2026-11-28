@@ -44,7 +44,7 @@ assert.ok(text().includes("preferred microphone is missing") && text().includes(
 assert.equal(document.activeElement, refresh, "Completion preserves the refresh action");
 assert.equal(refresh.disabled, false);
 button("Voice").click(); button("Keyboard shortcuts").click(); button("Diagnostics").click();
-assert.deepEqual(destinations, ["dictationvoice", "dictationkeys", "dictationdiagnostics"]);
+assert.deepEqual(destinations, ["dictationvoice", "dictationkeys", "about"]);
 refresh.click(); reads[1].reject(Error("private native detail")); await tick();
 assert.ok(text().includes("Could not read command setup") && !text().includes("private native detail"));
 assert.ok(!text().includes("Base"), "Failed refresh must not report stale setup as current");

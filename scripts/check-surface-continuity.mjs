@@ -661,8 +661,8 @@ for (const width of [480, 760, 900, 1180]) {
     nest.open("dictation-history");await tick();
     nest.open("dictation"); await tick();
     assert.deepEqual(page.querySelector(".dictation-groups").querySelectorAll("button").map(button => button.textContent),
-      ["History", "Voice commands", "Voice conversation", "Meetings", "Dictionary", "Snippets", "Styles", "Diagnostics"],
-      "Dictation keeps its writing and diagnostic tools; statistics stay in Activity");
+      ["History", "Voice commands", "Voice conversation", "Meetings", "Dictionary", "Snippets", "Styles"],
+      "Dictation keeps its writing tools; diagnostics live in Settings → About, statistics in Activity");
     assert.equal(page.querySelector(".dictation-styles"), null, "No duplicate settings editor remains");
     nest.open("dictation-dictionary");await tick();
     assert.equal(page.querySelector(".your-words").hidden,false,"Settings can return to an exact Dictation work page");
