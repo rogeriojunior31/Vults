@@ -4438,3 +4438,10 @@ body.still .chat .approval-enter { animation: none; }
 #island .chat-head > .place-box > .place > span,
 #island .chat-head > .place-box > .place > svg:not(:first-child) { display: none; }
 #island .chat.has-messages .chat-head > .history-box { margin-left: 0; }
+/* With messages, Zeca stays in Quick: the same animated, dressed perch (the user's own look and
+   species), small at the header's left instead of the static face. */
+#island .chat.has-messages .chat-perch { display: block; top: 4px; left: 2px; width: 40px; height: 36px; z-index: 1; }
+#island .chat.has-messages .chat-perch .perch { transform: scale(0.32); }
+#island .chat.has-messages .chat-head > img.chat-head-face { display: none; }
+#island .chat.has-messages .chat-head { padding-left: 44px; min-height: 40px; }
+#island .chat.has-messages .chat-head > .place-box { margin-left: auto; }
