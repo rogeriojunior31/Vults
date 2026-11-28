@@ -350,6 +350,7 @@ pub fn run() {
             #[cfg(feature = "update-notice")]
             update::check_update_now,
             settings::set_native_chat,
+            settings::set_chat_fallback,
             settings::set_dictation_insert,
             settings::set_dictation_caption,
             settings::set_dictation_sound,

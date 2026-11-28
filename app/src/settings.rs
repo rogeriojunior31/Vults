@@ -238,6 +238,10 @@ pub struct Settings {
     /// MCPs, hooks and allow rules; a project's only where Claude Code already trusts it).
     #[serde(default = "yes")]
     pub native_chat: bool,
+    /// The engine a new conversation starts with while Claude Code's or Codex's plan is at its
+    /// limit (t3code's fallback): `claude`, `codex` or `api`; none keeps the chosen one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chat_fallback: Option<String>,
     /// Who answers the chat's permissions (ADR 0002, from version 22): a card every time until
     /// the user chooses their policies or full access.
     #[serde(default, skip_serializing_if = "ChatAccess::is_ask")]
@@ -478,6 +482,7 @@ impl Default for Settings {
             price_updates: false,
             update_consent: crate::update::rules::Consent::Unasked,
             native_chat: true,
+            chat_fallback: None,
             chat_access: ChatAccess::Ask,
             specialist_access: BTreeMap::new(),
             specialist_github: BTreeMap::new(),
@@ -586,6 +591,8 @@ pub struct Public {
     pub price_updates: bool,
     #[serde(rename = "nativeChat")]
     pub native_chat: bool,
+    #[serde(rename = "chatFallback")]
+    pub chat_fallback: Option<String>,
     #[serde(rename = "chatAccess")]
     pub chat_access: ChatAccess,
     pub memory: bool,
@@ -670,6 +677,7 @@ pub fn app_settings(app: AppHandle, state: tauri::State<'_, SettingsState>) -> P
         claude_usage: s.claude_usage,
         price_updates: s.price_updates,
         native_chat: s.native_chat,
+        chat_fallback: s.chat_fallback.clone(),
         chat_access: s.chat_access,
         memory: s.memory,
         journal_summary: s.journal_summary,
@@ -1118,6 +1126,26 @@ pub async fn clear_web_key(window: tauri::Webview, engine: String) -> Result<(),
 pub fn native_chat(app: &AppHandle) -> bool {
     let state = app.state::<SettingsState>();
     state.0.lock().map(|s| s.native_chat).unwrap_or(true)
+}
+
+/// The engine new conversations start with while the chosen one is at its plan's limit; a started
+/// conversation never switches by itself.
+#[tauri::command]
+pub fn set_chat_fallback(
+    app: AppHandle,
+    window: tauri::Webview,
+    engine: Option<String>,
+) -> Result<(), String> {
+    crate::settings_page(&window)?;
+    if engine
+        .as_deref()
+        .is_some_and(|e| !matches!(e, "claude" | "codex" | "api"))
+    {
+        return Err("That engine can't be a fallback.".into());
+    }
+    edit(&app, |s| s.chat_fallback = engine.clone())?;
+    let _ = app.emit("settings", serde_json::json!({ "chatFallback": engine }));
+    Ok(())
 }
 
 /// Takes effect with the next conversation: one that started keeps what it read.
@@ -2710,6 +2738,7 @@ mod tests {
             price_updates: false,
             update_consent: crate::update::rules::Consent::Unasked,
             native_chat: true,
+            chat_fallback: None,
             chat_access: ChatAccess::Ask,
             specialist_access: BTreeMap::new(),
             specialist_github: BTreeMap::new(),

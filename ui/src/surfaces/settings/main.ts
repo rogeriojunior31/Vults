@@ -9,7 +9,7 @@ import { ISLAND_WIDTHS, restoreWidth, saveWidth, watchWidth } from "../../island
 // Settings, a webview of the Nest's window (ADR 0006): a sidebar and one page per section. Installing hooks always goes through a
 // diff the user reviews first.
 import { getVersion } from "@tauri-apps/api/app";
-import { Bridge, type WebEngine, type WebSettings, type ApiProvider, type ConnectorStatus, type Flock, type InstallAgent, type InstallPreview, type InstallStatus, type Corner, type Presence, type ProjectPrefs, type Rule, type VoiceStatus, type ChatAccess, type UpdateStatus, type DictationPermission, type DictationMusic, type Theme } from "../../bridge";
+import { Bridge, type WebEngine, type WebSettings, type ApiProvider, type ConnectorStatus, type Flock, type InstallAgent, type InstallPreview, type InstallStatus, type Corner, type Presence, type ProjectPrefs, type Rule, type VoiceStatus, type ChatAccess, type ChatProvider, type UpdateStatus, type DictationPermission, type DictationMusic, type Theme } from "../../bridge";
 import { SPECIES, speciesSet } from "../../character/flock";
 import { LOOK_GROUPS, dress } from "../../character/looks";
 import { drawFrame, frameAt, type Frame } from "../../character/sprites";
@@ -226,6 +226,7 @@ let priceUpdates = false;
 let update: UpdateStatus | null = null;
 let priceStatus: import("../../bridge").ModelPriceStatus | null = null;
 let nativeChat = true;
+let chatFallback: ChatProvider | null = null;
 let dictationInsert = false;
 let dictationCaption = true;
 let dictationCommands = true, dictationCommandChat = false;
@@ -2036,6 +2037,23 @@ function chatPage(): HTMLElement[] {
         ),
         t("Asks first: a card for every command or edit. Your policies: your accepted policies answer, the rest asks. Full access: everything runs; only what a policy denies is refused."),
       ),
+      row(
+        t("When a plan is at its limit"),
+        t("New conversations start with this engine until the plan resets. One already going never switches."),
+        dropdown<ChatProvider | null>(
+          [
+            { value: null, label: t("Keep the chosen engine") },
+            { value: "claude", label: "Claude Code" },
+            { value: "codex", label: "Codex" },
+            { value: "api", label: t("API provider") },
+          ],
+          chatFallback,
+          async (v) => {
+            await Bridge.setChatFallback(v);
+            chatFallback = v;
+          },
+        ),
+      ),
       ...(askingFull && chatAccess !== "full"
         ? [fullAccessConfirm(t("Full access runs commands, edits and network requests without asking, destructive ones too. Add deny lines to a policy for what must never run."))]
         : chatAccess === "full"
@@ -2883,6 +2901,7 @@ void Bridge.appSettings().then((s) => {
   void Bridge.modelPriceStatus().then(status => { priceStatus = status; if (page === "general") render(); }, () => {});
   void Bridge.updateStatus().then(status => { update = status; if (page === "general") render(); }, () => {});
   nativeChat = s.nativeChat;
+  chatFallback = s.chatFallback ?? null;
   if (!dictationInsertChanged) dictationInsert = s.dictationInsert;
   dictationInsertAvailable = s.dictationInsertAvailable;
   dictationWayland = s.dictationWayland;

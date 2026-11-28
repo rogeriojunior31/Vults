@@ -219,6 +219,7 @@ void settings.then((s) => {
   island.setVisitors(s.visitors);
   island.setZeca(s.zeca);
   island.chat.setNative(s.nativeChat);
+  island.chat.setFallback(s.chatFallback ?? null);
   island.chat.setAccess(s.chatAccess);
   island.setLookSetting(s.zecaLook);
   island.render(island.last());
@@ -247,6 +248,7 @@ Bridge.onSettings((s) => {
   if (s.flock !== undefined) island.settingsChanged({ flock: s.flock });
   if (s.zeca !== undefined) island.setZeca(s.zeca);
   if (s.nativeChat !== undefined) island.chat.setNative(s.nativeChat);
+  if (s.chatFallback !== undefined) island.chat.setFallback(s.chatFallback);
   if (s.chatAccess !== undefined) island.chat.setAccess(s.chatAccess);
   if (s.zecaLook !== undefined) island.setLookSetting(s.zecaLook);
   island.render(island.last());

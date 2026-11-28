@@ -275,6 +275,7 @@ void Bridge.appSettings().then((s) => {
   nest.setSound(s.sounds);
   nest.setSpecies(s.zecaSpecies);
   nest.chat.setNative(s.nativeChat);
+  nest.chat.setFallback(s.chatFallback ?? null);
   nest.chat.setAccess(s.chatAccess);
   // Asked for the Chat before Zeca was known to be on.
   // Not if the user went elsewhere meanwhile.
@@ -298,6 +299,7 @@ Bridge.onSettings((s) => {
   if (s.zecaSpecies !== undefined) nest.setSpecies(s.zecaSpecies);
   if (s.api !== undefined) nest.chat.setApi(s.api);
   if (s.nativeChat !== undefined) nest.chat.setNative(s.nativeChat);
+  if (s.chatFallback !== undefined) nest.chat.setFallback(s.chatFallback);
   if (s.chatAccess !== undefined) nest.chat.setAccess(s.chatAccess);
   if (s.voice !== undefined) nest.chat.setVoiceReady(s.voice);
 });

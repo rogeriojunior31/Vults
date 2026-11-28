@@ -548,6 +548,10 @@ export class ChatPanel {
   private readonly modelButton = el("button", { class: "place model" });
   private readonly planUsage = el("span", { class: "model-usage" });
   private usage: UsageWindow[] = [];
+  /** The engine an empty conversation moves to while the chosen one is at its plan's limit. */
+  private fallback: ChatProvider | null = null;
+  /** Said once the new conversation is drawn: why it starts with the fallback. */
+  private fallbackNote: string | null = null;
   private usageTimer: number | undefined;
   private selectionLabel = "";
   private readonly modelMenu = el("div", { class: "menu model-menu" });
@@ -1022,8 +1026,39 @@ export class ChatPanel {
   }
 
   /** The app's cached plan windows; this never asks a provider or changes the conversation. */
+  setFallback(engine: ChatProvider | null): void {
+    this.fallback = engine;
+    this.fallBack();
+  }
+
+  /** When `provider`'s plan is spent until a reset still ahead (a model's or spend row aside). */
+  private limitedUntil(provider: ChatProvider): number | null {
+    const now = Date.now() / 1000;
+    const spent = this.usage.filter(w => w.agent === provider && !w.scope && w.used_percent >= 100 && w.resets_at !== null && w.resets_at > now);
+    return spent.length ? Math.max(...spent.map(w => w.resets_at!)) : null;
+  }
+
+  /** t3code's fallback: an empty conversation whose engine is at its limit starts with the one chosen
+   *  in Settings, and says so. A started conversation never switches by itself. */
+  private fallBack(): void {
+    const to = this.fallback;
+    if (!to || to === this.provider || this.started || this.opts.specialist || this.busy || this.navigating || this.historyPending) return;
+    if (this.provider !== "claude" && this.provider !== "codex") return;
+    const until = this.limitedUntil(this.provider);
+    if (until === null || this.limitedUntil(to) !== null) return;
+    const ready = to === "api" ? this.api.ready : this.engines?.[to as "claude" | "codex"] === "signed-in";
+    if (!ready) return;
+    this.fallbackNote = t("{engine} is at its limit until {time}, so this conversation starts with {fallback}.", {
+      engine: this.engineName(this.provider),
+      time: new Date(until * 1000).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" }),
+      fallback: this.engineName(to),
+    });
+    this.ask(to);
+  }
+
   setUsage(windows: UsageWindow[]): void {
     this.usage = windows;
+    queueMicrotask(() => this.fallBack());
     this.paintUsage();
   }
 
@@ -2360,6 +2395,7 @@ export class ChatPanel {
         this.cleared(typeof reset === "string" ? reset : reset.provider);
       }
     } catch (error) {
+      this.fallbackNote = null;
       if (source === this.sourceVersion) {
         this.messages.push({ who: "note", text: REFERENCE_ERRORS.has(String(error)) ? t(String(error)) : t("Could not switch conversations. Your draft stays here.") });
         this.paint();
@@ -2404,6 +2440,8 @@ export class ChatPanel {
     this.specialistChoiceRequest++;this.specialistChoiceSaving=false;
     this.specialistChoiceDraft=null;this.specialistChoiceError="";
     if (draft) this.restoreDraft(draft);
+    if (this.fallbackNote) { this.messages.push({ who: "note", text: this.fallbackNote }); this.fallbackNote = null; }
+    else queueMicrotask(() => this.fallBack());
     this.keepDraft();
     this.paint();
     this.changed();

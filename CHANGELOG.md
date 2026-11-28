@@ -34,6 +34,7 @@ What changed in each release, newest first. Each release's notes on GitHub come 
 
 ### Added
 
+- **A fallback engine when a plan is at its limit** (Settings → Chat & voice): a new conversation starts with it and says why; one already going never switches.
 - **Your Claude Code skills in the `/` menu**: with your setup on, the chat lists `~/.claude/skills` and the folder's own by name and description.
 - **Search settings**: a field atop the Settings sidebar finds any row by a word of its title, in English or the app's language, and opens its page at that row; the index is generated from the pages and checked.
 - **Every plan window**: a model's own weekly allowance, Claude's monthly spend cap, a Free or Go plan's monthly Codex window and Codex's monthly credit limit, from the answers Vults already asks for.
