@@ -358,7 +358,9 @@ export type TraceRow = {
   costUsd: number | null;
 };
 export type UsageView = {
-  windows: { agent: string; minutes: number; used_percent: number; resets_at: number | null }[];
+  windows: { agent: string; minutes: number; used_percent: number; resets_at: number | null; scope?: string }[];
+  /** Banked resets of a plan's limit (Codex): how many are left, when the next expires. */
+  credits?: { agent: string; left: number; next_expiry: number | null }[];
   days: { day: string; usd: number; tokens: number }[];
   roosts: { name: string; today: number; total: number }[];
   budget: number | null;

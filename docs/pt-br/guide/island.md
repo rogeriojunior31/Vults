@@ -1,5 +1,5 @@
 # A ilha
-<!-- source: 41195836d108 -->
+<!-- source: ae30422ce126 -->
 
 A ilha fica pendurada na borda de cima da tela. No KDE Plasma, Hyprland, Sway e outros compositores
 com layer-shell, ela fica acima de todas as janelas, como um painel; no GNOME, é uma janela comum
@@ -326,7 +326,8 @@ ritmo* quando mais de 5 pontos dela foram usados além da parte do tempo que pas
 quando 5 abaixo, senão *No ritmo*. Tokens aparecem como 950, 1.25K, 12.5K ou 1.2M. Ao lado das janelas de 5 horas e semanal, Records
 lista o que as mesmas respostas também trazem: a cota semanal própria de um modelo (*Opus, semanal*),
 o *Gasto mensal* do Claude quando o uso extra está ligado, a janela mensal do Codex num plano Free ou
-Go e o *Limite mensal de créditos* do Codex.
+Go e o *Limite mensal de créditos* do Codex. Quando o Codex tem redefinições de limite guardadas,
+Records diz quantas restam e quando a próxima expira; o Vults só as mostra.
 
 - **Codex**: com **Settings → General → Codex usage** ligado, consultado a cada 5 minutos, só
   leitura, nunca com a tela bloqueada. Chega à OpenAI pelo seu codex, então fica desligado numa

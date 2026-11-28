@@ -222,6 +222,8 @@ pub struct RoostSpend {
 pub struct Usage {
     /// The plans' windows (Claude Code's from its statusLine, Codex's when its meter is on).
     pub windows: Vec<vults_agents::usage::Window>,
+    /// Banked resets of a plan's limit, where the CLI reports them (Codex).
+    pub credits: Vec<vults_agents::usage::Credits>,
     /// The last days with spend, oldest first.
     pub days: Vec<DaySpend>,
     pub roosts: Vec<RoostSpend>,
@@ -263,6 +265,7 @@ pub async fn nest_usage(app: AppHandle, window: tauri::Webview) -> Result<Usage,
     .await?;
     Ok(Usage {
         windows,
+        credits: crate::usage::credits(),
         // The note sits under the two weeks: only their spend says it.
         subscription: days.iter().any(|(_, d)| d.subscription),
         days: days

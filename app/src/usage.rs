@@ -10,7 +10,7 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use tauri::{AppHandle, Emitter, Manager};
-use vults_agents::usage::Window;
+use vults_agents::usage::{Credits, Window};
 use vults_protocol::AgentKind;
 
 use crate::paths;
@@ -22,6 +22,19 @@ const MAX_WAIT: Duration = Duration::from_secs(60 * 60);
 
 #[derive(Debug, Default)]
 pub struct UsageState(Mutex<BTreeMap<AgentKind, Vec<Window>>>);
+
+/// Codex's banked resets from its last read; cleared when its meter goes off.
+static CREDITS: Mutex<Option<Credits>> = Mutex::new(None);
+
+/// The reset credits last read, for Records.
+pub fn credits() -> Vec<Credits> {
+    CREDITS
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .iter()
+        .cloned()
+        .collect()
+}
 
 impl UsageState {
     fn all(&self) -> Vec<Window> {
@@ -110,13 +123,17 @@ pub fn start(app: &AppHandle) {
         let read = || async {
             let dir = paths::chat_dir();
             let _ = std::fs::create_dir_all(&dir);
-            vults_chat::codex_usage(&dir).await
+            let (windows, credits) = vults_chat::codex_usage(&dir).await?;
+            *CREDITS.lock().unwrap_or_else(|e| e.into_inner()) = credits;
+            Ok(windows)
         };
         let a = app.clone();
         // A read that lands after the switch went off is dropped: off means no meters.
         let keep = |w| {
             if crate::settings::codex_usage(&a) {
                 set(&a, AgentKind::Codex, w);
+            } else {
+                *CREDITS.lock().unwrap_or_else(|e| e.into_inner()) = None;
             }
         };
         run(&*gate, crate::gate::USAGE, || locked(&app), read, keep, &WAKE).await;
@@ -232,6 +249,7 @@ pub fn quota(app: &AppHandle, agent: AgentKind) -> Option<u8> {
         .get(&agent)?
         .iter()
         .filter(|w| w.resets_at.is_none_or(|r| r > now))
+        .filter(|w| w.scope.as_deref() != Some(vults_agents::usage::SPEND))
         .map(|w| w.used_percent)
         .max()
 }

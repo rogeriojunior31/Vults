@@ -192,14 +192,25 @@ const USAGE_TIMEOUT: Duration = Duration::from_secs(20);
 
 /// The Codex subscription's usage windows, from the `codex` the user logged into. `dir` is only
 /// where the server starts: the read touches no project.
-pub async fn codex_usage(dir: &Path) -> Result<Vec<vults_agents::usage::Window>, String> {
+pub async fn codex_usage(
+    dir: &Path,
+) -> Result<
+    (
+        Vec<vults_agents::usage::Window>,
+        Option<vults_agents::usage::Credits>,
+    ),
+    String,
+> {
     let read = tokio::time::timeout(USAGE_TIMEOUT, codex_server::AppServer::rate_limits(dir))
         .await
         .map_err(|_| "Codex did not answer".to_string())??;
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| d.as_secs() as i64);
-    Ok(vults_agents::usage::codex(&read, now))
+    Ok((
+        vults_agents::usage::codex(&read, now),
+        vults_agents::usage::codex_credits(&read, now),
+    ))
 }
 
 /// Only the CLI's native allowance request, never a prompt or a credential read by Vults.

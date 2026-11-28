@@ -99,6 +99,35 @@ pub fn codex(result: &Value, now: i64) -> Vec<Window> {
     windows
 }
 
+/// Banked resets of a plan's limit (Codex's `rateLimitResetCredits`): how many are left and when
+/// the next one expires. Shown only; Vults never spends one.
+#[derive(Serialize, Clone, Debug, PartialEq, Eq)]
+pub struct Credits {
+    pub agent: AgentKind,
+    pub left: u32,
+    /// Epoch seconds.
+    pub next_expiry: Option<i64>,
+}
+
+/// From the same `account/rateLimits/read` result: none when the plan has no reset credits.
+pub fn codex_credits(result: &Value, now: i64) -> Option<Credits> {
+    let summary = &result["rateLimitResetCredits"];
+    let left = u32::try_from(summary["availableCount"].as_u64()?).ok()?;
+    let next_expiry = summary["credits"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|c| c["status"] == "available")
+        .filter_map(|c| c["expiresAt"].as_i64())
+        .filter(|t| *t > now && *t <= now + MAX_RESET_AHEAD)
+        .min();
+    Some(Credits {
+        agent: AgentKind::Codex,
+        left,
+        next_expiry,
+    })
+}
+
 /// The session's cost so far, in US dollars, from Claude Code's statusLine input: what its tokens
 /// would cost at API prices, which a subscription does not charge.
 pub fn claude_cost(payload: &Value) -> Option<f64> {
@@ -403,5 +432,23 @@ mod tests {
             codex(&paid, NOW).is_empty(),
             "a paid plan's slot without a length is not guessed"
         );
+    }
+
+    #[test]
+    fn codex_reset_credits_count_and_next_expiry() {
+        let read = json!({ "rateLimitResetCredits": { "availableCount": 2, "credits": [
+            { "status": "available", "expiresAt": NOW + 900 },
+            { "status": "used", "expiresAt": NOW + 10 },
+            { "status": "available", "expiresAt": NOW + 300 },
+        ] } });
+        assert_eq!(
+            codex_credits(&read, NOW),
+            Some(Credits {
+                agent: AgentKind::Codex,
+                left: 2,
+                next_expiry: Some(NOW + 300)
+            })
+        );
+        assert_eq!(codex_credits(&json!({}), NOW), None, "no summary, no row");
     }
 }

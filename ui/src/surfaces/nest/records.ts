@@ -239,6 +239,19 @@ function usageBody(u: UsageView): HTMLElement[] {
           ...(pace(w) ? [span(paceLabel(pace(w)!), `usage-pace ${pace(w)}`)] : []),
         ]),
       )
+    : [];
+  const credits = (u.credits ?? []).map((c) =>
+    line([
+      span(agentName(c.agent), "record-who"),
+      span(t("Limit resets"), "record-what"),
+      span(c.next_expiry === null
+        ? t("{n} left", { n: c.left })
+        : t("{n} left, the next expires {when}", { n: c.left, when: new Date(c.next_expiry * 1000).toLocaleDateString(locale(), { month: "short", day: "numeric" }) }), "record-meta"),
+    ]),
+  );
+  const planRows = [...plans, ...credits];
+  const planList = planRows.length
+    ? planRows
     : [
         viewState("empty", t("No plan usage yet"), t(
             "No plan has told its usage yet: Claude Code's comes with its status line, Codex's with its meter in Settings.",
@@ -297,7 +310,7 @@ function usageBody(u: UsageView): HTMLElement[] {
     ),
     el("section", { class: "usage-section" },
       el("h4", { class: "records-head", text: t("Your plans") }),
-      ...plans,
+      ...planList,
     ),
     el("section", { class: "usage-section" },
       el("h4", {
