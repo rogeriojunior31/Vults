@@ -45,8 +45,8 @@ from Activity or Connections to Quick opens Now.
 
 Closing with the desktop's close command (such as **Alt+F4**) also waits for the
 Chat draft, navigation and record searches to save. If saving or closing fails,
-the window stays open with an alert; try closing again. This also saves the Nest's
-state when Settings is visible in the shared window. Closing does not answer a
+the window stays open with an alert; try closing again. Settings, open over it, closes
+with it. Closing does not answer a
 waiting permission or stop a run.
 
 The presentation menu and **Back to the island** wait for the Chat's initial draft to
@@ -63,10 +63,11 @@ When there is room, the header counts the flock (*4 sessions*; who needs you is 
 (a click ends it), the search (the palette, as **Ctrl+K**) and the presentation menu: it names the
 size in use and holds the four sizes, each with what it is, and **Sounds**. The same header holds five tabs in this order: **Flock**, **Chat**, **Dictation**,
 **Connections** and **Activity**. They show their icons, the number that needs you on **Flock** and the connectors' rows on **Connections**, and
-**Settings** at the right, which shows Settings in this same window, under the same tabs; a tab
-brings the Nest back. Over every tab but **Flock**, a tag for each session that needs you (or
+**Settings** at the right, which opens Settings as a dialog over the Nest: the Nest dims and stays
+as it was under it, and the close button, **Esc** or a click on the dimmed Nest brings you back to
+it (**Alt+1** to **5** go to a tab). Over every tab but **Flock**, a tag for each session that needs you (or
 failed); a click opens **Flock** with it in front (a card that waits comes first there), where you
-answer it. Settings stays a page of its own there: it is the only one that changes an
+answer it. Settings stays a page of its own, in its own window: it is the only one that changes an
 agent's config, a key, a policy or a phone, and it never shows an agent's text. The menu keeps
 the tab you are on: **Room** is the window, **Full** the whole screen (**Esc** goes
 back to Room), **Quick** closes the Nest and opens the island, **Mini** closes it and leaves the

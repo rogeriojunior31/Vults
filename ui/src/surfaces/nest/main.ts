@@ -311,3 +311,20 @@ window.setInterval(() => setMolt(moltSeason(new Date())), 3_600_000);
 
 // The idle flock keeps a vulture's day by the local clock (dawn, day, dusk, night).
 followClock();
+
+// Settings is a dialog over the Nest: the Nest dims and waits under it, as it was, and a click on
+// the dim closes Settings.
+{
+  const scrim = document.createElement("div");
+  scrim.className = "settings-scrim";
+  scrim.hidden = true;
+  scrim.addEventListener("click", () => void Bridge.closeSettings());
+  document.body.append(scrim);
+  const dim = (open: boolean) => {
+    scrim.hidden = !open;
+    document.getElementById("nest")?.toggleAttribute("inert", open);
+  };
+  Bridge.onSettingsModal(dim);
+  // Opened with Settings already over it (the Nest's window was built for Settings).
+  void Bridge.settingsIsOpen().then(dim, () => {});
+}

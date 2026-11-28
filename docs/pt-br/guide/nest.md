@@ -1,5 +1,5 @@
 # O Nest
-<!-- source: aba3573ba4e1 -->
+<!-- source: f2659d0ce8ff -->
 
 O Nest é a janela do próprio Vults, para quando a ilha fica pequena: o bando inteiro, o
 chat, o que aconteceu e as suas conexões. Abra pelo ícone da bandeja (**Nest…**) ou pela
@@ -44,7 +44,7 @@ Abrir uma tela específica tem prioridade. Com Zeca desligado, uma aba Chat salv
 Fechar pelo comando do desktop (como **Alt+F4**) também espera o salvamento do
 rascunho do Chat, da navegação e das buscas nos registros. Se salvar ou fechar
 falhar, a janela continua aberta com um aviso; tente fechar de novo. Isso também
-salva o estado do Nest quando as Configurações estão visíveis na janela compartilhada.
+As Configurações, abertas sobre ele, fecham junto.
 Fechar não responde uma permissão pendente nem interrompe uma execução.
 
 O menu de apresentação e **Back to the island** esperam a restauração inicial do
@@ -61,10 +61,11 @@ Quando há espaço, o cabeçalho conta o bando (*4 sessions*; quem precisa de vo
 dura (um clique o encerra), a busca (a paleta, como **Ctrl+K**) e o menu de apresentação: ele mostra
 o tamanho em uso e traz os quatro tamanhos, cada um com o que é, e **Sounds**. O mesmo cabeçalho traz cinco abas nesta ordem: **Bando**, **Chat**, **Ditado**,
 **Conexões** e **Atividade**. Elas mostram seus ícones, o número que precisa de você em **Flock** e as linhas dos conectores em **Connections**, e
-**Settings** à direita, que mostra as Configurações nesta mesma janela, sob as mesmas abas; uma aba
-traz o Nest de volta. Sobre todas as abas menos **Flock**, uma etiqueta para cada sessão que precisa
+**Settings** à direita, que abre as Configurações como um diálogo sobre o Nest: o Nest escurece e
+fica como estava por baixo, e o botão de fechar, **Esc** ou um clique no Nest escurecido traz você de
+volta a ele (**Alt+1** a **5** vão para uma aba). Sobre todas as abas menos **Flock**, uma etiqueta para cada sessão que precisa
 de você (ou que falhou); um clique abre **Flock** com ela na frente (um card que espera vem
-primeiro ali), onde você o responde. As Configurações continuam uma página própria ali: são a única que muda a
+primeiro ali), onde você o responde. As Configurações continuam uma página própria, na janela delas: são a única que muda a
 config de um agente, uma chave, uma política ou um celular, e nunca mostram texto de agente. O
 menu mantém a aba em que você está: **Room** é a janela, **Full** a tela toda
 (**Esc** volta para Room), **Quick** fecha o Nest e abre a ilha, **Mini** o fecha e deixa a pílula.

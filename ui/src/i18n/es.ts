@@ -1207,6 +1207,8 @@ export default {
   "A conversation keeps its model; New starts another.": "Una conversación mantiene su modelo; Nuevo empieza otra.",
   "The model and effort for new conversations in this folder.": "El modelo y el esfuerzo de las nuevas conversaciones en esta carpeta.",
   "Clean": "Limpio",
+  "Close settings": "Cerrar configuración",
+  "Close settings (Esc)": "Cerrar configuración (Esc)",
   "Dictation diagnostics": "Diagnóstico del dictado",
   "Could not test the model.": "No se pudo probar el modelo.",
   "Speak now: recording four seconds…": "Habla ahora: grabando cuatro segundos…",

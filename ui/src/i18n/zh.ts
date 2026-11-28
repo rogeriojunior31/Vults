@@ -1207,6 +1207,8 @@ export default {
   "A conversation keeps its model; New starts another.": "一段对话会保持它的模型；新建可开始另一段。",
   "The model and effort for new conversations in this folder.": "此文件夹中新对话的模型和力度。",
   "Clean": "干净",
+  "Close settings": "关闭设置",
+  "Close settings (Esc)": "关闭设置 (Esc)",
   "Dictation diagnostics": "听写诊断",
   "Could not test the model.": "无法测试该模型。",
   "Speak now: recording four seconds…": "请说话：正在录制四秒…",

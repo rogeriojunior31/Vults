@@ -668,11 +668,17 @@ export const Bridge = {
   connectorsRefresh: () => invoke<void>("connectors_refresh"),
   /** Opens Settings, at one page (`agents`…) when given. */
   openSettings: (section?: string) => invoke<void>("open_settings_window", { section: section ?? null }),
+  closeSettings: () => invoke<void>("close_settings"),
+  settingsIsOpen: () => invoke<boolean>("settings_is_open"),
   /** About's Documentation: the app opens its fixed docs address in the browser. */
   openDocs: () => invoke<void>("open_docs"),
   /** The app asks an open Settings to show one page. */
   onSettingsSection(cb: (section: string) => void): void {
     void listen<string>("settings-section", (e) => cb(e.payload));
+  },
+  /** The Nest: Settings opened or closed over it. */
+  onSettingsModal(cb: (open: boolean) => void): void {
+    void listen<boolean>("settings-modal", (e) => cb(e.payload));
   },
   /** Zeca on or off: off, no chat, mic or talk shortcut; the flock keeps working. */
   setZeca: (on: boolean) => invoke<void>("set_zeca", { on }),

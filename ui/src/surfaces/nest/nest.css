@@ -3207,3 +3207,10 @@ button.touched-row:hover,
 .workspace-file span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .workspace-file svg { flex: none; color: var(--fg-dim); }
 .roost-tree .roost-chat { margin-left: auto; flex: none; }
+
+/* Settings open over the Nest: its window dims, matching the frame's corners. */
+.settings-scrim { position: fixed; inset: 0; z-index: 1000; border-radius: 13px; background: color-mix(in srgb, #000 45%, transparent); }
+.settings-scrim[hidden] { display: none; }
+body:has(#nest.full) .settings-scrim { border-radius: 0; }
+@media (prefers-reduced-motion: no-preference) { .settings-scrim:not([hidden]) { animation: scrim-in 160ms ease-out; } }
+@keyframes scrim-in { from { opacity: 0; } }

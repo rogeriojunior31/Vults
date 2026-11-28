@@ -76,6 +76,8 @@ What changed in each release, newest first. Each release's notes on GitHub come 
 
 ### Changed
 
+- **Settings opens as a dialog over the Nest**: the Nest dims and stays as it was under it (draft, scroll, selection); the close button, **Esc** or a click on the dimmed Nest returns to it. Settings keeps its own isolated page, the only one that writes configs and keys.
+
 - **Diagnostics in one place**: Dictation's diagnostics (microphone test, capture and delivery timings) move to **Settings → About**, under Help; Dictation no longer has a Diagnostics page. The microphone test stays under the microphone picker in Voice.
 
 - **Model picker**: OpenCode's models are grouped under their provider (*opencode*, *openrouter*) and named without its prefix, in the picker and the composer. A long catalog shows its first six models (plus the starred and the chosen one) and *More models (N)* for the rest; a search still sees all. The effort choices stay on one row at Quick's width, and the link to Settings is no longer cut.

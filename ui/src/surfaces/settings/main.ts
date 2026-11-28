@@ -42,9 +42,7 @@ import { phoneEvent, phonePage, refreshPhone } from "./phone";
 import { Sound } from "../../sound";
 import { icon } from "../../island/icons";
 import { GROUPS, PAGES, type Page } from "./pages";
-import { createNestFoot, createNestHead, tabByKey } from "../nest/head";
-import { needsYou } from "../nest/flock";
-import type { SessionView } from "../../view.gen";
+import { tabByKey } from "../nest/head";
 
 /** The agents Settings installs, from the registry; a retired one shows only while its hooks are still there, to remove
  *  them. */
@@ -103,73 +101,32 @@ Bridge.onMediaAudioCleared(() => playerAudio.changed());
 
 const budget = createBudget({ today: Bridge.spendToday, setBudget: Bridge.budgetSet });
 Bridge.onSpend(() => { if (page === "activity") budget.refresh(); });
-// Settings is a webview of the Nest's window (ADR 0006), under the Nest's own header: a tab goes
-// back to the Nest's webview, the size switch keeps Settings in front.
-let nestFull = false;
-const head = createNestHead({
-  tab: (id) => { void Bridge.openNest(id); },
-  gear: () => choosePage("general"),
-  size: (s) => void Bridge.setSize(s, "settings"),
-  // The palette lists sessions and their steps: the Nest's, not Settings'.
-  search: null,
-  sound: (on) => {
-    void Bridge.setSounds(on);
-    sounds = on;
-    render();
-  },
-});
-head.set("settings");
-root.before(...head.elements);
-/** The session in front, for the footer's terminal: only who it is, never what it says. */
-let front: Pick<SessionView, "agent" | "id"> | undefined;
-const foot = createNestFoot({
-  zeca: (on) => {
-    void Bridge.setZeca(on).then(() => {
-      zeca = on;
-      render();
-    });
-  },
-  look: () => {
-    page = "flock";
-    navigated = true;
-    location.hash = "flock";
-    render();
-  },
-  terminal: () => {
-    if (front) void Bridge.sessionJump(front.agent, front.id);
-  },
-  // Back to the island is Quick: the Nest closes and the island opens (ADR 0006).
-  island: () => void Bridge.setSize("quick"),
-});
-root.after(foot.element);
-Bridge.onView((v) => {
-  dictation.context(v);
-  const f = v.focus;
-  const s = f ? v.sessions.find((x) => x.agent === f.agent && x.id === f.id) : undefined;
-  front = s ? { agent: s.agent, id: s.id } : undefined;
-  foot.setTerminal(!!s && s.raise !== false);
-  head.setCounts({
-    sessions: v.sessions.length,
-    needs: v.sessions.filter(needsYou).length,
-    connections: (v.boards ?? []).reduce((n, b) => n + b.rows.filter((r) => r.group !== "releases").length, 0),
-  });
-});
-const setNestFull = (on: boolean) => {
-  nestFull = on;
-  document.body.classList.toggle("full", on);
-  head.setFull(on);
+// Settings is a dialog over the Nest: its own small header (drag, title, close); the Nest stays as it
+// was under it, and Esc or the close button returns to it.
+const dialogTitle = el("h2", { class: "dialog-title" });
+const dialogClose = el("button", { class: "dialog-close", onclick: () => void Bridge.closeSettings() }, icon("close", 16, 2));
+const dialogHead = el("header", { class: "dialog-head" }, dialogTitle, dialogClose);
+dialogHead.setAttribute("data-tauri-drag-region", "");
+dialogTitle.setAttribute("data-tauri-drag-region", "");
+const relabelDialog = () => {
+  dialogTitle.textContent = t("Settings");
+  dialogClose.setAttribute("aria-label", t("Close settings"));
+  dialogClose.title = t("Close settings (Esc)");
 };
-void Bridge.nestIsFull().then(setNestFull, () => {});
-Bridge.onNestFull(setNestFull);
-// Alt+1 to 5 as in the Nest; Esc leaves Full for Room.
+relabelDialog();
+root.before(dialogHead);
+document.body.classList.add("dialog");
+// Dictation's pages read which session is in front, for their context.
+Bridge.onView((v) => dictation.context(v));
+// Alt+1 to 5 go to a Nest tab (Settings closes); Esc closes Settings, unless a field or menu takes it.
 window.addEventListener("keydown", (e) => {
   const pick = tabByKey(e, zeca);
   if (pick) {
     e.preventDefault();
     void Bridge.openNest(pick);
-  } else if (e.key === "Escape" && nestFull && !e.defaultPrevented && !e.isComposing && !(e.target as Element | null)?.closest?.("input, textarea, select, [contenteditable]")) {
+  } else if (e.key === "Escape" && !e.defaultPrevented && !e.isComposing && !(e.target as Element | null)?.closest?.("input, textarea, select, [contenteditable]")) {
     e.preventDefault();
-    void Bridge.setSize("room", "settings");
+    void Bridge.closeSettings();
   }
 });
 const asked = (section: string): Page | null => section === "chatmemory" ? "zeca" : section === "dictationdiagnostics" ? "about" : dictationSetting(section) ? "dictation" : PAGES.find((p) => p.id === section)?.id ?? null;
@@ -2579,7 +2536,7 @@ function aboutPage(): HTMLElement[] {
     ),
     // Every diagnostic lives here, in one place: the microphone, capture and dictation's delivery.
     el("h2", { class: "settings-group-title", text: t("Dictation diagnostics") }),
-    el("p", { class: "lede", text: t("Test your microphone and inspect capture and delivery problems.") }),
+    el("p", { class: "note", text: t("Test your microphone and inspect capture and delivery problems.") }),
     dictationDoctor.element,
   ];
 }
@@ -2907,11 +2864,6 @@ function render(): void {
   dictationDoctor.relabel();
   voiceMicTest.visible(page === "dictation" && !dictationTool() && !document.hidden);
   voiceMicTest.relabel();
-  head.set(tool ? "dictation" : "settings");
-  head.setZeca(zeca);
-  head.setSound(sounds);
-  foot.setZeca(zeca);
-  foot.setSpecies(zecaSpecies);
   const content =
     page === "general"
       ? generalPage()
@@ -3087,8 +3039,7 @@ void Bridge.appSettings().then((s) => {
   theme = applyTheme(s.theme ?? DEFAULT_THEME, true);
   setLang(s.lang);
   dictation.relabel();
-  head.relabel();
-  foot.relabel();
+  relabelDialog();
   monitor = s.monitor;
   nowPlaying = s.nowPlaying;
   codexUsage = s.codexUsage;
@@ -3190,8 +3141,7 @@ Bridge.onSettings((s) => {
   if (s.lang !== undefined) {
     setLang(s.lang);
     dictation.relabel();
-    head.relabel();
-    foot.relabel();
+    relabelDialog();
     if (s.language !== undefined) language = s.language;
     render();
   }

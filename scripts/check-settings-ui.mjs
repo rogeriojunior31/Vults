@@ -123,6 +123,7 @@ globalThis.settingsTestBridge = new Proxy({}, { get: (_obj, name) => {
       case "phoneSettings": return { on: false, transport: "relay", relay: null, devices: [] };
       case "activity": return { history: true };
       case "openNest": routes.push(args[0]); return;
+      case "closeSettings": routes.push("closed"); return;
       case "diagnosticReport": return "Vults 0.0.0\nSystem: linux x86_64\n";
       default:
         if (/^(set|installApply|installPreview|apiKey|phonePair|clear|ruleRemove)/.test(name)) writes.push([name, ...args]);
@@ -174,7 +175,7 @@ const page = () => root.querySelector("main.page");
 const nav = label => root.querySelectorAll("button.nav").find(n => n.textContent === label);
 const go = async label => {
   if (label === "Dictation") events.onSettingsSection("dictation");
-  else { if (!nav(label)) globalThis.settingsHeadActions.gear(); nav(label).fire("click"); }
+  else { if (!nav(label)) events.onSettingsSection("general"); await tick(); nav(label).fire("click"); }
   await tick();
 };
 const dictationPage = async id => {
@@ -593,17 +594,17 @@ pendingErases[1].resolve(); await tick();
 assert.equal(document.activeElement.dataset.setting, "Keep dictation history", "A completed deletion does not steal a newer focus");
 assert.ok(page().textContent.includes("Dictation history erased. Usage totals stay."));
 assert.equal(confirmation(), undefined);
-globalThis.settingsHeadActions.tab("dictation"); await tick();
-assert.equal(routes.at(-1), "dictation", "The Dictation tab returns to its work webview");
+// Settings is a dialog over the Nest: its close button returns to the Nest as it was.
+root.parentElement.querySelectorAll("button").find(b => b.className === "dialog-close").fire("click"); await tick();
+assert.equal(routes.at(-1), "closed", "The dialog's close button returns to the Nest");
 await go("Chat & voice");
 assert.equal(rowNamed("Language you speak"),undefined,"Chat links to the shared voice editor instead of duplicating it");
 button("Dictation settings").fire("click"); assert.equal(page().querySelector("h1").textContent, "Dictation");
-assert.equal(globalThis.settingsSelectedTab,"settings");
 assert.ok(root.querySelector(".settings-page-picker"), "Global Settings navigation stays available");
 await go("Keyboard shortcuts");
 assert.equal(rowNamed("Keep dictation history"), undefined, "General links to the single settings owner");
 assert.ok(root.querySelectorAll("button.nav").some(n=>n.textContent==="Dictation"),"Dictation settings are discoverable in the global Settings sidebar");
-await go("Dictation"); assert.equal(globalThis.settingsSelectedTab,"settings");
+await go("Dictation");
 await dictationPage("commands");
 assert.equal(writes.filter(write => write[0] === "dictationClear").length, 2);
 console.log("check-settings-ui: dedicated Dictation navigation/keys, shared model link, late-settings race, explicit portal retry and erase confirmation/failure/retry without duplicate writes");
@@ -657,7 +658,6 @@ console.log("check-settings-ui: voice command opt-in, late bootstrap, pending re
 
 events.onSettingsSection("dictationstyles"); await tick();
 assert.equal(page().querySelector("h1").textContent, "Styles");
-assert.equal(globalThis.settingsSelectedTab, "dictation", "Styles belongs to the Dictation work area");
 const navigation = root.querySelector(".dictation-nav");
 const navItems = () => navigation.querySelectorAll("[data-dictation-page]");
 assert.deepEqual(navItems().map(n => n.dataset.dictationPage), ["history", "commands", "conversation", "meetings", "dictionary", "snippets", "dictationstyles"]);
@@ -681,7 +681,6 @@ await dictationPage("privacy");
 micStartReady(42); await tick();
 assert.deepEqual(stoppedMics, [42], "Leaving Diagnostics cancels a late microphone start");
 assert.equal(page().querySelector("h1").textContent, "Dictation");
-assert.equal(globalThis.settingsSelectedTab, "settings");
 assert.equal(root.querySelector(".dictation-nav"), null, "Preferences have no nested page navigation");
 assert.equal(root.querySelector(".settings-section-picker"), null);
 assert.ok(root.querySelector(".sidebar"));

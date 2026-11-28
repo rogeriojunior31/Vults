@@ -83,9 +83,11 @@ pub const WIDGET: &str = "widget";
 pub(crate) const SETTINGS: &str = "settings";
 /// The Nest's webview: built with its window when opened, gone when it closes (ADR 0006, D6).
 pub const NEST: &str = "nest";
-/// The Nest's window, holding the Nest's webview and Settings' (one shown at a time). A label of
-/// its own, apart from both webviews'.
+/// The Nest's window, holding the Nest's webview. A label of its own, apart from the webview's.
 pub const NEST_WINDOW: &str = "nest-window";
+/// Settings' window: a dialog over the Nest (owned by it, transient for it on Linux), so the Nest
+/// stays where it was under it. Its own webview, still the only one that writes configs and keys.
+pub const SETTINGS_WINDOW: &str = "settings-window";
 
 /// Only Settings' webview writes an agent's config or a key: another webview's call is refused,
 /// whatever its page does.
@@ -436,6 +438,8 @@ pub fn run() {
             voice::voice_cancel,
             usage::usage,
             open_settings_window,
+            close_settings,
+            settings_is_open,
             open_nest_window,
             set_size,
             nest_is_full,
@@ -1631,21 +1635,16 @@ fn show_nest_window(app: &AppHandle, nest: Option<&str>, section: Option<&str>, 
                 Some(h) => format!("{file}#{h}"),
                 None => file.to_string(),
             };
-            // Both fill the window; on Linux they share its box, and the hidden one takes no room.
-            for (label, url) in [
-                (NEST, page("nest.html", nest)),
-                (SETTINGS, page("settings.html", section)),
-            ] {
-                let builder = WebviewBuilder::new(label, WebviewUrl::App(url.into())).transparent(true);
-                // On Linux the window's box sizes its children; auto-resize would pin each to a
-                // size request and grow the window, the hidden one showing under the other.
-                #[cfg(not(target_os = "linux"))]
-                let builder = builder.auto_resize();
-                if let Err(e) = window.add_child(builder, LogicalPosition::new(0.0, 0.0), size) {
-                    tracing::warn!(label, "a webview of the Nest's window could not be built: {e}");
-                    let _ = window.close();
-                    return;
-                }
+            let builder =
+                WebviewBuilder::new(NEST, WebviewUrl::App(page("nest.html", nest).into())).transparent(true);
+            // On Linux the window's box sizes its child; auto-resize would pin it to a size
+            // request and grow the window.
+            #[cfg(not(target_os = "linux"))]
+            let builder = builder.auto_resize();
+            if let Err(e) = window.add_child(builder, LogicalPosition::new(0.0, 0.0), size) {
+                tracing::warn!("the Nest's webview could not be built: {e}");
+                let _ = window.close();
+                return;
             }
             // The switch shows what the window is, once the compositor says so: full screen is
             // settled after the request (on Wayland, a configure later), and the user may leave it
@@ -1692,6 +1691,7 @@ fn show_nest_window(app: &AppHandle, nest: Option<&str>, section: Option<&str>, 
                             let _ = app2.emit("nest-full", w.is_fullscreen().unwrap_or(false));
                             // Minimized, the Nest is out of sight: the island comes back (ADR 0006).
                             if minimized {
+                                close_settings_dialog(&app2, false);
                                 #[cfg(any(target_os = "linux", windows))]
                                 questions::depart(&app2, NEST);
                                 meetings::cancel(&app2);
@@ -1702,6 +1702,11 @@ fn show_nest_window(app: &AppHandle, nest: Option<&str>, section: Option<&str>, 
                     }
                     tauri::WindowEvent::Focused(focused) => nest_holds(&app2, Some(*focused), None),
                     tauri::WindowEvent::Destroyed => {
+                        // Settings is a dialog of the Nest's: it goes with it (Linux keeps a
+                        // transient window otherwise).
+                        if let Some(dialog) = app2.get_window(SETTINGS_WINDOW) {
+                            let _ = dialog.destroy();
+                        }
                         #[cfg(any(target_os = "linux", windows))]
                         questions::depart(&app2, NEST);
                         meetings::cancel(&app2);
@@ -1726,29 +1731,142 @@ fn show_nest_window(app: &AppHandle, nest: Option<&str>, section: Option<&str>, 
         use tauri::Emitter;
         let _ = app.emit_to(ISLAND, "nest-open", true);
     }
-    let (shown, hidden) = if nest.is_some() {
-        (NEST, SETTINGS)
-    } else {
-        (SETTINGS, NEST)
-    };
-    if let Some(section) = section.filter(|_| nest.is_none()) {
-        use tauri::Emitter;
-        let _ = app.emit_to(SETTINGS, "settings-section", section);
-    }
     let _ = window.unminimize();
     let _ = window.show();
     let _ = window.set_focus();
-    if hidden == SETTINGS {
-        doctor::dictation::stop_mic(app);
-    }
-    if let Some(w) = app.get_webview(hidden) {
-        set_shown(&w, false);
-    }
-    if let Some(w) = app.get_webview(shown) {
+    if let Some(w) = app.get_webview(NEST) {
         set_shown(&w, true);
         let _ = w.set_focus();
     }
-    nest_holds(app, None, Some(nest.is_some()));
+    nest_holds(app, None, Some(true));
+    // Settings opens over the Nest; a Nest tab asked for closes it.
+    if nest.is_none() {
+        show_settings_dialog(app, &window, section);
+    } else {
+        close_settings_dialog(app, false);
+    }
+}
+
+/// Settings' size over a Nest of `nest` (logical pixels): most of it, within readable bounds.
+fn settings_dialog_size(nest: tauri::LogicalSize<f64>) -> tauri::LogicalSize<f64> {
+    let fit = |outer: f64, low: f64, high: f64| (outer * 0.9).clamp(low.min(outer), high.min(outer));
+    tauri::LogicalSize::new(fit(nest.width, 640.0, 1120.0), fit(nest.height, 480.0, 860.0))
+}
+
+/// Shows Settings over the Nest's window, at `section` when given, and dims the Nest under it.
+fn show_settings_dialog(app: &AppHandle, nest: &tauri::Window, section: Option<&str>) {
+    use tauri::{Emitter, WebviewBuilder, window::WindowBuilder};
+    let scale = nest.scale_factor().unwrap_or(1.0);
+    let outer = nest
+        .outer_size()
+        .map(|s| s.to_logical::<f64>(scale))
+        .unwrap_or(tauri::LogicalSize::new(NEST_DEFAULT.0, NEST_DEFAULT.1));
+    let size = settings_dialog_size(outer);
+    // Centered over the Nest (Wayland's compositor places a transient window itself).
+    let place = nest.outer_position().ok().map(|p| {
+        let p = p.to_logical::<f64>(scale);
+        tauri::LogicalPosition::new(
+            p.x + (outer.width - size.width) / 2.0,
+            p.y + (outer.height - size.height) / 2.0,
+        )
+    });
+    let dialog = match app.get_window(SETTINGS_WINDOW) {
+        Some(w) => {
+            if let Some(section) = section {
+                let _ = app.emit_to(SETTINGS, "settings-section", section);
+            }
+            let _ = w.set_size(size);
+            if let Some(p) = place {
+                let _ = w.set_position(p);
+            }
+            w
+        }
+        None => {
+            let builder = WindowBuilder::new(app, SETTINGS_WINDOW)
+                .title(format!("{} settings", vults_brand::NAME))
+                .inner_size(size.width, size.height)
+                .min_inner_size(560.0, 420.0)
+                .decorations(false)
+                .transparent(true)
+                .skip_taskbar(true)
+                .visible(false);
+            let builder = match place {
+                Some(p) => builder.position(p.x, p.y),
+                None => builder.center(),
+            };
+            let built = builder.parent(nest).and_then(|b| b.build());
+            let window = match built {
+                Ok(w) => w,
+                Err(e) => {
+                    tracing::warn!("the Settings window could not be built: {e}");
+                    return;
+                }
+            };
+            let url = match section.filter(|s| !s.is_empty()) {
+                Some(s) => format!("settings.html#{s}"),
+                None => "settings.html".to_string(),
+            };
+            let builder = WebviewBuilder::new(SETTINGS, WebviewUrl::App(url.into())).transparent(true);
+            #[cfg(not(target_os = "linux"))]
+            let builder = builder.auto_resize();
+            if let Err(e) = window.add_child(builder, tauri::LogicalPosition::new(0.0, 0.0), size) {
+                tracing::warn!("Settings' webview could not be built: {e}");
+                let _ = window.close();
+                return;
+            }
+            let events = app.clone();
+            window.on_window_event(move |e| {
+                if let tauri::WindowEvent::Destroyed = e {
+                    settings_dialog_gone(&events);
+                }
+            });
+            window
+        }
+    };
+    let _ = dialog.show();
+    let _ = dialog.set_focus();
+    if let Some(w) = app.get_webview(SETTINGS) {
+        let _ = w.set_focus();
+    }
+    let _ = app.emit_to(NEST, "settings-modal", true);
+}
+
+/// The Nest is the Nest again: no dim, the microphone test stopped.
+fn settings_dialog_gone(app: &AppHandle) {
+    use tauri::Emitter;
+    doctor::dictation::stop_mic(app);
+    let _ = app.emit_to(NEST, "settings-modal", false);
+}
+
+/// Hides Settings (kept, so it reopens at once) and gives the Nest back its focus when `focus`.
+fn close_settings_dialog(app: &AppHandle, focus: bool) {
+    let Some(dialog) = app.get_window(SETTINGS_WINDOW) else {
+        return;
+    };
+    if !dialog.is_visible().unwrap_or(false) {
+        return;
+    }
+    let _ = dialog.hide();
+    settings_dialog_gone(app);
+    if focus && let Some(nest) = app.get_window(NEST_WINDOW) {
+        let _ = nest.set_focus();
+        if let Some(w) = app.get_webview(NEST) {
+            let _ = w.set_focus();
+        }
+    }
+}
+
+/// Whether Settings is open over the Nest: a Nest page that loads after it opened asks.
+#[tauri::command]
+fn settings_is_open(app: AppHandle) -> bool {
+    app.get_window(SETTINGS_WINDOW)
+        .is_some_and(|w| w.is_visible().unwrap_or(false))
+}
+
+/// Settings' close button and Esc, and a click on the Nest's dim: back to the Nest as it was.
+#[tauri::command]
+fn close_settings(app: AppHandle) {
+    close_settings_dialog(&app, true);
 }
 
 /// Whether the Nest's window has the focus, and whether it shows the Nest's webview (not
@@ -1995,6 +2113,9 @@ fn finish_island_return<R: tauri::Runtime>(
 pub(crate) fn size_to(app: &AppHandle, size: &str, tab: Option<&str>) {
     match size {
         "mini" | "quick" => {
+            if let Some(dialog) = app.get_window(SETTINGS_WINDOW) {
+                let _ = dialog.destroy();
+            }
             if let Some(nest) = app.get_window(NEST_WINDOW) {
                 if let Ok(mut pending) = NEST_RETURN.lock() {
                     *pending = Some((size.into(), tab.map(str::to_owned)));
@@ -2014,8 +2135,8 @@ pub(crate) fn size_to(app: &AppHandle, size: &str, tab: Option<&str>) {
     }
 }
 
-/// Opens Settings, at `section` when given (a page id of `ui/src/surfaces/settings/main.ts`): the
-/// Nest's window, showing Settings' webview (ADR 0006).
+/// Opens Settings, at `section` when given (a page id of `ui/src/surfaces/settings/main.ts`): a
+/// dialog over the Nest's window, which opens first if it was closed.
 pub(crate) fn open_settings(app: &AppHandle, section: Option<&str>) {
     // A page id is a plain word: nothing else reaches the URL or the event.
     let section = section.filter(|s| !s.is_empty() && s.chars().all(|c| c.is_ascii_lowercase()));
