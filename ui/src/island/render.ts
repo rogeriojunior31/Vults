@@ -1749,8 +1749,10 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
       return;
     }
     const r = focusScene.canvas.getBoundingClientRect();
-    const x = e.clientX - r.left;
-    const y = e.clientY - r.top;
+    // Quick shrinks the perch with a transform once the chat has messages: back to its own scale.
+    const scale = r.width / (focusScene.canvas.offsetWidth || r.width);
+    const x = (e.clientX - r.left) / scale;
+    const y = (e.clientY - r.top) / scale;
     const over = x >= box.x && x <= box.x + box.w && y >= box.y && y <= box.y + box.h;
     // His head is at the front (right) of his body: past its middle to the left, he looks back.
     focusScene.lookAt(over ? "front" : x < box.x + box.w * 0.4 ? "left" : "right");

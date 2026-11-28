@@ -755,7 +755,8 @@ export class ChatPanel {
     });
     this.placeInput.addEventListener("input", () => { if (this.placeError) { this.placeError = ""; this.paintHead(); } });
     this.place.addEventListener("click", () => {
-      if (this.navigating || this.started || this.provider === "api") return;
+      // A started conversation stays in its folder: picking another starts a new one there.
+      if (this.navigating || this.busy || this.provider === "api") return;
       this.setupOpen = false;
       this.menuOpen = !this.menuOpen;
       this.placeError = "";
@@ -1728,7 +1729,16 @@ export class ChatPanel {
 
   /** Where the chat works, chosen: kept with the draft, and the menu closes. */
   private setPlace(cwd: string | null): void {
-    if (this.started) return;
+    if (this.started) {
+      this.menuOpen = false;
+      if (cwd !== this.folder) {
+        if (cwd) this.pendingPlace = cwd;
+        this.ask("new");
+      }
+      this.paintHead();
+      this.changed();
+      return;
+    }
     this.folder = cwd;
     this.picked = true;
     this.menuOpen = false;
@@ -3767,20 +3777,20 @@ export class ChatPanel {
     this.setupMenu.classList.toggle("on", this.setupOpen);
     this.paintModel(api);
     this.paintAccess(api);
-    this.place.classList.toggle("fixed", this.started);
+    this.place.classList.remove("fixed");
     this.place.replaceChildren(
       icon("folder", 12, 2),
       el("span", {
         text: this.folder ? t("in {folder}", { folder: folderName(this.folder) }) : t("in an empty folder"),
       }),
-      ...(this.started ? [] : [icon("chevronDown", 11, 2.2)]),
+      icon("chevronDown", 11, 2.2),
     );
     this.place.title = this.started
-      ? t("{folder}. A conversation stays in its folder; New starts another.", { folder: this.folder ?? t("An empty folder") })
+      ? t("{folder}. Pick another to start a new conversation there.", { folder: this.folder ?? t("An empty folder") })
       : (this.folder ?? "A folder of its own, empty");
     const live = [...new Set(this.folders.map((f) => f.cwd))];
     const recent = this.recentFolders.filter(f => !live.includes(f));
-    this.menu.classList.toggle("on", this.menuOpen && !this.started && !api);
+    this.menu.classList.toggle("on", this.menuOpen && !api);
     const folderButton = (cwd: string | null) => {
       const button = el("button", {
         class: `menu-item${cwd === this.folder ? " on" : ""}`,
@@ -3800,6 +3810,7 @@ export class ChatPanel {
         } }, icon("folder", 13), el("span", { text: t("Choose a folder…") }))
       : null;
     this.menu.replaceChildren(
+      ...(this.started ? [el("p", { class: "menu-hint", text: t("Another folder starts a new conversation there.") })] : []),
       ...(live.length ? [el("span", { class: "menu-label", text: t("Where your agents work now") }), ...live.map(folderButton)] : []),
       ...(recent.length ? [el("span", { class: "menu-label", text: t("Recent") }), ...recent.map(folderButton)] : []),
       ...(this.backend.checkFolder ? [this.placeInput] : []),

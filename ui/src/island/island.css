@@ -4460,3 +4460,8 @@ body.still .chat .approval-enter { animation: none; }
 .saved-row > .ghost.icon { opacity: 0; transition: opacity var(--motion-fast) var(--ease-out); }
 .saved-row:hover > .ghost.icon, .saved-row:focus-within > .ghost.icon, .saved-row > .ghost.icon:focus-visible { opacity: 1; }
 @media (hover: none) { .saved-row > .ghost.icon { opacity: 1; } }
+/* Quick's header is one row, empty or not: folder and access sit with the conversation's actions. */
+#island .chat-head { flex-wrap: nowrap; }
+#island .chat:not(.has-messages) .chat-head { align-items: flex-start; padding-top: 4px; }
+#island .chat:not(.has-messages) .chat-head > :is(.place-box, .access-box) { align-self: auto; margin-top: 0; }
+#island .chat:not(.has-messages) .chat-head > .chat-intro:is([hidden], :empty) { display: none; }
