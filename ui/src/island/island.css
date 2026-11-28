@@ -3477,7 +3477,8 @@ body.still #island .inner:has(.main > .chat) .need-strip.top { animation: none; 
 #island .chat .msg.you:not(:hover):not(:focus-within) > .msg-tools { display: none; }
 #island .chat .log-box { flex: 0 1 auto; height: var(--chat-content-height, 0px); min-height: 0; }
 #island .chat.has-messages .log-box { min-height: 40px; }
-#island .chat:not(.has-messages):not(.chat-api) .log-box { display: none; }
+/* Empty, the transcript still keeps its resting room (and a footer menu's), so Quick opens tall
+   enough to read and the picker is never cut under the header. */
 #island .chat .composer { flex: none; }
 #island .chat-perch {
   position: absolute;
@@ -4388,3 +4389,9 @@ body.still .chat .approval-enter { animation: none; }
 .model-menu.picker .effort-item.on { background: var(--raised); box-shadow: inset 0 0 0 1px var(--control-border); }
 
 #island .composer-foot { position: static; }
+/* The panes take the picker's height and the list scrolls inside it, the effort row staying in view. */
+.model-menu.picker, #island .composer-foot .engine-box > .model-menu.picker.on { grid-template-rows: minmax(0, 1fr); }
+.picker-models > .picker-list { flex: 1 1 auto; min-height: 0; }
+.picker-models > .picker-effort { flex: none; }
+#island .model-menu.picker .model-row > .model-item { display: flex; flex: 1 1 auto; }
+#island .model-menu.picker .engine-row { flex: none; }
