@@ -67,6 +67,9 @@ const realtimeSettings = createRealtimeSettings({ load: Bridge.voiceRealtimeSett
 const meetingSettings = createMeetingSettings({ load: Bridge.appSettings, providers: Bridge.apiProviders, enable: Bridge.setMeetingSummary }, () => choosePage("chat"));
 const dictationDoctor = createDictationDoctor({ report: Bridge.dictationDoctor, start: Bridge.dictationMicStart,
   status: Bridge.dictationMicStatus, stop: Bridge.dictationMicStop });
+/** The same six-second test under the microphone picker: a level to see before dictating. */
+const voiceMicTest = createDictationDoctor({ report: Bridge.dictationDoctor, start: Bridge.dictationMicStart,
+  status: Bridge.dictationMicStatus, stop: Bridge.dictationMicStop }, true);
 const questionAgents = createQuestionAgents({ settings: Bridge.appSettings, set: Bridge.setQuestionAgents,
   status: Bridge.questionInstallStatus, preview: Bridge.questionInstallPreview, apply: Bridge.questionInstallApply });
 const cleanupSettings = createCleanupSettings({ load: Bridge.appSettings, providers: Bridge.apiProviders, apps: Bridge.dictationStyles,
@@ -1775,6 +1778,7 @@ function dictationSectionPage(dictationSection: DictationSetting): HTMLElement[]
         row(t("Dictation microphone"), t("Used for the next dictation; if it is missing, another input is used. Chat keeps the default microphone."), microphone),
         el("div", { class: "actions" }, refresh),
         ...(microphonesLoading || microphonesFailed || microphones?.length === 0 ? [microphoneFeedback] : []),
+        voiceMicTest.element,
       ),
       el("h2", { text: t("Sound and feedback") }),
       el("section", { class: "card rows" },
@@ -2711,6 +2715,8 @@ function render(): void {
   meetingAssets.relabel();
   dictationDoctor.visible(page === "dictation" && dictationSection === "diagnostics" && !document.hidden);
   dictationDoctor.relabel();
+  voiceMicTest.visible(page === "dictation" && !dictationTool() && !document.hidden);
+  voiceMicTest.relabel();
   head.set(tool ? "dictation" : "settings");
   head.setZeca(zeca);
   head.setSound(sounds);
@@ -3049,7 +3055,7 @@ void getVersion()
 window.setInterval(() => {
   if (!document.hidden) void refreshConnectors();
 }, 15_000);
-window.addEventListener("pagehide", () => { playerAudio.context(false, dictationCommands && dictationCommandMedia && nowPlaying); realtimeSettings.visible(false); questionAgents.visible(false); dictationDoctor.visible(false); meetingAssets.visible(false); meetingSettings.visible(false); });
+window.addEventListener("pagehide", () => { playerAudio.context(false, dictationCommands && dictationCommandMedia && nowPlaying); realtimeSettings.visible(false); questionAgents.visible(false); dictationDoctor.visible(false); voiceMicTest.visible(false); meetingAssets.visible(false); meetingSettings.visible(false); });
 document.addEventListener("visibilitychange", () => {
   playerAudio.context(page === "dictation" && dictationSection === "commands" && windowsShortcuts.supported() && !document.hidden, dictationCommands && dictationCommandMedia && nowPlaying);
   questionAgents.visible(page === "dictation" && !dictationTool() && !document.hidden);
@@ -3058,6 +3064,7 @@ document.addEventListener("visibilitychange", () => {
   meetingSettings.visible(page === "dictation" && !dictationTool() && !document.hidden);
   cleanupSettings.visible(page === "dictation" && dictationSection === "styles" && !document.hidden);
   dictationDoctor.visible(page === "dictation" && dictationSection === "diagnostics" && !document.hidden);
+  voiceMicTest.visible(page === "dictation" && !dictationTool() && !document.hidden);
   if (!document.hidden) void refreshConnectors();
 });
 // An agent's files change outside the app (a relay built, a hook edited by hand): read them again

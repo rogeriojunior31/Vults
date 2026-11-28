@@ -34,6 +34,7 @@ What changed in each release, newest first. Each release's notes on GitHub come 
 
 ### Added
 
+- **Test the microphone in Voice**: the six-second level test, under the microphone picker.
 - **The Room's palette** (Ctrl+K) also finds saved conversations, New conversation and every Settings page.
 - **Favorite models**: a star keeps a model at the top of the chat's picker.
 - **Ctrl+N in the Room** opens Chat with a new conversation; Keyboard shortcuts lists it.

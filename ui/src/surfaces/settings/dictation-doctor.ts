@@ -19,8 +19,9 @@ const VERDICTS = { ok: tk("Input level looks usable."), "no-signal": tk("No usab
   noisy: tk("High background level. Try a quieter space or lower input volume."),
   clipping: tk("The input is clipping. Lower your microphone volume.") };
 
-/** Kept across Settings repaints. Meter polling never replaces the focused action. */
-export function createDictationDoctor(api: Backend) {
+/** Kept across Settings repaints. Meter polling never replaces the focused action. `micOnly` is the
+ *  microphone test alone, under the microphone picker in Voice. */
+export function createDictationDoctor(api: Backend, micOnly = false) {
   const element = el("section", { class: "dictation-diagnostics" });
   const reportBody = el("div", { class: "diagnostic-report" });
   let countersExpanded = false, timingsExpanded = false;
@@ -139,7 +140,7 @@ export function createDictationDoctor(api: Backend) {
     reportBody.replaceChildren(...children);
   }
   async function load() {
-    if (loading || !visible) return;
+    if (micOnly || loading || !visible) return;
     const origin = document.activeElement;
     const focused = reportBody.contains(origin);
     const epoch = ++reportEpoch; loading = true; failed = false; drawReport();
@@ -148,7 +149,9 @@ export function createDictationDoctor(api: Backend) {
     finally { if (epoch === reportEpoch) { loading = false; drawReport(); if (visible && focused && (document.activeElement === origin || document.activeElement === document.body)) reportRefresh.focus({ preventScroll: true }); } }
   }
   function relabel() {
-    drawMic(); drawReport();
+    drawMic();
+    if (micOnly) { element.replaceChildren(micBody); return; }
+    drawReport();
     element.replaceChildren(micBody, reportBody);
   }
   relabel();

@@ -958,3 +958,6 @@ code {
 .row.found { animation: settings-found 1.6s ease-out; }
 @keyframes settings-found { from { background: color-mix(in srgb, var(--accent, var(--fg)) 14%, transparent); } to { background: transparent; } }
 @media (prefers-reduced-motion: reduce) { .row.found { animation: none; outline: 2px solid var(--focus); } }
+
+/* The microphone test under the picker in Voice: part of its card, not a card of its own. */
+.rows .diagnostic-microphone { margin: 4px 0 0; padding: 10px 0 0; border: 0; border-top: 1px solid var(--border); border-radius: 0; background: transparent; box-shadow: none; }

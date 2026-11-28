@@ -683,7 +683,8 @@ assert.equal(root.querySelector(".settings-section-picker"), null);
 assert.ok(root.querySelector(".sidebar"));
 for (const id of ["voice", "keys", "paste", "privacy", "words", "commands", "conversation", "meetings", "agents"])
   assert.ok(page().querySelectorAll("[data-dictation-section]").some(n => n.dataset.dictationSection === id), `${id} exists on the same preference page`);
-assert.ok(!page().textContent.includes("Microphone test"));
+assert.ok(!page().textContent.includes("Stage timings"), "Preferences show the microphone test, never the diagnostics report");
+assert.ok(page().querySelectorAll("button").some(b => b.textContent === "Test microphone"), "Voice offers the microphone test under its picker");
 page().scrollTop = 245;
 const retentionFocus = rowNamed("Keep dictation history").querySelector("select"); retentionFocus.focus();
 events.onSettings({ volume: 72 }); await tick();
