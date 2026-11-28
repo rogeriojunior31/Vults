@@ -1,9 +1,13 @@
 # Configurações e arquivos
-<!-- source: 14892d69282f -->
+<!-- source: 77c467aff494 -->
 
 **Search settings**, no topo da barra lateral das Configurações, acha uma linha por qualquer palavra
 do título, em inglês ou no idioma do app, ou pelo nome da página; Enter ou um clique abre a página
 naquela linha. Escape limpa.
+
+**Settings → About → Help** abre a pasta de logs (o que aconteceu, nunca sobre o que era) e copia um
+relatório para pedir ajuda: a versão, o sistema e o desktop, e a versão e o estado dos hooks de cada
+agente, sem caminhos, nomes nem configurações. Ele só vai para a área de transferência.
 
 **Ditado > Diagnóstico** oferece um teste explícito de microfone de seis segundos,
 somente na memória, estado atual do áudio/desktop/modelos, contadores desde o início do app e tempos

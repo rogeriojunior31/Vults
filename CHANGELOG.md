@@ -34,6 +34,7 @@ What changed in each release, newest first. Each release's notes on GitHub come 
 
 ### Added
 
+- **Help in About**: open the logs folder, and copy a report (version, system, each agent's version and hooks state; no paths or names) to paste where you ask for help.
 - **Codex's banked limit resets** in Records: how many are left and when the next expires, from the read Vults already makes.
 - **A fallback engine when a plan is at its limit** (Settings → Chat & voice): a new conversation starts with it and says why; one already going never switches.
 - **Your Claude Code skills in the `/` menu**: with your setup on, the chat lists `~/.claude/skills` and the folder's own by name and description.

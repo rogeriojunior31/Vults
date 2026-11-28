@@ -2340,6 +2340,8 @@ function webRows(): HTMLElement[] {
 
 /** What opening the documentation said, when it failed. */
 let aboutNote: string | null = null;
+/** The About page's note is a success (the report was copied), not an error. */
+let aboutCopied = false;
 
 /** Settings → Labs: each beta feature with its switch, all off until turned on here. */
 function labsPage(): HTMLElement[] {
@@ -2377,7 +2379,7 @@ function aboutPage(): HTMLElement[] {
           aboutNote = null;
           Bridge.openDocs().catch((e) => { aboutNote = failure(t("Could not open the documentation."), e); render(); });
         })),
-        aboutNote ? el("p", { class: "note error", text: aboutNote }) : null,
+        aboutNote && !aboutCopied ? el("p", { class: "note error", text: aboutNote }) : null,
       ),
     ),
     el("h2", { class: "settings-group-title", text: t("Files on this computer") }),
@@ -2386,6 +2388,23 @@ function aboutPage(): HTMLElement[] {
       { class: "card rows" },
       row(t("Settings file"), t("Every choice on these pages."), el("code", { text: settingsPath })),
       row(t("Data folder"), t("The hook relay, the inbox of dropped files, connector state."), el("code", { text: dataPath })),
+    ),
+    el("h2", { class: "settings-group-title", text: t("Help") }),
+    el(
+      "section",
+      { class: "card rows" },
+      row(t("Logs"), t("What happened, day by day, the last five days. Never what it was about."), button(t("Open folder"), () => {
+        aboutNote = null;
+        Bridge.openLogs().catch((e) => { aboutNote = failure(t("Could not open the logs folder."), e); render(); });
+      })),
+      row(t("A report for help"), t("Version, system and each agent's version, copied to paste where you ask. No paths or names."), button(t("Copy report"), () => {
+        aboutNote = null;
+        Bridge.diagnosticReport()
+          .then((text) => navigator.clipboard.writeText(text))
+          .then(() => { aboutNote = t("Report copied."); aboutCopied = true; render(); },
+            (e) => { aboutNote = failure(t("Could not copy the report."), e); aboutCopied = false; render(); });
+      })),
+      aboutNote && aboutCopied ? el("p", { class: "note ok", text: aboutNote }) : null,
     ),
   ];
 }
