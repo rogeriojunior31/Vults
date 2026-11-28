@@ -4395,3 +4395,8 @@ body.still .chat .approval-enter { animation: none; }
 .picker-models > .picker-effort { flex: none; }
 #island .model-menu.picker .model-row > .model-item { display: flex; flex: 1 1 auto; }
 #island .model-menu.picker .engine-row { flex: none; }
+
+/* The plans in the header: each by its maker's mark; the name stays for screen readers. */
+.agent-usage > .brand-mark, .agent-usage > .brand-initials { flex: none; }
+.agent-usage > .usage-agent { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.agent-usage { position: relative; display: inline-flex; align-items: center; gap: 6px; }

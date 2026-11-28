@@ -642,6 +642,9 @@ impl Conn {
         cmd.envs(spec.env.iter().map(|(k, v)| (k, v)));
         // It asks on this channel: its own hooks ask nothing (two cards for one call).
         cmd.env(vults_protocol::RUN_ENV, "1");
+        // Every ACP process is Vults' own (the chat, or the model list read in acp-models): its
+        // hooks report Zeca's work, never a session in the flock.
+        cmd.env(vults_protocol::ZECA_ENV, "1");
         crate::dies_with_app(&mut cmd)
             .current_dir(&spec.dir)
             .stdin(Stdio::piped())

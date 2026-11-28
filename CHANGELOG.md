@@ -6,6 +6,8 @@ What changed in each release, newest first. Each release's notes on GitHub come 
 
 ### Fixed
 
+- **The flock**: reading an ACP agent's models (OpenCode, Antigravity) no longer adds an *acp-models* session; every ACP process Vults starts is marked as its own.
+
 - **Chat**: everything a reply said after a code block was dropped from view; it shows again, in Quick and the Room.
 
 - **Chat**: messages queued while a turn runs are kept with the draft, so closing Quick or the Room and coming back keeps them; with both open, each goes once.
@@ -57,6 +59,8 @@ What changed in each release, newest first. Each release's notes on GitHub come 
 - **Keep the computer awake while agents work** (Settings → General, on): a logind sleep inhibitor while a session or a chat turn works; the screen still locks.
 
 ### Changed
+
+- **Plan usage in the island's header** shows each plan by its maker's mark (Anthropic, OpenAI) instead of a dot and a name; a model's own weekly row names its model (*Fable 7d 0%*).
 
 - **The model picker lists what your Claude Code offers**: every model from its own answer (Opus 5.5, Fable 5.2, Sonnet 5.5, Haiku 5.5 and older ones), with each one's efforts; the three aliases only when it does not answer. Quick opens taller and grows while a footer menu is open, so the picker is never cut.
 

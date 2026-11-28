@@ -1209,6 +1209,8 @@ export default {
   "A conversation keeps its model; New starts another.": "Una conversación mantiene su modelo; Nuevo empieza otra.",
   "The model and effort for new conversations in this folder.": "El modelo y el esfuerzo de las nuevas conversaciones en esta carpeta.",
   "Clean": "Limpio",
+  "Spend": "Gasto",
+  "Credits": "Créditos",
   "Engines": "Motores",
   "Search models": "Buscar modelos",
   "No model matches.": "Ningún modelo coincide.",
