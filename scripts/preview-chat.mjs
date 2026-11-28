@@ -61,6 +61,11 @@ await build({
   configFile: false, root: ui, logLevel: "warn", base: "./",
   plugins: [{
     name: "chat-preview", enforce: "pre",
+    // ?open=model (or access) opens that footer menu once the chat is drawn, for a look at it.
+    transformIndexHtml: html => html.replace("</body>", `<script>setTimeout(() => {
+      const which = new URLSearchParams(location.search).get("open");
+      if (which) document.querySelector(".composer-foot .place." + which)?.click();
+    }, 1500);</script></body>`),
     resolveId(id) {
       if (/\/bridge(?:\.ts)?$/.test(id)) return "\0preview-bridge";
       if (id === "@tauri-apps/api/app") return "\0preview-version";

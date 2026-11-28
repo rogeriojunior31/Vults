@@ -4269,3 +4269,19 @@ body.still .chat .approval-enter { animation: none; }
 .plan-mark { display: inline-grid; place-items: center; flex: none; width: 12px; height: 12px; box-sizing: border-box; border: 1.5px solid var(--fg-muted); border-radius: 50%; }
 .plan-step.completed > .plan-mark { border-color: var(--ok); background: var(--ok); color: var(--on-accent); }
 .plan-step.in_progress > .plan-mark { border-color: var(--fg); background: conic-gradient(var(--fg) 0 50%, transparent 0); }
+/* The voice wave and the draft take turns: whichever is hidden stays hidden in Quick too. */
+#island .chat .composer > .composer-row > :is(textarea, .wave)[hidden],
+.nest-chat .composer > .composer-row > :is(textarea, .wave)[hidden] { display: none; }
+/* Quick's footer, one line at 440 px: the engine and its model inline, the folder and access
+   shortened before the engine, the tools never squeezed. */
+#island .composer-foot { gap: 0; }
+#island .composer-foot .place.model.engine { min-height: 28px; padding: 0 6px; gap: 6px; }
+#island .composer-foot .engine-labels { flex-direction: row; align-items: baseline; gap: 5px; }
+#island .composer-foot .engine-labels .engine-name { font-size: 12px; line-height: 1; white-space: nowrap; }
+#island .composer-foot .engine-labels .engine-model { font-size: 12px; line-height: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#island .composer-foot > .engine-box { flex: 0 1 auto; max-width: none; min-width: 0; }
+#island .composer-foot > .place-box { flex: 0 2 auto; min-width: 28px; }
+#island .composer-foot > .place-box > .place { max-width: 120px; }
+#island .composer-foot > .access-box { flex: 0 1 auto; min-width: 0; }
+#island .composer-foot > .access-box > .place { max-width: 130px; }
+#island .composer-foot > .composer-tools { flex: none; }
