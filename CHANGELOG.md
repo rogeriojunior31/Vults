@@ -62,6 +62,8 @@ What changed in each release, newest first. Each release's notes on GitHub come 
 
 ### Changed
 
+- **Quick**: the folder and access sit in the header beside history and New, so the composer's footer keeps only the attachment, engine, setup, microphone and Send.
+
 - **Quick's chat, after a design critique**: its header shows who you talk to by their face once there are messages; tables keep words whole and scroll sideways instead of crushing columns; full access stays in the warning color in the footer; follow-up chips appear only when they fit the reply (simpler for long or dense replies, next after a failure, the Flock when a session is named).
 
 - **Plan usage in the island's header** shows each plan by its maker's mark (Anthropic, OpenAI) instead of a dot and a name; a model's own weekly row names its model (*Fable 7d 0%*).

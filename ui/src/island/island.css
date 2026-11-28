@@ -4418,3 +4418,23 @@ body.still .chat .approval-enter { animation: none; }
 #island .composer-foot .place.access.full,
 .nest-chat .composer-foot .place.access.full { color: var(--warn); }
 .composer-foot .place.access.full:hover { background: color-mix(in srgb, var(--warn) 12%, transparent); color: var(--warn); }
+/* Quick's header holds the folder and access (the footer keeps the message's own controls):
+   quiet like the footer's, their menus opening downward from here. */
+#island .chat-head > :is(.place-box, .access-box) { position: relative; flex: none; order: 0; }
+#island .chat-head .place { min-height: 28px; padding: 0 8px; border: 0; border-radius: 7px; background: transparent; box-shadow: none; color: var(--fg-dim); font-size: 12px; }
+#island .chat-head .place:not(.fixed):hover { background: var(--raised); color: var(--fg); }
+#island .chat-head > .place-box > .place { width: 28px; justify-content: center; padding: 0; }
+#island .chat-head > .place-box > .place > :not(svg:first-child) { display: none; }
+#island .chat-head .place.access.full { color: var(--warn); }
+#island .chat-head > :is(.place-box, .access-box) > .menu { top: calc(100% + 4px); bottom: auto; right: 0; left: auto; }
+#island .chat:not(.has-messages) .chat-head > :is(.place-box, .access-box) { align-self: flex-start; margin-top: 4px; }
+/* The header's order in Quick: the face, then folder and access, then the conversation's actions. */
+#island .chat-head > .chat-head-face { order: 0; }
+#island .chat-head > .place-box { order: 1; margin-left: auto; }
+#island .chat-head > .access-box { order: 2; }
+#island .chat-head > .history-box { order: 3; margin-left: 0; }
+#island .chat-head > .chat-new { order: 4; }
+#island .chat-head > .history:not(.history-box) { order: 5; }
+#island .chat-head > .place-box > .place > span,
+#island .chat-head > .place-box > .place > svg:not(:first-child) { display: none; }
+#island .chat.has-messages .chat-head > .history-box { margin-left: 0; }

@@ -223,8 +223,9 @@ truth when that theme changes. Keep `--agent-*` colors as agent identity.
   (engine, model and effort), the folder, access and your setup on the left, and the microphone
   and Send on the right. Send is its one filled action. Multiline drafts grow within their bounds
   and files stay above them. The header keeps who it talks to and the conversation (recipient,
-  history, New), never the executor. Quick keeps a small animated companion beside its
-  conversation actions. The
+  history, New), never the executor. In Quick the folder and access move up to the header beside
+  the conversation's actions, so its footer keeps only the message's own controls; Quick shows the
+  recipient's face there once the conversation has messages. The
   minimum Nest uses a smaller composer while retaining at least 40 px of transcript space.
 - Quick Chat opens with a resting transcript height (200 CSS px), its greeting beside Zeca.
   Actual messages grow it up to the overlay limit. A footer menu (model, folder, access) opens
