@@ -1,5 +1,5 @@
 # Conectores
-<!-- source: 6febf5023cb0 -->
+<!-- source: cee26b05e335 -->
 
 No Nest, Connections mostra uma lista de triagem ao lado do detalhe selecionado. Marcas de
 repositório identificam as linhas, o detalhe mostra a barra de alterações e cada check, e
@@ -203,6 +203,12 @@ GitHub no **Enter** (`repo:` e `label:` funcionam ali como no GitHub), o menu de
 já foi carregado e **Load more** traz a próxima página. Uma issue abre no mesmo detalhe de um pull
 request, com **Open in GitHub** e, com o Zeca ligado, **Ask Zeca about it**. A aba pesquisa quando
 abre e quando um filtro muda, nunca num intervalo.
+
+Em uma issue, **Act on it** comenta, fecha ou reabre, edita as labels (as do próprio repositório) e
+define os responsáveis. Cada mudança primeiro lê o GitHub e mostra o que vai fazer, com qual conta
+(*This changes owner/repo#7 on GitHub: Comment on it, as @você*), citando o comentário; só o seu
+clique a executa. O GitHub é lido de novo antes e depois da escrita, uma proposta com mais de dez
+minutos não é executada, e toda mudança fica no log de auditoria como sua.
 
 Com o Zeca ligado, uma linha pode perguntar a ele sobre ela:
 

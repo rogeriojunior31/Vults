@@ -7,7 +7,7 @@ import { sidePanel } from "./panels";
 import type { BoardView, ConnectorStatus, ConnectionsPlace, ConnectorZecaTools } from "../../bridge";
 import { CONNECTORS, connectorError, withCode } from "../../connectors";
 import { el } from "../../dom";
-import { createItemDetail, type ReadItem } from "./connections-detail";
+import { createItemDetail, type IssueActs, type ReadItem } from "./connections-detail";
 import { createIssues, type IssuePage, type IssueQuery } from "./connections-issues";
 import { locale, t, tk } from "../../i18n";
 import { copyTextButton } from "../../clipboard";
@@ -39,6 +39,8 @@ export interface ConnectionsActions {
   /** The Issues tab's search (C3), and an issue's page. */
   issues?: (q: IssueQuery, after: string | null) => Promise<IssuePage>;
   openIssue?: (repository: string, number: number) => void;
+  /** Issue actions from the detail (C4, C5): proposed, previewed, confirmed by a click. */
+  issueActs?: IssueActs;
   /** How each merge went, from the app. */
   onMerged: (cb: (m: { connector: string; item: string; error: string | null; status?: string }) => void) => void;
 }
@@ -137,7 +139,7 @@ export function createConnections(actions: ConnectionsActions & { zeca: () => Co
 } {
   const element = el("div", { class: "nest-connections" });
   // The detail pane's reading of a GitHub item, loaded when its row is opened.
-  const reading = actions.itemDetail ? createItemDetail(actions.itemDetail, () => draw(), fid) : null;
+  const reading = actions.itemDetail ? createItemDetail(actions.itemDetail, () => draw(), fid, actions.issueActs ?? null) : null;
   const issueTab = actions.issues
     ? createIssues({ read: actions.issues, reading, open: (repo, n) => actions.openIssue?.(repo, n), ask: () => actions.zeca(), fid, redraw: () => draw() })
     : null;

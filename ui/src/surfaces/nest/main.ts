@@ -176,6 +176,12 @@ const nest = createNest(
       itemDetail: (repository, number, before) => Bridge.githubItemDetail(repository, number, before),
       issues: (q, after) => Bridge.githubIssues(q, after),
       openIssue: (repository, number) => void Bridge.githubIssueOpen(repository, number),
+      issueActs: {
+        propose: act => Bridge.githubIssuePropose(act),
+        confirm: id => Bridge.githubIssueConfirm(id),
+        cancel: id => Bridge.githubIssueCancel(id),
+        labels: repository => Bridge.githubRepoLabels(repository),
+      },
       onMerged: (cb) => Bridge.onRowMerged(cb),
     },
     settings: (section) => void Bridge.openSettings(section),

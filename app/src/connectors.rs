@@ -558,3 +558,23 @@ pub fn github_issue_open(
         .open_url(url, None::<&str>)
         .map_err(|e| e.to_string())
 }
+
+/// The detail's label picker (C5): the repository's labels, read when the picker opens.
+#[tauri::command]
+pub async fn github_repo_labels(
+    app: AppHandle,
+    window: tauri::Webview,
+    repository: String,
+) -> Result<serde_json::Value, String> {
+    if window.label() != crate::NEST {
+        return Err("Labels are read for the Nest.".into());
+    }
+    if !github_on(&app) {
+        return Err("Turn on the GitHub connector first (Settings → Connections).".into());
+    }
+    let request = crate::gate::connector_request(&app, "github")
+        .ok_or("The GitHub connector is off or its daily request limit is spent.")?;
+    let result = vults_connectors::github::repo_labels(&repository).await;
+    request.finish(result.is_ok());
+    result.map_err(|e| e.to_string())
+}

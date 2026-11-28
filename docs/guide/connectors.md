@@ -182,6 +182,12 @@ there as on GitHub), the label menu filters what is loaded, and **Load more** br
 An issue opens in the same detail as a pull request, with **Open in GitHub** and, with Zeca on,
 **Ask Zeca about it**. The tab searches when it opens and when a filter changes, never on a timer.
 
+Under an issue, **Act on it** comments, closes or reopens it, edits its labels (from the
+repository's own) and sets its assignees. Each change first reads GitHub and shows what it will do,
+as which account (*This changes owner/repo#7 on GitHub: Comment on it, as @you*), quoting a comment;
+only your click runs it. GitHub is read again before the write and after it, a proposal older than
+ten minutes is not run, and every change is in the audit log as yours.
+
 With Zeca on, a row can ask him about it:
 
 - **Review with Zeca**, on a review waiting for you: he reads the diff and tells you the risks

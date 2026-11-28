@@ -3261,3 +3261,15 @@ body:has(#nest.full) .settings-scrim { border-radius: 0; }
 .item-body .task-item { list-style: none; margin-left: -1.1em; }
 .item-body .task { margin-right: 6px; color: var(--fg-dim); }
 .item-body .task.done { color: var(--ok); }
+/* An issue's actions (C4, C5): a comment box and buttons; a change shows its preview first. */
+.issue-actions { display: grid; gap: 8px; padding-top: 12px; border-top: 1px solid var(--line); }
+.issue-actions h4 { margin: 0; font-size: 12px; font-weight: 600; color: var(--fg-dim); }
+.issue-compose { display: grid; gap: 8px; }
+.issue-comment { width: 100%; box-sizing: border-box; resize: vertical; min-height: 64px; font: inherit; }
+.issue-editor { display: grid; gap: 8px; padding: 10px; border-radius: 8px; background: var(--raised); }
+.issue-label-picks { display: flex; flex-wrap: wrap; gap: 4px 12px; max-height: 180px; overflow-y: auto; }
+.issue-actions-hint { margin: 0; font-size: 11.5px; }
+.issue-preview { display: grid; gap: 8px; padding: 12px; border-radius: 10px; border: 1px solid var(--warn, var(--line)); background: color-mix(in srgb, var(--warn, #f59e0b) 8%, transparent); }
+.issue-preview-title { margin: 0; font-weight: 600; }
+.issue-preview ul { margin: 0; padding-left: 18px; }
+.issue-preview-quote { margin: 0; padding: 8px 10px; border-left: 2px solid var(--line); white-space: pre-wrap; overflow-wrap: anywhere; color: var(--fg-dim); max-height: 160px; overflow-y: auto; }

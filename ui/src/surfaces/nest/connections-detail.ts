@@ -23,6 +23,18 @@ export type ItemDetail = {
   linked: Ref[]; timeline: { total: number; events: TimelineEvent[]; older: string | null };
 };
 export type ReadItem = (repository: string, number: number, before: string | null) => Promise<ItemDetail>;
+/** An issue action the Nest proposes (C4, C5); the app reads GitHub before anything is written. */
+export type IssueAct =
+  | { operation: "comment"; repository: string; number: number; body: string }
+  | { operation: "close" | "reopen"; repository: string; number: number }
+  | { operation: "add_labels" | "remove_labels"; repository: string; number: number; labels: string[] }
+  | { operation: "set_assignees"; repository: string; number: number; assignees: string[] };
+export type IssueActs = {
+  propose: (act: IssueAct) => Promise<{ id: number; login: string | null }>;
+  confirm: (id: number) => Promise<unknown>;
+  cancel: (id: number) => Promise<void> | void;
+  labels: (repository: string) => Promise<Label[]>;
+};
 
 /** `pr:owner/repo#12` (the board's key) → the repository and number the read takes. */
 export function itemRef(item: string): { repository: string; number: number } | null {
@@ -94,8 +106,22 @@ function line(e: TimelineEvent): HTMLElement {
 }
 
 /** The reading for one item: loaded once per item, kept while the Nest is open; *Refresh* reads it again. */
-export function createItemDetail(read: ReadItem, redraw: () => void, fid: <E extends HTMLElement>(e: E, id: string) => E) {
+export function createItemDetail(read: ReadItem, redraw: () => void, fid: <E extends HTMLElement>(e: E, id: string) => E, acts: IssueActs | null = null) {
   type Entry = { state: "loading" | "ready" | "failed"; item?: ItemDetail; error?: string; loadingOlder?: boolean };
+  /** An issue's actions in progress: the comment draft, the label and assignee editors, and the
+   *  preview waiting for a click (each proposal the app kept, with the sentence that names it). */
+  type Work = {
+    draft: string; busy: boolean; note: string | null; failed: boolean;
+    preview: { lines: string[]; ids: number[]; verb: string } | null;
+    labels: { all: Label[] | null; on: Set<string> } | null;
+    assignees: string | null;
+  };
+  const work = new Map<string, Work>();
+  const workOf = (k: string): Work => {
+    let w = work.get(k);
+    if (!w) work.set(k, w = { draft: "", busy: false, note: null, failed: false, preview: null, labels: null, assignees: null });
+    return w;
+  };
   const cache = new Map<string, Entry>();
   const key = (repository: string, number: number) => `${repository}#${number}`;
   const load = (repository: string, number: number) => {
@@ -170,7 +196,140 @@ export function createItemDetail(read: ReadItem, redraw: () => void, fid: <E ext
     return el("div", { class: "item-detail" },
       people, labels, assignees,
       body(it.body, t("No description.")),
-      reactions, linked, timeline, refresh);
+      reactions, linked, timeline,
+      acts && it.kind === "issue" ? issueActions(it, k, () => load(ref.repository, ref.number)) : null,
+      refresh);
+  };
+
+  /** Proposes `list` in order; the preview names each and waits for one click to run them all. */
+  const propose = async (w: Work, list: IssueAct[], lines: string[], verb: string) => {
+    if (!acts || w.busy || !list.length) return;
+    w.busy = true; w.note = null; w.failed = false; redraw();
+    const ids: number[] = [];
+    try {
+      let login: string | null = null;
+      for (const act of list) {
+        const got = await acts.propose(act);
+        ids.push(got.id);
+        login ??= got.login;
+      }
+      w.preview = { lines: lines.map(l => login ? t("{action}, as @{login}", { action: l, login }) : l), ids, verb };
+    } catch (e) {
+      for (const id of ids) void acts.cancel(id);
+      w.note = t("GitHub did not accept it: {error}", { error: String(e) }); w.failed = true;
+    }
+    w.busy = false; redraw();
+  };
+
+  const issueActions = (it: ItemDetail, k: string, reread: () => void): HTMLElement => {
+    const w = workOf(k);
+    const target = { repository: it.repository, number: it.number };
+    const ref = `${it.repository}#${it.number}`;
+    if (w.preview) {
+      const p = w.preview;
+      const go = fid(el("button", { class: "primary", text: p.verb, onclick: async () => {
+        if (w.busy || !acts) return;
+        w.busy = true; redraw();
+        try {
+          for (const id of p.ids) await acts.confirm(id);
+          w.preview = null; w.draft = ""; w.labels = null; w.assignees = null;
+          w.note = t("Done on GitHub."); w.failed = false;
+          reread();
+        } catch (e) {
+          w.preview = null; w.note = t("GitHub did not take it: {error}", { error: String(e) }); w.failed = true;
+        }
+        w.busy = false; redraw();
+      } }), "act:issue-confirm");
+      go.disabled = w.busy;
+      const cancel = fid(el("button", { class: "outline", text: t("Cancel"), onclick: () => {
+        for (const id of p.ids) void acts?.cancel(id);
+        w.preview = null; redraw();
+      } }), "act:issue-cancel");
+      const box = el("div", { class: "issue-preview" },
+        el("p", { class: "issue-preview-title", text: t("This changes {ref} on GitHub:", { ref }) }),
+        el("ul", {}, ...p.lines.map(l => el("li", { text: l }))),
+        w.draft && p.ids.length === 1 && p.verb === t("Post comment") ? el("blockquote", { class: "issue-preview-quote", text: w.draft }) : null,
+        el("div", { class: "conn-acts" }, go, cancel));
+      box.setAttribute("role", "alertdialog");
+      box.setAttribute("aria-label", t("Confirm the change on GitHub"));
+      return box;
+    }
+    const note = w.note ? el("p", { class: `note${w.failed ? " error" : " ok"}`, text: w.note }) : null;
+    // Comment (C4).
+    const text = fid(el("textarea", { class: "field issue-comment" }), "act:issue-comment") as HTMLTextAreaElement;
+    text.value = w.draft;
+    text.rows = 3;
+    text.placeholder = t("Write a comment…");
+    text.setAttribute("aria-label", t("Comment on {ref}", { ref }));
+    text.addEventListener("input", () => { w.draft = text.value; });
+    const send = fid(el("button", { class: "outline", text: t("Comment"), onclick: () => {
+      const body = w.draft.trim();
+      if (!body) return;
+      void propose(w, [{ operation: "comment", ...target, body }], [t("Comment on it")], t("Post comment"));
+    } }), "act:issue-send");
+    send.disabled = w.busy;
+    // State (C5).
+    const open = it.state === "open";
+    const state = fid(el("button", { class: "outline", text: open ? t("Close issue") : t("Reopen issue"), onclick: () =>
+      void propose(w, [{ operation: open ? "close" : "reopen", ...target }], [open ? t("Close it") : t("Reopen it")], open ? t("Close issue") : t("Reopen issue")) }), "act:issue-state");
+    state.disabled = w.busy;
+    // Labels (C5): the repository's labels, read when the editor opens.
+    const labelsEditor = (): HTMLElement | null => {
+      if (!w.labels) return null;
+      const l = w.labels;
+      if (!l.all) return el("p", { class: "muted", text: t("Reading the repository's labels…") });
+      const boxes = el("div", { class: "issue-label-picks" }, ...l.all.map(lab => {
+        const box = el("input") as HTMLInputElement;
+        box.type = "checkbox";
+        box.checked = l.on.has(lab.name);
+        box.addEventListener("change", () => { if (box.checked) l.on.add(lab.name); else l.on.delete(lab.name); });
+        return el("label", { class: "engine-model" }, box, chip(lab));
+      }));
+      const apply = fid(el("button", { class: "outline", text: t("Apply labels"), onclick: () => {
+        const had = new Set(it.labels.map(x => x.name));
+        const add = [...l.on].filter(n => !had.has(n));
+        const remove = [...had].filter(n => !l.on.has(n));
+        const list: IssueAct[] = [];
+        const lines: string[] = [];
+        if (add.length) { list.push({ operation: "add_labels", ...target, labels: add }); lines.push(t("Add {labels}", { labels: add.join(", ") })); }
+        if (remove.length) { list.push({ operation: "remove_labels", ...target, labels: remove }); lines.push(t("Remove {labels}", { labels: remove.join(", ") })); }
+        if (!list.length) { w.labels = null; redraw(); return; }
+        void propose(w, list, lines, t("Apply labels"));
+      } }), "act:issue-labels-apply");
+      return el("div", { class: "issue-editor" }, boxes, el("div", { class: "conn-acts" }, apply,
+        fid(el("button", { class: "ghost", text: t("Cancel"), onclick: () => { w.labels = null; redraw(); } }), "act:issue-labels-cancel")));
+    };
+    const editLabels = fid(el("button", { class: "outline", text: t("Edit labels"), onclick: () => {
+      if (!acts) return;
+      w.labels = { all: null, on: new Set(it.labels.map(x => x.name)) };
+      redraw();
+      acts.labels(it.repository).then(all => { if (w.labels) { w.labels.all = all; redraw(); } },
+        e => { w.labels = null; w.note = t("Could not read the labels: {error}", { error: String(e) }); w.failed = true; redraw(); });
+    } }), "act:issue-labels");
+    // Assignees (C5): GitHub logins, one or more.
+    const assigneesEditor = (): HTMLElement | null => {
+      if (w.assignees === null) return null;
+      const input = fid(el("input", { class: "field" }), "act:issue-assignees-input") as HTMLInputElement;
+      input.value = w.assignees;
+      input.placeholder = t("GitHub logins, separated by commas");
+      input.setAttribute("aria-label", t("Assignees"));
+      input.addEventListener("input", () => { w.assignees = input.value; });
+      const apply = fid(el("button", { class: "outline", text: t("Set assignees"), onclick: () => {
+        const logins = [...new Set((w.assignees ?? "").split(/[\s,]+/).map(s => s.replace(/^@/, "")).filter(Boolean))];
+        if (logins.some(x => !/^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/.test(x))) { w.note = t("Use GitHub logins, such as octocat."); w.failed = true; redraw(); return; }
+        void propose(w, [{ operation: "set_assignees", ...target, assignees: logins }],
+          [logins.length ? t("Assign {people}", { people: logins.map(x => `@${x}`).join(", ") }) : t("Remove every assignee")], t("Set assignees"));
+      } }), "act:issue-assignees-apply");
+      return el("div", { class: "issue-editor" }, input, el("div", { class: "conn-acts" }, apply,
+        fid(el("button", { class: "ghost", text: t("Cancel"), onclick: () => { w.assignees = null; redraw(); } }), "act:issue-assignees-cancel")));
+    };
+    const editAssignees = fid(el("button", { class: "outline", text: t("Edit assignees"), onclick: () => { w.assignees = it.assignees.join(", "); redraw(); } }), "act:issue-assignees");
+    return el("section", { class: "issue-actions" },
+      el("h4", { text: t("Act on it") }),
+      note,
+      el("div", { class: "issue-compose" }, text, el("div", { class: "conn-acts" }, send, state, editLabels, editAssignees)),
+      labelsEditor(), assigneesEditor(),
+      el("p", { class: "muted issue-actions-hint", text: t("Each change shows what it will do on GitHub first, and runs only on your click. Every one is audited.") }));
   };
   return { view, forget: () => cache.clear() };
 }

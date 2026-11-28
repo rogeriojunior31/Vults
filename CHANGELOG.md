@@ -48,6 +48,8 @@ What changed in each release, newest first. Each release's notes on GitHub come 
 
 ### Added
 
+- **Connections → an issue's actions**: comment, close or reopen, labels (from the repository's) and assignees. Each reads GitHub first and shows what it will do and as whom; only a click runs it, GitHub is checked again before and after, and every change is audited as yours.
+
 - **Connections → Issues**: the GitHub issues you take part in, grouped by repository, with state, involvement, sort, a GitHub search on Enter, a label filter and *Load more*; each opens in the item detail with *Open in GitHub* and *Ask Zeca about it*.
 
 - **Connections → a pull request's detail reads it from GitHub**: state, author, labels in their colors, assignees, the description in Markdown, reactions, the issues it closes, and its activity with *Load older activity*. Read on opening, through `gh` and the gate, only with the GitHub connector on; the text is drawn as text.

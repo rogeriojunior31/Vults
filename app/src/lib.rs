@@ -25,6 +25,7 @@ mod gate;
 mod handoff;
 mod history;
 mod installer;
+mod issue_acts;
 mod journal;
 mod lock;
 mod log;
@@ -326,6 +327,10 @@ pub fn run() {
             connectors::github_item_detail,
             connectors::github_issues,
             connectors::github_issue_open,
+            connectors::github_repo_labels,
+            issue_acts::github_issue_propose,
+            issue_acts::github_issue_confirm,
+            issue_acts::github_issue_cancel,
             connectors::github_calendar,
             settings::app_settings,
             settings::set_sounds,

@@ -42,7 +42,7 @@ Agents page and shorter copy (3).
 **B. Connections: read, review and approve** (section 12)
 - [x] C1, C2 · UI reads for an item; the detail pane (header, labels, body, timeline, linked PRs); moves the pane to `ui/src/pane.ts` · P1 · M
 - [x] C3 · The Issues tab: involves me, state, sort, search, labels, grouped by repository · P1 · M
-- [ ] C4, C5 · Comment, close or reopen, labels, assignees, each a prepared-write card (built here) · P1 · S-M
+- [x] C4, C5 · Comment, close or reopen, labels, assignees, each a prepared-write card (built here) · P1 · S-M
 - [ ] C6, C7 · PR Summary and Timeline; review with Comment, Approve or Request changes · P1 · M
 - [ ] C8, C9, C10, C11 · Code tab with threads; inline comments and Resolve; viewed files; merge method and rerun · P2 · L
 - [ ] C12 · Docs and checks for each slice, in the slice's PR · P1 · M

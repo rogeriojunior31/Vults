@@ -151,3 +151,61 @@ console.log("check-item-detail: board keys, item parts, untrusted text as text, 
   assert.deepEqual(tab.body(false, () => {}).querySelectorAll("strong").map(s => s.textContent), ["T1"], "a label filters what is loaded");
   console.log("check-item-detail: the Issues tab's filters, Enter to search, Load more, grouping and label filter");
 }
+
+// Issue actions (C4, C5): a proposal first, its preview, then one click; Cancel drops it.
+{
+  const calls = [];
+  let nextId = 1;
+  const acts = {
+    propose: act => { calls.push(["propose", act]); return Promise.resolve({ id: nextId++, login: "me" }); },
+    confirm: id => { calls.push(["confirm", id]); return Promise.resolve({}); },
+    cancel: id => { calls.push(["cancel", id]); },
+    labels: () => Promise.resolve([{ name: "bug", color: "d73a4a" }, { name: "docs", color: null }]),
+  };
+  let reads = 0;
+  const read = () => { reads++; return Promise.resolve(item({ timeline: { total: 0, older: null, events: [] } })); };
+  const pane = createItemDetail(read, () => {}, e => e, acts);
+  pane.view("issue:me/app#7"); await tick();
+  let view = pane.view("issue:me/app#7");
+  const button = (v, text) => v.querySelectorAll("button").find(b => b.textContent === text);
+  const area = view.querySelectorAll("textarea")[0];
+  area.value = "Looks fixed on main."; area.listeners.input();
+  button(view, "Comment").click(); await tick();
+  assert.deepEqual(calls.at(-1), ["propose", { operation: "comment", repository: "me/app", number: 7, body: "Looks fixed on main." }]);
+  view = pane.view("issue:me/app#7");
+  assert.match(view.textContent, /This changes me\/app#7 on GitHub/);
+  assert.match(view.textContent, /Comment on it, as @me/);
+  assert.match(view.textContent, /Looks fixed on main\./, "the preview quotes the comment");
+  assert.equal(calls.filter(c => c[0] === "confirm").length, 0, "nothing is written before the click");
+  button(view, "Post comment").click(); await tick(); await tick();
+  assert.deepEqual(calls.at(-1), ["confirm", 1]);
+  view = pane.view("issue:me/app#7");
+  assert.match(view.textContent, /Done on GitHub/);
+  assert.ok(reads >= 2, "the item is read again after the change");
+
+  button(view, "Close issue").click(); await tick();
+  view = pane.view("issue:me/app#7");
+  assert.deepEqual(calls.at(-1)[1], { operation: "close", repository: "me/app", number: 7 });
+  button(view, "Cancel").click();
+  assert.deepEqual(calls.at(-1), ["cancel", 2], "Cancel drops the proposal");
+
+  button(pane.view("issue:me/app#7"), "Edit labels").click(); await tick();
+  view = pane.view("issue:me/app#7");
+  const boxes = view.querySelectorAll("input").filter(i => i.type === "checkbox");
+  boxes[0].checked = false; boxes[0].listeners.change();
+  boxes[1].checked = true; boxes[1].listeners.change();
+  button(view, "Apply labels").click(); await tick();
+  const labelActs = calls.filter(c => c[0] === "propose").slice(-2).map(c => [c[1].operation, c[1].labels]);
+  assert.deepEqual(labelActs, [["add_labels", ["docs"]], ["remove_labels", ["bug"]]], "the label editor proposes the difference");
+  button(pane.view("issue:me/app#7"), "Cancel").click();
+
+  button(pane.view("issue:me/app#7"), "Edit assignees").click();
+  view = pane.view("issue:me/app#7");
+  const who = view.querySelectorAll("input").find(i => i.className.includes("field"));
+  who.value = "@ana, bad login!"; who.listeners.input();
+  const before = calls.length;
+  button(view, "Set assignees").click(); await tick();
+  assert.equal(calls.length, before, "a login GitHub would refuse is not proposed");
+  assert.match(pane.view("issue:me/app#7").textContent, /Use GitHub logins/);
+  console.log("check-item-detail: issue actions propose first, preview, confirm on click, cancel, labels as a difference, logins checked");
+}

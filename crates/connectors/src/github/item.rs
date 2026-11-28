@@ -611,3 +611,28 @@ mod issues_tests {
         assert_eq!(got["items"][0]["comments"], 4);
     }
 }
+
+/// A repository's labels, for the detail's label picker (C5): the first hundred, by name.
+pub async fn repo_labels(repository: &str) -> Result<Value, Error> {
+    let (owner, name) = repository
+        .split_once('/')
+        .filter(|_| plain_repo(repository))
+        .ok_or_else(|| Error::Other("Use a GitHub repository in owner/name form.".into()))?;
+    let query = r#"query($owner: String!, $name: String!) {
+  repository(owner: $owner, name: $name) { labels(first: 100, orderBy: { field: NAME, direction: ASC }) { nodes { name color } } }
+}"#;
+    let (success, stdout, stderr) = graphql(
+        query,
+        &[("owner", owner, false), ("name", name, false)],
+        MAX_ISSUES_BYTES,
+    )
+    .await?;
+    if !success {
+        return Err(gh_error(false, &stderr));
+    }
+    let data: Value = serde_json::from_slice(&stdout).map_err(|_| gh_error(success, &stderr))?;
+    let nodes = data["data"]["repository"]["labels"]["nodes"]
+        .as_array()
+        .ok_or_else(|| Error::Other("GitHub did not list the repository's labels.".into()))?;
+    Ok(Value::Array(nodes.iter().filter_map(label).collect()))
+}

@@ -672,6 +672,12 @@ export const Bridge = {
   githubItemDetail: (repository: string, number: number, before: string | null) =>
     invoke<import("./surfaces/nest/connections-detail").ItemDetail>("github_item_detail", { repository, number, before }),
   githubIssueOpen: (repository: string, number: number) => invoke<void>("github_issue_open", { repository, number }),
+  githubIssuePropose: (act: import("./surfaces/nest/connections-detail").IssueAct) =>
+    invoke<{ id: number; login: string | null }>("github_issue_propose", { act }),
+  githubIssueConfirm: (id: number) => invoke<unknown>("github_issue_confirm", { id }),
+  githubIssueCancel: (id: number) => invoke<void>("github_issue_cancel", { id }),
+  githubRepoLabels: (repository: string) =>
+    invoke<{ name: string; color: string | null }[]>("github_repo_labels", { repository }),
   githubIssues: (q: import("./surfaces/nest/connections-issues").IssueQuery, after: string | null) =>
     invoke<import("./surfaces/nest/connections-issues").IssuePage>("github_issues", { ...q, after }),
   settingsIsOpen: () => invoke<boolean>("settings_is_open"),
