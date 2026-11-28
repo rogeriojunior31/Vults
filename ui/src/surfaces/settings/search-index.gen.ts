@@ -52,6 +52,7 @@ export const SETTINGS_INDEX: { place: string; title: string }[] = [
   { place: "shortcuts", title: "Next / previous session" },
   { place: "shortcuts", title: "Change size" },
   { place: "shortcuts", title: "Command palette" },
+  { place: "shortcuts", title: "New conversation" },
   { place: "shortcuts", title: "The Nest's tabs" },
   { place: "shortcuts", title: "Recording mode" },
   { place: "flock", title: "The flock draws from" },

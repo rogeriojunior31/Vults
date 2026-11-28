@@ -34,6 +34,7 @@ What changed in each release, newest first. Each release's notes on GitHub come 
 
 ### Added
 
+- **Ctrl+N in the Room** opens Chat with a new conversation; Keyboard shortcuts lists it.
 - **Remove a voice model** you no longer use, to free its space; the one in use stays.
 - **Help in About**: open the logs folder, and copy a report (version, system, each agent's version and hooks state; no paths or names) to paste where you ask for help.
 - **Codex's banked limit resets** in Records: how many are left and when the next expires, from the read Vults already makes.

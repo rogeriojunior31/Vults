@@ -939,9 +939,17 @@ export function createNest(
     );
   }
   window.addEventListener("keydown", (e) => {
-    if (!(e.ctrlKey || e.metaKey) || e.altKey || e.key.toLowerCase() !== "k") return;
-    e.preventDefault();
-    openPalette();
+    if (!(e.ctrlKey || e.metaKey) || e.altKey || e.isComposing) return;
+    const key = e.key.toLowerCase();
+    if (key === "k" && !e.shiftKey) {
+      e.preventDefault();
+      openPalette();
+    } else if (key === "n" && !e.shiftKey && zecaOn) {
+      // A new conversation in the Chat tab, wherever the focus is: /new without typing it.
+      e.preventDefault();
+      chooseTab("chat");
+      chat.newConversation();
+    }
   });
   // Alt+1 to 5 pick a tab by the key's place, whatever the layout (a hidden Chat is skipped); Esc
   // leaves Full for the size before it. Neither while typing, composing or speaking.
