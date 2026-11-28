@@ -554,6 +554,9 @@ export class ChatPanel {
   private menuOpen = false;
   private keys: Record<string, string> = {};
   private readonly recipient = el("span", { class: "chat-recipient" });
+  /** Quick's header names who you talk to by their face once the conversation has messages (the
+   *  perch gives way then); the name stays in its tooltip and accessible name. */
+  private readonly headFace = el("img", { class: "chat-head-face" }) as HTMLImageElement;
   private readonly place = el("button", { class: "place" });
   /** The CLI reads the user's own setup (Settings → Chat): shown for the conversation it began. */
   private readonly setup = el("button", { class: "setup" }, icon("person", 12, 2));
@@ -917,6 +920,7 @@ export class ChatPanel {
       ? el(
           "div",
           { class: "chat-head" },
+          this.headFace,
           this.recipient,
           this.intro,
           el("div", { class: "history-box" }, this.historyButton, this.historyMenu),
@@ -972,6 +976,10 @@ export class ChatPanel {
     this.input.title = t("Type @ to reference a file, folder, session or project.");
     this.log.setAttribute("aria-label", t("Chat"));
     this.attachLabel.textContent = t("Attach a file");
+    // Built before the language was known: their names follow it from here.
+    for (const b of this.element.querySelectorAll<HTMLElement>(".composer-foot .attach")) { b.title = t("Attach a file"); b.setAttribute("aria-label", b.title); }
+    for (const b of this.element.querySelectorAll<HTMLElement>(".open-room")) { b.title = t("Open in the Nest"); b.setAttribute("aria-label", b.title); }
+    this.historyButton.setAttribute("aria-label", t("Conversations"));
     this.paintQueue();
     this.chips.setAttribute("role", "group");
     this.chips.setAttribute("aria-label", t("Attachments"));
@@ -1305,7 +1313,17 @@ export class ChatPanel {
     const questions = this.compact || this.opts.specialist ? [] : this.offers?.suggestions ?? (this.provider === "api" ? [] : SUGGESTIONS.map(q => ({ id: q, text: t(q), session: null })));
     this.offerButtons(this.suggestions, questions.map(q => ({ id: q.id, text: q.text })), id => this.chooseSuggestion(id));
     const labels = { explain: t("Explain more simply"), next: t("What should I check next?"), flock: t("Open Flock") };
-    const followups = (this.offers?.followups ?? []).filter(id => id !== "flock" || !!this.backend.openFlock);
+    // Only what fits the reply at hand, never the same three every time: simpler when it was long
+    // or dense, next when something failed, the Flock when it speaks of a session there.
+    const last = [...this.messages].reverse().find(m => m.who === "zeca") as { text: string } | undefined;
+    const reply = last?.text ?? "";
+    const turn = [...this.messages].reverse().find(m => m.who === "activity") as ActivityMessage | undefined;
+    const fits: Record<string, boolean> = {
+      explain: reply.length > 700 || /```|^\s*\|.*\|\s*$/m.test(reply),
+      next: !!turn?.data.tools.some(tool => tool.ok === false) || /\b(erro|error|falh|fail|quebr|broke)/i.test(reply),
+      flock: this.sessions.some(s => !!s.project && reply.includes(s.project)),
+    };
+    const followups = (this.offers?.followups ?? []).filter(id => fits[id] && (id !== "flock" || !!this.backend.openFlock));
     this.offerButtons(this.replySuggestions, followups.map(id => ({ id, text: labels[id] })), id => this.chooseFollowup(id));
     this.replySuggestions.setAttribute("role", "group");
     this.replySuggestions.setAttribute("aria-label", t("Continue the conversation"));
@@ -3249,9 +3267,10 @@ export class ChatPanel {
   }
 
   private nestButton(): HTMLElement {
-    const b = el("button", { class: "ghost history", onclick: () => this.backend.openNest?.() });
+    const b = el("button", { class: "ghost history open-room", onclick: () => this.backend.openNest?.() });
     b.append(icon("openOut", 14, 2));
     b.title = t("Open in the Nest");
+    b.setAttribute("aria-label", b.title);
     return b;
   }
 
@@ -3676,6 +3695,9 @@ export class ChatPanel {
       this.input.setAttribute("aria-label", this.input.placeholder);
     }
     this.recipient.textContent = this.recipientName();
+    this.headFace.src = faceImage(this.specialistAppearance() ?? ZECA);
+    this.headFace.alt = this.recipientName();
+    this.headFace.title = this.recipientName();
     this.recipient.hidden = this.compact && !this.opts.specialist;
     this.recipient.title = t("Recipient: {name}", { name: this.recipientName() });
     this.recipient.setAttribute("aria-label", this.recipient.title);

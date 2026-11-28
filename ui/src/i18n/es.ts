@@ -772,7 +772,7 @@ export default {
   "Explain your last reply more simply.": "Explica tu última respuesta de forma más sencilla.",
   "Explain more simply": "Explica de forma más sencilla",
   "What should I check next?": "¿Qué debería revisar ahora?",
-  "Open Flock": "Abrir Flock",
+  "Open Flock": "Abrir Bandada",
   "Continue the conversation": "Continuar la conversación",
   "Suggested questions": "Preguntas sugeridas",
   "Sessions and projects": "Sesiones y proyectos",

@@ -825,7 +825,7 @@ for (const surface of ['island','nest']) {
     suggestions[0].focus();chat.setOffers({...offers,suggestions:[]});assert.equal(document.activeElement,input,'A removed offer returns focus to the editor');
     suggestions[0].click();assert.equal(input.value,before,'Detached offers are inert');
   }
-  chat.load({...conversation,lines:[{who:'you',text:'Question',files:[]},{who:'zeca',text:'Older reply'},{who:'you',text:'Next question',files:[]},{who:'zeca',text:'Latest reply'}]});
+  chat.load({...conversation,lines:[{who:'you',text:'Question',files:[]},{who:'zeca',text:'Older reply'},{who:'you',text:'Next question',files:[]},{who:'zeca',text:'Latest reply on site: the build failed with an error.\n```\nlog\n```'}]});
   const log=chat.element.querySelector('.log'), replies=chat.element.querySelectorAll('.zeca'), reply=replies.at(-1);
   const group=reply.querySelector('.reply-chips');assert.ok(group);assert.equal(replies[0].querySelector('.reply-chips'),null);
   assert.equal(group.children.length,3);assert.equal(group.attributes['aria-label'],'Continue the conversation');
@@ -846,7 +846,7 @@ console.log('check-chat-models: core greetings/offers, exact draft references, s
 
 // The real Nest entry routes this new action through the same save/error guard as size changes.
 roomChat.setEnabled(true);
-roomChat.load({...conversation,lines:[{who:'zeca',text:'Ready to review'}]});
+roomChat.load({...conversation,lines:[{who:'zeca',text:'wired is ready to review'}]});
 voiceEvents.onView({sessions:[{agent:'claude',id:'entry',project:'wired',cwd:'/wired'}],chat:{greeting:'Good morning',caption:'Current flock',suggestions:[],followups:['flock']}});
 assert.equal(roomChat.element.querySelectorAll('.reply-chip').length,1,'The actual Nest entry supplies core offers');
 roomInput.value='Keep this draft';roomInput.listeners.input();await tick();
@@ -1306,4 +1306,14 @@ console.log("check-chat-models: New/Open single flight, save/reset failure reten
   nodes(panel.element).find(n => n.dataset?.choice === "engine:codex").click(); await tick(); await tick();
   assert.ok(names().includes("GPT-6") && !names().includes("Opus 5.5"), "Browsing Codex lists Codex's models");
   console.log("check-chat-models: the picker lists the browsed engine's own models");
+}
+
+// Reply chips only when they fit: a short plain reply offers none.
+{
+  const chat = new ChatPanel({ models: async () => [], pick: async () => ({}), keyboard() {}, openFlock() {} }, () => {}, { window: "island" });
+  await tick();
+  chat.setOffers({ greeting: "Hi", caption: "", suggestions: [], followups: ["explain", "next", "flock"] });
+  chat.load({ ...conversation, lines: [{ who: "you", text: "Hi", files: [] }, { who: "zeca", text: "Hello! How can I help?" }] });
+  assert.equal(chat.element.querySelector(".reply-chips")?.children.length ?? 0, 0, "A short plain reply offers no follow-ups");
+  console.log("check-chat-models: follow-up chips only when they fit the reply");
 }

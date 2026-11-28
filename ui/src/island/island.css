@@ -4400,3 +4400,21 @@ body.still .chat .approval-enter { animation: none; }
 .agent-usage > .brand-mark, .agent-usage > .brand-initials { flex: none; }
 .agent-usage > .usage-agent { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .agent-usage { position: relative; display: inline-flex; align-items: center; gap: 6px; }
+/* Quick's header, once the conversation has messages: who you talk to, by their face, at its left. */
+.chat-head-face { display: none; }
+#island .chat.has-messages .chat-head > img.chat-head-face { display: block; flex: none; height: 24px; margin: 0 auto 0 4px; image-rendering: pixelated; }
+#island .chat.has-messages .chat-head { justify-content: flex-start; }
+#island .chat.has-messages .chat-head > .history-box { margin-left: auto; }
+/* Tables read at Quick's width: words never break mid-word, the first (usually #) column never
+   wraps, and a table wider than the reply scrolls sideways in its own region instead of crushing
+   its columns. */
+.chat .msg.zeca table { width: max-content; min-width: 100%; }
+.chat .msg.zeca :is(th, td) { white-space: normal; word-break: normal; overflow-wrap: normal; max-width: 30ch; }
+.chat .msg.zeca :is(th, td):first-child { white-space: nowrap; width: 1%; }
+#island .chat .msg.zeca :is(th, td) { padding: 6px 10px; }
+/* Full access is a mode the user must keep seeing: the warning's color with its triangle, in the
+   footer too, never the quiet grey of the other controls. */
+.composer-foot .place.access.full,
+#island .composer-foot .place.access.full,
+.nest-chat .composer-foot .place.access.full { color: var(--warn); }
+.composer-foot .place.access.full:hover { background: color-mix(in srgb, var(--warn) 12%, transparent); color: var(--warn); }
