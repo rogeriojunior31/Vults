@@ -7,6 +7,7 @@ import { el } from "../../dom";
 import { t, tk } from "../../i18n";
 import { ago } from "../../island/board";
 import { renderFull } from "../../island/markdown";
+import { createCode, type ReadFiles } from "./connections-code";
 
 type Text = { text: string; cut: boolean };
 type Label = { name: string; color: string | null };
@@ -115,7 +116,8 @@ function line(e: TimelineEvent): HTMLElement {
 }
 
 /** The reading for one item: loaded once per item, kept while the Nest is open; *Refresh* reads it again. */
-export function createItemDetail(read: ReadItem, redraw: () => void, fid: <E extends HTMLElement>(e: E, id: string) => E, acts: IssueActs | null = null) {
+export function createItemDetail(read: ReadItem, redraw: () => void, fid: <E extends HTMLElement>(e: E, id: string) => E, acts: IssueActs | null = null, files: ReadFiles | null = null) {
+  const code = files ? createCode(files, redraw, fid) : null;
   type Entry = { state: "loading" | "ready" | "failed"; item?: ItemDetail; error?: string; loadingOlder?: boolean };
   /** An issue's actions in progress: the comment draft, the label and assignee editors, and the
    *  preview waiting for a click (each proposal the app kept, with the sentence that names it). */
@@ -125,7 +127,7 @@ export function createItemDetail(read: ReadItem, redraw: () => void, fid: <E ext
     labels: { all: Label[] | null; on: Set<string> } | null;
     assignees: string | null;
     /** A pull request's tab, and its review draft. */
-    tab: "summary" | "timeline";
+    tab: "summary" | "timeline" | "code";
     verdict: ReviewEvent;
   };
   const work = new Map<string, Work>();
@@ -209,7 +211,7 @@ export function createItemDetail(read: ReadItem, redraw: () => void, fid: <E ext
       // A pull request reads in two tabs (C6): what it is and what is said on its code, then all
       // that happened to it.
       const w = workOf(k);
-      const tabs = el("div", { class: "nest-subs item-tabs" }, ...([["summary", t("Summary")], ["timeline", t("Timeline")]] as const).map(([id, word]) => {
+      const tabs = el("div", { class: "nest-subs item-tabs" }, ...([["summary", t("Summary")], ["timeline", t("Timeline")], ...(code ? [["code", t("Code")]] as const : [])] as const).map(([id, word]) => {
         const b = fid(el("button", { class: `nest-sub${w.tab === id ? " on" : ""}`, text: word, onclick: () => { w.tab = id; redraw(); } }), `act:pr-tab:${id}`);
         b.setAttribute("aria-pressed", String(w.tab === id));
         return b;
@@ -232,7 +234,7 @@ export function createItemDetail(read: ReadItem, redraw: () => void, fid: <E ext
         acts ? reviewForm(it, k, () => load(ref.repository, ref.number)) : null];
       return el("div", { class: "item-detail" },
         people, labels, assignees, tabs,
-        ...(w.tab === "summary" ? summary : [timeline]),
+        ...(w.tab === "summary" ? summary : w.tab === "code" && code ? [code.view(it.repository, it.number, pr.headOid, pr.threads)] : [timeline]),
         refresh);
     }
     return el("div", { class: "item-detail" },

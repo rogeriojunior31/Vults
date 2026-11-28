@@ -244,3 +244,38 @@ console.log("check-item-detail: board keys, item parts, untrusted text as text, 
   assert.deepEqual(calls.at(-1), ["confirm", 41]);
   console.log("check-item-detail: pull request tabs, review threads, a summary for changes, the verdict's commit in the preview");
 }
+
+// A pull request's Code tab (C8, C10): numbered lines, threads at their line, Viewed kept per commit.
+{
+  const bundle = await build({ configFile: false, root, logLevel: "silent", build: {
+    write: false, minify: false, lib: { entry: `${root}src/surfaces/nest/connections-code.ts`, formats: ["es"] },
+  } });
+  const code = bundle[0].output.find(part => part.type === "chunk").code;
+  const { numbered, createCode } = await import(`data:text/javascript;base64,${Buffer.from(code).toString("base64")}`);
+  const lines = numbered("@@ -10,3 +10,4 @@ fn main\n a\n-b\n+c\n+d\n e");
+  assert.deepEqual(lines.map(l => [l.kind, l.old, l.new]), [["hunk", null, null], ["ctx", 10, 10], ["del", 11, null], ["add", null, 11], ["add", null, 12], ["ctx", 12, 13]]);
+  const store = new Map();
+  globalThis.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) };
+  const pages = [];
+  const read = (repo, n, page) => { pages.push(page); return Promise.resolve(page === 1
+    ? { next: 2, files: [{ path: "src/a.rs", previous: null, status: "modified", additions: 2, deletions: 1, patch: "@@ -10,3 +10,4 @@\n a\n-b\n+c\n+d\n e", patchOmitted: false },
+                         { path: "logo.png", previous: null, status: "added", additions: 0, deletions: 0, patch: null, patchOmitted: true }] }
+    : { next: null, files: [{ path: "z.md", previous: null, status: "added", additions: 1, deletions: 0, patch: "@@ -0,0 +1 @@\n+hi", patchOmitted: false }] }); };
+  const tab = createCode(read, () => {}, e => e);
+  const threads = [{ path: "src/a.rs", line: 11, resolved: false, outdated: false, more: 0, comments: [{ actor: "bia", at: "t", body: { text: "why c?", cut: false }, url: "u" }] }];
+  tab.view("me/app", 7, "abc", threads); await tick();
+  let view = tab.view("me/app", 7, "abc", threads);
+  const rows = view.querySelectorAll(".code-line");
+  assert.equal(rows.length, 6);
+  const afterC = view.querySelectorAll("div").findIndex(d => d.className.includes("code-thread"));
+  assert.ok(afterC > 0 && view.textContent.includes("why c?"), "the thread sits in the file");
+  assert.match(view.textContent, /GitHub does not show this file's change here/);
+  const viewed = view.querySelectorAll("input").find(i => i.attributes["aria-label"] === "Viewed src/a.rs");
+  viewed.checked = true; viewed.listeners.change();
+  assert.match(tab.view("me/app", 7, "abc", threads).textContent, /1 of 2 files viewed/);
+  assert.match(tab.view("me/app", 7, "new", threads).textContent, /0 of 2 files viewed/, "a new commit starts unviewed");
+  tab.view("me/app", 7, "abc", threads).querySelectorAll("button").find(b => b.textContent === "Load more files").click(); await tick();
+  assert.deepEqual(pages, [1, 2]);
+  assert.match(tab.view("me/app", 7, "abc", threads).textContent, /z\.md/);
+  console.log("check-item-detail: the Code tab's numbers, threads in place, omitted patches, Viewed per commit, more files");
+}

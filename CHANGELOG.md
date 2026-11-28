@@ -48,6 +48,8 @@ What changed in each release, newest first. Each release's notes on GitHub come 
 
 ### Added
 
+- **Connections → a pull request's Code tab**: changed files a hundred at a time, each patch with line numbers and the review comments at their line, and *Viewed* per file, kept on this computer for the commit.
+
 - **Connections → a pull request's Summary and Timeline, and your review**: review comments with file and line, everything that happened, and Comment, Approve or Request changes, previewed with the commit it is for and sent only on your click.
 
 - **Connections → an issue's actions**: comment, close or reopen, labels (from the repository's) and assignees. Each reads GitHub first and shows what it will do and as whom; only a click runs it, GitHub is checked again before and after, and every change is audited as yours.

@@ -578,3 +578,25 @@ pub async fn github_repo_labels(
     request.finish(result.is_ok());
     result.map_err(|e| e.to_string())
 }
+
+/// A pull request's Code tab (C8): a page of its changed files with their patches, on the click.
+#[tauri::command]
+pub async fn github_pr_files(
+    app: AppHandle,
+    window: tauri::Webview,
+    repository: String,
+    number: u32,
+    page: u32,
+) -> Result<serde_json::Value, String> {
+    if window.label() != crate::NEST {
+        return Err("A pull request's files are read for the Nest.".into());
+    }
+    if !github_on(&app) {
+        return Err("Turn on the GitHub connector first (Settings → Connections).".into());
+    }
+    let request = crate::gate::connector_request(&app, "github")
+        .ok_or("The GitHub connector is off or its daily request limit is spent.")?;
+    let result = vults_connectors::github::pull_request_files(&repository, number, page).await;
+    request.finish(result.is_ok());
+    result.map_err(|e| e.to_string())
+}

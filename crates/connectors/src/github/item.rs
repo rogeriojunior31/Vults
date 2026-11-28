@@ -415,6 +415,21 @@ mod live {
             "issues total={} first={} next={}",
             page["total"], page["items"][0]["title"], page["next"]
         );
+        let files = super::pull_request_files("rogeriojunior31/Vults", 446, 1)
+            .await
+            .unwrap();
+        println!(
+            "files={} next={} first={} omitted={}",
+            files["files"].as_array().unwrap().len(),
+            files["next"],
+            files["files"][0]["path"],
+            files["files"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|f| f["patchOmitted"] == true)
+                .count()
+        );
     }
 }
 
@@ -665,4 +680,71 @@ pub async fn repo_labels(repository: &str) -> Result<Value, Error> {
         .as_array()
         .ok_or_else(|| Error::Other("GitHub did not list the repository's labels.".into()))?;
     Ok(Value::Array(nodes.iter().filter_map(label).collect()))
+}
+
+/// Files a pull request's Code tab reads at once; GitHub pages them by a hundred.
+const FILES_PAGE: u32 = 100;
+const MAX_FILES_BYTES: usize = 4 * 1024 * 1024;
+/// One file's patch past this is left out: the tab offers it on GitHub instead.
+const MAX_PATCH: usize = 200 * 1024;
+
+/// A page of a pull request's changed files, each with its own patch (C8).
+pub async fn pull_request_files(repository: &str, number: u32, page: u32) -> Result<Value, Error> {
+    let (owner, name) = repository
+        .split_once('/')
+        .filter(|_| plain_repo(repository))
+        .ok_or_else(|| Error::Other("Use a GitHub repository in owner/name form.".into()))?;
+    if number == 0 || number > i32::MAX as u32 || !(1..=30).contains(&page) {
+        return Err(Error::Other("That pull request or page is out of range.".into()));
+    }
+    let path = format!("repos/{owner}/{name}/pulls/{number}/files?per_page={FILES_PAGE}&page={page}");
+    let value = super::gh_api_json(&path, MAX_FILES_BYTES).await?;
+    files_answer(&value, page)
+}
+
+fn files_answer(value: &Value, page: u32) -> Result<Value, Error> {
+    let items = value
+        .as_array()
+        .ok_or_else(|| Error::Partial("GitHub did not list the pull request's files.".into()))?;
+    let files: Vec<Value> = items
+        .iter()
+        .filter_map(|f| {
+            let patch = f["patch"].as_str().filter(|p| p.len() <= MAX_PATCH);
+            Some(json!({
+                "path": f["filename"].as_str()?,
+                "previous": f["previous_filename"],
+                "status": f["status"].as_str()?,
+                "additions": f["additions"].as_u64().unwrap_or(0),
+                "deletions": f["deletions"].as_u64().unwrap_or(0),
+                "patch": patch,
+                // GitHub leaves the patch out of a binary or very large file; so does this.
+                "patchOmitted": patch.is_none(),
+            }))
+        })
+        .collect();
+    let next = (items.len() as u32 == FILES_PAGE && page < 30).then_some(page + 1);
+    Ok(json!({ "files": files, "next": next }))
+}
+
+#[cfg(test)]
+mod files_tests {
+    use super::*;
+
+    #[test]
+    fn a_page_of_files_keeps_each_patch_or_says_it_is_left_out() {
+        let page = json!([
+            { "filename": "src/a.rs", "status": "modified", "additions": 2, "deletions": 1, "patch": "@@ -1,2 +1,3 @@\n a\n-b\n+c\n+d" },
+            { "filename": "logo.png", "status": "added", "additions": 0, "deletions": 0 },
+            { "filename": "big.txt", "status": "added", "additions": 1, "deletions": 0, "patch": "x".repeat(MAX_PATCH + 1) },
+            { "status": "added" }
+        ]);
+        let got = files_answer(&page, 1).unwrap();
+        let files = got["files"].as_array().unwrap();
+        assert_eq!(files.len(), 3, "a file without a name is skipped");
+        assert_eq!(files[0]["patchOmitted"], false);
+        assert_eq!(files[1]["patchOmitted"], true, "binary");
+        assert_eq!(files[2]["patchOmitted"], true, "too large");
+        assert_eq!(got["next"], Value::Null);
+        assert!(files_answer(&json!({}), 1).is_err());
+    }
 }

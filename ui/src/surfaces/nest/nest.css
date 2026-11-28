@@ -3318,3 +3318,28 @@ body:has(#nest.full) .settings-scrim { border-radius: 0; }
 /* A task's wrapped line stays beside its box. */
 .item-detail .item-body li.task-item { position: relative; margin-left: -1.1em; padding-left: 1.5em; }
 .item-detail .item-body li.task-item > .task { position: absolute; left: 0; margin-right: 0; }
+/* A pull request's Code tab (C8): one file per fold, its patch with old and new numbers. */
+.item-code { display: grid; gap: 8px; }
+.code-progress { margin: 0; font-size: 12px; font-variant-numeric: tabular-nums; }
+.code-file { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.code-file.viewed { opacity: .7; }
+.code-file-head { display: flex; align-items: center; gap: 8px; padding: 6px 10px; background: var(--raised); cursor: pointer; font-size: 12.5px; }
+.code-path { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--mono); font-size: 12px; }
+.code-status { flex: none; font-size: 11px; color: var(--fg-dim); }
+.code-status.added { color: var(--ok); }
+.code-status.removed { color: var(--error-text); }
+.code-counts { flex: none; display: inline-flex; gap: 6px; font-variant-numeric: tabular-nums; font-size: 12px; }
+.code-counts .add { color: var(--ok); }
+.code-counts .del { color: var(--error-text); }
+.code-viewed { flex: none; display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--fg-dim); }
+.code-lines { overflow-x: auto; font-family: var(--mono); font-size: 12px; line-height: 1.55; }
+.code-line { display: grid; grid-template-columns: 4ch 4ch 2ch minmax(0, 1fr); white-space: pre; min-width: max-content; }
+.code-line .code-n { padding-right: 8px; text-align: right; color: var(--fg-dim); opacity: .7; user-select: none; font-variant-numeric: tabular-nums; }
+.code-line .code-mark { color: var(--fg-dim); user-select: none; }
+.code-line.add { background: color-mix(in srgb, var(--ok) 12%, transparent); }
+.code-line.del { background: color-mix(in srgb, var(--error-text) 12%, transparent); }
+.code-line.hunk { background: var(--raised); color: var(--fg-dim); }
+.code-thread { margin: 4px 8px 6px 10ch; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); font-family: var(--font); white-space: normal; display: grid; gap: 6px; }
+.code-thread.resolved { opacity: .6; }
+.code-thread-comment p { margin: 2px 0 0; font-size: 12.5px; overflow-wrap: anywhere; }
+.code-omitted { margin: 0; padding: 10px; font-size: 12.5px; }

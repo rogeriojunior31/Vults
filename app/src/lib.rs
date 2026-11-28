@@ -328,6 +328,7 @@ pub fn run() {
             connectors::github_issues,
             connectors::github_issue_open,
             connectors::github_repo_labels,
+            connectors::github_pr_files,
             issue_acts::github_issue_propose,
             issue_acts::github_issue_confirm,
             issue_acts::github_issue_cancel,

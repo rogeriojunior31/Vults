@@ -671,6 +671,8 @@ export const Bridge = {
   closeSettings: () => invoke<void>("close_settings"),
   githubItemDetail: (repository: string, number: number, before: string | null) =>
     invoke<import("./surfaces/nest/connections-detail").ItemDetail>("github_item_detail", { repository, number, before }),
+  githubPrFiles: (repository: string, number: number, page: number) =>
+    invoke<import("./surfaces/nest/connections-code").FilePage>("github_pr_files", { repository, number, page }),
   githubIssueOpen: (repository: string, number: number) => invoke<void>("github_issue_open", { repository, number }),
   githubIssuePropose: (act: import("./surfaces/nest/connections-detail").IssueAct) =>
     invoke<{ id: number; login: string | null }>("github_issue_propose", { act }),

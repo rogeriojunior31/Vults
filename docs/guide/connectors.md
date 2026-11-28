@@ -195,6 +195,12 @@ changes**: a comment or a request for changes needs a summary. The preview names
 verdict is for (*Approve it at commit abc1234, as @you*), and if the pull request moves on before
 your click, nothing is sent.
 
+A third tab, **Code**, lists the changed files a hundred at a time (**Load more files**), each with
+its patch, old and new line numbers, and the review comments at their line; the first ten open, the
+rest wait folded. **Viewed** folds a file and counts it (*3 of 12 files viewed*); it is kept on this
+computer for that commit, so a new push starts them unviewed again. A binary or very large file says
+so and leaves it to GitHub.
+
 With Zeca on, a row can ask him about it:
 
 - **Review with Zeca**, on a review waiting for you: he reads the diff and tells you the risks
