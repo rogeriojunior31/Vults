@@ -1210,6 +1210,7 @@ export default {
   "A conversation keeps its model; New starts another.": "一段对话会保持它的模型；新建可开始另一段。",
   "The model and effort for new conversations in this folder.": "此文件夹中新对话的模型和力度。",
   "Clean": "干净",
+  "A Claude Code skill": "Claude Code 技能",
   "Search settings": "搜索设置",
   "No setting matches.": "没有匹配的设置。",
   "Monthly spend": "每月支出",

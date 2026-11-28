@@ -105,6 +105,7 @@ const island = createIsland(document.getElementById("island")!, {
     pickFolder: (title) => Bridge.chatPickFolder(title),
     checkFolder: (path) => Bridge.chatCheckFolder(path),
     recentFolders: () => Bridge.chatRecentFolders(),
+    skills: (folder) => Bridge.chatSkills(folder),
     engines: () => Bridge.chatEngines(),
     voice: {
       start: (tap, generation) => Bridge.voiceStart(tap, generation),

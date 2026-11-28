@@ -889,6 +889,7 @@ export const Bridge = {
   chatCheckFolder: (path: string) => invoke<string>("chat_check_folder", { path }),
   /** The folders the chat last worked in that are still there, newest first. */
   chatRecentFolders: () => invoke<string[]>("chat_recent_folders"),
+  chatSkills: (folder: string | null) => invoke<{ name: string; about: string }[]>("chat_skills", { folder }),
   chatPaste: (name: string, bytes: number[]) => invoke<string>("chat_paste", { name, bytes }),
   chatPaths: (folder: string | null, query: string) => invoke<{ path: string; dir: boolean }[]>("chat_paths", { folder, query }),
   chatSignIn: (provider: ChatProvider) => invoke<void>("chat_sign_in", { provider }),

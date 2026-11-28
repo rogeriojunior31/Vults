@@ -90,6 +90,8 @@ export interface ChatBackend {
   pickFolder?: (title: string) => Promise<string | null>;
   checkFolder?: (path: string) => Promise<string>;
   recentFolders?: () => Promise<string[]>;
+  /** Claude Code's skills for this folder, read locally. */
+  skills?: (folder: string | null) => Promise<{ name: string; about: string }[]>;
   /** A no with the user's own words, for the card waiting: why not, or what they chose. */
   reply?: (id: string, text: string) => Promise<void>;
   /** Writes something pasted (an image, long text) to the inbox; its copy's path. */
@@ -465,6 +467,8 @@ export class ChatPanel {
   private pendingPlace: string | null = null;
   /** The folders the chat last worked in, read when the place menu opens. */
   private recentFolders: string[] = [];
+  /** Claude Code's skills, for the `/` menu while the conversation uses your setup; by folder. */
+  private skills: { folder: string | null; list: { name: string; about: string }[] } | null = null;
   /** What the place menu's path field says went wrong, until the next try. */
   private placeError = "";
   private readonly placeInput = el("input", { class: "place-input" }) as HTMLInputElement;
@@ -1274,12 +1278,27 @@ export class ChatPanel {
     const end = this.input.selectionStart ?? this.input.value.length;
     const before = this.input.value.slice(0, end);
     // `/` at the start of the draft: the chat's own commands.
-    const slash = /^\/([a-z]*)$/u.exec(before)?.[1];
+    const slash = /^\/([a-z0-9_:-]*)$/u.exec(before)?.[1];
     if (slash !== undefined && !this.opts.specialist) {
       if (this.menuOpen || this.modelOpen || this.accessOpen || this.historyOpen) this.closeMenus();
       this.mentionStart = 0;
-      this.mentionRows = COMMANDS.filter(c => c.name.startsWith(slash)).map(c => ({
-        label: `/${c.name}`, detail: t(c.about), command: c.name,
+      // With your Claude Code setup, its skills run as `/name` too (t3code's skills in the menu).
+      const skilled = this.provider === "claude" && this.native && !!this.backend.skills;
+      if (skilled && this.skills?.folder !== this.folder) {
+        const folder = this.folder;
+        this.skills = { folder, list: [] };
+        void this.backend.skills!(folder).then(list => {
+          if (this.skills?.folder !== folder) return;
+          this.skills = { folder, list };
+          if (/^\/[a-z0-9_:-]*$/u.test(this.input.value)) this.findMentions();
+        }, () => {});
+      }
+      const skills = skilled ? (this.skills?.list ?? []).filter(s => !COMMANDS.some(c => c.name === s.name)) : [];
+      this.mentionRows = [
+        ...COMMANDS.filter(c => c.name.startsWith(slash)).map(c => ({ name: c.name, about: t(c.about) })),
+        ...skills.filter(s => s.name.startsWith(slash)).map(s => ({ name: s.name, about: s.about || t("A Claude Code skill") })),
+      ].slice(0, 30).map(c => ({
+        label: `/${c.name}`, detail: c.about, command: c.name,
         mention: { token: `/${c.name}`, target: { kind: "project", cwd: "" } },
       }));
       if (!this.mentionRows.length) { this.closeMentions(); return; }

@@ -1,5 +1,5 @@
 # Conversando com o Zeca
-<!-- source: cffffea8d29f -->
+<!-- source: 021bc7f37e05 -->
 
 Os painéis laterais redimensionáveis seguem o ponteiro que iniciou o arraste, ignoram toques adicionais e encerram o arraste quando a janela perde o foco. O cancelamento preserva a largura atual e mantém os rascunhos. Quando o espaço limita um painel, o arraste e o redimensionamento pelo teclado partem da largura visível; reduzir apenas o espaço disponível não sobrescreve a largura salva. Os controles de redimensionar e recolher usam a mesma cor de foco de teclado que o restante do tema selecionado.
 
@@ -268,7 +268,9 @@ Com a memória ligada, o que o Zeca lembra e o que ele recupera também entram: 
   um rascunho vazio depois da mais nova. A sua última mensagem também oferece **Edit and send
   again** enquanto nenhum turno roda, e toda mensagem sua pode ser copiada. **/** no começo do rascunho
   lista os comandos do chat: `/remember`, `/forget`, `/continue` e `/new`, que começa uma conversa
-  nova na hora.
+  nova na hora. Com o Claude Code e **Your Claude Code and Codex setup** ligado, também lista as suas
+  skills (`~/.claude/skills` e o `.claude/skills` da pasta, lidos localmente) pelo nome e descrição;
+  escolher uma põe `/nome` no rascunho.
 - Quando o agente te pergunta algo (`AskUserQuestion` do Claude Code), o card mostra cada pergunta
   com as opções: um clique em cada volta como a sua resposta, ou escreva a sua e aperte **Enter**.
   O acesso total nunca responde uma pergunta por você. Enquanto um card de permissão espera,
