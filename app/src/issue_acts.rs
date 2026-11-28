@@ -11,7 +11,9 @@ use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 use tauri::{AppHandle, Manager};
-use vults_connectors::github::{IssueWrite, PullRequestWrite, ReviewComment, ReviewEvent};
+use vults_connectors::github::{
+    IssueWrite, MergeControl, MergeMethod, PullRequestWrite, ReviewComment, ReviewEvent,
+};
 use vults_core::audit::{Act, Actor, Audit};
 
 /// A proposal older than this is not confirmed: the issue may have moved since its preview.
@@ -96,10 +98,26 @@ impl From<IssueAct> for IssueWrite {
     }
 }
 
-/// A pull request action the Nest proposes: a review with its verdict (inline comments come later).
+/// A pull request action the Nest proposes: a review with its verdict and line comments, ready or
+/// draft, or a merge with its method.
 #[derive(Debug, serde::Deserialize)]
 #[serde(tag = "operation", rename_all = "snake_case")]
 pub enum PullRequestAct {
+    Ready {
+        repository: String,
+        number: u32,
+    },
+    Draft {
+        repository: String,
+        number: u32,
+    },
+    /// Bound to the head commit the person saw; the merge control checks it again.
+    Merge {
+        repository: String,
+        number: u32,
+        head_sha: String,
+        method: MergeMethod,
+    },
     Review {
         repository: String,
         number: u32,
@@ -111,22 +129,39 @@ pub enum PullRequestAct {
     },
 }
 
-impl From<PullRequestAct> for PullRequestWrite {
+impl From<PullRequestAct> for Write {
     fn from(act: PullRequestAct) -> Self {
         match act {
+            PullRequestAct::Ready { repository, number } => {
+                Write::PullRequest(PullRequestWrite::Ready { repository, number })
+            }
+            PullRequestAct::Draft { repository, number } => {
+                Write::PullRequest(PullRequestWrite::Draft { repository, number })
+            }
+            PullRequestAct::Merge {
+                repository,
+                number,
+                head_sha,
+                method,
+            } => Write::Merge(MergeControl::Merge {
+                repository,
+                number,
+                head_sha,
+                method,
+            }),
             PullRequestAct::Review {
                 repository,
                 number,
                 event,
                 body,
                 comments,
-            } => Self::SubmitReview {
+            } => Write::PullRequest(PullRequestWrite::SubmitReview {
                 repository,
                 number,
                 event,
                 body,
                 comments,
-            },
+            }),
         }
     }
 }
@@ -135,6 +170,8 @@ impl From<PullRequestAct> for PullRequestWrite {
 enum Write {
     Issue(IssueWrite),
     PullRequest(PullRequestWrite),
+    /// A merge with its method; the merge control keeps its own receipt in the audit log.
+    Merge(MergeControl),
     /// A review thread resolved (or reopened): its id, the state asked for, and the account and
     /// pull request read for the preview.
     Thread {
@@ -189,6 +226,8 @@ fn nest_only(window: &tauri::Webview) -> Result<(), String> {
 fn audit(action: &Write, hash: &str, outcome: &str) {
     let action = match action {
         Write::Issue(action) => action,
+        // Its own receipt (flock_tools::merging) audits a merge.
+        Write::Merge(_) => return,
         Write::Thread {
             resolve,
             repository,
@@ -332,6 +371,17 @@ pub async fn github_issue_confirm(app: AppHandle, window: tauri::Webview, id: u6
             )
             .await
         }
+        Write::Merge(control) => {
+            // The merge control keeps its own receipt and reservation, as Zeca's does.
+            return crate::flock_tools::merging::execute_gated(
+                std::sync::Arc::new(gate),
+                control.clone(),
+                pending.preview.clone(),
+                pending.hash.clone(),
+                "you".into(),
+            )
+            .await;
+        }
         // Answered above by confirm_thread, before the issue and pull request writes.
         Write::Thread { .. } => unreachable!("a thread is confirmed by confirm_thread"),
     };
@@ -359,18 +409,33 @@ pub async fn github_pr_propose(
     if !github_on(&app) {
         return Err("Turn on the GitHub connector first (Settings → Connections).".into());
     }
-    let action: PullRequestWrite = act.into();
+    let action: Write = act.into();
     let gate = UserGate {
         gate: crate::gate::shared(&app),
         app: app.clone(),
     };
-    let preview = vults_connectors::github::prepare_pull_request_write(&gate, &action)
-        .await
-        .map_err(|e| e.to_string())?;
+    let (preview, hash) = match &action {
+        Write::PullRequest(write) => (
+            vults_connectors::github::prepare_pull_request_write(&gate, write)
+                .await
+                .map_err(|e| e.to_string())?,
+            write.request_hash(),
+        ),
+        Write::Merge(control) => (
+            vults_connectors::github::prepare_merge_control(&gate, control)
+                .await
+                .map_err(|e| e.to_string())?,
+            control.request_hash(),
+        ),
+        _ => return Err("That is not a pull request action.".into()),
+    };
     let login = preview["source"]["account"].clone();
-    let head = preview["pullRequest"]["head"]["sha"].clone();
+    let head = if preview["pullRequest"]["head"]["sha"].is_string() {
+        preview["pullRequest"]["head"]["sha"].clone()
+    } else {
+        preview["binding"]["pullRequest"]["headSha"].clone()
+    };
     let id = NEXT.fetch_add(1, Ordering::Relaxed);
-    let hash = action.request_hash();
     let mut pending = PENDING
         .lock()
         .map_err(|_| "The proposal could not be kept.".to_string())?;
@@ -379,7 +444,7 @@ pub async fn github_pr_propose(
     map.insert(
         id,
         Pending {
-            action: Write::PullRequest(action),
+            action,
             preview,
             hash,
             at: Instant::now(),
@@ -512,11 +577,19 @@ mod tests {
         ));
         let review: PullRequestAct = serde_json::from_value(json!({ "operation": "review", "repository": "o/r", "number": 3, "event": "APPROVE", "body": "" })).unwrap();
         assert!(matches!(
-            PullRequestWrite::from(review),
-            PullRequestWrite::SubmitReview {
+            Write::from(review),
+            Write::PullRequest(PullRequestWrite::SubmitReview {
                 event: ReviewEvent::Approve,
                 ..
-            }
+            })
+        ));
+        let merge: PullRequestAct = serde_json::from_value(json!({ "operation": "merge", "repository": "o/r", "number": 3, "head_sha": "abc", "method": "rebase" })).unwrap();
+        assert!(matches!(
+            Write::from(merge),
+            Write::Merge(MergeControl::Merge {
+                method: MergeMethod::Rebase,
+                ..
+            })
         ));
         assert!(
             serde_json::from_value::<PullRequestAct>(

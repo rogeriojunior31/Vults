@@ -31,7 +31,13 @@ fn record(
     outcome: &str,
     receipt: bool,
 ) -> Audit {
-    Audit::new(Actor::System,Act::ExternalWrite,subject,action.repository(),action.tool_name(),&json!({"controlKey":key,"receipt":receipt,"outcome":outcome,"account":preview["source"]["account"],"host":preview["source"]["host"],"repositoryId":preview["binding"]["repositoryId"],"number":action.number(),"headSha":action.head_sha(),"requestHash":hash,"scope":preview["scope"]}).to_string())
+    // The Nest's click acts as the person ("you"); Zeca's tool as the system on their card.
+    let actor = if subject == "you" {
+        Actor::Human
+    } else {
+        Actor::System
+    };
+    Audit::new(actor,Act::ExternalWrite,subject,action.repository(),action.tool_name(),&json!({"controlKey":key,"receipt":receipt,"outcome":outcome,"account":preview["source"]["account"],"host":preview["source"]["host"],"repositoryId":preview["binding"]["repositoryId"],"number":action.number(),"headSha":action.head_sha(),"requestHash":hash,"scope":preview["scope"]}).to_string())
 }
 struct Receipt<'a> {
     subject: String,
@@ -113,7 +119,7 @@ pub(super) fn execute(
     let gate = Arc::new(GithubToolGate::new(app));
     Box::pin(execute_gated(gate, action, preview, hash, subject))
 }
-async fn execute_gated(
+pub(crate) async fn execute_gated(
     gate: Arc<dyn vults_connectors::Gate>,
     action: MergeControl,
     preview: Value,

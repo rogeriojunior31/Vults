@@ -1,5 +1,5 @@
 # Conectores
-<!-- source: b65829eefd90 -->
+<!-- source: bcc32b03dc93 -->
 
 No Nest, Connections mostra uma lista de triagem ao lado do detalhe selecionado. Marcas de
 repositório identificam as linhas, o detalhe mostra a barra de alterações e cada check, e
@@ -229,6 +229,12 @@ até dez vão com **Your review**, e a prévia os conta (*With 2 comments on lin
 recebe a revisão, eles são apagados. Cada conversa de revisão em **Summary** tem **Resolve** (ou
 **Reopen**): a prévia diz o arquivo, a linha e a sua conta, o GitHub é lido de novo antes e depois, e
 fica na auditoria.
+
+O **Summary** de um pull request aberto termina em **Merge**: escolha **Squash**, **Merge commit** ou
+**Rebase** e depois **Merge pull request**. A prévia diz a branch de destino e o commit (*Squash and
+merge it into main at commit abc1234, as @você*); no seu clique o GitHub confere de novo revisões,
+checks e regras da branch, um segundo clique no mesmo commit é recusado, e a branch não é apagada. Um
+rascunho não é mergeado: **Ready for review** antes (ou **Back to draft** no sentido contrário).
 
 Com o Zeca ligado, uma linha pode perguntar a ele sobre ela:
 

@@ -346,3 +346,36 @@ console.log("check-item-detail: board keys, item parts, untrusted text as text, 
   assert.deepEqual(calls.at(-1), ["confirm", 9]);
   console.log("check-item-detail: a review thread resolved through its preview and one click");
 }
+
+// Merge with a method, and ready or draft (C11): proposed with the head shown, confirmed by a click.
+{
+  const calls = [];
+  const acts = {
+    propose: () => Promise.reject("no"), cancel() {}, labels: () => Promise.resolve([]), review: () => Promise.reject("no"), thread: () => Promise.reject("no"),
+    confirm: id => { calls.push(["confirm", id]); return Promise.resolve({}); },
+    pr: act => { calls.push(["pr", act]); return Promise.resolve({ id: 3, login: "me", head: "abc1234def" }); },
+  };
+  const pr = (draft) => item({ kind: "pr", draft, timeline: { total: 0, older: null, events: [] },
+    pr: { base: "main", head: "feat", headOid: "abc1234def", additions: 1, deletions: 0, changedFiles: 1, reviewDecision: "approved", threadsTotal: 0, threads: [] } });
+  let draft = true;
+  const pane = createItemDetail(() => Promise.resolve(pr(draft)), () => {}, e => e, acts);
+  pane.view("pr:me/app#7"); await tick();
+  const button = (v, text) => v.querySelectorAll("button").find(b => b.textContent === text);
+  let view = pane.view("pr:me/app#7");
+  assert.ok(button(view, "Merge pull request").disabled, "a draft is not merged");
+  button(view, "Ready for review").click(); await tick();
+  assert.deepEqual(calls.at(-1), ["pr", { operation: "ready", repository: "me/app", number: 7 }]);
+  button(pane.view("pr:me/app#7"), "Cancel").click();
+  draft = false;
+  pane.forget();
+  pane.view("pr:me/app#7"); await tick();
+  view = pane.view("pr:me/app#7");
+  button(view, "Rebase").click();
+  button(pane.view("pr:me/app#7"), "Merge pull request").click(); await tick();
+  assert.deepEqual(calls.at(-1), ["pr", { operation: "merge", repository: "me/app", number: 7, head_sha: "abc1234def", method: "rebase" }]);
+  view = pane.view("pr:me/app#7");
+  assert.match(view.textContent, /Rebase and merge it into main at commit abc1234, as @me/);
+  button(view, "Merge").click(); await tick(); await tick();
+  assert.deepEqual(calls.at(-1), ["confirm", 3]);
+  console.log("check-item-detail: merge with a method bound to the head, ready and draft, all through a preview");
+}

@@ -48,6 +48,8 @@ What changed in each release, newest first. Each release's notes on GitHub come 
 
 ### Added
 
+- **Connections → merge with a method, ready or draft**: Squash, Merge commit or Rebase from an open pull request's Summary, previewed with the base and the commit, checked again by GitHub on the click; Ready for review and Back to draft the same way.
+
 - **Connections → Resolve a review thread** (or reopen it), previewed with its file, line and your account, checked again on GitHub before and after the click, and audited.
 
 - **Connections → comments on lines**: in an open pull request's Code tab, a line's number opens a comment that goes with your review (up to ten), counted in its preview.

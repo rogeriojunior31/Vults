@@ -207,6 +207,12 @@ review**, and its preview counts them (*With 2 comments on lines*). Once GitHub 
 are cleared. Each review thread in **Summary** has **Resolve** (or **Reopen**): the preview names the
 file and line and your account, GitHub is read again before and after, and it is audited.
 
+An open pull request's **Summary** ends with **Merge**: pick **Squash**, **Merge commit** or
+**Rebase**, then **Merge pull request**. The preview names the base branch and the commit (*Squash and
+merge it into main at commit abc1234, as @you*); on your click GitHub checks reviews, checks and branch
+rules again, a second click on the same commit is refused, and the branch is not deleted. A draft is
+not merged: **Ready for review** first (or **Back to draft** the other way).
+
 With Zeca on, a row can ask him about it:
 
 - **Review with Zeca**, on a review waiting for you: he reads the diff and tells you the risks

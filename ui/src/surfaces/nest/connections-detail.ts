@@ -44,10 +44,16 @@ export type IssueActs = {
   /** A pull request's review (C7): proposed like an issue action; the preview names the commit. */
   review: (act: { operation: "review"; repository: string; number: number; event: ReviewEvent; body: string; comments: import("./connections-code").LineComment[] }) =>
     Promise<{ id: number; login: string | null; head: string | null }>;
+  /** Ready or draft, or a merge with its method (C11), bound to the head the person saw. */
+  pr: (act: PrAct) => Promise<{ id: number; login: string | null; head: string | null }>;
   /** Resolving or reopening a review thread: proposed, previewed, confirmed by a click. */
   thread: (id: string, resolve: boolean) => Promise<{ id: number; login: string | null; path: string | null; line: number | null }>;
 };
 export type ReviewEvent = "COMMENT" | "APPROVE" | "REQUEST_CHANGES";
+export type MergeMethod = "squash" | "merge" | "rebase";
+export type PrAct =
+  | { operation: "ready" | "draft"; repository: string; number: number }
+  | { operation: "merge"; repository: string; number: number; head_sha: string; method: MergeMethod };
 
 /** `pr:owner/repo#12` (the board's key) → the repository and number the read takes. */
 export function itemRef(item: string): { repository: string; number: number } | null {
@@ -132,11 +138,12 @@ export function createItemDetail(read: ReadItem, redraw: () => void, fid: <E ext
     /** A pull request's tab, and its review draft. */
     tab: "summary" | "timeline" | "code";
     verdict: ReviewEvent;
+    method: MergeMethod;
   };
   const work = new Map<string, Work>();
   const workOf = (k: string): Work => {
     let w = work.get(k);
-    if (!w) work.set(k, w = { draft: "", busy: false, note: null, failed: false, preview: null, labels: null, assignees: null, tab: "summary", verdict: "COMMENT" });
+    if (!w) work.set(k, w = { draft: "", busy: false, note: null, failed: false, preview: null, labels: null, assignees: null, tab: "summary", verdict: "COMMENT", method: "squash" });
     return w;
   };
   const cache = new Map<string, Entry>();
@@ -235,7 +242,8 @@ export function createItemDetail(read: ReadItem, redraw: () => void, fid: <E ext
               threadAct(it, k, th)))))
         : null;
       const summary = [body(it.body, t("No description.")), reactions, linked, threads,
-        acts ? reviewForm(it, k, () => load(ref.repository, ref.number)) : null];
+        acts ? reviewForm(it, k, () => load(ref.repository, ref.number)) : null,
+        acts && !workOf(k).preview ? mergeBox(it, k) : null];
       return el("div", { class: "item-detail" },
         people, labels, assignees, tabs,
         ...(w.tab === "summary" ? summary : w.tab === "code" && code ? [code.view(it.repository, it.number, pr.headOid, pr.threads, !!acts && it.state === "open")] : [timeline]),
@@ -247,6 +255,56 @@ export function createItemDetail(read: ReadItem, redraw: () => void, fid: <E ext
       reactions, linked, timeline,
       acts && it.kind === "issue" ? issueActions(it, k, () => load(ref.repository, ref.number)) : null,
       refresh);
+  };
+
+  /** An open pull request's state (C11): ready or back to draft, and a merge with its method. Each
+   *  is proposed first; the merge is bound to the head commit shown, and checked again on the click. */
+  const mergeBox = (it: ItemDetail, k: string): HTMLElement | null => {
+    if (!acts || it.state !== "open" || !it.pr) return null;
+    const w = workOf(k);
+    const target = { repository: it.repository, number: it.number };
+    const ask = async (act: PrAct, line: (sha: string) => string, verb: string) => {
+      if (w.busy || !acts) return;
+      w.busy = true; w.note = null; w.failed = false; redraw();
+      try {
+        const got = await acts.pr(act);
+        const l = line(got.head ? got.head.slice(0, 7) : "");
+        w.preview = { lines: [got.login ? t("{action}, as @{login}", { action: l, login: got.login }) : l], ids: [got.id], verb };
+      } catch (e) {
+        w.note = t("GitHub did not accept it: {error}", { error: String(e) }); w.failed = true;
+      }
+      w.busy = false; redraw();
+    };
+    const state = it.draft
+      ? fid(el("button", { class: "outline", text: t("Ready for review"), onclick: () => void ask({ operation: "ready", ...target }, () => t("Mark it ready for review"), t("Ready for review")) }), "act:pr-ready")
+      : fid(el("button", { class: "ghost", text: t("Back to draft"), onclick: () => void ask({ operation: "draft", ...target }, () => t("Turn it back into a draft"), t("Back to draft")) }), "act:pr-draft");
+    state.disabled = w.busy;
+    const METHODS: [MergeMethod, string][] = [["squash", t("Squash")], ["merge", t("Merge commit")], ["rebase", t("Rebase")]];
+    const methods = el("div", { class: "nest-subs item-verdicts" }, ...METHODS.map(([m, word]) => {
+      const b = fid(el("button", { class: `nest-sub${w.method === m ? " on" : ""}`, text: word, onclick: () => { w.method = m; redraw(); } }), `act:merge-method:${m}`);
+      b.setAttribute("role", "radio");
+      b.setAttribute("aria-checked", String(w.method === m));
+      return b;
+    }));
+    methods.setAttribute("role", "radiogroup");
+    methods.setAttribute("aria-label", t("Merge method"));
+    const head = it.pr.headOid;
+    const base = it.pr.base;
+    const merge = fid(el("button", { class: "outline", text: t("Merge pull request"), onclick: () => {
+      if (!head) return;
+      const how = w.method;
+      void ask({ operation: "merge", ...target, head_sha: head, method: how },
+        sha => how === "squash" ? t("Squash and merge it into {base} at commit {sha}", { base, sha })
+          : how === "rebase" ? t("Rebase and merge it into {base} at commit {sha}", { base, sha })
+          : t("Merge it into {base} at commit {sha}", { base, sha }), t("Merge"));
+    } }), "act:pr-merge");
+    merge.disabled = w.busy || it.draft || !head;
+    return el("section", { class: "issue-actions" },
+      el("h4", { text: t("Merge") }),
+      it.draft ? el("p", { class: "muted", text: t("A draft is not merged. Mark it ready first.") }) : null,
+      methods,
+      el("div", { class: "conn-acts" }, merge, state),
+      el("p", { class: "muted issue-actions-hint", text: t("GitHub checks reviews, checks and branch rules again on your click; the branch is not deleted.") }));
   };
 
   /** A thread's *Resolve* or *Reopen*, on an open pull request: proposed like any change. */
