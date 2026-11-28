@@ -677,6 +677,8 @@ export const Bridge = {
   githubIssuePropose: (act: import("./surfaces/nest/connections-detail").IssueAct) =>
     invoke<{ id: number; login: string | null }>("github_issue_propose", { act }),
   githubIssueConfirm: (id: number) => invoke<unknown>("github_issue_confirm", { id }),
+  githubRerunPropose: (repository: string, headSha: string) =>
+    invoke<{ id: number; name: string; login: string | null }[]>("github_rerun_propose", { repository, headSha }),
   githubThreadPropose: (id: string, resolve: boolean) =>
     invoke<{ id: number; login: string | null; path: string | null; line: number | null }>("github_thread_propose", { id, resolve }),
   githubPrPropose: (act: import("./surfaces/nest/connections-detail").PrAct | { operation: "review"; repository: string; number: number; event: import("./surfaces/nest/connections-detail").ReviewEvent; body: string; comments: import("./surfaces/nest/connections-code").LineComment[] }) =>

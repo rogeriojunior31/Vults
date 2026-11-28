@@ -44,7 +44,7 @@ Agents page and shorter copy (3).
 - [x] C3 · The Issues tab: involves me, state, sort, search, labels, grouped by repository · P1 · M
 - [x] C4, C5 · Comment, close or reopen, labels, assignees, each a prepared-write card (built here) · P1 · S-M
 - [x] C6, C7 · PR Summary and Timeline; review with Comment, Approve or Request changes · P1 · M
-- [ ] C8, C9, C10, C11 · Code tab with threads; inline comments and Resolve; viewed files; merge method and rerun · P2 · L
+- [x] C8, C9, C10, C11 · Code tab with threads; inline comments and Resolve; viewed files; merge method and rerun · P2 · L
 - [ ] C12 · Docs and checks for each slice, in the slice's PR · P1 · M
 
 **C. The chat as a workspace** (sections 9, 7, 10)

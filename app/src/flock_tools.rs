@@ -1,7 +1,7 @@
 //! Zeca's API chat tools read the flock and GitHub. GitHub writes use typed requests and
 //! human approval cards; no tool can answer an agent permission.
 
-mod actions;
+pub(crate) mod actions;
 pub(crate) mod merging;
 mod pull_requests;
 

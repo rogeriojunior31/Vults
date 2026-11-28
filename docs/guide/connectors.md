@@ -211,7 +211,9 @@ An open pull request's **Summary** ends with **Merge**: pick **Squash**, **Merge
 **Rebase**, then **Merge pull request**. The preview names the base branch and the commit (*Squash and
 merge it into main at commit abc1234, as @you*); on your click GitHub checks reviews, checks and branch
 rules again, a second click on the same commit is refused, and the branch is not deleted. A draft is
-not merged: **Ready for review** first (or **Back to draft** the other way).
+not merged: **Ready for review** first (or **Back to draft** the other way). **Rerun failed checks**
+reads the Actions runs that failed on that commit and previews rerunning each one's failed jobs (up
+to five); one click sends them, and the same attempt is never rerun twice.
 
 With Zeca on, a row can ask him about it:
 

@@ -377,5 +377,13 @@ console.log("check-item-detail: board keys, item parts, untrusted text as text, 
   assert.match(view.textContent, /Rebase and merge it into main at commit abc1234, as @me/);
   button(view, "Merge").click(); await tick(); await tick();
   assert.deepEqual(calls.at(-1), ["confirm", 3]);
+  acts.rerun = (repo, sha) => { calls.push(["rerun", repo, sha]); return Promise.resolve([{ id: 21, name: "ci", login: "me" }, { id: 22, name: "e2e", login: "me" }]); };
+  button(pane.view("pr:me/app#7"), "Rerun failed checks").click(); await tick();
+  assert.deepEqual(calls.at(-1), ["rerun", "me/app", "abc1234def"]);
+  view = pane.view("pr:me/app#7");
+  assert.match(view.textContent, /Rerun the failed jobs of ci, as @me/);
+  assert.match(view.textContent, /Rerun the failed jobs of e2e/);
+  button(view, "Rerun").click(); await tick(); await tick();
+  assert.deepEqual(calls.slice(-2), [["confirm", 21], ["confirm", 22]], "one click reruns each failed run");
   console.log("check-item-detail: merge with a method bound to the head, ready and draft, all through a preview");
 }

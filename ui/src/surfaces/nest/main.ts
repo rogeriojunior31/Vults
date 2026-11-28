@@ -184,6 +184,7 @@ const nest = createNest(
         labels: repository => Bridge.githubRepoLabels(repository),
         review: act => Bridge.githubPrPropose(act),
         pr: act => Bridge.githubPrPropose(act),
+        rerun: (repository, headSha) => Bridge.githubRerunPropose(repository, headSha),
         thread: (id, resolve) => Bridge.githubThreadPropose(id, resolve),
       },
       onMerged: (cb) => Bridge.onRowMerged(cb),

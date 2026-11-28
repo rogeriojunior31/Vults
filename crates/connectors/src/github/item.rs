@@ -852,3 +852,53 @@ mod thread_tests {
         assert!(thread_answer(true, missing.to_string().as_bytes(), b"").is_err());
     }
 }
+
+/// The Actions runs that failed on a pull request's head commit, for *Rerun failed checks* (C11):
+/// each run's id, latest attempt and workflow name. A run still going, or one that passed, is left.
+pub async fn failed_runs(repository: &str, head_sha: &str) -> Result<Value, Error> {
+    let (owner, name) = repository
+        .split_once('/')
+        .filter(|_| plain_repo(repository))
+        .ok_or_else(|| Error::Other("Use a GitHub repository in owner/name form.".into()))?;
+    if !(7..=64).contains(&head_sha.len()) || !head_sha.chars().all(|c| c.is_ascii_hexdigit()) {
+        return Err(Error::Other("That is not a commit.".into()));
+    }
+    let path = format!("repos/{owner}/{name}/actions/runs?head_sha={head_sha}&per_page=30");
+    let value = super::gh_api_json(&path, MAX_ISSUES_BYTES).await?;
+    runs_answer(&value)
+}
+
+fn runs_answer(value: &Value) -> Result<Value, Error> {
+    let runs = value["workflow_runs"]
+        .as_array()
+        .ok_or_else(|| Error::Partial("GitHub did not list the commit's Actions runs.".into()))?;
+    Ok(Value::Array(
+        runs.iter()
+            .filter(|r| r["status"] == "completed" && matches!(r["conclusion"].as_str(), Some("failure" | "timed_out")))
+            .filter_map(|r| {
+                Some(json!({ "id": r["id"].as_u64()?, "attempt": r["run_attempt"].as_u64()?, "name": r["name"].as_str()? }))
+            })
+            .collect(),
+    ))
+}
+
+#[cfg(test)]
+mod runs_tests {
+    use super::*;
+
+    #[test]
+    fn only_finished_failed_runs_are_offered_again() {
+        let got = runs_answer(&json!({ "workflow_runs": [
+            { "id": 1, "run_attempt": 2, "name": "ci", "status": "completed", "conclusion": "failure" },
+            { "id": 2, "run_attempt": 1, "name": "lint", "status": "completed", "conclusion": "success" },
+            { "id": 3, "run_attempt": 1, "name": "slow", "status": "in_progress", "conclusion": null },
+            { "id": 4, "run_attempt": 1, "name": "e2e", "status": "completed", "conclusion": "timed_out" }
+        ] }))
+        .unwrap();
+        assert_eq!(
+            got,
+            json!([{ "id": 1, "attempt": 2, "name": "ci" }, { "id": 4, "attempt": 1, "name": "e2e" }])
+        );
+        assert!(runs_answer(&json!({})).is_err());
+    }
+}

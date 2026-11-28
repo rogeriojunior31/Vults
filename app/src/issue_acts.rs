@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 use serde_json::{Value, json};
 use tauri::{AppHandle, Manager};
 use vults_connectors::github::{
-    IssueWrite, MergeControl, MergeMethod, PullRequestWrite, ReviewComment, ReviewEvent,
+    ActionsControl, IssueWrite, MergeControl, MergeMethod, PullRequestWrite, ReviewComment, ReviewEvent,
 };
 use vults_core::audit::{Act, Actor, Audit};
 
@@ -172,6 +172,8 @@ enum Write {
     PullRequest(PullRequestWrite),
     /// A merge with its method; the merge control keeps its own receipt in the audit log.
     Merge(MergeControl),
+    /// A failed run's failed jobs again; the Actions control keeps its own receipt.
+    Actions(ActionsControl),
     /// A review thread resolved (or reopened): its id, the state asked for, and the account and
     /// pull request read for the preview.
     Thread {
@@ -226,8 +228,8 @@ fn nest_only(window: &tauri::Webview) -> Result<(), String> {
 fn audit(action: &Write, hash: &str, outcome: &str) {
     let action = match action {
         Write::Issue(action) => action,
-        // Its own receipt (flock_tools::merging) audits a merge.
-        Write::Merge(_) => return,
+        // Their own receipts (flock_tools::merging, ::actions) audit a merge and a rerun.
+        Write::Merge(_) | Write::Actions(_) => return,
         Write::Thread {
             resolve,
             repository,
@@ -382,6 +384,16 @@ pub async fn github_issue_confirm(app: AppHandle, window: tauri::Webview, id: u6
             )
             .await;
         }
+        Write::Actions(control) => {
+            return crate::flock_tools::actions::execute_gated(
+                &gate,
+                control.clone(),
+                pending.preview.clone(),
+                pending.hash.clone(),
+                "you",
+            )
+            .await;
+        }
         // Answered above by confirm_thread, before the issue and pull request writes.
         Write::Thread { .. } => unreachable!("a thread is confirmed by confirm_thread"),
     };
@@ -451,6 +463,64 @@ pub async fn github_pr_propose(
         },
     );
     Ok(json!({ "id": id, "login": login, "head": head }))
+}
+
+/// *Rerun failed checks* (C11): reads the Actions runs that failed on the pull request's head and
+/// proposes rerunning each one's failed jobs (at most five), each previewed and kept as a proposal.
+#[tauri::command]
+pub async fn github_rerun_propose(
+    app: AppHandle,
+    window: tauri::Webview,
+    repository: String,
+    head_sha: String,
+) -> Result<Value, String> {
+    nest_only(&window)?;
+    if !github_on(&app) {
+        return Err("Turn on the GitHub connector first (Settings → Connections).".into());
+    }
+    let request = budget(&app)?;
+    let runs = vults_connectors::github::failed_runs(&repository, &head_sha).await;
+    request.finish(runs.is_ok());
+    let runs = runs.map_err(|e| e.to_string())?;
+    let runs = runs.as_array().cloned().unwrap_or_default();
+    if runs.is_empty() {
+        return Err("No Actions run failed on this commit.".into());
+    }
+    let gate = UserGate {
+        gate: crate::gate::shared(&app),
+        app: app.clone(),
+    };
+    let mut out = Vec::new();
+    for run in runs.iter().take(5) {
+        let (Some(run_id), Some(attempt)) = (run["id"].as_u64(), run["attempt"].as_u64()) else {
+            continue;
+        };
+        let action = ActionsControl::RerunFailed {
+            repository: repository.clone(),
+            run_id,
+            attempt: attempt as u32,
+            head_sha: head_sha.clone(),
+        };
+        let preview = crate::flock_tools::actions::prepare_gated(&gate, &action, "you").await?;
+        let login = preview["source"]["account"].clone();
+        let id = NEXT.fetch_add(1, Ordering::Relaxed);
+        let hash = action.request_hash();
+        if let Ok(mut pending) = PENDING.lock() {
+            let map = pending.get_or_insert_with(HashMap::new);
+            map.retain(|_, p| p.at.elapsed() < FRESH);
+            map.insert(
+                id,
+                Pending {
+                    action: Write::Actions(action),
+                    preview,
+                    hash,
+                    at: Instant::now(),
+                },
+            );
+        }
+        out.push(json!({ "id": id, "name": run["name"], "login": login }));
+    }
+    Ok(Value::Array(out))
 }
 
 /// One GitHub request on the connector's budget, or why there is none left.

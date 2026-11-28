@@ -46,6 +46,8 @@ export type IssueActs = {
     Promise<{ id: number; login: string | null; head: string | null }>;
   /** Ready or draft, or a merge with its method (C11), bound to the head the person saw. */
   pr: (act: PrAct) => Promise<{ id: number; login: string | null; head: string | null }>;
+  /** *Rerun failed checks*: each failed Actions run on the head, proposed again (at most five). */
+  rerun: (repository: string, headSha: string) => Promise<{ id: number; name: string; login: string | null }[]>;
   /** Resolving or reopening a review thread: proposed, previewed, confirmed by a click. */
   thread: (id: string, resolve: boolean) => Promise<{ id: number; login: string | null; path: string | null; line: number | null }>;
 };
@@ -299,11 +301,27 @@ export function createItemDetail(read: ReadItem, redraw: () => void, fid: <E ext
           : t("Merge it into {base} at commit {sha}", { base, sha }), t("Merge"));
     } }), "act:pr-merge");
     merge.disabled = w.busy || it.draft || !head;
+    const rerun = fid(el("button", { class: "ghost", text: t("Rerun failed checks"), onclick: async () => {
+      if (w.busy || !acts || !head) return;
+      w.busy = true; w.note = null; w.failed = false; redraw();
+      try {
+        const runs = await acts.rerun(it.repository, head);
+        const login = runs[0]?.login ?? null;
+        w.preview = {
+          lines: runs.map(r => login ? t("{action}, as @{login}", { action: t("Rerun the failed jobs of {name}", { name: r.name }), login }) : t("Rerun the failed jobs of {name}", { name: r.name })),
+          ids: runs.map(r => r.id), verb: t("Rerun"),
+        };
+      } catch (e) {
+        w.note = t("GitHub did not accept it: {error}", { error: String(e) }); w.failed = true;
+      }
+      w.busy = false; redraw();
+    } }), "act:pr-rerun");
+    rerun.disabled = w.busy || !head;
     return el("section", { class: "issue-actions" },
       el("h4", { text: t("Merge") }),
       it.draft ? el("p", { class: "muted", text: t("A draft is not merged. Mark it ready first.") }) : null,
       methods,
-      el("div", { class: "conn-acts" }, merge, state),
+      el("div", { class: "conn-acts" }, merge, state, rerun),
       el("p", { class: "muted issue-actions-hint", text: t("GitHub checks reviews, checks and branch rules again on your click; the branch is not deleted.") }));
   };
 
