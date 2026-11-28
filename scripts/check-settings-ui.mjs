@@ -123,6 +123,7 @@ globalThis.settingsTestBridge = new Proxy({}, { get: (_obj, name) => {
       case "phoneSettings": return { on: false, transport: "relay", relay: null, devices: [] };
       case "activity": return { history: true };
       case "openNest": routes.push(args[0]); return;
+      case "diagnosticReport": return "Vults 0.0.0\nSystem: linux x86_64\n";
       default:
         if (/^(set|installApply|installPreview|apiKey|phonePair|clear|ruleRemove)/.test(name)) writes.push([name, ...args]);
         return {};
@@ -983,4 +984,18 @@ console.log('check-settings-ui: a removal asks first, cancels by button or Escap
   assert.equal(location.hash, "activity", "A result opens its page");
   assert.equal(field.value, "", "and the field clears");
   console.log(`check-settings-ui: settings search over ${rows.length} rows; a result opens its page and row`);
+}
+
+// About: a report for help goes to the clipboard, and says so.
+{
+  let copied = null;
+  Object.defineProperty(globalThis.navigator, "clipboard", { value: { writeText: async text => { copied = text; } }, configurable: true });
+  await go("About");
+  const copy = page().querySelectorAll("button").find(b => b.textContent === "Copy report");
+  assert.ok(copy, "About offers a report for help");
+  copy.fire("click"); await tick(); await tick(); await tick();
+  assert.equal(copied, "Vults 0.0.0\nSystem: linux x86_64\n", "the report reaches the clipboard as written");
+  assert.ok(page().textContent.includes("Report copied."), "and the page says so");
+  assert.ok(page().querySelectorAll("button").some(b => b.textContent === "Open folder"), "the logs folder opens from About");
+  console.log("check-settings-ui: About copies a report for help and opens the logs folder");
 }

@@ -71,6 +71,8 @@ export const SETTINGS_INDEX: { place: string; title: string }[] = [
   { place: "labs", title: "Kimi Code in the chat" },
   { place: "about", title: "Settings file" },
   { place: "about", title: "Data folder" },
+  { place: "about", title: "Logs" },
+  { place: "about", title: "A report for help" },
   { place: "dictationvoice", title: "Voice model and language" },
   { place: "dictationvoice", title: "Language you speak" },
   { place: "dictationvoice", title: "Base: fast, but weak outside English" },

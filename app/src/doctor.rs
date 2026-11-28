@@ -233,6 +233,54 @@ pub async fn agents_doctor(fresh: bool) -> Vec<Row> {
     .unwrap_or_default()
 }
 
+/// A plain-text report to paste where you ask for help (t3code's diagnostics): the version, the
+/// system and desktop, and each agent's version and hooks state. No paths, names, prompts or
+/// settings; it goes to the clipboard only, never anywhere by itself.
+#[tauri::command]
+pub async fn diagnostic_report(window: tauri::Webview) -> Result<String, String> {
+    crate::settings_page(&window)?;
+    let env = |k: &str| {
+        std::env::var(k)
+            .ok()
+            .filter(|v| !v.trim().is_empty())
+            .unwrap_or_else(|| "-".into())
+    };
+    let mut lines = vec![
+        format!("Vults {}", env!("CARGO_PKG_VERSION")),
+        format!("System: {} {}", std::env::consts::OS, std::env::consts::ARCH),
+    ];
+    if cfg!(target_os = "linux") {
+        lines.push(format!(
+            "Desktop: {} ({})",
+            env("XDG_CURRENT_DESKTOP"),
+            env("XDG_SESSION_TYPE")
+        ));
+    }
+    lines.push("Agents:".into());
+    for row in agents_doctor(false).await {
+        let version = row.version.as_deref().unwrap_or("not found");
+        lines.push(format!(
+            "- {}: {}, hooks {}",
+            row.name,
+            version.lines().next().unwrap_or(version),
+            row.hooks
+        ));
+    }
+    Ok(lines.join("\n") + "\n")
+}
+
+/// Opens the folder of the app's logs, which hold what happened, never what it was about.
+#[tauri::command]
+pub fn open_logs(app: tauri::AppHandle, window: tauri::Webview) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    crate::settings_page(&window)?;
+    let dir = crate::log::dir();
+    let _ = std::fs::create_dir_all(&dir);
+    app.opener()
+        .open_path(dir.to_string_lossy(), None::<&str>)
+        .map_err(|e| e.to_string())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
