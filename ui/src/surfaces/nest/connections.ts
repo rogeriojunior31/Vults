@@ -697,12 +697,12 @@ export function createConnections(actions: ConnectionsActions & { zeca: () => Co
         el(
           "header",
           { class: "activity-heading conn-head" },
-          el("div", {}, el("h2", { text: t("Connections") })),
+          el("div", { class: "conn-head-main" }, el("h2", { text: t("Connections") }),
+            el("div", { class: "conn-source" },
+              !chips ? el("span", { class: "conn-chip on", text: name(board.connector) }) : null,
+              el("div", { class: "conn-sync" }, el("p", { class: `conn-status${stale || st?.overBudget ? " stale" : st?.lastOk ? "" : " pending"}`, text: line }), refresh))),
           el("div", { class: "conn-actions" }, fid(el("button", { class: "outline", text: t("Manage connections"), onclick: actions.settings }), "act:manage")),
         ),
-        el("div", { class: "conn-source" },
-          !chips ? el("span", { class: "conn-chip on", text: name(board.connector) }) : null,
-          el("div", { class: "conn-sync" }, el("p", { class: `conn-status${stale || st?.overBudget ? " stale" : st?.lastOk ? "" : " pending"}`, text: line }), refresh)),
         el(
           "nav",
           { class: "nest-subs conn-tabs" },
@@ -748,8 +748,9 @@ export function createConnections(actions: ConnectionsActions & { zeca: () => Co
     if (actions.zecaTools) {
       const split = body.findIndex(node => node.classList.contains("conn-tabs"));
       if (split >= 0) {
-        body.splice(split, 0, faces);
-        if (zecaFace) body.splice(split + 1, body.length, ...toolView(isOn("github")));
+        // The audience sits in the header row, beside Manage connections.
+        body.find(node => node.classList.contains("conn-head"))?.querySelector(".conn-actions")?.prepend(faces);
+        if (zecaFace) body.splice(split, body.length, ...toolView(isOn("github")));
       } else if (known) {
         body = [el("header", { class: "activity-heading conn-head" }, el("h2", { text: t("Connections") }), fid(el("button", { class: "outline", text: t("Manage connections"), onclick: actions.settings }), "act:manage")), faces, ...(zecaFace ? toolView(isOn("github")) : [])];
       }

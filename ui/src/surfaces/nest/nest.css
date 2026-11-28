@@ -3282,3 +3282,39 @@ body:has(#nest.full) .settings-scrim { border-radius: 0; }
 .item-thread-where { font-size: 11.5px; overflow-wrap: anywhere; }
 .item-thread-comment { display: grid; gap: 4px; font-size: 12px; }
 .item-thread-comment .item-body { padding: 8px 10px; border-radius: 8px; background: var(--raised); font-size: 12.5px; }
+
+/* Connections, refined after comparing with t3code: one header row, quieter rows, readable detail. */
+.conn-head { align-items: center; }
+.conn-head-main { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; min-width: 0; }
+.conn-head-main h2 { margin: 0; }
+.conn-head .conn-actions { align-items: center; }
+.conn-head .conn-faces { margin: 0; }
+/* State words and counts read in the interface's face, with even digits; monospace is for code. */
+.conn-tag, .conn-count, .nest-filter b { font-family: var(--font); font-variant-numeric: tabular-nums; }
+.conn-tag { border-radius: 999px; padding: 1px 8px; font-size: 11.5px; }
+/* The picked row is a surface, not a colored edge. */
+.conn-row.on { box-shadow: inset 0 0 0 1px var(--line); }
+.conn-row { padding: 10px 12px; }
+.conn-row.issue.closed svg { color: var(--fg-dim); }
+.conn-detail-head span { font-family: var(--font); color: var(--fg-dim); font-size: 12.5px; }
+/* An item's own writing: headings that read as headings, and a measure the eye can follow. */
+.item-body { max-width: 75ch; }
+.item-body :is(h1, h2, h3) { margin: 1.1em 0 .4em; font-size: 15px; font-weight: 600; line-height: 1.35; }
+.item-body :is(h4, h5, h6) { margin: 1em 0 .35em; font-size: 13.5px; font-weight: 600; }
+.item-body p { margin: 0 0 .7em; }
+.item-body ul, .item-body ol { margin: 0 0 .7em; padding-left: 1.3em; }
+.item-body code { font-size: .92em; }
+.item-timeline h4, .item-linked h4, .item-threads h4, .issue-actions h4 { font-size: 12.5px; letter-spacing: 0; }
+/* Specific enough to win over the tab's earlier rules (pages.css, island headings). */
+.nest-connections .conn-row.issue { grid-template-columns: 15px minmax(0, 1fr) auto; }
+.nest-connections .conn-row.on { box-shadow: inset 0 0 0 1px var(--line); }
+.nest-connections .conn-head-main { flex: 1 1 auto; }
+.nest-connections .conn-head .conn-actions > * { align-self: center; }
+.item-detail .item-body :is(h1, h2, h3, h4) { margin: 1.1em 0 .4em; font-size: 15px; font-weight: 600; line-height: 1.35; color: var(--fg); }
+.item-detail .item-body :is(h5, h6) { margin: 1em 0 .35em; font-size: 13.5px; font-weight: 600; line-height: 1.4; color: var(--fg); }
+.item-detail .item-body > :first-child { margin-top: 0; }
+.nest-connections .conn-row.issue.good svg { color: var(--ok); }
+.nest-connections .conn-tabs b { font-family: var(--font); font-variant-numeric: tabular-nums; }
+/* A task's wrapped line stays beside its box. */
+.item-detail .item-body li.task-item { position: relative; margin-left: -1.1em; padding-left: 1.5em; }
+.item-detail .item-body li.task-item > .task { position: absolute; left: 0; margin-right: 0; }

@@ -165,10 +165,9 @@ export function createIssues(d: Deps) {
     const pick = shown.find(r => key(r) === picked) ?? null;
     const row = (r: IssueRow) => {
       const b = d.fid(el("button", {
-        class: `conn-row issue ${r.state}${key(r) === picked ? " on" : ""}`,
+        class: `conn-row issue ${r.state}${r.state === "open" ? " good" : ""}${key(r) === picked ? " on" : ""}`,
         onclick: () => { picked = key(r); d.redraw(); },
       },
-      el("span", { class: "conn-repo-mark", text: (r.repository.split("/").at(-1) ?? "").slice(0, 2).toUpperCase() }),
       icon("circleDot", 15, 1.6),
       el("span", { class: "conn-row-words" },
         el("strong", { text: r.title }),

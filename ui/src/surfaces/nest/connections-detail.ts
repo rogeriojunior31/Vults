@@ -107,7 +107,6 @@ function line(e: TimelineEvent): HTMLElement {
   const head = el("div", { class: "item-event-head" }, el("span", { text: say }), el("time", { class: "muted", text: when(e.at) }));
   head.querySelector("time")!.setAttribute("datetime", e.at);
   const kids: (HTMLElement | null)[] = [head];
-  if (e.kind === "labeled" && e.label) kids.push(chip(e.label));
   if (e.kind === "renamed" && e.to) kids.push(el("p", { class: "muted", text: `${e.from ?? ""} → ${e.to}` }));
   if (e.kind === "commit" && e.headline) kids.push(el("p", { class: "item-commit", text: e.headline }));
   if (e.kind === "referenced" && e.source) kids.push(el("p", { class: "muted", text: e.source.title }));
