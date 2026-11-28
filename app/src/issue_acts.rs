@@ -135,6 +135,15 @@ impl From<PullRequestAct> for PullRequestWrite {
 enum Write {
     Issue(IssueWrite),
     PullRequest(PullRequestWrite),
+    /// A review thread resolved (or reopened): its id, the state asked for, and the account and
+    /// pull request read for the preview.
+    Thread {
+        id: String,
+        resolve: bool,
+        login: String,
+        repository: String,
+        number: u64,
+    },
 }
 
 struct Pending {
@@ -180,6 +189,26 @@ fn nest_only(window: &tauri::Webview) -> Result<(), String> {
 fn audit(action: &Write, hash: &str, outcome: &str) {
     let action = match action {
         Write::Issue(action) => action,
+        Write::Thread {
+            resolve,
+            repository,
+            number,
+            ..
+        } => {
+            crate::audit::keep(Audit::new(
+                Actor::Human,
+                Act::ExternalWrite,
+                "you",
+                repository,
+                if *resolve {
+                    "github_review_thread_resolve"
+                } else {
+                    "github_review_thread_unresolve"
+                },
+                &format!("pull request #{number} · {hash} · {outcome}"),
+            ));
+            return;
+        }
         Write::PullRequest(action) => {
             crate::audit::keep(Audit::new(
                 Actor::Human,
@@ -283,6 +312,12 @@ pub async fn github_issue_confirm(app: AppHandle, window: tauri::Webview, id: u6
         gate: crate::gate::shared(&app),
         app: app.clone(),
     };
+    if let Write::Thread {
+        id, resolve, login, ..
+    } = &pending.action
+    {
+        return confirm_thread(&app, id, *resolve, login, &pending).await;
+    }
     let result = match &pending.action {
         Write::Issue(action) => {
             vults_connectors::github::execute_issue_write(&gate, action, &pending.preview, &pending.hash)
@@ -297,6 +332,8 @@ pub async fn github_issue_confirm(app: AppHandle, window: tauri::Webview, id: u6
             )
             .await
         }
+        // Answered above by confirm_thread, before the issue and pull request writes.
+        Write::Thread { .. } => unreachable!("a thread is confirmed by confirm_thread"),
     };
     audit(
         &pending.action,
@@ -349,6 +386,104 @@ pub async fn github_pr_propose(
         },
     );
     Ok(json!({ "id": id, "login": login, "head": head }))
+}
+
+/// One GitHub request on the connector's budget, or why there is none left.
+fn budget(app: &AppHandle) -> Result<crate::gate::ConnectorRequest, String> {
+    crate::gate::connector_request(app, "github")
+        .ok_or_else(|| "The GitHub connector is off or its daily request limit is spent.".to_string())
+}
+
+/// Reads a review thread and keeps resolving (or reopening) it as a proposal.
+#[tauri::command]
+pub async fn github_thread_propose(
+    app: AppHandle,
+    window: tauri::Webview,
+    id: String,
+    resolve: bool,
+) -> Result<Value, String> {
+    nest_only(&window)?;
+    if !github_on(&app) {
+        return Err("Turn on the GitHub connector first (Settings → Connections).".into());
+    }
+    let request = budget(&app)?;
+    let thread = vults_connectors::github::review_thread(&id).await;
+    request.finish(thread.is_ok());
+    let thread = thread.map_err(|e| e.to_string())?;
+    if thread["resolved"] == resolve {
+        return Err(if resolve {
+            "That thread is already resolved."
+        } else {
+            "That thread is already open."
+        }
+        .into());
+    }
+    if thread[if resolve { "canResolve" } else { "canUnresolve" }] != true {
+        return Err("Your GitHub account cannot change that thread.".into());
+    }
+    let login = thread["login"].as_str().unwrap_or_default().to_owned();
+    let action = Write::Thread {
+        id: id.clone(),
+        resolve,
+        login: login.clone(),
+        repository: thread["repository"].as_str().unwrap_or_default().to_owned(),
+        number: thread["number"].as_u64().unwrap_or(0),
+    };
+    let pending_id = NEXT.fetch_add(1, Ordering::Relaxed);
+    let mut pending = PENDING
+        .lock()
+        .map_err(|_| "The proposal could not be kept.".to_string())?;
+    let map = pending.get_or_insert_with(HashMap::new);
+    map.retain(|_, p| p.at.elapsed() < FRESH);
+    map.insert(
+        pending_id,
+        Pending {
+            action,
+            preview: thread.clone(),
+            hash: format!("thread:{id}"),
+            at: Instant::now(),
+        },
+    );
+    Ok(json!({ "id": pending_id, "login": login, "path": thread["path"], "line": thread["line"] }))
+}
+
+/// The click on a thread's preview: the same account and state again, the write, the reread.
+async fn confirm_thread(
+    app: &AppHandle,
+    id: &str,
+    resolve: bool,
+    login: &str,
+    pending: &Pending,
+) -> Result<Value, String> {
+    let read = |app: AppHandle, id: String| async move {
+        let request = budget(&app)?;
+        let thread = vults_connectors::github::review_thread(&id).await;
+        request.finish(thread.is_ok());
+        thread.map_err(|e| e.to_string())
+    };
+    let before = read(app.clone(), id.to_owned()).await?;
+    if before["login"] != login || before["resolved"] == resolve {
+        audit(&pending.action, &pending.hash, "changed_before_write");
+        return Err("The thread or your GitHub account changed since the preview. Look at it again.".into());
+    }
+    let request = budget(app)?;
+    let wrote = vults_connectors::github::set_thread_resolved(id, resolve).await;
+    request.finish(wrote.is_ok());
+    let after = read(app.clone(), id.to_owned()).await;
+    let landed = after.as_ref().is_ok_and(|t| t["resolved"] == resolve);
+    audit(
+        &pending.action,
+        &pending.hash,
+        if landed { "verified" } else { "failed_or_uncertain" },
+    );
+    if landed {
+        Ok(json!({ "resolved": resolve }))
+    } else {
+        Err(match wrote {
+            Err(e) => format!("GitHub did not change the thread: {e}"),
+            Ok(()) => "The thread's new state could not be confirmed. Look at it on GitHub.".into(),
+        })
+    }
 }
 
 /// The preview's *Cancel*: the proposal is dropped, nothing was written.

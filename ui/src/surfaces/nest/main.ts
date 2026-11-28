@@ -183,6 +183,7 @@ const nest = createNest(
         cancel: id => Bridge.githubIssueCancel(id),
         labels: repository => Bridge.githubRepoLabels(repository),
         review: act => Bridge.githubPrPropose(act),
+        thread: (id, resolve) => Bridge.githubThreadPropose(id, resolve),
       },
       onMerged: (cb) => Bridge.onRowMerged(cb),
     },

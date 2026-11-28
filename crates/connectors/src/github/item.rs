@@ -60,7 +60,7 @@ fn query() -> String {
       ... on PullRequest {{
         {common}
         isDraft baseRefName headRefName headRefOid additions deletions changedFiles reviewDecision
-        reviewThreads(first: 30) {{ totalCount nodes {{ isResolved isOutdated path line
+        reviewThreads(first: 30) {{ totalCount nodes {{ id isResolved isOutdated path line
           comments(first: 5) {{ totalCount nodes {{ body createdAt url author {{ login }} }} }} }} }}
         closingIssuesReferences(first: 10) {{ nodes {{ number title url state repository {{ nameWithOwner }} }} }}
         timelineItems(last: {TIMELINE_PAGE}, before: $before) {{
@@ -191,6 +191,7 @@ fn thread(v: &Value) -> Option<Value> {
         })
         .collect();
     Some(json!({
+        "id": v["id"],
         "path": v["path"].as_str()?,
         "line": v["line"].as_u64(),
         "resolved": v["isResolved"] == true,
@@ -414,6 +415,13 @@ mod live {
         println!(
             "issues total={} first={} next={}",
             page["total"], page["items"][0]["title"], page["next"]
+        );
+        println!(
+            "thread={:?}",
+            super::review_thread("PRRT_kwDONotARealThread")
+                .await
+                .err()
+                .map(|e| e.to_string())
         );
         let files = super::pull_request_files("rogeriojunior31/Vults", 446, 1)
             .await
@@ -746,5 +754,101 @@ mod files_tests {
         assert_eq!(files[2]["patchOmitted"], true, "too large");
         assert_eq!(got["next"], Value::Null);
         assert!(files_answer(&json!({}), 1).is_err());
+    }
+}
+
+/// A review thread's id as GitHub gives it: short, no spaces or controls, never a flag.
+fn thread_id(id: &str) -> Result<&str, Error> {
+    (!id.is_empty()
+        && id.len() <= 128
+        && !id.starts_with('-')
+        && id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '=')))
+    .then_some(id)
+    .ok_or_else(|| Error::Other("That review thread id is not GitHub's.".into()))
+}
+
+/// One review thread's state for resolving it: who would act, where it is, whether it is settled,
+/// and whether that account may change it. Read before the preview and again before the write.
+pub async fn review_thread(id: &str) -> Result<Value, Error> {
+    let id = thread_id(id)?;
+    let query = r#"query($id: ID!) {
+  viewer { login }
+  node(id: $id) { ... on PullRequestReviewThread {
+    id isResolved viewerCanResolve viewerCanUnresolve path line
+    pullRequest { number repository { nameWithOwner } }
+  } }
+}"#;
+    let (success, stdout, stderr) = graphql(query, &[("id", id, false)], MAX_ISSUES_BYTES).await?;
+    thread_answer(success, &stdout, &stderr)
+}
+
+fn thread_answer(success: bool, stdout: &[u8], stderr: &[u8]) -> Result<Value, Error> {
+    if !success {
+        return Err(gh_error(false, stderr));
+    }
+    let data: Value = serde_json::from_slice(stdout).map_err(|_| gh_error(success, stderr))?;
+    let node = &data["data"]["node"];
+    let (Some(id), Some(resolved), Some(login), Some(repository), Some(number)) = (
+        node["id"].as_str(),
+        node["isResolved"].as_bool(),
+        data["data"]["viewer"]["login"].as_str(),
+        node["pullRequest"]["repository"]["nameWithOwner"].as_str(),
+        node["pullRequest"]["number"].as_u64(),
+    ) else {
+        return Err(Error::Other(
+            "GitHub could not find that review thread, or your account cannot read it.".into(),
+        ));
+    };
+    Ok(json!({
+        "id": id, "resolved": resolved, "login": login, "repository": repository, "number": number,
+        "path": node["path"], "line": node["line"],
+        "canResolve": node["viewerCanResolve"] == true, "canUnresolve": node["viewerCanUnresolve"] == true,
+    }))
+}
+
+/// Resolves or unresolves a review thread. Only after a fresh `review_thread` read agreed.
+pub async fn set_thread_resolved(id: &str, resolve: bool) -> Result<(), Error> {
+    let id = thread_id(id)?;
+    let mutation = if resolve {
+        "mutation($id: ID!) { resolveReviewThread(input: { threadId: $id }) { thread { id isResolved } } }"
+    } else {
+        "mutation($id: ID!) { unresolveReviewThread(input: { threadId: $id }) { thread { id isResolved } } }"
+    };
+    let (success, stdout, stderr) = graphql(mutation, &[("id", id, false)], MAX_ISSUES_BYTES).await?;
+    if !success {
+        return Err(gh_error(false, &stderr));
+    }
+    let data: Value = serde_json::from_slice(&stdout).map_err(|_| gh_error(success, &stderr))?;
+    if data["errors"].as_array().is_some_and(|e| !e.is_empty()) {
+        return Err(Error::Other("GitHub did not change the thread.".into()));
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod thread_tests {
+    use super::*;
+
+    #[test]
+    fn a_thread_id_is_checked_before_any_request() {
+        assert!(thread_id("PRRT_kwDOAbc123-_=").is_ok());
+        for bad in ["", "-flag", "a b", "a\nb", &"x".repeat(129)] {
+            assert!(thread_id(bad).is_err(), "{bad:?}");
+        }
+    }
+
+    #[test]
+    fn a_thread_reads_who_acts_and_what_they_may_do() {
+        let body = json!({ "data": { "viewer": { "login": "me" }, "node": {
+            "id": "PRRT_1", "isResolved": false, "viewerCanResolve": true, "viewerCanUnresolve": false, "path": "src/a.rs", "line": 4,
+            "pullRequest": { "number": 7, "repository": { "nameWithOwner": "o/r" } } } } });
+        let got = thread_answer(true, body.to_string().as_bytes(), b"").unwrap();
+        assert_eq!(got["login"], "me");
+        assert_eq!(got["canResolve"], true);
+        assert_eq!(got["number"], 7);
+        let missing = json!({ "data": { "viewer": { "login": "me" }, "node": null } });
+        assert!(thread_answer(true, missing.to_string().as_bytes(), b"").is_err());
     }
 }

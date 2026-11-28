@@ -25,7 +25,7 @@ export type ItemDetail = {
   pr?: {
     base: string; head: string; headOid: string | null; additions: number; deletions: number; changedFiles: number;
     reviewDecision: string | null; threadsTotal: number;
-    threads: { path: string; line: number | null; resolved: boolean; outdated: boolean; more: number;
+    threads: { id?: string | null; path: string; line: number | null; resolved: boolean; outdated: boolean; more: number;
       comments: { actor: string | null; at: string; body: Text; url: string }[] }[];
   } | null;
 };
@@ -44,6 +44,8 @@ export type IssueActs = {
   /** A pull request's review (C7): proposed like an issue action; the preview names the commit. */
   review: (act: { operation: "review"; repository: string; number: number; event: ReviewEvent; body: string; comments: import("./connections-code").LineComment[] }) =>
     Promise<{ id: number; login: string | null; head: string | null }>;
+  /** Resolving or reopening a review thread: proposed, previewed, confirmed by a click. */
+  thread: (id: string, resolve: boolean) => Promise<{ id: number; login: string | null; path: string | null; line: number | null }>;
 };
 export type ReviewEvent = "COMMENT" | "APPROVE" | "REQUEST_CHANGES";
 
@@ -229,7 +231,8 @@ export function createItemDetail(read: ReadItem, redraw: () => void, fid: <E ext
                 el("span", { class: "muted", text: th.resolved ? t("Resolved") : th.outdated ? t("Outdated") : t("Open") })),
               ...th.comments.map(c => el("div", { class: "item-thread-comment" },
                 el("span", { class: "muted", text: `${c.actor ?? t("Someone")} · ${when(c.at)}` }), body(c.body, ""))),
-              th.more ? el("p", { class: "muted", text: t("{n} more in this thread on GitHub", { n: th.more }) }) : null))))
+              th.more ? el("p", { class: "muted", text: t("{n} more in this thread on GitHub", { n: th.more }) }) : null,
+              threadAct(it, k, th)))))
         : null;
       const summary = [body(it.body, t("No description.")), reactions, linked, threads,
         acts ? reviewForm(it, k, () => load(ref.repository, ref.number)) : null];
@@ -244,6 +247,29 @@ export function createItemDetail(read: ReadItem, redraw: () => void, fid: <E ext
       reactions, linked, timeline,
       acts && it.kind === "issue" ? issueActions(it, k, () => load(ref.repository, ref.number)) : null,
       refresh);
+  };
+
+  /** A thread's *Resolve* or *Reopen*, on an open pull request: proposed like any change. */
+  const threadAct = (it: ItemDetail, k: string, th: NonNullable<ItemDetail["pr"]>["threads"][number]): HTMLElement | null => {
+    if (!acts || it.state !== "open" || !th.id) return null;
+    const w = workOf(k);
+    const resolve = !th.resolved;
+    const where = th.line ? `${th.path}:${th.line}` : th.path;
+    const b = fid(el("button", { class: "ghost", text: resolve ? t("Resolve") : t("Reopen"), onclick: async () => {
+      if (w.busy || !acts) return;
+      w.busy = true; w.note = null; w.failed = false; w.tab = "summary"; redraw();
+      try {
+        const got = await acts.thread(th.id!, resolve);
+        const line = resolve ? t("Resolve the thread on {where}", { where }) : t("Reopen the thread on {where}", { where });
+        w.preview = { lines: [got.login ? t("{action}, as @{login}", { action: line, login: got.login }) : line], ids: [got.id], verb: resolve ? t("Resolve thread") : t("Reopen thread") };
+      } catch (e) {
+        w.note = t("GitHub did not accept it: {error}", { error: String(e) }); w.failed = true;
+      }
+      w.busy = false; redraw();
+    } }), `act:thread:${th.id}`);
+    b.disabled = w.busy;
+    b.setAttribute("aria-label", resolve ? t("Resolve the thread on {where}", { where }) : t("Reopen the thread on {where}", { where }));
+    return b;
   };
 
   /** A pull request's review (C7): Comment, Approve or Request changes; a summary is needed to ask

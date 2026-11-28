@@ -320,3 +320,29 @@ console.log("check-item-detail: board keys, item parts, untrusted text as text, 
   assert.ok(!pane.view("pr:me/app#7").textContent.includes("why drop b?"), "a sent review's line comments are cleared");
   console.log("check-item-detail: line comments drafted in Code, sent with the review on their side, cleared after");
 }
+
+// Resolving a review thread: proposed from its thread, previewed with where it is, confirmed by a click.
+{
+  const calls = [];
+  const acts = {
+    propose: () => Promise.reject("no"), cancel() {}, labels: () => Promise.resolve([]), review: () => Promise.reject("no"),
+    confirm: id => { calls.push(["confirm", id]); return Promise.resolve({}); },
+    thread: (id, resolve) => { calls.push(["thread", id, resolve]); return Promise.resolve({ id: 9, login: "me", path: "src/a.rs", line: 12 }); },
+  };
+  const pr = item({ kind: "pr", timeline: { total: 0, older: null, events: [] },
+    pr: { base: "main", head: "feat", headOid: "abc", additions: 1, deletions: 0, changedFiles: 1, reviewDecision: null, threadsTotal: 2,
+      threads: [{ id: "PRRT_1", path: "src/a.rs", line: 12, resolved: false, outdated: false, more: 0, comments: [] },
+                { id: "PRRT_2", path: "src/b.rs", line: 3, resolved: true, outdated: false, more: 0, comments: [] }] } });
+  const pane = createItemDetail(() => Promise.resolve(pr), () => {}, e => e, acts);
+  pane.view("pr:me/app#7"); await tick();
+  const button = (v, text) => v.querySelectorAll("button").find(b => b.textContent === text);
+  let view = pane.view("pr:me/app#7");
+  assert.ok(button(view, "Reopen"), "a resolved thread offers Reopen");
+  button(view, "Resolve").click(); await tick();
+  assert.deepEqual(calls.at(-1), ["thread", "PRRT_1", true]);
+  view = pane.view("pr:me/app#7");
+  assert.match(view.textContent, /Resolve the thread on src\/a\.rs:12, as @me/);
+  button(view, "Resolve thread").click(); await tick(); await tick();
+  assert.deepEqual(calls.at(-1), ["confirm", 9]);
+  console.log("check-item-detail: a review thread resolved through its preview and one click");
+}
