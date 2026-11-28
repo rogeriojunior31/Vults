@@ -448,7 +448,8 @@ fn ask_of(call: &Value) -> Option<Ask> {
                 })
                 .collect();
             // Every place the call names a file: the diffs, its locations, its input. They must all
-            // be one absolute path (a diff may name only the file's base name).
+            // be one absolute path. Only the input may name it relative to the folder (OpenCode's):
+            // a diff or a location named relative could be any file of that name.
             let mut paths: Vec<String> = diffs
                 .iter()
                 .filter_map(|d| d["path"].as_str().map(str::to_string))
@@ -460,6 +461,7 @@ fn ask_of(call: &Value) -> Option<Ask> {
                     .flatten()
                     .filter_map(|l| l["path"].as_str().map(str::to_string)),
             );
+            let named = paths.len();
             paths.extend(
                 ["filePath", "filepath", "file_path", "path", "absolute_path"]
                     .iter()
@@ -491,7 +493,8 @@ fn ask_of(call: &Value) -> Option<Ask> {
                 let p = norm(p);
                 Path::new(&p).is_absolute() || path.ends_with(&format!("/{}", p.trim_start_matches("./")))
             };
-            if !paths.iter().all(same) {
+            let relative_named = paths[..named].iter().any(|p| !Path::new(&norm(p)).is_absolute());
+            if relative_named || !paths.iter().all(same) {
                 return None;
             }
             let path = path.clone();
