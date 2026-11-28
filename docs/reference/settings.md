@@ -72,7 +72,8 @@ and nullable retained `output_language`. Only a successful clean-up sets output 
 keeps the local processing style and the spoken language unchanged.
 
 `$XDG_CONFIG_HOME` and `$XDG_DATA_HOME` replace `~/.config` and `~/.local/share` when they are set.
-**Settings → About** shows the app's version and the real paths.
+**Settings → About** shows the app's version and the real paths, and *Space used*: what voice models,
+meetings, the database and the logs take on the disk, read when the page opens or on *Measure again*.
 
 The global dictation keys are shown in **Settings > Keyboard shortcuts > Dictation**, once dictation has a voice model.
 **Ctrl+Alt+V** always starts independent dictation; it never opens Chat. The Chat microphone

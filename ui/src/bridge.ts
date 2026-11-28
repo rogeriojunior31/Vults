@@ -898,6 +898,7 @@ export const Bridge = {
   chatSkills: (folder: string | null) => invoke<{ name: string; about: string }[]>("chat_skills", { folder }),
   diagnosticReport: () => invoke<string>("diagnostic_report"),
   openLogs: () => invoke<void>("open_logs"),
+  spaceUsed: () => invoke<{ voiceModels: number; meetings: number; database: number; logs: number }>("space_used"),
   chatPaste: (name: string, bytes: number[]) => invoke<string>("chat_paste", { name, bytes }),
   chatPaths: (folder: string | null, query: string) => invoke<{ path: string; dir: boolean }[]>("chat_paths", { folder, query }),
   chatSignIn: (provider: ChatProvider) => invoke<void>("chat_sign_in", { provider }),

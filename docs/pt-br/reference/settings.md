@@ -1,5 +1,5 @@
 # Configurações e arquivos
-<!-- source: 77c467aff494 -->
+<!-- source: 974570d99ec5 -->
 
 **Search settings**, no topo da barra lateral das Configurações, acha uma linha por qualquer palavra
 do título, em inglês ou no idioma do app, ou pelo nome da página; Enter ou um clique abre a página
@@ -79,7 +79,8 @@ e por Clear history, e `output_language` opcional no histórico. Apenas limpeza 
 o idioma de saída; falha mantém o estilo local e o idioma falado sem alteração.
 
 `$XDG_CONFIG_HOME` e `$XDG_DATA_HOME` substituem `~/.config` e `~/.local/share` quando estão definidas.
-**Settings → About** mostra a versão do app e os caminhos reais.
+**Settings → About** mostra a versão do app e os caminhos reais, e *Space used*: quanto os modelos de voz,
+as reuniões, o banco de dados e os logs ocupam no disco, lido quando a página abre ou em *Measure again*.
 
 As teclas globais de ditado aparecem em **Settings > Keyboard shortcuts > Dictation**, quando o ditado tiver um modelo de voz.
 **Ctrl+Alt+V** sempre inicia o ditado independente; nunca abre o Chat. O botão de microfone do

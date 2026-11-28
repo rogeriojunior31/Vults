@@ -212,6 +212,7 @@ pub fn run() {
             chat::chat_skills,
             doctor::diagnostic_report,
             doctor::open_logs,
+            doctor::space_used,
             chat::chat_reset,
             chat::chat_switch_engine,
             chat::chat_sign_in,

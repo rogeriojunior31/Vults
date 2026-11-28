@@ -269,6 +269,62 @@ pub async fn diagnostic_report(window: tauri::Webview) -> Result<String, String>
     Ok(lines.join("\n") + "\n")
 }
 
+/// What the app keeps on this computer, in bytes: read from the disk on a click or when the page
+/// opens, never on a timer.
+#[derive(Debug, Default, serde::Serialize, PartialEq, Eq)]
+pub struct SpaceUsed {
+    #[serde(rename = "voiceModels")]
+    voice_models: u64,
+    meetings: u64,
+    database: u64,
+    logs: u64,
+}
+
+/// Every file under `dir` (symbolic links not followed), 0 when it is missing.
+fn size_of(dir: &std::path::Path) -> u64 {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return std::fs::symlink_metadata(dir)
+            .map(|m| if m.is_file() { m.len() } else { 0 })
+            .unwrap_or(0);
+    };
+    entries
+        .flatten()
+        .map(|entry| match entry.file_type() {
+            Ok(kind) if kind.is_dir() => size_of(&entry.path()),
+            Ok(kind) if kind.is_file() => entry.metadata().map(|m| m.len()).unwrap_or(0),
+            _ => 0,
+        })
+        .sum()
+}
+
+fn space_used_in(data: &std::path::Path, voice: &std::path::Path, logs: &std::path::Path) -> SpaceUsed {
+    let meeting_models = size_of(&voice.join("meetings"));
+    SpaceUsed {
+        voice_models: size_of(voice).saturating_sub(meeting_models),
+        meetings: meeting_models + size_of(&data.join("meeting-audio")),
+        // The database with its write-ahead log and shared memory beside it.
+        database: ["", "-wal", "-shm"]
+            .iter()
+            .map(|end| size_of(&data.join(format!("{}{end}", vults_store::FILE))))
+            .sum(),
+        logs: size_of(logs),
+    }
+}
+
+#[tauri::command]
+pub async fn space_used(window: tauri::Webview) -> Result<SpaceUsed, String> {
+    crate::settings_page(&window)?;
+    tauri::async_runtime::spawn_blocking(|| {
+        space_used_in(
+            &crate::paths::data_dir(),
+            &crate::voice::models_dir(),
+            &crate::log::dir(),
+        )
+    })
+    .await
+    .map_err(|_| "Could not measure the space used.".to_string())
+}
+
 /// Opens the folder of the app's logs, which hold what happened, never what it was about.
 #[tauri::command]
 pub fn open_logs(app: tauri::AppHandle, window: tauri::Webview) -> Result<(), String> {
@@ -283,6 +339,33 @@ pub fn open_logs(app: tauri::AppHandle, window: tauri::Webview) -> Result<(), St
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn space_used_counts_each_kind_once() {
+        let root = std::env::temp_dir().join(format!("vults-space-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let voice = root.join("voice");
+        std::fs::create_dir_all(voice.join("meetings")).unwrap();
+        std::fs::create_dir_all(root.join("meeting-audio")).unwrap();
+        std::fs::create_dir_all(root.join("logs")).unwrap();
+        std::fs::write(voice.join("ggml-small.bin"), [0u8; 100]).unwrap();
+        std::fs::write(voice.join("meetings").join("diarize.onnx"), [0u8; 30]).unwrap();
+        std::fs::write(root.join("meeting-audio").join("a.wav"), [0u8; 5]).unwrap();
+        std::fs::write(root.join(vults_store::FILE), [0u8; 40]).unwrap();
+        std::fs::write(root.join(format!("{}-wal", vults_store::FILE)), [0u8; 2]).unwrap();
+        std::fs::write(root.join("logs").join("vults.log"), [0u8; 7]).unwrap();
+        let used = space_used_in(&root, &voice, &root.join("logs"));
+        assert_eq!(
+            used,
+            SpaceUsed {
+                voice_models: 100,
+                meetings: 35,
+                database: 42,
+                logs: 7
+            }
+        );
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
     use super::*;
 
     #[test]

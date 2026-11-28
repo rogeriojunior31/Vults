@@ -325,6 +325,9 @@ let monitors: { name: string; label: string }[] = [];
 let version = "";
 let settingsPath = "";
 let dataPath = "";
+/** What the app keeps on this computer, read when About opens (X8b). */
+let spaceUsed: { voiceModels: number; meetings: number; database: number; logs: number } | null | "failed" = null;
+let spaceAsked = false;
 /** Null until read: an unread list is unknown, never "nothing". A failed read keeps the last one. */
 let rules: Rule[] | null = null;
 let rulesFailed = false;
@@ -2016,6 +2019,30 @@ function newConversationRows(): HTMLElement[] {
   return rows;
 }
 
+/** Bytes as people read them: 0 B, 812 KB, 1.4 GB. */
+function bytes(n: number): string {
+  const units = ["B", "KB", "MB", "GB", "TB"];
+  let i = 0;
+  while (n >= 1024 && i < units.length - 1) { n /= 1024; i++; }
+  return `${new Intl.NumberFormat(locale(), { maximumFractionDigits: i && n < 10 ? 1 : 0 }).format(n)} ${units[i]}`;
+}
+
+/** One *Space used* line: voice models, meetings, the database and the logs. */
+function spaceRow(): HTMLElement {
+  if (!spaceAsked) {
+    spaceAsked = true;
+    void Bridge.spaceUsed().then(s => { spaceUsed = s; render(); }, () => { spaceUsed = "failed"; render(); });
+  }
+  const used = spaceUsed;
+  const text = used === null ? t("Measuring…")
+    : used === "failed" ? t("Could not measure the space used.")
+    : t("{total} in all: voice models {models}, meetings {meetings}, the database {database}, logs {logs}.", {
+        total: bytes(used.voiceModels + used.meetings + used.database + used.logs),
+        models: bytes(used.voiceModels), meetings: bytes(used.meetings), database: bytes(used.database), logs: bytes(used.logs),
+      });
+  return row(t("Space used"), text, button(t("Measure again"), () => { spaceAsked = false; spaceUsed = null; render(); }));
+}
+
 function chatPage(): HTMLElement[] {
   return [
     el("h1", { text: t("Chat & voice") }),
@@ -2430,6 +2457,7 @@ function aboutPage(): HTMLElement[] {
       { class: "card rows" },
       row(t("Settings file"), t("Every choice on these pages."), el("code", { text: settingsPath })),
       row(t("Data folder"), t("The hook relay, the inbox of dropped files, connector state."), el("code", { text: dataPath })),
+      spaceRow(),
     ),
     el("h2", { class: "settings-group-title", text: t("Help") }),
     el(
