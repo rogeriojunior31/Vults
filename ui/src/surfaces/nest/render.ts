@@ -924,19 +924,24 @@ export function createNest(
   root.append(paletteHost);
   function openPalette(): void {
     paletteHost.hidden = false;
-    palette.open(
-      paletteItems({
-        sessions: last?.sessions ?? [],
-        focus: backend.flock.focus,
-        review: backend.flock.review,
-        command: zecaOn
-          ? (text) => {
-              void askCompanion(text);
-            }
-          : null,
-        tab: id => { if (id === "dictation") chooseTab("dictation"); else open(id); },
-      }),
-    );
+    const items = (conversations: { id: number; title: string; label: string }[] = []) => paletteItems({
+      sessions: last?.sessions ?? [],
+      focus: backend.flock.focus,
+      review: backend.flock.review,
+      command: zecaOn
+        ? (text) => {
+            void askCompanion(text);
+          }
+        : null,
+      tab: id => { if (id === "dictation") chooseTab("dictation"); else open(id); },
+      conversations,
+      open: id => { chooseTab("chat"); chat.openConversation(id); },
+      fresh: () => { chooseTab("chat"); chat.newConversation(); },
+      settings: page => backend.settings(page),
+    });
+    palette.open(items());
+    // The saved conversations come a moment later; what was typed stays.
+    if (zecaOn) void chat.conversations().then(list => { if (!paletteHost.hidden) palette.update(items(list)); }, () => {});
   }
   window.addEventListener("keydown", (e) => {
     if (!(e.ctrlKey || e.metaKey) || e.altKey || e.isComposing) return;

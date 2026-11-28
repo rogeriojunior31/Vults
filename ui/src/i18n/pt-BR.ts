@@ -1210,6 +1210,8 @@ export default {
   "A conversation keeps its model; New starts another.": "Uma conversa mantém o modelo dela; Novo começa outra.",
   "The model and effort for new conversations in this folder.": "O modelo e o esforço das novas conversas nesta pasta.",
   "Clean": "Limpo",
+  "In the Chat": "No Chat",
+  "Conversation · {engine}": "Conversa · {engine}",
   "Add {model} to favorites": "Adicionar {model} aos favoritos",
   "Remove {model} from favorites": "Remover {model} dos favoritos",
   "Starts a new chat conversation in the Room, as /new does.": "Começa uma conversa nova no chat da Sala, como o /new.",

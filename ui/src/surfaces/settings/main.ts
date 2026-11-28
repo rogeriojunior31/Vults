@@ -39,41 +39,11 @@ import { historyCard, type Activity, type ActivityActions } from "./activity";
 import { createBudget } from "./budget";
 import { phoneEvent, phonePage, refreshPhone } from "./phone";
 import { Sound } from "../../sound";
-import { icon, type IconName } from "../../island/icons";
+import { icon } from "../../island/icons";
+import { GROUPS, PAGES, type Page } from "./pages";
 import { createNestFoot, createNestHead, tabByKey } from "../nest/head";
 import { needsYou } from "../nest/flock";
 import type { SessionView } from "../../view.gen";
-
-type Page = "zeca" | "dictation" | "general" | "appearance" | "island" | "sound" | "shortcuts" | "agents" | "chat" | "approvals" | "projects" | "activity" | "connectors" | "phone" | "flock" | "labs" | "about";
-
-/** The sidebar's groups, in the prototype's order: how it feels, the work, the system. */
-const GROUPS = [
-  { id: "companion", label: tk("Zeca, chat and agents") },
-  { id: "experience", label: tk("Experience") },
-  { id: "work", label: tk("Work") },
-  { id: "system", label: tk("System") },
-] as const;
-
-const PAGES: { id: Page; label: string; group: (typeof GROUPS)[number]["id"]; icon: IconName }[] = [
-  { id: "zeca", label: "Zeca", group: "companion", icon: "bird" },
-  { id: "chat", label: tk("Chat & voice"), group: "companion", icon: "chat" },
-  { id: "agents", label: tk("Agents"), group: "companion", icon: "terminal" },
-  { id: "general", label: tk("General"), group: "experience", icon: "gear" },
-  { id: "appearance", label: tk("Appearance"), group: "experience", icon: "palette" },
-  { id: "island", label: tk("Island"), group: "experience", icon: "island" },
-  { id: "sound", label: tk("Sound and notifications"), group: "experience", icon: "sound" },
-  { id: "shortcuts", label: tk("Keyboard shortcuts"), group: "experience", icon: "keyboard" },
-  { id: "dictation", label: tk("Dictation"), group: "experience", icon: "mic" },
-  { id: "flock", label: tk("Flock"), group: "experience", icon: "flock" },
-
-  { id: "approvals", label: tk("Approvals"), group: "work", icon: "check" },
-  { id: "projects", label: tk("Projects"), group: "work", icon: "folder" },
-  { id: "activity", label: tk("History and budget"), group: "system", icon: "bars" },
-  { id: "connectors", label: tk("Connection setup"), group: "system", icon: "plug" },
-  { id: "phone", label: tk("Phone"), group: "system", icon: "phone" },
-  { id: "labs", label: tk("Labs"), group: "system", icon: "flask" },
-  { id: "about", label: tk("About"), group: "system", icon: "person" },
-];
 
 /** The agents Settings installs, from the registry; a retired one shows only while its hooks are still there, to remove
  *  them. */

@@ -5,6 +5,7 @@ import { el } from "./dom";
 import { t } from "./i18n";
 import type { SessionView } from "./view.gen";
 import { agentName } from "./island/views";
+import { PAGES } from "./surfaces/settings/pages";
 
 export interface PaletteItem {
   label: string;
@@ -23,6 +24,13 @@ export interface PaletteContext {
   command: ((text: string) => void) | null;
   /** Opens a tab of the Nest by its id. */
   tab: (id: string) => void;
+  /** The saved conversations, to open one; only where the chat lives. */
+  conversations?: { id: number; title: string; label: string }[];
+  open?: (id: number) => void;
+  /** A new conversation in the chat. */
+  fresh?: () => void;
+  /** Opens a Settings page by its id. */
+  settings?: (page: string) => void;
 }
 
 /** Each palette's list gets its own id, for its input's `aria-controls`. */
@@ -51,13 +59,20 @@ export function paletteItems(c: PaletteContext): PaletteItem[] {
     ["connections", t("Open Connections")],
     ["activity", t("Open Activity")],
   ];
-  return [...sessions, ...commands, ...tabs.map(([id, label]) => ({ label, hint: t("In the Nest"), run: () => c.tab(id) }))];
+  const fresh = c.fresh;
+  const create = run && fresh ? [{ label: t("New conversation"), hint: t("In the Chat"), run: fresh }] : [];
+  const open = c.open;
+  const saved = run && open ? (c.conversations ?? []).slice(0, 50).map((conv) => ({ label: conv.title, hint: t("Conversation · {engine}", { engine: conv.label }), run: () => open(conv.id) })) : [];
+  const settings = c.settings;
+  const pages = settings ? PAGES.map((p) => ({ label: t(p.label), hint: t("Settings"), run: () => settings(p.id) })) : [];
+  return [...sessions, ...commands, ...create, ...tabs.map(([id, label]) => ({ label, hint: t("In the Nest"), run: () => c.tab(id) })), ...saved, ...pages];
 }
 
 /** `close` runs on a choice or Esc; `resized` after the list is drawn again (the island measures). */
 export function createPalette(close: () => void, resized: () => void = () => {}): {
   element: HTMLElement;
   open: (items: PaletteItem[]) => void;
+  update: (items: PaletteItem[]) => void;
 } {
   const input = el("input", { class: "palette-input" });
   input.type = "text";
@@ -120,6 +135,11 @@ export function createPalette(close: () => void, resized: () => void = () => {})
   });
   return {
     element,
+    /** New items for the open palette, keeping what was typed (a list that came later). */
+    update: (next: PaletteItem[]) => {
+      items = next;
+      draw();
+    },
     open: (next) => {
       items = next;
       at = 0;

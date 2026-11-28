@@ -1,5 +1,5 @@
 # O Nest
-<!-- source: 2eb132bb7f94 -->
+<!-- source: aba3573ba4e1 -->
 
 O Nest é a janela do próprio Vults, para quando a ilha fica pequena: o bando inteiro, o
 chat, o que aconteceu e as suas conexões. Abra pelo ícone da bandeja (**Nest…**) ou pela
@@ -80,7 +80,8 @@ restaura a escolha anterior; uma gravação malsucedida nunca aparece como concl
 **Ctrl+K**, no Nest ou na ilha aberta (quando ela tem o teclado: aberta com Ctrl+Alt+Space, ou no
 chat dela), abre a paleta: digite para pular para uma sessão, para
 começar `/continue` ou `/remember` no chat (com o Zeca ligado), ou para abrir uma
-aba. Ela nunca responde um card: uma sessão que espera por você só leva até o card dela.
+aba. No Nest ela também acha as suas conversas salvas, **New conversation** (com o Zeca ligado) e
+cada página das Configurações. Ela nunca responde um card: uma sessão que espera por você só leva até o card dela.
 
 As Configurações usam um título por página e agrupam os controles relacionados de
 forma consistente. A referência de atalhos em Geral e o diagnóstico de capacidades

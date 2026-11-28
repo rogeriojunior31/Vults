@@ -1158,8 +1158,17 @@ for (const zeca of [true, false]) {
   for (const item of items) item.run();
   assert.deepEqual(routes, tabs);
   assert.deepEqual(commands, zeca ? ["/continue ", "/remember "] : []);
+  // The Nest's palette also finds conversations, starts a new one and opens Settings pages.
+  const opened = [], pages = []; let freshCount = 0;
+  const more = paletteItems({ sessions: [], focus() {}, review() {}, command: zeca ? () => {} : null, tab() {},
+    conversations: [{ id: 7, title: "Build fix", label: "Claude Code" }], open: id => opened.push(id),
+    fresh: () => freshCount++, settings: page => pages.push(page) });
+  more.find(i => i.label === "Build fix")?.run();
+  more.find(i => i.label === "New conversation")?.run();
+  more.find(i => i.label === "Agents" && i.hint === "Settings")?.run();
+  assert.deepEqual([opened, freshCount, pages], zeca ? [[7], 1, ["agents"]] : [[], 0, ["agents"]], "conversations and New only with Zeca on; Settings pages always");
 }
-console.log("check-surface-continuity: five tabs, keyboard order with Zeca on/off, palette removal and retained continuation/memory");
+console.log("check-surface-continuity: five tabs, keyboard order with Zeca on/off, palette removal, retained continuation/memory, conversations and Settings pages");
 
 const panelHost = new Element("div"), panel = new Element("aside"), retainedInput = new Element("input");
 panelHost.clientWidth = 1180; panelHost.append(panel); panel.append(retainedInput); retainedInput.value = "unsent draft";

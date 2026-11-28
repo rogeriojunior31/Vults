@@ -81,7 +81,8 @@ restores the previous choice; it never reports success for an unsuccessful write
 
 **Ctrl+K**, in the Nest or the open island (when it has the keyboard: opened with Ctrl+Alt+Space, or
 in its chat), opens the palette: type to jump to a session, to start
-`/continue` or `/remember` in the chat (with Zeca on), or to open a tab. It
+`/continue` or `/remember` in the chat (with Zeca on), or to open a tab. In the Nest it also finds
+your saved conversations, **New conversation** (with Zeca on) and every Settings page. It
 never answers a card: a session that waits for you only leads to its card.
 
 Settings uses one page heading and groups related controls consistently. General's
