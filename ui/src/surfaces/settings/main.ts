@@ -1832,8 +1832,7 @@ function dictationSectionPage(dictationSection: DictationSetting): HTMLElement[]
         row(t("Cancel by voice"), t("Say “cancel” or “never mind” alone or at the end. The dictation is discarded, never copied, inserted or saved."), toggle(dictationCancelByVoice, async on => {
           await Bridge.setDictationProcessing("cancelByVoice", on);
           dictationCancelByVoice = on; dictationCancelByVoiceChanged = true;
-        }), windowsShortcuts.supported() ? t("English, Portuguese and Spanish.") : t("English, Portuguese and Spanish; works on X11 and Wayland.")),
-        el("p", { class: "hint", text: t("Standalone dictation only, checked when recording stops. Turn off to dictate a sentence ending in a cancel phrase.") }),
+        }), `${windowsShortcuts.supported() ? t("English, Portuguese and Spanish.") : t("English, Portuguese and Spanish; works on X11 and Wayland.")} ${t("Standalone dictation only, checked when recording stops. Turn off to dictate a sentence ending in a cancel phrase.")}`),
         // Windows holds and releases through its own hotkeys: no listener sees Space or Esc.
         el("p", { class: "hint", text: windowsShortcuts.supported()
           ? t("Applies to the next dictation. Cancel voice always works.")
@@ -1985,8 +1984,7 @@ function dictationSectionPage(dictationSection: DictationSetting): HTMLElement[]
         row(t("Spoken code"), t("In terminals, join words around spoken dot, slash, underscore, dash and colon (English, Portuguese, Spanish)."), toggle(dictationSpokenCode, async on => {
           await Bridge.setDictationProcessing("spokenCode", on);
           dictationSpokenCode = on; dictationSpokenCodeChanged = true;
-        }), t("Other apps keep their text. Changes apply to the next dictation.")),
-        el("p", { class: "hint", text: t("Keeps case and punctuation; never adds a final period or submits.") }),
+        }), `${t("Other apps keep their text. Changes apply to the next dictation.")} ${t("Keeps case and punctuation; never adds a final period or submits.")}`),
       ),
     ] : []),
     ...(dictationSection === "privacy" ? [

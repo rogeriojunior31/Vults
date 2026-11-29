@@ -976,3 +976,5 @@ code {
 .recent-answers { display: grid; gap: 2px; margin: 0 0 10px; }
 /* Paths, keys and addresses keep the monospace stack; a choice or an amount is ordinary text. */
 select.field, input.field[type="number"], input.field[inputmode="decimal"] { font-family: var(--font); }
+/* A note that covers a whole card reads as its footnote, not as a stray line after a row. */
+#settings .card.rows > .hint { max-width: none; margin: 0; padding: 12px 0 14px; border-top: 1px solid var(--border); color: var(--fg-dim); font-size: 12px; }
