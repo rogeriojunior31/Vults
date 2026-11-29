@@ -57,7 +57,7 @@ Agents page and shorter copy (3).
 - [x] W6 · Docs and checks for the bar · P1 · S
 
 **D. Usage like t3code's** (section 11)
-- [ ] U4 · Local usage scan of Claude's and Codex's transcripts, per hour, model and token kind (replaces most of W9b) · P1 · L
+- [x] U4 · Local usage scan of Claude's and Codex's transcripts, per hour, model and token kind (replaces most of W9b) · P1 · L
 - [ ] U5 · Cost math: 1-hour cache writes, tiers, split by kind, savings, each figure's source · P1 · M
 - [ ] U6 · The Usage page: Cost, Tokens, Limits; 24 h to 90 days; the SVG chart; tiles; table; limits with resets and pace · P1 · L · Needs: U4, U5, C2
 - [ ] U7, U8 · Retention, price overrides and aliases; docs and checks · P2 · M

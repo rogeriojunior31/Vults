@@ -22,6 +22,7 @@ pub mod prices;
 mod qwen;
 pub mod registry;
 pub mod usage;
+pub mod usage_scan;
 
 use std::path::{Path, PathBuf};
 

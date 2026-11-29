@@ -63,6 +63,7 @@ mod traces;
 mod tray;
 pub mod update;
 mod usage;
+mod usage_scan;
 mod voice;
 pub mod voice_commands;
 mod web_tools;
@@ -267,6 +268,7 @@ pub fn run() {
             chat::chat_search,
             chat::chat_fork,
             titles::chat_retitle,
+            usage_scan::usage_local,
             settings::set_chat_titles,
             chat::chat_pick,
             chat::set_chat_pick,
@@ -643,6 +645,7 @@ pub fn run() {
             update::start(&handle);
             usage::start(&handle);
             journal::start(handle.clone());
+            usage_scan::start(handle.clone());
             sleep::start(handle.clone());
             Ok(())
         })

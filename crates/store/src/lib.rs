@@ -22,6 +22,7 @@ pub mod sleep;
 pub mod spend;
 pub mod styles;
 pub mod traces;
+pub mod usage;
 pub mod words;
 
 use std::path::{Path, PathBuf};
@@ -175,6 +176,8 @@ const MIGRATIONS: &[&str] = &[
     profiles::STATE,
     // 34: pinned and archived conversations (T2).
     conversations::PIN_ARCHIVE,
+    // 35: tokens used on this computer, read from the agents' own logs (U4).
+    usage::TABLE,
 ];
 
 /// An open database. Short-lived: open, do one thing, drop; SQLite's own locking keeps two
