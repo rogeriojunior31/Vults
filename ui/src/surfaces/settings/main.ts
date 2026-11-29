@@ -2197,6 +2197,15 @@ function chatPage(): HTMLElement[] {
         ),
         t("Asks first: a card for every command or edit. Your policies: your accepted policies answer, the rest asks. Full access: everything runs; only what a policy denies is refused."),
       ),
+      // What full access does sits right under its control, not under the next row.
+      ...(askingFull && chatAccess !== "full"
+        ? [fullAccessConfirm(t("Full access runs commands, edits and network requests without asking, destructive ones too. Add deny lines to a policy for what must never run."))]
+        : chatAccess === "full"
+          ? [el("div", { class: "note warn with-icon access-warning" }, icon("warning", 14, 2),
+              el("span", { text: t("Full access runs commands, edits and network requests without asking, destructive ones too. Add deny lines to a policy for what must never run.") }),
+              button(t("Edit policies"), () => choosePage("approvals")))]
+          : []),
+      ...(accessNote ? [el("p", { class: "note error", text: accessNote })] : []),
       row(
         t("When a plan is at its limit"),
         t("New conversations start with this engine until the plan resets. One already going never switches."),
@@ -2214,12 +2223,6 @@ function chatPage(): HTMLElement[] {
           },
         ),
       ),
-      ...(askingFull && chatAccess !== "full"
-        ? [fullAccessConfirm(t("Full access runs commands, edits and network requests without asking, destructive ones too. Add deny lines to a policy for what must never run."))]
-        : chatAccess === "full"
-          ? [el("p", { class: "note warn with-icon" }, icon("warning", 14, 2), el("span", { text: t("Full access runs commands, edits and network requests without asking, destructive ones too. Add deny lines to a policy for what must never run.") }))]
-          : []),
-      ...(accessNote ? [el("p", { class: "note error", text: accessNote })] : []),
     ),
     el("h2", { class: "settings-group-title", text: t("Setup") }),
     el("section", { class: "card rows" },

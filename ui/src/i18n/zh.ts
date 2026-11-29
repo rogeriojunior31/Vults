@@ -1207,6 +1207,7 @@ export default {
   "A conversation keeps its model; New starts another.": "一段对话会保持它的模型；新建可开始另一段。",
   "The model and effort for new conversations in this folder.": "此文件夹中新对话的模型和力度。",
   "Clean": "干净",
+  "Edit policies": "编辑策略",
   "companion, vulture, memory, look, outfit, species": "伙伴, 秃鹫, 记忆, 外观, 服装, 物种",
   "chat, conversations, voice, full access, permissions, web search, model, engine": "聊天, 对话, 语音, 完全访问, 权限, 网页搜索, 模型, 引擎",
   "agents, providers, hooks, API key, Claude Code, Codex, OpenCode, models": "代理, 提供方, 钩子, API 密钥, Claude Code, Codex, OpenCode, 模型",
