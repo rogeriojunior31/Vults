@@ -1032,6 +1032,8 @@ export const Bridge = {
   onChatTitled(cb: (id: number, title: string) => void): void {
     void listen<{ id: number; title: string }>("chat-titled", e => cb(e.payload.id, e.payload.title));
   },
+  usageLocal: (fromMs: number, toMs: number, scan: boolean) =>
+    invoke<import("./surfaces/nest/usage-page").UsageHour[]>("usage_local", { fromMs, toMs, scan }),
   chatRetitle: (id: number) => invoke<string>("chat_retitle", { id }),
   setChatTitles: (on: boolean) => invoke<void>("set_chat_titles", { on }),
   chatOpen: (id: number, generation?: number) => invoke<OpenedConversation>("chat_open", { id, generation }),

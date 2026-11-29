@@ -48,6 +48,8 @@ What changed in each release, newest first. Each release's notes on GitHub come 
 
 ### Added
 
+- **Activity → Cost → Usage on this computer**: what Claude Code and Codex used here, read locally from their own logs (sessions Vults never watched too), as cost or tokens over 24 hours or 7, 30 or 90 days: a chart per provider, tiles by kind, cache savings and a table by model, each cost saying whether it was reported, priced or unpriced.
+
 - **Conversations → named by a model** (off until you turn it on, Settings → Chat & voice): a Claude Code conversation is named after its first reply by Claude's smallest model, through the network gate; *Name again* in its menu.
 
 - **Conversations → search every one, fork from a reply**: the Nest's search finds conversations by what was said in them, with the line around the match; *Fork from here* under a reply starts a new conversation with the messages up to it, the original untouched.

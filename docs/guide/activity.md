@@ -65,6 +65,16 @@ Native validation example with synthetic totals; these figures are not the reade
 Subscription costs are shown at API prices; they are not an extra charge to your plan.
 Missing measurements stay unknown. Existing spend history remains readable.
 
+**Usage on this computer**, at the top, is what Claude Code and Codex used here, read every ten
+minutes from their own logs (`~/.claude/projects`, `~/.codex/sessions`), sessions Vults never watched
+included. Only the token counts are kept (90 days); what was said stays in the agents' files and
+nothing leaves the computer. Choose **Cost** or **Tokens** and 24 hours (by hour) or 7, 30 or 90 days
+(by day): the total with each provider's share, a chart per provider, tiles for the tokens processed,
+cached and fresh input, output and what the cache saved, and a table by model. Costs are API prices
+for the same tokens, by kind (the one-hour cache write included), from the model prices in
+**Settings → History and budget**; a cost an agent reported wins. A model without a price says
+*unpriced* and is never counted as free; with no prices at all the figures show tokens.
+
 **Budget settings** opens **Settings → History and budget**, the only place to edit the daily budget.
 Enter US dollars, from $0.01 to $10,000, or leave it empty for no budget. Saving disables the
 controls until the write finishes; a failed write keeps your draft for another attempt.

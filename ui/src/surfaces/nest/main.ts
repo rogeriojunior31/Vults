@@ -72,6 +72,7 @@ const nest = createNest(
     folderFor: Bridge.chatFolderFor,
     searchChats: Bridge.chatSearch,
     retitle: Bridge.chatRetitle,
+    usageLocal: Bridge.usageLocal,
     forge: {
       branch: Bridge.githubBranchState,
       propose: (act) => Bridge.githubPrPropose(act),

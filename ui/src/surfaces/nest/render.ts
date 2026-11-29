@@ -8,6 +8,7 @@ import { createWorkspace } from "./workspace";
 import { createWorkspaceBar } from "./workspace-bar";
 import { createOpenIn } from "./open-in";
 import { createForge } from "./workspace-forge";
+import { createUsagePage } from "./usage-page";
 import { workDraft, type ItemDetail } from "./connections-detail";
 // The Nest's page takes its backend: four tabs and the gear (ADR 0006). Chat keeps
 // Memory beside it; Activity holds Week, By project, History, Cost, Traces and Audit.
@@ -99,6 +100,8 @@ export interface NestBackend {
   roosts: RoostsBackend;
   /** The chat's workspace bar: the folder's repository, branch and worktrees. */
   workspace?: import("./workspace-bar").WorkspaceBarBackend;
+  /** Usage on this computer, from the agents' own logs (U4-U6). */
+  usageLocal?: import("./usage-page").UsageBackend;
   /** *Name again* (T3). */
   retitle?: (id: number) => Promise<string>;
   /** Every conversation's words, searched in the store (T5). */
@@ -148,6 +151,7 @@ function costPart(
   today: () => Promise<SpendToday>,
   usage: { element: HTMLElement; refresh: () => void },
   settings: () => void,
+  local: { element: HTMLElement; refresh: () => void } | null = null,
 ): { element: HTMLElement; refresh: () => void } {
   const title = el("h2");
   const about = el("p");
@@ -176,11 +180,12 @@ function costPart(
     void today().then(value => { if (mine === asked) { loaded = value; draw(); } },
       error => { if (mine === asked) draw(error); });
     usage.refresh();
+    local?.refresh();
   };
   return {
     element: el("div", { class: "nest-cost" },
       el("header", { class: "activity-heading" }, el("div", {}, title, about), configure),
-      spend, usage.element,
+      spend, ...(local ? [local.element] : []), usage.element,
     ),
     refresh,
   };
@@ -271,7 +276,7 @@ export function createNest(
     history: createHistory(backend.records.history, backend.records.query),
     cost: (() => {
       const usage = createUsage(backend.records.usage);
-      return costPart(backend.spend, usage, () => backend.settings("activity"));
+      return costPart(backend.spend, usage, () => backend.settings("activity"), backend.usageLocal ? createUsagePage(backend.usageLocal) : null);
     })(),
     traces: createTraces(backend.records.traces),
     audit: createAuditPointer(backend.records.audit, backend.records.rules),
