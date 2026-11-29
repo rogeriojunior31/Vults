@@ -72,8 +72,14 @@ nothing leaves the computer. Choose **Cost** or **Tokens** and 24 hours (by hour
 (by day): the total with each provider's share, a chart per provider, tiles for the tokens processed,
 cached and fresh input, output and what the cache saved, and a table by model. Costs are API prices
 for the same tokens, by kind (the one-hour cache write included), from the model prices in
-**Settings → History and budget**; a cost an agent reported wins. A model without a price says
+**Settings → General → Usage and prices** (automatic, or your own prices there); a cost an agent reported wins. A model without a price says
 *unpriced* and is never counted as free; with no prices at all the figures show tokens.
+
+In **Settings → General → Usage and prices**, **Keep usage for** sets how long these counts stay
+(30, 90, 180 or 365 days), and **Your prices** prices a model the catalog doesn't know, or
+differently: like another model in the catalog (an alias), or by your own dollars per million
+tokens for input and output (and, optionally, cache reads and writes). Your price wins over the
+catalog's, and your own rates work with automatic prices off.
 
 **Budget settings** opens **Settings → History and budget**, the only place to edit the daily budget.
 Enter US dollars, from $0.01 to $10,000, or leave it empty for no budget. Saving disables the

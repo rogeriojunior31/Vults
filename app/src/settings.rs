@@ -231,6 +231,12 @@ pub struct Settings {
     /// Automatic refresh of the public model-price catalog, never session data.
     #[serde(default)]
     pub price_updates: bool,
+    /// Days the local usage scan keeps (U7).
+    #[serde(default = "usage_keep_default")]
+    pub usage_keep_days: u32,
+    /// The user's own price for a model: like another one, or their rates (U7).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub price_overrides: BTreeMap<String, vults_agents::prices::Override>,
     /// May Vults look at its releases on GitHub (FF4)? Nothing is requested before a yes.
     #[serde(default)]
     pub update_consent: crate::update::rules::Consent,
@@ -488,6 +494,8 @@ impl Default for Settings {
             codex_usage: None,
             claude_usage: false,
             price_updates: false,
+            usage_keep_days: USAGE_KEEP_DEFAULT,
+            price_overrides: BTreeMap::new(),
             update_consent: crate::update::rules::Consent::Unasked,
             native_chat: true,
             chat_fallback: None,
@@ -599,6 +607,10 @@ pub struct Public {
     pub claude_usage: bool,
     #[serde(rename = "priceUpdates")]
     pub price_updates: bool,
+    #[serde(rename = "usageKeepDays")]
+    pub usage_keep_days: u32,
+    #[serde(rename = "priceOverrides")]
+    pub price_overrides: BTreeMap<String, vults_agents::prices::Override>,
     #[serde(rename = "nativeChat")]
     pub native_chat: bool,
     #[serde(rename = "chatFallback")]
@@ -690,6 +702,8 @@ pub fn app_settings(app: AppHandle, state: tauri::State<'_, SettingsState>) -> P
         codex_usage: s.codex_usage.unwrap_or(false),
         claude_usage: s.claude_usage,
         price_updates: s.price_updates,
+        usage_keep_days: s.usage_keep_days,
+        price_overrides: s.price_overrides.clone(),
         native_chat: s.native_chat,
         chat_fallback: s.chat_fallback.clone(),
         chat_engine: s.chat_engine.clone(),
@@ -1023,6 +1037,74 @@ pub fn quiet_when_watching(app: &AppHandle) -> bool {
         .0
         .lock()
         .is_ok_and(|s| s.quiet_when_watching)
+}
+
+pub const USAGE_KEEP_DEFAULT: u32 = 90;
+/// The choices Settings offers for how long usage is kept.
+pub const USAGE_KEEP_CHOICES: [u32; 4] = [30, 90, 180, 365];
+
+fn usage_keep_default() -> u32 {
+    USAGE_KEEP_DEFAULT
+}
+
+/// How long the local usage scan keeps what it read; a value Settings never offers is the default.
+pub fn usage_keep_days(app: &AppHandle) -> u32 {
+    let state = app.state::<SettingsState>();
+    state
+        .0
+        .lock()
+        .map(|s| s.usage_keep_days)
+        .ok()
+        .filter(|d| USAGE_KEEP_CHOICES.contains(d))
+        .unwrap_or(USAGE_KEEP_DEFAULT)
+}
+
+/// The user's prices, as the Usage page applies them.
+pub fn price_overrides(app: &AppHandle) -> BTreeMap<String, vults_agents::prices::Override> {
+    let state = app.state::<SettingsState>();
+    state
+        .0
+        .lock()
+        .map(|s| s.price_overrides.clone())
+        .unwrap_or_default()
+}
+
+#[tauri::command]
+pub fn set_usage_keep(app: AppHandle, window: tauri::Webview, days: u32) -> Result<(), String> {
+    crate::settings_page(&window)?;
+    if !USAGE_KEEP_CHOICES.contains(&days) {
+        return Err("Usage is kept for 30, 90, 180 or 365 days.".into());
+    }
+    edit(&app, |s| s.usage_keep_days = days)
+}
+
+/// Sets, replaces or (with none) removes the user's price for `model`.
+#[tauri::command]
+pub fn set_price_override(
+    app: AppHandle,
+    window: tauri::Webview,
+    model: String,
+    price: Option<vults_agents::prices::Override>,
+) -> Result<(), String> {
+    crate::settings_page(&window)?;
+    let model = model.trim().to_string();
+    if model.is_empty() || model.len() > 100 || model.chars().any(char::is_control) {
+        return Err("Name the model as its agent does.".into());
+    }
+    if price
+        .as_ref()
+        .is_some_and(|p| !p.valid() || p.like.as_deref() == Some(model.as_str()))
+    {
+        return Err("Give an input and an output price, or the model it is priced like.".into());
+    }
+    edit(&app, |s| match &price {
+        Some(p) => {
+            s.price_overrides.insert(model.clone(), p.clone());
+        }
+        None => {
+            s.price_overrides.remove(&model);
+        }
+    })
 }
 
 #[tauri::command]
@@ -2781,6 +2863,8 @@ mod tests {
             codex_usage: None,
             claude_usage: false,
             price_updates: false,
+            usage_keep_days: USAGE_KEEP_DEFAULT,
+            price_overrides: BTreeMap::new(),
             update_consent: crate::update::rules::Consent::Unasked,
             native_chat: true,
             chat_fallback: None,

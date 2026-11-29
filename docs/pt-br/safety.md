@@ -1,5 +1,5 @@
 # Segurança
-<!-- source: 5ed5b89a70c1 -->
+<!-- source: 93e5b5fb8f2a -->
 
 O que o Vults promete:
 
@@ -32,6 +32,11 @@ O que o Vults promete:
 - **O uso do plano vem só das CLIs.** A entrada da status line do Claude Code é reduzida no hook
   aos `rate_limits` dela e ao custo da sessão antes de qualquer coisa sair dele; o Codex é consultado com uma chamada só de leitura,
   só enquanto **Settings → General → Codex usage** estiver ligado.
+- **O Uso neste computador só lê contagens.** A cada dez minutos o app lê as linhas que o Claude
+  Code e o Codex acrescentaram aos próprios logs (`~/.claude/projects`, `~/.codex/sessions`) e guarda
+  só o modelo, a hora e as contagens de tokens de cada resposta (e um custo que o agente escreveu),
+  pelos dias que você escolheu em **Settings → General → Usage and prices**. O que foi dito nunca é
+  guardado nem enviado; essa leitura não faz nenhuma requisição.
 - **O chat usa as CLIs em que você fez login** (`claude`, `codex`), e o Vults nunca lê as
   credenciais delas; todo comando e toda edição que suas próprias regras não liberam esperam o seu
   Allow (veja [Sua configuração](guide/chat.md#your-setup)).

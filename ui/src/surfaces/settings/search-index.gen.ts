@@ -26,6 +26,8 @@ export const SETTINGS_INDEX: { place: string; title: string }[] = [
   { place: "general", title: "Claude usage" },
   { place: "general", title: "Automatic model prices" },
   { place: "general", title: "Price catalog" },
+  { place: "general", title: "Keep usage for" },
+  { place: "general", title: "Your prices" },
   { place: "appearance", title: "Mini and Quick width" },
   { place: "appearance", title: "Language" },
   { place: "island", title: "Presence" },

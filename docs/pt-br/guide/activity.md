@@ -1,5 +1,5 @@
 # Atividade
-<!-- source: 65348d71f958 -->
+<!-- source: 0f8001f4e0a2 -->
 
 Week compara os números com a semana anterior do calendário, mostra os turnos registrados por
 agente e identifica os meses e dias da semana na grade anual. Uma base de comparação ausente ou
@@ -82,9 +82,15 @@ arquivos dos agentes e nada sai do computador. Escolha **Custo** ou **Tokens** e
 ou 7, 30 ou 90 dias (por dia): o total com a parte de cada provedor, um gráfico por provedor, blocos
 com os tokens processados, a entrada do cache e a nova, a saída e o que o cache economizou, e uma
 tabela por modelo. Os custos são preços de API para os mesmos tokens, por tipo (incluindo a escrita
-de cache de uma hora), a partir dos preços de modelos em **Settings → History and budget**; um custo
+de cache de uma hora), a partir dos preços de modelos em **Settings → General → Usage and prices** (automáticos, ou os seus ali); um custo
 que um agente informou vale mais. Um modelo sem preço aparece como *sem preço* e nunca conta como
 grátis; sem nenhum preço, os números mostram tokens.
+
+Em **Settings → General → Usage and prices**, **Keep usage for** define por quanto tempo essas
+contagens ficam (30, 90, 180 ou 365 dias), e **Your prices** dá preço a um modelo que o catálogo não
+conhece, ou um preço diferente: igual a outro modelo do catálogo (um apelido), ou pelos seus dólares
+por milhão de tokens de entrada e de saída (e, se quiser, de leitura e escrita de cache). O seu preço
+vale mais que o do catálogo, e as suas tarifas funcionam com os preços automáticos desligados.
 
 **Configurar orçamento** abre **Settings → History and budget**, o único lugar para editar o orçamento diário.
 Digite dólares, de $0,01 a $10.000, ou deixe vazio para não ter orçamento. Salvar desabilita os

@@ -13,8 +13,6 @@ use vults_store::usage::Reading;
 /// After start-up settles, then every ten minutes.
 const FIRST: Duration = Duration::from_secs(45);
 const EVERY: Duration = Duration::from_secs(600);
-/// Days of usage kept (U7 makes it a setting).
-pub const KEEP_DAYS: i64 = 90;
 /// Most bytes one pass reads in all: a first scan of a large history spreads over passes.
 const PASS_BYTES: u64 = 256 * 1024 * 1024;
 
@@ -93,12 +91,12 @@ fn scan_log(store: &mut vults_store::Store, kind: Kind, path: &Path, budget: u64
     }
 }
 
-/// One pass over every log; the usage older than [`KEEP_DAYS`] goes.
-fn pass() -> Result<usize, String> {
+/// One pass over every log; the usage older than the days kept (Settings, U7) goes.
+fn pass(keep_days: u32) -> Result<usize, String> {
     let mut store = vults_store::Store::open(&crate::history::dir()).map_err(|e| e.to_string())?;
     let now = crate::traces::now_ms();
     store
-        .usage_prune(now - KEEP_DAYS * 86_400_000)
+        .usage_prune(now - i64::from(keep_days) * 86_400_000)
         .map_err(|e| e.to_string())?;
     let mut left = PASS_BYTES;
     let mut files = 0;
@@ -121,23 +119,33 @@ fn pass() -> Result<usize, String> {
 /// One pass at a time: the timer's and *Scan now*'s never overlap.
 static RUNNING: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
-async fn run() -> Result<usize, String> {
+async fn run(app: &AppHandle) -> Result<usize, String> {
     let _one = RUNNING.lock().await;
-    tauri::async_runtime::spawn_blocking(pass)
+    let keep = crate::settings::usage_keep_days(app);
+    tauri::async_runtime::spawn_blocking(move || pass(keep))
         .await
         .map_err(|e| e.to_string())?
 }
 
-pub fn start(_app: AppHandle) {
+pub fn start(app: AppHandle) {
     tauri::async_runtime::spawn(async move {
         tokio::time::sleep(FIRST).await;
         loop {
-            if let Err(error) = run().await {
+            if let Err(error) = run(&app).await {
                 tracing::warn!(%error, "usage scan");
             }
             tokio::time::sleep(EVERY).await;
         }
     });
+}
+
+/// The catalog's vendor for each agent's own models.
+fn vendor(provider: &str) -> Option<&'static str> {
+    match provider {
+        "claude" => Some("anthropic"),
+        "codex" => Some("openai"),
+        _ => None,
+    }
 }
 
 /// One hour of one model, for the Usage page.
@@ -170,7 +178,7 @@ pub async fn usage_local(
     scan: bool,
 ) -> Result<Vec<HourView>, String> {
     if scan {
-        run().await?;
+        run(&app).await?;
     }
     let hours = tauri::async_runtime::spawn_blocking(move || {
         vults_store::Store::open(&crate::history::dir()).and_then(|s| s.usage_hours(from_ms, to_ms))
@@ -178,7 +186,13 @@ pub async fn usage_local(
     .await
     .map_err(|e| e.to_string())?
     .map_err(|e| e.to_string())?;
-    let book = crate::pricing::book(&app);
+    // The catalog (when prices are on) with the user's own prices on top; their rates price a model
+    // even with the catalog off.
+    let overrides = crate::settings::price_overrides(&app);
+    let base = crate::pricing::book(&app)
+        .map(|b| (*b).clone())
+        .unwrap_or_default();
+    let book = Some(base.with_overrides(overrides.iter().map(|(m, o)| (m.as_str(), o))));
     Ok(hours
         .into_iter()
         .map(|h| {
@@ -192,7 +206,7 @@ pub async fn usage_local(
             // A reported cost stands for the hour only when every reply in it came with one.
             let reported = (h.replies > 0 && h.reported_replies == h.replies).then_some(h.reported_usd);
             let cost = match &book {
-                Some(book) => book.split(&h.model, usage, reported),
+                Some(book) => book.split_for(vendor(&h.provider), &h.model, usage, reported),
                 None => vults_agents::prices::Catalog::default().split(&h.model, usage, reported),
             };
             HourView {

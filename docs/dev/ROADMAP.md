@@ -60,7 +60,7 @@ Agents page and shorter copy (3).
 - [x] U4 · Local usage scan of Claude's and Codex's transcripts, per hour, model and token kind (replaces most of W9b) · P1 · L
 - [x] U5 · Cost math: 1-hour cache writes, split by kind, savings, each figure's source (context tiers are not guessed from an hour's total: base rate) · P1 · M
 - [x] U6 · The Usage page: Cost, Tokens, Limits; 24 h to 90 days; the SVG chart; tiles; table; limits with resets and pace · P1 · L · Needs: U4, U5, C2
-- [ ] U7, U8 · Retention, price overrides and aliases; docs and checks · P2 · M
+- [x] U7, U8 · Retention, price overrides and aliases; docs and checks · P2 · M
 
 **E. Scheduled tasks** (section 5: the vultures that fly in, work and leave)
 - [ ] S1-S4 · Design and rule 2, the Lab, the store, the gate feature `ROUTINES` · P1 · M

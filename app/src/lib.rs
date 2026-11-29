@@ -270,6 +270,8 @@ pub fn run() {
             titles::chat_retitle,
             usage_scan::usage_local,
             settings::set_chat_titles,
+            settings::set_usage_keep,
+            settings::set_price_override,
             chat::chat_pick,
             chat::set_chat_pick,
             chat::chat_decide,

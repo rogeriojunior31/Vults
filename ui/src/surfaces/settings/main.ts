@@ -153,6 +153,12 @@ let nowPlaying = false;
 let codexUsage = false;
 let claudeUsage = false;
 let priceUpdates = false;
+/** How long the local usage scan keeps what it read, and the user's own prices (U7). */
+let usageKeepDays = 90;
+type PriceOverride = { like?: string; input?: number; output?: number; cacheRead?: number; cacheWrite?: number };
+let priceOverrides: Record<string, PriceOverride> = {};
+/** The *Add a price* form, while it is open. */
+let priceDraft: { model: string; like: boolean; target: string; input: string; output: string; cacheRead: string; cacheWrite: string; error: string } | null = null;
 /** The update notice; null until read. Distro packages say it is not available. */
 let update: UpdateStatus | null = null;
 let priceStatus: import("../../bridge").ModelPriceStatus | null = null;
@@ -1153,6 +1159,75 @@ function connectorsPage(): HTMLElement[] {
 
 // ── General ──────────────────────────────────────────────────────────────────
 
+/** A dollars-per-million field's value: a number from 0 to 100,000, or none when empty. */
+function rate(text: string): number | null | undefined {
+  if (!text.trim()) return undefined;
+  const n = Number(text.replace(",", "."));
+  return Number.isFinite(n) && n >= 0 && n <= 100_000 ? n : null;
+}
+
+/** Your prices (U7): a model priced like another one, or by your own rates, over the catalog's. */
+function priceOverrideRows(): HTMLElement[] {
+  const describe = (o: PriceOverride) => o.like
+    ? t("Priced like {model}", { model: o.like })
+    : t("${input} in, ${output} out per million tokens", { input: String(o.input ?? 0), output: String(o.output ?? 0) });
+  const rows: HTMLElement[] = Object.entries(priceOverrides).map(([model, o]) => row(model, describe(o), button(t("Remove"), async () => {
+    await Bridge.setPriceOverride(model, null);
+    const { [model]: _gone, ...rest } = priceOverrides;
+    priceOverrides = rest;
+    render();
+  })));
+  if (!priceDraft) {
+    rows.push(row(t("Your prices"), t("Price a model the catalog doesn't know, or differently: like another model, or by your own rates. Usage on this computer uses them."),
+      button(t("Add a price"), () => { priceDraft = { model: "", like: true, target: "", input: "", output: "", cacheRead: "", cacheWrite: "", error: "" }; render(); })));
+    return rows;
+  }
+  const d = priceDraft;
+  const field = (label: string, value: string, set: (v: string) => void, wide = false) => {
+    const input = el("input", { class: "field" });
+    input.value = value;
+    input.addEventListener("input", () => set(input.value));
+    if (!wide) input.inputMode = "decimal";
+    return el("label", { class: `price-field${wide ? " wide" : ""}` }, el("span", { text: label }), input);
+  };
+  const save = button(t("Save price"), async () => {
+    const model = d.model.trim();
+    let price: PriceOverride;
+    if (d.like) price = { like: d.target.trim() };
+    else {
+      const [input, output, cacheRead, cacheWrite] = [d.input, d.output, d.cacheRead, d.cacheWrite].map(rate);
+      if (input == null || output == null || cacheRead === null || cacheWrite === null) {
+        d.error = t("Give an input and an output price, from 0 to 100,000 dollars per million tokens.");
+        render();
+        return;
+      }
+      price = { input, output, ...(cacheRead !== undefined ? { cacheRead } : {}), ...(cacheWrite !== undefined ? { cacheWrite } : {}) };
+    }
+    if (!model || (d.like && !price.like)) { d.error = t("Name the model, and the model it is priced like."); render(); return; }
+    try {
+      await Bridge.setPriceOverride(model, price);
+      priceOverrides = { ...priceOverrides, [model]: price };
+      priceDraft = null;
+    } catch {
+      d.error = t("Could not save this price. Check the names and the numbers.");
+    }
+    render();
+  }, true);
+  const kind = segmented<boolean>([{ value: true, label: t("Like another model") }, { value: false, label: t("My rates") }], d.like, async (v) => { d.like = v; render(); });
+  rows.push(el("div", { class: "row price-draft" },
+    el("div", { class: "row-title", text: t("Add a price") }),
+    el("div", { class: "price-fields" },
+      field(t("Model, as its agent names it"), d.model, v => { d.model = v; }, true),
+      kind,
+      ...(d.like
+        ? [field(t("Priced like (a model in the catalog)"), d.target, v => { d.target = v; }, true)]
+        : [field(t("Input $/M"), d.input, v => { d.input = v; }), field(t("Output $/M"), d.output, v => { d.output = v; }),
+           field(t("Cache read $/M"), d.cacheRead, v => { d.cacheRead = v; }), field(t("Cache write $/M"), d.cacheWrite, v => { d.cacheWrite = v; })])),
+    d.error ? el("p", { class: "note error", text: d.error }) : null,
+    el("div", { class: "price-acts" }, save, button(t("Cancel"), () => { priceDraft = null; render(); }))));
+  return rows;
+}
+
 function priceCatalogRow(): HTMLElement {
   const checked = priceStatus?.checkedAt;
   const text = checked == null ? t("No price catalog yet.") : `models.dev · ${t("Prices checked: {time}", { time: new Date(checked * 1000).toLocaleString(locale()) })}`;
@@ -1324,6 +1399,15 @@ function generalPage(): HTMLElement[] {
         toggle(priceUpdates, async on => { await Bridge.setPriceUpdates(on); priceUpdates = on; render(); }),
       ),
       priceCatalogRow(),
+      row(
+        t("Keep usage for"),
+        t("How long Usage on this computer keeps the token counts it read from the agents' logs."),
+        dropdown<number>([30, 90, 180, 365].map(d => ({ value: d, label: t("{n} days", { n: d }) })), usageKeepDays, async (v) => {
+          await Bridge.setUsageKeep(v);
+          usageKeepDays = v;
+        }),
+      ),
+      ...priceOverrideRows(),
     ),
     ...updatesSection(),
   ];
@@ -3055,6 +3139,8 @@ void Bridge.appSettings().then((s) => {
   codexUsage = s.codexUsage;
   claudeUsage = s.claudeUsage ?? false;
   priceUpdates = s.priceUpdates ?? false;
+  usageKeepDays = s.usageKeepDays ?? 90;
+  priceOverrides = s.priceOverrides ?? {};
   void Bridge.modelPriceStatus().then(status => { priceStatus = status; if (page === "general") render(); }, () => {});
   void Bridge.updateStatus().then(status => { update = status; if (page === "general") render(); }, () => {});
   nativeChat = s.nativeChat;

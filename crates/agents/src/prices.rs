@@ -250,6 +250,90 @@ pub struct Usage {
     pub output: u64,
 }
 
+/// A price the user set for one model (U7): priced like another model the catalog knows (an alias),
+/// or by their own rates in dollars per million tokens.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Override {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub like: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub input: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub output: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cache_read: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cache_write: Option<f64>,
+}
+
+impl Override {
+    /// An alias names a model, or the rates hold an input and an output price, each in range.
+    pub fn valid(&self) -> bool {
+        let rate = |r: Option<f64>| r.is_none_or(|n| n.is_finite() && (0.0..=100_000.0).contains(&n));
+        match &self.like {
+            Some(m) => {
+                !m.trim().is_empty() && m.len() <= 100 && self.input.is_none() && self.output.is_none()
+            }
+            None => {
+                self.input.is_some()
+                    && self.output.is_some()
+                    && [self.input, self.output, self.cache_read, self.cache_write]
+                        .into_iter()
+                        .all(rate)
+            }
+        }
+    }
+}
+
+/// Where the user's own rates go: a provider of its own, never mistaken for a catalog vendor.
+pub const CUSTOM: &str = "custom";
+
+impl Catalog {
+    /// The catalog with the user's prices on top (U7): each model with one is priced only by it.
+    /// An alias to a model the catalog doesn't know leaves that model as the catalog has it.
+    pub fn with_overrides<'a>(
+        &self,
+        overrides: impl IntoIterator<Item = (&'a str, &'a Override)>,
+    ) -> Catalog {
+        let mut out = self.clone();
+        for (model, o) in overrides {
+            if !o.valid() {
+                continue;
+            }
+            let (provider, price) = match &o.like {
+                Some(target) => {
+                    let Some(provider) = self.provider_for(target) else {
+                        continue;
+                    };
+                    (provider.to_string(), self.models[provider][target].clone())
+                }
+                None => (
+                    CUSTOM.to_string(),
+                    Price {
+                        base: Rate {
+                            input: o.input.unwrap_or(0.0),
+                            output: o.output.unwrap_or(0.0),
+                            cache_read: o.cache_read,
+                            cache_write: o.cache_write,
+                        },
+                        tiers: Vec::new(),
+                    },
+                ),
+            };
+            for models in out.models.values_mut() {
+                models.remove(model);
+            }
+            out.models.retain(|_, m| !m.is_empty());
+            out.models
+                .entry(provider)
+                .or_default()
+                .insert(model.to_string(), price);
+        }
+        out
+    }
+}
+
 /// Anthropic prices a one-hour cache write at twice the input rate (the five-minute one is what
 /// the catalog calls `cache_write`).
 const ONE_HOUR_WRITE: f64 = 2.0;
@@ -260,7 +344,20 @@ impl Catalog {
     /// no per-call context, so a context tier is never guessed. A model the catalog doesn't know,
     /// or a kind it has no rate for, is *unpriced*, never free.
     pub fn split(&self, model: &str, usage: Usage, reported: Option<f64>) -> Split {
-        let priced = self.provider_for(model).and_then(|provider| {
+        self.split_for(None, model, usage, reported)
+    }
+
+    /// The catalog lists a vendor's model under many resellers: the agent's own `vendor`
+    /// (`anthropic` for Claude Code, `openai` for Codex) prices it when it lists the model; the
+    /// user's own rates come first, and without either a single listing is still found.
+    pub fn split_for(&self, vendor: Option<&str>, model: &str, usage: Usage, reported: Option<f64>) -> Split {
+        let listed = |p: &str| self.models.get(p).is_some_and(|m| m.contains_key(model));
+        let provider = if listed(CUSTOM) {
+            Some(CUSTOM)
+        } else {
+            vendor.filter(|v| listed(v)).or_else(|| self.provider_for(model))
+        };
+        let priced = provider.and_then(|provider| {
             let rate = &self.models.get(provider)?.get(model)?.base;
             let per = |n: u64, r: Option<f64>| {
                 if n == 0 {
@@ -346,6 +443,94 @@ mod split_tests {
         );
         assert!((s.output - 2.5).abs() < 1e-9);
         assert!((s.savings - 9.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn the_user_s_prices_win_by_alias_or_by_rates() {
+        let c = catalog();
+        let usage = Usage {
+            input: 1_000_000,
+            ..Usage::default()
+        };
+        let like = Override {
+            like: Some("claude-x".into()),
+            ..Override::default()
+        };
+        let own = Override {
+            input: Some(1.0),
+            output: Some(2.0),
+            ..Override::default()
+        };
+        let mine = c.with_overrides([("my-model", &like), ("gpt-y", &own)]);
+        assert_eq!(
+            mine.split("my-model", usage, None).input,
+            5.0,
+            "an alias takes the other model's price"
+        );
+        assert_eq!(
+            mine.split("gpt-y", usage, None).input,
+            1.0,
+            "the user's rate replaces the catalog's"
+        );
+        assert_eq!(mine.provider_for("gpt-y"), Some(CUSTOM));
+        // Without a catalog (prices off), own rates still price; an alias has nothing to copy.
+        let bare = Catalog::default().with_overrides([("gpt-y", &own), ("my-model", &like)]);
+        assert_eq!(bare.split("gpt-y", usage, None).source, Source::Priced);
+        assert_eq!(bare.split("my-model", usage, None).source, Source::Unpriced);
+        assert!(
+            !Override {
+                input: Some(1.0),
+                ..Override::default()
+            }
+            .valid(),
+            "rates need an output price too"
+        );
+        assert!(
+            !Override {
+                input: Some(-1.0),
+                output: Some(1.0),
+                ..Override::default()
+            }
+            .valid()
+        );
+        assert!(
+            !Override {
+                like: Some(" ".into()),
+                ..Override::default()
+            }
+            .valid()
+        );
+    }
+
+    #[test]
+    fn the_agent_s_vendor_prices_a_model_many_resellers_list() {
+        let value = json!({
+            "anthropic": {"models": {"claude-x": {"cost": {"input": 5, "output": 25}}}},
+            "reseller": {"models": {"claude-x": {"cost": {"input": 9, "output": 30}}}}
+        });
+        let c = Catalog::from_models_dev(&value, 1, None).unwrap();
+        let usage = Usage {
+            input: 1_000_000,
+            ..Usage::default()
+        };
+        assert_eq!(
+            c.split("claude-x", usage, None).source,
+            Source::Unpriced,
+            "no guess among vendors"
+        );
+        assert_eq!(c.split_for(Some("anthropic"), "claude-x", usage, None).input, 5.0);
+        let own = Override {
+            input: Some(1.0),
+            output: Some(1.0),
+            ..Override::default()
+        };
+        assert_eq!(
+            c.with_overrides([("claude-x", &own)])
+                .split_for(Some("anthropic"), "claude-x", usage, None)
+                .input,
+            1.0,
+            "your rate first"
+        );
     }
 
     #[test]

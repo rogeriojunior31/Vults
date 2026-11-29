@@ -154,7 +154,7 @@ export function createUsagePage(load: UsageBackend): { element: HTMLElement; ref
     const view: Measure = measure === "cost" && unpricedTokens === total ? "tokens" : measure;
     const sum = (f: (h: UsageHour) => number) => shown.reduce((s, h) => s + f(h), 0);
     const note = unpricedTokens === total
-      ? t("No prices for these models yet: turn on model prices in Settings → History and budget to see the cost.")
+      ? t("No prices for these models yet: turn on Automatic model prices in Settings → General, or add your own, to see the cost.")
       : unpricedTokens
         ? t("API prices for the same tokens; {share} of the tokens have no price and are not counted.", { share: `${Math.round((unpricedTokens / total) * 100)}%` })
         : reported ? t("API prices for the same tokens, or the cost an agent reported.") : t("API prices for the same tokens; a subscription is billed by its plan, not by this.");

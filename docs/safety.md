@@ -30,6 +30,11 @@ What Vults promises:
 - **Plan usage comes from the CLIs only.** Claude Code's status line input is cut down in the hook
   to its `rate_limits` and the session's cost before anything leaves it; Codex is asked with a read-only call, only while
   **Settings → General → Codex usage** is on.
+- **Usage on this computer only reads counts.** Every ten minutes the app reads the lines Claude
+  Code and Codex added to their own logs (`~/.claude/projects`, `~/.codex/sessions`) and keeps only
+  each reply's model, time and token counts (and a cost the agent wrote), for the days you chose in
+  **Settings → General → Usage and prices**. What was said is never stored or sent; the scan makes
+  no request.
 - **The chat uses the CLIs you logged into** (`claude`, `codex`), and Vults never reads their
   credentials; every command and edit your own rules don't allow waits for your Allow (see
   [Your setup](guide/chat.md#your-setup)).
