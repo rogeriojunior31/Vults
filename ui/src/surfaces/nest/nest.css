@@ -3472,3 +3472,4 @@ body:has(#nest.full) .settings-scrim { border-radius: 0; }
 .workspace-ask .btn { padding: 4px 10px; font-size: 12px; }
 .workspace-hint { color: var(--fg-dim); font-size: 11.5px; }
 .item-meta .item-work { margin-left: auto; }
+.nest-recent-excerpt { grid-column: 1 / -1; overflow: hidden; color: var(--fg-dim); font-size: 11.5px; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; }

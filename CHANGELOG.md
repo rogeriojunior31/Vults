@@ -48,6 +48,8 @@ What changed in each release, newest first. Each release's notes on GitHub come 
 
 ### Added
 
+- **Conversations → search every one, fork from a reply**: the Nest's search finds conversations by what was said in them, with the line around the match; *Fork from here* under a reply starts a new conversation with the messages up to it, the original untouched.
+
 - **Chat → Ask about lines, Quote, Work on this**: lines picked in the side panel's Changes go into the draft with their file and numbers; text selected in a reply is quoted into the draft; *Work on this* on an issue or pull request opens the Chat in its repository with the item quoted as untrusted context.
 
 - **Conversations → Pin, Archive, Delete with a question**: each conversation in the Nest's list has a menu to pin it (kept at the top and never pruned), rename it, archive it (an *Archived* list with *Unarchive*) or delete it after a confirmation that defaults to *Keep*. Quick shows the pinned first and hides the archived.

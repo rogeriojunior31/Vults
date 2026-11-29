@@ -67,6 +67,8 @@ export interface ChatBackend {
   open(id: number, generation?: number): Promise<OpenedConversation>;
   /** Another engine takes this conversation over, with what was said so far. */
   switchEngine?(provider: ChatProvider, generation?: number): Promise<OpenedConversation>;
+  /** *Fork from this reply* (T4): a new conversation with the first `keep` messages of this one. */
+  fork?(keep: number, generation?: number): Promise<OpenedConversation>;
   rename(id: number, title: string): Promise<void>;
   /** Deletes one; true when the chat was in it (and now starts a new one). */
   remove(id: number): Promise<boolean | (ChatReset & { current: boolean })>;
@@ -1801,6 +1803,32 @@ export class ChatPanel {
     this.changed();
   }
 
+  /** *Fork from this reply* (T4): the messages up to it, yours and Zeca's, go to a new conversation. */
+  private async forkFrom(reply: Message): Promise<void> {
+    if (this.isBusy() || this.navigating || !this.backend.fork) return;
+    const upto = this.messages.indexOf(reply);
+    const keep = this.messages.slice(0, upto + 1).filter(m => (m.who === "you" || m.who === "zeca") && m.text.trim()).length;
+    this.navigating = true;
+    const source = this.sourceVersion;
+    this.paintHead(); this.paintSend(); this.changed();
+    try {
+      await this.flushDraft();
+      const opened = await this.backend.fork(keep, this.generation);
+      if (source !== this.sourceVersion) return;
+      this.load(opened);
+      this.messages.push({ who: "note", text: t("A new conversation, forked from that reply. The one before stays as it was.") });
+      this.paint();
+    } catch {
+      if (source === this.sourceVersion) {
+        this.messages.push({ who: "note", text: t("Could not fork the conversation. It stays as it was.") });
+        this.paint();
+      }
+    } finally {
+      this.navigating = false;
+      this.paintHead(); this.paintSend(); this.changed();
+    }
+  }
+
   /** The text selected inside one reply of Zeca's, or null (a selection across messages, in your
    *  own words or outside the log is not quoted). */
   private selectedReply(): { text: string; rect: DOMRect } | null {
@@ -2773,7 +2801,14 @@ export class ChatPanel {
       if (this.opts.window === "nest" && this.messages[this.messages.indexOf(m) - 1]?.who !== "zeca") b.append(this.signature());
       const body = (this.opts.render ?? renderFull)(m.text);
       if (this.compact) this.capTables(body);
-      b.append(body, el("div", { class: "msg-tools" }, this.copyButton(m.text), stamp(m.at)));
+      const tools = el("div", { class: "msg-tools" }, this.copyButton(m.text), stamp(m.at));
+      // A saved conversation, between turns: a new one goes on from this reply, this one stays.
+      if (this.backend.fork && this.started && !this.busy && !this.opts.specialist && m.text.trim()) {
+        const fork = el("button", { class: "msg-tool", onclick: () => void this.forkFrom(m) }, icon("branch", 12, 2), el("span", { text: t("Fork from here") }));
+        fork.title = t("Start a new conversation from this reply; this one stays as it is.");
+        tools.append(fork);
+      }
+      b.append(body, tools);
       if (last && !this.busy && m.text.trim()) b.append(this.replySuggestions);
       return b;
     }

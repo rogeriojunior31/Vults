@@ -108,6 +108,40 @@ pub struct Conversation {
     pub archived: bool,
 }
 
+/// A conversation found by its words (T5), with a line around the match.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Hit {
+    pub id: ConversationId,
+    pub excerpt: String,
+}
+
+/// About 50 characters either side of the first match of `query` in `text`, on one line, with an
+/// ellipsis where it was cut. Counted in characters, so no multi-byte letter is split.
+fn excerpt(text: &str, query: &str) -> String {
+    let flat: Vec<char> = text
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .chars()
+        .collect();
+    let lower: Vec<char> = flat.iter().map(|c| c.to_ascii_lowercase()).collect();
+    let needle: Vec<char> = query.chars().map(|c| c.to_ascii_lowercase()).collect();
+    let at = lower
+        .windows(needle.len().max(1))
+        .position(|w| w == needle.as_slice())
+        .unwrap_or(0);
+    let from = at.saturating_sub(50);
+    let to = (at + needle.len() + 50).min(flat.len());
+    let mut out: String = flat[from..to].iter().collect();
+    if from > 0 {
+        out.insert(0, '…');
+    }
+    if to < flat.len() {
+        out.push('…');
+    }
+    out
+}
+
 /// One line of a conversation: `you`, `zeca`, `error` or `stopped`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Message {
@@ -288,6 +322,43 @@ impl Store {
                 conversation,
             )
             .optional()?)
+    }
+
+    /// Zeca's conversations whose words hold `query` (T5), newest hit first, each once with a short
+    /// excerpt around its newest match. Case is ignored for ASCII letters, as SQLite's LIKE does.
+    pub fn conversation_search(&self, query: &str, limit: u32) -> Result<Vec<Hit>, Error> {
+        let query = query.trim();
+        if query.chars().count() < 2 {
+            return Ok(Vec::new());
+        }
+        let pattern = format!(
+            "%{}%",
+            query
+                .replace('\\', "\\\\")
+                .replace('%', "\\%")
+                .replace('_', "\\_")
+        );
+        let mut stmt = self.conn.prepare(
+            "SELECT m.conversation, m.text FROM chat_messages m JOIN conversations c ON c.id = m.conversation
+             WHERE c.profile IS NULL AND m.who IN ('you', 'zeca') AND m.text LIKE ?1 ESCAPE '\\'
+             ORDER BY m.id DESC LIMIT 2000",
+        )?;
+        let rows = stmt.query_map([pattern], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?)))?;
+        let mut hits: Vec<Hit> = Vec::new();
+        for row in rows {
+            let (id, text) = row?;
+            if hits.iter().any(|h| h.id.0 == id) {
+                continue;
+            }
+            hits.push(Hit {
+                id: ConversationId(id),
+                excerpt: excerpt(&text, query),
+            });
+            if hits.len() as u32 >= limit {
+                break;
+            }
+        }
+        Ok(hits)
     }
 
     /// What was said, in order.
@@ -516,6 +587,39 @@ mod tests {
         assert!(s.conversation(oldest).unwrap().is_none());
         assert!(s.conversation_messages(oldest).unwrap().is_empty());
         assert_eq!(s.conversations(u32::MAX).unwrap().len() as i64, KEEP);
+    }
+
+    #[test]
+    fn search_finds_words_said_once_per_conversation_with_an_excerpt() {
+        let mut s = store("conv-search");
+        let a = s.conversation_new(&new("a"), 0).unwrap();
+        s.conversation_say(a, "you", "How do I fix the Updater channel?", &[], 1)
+            .unwrap();
+        s.conversation_say(a, "zeca", "The updater reads its channel from Settings.", &[], 2)
+            .unwrap();
+        let b = s.conversation_new(&new("b"), 3).unwrap();
+        s.conversation_say(b, "you", "100% sure_thing", &[], 4).unwrap();
+        s.conversation_say(b, "error", "updater failed", &[], 5).unwrap();
+        let hits = s.conversation_search("updater", 10).unwrap();
+        assert_eq!(hits.len(), 1, "one conversation, once; errors are not searched");
+        assert_eq!(hits[0].id, a);
+        assert!(hits[0].excerpt.contains("updater reads"), "{}", hits[0].excerpt);
+        // LIKE's own wildcards are taken as plain characters.
+        assert_eq!(s.conversation_search("0%", 10).unwrap()[0].id, b);
+        assert!(
+            s.conversation_search("sur_", 10).unwrap().is_empty(),
+            "_ is not a wildcard"
+        );
+        assert_eq!(s.conversation_search("e_th", 10).unwrap()[0].id, b);
+        assert!(
+            s.conversation_search("x", 10).unwrap().is_empty(),
+            "one letter is not a search"
+        );
+        let long = format!("{} needle {}", "a ".repeat(80), "b ".repeat(80));
+        let e = excerpt(&long, "needle");
+        assert!(e.starts_with('…') && e.ends_with('…') && e.contains("needle"));
+        assert!(e.chars().count() < 120);
+        assert_eq!(excerpt("caf\u{e9} caf\u{e9}", "zz"), "caf\u{e9} caf\u{e9}");
     }
 
     #[test]

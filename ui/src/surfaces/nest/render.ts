@@ -97,6 +97,8 @@ export interface NestBackend {
   roosts: RoostsBackend;
   /** The chat's workspace bar: the folder's repository, branch and worktrees. */
   workspace?: import("./workspace-bar").WorkspaceBarBackend;
+  /** Every conversation's words, searched in the store (T5). */
+  searchChats?: (query: string) => Promise<{ id: number; excerpt: string }[]>;
   /** A clone of a GitHub repository on this computer, for *Work on this*. */
   folderFor?: (repository: string) => Promise<string | null>;
   /** GitHub for the chat's branch: its pull request, and creating one. */
@@ -315,6 +317,8 @@ export function createNest(
     rename: (id, title) => chat.renameConversation(id, title).then(ok => { if (ok) refreshTitle(); return ok; }),
     remove: (id) => chat.deleteConversation(id),
     mark: (id, change) => chat.markConversation(id, change),
+    // Zeca's conversations only: a specialist's history is listed apart.
+    searchText: (query) => (chat === companionChat && backend.searchChats ? backend.searchChats(query) : Promise.resolve([])),
   });
   /** A sidebar when wide, a separate view on explicit request when narrow. */
   const wide = window.matchMedia("(min-width: 900px)");

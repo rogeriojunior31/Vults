@@ -3245,6 +3245,101 @@ pub async fn chat_rename(window: tauri::Webview, id: i64, title: String) -> Resu
     .await
 }
 
+/// The lines of a conversation up to its `keep`-th message (yours or Zeca's), with the notes
+/// between them; none when it has fewer.
+fn fork_lines(lines: &[conversations::Message], keep: usize) -> Option<Vec<conversations::Message>> {
+    let mut said = 0;
+    for (i, l) in lines.iter().enumerate() {
+        if matches!(l.who.as_str(), "you" | "zeca") {
+            said += 1;
+            if said == keep {
+                return Some(lines[..=i].to_vec());
+            }
+        }
+    }
+    None
+}
+
+/// *Fork from this reply* (T4): a new conversation with the same engine, folder, model and
+/// memory, holding what was said up to that reply; its first turn starts from it ([`handoff`]).
+/// The original stays as it was.
+#[tauri::command]
+pub async fn chat_fork(
+    app: AppHandle,
+    window: tauri::Webview,
+    keep: usize,
+    generation: u32,
+) -> Result<Opened, String> {
+    if !crate::runtime::card_host(&window) {
+        return Err("Chat history belongs to the island or Nest.".into());
+    }
+    let state = app.state::<ChatState>();
+    if state.navigation(generation)?.is_specialist() {
+        return Err("A specialist's conversation cannot be forked.".into());
+    }
+    let source = state.current().ok_or("Start the conversation first.")?;
+    let (c, lines) = store(move |s| Ok((s.conversation(source)?, s.conversation_messages(source)?))).await?;
+    let c = c.ok_or("That conversation is gone.")?;
+    if c.profile.is_some() {
+        return Err("A specialist's conversation cannot be forked.".into());
+    }
+    let provider = engine_provider(&c.engine).ok_or("That conversation's engine is unknown.")?;
+    engine_allowed(&app, provider)?;
+    let kept = fork_lines(&lines, keep).ok_or("That reply is not in the conversation.")?;
+    let said: Vec<(String, String)> = kept.iter().map(|l| (l.who.clone(), l.text.clone())).collect();
+    let handoff = vults_chat::handoff(&engine_label(&c.engine), &said, vults_chat::HANDOFF_BUDGET);
+    let new = conversations::New {
+        engine: c.engine.clone(),
+        folder: c.folder.clone(),
+        // A mark, not a word: the title reads the same in every language.
+        title: format!("\u{21b3} {}", c.title),
+        model: c.model.clone(),
+        effort: c.effort.clone(),
+        settings: c.settings.clone(),
+        frozen: c.frozen.clone(),
+        profile: None,
+    };
+    let fork = store(move |s| {
+        let fork = s.conversation_new(&new, crate::traces::now_ms())?;
+        for l in &kept {
+            s.conversation_say(fork, &l.who, &l.text, &l.files, l.ms)?;
+        }
+        Ok(fork)
+    })
+    .await?;
+    let opened = chat_open(app.clone(), window, fork.0, generation).await?;
+    // The fork has no session of its own yet: its first turn carries what was said.
+    state
+        .chat
+        .try_lock()
+        .map_err(|_| "Chat is busy.")?
+        .set_handoff(handoff);
+    Ok(opened)
+}
+
+/// One conversation found by its words (T5).
+#[derive(serde::Serialize)]
+pub struct SearchHit {
+    id: i64,
+    excerpt: String,
+}
+
+/// *Search every conversation* (T5): what was said in Zeca's saved conversations, read locally.
+#[tauri::command]
+pub async fn chat_search(window: tauri::Webview, query: String) -> Result<Vec<SearchHit>, String> {
+    if window.label() != crate::NEST {
+        return Err("Conversations are searched from the Nest.".into());
+    }
+    let hits = store(move |s| s.conversation_search(&query, 50)).await?;
+    Ok(hits
+        .into_iter()
+        .map(|h| SearchHit {
+            id: h.id.0,
+            excerpt: h.excerpt,
+        })
+        .collect())
+}
+
 /// Pins or unpins a saved conversation, archives it or brings it back (T2).
 #[tauri::command]
 pub async fn chat_mark(
@@ -4543,6 +4638,25 @@ mod tests {
             state.companion_command(generation, None).is_err(),
             "Inconsistent metadata never grants companion access"
         );
+    }
+
+    #[test]
+    fn a_fork_keeps_the_lines_up_to_its_reply_with_the_notes_between() {
+        let m = |who: &str| conversations::Message {
+            who: who.into(),
+            text: who.into(),
+            files: vec![],
+            ms: 0,
+        };
+        let lines = vec![m("you"), m("zeca"), m("stopped"), m("you"), m("zeca")];
+        let kept = fork_lines(&lines, 2).unwrap();
+        assert_eq!(
+            kept.iter().map(|l| l.who.as_str()).collect::<Vec<_>>(),
+            ["you", "zeca"]
+        );
+        assert_eq!(fork_lines(&lines, 4).unwrap().len(), 5);
+        assert!(fork_lines(&lines, 5).is_none());
+        assert!(fork_lines(&lines, 0).is_none());
     }
 
     #[test]

@@ -49,6 +49,7 @@ const nest = createNest(
       openSettings: () => void Bridge.openSettings("chat"),
     setNative: (on) => Bridge.setNativeChat(on),
     switchEngine: (provider, generation) => Bridge.chatSwitchEngine(provider, generation),
+    fork: (keep, generation) => Bridge.chatFork(keep, generation),
     signIn: (provider) => Bridge.chatSignIn(provider),
     paths: (folder, query) => Bridge.chatPaths(folder, query),
     paste: (name, bytes) => Bridge.chatPaste(name, bytes),
@@ -69,6 +70,7 @@ const nest = createNest(
     workspace: { read: Bridge.chatWorkspace, worktrees: Bridge.chatWorktrees },
     openIn: { found: Bridge.editorsFound, open: Bridge.openIn },
     folderFor: Bridge.chatFolderFor,
+    searchChats: Bridge.chatSearch,
     forge: {
       branch: Bridge.githubBranchState,
       propose: (act) => Bridge.githubPrPropose(act),

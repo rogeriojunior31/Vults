@@ -1,5 +1,5 @@
 # Conversando com o Zeca
-<!-- source: 4c9a580d6c2b -->
+<!-- source: 347566d90d6a -->
 
 Os painéis laterais redimensionáveis seguem o ponteiro que iniciou o arraste, ignoram toques adicionais e encerram o arraste quando a janela perde o foco. O cancelamento preserva a largura atual e mantém os rascunhos. Quando o espaço limita um painel, o arraste e o redimensionamento pelo teclado partem da largura visível; reduzir apenas o espaço disponível não sobrescreve a largura salva. Os controles de redimensionar e recolher usam a mesma cor de foco de teclado que o restante do tema selecionado.
 
@@ -264,6 +264,15 @@ Na lista do Ninho cada conversa tem um menu (**⋯**): **Fixar** a mantém no to
 além das 200 guardadas; **Renomear**; **Arquivar** a guarda em *Arquivadas*, no fim da lista, onde
 **Desarquivar** a traz de volta; **Excluir…** pergunta antes, com *Manter* como resposta padrão. O
 Quick lista as fixadas primeiro e deixa as arquivadas de fora.
+
+A busca do Ninho olha títulos, pastas e motores de uma vez e, a partir de duas letras, também o que
+foi dito em todas as conversas, lido do banco local: uma conversa achada pelas palavras mostra a linha
+em volta do trecho.
+
+**Continuar daqui numa nova**, embaixo de uma resposta do Zeca numa conversa salva, começa outra
+(com o título *↳* e o mesmo título) com o mesmo motor, pasta e modelo e as mensagens até aquela
+resposta; o primeiro turno dela parte do que foi dito, como na troca de motor. A original continua
+como estava.
 
 O que é salvo é o que o chat mostra: suas mensagens e os nomes dos arquivos que você mandou, as
 respostas do Zeca, erros e paradas; nunca a resposta a um card (o log de auditoria guarda essas) e

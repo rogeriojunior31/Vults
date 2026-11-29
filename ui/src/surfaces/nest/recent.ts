@@ -17,6 +17,8 @@ export interface RecentActions {
   rename?: (id: number, title: string) => Promise<boolean>;
   remove?: (id: number) => Promise<boolean>;
   mark?: (id: number, change: { pinned?: boolean; archived?: boolean }) => Promise<void>;
+  /** What was said in every conversation (T5): ids with a line around the match. */
+  searchText?: (query: string) => Promise<{ id: number; excerpt: string }[]>;
 }
 
 /** Keep the initial list short; filtering searches every loaded conversation. */
@@ -45,6 +47,23 @@ export function createRecent(on: RecentActions): { element: HTMLElement; refresh
   let loading = false;
   let statusKey = "";
   let returning: string | null = null;
+  /** Conversations whose words hold the query, read from the store (T5), and when they were asked. */
+  let textHits: { query: string; hits: Map<number, string> } | null = null;
+  let textAsked = 0;
+  let textTimer: number | undefined;
+  const askText = () => {
+    window.clearTimeout(textTimer);
+    const query = search.value.trim();
+    if (!on.searchText || query.length < 2) { textHits = null; return; }
+    textTimer = window.setTimeout(() => {
+      const mine = ++textAsked;
+      on.searchText!(query).then(found => {
+        if (mine !== textAsked) return;
+        textHits = { query, hits: new Map(found.map(h => [h.id, h.excerpt])) };
+        paint();
+      }, () => { /* The titles still filter; the words are a bonus. */ });
+    }, 250);
+  };
   /** The row whose menu is open, being renamed, or asking before it deletes. */
   let menuFor: number | null = null;
   let renaming: { id: number; text: string } | null = null;
@@ -84,7 +103,8 @@ export function createRecent(on: RecentActions): { element: HTMLElement; refresh
     if (busyNotice.textContent !== busyMessage) busyNotice.textContent = busyMessage;
     busyNotice.hidden = !busy;
     const query = search.value.trim().toLocaleLowerCase(locale());
-    const found = (rows ?? []).filter(c => !query || [c.title, c.folder, c.label].filter(Boolean).join(" ").toLocaleLowerCase(locale()).includes(query))
+    const said = textHits?.query === search.value.trim() ? textHits.hits : null;
+    const found = (rows ?? []).filter(c => !query || said?.has(c.id) || [c.title, c.folder, c.label].filter(Boolean).join(" ").toLocaleLowerCase(locale()).includes(query))
       .sort((a, b) => b.updatedMs - a.updatedMs || b.id - a.id);
     const archived = found.filter(c => c.archived);
     const pinned = found.filter(c => c.pinned && !c.archived);
@@ -207,6 +227,8 @@ export function createRecent(on: RecentActions): { element: HTMLElement; refresh
       el("span", { class: "nest-recent-title" }, c.pinned && !c.archived ? icon("pin", 11, 2) : null, document.createTextNode(name)),
       el("span", { class: "nest-recent-meta", text: [project, c.label].filter(Boolean).join(" · ") }),
       el("time", { class: "nest-recent-time", text: new Date(c.updatedMs).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" }) }),
+      // Markdown marks read as noise in a one-line excerpt.
+      textHits?.query === search.value.trim() && textHits.hits.has(c.id) ? el("span", { class: "nest-recent-excerpt", text: textHits.hits.get(c.id)!.replace(/\*\*|__|`+/g, "") }) : null,
     );
     button.dataset.conversation = String(c.id);
     button.dataset.recentFocus = `conversation:${c.id}`;
@@ -234,7 +256,7 @@ export function createRecent(on: RecentActions): { element: HTMLElement; refresh
     menu?.addEventListener("keydown", e => { if (e.key === "Escape") { e.stopPropagation(); menuFor = null; returning = `menu:${c.id}`; paint(); } });
     return el("div", { class: `nest-recent-item${c.archived ? " archived" : ""}${open ? " open" : ""}` }, button, more, menu);
   };
-  search.addEventListener("input", () => { rememberQuery(); expanded = false; paint(); list.scrollTop = 0; });
+  search.addEventListener("input", () => { rememberQuery(); expanded = false; paint(); list.scrollTop = 0; askText(); });
   search.addEventListener("keydown", e => {
     if (e.key !== "Escape" || e.isComposing || e.keyCode === 229 || !search.value) return;
     e.preventDefault();
@@ -245,6 +267,8 @@ export function createRecent(on: RecentActions): { element: HTMLElement; refresh
     paint();
   });
   const refresh = () => {
+    // A query kept from last time searches the words too.
+    if (textHits?.query !== search.value.trim()) askText();
     const mine = ++asked;
     loading = true;
     paint();

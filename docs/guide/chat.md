@@ -250,6 +250,15 @@ In the Nest's list each conversation has a menu (**⋯**): **Pin** keeps it at t
 *Archived* at the end of the list, where **Unarchive** brings it back; **Delete…** asks first, with
 *Keep* as the default answer. Quick lists the pinned ones first and leaves the archived ones out.
 
+The Nest's search looks through titles, folders and engines at once, and from two letters on also
+through what was said in every conversation, read from the local database: a conversation found by
+its words shows the line around the match.
+
+**Fork from here**, under one of Zeca's replies in a saved conversation, starts a new one
+(titled *↳* and the same title) with the same engine, folder and model and the messages up to that
+reply; its first turn starts from what was said, as an engine switch does. The original stays as it
+was.
+
 What is saved is what the chat shows: your messages and the names of the files you sent, Zeca's
 replies, errors and stops; never a card's answer (the audit log keeps those) and never an
 *Always in this chat* rule, so a conversation opened again asks as a new one would. The newest 200
