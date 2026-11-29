@@ -25,6 +25,8 @@ export function createWorkspaceBar(backend: WorkspaceBarBackend, opts: {
   chatHere: (path: string) => void;
   /** *Open in* (W3), after the branch chip. */
   openIn?: HTMLElement;
+  /** GitHub for this branch (W4, W5), told each read. */
+  forge?: { element: HTMLElement; update: (w: Workspace | null) => void };
 }): { element: HTMLElement; refresh: (force?: boolean) => void; relabel: () => void } {
   const element = el("div", { class: "workspace-bar" });
   element.hidden = true;
@@ -106,7 +108,7 @@ export function createWorkspaceBar(backend: WorkspaceBarBackend, opts: {
     chip.setAttribute("aria-expanded", String(open));
     chip.setAttribute("aria-haspopup", "dialog");
     chip.title = shown.worktree ? t("This folder is a worktree. Show the repository's worktrees.") : t("Show the repository's worktrees.");
-    element.replaceChildren(repo, el("span", { class: "workspace-sep", text: "·" }), chip, ...(open ? [list()] : []), ...(opts.openIn ? [opts.openIn] : []));
+    element.replaceChildren(repo, el("span", { class: "workspace-sep", text: "·" }), chip, ...(open ? [list()] : []), ...(opts.openIn ? [opts.openIn] : []), ...(opts.forge ? [opts.forge.element] : []));
   }
 
   /** Reads the folder's repository again when the folder changed or the last read is old. */
@@ -117,11 +119,11 @@ export function createWorkspaceBar(backend: WorkspaceBarBackend, opts: {
     folder = now;
     at = Date.now();
     const mine = ++asked;
-    if (!now) { shown = null; paint(); return; }
+    if (!now) { shown = null; opts.forge?.update(null); paint(); return; }
     backend.read(now).then(w => {
       if (mine !== asked) return;
-      shown = w; paint();
-    }, () => { if (mine === asked) { shown = null; paint(); } });
+      shown = w; opts.forge?.update(w); paint();
+    }, () => { if (mine === asked) { shown = null; opts.forge?.update(null); paint(); } });
   };
 
   return { element, refresh, relabel: paint };

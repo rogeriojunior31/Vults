@@ -191,6 +191,14 @@ by its command on the PATH) or in the file manager. The last one you used become
 default. In the side panel's Changes, **Open in** opens a changed file at the first line its diff
 touches. The editor is started with the path as its only argument; no shell sees it.
 
+With the GitHub connector on, the GitHub button at the end of the line shows the branch's open pull
+request with a dot for its checks (green passing, red failing, yellow running) and opens it.
+Without one, **Create pull request** drafts it from the conversation: the title from the
+conversation or the branch, the files it changed as the description, the repository's default
+branch as the base, as a draft. **Preview** reads GitHub and shows what will be opened, where and
+as which account; it is created only when you click **Create pull request** there. Vults does not
+push: a branch that is not on GitHub yet says so.
+
 An empty Nest Chat centres Zeca's original 3x portrait above **Ask Zeca** and a vertical list
 of suggestions. Once messages arrive, the same scene uses a smaller 2x perch above the
 composer. Its own space keeps messages clear of the bird throughout scrolling. The slim

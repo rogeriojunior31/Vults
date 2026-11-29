@@ -595,6 +595,48 @@ mod issues_tests {
     use super::*;
 
     #[test]
+    fn a_branch_s_state_names_its_pull_request_and_checks() {
+        let repo = json!({ "defaultBranchRef": { "name": "main" }, "ref": { "associatedPullRequests": { "nodes": [{
+            "number": 7, "title": "Fix", "url": "https://github.com/o/r/pull/7", "isDraft": true, "baseRefName": "main",
+            "commits": { "nodes": [{ "commit": { "statusCheckRollup": { "state": "FAILURE" } } }] } }] } } });
+        let a = branch_answer(&repo);
+        assert_eq!(a["base"], "main");
+        assert_eq!(a["pushed"], true);
+        assert_eq!(a["pr"]["number"], 7);
+        assert_eq!(a["pr"]["checks"], "failing");
+        assert_eq!(a["pr"]["draft"], true);
+        let none = branch_answer(&json!({ "defaultBranchRef": { "name": "main" }, "ref": null }));
+        assert_eq!(none["pushed"], false);
+        assert!(none["pr"].is_null());
+        let odd = branch_answer(
+            &json!({ "ref": { "associatedPullRequests": { "nodes": [{ "number": 1, "url": "javascript:x" }] } } }),
+        );
+        assert!(odd["pr"]["url"].is_null(), "only a GitHub link is kept");
+        assert!(odd["pr"]["checks"].is_null(), "no checks, no dot");
+    }
+
+    #[test]
+    fn only_plain_branch_names_are_read() {
+        for ok in ["main", "feat/settings-search-usage", "release-1.2", "a_b"] {
+            assert!(plain_branch(ok), "{ok}");
+        }
+        for bad in [
+            "",
+            "-x",
+            "/a",
+            "a/",
+            "a..b",
+            "a b",
+            "a;b",
+            "a\nb",
+            "x.",
+            "\u{e9}t\u{e9}",
+        ] {
+            assert!(!plain_branch(bad), "{bad}");
+        }
+    }
+
+    #[test]
     fn an_issue_link_is_built_from_checked_parts() {
         assert_eq!(
             issue_url("o/r", 2).as_deref(),
@@ -688,6 +730,83 @@ pub async fn repo_labels(repository: &str) -> Result<Value, Error> {
         .as_array()
         .ok_or_else(|| Error::Other("GitHub did not list the repository's labels.".into()))?;
     Ok(Value::Array(nodes.iter().filter_map(label).collect()))
+}
+
+/// A branch name as git allows it, kept to what a ref in a query needs: no `..`, no leading `-` or
+/// `/`, no space or control character.
+fn plain_branch(b: &str) -> bool {
+    !b.is_empty()
+        && b.len() <= 200
+        && !b.contains("..")
+        && !b.starts_with(['-', '/'])
+        && !b.ends_with(['/', '.'])
+        && b.chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.' | '/'))
+}
+
+/// The chat's workspace bar (W4, W5): the repository's default branch, whether `branch` is on
+/// GitHub, and its open pull request with the head commit's checks.
+pub async fn branch_state(repository: &str, branch: &str) -> Result<Value, Error> {
+    let (owner, name) = repository
+        .split_once('/')
+        .filter(|_| plain_repo(repository))
+        .ok_or_else(|| Error::Other("Use a GitHub repository in owner/name form.".into()))?;
+    if !plain_branch(branch) {
+        return Err(Error::Other("That branch name cannot be read.".into()));
+    }
+    let query = r#"query($owner: String!, $name: String!, $ref: String!) {
+  repository(owner: $owner, name: $name) {
+    defaultBranchRef { name }
+    ref(qualifiedName: $ref) {
+      associatedPullRequests(first: 1, states: OPEN, orderBy: { field: UPDATED_AT, direction: DESC }) {
+        nodes { number title url isDraft baseRefName commits(last: 1) { nodes { commit { statusCheckRollup { state } } } } }
+      }
+    }
+  }
+}"#;
+    let qualified = format!("refs/heads/{branch}");
+    let (success, stdout, stderr) = graphql(
+        query,
+        &[
+            ("owner", owner, false),
+            ("name", name, false),
+            ("ref", &qualified, false),
+        ],
+        MAX_ISSUES_BYTES,
+    )
+    .await?;
+    if !success {
+        return Err(gh_error(false, &stderr));
+    }
+    let data: Value = serde_json::from_slice(&stdout).map_err(|_| gh_error(success, &stderr))?;
+    let repo = &data["data"]["repository"];
+    if repo.is_null() {
+        return Err(Error::Other("GitHub did not find that repository.".into()));
+    }
+    Ok(branch_answer(repo))
+}
+
+fn branch_answer(repo: &Value) -> Value {
+    let pr = &repo["ref"]["associatedPullRequests"]["nodes"][0];
+    let checks = pr["commits"]["nodes"][0]["commit"]["statusCheckRollup"]["state"]
+        .as_str()
+        .map(|s| match s {
+            "SUCCESS" => "passing",
+            "FAILURE" | "ERROR" => "failing",
+            _ => "pending",
+        });
+    json!({
+        "base": repo["defaultBranchRef"]["name"].as_str(),
+        "pushed": !repo["ref"].is_null(),
+        "pr": pr["number"].as_u64().map(|n| json!({
+            "number": n,
+            "title": bounded_text(pr["title"].as_str().unwrap_or(""), 300).0,
+            "url": pr["url"].as_str().filter(|u| u.starts_with("https://github.com/")),
+            "draft": pr["isDraft"].as_bool().unwrap_or(false),
+            "base": pr["baseRefName"].as_str(),
+            "checks": checks,
+        })),
+    })
 }
 
 /// Files a pull request's Code tab reads at once; GitHub pages them by a hundred.

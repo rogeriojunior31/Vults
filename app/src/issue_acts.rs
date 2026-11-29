@@ -103,6 +103,15 @@ impl From<IssueAct> for IssueWrite {
 #[derive(Debug, serde::Deserialize)]
 #[serde(tag = "operation", rename_all = "snake_case")]
 pub enum PullRequestAct {
+    /// *Create PR* from the chat (W4): the branch the conversation works on, against its base.
+    Create {
+        repository: String,
+        base: String,
+        head: String,
+        title: String,
+        body: String,
+        draft: bool,
+    },
     Ready {
         repository: String,
         number: u32,
@@ -132,6 +141,21 @@ pub enum PullRequestAct {
 impl From<PullRequestAct> for Write {
     fn from(act: PullRequestAct) -> Self {
         match act {
+            PullRequestAct::Create {
+                repository,
+                base,
+                head,
+                title,
+                body,
+                draft,
+            } => Write::PullRequest(PullRequestWrite::Create {
+                repository,
+                base,
+                head,
+                title,
+                body,
+                draft,
+            }),
             PullRequestAct::Ready { repository, number } => {
                 Write::PullRequest(PullRequestWrite::Ready { repository, number })
             }

@@ -1,5 +1,5 @@
 # Conversando com o Zeca
-<!-- source: a00bf7e280c4 -->
+<!-- source: b07fe233fc30 -->
 
 Os painéis laterais redimensionáveis seguem o ponteiro que iniciou o arraste, ignoram toques adicionais e encerram o arraste quando a janela perde o foco. O cancelamento preserva a largura atual e mantém os rascunhos. Quando o espaço limita um painel, o arraste e o redimensionamento pelo teclado partem da largura visível; reduzir apenas o espaço disponível não sobrescreve a largura salva. Os controles de redimensionar e recolher usam a mesma cor de foco de teclado que o restante do tema selecionado.
 
@@ -205,6 +205,14 @@ VS Code Insiders, VSCodium, Cursor, Windsurf, Zed, Sublime Text ou uma IDE da Je
 seu comando no PATH) ou no gerenciador de arquivos. O último que você usou vira o padrão do botão. Em
 Mudanças, no painel lateral, **Abrir no** abre um arquivo mudado na primeira linha que o seu diff toca.
 O editor é iniciado com o caminho como único argumento; nenhum shell o vê.
+
+Com o conector do GitHub ligado, o botão do GitHub no fim da linha mostra a pull request aberta da
+branch com um ponto para os checks (verde passando, vermelho falhando, amarelo rodando) e a abre. Sem
+uma, **Criar pull request** a rascunha a partir da conversa: o título da conversa ou da branch, os
+arquivos que ela mudou como descrição, a branch padrão do repositório como base, em rascunho.
+**Prévia** lê o GitHub e mostra o que será aberto, onde e com qual conta; ela só é criada quando você
+clica em **Criar pull request** ali. O Vults não faz push: uma branch que ainda não está no GitHub
+diz isso.
 
 O Chat vazio no Nest centraliza o retrato original do Zeca em 3x acima de **Perguntar ao Zeca**
 e de uma lista vertical de sugestões. Quando chegam mensagens, a mesma cena usa um poleiro

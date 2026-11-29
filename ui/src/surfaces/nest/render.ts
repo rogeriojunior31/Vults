@@ -7,6 +7,7 @@ import { sidePanel } from "./panels";
 import { createWorkspace } from "./workspace";
 import { createWorkspaceBar } from "./workspace-bar";
 import { createOpenIn } from "./open-in";
+import { createForge } from "./workspace-forge";
 // The Nest's page takes its backend: four tabs and the gear (ADR 0006). Chat keeps
 // Memory beside it; Activity holds Week, By project, History, Cost, Traces and Audit.
 // Specialist recipients remain available with Zeca off.
@@ -95,6 +96,8 @@ export interface NestBackend {
   roosts: RoostsBackend;
   /** The chat's workspace bar: the folder's repository, branch and worktrees. */
   workspace?: import("./workspace-bar").WorkspaceBarBackend;
+  /** GitHub for the chat's branch: its pull request, and creating one. */
+  forge?: import("./workspace-forge").ForgeBackend;
   /** *Open in*: the editors on this computer. */
   openIn?: import("./open-in").OpenInBackend;
   memory: MemoryBackend;
@@ -314,6 +317,10 @@ export function createNest(
       folder: () => chat.workFolder(),
       chatHere: (path) => { void chatIn(path); },
       ...(openIn ? { openIn: openIn.button(() => chat.workFolder()) } : {}),
+      ...(backend.forge ? { forge: createForge(backend.forge, {
+        title: () => chatTitle.textContent ?? "",
+        files: () => chat.changes().map(c => c.path),
+      }) } : {}),
     })
     : null;
   const chatTitleGroup = el("div", { class: "chat-title-group" }, chatTitle, workspaceBar?.element ?? null);

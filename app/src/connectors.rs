@@ -579,6 +579,28 @@ pub async fn github_repo_labels(
     result.map_err(|e| e.to_string())
 }
 
+/// The chat's workspace bar (W4, W5): the default branch, whether the branch is on GitHub, and its
+/// open pull request with its checks.
+#[tauri::command]
+pub async fn github_branch_state(
+    app: AppHandle,
+    window: tauri::Webview,
+    repository: String,
+    branch: String,
+) -> Result<serde_json::Value, String> {
+    if window.label() != crate::NEST {
+        return Err("A branch is read for the Nest.".into());
+    }
+    if !github_on(&app) {
+        return Err("Turn on the GitHub connector first (Settings → Connections).".into());
+    }
+    let request = crate::gate::connector_request(&app, "github")
+        .ok_or("The GitHub connector is off or its daily request limit is spent.")?;
+    let result = vults_connectors::github::branch_state(&repository, &branch).await;
+    request.finish(result.is_ok());
+    result.map_err(|e| e.to_string())
+}
+
 /// A pull request's Code tab (C8): a page of its changed files with their patches, on the click.
 #[tauri::command]
 pub async fn github_pr_files(

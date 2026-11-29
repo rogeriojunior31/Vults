@@ -3401,3 +3401,37 @@ body:has(#nest.full) .settings-scrim { border-radius: 0; }
 .workspace-open { display: inline-flex; align-items: center; gap: 8px; }
 .workspace-open-note { color: var(--danger, #f87171); font-size: 11.5px; }
 @media (max-width: 1180px) { .open-in-main > span { display: none; } }
+/* GitHub for the chat's branch (W4, W5): its pull request with the checks dot, or Create. */
+.forge { position: relative; display: inline-flex; margin-left: 4px; }
+.forge[hidden] { display: none; }
+.forge-toggle {
+  display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 8px;
+  border: 1px solid var(--chrome-line); border-radius: 999px; background: transparent; color: var(--fg); font: inherit; cursor: pointer;
+}
+.forge-toggle:hover, .forge-toggle.on { background: var(--hover, rgba(255,255,255,.06)); }
+.forge-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--fg-dim); }
+.forge-dot.passing { background: #3fb950; }
+.forge-dot.failing { background: #f85149; }
+.forge-dot.pending { background: #d29922; }
+.forge-pop {
+  position: absolute; top: calc(100% + 6px); right: 0; z-index: 30; display: grid; gap: 8px; width: 400px; padding: 10px;
+  border: 1px solid var(--chrome-line); border-radius: 10px; background: var(--panel); box-shadow: 0 12px 32px rgba(0,0,0,.4); color: var(--fg);
+}
+.forge-pop h4 { margin: 0; font-size: 13px; font-weight: 600; }
+.forge-pop p { margin: 0; font-size: 12.5px; line-height: 1.45; }
+.forge-item { display: grid; grid-template-columns: 16px minmax(0,1fr) auto; align-items: center; gap: 8px; padding: 8px; border: none; border-radius: 8px; background: transparent; color: var(--fg); font: inherit; text-align: left; cursor: pointer; }
+.forge-item:hover { background: rgba(255,255,255,.06); }
+.forge-item-text { display: grid; min-width: 0; }
+.forge-item-text strong { font-size: 12.5px; font-weight: 600; }
+.forge-item-text span { overflow: hidden; color: var(--fg-dim); font-size: 11.5px; text-overflow: ellipsis; white-space: nowrap; }
+.forge-field { display: grid; gap: 4px; font-size: 11.5px; color: var(--fg-dim); }
+.forge-field .field {
+  width: 100%; box-sizing: border-box; padding: 6px 8px; border: 1px solid var(--control-border); border-radius: var(--radius-control);
+  background: var(--input); color: var(--fg); font: inherit; font-size: 12.5px;
+}
+.forge-field textarea.field { resize: vertical; min-height: 96px; }
+.forge-field .field:focus { outline: none; border-color: var(--focus-border); box-shadow: var(--focus-shadow); }
+.forge-check { display: flex; align-items: center; gap: 6px; font-size: 12.5px; }
+.forge-acts { display: flex; gap: 8px; }
+.forge-error { color: var(--danger, #f87171); }
+.forge-preview-title { font-weight: 600; overflow-wrap: anywhere; }

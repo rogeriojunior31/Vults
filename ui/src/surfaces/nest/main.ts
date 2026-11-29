@@ -67,6 +67,14 @@ const nest = createNest(
     },
     workspace: { read: Bridge.chatWorkspace, worktrees: Bridge.chatWorktrees },
     openIn: { found: Bridge.editorsFound, open: Bridge.openIn },
+    forge: {
+      branch: Bridge.githubBranchState,
+      propose: (act) => Bridge.githubPrPropose(act),
+      confirm: Bridge.githubIssueConfirm,
+      cancel: Bridge.githubIssueCancel,
+      open: Bridge.githubIssueOpen,
+      connections: () => nest.open("connections"),
+    },
     roosts: {
       query: Bridge.projectQuery,
       load: () => Bridge.roosts(),

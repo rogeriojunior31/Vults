@@ -681,7 +681,9 @@ export const Bridge = {
     invoke<{ id: number; name: string; login: string | null }[]>("github_rerun_propose", { repository, headSha }),
   githubThreadPropose: (id: string, resolve: boolean) =>
     invoke<{ id: number; login: string | null; path: string | null; line: number | null }>("github_thread_propose", { id, resolve }),
-  githubPrPropose: (act: import("./surfaces/nest/connections-detail").PrAct | { operation: "review"; repository: string; number: number; event: import("./surfaces/nest/connections-detail").ReviewEvent; body: string; comments: import("./surfaces/nest/connections-code").LineComment[] }) =>
+  githubBranchState: (repository: string, branch: string) =>
+    invoke<import("./surfaces/nest/workspace-forge").BranchState>("github_branch_state", { repository, branch }),
+  githubPrPropose: (act: import("./surfaces/nest/connections-detail").PrAct | import("./surfaces/nest/workspace-forge").CreatePr | { operation: "review"; repository: string; number: number; event: import("./surfaces/nest/connections-detail").ReviewEvent; body: string; comments: import("./surfaces/nest/connections-code").LineComment[] }) =>
     invoke<{ id: number; login: string | null; head: string | null }>("github_pr_propose", { act }),
   githubIssueCancel: (id: number) => invoke<void>("github_issue_cancel", { id }),
   githubRepoLabels: (repository: string) =>

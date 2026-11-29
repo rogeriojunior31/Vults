@@ -142,4 +142,70 @@ assert.equal(firstLine(["@@ -10,3 +12,4 @@\n a\n+b"]), 12);
 assert.equal(firstLine(["no hunk", "@@ -0,0 +1 @@\n+x"]), 1);
 assert.equal(firstLine(["+x"]), null);
 
-console.log("check-workspace-bar: hidden outside a repository, branch and worktree, worktrees with counts and Chat here, Escape, Open in remembers the editor, a file at its first changed line");
+// W4, W5: GitHub for this branch, each state, and Create pull request through a preview.
+const { createForge, titleFromBranch, bodyFromFiles } = await load("workspace-forge.ts");
+assert.equal(titleFromBranch("feat/open-in_editors"), "Open in editors");
+assert.match(bodyFromFiles(["a.rs", "b`c.ts"]), /- `a\.rs`\n- `bc\.ts`/);
+assert.equal(bodyFromFiles([]), "");
+let branch = { base: "main", pushed: true, pr: { number: 9, title: "Fix", url: "https://github.com/me/app/pull/9", draft: false, base: "main", checks: "failing" } };
+let branchError = null;
+const calls = [];
+const forge = createForge({
+  branch: (r, b) => { calls.push(["branch", r, b]); return branchError ? Promise.reject(branchError) : Promise.resolve(branch); },
+  propose: act => { calls.push(["propose", act]); return Promise.resolve({ id: 41, login: "me" }); },
+  confirm: id => { calls.push(["confirm", id]); return Promise.resolve({ pullRequest: { number: 10 } }); },
+  cancel: id => { calls.push(["cancel", id]); return Promise.resolve(); },
+  open: (r, n) => { calls.push(["open", r, n]); return Promise.resolve(); },
+  connections: () => calls.push(["connections"]),
+}, { title: () => "New conversation", files: () => ["src/a.rs"] });
+const ws = { name: "me/app", github: "me/app", branch: "fix/a", worktree: false, root: "C:\\src\\app" };
+forge.update(ws);
+await tick();
+assert.match(forge.element.textContent, /#9/, "the open pull request's number shows on the bar");
+assert.ok(forge.element.querySelector(".forge-dot")?.classList.contains("failing"), "with its checks dot");
+forge.update(ws);
+assert.equal(calls.filter(c => c[0] === "branch").length, 1, "the same branch is not read again on each bar read");
+forge.element.querySelector(".forge-toggle").click();
+await tick();
+assert.equal(calls.filter(c => c[0] === "branch").length, 2, "opening reads the checks again");
+assert.match(forge.element.textContent, /Open pull request #9.*checks failing.*Fix/);
+forge.element.querySelector(".forge-item").click();
+assert.deepEqual(calls.at(-1), ["open", "me/app", 9]);
+
+// Not on GitHub yet; the default branch; GitHub off.
+const menu = async () => { forge.element.querySelector(".forge-toggle").click(); await tick(); const text = forge.element.textContent; forge.element.querySelector(".forge-toggle").click(); return text; };
+branch = { base: "main", pushed: false, pr: null };
+assert.match(await menu(), /not on GitHub yet/);
+branch = { base: "fix/a", pushed: true, pr: null };
+assert.match(await menu(), /default branch/);
+branchError = "Turn on the GitHub connector first";
+assert.match(await menu(), /Connect GitHub in Connections/);
+branchError = null;
+
+// Create: drafted from the branch and the conversation's files, previewed, sent on the click.
+branch = { base: "main", pushed: true, pr: null };
+forge.element.querySelector(".forge-toggle").click();
+await tick();
+forge.element.querySelector(".forge-item").click();
+const fields = forge.element.querySelectorAll(".field");
+assert.equal(fields[0].value, "A", "the title comes from the branch when the conversation has none");
+assert.match(fields[1].value, /src\/a\.rs/);
+assert.equal(fields[2].value, "main");
+forge.element.querySelectorAll("button").find(b => b.textContent === "Preview").click();
+await tick();
+assert.deepEqual(calls.at(-1), ["propose", { operation: "create", repository: "me/app", base: "main", head: "fix/a", title: "A", body: "Files changed in this conversation:\n- `src/a.rs`", draft: true }]);
+assert.match(forge.element.textContent, /Open a draft pull request from fix\/a into main on me\/app, as @me/);
+assert.ok(!calls.some(c => c[0] === "confirm"), "nothing is sent before the click");
+forge.element.querySelector(".forge-pop").key("Escape");
+assert.deepEqual(calls.at(-1), ["cancel", 41], "closing the preview drops the proposal");
+forge.element.querySelector(".forge-toggle").click();
+await tick();
+forge.element.querySelector(".forge-item").click();
+forge.element.querySelectorAll("button").find(b => b.textContent === "Preview").click();
+await tick();
+forge.element.querySelectorAll("button").find(b => b.textContent === "Create pull request").click();
+await tick();
+assert.ok(calls.some(c => c[0] === "confirm" && c[1] === 41));
+assert.match(forge.element.textContent, /Pull request #10 created\./);
+
+console.log("check-workspace-bar: repository, branch, worktrees and Chat here; Open in remembers the editor; the branch's pull request with its checks dot; Create pull request only through a preview");
