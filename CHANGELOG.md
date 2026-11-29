@@ -48,6 +48,8 @@ What changed in each release, newest first. Each release's notes on GitHub come 
 
 ### Added
 
+- **The Nest's Chat → Open in**: the conversation's folder in an editor found on this computer (VS Code and its forks, Cursor, Windsurf, Zed, Sublime Text, JetBrains IDEs) or the file manager, the last one used first; a changed file from the side panel's Changes opens at its first changed line.
+
 - **The Nest's Chat → workspace bar**: beside the title, the repository the conversation's folder is in and its branch (marked *worktree* when it is one); the branch chip lists the repository's worktrees with their uncommitted files and *Chat here*. Read from git on this computer, no filter or hook runs.
 
 - **Connections → Rerun failed checks**: the Actions runs that failed on an open pull request's head, previewed and rerun (their failed jobs) on one click, never the same attempt twice.

@@ -109,6 +109,203 @@ fn spawn<'a>(program: Option<PathBuf>, args: impl IntoIterator<Item = &'a std::f
         .is_ok()
 }
 
+/// How an editor takes a file at a line.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Line {
+    /// `-g path:line` (VS Code and its forks).
+    Goto,
+    /// `path:line` (Zed, Sublime Text).
+    Suffix,
+    /// `--line N path` (JetBrains launchers).
+    Flag,
+}
+
+/// An editor *Open in* offers when its command is on the PATH (W3, X2).
+struct Editor {
+    id: &'static str,
+    name: &'static str,
+    /// Its command on Linux and macOS.
+    unix: &'static [&'static str],
+    /// Executables beside (or up from) a PATH folder on Windows: never a `.cmd`, which only a shell
+    /// runs.
+    windows: &'static [&'static str],
+    line: Line,
+}
+
+const EDITORS: &[Editor] = &[
+    Editor {
+        id: "vscode",
+        name: "VS Code",
+        unix: &["code"],
+        windows: &["code.exe", "../Code.exe"],
+        line: Line::Goto,
+    },
+    Editor {
+        id: "vscode-insiders",
+        name: "VS Code Insiders",
+        unix: &["code-insiders"],
+        windows: &["code-insiders.exe", "../Code - Insiders.exe"],
+        line: Line::Goto,
+    },
+    Editor {
+        id: "vscodium",
+        name: "VSCodium",
+        unix: &["codium"],
+        windows: &["codium.exe", "../VSCodium.exe"],
+        line: Line::Goto,
+    },
+    Editor {
+        id: "cursor",
+        name: "Cursor",
+        unix: &["cursor"],
+        windows: &["cursor.exe", "../../../Cursor.exe"],
+        line: Line::Goto,
+    },
+    Editor {
+        id: "windsurf",
+        name: "Windsurf",
+        unix: &["windsurf"],
+        windows: &["windsurf.exe", "../../../Windsurf.exe"],
+        line: Line::Goto,
+    },
+    Editor {
+        id: "zed",
+        name: "Zed",
+        unix: &["zed", "zeditor"],
+        windows: &["zed.exe"],
+        line: Line::Suffix,
+    },
+    Editor {
+        id: "sublime",
+        name: "Sublime Text",
+        unix: &["subl"],
+        windows: &["subl.exe"],
+        line: Line::Suffix,
+    },
+    Editor {
+        id: "idea",
+        name: "IntelliJ IDEA",
+        unix: &["idea"],
+        windows: &["idea64.exe"],
+        line: Line::Flag,
+    },
+    Editor {
+        id: "pycharm",
+        name: "PyCharm",
+        unix: &["pycharm"],
+        windows: &["pycharm64.exe"],
+        line: Line::Flag,
+    },
+    Editor {
+        id: "webstorm",
+        name: "WebStorm",
+        unix: &["webstorm"],
+        windows: &["webstorm64.exe"],
+        line: Line::Flag,
+    },
+    Editor {
+        id: "goland",
+        name: "GoLand",
+        unix: &["goland"],
+        windows: &["goland64.exe"],
+        line: Line::Flag,
+    },
+    Editor {
+        id: "rustrover",
+        name: "RustRover",
+        unix: &["rustrover"],
+        windows: &["rustrover64.exe"],
+        line: Line::Flag,
+    },
+    Editor {
+        id: "clion",
+        name: "CLion",
+        unix: &["clion"],
+        windows: &["clion64.exe"],
+        line: Line::Flag,
+    },
+    Editor {
+        id: "phpstorm",
+        name: "PhpStorm",
+        unix: &["phpstorm"],
+        windows: &["phpstorm64.exe"],
+        line: Line::Flag,
+    },
+];
+
+/// The first runnable program for `e` in the PATH's folders.
+fn program(e: &Editor, path: &std::ffi::OsStr) -> Option<PathBuf> {
+    let names = if cfg!(windows) { e.windows } else { e.unix };
+    std::env::split_paths(path)
+        .flat_map(|dir| names.iter().map(move |n| dir.join(n)).collect::<Vec<_>>())
+        .find(|p| runnable(p))
+}
+
+/// The arguments that open `target` (at `line`, for a file) in `e`: the path is always one argument.
+fn arguments(e: &Editor, target: &Path, line: Option<u32>) -> Vec<std::ffi::OsString> {
+    let path = target.as_os_str().to_os_string();
+    let Some(n) = line else { return vec![path] };
+    let mut at = path.clone();
+    at.push(format!(":{n}"));
+    match e.line {
+        Line::Goto => vec!["-g".into(), at],
+        Line::Suffix => vec![at],
+        Line::Flag => vec!["--line".into(), n.to_string().into(), path],
+    }
+}
+
+/// One editor found on this computer.
+#[derive(Debug, Clone, serde::Serialize, PartialEq)]
+pub struct Found {
+    pub id: &'static str,
+    pub name: &'static str,
+}
+
+/// The editors whose command is on the PATH, in the table's order. The file manager is always
+/// there besides them (`files`), named by the UI.
+#[tauri::command]
+pub fn editors_found() -> Vec<Found> {
+    let Some(path) = std::env::var_os("PATH") else {
+        return Vec::new();
+    };
+    EDITORS
+        .iter()
+        .filter(|e| program(e, &path).is_some())
+        .map(|e| Found {
+            id: e.id,
+            name: e.name,
+        })
+        .collect()
+}
+
+/// *Open in* (W3): a folder, or a file at its line, in the editor `id`, or in the file manager
+/// (`files`). Only an existing absolute path goes on, as one argument; no shell sees it.
+#[tauri::command]
+pub fn open_in(app: AppHandle, id: String, path: String, line: Option<u32>) -> Result<(), String> {
+    let target = existing(&path, |p| p.exists()).ok_or("That file or folder is not there any more.")?;
+    use tauri_plugin_opener::OpenerExt;
+    if id == "files" {
+        let shown = if target.is_dir() {
+            app.opener().open_path(target.to_string_lossy(), None::<&str>)
+        } else {
+            // Shown in its folder, never opened by whatever handles its type: that could run it.
+            app.opener().reveal_item_in_dir(&target)
+        };
+        return shown.map_err(|e| e.to_string());
+    }
+    let e = EDITORS.iter().find(|e| e.id == id).ok_or("Unknown editor.")?;
+    let found = std::env::var_os("PATH")
+        .and_then(|p| program(e, &p))
+        .ok_or("That editor is not installed any more.")?;
+    let line = line.filter(|_| target.is_file());
+    let args = arguments(e, &target, line);
+    if spawn(Some(found), args.iter().map(|a| a.as_os_str())) {
+        Ok(())
+    } else {
+        Err("The editor did not start.".into())
+    }
+}
+
 /// Whether the quick actions open things in VS Code, for their labels.
 #[tauri::command]
 pub fn editor_found() -> bool {
@@ -131,6 +328,41 @@ mod tests {
         assert!(existing("relative/dir", |_| true).is_none());
         assert!(existing("--new-window", |_| true).is_none());
         assert!(existing("/surely/not/here/at/all", Path::is_dir).is_none());
+    }
+
+    #[test]
+    fn each_editor_takes_the_path_as_one_argument_and_the_line_its_own_way() {
+        let file = Path::new("/src/a b; rm -rf ~/x.rs");
+        let by = |id: &str| EDITORS.iter().find(|e| e.id == id).unwrap();
+        assert_eq!(
+            arguments(by("zed"), file, None),
+            vec![file.as_os_str().to_os_string()]
+        );
+        assert_eq!(
+            arguments(by("vscode"), file, Some(12)),
+            vec![
+                "-g".into(),
+                std::ffi::OsString::from("/src/a b; rm -rf ~/x.rs:12")
+            ]
+        );
+        assert_eq!(
+            arguments(by("zed"), file, Some(3)),
+            vec![std::ffi::OsString::from("/src/a b; rm -rf ~/x.rs:3")]
+        );
+        assert_eq!(
+            arguments(by("idea"), file, Some(7)),
+            vec!["--line".into(), "7".into(), file.as_os_str().to_os_string()]
+        );
+        // No editor's Windows program is a script that needs a shell.
+        assert!(
+            EDITORS
+                .iter()
+                .flat_map(|e| e.windows)
+                .all(|n| n.ends_with(".exe"))
+        );
+        let ids: std::collections::BTreeSet<_> = EDITORS.iter().map(|e| e.id).collect();
+        assert_eq!(ids.len(), EDITORS.len(), "ids are unique");
+        assert!(!ids.contains("files"), "`files` is the file manager");
     }
 
     #[cfg(windows)]

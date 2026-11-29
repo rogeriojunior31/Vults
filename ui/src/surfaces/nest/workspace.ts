@@ -21,7 +21,20 @@ function diffLines(diff: string): HTMLElement {
   }));
 }
 
-export function createWorkspace(memory: HTMLElement, chat: () => ChatPanel): {
+/** The first new-side line a change's diff touches, to open the file there. */
+export function firstLine(diffs: string[]): number | null {
+  for (const d of diffs) {
+    const m = /^@@ -\d+(?:,\d+)? \+(\d+)/m.exec(d);
+    if (m) return Math.max(1, Number(m[1]));
+  }
+  return null;
+}
+
+/** A path the agent named, made absolute in the conversation's folder. */
+const inFolder = (folder: string, path: string) =>
+  /^([a-zA-Z]:[\\/]|[\\/])/.test(path) ? path : `${folder.replace(/[\\/]+$/, "")}${folder.includes("\\") ? "\\" : "/"}${path}`;
+
+export function createWorkspace(memory: HTMLElement, chat: () => ChatPanel, openIn: ReturnType<typeof import("./open-in").createOpenIn> | null = null): {
   element: HTMLElement;
   show: (tab: Tab) => void;
   /** The conversation changed: the Changes tab reads it again while it shows. */
@@ -51,6 +64,20 @@ export function createWorkspace(memory: HTMLElement, chat: () => ChatPanel): {
     for (const id of Object.keys(views) as Tab[]) views[id].hidden = id !== tab;
   };
 
+  const openButton = (change: { path: string; diffs: string[] }) => {
+    const note = el("span", { class: "workspace-open-note" });
+    const b = el("button", { class: "btn secondary", text: t("Open in {app}", { app: openIn!.label() }), onclick: () => {
+      const folder = chat().workFolder();
+      if (!folder) return;
+      note.textContent = "";
+      openIn!.openFile(inFolder(folder, change.path), firstLine(change.diffs)).catch(error => {
+        console.warn("open in", error);
+        note.textContent = t("Could not open it in {app}.", { app: openIn!.label() });
+      });
+    } });
+    return el("span", { class: "workspace-open" }, b, note);
+  };
+
   const paintChanges = () => {
     const list = chat().changes();
     const key = JSON.stringify([list, [...open]]);
@@ -67,7 +94,8 @@ export function createWorkspace(memory: HTMLElement, chat: () => ChatPanel): {
           el("span", { class: "tool-counts" }, el("span", { class: "d-add", text: `+${change.added}` }), el("span", { class: "d-del", text: `−${change.removed}` }))),
         el("div", { class: "activity-diff" }, ...change.diffs.map(diffLines)),
         el("div", { class: "workspace-actions" },
-          el("button", { class: "btn secondary", text: t("Reference in the draft"), onclick: () => chat().reference(change.path) })));
+          el("button", { class: "btn secondary", text: t("Reference in the draft"), onclick: () => chat().reference(change.path) }),
+          openIn && chat().workFolder() ? openButton(change) : null));
       row.open = open.has(change.path);
       row.addEventListener("toggle", () => { if (row.open) open.add(change.path); else open.delete(change.path); });
       return row;

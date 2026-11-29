@@ -6,6 +6,7 @@ import { createDictationStatistics } from "./dictation/statistics";
 import { sidePanel } from "./panels";
 import { createWorkspace } from "./workspace";
 import { createWorkspaceBar } from "./workspace-bar";
+import { createOpenIn } from "./open-in";
 // The Nest's page takes its backend: four tabs and the gear (ADR 0006). Chat keeps
 // Memory beside it; Activity holds Week, By project, History, Cost, Traces and Audit.
 // Specialist recipients remain available with Zeca off.
@@ -94,6 +95,8 @@ export interface NestBackend {
   roosts: RoostsBackend;
   /** The chat's workspace bar: the folder's repository, branch and worktrees. */
   workspace?: import("./workspace-bar").WorkspaceBarBackend;
+  /** *Open in*: the editors on this computer. */
+  openIn?: import("./open-in").OpenInBackend;
   memory: MemoryBackend;
   records: RecordsBackend;
   spend: () => Promise<SpendToday>;
@@ -262,7 +265,8 @@ export function createNest(
   // Chat: the conversation, and Zeca's memory beside it when asked for.
   const memoryBack = el("button", { class: "nest-memory-back", text: t("Back to Chat") });
   // The side pane: Memory, the conversation's Changes, and its folder's Files.
-  const workspace = createWorkspace(memory.element, () => chat);
+  const openIn = backend.openIn ? createOpenIn(backend.openIn) : null;
+  const workspace = createWorkspace(memory.element, () => chat, openIn);
   const memoryPane = el("aside", { class: "nest-memory" }, memoryBack, workspace.element);
   const memoryPanel = sidePanel(memoryPane, "memory", "Side panel", 340, "right", 220, 440);
   memoryPane.hidden = true;
@@ -306,7 +310,11 @@ export function createNest(
   // the chat's own pickers (moved here from its head) and the Memory panel.
   const chatTitle = el("h2", { class: "chat-title" });
   workspaceBar = backend.workspace
-    ? createWorkspaceBar(backend.workspace, { folder: () => chat.workFolder(), chatHere: (path) => { void chatIn(path); } })
+    ? createWorkspaceBar(backend.workspace, {
+      folder: () => chat.workFolder(),
+      chatHere: (path) => { void chatIn(path); },
+      ...(openIn ? { openIn: openIn.button(() => chat.workFolder()) } : {}),
+    })
     : null;
   const chatTitleGroup = el("div", { class: "chat-title-group" }, chatTitle, workspaceBar?.element ?? null);
   const recentButton = el("button", {
@@ -778,6 +786,8 @@ export function createNest(
     memoryButton.title = t("Memory");
     memoryButton.setAttribute("aria-label", t("Memory"));
     memoryLabel.textContent = t("Side panel");
+    openIn?.relabel();
+    workspaceBar?.relabel();
     memoryBack.textContent = t("Back to Chat");
     recentButton.title = t("Recent");
     recentButton.setAttribute("aria-label", t("Recent"));

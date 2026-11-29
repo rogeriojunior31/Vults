@@ -185,6 +185,12 @@ conversation to that worktree. Vults only lists worktrees; your agent creates th
 from git on this computer, without running the repository's filters or hooks, and Quick does not
 show the line.
 
+**Open in** on the same line opens the conversation's folder in an editor found on this computer
+(VS Code, VS Code Insiders, VSCodium, Cursor, Windsurf, Zed, Sublime Text or a JetBrains IDE, each
+by its command on the PATH) or in the file manager. The last one you used becomes the button's
+default. In the side panel's Changes, **Open in** opens a changed file at the first line its diff
+touches. The editor is started with the path as its only argument; no shell sees it.
+
 An empty Nest Chat centres Zeca's original 3x portrait above **Ask Zeca** and a vertical list
 of suggestions. Once messages arrive, the same scene uses a smaller 2x perch above the
 composer. Its own space keeps messages clear of the bird throughout scrolling. The slim

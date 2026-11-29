@@ -66,6 +66,7 @@ const nest = createNest(
       },
     },
     workspace: { read: Bridge.chatWorkspace, worktrees: Bridge.chatWorktrees },
+    openIn: { found: Bridge.editorsFound, open: Bridge.openIn },
     roosts: {
       query: Bridge.projectQuery,
       load: () => Bridge.roosts(),

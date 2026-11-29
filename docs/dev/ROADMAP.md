@@ -49,7 +49,7 @@ Agents page and shorter copy (3).
 
 **C. The chat as a workspace** (sections 9, 7, 10)
 - [x] W1, W2 · The workspace bar: repo, branch chip, worktree list with *Chat here* · P1 · S-M
-- [ ] W3 + X2 · *Open in* the editors found on this computer (the editors table) · P1 · M
+- [x] W3 + X2 · *Open in* the editors found on this computer (the editors table) · P1 · M
 - [ ] W4, W5 · Create PR from the chat (prepared-write card); Open PR or issue, checks dot · P1 · M · Needs: C4
 - [ ] T2 · Pin, archive (list and Unarchive), confirm delete · P1 · M · Needs: C2
 - [ ] X5, X6 · Ask about lines in Changes, quote a reply; *Work on this* from an issue or PR · P2 · M · Needs: C2

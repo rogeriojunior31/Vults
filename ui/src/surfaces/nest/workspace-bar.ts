@@ -23,6 +23,8 @@ const leaf = (path: string) => path.replace(/[\\/]+$/, "").split(/[\\/]/).pop() 
 export function createWorkspaceBar(backend: WorkspaceBarBackend, opts: {
   folder: () => string | null;
   chatHere: (path: string) => void;
+  /** *Open in* (W3), after the branch chip. */
+  openIn?: HTMLElement;
 }): { element: HTMLElement; refresh: (force?: boolean) => void; relabel: () => void } {
   const element = el("div", { class: "workspace-bar" });
   element.hidden = true;
@@ -104,7 +106,7 @@ export function createWorkspaceBar(backend: WorkspaceBarBackend, opts: {
     chip.setAttribute("aria-expanded", String(open));
     chip.setAttribute("aria-haspopup", "dialog");
     chip.title = shown.worktree ? t("This folder is a worktree. Show the repository's worktrees.") : t("Show the repository's worktrees.");
-    element.replaceChildren(repo, el("span", { class: "workspace-sep", text: "·" }), chip, ...(open ? [list()] : []));
+    element.replaceChildren(repo, el("span", { class: "workspace-sep", text: "·" }), chip, ...(open ? [list()] : []), ...(opts.openIn ? [opts.openIn] : []));
   }
 
   /** Reads the folder's repository again when the folder changed or the last read is old. */

@@ -1,5 +1,5 @@
 # Conversando com o Zeca
-<!-- source: f9e5cc8f7aef -->
+<!-- source: a00bf7e280c4 -->
 
 Os painéis laterais redimensionáveis seguem o ponteiro que iniciou o arraste, ignoram toques adicionais e encerram o arraste quando a janela perde o foco. O cancelamento preserva a largura atual e mantém os rascunhos. Quando o espaço limita um painel, o arraste e o redimensionamento pelo teclado partem da largura visível; reduzir apenas o espaço disponível não sobrescreve a largura salva. Os controles de redimensionar e recolher usam a mesma cor de foco de teclado que o restante do tema selecionado.
 
@@ -199,6 +199,12 @@ o repositório (com a marca do GitHub quando o remote é no GitHub) e um chip co
 com a sua branch e quantos arquivos não estão commitados nela, e **Conversar aqui** leva uma conversa
 nova para aquela worktree. O Vults só lista as worktrees; quem as cria é o seu agente. Ele as lê do
 git neste computador, sem rodar os filtros nem os hooks do repositório, e o Quick não mostra a linha.
+
+**Abrir no** na mesma linha abre a pasta da conversa num editor encontrado neste computador (VS Code,
+VS Code Insiders, VSCodium, Cursor, Windsurf, Zed, Sublime Text ou uma IDE da JetBrains, cada um pelo
+seu comando no PATH) ou no gerenciador de arquivos. O último que você usou vira o padrão do botão. Em
+Mudanças, no painel lateral, **Abrir no** abre um arquivo mudado na primeira linha que o seu diff toca.
+O editor é iniciado com o caminho como único argumento; nenhum shell o vê.
 
 O Chat vazio no Nest centraliza o retrato original do Zeca em 3x acima de **Perguntar ao Zeca**
 e de uma lista vertical de sugestões. Quando chegam mensagens, a mesma cena usa um poleiro

@@ -291,6 +291,8 @@ pub fn run() {
             runtime::projects_list,
             runtime::project_set,
             open::editor_found,
+            open::editors_found,
+            open::open_in,
             runtime::decide_always,
             runtime::decide_plan,
             runtime::revise_plan,
