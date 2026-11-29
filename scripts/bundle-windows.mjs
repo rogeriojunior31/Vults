@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { verifyInstaller } from './verify-windows-installer.mjs';
+import { brandInstaller } from './brand-installer.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
@@ -45,6 +46,7 @@ if (!installers.length) throw new Error('The Windows build did not produce an NS
 const artifacts = [];
 for (const name of installers) {
   const from = join(source, name), to = join(destination, name);
+  await brandInstaller(release, from);
   const verified = await verifyInstaller(from, [binary, stagedHook, join(root, 'target/windows-vulkan/runtime/vulkan-1.dll'), join(root, 'target/windows-vulkan/runtime/VulkanRT-License.txt')], join(root, 'target/windows-vulkan'));
   if (from.toLowerCase() !== to.toLowerCase()) await copyFile(from, to);
   const bytes = await readFile(to);

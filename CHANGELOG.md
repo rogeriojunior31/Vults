@@ -48,6 +48,8 @@ What changed in each release, newest first. Each release's notes on GitHub come 
 
 ### Added
 
+- **Windows installer**: Vults' own installer and uninstaller, in the app's look and language: Zeca on the wire, Install, Update or Repair as the case may be, the folder to change, a live progress bar, a desktop shortcut to tick and Open Vults at the end; uninstalling says what stays behind and can also delete settings, rules and history. It installs for the current user, with no administrator prompt.
+
 - **Settings**: choices no longer cut their own value beside Restore default; a shorter dictation or usage retention asks before it erases; Windows shortcuts can be recorded from the keys pressed, and two actions on the same keys are flagged before Apply; search marks the row it found until you leave it, and finds Activity, erase and delete; Flock shows the birds the chosen flock draws from; Projects opens the Nest's Flock, where the choices are made.
 
 - **Settings**: search finds agents, API providers, species and the Always and Policies lists, and lands on the chosen option of a group; Windows shortcuts mark what is not applied, with a bar to Apply or Discard that stays in view and a mark in the sidebar; full access marks Chat & voice and Approvals in the sidebar; Restore default is an icon beside its control; Clear history confirms in red; empty rule lists stay open and say how to make one; Dictation names where your words go and warns when the GPU model has no GPU; Agents says "Checking…" until the scan ends.

@@ -39,3 +39,10 @@ the packaged executable both normally and with driver discovery disabled. The pr
 (`vults.exe --voice-backend-check`) exits before profiles, windows or microphones start.
 The verified installer is copied to `target/release/bundle/nsis`, including when the build cache is
 on another drive. Release CI uses the same command and records the verification report.
+
+The installer's pages are Vults' own. After Tauri writes its NSIS script, `scripts/brand-installer.mjs`
+swaps the stock welcome, folder, finish and uninstall pages for those in `app/installer/`: a frameless
+window whose art `scripts/installer-art.mjs` draws from Zeca's sprite, with live text in English,
+Brazilian Portuguese, Spanish or Simplified Chinese. It then compiles the script again with Tauri's
+NSIS. A Tauri update that moves a page it swaps fails the build. Vults installs for the current user,
+without asking for administrator rights; `/S` and `/P` still install silently and passively.

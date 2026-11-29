@@ -8,6 +8,13 @@
       "../target/windows-vulkan/runtime/vulkan-1.dll": "vulkan-1.dll",
       "../target/windows-vulkan/runtime/VulkanRT-License.txt": "licenses/VulkanRT-License.txt"
     },
-    "windows": { "nsis": { "installMode": "both" } }
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": ["English", "PortugueseBR", "Spanish", "SimpChinese"],
+        "displayLanguageSelector": false,
+        "installerIcon": "icons/icon.ico"
+      }
+    }
   }
 }
