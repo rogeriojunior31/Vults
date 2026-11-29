@@ -1,5 +1,5 @@
 # Conversando com o Zeca
-<!-- source: 8deb8707831e -->
+<!-- source: 4c9a580d6c2b -->
 
 Os painéis laterais redimensionáveis seguem o ponteiro que iniciou o arraste, ignoram toques adicionais e encerram o arraste quando a janela perde o foco. O cancelamento preserva a largura atual e mantém os rascunhos. Quando o espaço limita um painel, o arraste e o redimensionamento pelo teclado partem da largura visível; reduzir apenas o espaço disponível não sobrescreve a largura salva. Os controles de redimensionar e recolher usam a mesma cor de foco de teclado que o restante do tema selecionado.
 
@@ -191,7 +191,10 @@ dele é a mesma conversa, larga, com respostas em Markdown completo; os cards de
 ali também. O **Painel lateral** ao lado tem três abas: **Memory** mostra o que o Zeca lembra;
 **Changes** lista cada arquivo que o agente mudou nesta conversa, com as linhas adicionadas e
 removidas e os seus diffs; **Files** acha arquivos e pastas na pasta da conversa. Em Changes e
-Files um clique põe o caminho no rascunho, como o **@** faz.
+Files um clique põe o caminho no rascunho, como o **@** faz. No diff de uma mudança, clique numa
+linha (Shift+clique em outra para um intervalo) e **Perguntar sobre estas linhas** põe o arquivo, os
+números das linhas e essas linhas no rascunho. Selecione um texto numa resposta do Zeca e **Citar**
+o põe no rascunho como citação.
 
 Quando a pasta da conversa está num repositório git, uma linha discreta ao lado do título o nomeia:
 o repositório (com a marca do GitHub quando o remote é no GitHub) e um chip com a branch, marcado

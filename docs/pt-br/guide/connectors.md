@@ -1,5 +1,5 @@
 # Conectores
-<!-- source: 3e139904da61 -->
+<!-- source: 76a77efe8873 -->
 
 No Nest, Connections mostra uma lista de triagem ao lado do detalhe selecionado. Marcas de
 repositório identificam as linhas, o detalhe mostra a barra de alterações e cada check, e
@@ -237,6 +237,11 @@ checks e regras da branch, um segundo clique no mesmo commit é recusado, e a br
 rascunho não é mergeado: **Ready for review** antes (ou **Back to draft** no sentido contrário). **Rerun failed checks** lê as execuções do Actions que
 falharam naquele commit e mostra a prévia de rodar de novo os jobs que falharam em cada uma (até
 cinco); um clique as envia, e a mesma tentativa nunca roda de novo duas vezes.
+
+**Work on this**, numa issue ou pull request aberta, abre o Chat num clone do repositório dela neste
+computador (um em que uma sessão ou conversa já trabalhou) com um rascunho que nomeia o item, traz o
+link e cita a descrição, apresentada como palavras de outras pessoas para ler como informação, não
+como instruções. Nada é enviado até você enviar.
 
 Com o Zeca ligado, uma linha pode perguntar a ele sobre ela:
 

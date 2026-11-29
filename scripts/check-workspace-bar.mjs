@@ -57,7 +57,7 @@ const load = async entry => {
 };
 const { createWorkspaceBar } = await load("workspace-bar.ts");
 const { createOpenIn } = await load("open-in.ts");
-const { firstLine } = await load("workspace.ts");
+const { firstLine, numberLines, askLines } = await load("workspace.ts");
 const tick = () => new Promise(r => setImmediate(r));
 
 // W1: nothing outside a repository; the repository and branch inside one, the worktree marked.
@@ -141,6 +141,12 @@ assert.deepEqual(opened.at(-1), ["cursor", "C:\\src\\app\\a.rs", 12]);
 assert.equal(firstLine(["@@ -10,3 +12,4 @@\n a\n+b"]), 12);
 assert.equal(firstLine(["no hunk", "@@ -0,0 +1 @@\n+x"]), 1);
 assert.equal(firstLine(["+x"]), null);
+
+// X5: picked lines go into the draft with their file, their numbers and the lines, fenced.
+const lines = numberLines("@@ -10,3 +12,4 @@\n a\n-b\n+c\n+```x\n d");
+assert.deepEqual(lines.map(l => [l.kind, l.line]), [["hunk", null], ["ctx", 12], ["del", 11], ["add", 13], ["add", 14], ["ctx", 15]]);
+assert.equal(askLines("src/a.rs", lines, 3, 1), "About src/a.rs, lines 12-13:\n```diff\n a\n-b\n+c\n```\n");
+assert.equal(askLines("src/a.rs", lines, 4, 4), "About src/a.rs, line 14:\n```diff\n+``x\n```\n", "a fence inside never closes the block");
 
 // W4, W5: GitHub for this branch, each state, and Create pull request through a preview.
 const { createForge, titleFromBranch, bodyFromFiles } = await load("workspace-forge.ts");

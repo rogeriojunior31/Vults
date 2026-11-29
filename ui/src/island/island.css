@@ -4480,3 +4480,10 @@ body.still .chat .approval-enter { animation: none; }
 /* A provider's heading inside the picker's list (OpenCode groups its models by provider). */
 .picker-list .picker-group { display: block; padding: 8px 8px 2px; }
 .picker-list .picker-group:first-child { padding-top: 2px; }
+/* Quote (X5): over text selected in a reply, it puts the text in the draft. */
+.quote-selection {
+  position: absolute; z-index: 5; padding: 4px 10px; border: 1px solid var(--chrome-line, rgba(255,255,255,.12)); border-radius: 999px;
+  background: var(--panel); color: var(--fg); font: inherit; font-size: 12px; box-shadow: 0 6px 18px rgba(0,0,0,.35); cursor: pointer;
+}
+.quote-selection[hidden] { display: none; }
+.quote-selection:hover { background: var(--raised, var(--panel)); }

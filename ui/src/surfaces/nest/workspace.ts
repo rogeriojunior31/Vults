@@ -13,12 +13,40 @@ const TABS: { id: Tab; label: () => string }[] = [
   { id: "files", label: () => t("Files") },
 ];
 
-/** A diff's lines, colored, as the chat's activity draws them. */
-function diffLines(diff: string): HTMLElement {
-  return el("div", { class: "diff-lines" }, ...diff.split("\n").map(line => {
-    const kind = line.startsWith("@@") ? "hunk" : line.startsWith("+") ? "add" : line.startsWith("-") ? "del" : "ctx";
-    return el("span", { class: `d-line d-${kind}`, text: kind === "hunk" ? line.replace(/^@@\s?/, "") : line || " " });
-  }));
+export type DiffLine = { kind: "hunk" | "add" | "del" | "ctx"; text: string; line: number | null };
+
+/** A diff's lines with the file's line number each one is at: the new side's, or the old side's
+ *  for a removed line. A hunk header carries none. */
+export function numberLines(diff: string): DiffLine[] {
+  let old = 0, now = 0;
+  return diff.split("\n").map((text): DiffLine => {
+    const head = /^@@ -(\d+)(?:,\d+)? \+(\d+)/.exec(text);
+    if (head) { old = Number(head[1]); now = Number(head[2]); return { kind: "hunk", text, line: null }; }
+    if (text.startsWith("@@")) return { kind: "hunk", text, line: null };
+    if (text.startsWith("+")) return { kind: "add", text, line: now++ };
+    if (text.startsWith("-")) return { kind: "del", text, line: old++ };
+    old++;
+    return { kind: "ctx", text, line: now++ };
+  });
+}
+
+/** Most lines of a diff *Ask about these lines* puts in the draft. */
+const ASK_LINES = 60;
+
+/** The draft text for lines `from`..`to` (indexes) of a diff: where they are, then the lines. */
+export function askLines(path: string, lines: DiffLine[], from: number, to: number): string {
+  const picked = lines.slice(Math.min(from, to), Math.max(from, to) + 1).filter(l => l.kind !== "hunk");
+  // Numbers on the file as it is now; only a pick of removed lines alone names the old ones.
+  const kept = picked.filter(l => l.kind !== "del");
+  const numbers = (kept.length ? kept : picked).map(l => l.line).filter((n): n is number => n !== null);
+  const first = Math.min(...numbers), last = Math.max(...numbers);
+  const where = first === last
+    ? t("About {path}, line {line}:", { path, line: first })
+    : t("About {path}, lines {from}-{to}:", { path, from: first, to: last });
+  // A fence inside the lines would close the block early.
+  const shown = picked.slice(0, ASK_LINES).map(l => l.text.replace(/`{3,}/g, "``"));
+  if (picked.length > ASK_LINES) shown.push("…");
+  return [where, "```diff", ...shown, "```", ""].join("\n");
 }
 
 /** The first new-side line a change's diff touches, to open the file there. */
@@ -53,6 +81,29 @@ export function createWorkspace(memory: HTMLElement, chat: () => ChatPanel, open
   const element = el("div", { class: "workspace" }, tabs, body);
   const open = new Set<string>();
   let shown = "";
+  /** Lines picked in one diff of Changes (X5): a click picks one, Shift+click extends to it. */
+  let picked: { path: string; diff: number; from: number; to: number } | null = null;
+
+  const diffView = (change: { path: string }, diff: string, d: number): HTMLElement => {
+    const lines = numberLines(diff);
+    const inRange = (i: number) => picked?.path === change.path && picked.diff === d && i >= Math.min(picked.from, picked.to) && i <= Math.max(picked.from, picked.to);
+    const box = el("div", { class: "diff-lines" }, ...lines.map((l, i) => {
+      const span = el("span", { class: `d-line d-${l.kind}${inRange(i) ? " picked" : ""}`, text: l.kind === "hunk" ? l.text.replace(/^@@\s?/, "") : l.text || " " });
+      if (l.kind !== "hunk") span.addEventListener("click", e => {
+        picked = e.shiftKey && picked?.path === change.path && picked.diff === d ? { ...picked, to: i } : { path: change.path, diff: d, from: i, to: i };
+        shown = ""; paintChanges();
+      });
+      return span;
+    }));
+    if (picked?.path !== change.path || picked.diff !== d) return box;
+    const p = picked;
+    const ask = el("button", { class: "btn primary", text: t("Ask about these lines"), onclick: () => {
+      chat().draft(askLines(change.path, lines, p.from, p.to));
+      picked = null; shown = ""; paintChanges();
+    } });
+    const clear = el("button", { class: "btn secondary", text: t("Clear"), onclick: () => { picked = null; shown = ""; paintChanges(); } });
+    return el("div", {}, box, el("div", { class: "workspace-ask" }, ask, clear, el("span", { class: "workspace-hint", text: t("Shift+click another line to pick a range.") })));
+  };
 
   const paintTabs = () => {
     tabs.replaceChildren(...TABS.map(({ id, label }) => {
@@ -92,7 +143,7 @@ export function createWorkspace(memory: HTMLElement, chat: () => ChatPanel, open
         el("summary", {},
           el("span", { class: "workspace-path", text: change.path }),
           el("span", { class: "tool-counts" }, el("span", { class: "d-add", text: `+${change.added}` }), el("span", { class: "d-del", text: `−${change.removed}` }))),
-        el("div", { class: "activity-diff" }, ...change.diffs.map(diffLines)),
+        el("div", { class: "activity-diff" }, ...change.diffs.map((d, i) => diffView(change, d, i))),
         el("div", { class: "workspace-actions" },
           el("button", { class: "btn secondary", text: t("Reference in the draft"), onclick: () => chat().reference(change.path) }),
           openIn && chat().workFolder() ? openButton(change) : null));

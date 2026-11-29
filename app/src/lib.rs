@@ -239,6 +239,7 @@ pub fn run() {
             roosts::roosts,
             roosts::chat_workspace,
             roosts::chat_worktrees,
+            roosts::chat_folder_for,
             doctor::agents_doctor,
             doctor::dictation::dictation_doctor,
             doctor::dictation::microphone::dictation_mic_start,

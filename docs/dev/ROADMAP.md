@@ -52,7 +52,7 @@ Agents page and shorter copy (3).
 - [x] W3 + X2 · *Open in* the editors found on this computer (the editors table) · P1 · M
 - [x] W4, W5 · Create PR from the chat (prepared-write card); Open PR, checks dot (*Open issue* waits for an issue linked to the conversation) · P1 · M · Needs: C4
 - [x] T2 · Pin, archive (list and Unarchive), confirm delete (always asks; no setting to turn it off) · P1 · M · Needs: C2
-- [ ] X5, X6 · Ask about lines in Changes, quote a reply; *Work on this* from an issue or PR · P2 · M · Needs: C2
+- [x] X5, X6 · Ask about lines in Changes, quote a reply; *Work on this* from an issue or PR · P2 · M · Needs: C2
 - [ ] T3, T4, T5 · Titles by a model; fork from a reply; search every conversation · P2 · M
 - [x] W6 · Docs and checks for the bar · P1 · S
 

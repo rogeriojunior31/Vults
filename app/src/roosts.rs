@@ -689,6 +689,44 @@ pub async fn chat_workspace(folder: Option<String>) -> Option<Workspace> {
     .flatten()
 }
 
+/// The first of `candidates` whose repository is `repository` on GitHub, as its top folder.
+fn folder_for(repository: &str, candidates: impl IntoIterator<Item = PathBuf>) -> Option<String> {
+    let want = repository.to_lowercase();
+    candidates.into_iter().find_map(|dir| {
+        let repo = repo_of(&dir)?;
+        (repo.github()?.to_lowercase() == want).then(|| repo.root.to_string_lossy().into_owned())
+    })
+}
+
+/// *Work on this* (X6): a folder on this computer holding `repository`, from the sessions on the
+/// wire first, then the folders the chat worked in. None when no such clone is known: the chat
+/// then asks for a folder as usual.
+#[tauri::command]
+pub async fn chat_folder_for(app: AppHandle, repository: String) -> Option<String> {
+    let mut candidates: Vec<PathBuf> = app
+        .view()
+        .map(|view| {
+            view["sessions"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|s| s["cwd"].as_str().map(PathBuf::from))
+                .collect()
+        })
+        .unwrap_or_default();
+    candidates.extend(
+        crate::chat::chat_recent_folders()
+            .await
+            .unwrap_or_default()
+            .into_iter()
+            .map(PathBuf::from),
+    );
+    tauri::async_runtime::spawn_blocking(move || folder_for(&repository, candidates))
+        .await
+        .ok()
+        .flatten()
+}
+
 /// One row of the branch chip's list (W2).
 #[derive(Debug, Clone, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]

@@ -37,6 +37,8 @@ export interface ConnectionsActions {
   merge: (connector: string, item: string) => Promise<void>;
   /** The detail pane's full reading of a GitHub issue or pull request (C1), a timeline page at a time. */
   itemDetail?: ReadItem;
+  /** *Work on this* (X6): a conversation in the repository's folder, the item quoted in its draft. */
+  workOn?: (it: import("./connections-detail").ItemDetail) => void;
   /** The Issues tab's search (C3), and an issue's page. */
   issues?: (q: IssueQuery, after: string | null) => Promise<IssuePage>;
   openIssue?: (repository: string, number: number) => void;
@@ -142,7 +144,7 @@ export function createConnections(actions: ConnectionsActions & { zeca: () => Co
 } {
   const element = el("div", { class: "nest-connections" });
   // The detail pane's reading of a GitHub item, loaded when its row is opened.
-  const reading = actions.itemDetail ? createItemDetail(actions.itemDetail, () => draw(), fid, actions.issueActs ?? null, actions.prFiles ?? null) : null;
+  const reading = actions.itemDetail ? createItemDetail(actions.itemDetail, () => draw(), fid, actions.issueActs ?? null, actions.prFiles ?? null, actions.workOn ?? null) : null;
   const issueTab = actions.issues
     ? createIssues({ read: actions.issues, reading, open: (repo, n) => actions.openIssue?.(repo, n), ask: () => actions.zeca(), fid, redraw: () => draw() })
     : null;

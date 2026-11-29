@@ -3464,3 +3464,11 @@ body:has(#nest.full) .settings-scrim { border-radius: 0; }
 .nest-recent-archived-toggle:hover { color: var(--fg); }
 .nest-recent-error { flex: none; margin: 4px 10px; color: var(--danger, #f87171); font-size: 12px; }
 .nest-recent-confirm .btn.danger { background: var(--danger, #f87171); border-color: transparent; color: #fff; }
+/* Ask about lines (X5): lines picked in a change's diff, and what to do with them. */
+.workspace-change .d-line:not(.d-hunk) { cursor: pointer; }
+.workspace-change .d-line:not(.d-hunk):hover { box-shadow: inset 2px 0 0 var(--fg-dim); }
+.workspace-change .d-line.picked { background: rgba(120, 160, 255, .16); box-shadow: inset 2px 0 0 var(--focus-border, #7aa2ff); }
+.workspace-ask { font-family: var(--font); display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0 4px; }
+.workspace-ask .btn { padding: 4px 10px; font-size: 12px; }
+.workspace-hint { color: var(--fg-dim); font-size: 11.5px; }
+.item-meta .item-work { margin-left: auto; }

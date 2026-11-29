@@ -631,6 +631,8 @@ export class ChatPanel {
   private readonly newButton = el("button", { class: "ghost chat-new", onclick: () => this.ask("new") });
   private readonly historyMenu = el("div", { class: "menu history-menu" });
   private readonly log = el("div", { class: "log" });
+  /** *Quote* (X5): over text selected in one of Zeca's replies, it puts that text in the draft. */
+  private readonly quoteButton = el("button", { class: "quote-selection" });
   private following = true;
   private lastScrollInput = -Infinity;
   private readonly jump = el("button", {
@@ -934,6 +936,8 @@ export class ChatPanel {
     });
     this.log.addEventListener("scroll", () => {
       this.following = this.atEnd();
+      // A quote button left behind would point at text that moved.
+      this.quoteButton.hidden = true;
       this.log.classList.toggle("scrolled", this.log.scrollTop > 2);
       if (this.following) this.jump.classList.remove("on");
     });
@@ -968,7 +972,7 @@ export class ChatPanel {
       head,
       this.approvalQueue,
       this.profileNotice,
-      el("div", { class: "log-box" }, this.findBar, this.log, this.jump),
+      el("div", { class: "log-box" }, this.findBar, this.log, this.jump, this.quoteButton),
       el("div", { class: "composer" },
         this.mentionMenu,
         this.queueBox,
@@ -982,6 +986,13 @@ export class ChatPanel {
           el("div", { class: "composer-tools" }, this.contextMeter, this.mic, this.send)),
       ),
     );
+    this.quoteButton.hidden = true;
+    // Pressed before the click, the selection would be gone by then: keep it until the click.
+    this.quoteButton.addEventListener("mousedown", e => e.preventDefault());
+    this.quoteButton.addEventListener("click", () => this.quoteSelection());
+    this.log.addEventListener("mouseup", () => queueMicrotask(() => this.paintQuote()));
+    this.log.addEventListener("keyup", () => this.paintQuote());
+    document.addEventListener("selectionchange", () => { if (!this.quoteButton.hidden && !this.selectedReply()) this.quoteButton.hidden = true; });
     this.drop.prepend(dashes());
     this.element.append(this.perchSlot, main, this.drop, this.announcement);
     this.relabel();
@@ -1788,6 +1799,39 @@ export class ChatPanel {
     this.keepDraft();
     this.paintHead();
     this.changed();
+  }
+
+  /** The text selected inside one reply of Zeca's, or null (a selection across messages, in your
+   *  own words or outside the log is not quoted). */
+  private selectedReply(): { text: string; rect: DOMRect } | null {
+    const sel = document.getSelection();
+    if (!sel || sel.isCollapsed || !sel.rangeCount) return null;
+    const reply = (n: Node | null) => (n instanceof Element ? n : n?.parentElement)?.closest(".msg.zeca");
+    const a = reply(sel.anchorNode);
+    if (!a || a !== reply(sel.focusNode) || !this.log.contains(a) || a.classList.contains("error")) return null;
+    const text = sel.toString().trim();
+    return text ? { text, rect: sel.getRangeAt(0).getBoundingClientRect() } : null;
+  }
+
+  private paintQuote(): void {
+    const picked = this.selectedReply();
+    this.quoteButton.hidden = !picked;
+    if (!picked) return;
+    const box = this.quoteButton.parentElement!.getBoundingClientRect();
+    this.quoteButton.textContent = t("Quote");
+    this.quoteButton.setAttribute("aria-label", t("Quote the selected text in your message"));
+    this.quoteButton.style.left = `${Math.max(4, Math.min(picked.rect.left - box.left, box.width - 80))}px`;
+    this.quoteButton.style.top = `${Math.max(4, picked.rect.top - box.top - 32)}px`;
+  }
+
+  /** Puts the selected reply text in the draft as a quote, at most 2,000 characters. */
+  private quoteSelection(): void {
+    const picked = this.selectedReply();
+    this.quoteButton.hidden = true;
+    if (!picked) return;
+    const text = picked.text.length > 2000 ? `${picked.text.slice(0, 2000)}…` : picked.text;
+    this.draft(text.split("\n").map(l => `> ${l}`.trimEnd()).join("\n") + "\n\n");
+    document.getSelection()?.removeAllRanges();
   }
 
   /** A path into the draft at the caret, as @ puts it: plain text the agent opens in the folder. */

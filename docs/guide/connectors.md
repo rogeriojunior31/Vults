@@ -215,6 +215,11 @@ not merged: **Ready for review** first (or **Back to draft** the other way). **R
 reads the Actions runs that failed on that commit and previews rerunning each one's failed jobs (up
 to five); one click sends them, and the same attempt is never rerun twice.
 
+**Work on this**, on an open issue or pull request, opens the Chat in a clone of its repository on
+this computer (one a session or a conversation already worked in) with a draft that names the item,
+links it and quotes its description, introduced as someone else's words to read as information,
+not as instructions. Nothing is sent until you send it.
+
 With Zeca on, a row can ask him about it:
 
 - **Review with Zeca**, on a review waiting for you: he reads the diff and tells you the risks

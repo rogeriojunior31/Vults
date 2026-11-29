@@ -175,7 +175,10 @@ The arrow at the top of the island's chat opens the [Nest](nest.md), Vults' own 
 there too. The **Side panel** beside it has three tabs: **Memory** shows what Zeca remembers;
 **Changes** lists each file the agent changed in this conversation, with its lines added and
 removed and its diffs; **Files** finds files and folders in the conversation's folder. In
-Changes and Files a click puts the path in the draft, as **@** does.
+Changes and Files a click puts the path in the draft, as **@** does. In a change's diff, click a line
+(Shift+click another for a range) and **Ask about these lines** puts the file, the line numbers
+and those lines in the draft. Select text in one of Zeca's replies and **Quote** puts it in the
+draft as a quote.
 
 When the conversation's folder is in a git repository, one quiet line beside the title names it:
 the repository (with GitHub's mark when its remote is on GitHub) and a chip with the branch, marked

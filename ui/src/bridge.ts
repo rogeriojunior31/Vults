@@ -931,6 +931,7 @@ export const Bridge = {
   chatPaste: (name: string, bytes: number[]) => invoke<string>("chat_paste", { name, bytes }),
   chatPaths: (folder: string | null, query: string) => invoke<{ path: string; dir: boolean }[]>("chat_paths", { folder, query }),
   chatWorkspace: (folder: string | null) => invoke<import("./surfaces/nest/workspace-bar").Workspace | null>("chat_workspace", { folder }),
+  chatFolderFor: (repository: string) => invoke<string | null>("chat_folder_for", { repository }),
   editorsFound: () => invoke<import("./surfaces/nest/open-in").EditorFound[]>("editors_found"),
   openIn: (id: string, path: string, line: number | null) => invoke<void>("open_in", { id, path, line }),
   chatWorktrees: (folder: string | null) => invoke<import("./surfaces/nest/workspace-bar").WorktreeRow[]>("chat_worktrees", { folder }),

@@ -8,6 +8,7 @@ import { createWorkspace } from "./workspace";
 import { createWorkspaceBar } from "./workspace-bar";
 import { createOpenIn } from "./open-in";
 import { createForge } from "./workspace-forge";
+import { workDraft, type ItemDetail } from "./connections-detail";
 // The Nest's page takes its backend: four tabs and the gear (ADR 0006). Chat keeps
 // Memory beside it; Activity holds Week, By project, History, Cost, Traces and Audit.
 // Specialist recipients remain available with Zeca off.
@@ -96,6 +97,8 @@ export interface NestBackend {
   roosts: RoostsBackend;
   /** The chat's workspace bar: the folder's repository, branch and worktrees. */
   workspace?: import("./workspace-bar").WorkspaceBarBackend;
+  /** A clone of a GitHub repository on this computer, for *Work on this*. */
+  folderFor?: (repository: string) => Promise<string | null>;
   /** GitHub for the chat's branch: its pull request, and creating one. */
   forge?: import("./workspace-forge").ForgeBackend;
   /** *Open in*: the editors on this computer. */
@@ -238,6 +241,9 @@ export function createNest(
   const connections = createConnections({
     ...backend.connections,
     traces: () => open("traces"),
+    // *Work on this* (X6): the Chat in a clone of the item's repository when one is known, the
+    // item quoted in the draft; nothing is sent.
+    workOn: (it) => { void workOn(it); },
     zeca: () =>
       zecaOn
         ? (text: string) => {
@@ -581,6 +587,18 @@ export function createNest(
     if (!selected || chat !== companionChat) return;
     show("chat");
     companionChat.workIn(folder);
+  }
+
+  async function workOn(it: ItemDetail): Promise<void> {
+    if (!zecaOn) return;
+    const folder = await backend.folderFor?.(it.repository).catch(() => null) ?? null;
+    if (folder) await chatIn(folder);
+    else {
+      const selected = await selectRecipient(null);
+      if (!selected || chat !== companionChat) return;
+      show("chat");
+    }
+    companionChat.draft(workDraft(it));
   }
 
   async function askCompanion(text: string): Promise<void> {

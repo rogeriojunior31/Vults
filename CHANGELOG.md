@@ -48,6 +48,8 @@ What changed in each release, newest first. Each release's notes on GitHub come 
 
 ### Added
 
+- **Chat → Ask about lines, Quote, Work on this**: lines picked in the side panel's Changes go into the draft with their file and numbers; text selected in a reply is quoted into the draft; *Work on this* on an issue or pull request opens the Chat in its repository with the item quoted as untrusted context.
+
 - **Conversations → Pin, Archive, Delete with a question**: each conversation in the Nest's list has a menu to pin it (kept at the top and never pruned), rename it, archive it (an *Archived* list with *Unarchive*) or delete it after a confirmation that defaults to *Keep*. Quick shows the pinned first and hides the archived.
 
 - **The Nest's Chat → GitHub for the branch**: the branch's open pull request with its checks dot, opened from the bar; *Create pull request* drafted from the conversation (title, changed files, default base, draft), previewed with the account and sent only on the click.
