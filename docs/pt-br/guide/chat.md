@@ -1,5 +1,5 @@
 # Conversando com o Zeca
-<!-- source: 65783abedc01 -->
+<!-- source: f9e5cc8f7aef -->
 
 Os painéis laterais redimensionáveis seguem o ponteiro que iniciou o arraste, ignoram toques adicionais e encerram o arraste quando a janela perde o foco. O cancelamento preserva a largura atual e mantém os rascunhos. Quando o espaço limita um painel, o arraste e o redimensionamento pelo teclado partem da largura visível; reduzir apenas o espaço disponível não sobrescreve a largura salva. Os controles de redimensionar e recolher usam a mesma cor de foco de teclado que o restante do tema selecionado.
 
@@ -192,6 +192,13 @@ ali também. O **Painel lateral** ao lado tem três abas: **Memory** mostra o qu
 **Changes** lista cada arquivo que o agente mudou nesta conversa, com as linhas adicionadas e
 removidas e os seus diffs; **Files** acha arquivos e pastas na pasta da conversa. Em Changes e
 Files um clique põe o caminho no rascunho, como o **@** faz.
+
+Quando a pasta da conversa está num repositório git, uma linha discreta ao lado do título o nomeia:
+o repositório (com a marca do GitHub quando o remote é no GitHub) e um chip com a branch, marcado
+**worktree** quando a pasta é uma worktree ligada. O chip lista as worktrees do repositório, cada uma
+com a sua branch e quantos arquivos não estão commitados nela, e **Conversar aqui** leva uma conversa
+nova para aquela worktree. O Vults só lista as worktrees; quem as cria é o seu agente. Ele as lê do
+git neste computador, sem rodar os filtros nem os hooks do repositório, e o Quick não mostra a linha.
 
 O Chat vazio no Nest centraliza o retrato original do Zeca em 3x acima de **Perguntar ao Zeca**
 e de uma lista vertical de sugestões. Quando chegam mensagens, a mesma cena usa um poleiro

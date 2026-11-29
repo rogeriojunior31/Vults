@@ -48,6 +48,8 @@ What changed in each release, newest first. Each release's notes on GitHub come 
 
 ### Added
 
+- **The Nest's Chat → workspace bar**: beside the title, the repository the conversation's folder is in and its branch (marked *worktree* when it is one); the branch chip lists the repository's worktrees with their uncommitted files and *Chat here*. Read from git on this computer, no filter or hook runs.
+
 - **Connections → Rerun failed checks**: the Actions runs that failed on an open pull request's head, previewed and rerun (their failed jobs) on one click, never the same attempt twice.
 
 - **Connections → merge with a method, ready or draft**: Squash, Merge commit or Rebase from an open pull request's Summary, previewed with the base and the commit, checked again by GitHub on the click; Ready for review and Back to draft the same way.

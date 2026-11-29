@@ -1,0 +1,126 @@
+// The chat's workspace bar (W1, W2): the repository the conversation's folder is in, its branch, and
+// whether that folder is a worktree; the branch chip lists the repository's worktrees with their
+// changes and *Chat here*. It reads only: Vults lists worktrees, the agent creates them.
+import { el } from "../../dom";
+import { t } from "../../i18n";
+import { icon } from "../../island/icons";
+import { brandMark } from "../../brands";
+
+export type Workspace = { name: string; github: string | null; branch: string | null; worktree: boolean; root: string };
+export type WorktreeRow = { path: string; branch: string | null; current: boolean; changes: number | null };
+
+export type WorkspaceBarBackend = {
+  read: (folder: string | null) => Promise<Workspace | null>;
+  worktrees: (folder: string | null) => Promise<WorktreeRow[]>;
+};
+
+/** How long a read stays fresh: the agent may switch branches while it works. */
+const FRESH_MS = 5000;
+
+/** The last folder of a path, as the list names a worktree beside its branch. */
+const leaf = (path: string) => path.replace(/[\\/]+$/, "").split(/[\\/]/).pop() ?? path;
+
+export function createWorkspaceBar(backend: WorkspaceBarBackend, opts: {
+  folder: () => string | null;
+  chatHere: (path: string) => void;
+}): { element: HTMLElement; refresh: (force?: boolean) => void; relabel: () => void } {
+  const element = el("div", { class: "workspace-bar" });
+  element.hidden = true;
+  let folder: string | null = null;
+  let at = 0;
+  let asked = 0;
+  let shown: Workspace | null = null;
+  let open = false;
+  let rows: WorktreeRow[] | null = null;
+  let failed = false;
+  let listAsked = 0;
+
+  const close = (focus: boolean) => {
+    if (!open) return;
+    open = false;
+    paint();
+    if (focus) element.querySelector<HTMLButtonElement>(".workspace-branch")?.focus();
+  };
+  const outside = (e: MouseEvent) => { if (open && !element.contains(e.target as Node)) close(false); };
+  document.addEventListener("mousedown", outside);
+  element.addEventListener("keydown", e => { if (e.key === "Escape" && open) { e.stopPropagation(); close(true); } });
+
+  const loadList = () => {
+    const mine = ++listAsked;
+    rows = null; failed = false;
+    paint();
+    backend.worktrees(folder).then(list => {
+      if (mine !== listAsked) return;
+      rows = list; paint();
+    }, () => { if (mine === listAsked) { failed = true; paint(); } });
+  };
+
+  const changesText = (r: WorktreeRow) =>
+    r.changes === null ? "" : r.changes === 0 ? t("No changes")
+      : r.changes === 1 ? t("1 change") : t("{n} changes", { n: r.changes });
+
+  const list = (): HTMLElement => {
+    const pop = el("div", { class: "workspace-pop" });
+    pop.setAttribute("role", "dialog");
+    pop.setAttribute("aria-label", t("Worktrees"));
+    const head = el("p", { class: "workspace-pop-head", text: t("Worktrees of {repo}", { repo: shown?.name ?? "" }) });
+    if (failed) {
+      pop.append(head, el("p", { class: "workspace-empty", text: t("The worktrees could not be read.") }),
+        el("button", { class: "btn", text: t("Try again"), onclick: loadList }));
+      return pop;
+    }
+    if (!rows) { pop.append(head, el("p", { class: "workspace-empty", text: t("Reading the worktrees…") })); return pop; }
+    pop.append(head, ...rows.map(r => {
+      const here = r.current
+        ? el("span", { class: "workspace-here", text: t("This conversation") })
+        : el("button", { class: "btn secondary", text: t("Chat here"), onclick: () => { close(false); opts.chatHere(r.path); } });
+      if (!r.current) here.setAttribute("aria-label", t("Chat in {folder}", { folder: r.path }));
+      return el("div", { class: `workspace-tree${r.current ? " on" : ""}` },
+        icon("branch", 13, 1.8),
+        el("div", { class: "workspace-tree-text" },
+          el("strong", { text: r.branch ?? t("Detached HEAD") }),
+          el("span", { text: [leaf(r.path), changesText(r)].filter(Boolean).join(" · ") })),
+        here);
+    }));
+    pop.append(el("p", { class: "workspace-pop-note", text: t("Your agent creates worktrees; Vults lists them.") }));
+    return pop;
+  };
+
+  function paint(): void {
+    if (!shown) { element.hidden = true; element.replaceChildren(); return; }
+    element.hidden = false;
+    const repo = el("span", { class: "workspace-repo" },
+      shown.github ? brandMark("github", "GitHub", 13) : icon("folder", 13, 1.8),
+      el("span", { text: shown.name }));
+    repo.title = shown.root;
+    const chip = el("button", { class: `workspace-branch${open ? " on" : ""}`, onclick: () => {
+      open = !open;
+      if (open) loadList(); else paint();
+    } },
+      icon("branch", 13, 1.8),
+      el("span", { class: "workspace-branch-name", text: shown.branch ?? t("Detached HEAD") }),
+      shown.worktree ? el("span", { class: "workspace-wt", text: t("worktree") }) : null,
+      icon("chevronDown", 11, 2));
+    chip.setAttribute("aria-expanded", String(open));
+    chip.setAttribute("aria-haspopup", "dialog");
+    chip.title = shown.worktree ? t("This folder is a worktree. Show the repository's worktrees.") : t("Show the repository's worktrees.");
+    element.replaceChildren(repo, el("span", { class: "workspace-sep", text: "·" }), chip, ...(open ? [list()] : []));
+  }
+
+  /** Reads the folder's repository again when the folder changed or the last read is old. */
+  const refresh = (force = false) => {
+    const now = opts.folder();
+    if (!force && now === folder && Date.now() - at < FRESH_MS) return;
+    if (now !== folder) { open = false; rows = null; }
+    folder = now;
+    at = Date.now();
+    const mine = ++asked;
+    if (!now) { shown = null; paint(); return; }
+    backend.read(now).then(w => {
+      if (mine !== asked) return;
+      shown = w; paint();
+    }, () => { if (mine === asked) { shown = null; paint(); } });
+  };
+
+  return { element, refresh, relabel: paint };
+}

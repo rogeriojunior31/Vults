@@ -65,6 +65,7 @@ const nest = createNest(
         cancel: () => void Bridge.voiceCancel(),
       },
     },
+    workspace: { read: Bridge.chatWorkspace, worktrees: Bridge.chatWorktrees },
     roosts: {
       query: Bridge.projectQuery,
       load: () => Bridge.roosts(),

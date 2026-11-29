@@ -5,6 +5,7 @@ import { createDictationArea, type DictationAreaBackend } from "./dictation/area
 import { createDictationStatistics } from "./dictation/statistics";
 import { sidePanel } from "./panels";
 import { createWorkspace } from "./workspace";
+import { createWorkspaceBar } from "./workspace-bar";
 // The Nest's page takes its backend: four tabs and the gear (ADR 0006). Chat keeps
 // Memory beside it; Activity holds Week, By project, History, Cost, Traces and Audit.
 // Specialist recipients remain available with Zeca off.
@@ -91,6 +92,8 @@ export interface NestBackend {
   chat: ChatBackend;
   dictation: DictationAreaBackend;
   roosts: RoostsBackend;
+  /** The chat's workspace bar: the folder's repository, branch and worktrees. */
+  workspace?: import("./workspace-bar").WorkspaceBarBackend;
   memory: MemoryBackend;
   records: RecordsBackend;
   spend: () => Promise<SpendToday>;
@@ -179,11 +182,13 @@ export function createNest(
   let mounted = false;
   // The side pane's Changes follow the conversation; it is made further down.
   let workspaceChanged = () => {};
+  let workspaceBar: ReturnType<typeof createWorkspaceBar> | null = null;
   // A change in the conversation (a message, New, another one opened) may change Recent.
   let recentTimer: number | undefined;
   const chatChanged = () => {
     if (mounted) paintPortrait();
     workspaceChanged();
+    workspaceBar?.refresh();
     window.clearTimeout(recentTimer);
     recentTimer = window.setTimeout(() => refreshRecent(), 400);
   };
@@ -300,6 +305,10 @@ export function createNest(
   // The title bar, as the prototype draws it: the conversations' column, the conversation's title,
   // the chat's own pickers (moved here from its head) and the Memory panel.
   const chatTitle = el("h2", { class: "chat-title" });
+  workspaceBar = backend.workspace
+    ? createWorkspaceBar(backend.workspace, { folder: () => chat.workFolder(), chatHere: (path) => { void chatIn(path); } })
+    : null;
+  const chatTitleGroup = el("div", { class: "chat-title-group" }, chatTitle, workspaceBar?.element ?? null);
   const recentButton = el("button", {
     class: "chat-ico recent-toggle",
     onclick: () => {
@@ -324,6 +333,7 @@ export function createNest(
   const refreshRecent = () => {
     if (tab !== "chat") return;
     refreshTitle();
+    workspaceBar?.refresh();
     if (wide.matches && !chatPane.classList.contains("no-recent") || !wide.matches && chatPane.classList.contains("recent-open")) recent.refresh();
   };
   wide.addEventListener("change", () => {
@@ -414,7 +424,7 @@ export function createNest(
   const optionsSummary = el("summary", { class: "chat-ico" }, icon("chevronDown", 14));
   const optionsBody = el("div", { class: "nest-chat-options-body" });
   const chatOptions = el("details", { class: "nest-chat-options" }, optionsSummary, optionsBody);
-  const chatTitlebar = el("header", { class: "chat-titlebar" }, recentButton, chatTitle, recipientControl, chatControls, memoryButton, chatOptions);
+  const chatTitlebar = el("header", { class: "chat-titlebar" }, recentButton, chatTitleGroup, recipientControl, chatControls, memoryButton, chatOptions);
   let controlHead = companionHead;
   const headOrder = new WeakMap<HTMLElement, Node[]>();
   function closeChatOptions(returnFocus: boolean): void {
@@ -425,7 +435,9 @@ export function createNest(
   function restoreChatHeader(): void {
     const order = headOrder.get(controlHead);
     if (order) controlHead.replaceChildren(...order);
-    chatTitlebar.replaceChildren(recentButton, chatTitle, recipientControl, chatControls, memoryButton, chatOptions);
+    // The short header moved the title into its menu: back beside the workspace bar.
+    chatTitleGroup.prepend(chatTitle);
+    chatTitlebar.replaceChildren(recentButton, chatTitleGroup, recipientControl, chatControls, memoryButton, chatOptions);
     optionsBody.replaceChildren();
   }
   function arrangeChatHeader(): void {

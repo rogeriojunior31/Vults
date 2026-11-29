@@ -344,10 +344,252 @@ pub fn workspace_diff(cwd: &Path) -> Option<vults_core::Diff> {
     Some(result)
 }
 
+/// One working tree of a repository, as `git worktree list` names it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Worktree {
+    pub path: PathBuf,
+    /// Its branch; none on a detached HEAD.
+    pub branch: Option<String>,
+}
+
+/// The repository's working trees, the main one first. Git reads only its own metadata for this:
+/// no worktree file is opened, so no filter runs.
+pub fn worktrees(cwd: &Path) -> Option<Vec<Worktree>> {
+    parse_worktrees(&git(cwd, &["worktree", "list", "--porcelain"])?)
+}
+
+fn parse_worktrees(out: &str) -> Option<Vec<Worktree>> {
+    let mut list = Vec::new();
+    for block in out.split("\n\n").filter(|b| !b.trim().is_empty()) {
+        let mut path = None;
+        let mut branch = None;
+        let mut bare = false;
+        for line in block.lines() {
+            if let Some(p) = line.strip_prefix("worktree ") {
+                path = Some(PathBuf::from(p));
+            } else if let Some(b) = line.strip_prefix("branch ") {
+                branch = Some(b.strip_prefix("refs/heads/").unwrap_or(b).to_string());
+            } else if line == "bare" {
+                bare = true;
+            }
+        }
+        // A bare repository has no files to work in.
+        if let (Some(path), false) = (path, bare) {
+            list.push(Worktree { path, branch });
+        }
+    }
+    Some(list)
+}
+
+/// Largest file whose text is compared with its blob when only its time moved; a bigger one counts.
+const COMPARE_BYTES: u64 = 1024 * 1024;
+
+/// How many files are not committed in the working tree at `cwd`: staged, modified, deleted or new.
+/// Git's own stat data in the index says which files may have moved; only those are read and
+/// compared with their blob here, so no filter, fsmonitor or hook runs and the index is not written.
+pub fn changes(cwd: &Path) -> Option<usize> {
+    let top = top(cwd)?;
+    let mut changed = std::collections::BTreeSet::new();
+    // Staged: the index against HEAD, which reads no working file (none on a repository with no commit).
+    if let Some(out) = git(&top, &["diff-index", "-z", "--cached", "--name-only", "HEAD"]) {
+        changed.extend(out.split('\0').filter(|n| !n.is_empty()).map(str::to_owned));
+    }
+    let untracked = git(&top, &["ls-files", "-z", "--others", "--exclude-standard"])?;
+    changed.extend(untracked.split('\0').filter(|n| !n.is_empty()).map(str::to_owned));
+    let entries = parse_index(&git(&top, &["ls-files", "-z", "--stage", "--debug"])?)?;
+    if entries.len() > MAX_FILES {
+        return None;
+    }
+    let mut suspects = Vec::new();
+    for e in entries {
+        // A submodule's commit is its own repository's business.
+        if e.mode == "160000" || changed.contains(&e.path) {
+            continue;
+        }
+        let Ok(meta) = std::fs::symlink_metadata(top.join(&e.path)) else {
+            changed.insert(e.path);
+            continue;
+        };
+        let mtime = meta
+            .modified()
+            .ok()
+            .and_then(|t| t.duration_since(SystemTime::UNIX_EPOCH).ok());
+        // A git built without nanosecond times writes 0 for them.
+        let same_time = mtime
+            .is_some_and(|t| t.as_secs() == e.mtime.0 && (e.mtime.1 == 0 || t.subsec_nanos() == e.mtime.1));
+        if meta.len() == e.size && same_time {
+            continue;
+        }
+        if e.mode == "120000" || !meta.is_file() || meta.len() > COMPARE_BYTES {
+            changed.insert(e.path);
+        } else {
+            suspects.push(e);
+        }
+    }
+    if !suspects.is_empty() {
+        let input = suspects
+            .iter()
+            .map(|e| format!("{}\n", e.oid))
+            .collect::<String>()
+            .into_bytes();
+        let raw = git_raw(
+            &top,
+            &["cat-file", "--batch"],
+            Some(input),
+            suspects.len() * (COMPARE_BYTES as usize + 128),
+        )?;
+        let mut at = 0;
+        for e in suspects {
+            let end = at + raw.get(at..)?.iter().position(|b| *b == b'\n')?;
+            let size: usize = std::str::from_utf8(&raw[at..end])
+                .ok()?
+                .split_whitespace()
+                .nth(2)?
+                .parse()
+                .ok()?;
+            let blob = raw.get(end + 1..end + 1 + size)?;
+            at = end + 1 + size + 1;
+            let file = std::fs::read(top.join(&e.path)).unwrap_or_default();
+            // Line endings git converts on checkout (`core.autocrlf`) are not a change.
+            let plain = |b: &[u8]| b.iter().copied().filter(|c| *c != b'\r').collect::<Vec<_>>();
+            if file != blob && plain(&file) != plain(blob) {
+                changed.insert(e.path);
+            }
+        }
+    }
+    Some(changed.len())
+}
+
+/// One index entry with what `changes` compares: its mode, blob, path, modification time and size.
+struct Entry {
+    mode: String,
+    oid: String,
+    path: String,
+    mtime: (u64, u32),
+    size: u64,
+}
+
+/// `git ls-files -z --stage --debug`: `mode oid stage\tpath\0` then indented stat lines ending at
+/// `flags:`.
+fn parse_index(out: &str) -> Option<Vec<Entry>> {
+    let mut list = Vec::new();
+    let mut rest = out;
+    while let Some(nul) = rest.find('\0') {
+        let head = &rest[..nul];
+        rest = &rest[nul + 1..];
+        let (meta, path) = head.split_once('\t')?;
+        let mut m = meta.split_whitespace();
+        let (mode, oid) = (m.next()?.to_string(), m.next()?.to_string());
+        let mut mtime = (0, 0);
+        let mut size = u64::MAX;
+        loop {
+            let (line, after) = rest.split_once('\n').unwrap_or((rest, ""));
+            rest = after;
+            let line = line.trim();
+            if let Some(v) = line.strip_prefix("mtime:") {
+                let (s, n) = v.trim().split_once(':')?;
+                mtime = (s.parse().ok()?, n.parse().ok()?);
+            } else if let Some(v) = line.strip_prefix("size:") {
+                size = v.split_whitespace().next()?.parse().ok()?;
+            }
+            if line.contains("flags:") || rest.is_empty() {
+                break;
+            }
+        }
+        list.push(Entry {
+            mode,
+            oid,
+            path: path.to_string(),
+            mtime,
+            size,
+        });
+    }
+    Some(list)
+}
+
 #[cfg(test)]
 mod tests {
     #![allow(clippy::unwrap_used)]
     use super::*;
+
+    #[test]
+    fn changes_counts_edits_new_deleted_and_staged_but_not_a_rewrite_with_the_same_text() {
+        let dir = repo("changes-count");
+        let marker = dir.join(".git").join("filter-ran");
+        // `sh` reads `\` as an escape: the marker's path with `/`, on Windows too.
+        let filter = format!(
+            "sh -c 'touch {}; cat'",
+            marker.display().to_string().replace('\\', "/")
+        );
+        assert!(
+            Command::new("git")
+                .arg("-C")
+                .arg(&dir)
+                .args(["config", "filter.x.clean", &filter])
+                .status()
+                .unwrap()
+                .success()
+        );
+        std::fs::write(
+            dir.join(".git/info/attributes"),
+            "* filter=x
+",
+        )
+        .unwrap();
+        assert_eq!(changes(&dir), Some(0));
+        // Written again with the same text: its time moved, its content did not.
+        std::thread::sleep(Duration::from_millis(20));
+        std::fs::write(
+            dir.join("kept.rs"),
+            "a
+",
+        )
+        .unwrap();
+        assert_eq!(changes(&dir), Some(0));
+        std::fs::write(
+            dir.join("dirty.rs"),
+            "b
+",
+        )
+        .unwrap();
+        std::fs::write(
+            dir.join("new.rs"),
+            "n
+",
+        )
+        .unwrap();
+        std::fs::remove_file(dir.join(".gitignore")).unwrap();
+        assert_eq!(changes(&dir), Some(3));
+        // (`git add` below runs the filter itself: checked before it.)
+        assert!(!marker.exists(), "counting changes ran a clean filter");
+        let staged = dir.join("staged.rs");
+        std::fs::write(
+            &staged, "s
+",
+        )
+        .unwrap();
+        assert!(
+            Command::new("git")
+                .arg("-C")
+                .arg(&dir)
+                .args(["add", "staged.rs"])
+                .status()
+                .unwrap()
+                .success()
+        );
+        assert_eq!(changes(&dir), Some(4));
+    }
+
+    #[test]
+    fn worktree_list_reads_branches_detached_and_skips_bare() {
+        let out = "worktree /src/vults\nHEAD 1111\nbranch refs/heads/main\n\nworktree /src/vults-wt\nHEAD 2222\ndetached\n\nworktree /src/bare.git\nbare\n\nworktree /src/vults-fix\nHEAD 3333\nbranch refs/heads/fix/a\nprunable gitdir file points to non-existent location\n";
+        let list = parse_worktrees(out).unwrap();
+        assert_eq!(list.len(), 3);
+        assert_eq!(list[0].branch.as_deref(), Some("main"));
+        assert_eq!(list[1].branch, None);
+        assert_eq!(list[2].path, PathBuf::from("/src/vults-fix"));
+        assert_eq!(list[2].branch.as_deref(), Some("fix/a"));
+    }
 
     fn repo(name: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!("vults-folder-{}-{name}", std::process::id()));

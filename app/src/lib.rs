@@ -237,6 +237,8 @@ pub fn run() {
             chat::specialist_chat_stop,
             chat::specialist_chat_decide,
             roosts::roosts,
+            roosts::chat_workspace,
+            roosts::chat_worktrees,
             doctor::agents_doctor,
             doctor::dictation::dictation_doctor,
             doctor::dictation::microphone::dictation_mic_start,

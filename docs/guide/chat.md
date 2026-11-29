@@ -177,6 +177,14 @@ there too. The **Side panel** beside it has three tabs: **Memory** shows what Ze
 removed and its diffs; **Files** finds files and folders in the conversation's folder. In
 Changes and Files a click puts the path in the draft, as **@** does.
 
+When the conversation's folder is in a git repository, one quiet line beside the title names it:
+the repository (with GitHub's mark when its remote is on GitHub) and a chip with the branch, marked
+**worktree** when the folder is a linked worktree. The chip lists the repository's worktrees, each
+with its branch and how many files are not committed in it, and **Chat here** moves a new
+conversation to that worktree. Vults only lists worktrees; your agent creates them. It reads them
+from git on this computer, without running the repository's filters or hooks, and Quick does not
+show the line.
+
 An empty Nest Chat centres Zeca's original 3x portrait above **Ask Zeca** and a vertical list
 of suggestions. Once messages arrive, the same scene uses a smaller 2x perch above the
 composer. Its own space keeps messages clear of the bird throughout scrolling. The slim
