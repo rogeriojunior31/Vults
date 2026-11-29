@@ -146,10 +146,15 @@ LangString viUnBody ${LANG_PORTUGUESEBR} "O Zeca e o bando dele saem deste compu
 LangString viUnBody ${LANG_SPANISH} "Zeca y su bandada se van de este equipo. Los hooks que Vults añadió a tus agentes se quedan en su configuración: quítalos antes en Configuración, Agentes, si no vas a volver a instalar Vults."
 LangString viUnBody ${LANG_SIMPCHINESE} "Zeca 和它的鸟群会离开这台电脑。Vults 加到代理里的 hooks 会留在它们的设置中：如果不再安装 Vults，请先在“设置 > 代理”中移除。"
 
-LangString viUnData ${LANG_ENGLISH} "Also delete Vults' settings, rules and history"
-LangString viUnData ${LANG_PORTUGUESEBR} "Apagar também as configurações, regras e histórico do Vults"
-LangString viUnData ${LANG_SPANISH} "Borrar también la configuración, las reglas y el historial de Vults"
-LangString viUnData ${LANG_SIMPCHINESE} "同时删除 Vults 的设置、规则和历史"
+LangString viUnData ${LANG_ENGLISH} "Also delete what Vults keeps on this computer"
+LangString viUnData ${LANG_PORTUGUESEBR} "Apagar também o que o Vults guarda neste computador"
+LangString viUnData ${LANG_SPANISH} "Borrar también lo que Vults guarda en este equipo"
+LangString viUnData ${LANG_SIMPCHINESE} "同时删除 Vults 保存在这台电脑上的内容"
+
+LangString viUnDataNote ${LANG_ENGLISH} "Settings, rules, history, chats, Zeca's memory and voice models. Unticked, they stay for when you install Vults again. Saved keys stay in Credential Manager."
+LangString viUnDataNote ${LANG_PORTUGUESEBR} "Configurações, regras, histórico, chats, memória do Zeca e modelos de voz. Desmarcado, eles ficam para quando você instalar o Vults de novo. Chaves salvas ficam no Gerenciador de Credenciais."
+LangString viUnDataNote ${LANG_SPANISH} "Configuración, reglas, historial, chats, memoria de Zeca y modelos de voz. Sin marcar, se quedan para cuando vuelvas a instalar Vults. Las claves guardadas se quedan en el Administrador de credenciales."
+LangString viUnDataNote ${LANG_SIMPCHINESE} "设置、规则、历史、聊天、Zeca 的记忆和语音模型。不勾选时，它们会保留，供你重新安装 Vults 时使用。已保存的密钥会留在凭据管理器中。"
 
 LangString viUninstall ${LANG_ENGLISH} "Uninstall"
 LangString viUninstall ${LANG_PORTUGUESEBR} "Desinstalar"

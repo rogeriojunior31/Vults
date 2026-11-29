@@ -424,10 +424,12 @@ FunctionEnd
 
 Function viRunUninstaller
   Pop $0
+  ; The uninstaller asks for a language when none is saved, in a dialog this window would hide.
+  WriteRegStr HKCU "${MANUPRODUCTKEY}" "Installer Language" $LANGUAGE
   ReadRegStr $0 SHCTX "${UNINSTKEY}" "UninstallString"
-  HideWindow
   Exec $0
-  Quit
+  ; Quit does nothing inside a click callback: the window's own cancel closes it.
+  SendMessage $HWNDPARENT ${WM_COMMAND} 2 0
 FunctionEnd
 
 Function VultsProgressShow
@@ -497,6 +499,8 @@ Function .onInstFailed
 FunctionEnd
 
 !macro NSIS_HOOK_POSTINSTALL
+  ; The uninstaller speaks the installer's language instead of asking for one.
+  WriteRegStr HKCU "${MANUPRODUCTKEY}" "Installer Language" $LANGUAGE
   SetAutoClose true
 !macroend
 
@@ -513,6 +517,8 @@ Function un.VultsConfirm
   StrCpy $viCheck 0
   Push "$(viUnData)"
   Call un.viCheckBox
+  !insertmacro VI_LABEL CHECKNOTE ${VI_TEXT} "$(viUnDataNote)" $viFontBody ${VI_DIM} ${VI_BG}
+  Pop $R5
   Push "$(viUninstall)"
   GetFunctionAddress $R4 un.viNext
   Push $R4
@@ -556,6 +562,14 @@ Function un.onUninstFailed
 FunctionEnd
 
 !macro NSIS_HOOK_POSTUNINSTALL
+  ; Tauri's box deletes only the webview's folders: Vults keeps its settings and data under its
+  ; name (app/src/paths.rs, settings.rs), so the box deletes those too, as it says.
+  ${If} $DeleteAppDataCheckboxState = 1
+  ${AndIf} $UpdateMode <> 1
+    SetShellVarContext current
+    RmDir /r "$APPDATA\${PRODUCTNAME}"
+    RmDir /r "$LOCALAPPDATA\${PRODUCTNAME}"
+  ${EndIf}
   SetAutoClose true
 !macroend
 

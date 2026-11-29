@@ -25,6 +25,7 @@ const L = {
   status: [40, 320, 640, 20],
   check: [40, 302, 18, 18],
   checkLabel: [66, 300, 560, 22],
+  checkNote: [66, 324, 600, 40],
   primary: [520, 392, 160, 40],
   secondary: [348, 392, 160, 40],
   footLink: [40, 402, 280, 20],
