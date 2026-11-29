@@ -48,6 +48,8 @@ What changed in each release, newest first. Each release's notes on GitHub come 
 
 ### Added
 
+- **Settings**: choices no longer cut their own value beside Restore default; a shorter dictation or usage retention asks before it erases; Windows shortcuts can be recorded from the keys pressed, and two actions on the same keys are flagged before Apply; search marks the row it found until you leave it, and finds Activity, erase and delete; Flock shows the birds the chosen flock draws from; Projects opens the Nest's Flock, where the choices are made.
+
 - **Settings**: search finds agents, API providers, species and the Always and Policies lists, and lands on the chosen option of a group; Windows shortcuts mark what is not applied, with a bar to Apply or Discard that stays in view and a mark in the sidebar; full access marks Chat & voice and Approvals in the sidebar; Restore default is an icon beside its control; Clear history confirms in red; empty rule lists stay open and say how to make one; Dictation names where your words go and warns when the GPU model has no GPU; Agents says "Checking…" until the scan ends.
 
 - **Settings → Restore default**: a row whose value differs from a fresh install's offers to restore it, through the row's own save. Search lands on the row in every language, with row-level words ("whisper", "full access"); on Windows each key is edited once, in its group, with one Apply; Approvals and diagnostics use the same folds as every page; plainer names (A question for you, Play sounds, Turn off voice input).

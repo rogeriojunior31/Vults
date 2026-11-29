@@ -223,7 +223,7 @@ await go("History and budget");
 assert.equal(page().querySelector(".week"), null);
 assert.equal(page().querySelector(".activity-grid"), null, "Settings does not duplicate the weekly dashboard");
 assert.ok(page().textContent.includes("Keep a history"));
-button("Open Activity").fire("click"); await tick();
+button("Open Activity in the Nest").fire("click"); await tick();
 assert.deepEqual(routes, ["week"]);
 button("Clear history…").fire("click");
 assert.ok(page().textContent.includes("This can't be undone."));
@@ -516,7 +516,17 @@ console.log("check-settings-ui: lazy microphone inventory, loading/error/stale/e
 await dictationPage("privacy");
 const retentionControl = () => rowNamed("Keep dictation history").querySelector("select");
 assert.equal(retentionControl().dataset.savedValue, "2");
-retentionControl().value = "0"; retentionControl().fire("change"); await tick();
+{
+  // A shorter retention erases, so it asks first: Cancel keeps everything, as the erase button does.
+  const before = writes.length;
+  retentionControl().value = "0"; retentionControl().fire("change"); await tick();
+  assert.equal(writes.length, before, "A shorter retention erases nothing before it is confirmed");
+  assert.equal(retentionControl().value, "2", "and the choice stays as saved while it asks");
+  button("Cancel").fire("click"); await tick();
+  assert.equal(writes.length, before, "Cancel erases nothing");
+  retentionControl().value = "0"; retentionControl().fire("change"); await tick();
+  button("Erase and stop keeping").fire("click"); await tick();
+}
 assert.deepEqual(writes.at(-1), ["setDictationKeep", "0"]);
 assert.equal(retentionControl().disabled, true);
 events.onSettings({ volume: 80 });
@@ -525,6 +535,7 @@ pendingSettings.at(-1).reject(new Error("Erasure failed")); await tick();
 assert.equal(retentionControl().value, "2");
 assert.equal(retentionControl().disabled, false);
 retentionControl().value = "1"; retentionControl().fire("change"); await tick();
+button("Erase older text").fire("click"); await tick();
 events.onSettings({ dictationKeep: "7" });
 pendingSettings.at(-1).resolve(); await tick();
 assert.equal(retentionControl().value, "1");
@@ -607,7 +618,7 @@ assert.equal(document.activeElement.dataset.setting, "Cancel dictation erasure",
 button("Erase").fire("click");
 rowNamed("Keep dictation history").querySelector("select").focus();
 pendingErases[1].resolve(); await tick();
-assert.equal(document.activeElement.dataset.setting, "Keep dictation history", "A completed deletion does not steal a newer focus");
+assert.equal(document.activeElement.dataset.setting, "Keep dictation history:0", "A completed deletion does not steal a newer focus");
 assert.ok(page().textContent.includes("Dictation history erased. Usage totals stay."));
 assert.equal(confirmation(), undefined);
 // Settings is a dialog over the Nest: its close button returns to the Nest as it was.
@@ -708,7 +719,7 @@ page().scrollTop = 245;
 const retentionFocus = rowNamed("Keep dictation history").querySelector("select"); retentionFocus.focus();
 events.onSettings({ volume: 72 }); await tick();
 assert.equal(page().scrollTop, 245, "A preference refresh retains reading position");
-assert.equal(document.activeElement.dataset.setting, "Keep dictation history");
+assert.equal(document.activeElement.dataset.setting, "Keep dictation history:0");
 await go("General"); nav("Dictation").fire("click"); await tick();
 assert.equal(page().querySelector("h1").textContent, "Dictation", "The global Settings destination always opens preferences");
 console.log("check-settings-ui: one preference page, eight work destinations, Styles/Diagnostics ownership, compact picker, keyboard movement, retained focus/scroll and late microphone cancellation");

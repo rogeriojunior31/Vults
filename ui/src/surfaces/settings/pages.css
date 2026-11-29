@@ -956,9 +956,11 @@ code {
 .settings-result-title { color: var(--fg); }
 .settings-result-page { color: var(--fg-muted); font-size: 11px; }
 .settings-results-empty { padding: 6px 10px; color: var(--fg-muted); font-size: 12px; }
-.row.found { animation: settings-found 1.6s ease-out; }
+.row.found { position: relative; animation: settings-found 2.4s ease-out; }
+/* What search found keeps a mark until the focus leaves it: the flash alone was easy to miss. */
+.row.found::before { content: ""; position: absolute; left: -12px; top: 10px; bottom: 10px; width: 3px; border-radius: 999px; background: var(--focus); }
 @keyframes settings-found { from { background: color-mix(in srgb, var(--accent, var(--fg)) 14%, transparent); } to { background: transparent; } }
-@media (prefers-reduced-motion: reduce) { .row.found { animation: none; outline: 2px solid var(--focus); } }
+@media (prefers-reduced-motion: reduce) { .row.found { animation: none; } }
 
 /* The microphone test under the picker in Voice: part of its card, not a card of its own. */
 .rows .diagnostic-microphone { margin: 4px 0 0; padding: 10px 0 0; border: 0; border-top: 1px solid var(--border); border-radius: 0; background: transparent; box-shadow: none; }
@@ -982,8 +984,22 @@ select.field, input.field[type="number"], input.field[inputmode="decimal"] { fon
 #settings .card.rows .windows-shortcuts > .hint { max-width: none; margin: 0; padding: 14px 0 4px; color: var(--fg-dim); font-size: 12px; }
 #settings .windows-shortcuts-footer { display: grid; gap: 8px; margin: 16px 0 0; }
 /* Restore default: an icon left of the control it resets, only while the value differs. */
-.row-end { display: flex; align-items: center; gap: 8px; flex: none; }
+.row-end { display: flex; align-items: center; gap: 8px; flex: none; max-width: 60%; }
+/* The cap moves to the wrapper: 60% of a wrapper sized by its content collapsed the select ("9."). */
+.row-end > .dropdown { max-width: 100%; min-width: 0; }
 #settings .reset-default { display: inline-grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 1px solid transparent; border-radius: 6px; background: none; color: var(--fg-dim); cursor: pointer; }
 #settings .reset-default:hover { color: var(--fg); border-color: var(--border); background: color-mix(in srgb, var(--fg) 6%, transparent); }
 #settings .reset-default:focus-visible { outline: none; box-shadow: var(--focus-shadow); }
 #settings .reset-default[hidden] { display: none; }
+/* A choice that erases asks under itself, at the row's right edge. */
+.guarded-choice { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; min-width: 0; }
+.guarded-choice > .dropdown { max-width: 100%; }
+.inline-confirm { display: grid; gap: 8px; max-width: 320px; }
+.inline-confirm[hidden] { display: none; }
+.inline-confirm .note { margin: 0; text-align: left; }
+.inline-confirm .actions { justify-content: flex-end; }
+/* Flock: the chosen pool's birds, still, on one wire line. */
+.flock-birds { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 12px 8px; margin: 0; padding: 0; list-style: none; }
+.flock-bird { display: grid; justify-items: center; gap: 4px; text-align: center; }
+.flock-bird canvas { image-rendering: pixelated; }
+.flock-bird .species-name { font-size: var(--text-s); color: var(--fg); line-height: 1.3; }

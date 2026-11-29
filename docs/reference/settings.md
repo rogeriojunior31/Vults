@@ -12,8 +12,13 @@ and confirms as usual.
 
 On Windows, **Keyboard shortcuts** apply together: a changed key says "not applied yet" on its row,
 the page keeps a bar with **Apply shortcuts** and **Discard changes** in view, and the sidebar marks
-the page until one of them is clicked. While Zeca's chat has full access, the sidebar marks Chat &
+the page until one of them is clicked. **Record** fills a row from the keys you press (keys Vults
+already uses run their action instead, so those are picked from the lists), and two actions on the
+same keys both say so while Apply waits. While Zeca's chat has full access, the sidebar marks Chat &
 voice and Approvals.
+
+A shorter **Keep dictation history** or **Keep usage for** erases older data, so it asks first, with
+Cancel focused, as **Erase dictation history** does.
 
 **Settings → About → Help** opens the logs folder (what happened, never what it was about) and copies a
 report for help: the version, the system and desktop, and each agent's version and hooks state, with

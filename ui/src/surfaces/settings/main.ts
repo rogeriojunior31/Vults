@@ -478,7 +478,7 @@ function projectsPage(): HTMLElement[] {
     el("h1", { text: t("Projects") }),
     el("p", {
       class: "lede",
-      text: t("Choices per project folder, for all its sessions. Right-click a session on the island to set them."),
+      text: t("Choices per project folder, for all its sessions. Set them from a session's menu, on the island or in the Nest's Flock."),
     }),
     el("details", { class: "row-more" }, el("summary", { text: t("What each choice does") }), el("p", { text: t("Muted: no sounds or notifications, except on cards. Pinned: shown first. Hidden: off the island, except its cards. Bird: one species for all its sessions, or Automatic.") })),
     ...(projectsFailed
@@ -533,7 +533,9 @@ function projectsPage(): HTMLElement[] {
             );
           }),
         )
-      : el("section", { class: "card" }, el("p", { class: "note", text: t("No project choices yet. Every session shows in arrival order, with sounds.") }))]),
+      : el("section", { class: "card" }, el("p", { class: "note", text: t("No project choices yet. Every session shows in arrival order, with sounds.") }),
+          // The choices are made where the sessions are: one click there, not a trip to find it.
+          el("div", { class: "actions" }, button(t("Open the Flock in the Nest"), () => void Bridge.openNest("flock"))))]),
   ];
 }
 
@@ -597,10 +599,14 @@ function segmented<T>(choices: { value: T; label: string }[], current: T, change
   return box;
 }
 
+/** A choice that erases something asks first: what it erases, Cancel (focused) and the choice. */
+type Guard<T> = (next: T, saved: T) => { effect: string; confirm: string } | null;
+
 function dropdown<T>(
   choices: { value: T; label: string; title?: string }[],
   current: T,
   change: (v: T) => Promise<void>,
+  guard?: Guard<T>,
 ): HTMLElement {
   const fallback = takeDefault();
   const box = el("select", { class: "field dropdown" });
@@ -614,13 +620,31 @@ function dropdown<T>(
   box.dataset.savedValue = String(choices.findIndex(c => c.value === current));
   const defaultIndex = fallback ? choices.findIndex(c => c.value === fallback.value) : -1;
   if (defaultIndex >= 0) box.dataset.defaultIndex = String(defaultIndex);
+  const ask = el("div", { class: "inline-confirm" });
+  ask.hidden = true;
+  // A guarded choice's row is keyed on the wrapper, so its pending save survives a repaint.
+  const wrapper = guard ? el("div", { class: "guarded-choice" }, box, ask) : box;
+  const save = (index: string, before: string) => {
+    box.value = index;
+    saveSetting(wrapper, () => change(choices[Number(index)]!.value), () => { box.value = before; });
+  };
   box.addEventListener("change", () => {
     if (box.getAttribute("aria-busy") === "true") return;
-    const next = choices[Number(box.value)]!.value;
+    const index = box.value;
     const before = box.dataset.savedValue!;
-    saveSetting(box, () => change(next), () => { box.value = before; });
+    // Restore default and a pick both arrive here, so neither erases without the same question.
+    const asked = guard?.(choices[Number(index)]!.value, choices[Number(before)]!.value);
+    if (!asked) { ask.hidden = true; save(index, before); return; }
+    box.value = before;
+    const cancel = button(t("Cancel"), () => { ask.hidden = true; box.focus(); });
+    const go = Object.assign(button(asked.confirm, () => { ask.hidden = true; save(index, before); box.focus(); }), { className: "btn danger" });
+    const effect = el("p", { class: "note warn", text: asked.effect });
+    effect.setAttribute("role", "alert");
+    ask.replaceChildren(effect, el("div", { class: "actions" }, cancel, go));
+    ask.hidden = false;
+    cancel.focus();
   });
-  return box;
+  return wrapper;
 }
 
 /** The volume, saved and heard once the slider is let go of. */
@@ -1418,7 +1442,9 @@ function generalPage(): HTMLElement[] {
         dropdown<number>([30, 90, 180, 365].map(d => ({ value: d, label: t("{n} days", { n: d }) })), withDefault("usageKeepDays", usageKeepDays), async (v) => {
           await Bridge.setUsageKeep(v);
           usageKeepDays = v;
-        }),
+        }, (next, saved) => next < saved
+          ? { effect: t("Usage older than {n} days is erased within 10 minutes. This can't be undone.", { n: next }), confirm: t("Keep less") }
+          : null),
       ),
       ...priceOverrideRows(),
     ),
@@ -2010,7 +2036,14 @@ function dictationSectionPage(dictationSection: DictationSetting): HTMLElement[]
       el("section", { class: "card rows" },
         row(t("Keep dictation history"), t("Only text is kept on this computer, never audio or clipboard contents. A shorter retention erases older text at once."),
           dropdown([{ value: "0", label: t("Do not keep") }, { value: "7", label: t("7 days") }, { value: "30", label: t("30 days") }, { value: "365", label: t("1 year") }, { value: "all", label: t("Always") }],
-            withDefault("dictationKeep", dictationKeep), async value => { await Bridge.setDictationKeep(value); dictationKeep = value; dictationKeepChanged = true; })),
+            withDefault("dictationKeep", dictationKeep), async value => { await Bridge.setDictationKeep(value); dictationKeep = value; dictationKeepChanged = true; },
+            (next, saved) => {
+              const days = (v: string) => v === "all" ? Infinity : Number(v);
+              if (days(next) >= days(saved)) return null;
+              return next === "0"
+                ? { effect: t("Every saved dictation is erased now, and none are kept from here on. This can't be undone."), confirm: t("Erase and stop keeping") }
+                : { effect: t("Dictations older than {n} days are erased now. This can't be undone.", { n: next }), confirm: t("Erase older text") };
+            })),
       ),
       el("section", { class: "card rows dictation-privacy-erasure" },
         row(t("Erase dictation history"), t("Erases every saved dictation. Daily and per-app totals stay."), requestErasure),
@@ -2717,7 +2750,7 @@ function memorySection(): HTMLElement[] {
           memory = on;
           render();
         }),
-        t("Logs each turn's time and changes, each card's answer and the chat on this computer, secrets redacted. Only what Zeca recalls reaches a model; Clear history in Activity deletes the journal."),
+        t("Logs each turn's time and changes, each card's answer and the chat on this computer, secrets redacted. Only what Zeca recalls reaches a model; Clear history, on the History and budget page, deletes the journal."),
       ),
       ...(memory
         ? [
@@ -2886,6 +2919,38 @@ function zecaPage(): HTMLElement[] {
   ];
 }
 
+/** Who each flock draws from, as `vults-core`'s `Flock::pool` lists them (crates/core/src/flock.rs). */
+const FLOCK_POOLS: Record<Flock, string[]> = {
+  brazil: ["atratus", "aura", "burrovianus", "melambrotus"],
+  americas: ["atratus", "aura", "burrovianus", "melambrotus", "vultur", "gymnogyps"],
+  world: ["atratus", "aura", "burrovianus", "melambrotus", "vultur", "gymnogyps", "neophron", "gypaetus", "gypohierax",
+    "necrosyrtes", "gyps-fulvus", "gyps-rueppelli", "gyps-coprotheres", "gyps-himalayensis", "gyps-africanus", "gyps-indicus",
+    "gyps-tenuirostris", "gyps-bengalensis", "aegypius", "torgos", "sarcogyps"],
+};
+
+/** The birds the chosen flock perches, still (one frame each): the page shows what it decides. */
+function flockBirds(): HTMLElement {
+  const SCALE = 2, W = 44, WIRE = 36;
+  const ids = FLOCK_POOLS[flock] ?? FLOCK_POOLS.brazil;
+  const birds = ids.map(id => {
+    const s = SPECIES.find(x => x.id === id);
+    const canvas = document.createElement("canvas");
+    canvas.width = W * SCALE;
+    canvas.height = (WIRE + 4) * SCALE;
+    canvas.setAttribute("aria-hidden", "true");
+    const set = speciesSet(id);
+    drawFrame(canvas.getContext("2d")!, set, set.clips.idle.frames[0]!, 10, WIRE - perchOf(set), SCALE);
+    const name = s ? t(s.name) : id;
+    const bird = el("li", { class: "flock-bird" }, canvas, el("span", { class: "species-name", text: name }));
+    bird.title = s?.latin ?? "";
+    return bird;
+  });
+  const list = el("ul", { class: "flock-birds" }, ...birds);
+  list.setAttribute("aria-label", t("Birds this flock draws from"));
+  return el("section", { class: "card flock-preview" }, list,
+    el("p", { class: "hint", text: t("{n} species, plus a king vulture once three sessions are on the wire.", { n: ids.length }) }));
+}
+
 function flockPage(): HTMLElement[] {
   window.clearInterval(previews);
   previews = undefined;
@@ -2900,6 +2965,7 @@ function flockPage(): HTMLElement[] {
         segmented(FLOCKS.map((f) => ({ ...f, label: t(f.label) })), flock, async (f) => {
           await Bridge.setFlock(f);
           flock = f;
+          render();
         }),
         t("Each project keeps the same species, and projects on the wire differ while species last. Three or more sessions bring a king vulture."),
       ),
@@ -2912,6 +2978,7 @@ function flockPage(): HTMLElement[] {
         }),
       ),
     ),
+    flockBirds(),
   ];
 }
 
@@ -3076,7 +3143,7 @@ function render(): void {
                 budget.element,
                 el("h2", { class: "settings-group-title", text: t("History") }),
                 historyCard(activity, { confirming: clearing }, activityActions),
-                el("div", { class: "actions" }, button(t("Open Activity"), () => void Bridge.openNest("week")))]
+                el("div", { class: "actions" }, button(t("Open Activity in the Nest"), () => void Bridge.openNest("week")))]
             : page === "connectors"
               ? connectorsPage()
             : page === "phone"
@@ -3176,7 +3243,10 @@ function render(): void {
       if (control?.tagName === "DETAILS") (control as HTMLDetailsElement).open = true;
       rowNode.scrollIntoView?.({ block: "center" });
       rowNode.classList.add("found");
-      window.setTimeout(() => rowNode.classList.remove("found"), 1600);
+      // The mark stays while the focus is in the row: it says where search brought you.
+      rowNode.addEventListener("focusout", event => {
+        if (!rowNode.contains(event.relatedTarget as Node | null)) rowNode.classList.remove("found");
+      });
       // A group of choices is not focusable itself: the chosen one takes the focus (Space on the
       // first would change the setting), else its first control.
       const target = control && !control.matches("input, select, textarea, button, summary")

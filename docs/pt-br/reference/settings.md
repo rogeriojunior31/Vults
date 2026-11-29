@@ -1,5 +1,5 @@
 # Configurações e arquivos
-<!-- source: b639b038fcf4 -->
+<!-- source: 9750234eef73 -->
 
 **Search settings**, no topo da barra lateral das Configurações, acha uma linha ou uma página pelo
 começo de qualquer palavra do título ou das palavras que as pessoas usam para ela ("github",
@@ -14,8 +14,13 @@ salva e confirma como sempre.
 
 No Windows, os **Keyboard shortcuts** são aplicados juntos: uma tecla alterada diz "ainda não
 aplicado" na sua linha, a página mantém à vista uma barra com **Apply shortcuts** e **Discard
-changes**, e a barra lateral marca a página até um dos dois ser clicado. Enquanto o chat do Zeca tem
-acesso total, a barra lateral marca Chat & voice e Approvals.
+changes**, e a barra lateral marca a página até um dos dois ser clicado. **Record** preenche uma
+linha com as teclas que você aperta (teclas que o Vults já usa executam a ação delas, então essas
+são escolhidas nas listas), e duas ações nas mesmas teclas avisam nas duas linhas enquanto Apply
+espera. Enquanto o chat do Zeca tem acesso total, a barra lateral marca Chat & voice e Approvals.
+
+Um **Keep dictation history** ou **Keep usage for** mais curto apaga dados antigos, então pergunta
+antes, com Cancel em foco, como **Erase dictation history** faz.
 
 **Settings → About → Help** abre a pasta de logs (o que aconteceu, nunca sobre o que era) e copia um
 relatório para pedir ajuda: a versão, o sistema e o desktop, e a versão e o estado dos hooks de cada

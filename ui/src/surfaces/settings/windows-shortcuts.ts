@@ -20,6 +20,12 @@ type Group = "island" | "voice";
 /** Where each key is edited: dictation's keys sit with Dictation, the rest with the island. */
 const groupOf = (id: string): Group => id.startsWith("talk") ? "voice" : "island";
 const KEY_NAMES: Record<string, string> = { Space: tk("Space"), Left: tk("Left arrow"), Right: tk("Right arrow"), Up: tk("Up arrow"), Down: tk("Down arrow") };
+/** The KEYS name of a key pressed, or null when Windows can't bind it. */
+const keyOf = (event: KeyboardEvent): string | null => {
+  const named: Record<string, string> = { " ": "Space", ArrowLeft: "Left", ArrowRight: "Right", ArrowUp: "Up", ArrowDown: "Down" };
+  const key = named[event.key] ?? event.key;
+  return KEYS.includes(key) ? key : null;
+};
 type Port = { read(): Promise<WindowsShortcuts | null>; save(bindings: Record<string, string>): Promise<WindowsShortcuts> };
 
 export function createWindowsShortcuts(port: Port, onReady: () => void = () => {}, onPending: (n: number) => void = () => {}) {
@@ -28,6 +34,16 @@ export function createWindowsShortcuts(port: Port, onReady: () => void = () => {
   let draft: Record<string, string> = {};
   let busy = false, loading = false, readFailed = false, message = "", failed = false;
   const dirty = () => !!state && (state.conflicts.length > 0 || ACTIONS.some(([id]) => draft[id] !== state?.requested[id]));
+  /** The action already holding `id`'s keys in the draft, if one does: Apply waits until none do. */
+  const clash = (id: string) => {
+    const keys = draft[id];
+    return keys ? ACTIONS.find(([other]) => other !== id && draft[other] === keys) : undefined;
+  };
+  const clashes = () => ACTIONS.some(([id]) => clash(id));
+  /** Every row's mark, redone when any key changes: a clash names both rows. */
+  const marks: (() => void)[] = [];
+  /** The row recording keys, if one is: one at a time. */
+  let recording: (() => void) | null = null;
   /** Keys changed here and not applied yet: each row says so, and the page's bar counts them. */
   const pending = () => state ? ACTIONS.filter(([id]) => (draft[id] || "") !== (state?.requested[id] || "")).length : 0;
 
@@ -63,6 +79,7 @@ export function createWindowsShortcuts(port: Port, onReady: () => void = () => {
     box.hidden = state === null;
     if (state === null) return box;
     box.replaceChildren();
+    if (group === "island") marks.length = 0;
     if (!state) {
       if (group === "island") {
         box.append(el("p", { class: readFailed ? "note error" : "note", text: readFailed
@@ -71,16 +88,17 @@ export function createWindowsShortcuts(port: Port, onReady: () => void = () => {
       }
       return box;
     }
-    if (group === "island") box.append(el("p", { class: "hint", text: t("Windows checks conflicts with other global shortcuts, not with shortcuts inside apps. The Windows key and typing keys are not allowed.") }));
+    if (group === "island") box.append(el("p", { class: "hint", text: t("Windows checks conflicts with other global shortcuts, not with shortcuts inside apps. The Windows key and typing keys are not allowed.") }),
+      el("p", { class: "hint", text: t("Record captures the keys you press. Keys Vults already uses run their action instead, so pick those from the lists.") }));
     for (const [id, label] of ACTIONS.filter(([id]) => groupOf(id) === group)) {
       const value = draft[id] || "", parts = value.split("+");
       const key = parts.pop() ?? "";
-      const modifiers = el("select");
+      const modifiers = el("select", { class: "field" });
       modifiers.setAttribute("aria-label", t("Modifiers for {action}", { action: t(label) }));
       for (const value of MODIFIERS) { const option = el("option", { text: value }); option.value = value; modifiers.append(option); }
       modifiers.value = parts.join("+") || "Ctrl+Alt";
       modifiers.disabled = busy || !value;
-      const keys = el("select");
+      const keys = el("select", { class: "field" });
       keys.setAttribute("aria-label", t("Key for {action}", { action: t(label) }));
       const disabled = el("option", { text: t("Disabled") }); disabled.value = ""; keys.append(disabled);
       for (const key of KEYS) { const option = el("option", { text: KEY_NAMES[key] ? t(KEY_NAMES[key]) : key }); option.value = key; keys.append(option); }
@@ -88,21 +106,57 @@ export function createWindowsShortcuts(port: Port, onReady: () => void = () => {
       const active = state.active[id];
       const status = active ? t("Active: {key}", { key: shown(active) }) : state.requested[id]
         ? t("Already used or unavailable") : t("Disabled");
-      const line = row(t(label), status, el("div", { class: "shortcut-controls" }, modifiers, keys));
+      const record = el("button", { class: "btn shortcut-record", text: t("Record") }) as HTMLButtonElement;
+      record.setAttribute("aria-label", t("Record keys for {action}", { action: t(label) }));
+      record.disabled = busy;
+      const line = row(t(label), status, el("div", { class: "shortcut-controls" }, record, modifiers, keys));
       const about = line.querySelector<HTMLElement>(".row-about");
       const mark = () => {
         const next = draft[id] || "";
         const changedHere = !!state && next !== (state.requested[id] || "");
+        const other = clash(id);
         line.classList.toggle("shortcut-pending", changedHere);
-        if (about) about.textContent = !changedHere ? status : next
+        line.classList.toggle("shortcut-clash", !!other);
+        if (about) about.textContent = other ? t("Same keys as {action}: choose another", { action: t(other[1]) })
+          : !changedHere ? status : next
           ? t("Changed to {key}, not applied yet", { key: shown(next) }) : t("Turned off, not applied yet");
       };
+      marks.push(mark);
       mark();
       const changed = () => {
         draft[id] = keys.value ? `${modifiers.value}+${keys.value}` : ""; modifiers.disabled = busy || !keys.value; message = "";
-        mark(); actions(); onPending(pending());
+        marks.forEach(m => m()); actions(); onPending(pending());
       };
       modifiers.addEventListener("change", changed); keys.addEventListener("change", changed);
+      // Record: the next combination pressed fills both lists, if Windows allows it; Escape stops.
+      record.addEventListener("click", () => {
+        recording?.();
+        const label0 = record.textContent;
+        record.textContent = t("Press the keys…");
+        record.classList.add("on");
+        const stop = () => {
+          window.removeEventListener("keydown", listen, true);
+          record.textContent = label0; record.classList.remove("on");
+          if (recording === stop) recording = null;
+        };
+        const listen = (event: KeyboardEvent) => {
+          if (["Control", "Alt", "Shift", "Meta", "AltGraph"].includes(event.key)) return;
+          event.preventDefault(); event.stopPropagation();
+          if (event.key === "Escape") { stop(); record.focus(); return; }
+          const combo = [event.ctrlKey && "Ctrl", event.altKey && "Alt", event.shiftKey && "Shift"].filter(Boolean).join("+");
+          const key = keyOf(event);
+          if (event.metaKey || !MODIFIERS.includes(combo) || !key) {
+            if (about) about.textContent = t("Not allowed: use two of Ctrl, Alt and Shift with a function, arrow or navigation key.");
+            return;
+          }
+          stop();
+          modifiers.value = combo; keys.value = key;
+          changed();
+          record.focus();
+        };
+        window.addEventListener("keydown", listen, true);
+        recording = stop;
+      });
       box.append(line);
     }
     return box;
@@ -116,7 +170,7 @@ export function createWindowsShortcuts(port: Port, onReady: () => void = () => {
     const waiting = pending();
     footer.classList.toggle("pending", waiting > 0);
     const apply = button(busy ? t("Applying shortcuts…") : t("Apply shortcuts"), () => { void save(); }, true);
-    apply.dataset.shortcutsApply = ""; apply.disabled = busy || !dirty();
+    apply.dataset.shortcutsApply = ""; apply.disabled = busy || !dirty() || clashes(); apply.hidden = !dirty();
     const discard = button(t("Discard changes"), () => { if (!busy && state) { draft = { ...state.requested }; message = ""; redraw(); onPending(0); } });
     discard.hidden = waiting === 0; discard.disabled = busy;
     const restore = button(t("Restore defaults"), () => { if (!busy && state) { draft = { ...state.defaults }; message = ""; redraw(); onPending(pending()); } });

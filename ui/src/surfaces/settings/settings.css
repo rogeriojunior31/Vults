@@ -337,7 +337,11 @@ body.dialog #settings .panel-tools > strong { visibility: hidden; }
 /* Shortcuts: a changed row says so, and the bar stays in view until it is applied or discarded. */
 #settings .row.shortcut-pending .row-about { color: var(--fg); }
 #settings .row.shortcut-pending .row-title::after { content: ""; display: inline-block; width: 6px; height: 6px; margin-left: 8px; border-radius: 999px; background: var(--accent); vertical-align: middle; }
-#settings .windows-shortcuts-footer.pending { position: sticky; bottom: 0; z-index: 2; padding: 12px 0; border-top: 1px solid var(--border); background: var(--bg); }
+#settings .windows-shortcuts-footer.pending { position: sticky; bottom: 0; z-index: 2; padding: 12px 0; border-top: 1px solid var(--border); background: var(--bg); box-shadow: 0 40px 0 var(--bg); /* covers the page padding below it */ }
 #settings .shortcut-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 #settings .shortcut-count { margin-right: auto; font-size: var(--text-s); color: var(--fg); }
 #settings .shortcut-count:empty { display: none; }
+/* Two actions on the same keys: both rows say so, and Apply waits. */
+#settings .row.shortcut-clash .row-about { color: var(--error-text); }
+#settings .shortcut-record.on { border-color: var(--focus); color: var(--fg-bright); }
+#settings .shortcut-controls .field { width: auto; }
