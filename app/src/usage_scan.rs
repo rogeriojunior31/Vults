@@ -156,12 +156,19 @@ pub struct HourView {
     replies: u64,
     reported_usd: f64,
     reported_replies: u64,
+    /// Its cost by kind, and where that figure came from (U5).
+    cost: vults_agents::prices::Split,
 }
 
 /// The hours of usage between `from_ms` and `to_ms`, after reading what the logs added since the
 /// last pass.
 #[tauri::command]
-pub async fn usage_local(from_ms: i64, to_ms: i64, scan: bool) -> Result<Vec<HourView>, String> {
+pub async fn usage_local(
+    app: AppHandle,
+    from_ms: i64,
+    to_ms: i64,
+    scan: bool,
+) -> Result<Vec<HourView>, String> {
     if scan {
         run().await?;
     }
@@ -171,21 +178,38 @@ pub async fn usage_local(from_ms: i64, to_ms: i64, scan: bool) -> Result<Vec<Hou
     .await
     .map_err(|e| e.to_string())?
     .map_err(|e| e.to_string())?;
+    let book = crate::pricing::book(&app);
     Ok(hours
         .into_iter()
-        .map(|h| HourView {
-            hour: h.hour,
-            provider: h.provider,
-            model: h.model,
-            input: h.input,
-            cache_read: h.cache_read,
-            cache_write_5m: h.cache_write_5m,
-            cache_write_1h: h.cache_write_1h,
-            output: h.output,
-            reasoning: h.reasoning,
-            replies: h.replies,
-            reported_usd: h.reported_usd,
-            reported_replies: h.reported_replies,
+        .map(|h| {
+            let usage = vults_agents::prices::Usage {
+                input: h.input,
+                cache_read: h.cache_read,
+                cache_write_5m: h.cache_write_5m,
+                cache_write_1h: h.cache_write_1h,
+                output: h.output,
+            };
+            // A reported cost stands for the hour only when every reply in it came with one.
+            let reported = (h.replies > 0 && h.reported_replies == h.replies).then_some(h.reported_usd);
+            let cost = match &book {
+                Some(book) => book.split(&h.model, usage, reported),
+                None => vults_agents::prices::Catalog::default().split(&h.model, usage, reported),
+            };
+            HourView {
+                hour: h.hour,
+                provider: h.provider,
+                model: h.model,
+                input: h.input,
+                cache_read: h.cache_read,
+                cache_write_5m: h.cache_write_5m,
+                cache_write_1h: h.cache_write_1h,
+                output: h.output,
+                reasoning: h.reasoning,
+                replies: h.replies,
+                reported_usd: h.reported_usd,
+                reported_replies: h.reported_replies,
+                cost,
+            }
         })
         .collect())
 }

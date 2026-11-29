@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 pub const SOURCE: &str = "https://models.dev/api.json";
 pub const MAX_AGE: i64 = 24 * 60 * 60;
 
-#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
 pub struct Catalog {
     pub checked_at: i64,
     pub etag: Option<String>,
@@ -200,6 +200,193 @@ impl Catalog {
         Some(
             (fresh as f64 * rate.input + tokens.output as f64 * rate.output + cached + written) / 1_000_000.0,
         )
+    }
+}
+
+/// Where a figure came from (U5): what the agent reported, the catalog's prices, or neither.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Source {
+    Reported,
+    Priced,
+    Unpriced,
+}
+
+/// A stretch of usage in dollars, split by what it was spent on.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Split {
+    pub input: f64,
+    pub cache_read: f64,
+    pub cache_write: f64,
+    pub output: f64,
+    /// What the cache reads saved against paying them as fresh input.
+    pub savings: f64,
+    pub source: Source,
+}
+
+impl Split {
+    pub fn total(&self) -> f64 {
+        self.input + self.cache_read + self.cache_write + self.output
+    }
+
+    const NONE: Split = Split {
+        input: 0.0,
+        cache_read: 0.0,
+        cache_write: 0.0,
+        output: 0.0,
+        savings: 0.0,
+        source: Source::Unpriced,
+    };
+}
+
+/// Tokens of a stretch of usage by kind, as the local scan keeps them: `input` is never cached.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Usage {
+    pub input: u64,
+    pub cache_read: u64,
+    pub cache_write_5m: u64,
+    pub cache_write_1h: u64,
+    pub output: u64,
+}
+
+/// Anthropic prices a one-hour cache write at twice the input rate (the five-minute one is what
+/// the catalog calls `cache_write`).
+const ONE_HOUR_WRITE: f64 = 2.0;
+
+impl Catalog {
+    /// The cost of `usage` with `model` (U5). A cost the agent reported for every reply wins, and
+    /// the split is scaled to it. Otherwise the catalog's base rate prices it: an hour's total has
+    /// no per-call context, so a context tier is never guessed. A model the catalog doesn't know,
+    /// or a kind it has no rate for, is *unpriced*, never free.
+    pub fn split(&self, model: &str, usage: Usage, reported: Option<f64>) -> Split {
+        let priced = self.provider_for(model).and_then(|provider| {
+            let rate = &self.models.get(provider)?.get(model)?.base;
+            let per = |n: u64, r: Option<f64>| {
+                if n == 0 {
+                    Some(0.0)
+                } else {
+                    r.map(|r| n as f64 * r / 1_000_000.0)
+                }
+            };
+            let one_hour = if provider == "anthropic" {
+                Some(rate.input * ONE_HOUR_WRITE)
+            } else {
+                rate.cache_write
+            };
+            Some(Split {
+                input: per(usage.input, Some(rate.input))?,
+                cache_read: per(usage.cache_read, rate.cache_read)?,
+                cache_write: per(usage.cache_write_5m, rate.cache_write)?
+                    + per(usage.cache_write_1h, one_hour)?,
+                output: per(usage.output, Some(rate.output))?,
+                savings: per(
+                    usage.cache_read,
+                    rate.cache_read.map(|r| (rate.input - r).max(0.0)),
+                )?,
+                source: Source::Priced,
+            })
+        });
+        match (reported.filter(|r| r.is_finite() && *r > 0.0), priced) {
+            (Some(total), Some(p)) if p.total() > 0.0 => {
+                let k = total / p.total();
+                Split {
+                    input: p.input * k,
+                    cache_read: p.cache_read * k,
+                    cache_write: p.cache_write * k,
+                    output: p.output * k,
+                    savings: p.savings * k,
+                    source: Source::Reported,
+                }
+            }
+            // Reported, but no rates to split it by: all of it is shown as one figure, under output.
+            (Some(total), _) => Split {
+                output: total,
+                source: Source::Reported,
+                ..Split::NONE
+            },
+            (None, Some(p)) => p,
+            (None, None) => Split::NONE,
+        }
+    }
+}
+
+#[cfg(test)]
+mod split_tests {
+    use super::*;
+    use serde_json::json;
+
+    fn catalog() -> Catalog {
+        let value = json!({
+            "anthropic": {"models": {"claude-x": {"cost": {"input": 5, "output": 25, "cache_read": 0.5, "cache_write": 6.25}}}},
+            "openai": {"models": {"gpt-y": {"cost": {"input": 2, "output": 8}}}}
+        });
+        Catalog::from_models_dev(&value, 1, None).unwrap()
+    }
+
+    #[test]
+    fn usage_is_priced_by_kind_with_the_one_hour_write_and_savings() {
+        let s = catalog().split(
+            "claude-x",
+            Usage {
+                input: 1_000_000,
+                cache_read: 2_000_000,
+                cache_write_5m: 1_000_000,
+                cache_write_1h: 1_000_000,
+                output: 100_000,
+            },
+            None,
+        );
+        assert_eq!(s.source, Source::Priced);
+        assert!((s.input - 5.0).abs() < 1e-9);
+        assert!((s.cache_read - 1.0).abs() < 1e-9);
+        assert!(
+            (s.cache_write - (6.25 + 10.0)).abs() < 1e-9,
+            "the hour write is twice the input rate"
+        );
+        assert!((s.output - 2.5).abs() < 1e-9);
+        assert!((s.savings - 9.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn a_reported_cost_wins_and_an_unknown_rate_is_never_free() {
+        let c = catalog();
+        let usage = Usage {
+            input: 1_000_000,
+            output: 1_000_000,
+            ..Usage::default()
+        };
+        let r = c.split("claude-x", usage, Some(15.0));
+        assert_eq!(r.source, Source::Reported);
+        assert!(
+            (r.total() - 15.0).abs() < 1e-9 && (r.input - 2.5).abs() < 1e-9,
+            "the split scales to it"
+        );
+        // No cache rate for this model: cached tokens leave it unpriced, not cheaper.
+        let cached = c.split(
+            "gpt-y",
+            Usage {
+                cache_read: 10,
+                ..Usage::default()
+            },
+            None,
+        );
+        assert_eq!(cached.source, Source::Unpriced);
+        assert_eq!(
+            c.split(
+                "gpt-y",
+                Usage {
+                    input: 1_000_000,
+                    ..Usage::default()
+                },
+                None
+            )
+            .input,
+            2.0
+        );
+        assert_eq!(c.split("unknown", usage, None).source, Source::Unpriced);
+        let reported = c.split("unknown", usage, Some(3.0));
+        assert_eq!((reported.source, reported.total()), (Source::Reported, 3.0));
     }
 }
 
