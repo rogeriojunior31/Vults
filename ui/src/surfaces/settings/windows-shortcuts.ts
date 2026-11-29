@@ -15,6 +15,8 @@ const ACTIONS = [
 const MODIFIERS = ["Ctrl+Alt", "Ctrl+Shift", "Alt+Shift", "Ctrl+Alt+Shift"];
 const KEYS = ["Space", "Left", "Right", "Up", "Down", "Home", "End", "PageUp", "PageDown", "Insert",
   ...Array.from({ length: 24 }, (_, i) => `F${i + 1}`).filter(key => key !== "F12")];
+/** Keys whose name a keyboard prints in the user's language; the rest (Home, F5) read the same. */
+const KEY_NAMES: Record<string, string> = { Space: tk("Space"), Left: tk("Left arrow"), Right: tk("Right arrow"), Up: tk("Up arrow"), Down: tk("Down arrow") };
 type Port = { read(): Promise<WindowsShortcuts | null>; save(bindings: Record<string, string>): Promise<WindowsShortcuts> };
 
 export function createWindowsShortcuts(port: Port, onReady: () => void = () => {}) {
@@ -70,7 +72,7 @@ export function createWindowsShortcuts(port: Port, onReady: () => void = () => {
       const keys = el("select");
       keys.setAttribute("aria-label", t("Key for {action}", { action: t(label) }));
       const disabled = el("option", { text: t("Disabled") }); disabled.value = ""; keys.append(disabled);
-      for (const key of KEYS) { const option = el("option", { text: key }); option.value = key; keys.append(option); }
+      for (const key of KEYS) { const option = el("option", { text: KEY_NAMES[key] ? t(KEY_NAMES[key]) : key }); option.value = key; keys.append(option); }
       keys.value = key; keys.disabled = busy;
       const changed = () => { draft[id] = keys.value ? `${modifiers.value}+${keys.value}` : ""; modifiers.disabled = busy || !keys.value; message = ""; root.querySelector(".shortcut-feedback")?.remove(); updateButtons(); };
       modifiers.addEventListener("change", changed); keys.addEventListener("change", changed);

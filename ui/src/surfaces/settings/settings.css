@@ -145,6 +145,11 @@ body.still #settings .page-enter { animation: none; }
 @media (max-width: 900px) {
   #settings .sidebar { width: 184px; }
   #settings .page { padding: 20px; }
+}
+/* A row puts its control under its text when the page itself is narrow (t3code's container
+   query), not whenever the window is: beside a sidebar there is still room at 700 px. */
+#settings main.page { container-type: inline-size; }
+@container (max-width: 460px) {
   #settings .row { flex-direction: column; align-items: flex-start; gap: 12px; }
   #settings .row > .row-text + :last-child,
   #settings .row > code { max-width: 100%; }
@@ -327,3 +332,6 @@ body.dialog #settings .panel-tools > strong { visibility: hidden; }
 .price-field .field { width: 110px; }
 .price-field.wide .field { width: 240px; }
 .price-acts { display: flex; gap: 8px; }
+/* The microphone test under the picker is one row's companion, not a section: a label's size. */
+#settings .dictation-diagnostics.mic-only .diagnostic-microphone h3 { font-size: var(--text-m); }
+#settings .dictation-diagnostics.mic-only .diagnostic-verdict { font: 500 var(--text-m)/1.5 var(--font); }

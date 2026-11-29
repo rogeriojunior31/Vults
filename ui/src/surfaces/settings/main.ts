@@ -1081,7 +1081,7 @@ function agentsPage(): HTMLElement[] {
       class: "lede",
       text: t("Every agent and provider in one place: what Vults watches in your flock, and what runs Zeca's chat."),
     }),
-    el("h2", { class: "settings-group-title", text: t("Agents") }),
+    el("h2", { class: "settings-group-title", text: t("Agents on this computer") }),
     ...agentCards(),
     ...apiSection(),
     disclosure(t("What each agent can do"),
@@ -1696,10 +1696,19 @@ function shortcutsPage(): HTMLElement[] {
       "section",
       { class: "card rows" },
       windowsShortcuts.render(),
-      row(t("Allow / Deny from anywhere"), windowsShortcuts.supported() ? t("Answer the waiting permission card from any app.") : t("Answer the visible permission card. Change global keys in System Settings → Shortcuts."), keycaps(boundKeys("allow", "deny"))),
-      row(t("Next / previous session"), t("Move through the flock. A waiting permission keeps its session in front."), keycaps(boundKeys("next", "previous"))),
-      row(t("Open the island"), t("Open the island with keyboard control: ↑ ↓ sessions, Enter terminal, M actions, Y / N answer, C chat, Esc return."), keycaps(boundKeys("open"))),
-      row(t("Change size"), t("Switch to Mini, Quick or Room from anywhere."), keycaps(boundKeys("mini", "quick", "room"))),
+      // Where the keys are edited above (Windows), the same keys are not listed again as keycaps.
+      ...(windowsShortcuts.supported() ? [] : [
+        row(t("Allow / Deny from anywhere"), t("Answer the visible permission card. Change global keys in System Settings → Shortcuts."), keycaps(boundKeys("allow", "deny"))),
+        row(t("Next / previous session"), t("Move through the flock. A waiting permission keeps its session in front."), keycaps(boundKeys("next", "previous"))),
+        row(t("Open the island"), t("Open the island with keyboard control: ↑ ↓ sessions, Enter terminal, M actions, Y / N answer, C chat, Esc return."), keycaps(boundKeys("open"))),
+        row(t("Change size"), t("Switch to Mini, Quick or Room from anywhere."), keycaps(boundKeys("mini", "quick", "room"))),
+      ]),
+    ),
+    el("h2", { class: "settings-group-title", text: t("Inside Vults' windows") }),
+    el(
+      "section",
+      { class: "card rows" },
+      ...(windowsShortcuts.supported() ? [row(t("The island's keys"), t("With the island open by its shortcut: ↑ ↓ sessions, Enter terminal, M actions, Y / N answer, C chat, Esc return."), keycaps("↑ ↓ Enter Esc"))] : []),
       row(t("Command palette"), t("Find a session, open a tab or prepare a chat command in Quick or Room."), keycaps("Ctrl+K")),
       row(t("New conversation"), t("Starts a new chat conversation in the Room, as /new does."), keycaps("Ctrl+N")),
       row(t("The Nest's tabs"), t("Choose Flock, Chat, Dictation, Connections or Activity. Esc leaves Full."), keycaps("Alt+1–5")),
@@ -1888,6 +1897,10 @@ function dictationSectionPage(dictationSection: DictationSetting): HTMLElement[]
       el("h2", { text: t("Microphone") }),
       el("section", { class: "card rows" },
         row(t("Dictation microphone"), t("Used for the next dictation; if it is missing, another input is used. Chat keeps the default microphone."), microphone),
+        // The chosen one is saved but not connected: say what dictation does meanwhile.
+        ...(dictationMicrophone !== null && microphones !== null && !microphones.includes(dictationMicrophone)
+          ? [el("p", { class: "note warn with-icon" }, icon("warning", 14, 2), el("span", { text: t("{name} is not connected. Dictation uses another input until it is back.", { name: dictationMicrophone }) }))]
+          : []),
         el("div", { class: "actions" }, refresh),
         ...(microphonesLoading || microphonesFailed || microphones?.length === 0 ? [microphoneFeedback] : []),
         voiceMicTest.element,
@@ -2592,6 +2605,7 @@ function labsPage(): HTMLElement[] {
 function aboutPage(): HTMLElement[] {
   return [
     el("h1", { text: t("About") }),
+    el("p", { class: "lede", text: t("This copy of Vults: its version, its files, help and diagnostics.") }),
     el(
       "section",
       { class: "card about" },
@@ -2750,7 +2764,7 @@ function zecaPage(): HTMLElement[] {
   };
   const group = (family: string, title: string) => [
     el("h3", { class: "species-family", text: title }),
-    el("div", { class: "species-grid" }, ...SPECIES.filter((s) => s.family === family).map((s) => card(s.id, s.name, s.latin))),
+    el("div", { class: "species-grid" }, ...SPECIES.filter((s) => s.family === family).map((s) => card(s.id, t(s.name), s.latin))),
   ];
   // Zeca in his own feathers, or in the look picked (Auto shows his feathers: the season decides).
   const zecaCanvas = document.createElement("canvas");
@@ -2802,7 +2816,7 @@ function zecaPage(): HTMLElement[] {
     el("section", { class: "card zeca-hero" },
       zecaCanvas,
       el("div", { class: "zeca-hero-body" },
-        el("div", { class: "zeca-hero-name" }, el("span", { text: "Zeca" }), species ? el("span", { class: "zeca-hero-species", text: species.name }) : null),
+        el("div", { class: "zeca-hero-name" }, el("span", { text: "Zeca" }), species ? el("span", { class: "zeca-hero-species", text: t(species.name) }) : null),
         el("p", { class: "row-about", text: zeca
           ? t("Zeca is the bird in front: the session that needs you, or the one you picked.")
           : t("Zeca is off: the session in front keeps its own bird.") }),
@@ -2821,7 +2835,8 @@ function zecaPage(): HTMLElement[] {
       row(
         t("What he wears"),
         t("Only Zeca wears it; the flock keeps its feathers."),
-        dropdown(LOOKS, zecaLook, async (look) => {
+        // The looks are labelled with tk(): translated here, where they are shown.
+        dropdown(LOOKS.map(l => ({ ...l, label: t(l.label) })), zecaLook, async (look) => {
           await Bridge.setZecaLook(look);
           zecaLook = look;
           shown.delete(zecaCanvas);

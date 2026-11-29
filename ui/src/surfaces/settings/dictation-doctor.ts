@@ -22,7 +22,7 @@ const VERDICTS = { ok: tk("Input level looks usable."), "no-signal": tk("No usab
 /** Kept across Settings repaints. Meter polling never replaces the focused action. `micOnly` is the
  *  microphone test alone, under the microphone picker in Voice. */
 export function createDictationDoctor(api: Backend, micOnly = false) {
-  const element = el("section", { class: "dictation-diagnostics" });
+  const element = el("section", { class: `dictation-diagnostics${micOnly ? " mic-only" : ""}` });
   const reportBody = el("div", { class: "diagnostic-report" });
   let countersExpanded = false, timingsExpanded = false;
   let reportRefresh: HTMLButtonElement;

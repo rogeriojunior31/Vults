@@ -13,6 +13,14 @@ export interface Found {
   title: string;
 }
 
+/** Rows only one platform draws, which the index (generated on the other) can't see: on Linux,
+ *  the global keys are listed where Windows edits them. */
+const PLATFORM_ROWS: Found[] = [
+  { place: "shortcuts", title: "Allow / Deny from anywhere" },
+  { place: "shortcuts", title: "Next / previous session" },
+  { place: "shortcuts", title: "Change size" },
+];
+
 /** Every place a page result opens, with the name it shows under (the page's own). */
 const PAGE_PLACES = ["zeca", "chat", "agents", "general", "appearance", "island", "sound", "shortcuts", "dictationvoice",
   "flock", "approvals", "projects", "activity", "connectors", "phone", "labs", "about"];
@@ -71,7 +79,7 @@ export function search(query: string, pageName: (place: string) => string): Foun
       : 0;
     if (score) scored.push([score, order, row]);
   };
-  SETTINGS_INDEX.forEach((row, i) => rank(row, "", i));
+  [...SETTINGS_INDEX, ...PLATFORM_ROWS.filter(r => !SETTINGS_INDEX.some(x => x.title === r.title))].forEach((row, i) => rank(row, "", i));
   // A page is its own result, found by its name and its words; it comes after its rows.
   PAGE_PLACES.forEach((place, i) => rank({ place, title: pageName(place) }, pageTerms(place), SETTINGS_INDEX.length + i));
   return scored.sort((a, b) => b[0] - a[0] || a[1] - b[1]).slice(0, 30).map(([, , row]) => row);
