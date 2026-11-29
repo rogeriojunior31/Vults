@@ -2,9 +2,10 @@
 // then compiles it again with Tauri's own makensis. Each swap must match exactly once, so a Tauri
 // update that moves its template fails the build here instead of shipping half a window.
 import { spawnSync } from 'node:child_process';
-import { copyFile, readFile, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { nsisBinary } from './verify-windows-installer.mjs';
 import { existsSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -36,6 +37,16 @@ export async function brandInstaller(release, setupExe) {
   swap('!define MUI_PAGE_CUSTOMFUNCTION_PRE un.SkipIfPassive\n!insertmacro MUI_UNPAGE_CONFIRM\n', 'UninstPage custom un.VultsConfirm un.VultsConfirmLeave\n');
   swap('!insertmacro MUI_UNPAGE_INSTFILES\n', '!define MUI_PAGE_CUSTOMFUNCTION_SHOW un.VultsProgressShow\n!insertmacro MUI_UNPAGE_INSTFILES\nUninstPage custom un.VultsBye\n');
   swap('\nFunction .onInit\n', `\n!include "${join(ui, 'vults-ui.nsh')}"\n\nFunction .onInit\n`);
+
+  // Tauri marks the app as NSIS-bundled only while its own makensis runs, then restores the file:
+  // the payload compiled again gets the same mark, from a copy.
+  const source = nsi.match(/^!define MAINBINARYSRCPATH "(.+)"$/m)?.[1];
+  if (!source) throw new Error('brand-installer: MAINBINARYSRCPATH moved.');
+  const payload = join(nsisDir, 'payload');
+  await mkdir(payload, { recursive: true });
+  const marked = join(payload, basename(source));
+  await writeFile(marked, nsisBinary(await readFile(source)));
+  swap(`!define MAINBINARYSRCPATH "${source}"`, `!define MAINBINARYSRCPATH "${marked}"`);
 
   const branded = join(nsisDir, 'installer-vults.nsi');
   await writeFile(branded, '﻿' + nsi.replace(/\n/g, '\r\n'));
