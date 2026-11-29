@@ -33,7 +33,7 @@ import { viewState } from "./view-state";
 import { createMemory, type MemoryBackend } from "./memory";
 import { createRecent } from "./recent";
 import {
-  createAuditPointer,
+  createAudit,
   createHistory,
   createTraces,
   createUsage,
@@ -279,7 +279,8 @@ export function createNest(
       return costPart(backend.spend, usage, () => backend.settings("activity"), backend.usageLocal ? createUsagePage(backend.usageLocal) : null);
     })(),
     traces: createTraces(backend.records.traces),
-    audit: createAuditPointer(backend.records.audit, backend.records.rules),
+    // The whole log lives here, with its filters and search; Settings › Approvals keeps the rules.
+    audit: createAudit(backend.records.audit, backend.records.query),
   };
 
   // Chat: the conversation, and Zeca's memory beside it when asked for.
@@ -638,9 +639,6 @@ export function createNest(
   const subButtons = SUBS.map((id) => {
     const b = el("button", { class: "nest-sub", onclick: () => showSub(id) });
     b.dataset.sub = id;
-    // The audit log lives in Settings > Approvals: Activity no longer offers it as a tab. The route
-    // stays, so a saved place or a link still lands on the pointer to it.
-    if (id === "audit") b.hidden = true;
     return b;
   });
   const part = (id: Sub) => {

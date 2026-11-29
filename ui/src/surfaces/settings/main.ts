@@ -3,7 +3,7 @@ import { VOICE_MODEL_LABELS } from "../../voice-command-readiness";
 import { failure } from "../../errors";
 import { dictationStatus } from "../../island/dictation";
 import { sidePanel } from "../nest/panels";
-import { createAudit } from "../nest/records";
+import { createRecentAnswers } from "../nest/records";
 import { applyTheme, DEFAULT_THEME } from "../../theme";
 import { ISLAND_WIDTHS, restoreWidth, saveWidth, watchWidth } from "../../island/geometry";
 // Settings, a webview of the Nest's window (ADR 0006): a sidebar and one page per section. Installing hooks always goes through a
@@ -354,7 +354,7 @@ function approvalsPage(): HTMLElement[] {
   const ruleCount = rules?.length;
   return [
     el("h1", { text: t("Approvals") }),
-    el("p", { class: "lede", text: t("Every answer a card got, and what answers without one.") }),
+    el("p", { class: "lede", text: t("What answers a card without asking you, and the latest answers.") }),
     // What answers without a card is not only these rules: Zeca's chat access says so here too.
     ...(chatAccess === "ask" ? [] : [el("div", { class: "approvals-banner" },
       icon("warning", 14, 2),
@@ -362,11 +362,8 @@ function approvalsPage(): HTMLElement[] {
         ? t("Full access: Zeca's chat runs commands and edits without a card. Only a policy's deny still refuses.")
         : t("Zeca's chat follows your policies: what they allow runs without a card.") }),
       button(t("Chat & voice"), () => choosePage("chat")))]),
-    el("h2", { class: "settings-group-title", text: t("What was answered") }),
-    el("p", { class: "lede", text: t("Every card's answer and who gave it. Kept 90 days, never changed.") }),
-    answersLog.element,
     el("h2", { class: "settings-group-title", text: t("What answers without a card") }),
-    group("approvals-rules", ruleCount === undefined ? t("Always allowed") : t("Always allowed ({n})", { n: ruleCount }), !!rulesNote || rulesFailed,
+    group("approvals-rules", ruleCount === undefined ? t("Always allowed") : t("Always allowed ({n})", { n: ruleCount }), !!rulesNote || rulesFailed || (ruleCount ?? 0) > 0,
     el("p", {
       class: "lede",
       text: t("What you allowed with Always on a card. Each covers only that exact command or file, agent and folder."),
@@ -409,12 +406,17 @@ function approvalsPage(): HTMLElement[] {
           ),
         )
       : el("section", { class: "card" }, el("p", { class: "note", text: t("No Always rule. Every agent permission asks.") }))])),
-    group("approvals-policies", t("Policies ({n})", { n: policyCount() }), policyEditing(), ...policiesSection(render, false)),
+    group("approvals-policies", t("Policies ({n})", { n: policyCount() }), policyEditing() || policyCount() > 0, ...policiesSection(render, false)),
+    // The rules come first: this page sets them. Every answer, with filters and search, is in
+    // Activity's Audit; the last few stay here to show what the rules did.
+    el("h2", { class: "settings-group-title", text: t("Latest answers") }),
+    el("p", { class: "lede", text: t("Who answered each card, kept 90 days and never changed.") }),
+    answersLog.element,
   ];
 }
 
-/** The audit log, read when Approvals opens; it keeps its filter and search while the page repaints. */
-const answersLog = createAudit(() => Bridge.nestAudit(), undefined, false);
+/** The last answers, read when Approvals opens; the whole log opens in the Nest's Activity. */
+const answersLog = createRecentAnswers(() => Bridge.nestAudit(), 5, () => void Bridge.openNest("audit"));
 
 let activity: Activity | null = null;
 let clearing = false;

@@ -170,7 +170,8 @@ function auditLine(r: AuditRow): HTMLElement {
   const act = r.act in ACT ? t(ACT[r.act]) : r.act;
   const kind = markOf(r.act);
   // The stored target already names its tool (as the card showed it); only a bare one gets it put in front.
-  const stored = r.tool && !r.target.startsWith(`${r.tool} · `) ? [r.tool, r.target].filter(Boolean).join(" · ") : r.target;
+  // A target that is the tool's own name (a question) is shown once, not as "Tool · Tool".
+  const stored = r.tool && r.target !== r.tool && !r.target.startsWith(`${r.tool} · `) ? [r.tool, r.target].filter(Boolean).join(" · ") : r.target || r.tool;
   const shown = readableTarget(stored);
   // A record without a command still leads with a line, so the row never starts blank.
   const command = shown.trim()
@@ -539,15 +540,18 @@ export function createAudit(load: () => Promise<AuditRow[]>, query?: RecordsBack
 
 /** Activity's Audit, now a pointer: the log lives in Settings > Approvals, beside the rules and
  *  policies whose answers it records. It still says how much the log holds, and the last answer. */
-export function createAuditPointer(load: () => Promise<AuditRow[]>, rules?: () => void) {
+/** The last few answers, newest first, with the way to the whole log: what Settings › Approvals
+ *  shows under its rules, so the page leads with what it configures. */
+export function createRecentAnswers(load: () => Promise<AuditRow[]>, count: number, openAll: () => void) {
   return tab("audit", load, (rows) => {
-    const last = rows.reduce<AuditRow | null>((a, r) => (!a || r.at > a.at ? r : a), null);
+    const latest = [...rows].sort((a, b) => b.at - a.at).slice(0, count);
     return [
-      heading(t("Audit"), t("The log of every answer is in Settings › Approvals, beside the rules and policies whose answers it records.")),
-      el("section", { class: "audit-pointer" },
-        el("p", { text: rows.length === 1 ? t("1 answer kept") : t("{n} answers kept", { n: rows.length }) }),
-        last ? el("p", { class: "record-meta", text: t("Last: {when}", { when: when(last.at * 1000) }) }) : null,
-        rules ? el("button", { class: "btn primary", text: t("Open in Approvals"), onclick: rules }) : null),
+      ...(latest.length
+        // Grouped by day as the whole log is: a time alone can't tell today from yesterday.
+        ? [el("section", { class: "recent-answers" }, ...groupedRows(latest, auditLine, "", r => day(r.at * 1000)))]
+        : [viewState("empty", t("No answer yet."), t("Each card's answer shows here once one is given."))]),
+      el("button", { class: "btn", text: rows.length > count ? t("See all {n} answers in Activity", { n: rows.length }) : t("Open the log in Activity"), onclick: openAll }),
     ];
   });
 }
+

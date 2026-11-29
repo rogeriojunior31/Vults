@@ -1,5 +1,5 @@
 # Atividade
-<!-- source: 0f8001f4e0a2 -->
+<!-- source: b88551b06b12 -->
 
 Week compara os números com a semana anterior do calendário, mostra os turnos registrados por
 agente e identifica os meses e dias da semana na grade anual. Uma base de comparação ausente ou
@@ -26,10 +26,11 @@ O Nest organiza Atividade em seis telas, com o mesmo estilo de navegação e res
 - **Cost**: orçamento de hoje, janelas dos planos, custo e tokens das últimas duas semanas e custo por projeto.
 - **Traces**: turnos do chat do Zeca e suas chamadas de ferramentas, com estado, tempo e contagens de tokens disponíveis.
 
-O log da resposta de cada card não fica aqui: ele está em **Settings → Approvals**, junto das regras
-e políticas cujas respostas ele registra ([O que foi respondido](approvals.md#what-was-answered)).
+- **Audit**: a resposta de cada card e quem a deu, com filtros e busca
+  ([O que foi respondido](approvals.md#what-was-answered)). **Settings → Approvals** guarda as regras e
+  políticas que respondem sem card, e as cinco respostas mais recentes.
 
-O Histórico, como o log de auditoria em Aprovações, mostra os 200 registros mais recentes. Seus resumos descrevem os registros
+O Histórico, como a Auditoria, mostra os 200 registros mais recentes. Seus resumos descrevem os registros
 carregados naquela tela, e a busca filtra a lista sem alterar esses totais. Os títulos dos grupos
 mostram a quantidade de registros encontrados. Navegar, buscar e redimensionar não modificam o histórico guardado.
 

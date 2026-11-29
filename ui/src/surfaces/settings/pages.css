@@ -972,3 +972,4 @@ code {
   .settings-narrow-search .settings-results { max-height: 50vh; overflow: auto; padding: 4px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel); }
 }
 .access-warning { align-items: center; margin: 0 0 12px; } .access-warning > span { flex: 1; } .access-warning > .btn { flex: none; }
+.recent-answers { display: grid; gap: 2px; margin: 0 0 10px; }

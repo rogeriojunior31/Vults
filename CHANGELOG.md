@@ -48,6 +48,8 @@ What changed in each release, newest first. Each release's notes on GitHub come 
 
 ### Added
 
+- **Settings**: search finds every page by the words people use for it (in your language or English), only where a word starts, ranked, with the arrow keys and in narrow windows too; full access's warning sits under its own control, with Edit policies; Approvals leads with what answers without a card and the last five answers, and the whole log is back in **Activity → Audit**.
+
 - **Settings → General → Usage and prices**: how long the local usage is kept, and your own prices for a model (like another model, or your rates), used by Usage on this computer.
 
 - **Activity → Cost → Usage on this computer**: what Claude Code and Codex used here, read locally from their own logs (sessions Vults never watched too), as cost or tokens over 24 hours or 7, 30 or 90 days: a chart per provider, tiles by kind, cache savings and a table by model, each cost saying whether it was reported, priced or unpriced.

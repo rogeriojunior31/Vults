@@ -23,10 +23,11 @@ The Nest groups Activity into six views, with the same navigation and summary st
 - **Cost**: today's budget, plan windows, the last two weeks of cost and tokens, and cost by project.
 - **Traces**: Zeca's chat turns and their tool calls, with status, time and available token counts.
 
-The log of every card's answer is not here: it is in **Settings → Approvals**, beside the rules
-and policies whose answers it records ([What was answered](approvals.md#what-was-answered)).
+- **Audit**: every card's answer and who gave it, with its filters and search
+  ([What was answered](approvals.md#what-was-answered)). **Settings → Approvals** keeps the rules and
+  policies that answer without a card, and the last five answers.
 
-History, like the audit log in Approvals, shows the latest 200 records. Their summaries describe the records loaded in
+History, like Audit, shows the latest 200 records. Their summaries describe the records loaded in
 that view, and searching filters the list without changing those totals. Group headings show
 the number of matching records. Navigation, search and resizing do not modify the stored history.
 
