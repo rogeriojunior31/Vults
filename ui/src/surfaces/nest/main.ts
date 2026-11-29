@@ -42,6 +42,7 @@ const nest = createNest(
       open: (id, generation) => Bridge.chatOpen(id, generation),
       rename: (id, title) => Bridge.chatRename(id, title),
       remove: (id) => Bridge.chatDelete(id),
+      mark: (id, pinned, archived) => Bridge.chatMark(id, pinned, archived),
       memory: (text, folder, generation) => Bridge.memoryCommand(text, folder, generation),
       handoff: (text, folder, generation) => Bridge.continueCommand(text, folder, generation),
       setAccess: (access) => Bridge.setChatAccess(access),

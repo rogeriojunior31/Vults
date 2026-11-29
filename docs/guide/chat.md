@@ -242,6 +242,11 @@ If the CLI no longer has that session (its history was cleared, or the conversat
 another computer), the turn starts a fresh session that goes on from what was said, instead of
 failing.
 
+In the Nest's list each conversation has a menu (**⋯**): **Pin** keeps it at the top, under
+*Pinned conversations*, and past the 200 kept; **Rename**; **Archive** puts it away under
+*Archived* at the end of the list, where **Unarchive** brings it back; **Delete…** asks first, with
+*Keep* as the default answer. Quick lists the pinned ones first and leaves the archived ones out.
+
 What is saved is what the chat shows: your messages and the names of the files you sent, Zeca's
 replies, errors and stops; never a card's answer (the audit log keeps those) and never an
 *Always in this chat* rule, so a conversation opened again asks as a new one would. The newest 200

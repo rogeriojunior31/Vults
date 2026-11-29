@@ -306,6 +306,9 @@ export function createNest(
     fresh: () => { chat.newConversation(); if (!wide.matches) setRecent(false, true); },
     busy: () => chat.isBusy(),
     close: () => setRecent(false, true),
+    rename: (id, title) => chat.renameConversation(id, title).then(ok => { if (ok) refreshTitle(); return ok; }),
+    remove: (id) => chat.deleteConversation(id),
+    mark: (id, change) => chat.markConversation(id, change),
   });
   /** A sidebar when wide, a separate view on explicit request when narrow. */
   const wide = window.matchMedia("(min-width: 900px)");

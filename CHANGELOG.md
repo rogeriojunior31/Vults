@@ -48,6 +48,8 @@ What changed in each release, newest first. Each release's notes on GitHub come 
 
 ### Added
 
+- **Conversations → Pin, Archive, Delete with a question**: each conversation in the Nest's list has a menu to pin it (kept at the top and never pruned), rename it, archive it (an *Archived* list with *Unarchive*) or delete it after a confirmation that defaults to *Keep*. Quick shows the pinned first and hides the archived.
+
 - **The Nest's Chat → GitHub for the branch**: the branch's open pull request with its checks dot, opened from the bar; *Create pull request* drafted from the conversation (title, changed files, default base, draft), previewed with the account and sent only on the click.
 
 - **The Nest's Chat → Open in**: the conversation's folder in an editor found on this computer (VS Code and its forks, Cursor, Windsurf, Zed, Sublime Text, JetBrains IDEs) or the file manager, the last one used first; a changed file from the side panel's Changes opens at its first changed line.

@@ -261,6 +261,7 @@ pub fn run() {
             chat::chat_open,
             chat::chat_rename,
             chat::chat_delete,
+            chat::chat_mark,
             chat::chat_pick,
             chat::set_chat_pick,
             chat::chat_decide,

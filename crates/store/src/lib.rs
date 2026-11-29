@@ -173,6 +173,8 @@ const MIGRATIONS: &[&str] = &[
     profiles::SKILLS,
     // 33: mutable defaults and archival state are separate from immutable profile revisions.
     profiles::STATE,
+    // 34: pinned and archived conversations (T2).
+    conversations::PIN_ARCHIVE,
 ];
 
 /// An open database. Short-lived: open, do one thing, drop; SQLite's own locking keeps two

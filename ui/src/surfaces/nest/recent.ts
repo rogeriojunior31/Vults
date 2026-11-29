@@ -4,6 +4,7 @@ import { el } from "../../dom";
 import { locale, t } from "../../i18n";
 import { viewState } from "./view-state";
 import { day } from "../../day";
+import { icon } from "../../island/icons";
 
 export interface RecentActions {
   list: () => Promise<ConversationView[]>;
@@ -12,6 +13,10 @@ export interface RecentActions {
   /** A turn runs: opening or starting one waits for it to end. */
   busy: () => boolean;
   close?: () => void;
+  /** Each row's menu (T2): rename, delete after a confirmation, pin, archive. */
+  rename?: (id: number, title: string) => Promise<boolean>;
+  remove?: (id: number) => Promise<boolean>;
+  mark?: (id: number, change: { pinned?: boolean; archived?: boolean }) => Promise<void>;
 }
 
 /** Keep the initial list short; filtering searches every loaded conversation. */
@@ -40,12 +45,37 @@ export function createRecent(on: RecentActions): { element: HTMLElement; refresh
   let loading = false;
   let statusKey = "";
   let returning: string | null = null;
+  /** The row whose menu is open, being renamed, or asking before it deletes. */
+  let menuFor: number | null = null;
+  let renaming: { id: number; text: string } | null = null;
+  let confirming: number | null = null;
+  let showArchived = false;
+  let actError = "";
+  let acting = false;
+
+  const act = async (work: () => Promise<unknown>, focus: string | null) => {
+    if (acting) return;
+    acting = true; actError = ""; paint(false);
+    try {
+      const ok = await work();
+      if (ok === false) actError = t("Could not save this change. Wait for the conversation to finish, then try again.");
+      else { menuFor = null; renaming = null; confirming = null; }
+    } catch {
+      actError = t("Could not save this change. Try again.");
+    } finally {
+      acting = false;
+      returning = focus;
+      refresh();
+    }
+  };
 
   const paint = (restoreFocus = true) => {
     const active = document.activeElement as HTMLElement | null;
     if (!restoreFocus) returning = null;
-    else if (active && (list.contains(active) || status.contains(active))) returning = active.dataset.recentFocus ?? null;
-    else if (active && active !== document.body) returning = null;
+    else if (active && (list.contains(active) || status.contains(active))) {
+      // A menu action already said where focus goes next; otherwise it stays on the same control.
+      if (returning === null) returning = active.dataset.recentFocus ?? null;
+    } else if (active && active !== document.body) returning = null;
     const scroll = list.scrollTop;
     list.setAttribute("aria-busy", String(loading));
     const busy = on.busy();
@@ -54,8 +84,11 @@ export function createRecent(on: RecentActions): { element: HTMLElement; refresh
     if (busyNotice.textContent !== busyMessage) busyNotice.textContent = busyMessage;
     busyNotice.hidden = !busy;
     const query = search.value.trim().toLocaleLowerCase(locale());
-    const matches = (rows ?? []).filter(c => !query || [c.title, c.folder, c.label].filter(Boolean).join(" ").toLocaleLowerCase(locale()).includes(query))
+    const found = (rows ?? []).filter(c => !query || [c.title, c.folder, c.label].filter(Boolean).join(" ").toLocaleLowerCase(locale()).includes(query))
       .sort((a, b) => b.updatedMs - a.updatedMs || b.id - a.id);
+    const archived = found.filter(c => c.archived);
+    const pinned = found.filter(c => c.pinned && !c.archived);
+    const matches = found.filter(c => !c.pinned && !c.archived);
     const shown = expanded ? matches : matches.slice(0, SHOWN);
     fresh.textContent = t("+ New conversation");
     fresh.disabled = busy;
@@ -78,25 +111,23 @@ export function createRecent(on: RecentActions): { element: HTMLElement; refresh
       } else if (loading && rows === null) status.append(viewState("loading", t("Loading")));
     }
     const parts: HTMLElement[] = [];
+    if (actError) {
+      const p = el("p", { class: "nest-recent-error", text: actError });
+      p.setAttribute("role", "alert");
+      parts.push(p);
+    }
+    if (pinned.length) {
+      parts.push(el("h3", { class: "nest-recent-day", text: t("Pinned conversations") }));
+      for (const c of pinned) parts.push(item(c, busy));
+    }
     let previousDay = "";
     for (const c of shown) {
       const group = day(c.updatedMs);
       if (group !== previousDay) parts.push(el("h3", { class: "nest-recent-day", text: group }));
       previousDay = group;
-      const project = c.folder?.split(/[\\/]/).filter(Boolean).at(-1);
-      const button = el("button", { class: `nest-recent-row${c.current ? " current" : ""}`, onclick: () => { if (!on.busy() || c.current) on.open(c.id); } },
-        el("span", { class: "nest-recent-title", text: c.title || t("Untitled") }),
-        el("span", { class: "nest-recent-meta", text: [project, c.label].filter(Boolean).join(" · ") }),
-        el("time", { class: "nest-recent-time", text: new Date(c.updatedMs).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" }) }),
-      );
-      button.dataset.conversation = String(c.id);
-      button.dataset.recentFocus = `conversation:${c.id}`;
-      if (c.current) button.setAttribute("aria-current", "true");
-      button.disabled = busy && !c.current;
-      button.title = [c.title || t("Untitled"), c.folder, c.label].filter(Boolean).join("\n");
-      parts.push(button);
+      parts.push(item(c, busy));
     }
-    if (rows !== null && !matches.length) {
+    if (rows !== null && !matches.length && !pinned.length) {
       parts.push(viewState("empty", query ? t("No conversations match your search.") : t("No conversations yet.")));
       if (query) {
         const clear = el("button", { class: "outline", text: t("Clear filters"), onclick: () => { search.value = ""; rememberQuery(); expanded = false; paint(false); search.focus(); } });
@@ -108,6 +139,14 @@ export function createRecent(on: RecentActions): { element: HTMLElement; refresh
       const more = el("button", { class: "outline", text: t("Show more"), onclick: () => { expanded = true; paint(false); list.querySelectorAll<HTMLElement>(".nest-recent-row")[SHOWN]?.focus(); } });
       more.dataset.recentFocus = "show-more";
       parts.push(more);
+    }
+    if (archived.length) {
+      const toggle = el("button", { class: "nest-recent-archived-toggle", onclick: () => { showArchived = !showArchived; returning = "archived-toggle"; paint(); } },
+        icon(showArchived ? "chevronDown" : "chevron", 12, 2), el("span", { text: t("Archived ({n})", { n: archived.length }) }));
+      toggle.setAttribute("aria-expanded", String(showArchived));
+      toggle.dataset.recentFocus = "archived-toggle";
+      parts.push(toggle);
+      if (showArchived) for (const c of archived) parts.push(item(c, busy));
     }
     list.replaceChildren(...parts);
     list.scrollTop = scroll;
@@ -121,6 +160,79 @@ export function createRecent(on: RecentActions): { element: HTMLElement; refresh
         returning = null;
       }
     }
+  };
+
+  /** One conversation: the row that opens it, and its menu (T2). */
+  const item = (c: ConversationView, busy: boolean): HTMLElement => {
+    const name = c.title || t("Untitled");
+    if (renaming?.id === c.id) {
+      const r = renaming;
+      const input = el("input", { class: "nest-recent-rename" });
+      input.value = r.text;
+      input.setAttribute("aria-label", t("Rename {title}", { title: name }));
+      input.dataset.recentFocus = `rename:${c.id}`;
+      input.disabled = acting;
+      input.addEventListener("input", () => { r.text = input.value; });
+      input.addEventListener("keydown", e => {
+        if (e.isComposing || e.keyCode === 229) return;
+        if (e.key === "Enter") {
+          e.preventDefault();
+          const title = r.text.trim();
+          if (title && on.rename) void act(() => on.rename!(c.id, title), `menu:${c.id}`);
+        } else if (e.key === "Escape") {
+          e.preventDefault(); e.stopPropagation();
+          renaming = null; returning = `menu:${c.id}`; paint();
+        }
+      });
+      queueMicrotask(() => { if (document.activeElement !== input) input.focus(); });
+      return el("div", { class: "nest-recent-item editing" }, input);
+    }
+    if (confirming === c.id) {
+      const yes = el("button", { class: "btn danger", text: t("Delete"), onclick: () => { if (on.remove) void act(() => on.remove!(c.id), null); } });
+      yes.dataset.recentFocus = `confirm:${c.id}`;
+      yes.disabled = acting;
+      const no = el("button", { class: "btn secondary", text: t("Keep"), onclick: () => { confirming = null; returning = `menu:${c.id}`; paint(); } });
+      const box = el("div", { class: "nest-recent-confirm" },
+        el("p", { text: t("Delete “{title}” and what was said in it? This cannot be undone.", { title: name }) }),
+        el("div", { class: "nest-recent-confirm-acts" }, yes, no));
+      box.setAttribute("role", "group");
+      box.setAttribute("aria-label", t("Delete conversation"));
+      box.addEventListener("keydown", e => { if (e.key === "Escape") { e.stopPropagation(); confirming = null; returning = `menu:${c.id}`; paint(); } });
+      // The safe answer is the default: Enter on a confirmation never deletes by accident.
+      queueMicrotask(() => { if (!box.contains(document.activeElement)) no.focus(); });
+      return box;
+    }
+    const project = c.folder?.split(/[\\/]/).filter(Boolean).at(-1);
+    const button = el("button", { class: `nest-recent-row${c.current ? " current" : ""}`, onclick: () => { if (!on.busy() || c.current) on.open(c.id); } },
+      el("span", { class: "nest-recent-title" }, c.pinned && !c.archived ? icon("pin", 11, 2) : null, document.createTextNode(name)),
+      el("span", { class: "nest-recent-meta", text: [project, c.label].filter(Boolean).join(" · ") }),
+      el("time", { class: "nest-recent-time", text: new Date(c.updatedMs).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" }) }),
+    );
+    button.dataset.conversation = String(c.id);
+    button.dataset.recentFocus = `conversation:${c.id}`;
+    if (c.current) button.setAttribute("aria-current", "true");
+    button.disabled = busy && !c.current;
+    button.title = [name, c.folder, c.label].filter(Boolean).join("\n");
+    if (!on.mark && !on.rename && !on.remove) return button;
+    const open = menuFor === c.id;
+    const more = el("button", { class: `nest-recent-more${open ? " on" : ""}`, onclick: () => { menuFor = open ? null : c.id; returning = `menu:${c.id}`; paint(); } }, el("span", { text: "⋯" }));
+    more.setAttribute("aria-label", t("Actions for {title}", { title: name }));
+    more.setAttribute("aria-expanded", String(open));
+    more.dataset.recentFocus = `menu:${c.id}`;
+    const entry = (label: string, glyph: Parameters<typeof icon>[0], run: () => void, key: string, danger = false) => {
+      const b = el("button", { class: `nest-recent-menu-item${danger ? " danger" : ""}`, onclick: run }, icon(glyph, 13, 2), el("span", { text: label }));
+      b.dataset.recentFocus = `${key}:${c.id}`;
+      b.disabled = acting;
+      return b;
+    };
+    const menu = open ? el("div", { class: "nest-recent-menu" },
+      on.mark && !c.archived ? entry(c.pinned ? t("Unpin") : t("Pin"), "pin", () => void act(() => on.mark!(c.id, { pinned: !c.pinned }), `menu:${c.id}`), "pin") : null,
+      on.rename ? entry(t("Rename"), "pencil", () => { renaming = { id: c.id, text: c.title }; menuFor = null; paint(); }, "rename-start") : null,
+      on.mark ? entry(c.archived ? t("Unarchive") : t("Archive"), "fold", () => void act(() => on.mark!(c.id, { archived: !c.archived }), c.archived ? `menu:${c.id}` : "archived-toggle"), "archive") : null,
+      on.remove ? entry(t("Delete…"), "trash", () => { confirming = c.id; menuFor = null; paint(); }, "delete", true) : null,
+    ) : null;
+    menu?.addEventListener("keydown", e => { if (e.key === "Escape") { e.stopPropagation(); menuFor = null; returning = `menu:${c.id}`; paint(); } });
+    return el("div", { class: `nest-recent-item${c.archived ? " archived" : ""}${open ? " open" : ""}` }, button, more, menu);
   };
   search.addEventListener("input", () => { rememberQuery(); expanded = false; paint(); list.scrollTop = 0; });
   search.addEventListener("keydown", e => {

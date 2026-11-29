@@ -9,6 +9,11 @@ use rusqlite::{OptionalExtension, params};
 use crate::{Error, Store, profiles::Snapshot};
 
 /// A pinned profile is never rewritten, including before a first reply.
+/// Migration 34 (T2): a conversation kept at the top of the list, or put away out of it. Pruning
+/// past [`KEEP`] never takes a pinned one.
+pub(crate) const PIN_ARCHIVE: &str = "ALTER TABLE conversations ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE conversations ADD COLUMN archived INTEGER NOT NULL DEFAULT 0;";
+
 pub(crate) const PROFILE: &str = "ALTER TABLE conversations ADD COLUMN profile TEXT;
 CREATE TRIGGER conversation_profile_fixed BEFORE UPDATE OF profile ON conversations
 WHEN OLD.profile IS NOT NEW.profile BEGIN SELECT RAISE(ABORT, 'Conversation profile is immutable.'); END;";
@@ -97,6 +102,10 @@ pub struct Conversation {
     /// Unix milliseconds.
     pub created_ms: i64,
     pub updated_ms: i64,
+    /// Kept at the top of the list (T2).
+    pub pinned: bool,
+    /// Put away: listed only under Archived (T2).
+    pub archived: bool,
 }
 
 /// One line of a conversation: `you`, `zeca`, `error` or `stopped`.
@@ -144,10 +153,12 @@ fn conversation(r: &rusqlite::Row<'_>) -> rusqlite::Result<Conversation> {
                 })
             })
             .transpose()?,
+        pinned: r.get(14)?,
+        archived: r.get(15)?,
     })
 }
 
-const COLUMNS: &str = "id, engine, folder, title, session, model, effort, settings, history, created_ms, updated_ms, outside, frozen, profile";
+const COLUMNS: &str = "id, engine, folder, title, session, model, effort, settings, history, created_ms, updated_ms, outside, frozen, profile, pinned, archived";
 
 impl Store {
     /// Starts a conversation; its title is the first line of `new.title`, cut. Past [`KEEP`], the
@@ -176,12 +187,12 @@ impl Store {
         let id = tx.last_insert_rowid();
         tx.execute(
             "DELETE FROM chat_messages WHERE conversation IN (
-                SELECT id FROM conversations ORDER BY updated_ms DESC, id DESC LIMIT -1 OFFSET ?1)",
+                SELECT id FROM conversations WHERE pinned = 0 ORDER BY updated_ms DESC, id DESC LIMIT -1 OFFSET ?1)",
             [KEEP],
         )?;
         tx.execute(
             "DELETE FROM conversations WHERE id IN (
-                SELECT id FROM conversations ORDER BY updated_ms DESC, id DESC LIMIT -1 OFFSET ?1)",
+                SELECT id FROM conversations WHERE pinned = 0 ORDER BY updated_ms DESC, id DESC LIMIT -1 OFFSET ?1)",
             [KEEP],
         )?;
         tx.commit()?;
@@ -302,6 +313,29 @@ impl Store {
             self.conn.execute(
                 "UPDATE conversations SET title = ?2 WHERE id = ?1",
                 params![id.0, to],
+            )?;
+        }
+        Ok(())
+    }
+
+    /// Pins or unpins it, archives or brings it back (T2). Neither touches when it was last used.
+    pub fn conversation_mark(
+        &mut self,
+        id: ConversationId,
+        pinned: Option<bool>,
+        archived: Option<bool>,
+    ) -> Result<(), Error> {
+        if let Some(p) = pinned {
+            self.conn.execute(
+                "UPDATE conversations SET pinned = ?2 WHERE id = ?1",
+                params![id.0, p],
+            )?;
+        }
+        if let Some(a) = archived {
+            // An archived conversation is out of the list: it is not pinned there either.
+            self.conn.execute(
+                "UPDATE conversations SET archived = ?2, pinned = CASE WHEN ?2 THEN 0 ELSE pinned END WHERE id = ?1",
+                params![id.0, a],
             )?;
         }
         Ok(())
@@ -482,6 +516,27 @@ mod tests {
         assert!(s.conversation(oldest).unwrap().is_none());
         assert!(s.conversation_messages(oldest).unwrap().is_empty());
         assert_eq!(s.conversations(u32::MAX).unwrap().len() as i64, KEEP);
+    }
+
+    #[test]
+    fn a_pinned_conversation_outlives_the_cap_and_archiving_unpins_it() {
+        let mut s = store("conv-pin");
+        let kept = s.conversation_new(&new("kept"), 0).unwrap();
+        s.conversation_mark(kept, Some(true), None).unwrap();
+        for i in 1..=KEEP {
+            s.conversation_new(&new("n"), i).unwrap();
+        }
+        let c = s
+            .conversation(kept)
+            .unwrap()
+            .expect("a pinned one is never pruned");
+        assert!(c.pinned && !c.archived);
+        assert_eq!(c.updated_ms, 0, "marking does not count as using it");
+        s.conversation_mark(kept, None, Some(true)).unwrap();
+        let c = s.conversation(kept).unwrap().unwrap();
+        assert!(c.archived && !c.pinned);
+        s.conversation_mark(kept, None, Some(false)).unwrap();
+        assert!(!s.conversation(kept).unwrap().unwrap().archived);
     }
     #[test]
     fn a_conversation_keeps_its_exact_profile_after_edits_restart_and_reopen() {

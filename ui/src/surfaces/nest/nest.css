@@ -3435,3 +3435,32 @@ body:has(#nest.full) .settings-scrim { border-radius: 0; }
 .forge-acts { display: flex; gap: 8px; }
 .forge-error { color: var(--danger, #f87171); }
 .forge-preview-title { font-weight: 600; overflow-wrap: anywhere; }
+/* Each conversation's menu (T2): pin, rename, archive, delete after asking. */
+.nest-recent-item { position: relative; display: grid; flex: none; min-width: 0; }
+.nest-recent-item .nest-recent-row { min-width: 0; }
+/* Room for the menu button at the title's end only; the meta line keeps the full width. */
+.nest-recent-item .nest-recent-title { padding-right: 20px; }
+.nest-recent-more {
+  position: absolute; top: 6px; right: 4px; width: 22px; height: 22px; padding: 0; border: none; border-radius: 6px;
+  background: transparent; color: var(--fg-dim); font-size: 15px; line-height: 1; cursor: pointer; opacity: 0;
+}
+.nest-recent-item:hover .nest-recent-more, .nest-recent-more:focus-visible, .nest-recent-more.on { opacity: 1; }
+.nest-recent-more:hover, .nest-recent-more.on { background: var(--raised); color: var(--fg); }
+.nest-recent-menu {
+  position: relative; z-index: 2; display: grid; min-width: 0; margin: 2px 0 6px; padding: 4px;
+  border: 1px solid var(--chrome-line); border-radius: 8px; background: var(--panel); box-shadow: 0 8px 24px rgba(0,0,0,.35);
+}
+.nest-recent-menu-item { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: none; border-radius: 6px; background: transparent; color: var(--fg); font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
+.nest-recent-menu-item:hover { background: var(--float); }
+.nest-recent-menu-item.danger { color: var(--danger, #f87171); }
+.nest-recent-title svg { margin-right: 5px; vertical-align: -1px; color: var(--fg-dim); }
+.nest-recent-item.archived .nest-recent-title { color: var(--fg-dim); }
+.nest-recent-rename { min-width: 0; margin: 4px 0; padding: 6px 8px; border: 1px solid var(--focus-border); border-radius: var(--radius-control); background: var(--input); color: var(--fg); font: inherit; font-size: 12px; }
+.nest-recent-confirm { display: grid; gap: 8px; flex: none; min-width: 0; margin: 2px 0; padding: 10px; box-sizing: border-box; border: 1px solid var(--chrome-line); border-radius: 8px; background: var(--raised); }
+.nest-recent-confirm p { margin: 0; font-size: 12px; line-height: 1.45; color: var(--fg); }
+.nest-recent-confirm-acts { display: flex; flex-wrap: wrap; gap: 6px; }
+.nest-recent-confirm-acts .btn { padding: 4px 12px; font-size: 12px; }
+.nest-recent-archived-toggle { display: flex; align-items: center; gap: 6px; flex: none; margin: 12px 6px 4px; padding: 6px 4px; border: none; background: transparent; color: var(--fg-muted); font: inherit; font-size: var(--text-s); cursor: pointer; }
+.nest-recent-archived-toggle:hover { color: var(--fg); }
+.nest-recent-error { flex: none; margin: 4px 10px; color: var(--danger, #f87171); font-size: 12px; }
+.nest-recent-confirm .btn.danger { background: var(--danger, #f87171); border-color: transparent; color: #fff; }

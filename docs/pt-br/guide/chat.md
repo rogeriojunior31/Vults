@@ -1,5 +1,5 @@
 # Conversando com o Zeca
-<!-- source: b07fe233fc30 -->
+<!-- source: 8deb8707831e -->
 
 Os painéis laterais redimensionáveis seguem o ponteiro que iniciou o arraste, ignoram toques adicionais e encerram o arraste quando a janela perde o foco. O cancelamento preserva a largura atual e mantém os rascunhos. Quando o espaço limita um painel, o arraste e o redimensionamento pelo teclado partem da largura visível; reduzir apenas o espaço disponível não sobrescreve a largura salva. Os controles de redimensionar e recolher usam a mesma cor de foco de teclado que o restante do tema selecionado.
 
@@ -256,6 +256,11 @@ retoma a própria sessão (a sessão do Claude Code, a thread do Codex; o chat p
 dito, com cada arquivo mandado guardado só como um rótulo: um arquivo de texto pelo nome, um documento pelo título, uma imagem como "uma imagem", nunca pelo conteúdo). O lápis renomeia; o xis apaga depois de um segundo clique, com tudo o que foi dito nela. **Copy as Markdown**, no topo, copia a conversa aberta: o título, depois cada mensagem sob quem a disse, as respostas como foram escritas.
 Se a CLI não tem mais essa sessão (o histórico dela foi limpo, ou a conversa veio de outro
 computador), o turno começa uma sessão nova que continua a partir do que foi dito, em vez de falhar.
+
+Na lista do Ninho cada conversa tem um menu (**⋯**): **Fixar** a mantém no topo, em *Fixadas*, e
+além das 200 guardadas; **Renomear**; **Arquivar** a guarda em *Arquivadas*, no fim da lista, onde
+**Desarquivar** a traz de volta; **Excluir…** pergunta antes, com *Manter* como resposta padrão. O
+Quick lista as fixadas primeiro e deixa as arquivadas de fora.
 
 O que é salvo é o que o chat mostra: suas mensagens e os nomes dos arquivos que você mandou, as
 respostas do Zeca, erros e paradas; nunca a resposta a um card (o log de auditoria guarda essas) e

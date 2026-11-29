@@ -70,6 +70,8 @@ export interface ChatBackend {
   rename(id: number, title: string): Promise<void>;
   /** Deletes one; true when the chat was in it (and now starts a new one). */
   remove(id: number): Promise<boolean | (ChatReset & { current: boolean })>;
+  /** Pins or unpins one, archives it or brings it back (T2); null leaves that as it is. */
+  mark?(id: number, pinned: boolean | null, archived: boolean | null): Promise<void>;
   keyboard(on: boolean, exclusive?: boolean): void;
   /** Speech to text; absent while no engine is set up, and then there is no mic button. */
   voice?: VoiceBackend;
@@ -1643,6 +1645,27 @@ export class ChatPanel {
     return this.backend.conversations();
   }
 
+  /** Renames a saved conversation (the Nest's *Recent*); false when it was not saved. */
+  renameConversation(id: number, title: string): Promise<boolean> {
+    return this.writeHistory(id, title);
+  }
+
+  /** Deletes a saved conversation, after the person confirmed it; the chat starts a new one when
+   *  it was in it. False when nothing was deleted. */
+  deleteConversation(id: number): Promise<boolean> {
+    return this.writeHistory(id);
+  }
+
+  /** Pins, unpins, archives or brings back a saved conversation (T2). */
+  async markConversation(id: number, change: { pinned?: boolean; archived?: boolean }): Promise<void> {
+    // A specialist's history has no pins: the list says it could not save.
+    if (!this.backend.mark) throw new Error("not supported");
+    await this.backend.mark(id, change.pinned ?? null, change.archived ?? null);
+    await this.loadSaved();
+    this.paintHead();
+    this.changed();
+  }
+
   /** Goes on with a saved conversation (the Nest's *Recent*); never while a turn runs. */
   openConversation(id: number): void {
     if (this.specialistChoiceSaving) return;
@@ -3143,8 +3166,8 @@ export class ChatPanel {
     this.changed();
   }
 
-  private async writeHistory(id: number, title?: string): Promise<void> {
-    if (this.busy || this.navigating || this.historyPending) return;
+  private async writeHistory(id: number, title?: string): Promise<boolean> {
+    if (this.busy || this.navigating || this.historyPending) return false;
     const request = Symbol();
     const source = this.sourceVersion;
     this.historyPending = request; this.historyError = "";
@@ -3153,7 +3176,7 @@ export class ChatPanel {
       if (title !== undefined) await this.backend.rename(id, title);
       else {
         const result = await this.backend.remove(id);
-        if (source !== this.sourceVersion) return;
+        if (source !== this.sourceVersion) return false;
         const current = typeof result === "boolean" ? result : result.current;
         if (current) {
           if (typeof result !== "boolean") { this.generation = result.generation; this.identify(result); }
@@ -3165,8 +3188,10 @@ export class ChatPanel {
         this.renaming = this.deleting = null; this.renameDraft = null;
       }
       await this.loadSaved();
+      return true;
     } catch (error) {
       if (source === this.sourceVersion) this.historyError = REFERENCE_ERRORS.has(String(error)) ? t(String(error)) : t("Could not save this history change. Try again.");
+      return false;
     } finally {
       if (this.historyPending === request) this.historyPending = null;
       this.paintHead(); this.changed();
@@ -3236,7 +3261,7 @@ export class ChatPanel {
         this.choice(el(
           "button",
           { class: "saved-open", onclick: () => void this.openSaved(c.id) },
-          el("span", { class: "saved-title", text: c.title }),
+          el("span", { class: "saved-title" }, c.pinned ? icon("pin", 11, 2) : null, document.createTextNode(c.title)),
           el("span", { class: "saved-where", text: where }),
         ), `conversation:${c.id}`),
         edit,
@@ -3244,6 +3269,8 @@ export class ChatPanel {
       );
     };
     const error = this.historyError || this.historyReadError;
+    // Archived ones live in the Nest's Archived list; pinned ones come first (T2). Quick keeps fifty.
+    const listed = [...this.saved.filter(c => c.pinned && !c.archived), ...this.saved.filter(c => !c.pinned && !c.archived)].slice(0, 50);
     this.historyMenu.setAttribute("aria-busy", String(!!this.historyPending));
     // t3code's *Copy thread*: the open conversation as Markdown, what was said, not how it is drawn.
     const said = this.messages.some(m => (m.who === "you" || m.who === "zeca") && m.text.trim());
@@ -3253,8 +3280,8 @@ export class ChatPanel {
       el("span", { class: "menu-label", text: t("Conversations") }),
       ...(copy ? [copy] : []),
       ...(error ? [el("span", { class: "saved-empty", text: error })] : []),
-      ...(this.saved.length
-        ? this.saved.map(row)
+      ...(listed.length
+        ? listed.map(row)
         : [el("span", { class: "saved-empty", text: t("No saved conversations yet.") })]),
     );
     if (error) this.historyMenu.querySelector(".saved-empty")?.setAttribute("role", "alert");

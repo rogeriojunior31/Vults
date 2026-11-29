@@ -2051,6 +2051,10 @@ pub struct ConversationView {
     updated_ms: i64,
     /// The one the chat is in now.
     current: bool,
+    /// Kept at the top of the list (T2).
+    pinned: bool,
+    /// Put away: shown only under Archived (T2).
+    archived: bool,
 }
 
 #[derive(serde::Serialize)]
@@ -2492,7 +2496,8 @@ async fn store<T: Send + 'static>(
 #[tauri::command]
 pub async fn chat_conversations(state: tauri::State<'_, ChatState>) -> Result<Vec<ConversationView>, String> {
     let current = state.current();
-    let list = store(|s| s.conversations(50)).await?;
+    // Every one kept (at most KEEP, plus the pinned): Archived and search need the older ones too.
+    let list = store(|s| s.conversations(u32::MAX)).await?;
     Ok(list
         .into_iter()
         .filter_map(|c| {
@@ -2507,6 +2512,8 @@ pub async fn chat_conversations(state: tauri::State<'_, ChatState>) -> Result<Ve
                 title: c.title,
                 folder: (!c.folder.is_empty()).then_some(c.folder),
                 updated_ms: c.updated_ms,
+                pinned: c.pinned,
+                archived: c.archived,
             })
         })
         .collect())
@@ -3234,6 +3241,24 @@ pub async fn chat_rename(window: tauri::Webview, id: i64, title: String) -> Resu
     store(move |s| {
         history_owner(s, ConversationId(id), None)?;
         s.conversation_rename(ConversationId(id), &title)
+    })
+    .await
+}
+
+/// Pins or unpins a saved conversation, archives it or brings it back (T2).
+#[tauri::command]
+pub async fn chat_mark(
+    window: tauri::Webview,
+    id: i64,
+    pinned: Option<bool>,
+    archived: Option<bool>,
+) -> Result<(), String> {
+    if !crate::runtime::card_host(&window) {
+        return Err("Chat history belongs to the island or Nest.".into());
+    }
+    store(move |s| {
+        history_owner(s, ConversationId(id), None)?;
+        s.conversation_mark(ConversationId(id), pinned, archived)
     })
     .await
 }

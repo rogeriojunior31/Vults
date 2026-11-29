@@ -87,6 +87,7 @@ const island = createIsland(document.getElementById("island")!, {
     open: (id, generation) => Bridge.chatOpen(id, generation),
     rename: (id, title) => Bridge.chatRename(id, title),
     remove: (id) => Bridge.chatDelete(id),
+    mark: (id, pinned, archived) => Bridge.chatMark(id, pinned, archived),
     openNest: () => void changeView(() => Bridge.openNest("chat")),
     openFlock: () => void changeView(() => Bridge.openNest("flock")),
     pickFiles: (title) => Bridge.chatPickFiles(title),
