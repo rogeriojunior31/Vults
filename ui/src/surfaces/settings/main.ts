@@ -2919,6 +2919,10 @@ function placeName(place: string): string {
 
 /** The row a search result opened, focused once its page is drawn. */
 let searchTarget: string | null = null;
+/** Settings at its narrow layout (a page picker for the sidebar), redrawn when it changes. */
+const narrowSettings = typeof window.matchMedia === "function" ? window.matchMedia("(max-width: 650px)") : null;
+narrowSettings?.addEventListener("change", () => render());
+
 const settingsSearch = createSettingsSearch(placeName, (row: Found) => {
   searchTarget = row.title;
   const section = DICTATION_SETTINGS.find(s => `dictation${s.id}` === row.place);
@@ -3016,14 +3020,18 @@ function render(): void {
   // The Nest's header above already says whose settings these are: groups, then pages.
   const searching = document.activeElement === settingsSearch.input;
   settingsSearch.relabel();
+  // Narrow, the sidebar gives way to a page picker: the search goes above it, not away with it.
+  const narrow = narrowSettings?.matches ?? false;
+  const results = settingsSearch.active() ? settingsSearch.results() : null;
   const nav = el(
     "nav",
     { class: "sidebar" },
-    settingsSearch.input,
-    ...(settingsSearch.active()
-      ? [settingsSearch.results()]
+    ...(narrow ? [] : [settingsSearch.input]),
+    ...(results && !narrow
+      ? [results]
       : GROUPS.flatMap((g) => [el("p", { class: "nav-group", text: t(g.label) }), ...PAGES.filter((p) => p.group === g.id).map(navButton)])),
   );
+  const narrowSearch = narrow ? el("div", { class: "settings-narrow-search" }, settingsSearch.input, results) : null;
   sidePanel(nav, "settings", "Settings", 200, "left", 160, 280);
   const picker = el("select", { class: "settings-page-picker" });
   picker.setAttribute("aria-label", t("Settings page"));
@@ -3049,7 +3057,7 @@ function render(): void {
     dictationNavigation.select(`dictation${dictationSection}`);
     root.replaceChildren(dictationNavigation.element, main);
     dictationNavigation.relabel();
-  } else root.replaceChildren(picker, nav, main);
+  } else root.replaceChildren(...(narrowSearch ? [narrowSearch] : []), picker, nav, main);
   if (preferences) {
     const target = main.querySelector<HTMLElement>(`[data-dictation-section="${dictationSection}"]`);
     if (target?.tagName === "DETAILS" && focusDestination) (target as HTMLDetailsElement).open = true;

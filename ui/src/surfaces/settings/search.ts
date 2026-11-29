@@ -1,8 +1,10 @@
 // Settings search, as t3code's: one field over every row's title, in English and the user's
-// language, with the page it sits on. The index is generated from the rendered pages
+// language, with the page it sits on. The rows' index is generated from the rendered pages
 // (`VULTS_REGEN=1 node scripts/check-settings-ui.mjs`), and the check fails when a row is missing.
+// Each page is a result too, and each page has words it is also found by (t3code's searchTerms),
+// translated as one list: "github" finds the connections, "full access" finds who answers cards.
 import { el } from "../../dom";
-import { t } from "../../i18n";
+import { t, tk } from "../../i18n";
 import { SETTINGS_INDEX } from "./search-index.gen";
 
 export interface Found {
@@ -11,62 +13,150 @@ export interface Found {
   title: string;
 }
 
-const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+/** Every place a page result opens, with the name it shows under (the page's own). */
+const PAGE_PLACES = ["zeca", "chat", "agents", "general", "appearance", "island", "sound", "shortcuts", "dictationvoice",
+  "flock", "approvals", "projects", "activity", "connectors", "phone", "labs", "about"];
 
-/** Rows whose title, or whose page's name, holds every word typed; titles first. At most 30. */
+/** Words a page is also found by, as people search for it. Proper names stay as they are. */
+const PAGE_TERMS: Record<string, string> = {
+  zeca: tk("companion, vulture, memory, look, outfit, species"),
+  chat: tk("chat, conversations, voice, full access, permissions, web search, model, engine"),
+  agents: tk("agents, providers, hooks, API key, Claude Code, Codex, OpenCode, models"),
+  general: tk("startup, updates, usage, prices, plan, keep awake"),
+  appearance: tk("theme, dark, light, colors, language, width"),
+  island: tk("island, dock, Mini, Quick, fold, hover"),
+  sound: tk("sound, sounds, notification, notifications, alerts, volume, do not disturb"),
+  shortcuts: tk("shortcuts, keys, keyboard, hotkeys"),
+  dictationvoice: tk("dictation, microphone, transcription, speech, voice"),
+  flock: tk("flock, birds, sessions, vultures"),
+  approvals: tk("approvals, permissions, permission, always, rules, policy, policies, deny, full access, audit"),
+  projects: tk("projects, folders, repositories"),
+  activity: tk("history, budget, cost, spending, clear history, usage"),
+  connectors: tk("connections, connectors, integrations, GitHub, GitLab, Gitea"),
+  phone: tk("phone, mobile, pair, relay"),
+  labs: tk("labs, experiments, beta"),
+  about: tk("about, version, diagnostics, logs, help, docs"),
+};
+
+/** A page's words in the user's language and in English: either finds it. */
+const pageTerms = (place: string) => {
+  const terms = PAGE_TERMS[place];
+  return terms ? `${t(terms)} ${terms}` : "";
+};
+
+const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+const words = (s: string) => fold(s).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+/** Every typed word starts a word of `text`: "tema" finds Theme in Portuguese, never "sistema". */
+const starts = (typed: string[], text: string) => {
+  const own = words(text);
+  return typed.every(w => own.some(o => o.startsWith(w)));
+};
+
+/** Rows and pages matching every word typed, best first (t3code's tiers): the whole title, the
+ *  title's start, words starting the title's words, the page's own words, then its name. At most
+ *  30. Words match only where a word starts. */
 export function search(query: string, pageName: (place: string) => string): Found[] {
-  const words = fold(query).split(/\s+/).filter(Boolean);
-  if (!words.length) return [];
-  const scored: [number, Found][] = [];
-  for (const row of SETTINGS_INDEX) {
-    const title = fold(`${t(row.title)} ${row.title}`);
-    const page = fold(`${pageName(row.place)}`);
-    if (!words.every(w => title.includes(w) || page.includes(w))) continue;
-    scored.push([words.every(w => title.includes(w)) ? 0 : 1, row]);
-  }
-  return scored.sort((a, b) => a[0] - b[0]).slice(0, 30).map(([, row]) => row);
+  const typed = words(query);
+  if (!typed.length) return [];
+  const whole = typed.join(" ");
+  const scored: [number, number, Found][] = [];
+  const rank = (row: Found, terms: string, order: number) => {
+    const title = `${t(row.title)} ${row.title}`;
+    const shown = fold(t(row.title));
+    const score = shown === whole || fold(row.title) === whole ? 5
+      : shown.startsWith(whole) ? 4
+      : starts(typed, title) ? 3
+      : starts(typed, `${title} ${terms}`) ? 2
+      : starts(typed, `${title} ${terms} ${pageName(row.place)}`) ? 1
+      : 0;
+    if (score) scored.push([score, order, row]);
+  };
+  SETTINGS_INDEX.forEach((row, i) => rank(row, "", i));
+  // A page is its own result, found by its name and its words; it comes after its rows.
+  PAGE_PLACES.forEach((place, i) => rank({ place, title: pageName(place) }, pageTerms(place), SETTINGS_INDEX.length + i));
+  return scored.sort((a, b) => b[0] - a[0] || a[1] - b[1]).slice(0, 30).map(([, , row]) => row);
 }
 
-/** The search field and, while it holds words, its results in place of the pages. */
+/** The search field and, while it holds words, its results in place of the pages: a listbox the
+ *  arrow keys move through, Enter opening the one marked. */
 export function createSettingsSearch(pageName: (place: string) => string, go: (row: Found) => void, changed: () => void) {
   const input = el("input", { class: "settings-search" }) as HTMLInputElement;
   input.type = "search";
-  input.placeholder = t("Search settings");
-  input.setAttribute("aria-label", t("Search settings"));
-  input.addEventListener("input", changed);
+  input.setAttribute("role", "combobox");
+  input.setAttribute("aria-autocomplete", "list");
+  input.setAttribute("aria-controls", "settings-results");
+  let active = 0;
+  let found: Found[] = [];
+  /** The listbox drawn last, and its options in order. */
+  let options: HTMLElement[] = [];
+  const mark = () => {
+    options.forEach((o, i) => o.setAttribute("aria-selected", String(i === active)));
+    const current = options[active];
+    if (current) {
+      input.setAttribute("aria-activedescendant", current.id);
+      current.scrollIntoView?.({ block: "nearest" });
+    } else input.setAttribute("aria-activedescendant", "");
+    input.setAttribute("aria-expanded", String(options.length > 0));
+  };
+  input.addEventListener("input", () => { active = 0; changed(); });
   input.addEventListener("keydown", event => {
     if (event.key === "Escape" && input.value) {
       event.stopPropagation();
       input.value = "";
       changed();
     } else if (event.key === "Enter") {
-      const first = search(input.value, pageName)[0];
-      if (first) pick(first);
+      const row = found[active] ?? found[0];
+      if (row) pick(row);
+    } else if (["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key) && found.length) {
+      // Home and End keep their caret meaning while nothing is listed.
+      event.preventDefault();
+      active = event.key === "ArrowDown" ? Math.min(found.length - 1, active + 1)
+        : event.key === "ArrowUp" ? Math.max(0, active - 1)
+        : event.key === "Home" ? 0 : found.length - 1;
+      mark();
     }
   });
   const pick = (row: Found) => {
     input.value = "";
+    active = 0;
     go(row);
   };
+  const relabel = () => {
+    input.placeholder = t("Search settings");
+    input.setAttribute("aria-label", t("Search settings"));
+  };
+  relabel();
   return {
     input,
     active: () => input.value.trim() !== "",
-    relabel: () => {
-      input.placeholder = t("Search settings");
-      input.setAttribute("aria-label", t("Search settings"));
-    },
+    relabel,
     results: (): HTMLElement => {
-      const found = search(input.value, pageName);
+      found = search(input.value, pageName);
+      active = Math.min(active, Math.max(0, found.length - 1));
       const list = el("div", { class: "settings-results" });
-      list.setAttribute("role", "list");
-      if (!found.length) list.append(el("p", { class: "settings-results-empty", text: t("No setting matches.") }));
-      for (const row of found) {
-        const b = el("button", { class: "nav settings-result", onclick: () => pick(row) },
-          el("span", { class: "settings-result-title", text: t(row.title) }),
-          el("span", { class: "settings-result-page", text: pageName(row.place) }));
-        b.setAttribute("role", "listitem");
-        list.append(b);
+      list.id = "settings-results";
+      list.setAttribute("role", "listbox");
+      list.setAttribute("aria-label", t("Search settings"));
+      options = [];
+      if (!found.length) {
+        const empty = el("p", { class: "settings-results-empty", text: t("No setting matches.") });
+        empty.setAttribute("role", "status");
+        list.append(empty);
       }
+      found.forEach((row, i) => {
+        const isPage = row.title === pageName(row.place);
+        const b = el("div", { class: `nav settings-result${isPage ? " is-page" : ""}`, onclick: () => pick(row) },
+          el("span", { class: "settings-result-title", text: isPage ? row.title : t(row.title) }),
+          el("span", { class: "settings-result-page", text: isPage ? t("Page") : pageName(row.place) }));
+        b.id = `settings-result-${i}`;
+        b.setAttribute("role", "option");
+        b.setAttribute("aria-selected", String(i === active));
+        // The pointer marks what it is over, so Enter and a click agree.
+        b.addEventListener("mousemove", () => { if (active !== i) { active = i; mark(); } });
+        options.push(b);
+        list.append(b);
+      });
+      queueMicrotask(mark);
       return list;
     },
   };

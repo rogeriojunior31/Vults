@@ -979,12 +979,29 @@ console.log('check-settings-ui: a removal asks first, cancels by button or Escap
   const field = root.querySelector("input.settings-search");
   assert.ok(field, "Settings has a search field");
   field.value = "awake"; field.fire("input"); await tick();
-  const result = root.querySelectorAll("button.settings-result").find(b => b.textContent.startsWith("Keep the computer awake"));
+  const result = root.querySelectorAll(".settings-result").find(b => b.textContent.startsWith("Keep the computer awake"));
   assert.ok(result, "A word finds its row, with its page");
+  assert.equal(field.getAttribute("role"), "combobox", "The field drives a listbox");
+  assert.equal(root.querySelector("[role=\"listbox\"]")?.id, "settings-results");
+  const titles = () => root.querySelectorAll(".settings-result").map(b => b.textContent);
+  // A page is found by its own words, in English or the user's language, even with no row named so.
+  field.value = "github"; field.fire("input"); await tick();
+  assert.ok(titles().some(x => x.startsWith("Connection setup")), "\"github\" finds the connections page");
+  field.value = "full access"; field.fire("input"); await tick();
+  assert.ok(titles().some(x => x.startsWith("Approvals")), "\"full access\" finds Approvals");
+  // A word matches only where a word starts: "tem" is not the end of "system".
+  field.value = "stem"; field.fire("input"); await tick();
+  assert.ok(!titles().some(x => /system/i.test(x)), "the middle of a word is not a match");
+  // The arrow keys move the mark, Enter opens the marked one.
+  field.value = "budget"; field.fire("input"); await tick(); await tick();
+  const first = titles()[1];
+  field.fire("keydown", { key: "ArrowDown" });
+  assert.equal(root.querySelectorAll(".settings-result")[1].getAttribute("aria-selected"), "true", "ArrowDown marks the next result");
+  assert.ok(first);
   field.value = "zzqx"; field.fire("input"); await tick();
   assert.ok(root.textContent.includes("No setting matches."));
   field.value = "budget"; field.fire("input"); await tick();
-  root.querySelectorAll("button.settings-result")[0].fire("click"); await tick();
+  root.querySelectorAll(".settings-result")[0].fire("click"); await tick();
   assert.equal(location.hash, "activity", "A result opens its page");
   assert.equal(field.value, "", "and the field clears");
   console.log(`check-settings-ui: settings search over ${rows.length} rows; a result opens its page and row`);

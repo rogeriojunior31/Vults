@@ -961,3 +961,13 @@ code {
 
 /* The microphone test under the picker in Voice: part of its card, not a card of its own. */
 .rows .diagnostic-microphone { margin: 4px 0 0; padding: 10px 0 0; border: 0; border-top: 1px solid var(--border); border-radius: 0; background: transparent; box-shadow: none; }
+/* Search results: a listbox the arrow keys move through; a page result reads as one. */
+.settings-result { cursor: pointer; border-radius: 6px; }
+.settings-result[aria-selected="true"] { background: var(--raised); }
+.settings-result.is-page .settings-result-title { font-weight: 600; }
+.settings-narrow-search { display: none; }
+@media (max-width: 650px) {
+  .settings-narrow-search { display: grid; gap: 4px; flex: none; margin: 8px 14px 0; }
+  .settings-narrow-search .settings-search { margin: 0; }
+  .settings-narrow-search .settings-results { max-height: 50vh; overflow: auto; padding: 4px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel); }
+}
