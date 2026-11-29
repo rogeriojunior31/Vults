@@ -1,13 +1,21 @@
 # Configurações e arquivos
-<!-- source: 9ab0f7d7ff36 -->
+<!-- source: b639b038fcf4 -->
 
 **Search settings**, no topo da barra lateral das Configurações, acha uma linha ou uma página pelo
 começo de qualquer palavra do título ou das palavras que as pessoas usam para ela ("github",
-"acesso total", "whisper"), em inglês ou no idioma do app; as setas percorrem os resultados, e Enter
-ou um clique abre a página naquela linha com o controle em foco. Escape limpa.
+"acesso total", "whisper"), em inglês ou no idioma do app. Também acha cada agente, provedor de API e
+espécie pelo nome, e as listas Sempre permitido e Políticas. As setas percorrem os resultados, e
+Enter ou um clique abre a página naquela linha com o controle em foco (num grupo de opções, a
+escolhida). Escape limpa.
 
-Uma linha cujo valor difere do de uma instalação nova mostra **Restore default** abaixo do texto; ele
-muda o controle como um clique mudaria, então a linha salva e confirma como sempre.
+Uma linha cujo valor difere do de uma instalação nova mostra um botão **Restore default** (↺) ao
+lado do controle, com o padrão na dica; ele muda o controle como um clique mudaria, então a linha
+salva e confirma como sempre.
+
+No Windows, os **Keyboard shortcuts** são aplicados juntos: uma tecla alterada diz "ainda não
+aplicado" na sua linha, a página mantém à vista uma barra com **Apply shortcuts** e **Discard
+changes**, e a barra lateral marca a página até um dos dois ser clicado. Enquanto o chat do Zeca tem
+acesso total, a barra lateral marca Chat & voice e Approvals.
 
 **Settings → About → Help** abre a pasta de logs (o que aconteceu, nunca sobre o que era) e copia um
 relatório para pedir ajuda: a versão, o sistema e o desktop, e a versão e o estado dos hooks de cada

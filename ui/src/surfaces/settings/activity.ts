@@ -159,7 +159,8 @@ export function historyCard(a: Activity | null, view: Pick<ActivityView, "confir
         "div",
         { class: "actions" },
         button(t("Cancel"), () => on.confirmClear(false)),
-        button(t("Clear history"), () => void on.clear(), true),
+        // Irreversible, so styled as every removal that asks first.
+        Object.assign(button(t("Clear history"), () => void on.clear()), { className: "btn danger" }),
       )
     : button(t("Clear history…"), () => on.confirmClear(true));
   return el(

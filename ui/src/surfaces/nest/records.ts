@@ -181,8 +181,9 @@ function auditLine(r: AuditRow): HTMLElement {
   // An agent's own tool names read as what they did; the identifier stays in the tooltip.
   const shown = READABLE_TOOL[stored] ? t(READABLE_TOOL[stored]) : readableTarget(stored);
   // A record without a command still leads with a line, so the row never starts blank.
+  // A tool named in words (a question) reads as words; only a command keeps the monospace.
   const command = shown.trim()
-    ? el("code", { class: "record-target", text: shown })
+    ? el(shown !== stored && READABLE_TOOL[stored] ? "span" : "code", { class: "record-target", text: shown })
     : el("span", { class: "record-target empty", text: t("No command recorded") });
   command.title = stored;
   const mark = el("span", { class: `audit-mark ${kind}` }, kind === "allowed" ? icon("check", 13, 2.4) : kind === "denied" ? icon("close", 13, 2.4) : null);

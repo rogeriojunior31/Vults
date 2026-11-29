@@ -1,6 +1,7 @@
 // Small controls shared by the settings pages.
 import { el } from "../../dom";
 import { t } from "../../i18n";
+import { icon } from "../../island/icons";
 
 let rowNumber = 0;
 const standaloneFeedback = new WeakMap<HTMLElement, HTMLElement>();
@@ -76,14 +77,20 @@ function resetDefault(control: HTMLElement, title: string): HTMLElement | null {
   const isDefault = () => checkbox
     ? String((target as HTMLInputElement).checked) === target.dataset.default
     : target.value === target.dataset.defaultIndex;
-  const b = el("button", { class: "link reset-default", text: t("Restore default"), onclick: () => {
+  // Beside the control it changes, an icon with its default as the tooltip: under the words it
+  // made every changed row taller and read as a link away.
+  const b = el("button", { class: "icon-button reset-default", onclick: () => {
     if (checkbox) (target as HTMLInputElement).checked = target.dataset.default === "true";
     else target.value = target.dataset.defaultIndex!;
     target.dispatchEvent(new Event("change"));
     b.hidden = isDefault();
     target.focus();
   } });
+  b.append(icon("retry", 13, 2));
   b.setAttribute("aria-label", t("Restore the default of {title}", { title }));
+  const value = checkbox ? (target.dataset.default === "true" ? t("On") : t("Off"))
+    : (target as HTMLSelectElement).options?.[Number(target.dataset.defaultIndex)]?.text ?? "";
+  b.title = value ? t("Restore default: {value}", { value }) : t("Restore default");
   b.hidden = isDefault();
   target.addEventListener("change", () => { b.hidden = isDefault(); });
   return b;
@@ -177,10 +184,9 @@ export function row(title: string, about: string, control: HTMLElement, more?: s
       titleElement,
       description,
       details,
-      reset,
       feedback,
     ),
-    control,
+    reset ? el("div", { class: "row-end" }, reset, control) : control,
   );
 }
 

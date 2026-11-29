@@ -2,11 +2,18 @@
 
 **Search settings**, at the top of the Settings sidebar, finds a row or a page by the start of any
 word of its title or of the words people use for it ("github", "full access", "whisper"), in
-English or the app's language; the arrow keys move through the results, and Enter or a click opens
-the page at that row with its control focused. Escape clears it.
+English or the app's language. It also finds each agent, API provider and species by name, and the
+Always and Policies lists. The arrow keys move through the results, and Enter or a click opens the
+page at that row with its control focused (in a group of choices, the one chosen). Escape clears it.
 
-A row whose value differs from a fresh install's shows **Restore default** under its words; it
-changes the control as a click would, so the row saves and confirms as usual.
+A row whose value differs from a fresh install's shows a **Restore default** button (↺) beside its
+control, with the default in its tooltip; it changes the control as a click would, so the row saves
+and confirms as usual.
+
+On Windows, **Keyboard shortcuts** apply together: a changed key says "not applied yet" on its row,
+the page keeps a bar with **Apply shortcuts** and **Discard changes** in view, and the sidebar marks
+the page until one of them is clicked. While Zeca's chat has full access, the sidebar marks Chat &
+voice and Approvals.
 
 **Settings → About → Help** opens the logs folder (what happened, never what it was about) and copies a
 report for help: the version, the system and desktop, and each agent's version and hooks state, with

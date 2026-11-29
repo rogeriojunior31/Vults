@@ -330,3 +330,14 @@ body.dialog #settings .panel-tools > strong { visibility: hidden; }
 /* Short supporting text never leaves one word alone on its last line; a long path wraps, never clips. */
 #settings .hint, #settings .row-about, #settings .lede, #settings .note { text-wrap: pretty; }
 #settings .row code, #settings .path { overflow-wrap: anywhere; }
+/* A page's mark: full access on, shortcuts not applied. The text is for screen readers. */
+#settings .nav-mark { flex: none; width: 7px; height: 7px; margin-left: auto; border-radius: 999px; background: var(--accent); }
+#settings .nav-mark.warn { background: var(--warn); }
+#settings .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* Shortcuts: a changed row says so, and the bar stays in view until it is applied or discarded. */
+#settings .row.shortcut-pending .row-about { color: var(--fg); }
+#settings .row.shortcut-pending .row-title::after { content: ""; display: inline-block; width: 6px; height: 6px; margin-left: 8px; border-radius: 999px; background: var(--accent); vertical-align: middle; }
+#settings .windows-shortcuts-footer.pending { position: sticky; bottom: 0; z-index: 2; padding: 12px 0; border-top: 1px solid var(--border); background: var(--bg); }
+#settings .shortcut-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+#settings .shortcut-count { margin-right: auto; font-size: var(--text-s); color: var(--fg); }
+#settings .shortcut-count:empty { display: none; }

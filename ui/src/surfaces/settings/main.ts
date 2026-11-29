@@ -17,12 +17,12 @@ import { perchOf } from "../../character/zeca";
 import { AGENTS as REGISTRY } from "../../agents";
 import { acpSummary, apiSummary, dot, engineSummary } from "./provider-status";
 import { brandMark } from "../../brands";
-import { createSettingsSearch, type Found } from "./search";
+import { createSettingsSearch, setListedRows, type Found } from "./search";
 import { LABS, labOn } from "../../labs";
 import { CONNECTORS, connectorError } from "../../connectors";
 import { el } from "../../dom";
 import { button, confirmed, diff, disclosure, row, saveSetting, setDefaults, takeDefault, toggle, withDefault } from "./pieces";
-import { policiesSection, policyCount, policyEditing, refreshPolicies } from "./policies";
+import { policiesSection, policyCount, refreshPolicies } from "./policies";
 import { createDoctor } from "./doctor";
 import { createMeetingAssets } from "./meeting-assets";
 import { createRealtimeSettings } from "./realtime";
@@ -92,6 +92,10 @@ Bridge.onShortcutKeys(keepShortcuts);
 void Bridge.shortcutKeys().then(keepShortcuts, () => {});
 const windowsShortcuts = createWindowsShortcuts({ read: Bridge.windowsShortcuts, save: Bridge.setWindowsShortcuts }, () => {
   if (page === "general" || page === "appearance" || page === "island" || page === "sound" || page === "shortcuts" || page === "dictation") render();
+}, () => {
+  // The sidebar marks keys waiting for Apply without a redraw: the field being edited keeps its focus.
+  const nav = root.querySelector<HTMLElement>('.sidebar .nav[data-page="shortcuts"]');
+  if (nav) navMark(nav, "shortcuts");
 });
 windowsShortcuts.initialize();
 const playerAudio = createWindowsPlayerAudio({ status: Bridge.mediaAudioStatus, list: Bridge.mediaAudioChoices, select: Bridge.mediaAudioSelect }, () => { if (page === "dictation") render(); });
@@ -365,7 +369,7 @@ function approvalsPage(): HTMLElement[] {
         : t("Zeca's chat follows your policies: what they allow runs without a card.") }),
       button(t("Chat & voice"), () => choosePage("chat")))]),
     el("h2", { class: "settings-group-title", text: t("What answers without a card") }),
-    group("approvals-rules", ruleCount === undefined ? t("Always allowed") : t("Always allowed ({n})", { n: ruleCount }), !!rulesNote || rulesFailed || (ruleCount ?? 0) > 0,
+    group("approvals-rules", ruleCount === undefined ? t("Always allowed") : t("Always allowed ({n})", { n: ruleCount }), !!rulesNote || rulesFailed || ruleCount !== undefined,
     el("p", {
       class: "lede",
       text: t("What you allowed with Always on a card. Each covers only that exact command or file, agent and folder."),
@@ -407,8 +411,8 @@ function approvalsPage(): HTMLElement[] {
             ),
           ),
         )
-      : el("section", { class: "card" }, el("p", { class: "note", text: t("No Always rule. Every agent permission asks.") }))])),
-    group("approvals-policies", t("Policies ({n})", { n: policyCount() }), policyEditing() || policyCount() > 0, ...policiesSection(render, false)),
+      : el("section", { class: "card" }, el("p", { class: "note", text: t("No Always rule yet, so every agent permission asks. Choose Always on a card to make one.") }))])),
+    group("approvals-policies", t("Policies ({n})", { n: policyCount() }), true, ...policiesSection(render, false)),
     // The rules come first: this page sets them. Every answer, with filters and search, is in
     // Activity's Audit; the last few stay here to show what the rules did.
     el("h2", { class: "settings-group-title", text: t("Latest answers") }),
@@ -995,7 +999,7 @@ function agentCards(): HTMLElement[] {
   const toSetUp = found.filter((a) => !a.retired && !panels.get(a.kind)?.status?.installed);
   const retired = found.filter((a) => a.retired);
   const groups: [string, typeof found][] = [
-    [t("Connected to Vults"), connected], [t("On this computer, not connected yet"), toSetUp],
+    [t("Connected to Vults"), connected], [known ? t("On this computer, not connected yet") : t("Checking this computer…"), toSetUp],
     [t("No longer supported"), retired], [t("Not found on this computer"), others],
   ];
   const all = groups.flatMap(([, list]) => list);
@@ -1005,6 +1009,8 @@ function agentCards(): HTMLElement[] {
     if (a.retired) return [t("No longer supported"), "warn"];
     if (s?.error) return [t("Can't read"), "warn"];
     if (s?.installed) return s.outdated ? [t("Update available"), "warn"] : [t("Connected"), "ok"];
+    // Until the scan says what is here, an agent is not called "not connected": it may not be installed.
+    if (!known) return [t("Checking…"), "off"];
     return others.includes(a) ? [t("Not on this computer"), "off"] : [t("Not connected yet"), "off"];
   };
   const list = el("div", { class: "provider-list agent-list" });
@@ -1022,6 +1028,7 @@ function agentCards(): HTMLElement[] {
         dot(kind));
       item.setAttribute("role", "radio");
       item.setAttribute("aria-checked", String(on));
+      item.dataset.setting = `agent:${a.kind}`;
       list.append(item);
     }
   }
@@ -1949,11 +1956,12 @@ function dictationSectionPage(dictationSection: DictationSetting): HTMLElement[]
       (() => {
         const keyboardReady = !dictationWayland || ["ready", "temporary"].includes(dictationPermission);
         const mode = !dictationInsert ? "clipboard" : !dictationInsertAvailable ? "unavailable" : !keyboardReady ? "waiting" : "insertion";
-        const title = mode === "clipboard" ? t("Clipboard only.") : mode === "unavailable" ? t("Insertion is unavailable on this desktop.")
-          : mode === "waiting" ? t("Clipboard fallback until keyboard access is ready.") : t("Insertion enabled for supported destinations.");
+        const title = mode === "clipboard" ? t("Your words go to the clipboard. Paste them with Ctrl+V.")
+          : mode === "unavailable" ? t("Insertion is unavailable on this desktop, so your words go to the clipboard.")
+          : mode === "waiting" ? t("Your words go to the clipboard until keyboard access is ready.") : t("Your words are typed where the cursor is, in apps that allow it.");
         const overview = el("section", { class: "card dictation-delivery-state" }, icon(mode === "insertion" ? "sideRight" : "copy", 20),
           // A state, not a section: it is said, never announced as a heading.
-          el("div", {}, el("p", { class: "delivery-state", text: title }), el("p", { class: "hint", text: t("Insertion never submits text. Check the final delivery status before continuing.") })));
+          el("div", {}, el("p", { class: "delivery-state", text: title }), el("p", { class: "hint", text: t("Vults never presses Enter for you.") })));
         overview.setAttribute("role", "status"); overview.dataset.deliveryMode = mode;
         return overview;
       })(),
@@ -2022,7 +2030,7 @@ function dictationPage(): HTMLElement[] {
     if (!node.classList.contains("windows-intro")) return true;
     if (id === "voice") intro.push(node);
     return false;
-  }).filter(node => node.tagName !== "H1" && !node.classList.contains("lede")).map(node => node.tagName === "H2" ? el("h3", { text: node.textContent ?? "" }) : node);
+  }).filter(node => node.tagName !== "H1" && !node.classList.contains("lede")).map(node => node.tagName === "H2" ? el("h3", { class: "shortcut-subtitle", text: node.textContent ?? "" }) : node);
   const group = (id: string, title: string, children: HTMLElement[], folded = false) => {
     const node = folded ? disclosure(title, ...children) : el("section", { class: "dictation-preference-group" }, el("h2", { text: title }), ...children);
     node.dataset.dictationSection = id;
@@ -2078,6 +2086,7 @@ function providerList(): HTMLElement {
     } }, brandMark(x.id, x.label, 18), el("span", { class: "provider-text" }, el("span", { class: "provider-name", text: x.label }), el("span", { class: "provider-state", text: s.headline })), dot(s.dot));
     b.setAttribute("role", "radio");
     b.setAttribute("aria-checked", String(x.id === apiSelected));
+    b.dataset.setting = `provider:${x.id}`;
     return b;
   };
   const group = (label: string, local: boolean) => {
@@ -2335,6 +2344,7 @@ function voiceRows(): HTMLElement[] {
       },
     ),
   );
+  askVoiceGpu();
   const models = status.models.map((m) => {
     const mb = t("{n} MB", { n: Math.round(m.size / 1_000_000) });
     let control: HTMLElement;
@@ -2383,7 +2393,7 @@ function voiceRows(): HTMLElement[] {
     const tags = [
       recommended ? [t("Recommended"), "ok"] : null,
       m.id === "base" ? [t("Fastest"), "off"] : m.id === "small" ? [t("Balanced"), "off"] : m.id === "turbo" ? [t("Most accurate"), "off"] : null,
-      m.id === "turbo" ? [t("Best with a GPU"), "off"] : null,
+      m.id === "turbo" ? voiceGpu === false ? [t("No GPU found: slow here"), "warn"] : [t("Best with a GPU"), "off"] : null,
     ].filter((x): x is string[] => x !== null);
     const modelRow = row(t(VOICE_MODEL_LABELS[m.id] ?? m.label), m.installed ? t("{size}, on this computer", { size: mb }) : t("{size} whisper.cpp model from Hugging Face, checked before use", { size: mb }), control);
     modelRow.classList.add("model-row");
@@ -2404,6 +2414,15 @@ const LANGUAGES = [
   { value: "de", label: "Deutsch" },
   { value: "it", label: "Italiano" },
 ];
+
+/** Whether transcription can use a GPU here, read once from the diagnostics the first time the
+ *  models are shown: About said "unavailable" while Dictation still suggested the GPU model. */
+let voiceGpu: boolean | null = null, voiceGpuAsked = false;
+function askVoiceGpu(): void {
+  if (voiceGpuAsked) return;
+  voiceGpuAsked = true;
+  void Bridge.dictationDoctor().then(r => { voiceGpu = r.system.gpu; if (page === "dictation") render(); }, () => {});
+}
 
 async function refreshVoice(): Promise<void> {
   voice = await Bridge.voiceStatus();
@@ -2494,6 +2513,7 @@ async function refreshApi(): Promise<void> {
       if (before && before.hasKey !== x.hasKey) apiModels.delete(x.id);
     }
     apiProviders = r.providers;
+    listSearchRows();
     apiSelected = r.selected;
   } catch {
     apiProviders = [];
@@ -2771,6 +2791,7 @@ function zecaPage(): HTMLElement[] {
       el("span", { class: "species-latin", text: latin }),
     );
     button.setAttribute("aria-pressed", String(id === zecaSpecies));
+    button.dataset.setting = `species:${id}`;
     return button;
   };
   const group = (family: string, title: string) => [
@@ -2957,19 +2978,45 @@ function placeName(place: string): string {
 }
 
 /** The row a search result opened, focused once its page is drawn. */
-let searchTarget: string | null = null;
+let searchTarget: Found | null = null;
+/** What the pages list from data, for search: each agent, API provider and species, by its shown name. */
+function listSearchRows(): void {
+  setListedRows([
+    ...AGENTS.map(a => ({ place: "agents", title: a.name, key: `agent:${a.kind}`, terms: tk("agent, hooks, install, reinstall, remove hooks") })),
+    ...apiProviders.map(p => ({ place: "agents", title: p.label, key: `provider:${p.id}`, terms: tk("API key, key, provider, model") })),
+    ...SPECIES.filter(s => s.id !== "papa").map(s => ({ place: "zeca", title: s.name, key: `species:${s.id}`, terms: s.latin })),
+  ]);
+}
+listSearchRows();
 /** Settings at its narrow layout (a page picker for the sidebar), redrawn when it changes. */
 const narrowSettings = typeof window.matchMedia === "function" ? window.matchMedia("(max-width: 650px)") : null;
 narrowSettings?.addEventListener("change", () => render());
 
 const settingsSearch = createSettingsSearch(placeName, (row: Found) => {
-  searchTarget = row.title;
+  searchTarget = row;
+  // An agent found opens its detail: choosing one only changes what is shown.
+  const agent = AGENTS.find(a => row.key === `agent:${a.kind}`);
+  if (agent) agentSelected = agent.kind;
   const section = DICTATION_SETTINGS.find(s => `dictation${s.id}` === row.place);
   if (section) chooseDictation(section.id);
   else choosePage(row.place as Page);
 }, () => render());
 
 const dictationNavigation = createDictationNavigation("dictationstyles", id => void Bridge.openNest(`dictation-${id}`), chooseDictation, () => chooseDictation("voice"));
+
+/** A page's mark in the sidebar, for what must not go unseen from elsewhere: the full access its
+ *  pages grant, shortcuts not applied yet. Named for a screen reader, not only drawn. */
+function navMark(nav: HTMLElement, id: Page): void {
+  nav.querySelector(".nav-mark")?.remove();
+  const label = (id === "chat" || id === "approvals") && chatAccess === "full" ? t("Full access is on")
+    : id === "shortcuts" && windowsShortcuts.pending() > 0 ? t("Shortcuts not applied")
+    : "";
+  if (!label) return;
+  const mark = el("span", { class: `nav-mark${id === "shortcuts" ? "" : " warn"}` });
+  mark.title = label;
+  mark.append(el("span", { class: "sr-only", text: label }));
+  nav.append(mark);
+}
 
 function render(): void {
   gitea.context(page === "connectors" && !document.hidden, connectorStatus.get("gitea")?.enabled ?? false);
@@ -3053,6 +3100,8 @@ function render(): void {
       el("span", { text: t(p.label) }),
     );
     if (p.id === page) b.setAttribute("aria-current", "page");
+    b.dataset.page = p.id;
+    navMark(b, p.id);
     return b;
   };
 
@@ -3115,12 +3164,12 @@ function render(): void {
   }
   if (searching) settingsSearch.input.focus({ preventScroll: true });
   if (searchTarget) {
-    const title = searchTarget;
+    const { title, key } = searchTarget;
     searchTarget = null;
     // The index holds English titles; a row is keyed by its title as shown, in the user's language.
     // Its control is the target, not its "Mais", which comes first in the row.
     const shownTitle = t(title);
-    const keyed = [...main.querySelectorAll<HTMLElement>("[data-setting]")].filter(node => node.dataset.setting === shownTitle || node.dataset.setting === title);
+    const keyed = [...main.querySelectorAll<HTMLElement>("[data-setting]")].filter(node => key ? node.dataset.setting === key : node.dataset.setting === shownTitle || node.dataset.setting === title);
     const control = keyed.find(node => node.tagName !== "DETAILS") ?? keyed[0];
     const rowNode = control?.closest<HTMLElement>(".row") ?? control;
     if (rowNode) {
@@ -3128,9 +3177,12 @@ function render(): void {
       rowNode.scrollIntoView?.({ block: "center" });
       rowNode.classList.add("found");
       window.setTimeout(() => rowNode.classList.remove("found"), 1600);
-      // A group of choices is not focusable itself: its first control takes the focus.
+      // A group of choices is not focusable itself: the chosen one takes the focus (Space on the
+      // first would change the setting), else its first control.
       const target = control && !control.matches("input, select, textarea, button, summary")
-        ? control.querySelector<HTMLElement>("input, select, textarea, button") ?? control : control;
+        ? control.querySelector<HTMLElement>('[aria-pressed="true"], [aria-checked="true"], input:checked')
+          ?? control.querySelector<HTMLElement>("input, select, textarea, button") ?? control
+        : control?.tagName === "DETAILS" ? control.querySelector<HTMLElement>("summary") ?? control : control;
       (target ?? rowNode).focus({ preventScroll: true });
       focusDestination = false;
     }

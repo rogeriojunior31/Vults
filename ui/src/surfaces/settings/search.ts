@@ -11,7 +11,15 @@ export interface Found {
   /** A Settings page id, or `dictation<section>` for a Dictation section. */
   place: string;
   title: string;
+  /** The `data-setting` it lands on, when it is not the title (a list's item: `agent:codex`). */
+  key?: string;
+  /** Its own words, in English (a list item's, which ROW_TERMS can't hold). */
+  terms?: string;
 }
+
+/** Items the pages list from data (agents, providers, species), named as they are shown. */
+let listed: Found[] = [];
+export function setListedRows(rows: Found[]): void { listed = rows; }
 
 /** Rows only one platform draws, which the index (generated on the other) can't see: on Linux,
  *  the global keys are listed where Windows edits them. */
@@ -28,6 +36,8 @@ const DRAWN_ROWS: Found[] = [
   { place: "connectors", title: "GitHub" },
   { place: "connectors", title: "GitLab" },
   { place: "connectors", title: "Gitea" },
+  { place: "approvals", title: "Always allowed", key: "approvals-rules" },
+  { place: "approvals", title: "Policies", key: "approvals-policies" },
 ];
 
 /** Words a row is also found by (t3code's per-row searchTerms), where people search by intent. */
@@ -45,9 +55,14 @@ const ROW_TERMS: Record<string, string> = {
   "Name conversations with a model": tk("titles, conversation names"),
   "Keep usage for": tk("retention, days"),
   "Your prices": tk("price override, alias, custom price"),
+  "Always allowed": tk("rules, always, allow"),
+  "Policies": tk("policy, deny, allow, rules"),
+  "Gitea": tk("token, password, self-hosted"),
+  "GitHub": tk("token, login, gh"),
+  "GitLab": tk("token, login, glab"),
 };
-const rowTerms = (title: string) => {
-  const terms = ROW_TERMS[title];
+const rowTerms = (row: Found) => {
+  const terms = ROW_TERMS[row.title] ?? row.terms;
   return terms ? `${t(terms)} ${terms}` : "";
 };
 
@@ -109,8 +124,8 @@ export function search(query: string, pageName: (place: string) => string): Foun
       : 0;
     if (score) scored.push([score, order, row]);
   };
-  [...SETTINGS_INDEX, ...[...PLATFORM_ROWS, ...DRAWN_ROWS].filter(r => !SETTINGS_INDEX.some(x => x.title === r.title))]
-    .forEach((row, i) => rank(row, rowTerms(row.title), i));
+  [...SETTINGS_INDEX, ...[...PLATFORM_ROWS, ...DRAWN_ROWS, ...listed].filter(r => !SETTINGS_INDEX.some(x => x.title === r.title))]
+    .forEach((row, i) => rank(row, rowTerms(row), i));
   // A page is its own result, found by its name and its words; it comes after its rows.
   PAGE_PLACES.forEach((place, i) => rank({ place, title: pageName(place) }, pageTerms(place), SETTINGS_INDEX.length + i));
   return scored.sort((a, b) => b[0] - a[0] || a[1] - b[1]).slice(0, 30).map(([, , row]) => row);

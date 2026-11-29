@@ -48,6 +48,8 @@ What changed in each release, newest first. Each release's notes on GitHub come 
 
 ### Added
 
+- **Settings**: search finds agents, API providers, species and the Always and Policies lists, and lands on the chosen option of a group; Windows shortcuts mark what is not applied, with a bar to Apply or Discard that stays in view and a mark in the sidebar; full access marks Chat & voice and Approvals in the sidebar; Restore default is an icon beside its control; Clear history confirms in red; empty rule lists stay open and say how to make one; Dictation names where your words go and warns when the GPU model has no GPU; Agents says "Checking…" until the scan ends.
+
 - **Settings → Restore default**: a row whose value differs from a fresh install's offers to restore it, through the row's own save. Search lands on the row in every language, with row-level words ("whisper", "full access"); on Windows each key is edited once, in its group, with one Apply; Approvals and diagnostics use the same folds as every page; plainer names (A question for you, Play sounds, Turn off voice input).
 
 - **Settings**: search finds every page by the words people use for it (in your language or English), only where a word starts, ranked, with the arrow keys and in narrow windows too; full access's warning sits under its own control, with Edit policies; Approvals leads with what answers without a card and the last five answers, and the whole log is back in **Activity → Audit**.

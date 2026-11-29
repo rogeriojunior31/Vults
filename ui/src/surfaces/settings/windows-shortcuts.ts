@@ -22,12 +22,14 @@ const groupOf = (id: string): Group => id.startsWith("talk") ? "voice" : "island
 const KEY_NAMES: Record<string, string> = { Space: tk("Space"), Left: tk("Left arrow"), Right: tk("Right arrow"), Up: tk("Up arrow"), Down: tk("Down arrow") };
 type Port = { read(): Promise<WindowsShortcuts | null>; save(bindings: Record<string, string>): Promise<WindowsShortcuts> };
 
-export function createWindowsShortcuts(port: Port, onReady: () => void = () => {}) {
+export function createWindowsShortcuts(port: Port, onReady: () => void = () => {}, onPending: (n: number) => void = () => {}) {
   const root = el("div", { class: "windows-shortcuts" });
   let state: WindowsShortcuts | null | undefined;
   let draft: Record<string, string> = {};
   let busy = false, loading = false, readFailed = false, message = "", failed = false;
   const dirty = () => !!state && (state.conflicts.length > 0 || ACTIONS.some(([id]) => draft[id] !== state?.requested[id]));
+  /** Keys changed here and not applied yet: each row says so, and the page's bar counts them. */
+  const pending = () => state ? ACTIONS.filter(([id]) => (draft[id] || "") !== (state?.requested[id] || "")).length : 0;
 
   async function refresh() {
     if (loading || busy) return;
@@ -39,7 +41,7 @@ export function createWindowsShortcuts(port: Port, onReady: () => void = () => {
   async function save() {
     if (busy || !state || !dirty()) return;
     busy = true; message = ""; failed = false; redraw();
-    try { state = await port.save({ ...draft }); draft = { ...state.requested }; message = t("Shortcuts applied."); }
+    try { state = await port.save({ ...draft }); draft = { ...state.requested }; message = t("Shortcuts applied."); onPending(0); }
     catch (error) {
       failed = true;
       const reason = String(error);
@@ -52,10 +54,6 @@ export function createWindowsShortcuts(port: Port, onReady: () => void = () => {
   /** Each group's rows are drawn in its own section of the page; one Apply serves them all. */
   const groups: Record<Group, HTMLElement> = { island: root, voice: el("div", { class: "windows-shortcuts" }) };
   const footer = el("div", { class: "windows-shortcuts-footer" });
-  const updateButtons = () => {
-    const apply = footer.querySelector<HTMLButtonElement>("[data-shortcuts-apply]");
-    if (apply) apply.disabled = busy || !dirty();
-  };
   /** A combination as the user's keyboard names it, in their language. */
   const shown = (combo: string) => combo.split("+").map(part => KEY_NAMES[part] ? t(KEY_NAMES[part]) : part).join("+");
   /** The rows of one group (`island`: the island and flock; `voice`: dictation's keys). The island's
@@ -87,28 +85,49 @@ export function createWindowsShortcuts(port: Port, onReady: () => void = () => {
       const disabled = el("option", { text: t("Disabled") }); disabled.value = ""; keys.append(disabled);
       for (const key of KEYS) { const option = el("option", { text: KEY_NAMES[key] ? t(KEY_NAMES[key]) : key }); option.value = key; keys.append(option); }
       keys.value = key; keys.disabled = busy;
-      const changed = () => { draft[id] = keys.value ? `${modifiers.value}+${keys.value}` : ""; modifiers.disabled = busy || !keys.value; message = ""; footer.querySelector(".shortcut-feedback")?.remove(); updateButtons(); };
-      modifiers.addEventListener("change", changed); keys.addEventListener("change", changed);
       const active = state.active[id];
       const status = active ? t("Active: {key}", { key: shown(active) }) : state.requested[id]
         ? t("Already used or unavailable") : t("Disabled");
-      box.append(row(t(label), status, el("div", { class: "shortcut-controls" }, modifiers, keys)));
+      const line = row(t(label), status, el("div", { class: "shortcut-controls" }, modifiers, keys));
+      const about = line.querySelector<HTMLElement>(".row-about");
+      const mark = () => {
+        const next = draft[id] || "";
+        const changedHere = !!state && next !== (state.requested[id] || "");
+        line.classList.toggle("shortcut-pending", changedHere);
+        if (about) about.textContent = !changedHere ? status : next
+          ? t("Changed to {key}, not applied yet", { key: shown(next) }) : t("Turned off, not applied yet");
+      };
+      mark();
+      const changed = () => {
+        draft[id] = keys.value ? `${modifiers.value}+${keys.value}` : ""; modifiers.disabled = busy || !keys.value; message = "";
+        mark(); actions(); onPending(pending());
+      };
+      modifiers.addEventListener("change", changed); keys.addEventListener("change", changed);
+      box.append(line);
     }
     return box;
   }
-  /** Apply and Restore defaults, once for every group, with what the last apply said. */
+  /** Apply, Discard and Restore defaults, once for every group, with what the last apply said.
+   *  While keys wait, the bar stays at the page's foot as it scrolls and counts them: a change
+   *  here is not saved until it is applied, unlike the rest of Settings. */
   function actions(): HTMLElement {
     footer.replaceChildren();
     if (!state) return footer;
+    const waiting = pending();
+    footer.classList.toggle("pending", waiting > 0);
     const apply = button(busy ? t("Applying shortcuts…") : t("Apply shortcuts"), () => { void save(); }, true);
     apply.dataset.shortcutsApply = ""; apply.disabled = busy || !dirty();
-    const restore = button(t("Restore defaults"), () => { if (!busy && state) { draft = { ...state.defaults }; message = ""; redraw(); } });
+    const discard = button(t("Discard changes"), () => { if (!busy && state) { draft = { ...state.requested }; message = ""; redraw(); onPending(0); } });
+    discard.hidden = waiting === 0; discard.disabled = busy;
+    const restore = button(t("Restore defaults"), () => { if (!busy && state) { draft = { ...state.defaults }; message = ""; redraw(); onPending(pending()); } });
     restore.disabled = busy;
-    footer.append(el("div", { class: "shortcut-actions" }, apply, restore));
+    const count = el("span", { class: "shortcut-count", text: waiting === 1 ? t("1 shortcut not applied") : waiting ? t("{n} shortcuts not applied", { n: waiting }) : "" });
+    count.setAttribute("role", "status");
+    footer.append(el("div", { class: "shortcut-actions" }, count, apply, discard, restore));
     if (message) { const note = el("p", { class: failed ? "note error shortcut-feedback" : "note shortcut-feedback", text: message }); note.setAttribute("role", failed ? "alert" : "status"); footer.append(note); }
     return footer;
   }
   const redraw = () => { render("island"); render("voice"); actions(); };
   // The platform, known at once: a failed or pending read must not show Linux rows on Windows.
-  return { render, actions, refresh, supported: onWindows, desktopEditor: () => state === null, initialize: () => { void refresh(); } };
+  return { render, actions, refresh, pending, supported: onWindows, desktopEditor: () => state === null, initialize: () => { void refresh(); } };
 }
