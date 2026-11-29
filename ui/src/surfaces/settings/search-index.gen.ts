@@ -9,6 +9,7 @@ export const SETTINGS_INDEX: { place: string; title: string }[] = [
   { place: "zeca", title: "Recall by meaning" },
   { place: "zeca", title: "Vultures of Africa, Europe and Asia" },
   { place: "chat", title: "New conversations start with" },
+  { place: "chat", title: "Name conversations with a model" },
   { place: "chat", title: "Who answers Zeca's cards" },
   { place: "chat", title: "When a plan is at its limit" },
   { place: "chat", title: "Your Claude Code and Codex setup" },

@@ -246,6 +246,10 @@ pub struct Settings {
     /// the conversation before used.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub chat_engine: Option<String>,
+    /// A small model names a conversation after its first reply (T3); a request on the user's
+    /// behalf, off until they turn it on.
+    #[serde(default)]
+    pub chat_titles: bool,
     /// Who answers the chat's permissions (ADR 0002, from version 22): a card every time until
     /// the user chooses their policies or full access.
     #[serde(default, skip_serializing_if = "ChatAccess::is_ask")]
@@ -488,6 +492,7 @@ impl Default for Settings {
             native_chat: true,
             chat_fallback: None,
             chat_engine: None,
+            chat_titles: false,
             chat_access: ChatAccess::Ask,
             specialist_access: BTreeMap::new(),
             specialist_github: BTreeMap::new(),
@@ -600,6 +605,8 @@ pub struct Public {
     pub chat_fallback: Option<String>,
     #[serde(rename = "chatEngine")]
     pub chat_engine: Option<String>,
+    #[serde(rename = "chatTitles")]
+    pub chat_titles: bool,
     #[serde(rename = "chatAccess")]
     pub chat_access: ChatAccess,
     pub memory: bool,
@@ -686,6 +693,7 @@ pub fn app_settings(app: AppHandle, state: tauri::State<'_, SettingsState>) -> P
         native_chat: s.native_chat,
         chat_fallback: s.chat_fallback.clone(),
         chat_engine: s.chat_engine.clone(),
+        chat_titles: s.chat_titles,
         chat_access: s.chat_access,
         memory: s.memory,
         journal_summary: s.journal_summary,
@@ -1865,6 +1873,20 @@ pub fn set_memory(window: tauri::Webview, app: AppHandle, on: bool) -> Result<()
     Ok(())
 }
 
+/// Conversation titles by a model on or off (T3): only the user's switch turns it on.
+#[tauri::command]
+pub fn set_chat_titles(window: tauri::Webview, app: AppHandle, on: bool) -> Result<(), String> {
+    crate::settings_page(&window)?;
+    edit(&app, |s| s.chat_titles = on)?;
+    let _ = app.emit("settings", serde_json::json!({ "chatTitles": on }));
+    Ok(())
+}
+
+pub fn chat_titles(app: &AppHandle) -> bool {
+    let state = app.state::<SettingsState>();
+    state.0.lock().map(|s| s.chat_titles).unwrap_or(false)
+}
+
 /// The daily summary on or off; a request on the user's behalf, so only their switch turns it on.
 #[tauri::command]
 pub fn set_journal_summary(window: tauri::Webview, app: AppHandle, on: bool) -> Result<(), String> {
@@ -2763,6 +2785,7 @@ mod tests {
             native_chat: true,
             chat_fallback: None,
             chat_engine: None,
+            chat_titles: false,
             chat_access: ChatAccess::Ask,
             specialist_access: BTreeMap::new(),
             specialist_github: BTreeMap::new(),

@@ -52,6 +52,8 @@ export interface Nest {
   relabel: () => void;
   /** The memory changed: its panel reads it again, when open. */
   memoryChanged: () => void;
+  /** A conversation was named by a model (T3): its title and the list read again. */
+  chatTitled: () => void;
   dictationChanged: (erased?: boolean) => void;
   commandContextChanged: () => void;
   meetingsErased: () => void;
@@ -97,6 +99,8 @@ export interface NestBackend {
   roosts: RoostsBackend;
   /** The chat's workspace bar: the folder's repository, branch and worktrees. */
   workspace?: import("./workspace-bar").WorkspaceBarBackend;
+  /** *Name again* (T3). */
+  retitle?: (id: number) => Promise<string>;
   /** Every conversation's words, searched in the store (T5). */
   searchChats?: (query: string) => Promise<{ id: number; excerpt: string }[]>;
   /** A clone of a GitHub repository on this computer, for *Work on this*. */
@@ -317,6 +321,7 @@ export function createNest(
     rename: (id, title) => chat.renameConversation(id, title).then(ok => { if (ok) refreshTitle(); return ok; }),
     remove: (id) => chat.deleteConversation(id),
     mark: (id, change) => chat.markConversation(id, change),
+    ...(backend.retitle ? { retitle: (id: number) => backend.retitle!(id) } : {}),
     // Zeca's conversations only: a specialist's history is listed apart.
     searchText: (query) => (chat === companionChat && backend.searchChats ? backend.searchChats(query) : Promise.resolve([])),
   });
@@ -1068,6 +1073,7 @@ export function createNest(
     view,
     relabel,
     memoryChanged,
+    chatTitled: () => { refreshTitle(); if (tab === "chat") recent.refresh(); },
     dictationChanged: (erased = false) => {
       if (erased) dictationArea.invalidate();
       if (tab === "dictation") dictationArea.refresh();

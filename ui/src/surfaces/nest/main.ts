@@ -71,6 +71,7 @@ const nest = createNest(
     openIn: { found: Bridge.editorsFound, open: Bridge.openIn },
     folderFor: Bridge.chatFolderFor,
     searchChats: Bridge.chatSearch,
+    retitle: Bridge.chatRetitle,
     forge: {
       branch: Bridge.githubBranchState,
       propose: (act) => Bridge.githubPrPropose(act),
@@ -256,6 +257,7 @@ void restoreNavigation(Bridge.onNestTab, Bridge.nestTabReady, tab => {
   nest.open(import.meta.env.DEV && import.meta.env.VITE_AGENTS_PREVIEW === "1" ? "flock-profiles" : tab);
 }, () => navigationRevision, asked);
 Bridge.onMemory(() => nest.memoryChanged());
+Bridge.onChatTitled(() => nest.chatTitled());
 Bridge.onDictationHistory(erased => nest.dictationChanged(erased));
 Bridge.onMeetingArchiveErased(() => nest.meetingsErased());
 Bridge.onUsage((windows) => { nest.chat.setUsage(windows); nest.usageChanged(); });

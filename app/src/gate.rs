@@ -41,6 +41,9 @@ pub const PHONE_BUDGET: usize = 10_000;
 /// Zeca's journal, each past day summed up by a small model (M4): one request a day, a few more
 /// after days away.
 pub const JOURNAL: &str = "journal-summary";
+/// A conversation named by a small model (T3): one request per conversation, and each *Name again*.
+pub const TITLES: &str = "chat-titles";
+pub const TITLES_BUDGET: usize = 40;
 pub const JOURNAL_BUDGET: usize = 8;
 /// Memory suggestions (M6): a small model reads a finished conversation; one per conversation.
 pub const SUGGEST: &str = "memory-suggest";
@@ -113,6 +116,7 @@ pub fn budget(feature: &str) -> usize {
         WEB => WEB_BUDGET,
         PHONE => PHONE_BUDGET,
         JOURNAL => JOURNAL_BUDGET,
+        TITLES => TITLES_BUDGET,
         SUGGEST => SUGGEST_BUDGET,
         SLEEP => SLEEP_BUDGET,
         CLEANUP => CLEANUP_BUDGET,
@@ -159,6 +163,8 @@ pub fn switched_on(s: &crate::settings::Settings, feature: &str) -> bool {
         s.phone
     } else if feature == JOURNAL {
         s.memory && s.journal_summary
+    } else if feature == TITLES {
+        s.chat_titles
     } else if feature == SUGGEST {
         s.memory && s.memory_suggest
     } else if feature == SLEEP {
@@ -327,6 +333,7 @@ pub fn shared(app: &AppHandle) -> Arc<NetGate> {
         features.push(WEB);
         features.push(PHONE);
         features.push(JOURNAL);
+        features.push(TITLES);
         features.push(SUGGEST);
         features.push(SLEEP);
         features.push(CLEANUP);
@@ -409,6 +416,7 @@ fn feature(key: &str) -> &'static str {
         WEB => "web",
         PHONE => "phone",
         JOURNAL => "journal",
+        TITLES => "chat-titles",
         SUGGEST => "memory",
         SLEEP => "sleep",
         CLEANUP => "dictation-cleanup",

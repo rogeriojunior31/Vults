@@ -17,6 +17,8 @@ export interface RecentActions {
   rename?: (id: number, title: string) => Promise<boolean>;
   remove?: (id: number) => Promise<boolean>;
   mark?: (id: number, change: { pinned?: boolean; archived?: boolean }) => Promise<void>;
+  /** *Name again* (T3): a model names it; the new title, or why not. */
+  retitle?: (id: number) => Promise<string>;
   /** What was said in every conversation (T5): ids with a line around the match. */
   searchText?: (query: string) => Promise<{ id: number; excerpt: string }[]>;
 }
@@ -79,8 +81,10 @@ export function createRecent(on: RecentActions): { element: HTMLElement; refresh
       const ok = await work();
       if (ok === false) actError = t("Could not save this change. Wait for the conversation to finish, then try again.");
       else { menuFor = null; renaming = null; confirming = null; }
-    } catch {
-      actError = t("Could not save this change. Try again.");
+    } catch (error) {
+      actError = String(error).includes("off")
+        ? t("Turn on Name conversations with a model in Settings → Chat & voice.")
+        : t("Could not save this change. Try again.");
     } finally {
       acting = false;
       returning = focus;
@@ -250,6 +254,10 @@ export function createRecent(on: RecentActions): { element: HTMLElement; refresh
     const menu = open ? el("div", { class: "nest-recent-menu" },
       on.mark && !c.archived ? entry(c.pinned ? t("Unpin") : t("Pin"), "pin", () => void act(() => on.mark!(c.id, { pinned: !c.pinned }), `menu:${c.id}`), "pin") : null,
       on.rename ? entry(t("Rename"), "pencil", () => { renaming = { id: c.id, text: c.title }; menuFor = null; paint(); }, "rename-start") : null,
+      on.retitle && c.provider === "claude" && !c.archived ? entry(t("Name again"), "retry", () => void act(() => on.retitle!(c.id).then(() => true, (error: unknown) => {
+        // The app says why in English for the logs; here, what to do about it.
+        throw new Error(/off/i.test(String(error)) ? "off" : "failed");
+      }), `menu:${c.id}`), "retitle") : null,
       on.mark ? entry(c.archived ? t("Unarchive") : t("Archive"), "fold", () => void act(() => on.mark!(c.id, { archived: !c.archived }), c.archived ? `menu:${c.id}` : "archived-toggle"), "archive") : null,
       on.remove ? entry(t("Delete…"), "trash", () => { confirming = c.id; menuFor = null; paint(); }, "delete", true) : null,
     ) : null;

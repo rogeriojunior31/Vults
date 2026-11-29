@@ -58,6 +58,7 @@ mod sleep;
 mod specialist_github;
 mod specialist_snapshots;
 mod spend;
+mod titles;
 mod traces;
 mod tray;
 pub mod update;
@@ -265,6 +266,8 @@ pub fn run() {
             chat::chat_mark,
             chat::chat_search,
             chat::chat_fork,
+            titles::chat_retitle,
+            settings::set_chat_titles,
             chat::chat_pick,
             chat::set_chat_pick,
             chat::chat_decide,

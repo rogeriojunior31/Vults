@@ -1387,6 +1387,7 @@ async fn send(
         if companion && !reply.is_empty() {
             crate::journal::chat(&app, "zeca", &folder, &reply, outside.is_some());
         }
+        let replied = !reply.is_empty();
         let stopped = ended.lock().is_ok_and(|e| e.1 == "stopped");
         // The turn as it ran: its stretches of activity and words in order, then how it ended.
         let mut lines = state.live.lock().map(|l| l.lines()).unwrap_or_default();
@@ -1401,6 +1402,10 @@ async fn send(
             crate::writer::send(crate::writer::Job::Say(id, who, text, Vec::new(), now));
         }
         crate::writer::send(crate::writer::Job::Save(id, session, history, outside, now));
+        // Its first reply names it, when the user turned titles by a model on (T3).
+        if companion && claude && replied {
+            crate::titles::after_reply(&app, id);
+        }
     }
     if !companion {
         crate::writer::flush().await;
@@ -2481,7 +2486,7 @@ pub(crate) fn specialist_brief(profile: &Snapshot) -> String {
 }
 
 /// One thing done with the database, off the async runtime.
-async fn store<T: Send + 'static>(
+pub(crate) async fn store<T: Send + 'static>(
     work: impl FnOnce(&mut vults_store::Store) -> Result<T, vults_store::Error> + Send + 'static,
 ) -> Result<T, String> {
     tauri::async_runtime::spawn_blocking(move || {

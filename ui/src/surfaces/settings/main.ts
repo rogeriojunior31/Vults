@@ -160,6 +160,8 @@ let nativeChat = true;
 let chatFallback: ChatProvider | null = null;
 /** The engine *New conversation* starts with (null: the one before), and its model for new ones. */
 let chatEngine: ChatProvider | null = null;
+/** Conversations named by a small model after their first reply (T3). */
+let chatTitles = false;
 /** Each engine's models in Settings → Agents, read on a click (an ACP engine starts a session to list them). */
 const engineModels = new Map<string, { models: ModelChoice[] | null; failed: boolean; filter: string; def: string | null }>();
 let newModels: { engine: ChatProvider; models: ModelChoice[] | null; model: string | null } | null = null;
@@ -2034,6 +2036,14 @@ function newConversationRows(): HTMLElement[] {
       ),
     ));
   }
+  rows.push(row(
+    t("Name conversations with a model"),
+    t("After a Claude Code conversation's first reply, Claude's smallest model reads its first message and reply and names it. Off, a conversation keeps its first message as its title."),
+    toggle(chatTitles, async (on) => {
+      await Bridge.setChatTitles(on);
+      chatTitles = on;
+    }),
+  ));
   return rows;
 }
 
@@ -3050,6 +3060,7 @@ void Bridge.appSettings().then((s) => {
   nativeChat = s.nativeChat;
   chatFallback = s.chatFallback ?? null;
   chatEngine = s.chatEngine ?? null;
+  chatTitles = s.chatTitles ?? false;
   if (!dictationInsertChanged) dictationInsert = s.dictationInsert;
   dictationInsertAvailable = s.dictationInsertAvailable;
   dictationWayland = s.dictationWayland;

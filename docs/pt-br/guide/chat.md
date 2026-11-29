@@ -1,5 +1,5 @@
 # Conversando com o Zeca
-<!-- source: 347566d90d6a -->
+<!-- source: 3a779249381f -->
 
 Os painéis laterais redimensionáveis seguem o ponteiro que iniciou o arraste, ignoram toques adicionais e encerram o arraste quando a janela perde o foco. O cancelamento preserva a largura atual e mantém os rascunhos. Quando o espaço limita um painel, o arraste e o redimensionamento pelo teclado partem da largura visível; reduzir apenas o espaço disponível não sobrescreve a largura salva. Os controles de redimensionar e recolher usam a mesma cor de foco de teclado que o restante do tema selecionado.
 
@@ -273,6 +273,13 @@ em volta do trecho.
 (com o título *↳* e o mesmo título) com o mesmo motor, pasta e modelo e as mensagens até aquela
 resposta; o primeiro turno dela parte do que foi dito, como na troca de motor. A original continua
 como estava.
+
+Uma conversa recebe como título a primeira mensagem. Com **Configurações → Chat e voz → Nomear
+conversas com um modelo** ligado (desligado até você ligar), uma conversa no Claude Code ganha um
+nome depois da primeira resposta, dado pelo menor modelo do Claude, que lê essa primeira mensagem e a
+resposta; **Gerar título de novo** no menu dela pede outro. Só conversas no Claude Code são nomeadas
+assim, então as palavras delas não vão para nenhum lugar novo; cada pedido passa pelo portão de rede
+(40 por dia).
 
 O que é salvo é o que o chat mostra: suas mensagens e os nomes dos arquivos que você mandou, as
 respostas do Zeca, erros e paradas; nunca a resposta a um card (o log de auditoria guarda essas) e

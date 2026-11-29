@@ -259,6 +259,12 @@ its words shows the line around the match.
 reply; its first turn starts from what was said, as an engine switch does. The original stays as it
 was.
 
+A conversation is titled with its first message. With **Settings → Chat & voice → Name conversations
+with a model** on (off until you turn it on), a Claude Code conversation is named after its first
+reply by Claude's smallest model, which reads that first message and reply, and **Name again** in its
+menu asks again. Only Claude Code conversations are named this way, so their words go nowhere new;
+each request goes through the network gate (40 a day).
+
 What is saved is what the chat shows: your messages and the names of the files you sent, Zeca's
 replies, errors and stops; never a card's answer (the audit log keeps those) and never an
 *Always in this chat* rule, so a conversation opened again asks as a new one would. The newest 200
