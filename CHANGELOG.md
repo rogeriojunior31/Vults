@@ -48,6 +48,8 @@ What changed in each release, newest first. Each release's notes on GitHub come 
 
 ### Added
 
+- **Settings → Restore default**: a row whose value differs from a fresh install's offers to restore it, through the row's own save. Search lands on the row in every language, with row-level words ("whisper", "full access"); on Windows each key is edited once, in its group, with one Apply; Approvals and diagnostics use the same folds as every page; plainer names (A question for you, Play sounds, Turn off voice input).
+
 - **Settings**: search finds every page by the words people use for it (in your language or English), only where a word starts, ranked, with the arrow keys and in narrow windows too; full access's warning sits under its own control, with Edit policies; Approvals leads with what answers without a card and the last five answers, and the whole log is back in **Activity → Audit**.
 
 - **Settings → General → Usage and prices**: how long the local usage is kept, and your own prices for a model (like another model, or your rates), used by Usage on this computer.

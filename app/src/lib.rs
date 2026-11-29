@@ -271,6 +271,7 @@ pub fn run() {
             usage_scan::usage_local,
             settings::set_chat_titles,
             settings::set_usage_keep,
+            settings::settings_defaults,
             settings::set_price_override,
             chat::chat_pick,
             chat::set_chat_pick,

@@ -978,3 +978,10 @@ code {
 select.field, input.field[type="number"], input.field[inputmode="decimal"] { font-family: var(--font); }
 /* A note that covers a whole card reads as its footnote, not as a stray line after a row. */
 #settings .card.rows > .hint { max-width: none; margin: 0; padding: 12px 0 14px; border-top: 1px solid var(--border); color: var(--fg-dim); font-size: 12px; }
+/* The Windows editor's note opens its card with the same inset as a row; its Apply closes the page. */
+#settings .card.rows .windows-shortcuts > .hint { max-width: none; margin: 0; padding: 14px 0 4px; color: var(--fg-dim); font-size: 12px; }
+#settings .windows-shortcuts-footer { display: grid; gap: 8px; margin: 16px 0 0; }
+/* Restore default: a quiet link under the row's words, only while the value differs. */
+#settings .reset-default { justify-self: start; align-self: flex-start; margin-top: 4px; padding: 0; border: 0; background: none; color: var(--fg-dim); font: inherit; font-size: 12px; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+#settings .reset-default:hover { color: var(--fg); }
+#settings .reset-default[hidden] { display: none; }

@@ -58,11 +58,17 @@ export function createGitea(native: Native) {
     cancel.hidden = !removing;
     clear.classList.toggle("danger", removing);
     form.setAttribute("aria-busy", String(busy));
+    note.textContent = noteText();
   }
+  // "Turn off Gitea to edit" only while it is on: off, the fields are already editable.
+  const noteText = () => enabled
+    ? t("Turn off Gitea to edit its address or token.")
+    : t("Scopes: read:user, read:issue, read:repository, plus read:actions for Actions. Saving doesn't turn it on.");
+  const note = el("p", { class: "note" });
   const form = el("div", { class: "gitea-connection" },
     row(t("Gitea base URL"), t("Use HTTPS, including the port and subfolder when needed. Do not append /api/v1."), url),
     row(t("Gitea access token"), t("Stored only in the OS keyring. Leave blank to keep the saved one; a new URL needs a new token."), token),
-    el("p", { class: "note", text: t("Turn off Gitea to edit. Scopes: read:user, read:issue, read:repository, plus read:actions for Actions. Saving doesn't turn it on.") }),
+    note,
     el("div", { class: "head-right" }, save, clear, cancel, retry), status);
   form.addEventListener("keydown", (e) => { if (e.key === "Escape" && removing) { e.stopPropagation(); cancel.click(); } });
   let language = locale();
@@ -75,7 +81,7 @@ export function createGitea(native: Native) {
     rows[0].querySelector<HTMLElement>(".row-about")!.textContent = t("Use HTTPS, including the port and subfolder when needed. Do not append /api/v1.");
     rows[1].querySelector<HTMLElement>(".row-title")!.textContent = t("Gitea access token");
     rows[1].querySelector<HTMLElement>(".row-about")!.textContent = t("Stored only in the OS keyring. Leave blank to keep the saved one; a new URL needs a new token.");
-    form.querySelector<HTMLElement>("p.note")!.textContent = t("Turn off Gitea to edit. Scopes: read:user, read:issue, read:repository, plus read:actions for Actions. Saving doesn't turn it on.");
+    note.textContent = noteText();
   }
   return {
     context(onPage: boolean, on: boolean) {

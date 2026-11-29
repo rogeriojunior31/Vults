@@ -15,11 +15,41 @@ export interface Found {
 
 /** Rows only one platform draws, which the index (generated on the other) can't see: on Linux,
  *  the global keys are listed where Windows edits them. */
-const PLATFORM_ROWS: Found[] = [
+const PLATFORM_ROWS: Found[] = navigator.userAgent.includes("Windows") ? [] : [
   { place: "shortcuts", title: "Allow / Deny from anywhere" },
   { place: "shortcuts", title: "Next / previous session" },
   { place: "shortcuts", title: "Change size" },
 ];
+
+/** What the pages draw outside a row, which the index can't see: the theme picker, the connection
+ *  cards. Proper names stay as they are. */
+const DRAWN_ROWS: Found[] = [
+  { place: "appearance", title: "Theme" },
+  { place: "connectors", title: "GitHub" },
+  { place: "connectors", title: "GitLab" },
+  { place: "connectors", title: "Gitea" },
+];
+
+/** Words a row is also found by (t3code's per-row searchTerms), where people search by intent. */
+const ROW_TERMS: Record<string, string> = {
+  "Who answers Zeca's cards": tk("full access, permissions, ask first, policies, approve"),
+  "Voice model and language": tk("whisper, transcription, speech model, language"),
+  "Base: fast, but weak outside English": tk("whisper, model, download"),
+  "Small: good in Portuguese and other languages": tk("whisper, model, download"),
+  "Large v3 Turbo: the most accurate; best with a GPU": tk("whisper, model, download, GPU"),
+  "Theme": tk("dark, light, colors, night"),
+  "Desktop notifications": tk("notification, alerts"),
+  "Play sounds": tk("sound effects, beeps, chirps"),
+  "Search key": tk("API key, Brave"),
+  "Web for Zeca": tk("internet, browse, web search"),
+  "Name conversations with a model": tk("titles, conversation names"),
+  "Keep usage for": tk("retention, days"),
+  "Your prices": tk("price override, alias, custom price"),
+};
+const rowTerms = (title: string) => {
+  const terms = ROW_TERMS[title];
+  return terms ? `${t(terms)} ${terms}` : "";
+};
 
 /** Every place a page result opens, with the name it shows under (the page's own). */
 const PAGE_PLACES = ["zeca", "chat", "agents", "general", "appearance", "island", "sound", "shortcuts", "dictationvoice",
@@ -79,7 +109,8 @@ export function search(query: string, pageName: (place: string) => string): Foun
       : 0;
     if (score) scored.push([score, order, row]);
   };
-  [...SETTINGS_INDEX, ...PLATFORM_ROWS.filter(r => !SETTINGS_INDEX.some(x => x.title === r.title))].forEach((row, i) => rank(row, "", i));
+  [...SETTINGS_INDEX, ...[...PLATFORM_ROWS, ...DRAWN_ROWS].filter(r => !SETTINGS_INDEX.some(x => x.title === r.title))]
+    .forEach((row, i) => rank(row, rowTerms(row.title), i));
   // A page is its own result, found by its name and its words; it comes after its rows.
   PAGE_PLACES.forEach((place, i) => rank({ place, title: pageName(place) }, pageTerms(place), SETTINGS_INDEX.length + i));
   return scored.sort((a, b) => b[0] - a[0] || a[1] - b[1]).slice(0, 30).map(([, , row]) => row);

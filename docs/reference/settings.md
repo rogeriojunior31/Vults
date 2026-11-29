@@ -1,8 +1,12 @@
 # Settings and files
 
-**Search settings**, at the top of the Settings sidebar, finds a row by any word of its title, in
-English or the app's language, or by its page's name; Enter or a click opens the page at that row.
-Escape clears it.
+**Search settings**, at the top of the Settings sidebar, finds a row or a page by the start of any
+word of its title or of the words people use for it ("github", "full access", "whisper"), in
+English or the app's language; the arrow keys move through the results, and Enter or a click opens
+the page at that row with its control focused. Escape clears it.
+
+A row whose value differs from a fresh install's shows **Restore default** under its words; it
+changes the control as a click would, so the row saves and confirms as usual.
 
 **Settings → About → Help** opens the logs folder (what happened, never what it was about) and copies a
 report for help: the version, the system and desktop, and each agent's version and hooks state, with

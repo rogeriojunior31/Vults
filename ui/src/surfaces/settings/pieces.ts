@@ -65,11 +65,54 @@ export function saveSetting(control: HTMLElement, write: () => Promise<void>, ro
   });
 }
 
+/** *Restore default* for a row whose control was marked with its default (`withDefault`): shown
+ *  only while the value differs, and it sets the control as a person would, so the control's own
+ *  save, feedback and rollback run. */
+function resetDefault(control: HTMLElement, title: string): HTMLElement | null {
+  const target = control.matches("input, select") ? control as HTMLInputElement | HTMLSelectElement
+    : control.querySelector<HTMLInputElement | HTMLSelectElement>("[data-default], [data-default-index]");
+  if (!target || (target.dataset.default === undefined && target.dataset.defaultIndex === undefined)) return null;
+  const checkbox = (target as HTMLInputElement).type === "checkbox";
+  const isDefault = () => checkbox
+    ? String((target as HTMLInputElement).checked) === target.dataset.default
+    : target.value === target.dataset.defaultIndex;
+  const b = el("button", { class: "link reset-default", text: t("Restore default"), onclick: () => {
+    if (checkbox) (target as HTMLInputElement).checked = target.dataset.default === "true";
+    else target.value = target.dataset.defaultIndex!;
+    target.dispatchEvent(new Event("change"));
+    b.hidden = isDefault();
+    target.focus();
+  } });
+  b.setAttribute("aria-label", t("Restore the default of {title}", { title }));
+  b.hidden = isDefault();
+  target.addEventListener("change", () => { b.hidden = isDefault(); });
+  return b;
+}
+
+/** A fresh install's settings, as the app reports them (`settings_defaults`). */
+let defaults: Record<string, unknown> = {};
+let pendingDefault: { value: unknown } | null = null;
+export function setDefaults(next: Record<string, unknown>): void { defaults = next; }
+/** `value`, marking the control built next with `key`'s default, so its row can offer *Restore
+ *  default*. Used as the control's first argument: `toggle(withDefault("sounds", sounds), …)`. */
+export function withDefault<T>(key: string, value: T): T {
+  pendingDefault = key in defaults ? { value: defaults[key] } : null;
+  return value;
+}
+/** The default the control being built was marked with, once. */
+export function takeDefault(): { value: unknown } | null {
+  const taken = pendingDefault;
+  pendingDefault = null;
+  return taken;
+}
+
 export function toggle(on: boolean, change: (on: boolean) => Promise<void>): HTMLInputElement {
+  const fallback = takeDefault();
   const input = document.createElement("input");
   input.type = "checkbox";
   input.className = "toggle";
   input.checked = on;
+  if (typeof fallback?.value === "boolean") input.dataset.default = String(fallback.value);
   input.addEventListener("change", () => {
     if (input.getAttribute("aria-busy") === "true") return;
     const next = input.checked;
@@ -119,7 +162,11 @@ export function row(title: string, about: string, control: HTMLElement, more?: s
     if (state.pending) state.views.push(view);
     showOperation(view, state);
   }
-  const details = more ? el("details", { class: "row-more" }, el("summary", { text: t("More") }), el("p", { text: more })) : null;
+  const summary = el("summary", { text: t("More") });
+  // Thirty "More" read alike to a screen reader: each names its row.
+  summary.setAttribute("aria-label", t("More about {title}", { title }));
+  const details = more ? el("details", { class: "row-more" }, summary, el("p", { text: more })) : null;
+  const reset = resetDefault(control, title);
   if (details) details.dataset.setting = title;
   return el(
     "div",
@@ -130,6 +177,7 @@ export function row(title: string, about: string, control: HTMLElement, more?: s
       titleElement,
       description,
       details,
+      reset,
       feedback,
     ),
     control,

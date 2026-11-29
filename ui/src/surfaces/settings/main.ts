@@ -21,7 +21,7 @@ import { createSettingsSearch, type Found } from "./search";
 import { LABS, labOn } from "../../labs";
 import { CONNECTORS, connectorError } from "../../connectors";
 import { el } from "../../dom";
-import { button, confirmed, diff, disclosure, row, saveSetting, toggle } from "./pieces";
+import { button, confirmed, diff, disclosure, row, saveSetting, setDefaults, takeDefault, toggle, withDefault } from "./pieces";
 import { policiesSection, policyCount, policyEditing, refreshPolicies } from "./policies";
 import { createDoctor } from "./doctor";
 import { createMeetingAssets } from "./meeting-assets";
@@ -346,7 +346,9 @@ function approvalsPage(): HTMLElement[] {
   const name = (cwd: string) => cwd.split(/[\\/]/).filter(Boolean).pop() ?? cwd;
   // What answers without a card, each behind one line: the log is what people come here to read.
   const group = (id: string, title: string, open: boolean, ...body: (HTMLElement | null)[]) => {
-    const d = el("details", { class: "approvals-group" }, el("summary", { text: title }), ...body);
+    // The page's one fold, as every page-level fold in Settings draws it.
+    const d = disclosure(title, ...body.filter((n): n is HTMLElement => n !== null));
+    d.classList.add("approvals-group");
     d.dataset.setting = id;
     d.open = open;
     return d;
@@ -534,7 +536,6 @@ function projectsPage(): HTMLElement[] {
 // ── Pieces ───────────────────────────────────────────────────────────────────
 
 
-/** A row of choices, one on. */
 /** Full access, asked: what it stops asking, Cancel (focused) and the grant. */
 function fullAccessConfirm(warning: string): HTMLElement {
   const about = el("p", { class: "note warn with-icon" }, icon("warning", 14, 2), el("span", { text: warning }));
@@ -597,6 +598,7 @@ function dropdown<T>(
   current: T,
   change: (v: T) => Promise<void>,
 ): HTMLElement {
+  const fallback = takeDefault();
   const box = el("select", { class: "field dropdown" });
   for (const [i, c] of choices.entries()) {
     const option = el("option", { text: c.label });
@@ -606,6 +608,8 @@ function dropdown<T>(
     box.append(option);
   }
   box.dataset.savedValue = String(choices.findIndex(c => c.value === current));
+  const defaultIndex = fallback ? choices.findIndex(c => c.value === fallback.value) : -1;
+  if (defaultIndex >= 0) box.dataset.defaultIndex = String(defaultIndex);
   box.addEventListener("change", () => {
     if (box.getAttribute("aria-busy") === "true") return;
     const next = choices[Number(box.value)]!.value;
@@ -825,7 +829,7 @@ function agentCard(kind: InstallAgent, name: string, found = true): HTMLElement 
             {},
             howItWorks(t("Hooks watch Antigravity's CLI, desktop and IDE sessions. Cost and context come only from the CLI's status line, which keeps your old command.")),
             s.installed
-              ? row(t("Approve commands from the island"), t("Shell commands no Antigravity rule covers wait on a card: Allow runs, Deny stops, no answer falls back to Antigravity's prompt. Older hooks need Update hooks… first."), toggle(antigravityApprovals, async (on) => {
+              ? row(t("Approve commands from the island"), t("Shell commands no Antigravity rule covers wait on a card: Allow runs, Deny stops, no answer falls back to Antigravity's prompt. Older hooks need Update hooks… first."), toggle(withDefault("antigravityApprovals", antigravityApprovals), async (on) => {
                   await Bridge.setAntigravityApprovals(on);
                   antigravityApprovals = on;
                 }))
@@ -1363,7 +1367,7 @@ function generalPage(): HTMLElement[] {
       row(
         t("Start with the desktop"),
         t("Opens Vults when you log in."),
-        toggle(autostart, async (on) => {
+        toggle(withDefault("autostart", autostart), async (on) => {
           await Bridge.setAutostart(on);
           autostart = on;
         }),
@@ -1371,7 +1375,7 @@ function generalPage(): HTMLElement[] {
       row(
         t("Keep the computer awake while agents work"),
         t("It won't suspend while a session or a chat turn runs. The screen still locks."),
-        toggle(keepAwake, async (on) => {
+        toggle(withDefault("keepAwake", keepAwake), async (on) => {
           await Bridge.setKeepAwake(on);
           keepAwake = on;
         }),
@@ -1382,7 +1386,7 @@ function generalPage(): HTMLElement[] {
       row(
         t("Codex usage"),
         t("Shows your Codex plan's usage. Asks codex every 5 minutes, which reaches OpenAI. Off, nothing is asked."),
-        toggle(codexUsage, async (on) => {
+        toggle(withDefault("codexUsage", codexUsage), async (on) => {
           await Bridge.setCodexUsage(on);
           codexUsage = on;
         }),
@@ -1390,7 +1394,7 @@ function generalPage(): HTMLElement[] {
       row(
         t("Claude usage"),
         t("Reads your Claude plan's usage via Claude Code every 5 minutes; may contact Anthropic, no prompt sent. Session reports work when off."),
-        toggle(claudeUsage, async (on) => {
+        toggle(withDefault("claudeUsage", claudeUsage), async (on) => {
           await Bridge.setClaudeUsage(on);
           claudeUsage = on;
         }),
@@ -1398,13 +1402,13 @@ function generalPage(): HTMLElement[] {
       row(
         t("Automatic model prices"),
         t("Checks models.dev every 15 minutes; no session data is sent. Estimates use standard API prices, cached up to 24 hours."),
-        toggle(priceUpdates, async on => { await Bridge.setPriceUpdates(on); priceUpdates = on; render(); }),
+        toggle(withDefault("priceUpdates", priceUpdates), async on => { await Bridge.setPriceUpdates(on); priceUpdates = on; render(); }),
       ),
       priceCatalogRow(),
       row(
         t("Keep usage for"),
         t("How long Usage on this computer keeps the token counts it read from the agents' logs."),
-        dropdown<number>([30, 90, 180, 365].map(d => ({ value: d, label: t("{n} days", { n: d }) })), usageKeepDays, async (v) => {
+        dropdown<number>([30, 90, 180, 365].map(d => ({ value: d, label: t("{n} days", { n: d }) })), withDefault("usageKeepDays", usageKeepDays), async (v) => {
           await Bridge.setUsageKeep(v);
           usageKeepDays = v;
         }),
@@ -1490,7 +1494,7 @@ function islandPage(): HTMLElement[] {
       row(
         t("Open on hover"),
         t("Hover to open the island fully, no click needed. It folds when the pointer leaves, unless you clicked in it. Not in Panel."),
-        toggle(openOnHover, async (on) => {
+        toggle(withDefault("openOnHover", openOnHover), async (on) => {
           await Bridge.setOpenOnHover(on);
           openOnHover = on;
         }),
@@ -1549,19 +1553,21 @@ function soundPage(): HTMLElement[] {
     el("h2", { class: "settings-group-title", text: t("Sounds") }),
     el("section", { class: "card rows" },
       row(
-        t("Sounds"),
+        t("Play sounds"),
         t("8-bit blips when a session needs you, finishes or fails, and for connector news."),
-        toggle(sounds, async (on) => {
+        toggle(withDefault("sounds", sounds), async (on) => {
           await Bridge.setSounds(on);
           sounds = on;
           render();
         }),
       ),
       row(t("Volume"), t("Sound volume. A cue plays when you release the slider."), slider(volume, !sounds)),
+      // On, but at 0%: nothing would be heard, and nothing else says why.
+      ...(sounds && volume === 0 ? [el("p", { class: "note warn with-icon" }, icon("warning", 14, 2), el("span", { text: t("The volume is at 0%: raise it to hear the sounds.") }))] : []),
       row(
         t("Now playing"),
         t("Shows what your music player is playing, with controls, and Zeca dances. Nothing leaves this computer."),
-        toggle(nowPlaying, async (on) => {
+        toggle(withDefault("nowPlaying", nowPlaying), async (on) => {
           await Bridge.setNowPlaying(on);
           nowPlaying = on;
         }),
@@ -1586,9 +1592,9 @@ function soundPage(): HTMLElement[] {
         ),
       ),
       row(
-        t("Notifications"),
+        t("Desktop notifications"),
         t("Panel only: a desktop notification when a session finishes, fails, goes quiet or a card waits."),
-        toggle(notifications, async (on) => {
+        toggle(withDefault("notifications", notifications), async (on) => {
           await Bridge.setNotifications(on);
           notifications = on;
         }),
@@ -1597,7 +1603,7 @@ function soundPage(): HTMLElement[] {
       row(
         t("Stay quiet when I am looking"),
         t("No sound and no island when a session ends while its terminal is in front. Cards always sound and open."),
-        toggle(quietWhenWatching, async (on) => {
+        toggle(withDefault("quietWhenWatching", quietWhenWatching), async (on) => {
           await Bridge.setQuietWhenWatching(on);
           quietWhenWatching = on;
         }),
@@ -1627,18 +1633,20 @@ function dictationShortcuts(): HTMLElement[] {
   shortcutFeedback.setAttribute("role", shortcutsOpenFailed ? "alert" : "status");
   return [
       el("section", { class: "card rows" },
-        row(t("Dictation"), t("Hold to dictate into the current app. Needs a local model in Settings > Dictation > Voice input."), keycaps(boundKeys("talk"))),
-        row(t("Voice command"), t("Hold to control Vults, then release. Nothing is typed into another app."), keycaps(boundKeys("talk-command"))),
-        row(t("Copy last dictation"), t("Copy the last dictation again, to paste yourself."), keycaps(boundKeys("talk-again"))),
-        row(t("Cancel voice"), t("Discard the current dictation or Chat recording."), keycaps(boundKeys("talk-cancel"))),
-        windowsShortcuts.render(),
+        // Where Windows edits these keys, the editor's own rows stand here instead of keycaps.
+        ...(windowsShortcuts.supported() ? [windowsShortcuts.render("voice")] : [
+          row(t("Dictation"), t("Hold to dictate into the current app. Needs a local model in Settings > Dictation > Voice input."), keycaps(boundKeys("talk"))),
+          row(t("Voice command"), t("Hold to control Vults, then release. Nothing is typed into another app."), keycaps(boundKeys("talk-command"))),
+          row(t("Copy last dictation"), t("Copy the last dictation again, to paste yourself."), keycaps(boundKeys("talk-again"))),
+          row(t("Cancel voice"), t("Discard the current dictation or Chat recording."), keycaps(boundKeys("talk-cancel"))),
+        ]),
         ...(windowsShortcuts.desktopEditor() ? [row(t("Desktop shortcut settings"), t("Opens KDE System Settings → Shortcuts. Other desktops use their own settings."), shortcutEditor)] : []),
         ...(shortcutsOpening || shortcutsOpenFailed ? [shortcutFeedback] : []),
       ),
       el("h3", { class: "shortcut-subtitle", text: t("Recording") }),
       el("section", { class: "card rows" },
         row(t("Recording mode"), t("Hold to dictate. Double-tap to go hands-free, then press again to finish."),
-          dropdown([{ value: true, label: t("Hold + double tap") }, { value: false, label: t("Hold only") }], dictationDoubleTap, async on => {
+          dropdown([{ value: true, label: t("Hold + double tap") }, { value: false, label: t("Hold only") }], withDefault("dictationDoubleTap", dictationDoubleTap), async on => {
             await Bridge.setDictationGesture("doubleTap", on);
             dictationDoubleTap = on; dictationDoubleTapChanged = true;
           })),
@@ -1646,7 +1654,7 @@ function dictationShortcuts(): HTMLElement[] {
       ...(windowsShortcuts.supported() ? [] : [(() => {
         const keys = disclosure(t("X11 recording keys"),
           row(t("Space locks recording"), t("X11 only. Space keeps recording after you release the shortcut; when off, Space can discard it."), (() => {
-            const control = toggle(dictationSpaceLock, async on => {
+            const control = toggle(withDefault("dictationSpaceLock", dictationSpaceLock), async on => {
               await Bridge.setDictationGesture("spaceLock", on);
               dictationSpaceLock = on; dictationSpaceLockChanged = true;
             });
@@ -1654,7 +1662,7 @@ function dictationShortcuts(): HTMLElement[] {
             return control;
           })()),
           row(t("Esc cancels dictation"), t("X11 only. Esc discards the recording or transcription."), (() => {
-            const control = toggle(dictationEscapeCancel, async on => {
+            const control = toggle(withDefault("dictationEscapeCancel", dictationEscapeCancel), async on => {
               await Bridge.setDictationGesture("escapeCancel", on);
               dictationEscapeCancel = on; dictationEscapeCancelChanged = true;
             });
@@ -1695,7 +1703,7 @@ function shortcutsPage(): HTMLElement[] {
     el(
       "section",
       { class: "card rows" },
-      windowsShortcuts.render(),
+      windowsShortcuts.render("island"),
       // Where the keys are edited above (Windows), the same keys are not listed again as keycaps.
       ...(windowsShortcuts.supported() ? [] : [
         row(t("Allow / Deny from anywhere"), t("Answer the visible permission card. Change global keys in System Settings → Shortcuts."), keycaps(boundKeys("allow", "deny"))),
@@ -1715,6 +1723,8 @@ function shortcutsPage(): HTMLElement[] {
     ),
     el("h2", { class: "settings-group-title", text: t("Dictation") }),
     ...dictation,
+    // One Apply for every key edited on this page (Windows registers them together).
+    ...(windowsShortcuts.supported() ? [windowsShortcuts.actions()] : []),
   ];
 }
 
@@ -1748,7 +1758,7 @@ function dictationSectionPage(dictationSection: DictationSetting): HTMLElement[]
     microphoneChoices.push({ value: dictationMicrophone, label: microphones === null ? dictationMicrophone
       : t("{name} (unavailable)", { name: dictationMicrophone }) });
   }
-  const microphone = dropdown(microphoneChoices, dictationMicrophone, async device => {
+  const microphone = dropdown(microphoneChoices, withDefault("dictationMicrophone", dictationMicrophone), async device => {
     microphoneSaving = true;
     render();
     try {
@@ -1829,7 +1839,7 @@ function dictationSectionPage(dictationSection: DictationSetting): HTMLElement[]
     ] : []),
     ...(dictationSection === "keys" ? [
       el("section", { class: "card rows" },
-        row(t("Cancel by voice"), t("Say “cancel” or “never mind” alone or at the end. The dictation is discarded, never copied, inserted or saved."), toggle(dictationCancelByVoice, async on => {
+        row(t("Cancel by voice"), t("Say “cancel” or “never mind” alone or at the end. The dictation is discarded, never copied, inserted or saved."), toggle(withDefault("dictationCancelByVoice", dictationCancelByVoice), async on => {
           await Bridge.setDictationProcessing("cancelByVoice", on);
           dictationCancelByVoice = on; dictationCancelByVoiceChanged = true;
         }), `${windowsShortcuts.supported() ? t("English, Portuguese and Spanish.") : t("English, Portuguese and Spanish; works on X11 and Wayland.")} ${t("Standalone dictation only, checked when recording stops. Turn off to dictate a sentence ending in a cancel phrase.")}`),
@@ -1841,21 +1851,21 @@ function dictationSectionPage(dictationSection: DictationSetting): HTMLElement[]
     ] : []),
     ...(dictationSection === "commands" ? [
       el("section", { class: "card rows" },
-        row(t("Enable voice commands"), t("Hold the command key, speak and release to control Vults. It all stays on this computer."), toggle(dictationCommands, async on => {
+        row(t("Enable voice commands"), t("Hold the command key, speak and release to control Vults. It all stays on this computer."), toggle(withDefault("dictationCommands", dictationCommands), async on => {
           await Bridge.setDictationCommands("enabled", on);
           dictationCommands = on; dictationCommandsChanged = true;
           if (page === "dictation") render();
         })),
-        row(t("Media voice commands"), windowsShortcuts.supported() ? t("Pause, resume and skip on the selected player. Needs Now playing; for volume, pick its audio app below.") : t("Pause, resume, skip and volume for the selected player. Needs Media controls; project mute only silences its notifications."), toggle(dictationCommandMedia, async on => {
+        row(t("Media voice commands"), windowsShortcuts.supported() ? t("Pause, resume and skip on the selected player. Needs Now playing; for volume, pick its audio app below.") : t("Pause, resume, skip and volume for the selected player. Needs Media controls; project mute only silences its notifications."), toggle(withDefault("dictationCommandMedia", dictationCommandMedia), async on => {
           await Bridge.setDictationCommands("media", on);
           dictationCommandMedia = on; dictationCommandMediaChanged = true;
           if (page === "dictation") render();
         })),
-        row(t("Application voice commands"), windowsShortcuts.supported() ? t("Open Start Menu and Microsoft Store apps by name. Names stay local; if several match, you choose. No command lines, URLs or files.") : t("Open installed apps by name. Names stay local; if a project and an app both match, you choose. No command lines, URLs or files are run."), toggle(dictationCommandApps, async on => {
+        row(t("Application voice commands"), windowsShortcuts.supported() ? t("Open Start Menu and Microsoft Store apps by name. Names stay local; if several match, you choose. No command lines, URLs or files.") : t("Open installed apps by name. Names stay local; if a project and an app both match, you choose. No command lines, URLs or files are run."), toggle(withDefault("dictationCommandApps", dictationCommandApps), async on => {
           await Bridge.setDictationCommands("applications", on);
           dictationCommandApps = on; dictationCommandAppsChanged = true;
         })),
-        row(t("System audio voice commands"), t("Mute or change the volume of the default output, up to 100%. Player controls stay separate."), toggle(dictationCommandOutput, async on => {
+        row(t("System audio voice commands"), t("Mute or change the volume of the default output, up to 100%. Player controls stay separate."), toggle(withDefault("dictationCommandOutput", dictationCommandOutput), async on => {
           await Bridge.setDictationCommands("output", on);
           dictationCommandOutput = on; dictationCommandOutputChanged = true;
         })),
@@ -1867,7 +1877,7 @@ function dictationSectionPage(dictationSection: DictationSetting): HTMLElement[]
         el("p", { class: "dictation-command-routing", text: !dictationCommands ? t("Voice commands are off. Dictation keeps its own shortcut.")
           : dictationCommandChat ? t("Unrecognized phrases may be sent to the current Chat.") : t("Unrecognized phrases stay local.") }),
         row(t("When it is not a command"), t("Sending to Zeca uses the current Chat conversation and its model, access rules and budget."), (() => {
-          const control = dropdown([{ value: false, label: t("Say so on the island") }, { value: true, label: t("Send it to Zeca as a message") }], dictationCommandChat, async on => {
+          const control = dropdown([{ value: false, label: t("Say so on the island") }, { value: true, label: t("Send it to Zeca as a message") }], withDefault("dictationCommandChat", dictationCommandChat), async on => {
             await Bridge.setDictationCommands("chat", on);
             dictationCommandChat = on; dictationCommandChatChanged = true;
           });
@@ -1878,11 +1888,11 @@ function dictationSectionPage(dictationSection: DictationSetting): HTMLElement[]
     ] : []),
     ...(dictationSection === "words" ? [
       el("section", { class: "card rows" },
-        row(t("Help the model with these words"), t("Give Whisper your dictionary words as local context. Off by default; tested only with Turbo in English."), toggle(dictationVocabulary, async on => {
+        row(t("Help the model with these words"), t("Give Whisper your dictionary words as local context. Off by default; tested only with Turbo in English."), toggle(withDefault("dictationVocabulary", dictationVocabulary), async on => {
           await Bridge.setDictationProcessing("vocabulary", on);
           dictationVocabulary = on; dictationVocabularyChanged = true;
         })),
-        row(t("Project vocabulary"), t("Also add package, file and branch names from the current session or window title. Local only, off by default, Turbo in English only."), toggle(dictationProjectVocabulary, async on => {
+        row(t("Project vocabulary"), t("Also add package, file and branch names from the current session or window title. Local only, off by default, Turbo in English only."), toggle(withDefault("dictationProjectVocabulary", dictationProjectVocabulary), async on => {
           await Bridge.setDictationProcessing("projectVocabulary", on);
           dictationProjectVocabulary = on; dictationProjectVocabularyChanged = true;
         })),
@@ -1914,21 +1924,21 @@ function dictationSectionPage(dictationSection: DictationSetting): HTMLElement[]
           await Bridge.setDictationMusic(mode);
           dictationMusic = mode; dictationMusicChanged = true;
         })),
-        row(t("Dictation start sound"), t("Play a short cue when recording starts. Respects sound volume and Do Not Disturb."), toggle(dictationSound, async (on) => {
+        row(t("Dictation start sound"), t("Play a short cue when recording starts. Respects sound volume and Do Not Disturb."), toggle(withDefault("dictationSound", dictationSound), async (on) => {
           await Bridge.setDictationSound(on);
           dictationSound = dictation.startSound(on);
         })),
-        row(t("Dictation captions"), t("Show captions of your words near the island. They take no clicks and vanish two seconds after you finish."), toggle(dictationCaption, async (on) => {
+        row(t("Dictation captions"), t("Show captions of your words near the island. They take no clicks and vanish two seconds after you finish."), toggle(withDefault("dictationCaption", dictationCaption), async (on) => {
           await Bridge.setDictationCaption(on);
           dictationCaption = dictation.captions(on);
         })),
       ),
       disclosure(t("Advanced processing"), el("section", { class: "card rows" },
-        row(t("Remove repeated loops"), t("Collapse short phrases repeated six or more times."), toggle(dictationCutRepeats, async on => {
+        row(t("Remove repeated loops"), t("Collapse short phrases repeated six or more times."), toggle(withDefault("dictationCutRepeats", dictationCutRepeats), async on => {
           await Bridge.setDictationProcessing("cutRepeats", on);
           dictationCutRepeats = on; dictationCutRepeatsChanged = true;
         }), t("Voice commands keep repeats in names. When off, sound tags and silence phrases are still removed.")),
-        row(t("Retry empty dictation with Base"), t("If the model returns no text, retry once with an installed Base model. Never downloads a model."), toggle(dictationRetryBase, async on => {
+        row(t("Retry empty dictation with Base"), t("If the model returns no text, retry once with an installed Base model. Never downloads a model."), toggle(withDefault("dictationRetryBase", dictationRetryBase), async on => {
           await Bridge.setDictationProcessing("retryBase", on);
           dictationRetryBase = on; dictationRetryBaseChanged = true;
         })),
@@ -1942,7 +1952,8 @@ function dictationSectionPage(dictationSection: DictationSetting): HTMLElement[]
         const title = mode === "clipboard" ? t("Clipboard only.") : mode === "unavailable" ? t("Insertion is unavailable on this desktop.")
           : mode === "waiting" ? t("Clipboard fallback until keyboard access is ready.") : t("Insertion enabled for supported destinations.");
         const overview = el("section", { class: "card dictation-delivery-state" }, icon(mode === "insertion" ? "sideRight" : "copy", 20),
-          el("div", {}, el("h2", { text: title }), el("p", { class: "hint", text: t("Insertion never submits text. Check the final delivery status before continuing.") })));
+          // A state, not a section: it is said, never announced as a heading.
+          el("div", {}, el("p", { class: "delivery-state", text: title }), el("p", { class: "hint", text: t("Insertion never submits text. Check the final delivery status before continuing.") })));
         overview.setAttribute("role", "status"); overview.dataset.deliveryMode = mode;
         return overview;
       })(),
@@ -1981,7 +1992,7 @@ function dictationSectionPage(dictationSection: DictationSetting): HTMLElement[]
       ),
       el("h2", { text: t("Terminals & sessions") }),
       el("section", { class: "card rows" },
-        row(t("Spoken code"), t("In terminals, join words around spoken dot, slash, underscore, dash and colon (English, Portuguese, Spanish)."), toggle(dictationSpokenCode, async on => {
+        row(t("Spoken code"), t("In terminals, join words around spoken dot, slash, underscore, dash and colon (English, Portuguese, Spanish)."), toggle(withDefault("dictationSpokenCode", dictationSpokenCode), async on => {
           await Bridge.setDictationProcessing("spokenCode", on);
           dictationSpokenCode = on; dictationSpokenCodeChanged = true;
         }), `${t("Other apps keep their text. Changes apply to the next dictation.")} ${t("Keeps case and punctuation; never adds a final period or submits.")}`),
@@ -1991,7 +2002,7 @@ function dictationSectionPage(dictationSection: DictationSetting): HTMLElement[]
       el("section", { class: "card rows" },
         row(t("Keep dictation history"), t("Only text is kept on this computer, never audio or clipboard contents. A shorter retention erases older text at once."),
           dropdown([{ value: "0", label: t("Do not keep") }, { value: "7", label: t("7 days") }, { value: "30", label: t("30 days") }, { value: "365", label: t("1 year") }, { value: "all", label: t("Always") }],
-            dictationKeep, async value => { await Bridge.setDictationKeep(value); dictationKeep = value; dictationKeepChanged = true; })),
+            withDefault("dictationKeep", dictationKeep), async value => { await Bridge.setDictationKeep(value); dictationKeep = value; dictationKeepChanged = true; })),
       ),
       el("section", { class: "card rows dictation-privacy-erasure" },
         row(t("Erase dictation history"), t("Erases every saved dictation. Daily and per-app totals stay."), requestErasure),
@@ -2024,7 +2035,8 @@ function dictationPage(): HTMLElement[] {
   const processing = voice.pop()!;
   return [el("h1", { text: t("Dictation") }),
     el("p", { class: "lede", text: t("Set up your voice, recording and text delivery.") }),
-    ...intro,
+    // Two paragraphs before the first section were a wall: they open on request.
+    ...(intro.length ? [disclosure(t("How dictation works on Windows"), ...intro)] : []),
     group("voice", t("Voice input"), voice),
     group("keys", t("Recording"), [...body("keys"), ...sound]),
     group("paste", t("Text delivery"), body("paste")),
@@ -2109,7 +2121,7 @@ function newConversationRows(): HTMLElement[] {
           { value: "codex", label: "Codex" },
           { value: "api", label: t("API provider") },
         ],
-        chatEngine,
+        withDefault("chatEngine", chatEngine),
         async (v) => {
           await Bridge.setChatEngine(v);
           chatEngine = v;
@@ -2136,7 +2148,7 @@ function newConversationRows(): HTMLElement[] {
   rows.push(row(
     t("Name conversations with a model"),
     t("After a Claude Code conversation's first reply, Claude's smallest model reads its first message and reply and names it. Off, a conversation keeps its first message as its title."),
-    toggle(chatTitles, async (on) => {
+    toggle(withDefault("chatTitles", chatTitles), async (on) => {
       await Bridge.setChatTitles(on);
       chatTitles = on;
     }),
@@ -2229,7 +2241,7 @@ function chatPage(): HTMLElement[] {
             { value: "codex", label: "Codex" },
             { value: "api", label: t("API provider") },
           ],
-          chatFallback,
+          withDefault("chatFallback", chatFallback),
           async (v) => {
             await Bridge.setChatFallback(v);
             chatFallback = v;
@@ -2242,7 +2254,7 @@ function chatPage(): HTMLElement[] {
       row(
         t("Your Claude Code and Codex setup"),
         t("Use your CLI instructions, skills and tools. Changes apply to the next conversation."),
-        toggle(nativeChat, async (on) => {
+        toggle(withDefault("nativeChat", nativeChat), async (on) => {
           await Bridge.setNativeChat(on);
           nativeChat = on;
         }),
@@ -2299,7 +2311,8 @@ function voiceRows(): HTMLElement[] {
     t("Voice model and language"),
     t("Shared by Dictation and Chat, even with Zeca off. Audio stays on this computer and is never saved."),
     status.ready
-      ? button(t("Turn off"), async () => {
+      // The button names what it turns off: alone, "Turn off" read as turning everything off.
+      ? button(t("Turn off voice input"), async () => {
           await Bridge.voiceOff();
           await refreshVoice();
         })
@@ -2691,7 +2704,7 @@ function memorySection(): HTMLElement[] {
             row(
               t("A summary of each day"),
               t("Sends yesterday's journal to Claude Code's Haiku, on your subscription, for a summary. Up to 8 requests a day, logged locally."),
-              toggle(journalSummary, async (on) => {
+              toggle(withDefault("journalSummary", journalSummary), async (on) => {
                 await Bridge.setJournalSummary(on);
                 journalSummary = on;
               }),
@@ -2700,7 +2713,7 @@ function memorySection(): HTMLElement[] {
             row(
               t("Suggest what to remember"),
               t("Sends the conversation you leave to Claude Code's Haiku, on your subscription, to suggest memories. Up to 20 requests a day; skips ones with outside content."),
-              toggle(memorySuggest, async (on) => {
+              toggle(withDefault("memorySuggest", memorySuggest), async (on) => {
                 await Bridge.setMemorySuggest(on);
                 memorySuggest = on;
               }),
@@ -2709,7 +2722,7 @@ function memorySection(): HTMLElement[] {
             row(
               t("Let Zeca sleep on it"),
               t("At night, while idle, Claude Code's Haiku, on your subscription, proposes memory merges in the Nest. Up to 4 requests a day, logged locally."),
-              toggle(sleep, async (on) => {
+              toggle(withDefault("sleep", sleep), async (on) => {
                 await Bridge.setSleep(on);
                 sleep = on;
               }),
@@ -2718,7 +2731,7 @@ function memorySection(): HTMLElement[] {
             row(
               t("Recall by meaning"),
               t("Recall by meaning, not only words, with a local Ollama (nomic-embed-text). Nothing leaves this computer."),
-              toggle(localEmbeddings, async (on) => {
+              toggle(withDefault("localEmbeddings", localEmbeddings), async (on) => {
                 await Bridge.setLocalEmbeddings(on);
                 localEmbeddings = on;
               }),
@@ -2834,7 +2847,7 @@ function zecaPage(): HTMLElement[] {
         t("What he wears"),
         t("Only Zeca wears it; the flock keeps its feathers."),
         // The looks are labelled with tk(): translated here, where they are shown.
-        dropdown(LOOKS.map(l => ({ ...l, label: t(l.label) })), zecaLook, async (look) => {
+        dropdown(LOOKS.map(l => ({ ...l, label: t(l.label) })), withDefault("zecaLook", zecaLook), async (look) => {
           await Bridge.setZecaLook(look);
           zecaLook = look;
           shown.delete(zecaCanvas);
@@ -2872,7 +2885,7 @@ function flockPage(): HTMLElement[] {
       row(
         t("Rare visitors"),
         t("Now and then a vulture from outside your flock crosses the sky once. It never lands."),
-        toggle(visitors, async (on) => {
+        toggle(withDefault("visitors", visitors), async (on) => {
           await Bridge.setVisitors(on);
           visitors = on;
         }),
@@ -2928,9 +2941,17 @@ function choosePage(next: Page, section?: "memory"): void {
 }
 
 /** A page's or Dictation section's name, as a search result says where its row is. */
+/** Dictation's sections as the Settings page titles them (the Nest's work area names some apart). */
+const DICTATION_SECTION_TITLES: Record<string, () => string> = {
+  voice: () => t("Voice input"), keys: () => t("Recording"), paste: () => t("Text delivery"),
+  privacy: () => t("History and privacy"), words: () => t("Recognition and vocabulary"),
+  commands: () => t("Voice commands"), conversation: () => t("Talk with Zeca"), meetings: () => t("Meetings"),
+  agents: () => t("Spoken answers for agents"),
+};
+
 function placeName(place: string): string {
   const section = DICTATION_SETTINGS.find(s => `dictation${s.id}` === place);
-  if (section) return `${t("Dictation")} · ${t(section.label)}`;
+  if (section) return `${t("Dictation")} · ${DICTATION_SECTION_TITLES[section.id]?.() ?? t(section.label)}`;
   const p = PAGES.find(p => p.id === place);
   return p ? t(p.label) : place;
 }
@@ -3096,14 +3117,21 @@ function render(): void {
   if (searchTarget) {
     const title = searchTarget;
     searchTarget = null;
-    const control = [...main.querySelectorAll<HTMLElement>("[data-setting]")].find(node => node.dataset.setting === title);
+    // The index holds English titles; a row is keyed by its title as shown, in the user's language.
+    // Its control is the target, not its "Mais", which comes first in the row.
+    const shownTitle = t(title);
+    const keyed = [...main.querySelectorAll<HTMLElement>("[data-setting]")].filter(node => node.dataset.setting === shownTitle || node.dataset.setting === title);
+    const control = keyed.find(node => node.tagName !== "DETAILS") ?? keyed[0];
     const rowNode = control?.closest<HTMLElement>(".row") ?? control;
     if (rowNode) {
       if (control?.tagName === "DETAILS") (control as HTMLDetailsElement).open = true;
       rowNode.scrollIntoView?.({ block: "center" });
       rowNode.classList.add("found");
       window.setTimeout(() => rowNode.classList.remove("found"), 1600);
-      (control ?? rowNode).focus({ preventScroll: true });
+      // A group of choices is not focusable itself: its first control takes the focus.
+      const target = control && !control.matches("input, select, textarea, button, summary")
+        ? control.querySelector<HTMLElement>("input, select, textarea, button") ?? control : control;
+      (target ?? rowNode).focus({ preventScroll: true });
       focusDestination = false;
     }
   }
@@ -3128,6 +3156,8 @@ if (page === "phone") void refreshPhone(renderPhone);
 Bridge.onPhone(phoneEvent);
 watchWidth(() => { if (page === "appearance") render(); });
 
+// What a fresh install has, for each row's *Restore default*; without it, rows offer none.
+void (Bridge.settingsDefaults?.() ?? Promise.resolve({})).then(d => { setDefaults(d); render(); }, () => {});
 void Bridge.appSettings().then((s) => {
   dictationCaption = dictation.captions(s.dictationCaption, true);
   dictationSound = dictation.startSound(s.dictationSound, true);

@@ -664,6 +664,18 @@ pub struct Public {
 pub fn app_settings(app: AppHandle, state: tauri::State<'_, SettingsState>) -> Public {
     use tauri_plugin_autostart::ManagerExt;
     let s = state.0.lock().map(|s| s.clone()).unwrap_or_default();
+    let autostart = app.autolaunch().is_enabled().unwrap_or(false);
+    public(s, autostart)
+}
+
+/// What a fresh install has (U: *Restore default* on a row): the same view as [`app_settings`], of
+/// the default settings, so Settings never keeps a second copy of them.
+#[tauri::command]
+pub fn settings_defaults() -> Public {
+    public(Settings::default(), false)
+}
+
+fn public(s: Settings, autostart: bool) -> Public {
     Public {
         question_agents: s.question_agents,
         antigravity_approvals: s.antigravity_approvals,
@@ -735,7 +747,7 @@ pub fn app_settings(app: AppHandle, state: tauri::State<'_, SettingsState>) -> P
         // The trailing separator marks a folder, in the platform's own separator.
         data_path: crate::paths::shown(&crate::paths::data_dir().join("")),
         // The OS is the source of truth: the user may remove the entry by hand.
-        autostart: app.autolaunch().is_enabled().unwrap_or(false),
+        autostart,
     }
 }
 

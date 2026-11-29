@@ -48,6 +48,7 @@ class Element {
   hasAttribute(name) { return name in this.attributes; }
   closest(selector) { return this.matches(selector) ? this : this.parentElement?.closest(selector) ?? null; }
   addEventListener(name, fn) { (this.listeners[name] ??= []).push(fn); }
+  dispatchEvent(event) { this.fire(event.type); return true; }
   fire(name, event = {}) { for (const fn of this.listeners[name] ?? []) fn({ target: this, preventDefault() {}, stopPropagation() {}, ...event }); }
   focus() { document.activeElement = this; }
   setSelectionRange(start, end) { this.selectionStart = start; this.selectionEnd = end; }
@@ -90,6 +91,8 @@ globalThis.settingsTestBridge = new Proxy({}, { get: (_obj, name) => {
     if (globalThis.failReads?.has(name)) throw new Error("simulated failure");
     switch (name) {
       case "appSettings": return initialSettings;
+      // A fresh install's values; "sounds" differs from the test's, so its row offers Restore default.
+      case "settingsDefaults": return { sounds: true, dictationCaption: true };
       case "windowsShortcuts": return globalThis.settingsTestWindowsBindings ?? null;
       case "questionInstallStatus": return [];
       case "dictationMicrophones": return new Promise((resolve, reject) => microphoneReads.push({ resolve, reject }));
@@ -242,7 +245,20 @@ assert.deepEqual(writes, []);
 console.log("check-settings-ui: every page, single headings, disclosed diagnostics/shortcuts, retained scroll/focus/draft, Activity routing and explicit history confirmation");
 
 await go("Sound and notifications");
-const soundsRow = () => page().querySelectorAll(".row").find(n => n.querySelector(".row-title")?.textContent === "Sounds");
+const soundsRow = () => page().querySelectorAll(".row").find(n => n.querySelector(".row-title")?.textContent === "Play sounds");
+{
+  await go("Sound and notifications");
+  const input = soundsRow().querySelector("input");
+  const reset = soundsRow().querySelector(".reset-default");
+  assert.equal(input.checked, false, "the test starts with sounds off");
+  assert.ok(reset && !reset.hidden, "A row whose value differs from a fresh install's offers Restore default");
+  assert.equal(reset.getAttribute("aria-label"), "Restore the default of Play sounds");
+  const before = writes.length;
+  reset.fire("click"); await tick();
+  assert.deepEqual(writes.slice(before)[0], ["setSounds", true], "Restore default saves through the row's own control");
+  assert.ok(reset.hidden, "and goes away once the value is the default");
+  writes.length = before;
+}
 const soundsControl = () => soundsRow().querySelector("input");
 holdSettings = true;
 const oldSound = soundsControl().checked;

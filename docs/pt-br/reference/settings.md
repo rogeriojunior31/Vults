@@ -1,9 +1,13 @@
 # Configurações e arquivos
-<!-- source: 2b0f0bfb25a5 -->
+<!-- source: 9ab0f7d7ff36 -->
 
-**Search settings**, no topo da barra lateral das Configurações, acha uma linha por qualquer palavra
-do título, em inglês ou no idioma do app, ou pelo nome da página; Enter ou um clique abre a página
-naquela linha. Escape limpa.
+**Search settings**, no topo da barra lateral das Configurações, acha uma linha ou uma página pelo
+começo de qualquer palavra do título ou das palavras que as pessoas usam para ela ("github",
+"acesso total", "whisper"), em inglês ou no idioma do app; as setas percorrem os resultados, e Enter
+ou um clique abre a página naquela linha com o controle em foco. Escape limpa.
+
+Uma linha cujo valor difere do de uma instalação nova mostra **Restore default** abaixo do texto; ele
+muda o controle como um clique mudaria, então a linha salva e confirma como sempre.
 
 **Settings → About → Help** abre a pasta de logs (o que aconteceu, nunca sobre o que era) e copia um
 relatório para pedir ajuda: a versão, o sistema e o desktop, e a versão e o estado dos hooks de cada

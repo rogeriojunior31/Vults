@@ -30,5 +30,5 @@ export const PAGES: { id: Page; label: string; group: (typeof GROUPS)[number]["i
   { id: "connectors", label: tk("Connection setup"), group: "system", icon: "plug" },
   { id: "phone", label: tk("Phone"), group: "system", icon: "phone" },
   { id: "labs", label: tk("Labs"), group: "system", icon: "flask" },
-  { id: "about", label: tk("About"), group: "system", icon: "person" },
+  { id: "about", label: tk("About"), group: "system", icon: "info" },
 ];

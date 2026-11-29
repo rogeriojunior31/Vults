@@ -166,13 +166,20 @@ export function readableTarget(stored: string): string {
   return launcher ? launcher[1] + launcher[3] : text;
 }
 
+/** Tools that ask rather than act, named as a person reads them. */
+const READABLE_TOOL: Record<string, string> = {
+  AskUserQuestion: tk("A question for you"),
+  ExitPlanMode: tk("A plan to approve"),
+};
+
 function auditLine(r: AuditRow): HTMLElement {
   const act = r.act in ACT ? t(ACT[r.act]) : r.act;
   const kind = markOf(r.act);
   // The stored target already names its tool (as the card showed it); only a bare one gets it put in front.
   // A target that is the tool's own name (a question) is shown once, not as "Tool · Tool".
   const stored = r.tool && r.target !== r.tool && !r.target.startsWith(`${r.tool} · `) ? [r.tool, r.target].filter(Boolean).join(" · ") : r.target || r.tool;
-  const shown = readableTarget(stored);
+  // An agent's own tool names read as what they did; the identifier stays in the tooltip.
+  const shown = READABLE_TOOL[stored] ? t(READABLE_TOOL[stored]) : readableTarget(stored);
   // A record without a command still leads with a line, so the row never starts blank.
   const command = shown.trim()
     ? el("code", { class: "record-target", text: shown })
@@ -187,7 +194,7 @@ function auditLine(r: AuditRow): HTMLElement {
       el("div", { class: "record-context" },
         span(act, `record-status ${kind === "allowed" ? "passing" : kind === "denied" ? "failing" : ""}`),
         // The day is the group's; who decided leads the row's own line.
-        span([r.actor in ACTOR ? t(ACTOR[r.actor]) : r.actor, agentName(r.agent), r.project].filter(Boolean).join(" · "), "record-meta"),
+        span([r.actor in ACTOR ? t(ACTOR[r.actor]) : r.actor, agentName(r.agent), r.project ? t("in {project}", { project: r.project }) : ""].filter(Boolean).join(" · "), "record-meta"),
         r.consent !== null ? span(t("Policy accepted as #{id}", { id: r.consent }), "record-meta") : null,
       ),
       shown !== stored
