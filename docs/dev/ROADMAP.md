@@ -82,6 +82,7 @@ end as *finished* on the island and die in the chat)
 
 **F. Deeper work**
 - [x] Section 4 step 6 · git-backed Changes: *Uncommitted* beside *This conversation* · P2 · S
+- [x] Section 4 step 9 · Push from the forge bar, after a confirmation, through the GitHub gate (commit from Changes and Create pull request were already there) · P2 · S
 - [x] Section 4 step 4 · Handoff v2: each engine keeps its session in a conversation it leaves and hears only what was said since on its return; tool outcomes in short; the budget from the target model's context (a `conversation_read` tool for the lines left out is still to do) · P2 · M
 - [x] Section 4 step 2 · Project instructions: the side panel's Project tab, joined to Zeca's fixed context as the user's words (the project record of step 1 stays per folder in Settings) · P2 · S
 - [x] Section 4 step 7 · Commit from Changes: message, confirmation over a fresh read, mark-checked (push and PR stay with the forge bar) · P2 · S

@@ -83,6 +83,7 @@ const nest = createNest(
       cancel: Bridge.githubIssueCancel,
       open: Bridge.githubIssueOpen,
       connections: () => nest.open("connections"),
+      push: (folder, branch) => Bridge.chatPush(folder, branch),
     },
     roosts: {
       query: Bridge.projectQuery,

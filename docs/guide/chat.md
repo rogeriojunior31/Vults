@@ -206,8 +206,10 @@ request with a dot for its checks (green passing, red failing, yellow running) a
 Without one, **Create pull request** drafts it from the conversation: the title from the
 conversation or the branch, the files it changed as the description, the repository's default
 branch as the base, as a draft. **Preview** reads GitHub and shows what will be opened, where and
-as which account; it is created only when you click **Create pull request** there. Vults does not
-push: a branch that is not on GitHub yet says so.
+as which account; it is created only when you click **Create pull request** there. A branch that
+is not on GitHub yet offers **Push to GitHub**: it asks once more, then pushes that branch to
+`origin` and sets it as upstream, with git's own credentials (none, and it fails instead of asking),
+through the GitHub connector's daily requests; then the pull request can be created.
 
 An empty Nest Chat centres Zeca's original 3x portrait above **Ask Zeca** and a vertical list
 of suggestions. Once messages arrive, the same scene uses a smaller 2x perch above the

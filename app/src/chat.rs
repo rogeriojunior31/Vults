@@ -3902,6 +3902,37 @@ pub async fn chat_commit(
     .map_err(|_| "The commit could not run.".to_string())?
 }
 
+/// The forge bar's *Push* (section 4, step 9): the conversation folder's branch to `origin`, on
+/// the user's click after a confirmation, through the GitHub connector's gate and trace.
+#[tauri::command]
+pub async fn chat_push(
+    app: AppHandle,
+    window: tauri::Webview,
+    folder: String,
+    branch: String,
+) -> Result<(), String> {
+    if window.label() != crate::NEST {
+        return Err("A branch is pushed from the Nest.".into());
+    }
+    let folder = PathBuf::from(folder);
+    if !folder.is_absolute() || !folder.is_dir() {
+        return Err("The conversation has no project folder.".into());
+    }
+    let request = crate::gate::connector_request(&app, "github")
+        .ok_or("The GitHub connector is off or its daily request limit is spent.")?;
+    let pushed = tauri::async_runtime::spawn_blocking(move || {
+        let result = crate::folder::push(&folder, &branch);
+        if result.is_ok() {
+            tracing::info!(folder = %folder.display(), branch = %branch, "pushed from the forge bar");
+        }
+        result
+    })
+    .await
+    .map_err(|_| "The push could not run.".to_string())?;
+    request.finish(pushed.is_ok());
+    pushed
+}
+
 /// Opens a terminal running the engine's own sign-in (`claude auth login`, `codex login`): the
 /// login happens there, between the user and the CLI; Vults never sees it.
 #[tauri::command]

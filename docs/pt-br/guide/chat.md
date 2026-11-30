@@ -1,5 +1,5 @@
 # Conversando com o Zeca
-<!-- source: 04bfa83899da -->
+<!-- source: 1253d0d8ef25 -->
 
 Os painéis laterais redimensionáveis seguem o ponteiro que iniciou o arraste, ignoram toques adicionais e encerram o arraste quando a janela perde o foco. O cancelamento preserva a largura atual e mantém os rascunhos. Quando o espaço limita um painel, o arraste e o redimensionamento pelo teclado partem da largura visível; reduzir apenas o espaço disponível não sobrescreve a largura salva. Os controles de redimensionar e recolher usam a mesma cor de foco de teclado que o restante do tema selecionado.
 
@@ -221,8 +221,10 @@ branch com um ponto para os checks (verde passando, vermelho falhando, amarelo r
 uma, **Criar pull request** a rascunha a partir da conversa: o título da conversa ou da branch, os
 arquivos que ela mudou como descrição, a branch padrão do repositório como base, em rascunho.
 **Prévia** lê o GitHub e mostra o que será aberto, onde e com qual conta; ela só é criada quando você
-clica em **Criar pull request** ali. O Vults não faz push: uma branch que ainda não está no GitHub
-diz isso.
+clica em **Criar pull request** ali. Uma branch que ainda não está no GitHub oferece **Push to
+GitHub**: ele pergunta mais uma vez, então envia aquela branch para o `origin` e a define como
+upstream, com as credenciais do próprio git (sem elas, falha em vez de perguntar), contando nas
+requisições diárias da conexão GitHub; depois o pull request pode ser criado.
 
 O Chat vazio no Nest centraliza o retrato original do Zeca em 3x acima de **Perguntar ao Zeca**
 e de uma lista vertical de sugestões. Quando chegam mensagens, a mesma cena usa um poleiro

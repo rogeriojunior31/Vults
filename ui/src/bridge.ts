@@ -657,6 +657,8 @@ export const Bridge = {
   setChatProjectInstructions: (folder: string, text: string) => invoke<void>("set_chat_project_instructions", { folder, text }),
   chatFolderDiff: (folder: string) => invoke<{ diff: Diff; mark: string } | null>("chat_folder_diff", { folder }),
   /** Commits everything uncommitted in the folder, if it still reads as `mark`; its short id. */
+  /** Pushes the folder's branch to origin (the forge bar's Push). */
+  chatPush: (folder: string, branch: string) => invoke<void>("chat_push", { folder, branch }),
   chatCommit: (folder: string, message: string, mark: string) => invoke<string>("chat_commit", { folder, message, mark }),
   alertOpen: (key: string) => invoke<void>("alert_open", { key }),
   alertDismiss: (key: string) => invoke<void>("alert_dismiss", { key }),

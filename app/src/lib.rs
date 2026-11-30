@@ -287,6 +287,7 @@ pub fn run() {
             settings::chat_project_instructions,
             settings::set_chat_project_instructions,
             chat::chat_commit,
+            chat::chat_push,
             chat::api_key_status,
             chat::chat_engines,
             chat::api_key_set,

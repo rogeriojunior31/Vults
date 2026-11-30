@@ -52,6 +52,7 @@ What changed in each release, newest first. Each release's notes on GitHub come 
 
 ### Added
 
+- **Chat**: a branch not on GitHub yet offers **Push to GitHub** in the Chat's GitHub button, asked once more, so commit, push and pull request all happen from the Nest.
 - **Chat**: a Project tab in the Nest's side panel keeps your instructions for Zeca per folder; he reads them in every conversation there, from the next one on.
 - **Nest**: a session's card lists the local servers its commands' output named (`http://localhost:5173`), each with a button that opens it in the browser; only this computer's addresses open.
 - **Connections**: each view in the rail has its icon.

@@ -51,6 +51,28 @@ pub fn commit_all(cwd: &Path, message: &str) -> Result<String, String> {
         .ok_or_else(|| "The commit was made, but its id could not be read.".into())
 }
 
+/// Pushes `branch` to `origin`, setting it as its upstream: the forge bar's *Push*, on the user's
+/// click after a confirmation. Only the branch checked out at `cwd` goes, as the user would push
+/// it from a terminal; credentials are git's own, and with none it fails instead of asking.
+pub fn push(cwd: &Path, branch: &str) -> Result<(), String> {
+    let plain = !branch.is_empty()
+        && branch.len() <= 200
+        && !branch.starts_with('-')
+        && !branch.contains("..")
+        && branch
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '/' | '-' | '_' | '.'));
+    if !plain {
+        return Err("That is not a branch name git pushes as it is.".into());
+    }
+    let top = top(cwd).ok_or("This folder is not in a git repository.")?;
+    let head = git(&top, &["rev-parse", "--abbrev-ref", "HEAD"]).map(|h| h.trim().to_owned());
+    if head.as_deref() != Some(branch) {
+        return Err("The folder is on another branch now: look again before pushing.".into());
+    }
+    git_write(&top, &["push", "--set-upstream", "origin", branch], None)
+}
+
 /// Git that writes: no prompt and no editor, at most [`COMMIT_TIMEOUT`]; its error's last lines.
 fn git_write(dir: &Path, args: &[&str], input: Option<&str>) -> Result<(), String> {
     let mut git = Command::new("git");
@@ -705,6 +727,46 @@ mod tests {
             "init",
         ]);
         dir
+    }
+
+    #[test]
+    fn push_sends_only_the_branch_checked_out_to_origin() {
+        let dir = repo("push");
+        let bare = dir.with_file_name(format!(
+            "{}-remote.git",
+            dir.file_name().unwrap().to_string_lossy()
+        ));
+        let _ = std::fs::remove_dir_all(&bare);
+        let run = |at: &std::path::Path, args: &[&str]| {
+            assert!(
+                Command::new("git")
+                    .arg("-C")
+                    .arg(at)
+                    .args(args)
+                    .status()
+                    .unwrap()
+                    .success()
+            )
+        };
+        std::fs::create_dir_all(&bare).unwrap();
+        run(&bare, &["init", "-q", "--bare"]);
+        run(&dir, &["remote", "add", "origin", &bare.to_string_lossy()]);
+        run(&dir, &["checkout", "-q", "-b", "feat/x"]);
+        assert!(push(&dir, "main").is_err(), "not the branch checked out");
+        assert!(push(&dir, "--force").is_err(), "never an option");
+        push(&dir, "feat/x").unwrap();
+        assert!(
+            git(&bare, &["rev-parse", "--verify", "refs/heads/feat/x"]).is_some(),
+            "the branch is on the remote"
+        );
+        assert_eq!(
+            git(&dir, &["rev-parse", "--abbrev-ref", "feat/x@{upstream}"])
+                .unwrap()
+                .trim(),
+            "origin/feat/x"
+        );
+        std::fs::remove_dir_all(&dir).ok();
+        std::fs::remove_dir_all(&bare).ok();
     }
 
     #[test]

@@ -283,4 +283,26 @@ assert.match(forge.element.textContent, /Pull request #10 created\./);
   assert.equal(box.value, "Use pnpm. Answer in Portuguese.", "a repaint keeps the text");
 }
 
-console.log("check-workspace-bar: repository, branch, worktrees and Chat here; Open in remembers the editor; the branch's pull request with its checks dot; Create pull request only through a preview; Commit all only after a confirmation over a fresh read; Project instructions read and saved per folder");
+// Push (section 4, step 9): a branch not on GitHub offers it, asked once more, then the pull request.
+{
+  const pushes = [];
+  let state = { base: "main", pushed: false, pr: null };
+  const pf = createForge({
+    branch: async () => state, propose: async () => ({ id: 1, login: "me" }), confirm: async () => ({}), cancel: async () => {},
+    open: async () => {}, connections: () => {},
+    push: async (folder, branch) => { pushes.push([folder, branch]); state = { base: "main", pushed: true, pr: null }; },
+  }, { title: () => "T", files: () => [] });
+  pf.update({ name: "me/app", github: "me/app", branch: "feat/x", worktree: false, root: "/w/app" });
+  await tick();
+  pf.element.querySelector(".forge-toggle").click(); await tick();
+  const offer = pf.element.querySelectorAll(".forge-item").find(b => b.textContent.includes("Push to GitHub"));
+  assert.ok(offer, "a branch not on GitHub offers Push");
+  offer.click(); await tick();
+  assert.match(pf.element.textContent, /Push feat\/x to origin on me\/app\?/);
+  assert.equal(pushes.length, 0, "nothing goes before the second click");
+  pf.element.querySelectorAll("button").find(b => b.textContent === "Push").click(); await tick(); await tick();
+  assert.deepEqual(pushes, [["/w/app", "feat/x"]]);
+  assert.match(pf.element.textContent, /feat\/x is on GitHub now/);
+}
+
+console.log("check-workspace-bar: repository, branch, worktrees and Chat here; Open in remembers the editor; the branch's pull request with its checks dot; Create pull request only through a preview; Commit all only after a confirmation over a fresh read, Push only after a confirmation; Project instructions read and saved per folder");

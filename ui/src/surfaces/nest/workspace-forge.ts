@@ -20,6 +20,8 @@ export type ForgeBackend = {
   open: (repository: string, number: number) => Promise<void>;
   /** The Connections tab, to turn GitHub on. */
   connections: () => void;
+  /** Pushes the folder's branch to origin, on the user's click after a confirmation. */
+  push?: (folder: string, branch: string) => Promise<void>;
 };
 
 /** What the conversation offers a new pull request: its title and the files it changed. */
@@ -45,6 +47,8 @@ type Stage =
   | { kind: "menu" }
   | { kind: "form"; form: Form; busy: boolean; error: string | null }
   | { kind: "preview"; form: Form; id: number; login: string | null; busy: boolean; error: string | null }
+  | { kind: "push"; busy: boolean; error: string | null }
+  | { kind: "pushed" }
   | { kind: "done"; number: number | null };
 
 export function createForge(backend: ForgeBackend, drafting: Drafting): {
@@ -88,7 +92,7 @@ export function createForge(backend: ForgeBackend, drafting: Drafting): {
   element.addEventListener("keydown", e => { if (e.key === "Escape" && stage.kind !== "closed") { e.stopPropagation(); close(true); } });
   document.addEventListener("mousedown", e => {
     // A form being filled stays open; only the plain menu closes on a click elsewhere.
-    if ((stage.kind === "menu" || stage.kind === "done") && !element.contains(e.target as Node)) close(false);
+    if ((stage.kind === "menu" || stage.kind === "done" || stage.kind === "pushed") && !element.contains(e.target as Node)) close(false);
   });
 
   const startForm = () => {
@@ -185,6 +189,12 @@ export function createForge(backend: ForgeBackend, drafting: Drafting): {
         put(box, open);
       } else if (!state.pushed) {
         put(box, el("p", { class: "workspace-empty", text: t("This branch is not on GitHub yet. Push it, then create its pull request here.") }));
+        if (backend.push && w?.branch) {
+          put(box, el("button", { class: "forge-item", onclick: () => { stage = { kind: "push", busy: false, error: null }; paint(); } }, icon("update", 14, 1.8),
+            el("span", { class: "forge-item-text" },
+              el("strong", { text: t("Push to GitHub") }),
+              el("span", { text: t("Sends {branch} to origin, asked once more first", { branch: w.branch }) }))));
+        }
       } else if (state.base && state.base === w?.branch) {
         put(box, el("p", { class: "workspace-empty", text: t("This is the repository's default branch. Work on another branch to open a pull request.") }));
       } else {
@@ -234,10 +244,39 @@ export function createForge(backend: ForgeBackend, drafting: Drafting): {
         el("div", { class: "forge-acts" }, send_, el("button", { class: "btn secondary", text: t("Cancel"), onclick: () => close(true) })));
       return box;
     }
+    if (stage.kind === "push") {
+      const s = stage;
+      const go = el("button", { class: "btn primary", text: s.busy ? t("Pushing…") : t("Push"), onclick: () => { void doPush(); } });
+      go.disabled = s.busy;
+      put(box, el("h4", { text: t("Push to GitHub") }),
+        el("p", { text: t("Push {branch} to origin on {repo}? Its commits go to GitHub; nothing else changes.", { branch: w?.branch ?? "", repo: w?.github ?? "" }) }),
+        s.error ? el("p", { class: "forge-error", text: s.error }) : null,
+        el("div", { class: "forge-acts" }, go, el("button", { class: "btn secondary", text: t("Cancel"), onclick: () => close(true) })));
+      return box;
+    }
+    if (stage.kind === "pushed") {
+      put(box, el("p", { text: t("{branch} is on GitHub now. Create its pull request from here.", { branch: w?.branch ?? "" }) }),
+        el("button", { class: "btn secondary", text: t("Create pull request"), onclick: () => { stage = { kind: "menu" }; paint(); } }));
+      return box;
+    }
     const n = stage.number;
     put(box, el("p", { text: n ? t("Pull request #{n} created.", { n }) : t("Pull request created.") }),
       n ? el("button", { class: "btn secondary", text: t("Open on GitHub"), onclick: () => { void backend.open(w!.github!, n).catch(() => {}); close(false); } }) : null);
     return box;
+  };
+
+  const doPush = async () => {
+    if (stage.kind !== "push" || stage.busy || !backend.push || !w?.branch) return;
+    stage = { kind: "push", busy: true, error: null };
+    paint();
+    try {
+      await backend.push(w.root, w.branch);
+      stage = { kind: "pushed" };
+      read(true);
+    } catch (error) {
+      stage = { kind: "push", busy: false, error: t("The push failed: {reason}", { reason: String(error) }) };
+    }
+    paint();
   };
 
   function paint(): void {
