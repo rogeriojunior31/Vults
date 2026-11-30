@@ -170,7 +170,8 @@ pub fn switched_on(s: &crate::settings::Settings, feature: &str) -> bool {
     } else if feature == USAGE || feature == CODEX_RESET {
         s.codex_usage.unwrap_or(false)
     } else if feature == CLAUDE_RESETS_READ || feature == CLAUDE_RESET {
-        s.claude_resets
+        // Claude's banked resets follow Claude usage (settings::claude_resets).
+        s.claude_usage
     } else if feature == WEB {
         s.web
     } else if feature == PHONE {

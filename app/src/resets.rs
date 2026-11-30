@@ -120,15 +120,31 @@ pub fn start(app: &AppHandle) {
         let mut wait = EVERY;
         loop {
             // Off, nothing is read: not the sign-in, not Anthropic.
-            if crate::settings::claude_resets(&app)
-                && !crate::usage::locked(&app)
-                && gate.allow(crate::gate::CLAUDE_RESETS_READ)
-            {
+            let on = crate::settings::claude_resets(&app);
+            let locked = crate::usage::locked(&app);
+            let allowed = on && !locked && gate.allow(crate::gate::CLAUDE_RESETS_READ);
+            if on && !allowed {
+                tracing::info!(
+                    locked,
+                    "claude resets: not read now (screen locked or the gate's daily budget)"
+                );
+            }
+            if allowed {
                 let started = Instant::now();
                 let read = vults_chat::claude_resets::read(&claude_files(), crate::usage::epoch_now()).await;
                 gate.done(crate::gate::CLAUDE_RESETS_READ, read.is_ok(), started.elapsed());
                 wait = match read {
                     Ok(read) => {
+                        match &read {
+                            Some(r) => tracing::info!(
+                                left = r.credits.left,
+                                kinds = r.grants.len(),
+                                "claude resets: read"
+                            ),
+                            None => tracing::info!(
+                                "claude resets: none reported (no sign-in, no block, or not eligible)"
+                            ),
+                        }
                         if crate::settings::claude_resets(&app) {
                             *CLAUDE.lock().unwrap_or_else(|e| e.into_inner()) = read;
                         }

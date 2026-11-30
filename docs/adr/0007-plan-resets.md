@@ -65,8 +65,9 @@ default; merged into Claude usage on 2026-11-30 at the owner's request), whose w
 reads Claude Code's sign-in, and with it off nothing is read; the token read only at the moment
 of a call, held in memory inside that call, sent only to api.anthropic.com, never stored, logged
 or traced; its own gate features and budgets, `claude-resets-read` (60 a day, at most every 30
-minutes) and `claude-reset` (10 a day), with the same confirm, key and audit as B; Vults' own user
-agent, never Claude Code's; no proxy and no redirects; parsers that fail closed when the answer
+minutes) and `claude-reset` (10 a day), with the same confirm, key and audit as B; Claude Code's user
+agent with the installed version (`claude --version`), since the endpoints answer the banked resets
+only to it; no proxy and no redirects; parsers that fail closed when the answer
 changes shape; Linux and Windows only (on a Mac the sign-in is in the Keychain, which Vults does
 not open). Anthropic may change these endpoints at any time without notice; the card then says the
 count is not reported and offers no reset.

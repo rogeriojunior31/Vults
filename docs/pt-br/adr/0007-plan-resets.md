@@ -1,5 +1,5 @@
 # 0007. Usar os reinícios guardados de um plano
-<!-- source: 1a5760e61112 -->
+<!-- source: bf5b6603cc5e -->
 
 **Status:** Aceito (B e C), 2026-11-30. O dono escolheu usar os reinícios a partir do cartão para
 os dois provedores, dentro dos limites abaixo; A continua ao lado deles, e D não é mais esperada.
@@ -82,8 +82,8 @@ dizem que o Vults lê o login do Claude Code, e desligado nada é lido; o token 
 no momento de uma chamada, mantido em memória dentro dessa chamada, enviado só para
 api.anthropic.com, nunca guardado, registrado em log ou em traces; funcionalidades e orçamentos
 próprios no portão, `claude-resets-read` (60 por dia, no máximo a cada 30 minutos) e `claude-reset`
-(10 por dia), com a mesma confirmação, chave e auditoria de B; o user agent do próprio Vults, nunca
-o do Claude Code; sem proxy e sem redirecionamentos; leitores que falham fechados quando a resposta
+(10 por dia), com a mesma confirmação, chave e auditoria de B; o user agent do Claude Code com a versão
+instalada (`claude --version`), porque os endpoints só respondem os reinícios a ele; sem proxy e sem redirecionamentos; leitores que falham fechados quando a resposta
 muda de forma; só Linux e Windows (num Mac o login fica no Keychain, que o Vults não abre). A
 Anthropic pode mudar esses endpoints a qualquer momento, sem aviso; o cartão então diz que a
 contagem não é informada e não oferece reinício.

@@ -69,14 +69,50 @@ fn organization(files: &ClaudeFiles) -> Result<Option<String>, ()> {
         }))
 }
 
-fn client(timeout: Duration) -> Result<reqwest::Client, ()> {
+fn client(timeout: Duration, version: &str) -> Result<reqwest::Client, ()> {
     reqwest::Client::builder()
         .no_proxy()
         .redirect(reqwest::redirect::Policy::none())
         .timeout(timeout)
-        .user_agent(concat!("Vults/", env!("CARGO_PKG_VERSION")))
+        .user_agent(format!("claude-cli/{version} (external, cli)"))
         .build()
         .map_err(|_| ())
+}
+
+/// The installed Claude Code's version (`claude --version`), asked once per run: the endpoints
+/// answer the banked-reset block to Claude Code's own client.
+async fn cli_version() -> Result<String, String> {
+    static KNOWN: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    if let Some(v) = KNOWN.get() {
+        return Ok(v.clone());
+    }
+    let mut cmd = crate::process::command("claude");
+    cmd.envs(vults_agents::shell_env())
+        .arg("--version")
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::null())
+        .kill_on_drop(true);
+    crate::dies_with_app(&mut cmd);
+    let out = tokio::time::timeout(Duration::from_secs(15), cmd.output())
+        .await
+        .map_err(|_| "claude --version did not answer")?
+        .map_err(|_| "Claude Code is not installed or not on PATH")?;
+    let version =
+        parse_version(&String::from_utf8_lossy(&out.stdout)).ok_or("claude --version answered no version")?;
+    let _ = KNOWN.set(version.clone());
+    Ok(version)
+}
+
+/// `2.1.299 (Claude Code)` → `2.1.299`.
+fn parse_version(out: &str) -> Option<String> {
+    let v = out.split_whitespace().next()?;
+    let parts: Vec<&str> = v.split('.').collect();
+    (parts.len() >= 3
+        && parts
+            .iter()
+            .all(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit())))
+    .then(|| v.to_owned())
 }
 
 fn signed(request: reqwest::RequestBuilder, token: &str) -> reqwest::RequestBuilder {
@@ -106,7 +142,8 @@ pub async fn read(files: &ClaudeFiles, now: i64) -> Result<Option<ClaudeResets>,
     let Some(token) = token(files).map_err(|_| "Could not read Claude Code's sign-in.")? else {
         return Ok(None);
     };
-    let client = client(READ_TIMEOUT).map_err(|_| "Claude is unavailable.")?;
+    let version = cli_version().await?;
+    let client = client(READ_TIMEOUT, &version).map_err(|_| "Claude is unavailable.")?;
     let request = signed(
         client.get(format!("{API}/api/oauth/usage?cedar_ember=1&skip_spend=1")),
         &token,
@@ -118,10 +155,36 @@ pub async fn read(files: &ClaudeFiles, now: i64) -> Result<Option<ClaudeResets>,
     }
     let value = body(response).await.ok_or("Claude's answer was not readable.")?;
     let block = value.as_object().ok_or("Claude's answer was not readable.")?;
-    Ok(match block.get("cedar_ember") {
-        None | Some(Value::Null) => None,
-        Some(block) => resets::claude_credits(block, now),
-    })
+    // An answer of another shape says which fields it had (names and counts only, never a value
+    // that identifies the account), so the log shows what changed.
+    match block.get("cedar_ember") {
+        None | Some(Value::Null) => {
+            let keys: Vec<&str> = block.keys().map(String::as_str).collect();
+            Err(format!("the answer has no banked-reset block (fields: {keys:?})"))
+        }
+        Some(cedar) => match resets::claude_credits(cedar, now) {
+            Some(read) => Ok(Some(read)),
+            None if cedar.get("eligible") == Some(&Value::Bool(false)) => Ok(None),
+            None => {
+                let keys: Vec<&str> = cedar
+                    .as_object()
+                    .map(|o| o.keys().map(String::as_str).collect())
+                    .unwrap_or_default();
+                let grants: Vec<Vec<&str>> = cedar["grants"]
+                    .as_array()
+                    .map(|g| {
+                        g.iter()
+                            .filter_map(Value::as_object)
+                            .map(|o| o.keys().map(String::as_str).collect())
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                Err(format!(
+                    "the banked-reset block was not understood (fields: {keys:?}, grants: {grants:?})"
+                ))
+            }
+        },
+    }
 }
 
 /// Uses Claude's `grant` (`POST /api/organizations/{org}/reset_rate_limits`). `request_id` is the
@@ -133,7 +196,10 @@ pub async fn redeem(files: &ClaudeFiles, grant: &str, request_id: &str) -> Reset
     let (Ok(Some(token)), Ok(Some(org))) = (token(files), organization(files)) else {
         return ResetOutcome::SignedOut;
     };
-    let Ok(client) = client(CLAIM_TIMEOUT) else {
+    let Ok(version) = cli_version().await else {
+        return ResetOutcome::Failed;
+    };
+    let Ok(client) = client(CLAIM_TIMEOUT, &version) else {
         return ResetOutcome::Failed;
     };
     let request = signed(
