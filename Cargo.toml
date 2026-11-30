@@ -6,7 +6,6 @@ resolver = "3"
 version = "0.1.9"
 edition = "2024"
 license = "MIT"
-repository = "https://github.com/rogeriojunior31/Vults"
 publish = false
 
 [workspace.dependencies]
@@ -26,8 +25,6 @@ vults-voice = { path = "crates/voice" }
 vults-audio = { path = "crates/audio" }
 vults-dictation = { path = "crates/dictation" }
 vults-store = { path = "crates/store" }
-vults-evals = { path = "crates/evals" }
-vults-spike = { path = "crates/spike" }
 vults-zeca = { path = "crates/zeca" }
 vults-link = { path = "crates/link" }
 vults-relay = { path = "crates/relay" }
