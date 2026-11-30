@@ -35,7 +35,8 @@
 }
 .setup-step:hover { background: var(--raised); color: var(--fg); }
 .setup-step.on { background: var(--raised); color: var(--fg-bright); box-shadow: inset 2px 0 0 var(--mark); }
-.setup-step.seen { color: var(--fg); }
+/* A tick only for what is set up; a step only looked at keeps its icon. */
+.setup-step.seen, .setup-step.done { color: var(--fg); }
 .setup-step:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 .setup-step-icon {
   display: inline-grid;
@@ -48,12 +49,12 @@
   color: inherit;
 }
 .setup-step.on .setup-step-icon { border-color: var(--fg-dim); }
-.setup-step.seen .setup-step-icon { border-color: transparent; background: var(--mark-fill); color: var(--bg); }
+.setup-step.done .setup-step-icon { border-color: transparent; background: var(--mark-fill); color: var(--bg); }
 
 .setup-stage { flex: 1; min-width: 0; overflow-y: auto; padding: 32px 44px 40px; }
 .setup-stage > * { max-width: 680px; }
 .setup-stage h1 { margin: 0 0 10px; font-size: 24px; font-weight: 600; letter-spacing: -0.4px; color: var(--fg-bright); outline: none; }
-.setup-stage .lede { margin: 0 0 22px; font-size: var(--text-m); }
+.setup-stage .lede { margin: 0 0 22px; max-width: 68ch; font-size: var(--text-m); }
 .setup-stage .note { margin: 10px 0 0; }
 .setup-label { margin: 26px 0 10px; font-size: var(--text-s); font-weight: 600; letter-spacing: 0.4px; text-transform: uppercase; color: var(--fg-dim); }
 .muted { color: var(--fg-dim); font-size: var(--text-s); }
@@ -116,7 +117,9 @@
 .setup-agent-head strong { font-size: var(--text-m); color: var(--fg-bright); }
 .setup-agent .review { margin-top: 12px; }
 .setup-agent .diff { max-height: 220px; overflow: auto; }
-.setup-connection > .muted { margin: 6px 0 0; line-height: 1.5; }
+.setup-connection > .muted, .setup-connection .setup-more .muted { margin: 6px 0 0; max-width: 70ch; line-height: 1.5; }
+.setup-connection .setup-more { margin-top: 4px; }
+.setup-connection .setup-more summary { font-size: var(--text-s); }
 .setup-away { color: var(--fg-muted); }
 
 /* Zeca: his portrait and name, then the species. */
@@ -125,7 +128,7 @@
 .setup-zeca-about { display: grid; gap: 6px; justify-items: start; min-width: 0; }
 .setup-zeca-name { font-size: 20px; font-weight: 600; color: var(--fg-bright); letter-spacing: -0.3px; }
 .setup-look { display: flex; align-items: center; gap: 12px; margin-top: 8px; font-size: var(--text-m); }
-.setup-stage .species-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+.setup-stage .species-grid { grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); }
 .setup-more { margin-top: 14px; }
 .setup-more summary { cursor: pointer; color: var(--fg-dim); font-size: var(--text-m); padding: 6px 0; }
 .setup-more summary:hover { color: var(--fg); }
@@ -149,7 +152,10 @@
 .setup-choice.on { border-color: var(--fg-dim); box-shadow: inset 0 -2px 0 var(--mark); }
 .setup-choice strong { font-size: var(--text-l); font-weight: 600; color: var(--fg-bright); }
 .setup-choice:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.setup-stage .setup-wire { margin: 18px 0 0; padding: 14px 8px 10px; border-radius: var(--radius-card); background: var(--bg-deep); }
+.setup-stage .setup-wire { margin: 14px 0 0; padding: 14px 8px 10px; border-radius: var(--radius-card); background: var(--bg-deep); isolation: isolate; }
+/* Each bird's stretch of wire, under its feet: the row reads as one wire. */
+.setup-wire .flock-bird { position: relative; }
+.setup-wire .flock-bird::before { content: ""; position: absolute; left: -6px; right: -6px; top: 72px; height: 2px; background: var(--wire, var(--chrome-line)); z-index: -1; }
 .setup-stage .setup-feature { margin-top: 16px; }
 
 /* Dictation: the models, then the key and a test. */
@@ -191,3 +197,15 @@
   .setup-stage { padding: 24px 24px 32px; }
   .setup-zeca { grid-template-columns: 1fr; }
 }
+
+/* Agents: the file each one changes, before any click; Connect all above the list. */
+.setup-agent-name { display: grid; gap: 2px; min-width: 0; }
+.setup-path { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 11px/1.4 var(--mono); color: var(--fg-muted); }
+.setup-all { display: flex; align-items: center; gap: 12px; margin: 0 0 12px; }
+
+/* Recommended is advice, not a status: the mark's line, not the ok green. */
+.badge.rec { background: var(--raised); color: var(--fg-bright); box-shadow: inset 0 -2px 0 var(--mark); }
+
+/* Leaving: the footer asks, Keep going first. */
+.setup-foot.leaving { background: var(--raised); }
+.setup-leave { font-size: var(--text-m); color: var(--fg); }

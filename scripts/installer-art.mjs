@@ -12,7 +12,7 @@ const out = resolve(process.argv[2] ?? join(root, 'target/windows-installer'));
 const zeca = JSON.parse(await readFile(join(root, 'ui/src/character/zeca/zeca.json'), 'utf8'));
 
 // Dark theme roles (ui/src/themes.css), and the buttons' hover fills.
-const BG = '#000000', RAISED = '#1c1e22', RAISED_HOVER = '#2a2d33', BORDER = '#2a2c31', LINE = '#26272d', FG = '#f5f6f8', FG_HOVER = '#d4d7dd';
+const BG = '#000000', RAISED = '#1c1e22', RAISED_HOVER = '#383b43', BORDER = '#2a2c31', LINE = '#26272d', FG = '#f5f6f8', FG_HOVER = '#d4d7dd';
 export const W = 720, H = 460, SCALES = [100, 125, 150, 175, 200];
 const CELL = 5, PERCH = 20; // Zeca's cell size in logical px; rows from his top-left to the wire.
 const TICK = 100; // ms per animation tick in the .nsh
@@ -166,7 +166,7 @@ function shape(rect, fill, border, scale) {
   return c;
 }
 
-function check(on, scale) {
+function check(on, scale, ring = false) {
   const c = canvas(px(18, scale), px(18, scale), scale);
   const line = (x0, y0, x1, y1) => { // a 2px stroke, supersampled
     for (let py = 0; py < c.h; py++) for (let p = 0; p < c.w; p++) {
@@ -182,6 +182,8 @@ function check(on, scale) {
   roundRect(c, [0, 0, 18, 18], 4, on ? FG : RAISED);
   if (on) { line(4.5, 9.5, 7.5, 12.5); line(7.5, 12.5, 13.5, 5.5); }
   else roundRect(c, [0, 0, 18, 18], 4, '#4a4d55', 1);
+  // Lit (pointer or keyboard focus): a light ring inside the box's edge.
+  if (ring) roundRect(c, [0, 0, 18, 18], 4, on ? BG : FG, on ? 1.5 : 2);
   return c;
 }
 
@@ -221,6 +223,8 @@ for (const scale of SCALES) {
   await save(`secondary-hover@${scale}.bmp`, shape(L.secondary, RAISED_HOVER, BORDER, scale));
   await save(`chk-on@${scale}.bmp`, check(true, scale));
   await save(`chk-off@${scale}.bmp`, check(false, scale));
+  await save(`chk-on-focus@${scale}.bmp`, check(true, scale, true));
+  await save(`chk-off-focus@${scale}.bmp`, check(false, scale, true));
 }
 defines.push(`!define VI_ART "${join(out, 'art')}"`);
 await writeFile(join(out, 'layout.nsh'), defines.join('\n') + '\n');

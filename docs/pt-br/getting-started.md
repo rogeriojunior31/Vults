@@ -80,10 +80,10 @@ ainda são só do Linux.
 
 ## Primeira abertura
 
-Na primeira vez que abre, o Vults mostra um setup curto, uma etapa por recurso: o idioma; seus
+Na primeira vez que abre, o Vults mostra uma configuração inicial curta, uma etapa por recurso: o idioma; seus
 agentes, com a mudança de cada um mostrada antes de ser escrita; o Zeca, o visual dele e o bando; o
 ditado, com o modelo de voz certo para o seu idioma e um teste de microfone; e conexões como o GitHub.
-Toda etapa pode ser pulada, e **Configurações → Geral → Abrir o setup de novo** abre ele depois.
+Toda etapa pode ser pulada, e **Configurações → Geral → Abrir a configuração inicial de novo** abre ela depois.
 
 <a id="connecting-your-agents"></a>
 

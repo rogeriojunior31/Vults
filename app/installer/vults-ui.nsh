@@ -16,12 +16,15 @@
 !define VI_BUTTON 0x54000381 ; ...|SS_NOTIFY|SS_CENTER|SS_CENTERIMAGE
 !define VI_PATH 0x54008080 ; ...|SS_PATHELLIPSIS
 !define VI_IMAGE 0x5400010E ; WS_CHILD|WS_VISIBLE|WS_CLIPSIBLINGS|SS_NOTIFY|SS_BITMAP
+; The same with WS_TABSTOP: Tab reaches it; Enter or Space presses it (viTick).
+!define VI_TAB_CLICK 0x54010180
+!define VI_TAB_BUTTON 0x54010381
 !define VI_BG 000000
 !define VI_FG F5F6F8
 !define VI_DIM 9398A1
 !define VI_WARN F5A524
 !define VI_RAISED 1C1E22
-!define VI_RAISED_HOVER 2A2D33
+!define VI_RAISED_HOVER 383B43
 !define VI_FG_HOVER D4D7DD
 
 Var viDpi
@@ -58,6 +61,17 @@ Var viSecondaryShape
 Var viCloseMark
 Var viLinkA
 Var viLinkB
+Var viCheckLabel
+; What each hot spot shows now (1 lit), the control holding the focus, and Space a tick ago.
+Var viLitPrimary
+Var viLitSecondary
+Var viLitClose
+Var viLitLinkA
+Var viLitLinkB
+Var viLitCheck
+Var viFocus
+Var viSafe ; 1: the page starts on its secondary (Keep, before Uninstall)
+Var viSpace ; a key held at the last tick: one press, one action
 
 ; $R6..$R9 = a layout rectangle in this window's pixels: floor(v * scale / 100), as the art.
 !macro VI_RECT NAME
@@ -107,6 +121,18 @@ Var viLinkB
 !macro VI_EXTRACT S
   SetOutPath $PLUGINSDIR
   File "${VI_ART}\*@${S}.bmp"
+!macroend
+
+; Paints hot spot ID lit when the pointer is over it or it has the focus, only when that changes.
+!macro VI_LIGHT ID LIT UN
+  StrCpy $1 0
+  ${IfThen} $viHot == ${ID} ${|} StrCpy $1 1 ${|}
+  ${IfThen} $viFocus == ${ID} ${|} StrCpy $1 1 ${|}
+  ${If} $1 <> ${LIT}
+    StrCpy ${LIT} $1
+    StrCpy $0 ${ID}
+    Call ${UN}viPaintHot
+  ${EndIf}
 !macroend
 
 !macro VI_FUNCTIONS UN
@@ -208,7 +234,18 @@ Function ${UN}viPage
   StrCpy $viCloseMark ""
   StrCpy $viLinkA ""
   StrCpy $viLinkB ""
+  StrCpy $viCheckLabel ""
   StrCpy $viHot ""
+  StrCpy $viFocus ""
+  StrCpy $viSafe 0
+  ; A key still held from the last page (Enter on Install) waits to be let go.
+  StrCpy $viSpace 1
+  StrCpy $viLitPrimary 0
+  StrCpy $viLitSecondary 0
+  StrCpy $viLitClose 0
+  StrCpy $viLitLinkA 0
+  StrCpy $viLitLinkB 0
+  StrCpy $viLitCheck 0
   StrCpy $viTicks 0
   nsDialogs::Create 1018
   Pop $viDialog
@@ -310,6 +347,9 @@ Function ${UN}viPaintHot
         SetCtlColors $viLinkB ${VI_DIM} ${VI_BG}
       ${EndIf}
       System::Call 'user32::InvalidateRect(p $viLinkB, p 0, i 1)'
+    ${Case} check
+      StrCpy $viLitCheck $1
+      Call ${UN}viCheckArt
   ${EndSelect}
 FunctionEnd
 
@@ -335,17 +375,84 @@ Function ${UN}viTick
   StrCpy $0 $viLinkB
   Call ${UN}viOver
   ${IfThen} $0 = 1 ${|} StrCpy $R4 linkb ${|}
-  ${If} $R4 != $viHot
-    StrCpy $0 $viHot
-    StrCpy $1 0
-    Call ${UN}viPaintHot
-    StrCpy $0 $R4
-    StrCpy $1 1
-    Call ${UN}viPaintHot
-    StrCpy $viHot $R4
+  StrCpy $0 $viCheckLabel
+  Call ${UN}viOver
+  ${IfThen} $0 = 1 ${|} StrCpy $R4 check ${|}
+  StrCpy $viHot $R4
+
+  ; The control holding the keyboard's focus is lit too, and Space presses it.
+  System::Call 'user32::GetFocus() p .r0'
+  StrCpy $R5 ""
+  StrCpy $R3 0
+  ${If} $0 <> 0
+    ${If} $0 = $viPrimary
+      StrCpy $R5 primary
+    ${ElseIf} $0 = $viSecondary
+      StrCpy $R5 secondary
+    ${ElseIf} $0 = $viCloseMark
+      StrCpy $R5 close
+    ${ElseIf} $0 = $viLinkA
+      StrCpy $R5 linka
+    ${ElseIf} $0 = $viLinkB
+      StrCpy $R5 linkb
+    ${ElseIf} $0 = $viCheckLabel
+      StrCpy $R5 check
+    ${EndIf}
+    StrCpy $R3 $0
+  ${EndIf}
+  StrCpy $viFocus $R5
+
+  !insertmacro VI_LIGHT primary $viLitPrimary "${UN}"
+  !insertmacro VI_LIGHT secondary $viLitSecondary "${UN}"
+  !insertmacro VI_LIGHT close $viLitClose "${UN}"
+  !insertmacro VI_LIGHT linka $viLitLinkA "${UN}"
+  !insertmacro VI_LIGHT linkb $viLitLinkB "${UN}"
+  !insertmacro VI_LIGHT check $viLitCheck "${UN}"
+
+  ; Keys reach the page's own dialog, which drops Enter and Escape: read them here instead.
+  ; Enter and Space press the focused control (the primary when none is), Escape closes.
+  System::Call 'user32::GetForegroundWindow() p .r1'
+  StrCpy $2 0
+  System::Call 'user32::GetAsyncKeyState(i 0x20) i .r3'
+  IntOp $3 $3 & 0x8000
+  ${IfThen} $3 <> 0 ${|} StrCpy $2 1 ${|}
+  System::Call 'user32::GetAsyncKeyState(i 0x0D) i .r3'
+  IntOp $3 $3 & 0x8000
+  ${IfThen} $3 <> 0 ${|} StrCpy $2 2 ${|}
+  System::Call 'user32::GetAsyncKeyState(i 0x1B) i .r3'
+  IntOp $3 $3 & 0x8000
+  ${IfThen} $3 <> 0 ${|} StrCpy $2 3 ${|}
+  ${If} $2 <> 0
+    ${If} $viSpace = 0
+    ${AndIf} $1 = $HWNDPARENT
+      ${If} $2 = 3
+        SendMessage $HWNDPARENT ${WM_COMMAND} 2 0 ; IDCANCEL
+      ${Else}
+        ${If} $viFocus == ""
+          StrCpy $R3 $viPrimary
+        ${EndIf}
+        ${If} $R3 != ""
+        ${AndIf} $R3 <> 0
+          ; A click on the label: its own handler runs, as with the mouse.
+          System::Call 'user32::PostMessageW(p R3, i 0x201, p 1, p 0x50005)'
+          System::Call 'user32::PostMessageW(p R3, i 0x202, p 0, p 0x50005)'
+        ${EndIf}
+      ${EndIf}
+    ${EndIf}
+    StrCpy $viSpace 1
+  ${Else}
+    StrCpy $viSpace 0
   ${EndIf}
 
   IntOp $viTicks $viTicks + 1
+  ${If} $viTicks = 1
+    ${If} $viSafe = 1
+    ${AndIf} $viSecondary != ""
+      System::Call 'user32::SetFocus(p $viSecondary)'
+    ${ElseIf} $viPrimary != ""
+      System::Call 'user32::SetFocus(p $viPrimary)'
+    ${EndIf}
+  ${EndIf}
   IntOp $0 $viTicks % 2
   ${If} $0 = 0
   ${AndIf} $viBird != ""
@@ -374,7 +481,7 @@ FunctionEnd
 ; The close mark, a glyph rather than art: a transparent label would not repaint its own area.
 Function ${UN}viCloseMark
   !insertmacro VI_RECT CLOSE
-  nsDialogs::CreateControl STATIC ${VI_BUTTON} 0 $R6 $R7 $R8 $R9 "✕"
+  nsDialogs::CreateControl STATIC ${VI_TAB_BUTTON} 0 $R6 $R7 $R8 $R9 "✕"
   Pop $viCloseMark
   SendMessage $viCloseMark ${WM_SETFONT} $viFontClose 1
   SetCtlColors $viCloseMark ${VI_DIM} ${VI_BG}
@@ -405,7 +512,7 @@ Function ${UN}viPrimary
   IntOp $R7 $R7 + 4
   IntOp $R8 $R8 - 8
   IntOp $R9 $R9 - 8
-  nsDialogs::CreateControl STATIC ${VI_BUTTON} 0 $R6 $R7 $R8 $R9 $R1
+  nsDialogs::CreateControl STATIC ${VI_TAB_BUTTON} 0 $R6 $R7 $R8 $R9 $R1
   Pop $viPrimary
   SendMessage $viPrimary ${WM_SETFONT} $viFontButton 1
   SetCtlColors $viPrimary ${VI_BG} ${VI_FG}
@@ -428,7 +535,7 @@ Function ${UN}viSecondary
   IntOp $R7 $R7 + 4
   IntOp $R8 $R8 - 8
   IntOp $R9 $R9 - 8
-  nsDialogs::CreateControl STATIC ${VI_BUTTON} 0 $R6 $R7 $R8 $R9 $R1
+  nsDialogs::CreateControl STATIC ${VI_TAB_BUTTON} 0 $R6 $R7 $R8 $R9 $R1
   Pop $viSecondary
   SendMessage $viSecondary ${WM_SETFONT} $viFontButton 1
   SetCtlColors $viSecondary ${VI_FG} ${VI_RAISED}
@@ -455,9 +562,9 @@ Function ${UN}viCheckBox
   ${EndIf}
   GetFunctionAddress $R4 ${UN}viToggle
   nsDialogs::OnClick $viCheckImage $R4
-  !insertmacro VI_LABEL CHECKLABEL ${VI_CLICK} $R0 $viFontBody ${VI_FG} ${VI_BG}
-  Pop $R5
-  nsDialogs::OnClick $R5 $R4
+  !insertmacro VI_LABEL CHECKLABEL ${VI_TAB_CLICK} $R0 $viFontBody ${VI_FG} ${VI_BG}
+  Pop $viCheckLabel
+  nsDialogs::OnClick $viCheckLabel $R4
   Pop $R0
 FunctionEnd
 
@@ -465,10 +572,20 @@ Function ${UN}viToggle
   Pop $0
   ${If} $viCheck = 1
     StrCpy $viCheck 0
-    !insertmacro VI_SETBMP $viCheckImage "$PLUGINSDIR\chk-off@$viScale.bmp"
   ${Else}
     StrCpy $viCheck 1
-    !insertmacro VI_SETBMP $viCheckImage "$PLUGINSDIR\chk-on@$viScale.bmp"
+  ${EndIf}
+  Call ${UN}viCheckArt
+FunctionEnd
+
+; The box's art: ticked or not, ringed while it is lit (pointer or focus).
+Function ${UN}viCheckArt
+  StrCpy $5 "off"
+  ${IfThen} $viCheck = 1 ${|} StrCpy $5 "on" ${|}
+  ${If} $viLitCheck = 1
+    !insertmacro VI_SETBMP $viCheckImage "$PLUGINSDIR\chk-$5-focus@$viScale.bmp"
+  ${Else}
+    !insertmacro VI_SETBMP $viCheckImage "$PLUGINSDIR\chk-$5@$viScale.bmp"
   ${EndIf}
 FunctionEnd
 
@@ -569,14 +686,14 @@ Function VultsWelcome
   ${If} $viState == new
     !insertmacro VI_LABEL DETAIL ${VI_PATH} "$(viInstallsIn)" $viFontBody ${VI_DIM} ${VI_BG}
     Pop $viDetail
-    !insertmacro VI_LABEL LINK ${VI_CLICK} "$(viChangeFolder)" $viFontLink ${VI_DIM} ${VI_BG}
+    !insertmacro VI_LABEL LINK ${VI_TAB_CLICK} "$(viChangeFolder)" $viFontLink ${VI_DIM} ${VI_BG}
     Pop $viLinkA
     GetFunctionAddress $R4 viPickFolder
     nsDialogs::OnClick $viLinkA $R4
   ${Else}
     !insertmacro VI_LABEL DETAIL ${VI_PATH} "$(viInstalledIn)" $viFontBody ${VI_DIM} ${VI_BG}
     Pop $viDetail
-    !insertmacro VI_LABEL FOOTLINK ${VI_CLICK} "$(viUninstallLink)" $viFontLink ${VI_DIM} ${VI_BG}
+    !insertmacro VI_LABEL FOOTLINK ${VI_TAB_CLICK} "$(viUninstallLink)" $viFontLink ${VI_DIM} ${VI_BG}
     Pop $viLinkB
     GetFunctionAddress $R4 viRunUninstaller
     nsDialogs::OnClick $viLinkB $R4
@@ -764,6 +881,8 @@ Function un.VultsConfirm
   GetFunctionAddress $R4 un.viClose
   Push $R4
   Call un.viSecondary
+  ; Removing asks for a deliberate press: Enter right away keeps Vults.
+  StrCpy $viSafe 1
   ; Opened by the installer, it may start behind other windows.
   BringToFront
   Call un.viShow
