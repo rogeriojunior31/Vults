@@ -359,10 +359,22 @@ export type TraceRow = {
   output: number | null;
   costUsd: number | null;
 };
+/** How a plan's figures were last read. Epoch seconds; none is unknown, never zero. */
+export type PlanSource = {
+  agent: "claude" | "codex";
+  on: boolean;
+  plan: string | null;
+  read_at: number | null;
+  via: "account" | "statusline" | null;
+  failed_at: number | null;
+  unsupported: boolean;
+};
 export type UsageView = {
   windows: { agent: string; minutes: number; used_percent: number; resets_at: number | null; scope?: string }[];
   /** Banked resets of a plan's limit (Codex): how many are left, when the next expires. */
   credits?: { agent: string; left: number; next_expiry: number | null }[];
+  /** Each readable plan (Claude's, Codex's): its switch, name and how fresh its figures are. */
+  plans?: PlanSource[];
   days: { day: string; usd: number; tokens: number }[];
   roosts: { name: string; today: number; total: number }[];
   budget: number | null;
@@ -1080,7 +1092,11 @@ export const Bridge = {
     void listen<{ id: number; title: string }>("chat-titled", e => cb(e.payload.id, e.payload.title));
   },
   usageLocal: (fromMs: number, toMs: number, scan: boolean) =>
-    invoke<import("./surfaces/nest/usage-page").UsageHour[]>("usage_local", { fromMs, toMs, scan }),
+    invoke<import("./surfaces/nest/usage-page").LocalUsage>("usage_local", { fromMs, toMs, scan }),
+  /** A plan's own usage page in the browser (Plans tab): fixed addresses, Claude's or Codex's. */
+  openPlanPage: (agent: "claude" | "codex") => invoke<void>("open_plan_page", { agent }),
+  /** Plans' *Read again*: both plan reads now, each still behind its switch and the gate. */
+  usageReadNow: () => invoke<void>("usage_read_now"),
   chatRetitle: (id: number) => invoke<string>("chat_retitle", { id }),
   setUsageKeep: (days: number) => invoke<void>("set_usage_keep", { days }),
   setPriceOverride: (model: string, price: { like?: string; input?: number; output?: number; cacheRead?: number; cacheWrite?: number } | null) =>

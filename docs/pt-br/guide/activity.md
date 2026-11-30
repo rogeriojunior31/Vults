@@ -1,5 +1,5 @@
 # Atividade
-<!-- source: 2a324345c658 -->
+<!-- source: 52750c7469fb -->
 
 Week compara os números com a semana anterior do calendário, mostra os turnos registrados por
 agente e identifica os meses e dias da semana na grade anual. Uma base de comparação ausente ou
@@ -14,7 +14,7 @@ e um botão
 **Open Activity**; o resumo e o calendário ficam no Nest. Tudo é contado neste
 computador, a partir de um histórico local que o Vults guarda enquanto os seus agentes trabalham.
 
-O Nest organiza Atividade em seis telas, com o mesmo estilo de navegação e resumo:
+O Nest organiza Atividade em sete telas, com o mesmo estilo de navegação e resumo:
 
 - **Week**: totais, tempo por dia, a grade anual e um resumo para salvar. Selecione um dia para
   ler a duração exata; **Como a atividade é contada** explica as regras de contagem.
@@ -23,7 +23,8 @@ O Nest organiza Atividade em seis telas, com o mesmo estilo de navegação e res
   selecionada, independentemente do histórico dos agentes.
 - **By project**: tempo por repositório, worktrees, sessões, pull requests e memória do projeto.
 - **History**: turnos concluídos agrupados por projeto, com resultado, agente, contagens e duração.
-- **Cost**: orçamento de hoje, janelas dos planos, custo e tokens das últimas duas semanas e custo por projeto.
+- **Cost**: orçamento de hoje, uso neste computador, custo e tokens das últimas duas semanas e custo por projeto.
+- **Plans**: as janelas de cada plano, quando reiniciam, o ritmo e os reinícios guardados ([Planos](#plans)).
 - **Traces**: turnos do chat do Zeca e suas chamadas de ferramentas, com estado, tempo e contagens de tokens disponíveis.
 
 - **Audit**: a resposta de cada card e quem a deu, com filtros e busca
@@ -72,8 +73,8 @@ Exemplo de validação nativa com totais sintéticos; esses números não são o
 
 ## Custo e um orçamento diário
 
-**Activity → Cost** mostra o gasto registrado de hoje, as janelas dos planos e os custos por dia
-e projeto. Custos de assinatura aparecem a preços de API; não são uma cobrança adicional do plano.
+**Activity → Cost** mostra o gasto registrado de hoje e os custos por dia e projeto; as janelas dos
+planos ficam em [Planos](#plans). Custos de assinatura aparecem a preços de API; não são uma cobrança adicional do plano.
 Medições ausentes continuam desconhecidas. O histórico de gastos existente continua legível.
 
 **Uso neste computador**, no topo, é o que o Claude Code, o Codex, o OpenCode e o Antigravity usaram
@@ -83,9 +84,16 @@ Antigravity em `~/.gemini/antigravity-cli/conversations`, abertos só para leitu
 que o Vults não acompanhou. Os modelos do OpenCode aparecem como `<provedor>/<modelo>` e têm o preço
 desse provedor; os modelos Gemini do Antigravity, o do Google. Só as contagens de tokens são
 guardadas (90 dias); o que foi dito fica nos arquivos dos agentes e nada sai do computador. Escolha **Custo** ou **Tokens** e 24 horas (por hora)
-ou 7, 30 ou 90 dias (por dia): o total com a parte de cada provedor, um gráfico por provedor, blocos
-com os tokens processados, a entrada do cache e a nova, a saída e o que o cache economizou, e uma
-tabela por modelo. Os custos são preços de API para os mesmos tokens, por tipo (incluindo a escrita
+ou 7, 30 ou 90 dias (por dia): o total, um gráfico, a parte de cada provedor, blocos com os tokens
+processados, a entrada do cache e a nova, a saída e o que o cache economizou, e uma tabela por
+modelo com uma barra para a parte de cada modelo. O gráfico empilha a coluna de cada provedor na
+cor dele, então uma coluna é o total do período; a escala tem passos redondos, e apontar para uma
+coluna, ou focar o gráfico e usar as setas (Home e End para as pontas), lê aquela hora ou dia com o
+valor exato de cada provedor e o total. Passar o mouse no nome de um provedor destaca a parte dele
+em todas as colunas. Dias mais antigos que **Keep usage for** aparecem hachurados e são lidos como
+*não guardado*: desconhecido, não zero. Em Custo, tokens sem preço são um toco hachurado e a
+leitura diz quantos são. Trocar o período mantém o gráfico anterior, esmaecido, até o novo ser lido.
+Uma tabela com os mesmos números fica disponível para leitores de tela. Os custos são preços de API para os mesmos tokens, por tipo (incluindo a escrita
 de cache de uma hora), a partir dos preços de modelos em **Settings → General → Usage and prices** (automáticos, ou os seus ali); um custo
 que um agente informou vale mais. Um modelo sem preço aparece como *sem preço* e nunca conta como
 grátis; sem nenhum preço, os números mostram tokens.
@@ -102,6 +110,35 @@ controles até a escrita terminar; uma falha mantém seu rascunho para outra ten
 Em 80% o Vults avisa; quando acaba, avisa novamente e não inicia sessões novas até amanhã,
 incluindo `/continue`. Nunca para uma sessão em andamento nem bloqueia um agente que você iniciou.
 O Chat do Zeca, os resumos e o sono têm limites próprios e não entram neste orçamento.
+
+<a id="plans"></a>
+
+## Planos
+
+**Activity → Plans** mostra cada plano que o Vults consegue ler, um cartão por provedor com a marca
+dele: o do Claude Code (com **Settings → General → Claude usage** ligado, ou pela linha de status
+de uma sessão) e o do Codex (com **Settings → General → Codex usage** ligado). O Vults pergunta às
+próprias CLIs, pelo portão de rede; nunca lê um login. Cada cartão diz o nome do plano (Pro, Max,
+Plus…) quando a CLI informa, e quão recentes são os números: *Lido há 2 min*, *Da linha de status*,
+ou *Desatualizado* quando a última leitura falhou ou tem mais de meia hora. **Read again** pergunta
+às duas CLIs agora (ainda atrás dos seus interruptores e do portão).
+
+Cada janela (5 horas, uma semana, a semana própria de um modelo, um teto mensal de gasto ou de
+créditos) mostra quanto foi usado, o horário exato do reinício no seu idioma (*Reinicia qui 14:00 ·
+em 2 d 3 h*) e o ritmo: *Acima do ritmo*, *No ritmo* ou *Abaixo do ritmo*, comparado a um gasto
+constante ao longo da janela. Na barra, um traço marca onde um gasto constante estaria agora e uma
+faixa hachurada para onde a janela vai neste ritmo; quando isso chega a 100% antes do reinício, o
+cartão diz quando acaba. A partir de 70% a janela diz *Atenção*, a partir de 90% *Perto do limite*.
+Uma janela que passou do reinício mostra *—* até a próxima leitura, nunca o número antigo nem zero.
+O cartão de um plano desligado diz como ligá-lo; um login com chave de API diz que não tem limites
+de plano.
+
+**Reinícios guardados.** O Codex informa quantos reinícios de limite o seu plano guardou; o Claude
+Code não informa, e o cartão diz isso. **Open usage page** abre a página do próprio provedor no seu
+navegador (claude.ai, ou as configurações de uso do ChatGPT), onde um reinício é usado; no Claude
+Code, `/usage` também os mostra. O Vults em si não envia nada para lá. Usar um reinício de dentro do
+Vults é uma proposta à espera de decisão ([ADR 0007](../adr/0007-plan-resets.md)), então **Use a
+reset here** fica desligado.
 
 <a id="what-a-turn-is"></a>
 

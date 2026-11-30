@@ -10,6 +10,7 @@ import { createActionBar } from "./project-actions";
 import { createOpenIn } from "./open-in";
 import { createForge } from "./workspace-forge";
 import { createUsagePage } from "./usage-page";
+import { createPlans } from "./plans";
 // The Nest's page takes its backend: four tabs and the gear (ADR 0006). Chat keeps
 // Memory beside it; Activity holds Week, By project, History, Cost, Traces and Audit.
 // Specialist recipients remain available with Zeca off.
@@ -104,6 +105,10 @@ export interface NestBackend {
   workspace?: import("./workspace-bar").WorkspaceBarBackend;
   /** Usage on this computer, from the agents' own logs (U4-U6). */
   usageLocal?: import("./usage-page").UsageBackend;
+  /** A plan's own usage page in the browser, from the Plans tab. */
+  openPlanPage?: (agent: "claude" | "codex") => Promise<void>;
+  /** Plans' *Read again*. */
+  usageReadNow?: () => Promise<void>;
   /** Removes a worktree Vults made, with its conversation (section 4, step 8). */
   removeWorktree?: (path: string) => Promise<void>;
   /** *Name again* (T3). */
@@ -152,9 +157,9 @@ export interface NestBackend {
 const ROOSTS_EVERY_MS = 1500;
 
 type Tab = NestTab;
-type Sub = "week" | "projects" | "history" | "cost" | "traces" | "audit" | "dictation-statistics";
+type Sub = "week" | "projects" | "history" | "cost" | "plans" | "traces" | "audit" | "dictation-statistics";
 const TABS = NEST_TABS;
-const SUBS: Sub[] = ["week", "dictation-statistics", "projects", "history", "cost", "traces", "audit"];
+const SUBS: Sub[] = ["week", "dictation-statistics", "projects", "history", "cost", "plans", "traces", "audit"];
 
 /** Activity owns figures; only Settings edits the daily budget (ADR 0006). */
 function costPart(
@@ -183,7 +188,7 @@ function costPart(
   };
   const refresh = () => {
     title.textContent = t("Cost");
-    about.textContent = t("Your plan windows, recorded cost and daily budget on this computer.");
+    about.textContent = t("What the agents cost on this computer, against your daily budget. Plan windows are in Plans.");
     configure.textContent = t("Budget settings");
     const mine = ++asked;
     draw();
@@ -287,6 +292,9 @@ export function createNest(
       const usage = createUsage(backend.records.usage);
       return costPart(backend.spend, usage, () => backend.settings("activity"), backend.usageLocal ? createUsagePage(backend.usageLocal) : null);
     })(),
+    // Each plan's windows, resets and pace; Cost keeps the money (one place for each).
+    plans: createPlans({ load: backend.records.usage, settings: section => backend.settings(section),
+      openPage: backend.openPlanPage, readNow: backend.usageReadNow }),
     traces: createTraces(backend.records.traces),
     // The whole log lives here, with its filters and search; Settings › Approvals keeps the rules.
     audit: createAudit(backend.records.audit, backend.records.query),
@@ -676,6 +684,7 @@ export function createNest(
     projects: part("projects"),
     history: part("history"),
     cost: part("cost"),
+    plans: part("plans"),
     traces: part("traces"),
     audit: part("audit"),
   };
@@ -839,6 +848,7 @@ export function createNest(
       projects: t("By project"),
       history: t("History"),
       cost: t("Cost"),
+      plans: t("Plans"),
       traces: t("Traces"),
       audit: t("Audit"),
     };
@@ -1119,7 +1129,7 @@ export function createNest(
     },
     usageChanged: () => {
       flock.usageChanged();
-      if (tab === "activity" && sub === "cost") parts.cost.refresh();
+      if (tab === "activity" && (sub === "cost" || sub === "plans")) parts[sub].refresh();
     },
     setKeys: (keys) => {
       chatKeys = keys;

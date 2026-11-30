@@ -12,7 +12,7 @@ grid. **Settings → History and budget** keeps the history and daily budget con
 **Open Activity** button; the recap and calendar have one home in the Nest. Activity is counted on this computer,
 from a local history that Vults keeps as your agents work.
 
-The Nest groups Activity into six views, with the same navigation and summary style:
+The Nest groups Activity into seven views, with the same navigation and summary style:
 
 - **Week**: totals, time per day, the yearly grid and a recap to save. Select a day to read its
   exact duration; **How activity is counted** explains the counting rules.
@@ -20,7 +20,8 @@ The Nest groups Activity into six views, with the same navigation and summary st
   Week also shows dictated words for its selected calendar week, independent of agent history.
 - **By project**: time per repository, worktrees, sessions, pull requests and project memory.
 - **History**: finished turns grouped by project, with the result, agent, counts and duration.
-- **Cost**: today's budget, plan windows, the last two weeks of cost and tokens, and cost by project.
+- **Cost**: today's budget, usage on this computer, the last two weeks of cost and tokens, and cost by project.
+- **Plans**: each plan's windows, when they reset, the pace and the banked resets ([Plans](#plans)).
 - **Traces**: Zeca's chat turns and their tool calls, with status, time and available token counts.
 
 - **Audit**: every card's answer and who gave it, with its filters and search
@@ -62,7 +63,8 @@ Native validation example with synthetic totals; these figures are not the reade
 
 ## Cost and a daily budget
 
-**Activity → Cost** shows today's recorded spend, plan windows and costs by day and project.
+**Activity → Cost** shows today's recorded spend and costs by day and project; plan windows are in
+[Plans](#plans).
 Subscription costs are shown at API prices; they are not an extra charge to your plan.
 Missing measurements stay unknown. Existing spend history remains readable.
 
@@ -73,8 +75,15 @@ databases (OpenCode's `opencode.db` in `~/.local/share/opencode`, one per Antigr
 OpenCode's models show as `<provider>/<model>` and are priced by that provider; Antigravity's Gemini
 models by Google. Only the token counts are kept (90 days); what was said stays in the agents' files
 and nothing leaves the computer. Choose **Cost** or **Tokens** and 24 hours (by hour) or 7, 30 or 90 days
-(by day): the total with each provider's share, a chart per provider, tiles for the tokens processed,
-cached and fresh input, output and what the cache saved, and a table by model. Costs are API prices
+(by day): the total, a chart, each provider's share, tiles for the tokens processed, cached and
+fresh input, output and what the cache saved, and a table by model with a bar for each model's share.
+The chart stacks each provider's column in its color, so a column is the period's total; its scale
+has round steps, and pointing at a column, or focusing the chart and using the arrow keys (Home and
+End for the ends), reads out that hour or day with each provider's exact value and the total.
+Hovering a provider's name lights its part of every column. Days older than **Keep usage for** are
+hatched and read *not kept*: unknown, not zero. In Cost, tokens with no price are a hatched stub
+and the readout says how many. Changing the period keeps the last chart, dimmed, until the new one
+is read. A table with the same figures is there for screen readers. Costs are API prices
 for the same tokens, by kind (the one-hour cache write included), from the model prices in
 **Settings → General → Usage and prices** (automatic, or your own prices there); a cost an agent reported wins. A model without a price says
 *unpriced* and is never counted as free; with no prices at all the figures show tokens.
@@ -91,6 +100,31 @@ controls until the write finishes; a failed write keeps your draft for another a
 At 80% Vults notifies you; once spent, it notifies you again and starts no new session until
 tomorrow, including `/continue`. It never stops a running session or blocks an agent you started.
 Zeca's Chat, summaries and sleep have their own limits and are not counted in this budget.
+
+## Plans
+
+**Activity → Plans** shows each plan Vults can read, one card per provider with its mark: Claude
+Code's (with **Settings → General → Claude usage** on, or from a session's status line) and Codex's
+(with **Settings → General → Codex usage** on). Vults asks the CLIs themselves, through the network
+gate; it never reads a sign-in. Each card names the plan (Pro, Max, Plus…) when the CLI says it, and
+how fresh its figures are: *Read 2 min ago*, *From the status line*, or *Stale* when the last read
+failed or is over half an hour old. **Read again** asks both CLIs now (still behind their switches
+and the gate).
+
+Each window (5 hours, a week, a model's own week, a monthly spend cap or credit limit) shows how
+much is used, the exact reset time in your language (*Resets Thu 14:00 · in 2 d 3 h*), and the pace:
+*Ahead of pace*, *On pace* or *Under pace*, compared with an even spend over the window. On the
+bar, a tick marks where an even spend would be now and a hatched band where the window is heading
+at this pace; when that reaches 100% before the reset, the card says when it runs out. From 70% a
+window says *Warning*, from 90% *Near limit*. A window past its reset shows *—* until the next
+read, never its old figure or zero. A card for a plan that is off says how to turn it on; an API
+key sign-in says it has no plan limits.
+
+**Banked resets.** Codex reports how many limit resets your plan has banked; Claude Code does not
+report them, and the card says so. **Open usage page** opens the provider's own page in your
+browser (claude.ai, or ChatGPT's usage settings), where a reset is used; in Claude Code, `/usage`
+shows them too. Vults itself sends nothing there. Using a reset from inside Vults is a proposal
+waiting on a decision ([ADR 0007](../adr/0007-plan-resets.md)), so **Use a reset here** stays off.
 
 ## What a turn is
 

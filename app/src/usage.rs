@@ -7,6 +7,7 @@
 use std::collections::BTreeMap;
 use std::future::Future;
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use tauri::{AppHandle, Emitter, Manager};
@@ -23,8 +24,101 @@ const MAX_WAIT: Duration = Duration::from_secs(60 * 60);
 #[derive(Debug, Default)]
 pub struct UsageState(Mutex<BTreeMap<AgentKind, Vec<Window>>>);
 
+/// Claude's plan name is asked for once a run: it changes only with a new sign-in.
+static CLAUDE_PLAN_ASKED: AtomicBool = AtomicBool::new(false);
+
 /// Codex's banked resets from its last read; cleared when its meter goes off.
 static CREDITS: Mutex<Option<Credits>> = Mutex::new(None);
+
+/// How a plan's figures were last read, for the Plans tab: kept apart from the windows, so a failed
+/// read never clears a meter, and the card can still say its figures are stale.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+struct Seen {
+    plan: Option<String>,
+    /// Epoch seconds of the last good read.
+    read_at: Option<i64>,
+    via: Option<&'static str>,
+    /// Epoch seconds of a failed read after the last good one.
+    failed_at: Option<i64>,
+    /// The last answer said this sign-in has no plan limits (an API key).
+    unsupported: bool,
+}
+
+impl Seen {
+    fn read(&mut self, via: &'static str, plan: Option<String>, unsupported: bool, now: i64) {
+        self.read_at = Some(now);
+        self.via = Some(via);
+        self.failed_at = None;
+        self.unsupported = unsupported;
+        if plan.is_some() {
+            self.plan = plan;
+        }
+    }
+
+    fn failed(&mut self, unsupported: bool, now: i64) {
+        self.failed_at = Some(now);
+        self.unsupported = unsupported;
+    }
+}
+
+static SEEN: Mutex<BTreeMap<AgentKind, Seen>> = Mutex::new(BTreeMap::new());
+
+/// The account read (`account`) or a session's statusLine (`statusline`) answered.
+pub fn note_read(agent: AgentKind, via: &'static str, plan: Option<String>, unsupported: bool) {
+    let mut seen = SEEN.lock().unwrap_or_else(|e| e.into_inner());
+    seen.entry(agent)
+        .or_default()
+        .read(via, plan, unsupported, epoch_now());
+}
+
+fn note_failed(agent: AgentKind, unsupported: bool) {
+    let mut seen = SEEN.lock().unwrap_or_else(|e| e.into_inner());
+    seen.entry(agent).or_default().failed(unsupported, epoch_now());
+}
+
+fn known_plan(agent: AgentKind) -> bool {
+    SEEN.lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .get(&agent)
+        .is_some_and(|s| s.plan.is_some())
+}
+
+/// One plan's card in the Plans tab: its switch, its name and how fresh its figures are. Unknown
+/// stays unknown (none), never zero.
+#[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
+pub struct PlanSource {
+    pub agent: AgentKind,
+    /// The read's switch in Settings > General.
+    pub on: bool,
+    pub plan: Option<String>,
+    pub read_at: Option<i64>,
+    pub via: Option<&'static str>,
+    pub failed_at: Option<i64>,
+    pub unsupported: bool,
+}
+
+/// The plans Vults can read, Claude's and Codex's, each with what is known of its last read.
+pub fn plans(app: &AppHandle) -> Vec<PlanSource> {
+    let seen = SEEN.lock().unwrap_or_else(|e| e.into_inner());
+    [
+        (AgentKind::Claude, crate::settings::claude_usage(app)),
+        (AgentKind::Codex, crate::settings::codex_usage(app)),
+    ]
+    .into_iter()
+    .map(|(agent, on)| {
+        let s = seen.get(&agent).cloned().unwrap_or_default();
+        PlanSource {
+            agent,
+            on,
+            plan: s.plan,
+            read_at: s.read_at,
+            via: s.via,
+            failed_at: s.failed_at,
+            unsupported: s.unsupported,
+        }
+    })
+    .collect()
+}
 
 /// The reset credits last read, for Records.
 pub fn credits() -> Vec<Credits> {
@@ -123,9 +217,14 @@ pub fn start(app: &AppHandle) {
         let read = || async {
             let dir = paths::chat_dir();
             let _ = std::fs::create_dir_all(&dir);
-            let (windows, credits) = vults_chat::codex_usage(&dir).await?;
-            *CREDITS.lock().unwrap_or_else(|e| e.into_inner()) = credits;
-            Ok(windows)
+            let read = vults_chat::codex_usage(&dir).await;
+            match &read {
+                Ok(u) => note_read(AgentKind::Codex, "account", u.plan.clone(), u.windows.is_empty()),
+                Err(_) => note_failed(AgentKind::Codex, false),
+            }
+            let read = read?;
+            *CREDITS.lock().unwrap_or_else(|e| e.into_inner()) = read.credits;
+            Ok(read.windows)
         };
         let a = app.clone();
         // A read that lands after the switch went off is dropped: off means no meters.
@@ -147,7 +246,21 @@ fn start_claude(app: &AppHandle) {
         let read = || async {
             let dir = paths::chat_dir();
             let _ = std::fs::create_dir_all(&dir);
-            vults_chat::claude_usage(&dir).await
+            let read = vults_chat::claude_usage(&dir).await;
+            match &read {
+                Ok(_) => {
+                    // The plan's name comes from Claude Code's own `initialize`, asked once a run.
+                    let plan =
+                        if known_plan(AgentKind::Claude) || CLAUDE_PLAN_ASKED.swap(true, Ordering::Relaxed) {
+                            None
+                        } else {
+                            vults_chat::claude_plan(&dir).await
+                        };
+                    note_read(AgentKind::Claude, "account", plan, false);
+                }
+                Err(e) => note_failed(AgentKind::Claude, e == vults_chat::NO_ALLOWANCE),
+            }
+            read
         };
         let keep = |windows| {
             if crate::settings::claude_usage(&app) {
@@ -254,6 +367,40 @@ pub fn quota(app: &AppHandle, agent: AgentKind) -> Option<u8> {
         .max()
 }
 
+/// A plan's own usage page, where its provider shows the limits and spends a banked reset: the
+/// Plans tab hands over to it in the browser on a click. Fixed addresses only, never one the page
+/// sends: Vults itself makes no request here and reads no sign-in (docs/adr/0007-plan-resets.md).
+pub fn plan_page(agent: &str) -> Option<&'static str> {
+    match agent {
+        "claude" => Some("https://claude.ai/settings/usage"),
+        "codex" => Some("https://chatgpt.com/#settings/Usage"),
+        _ => None,
+    }
+}
+
+/// The Plans tab's *Read again*: wakes both reads now. Each still asks its own switch and the gate,
+/// so an off switch or a spent budget reads nothing.
+#[tauri::command]
+pub fn usage_read_now(window: tauri::Webview) -> Result<(), String> {
+    if window.label() != crate::NEST {
+        return Err("only the Nest can do this".into());
+    }
+    wake();
+    Ok(())
+}
+
+#[tauri::command]
+pub fn open_plan_page(app: AppHandle, window: tauri::Webview, agent: String) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    if window.label() != crate::NEST {
+        return Err("only the Nest can do this".into());
+    }
+    let url = plan_page(&agent).ok_or("No usage page for that plan")?;
+    app.opener()
+        .open_url(url, None::<&str>)
+        .map_err(|_| "Could not open the usage page".to_string())
+}
+
 /// The last read, for an island that loads after it.
 #[tauri::command]
 pub fn usage(app: AppHandle) -> Vec<Window> {
@@ -348,5 +495,39 @@ mod tests {
         );
         // Nothing reported clears: the switch went off.
         assert!(merge(&five, Vec::new(), now).is_empty());
+    }
+
+    #[test]
+    fn only_the_two_plans_have_a_usage_page() {
+        assert!(plan_page("claude").is_some_and(|u| u.starts_with("https://claude.ai/")));
+        assert!(plan_page("codex").is_some_and(|u| u.starts_with("https://chatgpt.com/")));
+        assert_eq!(plan_page("https://evil.example"), None);
+        assert_eq!(plan_page("opencode"), None);
+    }
+
+    #[test]
+    fn a_failed_read_keeps_the_last_good_one_and_says_so() {
+        let mut seen = Seen::default();
+        seen.read("account", Some("Pro".into()), false, 100);
+        seen.failed(false, 400);
+        assert_eq!(
+            seen.read_at,
+            Some(100),
+            "the figures stay, marked stale by the failure"
+        );
+        assert_eq!(seen.failed_at, Some(400));
+        assert_eq!(seen.plan.as_deref(), Some("Pro"));
+        // A read with no plan name keeps the one already known.
+        seen.read("statusline", None, false, 500);
+        assert_eq!(
+            (seen.read_at, seen.failed_at, seen.via),
+            (Some(500), None, Some("statusline"))
+        );
+        assert_eq!(seen.plan.as_deref(), Some("Pro"));
+        seen.failed(true, 600);
+        assert!(
+            seen.unsupported,
+            "an API key has no plan limits: said, not retried as a failure"
+        );
     }
 }

@@ -1,5 +1,5 @@
-// The Nest's records: History (each finished turn, counts only), Usage (the plans'
-// windows and what the agents cost), Traces (Zeca's own turns and tools) and Audit (who answered each
+// The Nest's records: History (each finished turn, counts only), Usage (what the agents
+// cost), Traces (Zeca's own turns and tools) and Audit (who answered each
 // card, and how). Each only reads what this computer keeps; nothing here changes the records.
 import type {
   AuditRow,
@@ -12,7 +12,7 @@ import { NAME_BY_ID } from "../../agents";
 import { el } from "../../dom";
 import { locale, t, tk } from "../../i18n";
 import { duration } from "../settings/activity";
-import { money, pace, paceLabel, tokens, usageLabel, usageLevel, usageWindowLabel } from "../../cost";
+import { money, tokens } from "../../cost";
 import { viewState } from "./view-state";
 import { day } from "../../day";
 import { icon } from "../../island/icons";
@@ -236,36 +236,9 @@ function traceLine(r: TraceRow): HTMLElement {
   );
 }
 
+/** Cost's records: the last two weeks against the budget, and by project. The plans' windows live
+ *  in Activity > Plans. */
 function usageBody(u: UsageView): HTMLElement[] {
-  const plans = u.windows.length
-    ? u.windows.map((w) =>
-        line([
-          span(agentName(w.agent), "record-who"),
-          span(usageWindowLabel(w), "record-what"),
-          bar(w.used_percent, usageLevel(w.used_percent)),
-          span(`${w.used_percent}%`, "record-meta"),
-          span(usageLabel(w.used_percent), `usage-status ${usageLevel(w.used_percent)}`),
-          ...(pace(w) ? [span(paceLabel(pace(w)!), `usage-pace ${pace(w)}`)] : []),
-        ]),
-      )
-    : [];
-  const credits = (u.credits ?? []).map((c) =>
-    line([
-      span(agentName(c.agent), "record-who"),
-      span(t("Limit resets"), "record-what"),
-      span(c.next_expiry === null
-        ? t("{n} left", { n: c.left })
-        : t("{n} left, the next expires {when}", { n: c.left, when: new Date(c.next_expiry * 1000).toLocaleDateString(locale(), { month: "short", day: "numeric" }) }), "record-meta"),
-    ]),
-  );
-  const planRows = [...plans, ...credits];
-  const planList = planRows.length
-    ? planRows
-    : [
-        viewState("empty", t("No plan usage yet"), t(
-            "No plan has told its usage yet: Claude Code's comes with its status line, Codex's with its meter in Settings.",
-          )),
-      ];
   const top = Math.max(...u.days.map((d) => d.usd), u.budget ?? 0, 0.01);
   const days = u.days.length
     ? u.days.map((d) =>
@@ -315,11 +288,6 @@ function usageBody(u: UsageView): HTMLElement[] {
     summary(
       [money(u.days.reduce((n, day) => n + day.usd, 0)), t("Recorded cost · last two weeks")],
       [u.days.reduce((n, day) => n + day.tokens, 0) || !u.days.some((day) => day.usd > 0) ? tokens(u.days.reduce((n, day) => n + day.tokens, 0)) : t("Unknown"), t("Tokens · last two weeks")],
-      [String(u.windows.length), t("Plan windows")],
-    ),
-    el("section", { class: "usage-section" },
-      el("h4", { class: "records-head", text: t("Your plans") }),
-      ...planList,
     ),
     el("section", { class: "usage-section" },
       el("h4", {

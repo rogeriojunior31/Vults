@@ -2,9 +2,5 @@
  "ui/src/island/chat.ts": {
   "glyphs": 0,
   "drawn": 2
- },
- "ui/src/surfaces/nest/usage-page.ts": {
-  "glyphs": 0,
-  "drawn": 1
  }
 }

@@ -487,6 +487,8 @@ pub fn run() {
             voice::voice_test,
             voice::voice_cancel,
             usage::usage,
+            usage::open_plan_page,
+            usage::usage_read_now,
             open_settings_window,
             open_setup,
             close_setup,
@@ -1013,6 +1015,7 @@ mod tests {
             "dictation-statistics"
         );
         for tab in [
+            "plans",
             "dictation-history",
             "dictation-commands",
             "dictation-dictionary",
@@ -1631,6 +1634,7 @@ fn valid_nest_tab(tab: &str) -> bool {
             | "projects"
             | "history"
             | "cost"
+            | "plans"
             | "traces"
             | "audit"
     )

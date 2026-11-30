@@ -81,6 +81,8 @@ const nest = createNest(
     projectActions: { read: Bridge.chatProjectActions, write: Bridge.setChatProjectActions, run: Bridge.chatProjectActionRun },
     retitle: Bridge.chatRetitle,
     usageLocal: Bridge.usageLocal,
+    openPlanPage: Bridge.openPlanPage,
+    usageReadNow: Bridge.usageReadNow,
     forge: {
       branch: Bridge.githubBranchState,
       propose: (act) => Bridge.githubPrPropose(act),

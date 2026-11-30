@@ -1,15 +1,20 @@
-// Tokens read as t3code writes them (the unit chosen after rounding), and a plan window's pace.
+// Tokens read as t3code writes them (the unit chosen after rounding), a plan window's pace and
+// projection; the Usage page's chart (scale, hover and keyboard readouts, range switch, empty, not
+// kept and failed states) and Activity > Plans (marks, windows, resets, stale and unknown data, the
+// reset control), each through its production renderer in a small DOM. No desktop, no server.
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 import { build } from "vite";
 
 globalThis.window = globalThis;
 const root = fileURLToPath(new URL("../ui/", import.meta.url));
-const bundles = await build({ configFile: false, root, logLevel: "silent", build: {
-  write: false, minify: false, lib: { entry: `${root}src/cost.ts`, formats: ["es"] },
-} });
-const chunk = bundles[0].output.find(part => part.type === "chunk");
-const { tokens, pace, paceLabel, usageWindowLabel } = await import(`data:text/javascript;base64,${Buffer.from(chunk.code).toString("base64")}`);
+const bundle = async entry => {
+  const out = await build({ configFile: false, root, logLevel: "silent", build: {
+    write: false, minify: false, lib: { entry: `${root}src/${entry}`, formats: ["es"] },
+  } });
+  return import(`data:text/javascript;base64,${Buffer.from(out[0].output.find(p => p.type === "chunk").code).toString("base64")}`);
+};
+const { tokens, pace, paceLabel, usageWindowLabel, projection } = await bundle("cost.ts");
 
 assert.equal(tokens(0), "0");
 assert.equal(tokens(950), "950");
@@ -33,12 +38,63 @@ assert.equal(usageWindowLabel({ minutes: 300 }), "5 hours");
 assert.equal(usageWindowLabel({ minutes: 10080, scope: "Opus" }), "Opus, weekly", "a model's own weekly row");
 assert.equal(usageWindowLabel({ minutes: 43200, scope: "spend" }), "Monthly spend");
 assert.equal(usageWindowLabel({ minutes: 43200, scope: "credits" }), "Monthly credit limit");
+
+// Where a window is heading: half gone at 40% ends near 80%; at 60% it runs out before the reset.
+const heading = used => projection(half(used), now);
+assert.equal(heading(40).elapsed, 0.5);
+assert.equal(heading(40).atReset, 80);
+assert.equal(heading(40).runsOutAt, null, "under 100 at the reset: no run-out time");
+assert.equal(heading(60).atReset, 100, "capped at 100");
+assert.equal(Math.round(heading(60).runsOutAt), now - 150 * 60 + Math.round((100 / 60) * 150 * 60), "runs out where the line reaches 100");
+assert.equal(projection({ minutes: 300, used_percent: 40, resets_at: now - 1 }, now), null, "past its reset: unknown, not projected");
+assert.equal(projection({ minutes: 300, used_percent: 40, resets_at: null }, now), null);
+assert.equal(projection({ minutes: 300, used_percent: 40, resets_at: now + 299 * 60 }, now).atReset, null, "too early in the window to say");
+
+// A small DOM, enough for the production renderers below.
+const all = node => [node, ...node.children.flatMap(all)];
+const matches = (n, sel) => (sel.startsWith(".") ? n.className.split(" ").includes(sel.slice(1)) : n.tag === sel);
+class Element {
+  children = []; attributes = {}; listeners = {}; dataset = {}; style = {}; className = ""; hidden = false; disabled = false; tabIndex = -1;
+  constructor(tag) { this.tag = tag; }
+  get classList() {
+    const n = this;
+    const list = () => n.className.split(" ").filter(Boolean);
+    return {
+      add: c => { if (!list().includes(c)) n.className = [...list(), c].join(" "); },
+      remove: c => { n.className = list().filter(x => x !== c).join(" "); },
+      toggle: (c, on) => { const want = on ?? !list().includes(c); if (want) n.classList.add(c); else n.classList.remove(c); return want; },
+      contains: c => list().includes(c),
+    };
+  }
+  set textContent(text) { this.text = String(text); this.children = []; }
+  get textContent() { return (this.text ?? "") + this.children.map(n => n.textContent).join(""); }
+  append(...nodes) {
+    for (let node of nodes) {
+      if (typeof node === "string") { const leaf = new Element("#text"); leaf.text = node; node = leaf; }
+      node.parentElement = this; this.children.push(node);
+    }
+  }
+  prepend(...nodes) { this.append(...nodes); }
+  replaceChildren(...nodes) { this.children = []; this.text = ""; this.append(...nodes); }
+  addEventListener(name, fn) { (this.listeners[name] ??= []).push(fn); }
+  fire(name, event = {}) { for (const fn of this.listeners[name] ?? []) fn({ preventDefault() {}, ...event }); }
+  click() { if (!this.disabled) this.fire("click"); }
+  focus() { document.activeElement = this; this.fire("focus"); }
+  setAttribute(name, value) { this.attributes[name] = String(value); if (name === "class") this.className = String(value); }
+  getAttribute(name) { return this.attributes[name] ?? null; }
+  querySelector(sel) { return all(this).slice(1).find(n => matches(n, sel)) ?? null; }
+  querySelectorAll(sel) { return all(this).slice(1).filter(n => matches(n, sel)); }
+  getBoundingClientRect() { return { left: 0, width: this.width ?? 0 }; }
+}
+globalThis.document = { createElement: tag => new Element(tag), createElementNS: (_, tag) => new Element(tag), activeElement: null, documentElement: new Element("html") };
+const kept = new Map();
+globalThis.localStorage = { getItem: key => kept.get(key) ?? null, setItem: (key, value) => kept.set(key, value) };
+globalThis.setTimeout = () => 0;
+const tick = () => new Promise(resolve => setImmediate(resolve));
+const text = node => node.textContent;
+
 // U6: the periods' buckets and each provider's sum in them.
-globalThis.document ??= { createElementNS: () => ({ setAttribute() {}, append() {} }) };
-const page = await build({ configFile: false, root, logLevel: "silent", build: {
-  write: false, minify: false, lib: { entry: `${root}src/surfaces/nest/usage-page.ts`, formats: ["es"] },
-} });
-const { buckets, series } = await import(`data:text/javascript;base64,${Buffer.from(page[0].output.find(p => p.type === "chunk").code).toString("base64")}`);
+const { buckets, series, niceScale, axisValue, xTicks, createUsagePage } = await bundle("surfaces/nest/usage-page.ts");
 const HOUR = 3_600_000;
 const at = Date.UTC(2026, 10, 29, 15, 30);
 const hours = buckets("24h", at);
@@ -56,4 +112,166 @@ assert.equal(s.get("codex")[22], 3);
 assert.equal(s.get("codex").reduce((a, b) => a + b, 0), 3, "an hour before the period is left out");
 assert.equal(series([row(hours[23], "claude", 5)], hours, "24h", "cost").get("claude")[23], 2);
 
-console.log("check-usage-format: tokens as 950, 1.25K, 12.5K, 1M (never 1000K), 3B; pace ahead, on or under the time gone; scoped windows named; usage buckets by hour and local day, summed per provider");
+// A real scale: round steps of 1, 2 or 5 that reach the peak; whole tokens.
+assert.deepEqual(niceScale(7.3), [0, 2, 4, 6, 8]);
+assert.deepEqual(niceScale(0.37), [0, 0.1, 0.2, 0.3, 0.4]);
+assert.deepEqual(niceScale(1_250_000, 4, true), [0, 500000, 1000000, 1500000]);
+assert.deepEqual(niceScale(3, 4, true), [0, 1, 2, 3]);
+assert.deepEqual(niceScale(0), [0, 0.01], "no data still draws an axis");
+assert.equal(axisValue(0.5, "cost"), "$0.5");
+assert.equal(axisValue(12, "cost"), "$12");
+assert.equal(axisValue(1500, "cost"), "$1.5K");
+assert.equal(axisValue(1_500_000, "tokens"), "1.5M");
+assert.equal(xTicks("7d", days).length, 7, "a week names each day");
+assert.ok(xTicks("30d", buckets("30d", at)).length <= 5, "a month names about five days");
+assert.ok(xTicks("24h", hours).every(i => new Date(hours[i]).getHours() % 6 === 0), "a day names every 6 hours");
+
+// The page: hover and keyboard readouts with exact values and dates, the range switch, empty,
+// partial (not kept) and failed states.
+const asked = [];
+const usage = createUsagePage((from, to, scan) => new Promise((resolve, reject) => asked.push({ from, to, scan, resolve, reject })));
+const page = usage.element;
+const button = label => all(page).find(n => n.tag === "button" && n.textContent === label);
+usage.refresh();
+assert.ok(text(page).includes("Reading the agents' logs"));
+const nowMs = Date.now();
+const week = buckets("7d", nowMs);
+const priced = { input: 0.5, cacheRead: 0, cacheWrite: 0, output: 0.25, savings: 0, source: "priced" };
+const unpriced = { input: 0, cacheRead: 0, cacheWrite: 0, output: 0, savings: 0, source: "unpriced" };
+const hourRow = (hour, provider, model, input, c = priced) => ({ hour, provider, model, input, cacheRead: 0, cacheWrite5m: 0, cacheWrite1h: 0, output: 10, reasoning: 0, replies: 1, cost: c });
+// Today's first hour, so it is in the past whatever the time.
+asked[0].resolve({ keptFromMs: week[2], hours: [
+  hourRow(week[6], "claude", "claude-opus", 100),
+  hourRow(week[6], "opencode", "openrouter/big-pickle", 50, unpriced),
+  hourRow(week[5] + HOUR, "antigravity", "gemini-3-pro", 40),
+  hourRow(week[5] + 2 * HOUR, "codex", "gpt-6", 30),
+] });
+await tick();
+const plot = page.querySelector(".uc-plot");
+assert.ok(plot, "the chart is drawn");
+assert.equal(plot.tabIndex, 0, "the chart takes keyboard focus");
+assert.ok(plot.getAttribute("aria-label").includes("Cost per day by provider"));
+const cols = page.querySelectorAll(".uc-col");
+assert.equal(cols.length, 7);
+assert.ok(cols[0].className.includes("unknown") && cols[1].className.includes("unknown"), "days older than what is kept are not kept, not zero");
+assert.ok(!cols[2].className.includes("unknown"));
+assert.ok(text(page).includes("unknown, not zero"));
+assert.ok(cols[6].querySelector(".uc-unpriced"), "tokens with no price show as a hatched stub in Cost");
+assert.deepEqual(cols[6].querySelectorAll(".uc-seg").map(n => n.dataset.provider), ["claude"], "an unpriced provider adds nothing to a cost column");
+assert.deepEqual(cols[5].querySelectorAll(".uc-seg").map(n => n.dataset.provider), ["codex", "antigravity"], "columns stack in the providers' fixed order");
+const yLabels = page.querySelector(".uc-y").children.map(n => n.textContent);
+assert.equal(yLabels[0], "$0", "the scale starts at zero");
+assert.ok(yLabels.length >= 3, "the scale has labelled gridlines");
+const readout = page.querySelector(".uc-readout");
+assert.equal(readout.hidden, true);
+page.querySelector(".uc-cols").width = 700;
+plot.fire("pointermove", { clientX: 650 });
+assert.equal(readout.hidden, false, "hovering a column reads it out");
+assert.ok(cols[6].className.includes("on"));
+assert.ok(text(readout).includes("Claude Code") && text(readout).includes("$0.75"), "the readout gives each provider's exact value");
+assert.ok(text(readout).includes("(so far)"), "today is said to be partial");
+assert.ok(text(readout).includes("no price"), "the unpriced tokens are said, not counted as zero");
+plot.focus();
+plot.fire("keydown", { key: "ArrowLeft" });
+assert.ok(cols[5].className.includes("on") && !cols[6].className.includes("on"), "the arrow keys step through the columns");
+assert.ok(text(readout).includes("Codex") && text(readout).includes("Antigravity") && text(readout).includes("Total"));
+plot.fire("keydown", { key: "Home" });
+assert.ok(text(readout).includes("Not kept"), "a column not kept reads as such");
+plot.fire("keydown", { key: "Escape" });
+assert.equal(readout.hidden, true);
+const legend = page.querySelectorAll(".uc-legend-item");
+assert.deepEqual(legend.map(n => n.dataset.provider), ["claude", "codex", "antigravity", "opencode"], "the legend keeps the same order and lists every provider");
+legend[0].fire("pointerenter");
+assert.ok(cols[5].querySelectorAll(".uc-seg").every(n => n.className.includes("dim")), "a legend name lights its own series");
+const table = page.querySelector(".uc-table");
+assert.equal(table.querySelectorAll("tr").length, 8, "a table carries the same figures");
+assert.equal(page.querySelectorAll(".usage-model-bar").length, 4, "each model has its share bar");
+assert.ok(text(page).includes("openrouter/big-pickle") && text(page).includes("gemini-3-pro"), "OpenCode's and Antigravity's models are in the table");
+button("Tokens").click();
+assert.ok(page.querySelector(".uc-plot").getAttribute("aria-label").includes("Tokens per day"));
+assert.equal(page.querySelectorAll(".uc-unpriced").length, 0, "tokens have no price gap");
+button("24 hours").click();
+assert.equal(asked.length, 2);
+assert.equal(asked[1].from, buckets("24h", Date.now())[0], "the range switch asks for its own period");
+assert.ok(page.className.includes("loading"), "the last view stays, dimmed, while the new one loads");
+assert.equal(page.querySelectorAll(".uc-col").length, 7, "the old period keeps its own dates until the new one lands");
+asked[1].resolve({ keptFromMs: 0, hours: [] });
+await tick();
+assert.ok(text(page).includes("No usage in this period."), "an empty period says so");
+assert.ok(!page.className.includes("loading"));
+button("90 days").click();
+asked[2].resolve({ keptFromMs: Date.now() + HOUR * 48, hours: [] });
+await tick();
+assert.ok(text(page).includes("older than the usage Vults keeps"), "a period not kept is not called empty");
+usage.refresh();
+asked[3].reject("disk unavailable");
+await tick();
+assert.ok(text(page).includes("Could not read the usage.") && text(page).includes("may be out of date"), "a failed read keeps the last view and says so");
+
+// Activity > Plans: a card per provider with its mark, plan, windows and reset control.
+const { createPlans, windowRow, resetWhen, until } = await bundle("surfaces/nest/plans.ts");
+const sec = Date.now() / 1000;
+const plansAsked = [], opened = [], settingsOpened = [];
+const plans = createPlans({
+  load: () => new Promise((resolve, reject) => plansAsked.push({ resolve, reject })),
+  settings: section => settingsOpened.push(section),
+  openPage: async agent => { opened.push(agent); },
+  readNow: async () => {},
+});
+const view = (windows, credits, sources) => ({ windows, credits, plans: sources, days: [], roosts: [], budget: null, subscription: false });
+const source = (agent, fields = {}) => ({ agent, on: true, plan: null, read_at: null, via: null, failed_at: null, unsupported: false, ...fields });
+plans.refresh();
+assert.ok(text(plans.element).includes("Loading Plans"));
+plansAsked[0].resolve(view([
+  { agent: "claude", minutes: 300, used_percent: 60, resets_at: sec + 150 * 60 + 30 },
+  { agent: "claude", minutes: 10080, used_percent: 30, resets_at: sec + 3 * 86400 + 600 },
+  { agent: "claude", minutes: 10080, used_percent: 12, resets_at: sec - 60, scope: "Opus" },
+], [{ agent: "codex", left: 2, next_expiry: null }],
+[source("claude", { plan: "Max", read_at: sec - 120, via: "account" }), source("codex", { on: false })]));
+await tick();
+const cards = plans.element.querySelectorAll(".plan-card");
+assert.deepEqual(cards.map(c => c.dataset.agent), ["claude", "codex"]);
+const [claude, codex] = cards;
+assert.ok(claude.querySelector(".brand-mark") && codex.querySelector(".brand-mark"), "each card shows its official mark");
+assert.ok(text(claude).includes("Max") && text(claude).includes("Read 2 min ago"), "the plan's name and how fresh it is");
+const rows = claude.querySelectorAll(".plan-window");
+assert.equal(rows.length, 3, "five hours, the week and the model's own week");
+assert.ok(text(rows[0]).includes("60%") && text(rows[0]).includes("Resets") && text(rows[0]).includes("in 2 h 30 min"), "used, and the exact reset with the time left");
+assert.ok(text(rows[0]).includes("Ahead of pace") && text(rows[0]).includes("runs out around"), "the pace and where it is heading");
+assert.ok(rows[0].querySelector(".plan-tick") && rows[0].querySelector(".plan-ghost"), "the even-pace tick and the projection on the bar");
+assert.equal(rows[0].querySelector(".plan-bar").getAttribute("role"), "meter");
+assert.ok(text(rows[1]).includes("3 d"), "days left for a week");
+assert.ok(text(rows[2]).includes("Opus") && text(rows[2]).includes("—") && text(rows[2]).includes("reading again"), "past its reset the figure is unknown");
+assert.ok(!text(rows[2]).includes("12%"), "never the old value as if current");
+assert.ok(text(claude).includes("Banked resets: not reported"), "Claude's resets are unknown, said so");
+assert.ok(text(codex).includes("Codex usage is off"), "a plan not connected says how to connect it");
+all(codex).find(n => n.tag === "button" && n.textContent === "Open Settings").click();
+assert.deepEqual(settingsOpened, ["general"]);
+assert.ok(text(codex).includes("2 resets banked"));
+const here = all(claude).find(n => n.tag === "button" && n.textContent === "Use a reset here");
+assert.equal(here.disabled, true, "using a reset inside Vults waits on the decision");
+assert.ok(here.getAttribute("aria-describedby") && text(claude).includes("waits on a decision"));
+all(claude).find(n => n.tag === "button" && n.textContent.includes("Open usage page")).click();
+assert.deepEqual(opened, ["claude"], "the provider's own page opens on a click");
+assert.ok(text(plans.element).includes("Closest to its limit: Claude Code, 5 hours at 60%"));
+plans.refresh();
+plansAsked[1].resolve(view([{ agent: "claude", minutes: 300, used_percent: 60, resets_at: sec + 3600 }], [],
+  [source("claude", { read_at: sec - 3 * 3600, via: "statusline", failed_at: sec - 60 }), source("codex", { failed_at: sec - 60 })]));
+await tick();
+const [staleClaude, failedCodex] = plans.element.querySelectorAll(".plan-card");
+assert.ok(text(staleClaude).includes("Stale · last read 3 h ago") && text(staleClaude).includes("Plan not reported"), "stale and unknown are said");
+assert.ok(text(failedCodex).includes("Could not read this plan"));
+plans.refresh();
+plansAsked[2].resolve(view([], [], [source("claude", { read_at: sec, failed_at: sec, unsupported: true }), source("codex")]));
+await tick();
+assert.ok(text(plans.element).includes("no plan limits") && text(plans.element).includes("Reading the plan"));
+plans.refresh();
+plansAsked[3].reject("store unavailable");
+await tick();
+assert.ok(text(plans.element).includes("Could not load Plans") && text(plans.element).includes("no plan limits"), "a failed load keeps the last view");
+assert.equal(until(3 * 86400 + 2 * 3600), "3 d 2 h");
+assert.equal(until(90 * 60), "1 h 30 min");
+assert.equal(typeof resetWhen(sec + 60, sec), "string");
+assert.ok(windowRow({ minutes: 300, used_percent: 95, resets_at: sec + 60 }, sec).querySelector(".usage-status"), "a near-limit window carries its word, not color alone");
+
+console.log("check-usage-format: tokens as 950, 1.25K, 12.5K, 1M (never 1000K), 3B; pace and projection; scoped windows named; usage buckets by hour and local day; a nice scale, hover and keyboard readouts, range switch, empty, not-kept and failed states; Plans cards with marks, windows, resets, pace, stale and unknown data and the reset control");

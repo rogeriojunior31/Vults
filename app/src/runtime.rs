@@ -878,6 +878,7 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
                     // Only a subscription reports its windows: its costs are at API prices.
                     let plan = if windows.is_empty() { "" } else { "subscription" };
                     if !windows.is_empty() {
+                        crate::usage::note_read(event.agent, "statusline", None, false);
                         crate::usage::set(&app, event.agent, windows);
                     }
                     let usd = vults_agents::usage::claude_cost(&event.payload);

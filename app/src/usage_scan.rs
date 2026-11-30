@@ -247,15 +247,21 @@ pub struct HourView {
     cost: vults_agents::prices::Split,
 }
 
+/// What the Usage page draws: the hours, and from when this computer keeps them, so a bucket
+/// before that reads *not kept* (unknown), never zero.
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LocalUsage {
+    hours: Vec<HourView>,
+    kept_from_ms: i64,
+}
+
 /// The hours of usage between `from_ms` and `to_ms`, after reading what the logs added since the
 /// last pass.
 #[tauri::command]
-pub async fn usage_local(
-    app: AppHandle,
-    from_ms: i64,
-    to_ms: i64,
-    scan: bool,
-) -> Result<Vec<HourView>, String> {
+pub async fn usage_local(app: AppHandle, from_ms: i64, to_ms: i64, scan: bool) -> Result<LocalUsage, String> {
+    let kept_from_ms =
+        crate::traces::now_ms() - i64::from(crate::settings::usage_keep_days(&app)) * 86_400_000;
     if scan {
         run(&app).await?;
     }
@@ -272,7 +278,7 @@ pub async fn usage_local(
         .map(|b| (*b).clone())
         .unwrap_or_default();
     let book = Some(base.with_overrides(overrides.iter().map(|(m, o)| (m.as_str(), o))));
-    Ok(hours
+    let hours = hours
         .into_iter()
         .map(|h| {
             let usage = vults_agents::prices::Usage {
@@ -313,7 +319,8 @@ pub async fn usage_local(
                 cost,
             }
         })
-        .collect())
+        .collect();
+    Ok(LocalUsage { hours, kept_from_ms })
 }
 
 #[cfg(test)]

@@ -190,28 +190,32 @@ const DECISION_TIMEOUT: Duration = Duration::from_secs(600);
 /// A usage read that takes longer is an app-server in trouble; the next poll tries again.
 const USAGE_TIMEOUT: Duration = Duration::from_secs(20);
 
+/// What one read of Codex's plan says: its windows, its banked resets and its plan's name.
+#[derive(Debug)]
+pub struct CodexUsage {
+    pub windows: Vec<vults_agents::usage::Window>,
+    pub credits: Option<vults_agents::usage::Credits>,
+    pub plan: Option<String>,
+}
+
 /// The Codex subscription's usage windows, from the `codex` the user logged into. `dir` is only
 /// where the server starts: the read touches no project.
-pub async fn codex_usage(
-    dir: &Path,
-) -> Result<
-    (
-        Vec<vults_agents::usage::Window>,
-        Option<vults_agents::usage::Credits>,
-    ),
-    String,
-> {
+pub async fn codex_usage(dir: &Path) -> Result<CodexUsage, String> {
     let read = tokio::time::timeout(USAGE_TIMEOUT, codex_server::AppServer::rate_limits(dir))
         .await
         .map_err(|_| "Codex did not answer".to_string())??;
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| d.as_secs() as i64);
-    Ok((
-        vults_agents::usage::codex(&read, now),
-        vults_agents::usage::codex_credits(&read, now),
-    ))
+    Ok(CodexUsage {
+        windows: vults_agents::usage::codex(&read, now),
+        credits: vults_agents::usage::codex_credits(&read, now),
+        plan: vults_agents::usage::codex_plan(&read),
+    })
 }
+
+/// Claude's answer when the sign-in has no plan limits (an API key): not a failure to retry.
+pub const NO_ALLOWANCE: &str = "Claude usage: allowance unavailable";
 
 /// Only the CLI's native allowance request, never a prompt or a credential read by Vults.
 pub async fn claude_usage(dir: &Path) -> Result<Vec<vults_agents::usage::Window>, String> {
@@ -223,9 +227,19 @@ pub async fn claude_usage(dir: &Path) -> Result<Vec<vults_agents::usage::Window>
         .map_or(0, |d| d.as_secs() as i64);
     let windows = vults_agents::usage::claude_account(&read, now);
     if windows.is_empty() {
-        return Err("Claude usage: allowance unavailable".into());
+        return Err(NO_ALLOWANCE.into());
     }
     Ok(windows)
+}
+
+/// The plan's name from Claude Code's own `initialize` answer (what its account says it is on);
+/// no prompt, no model turn, no credential read by Vults.
+pub async fn claude_plan(dir: &Path) -> Option<String> {
+    let init = tokio::time::timeout(USAGE_TIMEOUT, claude_account::initialize(dir))
+        .await
+        .ok()?
+        .ok()?;
+    vults_agents::usage::claude_plan(&init)
 }
 
 /// A file sent earlier, as a saved conversation keeps it.
