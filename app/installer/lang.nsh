@@ -41,10 +41,10 @@ LangString viOlderBody ${LANG_PORTUGUESEBR} "Este computador tem a $viOld. Insta
 LangString viOlderBody ${LANG_SPANISH} "Este equipo tiene la $viOld. Instalar la ${VERSION} vuelve a una versión anterior; tu configuración se queda."
 LangString viOlderBody ${LANG_SIMPCHINESE} "这台电脑上是 $viOld。安装 ${VERSION} 会退回到旧版本；你的设置会保留。"
 
-LangString viInstallsIn ${LANG_ENGLISH} "Installs in $INSTDIR"
-LangString viInstallsIn ${LANG_PORTUGUESEBR} "Instala em $INSTDIR"
-LangString viInstallsIn ${LANG_SPANISH} "Se instala en $INSTDIR"
-LangString viInstallsIn ${LANG_SIMPCHINESE} "安装到 $INSTDIR"
+LangString viInstallsIn ${LANG_ENGLISH} "Installs Vults ${VERSION} in $INSTDIR"
+LangString viInstallsIn ${LANG_PORTUGUESEBR} "Instala o Vults ${VERSION} em $INSTDIR"
+LangString viInstallsIn ${LANG_SPANISH} "Instala Vults ${VERSION} en $INSTDIR"
+LangString viInstallsIn ${LANG_SIMPCHINESE} "将 Vults ${VERSION} 安装到 $INSTDIR"
 
 LangString viInstalledIn ${LANG_ENGLISH} "Installed in $INSTDIR"
 LangString viInstalledIn ${LANG_PORTUGUESEBR} "Instalado em $INSTDIR"
@@ -190,3 +190,28 @@ LangString viUnFailed ${LANG_ENGLISH} "Vults was not uninstalled. Close Vults if
 LangString viUnFailed ${LANG_PORTUGUESEBR} "O Vults não foi desinstalado. Feche o Vults se estiver aberto e tente de novo."
 LangString viUnFailed ${LANG_SPANISH} "Vults no se desinstaló. Cierra Vults si está abierto e inténtalo de nuevo."
 LangString viUnFailed ${LANG_SIMPCHINESE} "Vults 没有卸载成功。如果 Vults 正在运行，请先关闭，然后再试一次。"
+
+LangString viRunningNote ${LANG_ENGLISH} "Vults is open: it closes while this runs, and you can open it again at the end."
+LangString viRunningNote ${LANG_PORTUGUESEBR} "O Vults está aberto: ele fecha enquanto isto roda, e você abre de novo no fim."
+LangString viRunningNote ${LANG_SPANISH} "Vults está abierto: se cierra mientras esto se ejecuta y puedes abrirlo de nuevo al final."
+LangString viRunningNote ${LANG_SIMPCHINESE} "Vults 正在运行：此过程中它会关闭，结束时你可以再打开它。"
+
+LangString viRunningShort ${LANG_ENGLISH} "Vults is open: it closes first."
+LangString viRunningShort ${LANG_PORTUGUESEBR} "O Vults está aberto: ele fecha antes."
+LangString viRunningShort ${LANG_SPANISH} "Vults está abierto: se cierra antes."
+LangString viRunningShort ${LANG_SIMPCHINESE} "Vults 正在运行：会先关闭它。"
+
+LangString viCopying ${LANG_ENGLISH} "Putting Zeca and his flock in place…"
+LangString viCopying ${LANG_PORTUGUESEBR} "Colocando o Zeca e o bando no lugar…"
+LangString viCopying ${LANG_SPANISH} "Poniendo a Zeca y su bandada en su sitio…"
+LangString viCopying ${LANG_SIMPCHINESE} "正在安顿 Zeca 和它的鸟群…"
+
+LangString viFinishing ${LANG_ENGLISH} "Almost there…"
+LangString viFinishing ${LANG_PORTUGUESEBR} "Quase lá…"
+LangString viFinishing ${LANG_SPANISH} "Casi listo…"
+LangString viFinishing ${LANG_SIMPCHINESE} "马上就好…"
+
+LangString viRemoving ${LANG_ENGLISH} "Taking Zeca and his flock off the wire…"
+LangString viRemoving ${LANG_PORTUGUESEBR} "Tirando o Zeca e o bando do fio…"
+LangString viRemoving ${LANG_SPANISH} "Bajando a Zeca y su bandada del cable…"
+LangString viRemoving ${LANG_SIMPCHINESE} "正在让 Zeca 和它的鸟群离开电线…"

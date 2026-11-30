@@ -1,9 +1,11 @@
 ; Vults' own installer and uninstaller pages: a frameless dark window, the art drawn by
-; scripts/installer-art.mjs, and live text in the installer's language over it.
-; scripts/brand-installer.mjs puts this into the installer.nsi Tauri generates, in place of
-; MUI's welcome, reinstall, directory, finish and confirm pages.
+; scripts/installer-art.mjs (Zeca animated frame by frame, the buttons' shapes in two states), and
+; live text in the installer's language over it. scripts/brand-installer.mjs puts this into the
+; installer.nsi Tauri generates, in place of MUI's welcome, reinstall, directory, finish and
+; confirm pages.
 ; Text sits only on flat colour, painted opaque in that colour: a transparent label would leave
-; its old text behind when it changes.
+; its old text behind when it changes. Controls made later sit under earlier ones, so a page's art
+; goes to the bottom just before it shows (viShow).
 
 !include nsDialogs.nsh
 !include LogicLib.nsh
@@ -17,10 +19,14 @@
 !define VI_BG 000000
 !define VI_FG F5F6F8
 !define VI_DIM 9398A1
+!define VI_WARN F5A524
 !define VI_RAISED 1C1E22
+!define VI_RAISED_HOVER 2A2D33
+!define VI_FG_HOVER D4D7DD
 
 Var viDpi
 Var viScale
+Var viMotion
 Var viFontTitle
 Var viFontBody
 Var viFontButton
@@ -31,11 +37,29 @@ Var viState ; new, same, update or older
 Var viOld
 Var viDetail
 Var viOpen
+Var viRunning
 Var viCheck
 Var viCheckImage
 Var viBg
+; Zeca's frames: the control, its page's frames, the timeline (a frame per tick), where it loops.
+Var viBird
+Var viFrames
+Var viSeq
+Var viLoop
+Var viPos
+Var viShown
+Var viTicks
+; What the pointer is over, and the controls that answer it.
+Var viHot
+Var viPrimary
+Var viPrimaryShape
+Var viSecondary
+Var viSecondaryShape
+Var viCloseMark
+Var viLinkA
+Var viLinkB
 
-; $R6..$R9 = a layout rectangle in this window's pixels.
+; $R6..$R9 = a layout rectangle in this window's pixels: floor(v * scale / 100), as the art.
 !macro VI_RECT NAME
   IntOp $R6 ${VI_${NAME}_X} * $viDpi
   IntOp $R6 $R6 / 96
@@ -47,9 +71,13 @@ Var viBg
   IntOp $R9 $R9 / 96
 !macroend
 
+; Shows an image file in a static control, freeing the one it replaces.
 !macro VI_SETBMP CTL FILE
   System::Call 'user32::LoadImageW(p 0, w "${FILE}", i 0, i 0, i 0, i 0x10) p.r9'
-  SendMessage ${CTL} 0x172 0 $9 ; STM_SETIMAGE
+  SendMessage ${CTL} 0x172 0 $9 $9 ; STM_SETIMAGE
+  ${If} $9 <> 0
+    System::Call 'gdi32::DeleteObject(p r9)'
+  ${EndIf}
 !macroend
 
 ; Pushes a static control on the current nsDialogs page.
@@ -60,6 +88,25 @@ Var viBg
   SendMessage $R5 ${WM_SETFONT} ${FONT} 1
   SetCtlColors $R5 ${FG} ${BG}
   Push $R5
+!macroend
+
+; Zeca on this page, frame by frame (see viTick).
+!macro VI_ANIMATE PAGE
+  StrCpy $viFrames "$PLUGINSDIR\${PAGE}-z"
+  StrCpy $viSeq "${VI_${PAGE}_SEQ}"
+  StrCpy $viLoop ${VI_${PAGE}_LOOP}
+  StrCpy $viPos 0
+  StrCpy $viShown ""
+  !insertmacro VI_RECT ${PAGE}_BIRD
+  nsDialogs::CreateControl STATIC ${VI_IMAGE} 0 $R6 $R7 $R8 $R9 ""
+  Pop $viBird
+  !insertmacro VI_SETBMP $viBird "$viFrames0@$viScale.bmp"
+!macroend
+
+; Every image of one scale; the pages name them by $viScale.
+!macro VI_EXTRACT S
+  SetOutPath $PLUGINSDIR
+  File "${VI_ART}\*@${S}.bmp"
 !macroend
 
 !macro VI_FUNCTIONS UN
@@ -82,7 +129,6 @@ Function ${UN}VultsGuiInit
   ${If} $0 < 96
     StrCpy $0 96
   ${EndIf}
-  StrCpy $viDpi $0
   IntOp $1 $0 * 100
   IntOp $1 $1 / 96
   ${If} $1 >= 188
@@ -96,6 +142,9 @@ Function ${UN}VultsGuiInit
   ${Else}
     StrCpy $viScale 100
   ${EndIf}
+  ; The layout follows the art's scale, so between two scales every piece still meets.
+  IntOp $viDpi $viScale * 96
+  IntOp $viDpi $viDpi / 100
   InitPluginsDir
   ${Select} $viScale
     ${Case} 200
@@ -109,6 +158,10 @@ Function ${UN}VultsGuiInit
     ${CaseElse}
       !insertmacro VI_EXTRACT 100
   ${EndSelect}
+  ; Windows' "Show animations" off: Zeca holds still.
+  StrCpy $viMotion 1
+  System::Call 'user32::SystemParametersInfoW(i 0x1042, i 0, *i .r0, i 0)' ; SPI_GETCLIENTAREAANIMATION
+  ${IfThen} $0 = 0 ${|} StrCpy $viMotion 0 ${|}
 
   ; A popup with no frame: the art is the whole window.
   System::Call 'user32::SetWindowLongW(p $HWNDPARENT, i -16, i 0x820A0000)' ; WS_POPUP|WS_CLIPCHILDREN|WS_SYSMENU|WS_MINIMIZEBOX
@@ -135,7 +188,7 @@ Function ${UN}VultsGuiInit
   ; Windows 11: rounded corners, a dark border and dark system menus; older Windows ignores them.
   System::Call 'dwmapi::DwmSetWindowAttribute(p $HWNDPARENT, i 20, *i 1, i 4)'
   System::Call 'dwmapi::DwmSetWindowAttribute(p $HWNDPARENT, i 33, *i 2, i 4)'
-  System::Call 'dwmapi::DwmSetWindowAttribute(p $HWNDPARENT, i 34, *i 0x00272120, i 4)'
+  System::Call 'dwmapi::DwmSetWindowAttribute(p $HWNDPARENT, i 34, *i 0x002D2726, i 4)'
 
   CreateFont $viFontTitle "Segoe UI Semibold" 19 600
   CreateFont $viFontBody "Segoe UI" 10 400
@@ -149,6 +202,14 @@ FunctionEnd
 Function ${UN}viPage
   Exch $R0
   Call ${UN}viHideChrome
+  StrCpy $viBird ""
+  StrCpy $viPrimary ""
+  StrCpy $viSecondary ""
+  StrCpy $viCloseMark ""
+  StrCpy $viLinkA ""
+  StrCpy $viLinkB ""
+  StrCpy $viHot ""
+  StrCpy $viTicks 0
   nsDialogs::Create 1018
   Pop $viDialog
   SetCtlColors $viDialog "" ${VI_BG}
@@ -158,15 +219,17 @@ Function ${UN}viPage
   IntOp $R9 $R9 / 96
   nsDialogs::CreateControl STATIC ${VI_IMAGE} 0 0 0 $R8 $R9 ""
   Pop $viBg
-  !insertmacro VI_SETBMP $viBg "$PLUGINSDIR\$R0.bmp"
+  !insertmacro VI_SETBMP $viBg "$PLUGINSDIR\$R0@$viScale.bmp"
   GetFunctionAddress $R2 ${UN}viDrag
   nsDialogs::OnClick $viBg $R2
   Pop $R0
 FunctionEnd
 
-; Each new control goes under the ones before it, so the art goes to the bottom only now.
+; The art to the bottom, the timer on, then the page.
 Function ${UN}viShow
   System::Call 'user32::SetWindowPos(p $viBg, p 1, i 0, i 0, i 0, i 0, i 0x13)' ; HWND_BOTTOM
+  GetFunctionAddress $0 ${UN}viTick
+  nsDialogs::CreateTimer $0 50
   nsDialogs::Show
 FunctionEnd
 
@@ -186,15 +249,137 @@ Function ${UN}viNext
   SendMessage $HWNDPARENT ${WM_COMMAND} 1 0 ; IDOK: the page's leave function runs
 FunctionEnd
 
+; $0 = 1 when the pointer ($R2, $R3) is over control $0.
+Function ${UN}viOver
+  ${If} $0 == ""
+    StrCpy $0 0
+    Return
+  ${EndIf}
+  System::Call '*(i, i, i, i) p .r1'
+  System::Call 'user32::GetWindowRect(p r0, p r1)'
+  System::Call '*$1(i .r4, i .r5, i .r6, i .r7)'
+  System::Free $1
+  StrCpy $0 0
+  ${If} $R2 >= $4
+  ${AndIf} $R2 < $6
+  ${AndIf} $R3 >= $5
+  ${AndIf} $R3 < $7
+    StrCpy $0 1
+  ${EndIf}
+FunctionEnd
+
+; Paints one hot spot as hovered ($1 = 1) or at rest ($1 = 0).
+Function ${UN}viPaintHot
+  ${Select} $0
+    ${Case} primary
+      ${If} $1 = 1
+        !insertmacro VI_SETBMP $viPrimaryShape "$PLUGINSDIR\primary-hover@$viScale.bmp"
+        SetCtlColors $viPrimary ${VI_BG} ${VI_FG_HOVER}
+      ${Else}
+        !insertmacro VI_SETBMP $viPrimaryShape "$PLUGINSDIR\primary@$viScale.bmp"
+        SetCtlColors $viPrimary ${VI_BG} ${VI_FG}
+      ${EndIf}
+      System::Call 'user32::InvalidateRect(p $viPrimary, p 0, i 1)'
+    ${Case} secondary
+      ${If} $1 = 1
+        !insertmacro VI_SETBMP $viSecondaryShape "$PLUGINSDIR\secondary-hover@$viScale.bmp"
+        SetCtlColors $viSecondary ${VI_FG} ${VI_RAISED_HOVER}
+      ${Else}
+        !insertmacro VI_SETBMP $viSecondaryShape "$PLUGINSDIR\secondary@$viScale.bmp"
+        SetCtlColors $viSecondary ${VI_FG} ${VI_RAISED}
+      ${EndIf}
+      System::Call 'user32::InvalidateRect(p $viSecondary, p 0, i 1)'
+    ${Case} close
+      ${If} $1 = 1
+        SetCtlColors $viCloseMark ${VI_FG} ${VI_BG}
+      ${Else}
+        SetCtlColors $viCloseMark ${VI_DIM} ${VI_BG}
+      ${EndIf}
+      System::Call 'user32::InvalidateRect(p $viCloseMark, p 0, i 1)'
+    ${Case} linka
+      ${If} $1 = 1
+        SetCtlColors $viLinkA ${VI_FG} ${VI_BG}
+      ${Else}
+        SetCtlColors $viLinkA ${VI_DIM} ${VI_BG}
+      ${EndIf}
+      System::Call 'user32::InvalidateRect(p $viLinkA, p 0, i 1)'
+    ${Case} linkb
+      ${If} $1 = 1
+        SetCtlColors $viLinkB ${VI_FG} ${VI_BG}
+      ${Else}
+        SetCtlColors $viLinkB ${VI_DIM} ${VI_BG}
+      ${EndIf}
+      System::Call 'user32::InvalidateRect(p $viLinkB, p 0, i 1)'
+  ${EndSelect}
+FunctionEnd
+
+; Every 50 ms: the hover follows the pointer; every other tick Zeca takes his next frame.
+Function ${UN}viTick
+  System::Call '*(i, i) p .r1'
+  System::Call 'user32::GetCursorPos(p r1)'
+  System::Call '*$1(i .R2, i .R3)'
+  System::Free $1
+  StrCpy $R4 ""
+  StrCpy $0 $viPrimaryShape
+  Call ${UN}viOver
+  ${IfThen} $0 = 1 ${|} StrCpy $R4 primary ${|}
+  StrCpy $0 $viSecondaryShape
+  Call ${UN}viOver
+  ${IfThen} $0 = 1 ${|} StrCpy $R4 secondary ${|}
+  StrCpy $0 $viCloseMark
+  Call ${UN}viOver
+  ${IfThen} $0 = 1 ${|} StrCpy $R4 close ${|}
+  StrCpy $0 $viLinkA
+  Call ${UN}viOver
+  ${IfThen} $0 = 1 ${|} StrCpy $R4 linka ${|}
+  StrCpy $0 $viLinkB
+  Call ${UN}viOver
+  ${IfThen} $0 = 1 ${|} StrCpy $R4 linkb ${|}
+  ${If} $R4 != $viHot
+    StrCpy $0 $viHot
+    StrCpy $1 0
+    Call ${UN}viPaintHot
+    StrCpy $0 $R4
+    StrCpy $1 1
+    Call ${UN}viPaintHot
+    StrCpy $viHot $R4
+  ${EndIf}
+
+  IntOp $viTicks $viTicks + 1
+  IntOp $0 $viTicks % 2
+  ${If} $0 = 0
+  ${AndIf} $viBird != ""
+  ${AndIf} $viMotion = 1
+    StrLen $1 $viSeq
+    ${If} $viPos >= $1
+      StrCpy $viPos $viLoop
+    ${EndIf}
+    StrCpy $2 $viSeq 1 $viPos
+    IntOp $viPos $viPos + 1
+    ${If} $2 != $viShown
+      StrCpy $viShown $2
+      ; The timeline names frames 0-9, a-z, A-Z.
+      StrCpy $3 "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
+      StrCpy $4 0
+      ${Do}
+        StrCpy $5 $3 1 $4
+        ${IfThen} $5 S== $2 ${|} ${ExitDo} ${|}
+        IntOp $4 $4 + 1
+      ${LoopUntil} $4 >= 62
+      !insertmacro VI_SETBMP $viBird "$viFrames$4@$viScale.bmp"
+    ${EndIf}
+  ${EndIf}
+FunctionEnd
+
 ; The close mark, a glyph rather than art: a transparent label would not repaint its own area.
 Function ${UN}viCloseMark
   !insertmacro VI_RECT CLOSE
   nsDialogs::CreateControl STATIC ${VI_BUTTON} 0 $R6 $R7 $R8 $R9 "✕"
-  Pop $R5
-  SendMessage $R5 ${WM_SETFONT} $viFontClose 1
-  SetCtlColors $R5 ${VI_DIM} ${VI_BG}
+  Pop $viCloseMark
+  SendMessage $viCloseMark ${WM_SETFONT} $viFontClose 1
+  SetCtlColors $viCloseMark ${VI_DIM} ${VI_BG}
   GetFunctionAddress $R4 ${UN}viClose
-  nsDialogs::OnClick $R5 $R4
+  nsDialogs::OnClick $viCloseMark $R4
 FunctionEnd
 
 ; Title and body text under the wire.
@@ -210,7 +395,7 @@ Function ${UN}viWords
   Pop $R1
 FunctionEnd
 
-; Primary (light) or secondary (raised) button: a label over the shape in the art.
+; A button: its label first (later controls sit under it), then its shape from the art.
 Function ${UN}viPrimary
   Exch $R0 ; callback address
   Exch
@@ -221,10 +406,15 @@ Function ${UN}viPrimary
   IntOp $R8 $R8 - 8
   IntOp $R9 $R9 - 8
   nsDialogs::CreateControl STATIC ${VI_BUTTON} 0 $R6 $R7 $R8 $R9 $R1
-  Pop $R5
-  SendMessage $R5 ${WM_SETFONT} $viFontButton 1
-  SetCtlColors $R5 ${VI_BG} ${VI_FG}
-  nsDialogs::OnClick $R5 $R0
+  Pop $viPrimary
+  SendMessage $viPrimary ${WM_SETFONT} $viFontButton 1
+  SetCtlColors $viPrimary ${VI_BG} ${VI_FG}
+  nsDialogs::OnClick $viPrimary $R0
+  !insertmacro VI_RECT PRIMARY
+  nsDialogs::CreateControl STATIC ${VI_IMAGE} 0 $R6 $R7 $R8 $R9 ""
+  Pop $viPrimaryShape
+  !insertmacro VI_SETBMP $viPrimaryShape "$PLUGINSDIR\primary@$viScale.bmp"
+  nsDialogs::OnClick $viPrimaryShape $R0
   Pop $R1
   Pop $R0
 FunctionEnd
@@ -239,10 +429,15 @@ Function ${UN}viSecondary
   IntOp $R8 $R8 - 8
   IntOp $R9 $R9 - 8
   nsDialogs::CreateControl STATIC ${VI_BUTTON} 0 $R6 $R7 $R8 $R9 $R1
-  Pop $R5
-  SendMessage $R5 ${WM_SETFONT} $viFontButton 1
-  SetCtlColors $R5 ${VI_FG} ${VI_RAISED}
-  nsDialogs::OnClick $R5 $R0
+  Pop $viSecondary
+  SendMessage $viSecondary ${WM_SETFONT} $viFontButton 1
+  SetCtlColors $viSecondary ${VI_FG} ${VI_RAISED}
+  nsDialogs::OnClick $viSecondary $R0
+  !insertmacro VI_RECT SECONDARY
+  nsDialogs::CreateControl STATIC ${VI_IMAGE} 0 $R6 $R7 $R8 $R9 ""
+  Pop $viSecondaryShape
+  !insertmacro VI_SETBMP $viSecondaryShape "$PLUGINSDIR\secondary@$viScale.bmp"
+  nsDialogs::OnClick $viSecondaryShape $R0
   Pop $R1
   Pop $R0
 FunctionEnd
@@ -254,9 +449,9 @@ Function ${UN}viCheckBox
   nsDialogs::CreateControl STATIC ${VI_IMAGE} 0 $R6 $R7 $R8 $R9 ""
   Pop $viCheckImage
   ${If} $viCheck = 1
-    !insertmacro VI_SETBMP $viCheckImage "$PLUGINSDIR\chk-on.bmp"
+    !insertmacro VI_SETBMP $viCheckImage "$PLUGINSDIR\chk-on@$viScale.bmp"
   ${Else}
-    !insertmacro VI_SETBMP $viCheckImage "$PLUGINSDIR\chk-off.bmp"
+    !insertmacro VI_SETBMP $viCheckImage "$PLUGINSDIR\chk-off@$viScale.bmp"
   ${EndIf}
   GetFunctionAddress $R4 ${UN}viToggle
   nsDialogs::OnClick $viCheckImage $R4
@@ -270,16 +465,19 @@ Function ${UN}viToggle
   Pop $0
   ${If} $viCheck = 1
     StrCpy $viCheck 0
-    !insertmacro VI_SETBMP $viCheckImage "$PLUGINSDIR\chk-off.bmp"
+    !insertmacro VI_SETBMP $viCheckImage "$PLUGINSDIR\chk-off@$viScale.bmp"
   ${Else}
     StrCpy $viCheck 1
-    !insertmacro VI_SETBMP $viCheckImage "$PLUGINSDIR\chk-on.bmp"
+    !insertmacro VI_SETBMP $viCheckImage "$PLUGINSDIR\chk-on@$viScale.bmp"
   ${EndIf}
 FunctionEnd
 
-; The stock files page, dressed: its real progress bar and status line, its log hidden.
+; The stock files page, dressed: its real progress bar and status line, its log hidden. It has no
+; nsDialogs timer, so Zeca holds the art's frame here.
 Function ${UN}viProgress
   Exch $R0 ; title
+  Exch
+  Exch $R4 ; art
   Call ${UN}viHideChrome
   FindWindow $R1 "#32770" "" $HWNDPARENT
   SetCtlColors $R1 "" ${VI_BG}
@@ -289,7 +487,7 @@ Function ${UN}viProgress
   IntOp $R9 $R9 / 96
   System::Call 'user32::SetWindowPos(p R1, p 0, i 0, i 0, i R8, i R9, i 0x4)'
   System::Call 'user32::CreateWindowExW(i 0, w "STATIC", w "", i ${VI_IMAGE}, i 0, i 0, i R8, i R9, p R1, p 0, p 0, p 0) p .R2'
-  !insertmacro VI_SETBMP $R2 "$PLUGINSDIR\progress.bmp"
+  !insertmacro VI_SETBMP $R2 "$PLUGINSDIR\$R4@$viScale.bmp"
 
   !insertmacro VI_RECT TITLE
   System::Call 'user32::CreateWindowExW(i 0, w "STATIC", w R0, i ${VI_TEXT}, i R6, i R7, i R8, i R9, p R1, p 0, p 0, p 0) p .R3'
@@ -316,26 +514,12 @@ Function ${UN}viProgress
   ShowWindow $R3 ${SW_HIDE}
   System::Call 'user32::SetWindowPos(p R2, p 1, i 0, i 0, i 0, i 0, i 0x13)'
   Pop $R0
+  Pop $R4
 FunctionEnd
 !macroend
 
-!macro VI_EXTRACT S
-  SetOutPath $PLUGINSDIR
-  !ifndef __UNINSTALL__
-    File "/oname=welcome.bmp" "${VI_ART}\welcome@${S}.bmp"
-    File "/oname=done.bmp" "${VI_ART}\done@${S}.bmp"
-    File "/oname=progress.bmp" "${VI_ART}\progress@${S}.bmp"
-  !else
-    File "/oname=unconfirm.bmp" "${VI_ART}\unconfirm@${S}.bmp"
-    File "/oname=progress.bmp" "${VI_ART}\unprogress@${S}.bmp"
-    File "/oname=unbye.bmp" "${VI_ART}\unbye@${S}.bmp"
-  !endif
-  File "/oname=chk-on.bmp" "${VI_ART}\chk-on@${S}.bmp"
-  File "/oname=chk-off.bmp" "${VI_ART}\chk-off@${S}.bmp"
-!macroend
-
 !insertmacro VI_FUNCTIONS ""
-!insertmacro VI_FUNCTIONS "un." ; makensis defines __UNINSTALL__ inside un. functions
+!insertmacro VI_FUNCTIONS "un."
 
 ; ---- Installer ----
 
@@ -355,9 +539,12 @@ Function VultsWelcome
       StrCpy $viState older
     ${EndIf}
   ${EndIf}
+  nsis_tauri_utils::FindProcessCurrentUser "${MAINBINARYNAME}.exe"
+  Pop $viRunning ; 0: running
 
   Push welcome
   Call viPage
+  !insertmacro VI_ANIMATE WELCOME
   Call viCloseMark
   ${Select} $viState
     ${Case} new
@@ -382,17 +569,21 @@ Function VultsWelcome
   ${If} $viState == new
     !insertmacro VI_LABEL DETAIL ${VI_PATH} "$(viInstallsIn)" $viFontBody ${VI_DIM} ${VI_BG}
     Pop $viDetail
-    !insertmacro VI_LABEL LINK ${VI_CLICK} "$(viChangeFolder)" $viFontLink ${VI_FG} ${VI_BG}
-    Pop $R5
+    !insertmacro VI_LABEL LINK ${VI_CLICK} "$(viChangeFolder)" $viFontLink ${VI_DIM} ${VI_BG}
+    Pop $viLinkA
     GetFunctionAddress $R4 viPickFolder
-    nsDialogs::OnClick $R5 $R4
+    nsDialogs::OnClick $viLinkA $R4
   ${Else}
     !insertmacro VI_LABEL DETAIL ${VI_PATH} "$(viInstalledIn)" $viFontBody ${VI_DIM} ${VI_BG}
     Pop $viDetail
     !insertmacro VI_LABEL FOOTLINK ${VI_CLICK} "$(viUninstallLink)" $viFontLink ${VI_DIM} ${VI_BG}
-    Pop $R5
+    Pop $viLinkB
     GetFunctionAddress $R4 viRunUninstaller
-    nsDialogs::OnClick $R5 $R4
+    nsDialogs::OnClick $viLinkB $R4
+  ${EndIf}
+  ${If} $viRunning = 0
+    !insertmacro VI_LABEL NOTICE ${VI_TEXT} "$(viRunningNote)" $viFontBody ${VI_WARN} ${VI_BG}
+    Pop $R5
   ${EndIf}
 
   Push $R2
@@ -422,17 +613,41 @@ Function viPickFolder
   SendMessage $viDetail ${WM_SETTEXT} 0 "STR:$(viInstallsIn)"
 FunctionEnd
 
+; The installer sees the uninstall through: it runs the uninstaller in place and waits, hidden.
+; Started and left, the uninstaller's window came up behind everything once this one closed.
 Function viRunUninstaller
   Pop $0
-  ; The uninstaller asks for a language when none is saved, in a dialog this window would hide.
+  ; The uninstaller asks for a language when none is saved.
   WriteRegStr HKCU "${MANUPRODUCTKEY}" "Installer Language" $LANGUAGE
-  ReadRegStr $0 SHCTX "${UNINSTKEY}" "UninstallString"
-  Exec $0
-  ; Quit does nothing inside a click callback: the window's own cancel closes it.
+  ReadRegStr $1 SHCTX "${MANUPRODUCTKEY}" ""
+  ${IfThen} $1 == "" ${|} StrCpy $1 $INSTDIR ${|}
+  ${IfNot} ${FileExists} "$1\uninstall.exe"
+    MessageBox MB_ICONSTOP "$(viUnFailed)"
+    Return
+  ${EndIf}
+  GetFunctionAddress $2 viTick
+  nsDialogs::KillTimer $2
+  System::Call 'user32::AllowSetForegroundWindow(i -1)'
+  HideWindow
+  ClearErrors
+  ExecWait '"$1\uninstall.exe" _?=$1' $0
+  ${If} ${Errors}
+  ${OrIf} $0 <> 0
+    ; Kept, or failed: back to this page.
+    ShowWindow $HWNDPARENT ${SW_SHOW}
+    BringToFront
+    GetFunctionAddress $0 viTick
+    nsDialogs::CreateTimer $0 50
+    Return
+  ${EndIf}
+  ; Run in place, it could not delete itself.
+  Delete "$1\uninstall.exe"
+  RMDir "$1"
   SendMessage $HWNDPARENT ${WM_COMMAND} 2 0
 FunctionEnd
 
 Function VultsProgressShow
+  Push progress
   ${Select} $viState
     ${Case} same
       Push "$(viRepairing)"
@@ -448,6 +663,7 @@ Function VultsDone
   ${IfThen} $PassiveMode = 1 ${|} Abort ${|}
   Push done
   Call viPage
+  !insertmacro VI_ANIMATE DONE
   Call viCloseMark
   ${If} $viState == new
     Push "$(viDoneTitle)"
@@ -491,14 +707,28 @@ Function VultsDoneLeave
   ${EndIf}
 FunctionEnd
 
-; With the buttons hidden, a failed install would leave no way out: say why, then close.
+; With the buttons hidden, a failed install would leave no way out: say why.
 Function .onInstFailed
   ${IfNot} ${Silent}
     MessageBox MB_ICONSTOP "$(viFailed)"
   ${EndIf}
 FunctionEnd
 
+!macro NSIS_HOOK_PREINSTALL
+  ; An open Vults holds its files. The first page said it closes; Tauri's own check would ask
+  ; again in a system box.
+  nsis_tauri_utils::KillProcessCurrentUser "${MAINBINARYNAME}.exe"
+  Pop $0
+  Sleep 300
+  ; The status line says what happens, not each file's name.
+  SetDetailsPrint textonly
+  DetailPrint "$(viCopying)"
+  SetDetailsPrint none
+!macroend
+
 !macro NSIS_HOOK_POSTINSTALL
+  SetDetailsPrint textonly
+  DetailPrint "$(viFinishing)"
   ; The uninstaller speaks the installer's language instead of asking for one.
   WriteRegStr HKCU "${MANUPRODUCTKEY}" "Installer Language" $LANGUAGE
   SetAutoClose true
@@ -508,8 +738,11 @@ FunctionEnd
 
 Function un.VultsConfirm
   ${IfThen} $PassiveMode = 1 ${|} Abort ${|}
+  nsis_tauri_utils::FindProcessCurrentUser "${MAINBINARYNAME}.exe"
+  Pop $viRunning
   Push unconfirm
   Call un.viPage
+  !insertmacro VI_ANIMATE UNCONFIRM
   Call un.viCloseMark
   Push "$(viUnTitle)"
   Push "$(viUnBody)"
@@ -519,6 +752,10 @@ Function un.VultsConfirm
   Call un.viCheckBox
   !insertmacro VI_LABEL CHECKNOTE ${VI_TEXT} "$(viUnDataNote)" $viFontBody ${VI_DIM} ${VI_BG}
   Pop $R5
+  ${If} $viRunning = 0
+    !insertmacro VI_LABEL FOOTLINK ${VI_TEXT} "$(viRunningShort)" $viFontBody ${VI_WARN} ${VI_BG}
+    Pop $R5
+  ${EndIf}
   Push "$(viUninstall)"
   GetFunctionAddress $R4 un.viNext
   Push $R4
@@ -527,6 +764,8 @@ Function un.VultsConfirm
   GetFunctionAddress $R4 un.viClose
   Push $R4
   Call un.viSecondary
+  ; Opened by the installer, it may start behind other windows.
+  BringToFront
   Call un.viShow
 FunctionEnd
 
@@ -535,6 +774,7 @@ Function un.VultsConfirmLeave
 FunctionEnd
 
 Function un.VultsProgressShow
+  Push unprogress
   Push "$(viUninstalling)"
   Call un.viProgress
 FunctionEnd
@@ -544,6 +784,7 @@ Function un.VultsBye
   ${IfThen} $UpdateMode = 1 ${|} Abort ${|}
   Push unbye
   Call un.viPage
+  !insertmacro VI_ANIMATE UNBYE
   Call un.viCloseMark
   Push "$(viByeTitle)"
   Push "$(viByeBody)"
@@ -561,6 +802,15 @@ Function un.onUninstFailed
   ${EndIf}
 FunctionEnd
 
+!macro NSIS_HOOK_PREUNINSTALL
+  nsis_tauri_utils::KillProcessCurrentUser "${MAINBINARYNAME}.exe"
+  Pop $0
+  Sleep 300
+  SetDetailsPrint textonly
+  DetailPrint "$(viRemoving)"
+  SetDetailsPrint none
+!macroend
+
 !macro NSIS_HOOK_POSTUNINSTALL
   ; Tauri's box deletes only the webview's folders: Vults keeps its settings and data under its
   ; name (app/src/paths.rs, settings.rs), so the box deletes those too, as it says.
@@ -570,6 +820,8 @@ FunctionEnd
     RmDir /r "$APPDATA\${PRODUCTNAME}"
     RmDir /r "$LOCALAPPDATA\${PRODUCTNAME}"
   ${EndIf}
+  SetDetailsPrint textonly
+  DetailPrint "$(viFinishing)"
   SetAutoClose true
 !macroend
 
