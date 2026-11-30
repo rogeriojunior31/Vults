@@ -52,6 +52,7 @@ What changed in each release, newest first. Each release's notes on GitHub come 
 
 ### Added
 
+- **Connections → All connections**: with two or more connections on, the rail starts with one Inbox across all of them, each row marked with its connection, seen rows folded and search across every board; the choice is remembered.
 - **Connections → Send to the session**: a failing branch or pull request opens the Chat with a draft naming the repository, branch and commit, the failed checks and What broke (quoted as the run's output), in the folder of the flock's session working there when there is one; nothing is sent until you send it.
 - **Connections**: a failing branch's detail says what broke on its newest commit (failed jobs, steps and error lines, read on GitHub); a release's detail shows its notes and files.
 

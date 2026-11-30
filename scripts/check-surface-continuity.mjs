@@ -1780,6 +1780,89 @@ console.log("check-surface-continuity: Connections links to Settings for what Ze
   assert.equal(action("act:send-session"), undefined);
 }
 console.log("check-surface-continuity: Send to the session drafts the failure in the session's folder and sends nothing");
+{
+  // All connections: one Inbox across the GitHub and GitLab boards, each row with its mark, two
+  // items named alike kept apart, and the choice restored; with one connection it is not offered.
+  storage.delete("vults.connections-query");
+  window.innerWidth = 1180;
+  const on = id => ({ id, enabled: true, lastOk: 100, error: null, watching: 1, overBudget: false });
+  let place = null;
+  const make = (load, ids = ["github", "gitlab"]) => createConnections({
+    status: async () => ids.map(on), loadPlace: async () => structuredClone(load), savePlace: async value => { place = structuredClone(value); },
+    refresh: async () => {}, settings() {}, open() {}, merge: async () => {}, onMerged() {}, zeca: () => null,
+  });
+  const review = { ...row, item: "org/beta#9", name: "org/beta#9", title: "Review beta on GitHub", facts: { ...row.facts, repo: "org/beta" } };
+  const broken = { ...row, item: "branch:org/beta@main", group: "branches", name: "org/beta", title: "main", checks: "failing",
+    facts: { ...row.facts, repo: "org/beta", branch: "main", runs: [{ name: "test", state: "failed" }] } };
+  const twin = { ...review, title: "Review beta on GitLab" };
+  const mine = { ...row, item: "mr:team/app!3", group: "yours", name: "team/app!3", title: "My GitLab change", checks: "failing",
+    facts: { ...row.facts, repo: "team/app", runs: [{ name: "build", state: "failed" }] } };
+  const boards = [{ connector: "github", rows: [review, broken] }, { connector: "gitlab", rows: [twin, mine] }];
+  const panel = make(null);
+  const page = panel.element;
+  const action = id => page.querySelectorAll("[data-fid]").find(node => node.dataset.fid === id);
+  const d = node => node.querySelector("path")?.getAttribute("d");
+  panel.update({ boards, sessions: [] }); await tick(); await tick();
+  const heads = page.querySelectorAll(".conn-rail-head").filter(node => node.dataset.fid);
+  assert.equal(heads[0].dataset.fid, "chip:*", "All connections leads the rail");
+  assert.ok(heads[0].textContent.includes("All connections"));
+  assert.equal(heads[0].querySelector(".conn-ring-all").querySelectorAll("svg").length, 2, "its ring holds the mark of each connection that is on");
+  assert.equal(action("chip:github").getAttribute("aria-current"), "true", "a first visit still opens the first connection");
+  // The rail's entries take the arrows.
+  heads[0].focus();
+  page.fire("keydown", { target: heads[0], key: "ArrowDown", preventDefault() {}, stopPropagation() {} });
+  assert.equal(document.activeElement, action("chip:github"));
+  page.fire("keydown", { target: action("chip:github"), key: "Home", preventDefault() {}, stopPropagation() {} });
+  assert.equal(document.activeElement, action("chip:*"));
+  action("chip:*").click(); await tick();
+  assert.equal(place.chosen, "*");
+  assert.equal(page.querySelector(".conn-views"), null, "views belong to one connection");
+  assert.equal(page.querySelector(".conn-repos"), null, "so do repositories");
+  assert.ok(page.querySelector(".conn-rail-note"), "and the rail says so");
+  const rows = page.querySelectorAll(".conn-row");
+  assert.equal(rows.length, 4, "every board's Inbox in one list");
+  const heading = [...page.querySelectorAll(".records-head")].map(node => node.textContent);
+  assert.deepEqual(heading, ["Review requests2", "Your pull and merge requests1", "Failing1"]);
+  const mark = id => d(action(id).querySelector(".conn-repo-mark"));
+  assert.equal(mark("row:github\norg/beta#9"), d(action("chip:github")), "each row carries its connection's mark");
+  assert.equal(mark("row:gitlab\norg/beta#9"), d(action("chip:gitlab")));
+  assert.notEqual(mark("row:github\norg/beta#9"), mark("row:gitlab\norg/beta#9"));
+  // Items named alike stay apart: the GitLab one opens its own detail.
+  action("row:gitlab\norg/beta#9").click(); await tick();
+  assert.equal(place.picked, "gitlab\norg/beta#9");
+  assert.equal(page.querySelector('[data-fid="detail:title"]').textContent, "Review beta on GitLab");
+  assert.equal(action("row:github\norg/beta#9").classList.contains("on"), false);
+  // Search runs across every board.
+  const search = action("act:search");
+  search.value = "beta"; search.fire("input"); await tick();
+  assert.deepEqual(page.querySelectorAll(".conn-row").map(node => node.dataset.fid), ["row:github\norg/beta#9", "row:gitlab\norg/beta#9", "row:github\nbranch:org/beta@main"]);
+  search.value = "GitLab"; search.fire("input"); await tick();
+  assert.deepEqual(page.querySelectorAll(".conn-row").map(node => node.dataset.fid), ["row:gitlab\norg/beta#9", "row:gitlab\nmr:team/app!3"], "a connection's name finds its rows");
+  search.value = ""; search.fire("input"); await tick();
+  // Seen folds as in one connection's Inbox, and all seen is caught up.
+  action("act:seen").click(); await tick();
+  assert.ok(action("act:seen-fold").textContent.includes("Seen (1)"));
+  action("act:seen-all").click(); await tick();
+  assert.ok(page.textContent.includes("All caught up."));
+  assert.ok(action("act:seen-fold").textContent.includes("Seen (4)"), "marked seen on both boards");
+  // Restored: the merged Inbox and the GitLab row picked in it.
+  const back = make(place);
+  back.update({ boards, sessions: [] }); await tick(); await tick();
+  assert.equal(back.element.querySelectorAll("[data-fid]").find(node => node.dataset.fid === "chip:*").getAttribute("aria-current"), "true");
+  assert.equal(back.element.querySelector('[data-fid="detail:title"]').textContent, "Review beta on GitLab");
+  // A place saved before All connections existed still opens its connection.
+  const older = make({ chosen: "gitlab", picked: "mr:team/app!3", repo: null, tab: null, detailOpen: false });
+  older.update({ boards, sessions: [] }); await tick(); await tick();
+  assert.equal(older.element.querySelectorAll("[data-fid]").find(node => node.dataset.fid === "chip:gitlab").getAttribute("aria-current"), "true");
+  assert.equal(older.element.querySelector('[data-fid="detail:title"]').textContent, "My GitLab change");
+  // One connection: All would repeat its Inbox, so it is not offered, and a saved All falls back.
+  const single = make({ chosen: "*", picked: null, repo: null, tab: null, detailOpen: false }, ["github"]);
+  single.update({ boards: boards.slice(0, 1), sessions: [] }); await tick(); await tick();
+  assert.equal(single.element.querySelectorAll("[data-fid]").find(node => node.dataset.fid === "chip:*"), undefined);
+  assert.equal(single.element.querySelectorAll("[data-fid]").find(node => node.dataset.fid === "chip:github").getAttribute("aria-current"), "true");
+  assert.ok(single.element.querySelector(".conn-views"));
+}
+console.log("check-surface-continuity: All connections merges every board's Inbox with each row's mark, folds seen, searches all and restores");
 
 // A queue or async acceptance never becomes a completed merge or unlocks another click.
 for(const [status,label] of [["queued","In merge queue"],["accepted_pending_verification","Merge pending"]]){

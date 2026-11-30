@@ -2,8 +2,10 @@ import { sidePanel } from "./panels";
 // The Nest's Connections tab (ADR 0006), as the Living Flock prototype draws it: a chip for each
 // connector that is on, then the chosen one's head (when it last synced, a repository filter,
 // Refresh), its tabs (Inbox, Pull requests, Actions, Releases), its rows, and the row picked in
-// detail beside them: its facts, each check, a command to copy. Only connectors that exist are
-// offered (ADR 0006), and only what each row holds is shown; turning one on stays in Settings.
+// detail beside them: its facts, each check, a command to copy. With two or more on, All
+// connections leads the rail: one Inbox across every board, each row with its connection's mark.
+// Only connectors that exist are offered (ADR 0006), and only what each row holds is shown;
+// turning one on stays in Settings.
 import type { BoardView, ConnectorStatus, ConnectionsPlace } from "../../bridge";
 import { CONNECTORS, connectorError, withCode } from "../../connectors";
 import { el } from "../../dom";
@@ -121,6 +123,9 @@ function failedText(r: RowView): string {
   return failed.length === 1 ? t("{check} failed", { check: failed[0] }) : t("{check} and {n} more failed", { check: failed[0], n: failed.length - 1 });
 }
 
+/** `chosen` for the Inbox of every connection at once; a saved place from before it holds an id. */
+const ALL = "*";
+
 const perchSig = (v: ViewModel) => JSON.stringify((v.sessions ?? []).map((s) => [s.agent, s.agent_name, s.project, s.cwd]));
 
 /** Marks a control so the keyboard focus comes back to it when the tab is drawn again. */
@@ -214,6 +219,9 @@ export function createConnections(actions: ConnectionsActions & { zeca: () => Co
   /** The flock's sessions working in `owner/repo`: their project is named after its folder. */
   const perched = (x: string) => (view?.sessions ?? []).filter((s) => s.project.toLowerCase() === (x.split("/")[1] ?? x).toLowerCase());
   const name = (id: string) => CONNECTORS.find((c) => c.id === id)?.name ?? id;
+  /** What `picked` holds for a row: its item, or under All connections its connector too, since two
+   *  connectors may name items alike. */
+  const keyOf = (b: BoardView, r: RowView) => (chosen === ALL ? `${b.connector}\n${r.item}` : r.item);
 
   const bar = (part: number) => {
     const b = el("b");
@@ -241,9 +249,9 @@ export function createConnections(actions: ConnectionsActions & { zeca: () => Co
         "button",
         {
           // Seen rows stay here, dimmed: they left Quick, not the panel.
-          class: `conn-row ${stateOf(r)}${r.item === picked ? " on" : ""}${isSeen(b.connector, r) ? " seen" : ""}`,
+          class: `conn-row ${stateOf(r)}${keyOf(b, r) === picked ? " on" : ""}${isSeen(b.connector, r) ? " seen" : ""}`,
           onclick: () => {
-            picked = r.item;
+            picked = keyOf(b, r);
             if (window.innerWidth < 900) detailOpen = true;
             remember();
             draw();
@@ -257,9 +265,9 @@ export function createConnections(actions: ConnectionsActions & { zeca: () => Co
         end || r.facts.runs.length ? el("span", { class: "conn-row-side" },
           end ? el("span", { class: `conn-tag ${end.kind}`, text: end.text }) : null, checksBar(r.facts.runs)) : null,
       ),
-      `row:${r.item}`,
+      `row:${keyOf(b, r)}`,
     );
-    if (r.item === picked) line.setAttribute("aria-current", "true");
+    if (keyOf(b, r) === picked) line.setAttribute("aria-current", "true");
     line.title = r.title;
     return line;
   };
@@ -398,7 +406,7 @@ export function createConnections(actions: ConnectionsActions & { zeca: () => Co
                 detailOpen = false;
                 remember();
                 draw();
-                element.querySelector<HTMLElement>(`[data-fid="row:${CSS.escape(r.item)}"]`)?.focus();
+                element.querySelector<HTMLElement>(`[data-fid="row:${CSS.escape(keyOf(b, r))}"]`)?.focus();
               },
             }),
             "act:back-detail",
@@ -453,21 +461,27 @@ export function createConnections(actions: ConnectionsActions & { zeca: () => Co
       if (!r || (m.state === "running" && !r.merge)) merges.delete(k);
     }
     const all = view?.boards ?? [];
+    // Add a connection: only connectors that exist (ADR 0006) and are off. One that is on has its
+    // card; turning one on stays in Settings, the only window that may (ADR 0006).
+    // A card that exists means on, whatever an older status said.
+    const hasCard = (id: string) => all.some((b) => b.connector === id);
+    const isOn = (id: string) => hasCard(id) || status.get(id)?.enabled === true;
+    // All connections is offered only with two or more on: with one it would repeat that one's
+    // Inbox and hide its views. A second that is on but has not polled yet keeps a restored All.
     // An empty first view may precede the connector's poll; keep the restored choice until
     // there are boards to reconcile it against.
-    if (all.length && (!chosen || !all.some((b) => b.connector === chosen))) {
+    const offerAll = all.length > 1 || (all.length === 1 && CONNECTORS.filter((c) => isOn(c.id)).length > 1) || (!known && chosen === ALL);
+    if (all.length && (!chosen || (chosen === ALL ? !offerAll : !all.some((b) => b.connector === chosen)))) {
       chosen = all[0].connector;
       picked = null;
       repo = null;
       detailOpen = false;
       asking = null;
     }
-    const board = all.find((b) => b.connector === chosen) ?? null;
-    // Add a connection: only connectors that exist (ADR 0006) and are off. One that is on has its
-    // card; turning one on stays in Settings, the only window that may (ADR 0006).
-    // A card that exists means on, whatever an older status said.
-    const hasCard = (id: string) => all.some((b) => b.connector === id);
-    const isOn = (id: string) => hasCard(id) || status.get(id)?.enabled === true;
+    const merged = chosen === ALL;
+    const board = merged ? null : (all.find((b) => b.connector === chosen) ?? null);
+    /** The boards the list draws from: the chosen one, or every one under All connections. */
+    const boards = merged ? all : board ? [board] : [];
     const off = known ? CONNECTORS.filter((c) => !isOn(c.id)) : [];
     // On, but its first poll has not brought a card yet.
     const pending = CONNECTORS.filter((c) => !hasCard(c.id) && status.get(c.id)?.enabled === true);
@@ -509,24 +523,44 @@ export function createConnections(actions: ConnectionsActions & { zeca: () => Co
         if (b) head.setAttribute("aria-current", String(isChosen));
         return isChosen ? [head, ...(views ? [views] : []), ...(repoList ? [repoList] : [])] : [head];
       });
-      const r = el("aside", { class: "conn-rail" }, ...blocks);
+      const everyone = (() => {
+        if (!offerAll) return [];
+        const fresh = all.reduce((n, b) => n + b.rows.filter((r) => needs(r) && !isSeen(b.connector, r)).length, 0);
+        const marks = el("span", { class: "conn-ring conn-ring-all" }, ...all.slice(0, 4).map((b) => brandMark(b.connector, name(b.connector), 12)));
+        const head = fid(el("button", { class: `conn-rail-head conn-rail-all${merged ? " on" : ""}`, onclick: () => {
+          if (merged) return;
+          chosen = ALL; picked = null; detailOpen = false; repo = null; tab = null; remember(); draw(true);
+        } }, marks,
+        el("span", { class: "conn-rail-words" }, el("strong", { text: t("All connections") }), el("small", { text: t("Inbox of {n} connections", { n: all.length }) })),
+        fresh ? el("span", { class: "conn-rail-count", text: String(fresh) }) : null), `chip:${ALL}`);
+        head.setAttribute("aria-current", String(merged));
+        return merged ? [head, el("p", { class: "conn-rail-note", text: t("Choose a connection for its views and repositories.") })] : [head];
+      })();
+      const r = el("aside", { class: "conn-rail" }, ...everyone, ...blocks);
       r.setAttribute("aria-label", t("Connections"));
       return r;
     };
     let body: HTMLElement[] = [];
-    if (board) {
-      const st = status.get(board.connector);
+    if (boards.length) {
+      // Under All connections each row keeps its board: its mark, its seen marks, its detail.
+      const from = new Map<RowView, BoardView>(boards.flatMap((b) => b.rows.map((r): [RowView, BoardView] => [r, b])));
+      const boardOf = (r: RowView) => from.get(r)!;
       const now = Date.now() / 1000;
+      // The head speaks for the stalest of its connections: a synced one never hides a stuck one.
+      const sts = boards.map((b) => status.get(b.connector));
+      const st = sts.find((x) => x?.error || x?.overBudget || (x && staleNote(x, now)))
+        ?? (sts.some((x) => !x?.lastOk) ? sts.find((x) => !x?.lastOk) : sts.reduce((a, x) => ((x?.lastOk ?? 0) < (a?.lastOk ?? 0) ? x : a)));
       const stale = st ? staleNote(st, now) : null;
       const line = stale ?? (st?.overBudget ? t("Daily request limit reached. Checks resume when the budget resets.")
         : st?.lastOk ? t("Synced {age}", { age: ago(st.lastOk, now) }) : t("Waiting for the first check"));
-      // The repositories it has rows for, in the order GitHub gave them.
-      const repos = [...new Set(board.rows.flatMap((r) => (r.facts.repo ? [r.facts.repo] : [])))];
+      // The repositories it has rows for, in the order GitHub gave them; none to filter under All.
+      const repos = board ? [...new Set(board.rows.flatMap((r) => (r.facts.repo ? [r.facts.repo] : [])))] : [];
       if (repo && !repos.includes(repo)) repo = null;
-      const mine = board.rows.filter((r) => !repo || r.facts.repo === repo);
+      const mine = boards.flatMap((b) => b.rows).filter((r) => !repo || r.facts.repo === repo);
       const count = (id: Tab) => mine.filter(TABS[id]).length;
-      const shown: Tab = tab ?? (count("inbox") ? "inbox" : "prs");
-      const fresh = mine.filter((r) => needs(r) && !isSeen(board.connector, r)).length;
+      // Under All connections only the Inbox applies: the other views are one connection's.
+      const shown: Tab = merged ? "inbox" : tab ?? (count("inbox") ? "inbox" : "prs");
+      const fresh = mine.filter((r) => needs(r) && !isSeen(boardOf(r).connector, r)).length;
       const failing = mine.filter((r) => r.group === "branches" && r.checks === "failing").length;
       const tabButton = (id: Tab, word: string, badge: string | null, hot = false) => {
         const b = fid(
@@ -553,7 +587,8 @@ export function createConnections(actions: ConnectionsActions & { zeca: () => Co
         return b;
       };
       const inTab = mine.filter(TABS[shown]);
-      const rows = inTab.filter(r => !query || [r.title, r.name, r.facts.repo, r.facts.branch, r.facts.author ? `@${r.facts.author}` : null].filter(Boolean)
+      // Under All connections a connection's name finds its rows too.
+      const rows = inTab.filter(r => !query || [r.title, r.name, r.facts.repo, r.facts.branch, r.facts.author ? `@${r.facts.author}` : null, merged ? name(boardOf(r).connector) : null].filter(Boolean)
         .join(" ").toLocaleLowerCase(locale()).includes(query));
       // Actions: what is failing first, then what runs.
       if (shown === "runs") {
@@ -561,23 +596,28 @@ export function createConnections(actions: ConnectionsActions & { zeca: () => Co
         rows.sort((a, b) => rank(a) - rank(b));
       }
       // The Inbox keeps what you saw apart, folded: what is new leads.
-      const seenNow = (r: RowView) => shown === "inbox" && isSeen(board.connector, r);
+      const seenNow = (r: RowView) => shown === "inbox" && isSeen(boardOf(r).connector, r);
+      // GitLab says merge request; a merged Inbox with GitLab among others says both.
+      const yours = boards.every((b) => b.connector === "gitlab") ? t("Your merge requests")
+        : boards.some((b) => b.connector === "gitlab") ? t("Your pull and merge requests") : t("Your pull requests");
       const heads =
         shown === "inbox"
-          ? INBOX.map((g) => ({ label: board.connector === "gitlab" && g.label === "Your pull requests" ? t("Your merge requests") : t(g.label), has: g.has }))
+          ? INBOX.map((g) => ({ label: g.label === "Your pull requests" ? yours : t(g.label), has: g.has }))
           : shown === "prs"
-            ? GROUPS.filter((g) => g.id !== "branches").map((g) => ({ label: board.connector === "gitlab" && g.id === "yours" ? t("Your merge requests") : t(g.label), has: (r: RowView) => r.group === g.id }))
+            ? GROUPS.filter((g) => g.id !== "branches").map((g) => ({ label: g.id === "yours" ? yours : t(g.label), has: (r: RowView) => r.group === g.id }))
             : [{ label: "", has: () => true }];
       // The first row shown is picked, in the sections' order.
       const seenRows = heads.flatMap((g) => rows.filter(g.has)).filter(seenNow);
-      if (!picked || !rows.some((r) => r.item === picked)) {
-        picked = heads.flatMap((g) => rows.filter(g.has).filter((r) => !seenNow(r)))[0]?.item ?? null;
+      const key = (r: RowView) => keyOf(boardOf(r), r);
+      if (!picked || !rows.some((r) => key(r) === picked)) {
+        const first = heads.flatMap((g) => rows.filter(g.has).filter((r) => !seenNow(r)))[0];
+        picked = first ? key(first) : null;
         detailOpen = false;
         asking = null;
       }
       const groups = heads.flatMap((g) => {
         const these = rows.filter(g.has).filter((r) => !seenNow(r));
-        return these.length ? [...(g.label ? [el("div", { class: "records-head" }, el("span", { text: g.label }), el("span", { class: "conn-count", text: String(these.length) }))] : []), ...these.map((r) => row(board, r))] : [];
+        return these.length ? [...(g.label ? [el("div", { class: "records-head" }, el("span", { text: g.label }), el("span", { class: "conn-count", text: String(these.length) }))] : []), ...these.map((r) => row(boardOf(r), r))] : [];
       });
       const empty = query ? t("No items match your search.") : shown === "inbox" ? t("All caught up.") : repo ? t("Nothing here for this repository.") : shown === "prs" ? t("No pull requests waiting on you.") : shown === "rels" ? t("No releases yet.") : t("Nothing open right now.");
       const why = query ? empty
@@ -621,20 +661,23 @@ export function createConnections(actions: ConnectionsActions & { zeca: () => Co
           draw(true);
         });
       }
-      if (seenRows.some((r) => r.item === picked)) showSeen = true;
+      if (seenRows.some((r) => key(r) === picked)) showSeen = true;
       if (seenRows.length) {
         const fold = fid(el("button", { class: "conn-seen-fold", onclick: () => { showSeen = !showSeen; draw(); } },
           icon(showSeen ? "chevronDown" : "chevron", 12, 2), el("span", { text: t("Seen ({n})", { n: seenRows.length }) })), "act:seen-fold");
         fold.setAttribute("aria-expanded", String(showSeen));
-        groups.push(fold, ...(showSeen ? seenRows.map((r) => row(board, r)) : []));
+        groups.push(fold, ...(showSeen ? seenRows.map((r) => row(boardOf(r), r)) : []));
       }
       const unseen = shown === "inbox" ? rows.filter((r) => !seenNow(r) && r.group !== "releases") : [];
       if (unseen.length > 1) {
-        const all = fid(el("button", { class: "ghost conn-seen-all", text: t("Mark all as seen"), onclick: () => { markSeen(board, unseen); draw(); } }), "act:seen-all");
+        const all = fid(el("button", { class: "ghost conn-seen-all", text: t("Mark all as seen"), onclick: () => {
+          for (const b of boards) markSeen(b, unseen.filter((r) => boardOf(r) === b));
+          draw();
+        } }), "act:seen-all");
         all.title = t("Seen: leaves Quick until it changes, stays in Room");
         groups.push(all);
       }
-      const pick = rows.find((r) => r.item === picked);
+      const pick = rows.find((r) => key(r) === picked);
       // Asks the connectors again; the answer comes as new rows and a new status, read after. The
       // button stays enabled (and keeps the keyboard): a second click while asking is ignored.
       const refresh = fid(
@@ -647,7 +690,7 @@ export function createConnections(actions: ConnectionsActions & { zeca: () => Co
       );
       refresh.setAttribute("aria-busy", String(refreshing));
       const failure = refreshError ? viewState("error", t("Connections could not update. Try again."), t("The last loaded view is kept and may be out of date.")) : null;
-      const views = el(
+      const views = board && el(
           "nav",
           { class: "conn-tabs conn-views" },
           tabButton("inbox", t("Inbox"), fresh ? t("{n} new", { n: fresh }) : null),
@@ -658,7 +701,7 @@ export function createConnections(actions: ConnectionsActions & { zeca: () => Co
         );
       // Its repositories: a CI dot each, the flock's sessions working there perched under it; a
       // click shows that repository only (again, all of them).
-      const branchOf = (x: string) => board.rows.find((r) => r.group === "branches" && r.facts.repo === x);
+      const branchOf = (x: string) => board?.rows.find((r) => r.group === "branches" && r.facts.repo === x);
       const repoList = repos.length ? el("div", { class: "conn-repos" },
         el("p", { class: "conn-rail-sub", text: t("Repositories") }),
         ...repos.map((x) => {
@@ -702,7 +745,7 @@ export function createConnections(actions: ConnectionsActions & { zeca: () => Co
               sidePanel(list, "connections", VIEW_KEY[shown], 380, "left", 240, 560);
               return list;
             })(),
-            showDetail ? detail(board, pick!, narrow) : null,
+            showDetail ? detail(boardOf(pick!), pick!, narrow) : null,
           );
         })());
       body = [
@@ -711,7 +754,7 @@ export function createConnections(actions: ConnectionsActions & { zeca: () => Co
         el("div", { class: "conn-shell" }, rail(views, repoList), work),
       ];
     }
-    const tabList = body.find(node => node.classList.contains("conn-tabs"));
+    const tabList = body.map((node) => node.querySelector<HTMLElement>(".conn-tabs")).find(Boolean);
     tabList?.setAttribute("role", "tablist");
     tabList?.setAttribute("aria-label", t("Views"));
     tabList?.setAttribute("aria-orientation", window.innerWidth < 900 ? "horizontal" : "vertical");
@@ -723,7 +766,7 @@ export function createConnections(actions: ConnectionsActions & { zeca: () => Co
     statusWarning?.setAttribute("role", "alert");
     element.replaceChildren(
       ...(statusWarning ? [statusWarning] : []),
-      ...(!board && refreshError ? [viewState("error", t("Connections could not update. Try again."))] : []),
+      ...(!boards.length && refreshError ? [viewState("error", t("Connections could not update. Try again."))] : []),
       ...body,
       ...pending.map(c => {
         // A first check that failed says so, with the fix at hand: never "is on" beside a red error.
@@ -740,8 +783,8 @@ export function createConnections(actions: ConnectionsActions & { zeca: () => Co
             copy,
             fid(el("button", { class: "outline", text: refreshing ? t("Checking…") : error ? t("Check again") : t("↻ Refresh"), onclick: poll }), `refresh:${c.id}`)));
       }),
-      ...(!board && add ? [add] : []),
-      ...(!board && !add && !pending.length && !statusFailed ? [viewState("loading", t("Checking connections…"))] : []),
+      ...(!boards.length && add ? [add] : []),
+      ...(!boards.length && !add && !pending.length && !statusFailed ? [viewState("loading", t("Checking connections…"))] : []),
     );
     element.setAttribute("aria-busy", String(refreshing));
     const list = element.querySelector<HTMLElement>(".conn-list");
@@ -772,6 +815,12 @@ export function createConnections(actions: ConnectionsActions & { zeca: () => Co
     if (at.getAttribute("role") === "tab" && ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"].includes(e.key)) {
       const next = along([...element.querySelectorAll<HTMLElement>('[role="tab"]')], e.key);
       if (next) { e.preventDefault(); next.focus(); next.click(); }
+      return;
+    }
+    // The rail's connections, All connections first: arrows move between them, Enter chooses.
+    if (at.matches(".conn-rail-head[data-fid]") && ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) {
+      const next = along([...element.querySelectorAll<HTMLElement>(".conn-rail-head[data-fid]")], e.key);
+      if (next) { e.preventDefault(); next.focus(); }
       return;
     }
     if (at.classList.contains("conn-row") && ["ArrowUp", "ArrowDown"].includes(e.key)) {

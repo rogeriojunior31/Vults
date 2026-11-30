@@ -162,7 +162,11 @@ rail with each connection (its mark, account and a ring for how its sync goes; o
 offers **Turn on**), the chosen one's views (Inbox, Pull requests, Actions, Releases, Issues) and
 its repositories, each with its checks' dot and the flock's sessions working there; then the list;
 then the detail. A repository in the rail shows only its rows; another click shows them all again.
-Below 900 px the rail becomes a strip of connections and views:
+With two or more connections on, **All connections** leads the rail: one Inbox across all of them,
+grouped as usual (review requests, your pull and merge requests, failing), each row with its
+connection's mark, and a search that finds rows by a connection's name too. Views and
+repositories belong to one connection, so choose one to see them. Below 900 px the rail becomes a
+strip of connections and views:
 
 ![The GitHub card: your pull requests, a review waiting, default branches, and a failed check below](../assets/island-github-card.png)
 

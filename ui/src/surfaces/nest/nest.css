@@ -3558,6 +3558,10 @@ button.conn-rail-head:hover { background: var(--raised); }
 .conn-rail-words small { color: var(--fg-dim); font-size: var(--text-s); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .conn-rail-count { flex: none; min-width: 20px; padding: 0 6px; border-radius: 999px; background: color-mix(in srgb, var(--error-text) 18%, transparent); color: var(--error-text); font: 600 var(--text-s)/20px var(--font); text-align: center; font-variant-numeric: tabular-nums; }
 .conn-rail-on { flex: none; min-height: 28px; font-size: var(--text-s); }
+/* All connections: the marks of those that are on, two by two in one ring. */
+.conn-ring-all { grid-template-columns: repeat(2, 12px); grid-auto-rows: 12px; gap: 1px; place-content: center; box-shadow: inset 0 0 0 2px var(--border); }
+.conn-ring-all > * { width: 12px; height: 12px; }
+.conn-rail-note { margin: 0 0 6px 23px; padding: 2px 0 2px 12px; border-left: 1px solid var(--border); color: var(--fg-dim); font-size: var(--text-s); }
 /* The chosen connection's views: a vertical list hanging from it. */
 .nest-connections .conn-views { display: grid; gap: 2px; margin: 2px 0 6px 23px; padding-left: 12px; border-left: 1px solid var(--border); background: none; }
 .nest-connections .conn-views .nest-sub { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 30px; padding: 0 8px; border-radius: 6px; text-align: left; }
@@ -3591,5 +3595,5 @@ button.conn-rail-head:hover { background: var(--raised); }
   .conn-rail-head .conn-rail-words small { display: none; }
   .nest-connections .conn-views { display: flex; flex-basis: 100%; margin: 0; padding: 0; border: 0; overflow-x: auto; scrollbar-width: none; }
   .nest-connections .conn-views .nest-sub { width: auto; flex: none; }
-  .conn-repos { display: none; }
+  .conn-repos, .conn-rail-note { display: none; }
 }
