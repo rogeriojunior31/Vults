@@ -6,7 +6,8 @@ use rusqlite::{OptionalExtension, params};
 
 use crate::{Error, Store};
 
-/// Migration 35.
+/// Migration 35. Migration 37 built `usage_hours` and `usage_logs` again with the machine in their
+/// keys; what is read and written here is this computer's.
 pub(crate) const TABLE: &str = "CREATE TABLE usage_hours (
     hour INTEGER NOT NULL,
     provider TEXT NOT NULL,
@@ -26,6 +27,11 @@ CREATE TABLE usage_logs (path TEXT PRIMARY KEY, offset INTEGER NOT NULL, state T
 CREATE TABLE usage_seen (key INTEGER PRIMARY KEY, hour INTEGER NOT NULL);";
 
 const HOUR: i64 = 3_600_000;
+
+/// The machine whose usage this reads and writes: this computer's own logs.
+fn here() -> String {
+    vults_core::MachineId::local().to_string()
+}
 
 /// One reply's usage, as the scan read it.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -78,8 +84,8 @@ impl Store {
         Ok(self
             .conn
             .query_row(
-                "SELECT offset, state FROM usage_logs WHERE path = ?1",
-                [path],
+                "SELECT offset, state FROM usage_logs WHERE machine = ?1 AND path = ?2",
+                [here().as_str(), path],
                 |r| Ok((r.get::<_, i64>(0)? as u64, r.get(1)?)),
             )
             .optional()?)
@@ -97,6 +103,7 @@ impl Store {
         readings: &[Reading],
         kept_from_ms: i64,
     ) -> Result<usize, Error> {
+        let here = here();
         let tx = self.conn.transaction()?;
         let mut counted = 0;
         for r in readings {
@@ -115,9 +122,9 @@ impl Store {
             }
             let reported = r.reported_usd.filter(|c| c.is_finite() && *c >= 0.0);
             tx.execute(
-                "INSERT INTO usage_hours (hour, provider, model, input, cache_read, cache_write_5m, cache_write_1h, output, reasoning, replies, reported_usd, reported_replies)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, 1, ?10, ?11)
-                 ON CONFLICT (hour, provider, model) DO UPDATE SET
+                "INSERT INTO usage_hours (hour, provider, model, input, cache_read, cache_write_5m, cache_write_1h, output, reasoning, replies, reported_usd, reported_replies, machine)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, 1, ?10, ?11, ?12)
+                 ON CONFLICT (machine, hour, provider, model) DO UPDATE SET
                    input = input + excluded.input, cache_read = cache_read + excluded.cache_read,
                    cache_write_5m = cache_write_5m + excluded.cache_write_5m, cache_write_1h = cache_write_1h + excluded.cache_write_1h,
                    output = output + excluded.output, reasoning = reasoning + excluded.reasoning,
@@ -135,14 +142,15 @@ impl Store {
                     r.reasoning as i64,
                     reported.unwrap_or(0.0),
                     i64::from(reported.is_some()),
+                    here,
                 ],
             )?;
             counted += 1;
         }
         tx.execute(
-            "INSERT INTO usage_logs (path, offset, state) VALUES (?1, ?2, ?3)
-             ON CONFLICT (path) DO UPDATE SET offset = excluded.offset, state = excluded.state",
-            params![path, offset as i64, state],
+            "INSERT INTO usage_logs (path, offset, state, machine) VALUES (?1, ?2, ?3, ?4)
+             ON CONFLICT (machine, path) DO UPDATE SET offset = excluded.offset, state = excluded.state",
+            params![path, offset as i64, state, here],
         )?;
         tx.commit()?;
         Ok(counted)
@@ -152,9 +160,9 @@ impl Store {
     pub fn usage_hours(&self, from_ms: i64, to_ms: i64) -> Result<Vec<Hour>, Error> {
         let mut stmt = self.conn.prepare(
             "SELECT hour, provider, model, input, cache_read, cache_write_5m, cache_write_1h, output, reasoning, replies, reported_usd, reported_replies
-             FROM usage_hours WHERE hour >= ?1 AND hour < ?2 ORDER BY hour, provider, model",
+             FROM usage_hours WHERE machine = ?3 AND hour >= ?1 AND hour < ?2 ORDER BY hour, provider, model",
         )?;
-        let rows = stmt.query_map([from_ms, to_ms], |r| {
+        let rows = stmt.query_map(params![from_ms, to_ms, here()], |r| {
             let u = |i: usize| r.get::<_, i64>(i).map(|v| v.max(0) as u64);
             Ok(Hour {
                 hour: r.get(0)?,

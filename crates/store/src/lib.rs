@@ -180,7 +180,53 @@ const MIGRATIONS: &[&str] = &[
     usage::TABLE,
     // 36: each engine's own session in a conversation it left (handoff v2).
     conversations::ENGINE_SESSIONS,
+    // 37: the machine each row is of, this computer for every row before it (docs/dev/wsl.md).
+    MACHINE,
 ];
+
+/// Migration 37: where each row came from, `local` (this computer) for all there was. The usage
+/// tables are built again, since the machine is part of their keys: a distro's hour of a model is
+/// not this computer's, and its log at `/home/me/…` is not another distro's. Adding a column
+/// changes no row, so the audit log's guards stay as they are.
+const MACHINE: &str = "
+    ALTER TABLE turns ADD COLUMN machine TEXT NOT NULL DEFAULT 'local';
+    ALTER TABLE audit ADD COLUMN machine TEXT NOT NULL DEFAULT 'local';
+    ALTER TABLE conversations ADD COLUMN machine TEXT NOT NULL DEFAULT 'local';
+    ALTER TABLE journal ADD COLUMN machine TEXT NOT NULL DEFAULT 'local';
+    ALTER TABLE memory_proposals ADD COLUMN machine TEXT NOT NULL DEFAULT 'local';
+    ALTER TABLE dictations ADD COLUMN machine TEXT NOT NULL DEFAULT 'local';
+    CREATE TABLE usage_hours_by_machine (
+        machine TEXT NOT NULL DEFAULT 'local',
+        hour INTEGER NOT NULL,
+        provider TEXT NOT NULL,
+        model TEXT NOT NULL,
+        input INTEGER NOT NULL DEFAULT 0,
+        cache_read INTEGER NOT NULL DEFAULT 0,
+        cache_write_5m INTEGER NOT NULL DEFAULT 0,
+        cache_write_1h INTEGER NOT NULL DEFAULT 0,
+        output INTEGER NOT NULL DEFAULT 0,
+        reasoning INTEGER NOT NULL DEFAULT 0,
+        replies INTEGER NOT NULL DEFAULT 0,
+        reported_usd REAL NOT NULL DEFAULT 0,
+        reported_replies INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (machine, hour, provider, model)
+    );
+    INSERT INTO usage_hours_by_machine (hour, provider, model, input, cache_read, cache_write_5m,
+        cache_write_1h, output, reasoning, replies, reported_usd, reported_replies)
+        SELECT hour, provider, model, input, cache_read, cache_write_5m, cache_write_1h, output,
+            reasoning, replies, reported_usd, reported_replies FROM usage_hours;
+    DROP TABLE usage_hours;
+    ALTER TABLE usage_hours_by_machine RENAME TO usage_hours;
+    CREATE TABLE usage_logs_by_machine (
+        machine TEXT NOT NULL DEFAULT 'local',
+        path TEXT NOT NULL,
+        offset INTEGER NOT NULL,
+        state TEXT NOT NULL DEFAULT '',
+        PRIMARY KEY (machine, path)
+    );
+    INSERT INTO usage_logs_by_machine (path, offset, state) SELECT path, offset, state FROM usage_logs;
+    DROP TABLE usage_logs;
+    ALTER TABLE usage_logs_by_machine RENAME TO usage_logs;";
 
 /// An open database. Short-lived: open, do one thing, drop; SQLite's own locking keeps two
 /// writers apart.
@@ -394,6 +440,136 @@ mod tests {
         assert_eq!(store.schema_version().unwrap(), MIGRATIONS.len() as i64);
         assert_eq!(store.spend_day("2026-10-16").unwrap().usd, 1.25);
         assert_eq!(store.spend_roosts("2026-10-16").unwrap()[0].today, 1.25);
+    }
+
+    /// A database as release 0.1.9 left it (schema 36), with a row in every table that gains a
+    /// machine: each row is this computer's after the upgrade, and nothing else about it moved.
+    #[test]
+    fn a_database_from_before_machines_becomes_this_computers() {
+        const BEFORE: usize = 36;
+        let dir = temp("machines-upgrade");
+        std::fs::create_dir_all(&dir).unwrap();
+        let conn = Connection::open(path(&dir)).unwrap();
+        for sql in &MIGRATIONS[..BEFORE] {
+            conn.execute_batch(sql).unwrap();
+        }
+        conn.execute_batch(
+            "INSERT INTO turns (v, end_unix, day, secs, agent, project, steps, commands, files, added,
+                removed, allowed, denied, answered, questions, failed)
+                VALUES (1, 100, '2026-11-29', 60, 'claude', 'site', 3, 1, 2, 10, 4, 1, 0, 0, 0, 0);
+             INSERT INTO audit (at, actor, act, agent, project, tool, target, consent)
+                VALUES (CAST(strftime('%s', 'now') AS INTEGER), 'human', 'allow', 'claude', 'site', 'Bash',
+                    'Bash · cargo test', NULL);
+             INSERT INTO conversations (engine, folder, title, settings, created_ms, updated_ms)
+                VALUES ('claude', '/home/me/site', 'Kept', '{}', 1, 2);
+             INSERT INTO journal (ms, day, kind, agent, project, text)
+                VALUES (1, '2026-11-29', 'turn', 'claude', 'site', 'a roost of vultures');
+             INSERT INTO memory_proposals (ms, op, file, place, old, new, reason, source)
+                VALUES (1, 'add', 'me.md', '', '', 'likes tea', 'said so', 'chat');
+             INSERT INTO dictations (at, heard, text, style, secs, words, outcome)
+                VALUES (1, 'hello', 'Hello.', 'plain', 1.5, 1, 'delivered');
+             INSERT INTO usage_hours (hour, provider, model, input, output, replies, reported_usd, reported_replies)
+                VALUES (3600000, 'claude', 'm', 10, 2, 3, 0.5, 1);
+             INSERT INTO usage_logs (path, offset, state) VALUES ('/a', 100, '{}');
+             INSERT INTO usage_seen (key, hour) VALUES (7, 3600000);",
+        )
+        .unwrap();
+        conn.pragma_update(None, "user_version", BEFORE as i64).unwrap();
+        drop(conn);
+
+        let mut store = Store::open(&dir).unwrap();
+        assert_eq!(store.schema_version().unwrap(), MIGRATIONS.len() as i64);
+        for table in [
+            "turns",
+            "audit",
+            "conversations",
+            "journal",
+            "memory_proposals",
+            "dictations",
+            "usage_hours",
+            "usage_logs",
+        ] {
+            let machines: Vec<String> = store
+                .conn
+                .prepare(&format!("SELECT machine FROM {table}"))
+                .unwrap()
+                .query_map([], |r| r.get(0))
+                .unwrap()
+                .collect::<Result<_, _>>()
+                .unwrap();
+            assert_eq!(machines, ["local"], "{table}");
+        }
+        // What the rows held is as it was, read through the same doors.
+        let lines = store.audit(10).unwrap();
+        assert_eq!(lines.len(), 1);
+        assert_eq!(
+            (lines[0].target.as_str(), lines[0].machine.as_str()),
+            ("Bash · cargo test", "local")
+        );
+        assert_eq!(store.turns().unwrap().len(), 1);
+        assert_eq!(store.usage_log("/a").unwrap(), Some((100, "{}".into())));
+        let hours = store.usage_hours(0, i64::MAX).unwrap();
+        assert_eq!(hours.len(), 1);
+        assert_eq!(
+            (
+                hours[0].input,
+                hours[0].output,
+                hours[0].replies,
+                hours[0].reported_replies
+            ),
+            (10, 2, 3, 1)
+        );
+        // The journal's full-text index still follows the table.
+        let hits: i64 = store
+            .conn
+            .query_row(
+                "SELECT count(*) FROM journal_fts WHERE journal_fts MATCH 'vultures'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(hits, 1);
+        // The audit log is still append-only, and a young line still cannot leave.
+        assert!(store.conn.execute("UPDATE audit SET target = 'x'", []).is_err());
+        assert!(
+            store
+                .conn
+                .execute("UPDATE audit SET machine = 'wsl:Ubuntu'", [])
+                .is_err()
+        );
+        assert!(store.conn.execute("DELETE FROM audit", []).is_err());
+        // A new line says where its call ran.
+        let ubuntu = vults_core::MachineId::wsl("Ubuntu").unwrap();
+        let there = vults_core::audit::Audit::new(
+            vults_core::audit::Actor::Human,
+            vults_core::audit::Act::Deny,
+            "codex",
+            "site",
+            "Bash",
+            "Bash · git push",
+        )
+        .on(&ubuntu);
+        store.append_audit(i64::MAX, &there).unwrap();
+        let machines: Vec<String> = store.audit(10).unwrap().into_iter().map(|l| l.machine).collect();
+        assert_eq!(machines, ["wsl:Ubuntu", "local"]);
+        // A new reading lands in the hour that was there, and the log's offset moves in place.
+        let reading = usage::Reading {
+            at_ms: 3_600_000 + 5,
+            provider: "claude".into(),
+            model: "m".into(),
+            input: 5,
+            ..usage::Reading::default()
+        };
+        assert_eq!(store.usage_add("/a", 200, "", &[reading], 0).unwrap(), 1);
+        let hours = store.usage_hours(0, i64::MAX).unwrap();
+        assert_eq!((hours.len(), hours[0].input, hours[0].replies), (1, 15, 4));
+        assert_eq!(store.usage_log("/a").unwrap(), Some((200, String::new())));
+        drop(store);
+        // Opening again runs nothing twice.
+        assert_eq!(
+            Store::open(&dir).unwrap().schema_version().unwrap(),
+            MIGRATIONS.len() as i64
+        );
     }
 
     #[test]
