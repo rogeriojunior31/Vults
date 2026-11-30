@@ -29,14 +29,21 @@ What Vults promises:
   written (you trust our hooks yourself, in Codex's `/hooks`).
 - **Plan usage comes from the CLIs only.** Claude Code's status line input is cut down in the hook
   to its `rate_limits` and the session's cost before anything leaves it; Codex is asked with a read-only call, only while
-  **Settings → General → Codex usage** is on.
+  **Settings → General → Codex usage** is on. The one exception is Claude's banked resets (below).
+- **Claude's banked resets are the one credential Vults reads.** Only with **Settings → General →
+  Claude's banked resets** on (off by default), Vults reads Claude Code's sign-in from its own
+  file (`~/.claude/.credentials.json`) at the moment of each call, to read how many resets are
+  banked and, on your confirmed click, use one. The token stays in memory for that call, goes only
+  to `api.anthropic.com`, and is never stored, logged or traced. Codex's resets go through the
+  `codex` you logged into, which reads no credential. Using a reset cannot be undone: each attempt
+  asks first and is kept in the audit log ([ADR 0007](adr/0007-plan-resets.md)).
 - **Usage on this computer only reads counts.** Every ten minutes the app reads the lines Claude
   Code and Codex added to their own logs (`~/.claude/projects`, `~/.codex/sessions`) and keeps only
   each reply's model, time and token counts (and a cost the agent wrote), for the days you chose in
   **Settings → General → Usage and prices**. What was said is never stored or sent; the scan makes
   no request.
 - **The chat uses the CLIs you logged into** (`claude`, `codex`), and Vults never reads their
-  credentials; every command and edit your own rules don't allow waits for your Allow (see
+  credentials for it; every command and edit your own rules don't allow waits for your Allow (see
   [Your setup](guide/chat.md#your-setup)).
 - **API keys stay in your OS keyring.** If you give the chat a provider's API key, it is written
   only to the keyring (Secret Service on Linux), never to a file or a log, never sent back to a
@@ -122,7 +129,8 @@ What it keeps stays on this computer, is never sent anywhere, and is listed in
   proof that you said yes. Revoking turns the policy off at once; the row stays, marked revoked.
   The row's words are the policy itself, and one whose diff does not end at those words never
   answers.
-- **Secrets stay in your OS keyring**, and there is no telemetry.
+- **Secrets stay in your OS keyring**, and there is no telemetry. The one exception is reading
+  Claude Code's own sign-in for Claude's banked resets, only while that switch is on.
 
 ## Every request Vults makes
 
@@ -147,6 +155,8 @@ anywhere but the app.
 | A continued session (`claude` or `codex app-server` in its existing folder) | You, typing `/continue <words>` in Chat; `/continue stop` stops only that execution | The CLI talks to its own service on your login, in its sandbox, each command asking first | `app/src/continuation.rs`, `crates/chat/src/claude.rs`, `codex_server.rs` |
 | The Codex usage read (`account/rateLimits/read`, through `codex app-server`) | The app, every 5 minutes and half a minute after a window resets, never while the screen is locked | **Settings → General → Codex usage**, through the network gate (400 a day) | `app/src/usage.rs` |
 | Claude's native allowance read (`get_usage`; once a run, its `initialize` answer for the plan's name) | The app, every 5 minutes, never while locked; no model prompt or session is created | Independent **Settings → General → Claude usage**, off by default, through the network gate (400 a day). Local status line reports remain independent | `app/src/usage.rs`, `crates/chat/src/claude_account.rs` |
+| Using one of Codex's banked resets (`account/rateLimitResetCredit/consume`, through `codex app-server`) | You, with **Use a reset** in **Activity → Plans** and its confirm | **Settings → General → Codex usage**, through the network gate (10 a day); one idempotency key per attempt until a settled answer, one audit row per attempt | `app/src/resets.rs`, `crates/chat/src/codex_server.rs` |
+| Claude's banked resets: the count (`GET api.anthropic.com/api/oauth/usage`) and using one (`POST /api/organizations/{org}/reset_rate_limits`) | The app, every 30 minutes at most, never while locked; using one, you, with **Use a reset** and its confirm | Independent **Settings → General → Claude's banked resets**, off by default; Claude Code's sign-in read for each call and sent only there, Vults' own user agent, no proxy/redirects, through the network gate (60 reads and 10 uses a day); one idempotency key per attempt, one audit row per attempt | `app/src/resets.rs`, `crates/chat/src/claude_resets.rs` |
 | Update notice | The app, about 30 seconds after launch and then at most once a day; or you, with **Check now** in **Settings → General → Updates** (4 a day) | Asked once in the island ("May Vults look at its releases on GitHub?") and switched in **Settings → General → Updates**, nothing before you say yes; one unauthenticated `GET` of the fixed `https://api.github.com/repos/rogeriojunior31/Vults/releases` list, no credentials, cookies or session data, no proxy/redirects, 2 MiB limit and 4 requests/day. It only tells you a newer version exists: nothing is downloaded or installed. Distro packages (AUR) are built without it | `app/src/update.rs`, `crates/chat/src/releases.rs` |
 | Public model-price catalog | The app, every 15 minutes or when you choose Refresh prices | Independent **Settings → General → Automatic model prices**, off by default; fixed `https://models.dev/api.json`, conditional requests, no credentials/session data, no proxy/redirects, 16 MiB limit and 120 requests/day. Cached prices expire after 24 hours. Estimates at current standard API prices are separate from native spend and subscription charges | `app/src/pricing.rs`, `crates/chat/src/model_prices.rs` |
 | A past day of Zeca's journal summed up (**Settings → Zeca → Memory → A summary of each day**, off until you turn it on) | The app, in an hourly pass: each past day without a summary since you turned it on, up to 3 a pass; through the network gate (8 a day) | The `claude` you logged into, its smallest model, with no tools and none of your settings | `crates/chat/src/summary.rs`, `app/src/journal.rs` |

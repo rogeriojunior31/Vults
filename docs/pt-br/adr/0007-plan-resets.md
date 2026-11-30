@@ -1,8 +1,8 @@
 # 0007. Usar os reinícios guardados de um plano
-<!-- source: 21115d714e98 -->
+<!-- source: ec3934e933ad -->
 
-**Status:** Proposto, 2026-11-30. Nada aqui foi aceito ainda; até ser, o Vults só abre a página do
-próprio provedor (opção A).
+**Status:** Aceito (B e C), 2026-11-30. O dono escolheu usar os reinícios a partir do cartão para
+os dois provedores, dentro dos limites abaixo; A continua ao lado deles, e D não é mais esperada.
 
 <a id="context"></a>
 
@@ -26,78 +26,89 @@ regras que o `CLAUDE.md` e a [Segurança](../safety.md) definem para o projeto t
 
 ## Opções
 
-<a id="a-hand-off-to-the-provider-shipped-now"></a>
+<a id="a-hand-off-to-the-provider"></a>
 
-### A. Passar para o provedor (já entregue)
+### A. Passar para o provedor
 
 O **Open usage page** do cartão abre as configurações de uso do claude.ai ou a página de uso do
 ChatGPT no navegador do usuário, a partir de endereços fixos em `app/src/usage.rs`; para o Claude,
 também indica o `/usage` no Claude Code. O Vults não faz requisição, não lê login e não gasta nada.
-O cartão diz isso antes do clique, e não mostra controle para usar um reinício até que uma das
-opções abaixo seja aceita: um botão sempre desabilitado apresentaria um recurso planejado como
-controle.
+Continua em todo cartão.
 
-<a id="b-codex-ask-the-cli-to-spend-one"></a>
+<a id="b-codex-ask-the-cli-to-spend-one-accepted"></a>
 
-### B. Codex: pedir à CLI que gaste um
+### B. Codex: pedir à CLI que gaste um (aceita)
 
 O `codex app-server` tem uma chamada `account/rateLimitResetCredit/consume` que recebe uma chave de
 idempotência. O `codex` em que o usuário entrou faz a requisição com o próprio login: o Vults não lê
-credencial nenhuma, como na leitura de uso. O que seria preciso:
+credencial nenhuma, como na leitura de uso. Como foi construída (`app/src/resets.rs`,
+`crates/chat/src/codex_server.rs`):
 
-- uma funcionalidade própria no portão (por exemplo `codex-reset`) com um orçamento diário pequeno
-  (cerca de 10) e registro local, atrás do interruptor **Codex usage** que já existe;
-- um clique em **Use a reset here**, depois uma confirmação que diz o que é gasto e que não pode ser
-  desfeito, com o foco em Cancelar; uma linha no log de auditoria por tentativa, com o resultado;
-- uma chave por tentativa, guardada no banco até uma resposta definitiva, para que um tempo
-  esgotado ou um reinício do app tente de novo com a mesma chave e nunca gaste dois; tentativas em
-  fila por pasta do Codex;
-- depois, a leitura de uso de novo com uma espera curta crescente, e uma frase simples para cada
-  resultado (aplicado, nada a reiniciar, nenhum restante, já usado, ainda não confirmado);
-- antes de ser entregue, as respostas da CLI instalada gravadas como fixture: a chamada não é
-  documentada.
+- uma funcionalidade própria no portão, `codex-reset`, com orçamento de 10 por dia e registro
+  local, atrás do interruptor **Codex usage** que já existe;
+- **Use a reset** no cartão só enquanto há um reinício guardado, depois uma confirmação que diz que
+  gasta um reinício e não pode ser desfeita, com o foco em Cancelar; uma linha no log de auditoria
+  por tentativa, com o resultado (`plan_reset`, `external-write`);
+- uma chave por tentativa, gravada em `plan-resets.json` na pasta de dados do Vults antes da
+  requisição e mantida até uma resposta definitiva, para que um tempo esgotado, uma queda ou um
+  reinício do app tente de novo com a mesma chave e nunca gaste dois; uma tentativa por vez por
+  provedor;
+- depois, a leitura de uso de novo na hora e alguns segundos depois, e uma frase simples para cada
+  resultado (aplicado, nada a reiniciar, nenhum restante, já usado, ainda não confirmado, sem
+  resposta);
+- os parâmetros da chamada (`idempotencyKey`) e os resultados (`reset`, `nothingToReset`,
+  `noCredit`, `alreadyRedeemed`) seguem o esquema publicado do protocolo do app-server; um
+  resultado de outra forma é tratado como não confirmado e mantém a chave.
 
-<a id="c-claude-call-anthropic-directly-with-claude-codes-token"></a>
+<a id="c-claude-call-anthropic-directly-with-claude-codes-token-accepted"></a>
 
-### C. Claude: chamar a Anthropic diretamente com o token do Claude Code
+### C. Claude: chamar a Anthropic diretamente com o token do Claude Code (aceita)
 
-O Claude Code não informa os reinícios guardados por nenhuma requisição que o Vults usa hoje. Ler
-ou gastar esses reinícios significaria:
+O Claude Code não informa os reinícios guardados por nenhuma requisição que o Vults usava antes.
+Ler ou gastar esses reinícios significa:
 
-1. ler o token de acesso OAuth do Claude Code em `~/.claude/.credentials.json` (o Keychain, num
-   Mac) e o id da organização em `~/.claude.json`;
-2. chamar endpoints não documentados (`GET api.anthropic.com/api/oauth/usage` e
-   `POST /api/organizations/{org}/reset_rate_limits`) com esse token;
-3. um cabeçalho beta que esses endpoints esperam, e uma escolha sobre o user agent.
+1. ler o token de acesso OAuth do Claude Code em `~/.claude/.credentials.json` (ou
+   `$CLAUDE_CONFIG_DIR`) e o id da organização em `~/.claude.json`;
+2. chamar endpoints não documentados (`GET api.anthropic.com/api/oauth/usage?cedar_ember=1&skip_spend=1`
+   e `POST /api/organizations/{org}/reset_rate_limits` com `program`, `grant_id` e `request_id`)
+   com esse token;
+3. o cabeçalho `anthropic-beta: oauth-2025-04-20` que esses endpoints esperam.
 
-Isso quebra a primeira regra acima, então precisa de uma mudança na regra 4 do `CLAUDE.md` antes de
-qualquer código. Se um dia fosse aceito, os limites seriam: um interruptor próprio, desligado por
-padrão, cujas palavras dizem que o Vults lê o login do Claude Code; o token lido só no momento de
-uma chamada, mantido em memória, nunca guardado, registrado em log ou em traces; funcionalidades e
-orçamentos próprios no portão para a leitura e para o resgate, com a mesma confirmação, chave e
-auditoria de B; o user agent do próprio Vults, nunca o do Claude Code; leitores que falham fechados
-quando a resposta muda de forma; só Linux e Windows. A Anthropic pode mudar esses endpoints a
-qualquer momento, sem aviso.
+É a primeira vez que o Vults lê a credencial de outro aplicativo, então a regra 4 do `CLAUDE.md` a
+nomeia como a única exceção. Os limites, como foram construídos (`crates/chat/src/claude_resets.rs`,
+`app/src/resets.rs`): um interruptor próprio, **Settings → General → Claude's banked resets**,
+desligado por padrão, cujas palavras dizem que o Vults lê o login do Claude Code; o token lido só
+no momento de uma chamada, mantido em memória dentro dessa chamada, enviado só para
+api.anthropic.com, nunca guardado, registrado em log ou em traces; funcionalidades e orçamentos
+próprios no portão, `claude-resets-read` (60 por dia, no máximo a cada 30 minutos) e `claude-reset`
+(10 por dia), com a mesma confirmação, chave e auditoria de B; o user agent do próprio Vults, nunca
+o do Claude Code; sem proxy e sem redirecionamentos; leitores que falham fechados quando a resposta
+muda de forma; só Linux e Windows (num Mac o login fica no Keychain, que o Vults não abre). A
+Anthropic pode mudar esses endpoints a qualquer momento, sem aviso; o cartão então diz que a
+contagem não é informada e não oferece reinício.
 
 <a id="d-wait-for-a-cli-path"></a>
 
 ### D. Esperar um caminho pela CLI
 
 Usar os reinícios do Claude quando o Claude Code os informar pelas próprias requisições de
-controle (como o `get_usage` informa as janelas hoje). Até lá, a opção A cobre isso.
+controle (como o `get_usage` informa as janelas hoje). Não escolhida: C cobre isso agora. Se o
+Claude Code ganhar uma requisição assim, a leitura do token de C deve passar para ela.
 
-<a id="proposal"></a>
+<a id="decision"></a>
 
-## Proposta
+## Decisão
 
-Manter A. Adotar D como padrão para o Claude, e deixar C rejeitada, a menos que o dono decida
-diferente depois de ler este registro. Construir B para o Codex em seguida, quando as respostas
-dele estiverem gravadas a partir da CLI instalada.
+Construir B e C dentro dos limites acima, e manter A em todo cartão.
 
 <a id="consequences"></a>
 
 ## Consequências
 
-- Com A, a aba Plans nunca gasta nada e as regras de rede e de segredos do Vults ficam como estão.
-- B traz a primeira ação que gasta valor da conta; continua sendo um clique, pelo portão, auditado.
-- C seria a primeira vez que o Vults lê a credencial de outro aplicativo; não é construída.
+- A aba Plans agora pode gastar valor da conta: só num clique confirmado, pelo portão, auditado, e
+  nunca duas vezes para uma tentativa.
+- O caminho do Codex não lê credencial. O do Claude lê o login do Claude Code, só com o seu
+  interruptor ligado; a regra 4 do `CLAUDE.md` e a [Segurança](../safety.md) dizem isso.
+- Nenhum dos caminhos foi exercitado contra uma conta real quando foi construído: as duas respostas
+  vêm das formas publicadas pelos provedores, e qualquer outra forma não gasta nada novo e mantém a
+  chave.

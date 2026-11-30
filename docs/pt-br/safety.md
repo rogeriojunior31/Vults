@@ -1,5 +1,5 @@
 # Segurança
-<!-- source: 85c0e11ab1ca -->
+<!-- source: 87b1eada04b5 -->
 
 O que o Vults promete:
 
@@ -31,14 +31,23 @@ O que o Vults promete:
   Codex).
 - **O uso do plano vem só das CLIs.** A entrada da status line do Claude Code é reduzida no hook
   aos `rate_limits` dela e ao custo da sessão antes de qualquer coisa sair dele; o Codex é consultado com uma chamada só de leitura,
-  só enquanto **Settings → General → Codex usage** estiver ligado.
+  só enquanto **Settings → General → Codex usage** estiver ligado. A única exceção são os reinícios
+  guardados do Claude (abaixo).
+- **Os reinícios guardados do Claude são a única credencial que o Vults lê.** Só com **Settings →
+  General → Claude's banked resets** ligado (desligado por padrão), o Vults lê o login do Claude
+  Code no próprio arquivo dele (`~/.claude/.credentials.json`) no momento de cada chamada, para ler
+  quantos reinícios estão guardados e, no seu clique confirmado, usar um. O token fica em memória
+  durante essa chamada, vai só para `api.anthropic.com` e nunca é guardado, registrado em log ou em
+  traces. Os reinícios do Codex passam pelo `codex` em que você fez login, que não lê credencial
+  nenhuma. Usar um reinício não pode ser desfeito: cada tentativa pergunta antes e fica no log de
+  auditoria ([ADR 0007](adr/0007-plan-resets.md)).
 - **O Uso neste computador só lê contagens.** A cada dez minutos o app lê as linhas que o Claude
   Code e o Codex acrescentaram aos próprios logs (`~/.claude/projects`, `~/.codex/sessions`) e guarda
   só o modelo, a hora e as contagens de tokens de cada resposta (e um custo que o agente escreveu),
   pelos dias que você escolheu em **Settings → General → Usage and prices**. O que foi dito nunca é
   guardado nem enviado; essa leitura não faz nenhuma requisição.
 - **O chat usa as CLIs em que você fez login** (`claude`, `codex`), e o Vults nunca lê as
-  credenciais delas; todo comando e toda edição que suas próprias regras não liberam esperam o seu
+  credenciais delas para isso; todo comando e toda edição que suas próprias regras não liberam esperam o seu
   Allow (veja [Sua configuração](guide/chat.md#your-setup)).
 - **As chaves de API ficam no chaveiro do sistema.** Se você der ao chat a chave de API de um provedor, ela é gravada
   só no chaveiro (Secret Service no Linux), nunca em um arquivo ou log, nunca devolvida a uma
@@ -132,7 +141,9 @@ O que ele guarda fica neste computador, nunca é enviado para lugar nenhum e est
   uma política nunca pode perder a prova de que você disse sim. Revogar desliga a política na hora;
   a linha fica, marcada como revogada. As palavras da linha são a própria política, e uma cujo diff
   não termina nessas palavras nunca responde.
-- **Os segredos ficam no chaveiro do sistema**, e não há telemetria.
+- **Os segredos ficam no chaveiro do sistema**, e não há telemetria. A única exceção é a leitura
+  do próprio login do Claude Code para os reinícios guardados do Claude, só com esse interruptor
+  ligado.
 
 <a id="every-request-vults-makes"></a>
 
@@ -159,6 +170,8 @@ qualquer lugar além do próprio app.
 | Uma sessão retomada (o `claude` ou o `codex app-server` na pasta existente dela) | Você, ao digitar `/continue <palavras>` no Chat; `/continue stop` para apenas essa execução | A CLI fala com o próprio serviço no seu login, no sandbox dela, cada comando perguntando antes | `app/src/continuation.rs`, `crates/chat/src/claude.rs`, `codex_server.rs` |
 | A leitura de uso do Codex (`account/rateLimits/read`, pelo `codex app-server`) | O app, a cada 5 minutos e meio minuto depois que uma janela reinicia, nunca com a tela bloqueada | **Settings → General → Codex usage**, pelo portão de rede (400 por dia) | `app/src/usage.rs` |
 | Leitura nativa da franquia do Claude (`get_usage`; uma vez por execução, a resposta de `initialize` com o nome do plano) | O app, a cada 5 minutos, nunca com a tela bloqueada; sem criar prompt de modelo ou sessão | **Settings → General → Claude usage**, independente e desligado por padrão, pelo portão de rede (400 por dia). Relatórios locais da linha de status continuam independentes | `app/src/usage.rs`, `crates/chat/src/claude_account.rs` |
+| Usar um dos reinícios guardados do Codex (`account/rateLimitResetCredit/consume`, pelo `codex app-server`) | Você, com **Use a reset** em **Activity → Plans** e a confirmação dele | **Settings → General → Codex usage**, pelo portão de rede (10 por dia); uma chave de idempotência por tentativa até uma resposta definitiva, uma linha de auditoria por tentativa | `app/src/resets.rs`, `crates/chat/src/codex_server.rs` |
+| Reinícios guardados do Claude: a contagem (`GET api.anthropic.com/api/oauth/usage`) e o uso de um (`POST /api/organizations/{org}/reset_rate_limits`) | O app, no máximo a cada 30 minutos, nunca com a tela bloqueada; para usar um, você, com **Use a reset** e a confirmação dele | **Settings → General → Claude's banked resets**, independente e desligado por padrão; o login do Claude Code lido a cada chamada e enviado só para lá, o user agent do próprio Vults, sem proxies ou redirecionamentos, pelo portão de rede (60 leituras e 10 usos por dia); uma chave de idempotência por tentativa, uma linha de auditoria por tentativa | `app/src/resets.rs`, `crates/chat/src/claude_resets.rs` |
 | Aviso de atualização | O app, cerca de 30 segundos após abrir e depois no máximo uma vez por dia; ou você, com **Check now** em **Settings → General → Updates** (4 por dia) | Perguntado uma vez na ilha ("May Vults look at its releases on GitHub?") e ligado ou desligado em **Settings → General → Updates**, nada antes do seu sim; um único `GET` sem autenticação da lista fixa `https://api.github.com/repos/rogeriojunior31/Vults/releases`, sem credenciais, cookies ou dados de sessão, proxies ou redirecionamentos, limite de 2 MiB e 4 requisições por dia. Ele só avisa que existe uma versão mais nova: nada é baixado nem instalado. Os pacotes de distribuição (AUR) são compilados sem ele | `app/src/update.rs`, `crates/chat/src/releases.rs` |
 | Catálogo público de preços dos modelos | O app, a cada 15 minutos ou quando você escolhe atualizar os preços | **Settings → General → Automatic model prices**, independente e desligado por padrão; endereço fixo `https://models.dev/api.json`, requisições condicionais, sem credenciais/dados de sessão, proxies ou redirecionamentos, limite de 16 MiB e 120 requisições por dia. O cache expira após 24 horas. Estimativas pelos preços atuais de API padrão são separadas do gasto nativo e das cobranças da assinatura | `app/src/pricing.rs`, `crates/chat/src/model_prices.rs` |
 | Um dia passado do diário do Zeca resumido (**Settings → Zeca → Memory → A summary of each day**, desligado até você ligar) | O app, numa passada de hora em hora: cada dia passado sem resumo desde que você ligou, até 3 por passada; pelo portão de rede (8 por dia) | O `claude` em que você entrou, o menor modelo dele, sem ferramentas e sem nenhuma das suas configurações | `crates/chat/src/summary.rs`, `app/src/journal.rs` |

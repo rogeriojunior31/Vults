@@ -1,5 +1,5 @@
 # Atividade
-<!-- source: e5e24c5dcd69 -->
+<!-- source: 0d82934d0db4 -->
 
 Week compara os números com a semana anterior do calendário, mostra os turnos registrados por
 agente e identifica os meses e dias da semana na grade anual. Uma base de comparação ausente ou
@@ -120,7 +120,8 @@ O Chat do Zeca, os resumos e o sono têm limites próprios e não entram neste o
 **Activity → Plans** mostra cada plano que o Vults consegue ler, um cartão por provedor com a marca
 dele: o do Claude Code (com **Settings → General → Claude usage** ligado, ou pela linha de status
 de uma sessão) e o do Codex (com **Settings → General → Codex usage** ligado). O Vults pergunta às
-próprias CLIs, pelo portão de rede; nunca lê um login. Cada cartão diz o nome do plano (Pro, Max,
+próprias CLIs, pelo portão de rede; para as janelas, nunca lê um login (os reinícios guardados do
+Claude, abaixo, são a única exceção). Cada cartão diz o nome do plano (Pro, Max,
 Plus…) quando a CLI informa, e quão recentes são os números: *Lido há 2 min*, *Da linha de status*,
 ou *Desatualizado* quando a última leitura falhou ou tem mais de meia hora. As barras de um cartão
 desatualizado ficam apagadas e deixam de fora o ritmo e a projeção, que uma leitura antiga não dá.
@@ -138,12 +139,23 @@ O cartão de um plano desligado diz como ligá-lo; um login com chave de API diz
 de plano. Acima dos cartões, uma linha diz qual janela está mais perto do limite quando ela está em
 70% ou mais, ou acaba antes do reinício neste ritmo.
 
-**Reinícios guardados.** O Codex informa quantos reinícios de limite o seu plano guardou; o Claude
-Code não informa, e o cartão diz isso. **Open usage page** abre a página do próprio provedor no seu
-navegador (claude.ai, ou as configurações de uso do ChatGPT), onde um reinício é usado; no Claude
-Code, `/usage` também os mostra. O Vults em si não envia nada para lá. Usar um reinício de dentro do
-Vults é uma proposta à espera de decisão ([ADR 0007](../adr/0007-plan-resets.md)), então o cartão
-não tem controle para isso.
+**Reinícios guardados.** Um reinício zera uma vez os limites atuais de um plano. O Codex informa
+quantos o seu plano guardou junto com a leitura de uso. O Claude Code não os informa, então a
+contagem do Claude só aparece com **Settings → General → Claude's banked resets** ligado: desligado
+por padrão, porque aí o Vults lê o login do Claude Code no próprio arquivo dele
+(`~/.claude/.credentials.json`) a cada chamada e o envia só para a Anthropic, sem nunca guardar nem
+registrar em log ([Segurança](../safety.md)). A contagem é lida no máximo a cada 30 minutos.
+
+Enquanto há um reinício guardado, o cartão oferece **Use a reset**. Ele pergunta antes: a
+confirmação diz que gasta um reinício e não pode ser desfeita, e começa em **Cancel**. O reinício do
+Codex passa pelo `codex` em que você fez login; o do Claude vai para a Anthropic com o login do
+Claude Code. Cada tentativa passa pelo portão de rede (10 por dia para cada um), fica no log de
+auditoria com o resultado e é seguida de uma nova leitura do plano. O cartão então diz, numa frase,
+o que aconteceu: os limites foram zerados, não havia nada a reiniciar, não sobrou reinício, ele já
+tinha sido usado, ou o provedor não confirmou ou não respondeu. Uma tentativa sem resposta clara
+mantém a chave, então tentar de novo nunca gasta um segundo reinício. **Open usage page** continua
+abrindo a página do próprio provedor no seu navegador (claude.ai, ou as configurações de uso do
+ChatGPT); no Claude Code, `/usage` também os mostra ([ADR 0007](../adr/0007-plan-resets.md)).
 
 <a id="what-a-turn-is"></a>
 

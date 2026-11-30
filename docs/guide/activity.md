@@ -108,7 +108,8 @@ Zeca's Chat, summaries and sleep have their own limits and are not counted in th
 **Activity → Plans** shows each plan Vults can read, one card per provider with its mark: Claude
 Code's (with **Settings → General → Claude usage** on, or from a session's status line) and Codex's
 (with **Settings → General → Codex usage** on). Vults asks the CLIs themselves, through the network
-gate; it never reads a sign-in. Each card names the plan (Pro, Max, Plus…) when the CLI says it, and
+gate; for the windows it never reads a sign-in (Claude's banked resets, below, are the one
+exception). Each card names the plan (Pro, Max, Plus…) when the CLI says it, and
 how fresh its figures are: *Read 2 min ago*, *From the status line*, or *Stale* when the last read
 failed or is over half an hour old. A stale card's bars are dimmed and leave out the pace and projection,
 which an old read can't give. **Read again** asks both CLIs now (still behind their switches
@@ -124,11 +125,23 @@ read, never its old figure or zero. A card for a plan that is off says how to tu
 key sign-in says it has no plan limits. Above the cards, a line names the window nearest its limit
 when it is at 70% or more, or runs out before its reset at this pace.
 
-**Banked resets.** Codex reports how many limit resets your plan has banked; Claude Code does not
-report them, and the card says so. **Open usage page** opens the provider's own page in your
-browser (claude.ai, or ChatGPT's usage settings), where a reset is used; in Claude Code, `/usage`
-shows them too. Vults itself sends nothing there. Using a reset from inside Vults is a proposal
-waiting on a decision ([ADR 0007](../adr/0007-plan-resets.md)), so the card has no control for it.
+**Banked resets.** A reset clears a plan's current limits once. Codex reports how many your plan
+has banked with its usage read. Claude Code does not report them, so Claude's count appears only
+with **Settings → General → Claude's banked resets** on: off by default, because Vults then reads
+Claude Code's sign-in from its own file (`~/.claude/.credentials.json`) for each call and sends it
+only to Anthropic, never storing or logging it ([Safety](../safety.md)). The count is read at most
+every 30 minutes.
+
+While a reset is banked, the card offers **Use a reset**. It asks first: the confirm says it spends
+one reset and cannot be undone, and starts on **Cancel**. Codex's reset goes through the `codex`
+you logged into; Claude's goes to Anthropic with Claude Code's sign-in. Each attempt goes through
+the network gate (10 a day for each), is kept in the audit log with its outcome, and is followed by
+a new read of the plan. The card then says, in one sentence, what happened: the limits were
+cleared, there was nothing to reset, no reset was left, it was already used, or the provider did
+not confirm or answer. An attempt that got no clear answer keeps its key, so trying again never
+spends a second reset. **Open usage page** still opens the provider's own page in your browser
+(claude.ai, or ChatGPT's usage settings); in Claude Code, `/usage` shows them too
+([ADR 0007](../adr/0007-plan-resets.md)).
 
 ## What a turn is
 

@@ -1,7 +1,7 @@
 # 0007. Using a plan's banked resets
 
-**Status:** Proposed, 2026-11-30. Nothing here is accepted yet; until it is, Vults only opens the
-provider's own page (option A).
+**Status:** Accepted (B and C), 2026-11-30. The owner chose to use resets from the card for both
+providers, under the bounds below; A stays beside them, and D is no longer waited for.
 
 ## Context
 
@@ -20,62 +20,71 @@ Using a reset spends account value and cannot be undone. Two of the paths to it 
 
 ## Options
 
-### A. Hand off to the provider (shipped now)
+### A. Hand off to the provider
 
 The card's **Open usage page** opens claude.ai's usage settings or ChatGPT's usage page in the
 user's browser, from fixed addresses in `app/src/usage.rs`; for Claude it also points to `/usage` in
-Claude Code. Vults makes no request, reads no sign-in and spends nothing. The card says this before
-the click, and shows no control for using a reset until one of the options below is accepted: a
-permanently disabled button would present a planned feature as a control.
+Claude Code. Vults makes no request, reads no sign-in and spends nothing. It stays on every card.
 
-### B. Codex: ask the CLI to spend one
+### B. Codex: ask the CLI to spend one (accepted)
 
 `codex app-server` has an `account/rateLimitResetCredit/consume` call that takes an idempotency
 key. The `codex` the user signed into makes the request with its own login: Vults reads no
-credential, as with the usage read. What it would need:
+credential, as with the usage read. As built (`app/src/resets.rs`, `crates/chat/src/codex_server.rs`):
 
-- its own gate feature (for example `codex-reset`) with a small daily budget (about 10) and a local
-  trace, behind the existing **Codex usage** switch;
-- a click on **Use a reset here**, then a confirm dialog that says what is spent and that it cannot
-  be undone, with focus on Cancel; one audit-log row per attempt with its outcome;
-- one key per attempt, kept in the store until a settled answer, so a timeout or a restart retries
-  with the same key and never spends two; attempts serialised per Codex home;
-- after it, the usage read again with a short backoff, and one plain sentence for each outcome
-  (applied, nothing to reset, none left, already used, not confirmed yet);
-- a recorded fixture of the installed CLI's answers before it ships: the call is not documented.
+- its own gate feature, `codex-reset`, with a budget of 10 a day and a local trace, behind the
+  existing **Codex usage** switch;
+- **Use a reset** on the card only while a reset is banked, then a confirm that says it spends one
+  reset and cannot be undone, with focus on Cancel; one audit-log row per attempt with its outcome
+  (`plan_reset`, `external-write`);
+- one key per attempt, written to `plan-resets.json` in Vults' data folder before the request and
+  kept until a settled answer, so a timeout, a crash or a restart retries with the same key and
+  never spends two; one attempt at a time per provider;
+- after it, the usage read again at once and a few seconds later, and one plain sentence for each
+  outcome (applied, nothing to reset, none left, already used, not confirmed yet, no answer);
+- the call's parameters (`idempotencyKey`) and outcomes (`reset`, `nothingToReset`, `noCredit`,
+  `alreadyRedeemed`) follow the app-server's published protocol schema; an outcome of another
+  shape is treated as unconfirmed and keeps the key.
 
-### C. Claude: call Anthropic directly with Claude Code's token
+### C. Claude: call Anthropic directly with Claude Code's token (accepted)
 
-Claude Code does not report banked resets through any request Vults uses today. Reading or
-spending them would mean:
+Claude Code does not report banked resets through any request Vults used before. Reading or
+spending them means:
 
-1. reading Claude Code's OAuth access token from `~/.claude/.credentials.json` (the macOS
-   Keychain on a Mac) and the organisation id from `~/.claude.json`;
-2. calling undocumented endpoints (`GET api.anthropic.com/api/oauth/usage` and
-   `POST /api/organizations/{org}/reset_rate_limits`) with that token;
-3. a beta header those endpoints expect, and a choice about the user agent.
+1. reading Claude Code's OAuth access token from `~/.claude/.credentials.json` (or
+   `$CLAUDE_CONFIG_DIR`) and the organisation id from `~/.claude.json`;
+2. calling undocumented endpoints (`GET api.anthropic.com/api/oauth/usage?cedar_ember=1&skip_spend=1`
+   and `POST /api/organizations/{org}/reset_rate_limits` with `program`, `grant_id` and
+   `request_id`) with that token;
+3. the `anthropic-beta: oauth-2025-04-20` header those endpoints expect.
 
-This breaks the first rule above, so it needs a change to rule 4 in `CLAUDE.md` before any code.
-If it were ever accepted, the bounds would be: its own switch, off by default, whose words say
-that Vults reads Claude Code's sign-in; the token read only at the moment of a call, held in
-memory, never stored, logged or traced; its own gate features and budgets for the read and for
-the redeem, with the same confirm, key and audit as B; Vults' own user agent, never Claude
-Code's; parsers that fail closed when the answer changes shape; Linux and Windows only. Anthropic
-may change these endpoints at any time without notice.
+This is the first time Vults reads another application's credential, so rule 4 in `CLAUDE.md`
+names it as the one exception. The bounds, as built (`crates/chat/src/claude_resets.rs`,
+`app/src/resets.rs`): its own switch, **Settings → General → Claude's banked resets**, off by
+default, whose words say that Vults reads Claude Code's sign-in; the token read only at the moment
+of a call, held in memory inside that call, sent only to api.anthropic.com, never stored, logged
+or traced; its own gate features and budgets, `claude-resets-read` (60 a day, at most every 30
+minutes) and `claude-reset` (10 a day), with the same confirm, key and audit as B; Vults' own user
+agent, never Claude Code's; no proxy and no redirects; parsers that fail closed when the answer
+changes shape; Linux and Windows only (on a Mac the sign-in is in the Keychain, which Vults does
+not open). Anthropic may change these endpoints at any time without notice; the card then says the
+count is not reported and offers no reset.
 
 ### D. Wait for a CLI path
 
 Use Claude's resets once Claude Code reports them through its own control requests (as `get_usage`
-reports the windows today). Until then option A covers it.
+reports the windows today). Not chosen: C covers it now. If Claude Code adds such a request, C's
+token read should move to it.
 
-## Proposal
+## Decision
 
-Keep A. Take D as the default for Claude, and leave C rejected unless the owner decides otherwise
-after reading this record. Build B for Codex next, once its answers are recorded from the installed
-CLI.
+Build B and C under the bounds above, and keep A on every card.
 
 ## Consequences
 
-- With A, the Plans tab never spends anything and Vults' network and secret rules stay as they are.
-- B adds the first action that spends account value; it stays a click, through the gate, audited.
-- C would be the first time Vults reads another application's credential; it is not built.
+- The Plans tab can now spend account value: only on a confirmed click, through the gate, audited,
+  and never twice for one attempt.
+- Codex's path reads no credential. Claude's reads Claude Code's sign-in, only while its switch is
+  on; `CLAUDE.md` rule 4 and [Safety](../safety.md) say so.
+- Neither path was exercised against a live account when it was built: both answers come from the
+  providers' published shapes, and any other shape spends nothing new and keeps the key.
