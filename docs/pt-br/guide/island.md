@@ -1,5 +1,5 @@
 # A ilha
-<!-- source: ae30422ce126 -->
+<!-- source: 85a2357c8adb -->
 
 A ilha fica pendurada na borda de cima da tela. No KDE Plasma, Hyprland, Sway e outros compositores
 com layer-shell, ela fica acima de todas as janelas, como um painel; no GNOME, é uma janela comum
@@ -286,6 +286,12 @@ Embaixo, na largura toda da ilha (cerca de 500 px na tela, o **Quick** do menu d
 
 Um passo se lê como *Editing main.rs*, *Running cargo build* ou, para uma ferramenta MCP, *Calling
 github · list_prs*.
+
+Uma sessão cujo agente para enquanto os subagentes ainda trabalham (os agentes em segundo plano do
+Claude Code, por exemplo) continua *Trabalhando*, delegando, e conclui com a última resposta do
+agente quando o último subagente termina; depois de 30 minutos sem nenhum evento, ela conclui de
+qualquer jeito. Os subagentes do OpenCode, sessões filhas, são contados na sessão-mãe em vez de
+aparecerem como pássaros próprios.
 
 Uma edição concluída mostra as linhas que acrescentou e removeu (*Editing main.rs* **+4 −2**). Clique
 nelas para ver o diff no lugar do card, com números de linha quando o agente os manda (o Claude Code

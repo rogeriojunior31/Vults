@@ -260,6 +260,11 @@ Below, the island's whole width (about 500 px on screen, the presentation menu's
 A step reads like *Editing main.rs*, *Running cargo build* or, for an MCP tool, *Calling github ·
 list_prs*.
 
+A session whose agent stops while its subagents still work (Claude Code's background agents, for
+one) stays *Working*, delegating, and finishes with the agent's last reply when the last subagent
+ends; after 30 minutes with no event at all it finishes anyway. OpenCode's subagents, child
+sessions, are counted on their parent rather than shown as birds of their own.
+
 A finished edit shows the lines it added and removed (*Editing main.rs* **+4 −2**). Click them to see
 the diff in place of the card, with line numbers when the agent sends them (Claude Code does;
 Codex's diffs have none). **×** or **Esc** goes back. Diffs are kept for the

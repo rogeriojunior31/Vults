@@ -65,7 +65,7 @@ Agents page and shorter copy (3).
 
 **E0. Work that outlives the turn** (section 14; next, set by the owner on 2026-11-29: subagents
 end as *finished* on the island and die in the chat)
-- [ ] R1, R2 + R8 (hooks) · Held, not finished: a Stop with subagents running keeps the session *Delegating*; every agent's subagents counted (Copilot, Hermes `agent_id`; OpenCode child sessions; start from the subagent tool where there is no start event) · P0 · M
+- [x] R1, R2 + R8 (hooks) · Held, not finished: a Stop with subagents running keeps the session *Delegating*; every agent's subagents counted (Copilot, Hermes `agent_id`; OpenCode child sessions; start from the subagent tool where there is no start event) · P0 · M
 - [ ] R4, R6 · Claude's chat process outlives the turn: background subagents keep running and show in the reply; Claude's own turn after them arrives as the next reply; Stop ends all · P0 · L
 - [ ] R5 · Codex and ACP: thread and session filters, subagents parsed · P1 · M
 - [ ] R3 · The island and the Nest show each subagent and what it does · P1 · M

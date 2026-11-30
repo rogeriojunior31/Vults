@@ -6256,3 +6256,139 @@ fn a_plan_may_be_allowed_with_its_edits_accepted_and_nothing_else_may() {
     }));
     assert!(visible(&mut s, revise("p2", "again"), now).is_empty());
 }
+
+fn subagent_call(tool: &str) -> AgentEvent {
+    AgentEvent::ToolStarted(Step {
+        activity: Activity::Subagent,
+        tool: tool.into(),
+        detail: Some("explore the repo".into()),
+    })
+}
+
+fn call_finished(tool: &str) -> AgentEvent {
+    AgentEvent::ToolFinished {
+        failed: false,
+        target: Some(format!("{tool} · explore the repo")),
+        diff: None,
+    }
+}
+
+fn read_step() -> AgentEvent {
+    AgentEvent::ToolStarted(Step {
+        activity: Activity::Read,
+        tool: "Read".into(),
+        detail: Some("main.rs".into()),
+    })
+}
+
+fn stopped(message: &str) -> AgentEvent {
+    AgentEvent::Stopped {
+        message: Some(message.into()),
+    }
+}
+
+/// Claude Code's background agent: the main agent stops while it works. The session keeps
+/// delegating, then finishes with the main agent's words when the subagent ends.
+#[test]
+fn a_stop_with_a_subagent_running_holds_the_session_until_it_ends() {
+    let mut s = State::default();
+    let now = Instant::now();
+    visible(&mut s, agent("a", AgentEvent::PromptSubmitted), now);
+    visible(&mut s, agent("a", subagent_call("Agent")), now);
+    visible(&mut s, agent("a", AgentEvent::SubagentStarted), now);
+    // The launch returns at once: the call's end is not the subagent's.
+    visible(&mut s, agent("a", call_finished("Agent")), now);
+    visible(&mut s, agent("a", stopped("Started a background agent.")), now);
+    let session = &s.sessions[&key("a")];
+    assert_eq!(
+        (session.status, session.subagents, session.held),
+        (Status::Working, 1, true)
+    );
+    assert_eq!(session.activity, Some(Activity::Subagent));
+    visible(&mut s, from_subagent("a", "sub-1", read_step()), now);
+    assert_eq!(s.sessions[&key("a")].status, Status::Working);
+    visible(&mut s, agent("a", AgentEvent::SubagentStopped), now);
+    let session = &s.sessions[&key("a")];
+    assert_eq!(
+        (session.status, session.subagents, session.held),
+        (Status::Finished, 0, false)
+    );
+    assert_eq!(session.activity, None);
+    assert_eq!(session.note.as_deref(), Some("Started a background agent."));
+}
+
+/// Copilot, Cursor, Droid and Kimi send only a subagent's stop: its start is the main agent's
+/// subagent call, counted once.
+#[test]
+fn an_agent_without_subagent_starts_counts_its_subagent_calls() {
+    let mut s = State::default();
+    let now = Instant::now();
+    visible(&mut s, agent("a", subagent_call("Task")), now);
+    assert_eq!(s.sessions[&key("a")].subagents, 1);
+    visible(&mut s, agent("a", AgentEvent::SubagentStopped), now);
+    visible(&mut s, agent("a", call_finished("Task")), now);
+    assert_eq!(s.sessions[&key("a")].subagents, 0);
+    visible(&mut s, agent("a", stopped("Done.")), now);
+    let session = &s.sessions[&key("a")];
+    assert_eq!((session.status, session.held), (Status::Finished, false));
+}
+
+/// OpenCode and Antigravity send no subagent events at all: the call's own end settles it, and a
+/// stop after it finishes as before.
+#[test]
+fn an_agent_without_subagent_events_settles_on_the_call_end() {
+    let mut s = State::default();
+    let now = Instant::now();
+    visible(&mut s, agent("a", subagent_call("Task")), now);
+    visible(&mut s, agent("a", call_finished("Task")), now);
+    assert_eq!(s.sessions[&key("a")].subagents, 0);
+    visible(&mut s, agent("a", stopped("Done.")), now);
+    assert_eq!(s.sessions[&key("a")].status, Status::Finished);
+}
+
+/// Claude's start for a call it announced is the same subagent, not a second one.
+#[test]
+fn a_subagent_start_claims_the_call_that_launched_it() {
+    let mut s = State::default();
+    let now = Instant::now();
+    visible(&mut s, agent("a", subagent_call("Agent")), now);
+    visible(&mut s, agent("a", AgentEvent::SubagentStarted), now);
+    assert_eq!(s.sessions[&key("a")].subagents, 1);
+    visible(&mut s, agent("a", AgentEvent::SubagentStopped), now);
+    visible(&mut s, agent("a", call_finished("Agent")), now);
+    assert_eq!(s.sessions[&key("a")].subagents, 0);
+}
+
+/// A subagent's stop that never comes does not keep the bird working: after the hold's silence
+/// limit the session finishes.
+#[test]
+fn a_held_session_finishes_after_a_long_silence() {
+    let mut s = State::default();
+    let now = Instant::now();
+    visible(&mut s, agent("a", subagent_call("Agent")), now);
+    visible(&mut s, agent("a", AgentEvent::SubagentStarted), now);
+    visible(&mut s, agent("a", stopped("Waiting on a subagent.")), now);
+    visible(&mut s, Input::Tick, now + HELD_SILENT / 2);
+    assert_eq!(s.sessions[&key("a")].status, Status::Working);
+    visible(&mut s, Input::Tick, now + HELD_SILENT);
+    let session = &s.sessions[&key("a")];
+    assert_eq!(
+        (session.status, session.subagents, session.held),
+        (Status::Finished, 0, false)
+    );
+}
+
+/// A failed turn is not held: its subagents are counted out with it.
+#[test]
+fn a_failed_stop_is_never_held() {
+    let mut s = State::default();
+    let now = Instant::now();
+    visible(&mut s, agent("a", subagent_call("Agent")), now);
+    visible(&mut s, agent("a", AgentEvent::SubagentStarted), now);
+    visible(&mut s, agent("a", AgentEvent::StopFailed { error: None }), now);
+    let session = &s.sessions[&key("a")];
+    assert_eq!(
+        (session.status, session.subagents, session.held),
+        (Status::Failed, 0, false)
+    );
+}

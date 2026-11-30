@@ -73,6 +73,9 @@ const SESSION_TTL: Duration = Duration::from_secs(30 * 60);
 const FINISHED_TTL: Duration = Duration::from_secs(10 * 60);
 /// A resting session keeps its recent green mark before it may take to the sky.
 pub const REST_AFTER: Duration = Duration::from_secs(30);
+/// A session held open by its subagents after its main agent stopped finishes after this long
+/// with no event at all: a subagent's stop that never came must not keep the bird working.
+pub const HELD_SILENT: Duration = Duration::from_secs(30 * 60);
 
 /// What an agent is doing right now; each one has its own animation clip.
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -838,6 +841,13 @@ pub struct Session {
     /// Every step so far, not just the ones kept.
     pub step_count: u32,
     pub subagents: u32,
+    /// The main agent stopped while subagents still worked: the session stays working until
+    /// the last one ends (or [`HELD_SILENT`] passes without an event).
+    pub held: bool,
+    /// Subagent tool calls the main agent started that no subagent start has claimed yet, by
+    /// tool name: an agent that sends no start event (Copilot, Cursor, Droid, Kimi, OpenCode,
+    /// Antigravity) counts its subagents from them, and the call's end settles one.
+    pub delegating: Vec<String>,
     pub updated: Instant,
     /// Last actual agent event; status changes and metric reads never advance it.
     pub event_at: Instant,
@@ -1639,6 +1649,14 @@ fn apply(state: &mut State, input: Input, now: Instant) -> Vec<Effect> {
             for s in state.sessions.values_mut().filter(|s| turns::silent(s, now)) {
                 effects.extend(end_turn(s, now, false));
             }
+            for s in state
+                .sessions
+                .values_mut()
+                .filter(|s| s.held && now.saturating_duration_since(s.event_at) >= HELD_SILENT)
+            {
+                s.subagents = 0;
+                effects.extend(release_held(s, now));
+            }
             for s in state.sessions.values_mut() {
                 s.watch.level = silence::level(s, now);
             }
@@ -1732,6 +1750,8 @@ fn on_agent(state: &mut State, update: AgentUpdate, now: Instant, run_ended: boo
         step_at: VecDeque::new(),
         step_count: 0,
         subagents: 0,
+        held: false,
+        delegating: Vec::new(),
         updated: now,
         event_at: since,
         process_gone: false,
@@ -1793,19 +1813,26 @@ fn on_agent(state: &mut State, update: AgentUpdate, now: Instant, run_ended: boo
         .flatten();
     // A note belongs to the state it explains; anything that changes the state drops it. The
     // session's own news also means the terminal's question was answered there.
-    if !matches!(event, AgentEvent::SubagentStarted | AgentEvent::SubagentStopped) {
+    // A held session's subagents working on keep the main agent's last words.
+    let held_work = session.held && agent_id.is_some();
+    if !matches!(event, AgentEvent::SubagentStarted | AgentEvent::SubagentStopped) && !held_work {
         session.note = None;
         session.returned = None;
     }
     match event {
         AgentEvent::SessionStarted => session.status = Status::Idle,
         AgentEvent::PromptSubmitted => {
+            session.held = false;
             session.status = Status::Thinking;
             session.activity = Some(Activity::Think);
         }
         AgentEvent::ToolStarted(step) => {
             session.status = Status::Working;
             session.activity = Some(step.activity);
+            if step.activity == Activity::Subagent && agent_id.is_none() {
+                session.subagents += 1;
+                session.delegating.push(step.tool.clone());
+            }
             push_step(session, step, wall, agent_id.as_deref(), call_id.as_deref());
         }
         AgentEvent::Edited { step, diff } => {
@@ -1818,9 +1845,18 @@ fn on_agent(state: &mut State, update: AgentUpdate, now: Instant, run_ended: boo
         }
         // A parallel call may still wait for its answer: its card stays only while the session
         // says it needs approval.
-        AgentEvent::ToolFinished { failed, diff, .. } => {
+        AgentEvent::ToolFinished { failed, diff, target } => {
             if !state.pending.iter().any(|p| p.session == key) {
                 session.status = Status::Working;
+            }
+            // A subagent call the agent never announced a start for ends with its own call.
+            let tool = target.as_deref().map(|t| t.split(" · ").next().unwrap_or(t));
+            if agent_id.is_none()
+                && let Some(i) = tool.and_then(|tool| session.delegating.iter().position(|d| d == tool))
+            {
+                session.delegating.remove(i);
+                session.subagents = session.subagents.saturating_sub(1);
+                effects.extend(release_held(session, now));
             }
             if let Some(diff) = diff.filter(|_| !failed) {
                 attach(session, diff, agent_id.as_deref(), call_id.as_deref());
@@ -1973,15 +2009,25 @@ fn on_agent(state: &mut State, update: AgentUpdate, now: Instant, run_ended: boo
         AgentEvent::RateLimited => session.status = Status::RateLimited,
         AgentEvent::Stopped { message } => {
             effects.extend(end_turn(session, now, false));
-            session.status = Status::Finished;
-            session.activity = None;
-            session.subagents = 0;
             session.note = message.and_then(note);
+            if session.subagents > 0 {
+                // Its subagents still work (background agents): delegating, not finished.
+                session.held = true;
+                session.status = Status::Working;
+                session.activity = Some(Activity::Subagent);
+            } else {
+                session.status = Status::Finished;
+                session.activity = None;
+                session.delegating.clear();
+            }
         }
         AgentEvent::StopFailed { error } => {
             effects.extend(end_turn(session, now, true));
             session.status = Status::Failed;
             session.activity = None;
+            session.held = false;
+            session.subagents = 0;
+            session.delegating.clear();
             session.note = error.and_then(note);
         }
         AgentEvent::SessionEnded => {
@@ -1999,8 +2045,21 @@ fn on_agent(state: &mut State, update: AgentUpdate, now: Instant, run_ended: boo
                 );
             }
         }
-        AgentEvent::SubagentStarted => session.subagents += 1,
-        AgentEvent::SubagentStopped => session.subagents = session.subagents.saturating_sub(1),
+        // A start the main agent's subagent call already counted claims that call instead.
+        AgentEvent::SubagentStarted => {
+            if session.delegating.is_empty() {
+                session.subagents += 1;
+            } else {
+                session.delegating.remove(0);
+            }
+        }
+        AgentEvent::SubagentStopped => {
+            session.subagents = session.subagents.saturating_sub(1);
+            if session.subagents == 0 {
+                session.delegating.clear();
+            }
+            effects.extend(release_held(session, now));
+        }
     }
     if let Some(pending) = state.pending.iter().find(|p| p.session == key)
         && let Some(session) = state.sessions.get_mut(&key)
@@ -2016,6 +2075,19 @@ fn on_agent(state: &mut State, update: AgentUpdate, now: Instant, run_ended: boo
 }
 
 /// Ends the session's turn, if one runs: its line for the history, and a last look at its folder.
+/// A held session whose last subagent ended finishes now, with the main agent's last words.
+fn release_held(session: &mut Session, now: Instant) -> Vec<Effect> {
+    if !session.held || session.subagents > 0 {
+        return Vec::new();
+    }
+    session.held = false;
+    session.status = Status::Finished;
+    session.activity = None;
+    session.delegating.clear();
+    // The subagents' own steps opened a turn of their own after the stop.
+    end_turn(session, now, false)
+}
+
 fn end_turn(session: &mut Session, now: Instant, failed: bool) -> Vec<Effect> {
     let Some(turn) = turns::end(session, now, failed) else {
         return Vec::new();

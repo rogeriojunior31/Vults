@@ -6,6 +6,8 @@ What changed in each release, newest first. Each release's notes on GitHub come 
 
 ### Fixed
 
+- **The island**: an agent that stops while its subagents still work (Claude Code's background agents) no longer looks finished: its bird keeps delegating and finishes, with its last reply, when the last subagent ends. Agents that announce no subagent start (Copilot, Cursor, Droid, Kimi, OpenCode, Antigravity) count their subagents from the call that launches them, and OpenCode's child sessions count on their parent instead of arriving as birds of their own.
+
 - **Chat**: a turn whose engine sent empty thinking no longer shows an *Activity* line that vanished on reopening; the conversation reads the same live and reopened.
 
 - **Quick**: the folder button always opens its menu (in a conversation already going, another folder starts a new conversation there, and the menu says so); clicking Zeca works again once he sits small in the header; a new conversation's header stays on one row.
