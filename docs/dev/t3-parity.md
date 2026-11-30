@@ -608,3 +608,76 @@ characters (Zeca, the flock) stay as they are: they are the product, not icons.
 Order: I1 first (it finds everything and keeps it fixed), then I2 to I5 in one pass per surface, I6
 and I7 last. It runs after the features above so every new surface is drawn once, already in the
 new style.
+
+## 14. Work that outlives the turn and the view
+
+**Why.** Today a turn's end is taken as the end of everything, on the island and in the chat, and
+the person sees it. On the island, Claude Code's main Stop marks the session Finished and zeroes its
+subagents while background subagents still work: the bird naps or flies off, the Done card and the
+*Finished* notification come, then a subagent's tool call wakes it again (Finished → Working →
+Finished). In Zeca's chat, the `result` line closes the CLI (stdin dropped, killed 2 s later) with
+its background subagents inside it: the reply looks finished and the work dies. No surface shows a
+subagent as such. t3code (studied at `571203911c`) keeps the provider process after a turn, tracks
+subagents and background work as their own things, and holds the thread *working* until they end.
+
+**What t3code does** (paths in its repository):
+- One normalized event set for every provider: `subagent.updated`, `background_work.updated/lost`,
+  and `turn.terminal`, the only turn end (`packages/provider-core/src/server/ProviderAdapter.ts:101-250`).
+  Orchestration reads declared capabilities, never provider names (`packages/contracts/src/orchestrationV2.ts:346-492`).
+- Sessions outlive turns: idle release after 2 min, deferred while background work is pending, up
+  to 4 h (`apps/server/src/orchestration-v2/ProviderSessionManager.ts:93-96, 1754-1898`). Claude runs
+  one streaming-input CLI for many turns (`ClaudeAdapterV2.ts:1754-1893, 14179-14535`).
+- Claude: `system/task_started` (subagent or background command), frames routed by
+  `parent_tool_use_id` (buffered until the owner is known), `task_progress`, and `task_notification`,
+  the only thing that settles a background `Agent` launch (`ClaudeAdapterV2.ts:12470-12702, 4655-4685`).
+  Codex: `collabAgentToolCall` (spawnAgent) and `subAgentActivity`; a child thread's
+  `turn/completed` never ends the root turn (`CodexAdapterV2.ts:4040-4109, 7430-7526`). OpenCode:
+  child sessions by `parentID`, settled when they go idle (`provider-opencode/.../adapter.ts:3162-3249`).
+  ACP: finalizing waits for background commands (`provider-acp/.../adapter.ts:10694-10699`).
+- A subagent is a read-only child thread (*Runs on its own*, *Open parent*), and the parent shows
+  *Waiting · label* while work holds the turn. Subagents and background tasks always hold; a dev
+  server holds only when the agent says it waits for it (`packages/shared/src/orchestrationV2PendingBackgroundWork.ts:102-121`).
+- When background work ends after `result`, Claude starts a turn on its own: t3code buffers it and
+  queues it as an agent message (*Background task completed.*) that runs on the same process
+  (`ClaudeAdapterV2.ts:11139-11195`, `ProviderContinuationService.ts:240-265`). A process that dies
+  with work still running reports it lost.
+- Runs live on the server, not in a view: switching or closing a thread changes nothing, and
+  reopening shows what came meanwhile. Stop interrupts the run and its subagents
+  (`Orchestrator.ts:15092-15210`); restart recovery ends unfinished runs and can continue them.
+
+**What Vults has**, per agent (hooks, `crates/agents/src`):
+
+| Agent | Subagent start/stop | Subagent's events carry `agent_id` | Notes |
+|---|---|---|---|
+| Claude Code, Qwen | both | yes | |
+| Codex | both | yes | `Interrupt` also maps to Stop |
+| Copilot | stop only | no: the payload is rebuilt without it (`copilot.rs:60-103`) | |
+| Cursor, Droid, Kimi | stop only | through Claude's parser | no start: the count never rises |
+| Hermes | both, re-keyed to the parent | no (`templates/hermes.py:53-55`) | |
+| OpenCode | none | no | a child session would arrive as a separate session |
+| Antigravity | none | no | only Stop |
+
+Chat engines (`crates/chat`): Claude is one CLI per turn, killed after `result`; `parent_tool_use_id`
+is read only for context accounting, so a subagent's tools show as the parent's. Codex app-server
+lives on, but `classify` has no thread filter (a child's `turn/completed` could end the parent's
+turn) and collab items are dropped. ACP lives on, with no session filter and no subagent notion.
+Closing Quick or the Nest does not stop a turn; opening or starting another conversation is refused
+while one runs (one `Chat` per `ChatState`); specialists already run beside Zeca.
+
+**Rules.** Rule 1 stays: nothing here can block an agent. Rule 2 stays: a subagent's permission is
+a card like any other, and a background turn Claude starts on its own never answers anything.
+Stop ends the turn and everything it started. Nothing new leaves the computer.
+
+| Step | What | Where | Size |
+|---|---|---|---|
+| R1 | **Held, not finished**: a Stop with subagents still running keeps the session *Delegating* (Working, `Activity::Subagent`, the count kept); the last subagent's stop finishes it, then the Done card and the notification. A guard ends the hold after the session's silence limit | `crates/core/src/lib.rs`, `silence.rs`, `notify.rs` | M |
+| R2 | **Every agent's subagents counted**: where an agent has no start event, a subagent tool start (`Task`, `Agent`, `spawn_agent`, `delegate_task`) counts one and its stop or tool end settles it; Copilot and Hermes keep `agent_id`; OpenCode child sessions (`parentID`) fold into their parent instead of a new bird; Antigravity documented as having none | `crates/agents/src/*.rs`, `templates/hermes.py`, the OpenCode plugin | M |
+| R3 | **The island shows it**: scouts stay while the count holds; the working card lists *Delegating · N subagents* and what each does (agent_id's last step); the Nest's Flock shows them under the session | `ui/src/island/sky.ts`, `views.ts`, `surfaces/nest/flock.ts`, `crates/core/src/view.rs` | M |
+| R4 | **Claude's chat process outlives the turn**: one streaming-input CLI per conversation, kept after `result` while background work is pending (released when idle), parsing `task_started`, `task_progress`, `task_notification` and `parent_tool_use_id`; a turn Claude starts on its own after background work arrives as Zeca's next reply, queued like a message; Stop and leaving Zeca end it all | `crates/chat/src/claude.rs`, `drivers.rs`, `lib.rs` | L |
+| R5 | **Codex and ACP alike**: thread and session filters (a child's completion never ends the root turn); Codex `collabAgentToolCall`/`subAgentActivity` and OpenCode child sessions as subagents; notifications between turns read, not left in the pipe | `codex_server.rs`, `acp.rs` | M |
+| R6 | **The chat shows subagents**: a subagent group in the reply (its own steps folded under it, *Runs on its own*), a *Waiting · N subagents* line that keeps the conversation working after the reply, Stop on it | `ui/src/island/chat.ts`, `chat-activity.ts` | M |
+| R7 | **Conversations run side by side**: one `ChatState` per open conversation, as specialists have; opening or starting another leaves the running one going; *Recent* marks the ones working; quitting asks, as now | `app/src/chat.rs`, `ui/src/island/chat.ts`, `surfaces/nest/` | L |
+| R8 | **Tests and docs**: recorded event sequences per agent (hooks) and per engine (Claude stream-json with a background subagent after the root result; Codex child thread; OpenCode child session) as fixtures; the guide's island and chat pages | `crates/core/src/tests.rs`, `crates/chat`, `docs/guide/` | M |
+
+Order: R1 and R2 first (the island lies today, and the fix is in core and the hooks), with R8's
+hook fixtures; then R4 with R6 (the chat stops killing work), R5, R3; R7 last, the largest.

@@ -20,7 +20,8 @@ Read them there when a task below names a step from them.
 - Released: **0.1.9** (tagged 2026-11-27; its draft release waits for the R3 smoke and the owner's Publish). Everything merged since is under *Unreleased* in the changelog.
 - Next release: **0.1.10**, from current `main`.
 - Current focus, set by the owner on 2026-11-28: **what t3code does well, first** (the section below,
-  planned in [t3-parity.md](t3-parity.md)); then Windows functional validation and the rest. Further
+  planned in [t3-parity.md](t3-parity.md)); E0 (work that outlives the turn) comes next; then Windows
+  functional validation and the rest. Further
   connector work (GitLab/Gitea CP3 onwards, Notion) waits.
 
 ## t3code first
@@ -61,6 +62,15 @@ Agents page and shorter copy (3).
 - [x] U5 · Cost math: 1-hour cache writes, split by kind, savings, each figure's source (context tiers are not guessed from an hour's total: base rate) · P1 · M
 - [x] U6 · The Usage page: Cost, Tokens, Limits; 24 h to 90 days; the SVG chart; tiles; table; limits with resets and pace · P1 · L · Needs: U4, U5, C2
 - [x] U7, U8 · Retention, price overrides and aliases; docs and checks · P2 · M
+
+**E0. Work that outlives the turn** (section 14; next, set by the owner on 2026-11-29: subagents
+end as *finished* on the island and die in the chat)
+- [ ] R1, R2 + R8 (hooks) · Held, not finished: a Stop with subagents running keeps the session *Delegating*; every agent's subagents counted (Copilot, Hermes `agent_id`; OpenCode child sessions; start from the subagent tool where there is no start event) · P0 · M
+- [ ] R4, R6 · Claude's chat process outlives the turn: background subagents keep running and show in the reply; Claude's own turn after them arrives as the next reply; Stop ends all · P0 · L
+- [ ] R5 · Codex and ACP: thread and session filters, subagents parsed · P1 · M
+- [ ] R3 · The island and the Nest show each subagent and what it does · P1 · M
+- [ ] R7 · Conversations run side by side: opening another leaves the running one going · P1 · L
+- [ ] R8 · Engine fixtures (Claude background subagent after the root result, Codex child thread, OpenCode child session) and the guide · P1 · M
 
 **E. Scheduled tasks** (section 5: the vultures that fly in, work and leave)
 - [ ] S1-S4 · Design and rule 2, the Lab, the store, the gate feature `ROUTINES` · P1 · M
