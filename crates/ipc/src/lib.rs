@@ -17,6 +17,8 @@ use tokio::sync::{Semaphore, mpsc};
 use tokio::time::timeout;
 use vults_protocol::{self as protocol, Answer, Decision, DecodeError, Event, MachineId, Reply, limits};
 
+pub mod bridge;
+
 /// What a hook sent. `machine` is where its agent runs, as the listener that accepted the
 /// connection says: a hook's message never names its machine, so none can claim another's.
 #[derive(Debug)]
@@ -501,7 +503,7 @@ async fn wait_for_decision<S: AsyncWrite + Unpin>(
 }
 
 /// One line without its newline, or `None` past [`protocol::MAX_MESSAGE`] or on EOF without one.
-async fn read_line<S: AsyncRead + Unpin>(conn: &mut S) -> Option<Vec<u8>> {
+pub async fn read_line<S: AsyncRead + Unpin>(conn: &mut S) -> Option<Vec<u8>> {
     let mut buf = Vec::new();
     let mut chunk = [0u8; 4096];
     // Only the bytes not looked at yet: rescanning from the start is quadratic on a big message.
