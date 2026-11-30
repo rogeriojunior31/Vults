@@ -173,11 +173,11 @@ protocol, the feature matrix, phases, test plan, open questions). **Done rule, s
 real accounts; no subset is called WSL support.** Until WSL-13 everything stays behind the Lab `wsl`.
 
 - [ ] WSL-0 · Spike on a fresh distro: the socket path, `wsl.exe` stdio and its round trip, keeping a distro up, the cross-build; the answers written into wsl.md (the owner's decisions are in its section 6 since 2026-11-30) · P1 · S
-- [ ] WSL-1 · The machine, first-class: `MachineId` on sessions, rules, policies, project prefs, the view, `Incoming`, the store (migration 37) and `settings.json`; everything is `local`, nothing behaves differently (phase 1) · P1 · L · Needs: WSL-0
+- [x] WSL-1 · The machine, first-class: `MachineId` on sessions, rules, policies, project prefs, the view, `Incoming`, the store (migration 37) and `settings.json`; everything is `local`, nothing behaves differently (phase 1) · P1 · L · Needs: WSL-0
 - [ ] WSL-2 · The bridge `vults-wsl`: hook relay with ack-then-decide unchanged, hello and versions, same-user socket; the supervisor per distro with its states; Linux binaries built in CI and bundled in the Windows installer (phase 1) · P1 · L · Needs: WSL-1
 - [ ] WSL-3 · Settings → Machines: distros found, enable on a click, copy and update of the two binaries, every state readable, the Lab `wsl` (phase 1) · P1 · M · Needs: WSL-2
 - [ ] WSL-4 · Hooks installed in the distro for every agent (diff, dated backup, click, Codex trust read only), CLI detection with the login shell's PATH, doctor and Agents rows per machine (phase 1) · P1 · M · Needs: WSL-2
-- [ ] WSL-5 · The flock for distro sessions: cards, questions, plans, *Always* rules and policies by machine, the audit, presence, machine labels in four languages; phase 1's exit test · P1 · M · Needs: WSL-3, WSL-4
+- [ ] WSL-5 · The flock for distro sessions: the machine in the session key and the UI's commands, cards, questions, plans, *Always* rules and policies by machine (a distro policy's consent subject), the audit, presence and jump by machine, machine labels in four languages; phase 1's exit test · P1 · M · Needs: WSL-3, WSL-4
 - [ ] WSL-6 · `crates/workspace` out of `app/src/folder.rs`, run by the bridge: repo and diff on a card, Changes, commit, push, worktrees, the workspace bar, `@`, the folder picker (phase 2) · P1 · L · Needs: WSL-5
 - [ ] WSL-7 · Path translation both ways, *Open in* and *Open folder* for a distro folder; phase 2's exit test · P1 · M · Needs: WSL-6
 - [ ] WSL-8 · The chat CLIs through the bridge: the `Launcher`, Claude Code, Codex and ACP drivers, engines, models and sign-in per machine, attachments copied into the distro, project actions (phase 3) · P1 · L · Needs: WSL-7

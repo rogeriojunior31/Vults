@@ -2,7 +2,8 @@
 
 Vults on Windows must see, monitor and chat with agents that run inside a WSL2 distro. This page is
 the map: the decision, the protocol sketch, every feature and what it needs, the phases and the
-test plan. The tasks are in the [roadmap](ROADMAP.md#wsl). Nothing here is built yet.
+test plan. The tasks are in the [roadmap](ROADMAP.md#wsl). Built so far: WSL-1, the machine as a
+type with everything `local` ([what it built](#what-wsl-1-built)); nothing reaches a distro yet.
 
 **Done rule (owner, 2026-11-30):** WSL support ships only when every row of the
 [matrix](#3-feature-matrix) is validated on a fresh distro with real accounts. No subset is called
@@ -55,7 +56,7 @@ Rejected:
 
 | Piece | Crate | Layer | Notes |
 |---|---|---|---|
-| `MachineId` and the bridge's frames | `crates/protocol` (a `bridge` module) | Core | No tokio, as today. `core` and `ipc` already depend on it |
+| `MachineId` (built: the `machine` module) and the bridge's frames (a `bridge` module, with WSL-2) | `crates/protocol` | Core | No tokio, as today. `core` and `ipc` already depend on it |
 | The machine on sessions, rules, policies, the view | `crates/core` | Core | Pure; the listener assigns the machine, never the hook |
 | The bridge binary | new `crates/wsl` (`vults-wsl`) | Core | Depends on `protocol`, `peer`, `agent-config`, `agents` and the workspace code below; std threads, no tokio, no Tauri |
 | Git and working-tree reads | new `crates/workspace`, moved out of `app/src/folder.rs` and `app/src/roosts.rs::repo_of` | Core | The app runs it for `local`, the bridge runs it in the distro: one implementation |
@@ -105,6 +106,63 @@ Found while mapping; each is a matrix row or an open question.
 9. **Attachments are Windows paths** handed to the CLI (`app/src/chat.rs:4755-4876`,
    `--add-dir <inbox>` at `crates/chat/src/claude.rs:160-162`, Codex `localImage` at
    `crates/chat/src/codex_server.rs:563-566`). They must be copied into the distro.
+
+### What WSL-1 built
+
+The machine is a type, and everything is `local`: no machine but this computer is ever created, so
+nothing answers differently. Where it differs from the rows of section 3, this is what stands.
+
+- **`MachineId`** (`crates/protocol/src/machine.rs`, also `vults_core::MachineId`): `local`, or
+  `wsl:<distro name>` (Q7). One string on the wire, in `settings.json` and in the store. A name
+  holds no separator and no control character, and is never `.` or `..`. A text that names no
+  machine is an error, never `local`.
+- **A2.** `ipc::Incoming::Event { machine, event }` and `Request { machine, … }`. The socket and
+  the pipe say `local`; the connection handler takes the machine as an argument, which is where the
+  bridge's relayed connections enter in WSL-2. `core::AgentUpdate` carries it: a driver in
+  `crates/agents` leaves `local` and the runtime sets the listener's (`app/src/runtime.rs`,
+  `parse`).
+- **A5, in part.** `Session`, `Pending` and `SessionView` hold the machine. **`SessionKey` does
+  not yet**: the UI's commands, `SessionRef`, the ledger's binding and the phone's card all name a
+  session by agent and id. Until the key holds it (WSL-5), a session id heard from another machine
+  than the one that first reported it is dropped whole in the reducer: it moves no session and no
+  rule answers it. Metrics and status-line events are still matched by agent and id alone. The
+  handoff list (`core::handoff`) has no machine yet (B19).
+- **B4.** `Rule.machine`; a match needs the same machine, and *Always* saves the card's. In
+  `settings.json` this computer's rules stay under `rules`, written as before, and another
+  machine's go under `machine_rules`. Not one list with a machine on each (what K4 proposed): a
+  release from before machines ignores the field and would take a distro's rule for its own.
+- **B5.** `Policy.machine` (`Policy::on`), and `policies::Call.machine`: a policy holds only on
+  its machine, one for everywhere too. The app marks every policy `local`. A consent's subject is
+  unchanged (the folder, or `everywhere`): it is the label of the diff the consent was given to, so
+  renaming one would void it. How the subject of a distro's policy names its machine is open, for
+  WSL-5.
+- **B8.** `core::audit::Audit.machine` (`Audit::on`), written to the `audit` table's new column and
+  read back in `store::audit::Line`. The reducer's lines name the card's machine; the app's own
+  (installs, the chat) are `local`. The Audit page does not show it yet.
+- **B20.** `core::ProjectKey { machine, folder }` keys the project choices and the flock's breeds.
+  In `settings.json` this computer's stay under `projects` and another machine's go under
+  `machine_projects` (by machine, then by folder). Q9's translation of a Windows folder seen from a
+  distro to its Windows path comes with path translation (WSL-7); until then such a folder would be
+  a project of the distro.
+- **K4, in part.** `settings.json` is at version 53. `chat_picks`, `project_instructions`,
+  `project_actions` and `chat_worktrees` are still keyed by folder alone: each gains its machine
+  with the row that uses it (E16, E10, D7).
+- **K5.** Migration 37 adds `machine TEXT NOT NULL DEFAULT 'local'` to `turns`, `audit`,
+  `conversations`, `journal`, `memory_proposals` and `dictations`, and builds `usage_hours` and
+  `usage_logs` again with the machine in their primary keys (a column alone would have merged two
+  machines' hours of one model). Adding the column to `audit` works with its append-only guards in
+  place: they stay, and a test checks them after the upgrade. Only the audit line's machine is
+  written from a value today; the other columns hold their default until their rows are built (F1
+  to F3, E11, H2, I2), and the usage reads and writes name `local`.
+- **Not built: Q11.** The gate's budgets are still one per feature. Its features are fixed names
+  that also key the switches, the budget table, the trace attributes and the durable admissions
+  (`store::requests`), so a machine in the key is not a small change; it belongs with WSL-10, where
+  a second machine's usage read first exists.
+- **Left as they are:** every `cfg!(windows)` site of point 1 above (the hook command form, CLI
+  lookup, the prompt file, Codex's isolated environment, Claude's trust keys, the terminal launcher,
+  the refusal to continue a Claude Code session), and the pid readers of point 3 (jump, presence,
+  focus). No session of another machine exists before WSL-2; the pid readers must check the
+  session's machine in WSL-5, before one is shown.
 
 ## 2. Protocol sketch: app and bridge
 
@@ -412,7 +470,7 @@ hook of another tool in the same file is still there.**
 | K2 | Per-folder and per-agent rows: Agents, Approvals (*Always*), Projects | `ui/src/surfaces/settings/main.ts:378-560`, `810-1150` | Rows name their machine; Agents is grouped by it | App | 1 | M | Low | A rule and a project of the distro are listed with it and can be removed |
 | K3 | The Settings search index | `ui/src/surfaces/settings/search-index.gen.ts`; `scripts/check-settings-ui.mjs` | Regenerated with the new page | App | 1 | S | Low | Searching "WSL" or a distro's name finds Machines |
 | K4 | `settings.json`: rules, projects, picks, instructions, actions, worktrees keyed by folder | `app/src/settings.rs:13`, `65`, `197`, `275-287`, `2444-2600` | A settings version step that gives each a machine; `local` entries keep working untouched | App | 1 | M | Medium | An old file opens with everything in place; a new file read by the older app loses nothing local (test) |
-| K5 | The store, at migration 36 | `crates/store/src/lib.rs:81-183`, `264-286` | Migration 37 onward: `machine TEXT NOT NULL DEFAULT 'local'` on `turns`, `audit`, `conversations`, `journal`, `memory_proposals`, `usage_hours`, `dictations`; `usage_logs` rebuilt with machine in its key; a policy consent's `subject` names its machine. `audit` is append-only by triggers: adding a column there is *not verified* | App | 1 | M | High | A copy of the owner's real database migrates and every page still reads |
+| K5 | The store, at migration 36 | `crates/store/src/lib.rs:81-183`, `264-286` | Migration 37 onward: `machine TEXT NOT NULL DEFAULT 'local'` on `turns`, `audit`, `conversations`, `journal`, `memory_proposals`, `usage_hours`, `dictations`; `usage_logs` rebuilt with machine in its key; a policy consent's `subject` names its machine (open: see *What WSL-1 built*). Built as migration 37, with `usage_hours` rebuilt too; adding a column to `audit` under its append-only triggers works | App | 1 | M | High | A copy of the owner's real database migrates and every page still reads |
 | K6 | Generated twins: `view.gen.ts`, `agents.gen.ts`, `labs.gen.ts` | `crates/core/src/view.rs:716-850`; `crates/agents/src/registry.rs:344` | Regenerated | App | 1 | S | Low | Their freshness tests pass |
 | K7 | The diagnostic report, logs, space used | `app/src/doctor.rs:277-372` | A section per machine: state, bridge and hook versions, kernel, the login PATH's folders (no values of other variables) | App | 4 | S | Low | The report names the distro and its bridge version |
 | K8 | Updates of the app | `app/src/update.rs` | After an update the bridge is updated at connect (A7) | App | 1 | (A7) | Low | Update the app with the distro running: sessions keep arriving |
