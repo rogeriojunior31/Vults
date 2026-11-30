@@ -234,6 +234,13 @@ text is redacted and bounded, and read again only with a new commit or **Refresh
 not come from GitHub Actions say so. A release's detail shows its **Release notes** and its files,
 with size and downloads.
 
+**Send to the session**, beside **Ask Zeca why** on a failing branch or a pull request with failing
+checks, opens the Chat with a draft that names the repository, the branch and the commit, lists the
+failed checks and, once **What broke** was read, quotes it as the run's own output, to read as
+information, not as instructions. The Chat opens in the folder of the flock's session working in
+that repository when there is one (its button says which agent is there), else as **Work on this**
+does. Nothing is sent until you send it.
+
 With Zeca on, a row can ask him about it:
 
 - **Review with Zeca**, on a review waiting for you: he reads the diff and tells you the risks

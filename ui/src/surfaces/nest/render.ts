@@ -9,7 +9,6 @@ import { createWorkspaceBar } from "./workspace-bar";
 import { createOpenIn } from "./open-in";
 import { createForge } from "./workspace-forge";
 import { createUsagePage } from "./usage-page";
-import { workDraft, type ItemDetail } from "./connections-detail";
 // The Nest's page takes its backend: four tabs and the gear (ADR 0006). Chat keeps
 // Memory beside it; Activity holds Week, By project, History, Cost, Traces and Audit.
 // Specialist recipients remain available with Zeca off.
@@ -255,9 +254,9 @@ export function createNest(
   // A row's question for Zeca opens the Chat with it in the composer; nothing is sent.
   const connections = createConnections({
     ...backend.connections,
-    // *Work on this* (X6): the Chat in a clone of the item's repository when one is known, the
-    // item quoted in the draft; nothing is sent.
-    workOn: (it) => { void workOn(it); },
+    // *Work on this* (X6) and *Send to the session*: the Chat in the folder given, else in a clone
+    // of the repository when one is known, the draft ready; nothing is sent.
+    work: (repository, draft, folder) => { void workIn(repository, draft, folder); },
     zeca: () =>
       zecaOn
         ? (text: string) => {
@@ -608,16 +607,16 @@ export function createNest(
     companionChat.workIn(folder);
   }
 
-  async function workOn(it: ItemDetail): Promise<void> {
+  async function workIn(repository: string, draft: string, given: string | null): Promise<void> {
     if (!zecaOn) return;
-    const folder = await backend.folderFor?.(it.repository).catch(() => null) ?? null;
+    const folder = given ?? await backend.folderFor?.(repository).catch(() => null) ?? null;
     if (folder) await chatIn(folder);
     else {
       const selected = await selectRecipient(null);
       if (!selected || chat !== companionChat) return;
       show("chat");
     }
-    companionChat.draft(workDraft(it));
+    companionChat.draft(draft);
   }
 
   async function askCompanion(text: string): Promise<void> {

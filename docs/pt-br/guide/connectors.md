@@ -1,5 +1,5 @@
 # Conectores
-<!-- source: e57d84da87a0 -->
+<!-- source: dbf97d072731 -->
 
 No Nest, Connections mostra uma lista de triagem ao lado do detalhe selecionado. Marcas de
 repositório identificam as linhas, o detalhe mostra a barra de alterações e cada check, e
@@ -257,6 +257,13 @@ de erro que o GitHub marcou, ou os avisos dele quando não marcou erro, ou ainda
 próprio log e o que levou a elas. O texto tem segredos ocultos e tamanho limitado, e só é lido de
 novo com um commit novo ou **Refresh**. Checks que não vêm do GitHub Actions dizem isso. O detalhe de
 uma release mostra as **Release notes** e os arquivos, com tamanho e downloads.
+
+**Send to the session** (enviar para a sessão), ao lado de **Ask Zeca why** numa branch falhando ou
+num pull request com checks falhando, abre o Chat com um rascunho que nomeia o repositório, a branch
+e o commit, lista os checks que falharam e, depois que **What broke** foi lido, cita esse texto como
+a saída da própria execução, para ler como informação, não como instruções. O Chat abre na pasta da
+sessão do bando que trabalha naquele repositório quando há uma (o botão diz qual agente está lá),
+senão como **Work on this** faz. Nada é enviado até você enviar.
 
 - **Review with Zeca** (revisar com o Zeca), numa revisão que espera por você: ele lê o diff e diz
   os riscos antes de você aprovar;

@@ -563,5 +563,10 @@ export function createItemDetail(read: ReadItem, redraw: () => void, fid: <E ext
       labelsEditor(), assigneesEditor(),
       el("p", { class: "muted issue-actions-hint", text: t("Each change shows what it will do on GitHub first, and runs only on your click. Every one is audited.") }));
   };
-  return { view, forget: () => cache.clear() };
+  /** The item as last read, if it was; nothing is read here. */
+  const peek = (item: string): ItemDetail | null => {
+    const ref = itemRef(item);
+    return ref ? cache.get(key(ref.repository, ref.number))?.item ?? null : null;
+  };
+  return { view, peek, forget: () => cache.clear() };
 }

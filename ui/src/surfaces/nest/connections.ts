@@ -7,9 +7,9 @@ import { sidePanel } from "./panels";
 import type { BoardView, ConnectorStatus, ConnectionsPlace } from "../../bridge";
 import { CONNECTORS, connectorError, withCode } from "../../connectors";
 import { el } from "../../dom";
-import { createItemDetail, type IssueActs, type ReadItem } from "./connections-detail";
+import { createItemDetail, workDraft, type IssueActs, type ReadItem } from "./connections-detail";
 import type { ReadFiles } from "./connections-code";
-import { createRowReading, type RowReads } from "./connections-runs";
+import { createRowReading, fixDraft, type RowReads } from "./connections-runs";
 import { createIssues, type IssuePage, type IssueQuery } from "./connections-issues";
 import { locale, t, tk } from "../../i18n";
 import { copyTextButton } from "../../clipboard";
@@ -37,8 +37,9 @@ export interface ConnectionsActions {
   merge: (connector: string, item: string) => Promise<void>;
   /** The detail pane's full reading of a GitHub issue or pull request (C1), a timeline page at a time. */
   itemDetail?: ReadItem;
-  /** *Work on this* (X6): a conversation in the repository's folder, the item quoted in its draft. */
-  workOn?: (it: import("./connections-detail").ItemDetail) => void;
+  /** A conversation on `repository` with `draft` in its composer, nothing sent: in `folder` when
+   *  given, else in a clone of it when one is known (*Work on this*, *Send to the session*). */
+  work?: (repository: string, draft: string, folder: string | null) => void;
   /** The Issues tab's search (C3), and an issue's page. */
   issues?: (q: IssueQuery, after: string | null) => Promise<IssuePage>;
   openIssue?: (repository: string, number: number) => void;
@@ -120,6 +121,8 @@ function failedText(r: RowView): string {
   return failed.length === 1 ? t("{check} failed", { check: failed[0] }) : t("{check} and {n} more failed", { check: failed[0], n: failed.length - 1 });
 }
 
+const perchSig = (v: ViewModel) => JSON.stringify((v.sessions ?? []).map((s) => [s.agent, s.agent_name, s.project, s.cwd]));
+
 /** Marks a control so the keyboard focus comes back to it when the tab is drawn again. */
 function fid<E extends HTMLElement>(e: E, id: string): E {
   e.dataset.fid = id;
@@ -155,7 +158,10 @@ export function createConnections(actions: ConnectionsActions & { zeca: () => Co
 } {
   const element = el("div", { class: "nest-connections" });
   // The detail pane's reading of a GitHub item, loaded when its row is opened.
-  const reading = actions.itemDetail ? createItemDetail(actions.itemDetail, () => draw(), fid, actions.issueActs ?? null, actions.prFiles ?? null, actions.workOn ?? null) : null;
+  const workIn = actions.work;
+  const reading = actions.itemDetail
+    ? createItemDetail(actions.itemDetail, () => draw(), fid, actions.issueActs ?? null, actions.prFiles ?? null, workIn ? (it) => workIn(it.repository, workDraft(it), null) : null)
+    : null;
   const rowReading = actions.rowReads ? createRowReading(actions.rowReads, () => draw(), fid) : null;
   const issueTab = actions.issues
     ? createIssues({ read: actions.issues, reading, open: (repo, n) => actions.openIssue?.(repo, n), ask: () => actions.zeca(), fid, redraw: () => draw() })
@@ -205,6 +211,8 @@ export function createConnections(actions: ConnectionsActions & { zeca: () => Co
   const busy = (m: ReturnType<typeof merges.get>) => m?.state === "running" || m?.state === "merged" || m?.state === "queued" || m?.state === "pending";
   // A row marked seen on the island dims here too.
   onSeen(() => draw());
+  /** The flock's sessions working in `owner/repo`: their project is named after its folder. */
+  const perched = (x: string) => (view?.sessions ?? []).filter((s) => s.project.toLowerCase() === (x.split("/")[1] ?? x).toLowerCase());
   const name = (id: string) => CONNECTORS.find((c) => c.id === id)?.name ?? id;
 
   const bar = (part: number) => {
@@ -292,6 +300,25 @@ export function createConnections(actions: ConnectionsActions & { zeca: () => Co
       const button = fid(el("button", { class: r.merge ? "outline" : "primary", text: q.label, onclick: () => ask(q.text) }), "act:zeca");
       button.setAttribute("aria-label", q.name);
       acts.push(button);
+    }
+    // *Send to the session*: the failure in a conversation's draft, in the folder of the flock's
+    // session working on this repository when there is one; the user sends it.
+    if (ask && workIn && f.repo && r.checks === "failing" && r.group !== "releases") {
+      const repository = f.repo;
+      const here = perched(repository).find((s) => s.cwd);
+      const send = fid(el("button", { class: "outline", text: t("Send to the session"), onclick: () => {
+        // Read at the click: What broke or the pull request may have arrived since the draw.
+        const draft = fixDraft({
+          kind: r.group === "branches" ? "branch" : "pr", repository, ref, title: r.title, branch: f.branch,
+          commit: reading?.peek(r.item)?.pr?.headOid ?? null,
+          failed: f.runs.filter((c) => c.state === "failed").map((c) => c.name),
+        }, rowReading?.failed(r) ?? null);
+        workIn(repository, draft, here?.cwd ?? null);
+      } }), "act:send-session");
+      send.title = here
+        ? t("{agent} is working in this repository: the Chat opens in its folder, {folder}, with the failure in the draft. Nothing is sent.", { agent: here.agent_name ?? AGENT_NAME[here.agent], folder: here.cwd! })
+        : t("The Chat opens with the failure in the draft, in a clone of this repository when one is known. Nothing is sent.");
+      acts.push(send);
     }
     if (r.link) acts.push(fid(el("button", { class: acts.length ? "outline" : "primary", text: t("Open in {name} ↗", { name: name(b.connector) }), onclick: () => actions.open(b.connector, r.item) }), "act:open"));
     // A release never reaches Quick: nothing for ✓ to clear.
@@ -632,7 +659,6 @@ export function createConnections(actions: ConnectionsActions & { zeca: () => Co
       // Its repositories: a CI dot each, the flock's sessions working there perched under it; a
       // click shows that repository only (again, all of them).
       const branchOf = (x: string) => board.rows.find((r) => r.group === "branches" && r.facts.repo === x);
-      const perched = (x: string) => (view?.sessions ?? []).filter((s) => s.project.toLowerCase() === (x.split("/")[1] ?? x).toLowerCase());
       const repoList = repos.length ? el("div", { class: "conn-repos" },
         el("p", { class: "conn-rail-sub", text: t("Repositories") }),
         ...repos.map((x) => {
@@ -820,7 +846,10 @@ export function createConnections(actions: ConnectionsActions & { zeca: () => Co
     },
     update: (v) => {
       if (view && JSON.stringify(v.boards ?? []) === JSON.stringify(view.boards ?? [])) {
+        // Only who is where matters here (the rail's perches, Send to the session), not each step.
+        const moved = perchSig(v) !== perchSig(view);
         view = v;
+        if (moved) draw();
         return;
       }
       view = v;
