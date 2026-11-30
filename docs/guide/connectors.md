@@ -165,7 +165,8 @@ then the detail. **Repositories**, the first view, shows every repository of the
 card, the failing first: its checks (what failed, by name), its open pull requests, its latest
 release, when it last changed and the flock's sessions working there; a card opens that repository's
 items. A repository under **Filter by repository** in the rail shows only its rows, Issues included (it searches that repository
-alone); another click shows them all again.
+alone); **All repositories** at the top of that list, or the chip beside the search that names the
+filter, shows them all again.
 A connection that is off stays out of the rail: it is turned on in Settings or in the first-run
 setup, and **Add a connection** at the rail's end opens Settings. The rail folds to its marks with
 the button at its top; a click on the chosen connection closes or opens its views and repositories,

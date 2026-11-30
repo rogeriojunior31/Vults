@@ -783,8 +783,15 @@ export function createConnections(actions: ConnectionsActions & { zeca: () => Co
       const reposHead = fid(el("button", { class: "conn-rail-sub", onclick: () => { railState.repos = !railState.repos; keepRail(); draw(); } },
         icon(railState.repos ? "chevronDown" : "chevron", 11, 2), el("span", { text: t("Filter by repository") }), el("span", { class: "conn-rail-sub-count", text: String(repos.length) })), "act:repos-fold");
       reposHead.setAttribute("aria-expanded", String(railState.repos));
+      // The way back to every repository is said, not hidden in a second click on the same one.
+      const everyRepo = fid(el("button", { class: `conn-repo-pick all${repo === null ? " on" : ""}`, onclick: () => {
+        if (repo === null) return;
+        repo = null; picked = null; detailOpen = false; remember(); draw(true);
+      } }, el("span", { class: "conn-ci all" }), el("span", { class: "conn-repo-name", text: t("All repositories") })), "repo:*");
+      everyRepo.setAttribute("aria-pressed", String(repo === null));
       const repoList = repos.length ? el("div", { class: "conn-repos" },
         reposHead,
+        ...(railState.repos ? [everyRepo] : []),
         ...(!railState.repos ? [] : repos).map((x) => {
           const ci = branchOf(x)?.checks;
           const pick = fid(el("button", { class: `conn-repo-pick${repo === x ? " on" : ""}`, onclick: () => {
@@ -812,6 +819,14 @@ export function createConnections(actions: ConnectionsActions & { zeca: () => Co
         );
       const narrow = window.innerWidth < 900;
       const showDetail = shown !== "issues" && !!pick && (!narrow || detailOpen);
+      const repoChip = (): HTMLElement | null => {
+        if (!repo || shown === "repos") return null;
+        const chip = fid(el("button", { class: "conn-filter-chip", onclick: () => { repo = null; picked = null; detailOpen = false; remember(); draw(true); search.focus(); } },
+          el("span", { text: repo.split("/")[1] ?? repo }), icon("close", 11, 2.2)), "act:clear-repo");
+        chip.title = t("Show every repository");
+        chip.setAttribute("aria-label", t("Showing {repository} only: show every repository", { repository: repo }));
+        return chip;
+      };
       const overview = (): HTMLElement => {
         if (!board) return el("div");
         const now = Date.now() / 1000;
@@ -865,7 +880,7 @@ export function createConnections(actions: ConnectionsActions & { zeca: () => Co
         // A connection on whose first check failed or ran out of budget says so here, with its fix;
         // one only waiting says it in the rail.
         ...pending.filter((c) => status.get(c.id)?.error || status.get(c.id)?.overBudget).map(waitingCard),
-        shown === "issues" && issueTab ? issueTab.toolbar() : el("div", { class: "conn-toolbar" }, el("div", { class: "conn-search-box" }, icon("search", 15, 1.8), search), pickRepo,
+        shown === "issues" && issueTab ? (() => { const bar = issueTab.toolbar(); const chip = repoChip(); if (chip) bar.append(chip); return bar; })() : el("div", { class: "conn-toolbar" }, el("div", { class: "conn-search-box" }, icon("search", 15, 1.8), search), pickRepo, repoChip(),
           query || repo ? el("span", { class: "conn-results", text: t("Results: {shown} of {total}", { shown: rows.length, total: inTab.length }) }) : null),
         shown === "repos" ? overview() : shown === "issues" && issueTab ? (issueTab.scope(repo), issueTab.body(narrow, () => draw())) : (() => {
           return el(

@@ -1942,7 +1942,10 @@ console.log("check-surface-continuity: All connections merges every board's Inbo
   cards[0].fire("click"); await tick();
   assert.equal(action("tab:runs").getAttribute("aria-selected"), "true", "a failing repository opens on its runs");
   assert.ok(page.querySelectorAll(".conn-repo-pick").find(b => b.classList.contains("on")), "and the rail shows it filtered");
-  page.querySelectorAll(".conn-repo-pick").find(b => b.classList.contains("on")).click(); await tick();
+  assert.ok(action("act:clear-repo"), "a filter shows beside the search");
+  action("act:clear-repo").click(); await tick();
+  assert.ok(!action("act:clear-repo"), "and clears in one click");
+  assert.equal(action("repo:*").getAttribute("aria-pressed"), "true", "All repositories is the way back, said");
   action("tab:inbox").click(); await tick();
   const tabs = page.querySelector(".conn-views");
   assert.equal(tabs.getAttribute("role"), "tablist");
