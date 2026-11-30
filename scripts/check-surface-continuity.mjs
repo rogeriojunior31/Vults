@@ -1814,6 +1814,12 @@ console.log("check-surface-continuity: Send to the session drafts the failure in
   assert.equal(document.activeElement, action("chip:github"));
   page.fire("keydown", { target: action("chip:github"), key: "Home", preventDefault() {}, stopPropagation() {} });
   assert.equal(document.activeElement, action("chip:*"));
+  assert.ok(heads[0].textContent.includes("Inbox of 2 connections"));
+  // One connection: its mark is the rail's, not each row's; its new count is the Inbox's, in red.
+  assert.equal(page.querySelectorAll(".conn-repo-mark").length, 0, "under one connection rows carry no mark");
+  assert.equal(action("chip:github").querySelector(".conn-rail-count"), null, "the chosen connection carries no count");
+  assert.ok(action("tab:inbox").querySelector(".hot"), "the Inbox's new count is the hot one");
+  assert.ok(page.querySelectorAll(".conn-row").every(node => node.querySelector(".conn-row-time")), "every row keeps its time");
   action("chip:*").click(); await tick();
   assert.equal(place.chosen, "*");
   assert.equal(page.querySelector(".conn-views"), null, "views belong to one connection");

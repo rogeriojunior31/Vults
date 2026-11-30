@@ -244,21 +244,21 @@ export function createConnections(actions: ConnectionsActions & { zeca: () => Co
     return line;
   };
 
-  /** A row's second line: its name, then its branch, or when it last changed. */
-  const sub = (r: RowView) => {
-    const f = r.facts;
-    const more = r.group !== "branches" && f.branch ? f.branch : f.updated !== null ? ago(f.updated, Date.now() / 1000) : null;
-    return more ? `${r.name} · ${more}` : r.name;
-  };
+  /** A row's second line: its name, then its branch; when it last changed sits at the row's end. */
+  const sub = (r: RowView) => (r.group !== "branches" && r.facts.branch ? `${r.name} · ${r.facts.branch}` : r.name);
 
   const row = (b: BoardView, r: RowView) => {
     const end = label(r);
+    const when = r.facts.updated !== null ? el("time", { class: "conn-row-time", text: ago(r.facts.updated, Date.now() / 1000) }) : null;
+    // The connection's mark only under All connections, where it tells the sources apart; under
+    // one connection the rail already shows it.
+    const marked = chosen === ALL;
     const line = fid(
       el(
         "button",
         {
           // Seen rows stay here, dimmed: they left Quick, not the panel.
-          class: `conn-row ${stateOf(r)}${keyOf(b, r) === picked ? " on" : ""}${isSeen(b.connector, r) ? " seen" : ""}`,
+          class: `conn-row ${stateOf(r)}${marked ? " marked" : ""}${keyOf(b, r) === picked ? " on" : ""}${isSeen(b.connector, r) ? " seen" : ""}`,
           onclick: () => {
             picked = keyOf(b, r);
             if (window.innerWidth < 900) detailOpen = true;
@@ -267,11 +267,11 @@ export function createConnections(actions: ConnectionsActions & { zeca: () => Co
             if (detailOpen) element.querySelector<HTMLElement>(".conn-back")?.focus();
           },
         },
-        el("span", { class: "conn-repo-mark" }, brandMark(b.connector, name(b.connector), 18)),
+        marked ? el("span", { class: "conn-repo-mark" }, brandMark(b.connector, name(b.connector), 20)) : null,
         icon(iconOf(r), 15, 1.6),
         el("span", { class: "conn-row-words" }, el("strong", { text: r.title }),
           el("span", { class: "conn-row-meta" }, el("small", { text: sub(r) }), isSeen(b.connector, r) ? el("span", { class: "conn-seen", text: t("✓ Seen") }) : null)),
-        end || r.facts.runs.length ? el("span", { class: "conn-row-side" },
+        when || end || r.facts.runs.length ? el("span", { class: "conn-row-side" }, when,
           end ? el("span", { class: `conn-tag ${end.kind}`, text: end.text }) : null, checksBar(r.facts.runs)) : null,
       ),
       `row:${keyOf(b, r)}`,
@@ -540,7 +540,7 @@ export function createConnections(actions: ConnectionsActions & { zeca: () => Co
           ? fid(el("button", { class: `conn-rail-head${isChosen ? " on" : ""}`, onclick: () => {
               if (isChosen) return;
               chosen = b.connector; picked = null; detailOpen = false; repo = null; tab = null; remember(); draw(true);
-            } }, ring, words, newCount(fresh)), `chip:${b.connector}`)
+            } }, ring, words, isChosen ? null : newCount(fresh)), `chip:${b.connector}`)
           : el("div", { class: "conn-rail-head off" }, ring, words,
               !on ? fid(el("button", { class: "ghost conn-rail-on", text: t("Turn on"), onclick: actions.settings }), `add:${c.id}`) : null);
         if (b) head.setAttribute("aria-current", String(isChosen));
@@ -549,12 +549,15 @@ export function createConnections(actions: ConnectionsActions & { zeca: () => Co
       const everyone = (() => {
         if (!offerAll) return [];
         const fresh = all.reduce((n, b) => n + b.rows.filter((r) => needs(r) && !isSeen(b.connector, r)).length, 0);
+        // The connections that are on, not the boards: one may be on before its first card. One alone
+        // shows only while a restored All waits for the status.
+        const onCount = Math.max(all.length, CONNECTORS.filter((c) => isOn(c.id)).length);
         const marks = el("span", { class: "conn-ring conn-ring-all" }, ...all.slice(0, 4).map((b) => brandMark(b.connector, name(b.connector), 12)));
         const head = fid(el("button", { class: `conn-rail-head conn-rail-all${merged ? " on" : ""}`, onclick: () => {
           if (merged) return;
           chosen = ALL; picked = null; detailOpen = false; repo = null; tab = null; remember(); draw(true);
         } }, marks,
-        el("span", { class: "conn-rail-words" }, el("strong", { text: t("All connections") }), el("small", { text: t("Inbox of {n} connections", { n: all.length }) })),
+        el("span", { class: "conn-rail-words" }, el("strong", { text: t("All connections") }), el("small", { text: onCount === 1 ? t("Inbox of 1 connection") : t("Inbox of {n} connections", { n: onCount }) })),
         newCount(fresh)), `chip:${ALL}`);
         head.setAttribute("aria-current", String(merged));
         return merged ? [head, el("p", { class: "conn-rail-note", text: t("Choose a connection for its views and repositories.") })] : [head];
@@ -746,7 +749,7 @@ export function createConnections(actions: ConnectionsActions & { zeca: () => Co
       const views = board && el(
           "nav",
           { class: "conn-tabs conn-views" },
-          tabButton("inbox", t("Inbox"), fresh ? t("{n} new", { n: fresh }) : null),
+          tabButton("inbox", t("Inbox"), fresh ? t("{n} new", { n: fresh }) : null, fresh > 0),
           tabButton("prs", board.connector === "gitlab" ? t("Merge requests") : t("Pull requests"), count("prs") ? String(count("prs")) : null),
           tabButton("runs", board.connector === "gitlab" ? t("Pipelines") : t("Actions"), failing ? t("{n} failing", { n: failing }) : count("runs") ? String(count("runs")) : null, failing > 0),
           tabButton("rels", t("Releases"), count("rels") ? String(count("rels")) : null),

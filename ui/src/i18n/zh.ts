@@ -3232,6 +3232,7 @@ export default {
   "Send to the session": "发送到会话",
   "All connections": "所有连接",
   "Inbox of {n} connections": "{n} 个连接的收件箱",
+  "Inbox of 1 connection": "1 个连接的收件箱",
   "Choose a connection for its views and repositories.": "选择一个连接以查看其视图和仓库。",
   "Your pull and merge requests": "你的拉取请求和合并请求",
   "The checks fail on {repository}, branch {branch}, at commit {sha}.": "{repository} 的分支 {branch} 在提交 {sha} 上检查失败。",

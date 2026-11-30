@@ -34,7 +34,7 @@
 .conn-sync { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .conn-sync > p { margin: 0; }
 .nest-connections .conn-sync > button { min-height: 28px; padding: 2px 8px; background: transparent; color: var(--fg-dim); }
-.conn-repo-mark { display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 8px; background: var(--raised); color: var(--fg); font-size: var(--text-s); font-weight: 600; }
+.conn-repo-mark { display: grid; place-items: center; flex: none; width: 20px; height: 20px; color: var(--fg); }
 .conn-diff-bar { display: flex; height: 5px; margin-top: 12px; border-radius: 3px; overflow: hidden; background: var(--raised); }
 .conn-diff-bar > i { display: block; height: 100%; }
 .conn-diff-bar .diff-added { background: var(--ok); } .conn-diff-bar .diff-removed { background: var(--error-text); }

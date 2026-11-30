@@ -334,10 +334,10 @@ body.dictation-caption-open #nest { padding-bottom: var(--dictation-caption-spac
 .conn-row:hover {
   background: var(--float);
 }
-/* The picked row: a surface and a line in the text's color, as in the sketch (never sodium orange). */
+/* The picked row: a surface, and the theme's selection mark as its line (DESIGN.md: never a fill). */
 .conn-row.on {
   background: var(--raised);
-  box-shadow: inset 2px 0 var(--fg);
+  box-shadow: inset 2px 0 var(--mark);
 }
 /* The kind icon takes the row's state; a brand mark only names (DESIGN.md), so it keeps its own. */
 .conn-row > svg,
@@ -464,14 +464,16 @@ body.dictation-caption-open #nest { padding-bottom: var(--dictation-caption-spac
 .conn-body:not(:has(> .conn-detail)) { grid-template-columns: minmax(0, 1fr); }
 .conn-list, .conn-detail { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 .conn-list { padding: 2px; }
-.conn-list .records-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding-inline: 12px; }
-.conn-list .records-head .conn-count { background: transparent; }
+/* Group labels sit below the list's title: small and muted, no rule under them. */
+.conn-list .records-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 12px 4px; border-bottom: 0; font: 500 var(--text-s)/1.5 var(--font); color: var(--fg-muted); }
+.conn-list .records-head .conn-count { background: transparent; color: var(--fg-muted); }
+.conn-list > .panel-tools strong { font: 600 var(--text-l)/1.4 var(--font); color: var(--fg); }
 .conn-row { transition: background-color var(--motion-fast) var(--ease-out), box-shadow var(--motion-fast) var(--ease-out); }
 .conn-row > svg { margin-top: 4px; }
 .conn-row-meta { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; }
 .conn-seen { font-size: var(--text-s); color: var(--fg-dim); }
 .conn-context { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-bottom: 16px; font: 12px/1.6 var(--mono); font-variant-numeric: tabular-nums; color: var(--fg-dim); }
-.conn-check-list > summary { display: flex; align-items: center; gap: 12px; min-height: 40px; cursor: pointer; color: var(--fg); font-size: 12px; }
+.conn-check-list > summary { display: flex; align-items: center; gap: 12px; min-height: 40px; cursor: pointer; color: var(--fg-dim); font-size: var(--text-s); }
 .conn-check-list > summary::after { content: "+"; margin-left: auto; color: var(--fg-dim); }
 .conn-check-list[open] > summary::after { content: "−"; }
 .conn-check-list .conn-check-summary { margin: 0; color: var(--fg-dim); }
@@ -3174,7 +3176,7 @@ body:has(#nest.full) .settings-scrim { border-radius: 0; }
 @keyframes scrim-in { from { opacity: 0; } }
 
 /* The detail pane's reading of a GitHub issue or pull request (C2). */
-.item-detail { display: grid; gap: 12px; margin-top: 4px; padding-top: 12px; border-top: 1px solid var(--line); }
+.item-detail { display: grid; gap: 12px; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border); }
 .item-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; }
 .item-state { display: inline-flex; align-items: center; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; border: 1px solid currentColor; }
 .item-state.open { color: var(--ok); }
@@ -3271,10 +3273,9 @@ body:has(#nest.full) .settings-scrim { border-radius: 0; }
 .item-body p { margin: 0 0 .7em; }
 .item-body ul, .item-body ol { margin: 0 0 .7em; padding-left: 1.3em; }
 .item-body code { font-size: .92em; }
-.item-timeline h4, .item-linked h4, .item-threads h4, .issue-actions h4 { font-size: 12.5px; letter-spacing: 0; }
 /* Specific enough to win over the tab's earlier rules (pages.css, island headings). */
 .nest-connections .conn-row.issue { grid-template-columns: 15px minmax(0, 1fr) auto; }
-.item-detail .item-body :is(h1, h2, h3, h4) { margin: 1.1em 0 .4em; font-size: 15px; font-weight: 600; line-height: 1.35; color: var(--fg); }
+.item-detail .item-body :is(h1, h2, h3, h4):not(.item-section-head) { margin: 1.1em 0 .4em; font-size: 15px; font-weight: 600; line-height: 1.35; color: var(--fg); }
 .item-detail .item-body :is(h5, h6) { margin: 1em 0 .35em; font-size: 13.5px; font-weight: 600; line-height: 1.4; color: var(--fg); }
 .item-detail .item-body > :first-child { margin-top: 0; }
 .nest-connections .conn-row.issue.good > svg { color: var(--ok); }
@@ -3486,14 +3487,17 @@ body:has(#nest.full) .settings-scrim { border-radius: 0; }
 .conn-rail { display: flex; flex-direction: column; gap: 2px; min-height: 0; overflow-x: hidden; overflow-y: auto; scrollbar-width: thin; padding: 8px; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--float); }
 .conn-rail-head { display: flex; align-items: center; gap: 12px; width: 100%; min-width: 0; min-height: 48px; padding: 8px; border: 0; border-radius: var(--radius-control); background: transparent; color: var(--fg); text-align: left; font: inherit; }
 button.conn-rail-head { cursor: pointer; }
-button.conn-rail-head:hover { background: var(--raised); }
-.conn-rail-head.on { background: var(--raised); }
+/* Hover is quieter than chosen; the chosen connection sits on the panel, its chosen view above it. */
+button.conn-rail-head:hover:not(.on), .conn-repo-pick:hover:not(.on) { background: color-mix(in srgb, var(--raised) 55%, transparent); }
+.conn-rail-head.on { background: var(--panel); }
 .conn-rail-head:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 /* An off connection reads quieter through its color, not opacity: its words keep 4.5:1. */
 .conn-rail-head.off strong { color: var(--fg-dim); font-weight: 500; }
 .conn-ring { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--panel); box-shadow: inset 0 0 0 2px var(--fg-muted); }
 .conn-ring.ok { box-shadow: inset 0 0 0 2px var(--ok); }
-.conn-ring.stale, .conn-ring.pending, .conn-ring.limit { box-shadow: inset 0 0 0 2px var(--warn); }
+.conn-ring.stale, .conn-ring.limit { box-shadow: inset 0 0 0 2px var(--warn); }
+/* Waiting for the first check is not trouble: muted, like the header's sync dot. */
+.conn-ring.pending { box-shadow: inset 0 0 0 2px var(--fg-muted); }
 .conn-ring.bad { box-shadow: inset 0 0 0 2px var(--error-text); }
 .conn-ring.off { box-shadow: inset 0 0 0 2px var(--control-border); }
 .conn-rail-words { display: grid; min-width: 0; flex: 1; }
@@ -3513,14 +3517,14 @@ button.conn-rail-head:hover { background: var(--raised); }
    its ring's center: 8 px of padding plus half the 32 px ring, less the 1 px line. */
 .conn-rail-note { margin: 0 0 8px 23px; padding: 2px 0 2px 12px; border-left: 1px solid var(--border); color: var(--fg-dim); font-size: var(--text-s); }
 .nest-connections .conn-views { display: grid; gap: 2px; margin: 4px 0 8px 23px; padding-left: 12px; border-left: 1px solid var(--border); background: none; }
-.nest-connections .conn-views .nest-sub { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 30px; padding: 0 8px; border-radius: 6px; text-align: left; }
+.nest-connections .conn-views .nest-sub { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 30px; padding: 0 8px; border-radius: 6px; font-size: var(--text-m); text-align: left; }
 .nest-connections .conn-views .nest-sub.on { background: var(--raised); color: var(--fg); box-shadow: none; }
 .conn-rail-sub { margin: 8px 0 4px; padding: 0 8px; color: var(--fg-muted); font-size: var(--text-s); font-weight: 500; }
 .conn-repos { display: grid; gap: 2px; margin: 0 0 8px 23px; padding-left: 12px; border-left: 1px solid var(--border); }
 .conn-repo-item { display: grid; min-width: 0; }
 .conn-repo-pick { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; min-height: 28px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; color: var(--fg-dim); font: var(--text-m) var(--font); text-align: left; cursor: pointer; }
-.conn-repo-pick:hover { background: var(--raised); color: var(--fg); }
-.conn-repo-pick.on { background: var(--raised); color: var(--fg); }
+.conn-repo-pick:hover { color: var(--fg); }
+.conn-repo-pick.on { background: var(--raised); color: var(--fg); box-shadow: inset 2px 0 var(--mark); }
 .conn-repo-pick:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .conn-repo-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .conn-ci { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--fg-muted); }
@@ -3537,13 +3541,19 @@ button.conn-rail-head:hover { background: var(--raised); }
 .conn-list > .panel-tools .conn-count { margin-right: auto; margin-left: 8px; background: transparent; color: var(--fg-dim); }
 /* The repository filter lives in the rail; the select stays for the narrow strip. */
 @media (min-width: 900px) { .conn-shell .conn-toolbar .conn-repo { display: none; } }
-.conn-detail .item-section-head { text-transform: uppercase; letter-spacing: .04em; font-size: var(--text-s); color: var(--fg-muted); }
-/* Rows are a grid: the connection's mark, the kind, the words, then the state and checks. */
-.nest-connections .conn-row { display: grid; grid-template-columns: 28px 15px minmax(0, 1fr) auto; align-items: start; }
+/* Every section of a detail opens with one head: small, muted, uppercase, as in the sketch. */
+.conn-detail :is(.item-section-head, .conn-check-list > summary > span:first-child, .item-linked h4, .item-timeline h4, .item-threads h4, .issue-actions h4) { font: 500 var(--text-s)/1.5 var(--font); color: var(--fg-muted); text-transform: uppercase; letter-spacing: .04em; }
+/* Rows are a grid: the kind, the words, then the time, state and checks; under All connections
+   the connection's mark leads. */
+.nest-connections .conn-row { display: grid; grid-template-columns: 15px minmax(0, 1fr) auto; align-items: start; }
+.nest-connections .conn-row.marked { grid-template-columns: 20px 15px minmax(0, 1fr) auto; }
+.conn-row-time { color: var(--fg-muted); font: var(--text-s)/1.5 var(--font); font-variant-numeric: tabular-nums; white-space: nowrap; }
 @media (max-width: 760px) {
-  /* The state and checks go under the words instead of squeezing them. */
-  .nest-connections .conn-row { grid-template-columns: 28px 15px minmax(0, 1fr); row-gap: 6px; }
-  .nest-connections .conn-row > .conn-row-side { grid-column: 3; flex-direction: row; flex-wrap: wrap; align-items: center; justify-self: start; max-width: 100%; }
+  /* The time, state and checks go under the words instead of squeezing them. */
+  .nest-connections .conn-row { grid-template-columns: 15px minmax(0, 1fr); row-gap: 6px; }
+  .nest-connections .conn-row.marked { grid-template-columns: 20px 15px minmax(0, 1fr); }
+  /* The last column: the words' own, or an issue row's end. */
+  .nest-connections .conn-row > .conn-row-side { grid-column: -2; flex-direction: row; flex-wrap: wrap; align-items: center; justify-self: start; max-width: 100%; }
 }
 @media (max-width: 899px) {
   .nest-connections .conn-shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 12px; }
@@ -3556,7 +3566,7 @@ button.conn-rail-head:hover { background: var(--raised); }
   .conn-rail-account + .conn-rail-state::before { content: none; }
   .nest-connections .conn-views { order: 1; display: flex; flex-basis: 100%; min-width: 0; margin: 0; padding: 2px 0 0; border: 0; border-top: 1px solid var(--border); overflow-x: auto; overscroll-behavior-x: contain; scroll-padding-inline: 4px; scrollbar-width: none; }
   .nest-connections .conn-views::-webkit-scrollbar { display: none; }
-  .nest-connections .conn-views .nest-sub { width: auto; flex: none; }
+  .nest-connections .conn-views .nest-sub { width: auto; flex: none; font-size: var(--text-s); }
   .conn-repos, .conn-rail-note { display: none; }
   /* A row's detail is its own view: the strip and the search step aside until Back. */
   .conn-shell.detail-open { grid-template-rows: minmax(0, 1fr); }

@@ -3232,6 +3232,7 @@ export default {
   "Send to the session": "Enviar a la sesión",
   "All connections": "Todas las conexiones",
   "Inbox of {n} connections": "Bandeja de entrada de {n} conexiones",
+  "Inbox of 1 connection": "Bandeja de entrada de 1 conexión",
   "Choose a connection for its views and repositories.": "Elige una conexión para ver sus vistas y repositorios.",
   "Your pull and merge requests": "Tus pull y merge requests",
   "The checks fail on {repository}, branch {branch}, at commit {sha}.": "Los checks fallan en {repository}, rama {branch}, en el commit {sha}.",
