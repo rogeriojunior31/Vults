@@ -22,6 +22,7 @@ export const SETTINGS_INDEX: { place: string; title: string }[] = [
   { place: "agents", title: "What each agent can do" },
   { place: "general", title: "Start with the desktop" },
   { place: "general", title: "Keep the computer awake while agents work" },
+  { place: "general", title: "First-run setup" },
   { place: "general", title: "Codex usage" },
   { place: "general", title: "Claude usage" },
   { place: "general", title: "Automatic model prices" },

@@ -1,5 +1,5 @@
 # Configurações e arquivos
-<!-- source: 9750234eef73 -->
+<!-- source: c735009d1720 -->
 
 **Search settings**, no topo da barra lateral das Configurações, acha uma linha ou uma página pelo
 começo de qualquer palavra do título ou das palavras que as pessoas usam para ela ("github",
@@ -240,6 +240,7 @@ para destinos compatíveis, comportamento da área de transferência e limites d
 | `recap_shown_week` | ausente | A segunda-feira da última semana cujo card de resumo você leu na ilha, para que ele venha uma vez só (a partir da versão 14) |
 | `theme` | `"dark"` | **Settings → Appearance → Theme**, compartilhado por todas as janelas: `dark`, o neutro `light`, ou os temas SP Night `sp-night-paulista` (Noite Paulista), `sp-night-garoa` (Garoa) e `sp-night-jaragua` (Pico do Jaraguá). Um valor desconhecido usa Dark, e `black`, o nome dele antes da versão 45, é lido como `dark` (a partir da versão 23) |
 | `language` | ausente | O idioma do app: `en`, `pt-BR`, `es` ou `zh` (chinês simplificado), definido em **Settings → General**. Ausente segue o sistema (`LC_ALL`, `LC_MESSAGES` ou `LANG`; o locale do usuário no Windows), e um idioma que o Vults não fala vira inglês (a partir da versão 15) |
+| `setup_done` | `true` | O setup inicial foi concluído ou pulado. Uma instalação nova começa sem o arquivo, então o setup abre uma vez; **Settings → General → Run the setup again** abre de novo (a partir da versão 52) |
 | `notifications` | `true` | Notificações do desktop, só em *Panel* (no topo da tela a ilha já mostra tudo): uma sessão terminou, falhou ou ficou quieta, e um card esperando, na hora. A única ação delas abre a ilha |
 | `visitors` | `true` | De vez em quando, enquanto há sessões abertas, um urubu de fora do bando cruza o céu uma vez, sem nunca pousar |
 | `api_provider` | `"anthropic"` | O provedor do chat por API: `anthropic`, `openai`, `google`, `openrouter`, `groq`, `deepseek`, `mistral`, `xai`, `ollama`, `lmstudio` |

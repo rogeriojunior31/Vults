@@ -42,6 +42,7 @@ const DRAWN_ROWS: Found[] = [
 
 /** Words a row is also found by (t3code's per-row searchTerms), where people search by intent. */
 const ROW_TERMS: Record<string, string> = {
+  "First-run setup": tk("setup, welcome, onboarding, start, first run"),
   "Who answers Zeca's cards": tk("full access, permissions, ask first, policies, approve"),
   "Voice model and language": tk("whisper, transcription, speech model, language"),
   "Base: fast, but weak outside English": tk("whisper, model, download"),

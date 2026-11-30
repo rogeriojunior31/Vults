@@ -1,0 +1,193 @@
+/* The first-run setup: Settings' frame and pieces (buttons, switches, badges, species, the diff),
+   laid out as steps. A rail names each feature; the stage shows one at a time. */
+@import "../settings/settings.css";
+
+#setup { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+#setup .spacer { flex: 1; }
+.setup-brand { display: flex; align-items: baseline; gap: 8px; flex: none; }
+.setup-brand strong { font-size: var(--text-m); color: var(--fg-bright); }
+.setup-brand span { font-size: var(--text-s); color: var(--fg-dim); }
+
+.setup-body { display: flex; flex: 1; min-height: 0; }
+.setup-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: none;
+  width: 200px;
+  padding: 16px 10px;
+  border-right: 1px solid var(--chrome-line);
+  background: var(--chrome);
+}
+.setup-step {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 34px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--fg-dim);
+  font: 500 var(--text-m)/1.3 var(--font);
+  text-align: left;
+  transition: background-color var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out);
+}
+.setup-step:hover { background: var(--raised); color: var(--fg); }
+.setup-step.on { background: var(--raised); color: var(--fg-bright); box-shadow: inset 2px 0 0 var(--mark); }
+.setup-step.seen { color: var(--fg); }
+.setup-step:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.setup-step-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  flex: none;
+  border-radius: 50%;
+  border: 1px solid var(--control-border);
+  color: inherit;
+}
+.setup-step.on .setup-step-icon { border-color: var(--fg-dim); }
+.setup-step.seen .setup-step-icon { border-color: transparent; background: var(--mark-fill); color: var(--bg); }
+
+.setup-stage { flex: 1; min-width: 0; overflow-y: auto; padding: 32px 44px 40px; }
+.setup-stage > * { max-width: 680px; }
+.setup-stage h1 { margin: 0 0 10px; font-size: 24px; font-weight: 600; letter-spacing: -0.4px; color: var(--fg-bright); outline: none; }
+.setup-stage .lede { margin: 0 0 22px; font-size: var(--text-m); }
+.setup-stage .note { margin: 10px 0 0; }
+.setup-label { margin: 26px 0 10px; font-size: var(--text-s); font-weight: 600; letter-spacing: 0.4px; text-transform: uppercase; color: var(--fg-dim); }
+.muted { color: var(--fg-dim); font-size: var(--text-s); }
+
+/* A step's parts come in one after another; still when motion is reduced. */
+.setup-stage.enter > * { animation: setup-in 360ms var(--ease-out) both; }
+.setup-stage.enter > :nth-child(2) { animation-delay: 40ms; }
+.setup-stage.enter > :nth-child(3) { animation-delay: 80ms; }
+.setup-stage.enter > :nth-child(4) { animation-delay: 120ms; }
+.setup-stage.enter > :nth-child(n + 5) { animation-delay: 160ms; }
+@keyframes setup-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .setup-stage.enter > * { animation: none; } }
+
+/* Welcome and All set: Zeca on a wire across the stage. */
+.setup-stage > .setup-hero { position: relative; display: flex; justify-content: center; max-width: none; margin: 4px 0 18px; isolation: isolate; }
+.setup-hero::after { content: ""; position: absolute; left: -44px; right: -44px; bottom: var(--wire-at, 24px); height: 2px; background: var(--wire, var(--chrome-line)); z-index: -1; }
+.setup-bird { image-rendering: pixelated; display: block; }
+.setup-pills { display: flex; flex-wrap: wrap; gap: 8px; }
+.setup-pill {
+  min-height: 34px;
+  padding: 0 16px;
+  border: 1px solid var(--control-border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--fg);
+  font: 500 var(--text-m)/1 var(--font);
+  transition: border-color var(--motion-fast) var(--ease-out), background-color var(--motion-fast) var(--ease-out);
+}
+.setup-pill:hover { border-color: var(--fg-muted); }
+.setup-pill.on { border-color: var(--fg-dim); background: var(--raised); color: var(--fg-bright); box-shadow: inset 0 -2px 0 var(--mark); }
+.setup-pill:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* A feature's own switch, leading its step. */
+.setup-feature {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--panel);
+  cursor: pointer;
+}
+.setup-feature + .setup-feature { margin-top: 8px; }
+.setup-feature.on { border-color: var(--border-hover); }
+.setup-feature-text { display: grid; gap: 2px; flex: 1; min-width: 0; }
+.setup-feature-text strong { font-size: var(--text-l); font-weight: 600; color: var(--fg-bright); }
+.setup-feature-text span { font-size: var(--text-s); color: var(--fg-dim); line-height: 1.5; }
+
+/* Agents and connections: one card each, their action on the right. */
+.setup-agents, .setup-connections, .setup-models, .setup-extras { display: grid; gap: 8px; }
+.setup-agent, .setup-connection, .setup-model, .setup-try {
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--panel);
+}
+.setup-agent.reviewing { border-color: var(--border-hover); }
+.setup-agent-head { display: flex; align-items: center; gap: 10px; min-height: 32px; }
+.setup-agent-head strong { font-size: var(--text-m); color: var(--fg-bright); }
+.setup-agent .review { margin-top: 12px; }
+.setup-agent .diff { max-height: 220px; overflow: auto; }
+.setup-connection > .muted { margin: 6px 0 0; line-height: 1.5; }
+.setup-away { color: var(--fg-muted); }
+
+/* Zeca: his portrait and name, then the species. */
+.setup-zeca { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 22px; align-items: center; margin-top: 12px; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--panel); }
+.setup-zeca-portrait { display: grid; place-items: center; padding: 6px 10px; border-radius: var(--radius-card); background: var(--bg-deep); }
+.setup-zeca-about { display: grid; gap: 6px; justify-items: start; min-width: 0; }
+.setup-zeca-name { font-size: 20px; font-weight: 600; color: var(--fg-bright); letter-spacing: -0.3px; }
+.setup-look { display: flex; align-items: center; gap: 12px; margin-top: 8px; font-size: var(--text-m); }
+.setup-stage .species-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+.setup-more { margin-top: 14px; }
+.setup-more summary { cursor: pointer; color: var(--fg-dim); font-size: var(--text-m); padding: 6px 0; }
+.setup-more summary:hover { color: var(--fg); }
+.setup-more[open] summary { margin-bottom: 10px; }
+
+/* The flock: three places to draw from, then who comes from there, on a wire. */
+.setup-choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.setup-choice {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--panel);
+  color: var(--fg);
+  text-align: left;
+  transition: border-color var(--motion-fast) var(--ease-out);
+}
+.setup-choice:hover { border-color: var(--fg-muted); }
+.setup-choice.on { border-color: var(--fg-dim); box-shadow: inset 0 -2px 0 var(--mark); }
+.setup-choice strong { font-size: var(--text-l); font-weight: 600; color: var(--fg-bright); }
+.setup-choice:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.setup-stage .setup-wire { margin: 18px 0 0; padding: 14px 8px 10px; border-radius: var(--radius-card); background: var(--bg-deep); }
+.setup-stage .setup-feature { margin-top: 16px; }
+
+/* Dictation: the models, then the key and a test. */
+.setup-model { display: flex; align-items: center; gap: 14px; }
+.setup-model.on { border-color: var(--border-hover); }
+.setup-model-text { display: grid; gap: 4px; flex: 1; min-width: 0; }
+.setup-model-text strong { font-size: var(--text-m); color: var(--fg-bright); font-weight: 600; }
+.setup-try { display: flex; align-items: center; gap: 14px; margin-top: 12px; }
+.setup-try-text { display: grid; gap: 6px; flex: 1; justify-items: start; }
+.setup-try-text strong { font-size: var(--text-m); color: var(--fg-bright); }
+.setup-try .keycaps { justify-content: flex-start; }
+
+/* All set: what is on, and two last switches. */
+.setup-summary { display: grid; gap: 8px; margin: 0 0 20px; padding: 0; list-style: none; }
+.setup-summary li { display: flex; align-items: center; gap: 10px; color: var(--fg-dim); }
+.setup-summary li.on { color: var(--fg); }
+.setup-summary li svg { flex: none; color: var(--fg-muted); }
+.setup-summary li.on svg { color: var(--ok); }
+
+.setup-foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+  padding: 12px 20px;
+  border-top: 1px solid var(--chrome-line);
+  background: var(--chrome);
+}
+.setup-count { font-size: var(--text-s); color: var(--fg-muted); }
+.setup-skip { border: 0; background: none; color: var(--fg-dim); font: 500 var(--text-s)/1 var(--font); padding: 8px; border-radius: var(--radius-control); }
+.setup-skip:hover { color: var(--fg); }
+.setup-skip:focus-visible { outline: 2px solid var(--focus); }
+.setup-foot .btn.primary { min-width: 120px; min-height: 36px; }
+.btn.quiet { background: transparent; }
+
+@media (max-width: 760px) {
+  .setup-steps { width: 56px; }
+  .setup-step > span:last-child { display: none; }
+  .setup-stage { padding: 24px 24px 32px; }
+  .setup-zeca { grid-template-columns: 1fr; }
+}

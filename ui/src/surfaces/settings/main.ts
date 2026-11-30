@@ -20,6 +20,7 @@ import { brandMark } from "../../brands";
 import { createSettingsSearch, setListedRows, type Found } from "./search";
 import { LABS, labOn } from "../../labs";
 import { CONNECTORS, connectorError } from "../../connectors";
+import { FLOCK_POOLS, FLOCKS } from "./flock-pools";
 import { el } from "../../dom";
 import { button, confirmed, diff, disclosure, row, saveSetting, setDefaults, takeDefault, toggle, withDefault } from "./pieces";
 import { policiesSection, policyCount, refreshPolicies } from "./policies";
@@ -1411,6 +1412,11 @@ function generalPage(): HTMLElement[] {
           keepAwake = on;
         }),
       ),
+      row(
+        t("First-run setup"),
+        t("Your agents, Zeca and the flock, dictation and connections, one step each."),
+        button(t("Run the setup again"), () => void Bridge.openSetup()),
+      ),
     ),
     el("h2", { class: "settings-group-title", text: t("Usage and prices") }),
     el("section", { class: "card rows" },
@@ -2720,11 +2726,6 @@ function aboutPage(): HTMLElement[] {
 
 // ── Flock ────────────────────────────────────────────────────────────────────
 
-const FLOCKS: { value: Flock; label: string }[] = [
-  { value: "brazil", label: tk("Brazil") },
-  { value: "americas", label: tk("The Americas") },
-  { value: "world", label: tk("The world") },
-];
 
 /** The previews' timer: only while the page is on screen. */
 let previews: number | undefined;
@@ -2918,15 +2919,6 @@ function zecaPage(): HTMLElement[] {
     disclosure(t("Vultures of Africa, Europe and Asia"), ...group("old-world", t("Vultures of Africa, Europe and Asia")).slice(1)),
   ];
 }
-
-/** Who each flock draws from, as `vults-core`'s `Flock::pool` lists them (crates/core/src/flock.rs). */
-const FLOCK_POOLS: Record<Flock, string[]> = {
-  brazil: ["atratus", "aura", "burrovianus", "melambrotus"],
-  americas: ["atratus", "aura", "burrovianus", "melambrotus", "vultur", "gymnogyps"],
-  world: ["atratus", "aura", "burrovianus", "melambrotus", "vultur", "gymnogyps", "neophron", "gypaetus", "gypohierax",
-    "necrosyrtes", "gyps-fulvus", "gyps-rueppelli", "gyps-coprotheres", "gyps-himalayensis", "gyps-africanus", "gyps-indicus",
-    "gyps-tenuirostris", "gyps-bengalensis", "aegypius", "torgos", "sarcogyps"],
-};
 
 /** The birds the chosen flock perches, still (one frame each): the page shows what it decides. */
 function flockBirds(): HTMLElement {

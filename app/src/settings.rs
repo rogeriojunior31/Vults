@@ -10,7 +10,7 @@ use tauri::{AppHandle, Emitter, Manager};
 
 /// Bump when a key is added or changes meaning: from 0.1.1 on, an older release then keeps a
 /// copy of the file before it writes back only the keys it knows. 0.1.0 does not read it.
-const VERSION: u32 = 51;
+const VERSION: u32 = 52;
 
 /// The `data-theme` of every window. The three SP Night themes come from the sp-night palette.
 #[derive(Serialize, Deserialize, Debug, Clone, Copy, Default, PartialEq)]
@@ -320,6 +320,10 @@ pub struct Settings {
     /// Where this computer listens for the phone in `direct`: an IP address and a port.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub phone_listen: Option<String>,
+    /// The first-run setup was finished or skipped (from version 52). A file from before it has
+    /// none and counts as done: only a new install opens the setup by itself.
+    #[serde(default = "yes")]
+    pub setup_done: bool,
 }
 
 fn phone_transport() -> String {
@@ -519,6 +523,7 @@ impl Default for Settings {
             phone_transport: phone_transport(),
             phone_relay: None,
             phone_listen: None,
+            setup_done: false,
         }
     }
 }
@@ -649,6 +654,8 @@ pub struct Public {
     #[serde(rename = "dndUntil")]
     pub dnd_until: Option<u64>,
     /// The language chosen, or none to follow the system.
+    #[serde(rename = "setupDone")]
+    pub setup_done: bool,
     pub language: Option<String>,
     pub theme: Theme,
     /// The language in use (`pt-BR`): the choice, or the system's.
@@ -741,6 +748,7 @@ fn public(s: Settings, autostart: bool) -> Public {
         widget: s.widget,
         dnd_until: s.dnd_until.filter(|t| *t > epoch_now()),
         lang: resolve(s.language.as_deref()).code().to_string(),
+        setup_done: s.setup_done,
         language: s.language,
         theme: s.theme,
         settings_path: crate::paths::shown(&path()),
@@ -941,6 +949,19 @@ pub fn set_theme(app: AppHandle, window: tauri::Webview, theme: Theme) -> Result
     edit(&app, |s| s.theme = theme)?;
     let _ = app.emit("settings", serde_json::json!({ "theme": theme }));
     Ok(())
+}
+
+/// The first-run setup ends, finished or skipped; Settings sets it back to open it again.
+#[tauri::command]
+pub fn set_setup_done(app: AppHandle, done: bool) -> Result<(), String> {
+    edit(&app, |s| s.setup_done = done)
+}
+
+/// Whether the setup opens by itself at start: a new install, until it is finished or skipped.
+pub fn setup_due(app: &AppHandle) -> bool {
+    app.try_state::<SettingsState>()
+        .and_then(|s| s.0.lock().ok().map(|s| !s.setup_done))
+        .unwrap_or(false)
 }
 
 /// The language chosen (`en`, `pt-BR`, `es`, `zh`), or none to follow the system. Every surface
@@ -2900,6 +2921,7 @@ mod tests {
             phone_transport: phone_transport(),
             phone_relay: None,
             phone_listen: None,
+            setup_done: true,
         };
         assert_eq!(s, expected);
     }

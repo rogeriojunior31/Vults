@@ -48,7 +48,9 @@ What changed in each release, newest first. Each release's notes on GitHub come 
 
 ### Added
 
-- **Windows installer**: Vults' own installer and uninstaller, in the app's look and language: Zeca on the wire, Install, Update or Repair as the case may be, the folder to change, a live progress bar, a desktop shortcut to tick and Open Vults at the end; uninstalling says what stays behind and can also delete settings, rules and history. It installs for the current user, with no administrator prompt.
+- **First start**: a new install opens a short setup, one step per feature: the language, your agents (each one's change shown before it is written), Zeca, his look and the flock, dictation with the voice model for your language and a microphone test, and connections. Every step can be skipped; **Settings → General → Run the setup again** opens it later.
+
+- **Windows installer**: Vults' own installer and uninstaller, in the app's look and language: Zeca on the wire, Install, Update or Repair as the case may be, the folder to change, a live progress bar, a desktop shortcut to tick and Open Vults at the end; uninstalling says what stays behind and can also delete settings, rules and history. Zeca moves on its pages and the buttons answer the pointer; an open Vults is closed after the first page says so. It installs for the current user, with no administrator prompt.
 
 - **Settings**: choices no longer cut their own value beside Restore default; a shorter dictation or usage retention asks before it erases; Windows shortcuts can be recorded from the keys pressed, and two actions on the same keys are flagged before Apply; search marks the row it found until you leave it, and finds Activity, erase and delete; Flock shows the birds the chosen flock draws from; Projects opens the Nest's Flock, where the choices are made.
 

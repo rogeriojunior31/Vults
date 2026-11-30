@@ -91,11 +91,14 @@ pub const NEST_WINDOW: &str = "nest-window";
 /// Settings' window: a dialog over the Nest (owned by it, transient for it on Linux), so the Nest
 /// stays where it was under it. Its own webview, still the only one that writes configs and keys.
 pub const SETTINGS_WINDOW: &str = "settings-window";
+/// The first-run setup's window and webview: a trusted page like Settings', which connects an
+/// agent (its diff shown, then a click) and tests the microphone in its steps.
+pub const SETUP: &str = "setup";
 
-/// Only Settings' webview writes an agent's config or a key: another webview's call is refused,
-/// whatever its page does.
+/// Only Settings' webview (and the setup's, its first-run steps) writes an agent's config or a
+/// key: another webview's call is refused, whatever its page does.
 pub(crate) fn settings_page<R: tauri::Runtime>(window: &tauri::Webview<R>) -> Result<(), String> {
-    if window.label() == SETTINGS {
+    if window.label() == SETTINGS || window.label() == SETUP {
         Ok(())
     } else {
         Err("only Settings can do this".into())
@@ -467,6 +470,9 @@ pub fn run() {
             voice::voice_cancel,
             usage::usage,
             open_settings_window,
+            open_setup,
+            close_setup,
+            settings::set_setup_done,
             close_settings,
             settings_is_open,
             open_nest_window,
@@ -580,6 +586,10 @@ pub fn run() {
             handle.manage(meeting_assets::AssetsState::default());
             handle.manage(usage::UsageState::default());
             init_surface(&handle, ISLAND);
+            // A new install opens the setup once; finished or skipped, it waits in Settings.
+            if settings::setup_due(&handle) {
+                show_setup(&handle);
+            }
             #[cfg(windows)]
             windows_drop::install(&handle);
             #[cfg(any(target_os = "linux", windows))]
@@ -1362,6 +1372,54 @@ fn open_docs<R: tauri::Runtime>(app: AppHandle<R>, webview: tauri::Webview<R>) -
 #[tauri::command]
 fn open_settings_window(app: AppHandle, section: Option<String>) {
     open_settings(&app, section.as_deref());
+}
+
+/// Settings' "Run the setup again", and the first start of a new install.
+#[tauri::command]
+fn open_setup(app: AppHandle) {
+    show_setup(&app);
+}
+
+pub(crate) fn show_setup(app: &AppHandle) {
+    #[cfg(windows)]
+    {
+        let app = app.clone();
+        // WebView2 creation deadlocks inside synchronous commands and the setup hook.
+        tauri::async_runtime::spawn_blocking(move || build_setup(&app));
+    }
+    #[cfg(not(windows))]
+    build_setup(app);
+}
+
+/// The setup's own close (its last step, Skip, Escape and the close mark).
+#[tauri::command]
+fn close_setup(app: AppHandle) {
+    if let Some(window) = app.get_webview_window(SETUP) {
+        let _ = window.destroy();
+    }
+}
+
+fn build_setup(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window(SETUP) {
+        let _ = window.show();
+        let _ = window.set_focus();
+        return;
+    }
+    away(app);
+    let built = tauri::WebviewWindowBuilder::new(app, SETUP, WebviewUrl::App("setup.html".into()))
+        .title(format!("{} setup", vults_brand::NAME))
+        .inner_size(900.0, 640.0)
+        .min_inner_size(720.0, 540.0)
+        .decorations(false)
+        .transparent(true)
+        .center()
+        .build();
+    match built {
+        Ok(window) => {
+            let _ = window.set_focus();
+        }
+        Err(e) => tracing::warn!("the setup's window could not be built: {e}"),
+    }
 }
 
 /// The user went to another of the app's windows (Settings). By the panel the open island folds,
