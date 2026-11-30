@@ -1,7 +1,8 @@
 // The chat's workspace bar (W1, W2): the repository the conversation's folder is in, its branch, and
 // whether that folder is a worktree; the branch chip lists the repository's worktrees with their
 // changes and *Chat here*. It reads only; *New worktree…* hands over to the chat, which says where
-// one would go and makes it on a click (section 4, step 8).
+// one would go and makes it on a click (section 4, step 8). The folder's project actions sit at its
+// end, each run only after its confirmation (step 7).
 import { el } from "../../dom";
 import { t } from "../../i18n";
 import { icon } from "../../island/icons";
@@ -28,6 +29,8 @@ export function createWorkspaceBar(backend: WorkspaceBarBackend, opts: {
   newWorktree?: () => void;
   /** *Open in* (W3), after the branch chip. */
   openIn?: HTMLElement;
+  /** The folder's project actions as quick buttons (section 4, step 7); they show even outside a repository. */
+  actions?: ReturnType<typeof import("./project-actions").createActionBar>;
   /** GitHub for this branch (W4, W5), told each read. */
   forge?: { element: HTMLElement; update: (w: Workspace | null) => void };
 }): { element: HTMLElement; refresh: (force?: boolean) => void; relabel: () => void } {
@@ -98,7 +101,12 @@ export function createWorkspaceBar(backend: WorkspaceBarBackend, opts: {
   };
 
   function paint(): void {
-    if (!shown) { element.hidden = true; element.replaceChildren(); return; }
+    if (!shown) {
+      const actions = opts.actions?.has() ? opts.actions.element : null;
+      element.hidden = !actions;
+      element.replaceChildren(...(actions ? [actions] : []));
+      return;
+    }
     element.hidden = false;
     const repo = el("span", { class: "workspace-repo" },
       shown.github ? brandMark("github", "GitHub", 13) : icon("folder", 13, 1.8),
@@ -115,7 +123,7 @@ export function createWorkspaceBar(backend: WorkspaceBarBackend, opts: {
     chip.setAttribute("aria-expanded", String(open));
     chip.setAttribute("aria-haspopup", "dialog");
     chip.title = shown.worktree ? t("This folder is a worktree. Show the repository's worktrees.") : t("Show the repository's worktrees.");
-    element.replaceChildren(repo, el("span", { class: "workspace-sep", text: "·" }), chip, ...(open ? [list()] : []), ...(opts.openIn ? [opts.openIn] : []), ...(opts.forge ? [opts.forge.element] : []));
+    element.replaceChildren(repo, el("span", { class: "workspace-sep", text: "·" }), chip, ...(open ? [list()] : []), ...(opts.openIn ? [opts.openIn] : []), ...(opts.forge ? [opts.forge.element] : []), ...(opts.actions ? [opts.actions.element] : []));
   }
 
   /** Reads the folder's repository again when the folder changed or the last read is old. */
@@ -125,6 +133,7 @@ export function createWorkspaceBar(backend: WorkspaceBarBackend, opts: {
     if (now !== folder) { open = false; rows = null; }
     folder = now;
     at = Date.now();
+    opts.actions?.refresh(now, force);
     const mine = ++asked;
     if (!now) { shown = null; opts.forge?.update(null); paint(); return; }
     backend.read(now).then(w => {
@@ -133,5 +142,6 @@ export function createWorkspaceBar(backend: WorkspaceBarBackend, opts: {
     }, () => { if (mine === asked) { shown = null; opts.forge?.update(null); paint(); } });
   };
 
+  opts.actions?.listen(paint);
   return { element, refresh, relabel: paint };
 }

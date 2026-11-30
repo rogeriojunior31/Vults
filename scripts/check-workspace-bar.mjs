@@ -312,4 +312,84 @@ assert.match(forge.element.textContent, /Pull request #10 created\./);
   assert.match(pf.element.textContent, /feat\/x is on GitHub now/);
 }
 
-console.log("check-workspace-bar: repository, branch, worktrees, Chat here and New worktree; Open in remembers the editor; the branch's pull request with its checks dot; Create pull request only through a preview; Commit all only after a confirmation over a fresh read, Push only after a confirmation; Project instructions read and saved per folder");
+// Project actions (section 4, step 7): kept per folder from the Project tab, each run only after a
+// click on a confirmation that shows its command; the bar offers three, the rest in a menu.
+{
+  const { createActionBar, draftProblem } = await load("project-actions.ts");
+  const kept = { "/repo": [{ name: "Test", command: "npm test", icon: "flask" }] };
+  const writes = [], runs = [];
+  const actions = {
+    read: async f => (kept[f] ?? []).map(a => ({ ...a })),
+    write: async (f, list) => { writes.push([f, list]); kept[f] = list; },
+    run: async (f, name, command) => { runs.push([f, name, command]); },
+  };
+  const saved = [];
+  const chat = { workFolder: () => "/repo", changes: () => [], canLeave: () => true, reference() {}, draft() {}, findPaths: async () => [] };
+  const notes = { read: async () => "", write: async () => {} };
+  const ws = createWorkspace(new Element("div"), () => chat, null, null, notes, { backend: actions, saved: f => saved.push(f) });
+  ws.show("project"); await tick(); await tick();
+  const find = (root, text) => nodes(root).find(n => n.tagName === "BUTTON" && n.textContent === text);
+  assert.ok(ws.element.textContent.includes("Project actions"));
+  assert.ok(ws.element.textContent.includes("npm test"), "the kept action shows with its command");
+
+  // Add: a name and a command are needed, and names are unique.
+  find(ws.element, "Add an action").click();
+  const name = nodes(ws.element).find(n => n.className === "action-name");
+  const command = nodes(ws.element).find(n => n.className === "action-command");
+  name.value = "test"; name.listeners.input({});
+  command.value = "npm run lint"; command.listeners.input({});
+  find(ws.element.querySelector(".action-form"), "Save").click(); await tick();
+  assert.equal(writes.length, 0, "a second action named test is not kept");
+  assert.ok(ws.element.textContent.includes("Two actions have the same name."));
+  const name2 = nodes(ws.element).find(n => n.className === "action-name");
+  name2.value = "Lint"; name2.listeners.input({});
+  nodes(ws.element).find(n => n.attributes["aria-label"] === "Start").click();
+  find(ws.element.querySelector(".action-form"), "Save").click(); await tick(); await tick();
+  assert.deepEqual(writes.at(-1), ["/repo", [{ name: "Test", command: "npm test", icon: "flask" }, { name: "Lint", command: "npm run lint", icon: "play" }]]);
+  assert.deepEqual(saved, ["/repo"], "the bar is told to read them again");
+  assert.equal(runs.length, 0, "saving runs nothing");
+
+  // Run: the first click only shows the command; the second runs that exact line.
+  nodes(ws.element).find(n => n.attributes["aria-label"] === "Run Lint").click();
+  assert.ok(ws.element.textContent.includes("Run Lint in a terminal in repo?"));
+  assert.ok(nodes(ws.element).some(n => n.tagName === "PRE" && n.textContent === "npm run lint"), "the command is shown before it runs");
+  assert.equal(runs.length, 0, "nothing runs before the click");
+  find(ws.element, "Run in a terminal").click(); await tick(); await tick();
+  assert.deepEqual(runs, [["/repo", "Lint", "npm run lint"]]);
+  assert.ok(ws.element.textContent.includes("Lint opened in a terminal."));
+
+  // Remove: the list is written without it.
+  nodes(ws.element).find(n => n.attributes["aria-label"] === "Remove Test").click(); await tick(); await tick();
+  assert.deepEqual(writes.at(-1)[1].map(a => a.name), ["Lint"]);
+  assert.equal(draftProblem([], { name: "A", command: "ls\nrm -rf ~" }, null), "An action is one line, with no control characters.");
+
+  // The bar: nothing without actions; three buttons, then a menu; a click shows, a second runs.
+  const bar = createActionBar(actions);
+  let told = 0; bar.listen(() => told++);
+  bar.refresh("/empty"); await tick();
+  assert.equal(bar.element.hidden, true, "no actions, no buttons");
+  kept["/many"] = ["Dev", "Test", "Lint", "Build", "Docs"].map(n => ({ name: n, command: `npm run ${n.toLowerCase()}` }));
+  bar.refresh("/many"); await tick();
+  assert.equal(told, 1, "the workspace bar is told the buttons appeared");
+  const buttons = bar.element.querySelectorAll(".workspace-action");
+  assert.deepEqual(buttons.map(b => b.textContent), ["Dev", "Test", "Lint", "+2 more"]);
+  buttons[3].click();
+  const menu = nodes(bar.element).filter(n => n.attributes.role === "menuitem");
+  assert.deepEqual(menu.map(b => b.textContent), ["Build", "Docs"]);
+  menu[1].click();
+  assert.ok(bar.element.textContent.includes("npm run docs"), "the menu's action shows its command first");
+  runs.length = 0;
+  find(bar.element, "Cancel").click();
+  assert.equal(runs.length, 0, "Cancel runs nothing");
+  bar.element.querySelectorAll(".workspace-action")[0].click();
+  find(bar.element, "Run in a terminal").click(); await tick(); await tick();
+  assert.deepEqual(runs, [["/many", "Dev", "npm run dev"]]);
+
+  // Outside a repository the bar still shows the folder's actions, alone.
+  const wb = createWorkspaceBar({ read: async () => null, worktrees: async () => [] }, { folder: () => "/many", chatHere() {}, actions: createActionBar(actions) });
+  wb.refresh(); await tick(); await tick();
+  assert.equal(wb.element.hidden, false, "actions show without a repository");
+  assert.equal(wb.element.querySelectorAll(".workspace-branch").length, 0);
+}
+
+console.log("check-workspace-bar: repository, branch, worktrees, Chat here and New worktree; Open in remembers the editor; the branch's pull request with its checks dot; Create pull request only through a preview; Commit all only after a confirmation over a fresh read, Push only after a confirmation; Project instructions read and saved per folder; project actions kept, shown and run only on a click, three in the bar and the rest in a menu");

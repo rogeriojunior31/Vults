@@ -1,9 +1,11 @@
 // The Nest's side pane beside the Chat: Zeca's Memory, the files this conversation changed, and
-// the conversation folder's files to reference. It reads only; nothing here runs or answers.
+// the conversation folder's files to reference, and the folder's Project. Nothing here answers a card;
+// a commit or a project action runs only on a click after a confirmation.
 import { el } from "../../dom";
 import { locale, t } from "../../i18n";
 import { icon } from "../../island/icons";
 import type { ChatPanel } from "../../island/chat";
+import { createActionsEditor, type ProjectActionsBackend } from "./project-actions";
 
 type Tab = "memory" | "changes" | "files" | "project";
 
@@ -92,7 +94,7 @@ export type GitWork = {
   commit?: (folder: string, message: string, mark: string) => Promise<string>;
 };
 
-export function createWorkspace(memory: HTMLElement, chat: () => ChatPanel, openIn: ReturnType<typeof import("./open-in").createOpenIn> | null = null, gitWork: GitWork | null = null, notes: ProjectNotes | null = null): {
+export function createWorkspace(memory: HTMLElement, chat: () => ChatPanel, openIn: ReturnType<typeof import("./open-in").createOpenIn> | null = null, gitWork: GitWork | null = null, notes: ProjectNotes | null = null, actions: { backend: ProjectActionsBackend; saved: (folder: string) => void } | null = null): {
   element: HTMLElement;
   show: (tab: Tab) => void;
   /** The conversation changed: the Changes tab reads it again while it shows. */
@@ -135,6 +137,8 @@ export function createWorkspace(memory: HTMLElement, chat: () => ChatPanel, open
   let notesBusy = false;
   const notesCount = el("span", { class: "workspace-notes-count" });
   const saveNotes = el("button", { class: "btn primary", onclick: () => void writeNotes() }) as HTMLButtonElement;
+  // Under the instructions: the folder's actions, each run on a click in a terminal (step 7).
+  const actionsEditor = actions ? createActionsEditor(actions.backend, actions.saved) : null;
   const views: Record<Tab, HTMLElement> = { memory, changes, files, project };
   const body = el("div", { class: "workspace-body" }, memory, changes, files, project);
   const element = el("div", { class: "workspace" }, tabs, body);
@@ -340,6 +344,7 @@ export function createWorkspace(memory: HTMLElement, chat: () => ChatPanel, open
     if (!notes || !folder) {
       notesFor = null;
       project.replaceChildren(el("p", { class: "workspace-empty", text: t("Choose the conversation's folder first.") }));
+      actionsEditor?.load(null);
       return;
     }
     if (folder === notesFor) return;
@@ -353,7 +358,9 @@ export function createWorkspace(memory: HTMLElement, chat: () => ChatPanel, open
       el("p", { class: "workspace-hint", text: t("Zeca reads them in every conversation in this folder, as your own words. They apply from the next conversation here.") }),
       notesBox,
       el("div", { class: "workspace-notes-row" }, notesCount, saveNotes),
-      notesSay);
+      notesSay,
+      ...(actionsEditor ? [actionsEditor.element] : []));
+    actionsEditor?.load(folder);
     paintNotes();
     notes.read(folder).then((text) => {
       if (notesFor !== folder) return;
@@ -398,7 +405,7 @@ export function createWorkspace(memory: HTMLElement, chat: () => ChatPanel, open
     if (tab === "files") findFiles();
     notesBox.placeholder = t("For example: use pnpm, never touch the migrations folder, answer in Portuguese.");
     notesBox.setAttribute("aria-label", t("Project instructions"));
-    if (tab === "project") { notesFor = null; readNotes(); }
+    if (tab === "project") { notesFor = null; actionsEditor?.load(null); readNotes(); }
   };
   relabel();
   // The conversation changed (a turn ended, another opened): git is read again too.

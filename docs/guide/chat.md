@@ -221,6 +221,15 @@ by its command on the PATH) or in the file manager. The last one you used become
 default. In the side panel's Changes, **Open in** opens a changed file at the first line its diff
 touches. The editor is started with the path as its only argument; no shell sees it.
 
+**Project actions**, under the instructions in the side panel's Project tab, keep up to 12 commands
+you run often in that folder, such as the tests or the dev server: each has a name (up to 40
+characters), the command (one line, up to 1,000 characters) and an icon. Saving them runs nothing.
+**Run…** first shows the command and the folder; only **Run in a terminal** opens a terminal in the
+folder, which runs the command through the shell and stays open so you read its output. Vults never
+runs an action hidden and reads none of its output. On the line beside the title, a folder with
+actions shows the first three as buttons and the rest under **+N more**, outside a git repository
+too; each opens the same confirmation. Actions are not read from a file in the repository yet.
+
 With the GitHub connector on, the GitHub button at the end of the line shows the branch's open pull
 request with a dot for its checks (green passing, red failing, yellow running) and opens it.
 Without one, **Create pull request** drafts it from the conversation: the title from the

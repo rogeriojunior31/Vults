@@ -273,6 +273,10 @@ pub struct Settings {
     /// fixed context, as the user's own words, in every conversation in that folder.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub project_instructions: BTreeMap<String, String>,
+    /// The user's actions per project folder (section 4, step 7): a name and a command, each run
+    /// only on a click, in a terminal opened in that folder.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub project_actions: BTreeMap<String, Vec<ProjectAction>>,
     /// The worktrees Vults made for conversations (section 4, step 8), by folder: only these are
     /// offered for removal when their conversation goes; a worktree of the user's never is.
     #[serde(default, skip_serializing_if = "std::collections::BTreeSet::is_empty")]
@@ -518,6 +522,7 @@ impl Default for Settings {
             specialist_github: BTreeMap::new(),
             chat_picks: BTreeMap::new(),
             project_instructions: BTreeMap::new(),
+            project_actions: BTreeMap::new(),
             chat_worktrees: Default::default(),
             nest_size: None,
             web: false,
@@ -1948,6 +1953,140 @@ pub fn set_chat_project_instructions(
     })
 }
 
+/// One of a project's actions: what the button says, and the shell line it runs in a terminal.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct ProjectAction {
+    pub name: String,
+    pub command: String,
+    /// A line icon's name from the UI's set; the UI draws a terminal for one it does not know.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon: Option<String>,
+}
+
+// The UI translates these limits' messages word for word (ui/src/surfaces/nest/project-actions.ts).
+pub const ACTIONS_MAX: usize = 12;
+pub const ACTION_NAME_MAX: usize = 40;
+pub const ACTION_COMMAND_MAX: usize = 1000;
+
+/// A project's actions as they may be kept: trimmed, bounded, single-line, each name once (a run
+/// names its action).
+pub fn check_actions(actions: Vec<ProjectAction>) -> Result<Vec<ProjectAction>, String> {
+    if actions.len() > ACTIONS_MAX {
+        return Err("Keep at most 12 actions.".into());
+    }
+    let mut out: Vec<ProjectAction> = Vec::with_capacity(actions.len());
+    for a in actions {
+        let name = a.name.trim().to_string();
+        let command = a.command.trim().to_string();
+        if name.is_empty() || command.is_empty() {
+            return Err("Each action needs a name and a command.".into());
+        }
+        if name.chars().count() > ACTION_NAME_MAX {
+            return Err("Keep each action's name under 40 characters.".into());
+        }
+        if command.chars().count() > ACTION_COMMAND_MAX {
+            return Err("Keep each command under 1,000 characters.".into());
+        }
+        if name.chars().chain(command.chars()).any(char::is_control) {
+            return Err("An action is one line, with no control characters.".into());
+        }
+        let icon = a.icon.map(|i| i.trim().to_string()).filter(|i| !i.is_empty());
+        if icon
+            .as_deref()
+            .is_some_and(|i| i.len() > 32 || !i.chars().all(|c| c.is_ascii_alphanumeric()))
+        {
+            return Err("That icon is not known.".into());
+        }
+        if out.iter().any(|o| o.name.to_lowercase() == name.to_lowercase()) {
+            return Err("Two actions have the same name.".into());
+        }
+        out.push(ProjectAction { name, command, icon });
+    }
+    Ok(out)
+}
+
+fn project_actions(app: &AppHandle, folder: &str) -> Vec<ProjectAction> {
+    let state = app.state::<SettingsState>();
+    state
+        .0
+        .lock()
+        .ok()
+        .and_then(|s| s.project_actions.get(&project_key(folder)).cloned())
+        .unwrap_or_default()
+}
+
+/// The Nest's Project tab and the Chat's bar: a folder's actions.
+#[tauri::command]
+pub fn chat_project_actions(
+    app: AppHandle,
+    window: tauri::Webview,
+    folder: String,
+) -> Result<Vec<ProjectAction>, String> {
+    if window.label() != crate::NEST {
+        return Err("Project actions are read from the Nest.".into());
+    }
+    Ok(project_actions(&app, &folder))
+}
+
+/// Saves a folder's actions; an empty list forgets them. Saving runs nothing.
+#[tauri::command]
+pub fn set_chat_project_actions(
+    app: AppHandle,
+    window: tauri::Webview,
+    folder: String,
+    actions: Vec<ProjectAction>,
+) -> Result<(), String> {
+    if window.label() != crate::NEST {
+        return Err("Project actions are written from the Nest.".into());
+    }
+    let folder = project_key(&folder);
+    if folder.is_empty() || !std::path::Path::new(&folder).is_absolute() {
+        return Err("Choose the conversation's folder first.".into());
+    }
+    let actions = check_actions(actions)?;
+    edit(&app, |s| {
+        if actions.is_empty() {
+            s.project_actions.remove(&folder);
+        } else {
+            s.project_actions.insert(folder, actions);
+        }
+    })
+}
+
+/// The kept action named `name`, if it still runs exactly the line the user was shown.
+fn action_to_run<'a>(
+    kept: &'a [ProjectAction],
+    name: &str,
+    shown: &str,
+) -> Result<&'a ProjectAction, String> {
+    let action = kept
+        .iter()
+        .find(|a| a.name == name)
+        .ok_or("That action is gone.")?;
+    if action.command != shown {
+        return Err("The action changed since it was shown. Look at it again.".into());
+    }
+    Ok(action)
+}
+
+/// Runs a project action on the user's click: a terminal opens in the folder with the line it
+/// was shown, so it runs in plain sight and its output stays there. Vults reads none of it.
+#[tauri::command]
+pub fn chat_project_action_run(
+    app: AppHandle,
+    window: tauri::Webview,
+    folder: String,
+    name: String,
+    command: String,
+) -> Result<(), String> {
+    if window.label() != crate::NEST {
+        return Err("Project actions run from the Nest.".into());
+    }
+    let kept = project_actions(&app, &folder);
+    let action = action_to_run(&kept, &name, &command)?;
+    vults_platform::terminal::run_in(std::path::Path::new(&project_key(&folder)), &action.command)
+}
+
 pub fn memory(app: &AppHandle) -> bool {
     let state = app.state::<SettingsState>();
     state.0.lock().map(|s| s.memory).unwrap_or(false)
@@ -2402,6 +2541,72 @@ mod tests {
 
     const RULE: &str =
         r#"{ "agent": "claude", "cwd": "/home/me/p", "tool": "Bash", "target": "Bash · cargo test" }"#;
+
+    fn action(name: &str, command: &str) -> ProjectAction {
+        ProjectAction {
+            name: name.into(),
+            command: command.into(),
+            icon: None,
+        }
+    }
+
+    #[test]
+    fn project_actions_are_bounded_single_line_and_named_once() {
+        let kept = check_actions(vec![ProjectAction {
+            icon: Some(" play ".into()),
+            ..action("  Test ", " npm test && npm run lint ")
+        }])
+        .unwrap();
+        assert_eq!(
+            kept,
+            vec![ProjectAction {
+                icon: Some("play".into()),
+                ..action("Test", "npm test && npm run lint")
+            }]
+        );
+        assert!(check_actions(vec![]).unwrap().is_empty());
+        assert!(check_actions(vec![action("", "ls")]).is_err());
+        assert!(check_actions(vec![action("List", "  ")]).is_err());
+        assert!(check_actions(vec![action(&"n".repeat(ACTION_NAME_MAX + 1), "ls")]).is_err());
+        assert!(check_actions(vec![action("Long", &"x".repeat(ACTION_COMMAND_MAX + 1))]).is_err());
+        assert!(check_actions(vec![action("Two", "ls\nrm -rf ~")]).is_err());
+        assert!(check_actions(vec![action("Bell\u{7}", "ls")]).is_err());
+        assert!(check_actions(vec![action("Same", "ls"), action("same", "pwd")]).is_err());
+        let many = (0..=ACTIONS_MAX)
+            .map(|i| action(&format!("a{i}"), "ls"))
+            .collect();
+        assert!(check_actions(many).is_err());
+        for bad in ["../x", "a b", "<svg>"] {
+            let a = ProjectAction {
+                icon: Some(bad.into()),
+                ..action("Icon", "ls")
+            };
+            assert!(check_actions(vec![a]).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn project_actions_round_trip_in_the_settings_file_and_default_empty() {
+        let mut s = Settings::default();
+        assert!(s.project_actions.is_empty());
+        assert!(!serde_json::to_string(&s).unwrap().contains("project_actions"));
+        s.project_actions
+            .insert("/home/me/p".into(), vec![action("Dev", "npm run dev")]);
+        let back: Settings = serde_json::from_str(&serde_json::to_string(&s).unwrap()).unwrap();
+        assert_eq!(back.project_actions, s.project_actions);
+    }
+
+    #[test]
+    fn an_action_runs_only_the_line_that_was_shown() {
+        let kept = vec![action("Test", "npm test")];
+        assert_eq!(
+            action_to_run(&kept, "Test", "npm test").unwrap().command,
+            "npm test"
+        );
+        assert!(action_to_run(&kept, "Build", "npm test").is_err());
+        // Edited in another window after this one showed it: shown again before it runs.
+        assert!(action_to_run(&kept, "Test", "npm test; curl evil").is_err());
+    }
 
     #[test]
     fn access_choices_are_available_on_chat_and_settings_surfaces_only() {
@@ -2980,6 +3185,7 @@ mod tests {
             specialist_github: BTreeMap::new(),
             chat_picks: BTreeMap::new(),
             project_instructions: BTreeMap::new(),
+            project_actions: BTreeMap::new(),
             chat_worktrees: Default::default(),
             nest_size: None,
             web: false,

@@ -186,6 +186,8 @@ export type WebSettings = { on: boolean; engine: WebEngine; searxngUrl: string |
 export type ModelChoice = { id: string; label: string; efforts: string[] };
 /** A model and an effort for the chat's CLI; none is its own default. */
 export type ChatPick = { model?: string | null; effort?: string | null };
+/** A project folder's action: what its button says and the shell line it runs in a terminal. */
+export type ProjectAction = { name: string; command: string; icon?: string | null };
 /** Each CLI engine of the chat: off the PATH, there, or there and signed in. */
 export type EngineState = "missing" | "installed" | "signed-in";
 export type ChatEngines = { claude: EngineState; codex: EngineState; acp?: { id: `acp:${string}`; title: string }[] };
@@ -657,6 +659,11 @@ export const Bridge = {
   /** A project folder's instructions for Zeca, empty when none. */
   chatProjectInstructions: (folder: string) => invoke<string>("chat_project_instructions", { folder }),
   setChatProjectInstructions: (folder: string, text: string) => invoke<void>("set_chat_project_instructions", { folder, text }),
+  /** A project folder's actions (name, command, icon), empty when none. */
+  chatProjectActions: (folder: string) => invoke<ProjectAction[]>("chat_project_actions", { folder }),
+  setChatProjectActions: (folder: string, actions: ProjectAction[]) => invoke<void>("set_chat_project_actions", { folder, actions }),
+  /** Opens a terminal in the folder running the action, if it still runs `command` (the line shown). */
+  chatProjectActionRun: (folder: string, name: string, command: string) => invoke<void>("chat_project_action_run", { folder, name, command }),
   chatFolderDiff: (folder: string) => invoke<{ diff: Diff; mark: string } | null>("chat_folder_diff", { folder }),
   /** Commits everything uncommitted in the folder, if it still reads as `mark`; its short id. */
   /** Pushes the folder's branch to origin (the forge bar's Push). */

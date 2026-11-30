@@ -1,5 +1,5 @@
 # Conversando com o Zeca
-<!-- source: fcc27e25ba50 -->
+<!-- source: 843c1e4428a2 -->
 
 Os painéis laterais redimensionáveis seguem o ponteiro que iniciou o arraste, ignoram toques adicionais e encerram o arraste quando a janela perde o foco. O cancelamento preserva a largura atual e mantém os rascunhos. Quando o espaço limita um painel, o arraste e o redimensionamento pelo teclado partem da largura visível; reduzir apenas o espaço disponível não sobrescreve a largura salva. Os controles de redimensionar e recolher usam a mesma cor de foco de teclado que o restante do tema selecionado.
 
@@ -238,6 +238,15 @@ VS Code Insiders, VSCodium, Cursor, Windsurf, Zed, Sublime Text ou uma IDE da Je
 seu comando no PATH) ou no gerenciador de arquivos. O último que você usou vira o padrão do botão. Em
 Mudanças, no painel lateral, **Abrir no** abre um arquivo mudado na primeira linha que o seu diff toca.
 O editor é iniciado com o caminho como único argumento; nenhum shell o vê.
+
+As **ações do projeto**, abaixo das instruções na aba Project do painel lateral, guardam até 12
+comandos que você roda sempre naquela pasta, como os testes ou o servidor de desenvolvimento: cada
+uma tem um nome (até 40 caracteres), o comando (uma linha, até 1.000 caracteres) e um ícone. Salvar
+não roda nada. **Executar…** mostra antes o comando e a pasta; só **Executar em um terminal** abre um
+terminal na pasta, que roda o comando pelo shell e fica aberto para você ler a saída. O Vults nunca
+roda uma ação escondida e não lê nada da saída. Na linha ao lado do título, uma pasta com ações
+mostra as três primeiras como botões e o resto em **+N mais**, também fora de um repositório git;
+cada uma abre a mesma confirmação. As ações ainda não são lidas de um arquivo no repositório.
 
 Com o conector do GitHub ligado, o botão do GitHub no fim da linha mostra a pull request aberta da
 branch com um ponto para os checks (verde passando, vermelho falhando, amarelo rodando) e a abre. Sem

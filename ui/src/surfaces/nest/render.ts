@@ -6,6 +6,7 @@ import { createDictationStatistics } from "./dictation/statistics";
 import { sidePanel } from "./panels";
 import { createWorkspace } from "./workspace";
 import { createWorkspaceBar } from "./workspace-bar";
+import { createActionBar } from "./project-actions";
 import { createOpenIn } from "./open-in";
 import { createForge } from "./workspace-forge";
 import { createUsagePage } from "./usage-page";
@@ -113,6 +114,8 @@ export interface NestBackend {
   folderDiff?: import("./workspace").GitWork;
   /** A project folder's instructions for Zeca (the side panel's Project tab). */
   projectNotes?: import("./workspace").ProjectNotes;
+  /** A project folder's actions: kept per folder, each run on a click in a terminal. */
+  projectActions?: import("./project-actions").ProjectActionsBackend;
   /** A clone of a GitHub repository on this computer, for *Work on this*. */
   folderFor?: (repository: string) => Promise<string | null>;
   /** GitHub for the chat's branch: its pull request, and creating one. */
@@ -293,7 +296,9 @@ export function createNest(
   const memoryBack = el("button", { class: "nest-memory-back", text: t("Back to Chat") });
   // The side pane: Memory, the conversation's Changes, and its folder's Files.
   const openIn = backend.openIn ? createOpenIn(backend.openIn) : null;
-  const workspace = createWorkspace(memory.element, () => chat, openIn, backend.folderDiff ?? null, backend.projectNotes ?? null);
+  const actionBar = backend.projectActions ? createActionBar(backend.projectActions) : null;
+  const workspace = createWorkspace(memory.element, () => chat, openIn, backend.folderDiff ?? null, backend.projectNotes ?? null,
+    backend.projectActions ? { backend: backend.projectActions, saved: () => workspaceBar?.refresh(true) } : null);
   const memoryPane = el("aside", { class: "nest-memory" }, memoryBack, workspace.element);
   const memoryPanel = sidePanel(memoryPane, "memory", "Side panel", 340, "right", 220, 440);
   memoryPane.hidden = true;
@@ -349,6 +354,7 @@ export function createNest(
       folder: () => chat.workFolder(),
       chatHere: (path) => { void chatIn(path); },
       newWorktree: () => { chat.offerWorktree(); },
+      ...(actionBar ? { actions: actionBar } : {}),
       ...(openIn ? { openIn: openIn.button(() => chat.workFolder()) } : {}),
       ...(backend.forge ? { forge: createForge(backend.forge, {
         title: () => chatTitle.textContent ?? "",

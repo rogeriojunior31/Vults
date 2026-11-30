@@ -81,6 +81,7 @@ end as *finished* on the island and die in the chat)
 - [ ] S10-S12 · Specialists, Scheduled tasks (editor with the vulture), the *Scheduled* mark, docs · P1 · L · Needs: C2
 
 **F. Deeper work**
+- [x] Section 4 step 7 · Project actions: a name, a command and an icon per folder in the Project tab, quick buttons in the Chat's bar (a menu past three); each runs only on a click, after its command is shown, in a terminal opened in the folder · P2 · M
 - [x] Section 4 step 8 · A worktree per conversation: *In a new worktree…* (and *New worktree…* in the branch chip) shows the folder and `vults/` branch, then `git worktree add` on a click; a send into a checkout another turn works in waits with *Continue in a new worktree*; delete offers removing a worktree Vults made, only when clean · P2 · L
 - [x] Section 4 step 6 · git-backed Changes: *Uncommitted* beside *This conversation* · P2 · S
 - [x] Section 4 step 9 · Push from the forge bar, after a confirmation, through the GitHub gate (commit from Changes and Create pull request were already there) · P2 · S
@@ -88,7 +89,7 @@ end as *finished* on the island and die in the chat)
 - [x] Section 4 step 2 · Project instructions: the side panel's Project tab, joined to Zeca's fixed context as the user's words (the project record of step 1 stays per folder in Settings) · P2 · S
 - [x] Section 4 step 7 · Commit from Changes: message, confirmation over a fresh read, mark-checked (push and PR stay with the forge bar) · P2 · S
 - [x] Section 4 step 3 · Recent by project: a group per folder, *+* for a new conversation there (by folder; the project record of step 1 later) · P2 · S
-- [ ] Section 4 · Code: projects with their context (the project record of step 1), branch-against-base Changes, project actions, the handoff on reopening, `conversation_read` · P2 · L
+- [ ] Section 4 · Code: projects with their context (the project record of step 1), branch-against-base Changes, project actions read from a file in the repository (shown as a diff, accepted with a click), the handoff on reopening, `conversation_read` · P2 · L
 - [x] X7 · Steer a running turn: *Send now* on a queued message, Claude only (stream-json `priority: next`, read back by `--replay-user-messages`) · P2 · M
 - [ ] X11 · Zeca hands a task to a specialist (Labs) · P2 · M
 - [x] B2 · A session's local servers on its card, *Open* in the system browser (a Vults preview window waits for B3) · P2 · M

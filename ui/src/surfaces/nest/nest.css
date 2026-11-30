@@ -3345,6 +3345,18 @@ body:has(#nest.full) .settings-scrim { border-radius: 0; }
 /* A narrow title bar keeps the branch; the repository's name comes back when there is room. */
 @media (max-width: 980px) { .workspace-repo > span, .workspace-sep { display: none; } }
 @media (max-width: 600px) { .workspace-bar { display: none; } }
+/* A project's actions as quick buttons; each opens a confirmation that shows its command. */
+.workspace-actions-bar { position: relative; display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
+.workspace-actions-bar[hidden] { display: none; }
+.workspace-action {
+  display: inline-flex; align-items: center; gap: 5px; max-width: 140px; padding: 3px 8px;
+  border: 1px solid var(--chrome-line); border-radius: 999px; background: transparent; color: var(--fg); font: inherit; cursor: pointer;
+}
+.workspace-action > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.workspace-action:hover, .workspace-action.on { background: var(--hover, rgba(255,255,255,.06)); }
+.workspace-action-said { overflow: hidden; color: var(--fg-dim); font-size: 11.5px; text-overflow: ellipsis; white-space: nowrap; }
+.workspace-actions-bar .workspace-pop { left: auto; right: 0; }
+@media (max-width: 980px) { .workspace-action:not(.workspace-action-more) > span { display: none; } }
 /* Open in (W3): a split button, the default editor and a caret for the others. */
 .open-in { position: relative; display: inline-flex; align-items: center; margin-left: 4px; }
 .open-in-main, .open-in-caret {
@@ -3650,3 +3662,23 @@ button.conn-rail-head:hover:not(.on), .conn-repo-pick:hover:not(.on) { backgroun
 .workspace-notes-count { color: var(--fg-muted); font-size: var(--text-s); font-variant-numeric: tabular-nums; }
 .workspace-notes-note { margin: 0; color: var(--fg-dim); font-size: var(--text-s); }
 .workspace-notes-note:empty { display: none; }
+.project-actions { display: grid; gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--chrome-line); }
+.project-actions:empty { display: none; }
+.project-actions > .btn { justify-self: start; }
+.action-item { display: grid; gap: 6px; }
+.action-row { display: grid; grid-template-columns: 16px minmax(0,1fr) auto auto auto; align-items: center; gap: 6px; }
+.action-row > svg { color: var(--fg-dim); }
+.action-text { display: grid; min-width: 0; }
+.action-text strong { overflow: hidden; font-size: var(--text-m); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.action-text code { overflow: hidden; color: var(--fg-dim); font: var(--text-s)/1.4 var(--mono); text-overflow: ellipsis; white-space: nowrap; }
+.action-form { display: grid; gap: 6px; padding: 8px; border: 1px solid var(--chrome-line); border-radius: var(--radius-control); }
+.action-form input { box-sizing: border-box; width: 100%; padding: 6px 8px; border: 1px solid var(--control-border); border-radius: var(--radius-control); background: var(--input); color: var(--fg); font: var(--text-m)/1.4 var(--font); }
+.action-form input.action-command { font-family: var(--mono); }
+.action-form input:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.action-icons { display: flex; flex-wrap: wrap; gap: 2px; }
+.action-form-row, .action-run-row { display: flex; gap: 6px; }
+.action-problem, .action-run-note { margin: 0; color: var(--fg-dim); font-size: var(--text-s); }
+.action-problem:empty, .action-run-note:empty { display: none; }
+.action-run { display: grid; gap: 6px; padding: 6px; }
+.action-run-head { margin: 0; font-size: var(--text-s); color: var(--fg-dim); }
+.action-run-line { margin: 0; padding: 6px 8px; max-height: 120px; overflow: auto; border-radius: var(--radius-control); background: var(--input); color: var(--fg); font: var(--text-s)/1.45 var(--mono); white-space: pre-wrap; word-break: break-all; }

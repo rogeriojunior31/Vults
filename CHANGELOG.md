@@ -52,6 +52,8 @@ What changed in each release, newest first. Each release's notes on GitHub come 
 
 ### Added
 
+- **Chat**: project actions: the Project tab keeps up to 12 named commands per folder (the tests, the dev server), and the line beside the title offers them as buttons. Each shows its command first and runs only on your click, in a terminal opened in the folder.
+
 - **Chat**: a conversation can work in a worktree of its own: **In a new worktree…** in the folder menu (or **New worktree…** in the branch chip) says the new folder and its `vults/` branch, and makes it only on your click. A message sent into a checkout where another conversation is still working waits, back in the composer, with **Continue in a new worktree**; deleting the conversation offers to remove the worktree Vults made for it, only when nothing in it is uncommitted.
 
 - **Chat**: a branch not on GitHub yet offers **Push to GitHub** in the Chat's GitHub button, asked once more, so commit, push and pull request all happen from the Nest.
