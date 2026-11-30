@@ -979,7 +979,8 @@ const healthy = [{ id: "github", enabled: true, lastOk: Date.now() / 1000, error
 const cHost = new Element("main"); cHost.append(connectionUI.element); document.body.replaceChildren(cHost);
 connectionUI.update(connectionView); connectionReads.at(-1).resolve(healthy); await tick();
 const cAt = id => connectionUI.element.querySelector(`[data-fid="${id}"]`);
-assert.equal(connectionUI.element.querySelectorAll(".conn-chip").length, 1, "The connector is named once below the Connections page heading");
+assert.equal(connectionUI.element.querySelectorAll(".conn-rail-head").filter(h => h.textContent.includes("GitHub")).length, 1, "The connector is named once, in the rail, with its mark");
+assert.ok(connectionUI.element.querySelectorAll(".conn-rail-head").find(h => h.classList.contains("on"))?.querySelector(".conn-ring"), "The chosen connection shows its sync ring");
 assert.equal(connectionUI.element.querySelectorAll('[data-fid="act:manage"]').length, 1);
 const cSearch = connectionUI.element.querySelector(".conn-search");
 assert.equal(cSearch.getAttribute("aria-label"), "Search connections");

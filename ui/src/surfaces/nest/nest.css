@@ -443,7 +443,7 @@ body.dictation-caption-open #nest { padding-bottom: var(--dictation-caption-spac
   overflow-wrap: anywhere;
 }
 /* A wide window gives the detail room, not longer lines. */
-.conn-detail > * { max-width: 760px; }
+.conn-detail > * { max-width: 920px; }
 .conn-technical {
   margin-top: 20px;
   border-top: 1px solid var(--border);
@@ -3535,3 +3535,61 @@ body:has(#nest.full) .settings-scrim { border-radius: 0; }
 .release-files ul { display: grid; gap: 4px; margin: 6px 0 0; padding: 0; list-style: none; }
 .release-files li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; font-size: var(--text-s); }
 .release-file { font-family: var(--mono); overflow-wrap: anywhere; }
+
+/* Connections in three panes: the rail (each connection with its mark, account and sync; the
+   chosen one's views and repositories, with the flock perched where it works), then the list and
+   the detail. Below 900 px the rail becomes a strip of connections and a row of views. */
+.nest-connections .conn-shell { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: 264px minmax(0, 1fr); gap: 16px; }
+.conn-main { display: flex; flex-direction: column; gap: 12px; min-width: 0; min-height: 0; }
+.conn-rail { display: flex; flex-direction: column; gap: 2px; min-height: 0; overflow-x: hidden; overflow-y: auto; scrollbar-width: thin; padding: 8px; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--float); }
+.conn-rail-head { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 6px 8px; border: 0; border-radius: var(--radius-control); background: transparent; color: var(--fg); text-align: left; font: inherit; }
+button.conn-rail-head { cursor: pointer; }
+button.conn-rail-head:hover { background: var(--raised); }
+.conn-rail-head.on { background: var(--raised); }
+.conn-rail-head:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.conn-rail-head.off .conn-rail-words { opacity: .75; }
+.conn-ring { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--panel); box-shadow: inset 0 0 0 2px var(--fg-muted); }
+.conn-ring.ok { box-shadow: inset 0 0 0 2px var(--ok); }
+.conn-ring.stale, .conn-ring.pending { box-shadow: inset 0 0 0 2px var(--warn); }
+.conn-ring.bad { box-shadow: inset 0 0 0 2px var(--error-text); }
+.conn-ring.off { box-shadow: inset 0 0 0 2px var(--control-border); }
+.conn-rail-words { display: grid; min-width: 0; flex: 1; }
+.conn-rail-words strong { font-size: var(--text-m); font-weight: 600; }
+.conn-rail-words small { color: var(--fg-dim); font-size: var(--text-s); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.conn-rail-count { flex: none; min-width: 20px; padding: 0 6px; border-radius: 999px; background: color-mix(in srgb, var(--error-text) 18%, transparent); color: var(--error-text); font: 600 var(--text-s)/20px var(--font); text-align: center; font-variant-numeric: tabular-nums; }
+.conn-rail-on { flex: none; min-height: 28px; font-size: var(--text-s); }
+/* The chosen connection's views: a vertical list hanging from it. */
+.nest-connections .conn-views { display: grid; gap: 2px; margin: 2px 0 6px 23px; padding-left: 12px; border-left: 1px solid var(--border); background: none; }
+.nest-connections .conn-views .nest-sub { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 30px; padding: 0 8px; border-radius: 6px; text-align: left; }
+.nest-connections .conn-views .nest-sub.on { background: var(--raised); color: var(--fg); box-shadow: none; }
+.conn-rail-sub { margin: 8px 0 2px; padding: 0 8px; color: var(--fg-muted); font-size: var(--text-s); font-weight: 500; }
+.conn-repos { display: grid; gap: 1px; margin: 0 0 6px 23px; padding-left: 12px; border-left: 1px solid var(--border); }
+.conn-repo-item { display: grid; }
+.conn-repo-pick { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 28px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; color: var(--fg-dim); font: var(--text-m) var(--font); text-align: left; cursor: pointer; }
+.conn-repo-pick:hover { background: var(--raised); color: var(--fg); }
+.conn-repo-pick.on { background: var(--raised); color: var(--fg); }
+.conn-repo-pick:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.conn-repo-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.conn-ci { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--fg-muted); }
+.conn-ci.failing { background: var(--error-text); }
+.conn-ci.passing { background: var(--ok); }
+.conn-ci.running { background: var(--warn); }
+.conn-ci.none { background: transparent; box-shadow: inset 0 0 0 1px var(--fg-muted); }
+/* A session working on this repository: the flock's own mark, perched under it. */
+.conn-perch { display: flex; align-items: center; gap: 6px; margin: 0 0 2px 23px; color: var(--fg-dim); font-size: var(--text-s); }
+.conn-perch svg { color: var(--fg); }
+/* The repository filter lives in the rail; the select stays for the narrow strip. */
+@media (min-width: 900px) { .conn-shell .conn-toolbar .conn-repo { display: none; } }
+/* The detail reads as the place to act: a bigger title, quiet section labels. */
+.conn-detail h3 { font-size: var(--text-xl); letter-spacing: -.01em; margin: 10px 0 12px; }
+.conn-detail .item-section-head { text-transform: uppercase; letter-spacing: .04em; font-size: 11px; color: var(--fg-muted); }
+.conn-detail-head > svg:first-child { flex: none; }
+@media (max-width: 899px) {
+  .nest-connections .conn-shell { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .conn-rail { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px; overflow: visible; }
+  .conn-rail-head { width: auto; min-height: 40px; }
+  .conn-rail-head .conn-rail-words small { display: none; }
+  .nest-connections .conn-views { display: flex; flex-basis: 100%; margin: 0; padding: 0; border: 0; overflow-x: auto; scrollbar-width: none; }
+  .nest-connections .conn-views .nest-sub { width: auto; flex: none; }
+  .conn-repos { display: none; }
+}

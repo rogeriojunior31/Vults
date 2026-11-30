@@ -17,6 +17,8 @@ import { viewState } from "./view-state";
 import { ago, CHECKS, GROUPS, question, staleNote, tag } from "../../island/board";
 import { isSeen, markSeen, onSeen } from "../../island/seen";
 import { icon } from "../../island/icons";
+import { brandMark } from "../../brands";
+import { AGENT_NAME } from "../../island/views";
 import type { CheckState, RowView, Said, ViewModel } from "../../view.gen";
 
 export interface ConnectionsActions {
@@ -56,6 +58,8 @@ export interface ConnectionsAsk {
 }
 
 type Tab = "inbox" | "prs" | "runs" | "rels" | "issues";
+/** Each view's name, as the catalogs key it. */
+const VIEW_KEY: Record<Tab, string> = { inbox: "Inbox", prs: "Pull requests", runs: "Actions", rels: "Releases", issues: "Issues" };
 /** What waits on the user: a review asked of them, their pull request failing, sent back or ready
  *  to merge, a default branch failing. */
 const needs = (r: RowView) =>
@@ -238,7 +242,7 @@ export function createConnections(actions: ConnectionsActions & { zeca: () => Co
             if (detailOpen) element.querySelector<HTMLElement>(".conn-back")?.focus();
           },
         },
-        el("span", { class: "conn-repo-mark", text: (r.facts.repo?.split("/").at(-1) ?? r.name).slice(0, 2).toUpperCase() }),
+        el("span", { class: "conn-repo-mark" }, brandMark(b.connector, name(b.connector), 18)),
         icon(iconOf(r), 15, 1.6),
         el("span", { class: "conn-row-words" }, el("strong", { text: r.title }),
           el("span", { class: "conn-row-meta" }, el("small", { text: sub(r) }), isSeen(b.connector, r) ? el("span", { class: "conn-seen", text: t("✓ Seen") }) : null)),
@@ -373,7 +377,7 @@ export function createConnections(actions: ConnectionsActions & { zeca: () => Co
             "act:back-detail",
           )
         : null,
-      el("div", { class: "conn-detail-head" }, icon(iconOf(r), 14, 1.6), el("span", { text: ref }), end ? el("span", { class: `conn-tag ${end.kind}`, text: end.text }) : null),
+      el("div", { class: "conn-detail-head" }, brandMark(b.connector, name(b.connector), 16), icon(iconOf(r), 14, 1.6), el("span", { text: ref }), end ? el("span", { class: `conn-tag ${end.kind}`, text: end.text }) : null),
       heading,
       context.length ? el("div", { class: "conn-context" }, ...context.map(text => el("span", { text }))) : null,
       f.diff ? (() => {
@@ -389,8 +393,9 @@ export function createConnections(actions: ConnectionsActions & { zeca: () => Co
       acts.length ? el("div", { class: "conn-acts" }, ...acts) : null,
       confirm,
       merging?.state === "refused" ? el("p", { class: "conn-refused", text: t("GitHub did not merge it: {error}", { error: merging.error }) }) : null,
-      checkList ?? (checks ? el("p", { class: "conn-check-summary", text: checks }) : null),
+      // What broke leads; every check follows it.
       b.connector === "github" ? rowReading?.view(r) ?? null : null,
+      checkList ?? (checks ? el("p", { class: "conn-check-summary", text: checks }) : null),
       b.connector === "github" ? reading?.view(r.item) ?? null : null,
       command || facts.some(([, value]) => !!value) ? technical : null,
     );
@@ -454,38 +459,33 @@ export function createConnections(actions: ConnectionsActions & { zeca: () => Co
           ),
         )
       : null;
-    const chips = all.length > 1
-      ? el(
-          "div",
-          { class: "conn-chips" },
-          ...all.map((b) => {
-            const c = fid(
-              el(
-                "button",
-                {
-                  class: `conn-chip${b.connector === chosen ? " on" : ""}`,
-                  onclick: () => {
-                    chosen = b.connector;
-                    picked = null;
-                    detailOpen = false;
-                    repo = null;
-                    tab = null;
-                    remember();
-                    draw(true);
-                  },
-                },
-                icon("pull", 13, 1.6),
-                el("span", { text: name(b.connector) }),
-                // What is open there; a release is not.
-                el("span", { class: "conn-count", text: String(b.rows.filter((r) => r.group !== "releases").length) }),
-              ),
-              `chip:${b.connector}`,
-            );
-            c.setAttribute("aria-pressed", String(b.connector === chosen));
-            return c;
-          }),
-        )
-      : null;
+    const rail = (views: HTMLElement | null, repoList: HTMLElement | null): HTMLElement => {
+      const now = Date.now() / 1000;
+      const blocks = CONNECTORS.filter((c) => isOn(c.id) || known).flatMap((c) => {
+        const b = all.find((x) => x.connector === c.id);
+        const st = status.get(c.id);
+        const on = isOn(c.id);
+        const health = !on ? "off" : st?.error ? "bad" : st?.overBudget || (st && staleNote(st, now)) ? "stale" : st?.lastOk ? "ok" : "pending";
+        const account = st?.account ? (st.host ? `@${st.account} · ${st.host}` : `@${st.account}`) : !on ? t("Off") : b ? t("Connected") : t("Waiting for the first check");
+        const ring = el("span", { class: `conn-ring ${health}` }, brandMark(c.id, c.name, 20));
+        ring.title = health === "ok" ? t("Synced") : health === "bad" ? t("Its last check failed") : health === "stale" ? t("Out of date") : health === "off" ? t("Off") : t("Waiting for the first check");
+        const words = el("span", { class: "conn-rail-words" }, el("strong", { text: c.name }), el("small", { text: account }));
+        const isChosen = !!b && b.connector === chosen;
+        const fresh = b ? b.rows.filter((r) => needs(r) && !isSeen(b.connector, r)).length : 0;
+        const head = b
+          ? fid(el("button", { class: `conn-rail-head${isChosen ? " on" : ""}`, onclick: () => {
+              if (isChosen) return;
+              chosen = b.connector; picked = null; detailOpen = false; repo = null; tab = null; remember(); draw(true);
+            } }, ring, words, fresh ? el("span", { class: "conn-rail-count", text: String(fresh) }) : null), `chip:${b.connector}`)
+          : el("div", { class: "conn-rail-head off" }, ring, words,
+              !on ? fid(el("button", { class: "ghost conn-rail-on", text: t("Turn on"), onclick: actions.settings }), `add:${c.id}`) : null);
+        if (b) head.setAttribute("aria-current", String(isChosen));
+        return isChosen ? [head, ...(views ? [views] : []), ...(repoList ? [repoList] : [])] : [head];
+      });
+      const r = el("aside", { class: "conn-rail" }, ...blocks);
+      r.setAttribute("aria-label", t("Connections"));
+      return r;
+    };
     let body: HTMLElement[] = [];
     if (board) {
       const st = status.get(board.connector);
@@ -620,28 +620,44 @@ export function createConnections(actions: ConnectionsActions & { zeca: () => Co
       );
       refresh.setAttribute("aria-busy", String(refreshing));
       const failure = refreshError ? viewState("error", t("Connections could not update. Try again."), t("The last loaded view is kept and may be out of date.")) : null;
-      body = [
-        ...(failure ? [failure] : []),
-        el(
-          "header",
-          { class: "activity-heading conn-head" },
-          el("div", { class: "conn-head-main" }, el("h2", { text: t("Connections") }),
-            el("div", { class: "conn-source" },
-              !chips ? el("span", { class: "conn-chip on", text: name(board.connector) }) : null,
-              el("div", { class: "conn-sync" }, el("p", { class: `conn-status${stale || st?.overBudget ? " stale" : st?.lastOk ? "" : " pending"}`, text: line }), refresh))),
-          el("div", { class: "conn-actions" },
-            actions.zecaSettings ? fid(el("button", { class: "ghost", text: t("What Zeca can do"), onclick: actions.zecaSettings }), "act:zeca-settings") : null,
-            fid(el("button", { class: "outline", text: t("Manage connections"), onclick: actions.settings }), "act:manage")),
-        ),
-        el(
+      const views = el(
           "nav",
-          { class: "nest-subs conn-tabs" },
+          { class: "conn-tabs conn-views" },
           tabButton("inbox", t("Inbox"), fresh ? t("{n} new", { n: fresh }) : null),
           tabButton("prs", board.connector === "gitlab" ? t("Merge requests") : t("Pull requests"), count("prs") ? String(count("prs")) : null),
           tabButton("runs", board.connector === "gitlab" ? t("Pipelines") : t("Actions"), failing ? t("{n} failing", { n: failing }) : count("runs") ? String(count("runs")) : null, failing > 0),
           tabButton("rels", t("Releases"), count("rels") ? String(count("rels")) : null),
           issueTab && board.connector === "github" ? tabButton("issues", t("Issues"), issueTab.count()?.toString() ?? null) : null,
-        ),
+        );
+      // Its repositories: a CI dot each, the flock's sessions working there perched under it; a
+      // click shows that repository only (again, all of them).
+      const branchOf = (x: string) => board.rows.find((r) => r.group === "branches" && r.facts.repo === x);
+      const perched = (x: string) => (view?.sessions ?? []).filter((s) => s.project.toLowerCase() === (x.split("/")[1] ?? x).toLowerCase());
+      const repoList = repos.length ? el("div", { class: "conn-repos" },
+        el("p", { class: "conn-rail-sub", text: t("Repositories") }),
+        ...repos.map((x) => {
+          const ci = branchOf(x)?.checks;
+          const pick = fid(el("button", { class: `conn-repo-pick${repo === x ? " on" : ""}`, onclick: () => {
+            repo = repo === x ? null : x; picked = null; detailOpen = false; remember(); draw(true);
+          } }, el("span", { class: `conn-ci ${ci ?? "none"}` }), el("span", { class: "conn-repo-name", text: x.split("/")[1] ?? x })), `repo:${x}`);
+          pick.setAttribute("aria-pressed", String(repo === x));
+          pick.title = ci ? `${x} · ${t(CHECKS[ci])}` : x;
+          const birds = perched(x);
+          return el("div", { class: "conn-repo-item" }, pick,
+            ...birds.slice(0, 2).map((b) => el("span", { class: "conn-perch" }, icon("flock", 13, 1.6),
+              el("span", { text: t("{agent} working here", { agent: b.agent_name ?? AGENT_NAME[b.agent] }) }))));
+        })) : null;
+      const header = el(
+          "header",
+          { class: "activity-heading conn-head" },
+          el("div", { class: "conn-head-main" }, el("h2", { text: t("Connections") }),
+            el("div", { class: "conn-source" },
+              el("div", { class: "conn-sync" }, el("p", { class: `conn-status${stale || st?.overBudget ? " stale" : st?.lastOk ? "" : " pending"}`, text: line }), refresh))),
+          el("div", { class: "conn-actions" },
+            actions.zecaSettings ? fid(el("button", { class: "ghost", text: t("What Zeca can do"), onclick: actions.zecaSettings }), "act:zeca-settings") : null,
+            fid(el("button", { class: "outline", text: t("Manage connections"), onclick: actions.settings }), "act:manage")),
+        );
+      const work = el("div", { class: "conn-main" },
         shown === "issues" && issueTab ? issueTab.toolbar() : el("div", { class: "conn-toolbar" }, el("div", { class: "conn-search-box" }, icon("search", 15, 1.8), search), pickRepo,
           query || repo ? el("span", { class: "conn-results", text: t("Results: {shown} of {total}", { shown: rows.length, total: inTab.length }) }) : null),
         shown === "issues" && issueTab ? issueTab.body(window.innerWidth < 900, () => draw()) : (() => {
@@ -657,17 +673,22 @@ export function createConnections(actions: ConnectionsActions & { zeca: () => Co
               list.tabIndex = 0;
               list.setAttribute("aria-label", t("Items"));
               list.setAttribute("role", "region");
-              sidePanel(list, "connections", "Items", 380, "left", 240, 560);
+              sidePanel(list, "connections", VIEW_KEY[shown], 380, "left", 240, 560);
               return list;
             })(),
             showDetail ? detail(board, pick!, narrow) : null,
           );
-        })(),
+        })());
+      body = [
+        ...(failure ? [failure] : []),
+        header,
+        el("div", { class: "conn-shell" }, rail(views, repoList), work),
       ];
     }
     const tabList = body.find(node => node.classList.contains("conn-tabs"));
     tabList?.setAttribute("role", "tablist");
     tabList?.setAttribute("aria-label", t("Views"));
+    tabList?.setAttribute("aria-orientation", window.innerWidth < 900 ? "horizontal" : "vertical");
     // A narrow window scrolls the tabs sideways: the chosen one stays in sight.
     const chosenTab = tabList?.querySelector<HTMLElement>('[aria-selected="true"]');
     if (tabList && chosenTab) requestAnimationFrame(() => chosenTab.scrollIntoView?.({ block: "nearest", inline: "nearest" }));
@@ -677,7 +698,6 @@ export function createConnections(actions: ConnectionsActions & { zeca: () => Co
     element.replaceChildren(
       ...(statusWarning ? [statusWarning] : []),
       ...(!board && refreshError ? [viewState("error", t("Connections could not update. Try again."))] : []),
-      ...(chips ? [chips] : []),
       ...body,
       ...pending.map(c => {
         // A first check that failed says so, with the fix at hand: never "is on" beside a red error.
@@ -723,7 +743,7 @@ export function createConnections(actions: ConnectionsActions & { zeca: () => Co
       if (i < 0) return null;
       return key === "Home" ? all[0] : key === "End" ? all.at(-1)! : all[(i + (key === "ArrowRight" || key === "ArrowDown" ? 1 : -1) + all.length) % all.length];
     };
-    if (at.getAttribute("role") === "tab" && ["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) {
+    if (at.getAttribute("role") === "tab" && ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"].includes(e.key)) {
       const next = along([...element.querySelectorAll<HTMLElement>('[role="tab"]')], e.key);
       if (next) { e.preventDefault(); next.focus(); next.click(); }
       return;

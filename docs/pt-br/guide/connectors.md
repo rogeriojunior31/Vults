@@ -1,5 +1,5 @@
 # Conectores
-<!-- source: d801c51e5839 -->
+<!-- source: e57d84da87a0 -->
 
 No Nest, Connections mostra uma lista de triagem ao lado do detalhe selecionado. Marcas de
 repositório identificam as linhas, o detalhe mostra a barra de alterações e cada check, e
@@ -177,7 +177,13 @@ conta que funcionou é marcada como uma que pode não funcionar mais.
 
 Depois que o GitHub responde, o **Now** do Quick reúne as linhas que pedem uma ação. Uma linha
 abre seu detalhe selecionado nas **Connections** do Nest; **Open in GitHub** ali abre seu link.
-As Connections mantêm a lista completa, inclusive linhas mais tranquilas e releases:
+As Connections mantêm a lista completa, inclusive linhas mais tranquilas e releases. Elas se leem
+em três painéis: um trilho com cada conexão (a marca, a conta e um anel de como vai a
+sincronização; uma desligada oferece **Turn on**), as visões da escolhida (Inbox, Pull requests,
+Actions, Releases, Issues) e os repositórios dela, cada um com o ponto dos checks e as sessões do
+bando trabalhando ali; depois a lista; depois o detalhe. Um repositório no trilho mostra só as linhas
+dele; outro clique mostra todas de novo. Abaixo de 900 px o trilho vira uma faixa de conexões e
+visões:
 
 ![O card do GitHub: seus pull requests, uma revisão esperando, as branches padrão e um check que falhou embaixo](../../assets/island-github-card.png)
 
@@ -197,8 +203,9 @@ atividade (comentários, revisões, labels, commits, merges), a mais nova por ú
 activity** em cima. O texto é do autor: é mostrado como texto, nunca executado. Essa leitura passa
 pelo `gh`, só com o conector GitHub ligado, e conta nas requisições diárias dele.
 
-A aba **Issues** lista as issues do GitHub de que você participa, agrupadas por repositório:
-**Open issues**, **Closed issues** ou **All issues**; que envolvem você, atribuídas a você, abertas
+A aba **Issues** lista as issues do GitHub nos seus repositórios, de quem quer que as tenha aberto,
+agrupadas por repositório: **Open issues**, **Closed issues** ou **All issues**; em **Filters**, nos
+seus repositórios, que envolvem você, atribuídas a você, abertas
 por você ou que mencionam você; atualizadas recentemente ou mais novas primeiro. A busca pergunta ao
 GitHub no **Enter** (`repo:` e `label:` funcionam ali como no GitHub), o menu de labels filtra o que
 já foi carregado e **Load more** traz a próxima página. Uma issue abre no mesmo detalhe de um pull

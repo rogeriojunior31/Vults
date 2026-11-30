@@ -157,7 +157,12 @@ that may no longer work.
 
 Once GitHub has answered, **Now** in Quick gathers the rows that need an action. A row opens
 its selected detail in the Nest's **Connections**; **Open in GitHub** there opens its link.
-Connections keeps the full list, including quieter rows and releases:
+Connections keeps the full list, including quieter rows and releases. It reads in three panes: a
+rail with each connection (its mark, account and a ring for how its sync goes; one that is off
+offers **Turn on**), the chosen one's views (Inbox, Pull requests, Actions, Releases, Issues) and
+its repositories, each with its checks' dot and the flock's sessions working there; then the list;
+then the detail. A repository in the rail shows only its rows; another click shows them all again.
+Below 900 px the rail becomes a strip of connections and views:
 
 ![The GitHub card: your pull requests, a review waiting, default branches, and a failed check below](../assets/island-github-card.png)
 
@@ -176,8 +181,9 @@ its activity (comments, reviews, labels, commits, merges), the newest last with 
 activity** above. The text is the author's: it is drawn as text, never run. This read goes through
 `gh`, only with the GitHub connector on, and counts in its daily requests.
 
-The **Issues** tab lists the GitHub issues you take part in, grouped by repository: **Open issues**,
-**Closed issues** or **All issues**; involving you, assigned to you, opened by you or mentioning you;
+The **Issues** tab lists the GitHub issues in your repositories, whoever opened them, grouped by
+repository: **Open issues**, **Closed issues** or **All issues**; under **Filters**, in your
+repositories, involving you, assigned to you, opened by you or mentioning you;
 recently updated or newest first. The search box asks GitHub on **Enter** (`repo:` and `label:` work
 there as on GitHub), the label menu filters what is loaded, and **Load more** brings the next page.
 An issue opens in the same detail as a pull request, with **Open in GitHub** and, with Zeca on,
