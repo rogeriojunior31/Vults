@@ -924,6 +924,20 @@ fn config_overrides(spec: &Spec) -> Vec<String> {
 /// through its isolated runtime instead. Anything but a plain command and string arguments under
 /// a plain name is left out: Codex then simply has no such server.
 fn zeca_mcp(spec: &Spec) -> Vec<String> {
+    zeca_servers(spec)
+        .into_iter()
+        .flat_map(|(name, command, args)| {
+            [
+                format!("mcp_servers.{name}.command={}", json!(command)),
+                format!("mcp_servers.{name}.args={}", json!(args)),
+            ]
+        })
+        .collect()
+}
+
+/// The servers in the MCP config the app wrote for this conversation: `(name, command, args)`.
+/// None for a specialist, and only a plain name with a command and string arguments counts.
+pub(crate) fn zeca_servers(spec: &Spec) -> Vec<(String, String, Vec<String>)> {
     if spec.role == Role::Specialist {
         return Vec::new();
     }
@@ -945,11 +959,10 @@ fn zeca_mcp(spec: &Spec) -> Vec<String> {
         let (Some(command), Some(args)) = (server["command"].as_str(), server["args"].as_array()) else {
             continue;
         };
-        if !plain || !args.iter().all(Value::is_string) {
-            continue;
+        let args: Option<Vec<String>> = args.iter().map(|a| a.as_str().map(str::to_owned)).collect();
+        if let (true, Some(args)) = (plain, args) {
+            out.push((name.clone(), command.to_owned(), args));
         }
-        out.push(format!("mcp_servers.{name}.command={}", json!(command)));
-        out.push(format!("mcp_servers.{name}.args={}", json!(args)));
     }
     out
 }
