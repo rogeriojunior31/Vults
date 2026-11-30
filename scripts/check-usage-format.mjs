@@ -335,7 +335,7 @@ const resetsAsked = [], used = [];
 const withResets = createPlans({
   load: () => new Promise((resolve, reject) => resetsAsked.push({ resolve, reject })),
   settings: () => {},
-  useReset: agent => new Promise(resolve => used.push({ agent, resolve })),
+  useReset: (agent, kind) => new Promise(resolve => used.push({ agent, kind, resolve })),
 });
 withResets.refresh();
 resetsAsked[0].resolve(view([], [{ agent: "codex", left: 1, next_expiry: null }, { agent: "claude", left: 2, next_expiry: null }],
@@ -363,10 +363,28 @@ await tick();
 assert.ok(text(withResets.element.querySelector(".plan-said")).includes("Codex's limits are cleared"), "the outcome in one sentence");
 assert.equal(withResets.element.querySelector(".plan-said").getAttribute("role"), "status");
 assert.equal(resetsAsked.length, 2, "the plan is read again after");
+// Claude banks kinds apart (two full resets and a Fable one): a button each, and the click uses
+// that kind, never the other.
+withResets.refresh();
+resetsAsked[2].resolve(view([], [{ agent: "claude", left: 3, next_expiry: null, options: [
+  { kind: "full", left: 2, expiry: null }, { kind: "fable", left: 1, expiry: null }] }],
+  [source("claude", { resets: true }), source("codex", { resets: true })]));
+await tick();
+const claudeCard = all(withResets.element).find(n => n.dataset?.agent === "claude" && n.className.includes("plan-card"));
+const kindButtons = all(claudeCard).filter(n => n.tag === "button" && n.className.includes("plan-use")).map(n => n.textContent);
+assert.deepEqual(kindButtons, ["Use a full reset (2)", "Use a Fable reset (1)"], "each kind is offered on its own");
+all(claudeCard).find(n => n.tag === "button" && n.textContent === "Use a Fable reset (1)").click();
+await tick();
+const fableBox = all(withResets.element).find(n => n.dataset?.agent === "claude" && n.className.includes("plan-card")).querySelector(".plan-confirm");
+assert.ok(text(fableBox).includes("doesn't reset your whole week"), "the confirm says what a Fable reset clears");
+all(fableBox).find(n => n.tag === "button" && n.textContent === "Use a reset").click();
+assert.deepEqual(used.slice(1).map(u => [u.agent, u.kind]), [["claude", "fable"]], "the Fable button uses a Fable reset");
+used[1].resolve("reset");
+await tick();
 const { resetSaid } = await bundle("surfaces/nest/plans.ts");
 for (const outcome of ["nothing-to-reset", "no-credit", "already-redeemed", "signed-out", "rate-limited", "cooling-down", "unconfirmed", "failed", "off", "limit"]) {
   assert.ok(resetSaid(outcome, "Codex").text.length > 20, outcome);
 }
 assert.ok(resetSaid("unconfirmed", "Codex").text.includes("never a second reset"), "an unsettled attempt says a retry spends no second reset");
 
-console.log("check-usage-format: tokens as 950, 1.25K, 12.5K, 1M (never 1000K), 3B; pace and projection; scoped windows named; usage buckets by hour and local day; a nice scale, Cost in columns and Tokens in smooth bands that never overshoot, hover and keyboard readouts, range switch, empty, not-kept and failed states; Plans cards with marks, windows, resets, pace, stale figures without pace, a callout only near the limit, a minute's tick, the hand-off to the provider's page, and a banked reset used through a confirm that starts on Cancel");
+console.log("check-usage-format: tokens as 950, 1.25K, 12.5K, 1M (never 1000K), 3B; pace and projection; scoped windows named; usage buckets by hour and local day; a nice scale, Cost in columns and Tokens in smooth bands that never overshoot, hover and keyboard readouts, range switch, empty, not-kept and failed states; Plans cards with marks, windows, resets, pace, stale figures without pace, a callout only near the limit, a minute's tick, the hand-off to the provider's page, and a banked reset used through a confirm that starts on Cancel, one button per kind of Claude's resets");

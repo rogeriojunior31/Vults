@@ -152,7 +152,12 @@ fn refused(code: &str) -> Result<String, String> {
 /// The Plans tab's *Use a reset*, after its confirm: one attempt, answered with its outcome's
 /// name (`reset`, `nothing-to-reset`…, or `off` / `limit` when nothing was sent).
 #[tauri::command]
-pub async fn plan_use_reset(app: AppHandle, window: tauri::Webview, agent: String) -> Result<String, String> {
+pub async fn plan_use_reset(
+    app: AppHandle,
+    window: tauri::Webview,
+    agent: String,
+    kind: Option<String>,
+) -> Result<String, String> {
     if window.label() != crate::NEST {
         return Err("only the Nest can do this".into());
     }
@@ -170,13 +175,16 @@ pub async fn plan_use_reset(app: AppHandle, window: tauri::Webview, agent: Strin
         return refused("off");
     }
     let _one = lock.lock().await;
-    // Claude names the grant to use; a click never guesses one.
+    // Claude names the grants to use, one per kind; a click never guesses one.
     let grant = if agent == "claude" {
         let next = CLAUDE
             .lock()
             .unwrap_or_else(|e| e.into_inner())
             .as_ref()
-            .and_then(|r| r.next_grant.clone());
+            .and_then(|r| match &kind {
+                Some(kind) => r.grants.iter().find(|(k, _)| k == kind).map(|(_, g)| g.clone()),
+                None => r.next_grant.clone(),
+            });
         match next {
             Some(grant) => Some(grant),
             None => return refused(ResetOutcome::NoCredit.name()),
@@ -188,10 +196,14 @@ pub async fn plan_use_reset(app: AppHandle, window: tauri::Webview, agent: Strin
     if !gate.allow(feature) {
         return refused("limit");
     }
+    let slot = match (&grant, &kind) {
+        (Some(_), Some(kind)) => format!("{agent}:{kind}"),
+        _ => agent.clone(),
+    };
     let path = keys_path();
     let key = {
         let mut keys = Keys::load(&path);
-        let key = keys.key_for(&agent, new_key);
+        let key = keys.key_for(&slot, new_key);
         if keys.save(&path).is_err() {
             // Without the key on disk a crash could spend twice: nothing is sent.
             gate.done(feature, false, Duration::ZERO);
@@ -210,7 +222,7 @@ pub async fn plan_use_reset(app: AppHandle, window: tauri::Webview, agent: Strin
     };
     gate.done(feature, outcome != ResetOutcome::Failed, started.elapsed());
     let mut keys = Keys::load(&path);
-    keys.answered(&agent, outcome);
+    keys.answered(&slot, outcome);
     if keys.save(&path).is_err() {
         tracing::warn!("plan reset: could not clear the attempt key");
     }

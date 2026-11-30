@@ -3443,4 +3443,13 @@ export default {
   "Could not use a reset: {error}": "Não foi possível usar um reinício: {error}",
   "Claude's banked resets": "Reinícios guardados do Claude",
   "Vults reads Claude Code's sign-in from its own file to read and use your banked resets, sending it only to Anthropic. Nothing is spent without your click.": "O Vults lê o login do Claude Code do próprio arquivo dele para ler e usar seus reinícios guardados, e o envia só para a Anthropic. Nada é gasto sem o seu clique.",
+  "Use a weekly reset ({n})": "Usar um reinício semanal ({n})",
+  "It refills your weekly limit.": "Ele recarrega o seu limite semanal.",
+  "Use a 5-hour reset ({n})": "Usar um reinício de 5 horas ({n})",
+  "It refills your 5-hour limit.": "Ele recarrega o seu limite de 5 horas.",
+  "Use a Fable reset ({n})": "Usar um reinício do Fable ({n})",
+  "It refills your Fable allowance and gives back what Fable used of your weekly limit. It doesn't reset your whole week.": "Ele recarrega a sua cota do Fable e devolve o que o Fable usou do seu limite semanal. Não reinicia a sua semana inteira.",
+  "Use a full reset ({n})": "Usar um reinício completo ({n})",
+  "It refills your 5-hour and weekly limits.": "Ele recarrega os seus limites de 5 horas e semanal.",
+  "Use one of {name}'s banked resets now? It spends one reset and cannot be undone.": "Usar agora um dos reinícios guardados do {name}? Isso gasta um reinício e não pode ser desfeito.",
 } satisfies Record<string, string>;

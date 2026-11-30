@@ -23,7 +23,7 @@ export type PlansBackend = {
   openPage?: (agent: Agent) => Promise<void>;
   readNow?: () => Promise<void>;
   /** Spends one banked reset (after the card's confirm); answers the outcome's name. */
-  useReset?: (agent: Agent) => Promise<string>;
+  useReset?: (agent: Agent, kind?: string) => Promise<string>;
 };
 
 const NAMES: Record<Agent, string> = { claude: "Claude Code", codex: "Codex" };
@@ -123,15 +123,29 @@ function freshness(source: PlanSource | undefined, nowSec: number): HTMLElement 
   return el("span", { class: "plan-chip", text: source.via === "statusline" ? t("From the status line · {age}", { age }) : t("Read {age}", { age }) });
 }
 
-/** The *Use a reset* flow's state, kept across the card's repaints. */
+/** One reset a card offers: Codex's, or one kind of Claude's (`full`, `weekly`, `session`, `fable`). */
+type Choice = { agent: Agent; kind?: string };
+const choiceId = (c: Choice) => (c.kind ? `${c.agent}:${c.kind}` : c.agent);
+
+/** The *Use a reset* flow's state, kept across the card's repaints; keyed by [`choiceId`]. */
 type ResetControl = {
-  confirming: Agent | null;
-  using: Agent | null;
+  confirming: string | null;
+  using: string | null;
   said: Partial<Record<Agent, { text: string; tone: "ok" | "warning" }>>;
-  ask: (agent: Agent) => void;
+  ask: (c: Choice) => void;
   cancel: () => void;
-  use: (agent: Agent) => void;
+  use: (c: Choice) => void;
 };
+
+/** Each kind of Claude's banked resets, named and explained as Claude Code does. */
+function kindWords(kind: string, n: number): { use: string; what: string } {
+  switch (kind) {
+    case "weekly": return { use: t("Use a weekly reset ({n})", { n }), what: t("It refills your weekly limit.") };
+    case "session": return { use: t("Use a 5-hour reset ({n})", { n }), what: t("It refills your 5-hour limit.") };
+    case "fable": return { use: t("Use a Fable reset ({n})", { n }), what: t("It refills your Fable allowance and gives back what Fable used of your weekly limit. It doesn't reset your whole week.") };
+    default: return { use: t("Use a full reset ({n})", { n }), what: t("It refills your 5-hour and weekly limits.") };
+  }
+}
 
 /** One plain sentence for each way an attempt ends (`app/src/resets.rs`'s outcome names). */
 export function resetSaid(outcome: string, name: string): { text: string; tone: "ok" | "warning" } {
@@ -159,13 +173,15 @@ function said(line: { text: string; tone: "ok" | "warning" } | undefined): HTMLE
 }
 
 /** The confirm before a reset is spent: says what it costs, and starts on Cancel. */
-function confirmUse(agent: Agent, reset: ResetControl): HTMLElement {
-  const name = NAMES[agent];
-  const yes = el("button", { class: "btn primary", text: t("Use a reset"), onclick: () => reset.use(agent) });
+function confirmUse(c: Choice, reset: ResetControl): HTMLElement {
+  const name = NAMES[c.agent];
+  const yes = el("button", { class: "btn primary", text: t("Use a reset"), onclick: () => reset.use(c) });
   const no = el("button", { class: "btn secondary", text: t("Cancel"), onclick: () => reset.cancel() });
-  no.dataset.planFocus = `cancel:${agent}`;
+  no.dataset.planFocus = `cancel:${choiceId(c)}`;
   const box = el("div", { class: "plan-confirm" },
-    el("p", { text: t("Use one of {name}'s banked resets now? It clears the plan's current limits and spends one reset. This cannot be undone.", { name }) }),
+    el("p", { text: c.kind
+      ? `${t("Use one of {name}'s banked resets now? It spends one reset and cannot be undone.", { name })} ${kindWords(c.kind, 0).what}`
+      : t("Use one of {name}'s banked resets now? It clears the plan's current limits and spends one reset. This cannot be undone.", { name }) }),
     el("div", { class: "plan-acts" }, yes, no));
   box.setAttribute("role", "group");
   box.setAttribute("aria-label", t("Use a reset"));
@@ -223,19 +239,27 @@ function card(agent: Agent, view: UsageView, nowSec: number, b: PlansBackend, re
   // Using a reset spends account value (docs/adr/0007-plan-resets.md): offered only while one is
   // banked and the plan's switch allows it, and always through a confirm whose default is Cancel.
   const usable = !!b.useReset && !!source?.resets && (credits?.left ?? 0) > 0;
+  // Claude banks several kinds (a full reset is not a Fable one): a button each, as Claude Code
+  // offers them. Codex has one kind.
+  const choices: { c: Choice; label: string }[] = !usable ? []
+    : credits?.options?.length
+      ? credits.options.map(o => ({ c: { agent, kind: o.kind }, label: kindWords(o.kind, o.left).use }))
+      : [{ c: { agent }, label: t("Use a reset") }];
   const acts: HTMLElement[] = [];
-  if (usable && reset.confirming !== agent) {
-    const use = el("button", { class: "btn plan-use", onclick: () => reset.ask(agent) },
-      icon("retry", 14, 1.8), el("span", { text: reset.using === agent ? t("Using a reset…") : t("Use a reset") }));
+  const asking = choices.find(x => choiceId(x.c) === reset.confirming);
+  for (const { c, label } of choices) {
+    if (asking) break;
+    const use = el("button", { class: "btn plan-use", onclick: () => reset.ask(c) },
+      icon("retry", 14, 1.8), el("span", { text: reset.using === choiceId(c) ? t("Using a reset…") : label }));
     use.disabled = reset.using !== null;
-    use.dataset.planFocus = `use:${agent}`;
+    use.dataset.planFocus = `use:${choiceId(c)}`;
     acts.push(use);
   }
   acts.push(open);
   const resets = el("section", { class: "plan-resets" },
     el("div", { class: "plan-banked" }, icon("tag", 13, 2), el("span", { text: banked })),
     el("div", { class: "plan-acts" }, ...acts),
-    usable && reset.confirming === agent ? confirmUse(agent, reset) : null,
+    asking ? confirmUse(asking.c, reset) : null,
     said(reset.said[agent]));
   const section = el("article", { class: "plan-card" }, head, el("div", { class: "plan-windows" }, ...body), resets);
   section.dataset.agent = agent;
@@ -276,19 +300,20 @@ export function createPlans(b: PlansBackend): { element: HTMLElement; refresh: (
     confirming: null,
     using: null,
     said: {},
-    ask: agent => { reset.confirming = agent; reset.said[agent] = undefined; paint(); },
+    ask: c => { reset.confirming = choiceId(c); reset.said[c.agent] = undefined; paint(); },
     cancel: () => {
-      const agent = reset.confirming;
+      const id = reset.confirming;
       reset.confirming = null;
       paint();
-      if (agent) (element.querySelector(`[data-plan-focus="use:${agent}"]`) as HTMLElement | null)?.focus();
+      if (id) (element.querySelector(`[data-plan-focus="use:${id}"]`) as HTMLElement | null)?.focus();
     },
-    use: agent => {
+    use: c => {
+      const agent = c.agent;
       if (!b.useReset || reset.using) return;
       reset.confirming = null;
-      reset.using = agent;
+      reset.using = choiceId(c);
       paint();
-      void b.useReset(agent).then(
+      void (c.kind ? b.useReset(agent, c.kind) : b.useReset(agent)).then(
         outcome => { reset.said[agent] = resetSaid(outcome, NAMES[agent]); },
         error => { reset.said[agent] = { tone: "warning", text: t("Could not use a reset: {error}", { error: t(String(error)) }) }; },
       ).finally(() => {

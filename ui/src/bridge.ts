@@ -374,7 +374,7 @@ export type PlanSource = {
 export type UsageView = {
   windows: { agent: string; minutes: number; used_percent: number; resets_at: number | null; scope?: string }[];
   /** Banked resets of a plan's limit (Codex's, and Claude's with its switch on): how many are left, when the next expires. */
-  credits?: { agent: string; left: number; next_expiry: number | null }[];
+  credits?: { agent: string; left: number; next_expiry: number | null; options?: { kind: string; left: number; expiry: number | null }[] }[];
   /** Each readable plan (Claude's, Codex's): its switch, name and how fresh its figures are. */
   plans?: PlanSource[];
   days: { day: string; usd: number; tokens: number }[];
@@ -1103,7 +1103,7 @@ export const Bridge = {
   /** Plans' *Read again*: both plan reads now, each still behind its switch and the gate. */
   usageReadNow: () => invoke<void>("usage_read_now"),
   /** Plans' *Use a reset*, after its confirm: spends one banked reset; answers the outcome's name. */
-  planUseReset: (agent: "claude" | "codex") => invoke<string>("plan_use_reset", { agent }),
+  planUseReset: (agent: "claude" | "codex", kind?: string) => invoke<string>("plan_use_reset", { agent, kind: kind ?? null }),
   chatRetitle: (id: number) => invoke<string>("chat_retitle", { id }),
   setUsageKeep: (days: number) => invoke<void>("set_usage_keep", { days }),
   setPriceOverride: (model: string, price: { like?: string; input?: number; output?: number; cacheRead?: number; cacheWrite?: number } | null) =>

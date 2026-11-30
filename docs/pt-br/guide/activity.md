@@ -1,5 +1,5 @@
 # Atividade
-<!-- source: 0d82934d0db4 -->
+<!-- source: 88bcb947c41e -->
 
 Week compara os números com a semana anterior do calendário, mostra os turnos registrados por
 agente e identifica os meses e dias da semana na grade anual. Uma base de comparação ausente ou
@@ -146,7 +146,10 @@ por padrão, porque aí o Vults lê o login do Claude Code no próprio arquivo d
 (`~/.claude/.credentials.json`) a cada chamada e o envia só para a Anthropic, sem nunca guardar nem
 registrar em log ([Segurança](../safety.md)). A contagem é lida no máximo a cada 30 minutos.
 
-Enquanto há um reinício guardado, o cartão oferece **Use a reset**. Ele pergunta antes: a
+Enquanto há um reinício guardado, o cartão oferece **Use a reset**. O Claude guarda tipos separados,
+e oferece cada um por si, como o Claude Code faz: um reinício **completo** (as 5 horas e a semana),
+um **semanal**, um **de 5 horas** e um **do Fable**, que devolve o que o Fable usou da semana sem
+reiniciar a semana inteira. Ele pergunta antes: a
 confirmação diz que gasta um reinício e não pode ser desfeita, e começa em **Cancel**. O reinício do
 Codex passa pelo `codex` em que você fez login; o do Claude vai para a Anthropic com o login do
 Claude Code. Cada tentativa passa pelo portão de rede (10 por dia para cada um), fica no log de

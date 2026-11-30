@@ -107,6 +107,18 @@ pub struct Credits {
     pub left: u32,
     /// Epoch seconds.
     pub next_expiry: Option<i64>,
+    /// Claude: the banked resets by what they clear, each used on its own (Codex has one kind).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub options: Vec<CreditOption>,
+}
+
+/// One kind of banked reset: `full` (the 5 hours and the week), `weekly`, `session` (the 5
+/// hours) or `fable` (gives back what Fable used of the week), how many, and the first expiry.
+#[derive(Serialize, Clone, Debug, PartialEq, Eq)]
+pub struct CreditOption {
+    pub kind: &'static str,
+    pub left: u32,
+    pub expiry: Option<i64>,
 }
 
 /// From the same `account/rateLimits/read` result: none when the plan has no reset credits.
@@ -125,6 +137,7 @@ pub fn codex_credits(result: &Value, now: i64) -> Option<Credits> {
         agent: AgentKind::Codex,
         left,
         next_expiry,
+        options: Vec::new(),
     })
 }
 
@@ -512,7 +525,8 @@ mod tests {
             Some(Credits {
                 agent: AgentKind::Codex,
                 left: 2,
-                next_expiry: Some(NOW + 300)
+                next_expiry: Some(NOW + 300),
+                options: Vec::new(),
             })
         );
         assert_eq!(codex_credits(&json!({}), NOW), None, "no summary, no row");

@@ -6,7 +6,7 @@ use serde::Serialize;
 use serde_json::Value;
 use vults_protocol::AgentKind;
 
-use crate::usage::{Credits, reset_seconds};
+use crate::usage::{CreditOption, Credits, reset_seconds};
 
 /// How one attempt to use a reset ended. Only [`ResetOutcome::Unconfirmed`] and
 /// [`ResetOutcome::Failed`] are unsettled: the next attempt reuses their idempotency key, so a
@@ -94,6 +94,37 @@ pub struct ClaudeResets {
     pub credits: Credits,
     /// The grant Claude names as the next to use; none when it names no usable one.
     pub next_grant: Option<String>,
+    /// Per kind (see [`CreditOption`]), the grant a click on that kind uses: its first live one.
+    pub grants: Vec<(&'static str, String)>,
+}
+
+/// The kinds in the order the card offers them: the widest first.
+pub const RESET_KINDS: [&str; 4] = ["full", "weekly", "session", "fable"];
+
+/// Claude Code's own grouping: a grant that gives back weekly usage is a Fable reset, else its
+/// declared type, else what it clears (the 5 hours only, other limits only, or both).
+fn grant_kind(g: &Value) -> &'static str {
+    if g.get("gives_back_weekly").and_then(Value::as_bool) == Some(true) {
+        return "fable";
+    }
+    match g.get("type").and_then(Value::as_str) {
+        Some("session") => return "session",
+        Some("weekly") => return "weekly",
+        Some("full") => return "full",
+        _ => {}
+    }
+    let clears: Vec<&str> = g
+        .get("clears")
+        .and_then(Value::as_array)
+        .map(|a| a.iter().filter_map(Value::as_str).collect())
+        .unwrap_or_default();
+    let session = clears.contains(&"five_hour");
+    let other = clears.iter().any(|c| *c != "five_hour");
+    match (session, other) {
+        (true, false) => "session",
+        (false, true) => "weekly",
+        _ => "full",
+    }
 }
 
 /// A grant id as Claude sends it; anything else is not sent back.
@@ -130,16 +161,37 @@ pub fn claude_credits(block: &Value, now: i64) -> Option<ClaudeResets> {
         Some(Value::String(id)) => Some(id.as_str()),
         Some(_) => return None,
     };
-    let live: Vec<(&str, u64, Option<i64>)> = grants.iter().filter_map(|g| live_grant(g, now)).collect();
+    let live: Vec<(&str, u64, Option<i64>, &'static str)> = grants
+        .iter()
+        .filter_map(|g| live_grant(g, now).map(|(id, n, ends)| (id, n, ends, grant_kind(g))))
+        .collect();
     let next = live.iter().find(|(id, ..)| Some(*id) == next_id);
-    let left = next.map_or(0, |_| live.iter().map(|(_, n, _)| *n).sum::<u64>());
+    let left = next.map_or(0, |_| live.iter().map(|(_, n, ..)| *n).sum::<u64>());
+    // Each kind is offered on its own, as Claude Code does: a Fable reset is not a full one.
+    let mut options = Vec::new();
+    let mut by_kind = Vec::new();
+    if next.is_some() {
+        for kind in RESET_KINDS {
+            let of: Vec<_> = live.iter().filter(|(_, n, _, k)| *n > 0 && *k == kind).collect();
+            let Some(first) = of.first() else { continue };
+            let sum: u64 = of.iter().map(|(_, n, ..)| *n).sum();
+            options.push(CreditOption {
+                kind,
+                left: u32::try_from(sum).unwrap_or(u32::MAX),
+                expiry: first.2,
+            });
+            by_kind.push((kind, first.0.to_owned()));
+        }
+    }
     Some(ClaudeResets {
         credits: Credits {
             agent: AgentKind::Claude,
             left: u32::try_from(left).unwrap_or(u32::MAX),
-            next_expiry: next.and_then(|(_, _, ends)| *ends),
+            next_expiry: next.and_then(|(_, _, ends, _)| *ends),
+            options,
         },
         next_grant: next.map(|(id, ..)| (*id).to_owned()),
+        grants: by_kind,
     })
 }
 
@@ -176,6 +228,33 @@ mod tests {
             .unwrap()
             .extend(extra.as_object().unwrap().clone());
         g
+    }
+
+    #[test]
+    fn claude_offers_each_kind_on_its_own() {
+        // Two full resets and one Fable reset, as a Max account can bank them.
+        let block = json!({ "eligible": true, "next_grant_id": "full_a", "grants": [
+            grant(json!({ "id": "fable_a", "gives_back_weekly": true, "clears": ["seven_day_fable"] })),
+            grant(json!({ "id": "full_a", "resets_left": 2, "clears": ["five_hour", "seven_day"], "ends_at": "2026-10-01T00:00:00Z" })),
+            grant(json!({ "id": "weekly_spent", "type": "weekly", "resets_left": 0 })),
+            grant(json!({ "id": "five_a", "clears": ["five_hour"], "usable_now": false })),
+        ] });
+        let read = claude_credits(&block, NOW).unwrap();
+        let kinds: Vec<_> = read.credits.options.iter().map(|o| (o.kind, o.left)).collect();
+        assert_eq!(
+            kinds,
+            [("full", 2), ("fable", 1)],
+            "a spent or unusable grant is not offered"
+        );
+        assert_eq!(read.credits.left, 3);
+        assert_eq!(
+            read.grants,
+            [("full", "full_a".to_owned()), ("fable", "fable_a".to_owned())]
+        );
+        assert_eq!(read.credits.options[0].expiry, Some(1_790_812_800));
+        assert_eq!(grant_kind(&json!({ "type": "session" })), "session");
+        assert_eq!(grant_kind(&json!({ "clears": ["seven_day"] })), "weekly");
+        assert_eq!(grant_kind(&json!({})), "full");
     }
 
     #[test]

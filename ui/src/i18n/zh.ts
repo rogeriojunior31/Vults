@@ -3443,4 +3443,13 @@ export default {
   "Could not use a reset: {error}": "无法使用重置：{error}",
   "Claude's banked resets": "Claude 的已存重置",
   "Vults reads Claude Code's sign-in from its own file to read and use your banked resets, sending it only to Anthropic. Nothing is spent without your click.": "Vults 从 Claude Code 自己的文件中读取其登录凭据，用来读取和使用你的已存重置，且只发送给 Anthropic。未经你点击，不会消耗任何内容。",
+  "Use a weekly reset ({n})": "使用每周重置（{n}）",
+  "It refills your weekly limit.": "它会补满你的每周限额。",
+  "Use a 5-hour reset ({n})": "使用 5 小时重置（{n}）",
+  "It refills your 5-hour limit.": "它会补满你的 5 小时限额。",
+  "Use a Fable reset ({n})": "使用 Fable 重置（{n}）",
+  "It refills your Fable allowance and gives back what Fable used of your weekly limit. It doesn't reset your whole week.": "它会补满你的 Fable 额度，并退还 Fable 占用的每周限额。不会重置整周。",
+  "Use a full reset ({n})": "使用完整重置（{n}）",
+  "It refills your 5-hour and weekly limits.": "它会补满你的 5 小时和每周限额。",
+  "Use one of {name}'s banked resets now? It spends one reset and cannot be undone.": "现在使用 {name} 的一次已存重置？这会消耗一次重置，且无法撤销。",
 } satisfies Record<string, string>;

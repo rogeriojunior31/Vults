@@ -132,7 +132,10 @@ Claude Code's sign-in from its own file (`~/.claude/.credentials.json`) for each
 only to Anthropic, never storing or logging it ([Safety](../safety.md)). The count is read at most
 every 30 minutes.
 
-While a reset is banked, the card offers **Use a reset**. It asks first: the confirm says it spends
+While a reset is banked, the card offers **Use a reset**. Claude banks kinds apart, and offers each
+on its own as Claude Code does: a **full** reset (the 5 hours and the week), a **weekly** one, a
+**5-hour** one, and a **Fable** one, which gives back what Fable used of the week without resetting
+the whole week. It asks first: the confirm says it spends
 one reset and cannot be undone, and starts on **Cancel**. Codex's reset goes through the `codex`
 you logged into; Claude's goes to Anthropic with Claude Code's sign-in. Each attempt goes through
 the network gate (10 a day for each), is kept in the audit log with its outcome, and is followed by
