@@ -2726,7 +2726,8 @@ export class ChatPanel {
       const opened = await this.backend.switchEngine(provider, this.generation);
       if (source !== this.sourceVersion) return;
       this.load(opened);
-      this.messages.push({ who: "note", text: t("{engine} continues this conversation from here, with what was said so far.", { engine: this.engineName(provider) }) });
+      // Back to its own session with nothing new: the conversation is just where it was.
+      if (!opened.sameSession) this.messages.push({ who: "note", text: t("{engine} continues this conversation from here, with what was said so far.", { engine: this.engineName(provider) }) });
       this.paint();
     } catch (error) {
       if (source === this.sourceVersion) {

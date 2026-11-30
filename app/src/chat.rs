@@ -2206,7 +2206,7 @@ pub async fn chat_switch_engine(
     let id = state.current().ok_or("Start the conversation first.")?;
     state.waiting.close_all();
     crate::voice::cancel(&app);
-    hand_over(&app, &mut chat, id, provider).await?;
+    let same_session = hand_over(&app, &mut chat, id, provider).await?;
     let (c, lines) = store(move |s| Ok((s.conversation(id)?, s.conversation_messages(id)?))).await?;
     let c = c.ok_or("That conversation is gone.")?;
     state.live(|l| {
@@ -2217,6 +2217,7 @@ pub async fn chat_switch_engine(
     });
     let mut conversation = opened(c, lines, true).ok_or("That conversation's engine is unknown.")?;
     conversation.generation = state.generation();
+    conversation.same_session = same_session;
     sync(
         &app,
         Sync::Opened {
@@ -2231,12 +2232,21 @@ pub async fn chat_switch_engine(
 /// session; one coming back resumes its own and hears only what was said since it left; any other
 /// starts with what was said so far ([`vults_chat::handoff`]). The API keeps its history in the
 /// conversation. The saved record follows.
+/// Lines an engine never saw carry no news: no words of the user's or Zeca's, no tool calls (a
+/// note, an empty line). Coming back to its own session then, nothing is announced.
+fn nothing_since(lines: &[(String, String)]) -> bool {
+    lines
+        .iter()
+        .all(|(who, text)| !matches!(who.as_str(), "you" | "zeca" | "activity") || text.trim().is_empty())
+}
+
+/// True when the engine came back to its own session with nothing said since it left.
 async fn hand_over(
     app: &AppHandle,
     chat: &mut Chat,
     id: ConversationId,
     provider: Provider,
-) -> Result<(), String> {
+) -> Result<bool, String> {
     let leaving = engine_name(chat);
     let from = engine_label(&leaving);
     let folder = chat.folder().to_path_buf();
@@ -2267,6 +2277,7 @@ async fn hand_over(
     .filter(|b| b.session.as_deref().is_some_and(valid_session) && b.covered <= said.len());
     let budget = vults_chat::handoff_budget(provider, None);
     let resumed = back.as_ref().and_then(|b| b.session.clone());
+    let same_session = back.as_ref().is_some_and(|b| nothing_since(&said[b.covered..]));
     if let Some(b) = &back {
         // Resumed as a reopening would: the same system prompt, settings and Zeca's tools.
         let spec = conversation_spec(app, &c, provider, folder, None, None);
@@ -2292,7 +2303,8 @@ async fn hand_over(
         }
         Ok(())
     })
-    .await
+    .await?;
+    Ok(same_session)
 }
 
 /// The system prompt a saved conversation resumes with: the one it began with (M2); with the memory
@@ -2557,6 +2569,10 @@ pub struct Opened {
     /// Reopened with another engine, its own no longer here: the one it had.
     #[serde(rename = "handedFrom", skip_serializing_if = "Option::is_none")]
     handed_from: Option<String>,
+    /// A switch back to an engine's own session with nothing said since it left: the conversation
+    /// is just where it was, so the chat says nothing about who goes on.
+    #[serde(rename = "sameSession", skip_serializing_if = "std::ops::Not::not")]
+    same_session: bool,
 }
 
 /// `claude`, `codex`, or `api:<provider>`: what a saved conversation runs on.
@@ -3688,6 +3704,7 @@ fn opened_record(
         profile_species: None,
         profile_look: None,
         handed_from: None,
+        same_session: false,
     })
 }
 
@@ -4820,6 +4837,18 @@ pub fn clean_inbox() {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn coming_back_with_nothing_said_since_is_the_same_session() {
+        let line = |who: &str, text: &str| (who.to_string(), text.to_string());
+        assert!(super::nothing_since(&[]));
+        assert!(super::nothing_since(&[
+            line("note", "Codex continues"),
+            line("you", "  ")
+        ]));
+        assert!(!super::nothing_since(&[line("you", "And the tests?")]));
+        assert!(!super::nothing_since(&[line("activity", "{\"tools\":[]}")]));
+    }
+
     #[test]
     fn a_chosen_folder_must_be_there() {
         let dir = std::env::temp_dir();

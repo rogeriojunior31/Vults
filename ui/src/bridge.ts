@@ -437,6 +437,8 @@ export type OpenedConversation = {
   profileLook?: string;
   /** Reopened with another engine, its own no longer here: the one it had. */
   handedFrom?: string;
+  /** Back to the engine's own session with nothing said since it left: nothing to announce. */
+  sameSession?: boolean;
 };
 
 /** What one of the chat's windows did, for the other to show too; each skips its own (`from`). */

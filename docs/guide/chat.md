@@ -50,7 +50,7 @@ conversation already going, the other engine takes it over: the lines stay, a no
 on, and its first turn starts with what was said so far (your first message and the latest lines,
 in short the tools each turn used and why one failed, up to an eighth of its model's context). The
 engine that leaves keeps its own session: switching back resumes it, and it hears only what was
-said since it left. When the handoff leaves earlier lines out, Claude Code can read them with Zeca's
+said since it left; with nothing said since, it simply goes on and no note is shown. When the handoff leaves earlier lines out, Claude Code can read them with Zeca's
 `conversation_read` tool: read-only, this conversation only, a page of up to 50 lines at a time,
 with secrets redacted (Claude Code asks you before the call, as for any tool). **Esc**
 first dismisses an open selector, then closes the chat; the conversation is still there when you come back.

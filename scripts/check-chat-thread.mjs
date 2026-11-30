@@ -396,4 +396,25 @@ await tick();
   assert.ok(go.messages.some(m => m.who === "note" && m.text === "Claude is not available here, so Codex goes on with this conversation, with what was said so far."), JSON.stringify(go.messages));
 }
 
+// Handoff v2: switching to another engine says who goes on; switching back to the engine's own
+// session with nothing said since says nothing, the conversation is just where it was.
+{
+  const base = { generation: 3, busy: false, partial: "", waiting: [], label: "", folder: "/w", started: true, model: null, effort: null,
+    lines: [{ who: "you", text: "Hi", files: [] }, { who: "zeca", text: "Hello", files: [] }] };
+  let same = false;
+  const sw = new ChatPanel({
+    models: async () => [], pick: async () => ({}), saveDraft: async () => {}, keyboard() {},
+    switchEngine: async (provider) => ({ ...base, provider, sameSession: same }),
+  }, () => {});
+  await tick();
+  sw.toggle(true);
+  sw.started = true;
+  const notes = () => sw.messages.filter(m => m.who === "note").map(m => m.text);
+  await sw.switchEngine("codex");
+  assert.deepEqual(notes(), ["Codex continues this conversation from here, with what was said so far."]);
+  same = true;
+  await sw.switchEngine("claude");
+  assert.deepEqual(notes(), [], "back to its own session with nothing new: no note");
+}
+
 console.log("check-chat-thread: the context meter follows the engine; edits show their diff and counts, the status line says what runs, turns say how long they ran, nodes are kept, ↑/↓ walk earlier messages, Edit puts the last back, Ctrl+F finds and steps, a subagent's steps sit in its row while the turn waits on it, a reply going on lets another conversation open; a send into a busy checkout waits and offers a new worktree, made only on a click; Continue in a new conversation links back and sends nothing; a reopening with another engine says so");
