@@ -299,6 +299,8 @@ struct Live {
     /// The turn in the order it happened: each stretch of activity and the words after it, saved
     /// as such so a conversation reopens as it ran.
     segments: Vec<(vults_chat::activity::Activity, String)>,
+    /// Where the running turn works, for the guard against two turns in one checkout.
+    folder: Option<PathBuf>,
 }
 
 impl Live {
@@ -651,6 +653,41 @@ impl ChatHost {
             })
             .unwrap_or_default()
     }
+}
+
+/// Said word for word when a turn would start in a checkout another turn works in: the chat offers
+/// *Continue in a new worktree* on it.
+pub(crate) const SHARED_CHECKOUT: &str = "Another conversation is working in this checkout. Wait for its reply to end, or continue in a new worktree.";
+
+/// Every conversation with a live state, Zeca's and the specialists'.
+fn every_state<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> Vec<ChatState> {
+    let mut all = app.state::<ChatHost>().all();
+    if let Ok(specialists) = app.state::<SpecialistChatState>().0.lock() {
+        all.extend(specialists.values().cloned());
+    }
+    all
+}
+
+/// The folders where a conversation other than `except` has a turn running now.
+fn busy_folders(states: &[ChatState], except: Option<&ChatState>) -> Vec<PathBuf> {
+    states
+        .iter()
+        .filter(|s| except.is_none_or(|e| !Arc::ptr_eq(&s.0, &e.0)))
+        .filter_map(|s| {
+            s.live
+                .lock()
+                .ok()
+                .filter(|l| l.busy)
+                .and_then(|l| l.folder.clone())
+        })
+        .collect()
+}
+
+/// Whether a turn runs in `folder` now, in any conversation: a worktree is not removed under it.
+pub(crate) fn busy_in<R: tauri::Runtime>(app: &tauri::AppHandle<R>, folder: &Path) -> bool {
+    busy_folders(&every_state(app), None)
+        .iter()
+        .any(|f| f.starts_with(folder))
 }
 
 fn replying(state: &ChatState) -> bool {
@@ -1321,6 +1358,24 @@ async fn send(
         let effort = effort.filter(|e| effort_fits(chat.provider(), pick.model.as_deref(), *e));
         chat.set_pick(pick.model, effort);
     }
+    // Two agents writing one checkout at once undo each other's work: the send waits, and the
+    // chat offers a worktree of its own (section 4, step 8). Git is asked only when one runs.
+    let others = busy_folders(&every_state(&app), Some(&state));
+    if !others.is_empty() {
+        let mine = chat.folder().to_path_buf();
+        let shared = tauri::async_runtime::spawn_blocking(move || {
+            crate::folder::checkout(&mine).is_some_and(|top| {
+                others
+                    .iter()
+                    .any(|o| crate::folder::checkout(o).as_ref() == Some(&top))
+            })
+        })
+        .await
+        .unwrap_or(false);
+        if shared {
+            return Err(SHARED_CHECKOUT.into());
+        }
+    }
     if !chat.started() && companion {
         let native = settings::native_chat(&app);
         let dir = chat.folder().to_path_buf();
@@ -1404,6 +1459,7 @@ async fn send(
     state.live(|l| {
         l.busy = true;
         l.started = true;
+        l.folder = Some(chat.folder().to_path_buf());
         l.sent = Some((text.clone(), shown.clone()));
         l.text.clear();
     });
@@ -2314,6 +2370,8 @@ pub struct ConversationView {
     pinned: bool,
     /// Put away: shown only under Archived (T2).
     archived: bool,
+    /// Its folder is a worktree Vults made for it: deleting it offers to remove that too.
+    worktree: bool,
 }
 
 #[derive(serde::Serialize)]
@@ -2753,10 +2811,14 @@ pub(crate) async fn store<T: Send + 'static>(
 
 /// The saved conversations, the latest used first.
 #[tauri::command]
-pub async fn chat_conversations(host: tauri::State<'_, ChatHost>) -> Result<Vec<ConversationView>, String> {
+pub async fn chat_conversations(
+    app: AppHandle,
+    host: tauri::State<'_, ChatHost>,
+) -> Result<Vec<ConversationView>, String> {
     let state = host.front();
     let current = state.current();
     let running = host.running();
+    let made = crate::worktree::worktrees(&app);
     // Every one kept (at most KEEP, plus the pinned): Archived and search need the older ones too.
     let list = store(|s| s.conversations(u32::MAX)).await?;
     Ok(list
@@ -2772,6 +2834,7 @@ pub async fn chat_conversations(host: tauri::State<'_, ChatHost>) -> Result<Vec<
                 running: running.contains(&c.id),
                 id: c.id.0,
                 title: c.title,
+                worktree: made.contains(&crate::worktree::key(Path::new(&c.folder))),
                 folder: (!c.folder.is_empty()).then_some(c.folder),
                 updated_ms: c.updated_ms,
                 pinned: c.pinned,
@@ -5060,6 +5123,32 @@ mod tests {
         first.live(|l| l.busy = false);
         host.settle(&first);
         assert!(host.running().is_empty() && host.is_front(&other));
+    }
+
+    /// Section 4, step 8: a turn running behind is seen with its folder by any other conversation,
+    /// never by its own.
+    #[test]
+    fn a_turn_running_elsewhere_is_seen_with_its_folder() {
+        let host = ChatHost::new();
+        let first = host.front();
+        first.set_current(Some(ConversationId(3)));
+        let repo = std::env::temp_dir().join("vults-guard-repo");
+        first.live(|l| {
+            l.busy = true;
+            l.folder = Some(repo.clone());
+        });
+        let second = host.ready(first.generation()).unwrap();
+        assert!(
+            busy_folders(&host.all(), Some(&first)).is_empty(),
+            "never its own turn"
+        );
+        assert_eq!(busy_folders(&host.all(), Some(&second)), vec![repo.clone()]);
+        assert_eq!(busy_folders(&host.all(), None), vec![repo]);
+        first.live(|l| l.busy = false);
+        assert!(
+            busy_folders(&host.all(), Some(&second)).is_empty(),
+            "an ended turn holds nothing"
+        );
     }
 
     #[test]

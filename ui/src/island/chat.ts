@@ -12,7 +12,7 @@ import { dress } from "../character/looks";
 import { speciesSet } from "../character/flock";
 import { drawFrame, type SpriteSet } from "../character/sprites";
 import { ZECA } from "../character/zeca";
-import type { AgentKind, ApiStatus, ChatAccess, ChatEngines, ChatAnswer, ChatDelta, ChatPick, ChatProvider, ChatSync, ConversationView, ModelChoice, OpenedConversation } from "../bridge";
+import type { AgentKind, ApiStatus, ChatAccess, ChatEngines, ChatAnswer, ChatDelta, ChatPick, ChatProvider, ChatSync, ConversationView, ModelChoice, OpenedConversation, WorktreePlan } from "../bridge";
 import { el } from "../dom";
 import { Sound } from "../sound";
 import { icon } from "./icons";
@@ -21,6 +21,8 @@ import { renderFull } from "./markdown";
 import { copyTextButton } from "../clipboard";
 import { HIDDEN_MODELS_KEY, readHiddenModels } from "../model-prefs";
 import { locale, t, tk } from "../i18n";
+import { failure } from "../errors";
+import { SHARED_CHECKOUT } from "../worktree";
 import { pace, paceLabel, tokens, usageLabel, usageLevel, usageWindowLabel } from "../cost";
 
 const GITHUB_CONTROL_EFFECT: Record<string, string> = {
@@ -99,6 +101,10 @@ export interface ChatBackend {
   pickFolder?: (title: string) => Promise<string | null>;
   checkFolder?: (path: string) => Promise<string>;
   recentFolders?: () => Promise<string[]>;
+  /** *In a new worktree* (section 4, step 8): where one of the folder's repository would go, then
+   *  made on the user's click; its folder. */
+  worktreePlan?: (folder: string) => Promise<WorktreePlan>;
+  worktreeAdd?: (folder: string, path: string, branch: string) => Promise<string>;
   /** Claude Code's skills for this folder, read locally. */
   skills?: (folder: string | null) => Promise<{ name: string; about: string }[]>;
   /** A no with the user's own words, for the card waiting: why not, or what they chose. */
@@ -303,7 +309,8 @@ type Message =
   | ActivityMessage
   | { who: "you"; text: string; files: string[]; mentions?: ChatMention[]; at?: number }
   | { who: "zeca"; text: string; error?: boolean; retry?: boolean; at?: number }
-  | { who: "note"; text: string }
+  /** `worktree`: the folder a *Continue in a new worktree* beside the note starts from. */
+  | { who: "note"; text: string; worktree?: string }
   | Ask;
 
 /** Every effort the CLIs share, as the picker names them. */
@@ -511,6 +518,8 @@ export class ChatPanel {
   private skills: { folder: string | null; list: { name: string; about: string }[] } | null = null;
   /** What the place menu's path field says went wrong, until the next try. */
   private placeError = "";
+  /** A new worktree shown in the place menu before it is made: where, on which branch, or why not. */
+  private worktreeOffer: { from: string; plan: WorktreePlan | null; error: string; making: boolean } | null = null;
   private readonly placeInput = el("input", { class: "place-input" }) as HTMLInputElement;
   /** How full the model's context is, as its engine last said; the meter beside Send. */
   private context: { used?: number; window?: number } = {};
@@ -1814,6 +1823,86 @@ export class ChatPanel {
     this.changed();
   }
 
+  /** The send went nowhere: another conversation's turn works in this checkout. The message goes
+   *  back to the composer and a note offers a worktree of its own instead of racing that agent. */
+  private heldBack(sent: Message, wasStarted: boolean, folder: string | null): void {
+    this.started = wasStarted;
+    const at = this.messages.indexOf(sent);
+    if (at >= 0) this.messages.splice(at, 1);
+    if (sent.who === "you" && !this.input.value && !this.files.length) {
+      this.input.value = sent.text;
+      this.files = sent.files;
+      this.mentions = sent.mentions ?? [];
+      this.grow(); this.keepDraft();
+    }
+    this.busy = false;
+    this.searching = false;
+    this.clearReaction();
+    this.messages.push({ who: "note", text: t(SHARED_CHECKOUT), ...(folder ? { worktree: folder } : {}) });
+    this.announce(t(SHARED_CHECKOUT));
+    this.paint(); this.paintHead(); this.paintSend(); this.changed();
+  }
+
+  /** *In a new worktree* (section 4, step 8): the place menu says where it would go and on which
+   *  branch; nothing is made until the user clicks Create. False where there is none to offer. */
+  offerWorktree(from: string | null = this.folder): boolean {
+    if (!from || !this.backend.worktreePlan || this.opts.specialist || this.navigating || this.provider === "api") return false;
+    const offer = { from, plan: null as WorktreePlan | null, error: "", making: false };
+    this.worktreeOffer = offer;
+    this.menuOpen = true;
+    this.paintHead();
+    this.backend.worktreePlan(from).then(
+      plan => { if (this.worktreeOffer === offer) { offer.plan = plan; this.paintHead(); } },
+      error => { if (this.worktreeOffer === offer) { offer.error = failure(t("Could not read the repository."), error); this.paintHead(); } },
+    );
+    return true;
+  }
+
+  /** Makes the worktree shown, and the chat works there: this conversation if nothing was said yet,
+   *  else a new one (the draft goes with it). */
+  private async makeWorktree(): Promise<void> {
+    const offer = this.worktreeOffer;
+    if (!offer?.plan || offer.making || !this.backend.worktreeAdd) return;
+    offer.making = true; offer.error = "";
+    this.paintHead();
+    try {
+      const path = await this.backend.worktreeAdd(offer.from, offer.plan.path, offer.plan.branch);
+      if (this.worktreeOffer !== offer) return;
+      this.worktreeOffer = null;
+      this.setPlace(path);
+    } catch (error) {
+      if (this.worktreeOffer !== offer) return;
+      offer.making = false;
+      offer.error = failure(t("Could not make the worktree."), error);
+      this.paintHead();
+    }
+  }
+
+  /** The place menu's worktree offer: the effect said before the click that makes it. */
+  private worktreeBox(): HTMLElement[] {
+    const offer = this.worktreeOffer;
+    if (!offer) {
+      if (!this.folder || !this.backend.worktreePlan || this.opts.specialist) return [];
+      const start = el("button", { class: "menu-item place-worktree-start", onclick: () => { this.offerWorktree(this.folder); } },
+        icon("branch", 13), el("span", { text: t("In a new worktree…") }));
+      start.title = t("Start in a new git worktree of this folder's repository, on a branch of its own.");
+      return [start];
+    }
+    const plan = offer.plan;
+    const said = offer.error || (!plan ? t("Reading the repository…")
+      : plan.base ? t("Creates the folder {folder} on a new branch {branch}, from {base}.", { folder: plan.path, branch: plan.branch, base: plan.base })
+      : t("Creates the folder {folder} on a new branch {branch}, from the commit checked out.", { folder: plan.path, branch: plan.branch }));
+    const text = el("p", { class: "menu-hint place-worktree-said" + (offer.error ? " place-error" : ""), text: said });
+    const make = plan ? el("button", { class: "btn place-worktree-make", text: offer.making ? t("Creating…") : t("Create worktree"), onclick: () => void this.makeWorktree() }) : null;
+    if (make) make.disabled = offer.making;
+    const cancel = el("button", { class: "btn secondary place-worktree-cancel", text: t("Cancel"), onclick: () => { this.worktreeOffer = null; this.paintHead(); } });
+    cancel.disabled = offer.making;
+    const box = el("div", { class: "place-worktree" }, text, el("div", { class: "place-worktree-acts" }, make, cancel));
+    box.setAttribute("role", "group");
+    box.setAttribute("aria-label", t("New worktree"));
+    return [box];
+  }
+
   /** *Fork from this reply* (T4): the messages up to it, yours and Zeca's, go to a new conversation. */
   private async forkFrom(reply: Message): Promise<void> {
     if (this.isBusy() || this.navigating || !this.backend.fork) return;
@@ -2538,7 +2627,8 @@ export class ChatPanel {
     }
     const mentions = this.mentions.filter(m => text.includes(m.token));
     const wasStarted = this.started;
-    this.messages.push({ who: "you", at: Date.now(), text, files, mentions });
+    const sentMessage: Message = { who: "you", at: Date.now(), text, files, mentions };
+    this.messages.push(sentMessage);
     this.mentions = [];
     this.closeMentions();
     this.files = [];
@@ -2565,6 +2655,7 @@ export class ChatPanel {
       await this.backend.send(text, files, folder, mentions, generation);
     } catch (e) {
       if (source !== this.sourceVersion) return;
+      if (String(e) === SHARED_CHECKOUT) return this.heldBack(sentMessage, wasStarted, folder);
       if (REFERENCE_ERRORS.has(String(e))) {
         this.started = wasStarted;
         // A rejected reference starts no turn; keep it editable without replacing newer typing.
@@ -2854,6 +2945,11 @@ export class ChatPanel {
       b.append(body, tools);
       if (last && !this.busy && m.text.trim()) b.append(this.replySuggestions);
       return b;
+    }
+    if (m.who === "note" && m.worktree && this.backend.worktreePlan) {
+      const from = m.worktree;
+      return el("div", { class: "msg note note-act" }, el("p", { text: m.text }),
+        el("button", { class: "btn secondary", text: t("Continue in a new worktree"), onclick: () => { this.offerWorktree(from); } }));
     }
     if (m.who === "note") return el("p", { class: "msg note", text: m.text });
     if (m.who === "you") {
@@ -4029,8 +4125,10 @@ export class ChatPanel {
           void this.backend.pickFolder!(t("Choose where the chat works")).then(folder => { if (folder) this.setPlace(folder); }, () => {});
         } }, icon("folder", 13), el("span", { text: t("Choose a folder…") }))
       : null;
+    if (!this.menuOpen && this.worktreeOffer && !this.worktreeOffer.making) this.worktreeOffer = null;
     this.menu.replaceChildren(
       ...(this.started ? [el("p", { class: "menu-hint", text: t("Another folder starts a new conversation there.") })] : []),
+      ...this.worktreeBox(),
       ...(live.length ? [el("span", { class: "menu-label", text: t("Where your agents work now") }), ...live.map(folderButton)] : []),
       ...(recent.length ? [el("span", { class: "menu-label", text: t("Recent") }), ...recent.map(folderButton)] : []),
       ...(this.backend.checkFolder ? [this.placeInput] : []),

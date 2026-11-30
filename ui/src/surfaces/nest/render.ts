@@ -103,6 +103,8 @@ export interface NestBackend {
   workspace?: import("./workspace-bar").WorkspaceBarBackend;
   /** Usage on this computer, from the agents' own logs (U4-U6). */
   usageLocal?: import("./usage-page").UsageBackend;
+  /** Removes a worktree Vults made, with its conversation (section 4, step 8). */
+  removeWorktree?: (path: string) => Promise<void>;
   /** *Name again* (T3). */
   retitle?: (id: number) => Promise<string>;
   /** Every conversation's words, searched in the store (T5). */
@@ -331,6 +333,7 @@ export function createNest(
     close: () => setRecent(false, true),
     rename: (id, title) => chat.renameConversation(id, title).then(ok => { if (ok) refreshTitle(); return ok; }),
     remove: (id) => chat.deleteConversation(id),
+    ...(backend.removeWorktree ? { removeWorktree: (path: string) => chat === companionChat ? backend.removeWorktree!(path) : Promise.reject(new Error("not supported")) } : {}),
     mark: (id, change) => chat.markConversation(id, change),
     ...(backend.retitle ? { retitle: (id: number) => backend.retitle!(id) } : {}),
     // Zeca's conversations only: a specialist's history is listed apart.
@@ -345,6 +348,7 @@ export function createNest(
     ? createWorkspaceBar(backend.workspace, {
       folder: () => chat.workFolder(),
       chatHere: (path) => { void chatIn(path); },
+      newWorktree: () => { chat.offerWorktree(); },
       ...(openIn ? { openIn: openIn.button(() => chat.workFolder()) } : {}),
       ...(backend.forge ? { forge: createForge(backend.forge, {
         title: () => chatTitle.textContent ?? "",

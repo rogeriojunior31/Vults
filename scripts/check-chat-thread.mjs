@@ -309,4 +309,48 @@ assert.equal(panel.canLeave(), false, "queued messages keep the conversation unt
 panel.receive({ kind: "done" });
 await tick();
 
-console.log("check-chat-thread: the context meter follows the engine; edits show their diff and counts, the status line says what runs, turns say how long they ran, nodes are kept, ↑/↓ walk earlier messages, Edit puts the last back, Ctrl+F finds and steps, a subagent's steps sit in its row while the turn waits on it, a reply going on lets another conversation open");
+// Section 4, step 8: a send into a checkout another conversation's turn works in waits, with its
+// words back in the composer, and offers a worktree; the folder menu says where one goes before
+// the click that makes it.
+{
+  const SHARED = "Another conversation is working in this checkout. Wait for its reply to end, or continue in a new worktree.";
+  const made = [];
+  const wt = new ChatPanel({
+    models: async () => [], pick: async () => ({}), saveDraft: async () => {}, keyboard() {},
+    send: async () => { throw SHARED; },
+    worktreePlan: async folder => ({ path: `${folder}-ab12cd`, branch: "vults/ab12cd", base: "main" }),
+    worktreeAdd: async (folder, path, branch) => { made.push([folder, path, branch]); return path; },
+  }, () => {});
+  await tick();
+  wt.toggle(true);
+  wt.folder = "/w/app";
+  const box = () => nodes(wt.element).find(n => n.classList.contains("place-worktree"));
+  const field = nodes(wt.element).find(n => n.tag === "textarea");
+  field.value = "Fix the login"; field.listeners.input({});
+  field.listeners.keydown({ key: "Enter", preventDefault() {}, stopPropagation() {} });
+  await tick(); await tick();
+  assert.equal(field.value, "Fix the login", "the message goes back to the composer");
+  assert.ok(!wt.messages.some(m => m.who === "you") && !wt.isBusy(), "nothing was sent, no turn runs");
+  const held = nodes(wt.element).find(n => n.classList.contains("note-act"));
+  assert.ok(held && held.textContent.includes("Wait for its reply to end"), "the note says why");
+  nodes(held).find(n => n.tag === "button" && n.textContent === "Continue in a new worktree").click();
+  await tick();
+  assert.ok(box().textContent.includes("Creates the folder /w/app-ab12cd on a new branch vults/ab12cd, from main."), box().textContent);
+  assert.deepEqual(made, [], "nothing is made before the click");
+  nodes(box()).find(n => n.classList.contains("place-worktree-make")).click();
+  await tick(); await tick();
+  assert.deepEqual(made, [["/w/app", "/w/app-ab12cd", "vults/ab12cd"]]);
+  assert.equal(wt.workFolder(), "/w/app-ab12cd", "the conversation works in the new worktree");
+  assert.equal(box(), undefined, "the offer is gone");
+  assert.equal(field.value, "Fix the login", "the words wait to be sent there");
+  // From the folder menu: shown, then cancelled, and nothing is made.
+  const start = nodes(wt.element).find(n => n.classList.contains("place-worktree-start"));
+  assert.ok(start && start.textContent === "In a new worktree…", "the folder menu offers one");
+  start.click(); await tick();
+  assert.ok(box().textContent.includes("vults/ab12cd"));
+  nodes(box()).find(n => n.classList.contains("place-worktree-cancel")).click();
+  assert.equal(box(), undefined);
+  assert.equal(made.length, 1, "cancel makes nothing");
+}
+
+console.log("check-chat-thread: the context meter follows the engine; edits show their diff and counts, the status line says what runs, turns say how long they ran, nodes are kept, ↑/↓ walk earlier messages, Edit puts the last back, Ctrl+F finds and steps, a subagent's steps sit in its row while the turn waits on it, a reply going on lets another conversation open; a send into a busy checkout waits and offers a new worktree, made only on a click");

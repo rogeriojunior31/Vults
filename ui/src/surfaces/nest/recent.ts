@@ -5,6 +5,7 @@ import { locale, t } from "../../i18n";
 import { viewState } from "./view-state";
 import { day } from "../../day";
 import { icon } from "../../island/icons";
+import { failure } from "../../errors";
 
 export interface RecentActions {
   list: () => Promise<ConversationView[]>;
@@ -18,6 +19,8 @@ export interface RecentActions {
   /** Each row's menu (T2): rename, delete after a confirmation, pin, archive. */
   rename?: (id: number, title: string) => Promise<boolean>;
   remove?: (id: number) => Promise<boolean>;
+  /** Removes a worktree Vults made for a conversation (section 4, step 8), offered when it goes. */
+  removeWorktree?: (path: string) => Promise<void>;
   mark?: (id: number, change: { pinned?: boolean; archived?: boolean }) => Promise<void>;
   /** *Name again* (T3): a model names it; the new title, or why not. */
   retitle?: (id: number) => Promise<string>;
@@ -82,6 +85,10 @@ export function createRecent(on: RecentActions): { element: HTMLElement; refresh
   let menuFor: number | null = null;
   let renaming: { id: number; text: string } | null = null;
   let confirming: number | null = null;
+  /** The confirmation also removes the conversation's worktree: unticked until the user says so. */
+  let withWorktree = false;
+  /** What became of a worktree removed with its conversation. */
+  let worktreeSaid = "";
   let showArchived = false;
   let actError = "";
   let acting = false;
@@ -92,7 +99,7 @@ export function createRecent(on: RecentActions): { element: HTMLElement; refresh
     try {
       const ok = await work();
       if (ok === false) actError = t("Could not save this change. Wait for the conversation to finish, then try again.");
-      else { menuFor = null; renaming = null; confirming = null; }
+      else { menuFor = null; renaming = null; confirming = null; withWorktree = false; }
     } catch (error) {
       actError = String(error).includes("off")
         ? t("Turn on Name conversations with a model in Settings → Chat & voice.")
@@ -163,6 +170,11 @@ export function createRecent(on: RecentActions): { element: HTMLElement; refresh
     if (actError) {
       const p = el("p", { class: "nest-recent-error", text: actError });
       p.setAttribute("role", "alert");
+      parts.push(p);
+    }
+    if (worktreeSaid) {
+      const p = el("p", { class: "nest-recent-note", text: worktreeSaid });
+      p.setAttribute("role", "status");
       parts.push(p);
     }
     if (pinned.length) {
@@ -267,12 +279,41 @@ export function createRecent(on: RecentActions): { element: HTMLElement; refresh
       return el("div", { class: "nest-recent-item editing" }, input);
     }
     if (confirming === c.id) {
-      const yes = el("button", { class: "btn danger", text: t("Delete"), onclick: () => { if (on.remove) void act(() => on.remove!(c.id), null); } });
+      // Its worktree only when Vults made it and no other conversation works there.
+      const tree = c.worktree && c.folder && on.removeWorktree && !(rows ?? []).some(r => r.id !== c.id && r.folder === c.folder) ? c.folder : null;
+      const yes = el("button", { class: "btn danger", text: t("Delete"), onclick: () => {
+        if (!on.remove) return;
+        const removeTree = withWorktree ? tree : null;
+        void act(async () => {
+          worktreeSaid = "";
+          const ok = await on.remove!(c.id);
+          if (ok === false || !removeTree) return ok;
+          try {
+            await on.removeWorktree!(removeTree);
+            worktreeSaid = t("The worktree {folder} was removed; its branch stays.", { folder: removeTree });
+          } catch (error) {
+            worktreeSaid = failure(t("The worktree {folder} stays.", { folder: removeTree }), error);
+          }
+          return ok;
+        }, null);
+      } });
       yes.dataset.recentFocus = `confirm:${c.id}`;
       yes.disabled = acting;
       const no = el("button", { class: "btn secondary", text: t("Keep"), onclick: () => { confirming = null; returning = `menu:${c.id}`; paint(); } });
+      let treeChoice: HTMLElement | null = null;
+      if (tree) {
+        const box = el("input", { class: "nest-recent-worktree-box" });
+        box.type = "checkbox";
+        box.checked = withWorktree;
+        box.disabled = acting;
+        box.dataset.recentFocus = `worktree:${c.id}`;
+        box.addEventListener("change", () => { withWorktree = box.checked; });
+        treeChoice = el("label", { class: "nest-recent-worktree" }, box,
+          el("span", { text: t("Also remove its worktree, {folder}, if nothing in it is uncommitted. Its branch stays.", { folder: tree }) }));
+      }
       const box = el("div", { class: "nest-recent-confirm" },
         el("p", { text: t("Delete “{title}” and what was said in it? This cannot be undone.", { title: name }) }),
+        treeChoice,
         el("div", { class: "nest-recent-confirm-acts" }, yes, no));
       box.setAttribute("role", "group");
       box.setAttribute("aria-label", t("Delete conversation"));
@@ -316,7 +357,7 @@ export function createRecent(on: RecentActions): { element: HTMLElement; refresh
         throw new Error(/off/i.test(String(error)) ? "off" : "failed");
       }), `menu:${c.id}`), "retitle") : null,
       on.mark ? entry(c.archived ? t("Unarchive") : t("Archive"), "fold", () => void act(() => on.mark!(c.id, { archived: !c.archived }), c.archived ? `menu:${c.id}` : "archived-toggle"), "archive") : null,
-      on.remove ? entry(t("Delete…"), "trash", () => { confirming = c.id; menuFor = null; paint(); }, "delete", true) : null,
+      on.remove ? entry(t("Delete…"), "trash", () => { confirming = c.id; withWorktree = false; menuFor = null; paint(); }, "delete", true) : null,
     ) : null;
     menu?.addEventListener("keydown", e => { if (e.key === "Escape") { e.stopPropagation(); menuFor = null; returning = `menu:${c.id}`; paint(); } });
     return el("div", { class: `nest-recent-item${c.archived ? " archived" : ""}${open ? " open" : ""}` }, button, more, menu);

@@ -72,6 +72,7 @@ mod widget;
 mod windows_drop;
 #[cfg(windows)]
 mod windows_terminals;
+mod worktree;
 mod writer;
 
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -245,6 +246,9 @@ pub fn run() {
             roosts::roosts,
             roosts::chat_workspace,
             roosts::chat_worktrees,
+            worktree::chat_worktree_plan,
+            worktree::chat_worktree_add,
+            worktree::chat_worktree_remove,
             roosts::chat_folder_for,
             doctor::agents_doctor,
             doctor::dictation::dictation_doctor,

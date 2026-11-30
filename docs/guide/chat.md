@@ -106,6 +106,26 @@ here* beside a repository or worktree opens the chat there (a new conversation, 
 already started). A folder that no longer exists when you send stops the message with a note
 instead of working somewhere else.
 
+### A worktree per conversation
+
+In a git repository the folder menu also offers **In a new worktree…**. It first says what it will
+do: the new folder, beside the repository's and named after it (`vults-k3x9qa` beside `vults`),
+and its new branch (`vults/k3x9qa`), started from the branch checked out now. Nothing is written
+until you click **Create worktree**; then git makes the worktree (`git worktree add`, with no
+prompt and a time limit) and the conversation works there, or a new one does if the current one
+already started. The branch chip's list offers the same as **New worktree…**.
+
+Two agents writing one checkout at once undo each other's work. When you send in a folder where
+another conversation's turn is still running, in the same checkout, the message is not sent: it goes
+back to the composer, and a note says why with **Continue in a new worktree**. Reading, and
+conversations in other folders or other worktrees, are never held back.
+
+Deleting a conversation whose folder is a worktree Vults made for it offers, in the confirmation,
+to remove that worktree too (unticked). Vults removes it only when nothing in it is uncommitted and
+no turn runs there (otherwise it says so and keeps it), and its branch stays with what was committed
+on it. Vults records the worktrees it made, so a worktree of your own, or one another conversation
+still works in, is never offered.
+
 ![Chat on the island in Quick: Zeca's greeting, the composer, and the model, folder and access pickers](../assets/island-chat.png)
 
 ## Model and effort
@@ -191,9 +211,9 @@ When the conversation's folder is in a git repository, one quiet line beside the
 the repository (with GitHub's mark when its remote is on GitHub) and a chip with the branch, marked
 **worktree** when the folder is a linked worktree. The chip lists the repository's worktrees, each
 with its branch and how many files are not committed in it, and **Chat here** moves a new
-conversation to that worktree. Vults only lists worktrees; your agent creates them. It reads them
-from git on this computer, without running the repository's filters or hooks, and Quick does not
-show the line.
+conversation to that worktree; **New worktree…** makes one for a new conversation, as above. It
+reads them from git on this computer, without running the repository's filters or hooks, and Quick
+does not show the line.
 
 **Open in** on the same line opens the conversation's folder in an editor found on this computer
 (VS Code, VS Code Insiders, VSCodium, Cursor, Windsurf, Zed, Sublime Text or a JetBrains IDE, each

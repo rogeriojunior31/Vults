@@ -403,7 +403,9 @@ export type AgentRow = {
 };
 
 /** A saved conversation in the chat's list. */
-export type ConversationView = { id: number; title: string; provider: ChatProvider; label: string; folder: string | null; updatedMs: number; current: boolean; running?: boolean; pinned?: boolean; archived?: boolean };
+export type ConversationView = { id: number; title: string; provider: ChatProvider; label: string; folder: string | null; updatedMs: number; current: boolean; running?: boolean; pinned?: boolean; archived?: boolean; worktree?: boolean };
+/** A new worktree, as the chat shows it before it is made. */
+export type WorktreePlan = { path: string; branch: string; base: string | null };
 export type SpecialistConversationView = ConversationView & { profileTitle: string; profileRevision: number };
 export type AgentGithubGrant = { version:number; enabled:boolean; repository:string; host:string; account:string };
 export type AgentSnapshotGrant = AgentGithubGrant & { namespace: string };
@@ -962,6 +964,12 @@ export const Bridge = {
   editorsFound: () => invoke<import("./surfaces/nest/open-in").EditorFound[]>("editors_found"),
   openIn: (id: string, path: string, line: number | null) => invoke<void>("open_in", { id, path, line }),
   chatWorktrees: (folder: string | null) => invoke<import("./surfaces/nest/workspace-bar").WorktreeRow[]>("chat_worktrees", { folder }),
+  /** Where a new worktree of the folder's repository would go, and its branch (section 4, step 8). */
+  chatWorktreePlan: (folder: string) => invoke<WorktreePlan>("chat_worktree_plan", { folder }),
+  /** Makes the worktree the plan showed; its folder. */
+  chatWorktreeAdd: (folder: string, path: string, branch: string) => invoke<string>("chat_worktree_add", { folder, path, branch }),
+  /** Removes a worktree Vults made, only while nothing in it is uncommitted. */
+  chatWorktreeRemove: (path: string) => invoke<void>("chat_worktree_remove", { path }),
   chatSignIn: (provider: ChatProvider) => invoke<void>("chat_sign_in", { provider }),
   chatSwitchEngine: (provider: ChatProvider, generation?: number) => invoke<OpenedConversation>("chat_switch_engine", { provider, generation }),
   chatFork: (keep: number, generation?: number) => invoke<OpenedConversation>("chat_fork", { keep, generation }),

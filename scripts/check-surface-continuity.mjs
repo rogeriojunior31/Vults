@@ -809,6 +809,55 @@ assert.equal(recentBusyNotice.hidden,true);assert.equal(recent.element.querySele
   again.element.querySelector(".nest-recent-grouping").children.find(b => b.textContent === "By day").fire("click");
   document.body.replaceChildren(recent.element);
 }
+// Section 4, step 8: deleting a conversation in a worktree Vults made offers to remove that
+// worktree too, unticked; a worktree of the user's, or one another conversation works in, is not.
+{
+  const removed = [], trees = [];
+  let dirty = false;
+  const now = Date.now();
+  const listed = [
+    { id: 1, title: "In a worktree", label: "Claude", folder: "/w/app-ab12cd", updatedMs: now, current: false, worktree: true },
+    { id: 2, title: "Mine", label: "Claude", folder: "/w/app-mine", updatedMs: now - 1, current: false, worktree: false },
+    { id: 3, title: "Shared one", label: "Claude", folder: "/w/app-zz", updatedMs: now - 2, current: false, worktree: true },
+    { id: 4, title: "Shared two", label: "Claude", folder: "/w/app-zz", updatedMs: now - 3, current: false, worktree: true },
+    { id: 5, title: "Dirty", label: "Claude", folder: "/w/app-dirty", updatedMs: now - 4, current: false, worktree: true },
+  ];
+  const r = createRecent({ list: async () => listed.filter(x => !removed.includes(x.id)), open() {}, fresh() {}, busy: () => false,
+    remove: async id => { removed.push(id); return true; },
+    removeWorktree: async path => { trees.push(path); if (dirty) throw "The worktree has uncommitted changes, so it stays. Commit or discard them first."; } });
+  document.body.replaceChildren(r.element);
+  r.refresh(); await tick();
+  const confirm = async id => {
+    r.element.querySelector(`[data-recent-focus="menu:${id}"]`).fire("click");
+    r.element.querySelector(`[data-recent-focus="delete:${id}"]`).fire("click");
+    await tick();
+    return r.element.querySelector(".nest-recent-confirm");
+  };
+  let box = await confirm(2);
+  assert.equal(box.querySelector(".nest-recent-worktree"), null, "a worktree of the user's is never offered");
+  box.querySelectorAll("button").find(b => b.textContent === "Keep").fire("click");
+  box = await confirm(3);
+  assert.equal(box.querySelector(".nest-recent-worktree"), null, "nor one another conversation works in");
+  box.querySelectorAll("button").find(b => b.textContent === "Keep").fire("click");
+  box = await confirm(1);
+  const tick1 = box.querySelector(".nest-recent-worktree-box");
+  assert.ok(tick1 && !tick1.checked, "offered, unticked");
+  assert.ok(box.textContent.includes("Also remove its worktree, /w/app-ab12cd, if nothing in it is uncommitted. Its branch stays."));
+  tick1.checked = true; tick1.fire("change");
+  box.querySelectorAll("button").find(b => b.textContent === "Delete").fire("click");
+  await tick(); await tick();
+  assert.deepEqual([removed, trees], [[1], ["/w/app-ab12cd"]], "the conversation goes, then its worktree");
+  assert.ok(r.element.textContent.includes("The worktree /w/app-ab12cd was removed; its branch stays."));
+  dirty = true;
+  box = await confirm(5);
+  box.querySelector(".nest-recent-worktree-box").checked = true;
+  box.querySelector(".nest-recent-worktree-box").fire("change");
+  box.querySelectorAll("button").find(b => b.textContent === "Delete").fire("click");
+  await tick(); await tick();
+  assert.deepEqual(removed, [1, 5]);
+  assert.ok(r.element.textContent.includes("The worktree has uncommitted changes, so it stays."), "a worktree with changes is kept, and said");
+  document.body.replaceChildren(recent.element);
+}
 let showMore = recent.element.querySelectorAll("button").find(n => n.textContent === "Show more");
 showMore.focus();
 recent.refresh(); requests.at(-1).resolve(rows); await tick();

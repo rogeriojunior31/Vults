@@ -52,6 +52,8 @@ What changed in each release, newest first. Each release's notes on GitHub come 
 
 ### Added
 
+- **Chat**: a conversation can work in a worktree of its own: **In a new worktree…** in the folder menu (or **New worktree…** in the branch chip) says the new folder and its `vults/` branch, and makes it only on your click. A message sent into a checkout where another conversation is still working waits, back in the composer, with **Continue in a new worktree**; deleting the conversation offers to remove the worktree Vults made for it, only when nothing in it is uncommitted.
+
 - **Chat**: a branch not on GitHub yet offers **Push to GitHub** in the Chat's GitHub button, asked once more, so commit, push and pull request all happen from the Nest.
 - **Chat**: a Project tab in the Nest's side panel keeps your instructions for Zeca per folder; he reads them in every conversation there, from the next one on.
 - **Nest**: a session's card lists the local servers its commands' output named (`http://localhost:5173`), each with a button that opens it in the browser; only this computer's addresses open.

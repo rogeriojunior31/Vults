@@ -1,6 +1,7 @@
 // The chat's workspace bar (W1, W2): the repository the conversation's folder is in, its branch, and
 // whether that folder is a worktree; the branch chip lists the repository's worktrees with their
-// changes and *Chat here*. It reads only: Vults lists worktrees, the agent creates them.
+// changes and *Chat here*. It reads only; *New worktree…* hands over to the chat, which says where
+// one would go and makes it on a click (section 4, step 8).
 import { el } from "../../dom";
 import { t } from "../../i18n";
 import { icon } from "../../island/icons";
@@ -23,6 +24,8 @@ const leaf = (path: string) => path.replace(/[\\/]+$/, "").split(/[\\/]/).pop() 
 export function createWorkspaceBar(backend: WorkspaceBarBackend, opts: {
   folder: () => string | null;
   chatHere: (path: string) => void;
+  /** *New worktree…*: the chat shows where it would go, and makes it on a click. */
+  newWorktree?: () => void;
   /** *Open in* (W3), after the branch chip. */
   openIn?: HTMLElement;
   /** GitHub for this branch (W4, W5), told each read. */
@@ -86,7 +89,11 @@ export function createWorkspaceBar(backend: WorkspaceBarBackend, opts: {
           el("span", { text: [leaf(r.path), changesText(r)].filter(Boolean).join(" · ") })),
         here);
     }));
-    pop.append(el("p", { class: "workspace-pop-note", text: t("Your agent creates worktrees; Vults lists them.") }));
+    if (opts.newWorktree) {
+      const make = el("button", { class: "btn secondary workspace-new", text: t("New worktree…"), onclick: () => { close(false); opts.newWorktree!(); } });
+      make.title = t("Start a conversation in a new worktree of this repository, on a branch of its own.");
+      pop.append(make);
+    }
     return pop;
   };
 

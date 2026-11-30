@@ -55,14 +55,7 @@ pub fn commit_all(cwd: &Path, message: &str) -> Result<String, String> {
 /// click after a confirmation. Only the branch checked out at `cwd` goes, as the user would push
 /// it from a terminal; credentials are git's own, and with none it fails instead of asking.
 pub fn push(cwd: &Path, branch: &str) -> Result<(), String> {
-    let plain = !branch.is_empty()
-        && branch.len() <= 200
-        && !branch.starts_with('-')
-        && !branch.contains("..")
-        && branch
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '/' | '-' | '_' | '.'));
-    if !plain {
+    if !plain_branch(branch) {
         return Err("That is not a branch name git pushes as it is.".into());
     }
     let top = top(cwd).ok_or("This folder is not in a git repository.")?;
@@ -170,6 +163,13 @@ fn top(cwd: &Path) -> Option<PathBuf> {
         }
     }
     Some(top)
+}
+
+/// The working tree `cwd` is in, as one path to compare: two folders of one checkout give the
+/// same, two worktrees of one repository do not.
+pub fn checkout(cwd: &Path) -> Option<PathBuf> {
+    let top = top(cwd)?;
+    Some(top.canonicalize().unwrap_or(top))
 }
 
 /// The absolute paths of the files that showed up or moved between the two looks, sorted; none
@@ -489,6 +489,149 @@ fn parse_worktrees(out: &str) -> Option<Vec<Worktree>> {
     Some(list)
 }
 
+/// A branch name git takes as it is: never an option, no `..`, a short plain spelling.
+fn plain_branch(branch: &str) -> bool {
+    !branch.is_empty()
+        && branch.len() <= 200
+        && !branch.starts_with('-')
+        && !branch.contains("..")
+        && !branch.ends_with('/')
+        && branch
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '/' | '-' | '_' | '.'))
+}
+
+/// A new worktree for a conversation (section 4, step 8): the folder it goes in, beside the
+/// checkout, its new `vults/` branch, and what that branch starts from.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct WorktreePlan {
+    pub path: PathBuf,
+    pub branch: String,
+    /// The branch the checkout is on; none on a detached HEAD (the new one starts at its commit).
+    pub base: Option<String>,
+}
+
+/// Six letters and digits, different each call: a slug short enough to read in a folder name.
+fn slug(round: u32) -> String {
+    let nanos = SystemTime::now()
+        .duration_since(SystemTime::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or_default();
+    let mut n = (nanos ^ (u128::from(std::process::id()) << 40)).wrapping_add(u128::from(round) * 7919);
+    let mut out = String::new();
+    for _ in 0..6 {
+        let d = (n % 36) as u32;
+        out.push(char::from_digit(d, 36).unwrap_or('0'));
+        n /= 36;
+    }
+    out
+}
+
+/// Where a new worktree of the checkout at `cwd` would go: `<repo>-<slug>` beside it, on
+/// `vults/<slug>` from the branch checked out now. Reads only.
+pub fn worktree_plan(cwd: &Path) -> Result<WorktreePlan, String> {
+    let top = top(cwd).ok_or("This folder is not in a git repository.")?;
+    git(&top, &["rev-parse", "--verify", "--quiet", "HEAD"])
+        .ok_or("This repository has no commit yet: commit once before making a worktree.")?;
+    // Named after the main checkout, so a worktree of a worktree does not grow its name.
+    let main = worktrees(&top)
+        .and_then(|list| list.into_iter().next())
+        .map_or_else(|| top.clone(), |w| w.path);
+    let name = main
+        .file_name()
+        .or_else(|| top.file_name())
+        .map(|n| n.to_string_lossy().into_owned())
+        .ok_or("This repository has no folder beside it for a worktree.")?;
+    let parent = top
+        .parent()
+        .ok_or("This repository has no folder beside it for a worktree.")?;
+    let base = git(&top, &["rev-parse", "--abbrev-ref", "HEAD"])
+        .map(|h| h.trim().to_owned())
+        .filter(|h| h != "HEAD" && !h.is_empty());
+    for round in 0..16 {
+        let s = slug(round);
+        let path = parent.join(format!("{name}-{s}"));
+        let branch = format!("vults/{s}");
+        if !path.exists() && !branch_exists(&top, &branch) {
+            return Ok(WorktreePlan { path, branch, base });
+        }
+    }
+    Err("No free name for a worktree beside this one.".into())
+}
+
+fn branch_exists(top: &Path, branch: &str) -> bool {
+    git(
+        top,
+        &[
+            "rev-parse",
+            "--verify",
+            "--quiet",
+            &format!("refs/heads/{branch}"),
+        ],
+    )
+    .is_some()
+}
+
+/// Makes the worktree a plan named, on the user's click: `git worktree add -b <branch> <path>
+/// HEAD` from the checkout at `cwd`. Only a plan's shape is taken: a sibling folder that does
+/// not exist yet, a new `vults/` branch, neither spelled as an option.
+pub fn worktree_add(cwd: &Path, path: &Path, branch: &str) -> Result<(), String> {
+    let top = top(cwd).ok_or("This folder is not in a git repository.")?;
+    if !branch.starts_with("vults/") || !plain_branch(branch) {
+        return Err("That is not a branch Vults makes for a worktree.".into());
+    }
+    let leaf = path
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    if !path.is_absolute() || leaf.is_empty() || leaf.starts_with(['-', '.']) || path.parent() != top.parent()
+    {
+        return Err("A worktree goes in a new folder beside the repository's.".into());
+    }
+    if path.exists() {
+        return Err("That folder exists already: look again for another name.".into());
+    }
+    if branch_exists(&top, branch) {
+        return Err("That branch exists already: look again for another name.".into());
+    }
+    let spelled = path.to_string_lossy();
+    git_write(
+        &top,
+        &["worktree", "add", "-q", "-b", branch, "--", &spelled, "HEAD"],
+        None,
+    )
+}
+
+/// Removes a worktree Vults made, on the user's click, only while it has nothing uncommitted:
+/// `git worktree remove` (never `--force`) from its main checkout. Its branch stays, with
+/// whatever was committed on it.
+pub fn worktree_remove(path: &Path) -> Result<(), String> {
+    if !path.is_dir() {
+        return Err("That worktree is gone already.".into());
+    }
+    let list = worktrees(path).ok_or("That folder is not a git worktree.")?;
+    let canon = |p: &Path| p.canonicalize().unwrap_or_else(|_| p.to_path_buf());
+    let mine = canon(path);
+    let main = list
+        .first()
+        .map(|w| canon(&w.path))
+        .ok_or("That folder is not a git worktree.")?;
+    if main == mine || !list.iter().skip(1).any(|w| canon(&w.path) == mine) {
+        return Err("Only a linked worktree is removed, never the main checkout.".into());
+    }
+    match changes(path) {
+        Some(0) => {}
+        Some(_) => {
+            return Err(
+                "The worktree has uncommitted changes, so it stays. Commit or discard them first.".into(),
+            );
+        }
+        None => return Err("Vults could not tell whether the worktree is clean, so it stays.".into()),
+    }
+    let spelled = path.to_string_lossy();
+    git_write(&main, &["worktree", "remove", "--", &spelled], None)
+}
+
 /// Largest file whose text is compared with its blob when only its time moved; a bigger one counts.
 const COMPARE_BYTES: u64 = 1024 * 1024;
 
@@ -767,6 +910,78 @@ mod tests {
         );
         std::fs::remove_dir_all(&dir).ok();
         std::fs::remove_dir_all(&bare).ok();
+    }
+
+    #[test]
+    fn a_worktree_is_planned_beside_made_on_its_branch_and_removed_only_when_clean() {
+        let dir = repo("wt");
+        let plan = worktree_plan(&dir).unwrap();
+        let name = dir.file_name().unwrap().to_string_lossy().into_owned();
+        let leaf = plan.path.file_name().unwrap().to_string_lossy().into_owned();
+        assert!(leaf.starts_with(&format!("{name}-")), "{leaf}");
+        assert_eq!(plan.path.parent(), dir.parent(), "beside the checkout");
+        assert_eq!(plan.branch, format!("vults/{}", &leaf[name.len() + 1..]));
+        assert!(plan.base.is_some(), "from the branch checked out");
+
+        // Never an option, never outside the repository's folder, never a branch of the user's.
+        assert!(worktree_add(&dir, &plan.path, "--detach").is_err());
+        assert!(worktree_add(&dir, &plan.path, "main").is_err());
+        assert!(worktree_add(&dir, &dir.join("inside"), &plan.branch).is_err());
+        let dashed = dir.with_file_name("-x");
+        assert!(worktree_add(&dir, &dashed, &plan.branch).is_err());
+        assert!(
+            worktree_add(&dir, &dir, &plan.branch).is_err(),
+            "an existing folder"
+        );
+
+        worktree_add(&dir, &plan.path, &plan.branch).unwrap();
+        assert!(plan.path.join("kept.rs").is_file(), "the tree is checked out");
+        assert_eq!(
+            git(&plan.path, &["rev-parse", "--abbrev-ref", "HEAD"])
+                .unwrap()
+                .trim(),
+            plan.branch
+        );
+        assert!(
+            worktree_add(&dir, &plan.path, &plan.branch).is_err(),
+            "the same plan twice"
+        );
+        // A plan from inside it names its siblings after the main checkout.
+        let again = worktree_plan(&plan.path).unwrap();
+        assert!(
+            !again.path.file_name().unwrap().to_string_lossy().contains(&leaf),
+            "{}",
+            again.path.display()
+        );
+
+        assert!(worktree_remove(&dir).is_err(), "never the main checkout");
+        std::fs::write(plan.path.join("kept.rs"), "changed\n").unwrap();
+        assert!(worktree_remove(&plan.path).is_err(), "kept while it has changes");
+        assert!(plan.path.is_dir());
+        std::fs::write(plan.path.join("kept.rs"), "a\n").unwrap();
+        worktree_remove(&plan.path).unwrap();
+        assert!(!plan.path.exists(), "removed once clean");
+        assert!(branch_exists(&dir, &plan.branch), "its branch stays");
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn no_worktree_outside_a_repository_or_before_a_commit() {
+        let dir = std::env::temp_dir().join(format!("vults-folder-{}-wt-none", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        assert!(worktree_plan(&dir).is_err());
+        assert!(
+            Command::new("git")
+                .arg("-C")
+                .arg(&dir)
+                .args(["init", "-q"])
+                .status()
+                .unwrap()
+                .success()
+        );
+        assert!(worktree_plan(&dir).is_err(), "no commit yet");
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     #[test]

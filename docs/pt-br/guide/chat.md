@@ -1,5 +1,5 @@
 # Conversando com o Zeca
-<!-- source: 1253d0d8ef25 -->
+<!-- source: fcc27e25ba50 -->
 
 Os painéis laterais redimensionáveis seguem o ponteiro que iniciou o arraste, ignoram toques adicionais e encerram o arraste quando a janela perde o foco. O cancelamento preserva a largura atual e mantém os rascunhos. Quando o espaço limita um painel, o arraste e o redimensionamento pelo teclado partem da largura visível; reduzir apenas o espaço disponível não sobrescreve a largura salva. Os controles de redimensionar e recolher usam a mesma cor de foco de teclado que o restante do tema selecionado.
 
@@ -108,6 +108,28 @@ lugar onde ele trabalha; depois que começou, uma pasta arrastada vai para o ras
 conversa nova, se a atual já começou). Uma pasta que não existe mais na hora de enviar para a
 mensagem com um aviso, em vez de trabalhar em outro lugar.
 
+<a id="a-worktree-per-conversation"></a>
+### Uma worktree por conversa
+
+Num repositório git, o menu da pasta também oferece **Em uma nova worktree…**. Antes, ele diz o que
+vai fazer: a pasta nova, ao lado da do repositório e com o nome dele (`vults-k3x9qa` ao lado de
+`vults`), e a branch nova (`vults/k3x9qa`), a partir da branch em uso agora. Nada é escrito até você
+clicar em **Criar worktree**; aí o git cria a worktree (`git worktree add`, sem perguntas e com um
+limite de tempo) e a conversa trabalha nela, ou uma conversa nova, se a atual já começou. A lista do
+chip da branch oferece o mesmo em **Nova worktree…**.
+
+Dois agentes escrevendo na mesma cópia do repositório ao mesmo tempo desfazem o trabalho um do
+outro. Quando você envia numa pasta onde o turno de outra conversa ainda está rodando, na mesma
+cópia, a mensagem não vai: ela volta para o campo de mensagem, e um aviso diz por quê, com
+**Continuar em uma nova worktree**. Leituras e conversas em outras pastas ou outras worktrees nunca
+ficam esperando.
+
+Ao excluir uma conversa cuja pasta é uma worktree que o Vults criou para ela, a confirmação oferece
+remover essa worktree também (desmarcado). O Vults só a remove quando não há nada sem commit nela e
+nenhum turno roda ali (senão ele avisa e a mantém), e a branch continua com o que foi commitado
+nela. O Vults registra as worktrees que criou, então uma worktree sua, ou uma em que outra conversa
+ainda trabalha, nunca é oferecida.
+
 ![O Chat na ilha em Quick: a saudação do Zeca, o campo de mensagem e os seletores de modelo, pasta e acesso](../../assets/island-chat.png)
 
 <a id="model-and-effort"></a>
@@ -207,8 +229,9 @@ Quando a pasta da conversa está num repositório git, uma linha discreta ao lad
 o repositório (com a marca do GitHub quando o remote é no GitHub) e um chip com a branch, marcado
 **worktree** quando a pasta é uma worktree ligada. O chip lista as worktrees do repositório, cada uma
 com a sua branch e quantos arquivos não estão commitados nela, e **Conversar aqui** leva uma conversa
-nova para aquela worktree. O Vults só lista as worktrees; quem as cria é o seu agente. Ele as lê do
-git neste computador, sem rodar os filtros nem os hooks do repositório, e o Quick não mostra a linha.
+nova para aquela worktree; **Nova worktree…** cria uma para uma conversa nova, como acima. Ele as lê
+do git neste computador, sem rodar os filtros nem os hooks do repositório, e o Quick não mostra a
+linha.
 
 **Abrir no** na mesma linha abre a pasta da conversa num editor encontrado neste computador (VS Code,
 VS Code Insiders, VSCodium, Cursor, Windsurf, Zed, Sublime Text ou uma IDE da JetBrains, cada um pelo

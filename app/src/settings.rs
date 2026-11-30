@@ -273,6 +273,10 @@ pub struct Settings {
     /// fixed context, as the user's own words, in every conversation in that folder.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub project_instructions: BTreeMap<String, String>,
+    /// The worktrees Vults made for conversations (section 4, step 8), by folder: only these are
+    /// offered for removal when their conversation goes; a worktree of the user's never is.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeSet::is_empty")]
+    pub chat_worktrees: std::collections::BTreeSet<String>,
     /// The Nest's window as the user last left it, in logical pixels (from version 21); absent,
     /// it opens at its default size.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -514,6 +518,7 @@ impl Default for Settings {
             specialist_github: BTreeMap::new(),
             chat_picks: BTreeMap::new(),
             project_instructions: BTreeMap::new(),
+            chat_worktrees: Default::default(),
             nest_size: None,
             web: false,
             memory: false,
@@ -2975,6 +2980,7 @@ mod tests {
             specialist_github: BTreeMap::new(),
             chat_picks: BTreeMap::new(),
             project_instructions: BTreeMap::new(),
+            chat_worktrees: Default::default(),
             nest_size: None,
             web: false,
             memory: false,

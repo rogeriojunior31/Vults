@@ -65,6 +65,7 @@ let folder = null;
 let repo = null;
 const asked = [];
 const here = [];
+let newTrees = 0;
 const bar = createWorkspaceBar({
   read: f => { asked.push(f); return Promise.resolve(repo); },
   worktrees: () => Promise.resolve([
@@ -72,7 +73,7 @@ const bar = createWorkspaceBar({
     { path: "C:\\src\\app-fix", branch: "fix/a", current: true, changes: 3 },
     { path: "C:\\src\\app-old", branch: null, current: false, changes: null },
   ]),
-}, { folder: () => folder, chatHere: p => here.push(p) });
+}, { folder: () => folder, chatHere: p => here.push(p), newWorktree: () => { newTrees++; } });
 bar.refresh();
 await tick();
 assert.equal(bar.element.hidden, true, "no folder, no bar");
@@ -105,6 +106,12 @@ await tick();
 bar.element.querySelector(".workspace-tree").key("Escape");
 assert.equal(bar.element.querySelector(".workspace-pop"), null, "Escape closes the list");
 assert.ok(document.activeElement?.classList.contains("workspace-branch"), "and returns to the chip");
+// Section 4, step 8: *New worktree…* hands over to the chat, which shows where it goes first.
+bar.element.querySelector(".workspace-branch").click();
+await tick();
+bar.element.querySelector(".workspace-new").click();
+assert.equal(newTrees, 1, "the chat is asked to offer a worktree");
+assert.equal(bar.element.querySelector(".workspace-pop"), null, "and the list closes");
 
 // W1: another folder outside a repository hides the bar again.
 folder = "C:\\notes"; repo = null;
@@ -305,4 +312,4 @@ assert.match(forge.element.textContent, /Pull request #10 created\./);
   assert.match(pf.element.textContent, /feat\/x is on GitHub now/);
 }
 
-console.log("check-workspace-bar: repository, branch, worktrees and Chat here; Open in remembers the editor; the branch's pull request with its checks dot; Create pull request only through a preview; Commit all only after a confirmation over a fresh read, Push only after a confirmation; Project instructions read and saved per folder");
+console.log("check-workspace-bar: repository, branch, worktrees, Chat here and New worktree; Open in remembers the editor; the branch's pull request with its checks dot; Create pull request only through a preview; Commit all only after a confirmation over a fresh read, Push only after a confirmation; Project instructions read and saved per folder");
