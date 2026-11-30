@@ -96,6 +96,27 @@ pub struct ClaudeResets {
     pub next_grant: Option<String>,
     /// Per kind (see [`CreditOption`]), the grant a click on that kind uses: its first live one.
     pub grants: Vec<(&'static str, String)>,
+    /// Grants Claude listed that are not offered, as `(kind, why, resets left)`: for the log, so a
+    /// count that differs from Claude's own page can be explained. No id, nothing of the account.
+    pub held: Vec<(&'static str, &'static str, u64)>,
+}
+
+/// Why a listed grant is not offered now; none for one that is.
+fn held_reason(g: &Value, now: i64) -> Option<&'static str> {
+    if live_grant(g, now).is_some() {
+        return (g["resets_left"].as_u64() == Some(0)).then_some("none left");
+    }
+    Some(
+        if g["id"].as_str().is_none_or(|id| !grant_id_ok(id)) || g["resets_left"].as_u64().is_none() {
+            "not understood"
+        } else if g.get("paused").and_then(Value::as_bool) == Some(true) {
+            "paused"
+        } else if g.get("usable_now").and_then(Value::as_bool) != Some(true) {
+            "not usable now"
+        } else {
+            "expired or with an expiry not understood"
+        },
+    )
 }
 
 /// The kinds in the order the card offers them: the widest first.
@@ -183,7 +204,14 @@ pub fn claude_credits(block: &Value, now: i64) -> Option<ClaudeResets> {
             by_kind.push((kind, first.0.to_owned()));
         }
     }
+    let held = grants
+        .iter()
+        .filter_map(|g| {
+            held_reason(g, now).map(|why| (grant_kind(g), why, g["resets_left"].as_u64().unwrap_or(0)))
+        })
+        .collect();
     Some(ClaudeResets {
+        held,
         credits: Credits {
             agent: AgentKind::Claude,
             left: u32::try_from(left).unwrap_or(u32::MAX),
@@ -252,6 +280,11 @@ mod tests {
             [("full", "full_a".to_owned()), ("fable", "fable_a".to_owned())]
         );
         assert_eq!(read.credits.options[0].expiry, Some(1_790_812_800));
+        assert_eq!(
+            read.held,
+            [("weekly", "none left", 0), ("session", "not usable now", 1)],
+            "what is not offered says why"
+        );
         assert_eq!(grant_kind(&json!({ "type": "session" })), "session");
         assert_eq!(grant_kind(&json!({ "clears": ["seven_day"] })), "weekly");
         assert_eq!(grant_kind(&json!({})), "full");

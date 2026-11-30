@@ -139,6 +139,7 @@ pub fn start(app: &AppHandle) {
                             Some(r) => tracing::info!(
                                 left = r.credits.left,
                                 kinds = ?r.credits.options.iter().map(|o| (o.kind, o.left)).collect::<Vec<_>>(),
+                                held = ?r.held,
                                 "claude resets: read"
                             ),
                             None => tracing::info!(
