@@ -3664,3 +3664,4 @@ button.conn-rail-head:hover:not(.on), .conn-repo-pick:hover:not(.on) { backgroun
 
 /* Log: which record it shows, under the Activity strip. */
 .nest-activity > .records-switch { align-self: flex-start; margin: 12px 24px 0; }
+.nest-activity > .records-switch[hidden] { display: none; }

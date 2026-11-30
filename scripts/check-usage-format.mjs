@@ -97,7 +97,14 @@ const tick = () => new Promise(resolve => setImmediate(resolve));
 const text = node => node.textContent;
 
 // U6: the periods' buckets and each provider's sum in them.
-const { buckets, series, niceScale, axisValue, xTicks, createUsagePage } = await bundle("surfaces/nest/usage-page.ts");
+const { buckets, series, niceScale, axisValue, xTicks, createUsagePage, monotone } = await bundle("surfaces/nest/usage-page.ts");
+// The smooth curve passes through every point and never leaves the band between its neighbours.
+{
+  const pts = [[0, 50], [10, 50], [20, 0], [30, 100], [40, 100]];
+  const ys = [...monotone(pts).matchAll(/C[^ ]+ ([^ ]+) ([^ ]+)/g)].flatMap(m => [m[1], m[2]]).map(p => +p.split(",")[1]);
+  assert.ok(ys.every(y => y >= 0 && y <= 100), "the curve never overshoots");
+  assert.ok(monotone(pts).endsWith("40.00,100.00"), "the curve ends on the last point");
+}
 const HOUR = 3_600_000;
 const at = Date.UTC(2026, 10, 29, 15, 30);
 const hours = buckets("24h", at);
@@ -206,6 +213,9 @@ assert.ok(text(page).includes("openrouter/big-pickle") && text(page).includes("g
 button("Tokens").click();
 assert.ok(page.querySelector(".uc-plot").getAttribute("aria-label").includes("Tokens per day"));
 assert.equal(page.querySelectorAll(".uc-unpriced").length, 0, "tokens have no price gap");
+assert.equal(page.querySelectorAll(".uc-seg").length, 0, "Tokens draws bands, not columns");
+assert.deepEqual(page.querySelectorAll(".uc-area").map(n => n.dataset.provider), ["claude", "codex", "antigravity", "opencode"], "one band per provider, stacked in the fixed order");
+assert.ok(page.querySelectorAll(".uc-col").length > 0, "the empty columns stay for the hover and the keys");
 button("24 hours").click();
 assert.equal(asked.length, 2);
 assert.equal(asked[1].from, buckets("24h", Date.now())[0], "the range switch asks for its own period");
@@ -317,4 +327,4 @@ assert.equal(until(90 * 60), "1 h 30 min");
 assert.equal(typeof resetWhen(sec + 60, sec), "string");
 assert.ok(windowRow({ minutes: 300, used_percent: 95, resets_at: sec + 60 }, sec).querySelector(".usage-status"), "a near-limit window carries its word, not color alone");
 
-console.log("check-usage-format: tokens as 950, 1.25K, 12.5K, 1M (never 1000K), 3B; pace and projection; scoped windows named; usage buckets by hour and local day; a nice scale, hover and keyboard readouts, range switch, empty, not-kept and failed states; Plans cards with marks, windows, resets, pace, stale figures without pace, a callout only near the limit, a minute's tick and the hand-off to the provider's page");
+console.log("check-usage-format: tokens as 950, 1.25K, 12.5K, 1M (never 1000K), 3B; pace and projection; scoped windows named; usage buckets by hour and local day; a nice scale, Cost in columns and Tokens in smooth bands that never overshoot, hover and keyboard readouts, range switch, empty, not-kept and failed states; Plans cards with marks, windows, resets, pace, stale figures without pace, a callout only near the limit, a minute's tick and the hand-off to the provider's page");

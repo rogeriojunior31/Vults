@@ -1,5 +1,5 @@
 # Atividade
-<!-- source: 921cca0287b7 -->
+<!-- source: e5e24c5dcd69 -->
 
 Week compara os números com a semana anterior do calendário, mostra os turnos registrados por
 agente e identifica os meses e dias da semana na grade anual. Uma base de comparação ausente ou
@@ -86,8 +86,9 @@ desse provedor; os modelos Gemini do Antigravity, o do Google. Só as contagens 
 guardadas (90 dias); o que foi dito fica nos arquivos dos agentes e nada sai do computador. Escolha **Custo** ou **Tokens** e 24 horas (por hora)
 ou 7, 30 ou 90 dias (por dia): o total, um gráfico, a parte de cada provedor, blocos com os tokens
 processados, a entrada do cache e a nova, a saída e o que o cache economizou, e uma tabela por
-modelo com uma barra para a parte de cada modelo. O gráfico empilha a coluna de cada provedor na
-cor dele, então uma coluna é o total do período; a escala tem passos redondos, e apontar para uma
+modelo com uma barra para a parte de cada modelo. Em **Custo** o gráfico empilha a coluna de cada provedor na
+cor dele, então uma coluna é o total do período; em **Tokens** cada provedor é uma faixa suave
+empilhada sobre as outras, então a borda de cima é o total; a escala tem passos redondos, e apontar para uma
 coluna, ou focar o gráfico e usar as setas (Home e End para as pontas), lê aquela hora ou dia com o
 valor exato de cada provedor presente nela e o total; um leitor de tela ouve a coluna que o teclado
 escolhe. Passar o mouse no nome de um provedor destaca a parte dele

@@ -77,7 +77,8 @@ models by Google. Only the token counts are kept (90 days); what was said stays 
 and nothing leaves the computer. Choose **Cost** or **Tokens** and 24 hours (by hour) or 7, 30 or 90 days
 (by day): the total, a chart, each provider's share, tiles for the tokens processed, cached and
 fresh input, output and what the cache saved, and a table by model with a bar for each model's share.
-The chart stacks each provider's column in its color, so a column is the period's total; its scale
+In **Cost** the chart stacks each provider's column in its color, so a column is the period's total;
+in **Tokens** each provider is a smooth band stacked on the others, so the top edge is the total. Its scale
 has round steps, and pointing at a column, or focusing the chart and using the arrow keys (Home and
 End for the ends), reads out that hour or day with the exact value of each provider in it and the total; a screen
 reader hears the column the keyboard picks.
