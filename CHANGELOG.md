@@ -52,6 +52,8 @@ What changed in each release, newest first. Each release's notes on GitHub come 
 
 ### Added
 
+- **Chat**: the Nest's Changes can show what git has uncommitted in the conversation's folder (**Uncommitted**), new files included, beside what the agent reported in the conversation.
+
 - **Chat**: with Claude, **Send now** on a queued message puts it into the reply running now; Claude reads it before its next step, and the conversation shows your message where it did.
 
 - **Chat**: while Zeca replies you can open another conversation or start a new one; his reply goes on behind it (*Replying…* in Recent), and opening it again shows the reply as it goes, cards included.

@@ -174,7 +174,8 @@ The arrow at the top of the island's chat opens the [Nest](nest.md), Vults' own 
 **Chat** tab is the same conversation, wide, with replies in full Markdown; its cards are answered
 there too. The **Side panel** beside it has three tabs: **Memory** shows what Zeca remembers;
 **Changes** lists each file the agent changed in this conversation, with its lines added and
-removed and its diffs; **Files** finds files and folders in the conversation's folder. In
+removed and its diffs, or, under **Uncommitted**, what git has uncommitted in the conversation's
+folder, new files included, read again after each turn; **Files** finds files and folders in the conversation's folder. In
 Changes and Files a click puts the path in the draft, as **@** does. In a change's diff, click a line
 (Shift+click another for a range) and **Ask about these lines** puts the file, the line numbers
 and those lines in the draft. Select text in one of Zeca's replies and **Quote** puts it in the

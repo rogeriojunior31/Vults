@@ -57,7 +57,7 @@ const load = async entry => {
 };
 const { createWorkspaceBar } = await load("workspace-bar.ts");
 const { createOpenIn } = await load("open-in.ts");
-const { firstLine, numberLines, askLines } = await load("workspace.ts");
+const { firstLine, numberLines, askLines, fromGit } = await load("workspace.ts");
 const tick = () => new Promise(r => setImmediate(r));
 
 // W1: nothing outside a repository; the repository and branch inside one, the worktree marked.
@@ -213,5 +213,13 @@ forge.element.querySelectorAll("button").find(b => b.textContent === "Create pul
 await tick();
 assert.ok(calls.some(c => c[0] === "confirm" && c[1] === 41));
 assert.match(forge.element.textContent, /Pull request #10 created\./);
+
+// Changes from git (section 4): each hunk keeps its header, so line numbers and Open in work as
+// for an agent's diff.
+{
+  const listed = fromGit({ files: [{ path: "src/a.rs", added: 1, removed: 1, hunks: [{ old_start: 4, new_start: 4, lines: ["-old", "+new"] }] }] });
+  assert.deepEqual(listed, [{ path: "src/a.rs", added: 1, removed: 1, diffs: [["@@ -4 +4 @@", "-old", "+new"].join("\n")] }]);
+  assert.equal(firstLine(listed[0].diffs), 4, "git's hunks open the file where they start");
+}
 
 console.log("check-workspace-bar: repository, branch, worktrees and Chat here; Open in remembers the editor; the branch's pull request with its checks dot; Create pull request only through a preview");

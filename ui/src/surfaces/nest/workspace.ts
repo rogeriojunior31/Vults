@@ -1,7 +1,7 @@
 // The Nest's side pane beside the Chat: Zeca's Memory, the files this conversation changed, and
 // the conversation folder's files to reference. It reads only; nothing here runs or answers.
 import { el } from "../../dom";
-import { t } from "../../i18n";
+import { locale, t } from "../../i18n";
 import { icon } from "../../island/icons";
 import type { ChatPanel } from "../../island/chat";
 
@@ -62,7 +62,21 @@ export function firstLine(diffs: string[]): number | null {
 const inFolder = (folder: string, path: string) =>
   /^([a-zA-Z]:[\\/]|[\\/])/.test(path) ? path : `${folder.replace(/[\\/]+$/, "")}${folder.includes("\\") ? "\\" : "/"}${path}`;
 
-export function createWorkspace(memory: HTMLElement, chat: () => ChatPanel, openIn: ReturnType<typeof import("./open-in").createOpenIn> | null = null): {
+type Change = { path: string; added: number; removed: number; diffs: string[] };
+/** Where Changes reads from: what the agent reported in this conversation, or git itself. */
+type Source = "conversation" | "uncommitted";
+
+/** git's own diff, as Changes lists it: each hunk with its header, as an agent's diff reads. */
+export function fromGit(diff: { files: { path: string; added: number; removed: number; hunks: { old_start: number | null; new_start: number | null; lines: string[] }[] }[] }): Change[] {
+  return diff.files.map(f => ({
+    path: f.path,
+    added: f.added,
+    removed: f.removed,
+    diffs: f.hunks.map(h => [`@@ -${h.old_start ?? 0} +${h.new_start ?? 0} @@`, ...h.lines].join("\n")),
+  }));
+}
+
+export function createWorkspace(memory: HTMLElement, chat: () => ChatPanel, openIn: ReturnType<typeof import("./open-in").createOpenIn> | null = null, readGit: ((folder: string) => Promise<Parameters<typeof fromGit>[0] | null>) | null = null): {
   element: HTMLElement;
   show: (tab: Tab) => void;
   /** The conversation changed: the Changes tab reads it again while it shows. */
@@ -72,7 +86,14 @@ export function createWorkspace(memory: HTMLElement, chat: () => ChatPanel, open
   let tab: Tab = "memory";
   const tabs = el("div", { class: "workspace-tabs" });
   tabs.setAttribute("role", "tablist");
-  const changes = el("div", { class: "workspace-changes" });
+  const changeList = el("div", { class: "workspace-change-list" });
+  const sources = el("div", { class: "segmented workspace-sources" });
+  sources.setAttribute("role", "group");
+  const changes = el("div", { class: "workspace-changes" }, sources, changeList);
+  let source: Source = "conversation";
+  /** git's answer for the folder, while Uncommitted shows: null until read, or outside a repository. */
+  let git: { folder: string; list: Change[] | null; failed: boolean } | null = null;
+  let gitAsked = 0;
   const search = el("input", { class: "workspace-search" }) as HTMLInputElement;
   const found = el("div", { class: "workspace-found" });
   const files = el("div", { class: "workspace-files" }, search, found);
@@ -129,16 +150,60 @@ export function createWorkspace(memory: HTMLElement, chat: () => ChatPanel, open
     return el("span", { class: "workspace-open" }, b, note);
   };
 
+  const readUncommitted = () => {
+    const folder = chat().workFolder();
+    if (!readGit || !folder) { git = null; return; }
+    const n = ++gitAsked;
+    git = { folder, list: git?.folder === folder ? git.list : null, failed: false };
+    readGit(folder).then(diff => {
+      if (n !== gitAsked) return;
+      git = { folder, list: diff ? fromGit(diff) : [], failed: false };
+      shown = ""; paintChanges();
+    }, () => {
+      if (n !== gitAsked) return;
+      git = { folder, list: null, failed: true };
+      shown = ""; paintChanges();
+    });
+  };
+
+  const paintSources = () => {
+    sources.hidden = !readGit || !chat().workFolder();
+    sources.setAttribute("aria-label", t("Changes from"));
+    sources.replaceChildren(...([["conversation", t("This conversation")], ["uncommitted", t("Uncommitted")]] as [Source, string][]).map(([id, label]) => {
+      const b = el("button", { class: source === id ? "on" : "", text: label, onclick: () => {
+        if (source === id) return;
+        source = id;
+        if (id === "uncommitted") readUncommitted();
+        shown = ""; paintChanges();
+      } });
+      b.setAttribute("aria-pressed", String(source === id));
+      return b;
+    }));
+  };
+
   const paintChanges = () => {
-    const list = chat().changes();
-    const key = JSON.stringify([list, [...open]]);
+    if (!chat().workFolder() || !readGit) source = "conversation";
+    const fromGitNow = source === "uncommitted";
+    const list = fromGitNow ? git?.list ?? [] : chat().changes();
+    const key = JSON.stringify([source, list, [...open], git?.failed, git?.list === null, locale()]);
     if (key === shown) return;
     shown = key;
-    if (!list.length) {
-      changes.replaceChildren(el("p", { class: "workspace-empty", text: t("Files the agent changes in this conversation show here, with their diffs.") }));
+    paintSources();
+    if (fromGitNow && git?.failed) {
+      changeList.replaceChildren(el("p", { class: "workspace-empty", text: t("The folder's changes could not be read.") }));
       return;
     }
-    changes.replaceChildren(...list.map(change => {
+    if (fromGitNow && git?.list === null) {
+      changeList.replaceChildren(el("p", { class: "workspace-empty", text: t("Reading the folder's changes…") }));
+      return;
+    }
+    if (!list.length) {
+      changeList.replaceChildren(el("p", { class: "workspace-empty", text: fromGitNow
+        ? t("Nothing uncommitted in this folder, or it is not a git repository.")
+        : t("Files the agent changes in this conversation show here, with their diffs.") }));
+      return;
+    }
+    changeList.replaceChildren(...list.map(change => {
       const row = el("details", { class: "workspace-change" },
         el("summary", {},
           el("span", { class: "workspace-path", text: change.path }),
@@ -177,7 +242,7 @@ export function createWorkspace(memory: HTMLElement, chat: () => ChatPanel, open
   function show(next: Tab): void {
     tab = next;
     paintTabs();
-    if (tab === "changes") { shown = ""; paintChanges(); }
+    if (tab === "changes") { if (source === "uncommitted") readUncommitted(); shown = ""; paintChanges(); }
     if (tab === "files") { findFiles(); search.focus(); }
   }
 
@@ -191,5 +256,6 @@ export function createWorkspace(memory: HTMLElement, chat: () => ChatPanel, open
     if (tab === "files") findFiles();
   };
   relabel();
-  return { element, show, changed: () => { if (tab === "changes") paintChanges(); }, relabel };
+  // The conversation changed (a turn ended, another opened): git is read again too.
+  return { element, show, changed: () => { if (tab !== "changes") return; if (source === "uncommitted") readUncommitted(); paintChanges(); }, relabel };
 }

@@ -81,7 +81,8 @@ end as *finished* on the island and die in the chat)
 - [ ] S10-S12 · Specialists, Scheduled tasks (editor with the vulture), the *Scheduled* mark, docs · P1 · L · Needs: C2
 
 **F. Deeper work**
-- [ ] Section 4 · Code: projects with their context, handoff v2, git-backed Changes, a worktree per conversation · P2 · L
+- [x] Section 4 step 6 · git-backed Changes: *Uncommitted* beside *This conversation* · P2 · S
+- [ ] Section 4 · Code: projects with their context, handoff v2, branch-against-base Changes, a worktree per conversation · P2 · L
 - [x] X7 · Steer a running turn: *Send now* on a queued message, Claude only (stream-json `priority: next`, read back by `--replay-user-messages`) · P2 · M
 - [ ] X11 · Zeca hands a task to a specialist (Labs) · P2 · M
 - [ ] B1-B2 · Open links in; a session's local server with *Open* · P2 · S-M

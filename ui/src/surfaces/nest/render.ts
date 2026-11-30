@@ -108,6 +108,8 @@ export interface NestBackend {
   retitle?: (id: number) => Promise<string>;
   /** Every conversation's words, searched in the store (T5). */
   searchChats?: (query: string) => Promise<{ id: number; excerpt: string }[]>;
+  /** What is uncommitted in the conversation's folder, from git (section 4): Changes' second source. */
+  folderDiff?: (folder: string) => Promise<import("../../bridge").Diff | null>;
   /** A clone of a GitHub repository on this computer, for *Work on this*. */
   folderFor?: (repository: string) => Promise<string | null>;
   /** GitHub for the chat's branch: its pull request, and creating one. */
@@ -289,7 +291,7 @@ export function createNest(
   const memoryBack = el("button", { class: "nest-memory-back", text: t("Back to Chat") });
   // The side pane: Memory, the conversation's Changes, and its folder's Files.
   const openIn = backend.openIn ? createOpenIn(backend.openIn) : null;
-  const workspace = createWorkspace(memory.element, () => chat, openIn);
+  const workspace = createWorkspace(memory.element, () => chat, openIn, backend.folderDiff ?? null);
   const memoryPane = el("aside", { class: "nest-memory" }, memoryBack, workspace.element);
   const memoryPanel = sidePanel(memoryPane, "memory", "Side panel", 340, "right", 220, 440);
   memoryPane.hidden = true;

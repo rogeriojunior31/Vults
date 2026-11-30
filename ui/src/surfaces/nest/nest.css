@@ -3196,6 +3196,9 @@ button.touched-row:hover,
 .workspace-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding-top: 8px; }
 .workspace-body > [hidden] { display: none; }
 .workspace-empty { margin: 8px 4px; color: var(--fg-dim); font: var(--text-s)/1.5 var(--font); }
+/* Where Changes reads from: this conversation's reports, or git's uncommitted work. */
+.workspace-sources { display: flex; gap: 2px; margin: 0 0 8px; }
+.workspace-sources button { flex: 1; }
 .workspace-change { margin: 0 0 6px; border: 1px solid var(--border); border-radius: var(--radius-card); }
 .workspace-change > summary { display: flex; align-items: center; gap: 8px; padding: 6px 8px; cursor: pointer; }
 .workspace-path { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 12px/1.4 var(--mono); direction: rtl; text-align: left; }

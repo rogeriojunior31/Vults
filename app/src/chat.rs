@@ -3784,6 +3784,25 @@ pub async fn chat_paths(folder: Option<String>, query: String) -> Vec<crate::cha
     .unwrap_or_default()
 }
 
+/// What is uncommitted in the conversation's folder, from git itself (section 4, step 6): every
+/// file against HEAD, new ones included. Read only, from raw git objects (`folder::workspace_diff`);
+/// none outside a repository.
+#[tauri::command]
+pub async fn chat_folder_diff(folder: Option<String>) -> Option<vults_core::Diff> {
+    let folder = folder
+        .map(PathBuf::from)
+        .filter(|f| f.is_absolute() && *f != paths::chat_dir())?;
+    tokio::task::spawn_blocking(move || {
+        folder
+            .is_dir()
+            .then(|| crate::folder::workspace_diff(&folder))
+            .flatten()
+    })
+    .await
+    .ok()
+    .flatten()
+}
+
 /// Opens a terminal running the engine's own sign-in (`claude auth login`, `codex login`): the
 /// login happens there, between the user and the CLI; Vults never sees it.
 #[tauri::command]

@@ -649,6 +649,8 @@ export const Bridge = {
   editorFound: () => invoke<boolean>("editor_found"),
   stepDiff: (agent: AgentKind, id: string, step: number) => invoke<Diff | null>("step_diff", { agent, id, step }),
   workspaceDiff: (agent: AgentKind, id: string) => invoke<Diff>("workspace_diff", { agent, id }),
+  /** What is uncommitted in a conversation's folder, from git (null outside a repository). */
+  chatFolderDiff: (folder: string) => invoke<Diff | null>("chat_folder_diff", { folder }),
   alertOpen: (key: string) => invoke<void>("alert_open", { key }),
   alertDismiss: (key: string) => invoke<void>("alert_dismiss", { key }),
   boardOpen: (connector: string, item: string) => invoke<void>("board_open", { connector, item }),
