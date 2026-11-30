@@ -39,12 +39,15 @@ the CLI, for any agent): Vults never runs it and
 asks nothing online. Under *In Zeca's chat*, **Show models** lists the engine's models: how many the
 picker shows, the one new conversations start with, a filter, and a checkbox per model; a model you
 clear stays out of the chat's picker on this computer (the one a conversation uses always shows).
-**Check again** asks anew; the answer is kept ten minutes. On Windows, Vults also looks in
-the usual per-user CLI folders that exist, after your `PATH`: `%USERPROFILE%\.local\bin`
-(Claude Code's installer), `%APPDATA%\npm`, `%LOCALAPPDATA%\pnpm`, `%USERPROFILE%\.bun\bin`,
-mise's `shims`, Scoop's `shims` and winget's `Links`, and in the PATH Windows saved since you
-signed in. A CLI that only your shell profile adds (`mise activate`) is then found when Vults
-starts from the Start menu; one installed while Vults runs is found after a restart.
+**Check again** asks anew; the answer is kept ten minutes. Vults also looks in the usual
+per-user CLI folders that exist, after your `PATH`, so a CLI that only your shell profile adds
+(`mise activate`) is found when Vults starts from its shortcut, the tray or the Start menu. On
+Windows: `%USERPROFILE%\.local\bin` (Claude Code's installer), `%APPDATA%\npm`,
+`%LOCALAPPDATA%\pnpm`, `%USERPROFILE%\.bun\bin`, mise's `shims` (in `%MISE_DATA_DIR%` or
+`%LOCALAPPDATA%\mise`), Scoop's `shims`, `%USERPROFILE%\.cargo\bin` and winget's `Links`, and the
+PATH Windows saved since you signed in. On Linux: `~/.local/bin`, mise's `shims` (in
+`$MISE_DATA_DIR`, `$XDG_DATA_HOME/mise` or `~/.local/share/mise`), `~/.bun/bin`, `~/.cargo/bin` and
+`~/.npm-global/bin`. A CLI installed while Vults runs is found after a restart.
 
 | | Permissions | Questions | Diffs | Stopping a turn | Sandbox | Started from Vults |
 |---|---|---|---|---|---|---|
