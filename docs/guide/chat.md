@@ -48,7 +48,9 @@ API, *Ready* with a key or a local model), with **Engines in Settings ›** unde
 [Conversations](#conversations)). Picking another engine in an empty chat starts with it; in a
 conversation already going, the other engine takes it over: the lines stay, a note says who goes
 on, and its first turn starts with what was said so far (your first message and the latest lines,
-about 12,000 tokens at most). **Esc**
+in short the tools each turn used and why one failed, up to an eighth of its model's context). The
+engine that leaves keeps its own session: switching back resumes it, and it hears only what was
+said since it left. **Esc**
 first dismisses an open selector, then closes the chat; the conversation is still there when you come back.
 Only one selector opens at a time. **↑/↓** on its trigger opens it and focuses a choice;
 **↑/↓**, **Home** and **End** move between choices without applying them. **Enter** or a click

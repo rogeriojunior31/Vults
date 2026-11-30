@@ -837,35 +837,126 @@ pub fn diff_bounded(diff: &str) -> Option<String> {
     })
 }
 
-/// Characters of conversation a handoff carries (about 12k tokens): the first message and the
-/// latest ones that fit; a single line longer than [`HANDOFF_LINE`] is cut.
+/// Characters of conversation a handoff carries by default (about 12k tokens): the first message
+/// and the latest ones that fit; a single line longer than [`HANDOFF_LINE`] is cut.
 pub const HANDOFF_BUDGET: usize = 48_000;
 const HANDOFF_LINE: usize = 6_000;
+/// Tool calls a `[tools]` line names, at most, and the characters of a failed call's output.
+const HANDOFF_TOOLS: usize = 8;
+const HANDOFF_OUTPUT: usize = 160;
+
+/// The handoff's budget for the engine taking over (handoff v2): an eighth of its model's context,
+/// at four characters a token, never under the default nor past 400,000 characters.
+pub fn handoff_budget(provider: Provider, model: Option<&str>) -> usize {
+    let tokens: usize = match provider {
+        Provider::Claude if model.is_some_and(|m| m.contains("[1m]")) => 1_000_000,
+        Provider::Claude => 200_000,
+        Provider::Codex => 272_000,
+        _ => 128_000,
+    };
+    (tokens * 4 / 8).clamp(HANDOFF_BUDGET, 400_000)
+}
+
+/// One saved line as the handoff reads it: the user's, Zeca's, or a turn's tool calls in short
+/// (`[tools] Read a.rs; Ran cargo test, failed: error[E0308] …`). Notes and empty lines are left out.
+fn handoff_line(who: &str, text: &str) -> Option<(&'static str, String)> {
+    let cut = |mut text: String, max: usize| {
+        if text.len() > max {
+            let mut end = max;
+            while !text.is_char_boundary(end) {
+                end -= 1;
+            }
+            text.truncate(end);
+            text.push('…');
+        }
+        text
+    };
+    match who {
+        "you" | "zeca" if !text.trim().is_empty() => Some((
+            if who == "you" { "user" } else { "assistant" },
+            cut(text.trim().to_string(), HANDOFF_LINE),
+        )),
+        "activity" => {
+            let activity: activity::Activity = serde_json::from_str(text).ok()?;
+            if activity.tools.is_empty() {
+                return None;
+            }
+            let mut said: Vec<String> = activity
+                .tools
+                .iter()
+                .take(HANDOFF_TOOLS)
+                .map(|t| {
+                    let detail = t.detail.lines().next().unwrap_or("").trim();
+                    let what = if detail.is_empty() {
+                        t.tool.clone()
+                    } else {
+                        format!("{} {}", t.tool, cut(detail.to_string(), 120))
+                    };
+                    match t.ok {
+                        Some(false) => {
+                            let why = t
+                                .output
+                                .as_deref()
+                                .and_then(|o| o.lines().rev().find(|l| !l.trim().is_empty()))
+                                .unwrap_or("")
+                                .trim();
+                            if why.is_empty() {
+                                format!("{what}, failed")
+                            } else {
+                                format!("{what}, failed: {}", cut(why.to_string(), HANDOFF_OUTPUT))
+                            }
+                        }
+                        _ => what,
+                    }
+                })
+                .collect();
+            if activity.tools.len() > HANDOFF_TOOLS {
+                said.push(format!("{} more", activity.tools.len() - HANDOFF_TOOLS));
+            }
+            Some(("tools", said.join("; ")))
+        }
+        _ => None,
+    }
+}
 
 /// What was said with `from` before another engine took the conversation over: the user's first
 /// message (what the conversation is for), then the latest lines that fit the budget, oldest first.
-/// Each line is `who` (`you` or `zeca`) and its text; notes and empty lines are left out.
+/// Each line is `who` (`you`, `zeca` or `activity`) and its text.
 pub fn handoff(from: &str, lines: &[(String, String)], budget: usize) -> Option<String> {
+    render(
+        &format!(
+            "<handoff from=\"{from}\">\nThis conversation began with {from}; you take it over now. What was said so far, oldest first:\n"
+        ),
+        lines,
+        budget,
+        true,
+    )
+}
+
+/// For an engine coming back to a conversation it left (handoff v2): only what was said since,
+/// with `from`, the latest that fit; its own session still holds the rest.
+pub fn handoff_since(from: &str, lines: &[(String, String)], budget: usize) -> Option<String> {
+    render(
+        &format!(
+            "<handoff from=\"{from}\">\nYou worked on this conversation before; while you were away it went on with {from}. What was said since, oldest first:\n"
+        ),
+        lines,
+        budget,
+        false,
+    )
+}
+
+fn render(head: &str, lines: &[(String, String)], budget: usize, pin_first: bool) -> Option<String> {
     let said: Vec<(&str, String)> = lines
         .iter()
-        .filter(|(who, text)| matches!(who.as_str(), "you" | "zeca") && !text.trim().is_empty())
-        .map(|(who, text)| {
-            let mut text = text.trim().to_string();
-            if text.len() > HANDOFF_LINE {
-                let mut end = HANDOFF_LINE;
-                while !text.is_char_boundary(end) {
-                    end -= 1;
-                }
-                text.truncate(end);
-                text.push('…');
-            }
-            (if who == "you" { "user" } else { "assistant" }, text)
-        })
+        .filter_map(|(who, text)| handoff_line(who, text))
         .collect();
-    if said.is_empty() {
+    if said.iter().all(|(who, _)| *who == "tools") {
         return None;
     }
-    let first = said.iter().position(|(who, _)| *who == "user");
+    let first = pin_first
+        .then(|| said.iter().position(|(who, _)| *who == "user"))
+        .flatten();
     let mut used = first.map_or(0, |i| said[i].1.len());
     let mut kept: Vec<usize> = Vec::new();
     for i in (0..said.len()).rev() {
@@ -879,16 +970,17 @@ pub fn handoff(from: &str, lines: &[(String, String)], budget: usize) -> Option<
         kept.push(i);
     }
     kept.reverse();
-    let mut out = format!(
-        "<handoff from=\"{from}\">\nThis conversation began with {from}; you take it over now. What was said so far, oldest first:\n"
-    );
+    let mut out = head.to_string();
     let line = |out: &mut String, (who, text): &(&str, String)| {
         out.push_str(&format!("[{who}] {text}\n"));
     };
     if let Some(i) = first {
         line(&mut out, &said[i]);
     }
-    let skipped = kept.first().map_or(0, |&k| k - first.map_or(0, |f| f + 1).min(k));
+    let from = first.map_or(0, |f| f + 1);
+    let skipped = kept
+        .first()
+        .map_or(said.len().saturating_sub(from), |&k| k.saturating_sub(from));
     if skipped > 0 {
         out.push_str(&format!("[… {skipped} earlier lines left out]\n"));
     }
@@ -1325,6 +1417,11 @@ impl Chat {
 
     pub fn folder(&self) -> &Path {
         &self.spec.dir
+    }
+
+    /// How its engine runs (folder, settings, model), to resume another of its sessions alike.
+    pub fn spec(&self) -> &Spec {
+        &self.spec
     }
 
     /// A saved conversation, to go on with: what its CLI resumes (`session`), or the API's wire
@@ -2018,6 +2115,60 @@ mod tests {
         chat.driver = drivers::for_cli(Provider::Claude, chat.spec.clone());
         assert!(chat.set_pick(None, Some(Effort::Low)));
         assert!(chat.driver.is_none());
+    }
+
+    #[test]
+    fn a_handoff_says_a_turns_tool_calls_in_short_and_why_one_failed() {
+        let tools = serde_json::json!({ "reasoning": "", "decisions": [], "truncated": false, "tools": [
+            { "id": "1", "tool": "Read", "detail": "src/a.rs", "ok": true },
+            { "id": "2", "tool": "Bash", "detail": "cargo test
+more", "ok": false, "output": "running 3 tests
+error[E0308]: mismatched types
+" },
+        ] })
+        .to_string();
+        let lines = vec![
+            ("you".to_string(), "Fix it".to_string()),
+            ("activity".to_string(), tools),
+            ("zeca".to_string(), "Done".to_string()),
+        ];
+        let h = handoff("Claude", &lines, HANDOFF_BUDGET).unwrap();
+        assert!(
+            h.contains(
+                "[tools] Read src/a.rs; Bash cargo test, failed: error[E0308]: mismatched types
+"
+            ),
+            "{h}"
+        );
+        // Tool lines alone carry no conversation to hand over.
+        assert!(handoff("Claude", &lines[1..2], HANDOFF_BUDGET).is_none());
+    }
+
+    #[test]
+    fn coming_back_hands_over_only_what_was_said_since() {
+        let since = vec![
+            ("you".to_string(), "And the tests?".to_string()),
+            ("zeca".to_string(), "They pass.".to_string()),
+        ];
+        let h = handoff_since("Codex", &since, HANDOFF_BUDGET).unwrap();
+        assert!(h.contains("while you were away it went on with Codex"));
+        assert!(
+            h.contains(
+                "[user] And the tests?
+[assistant] They pass.
+</handoff>"
+            ),
+            "{h}"
+        );
+        assert!(!h.contains("left out"));
+    }
+
+    #[test]
+    fn the_budget_follows_the_model_taking_over() {
+        assert_eq!(handoff_budget(Provider::Claude, None), 100_000);
+        assert_eq!(handoff_budget(Provider::Claude, Some("opus[1m]")), 400_000);
+        assert_eq!(handoff_budget(Provider::Codex, None), 136_000);
+        assert_eq!(handoff_budget(Provider::ClaudeApi, None), 64_000);
     }
 
     #[test]

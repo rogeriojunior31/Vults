@@ -1524,7 +1524,8 @@ async fn send(
         {
             said.pop();
         }
-        chat.set_fallback(vults_chat::handoff(&from, &said, vults_chat::HANDOFF_BUDGET));
+        let budget = vults_chat::handoff_budget(chat.provider(), None);
+        chat.set_fallback(vults_chat::handoff(&from, &said, budget));
     }
     if let Ok(mut steer) = state.steer.lock() {
         *steer = chat.interrupter().map(Steer);
@@ -2145,7 +2146,8 @@ pub async fn chat_switch_engine(
         return Err("A specialist keeps its executor.".into());
     }
     let id = state.current().ok_or("Start the conversation first.")?;
-    let from = engine_label(&engine_name(&chat));
+    let leaving = engine_name(&chat);
+    let from = engine_label(&leaving);
     let folder = chat.folder().to_path_buf();
     let outside = chat.outside();
     let lines = store(move |s| s.conversation_messages(id)).await?;
@@ -2154,14 +2156,56 @@ pub async fn chat_switch_engine(
     if folder != paths::chat_dir() {
         next.set_folder(folder);
     }
-    next.set_handoff(vults_chat::handoff(&from, &said, vults_chat::HANDOFF_BUDGET));
-    next.set_outside(outside);
+    // Handoff v2: the engine leaving keeps its own session; one coming back takes its own and
+    // hears only what was said since it left. The API keeps its history in the conversation.
+    let target = engine_name(&next);
+    let kept = conversations::EngineSession {
+        session: chat.session(),
+        history: chat.history(),
+        covered: said.len(),
+    };
+    let api = provider == Provider::ClaudeApi;
+    let back = store(move |s| {
+        s.engine_session_keep(id, &leaving, &kept)?;
+        if api {
+            Ok(None)
+        } else {
+            s.engine_session_take(id, &target)
+        }
+    })
+    .await?
+    .filter(|b| b.session.as_deref().is_some_and(valid_session) && b.covered <= said.len());
+    let budget = vults_chat::handoff_budget(provider, None);
+    let resumed = back.as_ref().and_then(|b| b.session.clone());
+    if let Some(b) = &back {
+        next = Chat::resume(
+            provider,
+            next.spec().clone(),
+            b.session.clone(),
+            b.history.as_deref(),
+            None,
+        );
+        next.set_handoff(vults_chat::handoff_since(&from, &said[b.covered..], budget));
+    } else {
+        next.set_handoff(vults_chat::handoff(&from, &said, budget));
+    }
+    next.set_outside(outside.clone());
     state.waiting.close_all();
     crate::voice::cancel(&app);
     *chat = next;
     let engine = engine_name(&chat);
     let (c, lines) = store(move |s| {
         s.conversation_switch_engine(id, &engine, None, None)?;
+        // Coming back, the conversation resumes the engine's own session.
+        if let Some(session) = resumed.as_deref() {
+            s.conversation_save(
+                id,
+                Some(session),
+                None,
+                outside.as_deref(),
+                crate::traces::now_ms(),
+            )?;
+        }
         Ok((s.conversation(id)?, s.conversation_messages(id)?))
     })
     .await?;
@@ -3514,7 +3558,11 @@ pub async fn chat_fork(
     engine_allowed(&app, provider)?;
     let kept = fork_lines(&lines, keep).ok_or("That reply is not in the conversation.")?;
     let said: Vec<(String, String)> = kept.iter().map(|l| (l.who.clone(), l.text.clone())).collect();
-    let handoff = vults_chat::handoff(&engine_label(&c.engine), &said, vults_chat::HANDOFF_BUDGET);
+    let handoff = vults_chat::handoff(
+        &engine_label(&c.engine),
+        &said,
+        vults_chat::handoff_budget(provider, c.model.as_deref()),
+    );
     let new = conversations::New {
         engine: c.engine.clone(),
         folder: c.folder.clone(),

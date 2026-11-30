@@ -178,6 +178,8 @@ const MIGRATIONS: &[&str] = &[
     conversations::PIN_ARCHIVE,
     // 35: tokens used on this computer, read from the agents' own logs (U4).
     usage::TABLE,
+    // 36: each engine's own session in a conversation it left (handoff v2).
+    conversations::ENGINE_SESSIONS,
 ];
 
 /// An open database. Short-lived: open, do one thing, drop; SQLite's own locking keeps two
@@ -300,7 +302,7 @@ impl Store {
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
         tx.execute_batch(
             "DELETE FROM turns; DELETE FROM days; DELETE FROM traces;
-             DELETE FROM chat_messages; DELETE FROM conversations;
+             DELETE FROM chat_messages; DELETE FROM conversation_engines; DELETE FROM conversations;
              DELETE FROM journal; DELETE FROM journal_days; DELETE FROM recall_vectors;
              DELETE FROM meetings; DELETE FROM memory_proposals; DELETE FROM sleep_runs; DELETE FROM dictations;",
         )?;

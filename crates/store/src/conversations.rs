@@ -26,6 +26,27 @@ pub(crate) const OUTSIDE: &str = "ALTER TABLE conversations ADD COLUMN outside T
 /// same bytes after a restart. Shipped: never edit it.
 pub(crate) const FROZEN: &str = "ALTER TABLE conversations ADD COLUMN frozen TEXT;";
 
+/// Each engine's own session in a conversation it left (handoff v2): switching back resumes it,
+/// and only what was said since `covered` (that many of its lines) is handed over.
+pub(crate) const ENGINE_SESSIONS: &str = "
+    CREATE TABLE conversation_engines (
+        conversation INTEGER NOT NULL,
+        engine TEXT NOT NULL,
+        session TEXT,
+        history TEXT,
+        covered INTEGER NOT NULL,
+        PRIMARY KEY (conversation, engine)
+    );";
+
+/// What an engine had when it left a conversation.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EngineSession {
+    pub session: Option<String>,
+    pub history: Option<String>,
+    /// How many of the conversation's lines it had seen.
+    pub covered: usize,
+}
+
 /// Conversations kept; a new one past this drops the one left alone longest.
 pub const KEEP: i64 = 200;
 /// Longest title kept, in characters.
@@ -225,6 +246,11 @@ impl Store {
             [KEEP],
         )?;
         tx.execute(
+            "DELETE FROM conversation_engines WHERE conversation IN (
+                SELECT id FROM conversations WHERE pinned = 0 ORDER BY updated_ms DESC, id DESC LIMIT -1 OFFSET ?1)",
+            [KEEP],
+        )?;
+        tx.execute(
             "DELETE FROM conversations WHERE id IN (
                 SELECT id FROM conversations WHERE pinned = 0 ORDER BY updated_ms DESC, id DESC LIMIT -1 OFFSET ?1)",
             [KEEP],
@@ -412,10 +438,57 @@ impl Store {
         Ok(())
     }
 
+    /// Keeps what `engine` had as it leaves the conversation (handoff v2).
+    pub fn engine_session_keep(
+        &mut self,
+        id: ConversationId,
+        engine: &str,
+        kept: &EngineSession,
+    ) -> Result<(), Error> {
+        if kept.session.is_none() && kept.history.is_none() {
+            return Ok(());
+        }
+        self.conn.execute(
+            "INSERT OR REPLACE INTO conversation_engines (conversation, engine, session, history, covered)
+             VALUES (?1, ?2, ?3, ?4, ?5)",
+            params![
+                id.0,
+                engine,
+                kept.session,
+                kept.history,
+                i64::try_from(kept.covered).unwrap_or(i64::MAX)
+            ],
+        )?;
+        Ok(())
+    }
+
+    /// What `engine` had when it left, taken out: it is the conversation's engine again.
+    pub fn engine_session_take(
+        &mut self,
+        id: ConversationId,
+        engine: &str,
+    ) -> Result<Option<EngineSession>, Error> {
+        let tx = self.conn.transaction()?;
+        let found = tx
+            .query_row(
+                "SELECT session, history, covered FROM conversation_engines WHERE conversation = ?1 AND engine = ?2",
+                params![id.0, engine],
+                |r| Ok(EngineSession { session: r.get(0)?, history: r.get(1)?, covered: usize::try_from(r.get::<_, i64>(2)?).unwrap_or(0) }),
+            )
+            .optional()?;
+        tx.execute(
+            "DELETE FROM conversation_engines WHERE conversation = ?1 AND engine = ?2",
+            params![id.0, engine],
+        )?;
+        tx.commit()?;
+        Ok(found)
+    }
+
     /// Deletes it and what was said in it, then compacts, so nothing of it lingers in the file.
     pub fn conversation_delete(&mut self, id: ConversationId) -> Result<(), Error> {
         let tx = self.conn.transaction()?;
         tx.execute("DELETE FROM chat_messages WHERE conversation = ?1", [id.0])?;
+        tx.execute("DELETE FROM conversation_engines WHERE conversation = ?1", [id.0])?;
         tx.execute("DELETE FROM conversations WHERE id = ?1", [id.0])?;
         tx.commit()?;
         self.compact()
@@ -836,5 +909,62 @@ mod tests {
         assert!(legacy.profile.is_none());
         assert_eq!(legacy.frozen.as_deref(), Some("original frozen context"));
         assert_eq!(legacy.session.as_deref(), Some("legacy-session"));
+    }
+}
+
+#[cfg(test)]
+mod engine_session_tests {
+    #![allow(clippy::unwrap_used)]
+    use super::EngineSession;
+
+    #[test]
+    fn an_engine_keeps_its_session_once_and_it_goes_with_the_conversation() {
+        let dir = std::env::temp_dir().join(format!("vults-engines-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut s = crate::Store::open(&dir).unwrap();
+        let id = s
+            .conversation_new(
+                &super::New {
+                    engine: "claude".into(),
+                    folder: String::new(),
+                    title: "T".into(),
+                    model: None,
+                    effort: None,
+                    settings: "isolated".into(),
+                    frozen: None,
+                    profile: None,
+                },
+                1,
+            )
+            .unwrap();
+        let kept = EngineSession {
+            session: Some("s-1".into()),
+            history: None,
+            covered: 4,
+        };
+        s.engine_session_keep(id, "claude", &kept).unwrap();
+        // Nothing to keep is not kept.
+        s.engine_session_keep(
+            id,
+            "codex",
+            &EngineSession {
+                session: None,
+                history: None,
+                covered: 2,
+            },
+        )
+        .unwrap();
+        assert_eq!(s.engine_session_take(id, "codex").unwrap(), None);
+        assert_eq!(s.engine_session_take(id, "claude").unwrap(), Some(kept.clone()));
+        assert_eq!(s.engine_session_take(id, "claude").unwrap(), None, "taken once");
+        s.engine_session_keep(id, "claude", &kept).unwrap();
+        s.conversation_delete(id).unwrap();
+        assert_eq!(
+            s.engine_session_take(id, "claude").unwrap(),
+            None,
+            "deleted with its conversation"
+        );
+        std::fs::remove_dir_all(&dir).ok();
     }
 }

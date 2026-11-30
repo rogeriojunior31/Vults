@@ -1,5 +1,5 @@
 # Conversando com o Zeca
-<!-- source: af00baac0ec6 -->
+<!-- source: 04bfa83899da -->
 
 Os painéis laterais redimensionáveis seguem o ponteiro que iniciou o arraste, ignoram toques adicionais e encerram o arraste quando a janela perde o foco. O cancelamento preserva a largura atual e mantém os rascunhos. Quando o espaço limita um painel, o arraste e o redimensionamento pelo teclado partem da largura visível; reduzir apenas o espaço disponível não sobrescreve a largura salva. Os controles de redimensionar e recolher usam a mesma cor de foco de teclado que o restante do tema selecionado.
 
@@ -47,8 +47,10 @@ enche o medidor ao lado de **Send**) e **Vults harness** (a API, *Ready* com uma
 com **Engines in Settings ›** embaixo. **New** (**+** na ilha) começa uma conversa nova; a anterior fica na lista (veja
 [Conversas](#conversations)). Escolher outro motor num chat vazio começa com ele; numa conversa já
 em andamento, o outro motor assume: as linhas ficam, uma nota diz quem continua, e o primeiro turno
-dele começa com o que já foi dito (a sua primeira mensagem e as linhas mais recentes, no máximo
-cerca de 12.000 tokens). **Esc** primeiro fecha um seletor aberto e depois fecha o chat; a conversa continua lá quando você volta.
+dele começa com o que já foi dito (a sua primeira mensagem e as linhas mais recentes, em resumo as
+ferramentas que cada turno usou e por que uma falhou, até um oitavo do contexto do modelo dele). O
+motor que sai guarda a própria sessão: voltar para ele a retoma, e ele recebe só o que foi dito
+desde que saiu. **Esc** primeiro fecha um seletor aberto e depois fecha o chat; a conversa continua lá quando você volta.
 Só um seletor fica aberto por vez. **↑/↓** no botão abre a lista e foca uma opção;
 **↑/↓**, **Home** e **End** percorrem as opções sem aplicá-las. **Enter** ou um clique escolhe;
 **Esc** devolve o foco ao botão. Clicar fora fecha a lista. O carregamento dos modelos mantém
