@@ -6405,10 +6405,21 @@ fn each_running_subagent_shows_its_latest_step() {
     visible(&mut s, from_subagent("a", "one", read_step()), now);
     visible(&mut s, from_subagent("a", "two", read_step()), now);
     visible(&mut s, from_subagent("a", "one", read_step()), now);
-    assert_eq!(s.view().sessions[0].delegates, vec!["Reading main.rs", "Reading main.rs"]);
-    visible(&mut s, from_subagent("a", "one", AgentEvent::SubagentStopped), now);
+    assert_eq!(
+        s.view().sessions[0].delegates,
+        vec!["Reading main.rs", "Reading main.rs"]
+    );
+    visible(
+        &mut s,
+        from_subagent("a", "one", AgentEvent::SubagentStopped),
+        now,
+    );
     assert_eq!(s.sessions[&key("a")].delegates.len(), 1);
     assert_eq!(s.sessions[&key("a")].delegates[0].0, "two");
-    visible(&mut s, from_subagent("a", "two", AgentEvent::SubagentStopped), now);
+    visible(
+        &mut s,
+        from_subagent("a", "two", AgentEvent::SubagentStopped),
+        now,
+    );
     assert!(s.view().sessions[0].delegates.is_empty());
 }
