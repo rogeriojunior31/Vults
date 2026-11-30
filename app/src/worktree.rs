@@ -83,6 +83,11 @@ pub async fn chat_worktree_add(
     Ok(recorded)
 }
 
+/// Whether any of `folders` is `dir` or inside it, compared by path components.
+fn in_use<'a>(mut folders: impl Iterator<Item = &'a str>, dir: &Path) -> bool {
+    folders.any(|f| !f.is_empty() && Path::new(f.trim_end_matches(['/', '\\'])).starts_with(dir))
+}
+
 /// The worktrees Vults made, as recorded.
 pub fn worktrees(app: &AppHandle) -> std::collections::BTreeSet<String> {
     use tauri::Manager;
@@ -111,6 +116,15 @@ pub async fn chat_worktree_remove(
     if crate::chat::busy_in(&app, &dir) {
         return Err("A conversation is working in that worktree: wait for its reply to end.".into());
     }
+    // Offered after its own conversation is gone: one left there (a subfolder included) keeps it.
+    let folders: Vec<String> = crate::chat::store(|s| s.conversations(u32::MAX))
+        .await?
+        .into_iter()
+        .map(|c| c.folder)
+        .collect();
+    if in_use(folders.iter().map(String::as_str), &dir) {
+        return Err("Another conversation still works in that worktree, so it stays.".into());
+    }
     if dir.is_dir() {
         let gone = dir.clone();
         tauri::async_runtime::spawn_blocking(move || {
@@ -127,4 +141,24 @@ pub async fn chat_worktree_remove(
     settings::edit(&app, |s| {
         s.chat_worktrees.remove(&recorded);
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_worktree_is_in_use_by_a_conversation_in_it_or_below_it() {
+        let dir = std::env::temp_dir().join("repo-k3x9qa");
+        let at = |p: &Path| p.to_string_lossy().into_owned();
+        assert!(in_use([at(&dir)].iter().map(String::as_str), &dir));
+        assert!(in_use([at(&dir.join("src"))].iter().map(String::as_str), &dir));
+        assert!(in_use(
+            [format!("{}/", at(&dir))].iter().map(String::as_str),
+            &dir
+        ));
+        // A sibling whose name starts the same is another folder.
+        let sibling = at(&dir.with_file_name("repo-k3x9qa2"));
+        assert!(!in_use([sibling, String::new()].iter().map(String::as_str), &dir));
+    }
 }

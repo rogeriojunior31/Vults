@@ -269,11 +269,38 @@ assert.match(forge.element.textContent, /Pull request #10 created\./);
   assert.equal(message.value, "", "the message clears after the commit");
 }
 
+// A diff that left files out (binary, too large) is never committed from here: git add -A would
+// take them unseen. Commit all waits and says why; after a commit on GitHub, the note says to push.
+{
+  const diff = { files: [{ path: "a.rs", added: 1, removed: 0, hunks: [{ old_start: 1, new_start: 1, lines: ["+x"] }] }], cut: true };
+  const commits = [];
+  let committed = 0;
+  const work = { read: async () => ({ diff, mark: "m" }), commit: async (...a) => { commits.push(a); return "def456"; }, onGitHub: () => true, committed: () => { committed++; } };
+  const chat = { workFolder: () => "/repo", changes: () => [], canLeave: () => true, reference() {}, draft() {}, findPaths: async () => [] };
+  const ws = createWorkspace(new Element("div"), () => chat, null, work);
+  ws.show("changes");
+  nodes(ws.element).find(n => n.tagName === "BUTTON" && n.textContent === "Uncommitted").click();
+  await tick(); await tick();
+  const box = nodes(ws.element).find(n => n.className === "workspace-commit");
+  const message = nodes(box).find(n => n.tagName === "TEXTAREA");
+  message.value = "Fix a"; message.listeners.input({});
+  const go = nodes(box).find(n => n.tagName === "BUTTON" && n.textContent.startsWith("Commit all"));
+  assert.equal(go.disabled, true, "a cut diff is not committed from here");
+  assert.ok(box.textContent.includes("Commit them from a terminal."));
+  diff.cut = false;
+  ws.changed(); await tick(); await tick();
+  nodes(box).find(n => n.tagName === "BUTTON" && n.textContent.startsWith("Commit all")).click(); await tick(); await tick();
+  nodes(box).find(n => n.tagName === "BUTTON" && n.textContent === "Commit").click(); await tick(); await tick();
+  assert.equal(commits.length, 1);
+  assert.ok(box.textContent.includes("Committed def456. Push it from the GitHub button."));
+  assert.equal(committed, 1, "the bar reads the branch again");
+}
+
 // Project (section 4, step 2): the folder's instructions for Zeca, read when the tab opens, saved on
 // a click, a draft kept across repaints.
 {
   const store = { "/repo": "Use pnpm." }, writes = [];
-  const notes = { read: async (f) => store[f] ?? "", write: async (f, text) => { writes.push([f, text]); store[f] = text; } };
+  const notes = { read: async (f) => ({ text: store[f] ?? "", root: f }), write: async (f, text) => { writes.push([f, text]); store[f] = text; } };
   const chat = { workFolder: () => "/repo", changes: () => [], canLeave: () => true, reference() {}, draft() {}, findPaths: async () => [] };
   const ws = createWorkspace(new Element("div"), () => chat, null, null, notes);
   ws.show("project"); await tick(); await tick();
@@ -288,6 +315,41 @@ assert.match(forge.element.textContent, /Pull request #10 created\./);
   assert.ok(ws.element.textContent.includes("They apply from the next conversation"));
   ws.changed(); await tick();
   assert.equal(box.value, "Use pnpm. Answer in Portuguese.", "a repaint keeps the text");
+  box.value = "A draft"; box.listeners.input({});
+  ws.relabel(); await tick();
+  assert.equal(box.value, "A draft", "a language change keeps the draft");
+}
+
+// Until a folder's instructions are read, nothing is saved (an empty box would erase them); a
+// failed read offers Try again; a worktree's are its repository's, and the tab says so.
+{
+  let fail = true, release = null;
+  const writes = [];
+  const notes = {
+    read: (f) => fail ? Promise.reject("gone") : new Promise(r => { release = () => r({ text: "Use pnpm.", root: "/repo" }); }),
+    write: async (f, text) => { writes.push([f, text]); },
+  };
+  const chat = { workFolder: () => "/repo-k3x9qa", changes: () => [], canLeave: () => true, reference() {}, draft() {}, findPaths: async () => [] };
+  const ws = createWorkspace(new Element("div"), () => chat, null, null, notes);
+  ws.show("project"); await tick(); await tick();
+  const box = nodes(ws.element).find(n => n.className === "workspace-notes");
+  const save = nodes(ws.element).find(n => n.tagName === "BUTTON" && n.textContent === "Save");
+  assert.ok(ws.element.textContent.includes("The instructions could not be read."));
+  assert.equal(save.disabled, true, "a failed read saves nothing");
+  assert.equal(box.disabled, true);
+  const retry = nodes(ws.element).find(n => n.tagName === "BUTTON" && n.textContent === "Try again");
+  assert.equal(retry.hidden, false);
+  fail = false;
+  retry.click(); await tick();
+  box.value = ""; box.listeners.input({});
+  assert.equal(save.disabled, true, "still reading: nothing to save");
+  save.click(); await tick();
+  assert.equal(writes.length, 0);
+  release(); await tick(); await tick();
+  assert.equal(box.value, "Use pnpm.");
+  assert.equal(box.disabled, false);
+  assert.ok(ws.element.textContent.includes("Every worktree of this repository shares them, kept for /repo."));
+  assert.ok(ws.element.textContent.includes("Instructions for repo"), "named after the repository");
 }
 
 // Push (section 4, step 9): a branch not on GitHub offers it, asked once more, then the pull request.
@@ -312,6 +374,33 @@ assert.match(forge.element.textContent, /Pull request #10 created\./);
   assert.match(pf.element.textContent, /feat\/x is on GitHub now/);
 }
 
+// Commits made after the first push go up the same way, beside an open pull request too.
+{
+  const pushes = [];
+  const state = { base: "main", pushed: true, pr: { number: 9, title: "Fix", url: null, draft: false, base: "main", checks: null } };
+  const pf = createForge({
+    branch: async () => state, propose: async () => ({ id: 1, login: "me" }), confirm: async () => ({}), cancel: async () => {},
+    open: async () => {}, connections: () => {},
+    push: async (folder, branch) => { pushes.push([folder, branch]); },
+  }, { title: () => "T", files: () => [] });
+  pf.update({ name: "me/app", github: "me/app", branch: "feat/x", worktree: false, root: "/w/app", ahead: 0 });
+  await tick();
+  pf.element.querySelector(".forge-toggle").click(); await tick();
+  assert.ok(!pf.element.textContent.includes("Push to GitHub"), "nothing ahead, nothing to push");
+  pf.element.querySelector(".forge-toggle").click();
+  pf.update({ name: "me/app", github: "me/app", branch: "feat/x", worktree: false, root: "/w/app", ahead: 2 });
+  await tick();
+  pf.element.querySelector(".forge-toggle").click(); await tick();
+  const items = pf.element.querySelectorAll(".forge-item").map(b => b.textContent);
+  assert.ok(items.some(t => t.includes("Open pull request #9")));
+  const offer = pf.element.querySelectorAll(".forge-item").find(b => b.textContent.includes("Push to GitHub"));
+  assert.ok(offer && offer.textContent.includes("2 commits not on GitHub yet"), items.join(" | "));
+  offer.click(); await tick();
+  pf.element.querySelectorAll("button").find(b => b.textContent === "Push").click(); await tick(); await tick();
+  assert.deepEqual(pushes, [["/w/app", "feat/x"]]);
+  assert.match(pf.element.textContent, /Pull request #9 has the new commits/);
+}
+
 // Project actions (section 4, step 7): kept per folder from the Project tab, each run only after a
 // click on a confirmation that shows its command; the bar offers three, the rest in a menu.
 {
@@ -325,7 +414,7 @@ assert.match(forge.element.textContent, /Pull request #10 created\./);
   };
   const saved = [];
   const chat = { workFolder: () => "/repo", changes: () => [], canLeave: () => true, reference() {}, draft() {}, findPaths: async () => [] };
-  const notes = { read: async () => "", write: async () => {} };
+  const notes = { read: async (f) => ({ text: "", root: f }), write: async () => {} };
   const ws = createWorkspace(new Element("div"), () => chat, null, null, notes, { backend: actions, saved: f => saved.push(f) });
   ws.show("project"); await tick(); await tick();
   const find = (root, text) => nodes(root).find(n => n.tagName === "BUTTON" && n.textContent === text);
@@ -373,6 +462,9 @@ assert.match(forge.element.textContent, /Pull request #10 created\./);
   assert.equal(told, 1, "the workspace bar is told the buttons appeared");
   const buttons = bar.element.querySelectorAll(".workspace-action");
   assert.deepEqual(buttons.map(b => b.textContent), ["Dev", "Test", "Lint", "+2 more"]);
+  // A narrow bar hides the labels: each button keeps the action's name, not its command.
+  assert.equal(buttons[0].attributes["aria-label"], "Dev");
+  assert.equal(buttons[0].title, "Dev: npm run dev");
   buttons[3].click();
   const menu = nodes(bar.element).filter(n => n.attributes.role === "menuitem");
   assert.deepEqual(menu.map(b => b.textContent), ["Build", "Docs"]);
@@ -392,4 +484,4 @@ assert.match(forge.element.textContent, /Pull request #10 created\./);
   assert.equal(wb.element.querySelectorAll(".workspace-branch").length, 0);
 }
 
-console.log("check-workspace-bar: repository, branch, worktrees, Chat here and New worktree; Open in remembers the editor; the branch's pull request with its checks dot; Create pull request only through a preview; Commit all only after a confirmation over a fresh read, Push only after a confirmation; Project instructions read and saved per folder; project actions kept, shown and run only on a click, three in the bar and the rest in a menu");
+console.log("check-workspace-bar: repository, branch, worktrees, Chat here and New worktree; Open in remembers the editor; the branch's pull request with its checks dot; Create pull request only through a preview; Commit all only after a confirmation over a fresh read and never over a cut diff, Push only after a confirmation and again for commits ahead; Project instructions read and saved per folder, never before they are read, a worktree's kept for its repository; project actions kept, shown and run only on a click, three in the bar and the rest in a menu");

@@ -8,7 +8,8 @@ import { t } from "../../i18n";
 import { icon } from "../../island/icons";
 import { brandMark } from "../../brands";
 
-export type Workspace = { name: string; github: string | null; branch: string | null; worktree: boolean; root: string };
+/** `ahead`: commits on the branch its upstream lacks; null with no upstream. */
+export type Workspace = { name: string; github: string | null; branch: string | null; worktree: boolean; root: string; ahead?: number | null };
 export type WorktreeRow = { path: string; branch: string | null; current: boolean; changes: number | null };
 
 export type WorkspaceBarBackend = {
@@ -33,7 +34,7 @@ export function createWorkspaceBar(backend: WorkspaceBarBackend, opts: {
   actions?: ReturnType<typeof import("./project-actions").createActionBar>;
   /** GitHub for this branch (W4, W5), told each read. */
   forge?: { element: HTMLElement; update: (w: Workspace | null) => void };
-}): { element: HTMLElement; refresh: (force?: boolean) => void; relabel: () => void } {
+}): { element: HTMLElement; refresh: (force?: boolean) => void; relabel: () => void; github: () => boolean } {
   const element = el("div", { class: "workspace-bar" });
   element.hidden = true;
   let folder: string | null = null;
@@ -120,6 +121,10 @@ export function createWorkspaceBar(backend: WorkspaceBarBackend, opts: {
       el("span", { class: "workspace-branch-name", text: shown.branch ?? t("Detached HEAD") }),
       shown.worktree ? el("span", { class: "workspace-wt", text: t("worktree") }) : null,
       icon("chevronDown", 11, 2));
+    // A narrow bar shows the chip as its icon: the branch stays its name.
+    chip.setAttribute("aria-label", shown.worktree
+      ? t("Branch {branch}, in a worktree", { branch: shown.branch ?? t("Detached HEAD") })
+      : t("Branch {branch}", { branch: shown.branch ?? t("Detached HEAD") }));
     chip.setAttribute("aria-expanded", String(open));
     chip.setAttribute("aria-haspopup", "dialog");
     chip.title = shown.worktree ? t("This folder is a worktree. Show the repository's worktrees.") : t("Show the repository's worktrees.");
@@ -143,5 +148,5 @@ export function createWorkspaceBar(backend: WorkspaceBarBackend, opts: {
   };
 
   opts.actions?.listen(paint);
-  return { element, refresh, relabel: paint };
+  return { element, refresh, relabel: paint, github: () => !!shown?.github };
 }

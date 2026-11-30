@@ -18,11 +18,14 @@ const TABS: { id: Tab; label: () => string }[] = [
 
 /** A project folder's instructions for Zeca: read and written by the app (section 4, step 2). */
 export type ProjectNotes = {
-  read: (folder: string) => Promise<string>;
+  /** The text, and the folder it is kept under: a worktree's are its repository's main checkout's. */
+  read: (folder: string) => Promise<{ text: string; root: string }>;
   write: (folder: string, text: string) => Promise<void>;
 };
 /** As the app keeps them, at most. */
 const NOTES_MAX = 4000;
+/** Why Commit all waits: a sentence said in two places. */
+const CUT = () => t("Some changes are not shown here (binary, too large or too many), so they are not committed from here. Commit them from a terminal.");
 
 export type DiffLine = { kind: "hunk" | "add" | "del" | "ctx"; text: string; line: number | null };
 
@@ -78,7 +81,7 @@ type Change = { path: string; added: number; removed: number; diffs: string[] };
 type Source = "conversation" | "uncommitted";
 
 /** git's own diff, as Changes lists it: each hunk with its header, as an agent's diff reads. */
-export function fromGit(diff: { files: { path: string; added: number; removed: number; hunks: { old_start: number | null; new_start: number | null; lines: string[] }[] }[] }): Change[] {
+export function fromGit(diff: { files: { path: string; added: number; removed: number; hunks: { old_start: number | null; new_start: number | null; lines: string[] }[] }[]; cut?: boolean }): Change[] {
   return diff.files.map(f => ({
     path: f.path,
     added: f.added,
@@ -92,6 +95,10 @@ export type GitWork = {
   read: (folder: string) => Promise<{ diff: Parameters<typeof fromGit>[0]; mark: string } | null>;
   /** Commits everything, if the folder still reads as `mark`: the new commit's short id. */
   commit?: (folder: string, message: string, mark: string) => Promise<string>;
+  /** The folder's repository is on GitHub: a commit's note says where to push it. */
+  onGitHub?: () => boolean;
+  /** A commit was made: what reads the branch (its commits ahead) reads it again. */
+  committed?: () => void;
 };
 
 export function createWorkspace(memory: HTMLElement, chat: () => ChatPanel, openIn: ReturnType<typeof import("./open-in").createOpenIn> | null = null, gitWork: GitWork | null = null, notes: ProjectNotes | null = null, actions: { backend: ProjectActionsBackend; saved: (folder: string) => void } | null = null): {
@@ -119,7 +126,8 @@ export function createWorkspace(memory: HTMLElement, chat: () => ChatPanel, open
   const changes = el("div", { class: "workspace-changes" }, sources, changeList, commitBox);
   let source: Source = "conversation";
   /** git's answer for the folder, while Uncommitted shows: null until read, or outside a repository. */
-  let git: { folder: string; list: Change[] | null; failed: boolean; mark?: string } | null = null;
+  // `cut`: the diff left files out (binary, too large, too many); the app refuses to commit them unseen.
+  let git: { folder: string; list: Change[] | null; failed: boolean; mark?: string; cut?: boolean } | null = null;
   let gitAsked = 0;
   const search = el("input", { class: "workspace-search" }) as HTMLInputElement;
   const found = el("div", { class: "workspace-found" });
@@ -135,6 +143,13 @@ export function createWorkspace(memory: HTMLElement, chat: () => ChatPanel, open
   let notesFor: string | null = null;
   let notesSaved = "";
   let notesBusy = false;
+  /** Until the folder's text is read, nothing is saved: an empty box would erase it. */
+  let notesState: "reading" | "read" | "failed" = "reading";
+  let notesRoot = "";
+  const notesHead = el("p", { class: "workspace-notes-head" });
+  const notesHint = el("p", { class: "workspace-hint" });
+  const notesShared = el("p", { class: "workspace-hint" });
+  const notesRetry = el("button", { class: "btn secondary", onclick: () => { const f = notesFor; notesFor = null; if (f) readNotes(); } }) as HTMLButtonElement;
   const notesCount = el("span", { class: "workspace-notes-count" });
   const saveNotes = el("button", { class: "btn primary", onclick: () => void writeNotes() }) as HTMLButtonElement;
   // Under the instructions: the folder's actions, each run on a click in a terminal (step 7).
@@ -200,7 +215,7 @@ export function createWorkspace(memory: HTMLElement, chat: () => ChatPanel, open
     git = { folder, list: git?.folder === folder ? git.list : null, failed: false };
     gitWork.read(folder).then(work => {
       if (n !== gitAsked) return;
-      git = { folder, list: work ? fromGit(work.diff) : [], failed: false, mark: work?.mark };
+      git = { folder, list: work ? fromGit(work.diff) : [], failed: false, mark: work?.mark, cut: !!work?.diff.cut };
       shown = ""; paintChanges();
     }, () => {
       if (n !== gitAsked) return;
@@ -232,13 +247,16 @@ export function createWorkspace(memory: HTMLElement, chat: () => ChatPanel, open
     paintCommit(git?.list?.length ?? 0);
     try {
       const id = await gitWork.commit(folder, message.value, mark);
-      commitNote.textContent = t("Committed {id}.", { id });
+      commitNote.textContent = gitWork.onGitHub?.()
+        ? t("Committed {id}. Push it from the GitHub button.", { id })
+        : t("Committed {id}.", { id });
       message.value = "";
+      gitWork.committed?.();
     } catch (error) {
       const why = String(error);
       commitNote.textContent = why === "stale"
         ? t("The files changed since you looked: check them again, then commit.")
-        : t("The commit failed: {reason}", { reason: why });
+        : why === "cut" ? CUT() : t("The commit failed: {reason}", { reason: why });
     }
     committing = "idle";
     readUncommitted();
@@ -260,9 +278,11 @@ export function createWorkspace(memory: HTMLElement, chat: () => ChatPanel, open
         readUncommitted();
         shown = ""; paintChanges();
       } });
-      go.disabled = !n || !message.value.trim() || replying;
+      // What the list leaves out would go with `git add -A` unseen: that is for a terminal.
+      const cut = !!git?.cut;
+      go.disabled = !n || !message.value.trim() || replying || cut;
       go.title = replying ? t("Wait for the reply to end before committing.") : "";
-      commitRow.replaceChildren(go);
+      commitRow.replaceChildren(go, ...(cut ? [el("span", { class: "workspace-hint", text: CUT() })] : []));
     } else {
       const ok = el("button", { class: "btn primary", text: committing === "busy" ? t("Committing…") : t("Commit"), onclick: () => void doCommit() });
       ok.disabled = committing === "busy" || reading;
@@ -337,7 +357,20 @@ export function createWorkspace(memory: HTMLElement, chat: () => ChatPanel, open
   const paintNotes = () => {
     notesCount.textContent = `${notesBox.value.length} / ${NOTES_MAX}`;
     saveNotes.textContent = notesBusy ? t("Saving…") : t("Save");
-    saveNotes.disabled = notesBusy || notesBox.value.trim() === notesSaved.trim();
+    saveNotes.disabled = notesBusy || notesState !== "read" || notesBox.value.trim() === notesSaved.trim();
+    notesBox.disabled = notesState !== "read";
+    notesRetry.hidden = notesState !== "failed";
+    notesRetry.textContent = t("Try again");
+    if (notesState === "reading") notesSay.textContent = t("Reading…");
+    if (notesState === "failed") notesSay.textContent = t("The instructions could not be read.");
+    const root = notesRoot || notesFor || "";
+    const name = root.split(/[\\/]/).filter(Boolean).at(-1) ?? root;
+    notesHead.replaceChildren(el("strong", { text: t("Instructions for {project}", { project: name }) }));
+    notesHead.title = root;
+    notesHint.textContent = t("Zeca reads them in every conversation in this folder, as your own words. They apply from the next conversation here.");
+    const shared = !!notesRoot && !!notesFor && notesRoot.replace(/[\\/]+$/, "") !== notesFor.replace(/[\\/]+$/, "");
+    notesShared.hidden = !shared;
+    notesShared.textContent = shared ? t("Every worktree of this repository shares them, kept for {root}.", { root: notesRoot }) : "";
   };
   const readNotes = () => {
     const folder = chat().workFolder();
@@ -350,29 +383,30 @@ export function createWorkspace(memory: HTMLElement, chat: () => ChatPanel, open
     if (folder === notesFor) return;
     notesFor = folder;
     notesBox.value = "";
-    notesSay.textContent = t("Reading…");
-    const name = folder.split(/[\\/]/).filter(Boolean).at(-1) ?? folder;
-    const head = el("p", { class: "workspace-notes-head" }, el("strong", { text: t("Instructions for {project}", { project: name }) }));
-    head.title = folder;
-    project.replaceChildren(head,
-      el("p", { class: "workspace-hint", text: t("Zeca reads them in every conversation in this folder, as your own words. They apply from the next conversation here.") }),
+    notesSaved = "";
+    notesRoot = "";
+    notesState = "reading";
+    project.replaceChildren(notesHead, notesHint, notesShared,
       notesBox,
       el("div", { class: "workspace-notes-row" }, notesCount, saveNotes),
       notesSay,
+      notesRetry,
       ...(actionsEditor ? [actionsEditor.element] : []));
     actionsEditor?.load(folder);
     paintNotes();
-    notes.read(folder).then((text) => {
+    notes.read(folder).then(({ text, root }) => {
       if (notesFor !== folder) return;
       notesSaved = text;
-      if (!notesBox.value) notesBox.value = text;
+      notesRoot = root;
+      notesBox.value = text;
+      notesState = "read";
       notesSay.textContent = "";
       paintNotes();
-    }, () => { if (notesFor === folder) { notesSay.textContent = t("The instructions could not be read."); } });
+    }, () => { if (notesFor === folder) { notesState = "failed"; paintNotes(); } });
   };
   const writeNotes = async () => {
     const folder = notesFor;
-    if (!notes || !folder || notesBusy) return;
+    if (!notes || !folder || notesBusy || notesState !== "read") return;
     notesBusy = true;
     paintNotes();
     try {
@@ -405,7 +439,8 @@ export function createWorkspace(memory: HTMLElement, chat: () => ChatPanel, open
     if (tab === "files") findFiles();
     notesBox.placeholder = t("For example: use pnpm, never touch the migrations folder, answer in Portuguese.");
     notesBox.setAttribute("aria-label", t("Project instructions"));
-    if (tab === "project") { notesFor = null; actionsEditor?.load(null); readNotes(); }
+    // Labels only: the folder, its draft and the actions being edited stay as they are.
+    if (tab === "project" && notesFor) { paintNotes(); actionsEditor?.relabel(); } else if (tab === "project") readNotes();
   };
   relabel();
   // The conversation changed (a turn ended, another opened): git is read again too.

@@ -1942,17 +1942,24 @@ export class ChatPanel {
     }
   }
 
+  /** Whether *Continue in a new conversation* is offered: a started conversation of Zeca's with
+   *  something said, no reply running. Quick's Conversations menu and the Nest's Recent ask. */
+  canContinueNew(): boolean {
+    const said = this.messages.some(m => (m.who === "you" || m.who === "zeca") && m.text.trim());
+    return said && this.started && !this.busy && !this.opts.specialist && !!this.backend.continueNew;
+  }
+
   /** *Continue in a new conversation*: the new one opens here; its first turn, when the user sends
    *  it, carries what was said in this one. */
-  private async continueNew(): Promise<void> {
-    if (this.isBusy() || this.navigating || !this.backend.continueNew) return;
+  async continueNew(): Promise<void> {
+    if (!this.canContinueNew() || this.isBusy() || this.navigating) return;
     this.navigating = true;
     this.historyOpen = false;
     const source = this.sourceVersion;
     this.paintHead(); this.paintSend(); this.changed();
     try {
       await this.flushDraft();
-      const opened = await this.backend.continueNew(this.generation);
+      const opened = await this.backend.continueNew!(this.generation);
       if (source !== this.sourceVersion) return;
       this.load(opened);
       this.paint();
@@ -3579,7 +3586,7 @@ export class ChatPanel {
     const copy = said ? copyTextButton(() => this.markdown(), "saved-copy", t("Copy this conversation as Markdown"), t("Copy as Markdown")) : null;
     copy?.prepend(icon("copy", 12, 2));
     // A long conversation goes on in a fresh one that starts from what was said (section 4, step 5).
-    const goOn = said && this.started && !this.busy && !this.opts.specialist && this.backend.continueNew
+    const goOn = this.canContinueNew()
       ? el("button", { class: "saved-copy saved-continue", onclick: () => void this.continueNew() }, icon("branch", 12, 2), el("span", { text: t("Continue in a new conversation") }))
       : null;
     if (goOn) goOn.title = t("A new conversation in the same folder, with the same engine, starts from what was said here. This one stays as it is.");

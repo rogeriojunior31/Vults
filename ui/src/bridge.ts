@@ -405,7 +405,7 @@ export type AgentRow = {
 };
 
 /** A saved conversation in the chat's list. */
-export type ConversationView = { id: number; title: string; provider: ChatProvider; label: string; folder: string | null; updatedMs: number; current: boolean; running?: boolean; pinned?: boolean; archived?: boolean; worktree?: boolean };
+export type ConversationView = { id: number; title: string; provider: ChatProvider; label: string; folder: string | null; updatedMs: number; current: boolean; running?: boolean; pinned?: boolean; archived?: boolean; worktree?: boolean; /** A worktree's repository (its main checkout), which Recent groups it under. */ project?: string };
 /** A new worktree, as the chat shows it before it is made. */
 export type WorktreePlan = { path: string; branch: string; base: string | null };
 export type SpecialistConversationView = ConversationView & { profileTitle: string; profileRevision: number };
@@ -659,7 +659,7 @@ export const Bridge = {
   openLocalServer: (url: string) => invoke<void>("open_local_server", { url }),
   /** What is uncommitted in a conversation's folder, from git (null outside a repository). */
   /** A project folder's instructions for Zeca, empty when none. */
-  chatProjectInstructions: (folder: string) => invoke<string>("chat_project_instructions", { folder }),
+  chatProjectInstructions: (folder: string) => invoke<{ text: string; root: string }>("chat_project_instructions", { folder }),
   setChatProjectInstructions: (folder: string, text: string) => invoke<void>("set_chat_project_instructions", { folder, text }),
   /** A project folder's actions (name, command, icon), empty when none. */
   chatProjectActions: (folder: string) => invoke<ProjectAction[]>("chat_project_actions", { folder }),

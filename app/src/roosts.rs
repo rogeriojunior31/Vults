@@ -662,6 +662,8 @@ pub struct Workspace {
     /// The folder is a linked worktree (its `.git` is a file), not the main checkout.
     pub worktree: bool,
     pub root: String,
+    /// Commits on the branch that its upstream lacks; none without an upstream (never pushed).
+    pub ahead: Option<u32>,
 }
 
 /// A conversation's folder, when it is one the bar can read: absolute, a folder, not the chat's own.
@@ -682,6 +684,7 @@ pub async fn chat_workspace(folder: Option<String>) -> Option<Workspace> {
             branch: repo.branch.clone(),
             worktree: std::fs::symlink_metadata(repo.root.join(".git")).is_ok_and(|m| m.is_file()),
             root: repo.root.to_string_lossy().into_owned(),
+            ahead: crate::folder::ahead(&repo.root),
         })
     })
     .await

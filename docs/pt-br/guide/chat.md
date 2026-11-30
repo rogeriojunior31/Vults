@@ -1,5 +1,5 @@
 # Conversando com o Zeca
-<!-- source: 68dbb623fad7 -->
+<!-- source: a98c4f664481 -->
 
 Os painéis laterais redimensionáveis seguem o ponteiro que iniciou o arraste, ignoram toques adicionais e encerram o arraste quando a janela perde o foco. O cancelamento preserva a largura atual e mantém os rascunhos. Quando o espaço limita um painel, o arraste e o redimensionamento pelo teclado partem da largura visível; reduzir apenas o espaço disponível não sobrescreve a largura salva. Os controles de redimensionar e recolher usam a mesma cor de foco de teclado que o restante do tema selecionado.
 
@@ -107,7 +107,7 @@ conversas anteriores trabalharam e que ainda existem), um campo para digitar ou 
 uma pasta (`~/` é a sua pasta pessoal; uma que não existe avisa), **Escolher uma pasta…** (o seletor
 do sistema) e *An empty folder*. Uma única pasta arrastada para um chat que ainda não começou vira o
 lugar onde ele trabalha; depois que começou, uma pasta arrastada vai para o rascunho pelo caminho. No
-**By project** do Nest, *Conversar aqui* ao lado de um repositório ou worktree abre o chat ali (uma
+**Por projeto** do Nest, *Conversar aqui* ao lado de um repositório ou worktree abre o chat ali (uma
 conversa nova, se a atual já começou). Uma pasta que não existe mais na hora de enviar para a
 mensagem com um aviso, em vez de trabalhar em outro lugar.
 
@@ -128,9 +128,10 @@ cópia, a mensagem não vai: ela volta para o campo de mensagem, e um aviso diz 
 ficam esperando.
 
 Ao excluir uma conversa cuja pasta é uma worktree que o Vults criou para ela, a confirmação oferece
-remover essa worktree também (desmarcado). O Vults só a remove quando não há nada sem commit nela e
-nenhum turno roda ali (senão ele avisa e a mantém), e a branch continua com o que foi commitado
-nela. O Vults registra as worktrees que criou, então uma worktree sua, ou uma em que outra conversa
+remover essa worktree também (desmarcado). O Vults só a remove quando não há nada sem commit nela,
+ela não tem arquivos ignorados (um `.env`, saída de build: o git os apagaria junto), nenhum turno
+roda ali e nenhuma outra conversa salva trabalha nela ou abaixo dela (senão ele avisa e a mantém), e
+a branch continua com o que foi commitado nela. O Vults registra as worktrees que criou, então uma worktree sua, ou uma em que outra conversa
 ainda trabalha, nunca é oferecida.
 
 ![O Chat na ilha em Quick: a saudação do Zeca, o campo de mensagem e os seletores de modelo, pasta e acesso](../../assets/island-chat.png)
@@ -215,15 +216,20 @@ enviar, começar ou abrir outra conversa, ou sair do Vults.
 
 A seta no topo do chat da ilha abre o [Nest](nest.md), a janela do próprio Vults. A aba **Chat**
 dele é a mesma conversa, larga, com respostas em Markdown completo; os cards dela são respondidos
-ali também. O **Painel lateral** ao lado tem quatro abas: **Memory** mostra o que o Zeca lembra;
-**Changes** lista cada arquivo que o agente mudou nesta conversa, com as linhas adicionadas e
-removidas e os seus diffs, ou, em **Uncommitted**, o que o git tem de não commitado na pasta da
-conversa, arquivos novos incluídos, lido de novo a cada turno (ali, com uma mensagem, **Commit
-all** pergunta mais uma vez sobre os arquivos recém-lidos e então commita todos; os hooks do próprio
-repositório rodam, e uma pasta que mudou nesse meio-tempo não é commitada); **Files** acha arquivos e pastas na pasta da conversa; **Project** guarda as suas
+ali também. O **Painel lateral** ao lado tem quatro abas: **Memória** mostra o que o Zeca lembra;
+**Mudanças** lista cada arquivo que o agente mudou nesta conversa, com as linhas adicionadas e
+removidas e os seus diffs, ou, em **Não commitadas**, o que o git tem de não commitado na pasta da
+conversa, arquivos novos incluídos, lido de novo a cada turno (ali, com uma mensagem, **Commitar
+tudo** pergunta mais uma vez sobre os arquivos recém-lidos e então commita todos; os hooks do próprio
+repositório rodam, e uma pasta que mudou nesse meio-tempo não é commitada. Quando a lista deixa algo
+de fora (um arquivo binário, um arquivo grande demais para mostrar, ou mais do que ela consegue
+listar), Commitar tudo espera e diz para commitar num terminal, então nada entra sem ser visto.
+Depois de um commit, o aviso diz para enviá-lo pelo botão do GitHub quando o repositório está no
+GitHub); **Arquivos** acha arquivos e pastas na pasta da conversa; **Projeto** guarda as suas
 instruções para o Zeca naquela pasta (até 4.000 caracteres), que ele lê em toda conversa ali como
-palavras suas, a partir da próxima. Em Changes e
-Files um clique põe o caminho no rascunho, como o **@** faz. No diff de uma mudança, clique numa
+palavras suas, a partir da próxima. Uma worktree compartilha as instruções e as ações do projeto do
+seu repositório: elas ficam guardadas para a cópia principal, que a aba nomeia. Em Mudanças e
+Arquivos um clique põe o caminho no rascunho, como o **@** faz. No diff de uma mudança, clique numa
 linha (Shift+clique em outra para um intervalo) e **Perguntar sobre estas linhas** põe o arquivo, os
 números das linhas e essas linhas no rascunho. Selecione um texto numa resposta do Zeca e **Citar**
 o põe no rascunho como citação.
@@ -242,7 +248,7 @@ seu comando no PATH) ou no gerenciador de arquivos. O último que você usou vir
 Mudanças, no painel lateral, **Abrir no** abre um arquivo mudado na primeira linha que o seu diff toca.
 O editor é iniciado com o caminho como único argumento; nenhum shell o vê.
 
-As **ações do projeto**, abaixo das instruções na aba Project do painel lateral, guardam até 12
+As **ações do projeto**, abaixo das instruções na aba Projeto do painel lateral, guardam até 12
 comandos que você roda sempre naquela pasta, como os testes ou o servidor de desenvolvimento: cada
 uma tem um nome (até 40 caracteres), o comando (uma linha, até 1.000 caracteres) e um ícone. Salvar
 não roda nada. **Executar…** mostra antes o comando e a pasta; só **Executar em um terminal** abre um
@@ -256,10 +262,15 @@ branch com um ponto para os checks (verde passando, vermelho falhando, amarelo r
 uma, **Criar pull request** a rascunha a partir da conversa: o título da conversa ou da branch, os
 arquivos que ela mudou como descrição, a branch padrão do repositório como base, em rascunho.
 **Prévia** lê o GitHub e mostra o que será aberto, onde e com qual conta; ela só é criada quando você
-clica em **Criar pull request** ali. Uma branch que ainda não está no GitHub oferece **Push to
+clica em **Criar pull request** ali. Uma branch que ainda não está no GitHub oferece **Enviar para o
 GitHub**: ele pergunta mais uma vez, então envia aquela branch para o `origin` e a define como
 upstream, com as credenciais do próprio git (sem elas, falha em vez de perguntar), contando nas
-requisições diárias da conexão GitHub; depois o pull request pode ser criado.
+requisições diárias da conexão GitHub; depois o pull request pode ser criado. Commits posteriores
+que ainda não estão no GitHub (*2 commits ainda não estão no GitHub*) são oferecidos do mesmo jeito,
+ao lado do pull request quando há um aberto, para que ele os receba também.
+
+Num Nest com menos de 600 px de largura, a linha mantém o chip da branch como ícone (com o nome lido
+em voz alta), o botão do GitHub e os ícones das ações do projeto; uma ou duas ações mantêm os nomes.
 
 O Chat vazio no Nest centraliza o retrato original do Zeca em 3x acima de **Perguntar ao Zeca**
 e de uma lista vertical de sugestões. Quando chegam mensagens, a mesma cena usa um poleiro
@@ -300,7 +311,7 @@ Toda conversa é salva neste computador enquanto acontece, e o botão de lista n
 todas, a usada por último primeiro, com o motor e a pasta de cada uma. Clique numa para continuar de
 onde parou, mesmo depois de reiniciar: ela mantém o motor, a pasta, o modelo e o esforço, e a CLI dela
 retoma a própria sessão (a sessão do Claude Code, a thread do Codex; o chat por API reenvia o que foi
-dito, com cada arquivo mandado guardado só como um rótulo: um arquivo de texto pelo nome, um documento pelo título, uma imagem como "uma imagem", nunca pelo conteúdo). O lápis renomeia; o xis apaga depois de um segundo clique, com tudo o que foi dito nela. **Copy as Markdown**, no topo, copia a conversa aberta: o título, depois cada mensagem sob quem a disse, as respostas como foram escritas.
+dito, com cada arquivo mandado guardado só como um rótulo: um arquivo de texto pelo nome, um documento pelo título, uma imagem como "uma imagem", nunca pelo conteúdo). O lápis renomeia; o xis apaga depois de um segundo clique, com tudo o que foi dito nela. **Copiar como Markdown**, no topo, copia a conversa aberta: o título, depois cada mensagem sob quem a disse, as respostas como foram escritas.
 Se a CLI não tem mais essa sessão (o histórico dela foi limpo, ou a conversa veio de outro
 computador), o turno começa uma sessão nova que continua a partir do que foi dito, em vez de falhar.
 Se o motor dela não está mais aqui (a CLI foi removida, ou é um motor do Labs que foi desligado),
@@ -321,7 +332,8 @@ em volta do trecho.
 resposta; o primeiro turno dela parte do que foi dito, como na troca de motor. A original continua
 como estava.
 
-**Continuar em uma nova conversa**, no menu da lista ao lado de **Copy as Markdown**, é para uma
+**Continuar em uma nova conversa**, no menu **Conversas** do Quick ao lado de **Copiar como
+Markdown**, e no menu **⋯** da conversa atual nas Recentes do Nest, é para uma
 conversa que ficou longa: uma nova abre na mesma pasta com o mesmo motor e modelo, e a primeira
 linha dela leva de volta à antiga pelo título. Nada é enviado até você enviar: a sua primeira
 mensagem leva então o que foi dito na conversa antiga, em resumo e até um oitavo do contexto do
@@ -339,7 +351,7 @@ respostas do Zeca, erros e paradas; nunca a resposta a um card (o log de auditor
 nunca uma regra *Always in this chat*, então uma conversa aberta de novo pergunta como uma nova
 perguntaria. As 200 mais recentes ficam guardadas, no mesmo `vults.sqlite` local do histórico de
 atividade; **Settings → History and budget → Clear history** apaga todas. Uma conversa cuja pasta sumiu não pode
-ser aberta de novo. Recentes as lista **By day** ou **By project**: cada pasta encabeça as suas
+ser aberta de novo. Recentes as lista **Por dia** ou **Por projeto**: cada pasta encabeça as suas
 conversas, as cinco mais recentes primeiro, com **+** ao lado do nome para uma conversa nova ali.
 
 Enquanto o Zeca responde, você pode abrir outra conversa ou começar uma nova: a resposta dele continua

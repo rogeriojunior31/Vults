@@ -1390,15 +1390,16 @@ async fn send(
         let folder = chat.folder().to_path_buf();
         let memory = crate::settings::memory(&app).then(paths::memory_dir);
         // The user's instructions for this project, fixed with the rest (section 4, step 2).
-        let instructions = crate::settings::project_instructions(&app, &folder.to_string_lossy());
-        let frozen =
-            tauri::async_runtime::spawn_blocking(move || crate::context::frozen(memory.as_deref(), &folder));
-        chat.set_frozen(
-            frozen
-                .await
-                .ok()
-                .map(|f| crate::context::with_instructions(f, instructions.as_deref())),
-        );
+        // A worktree's are its repository's (settings::project_key runs git, so off the runtime).
+        let keyed = app.clone();
+        let frozen = tauri::async_runtime::spawn_blocking(move || {
+            let instructions = crate::settings::project_instructions(&keyed, &folder.to_string_lossy());
+            crate::context::with_instructions(
+                crate::context::frozen(memory.as_deref(), &folder),
+                instructions.as_deref(),
+            )
+        });
+        chat.set_frozen(frozen.await.ok());
     }
     let names: Vec<String> = files
         .iter()
@@ -2294,6 +2295,29 @@ async fn hand_over(
     .await
 }
 
+/// The system prompt a saved conversation resumes with: the one it began with (M2); with the memory
+/// off now, the same without his facts (off means none of it reaches a model) but still with the
+/// project's instructions, which are the user's own words, not memory. None for a specialist.
+fn resumed_prompt(
+    frozen: Option<&str>,
+    specialist: bool,
+    memory: bool,
+    dir: &Path,
+    instructions: impl FnOnce() -> Option<String>,
+) -> Option<String> {
+    if specialist {
+        return None;
+    }
+    let frozen = frozen?;
+    if memory {
+        return Some(frozen.to_owned());
+    }
+    Some(crate::context::with_instructions(
+        crate::context::frozen(None, dir),
+        instructions().as_deref(),
+    ))
+}
+
 /// What a saved conversation of Zeca's resumes with: its folder, settings, model and effort, the
 /// system prompt it began with, and his MCP server for Claude Code.
 fn conversation_spec(
@@ -2308,15 +2332,13 @@ fn conversation_spec(
         model: model.filter(|m| vults_chat::valid_model(m)),
         effort: effort.and_then(vults_chat::Effort::parse),
         settings: settings_of(&c.settings),
-        // The same system prompt it began with (M2); with the memory off now, the same without his
-        // facts: off means none of it reaches a model.
-        system_append: if c.profile.is_some() {
-            None
-        } else if crate::settings::memory(app) {
-            c.frozen.clone()
-        } else {
-            c.frozen.as_ref().map(|_| crate::context::frozen(None, &dir))
-        },
+        system_append: resumed_prompt(
+            c.frozen.as_deref(),
+            c.profile.is_some(),
+            crate::settings::memory(app),
+            &dir,
+            || crate::settings::project_instructions(app, &dir.to_string_lossy()),
+        ),
         mcp_config: (c.profile.is_none() && provider == Provider::Claude)
             .then(|| crate::mcp::config_file(Some(c.id.0)))
             .flatten(),
@@ -2443,6 +2465,9 @@ pub struct ConversationView {
     archived: bool,
     /// Its folder is a worktree Vults made for it: deleting it offers to remove that too.
     worktree: bool,
+    /// That worktree's repository (its main checkout), which Recent groups it under.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    project: Option<String>,
 }
 
 #[derive(serde::Serialize)]
@@ -2895,6 +2920,23 @@ pub async fn chat_conversations(
     let made = crate::worktree::worktrees(&app);
     // Every one kept (at most KEEP, plus the pinned): Archived and search need the older ones too.
     let list = store(|s| s.conversations(u32::MAX)).await?;
+    // A worktree Vults made groups under its repository's main checkout in Recent's By project.
+    let trees: Vec<String> = list
+        .iter()
+        .filter(|c| c.profile.is_none() && made.contains(&crate::worktree::key(Path::new(&c.folder))))
+        .map(|c| c.folder.clone())
+        .collect();
+    let roots: HashMap<String, String> = tauri::async_runtime::spawn_blocking(move || {
+        trees
+            .into_iter()
+            .map(|f| {
+                let root = crate::folder::project_root(Path::new(&f));
+                (f, root.to_string_lossy().into_owned())
+            })
+            .collect()
+    })
+    .await
+    .unwrap_or_default();
     Ok(list
         .into_iter()
         .filter_map(|c| {
@@ -2902,6 +2944,7 @@ pub async fn chat_conversations(
                 return None;
             }
             Some(ConversationView {
+                project: roots.get(&c.folder).filter(|r| **r != c.folder).cloned(),
                 provider: engine_provider(&c.engine)?,
                 label: engine_label(&c.engine),
                 current: current == Some(c.id),
@@ -3716,19 +3759,8 @@ pub async fn chat_fork(
         &said,
         vults_chat::handoff_budget(provider, c.model.as_deref()),
     );
-    let new = conversations::New {
-        engine: c.engine.clone(),
-        folder: c.folder.clone(),
-        // A mark, not a word: the title reads the same in every language.
-        title: format!("\u{21b3} {}", c.title),
-        model: c.model.clone(),
-        effort: c.effort.clone(),
-        settings: c.settings.clone(),
-        frozen: c.frozen.clone(),
-        profile: None,
-    };
     let fork = store(move |s| {
-        let fork = s.conversation_new(&new, crate::traces::now_ms())?;
+        let fork = successor(s, &c, crate::traces::now_ms())?;
         for l in &kept {
             s.conversation_say(fork, &l.who, &l.text, &l.files, l.ms)?;
         }
@@ -3743,6 +3775,33 @@ pub async fn chat_fork(
         .map_err(|_| "Chat is busy.")?
         .set_handoff(handoff);
     Ok(opened)
+}
+
+/// A new conversation going on from `c` (*Fork from this reply*, *Continue in a new conversation*):
+/// its engine, folder, model, settings and memory, titled with a mark. Its outside-content taint
+/// (Z8) goes along: what it carries over may hold that content, so memory and the journal keep
+/// leaving it out.
+fn successor(
+    s: &mut vults_store::Store,
+    c: &conversations::Conversation,
+    now: i64,
+) -> Result<ConversationId, vults_store::Error> {
+    let new = conversations::New {
+        engine: c.engine.clone(),
+        folder: c.folder.clone(),
+        // A mark, not a word: the title reads the same in every language.
+        title: format!("\u{21b3} {}", c.title),
+        model: c.model.clone(),
+        effort: c.effort.clone(),
+        settings: c.settings.clone(),
+        frozen: c.frozen.clone(),
+        profile: None,
+    };
+    let next = s.conversation_new(&new, now)?;
+    if let Some(outside) = c.outside.as_deref() {
+        s.conversation_save(next, None, None, Some(outside), now)?;
+    }
+    Ok(next)
 }
 
 /// The line that starts a conversation made by *Continue in a new conversation*: the one it
@@ -3791,20 +3850,9 @@ pub async fn chat_continue(
         title: c.title.clone(),
     })
     .map_err(|e| e.to_string())?;
-    let new = conversations::New {
-        engine: c.engine.clone(),
-        folder: c.folder.clone(),
-        // A mark, not a word: the title reads the same in every language.
-        title: format!("\u{21b3} {}", c.title),
-        model: c.model.clone(),
-        effort: c.effort.clone(),
-        settings: c.settings.clone(),
-        frozen: c.frozen.clone(),
-        profile: None,
-    };
     let next = store(move |s| {
         let now = crate::traces::now_ms();
-        let next = s.conversation_new(&new, now)?;
+        let next = successor(s, &c, now)?;
         s.conversation_say(next, "continued", &link, &[], now)?;
         Ok(next)
     })
@@ -4111,11 +4159,7 @@ pub async fn chat_commit(
         return Err("Write a commit message first.".into());
     }
     tokio::task::spawn_blocking(move || {
-        let now = crate::folder::workspace_diff(&folder).ok_or("The folder's changes could not be read.")?;
-        if crate::folder::mark(&now) != mark {
-            return Err("stale".to_string());
-        }
-        let id = crate::folder::commit_all(&folder, &message)?;
+        let id = crate::folder::commit_seen(&folder, &message, &mark)?;
         tracing::info!(folder = %folder.display(), commit = %id, "committed from Changes");
         Ok(id)
     })
@@ -5819,6 +5863,66 @@ mod tests {
         );
         std::fs::remove_dir_all(&tmp).unwrap();
     }
+    #[test]
+    fn a_conversation_continued_or_forked_keeps_its_outside_taint() {
+        let dir = std::env::temp_dir().join(format!("vults-chat-successor-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let mut store = vults_store::Store::open(&dir).unwrap();
+        let new = conversations::New {
+            engine: "claude".into(),
+            folder: dir.to_string_lossy().into_owned(),
+            title: "Long one".into(),
+            settings: "isolated".into(),
+            frozen: Some("ctx".into()),
+            ..Default::default()
+        };
+        let clean = store.conversation_new(&new, 1).unwrap();
+        let tainted = store.conversation_new(&new, 2).unwrap();
+        store
+            .conversation_save(tainted, None, None, Some("WebFetch"), 3)
+            .unwrap();
+        let c = store.conversation(tainted).unwrap().unwrap();
+        let next = successor(&mut store, &c, 4).unwrap();
+        let next = store.conversation(next).unwrap().unwrap();
+        assert_eq!(next.outside.as_deref(), Some("WebFetch"));
+        assert_eq!(next.title, "\u{21b3} Long one");
+        assert_eq!(next.frozen.as_deref(), Some("ctx"));
+        let c = store.conversation(clean).unwrap().unwrap();
+        let next = successor(&mut store, &c, 5).unwrap();
+        assert_eq!(store.conversation(next).unwrap().unwrap().outside, None);
+        drop(store);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_reopened_conversation_keeps_its_project_instructions_with_the_memory_off() {
+        let dir = std::env::temp_dir();
+        let said = || Some("Use pnpm.".to_string());
+        let off = resumed_prompt(Some("ctx and facts"), false, false, &dir, said).unwrap();
+        assert!(
+            off.contains("<project_instructions>") && off.contains("Use pnpm."),
+            "{off}"
+        );
+        assert!(
+            !off.contains("ctx and facts"),
+            "the memory off rebuilds it without his facts"
+        );
+        assert_eq!(
+            resumed_prompt(Some("as it began"), false, true, &dir, said).as_deref(),
+            Some("as it began")
+        );
+        assert_eq!(
+            resumed_prompt(Some("x"), true, false, &dir, said),
+            None,
+            "a specialist"
+        );
+        assert_eq!(
+            resumed_prompt(None, false, false, &dir, said),
+            None,
+            "began without one"
+        );
+    }
+
     #[test]
     fn specialist_records_are_hidden_from_zeca_and_listed_only_under_their_profile() {
         let dir = std::env::temp_dir().join(format!("vults-chat-profile-{}", std::process::id()));

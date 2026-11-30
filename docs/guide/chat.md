@@ -123,9 +123,10 @@ back to the composer, and a note says why with **Continue in a new worktree**. R
 conversations in other folders or other worktrees, are never held back.
 
 Deleting a conversation whose folder is a worktree Vults made for it offers, in the confirmation,
-to remove that worktree too (unticked). Vults removes it only when nothing in it is uncommitted and
-no turn runs there (otherwise it says so and keeps it), and its branch stays with what was committed
-on it. Vults records the worktrees it made, so a worktree of your own, or one another conversation
+to remove that worktree too (unticked). Vults removes it only when nothing in it is uncommitted,
+it holds no ignored files (a `.env`, build output: git would delete them with it), no turn runs
+there and no other saved conversation works in it or below it (otherwise it says so and keeps it),
+and its branch stays with what was committed on it. Vults records the worktrees it made, so a worktree of your own, or one another conversation
 still works in, is never offered.
 
 ![Chat on the island in Quick: Zeca's greeting, the composer, and the model, folder and access pickers](../assets/island-chat.png)
@@ -201,9 +202,13 @@ there too. The **Side panel** beside it has four tabs: **Memory** shows what Zec
 removed and its diffs, or, under **Uncommitted**, what git has uncommitted in the conversation's
 folder, new files included, read again after each turn (there, with a message, **Commit all**
 asks once more over the files just read, then commits them all; the repository's own hooks run,
-and a folder that changed meanwhile is not committed); **Files** finds files and folders in the conversation's folder; **Project** holds
+and a folder that changed meanwhile is not committed. When the list leaves something out (a binary
+file, a file too large to show, or more than it can list), Commit all waits and says to commit from
+a terminal, so nothing goes in unseen. After a commit, the note says to push it from the GitHub
+button when the repository is on GitHub); **Files** finds files and folders in the conversation's folder; **Project** holds
 your instructions for Zeca in that folder (up to 4,000 characters), which he reads in every
-conversation there as your own words, from the next one on. In
+conversation there as your own words, from the next one on. A worktree shares its repository's
+instructions and project actions: they are kept for the main checkout, which the tab names. In
 Changes and Files a click puts the path in the draft, as **@** does. In a change's diff, click a line
 (Shift+click another for a range) and **Ask about these lines** puts the file, the line numbers
 and those lines in the draft. Select text in one of Zeca's replies and **Quote** puts it in the
@@ -240,7 +245,12 @@ branch as the base, as a draft. **Preview** reads GitHub and shows what will be 
 as which account; it is created only when you click **Create pull request** there. A branch that
 is not on GitHub yet offers **Push to GitHub**: it asks once more, then pushes that branch to
 `origin` and sets it as upstream, with git's own credentials (none, and it fails instead of asking),
-through the GitHub connector's daily requests; then the pull request can be created.
+through the GitHub connector's daily requests; then the pull request can be created. Later commits
+that are not on GitHub yet (*2 commits not on GitHub yet*) are offered the same way, beside the pull
+request when one is open, so it gets them too.
+
+In a Nest narrower than 600 px the line keeps the branch chip as its icon (its name read aloud), the
+GitHub button and the project actions' icons; one or two actions keep their names.
 
 An empty Nest Chat centres Zeca's original 3x portrait above **Ask Zeca** and a vertical list
 of suggestions. Once messages arrive, the same scene uses a smaller 2x perch above the
@@ -301,7 +311,8 @@ its words shows the line around the match.
 reply; its first turn starts from what was said, as an engine switch does. The original stays as it
 was.
 
-**Continue in a new conversation**, in the list's menu beside **Copy as Markdown**, is for a
+**Continue in a new conversation**, in Quick's **Conversations** menu beside **Copy as Markdown**,
+and in the **⋯** menu of the current conversation in the Nest's Recent, is for a
 conversation that grew long: a new one opens in the same folder with the same engine and model,
 and its first line links back to the old one by title. Nothing is sent until you send: your first
 message then carries what was said in the old conversation, in short and up to an eighth of the

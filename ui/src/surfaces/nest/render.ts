@@ -297,7 +297,11 @@ export function createNest(
   // The side pane: Memory, the conversation's Changes, and its folder's Files.
   const openIn = backend.openIn ? createOpenIn(backend.openIn) : null;
   const actionBar = backend.projectActions ? createActionBar(backend.projectActions) : null;
-  const workspace = createWorkspace(memory.element, () => chat, openIn, backend.folderDiff ?? null, backend.projectNotes ?? null,
+  // A commit from Changes says where it goes next, and the bar reads the branch's commits ahead again.
+  const gitWork = backend.folderDiff
+    ? { ...backend.folderDiff, onGitHub: () => workspaceBar?.github() ?? false, committed: () => workspaceBar?.refresh(true) }
+    : null;
+  const workspace = createWorkspace(memory.element, () => chat, openIn, gitWork, backend.projectNotes ?? null,
     backend.projectActions ? { backend: backend.projectActions, saved: () => workspaceBar?.refresh(true) } : null);
   const memoryPane = el("aside", { class: "nest-memory" }, memoryBack, workspace.element);
   const memoryPanel = sidePanel(memoryPane, "memory", "Side panel", 340, "right", 220, 440);
@@ -340,6 +344,7 @@ export function createNest(
     remove: (id) => chat.deleteConversation(id),
     ...(backend.removeWorktree ? { removeWorktree: (path: string) => chat === companionChat ? backend.removeWorktree!(path) : Promise.reject(new Error("not supported")) } : {}),
     mark: (id, change) => chat.markConversation(id, change),
+    continueNew: { can: () => chat.canContinueNew(), run: () => { void chat.continueNew(); if (!wide.matches) setRecent(false, true); } },
     ...(backend.retitle ? { retitle: (id: number) => backend.retitle!(id) } : {}),
     // Zeca's conversations only: a specialist's history is listed apart.
     searchText: (query) => (chat === companionChat && backend.searchChats ? backend.searchChats(query) : Promise.resolve([])),

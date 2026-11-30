@@ -48,7 +48,7 @@ type Stage =
   | { kind: "form"; form: Form; busy: boolean; error: string | null }
   | { kind: "preview"; form: Form; id: number; login: string | null; busy: boolean; error: string | null }
   | { kind: "push"; busy: boolean; error: string | null }
-  | { kind: "pushed" }
+  | { kind: "pushed"; pr: number | null }
   | { kind: "done"; number: number | null };
 
 export function createForge(backend: ForgeBackend, drafting: Drafting): {
@@ -176,6 +176,15 @@ export function createForge(backend: ForgeBackend, drafting: Drafting): {
       }
       if (!state) { put(box, el("p", { class: "workspace-empty", text: t("Reading this branch on GitHub…") })); return box; }
       const pr = state.pr;
+      // Commits made since the branch went up (Commit all in Changes, say) go up the same way.
+      const ahead = w?.ahead ?? 0;
+      const pushItem = (said: string) => backend.push && w?.branch
+        ? el("button", { class: "forge-item", onclick: () => { stage = { kind: "push", busy: false, error: null }; paint(); } }, icon("update", 14, 1.8),
+          el("span", { class: "forge-item-text" },
+            el("strong", { text: t("Push to GitHub") }),
+            el("span", { text: said })))
+        : null;
+      const aheadSaid = () => ahead === 1 ? t("1 commit not on GitHub yet") : t("{n} commits not on GitHub yet", { n: ahead });
       if (pr) {
         const open = el("button", { class: "forge-item", onclick: () => {
           void backend.open(w!.github!, pr.number).catch(error => console.warn("open pull request", error));
@@ -188,13 +197,8 @@ export function createForge(backend: ForgeBackend, drafting: Drafting): {
           dot(pr.checks));
         put(box, open);
       } else if (!state.pushed) {
-        put(box, el("p", { class: "workspace-empty", text: t("This branch is not on GitHub yet. Push it, then create its pull request here.") }));
-        if (backend.push && w?.branch) {
-          put(box, el("button", { class: "forge-item", onclick: () => { stage = { kind: "push", busy: false, error: null }; paint(); } }, icon("update", 14, 1.8),
-            el("span", { class: "forge-item-text" },
-              el("strong", { text: t("Push to GitHub") }),
-              el("span", { text: t("Sends {branch} to origin, asked once more first", { branch: w.branch }) }))));
-        }
+        put(box, el("p", { class: "workspace-empty", text: t("This branch is not on GitHub yet. Push it, then create its pull request here.") }),
+          pushItem(t("Sends {branch} to origin, asked once more first", { branch: w?.branch ?? "" })));
       } else if (state.base && state.base === w?.branch) {
         put(box, el("p", { class: "workspace-empty", text: t("This is the repository's default branch. Work on another branch to open a pull request.") }));
       } else {
@@ -203,6 +207,7 @@ export function createForge(backend: ForgeBackend, drafting: Drafting): {
             el("strong", { text: t("Create pull request") }),
             el("span", { text: t("From {head} into {base}, previewed before it is sent", { head: w!.branch!, base: state.base ?? "main" }) }))));
       }
+      if (state.pushed && ahead > 0) put(box, pushItem(aheadSaid()));
       return box;
     }
     if (stage.kind === "form") {
@@ -255,6 +260,12 @@ export function createForge(backend: ForgeBackend, drafting: Drafting): {
       return box;
     }
     if (stage.kind === "pushed") {
+      const n = stage.pr;
+      if (n) {
+        put(box, el("p", { text: t("Pushed. Pull request #{n} has the new commits.", { n }) }),
+          el("button", { class: "btn secondary", text: t("Open pull request #{n}", { n }), onclick: () => { void backend.open(w!.github!, n).catch(() => {}); close(false); } }));
+        return box;
+      }
       put(box, el("p", { text: t("{branch} is on GitHub now. Create its pull request from here.", { branch: w?.branch ?? "" }) }),
         el("button", { class: "btn secondary", text: t("Create pull request"), onclick: () => { stage = { kind: "menu" }; paint(); } }));
       return box;
@@ -271,7 +282,9 @@ export function createForge(backend: ForgeBackend, drafting: Drafting): {
     paint();
     try {
       await backend.push(w.root, w.branch);
-      stage = { kind: "pushed" };
+      stage = { kind: "pushed", pr: state?.pushed ? state.pr?.number ?? null : null };
+      // Until the bar reads the folder again, nothing is ahead any more.
+      w = { ...w, ahead: 0 };
       read(true);
     } catch (error) {
       stage = { kind: "push", busy: false, error: t("The push failed: {reason}", { reason: String(error) }) };

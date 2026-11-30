@@ -24,6 +24,8 @@ export interface RecentActions {
   mark?: (id: number, change: { pinned?: boolean; archived?: boolean }) => Promise<void>;
   /** *Name again* (T3): a model names it; the new title, or why not. */
   retitle?: (id: number) => Promise<string>;
+  /** *Continue in a new conversation* (section 4, step 5), on the current conversation's menu. */
+  continueNew?: { can: () => boolean; run: () => void };
   /** What was said in every conversation (T5): ids with a line around the match. */
   searchText?: (query: string) => Promise<{ id: number; excerpt: string }[]>;
 }
@@ -185,7 +187,8 @@ export function createRecent(on: RecentActions): { element: HTMLElement; refresh
       // Each folder its group, the one used last first; the chat's own folder is its own group.
       const groups = new Map<string, ConversationView[]>();
       for (const c of matches) {
-        const key = c.folder ?? "";
+        // A worktree Vults made goes under its repository; its own folder shows on the row.
+        const key = c.project ?? c.folder ?? "";
         groups.set(key, [...(groups.get(key) ?? []), c]);
       }
       for (const [folder, list] of groups) {
@@ -351,6 +354,13 @@ export function createRecent(on: RecentActions): { element: HTMLElement; refresh
     };
     const menu = open ? el("div", { class: "nest-recent-menu" },
       on.mark && !c.archived ? entry(c.pinned ? t("Unpin") : t("Pin"), "pin", () => void act(() => on.mark!(c.id, { pinned: !c.pinned }), `menu:${c.id}`), "pin") : null,
+      on.continueNew && c.current && !c.archived && on.continueNew.can()
+        ? (() => {
+          const b = entry(t("Continue in a new conversation"), "branch", () => { menuFor = null; paint(); on.continueNew!.run(); }, "continue");
+          b.title = t("A new conversation in the same folder, with the same engine, starts from what was said here. This one stays as it is.");
+          return b;
+        })()
+        : null,
       on.rename ? entry(t("Rename"), "pencil", () => { renaming = { id: c.id, text: c.title }; menuFor = null; paint(); }, "rename-start") : null,
       on.retitle && c.provider === "claude" && !c.archived ? entry(t("Name again"), "retry", () => void act(() => on.retitle!(c.id).then(() => true, (error: unknown) => {
         // The app says why in English for the logs; here, what to do about it.

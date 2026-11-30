@@ -3344,7 +3344,13 @@ body:has(#nest.full) .settings-scrim { border-radius: 0; }
 .workspace-here { color: var(--fg-dim); font-size: 11.5px; }
 /* A narrow title bar keeps the branch; the repository's name comes back when there is room. */
 @media (max-width: 980px) { .workspace-repo > span, .workspace-sep { display: none; } }
-@media (max-width: 600px) { .workspace-bar { display: none; } }
+/* Narrow: a compact bar, the branch chip as its icon and the GitHub button, so push and pull requests stay reachable. */
+@media (max-width: 600px) {
+  .workspace-bar { gap: 4px; }
+  .workspace-repo, .workspace-sep, .workspace-branch-name, .workspace-wt, .open-in-main > span { display: none; }
+  .workspace-action > span { display: none; }
+  .workspace-pop, .forge-pop { width: min(380px, calc(100vw - 32px)); }
+}
 /* A project's actions as quick buttons; each opens a confirmation that shows its command. */
 .workspace-actions-bar { position: relative; display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
 .workspace-actions-bar[hidden] { display: none; }
@@ -3356,7 +3362,7 @@ body:has(#nest.full) .settings-scrim { border-radius: 0; }
 .workspace-action:hover, .workspace-action.on { background: var(--hover, rgba(255,255,255,.06)); }
 .workspace-action-said { overflow: hidden; color: var(--fg-dim); font-size: 11.5px; text-overflow: ellipsis; white-space: nowrap; }
 .workspace-actions-bar .workspace-pop { left: auto; right: 0; }
-@media (max-width: 980px) { .workspace-action:not(.workspace-action-more) > span { display: none; } }
+@media (max-width: 980px) { .workspace-actions-bar:not(.few) .workspace-action:not(.workspace-action-more) > span { display: none; } }
 /* Open in (W3): a split button, the default editor and a caret for the others. */
 .open-in { position: relative; display: inline-flex; align-items: center; margin-left: 4px; }
 .open-in-main, .open-in-caret {

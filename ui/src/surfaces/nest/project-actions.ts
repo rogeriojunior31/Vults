@@ -93,6 +93,8 @@ export function confirmRun(backend: ProjectActionsBackend, folder: string, actio
 export function createActionsEditor(backend: ProjectActionsBackend, saved: (folder: string) => void): {
   element: HTMLElement;
   load: (folder: string | null) => void;
+  /** The language changed: labels only, drafts kept. */
+  relabel: () => void;
 } {
   const element = el("div", { class: "project-actions" });
   let folder: string | null = null;
@@ -219,7 +221,7 @@ export function createActionsEditor(backend: ProjectActionsBackend, saved: (fold
     );
   }
 
-  return { element, load };
+  return { element, load, relabel: paint };
 }
 
 /** The Chat bar's quick buttons for the conversation folder's actions, the rest in a menu. */
@@ -254,7 +256,9 @@ export function createActionBar(backend: ProjectActionsBackend): {
     const b = el("button", { class: `workspace-action${on ? " on" : ""}`, onclick: () => {
       said = ""; open = on ? null : { kind: "run", index: i }; paint();
     } }, icon(actionIcon(a), 13, 1.8), el("span", { text: a.name }));
-    b.title = a.command;
+    // A narrow bar hides the label: the name stays the button's, the command its tooltip.
+    b.setAttribute("aria-label", a.name);
+    b.title = `${a.name}: ${a.command}`;
     b.setAttribute("aria-haspopup", "dialog");
     b.setAttribute("aria-expanded", String(on));
     return b;
@@ -262,6 +266,8 @@ export function createActionBar(backend: ProjectActionsBackend): {
 
   function paint(): void {
     element.setAttribute("aria-label", t("Project actions"));
+    // One or two keep their names on a narrow bar; more show icons only.
+    element.classList.toggle("few", list.length <= 2);
     const shown = list.length > BAR_BUTTONS ? list.slice(0, BAR_BUTTONS) : list;
     const rest = list.slice(shown.length);
     const parts: HTMLElement[] = shown.map(button);

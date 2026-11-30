@@ -51,6 +51,52 @@ pub fn commit_all(cwd: &Path, message: &str) -> Result<String, String> {
         .ok_or_else(|| "The commit was made, but its id could not be read.".into())
 }
 
+/// Commit from Changes: everything uncommitted at `cwd`, only if it still reads as the diff the
+/// user saw (`seen`, its [`mark`]). Errors `stale` when it moved, and `cut` when the diff left
+/// something out (a binary, a large file, past the budget): `git add -A` would take what the user
+/// never saw, and the mark does not cover it.
+pub fn commit_seen(cwd: &Path, message: &str, seen: &str) -> Result<String, String> {
+    let now = workspace_diff(cwd).ok_or("The folder's changes could not be read.")?;
+    if mark(&now) != seen {
+        return Err("stale".into());
+    }
+    if now.cut {
+        return Err("cut".into());
+    }
+    commit_all(cwd, message)
+}
+
+/// How many commits the checkout's branch has that its upstream lacks: none without an upstream.
+pub fn ahead(cwd: &Path) -> Option<u32> {
+    git(cwd, &["rev-list", "--count", "@{upstream}..HEAD"])?
+        .trim()
+        .parse()
+        .ok()
+}
+
+/// Where a folder's project instructions and actions are kept: for a folder in a linked worktree,
+/// the same place in the repository's main checkout, so every worktree shares them; any other
+/// folder as it is.
+pub fn project_root(folder: &Path) -> PathBuf {
+    let linked = || -> Option<PathBuf> {
+        let top = top(folder)?;
+        let main = worktrees(&top)?.into_iter().next()?.path;
+        let canon = |p: &Path| p.canonicalize().unwrap_or_else(|_| p.to_path_buf());
+        if canon(&main) == canon(&top) {
+            return None;
+        }
+        // git spells paths with `/`; the app keys them as the OS spells them.
+        let main = PathBuf::from(main.to_string_lossy().replace('/', std::path::MAIN_SEPARATOR_STR));
+        let rel = folder.strip_prefix(&top).ok()?;
+        Some(if rel.as_os_str().is_empty() {
+            main
+        } else {
+            main.join(rel)
+        })
+    };
+    linked().unwrap_or_else(|| folder.to_path_buf())
+}
+
 /// Pushes `branch` to `origin`, setting it as its upstream: the forge bar's *Push*, on the user's
 /// click after a confirmation. Only the branch checked out at `cwd` goes, as the user would push
 /// it from a terminal; credentials are git's own, and with none it fails instead of asking.
@@ -628,6 +674,25 @@ pub fn worktree_remove(path: &Path) -> Result<(), String> {
         }
         None => return Err("Vults could not tell whether the worktree is clean, so it stays.".into()),
     }
+    // `git worktree remove` deletes ignored files too (a .env, local config): those stay with it.
+    let ignored = git(
+        path,
+        &[
+            "ls-files",
+            "-z",
+            "--others",
+            "--ignored",
+            "--exclude-standard",
+            "--directory",
+        ],
+    )
+    .ok_or("Vults could not tell whether the worktree is clean, so it stays.")?;
+    if ignored.split('\0').any(|n| !n.is_empty()) {
+        return Err(
+            "The worktree holds ignored files, such as a .env or build output, so it stays. Remove them first, or remove the worktree from a terminal."
+                .into(),
+        );
+    }
     let spelled = path.to_string_lossy();
     git_write(&main, &["worktree", "remove", "--", &spelled], None)
 }
@@ -959,6 +1024,26 @@ mod tests {
         assert!(worktree_remove(&plan.path).is_err(), "kept while it has changes");
         assert!(plan.path.is_dir());
         std::fs::write(plan.path.join("kept.rs"), "a\n").unwrap();
+        // Instructions and actions of a worktree are its main checkout's.
+        let canon = |p: &Path| p.canonicalize().unwrap();
+        assert_eq!(canon(&project_root(&plan.path)), canon(&dir));
+        std::fs::create_dir_all(plan.path.join("sub")).unwrap();
+        assert_eq!(project_root(&plan.path.join("sub")).file_name().unwrap(), "sub");
+        assert_eq!(
+            canon(project_root(&plan.path.join("sub")).parent().unwrap()),
+            canon(&dir)
+        );
+        assert_eq!(project_root(&dir), dir, "the main checkout keys as itself");
+        std::fs::remove_dir_all(plan.path.join("sub")).unwrap();
+        // An ignored file (git would delete it with the worktree) keeps it.
+        std::fs::create_dir_all(plan.path.join("target")).unwrap();
+        std::fs::write(plan.path.join("target").join(".env"), "SECRET=1\n").unwrap();
+        assert!(
+            worktree_remove(&plan.path).is_err(),
+            "kept while it holds ignored files"
+        );
+        assert!(plan.path.join("target").join(".env").is_file());
+        std::fs::remove_dir_all(plan.path.join("target")).unwrap();
         worktree_remove(&plan.path).unwrap();
         assert!(!plan.path.exists(), "removed once clean");
         assert!(branch_exists(&dir, &plan.branch), "its branch stays");
@@ -1050,6 +1135,79 @@ with a body"
             "nothing to commit is git's error, said back"
         );
         std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn a_commit_from_changes_takes_only_what_the_diff_showed() {
+        let dir = repo("commit-seen");
+        for (k, v) in [
+            ("user.name", "t"),
+            ("user.email", "t@t"),
+            ("commit.gpgsign", "false"),
+        ] {
+            assert!(
+                Command::new("git")
+                    .arg("-C")
+                    .arg(&dir)
+                    .args(["config", k, v])
+                    .status()
+                    .unwrap()
+                    .success()
+            );
+        }
+        std::fs::write(dir.join("kept.rs"), "b\n").unwrap();
+        let seen = mark(&workspace_diff(&dir).unwrap());
+        // A binary the diff cannot show shows up after the preview: nothing is committed.
+        std::fs::write(dir.join("blob.bin"), [0u8, 1, 2, 3]).unwrap();
+        assert!(workspace_diff(&dir).unwrap().cut);
+        assert_eq!(commit_seen(&dir, "m", &seen), Err("stale".into()));
+        // Seen with it, it is still refused: the diff never listed it.
+        let now = mark(&workspace_diff(&dir).unwrap());
+        assert_eq!(commit_seen(&dir, "m", &now), Err("cut".into()));
+        std::fs::remove_file(dir.join("blob.bin")).unwrap();
+        // So is a file past the size a diff reads.
+        std::fs::write(dir.join("big.txt"), "x\n".repeat(200 * 1024)).unwrap();
+        let now = mark(&workspace_diff(&dir).unwrap());
+        assert_eq!(commit_seen(&dir, "m", &now), Err("cut".into()));
+        assert!(git(&dir, &["log", "-1", "--format=%s"]).unwrap().trim() == "init");
+        std::fs::remove_file(dir.join("big.txt")).unwrap();
+        let now = mark(&workspace_diff(&dir).unwrap());
+        assert!(commit_seen(&dir, "m", &now).is_ok());
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn ahead_counts_commits_the_upstream_lacks() {
+        let dir = repo("ahead");
+        assert_eq!(ahead(&dir), None, "no upstream");
+        let remote = dir.with_file_name(format!("{}-remote", dir.file_name().unwrap().to_string_lossy()));
+        let _ = std::fs::remove_dir_all(&remote);
+        let run = |at: &Path, args: &[&str]| {
+            let out = Command::new("git").arg("-C").arg(at).args(args).output().unwrap();
+            assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+        };
+        run(&dir, &["init", "-q", "--bare", &remote.to_string_lossy()]);
+        run(&dir, &["remote", "add", "origin", &remote.to_string_lossy()]);
+        let branch = git(&dir, &["rev-parse", "--abbrev-ref", "HEAD"]).unwrap();
+        run(&dir, &["push", "-q", "--set-upstream", "origin", branch.trim()]);
+        assert_eq!(ahead(&dir), Some(0));
+        run(
+            &dir,
+            &[
+                "-c",
+                "user.name=t",
+                "-c",
+                "user.email=t@t",
+                "commit",
+                "-q",
+                "--allow-empty",
+                "-m",
+                "two",
+            ],
+        );
+        assert_eq!(ahead(&dir), Some(1));
+        std::fs::remove_dir_all(&dir).ok();
+        std::fs::remove_dir_all(&remote).ok();
     }
 
     #[test]

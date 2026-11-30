@@ -19,6 +19,8 @@ export const WORKTREE_SAID = [
   tk("That folder is not a git worktree."),
   tk("Only a linked worktree is removed, never the main checkout."),
   tk("The worktree has uncommitted changes, so it stays. Commit or discard them first."),
+  tk("The worktree holds ignored files, such as a .env or build output, so it stays. Remove them first, or remove the worktree from a terminal."),
+  tk("Another conversation still works in that worktree, so it stays."),
   tk("Vults could not tell whether the worktree is clean, so it stays."),
   tk("Worktrees are made from the island or Nest."),
   tk("The conversation has no project folder."),

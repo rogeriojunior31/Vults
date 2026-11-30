@@ -1894,38 +1894,70 @@ pub fn set_chat_access(app: AppHandle, window: tauri::Webview, access: ChatAcces
 /// Instructions for a project, at most this many characters.
 pub const INSTRUCTIONS_MAX: usize = 4000;
 
-/// A folder's key for its instructions: its path without a trailing separator.
-fn project_key(folder: &str) -> String {
-    folder.trim_end_matches(['/', '\\']).to_string()
+/// A folder's key for its instructions and actions, without a trailing separator: for a folder in
+/// a linked worktree, its repository's main checkout, so every worktree shares them. Runs git.
+pub fn project_key(folder: &str) -> String {
+    let trimmed = folder.trim_end_matches(['/', '\\']);
+    if trimmed.is_empty() {
+        return String::new();
+    }
+    crate::folder::project_root(std::path::Path::new(trimmed))
+        .to_string_lossy()
+        .trim_end_matches(['/', '\\'])
+        .to_string()
 }
 
-/// The user's instructions for Zeca in `folder`, when they wrote some.
-pub fn project_instructions(app: &AppHandle, folder: &str) -> Option<String> {
+/// [`project_key`] off the async runtime: git may take a moment.
+async fn project_key_of(folder: String) -> String {
+    let fallback = folder.trim_end_matches(['/', '\\']).to_string();
+    tauri::async_runtime::spawn_blocking(move || project_key(&folder))
+        .await
+        .unwrap_or(fallback)
+}
+
+/// The user's instructions for Zeca under a [`project_key`], when they wrote some.
+pub fn project_instructions_at(app: &AppHandle, key: &str) -> Option<String> {
     let state = app.state::<SettingsState>();
     let s = state.0.lock().ok()?;
     s.project_instructions
-        .get(&project_key(folder))
+        .get(key)
         .filter(|t| !t.trim().is_empty())
         .cloned()
 }
 
+/// The user's instructions for Zeca in `folder`, when they wrote some. Runs git.
+pub fn project_instructions(app: &AppHandle, folder: &str) -> Option<String> {
+    project_instructions_at(app, &project_key(folder))
+}
+
+/// A folder's instructions as the Project tab shows them, with the folder they are kept under.
+#[derive(Serialize)]
+pub struct ProjectNotes {
+    text: String,
+    root: String,
+}
+
 /// The Nest's Project tab: a folder's instructions for Zeca.
 #[tauri::command]
-pub fn chat_project_instructions(
+pub async fn chat_project_instructions(
     app: AppHandle,
     window: tauri::Webview,
     folder: String,
-) -> Result<String, String> {
+) -> Result<ProjectNotes, String> {
     if window.label() != crate::NEST {
         return Err("Project instructions are read from the Nest.".into());
     }
-    Ok(project_instructions(&app, &folder).unwrap_or_default())
+    let root = project_key_of(folder).await;
+    Ok(ProjectNotes {
+        text: project_instructions_at(&app, &root).unwrap_or_default(),
+        root,
+    })
 }
 
 /// Saves a folder's instructions for Zeca; empty forgets them. They apply from the next
 /// conversation there (a conversation's context is fixed when it starts).
 #[tauri::command]
-pub fn set_chat_project_instructions(
+pub async fn set_chat_project_instructions(
     app: AppHandle,
     window: tauri::Webview,
     folder: String,
@@ -1934,7 +1966,7 @@ pub fn set_chat_project_instructions(
     if window.label() != crate::NEST {
         return Err("Project instructions are written from the Nest.".into());
     }
-    let folder = project_key(&folder);
+    let folder = project_key_of(folder).await;
     if folder.is_empty() || !std::path::Path::new(&folder).is_absolute() {
         return Err("Choose the conversation's folder first.".into());
     }
@@ -2005,19 +2037,20 @@ pub fn check_actions(actions: Vec<ProjectAction>) -> Result<Vec<ProjectAction>, 
     Ok(out)
 }
 
-fn project_actions(app: &AppHandle, folder: &str) -> Vec<ProjectAction> {
+/// The actions kept under a [`project_key`].
+fn project_actions(app: &AppHandle, key: &str) -> Vec<ProjectAction> {
     let state = app.state::<SettingsState>();
     state
         .0
         .lock()
         .ok()
-        .and_then(|s| s.project_actions.get(&project_key(folder)).cloned())
+        .and_then(|s| s.project_actions.get(key).cloned())
         .unwrap_or_default()
 }
 
 /// The Nest's Project tab and the Chat's bar: a folder's actions.
 #[tauri::command]
-pub fn chat_project_actions(
+pub async fn chat_project_actions(
     app: AppHandle,
     window: tauri::Webview,
     folder: String,
@@ -2025,12 +2058,12 @@ pub fn chat_project_actions(
     if window.label() != crate::NEST {
         return Err("Project actions are read from the Nest.".into());
     }
-    Ok(project_actions(&app, &folder))
+    Ok(project_actions(&app, &project_key_of(folder).await))
 }
 
 /// Saves a folder's actions; an empty list forgets them. Saving runs nothing.
 #[tauri::command]
-pub fn set_chat_project_actions(
+pub async fn set_chat_project_actions(
     app: AppHandle,
     window: tauri::Webview,
     folder: String,
@@ -2039,7 +2072,7 @@ pub fn set_chat_project_actions(
     if window.label() != crate::NEST {
         return Err("Project actions are written from the Nest.".into());
     }
-    let folder = project_key(&folder);
+    let folder = project_key_of(folder).await;
     if folder.is_empty() || !std::path::Path::new(&folder).is_absolute() {
         return Err("Choose the conversation's folder first.".into());
     }
@@ -2072,7 +2105,7 @@ fn action_to_run<'a>(
 /// Runs a project action on the user's click: a terminal opens in the folder with the line it
 /// was shown, so it runs in plain sight and its output stays there. Vults reads none of it.
 #[tauri::command]
-pub fn chat_project_action_run(
+pub async fn chat_project_action_run(
     app: AppHandle,
     window: tauri::Webview,
     folder: String,
@@ -2082,9 +2115,11 @@ pub fn chat_project_action_run(
     if window.label() != crate::NEST {
         return Err("Project actions run from the Nest.".into());
     }
-    let kept = project_actions(&app, &folder);
+    // Kept under the repository's main checkout, run where the conversation works (its worktree).
+    let dir = folder.trim_end_matches(['/', '\\']).to_string();
+    let kept = project_actions(&app, &project_key_of(folder).await);
     let action = action_to_run(&kept, &name, &command)?;
-    vults_platform::terminal::run_in(std::path::Path::new(&project_key(&folder)), &action.command)
+    vults_platform::terminal::run_in(std::path::Path::new(&dir), &action.command)
 }
 
 pub fn memory(app: &AppHandle) -> bool {
