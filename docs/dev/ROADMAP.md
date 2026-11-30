@@ -171,7 +171,7 @@ protocol, the feature matrix, phases, test plan, open questions). **Done rule, s
 2026-11-30: WSL support ships only when every row of its matrix is validated on a fresh distro with
 real accounts; no subset is called WSL support.** Until WSL-13 everything stays behind the Lab `wsl`.
 
-- [ ] WSL-0 · Spike on a fresh distro: the socket path, `wsl.exe` stdio and its round trip, keeping a distro up, the cross-build; the owner's answers to wsl.md's questions written into it · P1 · S
+- [ ] WSL-0 · Spike on a fresh distro: the socket path, `wsl.exe` stdio and its round trip, keeping a distro up, the cross-build; the answers written into wsl.md (the owner's decisions are in its section 6 since 2026-11-30) · P1 · S
 - [ ] WSL-1 · The machine, first-class: `MachineId` on sessions, rules, policies, project prefs, the view, `Incoming`, the store (migration 37) and `settings.json`; everything is `local`, nothing behaves differently (phase 1) · P1 · L · Needs: WSL-0
 - [ ] WSL-2 · The bridge `vults-wsl`: hook relay with ack-then-decide unchanged, hello and versions, same-user socket; the supervisor per distro with its states; Linux binaries built in CI and bundled in the Windows installer (phase 1) · P1 · L · Needs: WSL-1
 - [ ] WSL-3 · Settings → Machines: distros found, enable on a click, copy and update of the two binaries, every state readable, the Lab `wsl` (phase 1) · P1 · M · Needs: WSL-2

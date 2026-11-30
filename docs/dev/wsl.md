@@ -189,7 +189,7 @@ Values to start from; the reference implementation's are in brackets.
 |---|---|
 | WSL not installed | Detected from the registry services `WSLService` or `LxssManager`, not from `wsl.exe` existing (it is also an install stub). The Machines section says so and offers nothing |
 | Listing | `wsl.exe --list --verbose`, 8 s. Output is UTF-16LE on most builds: decode by BOM or NUL count, split columns on two or more spaces, a leading `*` is the default. WSL1 distros are listed and cannot be enabled |
-| Distro stopped | The machine is *Stopped*. Whether Vults may start it is Q3 |
+| Distro stopped | An enabled distro is started with Vults and held up (Q3, decided); the machine reads *Starting*, then *Stopped* with the reason when the start fails or times out |
 | Cold start | Spawn, then wait for `hello`: 30 s the first time (the VM boots), 10 s after |
 | No `hello`, or the stream ends | *Reconnecting*: backoff from 500 ms to 10 s. After 5 failures, *Failed* with the step that failed (start, hello, version, copy) and a **Retry** button |
 | `wsl --shutdown` or `--terminate` | The stream ends: every session of that machine is marked as its process gone, every waiting card of it ends as *terminal*, running chat turns end with a sentence. Then *Stopped* |
@@ -374,7 +374,7 @@ hook of another tool in the same file is still there.**
 
 | # | Feature, today | Assumes the local machine | Change | Runs | Ph | Size | Risk | Validated by |
 |---|---|---|---|---|---|---|---|---|
-| G1 | GitHub through `gh` and its login | `crates/connectors/src/github.rs:41-47`, `885`, `1118` | Proposed: Connections keep the Windows `gh`, one login for the app (Q5). If only the distro has `gh`, the connector runs it there through the launcher | Both | 4 | M | Medium | The GitHub row works with `gh` signed in on Windows; and with `gh` only in the distro |
+| G1 | GitHub through `gh` and its login | `crates/connectors/src/github.rs:41-47`, `885`, `1118` | The user chooses which machine's `gh` and login a connector uses (Q5, decided), in its setup. If only the distro has `gh`, the connector runs it there through the launcher | Both | 4 | M | Medium | The GitHub row works with the Windows `gh` chosen, then with the distro's chosen, each showing its own login |
 | G2 | GitLab (`glab`), Gitea (token in the keyring) | `crates/connectors/src/gitlab.rs:107`; `crates/connectors/src/gitea.rs` | Same rule as G1; Gitea is HTTP, unchanged | Both | 4 | S | Low | Not regressed |
 | G3 | *Work on this*, perched sessions on an item, Create PR, checks | `ui/src/surfaces/nest/connections.ts:135-346`; `app/src/issue_acts.rs`; `ui/src/surfaces/nest/workspace-forge.ts` | A session's folder carries its machine; a pull request from a distro branch uses the connector's account after D10's push | App | 4 | S | Medium | *Work on this* into a distro folder; Create PR from a distro conversation |
 
@@ -417,7 +417,7 @@ hook of another tool in the same file is still there.**
 | K7 | The diagnostic report, logs, space used | `app/src/doctor.rs:277-372` | A section per machine: state, bridge and hook versions, kernel, the login PATH's folders (no values of other variables) | App | 4 | S | Low | The report names the distro and its bridge version |
 | K8 | Updates of the app | `app/src/update.rs` | After an update the bridge is updated at connect (A7) | App | 1 | (A7) | Low | Update the app with the distro running: sessions keep arriving |
 | K9 | Uninstalling Vults | `app/installer/` | The uninstaller cannot reach a distro. Leftover hooks stay silent (rule 1); the docs give the removal steps | — | 4 | S | Low | After uninstalling, an agent in the distro runs with no delay and no output |
-| K10 | The machine's identity | — | What a machine's id is (name or registry GUID) decides whether a deleted and recreated distro inherits rules and policies (Q7) | App | 1 | S | High | Unregister and recreate the test distro with the same name: no rule or policy answers there |
+| K10 | The machine's identity | — | A machine's id is its distro name (Q7, decided): a deleted and recreated distro of the same name is the same machine | App | 1 | S | High | Unregister and recreate the test distro with the same name: its rules and policies answer there again, and *Forget this machine* removes them |
 
 ### L. Languages and docs
 
@@ -526,28 +526,35 @@ For each row, do what *Validated by* says and note pass or fail. The order that 
 
 ## 6. Open questions
 
-For the owner:
+Decided by the owner on 2026-11-30 (each replaces what the map proposed where it differs):
 
-- **Q3. May Vults start a stopped distro, and does it hold it up?** A bridge that runs keeps the
-  distro (and its memory) alive. Options: (a) start every enabled distro with Vults and hold it;
-  (b) attach only while the distro already runs, and let the bridge exit when it has had no
-  session, chat or call for some minutes, so WSL can stop it. Proposed: (b), with a per-distro
-  *Start with Vults* switch, off. This PC is also used for games.
-- **Q5. Whose `gh`?** Connections on the Windows `gh` and login (proposed: it is the user's inbox,
-  not a folder's), on the distro's, or chosen per machine. Decides G1 to G3.
-- **Q6. Updating the two binaries in the distro without a new click** after the first consent
-  (proposed, as the Windows hook is today), or a click each time.
-- **Q7. A machine's identity:** the distro's name (readable, but a recreated distro inherits its
-  rules and policies) or its registry GUID with the name as a label (proposed). The GUID's location
-  is *not verified*.
-- **Q9. The same Windows folder seen from both sides** (`C:\proj` and `/mnt/c/proj`): two places
-  with separate rules, policies and instructions (proposed: a rule never crosses machines), sharing
-  only their roost when the repository has a remote. Or one project.
-- **Q10. Root as the distro's default user:** supported as any user (proposed), or refused.
-- **Q11. Budgets of the usage and reset gates:** one per feature for all machines (proposed) or one
-  per machine.
-- **Q12. Agents with no Linux build** (found in the test plan's step 2): their rows close as *not
-  available on Linux*, which the done rule must allow.
+- **Q3. Vults starts an enabled distro and holds it up.** Enabling a distro is the consent: Vults
+  starts it with the app and keeps its bridge running. (The map proposed attaching only to a
+  running distro.) What follows: the Machines row says the distro stays up and uses memory while
+  Vults runs, turning the machine off there stops the bridge so WSL can stop the distro, and a
+  start is at low priority with the cold-start timeout of section 2. This PC is also used for
+  games, so the row needs a quick off.
+- **Q5. `gh` is chosen per machine by the user.** Connections ask which machine's `gh` and login
+  they use (this Windows or an enabled distro), in the connector's setup; the choice is saved with
+  the connector and shown on its page. Decides G1 to G3.
+- **Q6. The two binaries in the distro update without a new click** after the first consent, as
+  the Windows hook does today.
+- **Q7. A machine is identified by its distro name.** (The map proposed the registry GUID.) A
+  distro deleted and recreated under the same name is the same machine: its rules, policies and
+  project preferences answer there again. K10's validation changes to match, and Settings says so
+  where a machine is removed, with a way to forget its rules.
+- **Q9. `C:\proj` and `/mnt/c/proj` are one project.** (The map proposed two places.) The same
+  Windows folder seen from a distro shares its project record, instructions, actions and roost
+  with the Windows side; the path is translated to one key (the Windows form, through `wslpath`,
+  never by building `/mnt/c` by hand). *Always* rules and policies still name the machine they
+  answer on, since rule 2's exact rule is exact about where a command runs: this is the one part
+  that stays per machine, and the UI says which machine a rule belongs to.
+- **Q10. Root as the distro's default user is supported** as any user.
+- **Q11. The usage and reset gates have one budget per machine.** (The map proposed one per
+  feature.) The gate's feature key gains the machine, so a distro's reads never spend Windows'
+  budget, and each machine has its own trace.
+- **Q12. An agent with no Linux build closes its rows as *not available on Linux*,** with its
+  vendor's page noted; the done rule allows exactly that and nothing else.
 
 Technical, answered by phase 0:
 
