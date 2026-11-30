@@ -1,0 +1,568 @@
+# WSL: agents inside a distro
+
+Vults on Windows must see, monitor and chat with agents that run inside a WSL2 distro. This page is
+the map: the decision, the protocol sketch, every feature and what it needs, the phases and the
+test plan. The tasks are in the [roadmap](ROADMAP.md#wsl). Nothing here is built yet.
+
+**Done rule (owner, 2026-11-30):** WSL support ships only when every row of the
+[matrix](#3-feature-matrix) is validated on a fresh distro with real accounts. No subset is called
+"WSL support"; until then it stays behind its Lab.
+
+Line numbers are from the tree at `d19228c3`. A row that says *not verified* was not checked in the
+code or on a distro: check it before building on it.
+
+## 1. Decision and architecture
+
+Settled; map against it, do not reopen it.
+
+```
+Windows                                         WSL2 distro
+┌───────────────────────────┐   stdio of        ┌──────────────────────────────────────┐
+│ app: machine supervisor   │   wsl.exe -d D -- │ vults-wsl (the bridge)               │
+│  one per enabled distro   │◀═════════════════▶│  ├ Unix socket ◀── vults-hook ◀ agent│
+│  runtime loop, core, UI   │  one multiplexed  │  ├ git, files, agent configs         │
+│  chat drivers, store      │  private stream   │  └ child processes: claude, codex…   │
+└───────────────────────────┘                   └──────────────────────────────────────┘
+```
+
+- **The bridge** (`vults-wsl`, working name) is a small Rust binary inside the distro. No Node, no
+  other runtime, no network server, no open port.
+- The app starts it **once per enabled distro** with `wsl.exe -d <distro> -- <path>/vults-wsl` and
+  talks over that process's stdin and stdout: one long-lived, private, multiplexed connection.
+- Agents in the distro run the **Linux `vults-hook`**, which reaches the bridge through a Unix
+  socket with the same same-user check Linux has today (`crates/peer/src/unix.rs:58-109`). The
+  bridge relays hook lines to the app and the answers back. Ack-then-decide is unchanged.
+- **Git, file listing, search, file watching and the chat CLIs run natively in the distro**, through
+  the bridge, with the login shell's PATH (mise, nvm).
+- The app gains a first-class **machine**: this Windows, or a WSL distro. Every session,
+  conversation, folder, worktree, policy and usage row knows its machine. Other machines (SSH,
+  [t3-parity section 6](t3-parity.md)) must fit later without a redesign.
+- **Rule 1 stays:** with the bridge down the hook finds no socket, exits 0 with empty stdout.
+- **Rule 2 stays:** the bridge relays, it never decides. Only `core::reduce` on Windows turns a
+  click into an answer.
+
+Rejected:
+
+| Option | Why not |
+|---|---|
+| The Windows `vults-hook.exe` called from the distro through interop | 100 to 300 ms per event, a `wsl.exe` per git or file call, no file watching, breaks with `[interop] enabled=false` |
+| A second full server in the distro | An extra runtime to ship, update and secure; a port or a second protocol |
+
+### Where it lives (layers)
+
+`scripts/check-layers.sh` decides; each new crate needs a line there and in
+`docs/contributing/architecture.md`.
+
+| Piece | Crate | Layer | Notes |
+|---|---|---|---|
+| `MachineId` and the bridge's frames | `crates/protocol` (a `bridge` module) | Core | No tokio, as today. `core` and `ipc` already depend on it |
+| The machine on sessions, rules, policies, the view | `crates/core` | Core | Pure; the listener assigns the machine, never the hook |
+| The bridge binary | new `crates/wsl` (`vults-wsl`) | Core | Depends on `protocol`, `peer`, `agent-config`, `agents` and the workspace code below; std threads, no tokio, no Tauri |
+| Git and working-tree reads | new `crates/workspace`, moved out of `app/src/folder.rs` and `app/src/roosts.rs::repo_of` | Core | The app runs it for `local`, the bridge runs it in the distro: one implementation |
+| Spawning a CLI on a machine | a `Launcher` trait in `crates/chat`, implemented in `app` | Connect | Same shape as `Approver` (`crates/chat/src/lib.rs:759`): Connect asks, `app` wires |
+| The supervisor (one `wsl.exe` per distro, backoff, states) | `app/src/machines/` | Experience | Owns the stream; feeds `ipc` with relayed hook connections |
+| Finding WSL and its distros (registry, `wsl.exe --list`) | `crates/platform` (Windows) | Experience | No Tauri |
+
+### What the code contradicts or does not have yet
+
+Found while mapping; each is a matrix row or an open question.
+
+1. **Compile-time OS is used as "the machine's OS".** `cfg!(windows)` picks the hook command form
+   (`crates/agents/src/lib.rs:179-297`), CLI lookup with `.exe/.cmd/.bat`
+   (`crates/chat/src/process.rs:27-40`), the prompt file (`crates/chat/src/lib.rs:155-189`), Codex's
+   isolated environment (`crates/chat/src/codex_isolation.rs:164-194`), Claude's trust keys
+   (`crates/agents/src/claude.rs:263`), the terminal launcher (`crates/platform/src/terminal.rs:49-72`)
+   and the refusal to continue a Claude Code session (`app/src/continuation.rs:341-346`). A Windows
+   build cannot write a POSIX hook entry today. Running `agents` and `agent-config` inside the
+   bridge fixes the config side for free; the chat side needs the OS as a runtime value of the
+   machine.
+2. **The hook and its server must compute the same socket path**
+   (`crates/protocol/src/lib.rs:244-250`: `$XDG_RUNTIME_DIR/vults.sock`, else
+   `/tmp/vults-<uid>/vults.sock`). A bridge started by `wsl.exe -- <path>` (no login shell) may not
+   see the `XDG_RUNTIME_DIR` the agent's terminal sees. *Not verified.* See Q1.
+3. **`Terminal.pid` is read as a Windows pid** in jump (`app/src/windows_terminals.rs:38-55`),
+   presence (`app/src/session_presence.rs:44-73`) and focus
+   (`crates/platform/src/windows/focus.rs:126-135`). A Linux pid from a distro would miss or match
+   an unrelated Windows process. Must be gated by machine from phase 1.
+4. **There is no file watcher anywhere** (no `notify`, no inotify use). Changes are snapshots at
+   turn start and end (`app/src/runtime.rs:197-239`, `app/src/folder.rs:178-198`). The architecture
+   lists watching in the bridge: it is a new capability, not parity. The frame is reserved; nothing
+   in the matrix needs it.
+5. **Zeca's MCP server is the Windows app's own executable**, named in a JSON file the CLI reads
+   (`app/src/mcp.rs:102-138`), and that child opens the Windows store and data files
+   (`app/src/mcp.rs:58-67`, `390-471`). A CLI in the distro cannot spawn it without interop. The
+   bridge needs a second entry (a stdio relay to its own socket). Same for the specialists' tools
+   (`crates/chat/src/mcp_tools.rs:41-100`) and the question MCP.
+6. **`agent-config` does its own IO on a path** (`crates/agent-config/src/lib.rs:133-160`): atomic
+   rename, hard-link detection and private modes are `cfg(unix)` code. Over `\\wsl.localhost` from
+   Windows those guarantees are lost, so it must run in the bridge.
+7. **`crates/agents` links bundled SQLite** (`crates/agents/Cargo.toml`), a C dependency. If the
+   bridge links `agents`, cross-compiling it from Windows needs a C toolchain for the target. See
+   Q4.
+8. **The stashed SSH work** (`stash@{0}`, *wip: ssh remote sessions*) folds the host into strings
+   (`host:/path`, `host/session-id`) and lets the hook name its host. The owner asked for a
+   first-class machine, and the listener must assign it. The stash is a reference, not the base.
+9. **Attachments are Windows paths** handed to the CLI (`app/src/chat.rs:4755-4876`,
+   `--add-dir <inbox>` at `crates/chat/src/claude.rs:160-162`, Codex `localImage` at
+   `crates/chat/src/codex_server.rs:563-566`). They must be copied into the distro.
+
+## 2. Protocol sketch: app and bridge
+
+### Framing
+
+One JSON object per line over the bridge's stdin and stdout, as the hook protocol does
+(`crates/protocol/src/lib.rs:1-2`). A line is at most `MAX_MESSAGE` (1 MiB). Bytes that are not
+text (file contents, images) travel base64 in chunks of 64 KiB. JSON lines survive whatever
+`wsl.exe` does to line endings; a trailing `\r` is dropped. Whether the pipe is 8-bit clean is
+*not verified* (Q2), and the framing does not depend on it. The bridge writes nothing else to
+stdout; its log goes to stderr, which the app keeps in its own log.
+
+Every frame has `t` (type). Calls carry `id`; streams carry `ch`.
+
+| Family | Frames | Use |
+|---|---|---|
+| Handshake | `hello` both ways | Bridge first: its version, the hook protocol version it relays, uid, user, home, distro name, kernel, arch. Then the app's version |
+| Liveness | `ping`, `pong` | Every 5 s; three missed mean a dead bridge |
+| Hook relay | `hook.open {conn}`, `hook.line {conn, line}`, `hook.reply {conn, line}`, `hook.close {conn}` | The hook's own lines, untouched. The app feeds each `conn` to the existing connection handler (`crates/ipc/src/lib.rs:367`), so ack-then-decide, its timeouts and `Reply::Unsupported` are the same code |
+| Calls | `call {id, op, args}`, `ok {id, …}`, `err {id, code}` | Short request and answer: see the table below. An `err` carries a code, never a sentence: the app writes the sentence in four languages |
+| Processes | `proc.spawn {ch, argv, cwd, env}`, `proc.in`, `proc.out {ch, fd, data}`, `proc.eof`, `proc.exit {ch, code}`, `proc.kill {ch}` | A child in the distro with piped stdio: the chat CLIs (stream-json, the Codex app server, ACP), `gh` if chosen. Each child is its own process group |
+| Files in | `put.open`, `put.data`, `put.close {sha256}` | Attachments into the distro's inbox; the binaries on update |
+| Watching | `watch.start`, `watch.event`, `watch.stop` | Reserved. Not built until a feature needs it |
+
+Calls (`op`):
+
+| Group | Ops | Replaces |
+|---|---|---|
+| Environment | `env.login` (PATH and agent folders from the login shell), `which`, `version` | `app/src/paths.rs:238-323`, `app/src/doctor.rs:52-132` |
+| Paths | `path.to_windows`, `path.to_linux`, `fs.stat`, `fs.list`, `fs.read` (bounded) | `app/src/chat_paths.rs:41-102`, `is_dir` checks |
+| Agent configs | `config.status`, `config.preview`, `config.apply {fingerprint}` | `app/src/installer.rs:221-407` |
+| Workspace | `repo.of`, `ws.look`, `ws.changed`, `ws.diff`, `ws.branch_diff`, `ws.commit`, `ws.push`, `ws.worktrees`, `ws.worktree_plan`, `ws.worktree_add`, `ws.worktree_remove` | `app/src/folder.rs`, `app/src/roosts.rs:86-163` |
+| Sessions | `proc.alive {pid, birth}`, `metrics.read`, `transcript.tail` | `app/src/session_presence.rs`, `crates/agents/src/metrics.rs:730-870`, `app/src/session_transcript.rs` |
+| Usage | `usage.scan {watermarks}`, `account.files` | `app/src/usage_scan.rs`, `app/src/resets.rs:85-93` |
+
+Rules of the stream:
+
+- **Hook frames go first.** The writer on each side has two queues; `hook.*` always drains before
+  anything else, and a stream's data waits for credit (a window per `ch`), so a large diff never
+  delays a card's acknowledgement (`ACK_TIMEOUT` 800 ms, the hook's `WAITING_TIMEOUT` 2 s).
+- The bridge enforces the hook server's limits itself: `MAX_CONNECTIONS` 32, `READ_TIMEOUT` 5 s,
+  `MAX_MESSAGE`, the private folder and `SO_PEERCRED`.
+- **The app never trusts a machine named inside a frame.** The supervisor that owns the stream
+  stamps its machine on everything it reads.
+- A write to an agent's config is one `config.apply` carrying the fingerprint of the preview the
+  user saw; the bridge re-reads, compares, backs up with a date and writes atomically, inside the
+  distro. No other op writes an agent's config.
+
+### Versions
+
+- The app carries the bridge and the Linux hook that match it, and their SHA-256.
+- `hello` from the bridge states `bridge` (its protocol number) and `hook` (`protocol::VERSION`).
+- Same `bridge` number: go. Different, older or newer: the app copies its own pair over them
+  (below) and restarts the bridge. An app never speaks an older bridge's dialect; there is one
+  dialect per app version.
+- If the copy fails, the machine is *Needs update*: hook relay continues only when the `hook`
+  number is the app's; everything else is off and says why.
+- The hook and the bridge are replaced together, so they always match each other. A hook left from
+  another version gets `Reply::Unsupported` as today and stays silent.
+
+### Install and update in the distro
+
+1. Settings lists the distros found. Enabling one shows what will be written
+   (`~/.local/share/vults/bin/vults-wsl` and `vults-hook`, nothing else) and waits for a click.
+2. The copy runs `wsl.exe -d <distro> --exec sh -c '…'` with the file on stdin (works with
+   `[automount] enabled=false`), into a temporary name, checked against the SHA-256, `chmod 755`,
+   then renamed into place. A running hook keeps its old inode.
+3. Hooks in each agent's config are a separate step per agent, each with its diff, its dated backup
+   and its click (rule 3), through `config.preview` and `config.apply`. Third-party hooks are
+   preserved; Codex's `trusted_hash` is only read (`crates/agents/src/codex.rs:128-185`).
+4. An update of the two binaries after an app update happens at connect, without a new click: the
+   Windows hook is already replaced that way at start (`app/src/installer.rs:423-527`). The paths
+   in the agents' configs do not change, so no config is rewritten. See Q6.
+5. Disabling a distro stops its bridge. Removing it offers to remove the hooks (each a diff and a
+   click) and then deletes the two binaries. Hooks left behind exit 0 in silence (rule 1).
+
+### Distro stopped, cold start, timeouts
+
+Values to start from; the reference implementation's are in brackets.
+
+| Event | Behaviour |
+|---|---|
+| WSL not installed | Detected from the registry services `WSLService` or `LxssManager`, not from `wsl.exe` existing (it is also an install stub). The Machines section says so and offers nothing |
+| Listing | `wsl.exe --list --verbose`, 8 s. Output is UTF-16LE on most builds: decode by BOM or NUL count, split columns on two or more spaces, a leading `*` is the default. WSL1 distros are listed and cannot be enabled |
+| Distro stopped | The machine is *Stopped*. Whether Vults may start it is Q3 |
+| Cold start | Spawn, then wait for `hello`: 30 s the first time (the VM boots), 10 s after |
+| No `hello`, or the stream ends | *Reconnecting*: backoff from 500 ms to 10 s. After 5 failures, *Failed* with the step that failed (start, hello, version, copy) and a **Retry** button |
+| `wsl --shutdown` or `--terminate` | The stream ends: every session of that machine is marked as its process gone, every waiting card of it ends as *terminal*, running chat turns end with a sentence. Then *Stopped* |
+| App exits or crashes | stdin closes: the bridge kills its children by group, removes its socket and exits. A hook then finds no socket |
+| A call is late | 10 s for a call, 120 s for a git write (today's limits in `app/src/folder.rs:116-299`); the op fails alone, the stream stays |
+| Bridge frozen | The kernel still accepts the hook's connection; the hook gives up after its own budget (2 s), as with a frozen app today |
+
+### Building and shipping the Linux binaries
+
+- Targets: `x86_64-unknown-linux-musl` and `aarch64-unknown-linux-musl` (Windows on ARM runs
+  arm64 distros). Static musl, so the distro's glibc does not matter. `hello` reports the arch
+  before any copy: the first probe is `uname -m` through `wsl.exe --exec`.
+- CI: a `linux-bridge` job on `ubuntu-latest` builds `vults-hook` and `vults-wsl` for both targets
+  and uploads them; the Windows release job downloads them before `npm run bundle:windows`
+  (`.github/workflows/release.yml`). `ci.yml` builds them on every PR and runs the bridge's tests
+  on Linux, including a fake-`wsl.exe` harness (a pipe pair) for the supervisor on Windows.
+- Installer: both files per arch become Tauri resources beside `vults-hook.exe`
+  (`app/tauri.bundle.windows.json:7`), are added to the list `scripts/bundle-windows.mjs` verifies,
+  and their SHA-256 is compiled into the app.
+- `scripts/check-hook-start.sh` gains the musl hook (cold start is rule 1's budget).
+- A developer's Windows build: how `npm run tauri dev` gets the two Linux binaries is Q4.
+
+### Pitfalls the reference implementation already met
+
+From reading t3code's WSL code (ideas only, no code taken):
+
+- Never pass a script as an argument through `wsl.exe`: it re-escapes quotes. Send it on stdin
+  (`sh -s`), or use `--exec` with literal arguments. `--exec` skips the shell, so `$`, `&` and `;`
+  in a folder name stay literal.
+- `--exec` has no login-shell PATH. Capture it once: run the login shell, print a marker, then
+  `env -0`, read only what follows the marker (rc files print noise), keep spaces, drop a trailing
+  `\r`, refuse a PATH entry that is not absolute. Vults already does this on Linux
+  (`app/src/paths.rs:267-305`, 2 s); it moves into the bridge.
+- `--cd ~`, or the child inherits the Windows working folder mapped under `/mnt`.
+- Never build `/mnt/c` by hand: the automount root is configurable and may be off. Ask `wslpath`
+  inside the distro (it needs no interop). Parse `\\wsl.localhost\<distro>\…` and `\\wsl$\<distro>\…`
+  in the app, taking the distro from the path.
+- A distro name may hold spaces, dots and hyphens. Validate it before it reaches a UNC path or an
+  argument: no control characters, never `.` or `..`.
+- Windows environment reaches the distro only through `WSLENV`. Vults sends none: what the bridge
+  needs goes in `hello`.
+- `wsl.exe` drops file descriptors above 2, and the child cannot reopen `/proc/self/fd/0`: read
+  fd 0 directly.
+- Windows cannot wait on a Linux pid: a closed stdin stands in for the parent's death.
+- Git for Windows over `\\wsl.localhost` is slow and distrusts the index: a distro folder picked
+  on the Windows side must become a folder of that distro's machine, not a UNC folder of `local`.
+- Decide "am I in WSL" from `/proc/sys/kernel/osrelease` containing `microsoft`; `WSL_DISTRO_NAME`
+  is missing under systemd units.
+- Localhost forwarding from Windows to the distro is not reliable on every host (NAT mode, a port
+  taken on Windows). Matters for row B15 only: the bridge itself opens no port.
+
+## 3. Feature matrix
+
+Columns: **Ph** phase; **Runs** where the work happens (App = the Windows app, Bridge, Both);
+**Size** `S` up to a day, `M` a few days, `L` a week or more; **Risk** of breaking a rule or of an
+unknown. *Validated by* is what the owner sees on the fresh distro.
+
+### A. Transport and the machine
+
+| # | Feature, today | Assumes the local machine | Change | Runs | Ph | Size | Risk | Validated by |
+|---|---|---|---|---|---|---|---|---|
+| A1 | The hook reaches the app on a socket or pipe of this user | `crates/hook/src/main.rs:304-358`; `crates/protocol/src/lib.rs:244-255` | The Linux hook is unchanged; the bridge binds the socket. Path agreement is Q1 | Bridge | 1 | S | High (rule 1) | An agent's event reaches the island. With the bridge killed, `vults-hook` returns at once, exit 0, empty stdout |
+| A2 | The IPC server hands `Incoming` to the runtime, one endpoint | `crates/ipc/src/lib.rs:21-32`, `196`, `367`; `app/src/runtime.rs:298-300` | `Incoming` carries the machine its listener assigned; relayed connections enter the same handler | Both | 1 | M | High | A card's Allow reaches the hook; with the app frozen the agent asks in its terminal within 2 s |
+| A3 | Same-user check on the socket | `crates/peer/src/unix.rs:58-109`; `crates/ipc/src/lib.rs:247`, `284` | The bridge runs the same checks; the app trusts only the stdio of the child it started | Bridge | 1 | S | High | A hook run as another Linux user is refused and stays silent |
+| A4 | Hook protocol v9: `Event` has cwd, pid, terminal env, no machine | `crates/protocol/src/lib.rs:11`, `131-164` | No machine field on `Event`. A separate bridge version; `WSL_DISTRO_NAME` is not needed | Both | 1 | S | Low | `docs/reference/protocol.md` matches; an old hook gets silence |
+| A5 | A session is `agent + session_id`; rules, policies, project prefs and species are keyed by a folder string | `crates/core/src/lib.rs:210-213`, `445-450`, `840-921`, `1019-1074`; `crates/core/src/view.rs:63`, `105-233` | `MachineId` on `SessionKey`, `Session`, `Rule`, `Policy`, `Pending`, handoff, the folder-keyed maps and the view types; `local` by default | App | 1 | L | High (the reducer) | Two sessions with the same id and folder on Windows and in the distro stay two rows; the reducer's "nothing else answers" test passes |
+| A6 | No machine supervisor | — | Find WSL and its distros; one supervised `wsl.exe` per enabled distro; states *Stopped, Starting, Ready, Reconnecting, Needs update, Failed* | App | 1 | L | Medium | Stop the distro, start it, shut WSL down: the state follows each time without restarting Vults |
+| A7 | Only the Windows hook is installed, at start | `app/src/installer.rs:423-527`; `app/src/paths.rs:48-70` | Copy and update of `vults-wsl` and `vults-hook` in the distro, on a click the first time | Both | 1 | M | Medium | First enable shows the two paths; after an app update the bridge reports the new version |
+| A8 | Windows packages carry `vults-hook.exe` only | `app/tauri.bundle.windows.json:7`; `scripts/bundle-windows.mjs:18` | Linux binaries built in CI, bundled, hashed | App | 1 | M | Medium | The installed app enables a distro with no build tool on the PC |
+| A9 | Labs are a table in core | `crates/core/src/labs.rs` | A Lab `wsl`, off; a switch per distro under it | App | 1 | S | Low | Lab off: no `wsl.exe` is ever started |
+
+### B. The flock
+
+| # | Feature, today | Assumes the local machine | Change | Runs | Ph | Size | Risk | Validated by |
+|---|---|---|---|---|---|---|---|---|
+| B1 | Sessions arrive, work, finish and fail on the island, the Nest and the widget; the project is the folder's last name | `crates/core/src/lib.rs:1822-1831`, `2668-2671`; `ui/src/island/render.ts`, `ui/src/surfaces/nest/flock.ts:1100-1103` | A machine label where it is not `local` (row, card, Folder line), four languages | App | 1 | M | Low | A Claude Code session in the distro perches, shows its distro, finishes and fails as a local one does |
+| B2 | Permission cards: Allow, Deny, release to the terminal, expiry, the 600 ms arming | `crates/ipc/src/lib.rs` (ack-then-decide); `crates/core/src/ledger.rs:26-65` | Through the relay; the ledger binding includes the machine | Both | 1 | S | High (rule 2) | Each outcome on a real `PermissionRequest` from the distro; the audit shows who answered |
+| B3 | Questions (`--ask`), plan cards (accept edits, revise) | `crates/protocol/src/lib.rs:169-210`; `crates/hook/src/output.rs` | None beyond A2 | Both | 1 | S | Medium | An `AskUserQuestion` answered from the island reaches Claude Code in the distro; a plan accepted with edits |
+| B4 | *Always* rules: agent, folder, tool, exact target | `crates/core/src/lib.rs:445-450`, `1909-1917`, `2481-2491`; `app/src/settings.rs:65` | The rule holds its machine; a match needs the same machine | App | 1 | S | High | A rule made on `C:\proj` never answers the distro; the same Linux path in two distros does not share a rule |
+| B5 | Policies per folder, written by the user, shown as a diff, accepted with a click; `~` from this computer's home | `crates/core/src/policies.rs:89-96`, `156`, `256-268`, `311-381`, `511-606`; `app/src/policies.rs:17-52` | A policy belongs to machine and folder; `~` is the distro's home; the consent's subject names the machine | App | 1 | M | High | A policy for a distro folder allows a read there and nothing on Windows; a deny beats an allow; destructive calls still ask |
+| B6 | The command classifier (shell, PowerShell, git tables) | `crates/core/src/policy.rs:110-158`, `542`, `580`, `725` | Pure and OS-free already; add recorded Linux commands from distro sessions to the tests and evals | App | 1 | S | Low | `cargo test -p vults-evals --features evals` with the new cases |
+| B7 | Path matching: Windows paths fold case, Unix paths do not | `crates/core/src/fspath.rs:8-97` | No code change. `/mnt/c/…` is case-insensitive on disk but matched exactly: a different spelling asks instead of matching (safe side). Say so in the docs | App | 1 | S | Low | A rule on `/mnt/c/Proj` does not answer `/mnt/c/proj`; the card appears |
+| B8 | The audit log, append-only | `crates/store/src/audit.rs:14-37`; `crates/core/src/audit.rs:91-103` | A machine column; the Audit page shows it | App | 1 | S | Medium | Every answer given to a distro session is a row naming the distro |
+| B9 | A session whose process is gone is retired | `app/src/session_presence.rs:13-73`; `app/src/runtime.rs:453` | `proc.alive` in the bridge; a distro pid is never probed on Windows | Both | 1 | M | Medium | Kill the agent in the distro: its bird leaves. A Windows process with the same pid changes nothing |
+| B10 | Live metrics and the status line (context, cost, plan windows) | `crates/hook/src/chain.rs:23-55`; `crates/agents/src/metrics.rs:154-161`, `730-870`; `app/src/runtime.rs:580-584` | The status-line relay already runs in the hook; file and database reads move to `metrics.read` | Bridge | 4 | M | Medium | Context and cost on a distro session's card for each agent that has them locally |
+| B11 | Session titles and transcript excerpts | `crates/hook/src/main.rs:206-238`; `app/src/session_transcript.rs:18-107` (hard-codes `~/.claude`, `~/.codex`) | `transcript.tail` in the bridge, honouring `CLAUDE_CONFIG_DIR` and `CODEX_HOME` | Bridge | 3 | S | Low | A `/rename` in the distro renames the row; a handoff quotes the distro session |
+| B12 | Repository and branch on a card | `app/src/roosts.rs:86-163`; `app/src/runtime.rs:242-285` | `repo.of` in the bridge | Bridge | 2 | S | Low | The card of a distro session shows its repo and branch, and follows a checkout |
+| B13 | Files a turn touched; step and workspace diff on a card | `app/src/runtime.rs:197-239`, `1083-1131`; `app/src/folder.rs:178-243`, `303-499` | `ws.look`, `ws.changed`, `ws.diff` in the bridge | Bridge | 2 | M | Medium | An edit in the distro shows its diff on the card |
+| B14 | Subagent rows and *Delegating* | hook payloads only | None | App | 1 | S | Low | A Claude Code subagent in the distro shows its row and holds the session |
+| B15 | A session's local servers, *Open* in the system browser | `crates/agents/src/servers.rs:14-114`; `app/src/runtime.rs:2326-2353` | Detection is text, unchanged. Opening relies on WSL's localhost forwarding; if it fails, the sentence says so. An address by the distro's IP is Q8 | App | 4 | S | Medium | `npm run dev` in the distro: *Open* shows the page in the Windows browser |
+| B16 | Jump to the session's terminal | `crates/platform/src/windows/jump.rs:21-316`; `app/src/windows_terminals.rs:27-104`; `app/src/runtime.rs:1339-1342` | A distro session has no Windows pid. Find its window from `WT_SESSION`, VS Code's variables and the window title, or say it cannot. *Not verified* which of these arrive in a distro | App | 4 | M | High | From a card, the right Windows Terminal tab or VS Code window comes forward; with two candidates, none is guessed |
+| B17 | Quiet when watching that terminal; dictation's target | `crates/platform/src/windows/focus.rs:126-135`; `crates/core/src/lib.rs:1077` | Match by B16's anchor; until it exists a distro session counts as not watched | App | 4 | S | Medium | A finish while looking at the distro's terminal makes no sound |
+| B18 | Open the folder or a file of a session | `app/src/open.rs:42-110`; `app/src/runtime.rs:1371-1397` | `path.to_windows`, then the editor's own WSL form or the UNC path (row D12) | Both | 2 | M | Medium | *Open folder* on a distro session opens it in the editor or Explorer |
+| B19 | `/continue` a session that ended | `app/src/continuation.rs:253`, `315-452`; `app/src/handoff.rs:23-63` | Liveness and trust read through the bridge; the Windows-only refusal becomes per machine (Linux has Claude Code's sandbox; its packages in the distro are *not verified*) | Both | 3 | M | High | `/continue` on a Codex and a Claude Code session of the distro; Stop ends it |
+| B20 | Project prefs: mute, pin, hide, the bird, the species | `crates/core/src/lib.rs:1048-1102`; `app/src/settings.rs:197` | Keyed by machine and folder | App | 1 | S | Low | Muting a distro project does not mute its Windows namesake |
+| B21 | Notifications, sounds, attention, recap, digest, tray, widget | `crates/core/src/notify.rs`; `app/src/notify.rs`, `tray.rs`, `widget.rs` | None in logic; the notification names the distro when a project name repeats | App | 1 | S | Low | A card from the distro notifies and opens the island |
+| B22 | Antigravity's own approval rules gate our card | `crates/agents/src/antigravity_rules.rs:99-143`, `333-347`; `app/src/antigravity.rs:17-54` | Read in the bridge | Bridge | 1 | S | Medium | An Antigravity command in the distro asks only when its rules say so |
+
+### C. Agents: hooks, detection, setup
+
+Every row below goes through `config.preview` and `config.apply` in the bridge: strict read, diff,
+fingerprint, dated backup, atomic write (`crates/agent-config/src/lib.rs:133-160`, `217-371`).
+Each is validated the same way: **install shows the diff, the click writes it, a dated backup sits
+beside the file, a real session of that agent appears with a card, remove restores the file, and a
+hook of another tool in the same file is still there.**
+
+| # | Feature, today | Assumes the local machine | Change | Runs | Ph | Size | Risk | Validated by |
+|---|---|---|---|---|---|---|---|---|
+| C0 | Install status, preview, apply; the audit row | `app/src/installer.rs:66-126`, `221-418`; `app/src/paths.rs:70`, `92-99`; `crates/agents/src/lib.rs:179-331` | The three commands take a machine; for a distro they are bridge calls with its folders and its hook path. The click and the audit stay in the app | Both | 1 | M | High (rule 3) | As above, once per agent |
+| C1 | Claude Code: `settings.json` hooks and status line, the previous status line kept beside the hook | `crates/agents/src/claude.rs:18-31`, `136-158`, `248-268`; `crates/agent-config/src/status_line.rs` | Runs in the bridge | Bridge | 1 | S | Medium | As above; the user's own status line still shows |
+| C2 | Codex: `hooks.json`; trust read from `config.toml`, keyed by the hooks file's path | `crates/agents/src/codex.rs:21-32`, `96`, `128-185`; `app/src/installer.rs:194-218` | Runs in the bridge, so the key is the Linux path Codex uses. `trusted_hash` is never written | Bridge | 1 | S | High | As above; *untrusted* shows until Codex trusts it, then *ok* |
+| C3 | Antigravity: named-key hooks file and its status line | `crates/agents/src/antigravity.rs:42-47`, `133-246` | Runs in the bridge | Bridge | 1 | S | Medium | As above. Whether `agy` runs in a distro: *not verified* |
+| C4 | OpenCode: a plugin file that spawns the hook | `crates/agents/src/opencode.rs:18-21`, `61-140` | Runs in the bridge; the plugin holds the Linux hook path | Bridge | 1 | S | Medium | As above, with a permission answered |
+| C5 | Qwen Code | `crates/agents/src/qwen.rs:23-36`, `61-71` | Runs in the bridge | Bridge | 1 | S | Low | As above |
+| C6 | Copilot CLI: a file of ours, a `bash` entry (and a `powershell` one on Windows) | `crates/agents/src/copilot.rs:32-43`, `118`, `180-194` | Runs in the bridge: `bash` only | Bridge | 1 | S | Low | As above |
+| C7 | Cursor | `crates/agents/src/cursor.rs:27-54`, `99` | Runs in the bridge | Bridge | 1 | S | Low | As above. `cursor-agent` in a distro: *not verified* |
+| C8 | Factory Droid | `crates/agents/src/droid.rs:25-34`, `65-77` | Runs in the bridge | Bridge | 1 | S | Low | As above |
+| C9 | Kimi Code: TOML with comments kept | `crates/agents/src/kimi.rs:28-59`; `crates/agent-config/src/toml.rs` | Runs in the bridge | Bridge | 1 | S | Low | As above |
+| C10 | Hermes Agent: a plugin folder (the tenth listed agent) | `crates/agents/src/hermes.rs:10-41` | Runs in the bridge | Bridge | 1 | S | Low | As above |
+| C11 | Gemini CLI, remove-only; any other tool by `--agent <name>` | `crates/agents/src/gemini.rs:41-65`; `crates/agents/src/other.rs:19` | Runs in the bridge | Bridge | 1 | S | Low | Leftover Gemini hooks are offered for removal; a tool sending `--agent my-tool` perches |
+| C12 | Finding each CLI and its version; the doctor's rows | `app/src/doctor.rs:52-275`; `app/src/paths.rs:112-214`, `238-323` (login shell only on Unix builds) | `env.login`, `which`, `version` in the bridge; doctor rows per machine | Both | 1 | M | Medium | A `claude` installed with mise or nvm in the distro is found; a slow or noisy shell rc does not break it |
+| C13 | Setup and Settings → Agents (*Agents on this computer*) | `ui/src/surfaces/setup/main.ts`; `ui/src/surfaces/settings/main.ts:734-1150` | The same cards per machine | App | 1 | M | Low | The Agents page shows Windows and the distro, each with its own state |
+| C14 | The question-only MCP for Claude Code and Codex (Linux only today) | `app/src/questions.rs`, `app/src/questions/transport.rs:35-139`; `crates/peer/src/requester.rs:102-205` | The bridge's MCP relay (row E12) carries it; the requester's proof comes from the bridge's `SO_PEERCRED` | Both | 4 | M | High | An agent in the distro asks a text question, answered from the island after its consent |
+
+### D. Git and files
+
+| # | Feature, today | Assumes the local machine | Change | Runs | Ph | Size | Risk | Validated by |
+|---|---|---|---|---|---|---|---|---|
+| D1 | Every git call | `app/src/folder.rs:116-175`, `247-299` | The code moves to `crates/workspace`; a distro's folder runs it in the bridge, with the distro's git, config and credentials | Both | 2 | L | Medium | `git --version` in the diagnostic report per machine; nothing on Windows touches a distro repo |
+| D2 | Working-tree reads beside git (stat, canonicalize, read) | `app/src/folder.rs:178-243`, `303-499`, `843-914` | Whole functions run in the bridge: no per-file round trips | Bridge | 2 | (D1) | Medium | A repository of 20 000 files answers within today's limits |
+| D3 | Repository of a folder, read from `.git` | `app/src/roosts.rs:46-52`, `86-163` | `repo.of`; a `local:` roost key gains the machine | Bridge | 2 | S | Low | The same GitHub repo cloned on both sides is one roost; two local-only repos are two |
+| D4 | `@` lists the folder's files and folders | `app/src/chat_paths.rs:41-102`; `app/src/chat.rs:4110-4126` | `fs.list` with the same bounds (depth 8, 20 000 entries, no symlinks) | Bridge | 2 | S | Low | `@` in a distro conversation lists its files |
+| D5 | Picking and checking a folder | `app/src/chat.rs:4475-4522` | The native picker starts at `\\wsl.localhost\<distro>\<home>`; a UNC path of an enabled distro becomes that machine and its Linux path; of a distro not enabled, a sentence | Both | 2 | M | Medium | Picking a distro folder in the dialog gives a distro conversation, never a UNC folder of Windows |
+| D6 | Recent folders and Recent by project | `app/src/chat.rs:2929-2978`, `4594-4606` | Machine on each entry; existence asked of the bridge, kept when the distro is stopped | Both | 2 | S | Low | With the distro stopped its folders stay listed, marked as not reachable |
+| D7 | Worktrees: list, plan, add on a click, remove when clean | `app/src/folder.rs:648-835`; `app/src/worktree.rs:27-145`; `app/src/settings.rs:287` | `ws.worktree_*`; the settings entry holds the machine | Both | 2 | M | Medium | *In a new worktree…* in a distro repo shows the Linux path and branch, creates it, removes it clean |
+| D8 | Changes: This conversation, Uncommitted, Branch | `app/src/chat.rs:4132-4178`; `app/src/folder.rs:303-553` | `ws.diff`, `ws.branch_diff` | Bridge | 2 | M | Medium | The three views on a distro conversation match `git diff` run in the distro |
+| D9 | Commit from Changes | `app/src/chat.rs:4190-4229`; `app/src/folder.rs:45-67` | `ws.commit` after the same fresh read and mark; the author is the distro's git identity | Bridge | 2 | S | Medium | The commit appears in `git log` in the distro, audited |
+| D10 | Push from the forge bar, after a confirmation, through the GitHub gate | `app/src/chat.rs:4234-4275`; `app/src/folder.rs:103-113` | `ws.push` with the distro's credentials; no prompt can appear (`GIT_TERMINAL_PROMPT=0`), so a missing credential is a sentence | Bridge | 2 | S | Medium | A push from a distro conversation reaches GitHub; without a credential it says what is missing |
+| D11 | The workspace bar: repo, branch chip, worktree list, ahead count | `app/src/roosts.rs:670-783` | Through D3 and D7 | Both | 2 | S | Low | The bar of a distro conversation is complete and names the distro |
+| D12 | *Open in* the editors found on this computer | `app/src/open.rs:12-39`, `135-311` | Editors are still Windows programs. Per editor: its WSL form where it has one (VS Code family: *not verified* here), else the UNC path from `path.to_windows`; an editor with neither is not offered | App | 2 | M | Medium | *Open in* VS Code opens the distro folder as a WSL window; Explorer opens the UNC folder |
+| D13 | Sharing a roost's instructions file (preview, apply) | `app/src/roosts.rs:413-441`, `533-566` | Read and write through the bridge, same diff and click | Both | 2 | S | Medium | The preview shows the distro file's diff; apply writes it there |
+| D14 | Skills of the user and of the folder | `app/src/chat.rs:4535-4590` | `fs.list` in the distro's home and folder | Bridge | 3 | S | Low | `/` in a distro conversation lists the distro's skills |
+| D15 | File watching | none exists | None. The frame is reserved | — | — | — | — | Not applicable |
+| D16 | Path translation | none exists | `path.to_windows` and `path.to_linux` (`wslpath` in the distro), UNC parsing in the app; a drive that is not mounted is a sentence | Both | 2 | S | Medium | With `[automount] enabled=false`, nothing breaks: only dropping a Windows folder says it cannot |
+
+### E. The chat
+
+| # | Feature, today | Assumes the local machine | Change | Runs | Ph | Size | Risk | Validated by |
+|---|---|---|---|---|---|---|---|---|
+| E1 | Starting a CLI and owning its process tree | `crates/chat/src/process.rs:7-40`; `crates/chat/src/lib.rs:81-147` | A `Launcher` the drivers spawn through; for a distro, `proc.spawn` with the login PATH, a process group, killed when the stream ends | Both | 3 | L | High | Stop ends the CLI and its children in the distro; quitting Vults leaves none (`ps` in the distro) |
+| E2 | Claude Code driver: stream-json, settings, `--add-dir`, `--mcp-config`, the prompt file | `crates/chat/src/claude.rs:78-169`, `551-802`; `crates/chat/src/lib.rs:155-189` | OS-dependent choices read the machine; file arguments are distro paths | Both | 3 | M | High | A full turn with a tool call, a card and a reply in a distro folder |
+| E3 | Codex: the app server, the exec fallback, the isolated home for specialists | `crates/chat/src/codex_server.rs:382-536`, `854-872`; `crates/chat/src/codex.rs:108-145`; `crates/chat/src/codex_isolation.rs:9-260` | The state folder lives in the distro; `auth.json` is read there; the Windows environment list does not apply | Both | 3 | L | High | A Codex turn, a resume, and a specialist's isolated turn in the distro |
+| E4 | ACP engines (Antigravity, OpenCode, Qwen, Copilot, Kimi…) | `crates/chat/src/acp.rs:40-82`, `645-716`, `918-950` | Spawned through the launcher; `installed` asks the bridge | Both | 3 | M | Medium | One live turn per ACP engine installed in the distro |
+| E5 | Engines, models and sign-in state; *Sign in* opens a terminal | `app/src/chat.rs:1766-1811`, `4050-4105`, `4280-4290`; `crates/chat/src/lib.rs:308-576`; `crates/platform/src/terminal.rs:9-72` | Per machine; the sign-in terminal is a Windows terminal running `wsl.exe -d <distro>` with the command from a script file, never an argument | Both | 3 | M | Medium | The engine menu of a distro conversation lists the distro's CLIs and their models; *Sign in* signs in there |
+| E6 | Chat permissions through the Approver; Settings' choice for Zeca's cards (policies or full access) | `crates/chat/src/lib.rs:759-773`; `app/src/chat.rs:374-437` | Logic unchanged; policies and rules by machine; every answer audited with it | App | 3 | S | High (rule 2) | A write in a distro conversation asks; with full access it runs and is audited; a policy's deny still denies |
+| E7 | Steering (*Send now*), the queue mid-turn, Stop | `crates/chat/src/claude.rs:612-635`, `698-703`; `crates/chat/src/drivers.rs:54-136` | None: they are lines on the child's stdin | Both | 3 | S | Low | *Send now* lands in a running distro turn; queued messages go after it |
+| E8 | A turn's process outliving it (background subagents) | `crates/chat/src/claude.rs:551-802` | The child lives in the bridge; if the stream ends the turn ends with a sentence | Both | 3 | S | Medium | A background subagent finishes after the reply; `wsl --terminate` ends the turn cleanly |
+| E9 | Attachments: dropped files and folders, paste, the file dialog, images | `app/src/chat.rs:4455-4468`, `4611-4876`; `app/src/windows_drop.rs:64-88`; `crates/chat/src/lib.rs:1980-2017` | Files are copied into an inbox in the distro (`put.*`), named by their distro path. A dropped folder goes by path: translated when it is a mounted drive or a UNC of that distro, else a sentence | Both | 3 | M | Medium | Drop a Windows file and an image: the agent reads both. Drop a distro folder from Explorer: it goes by its Linux path |
+| E10 | Project instructions and actions | `app/src/settings.rs:279-283`, `1930-2154`; `crates/platform/src/terminal.rs:21-72` | Keyed by machine and project; an action opens a Windows terminal in the distro's folder and runs there | Both | 3 | M | Medium | An action of a distro project runs in the distro after its command is shown |
+| E11 | Conversations: folder, session, reopen, engine switch and handoff, continue in a new one, fork, search, pin, archive, titles | `crates/store/src/conversations.rs:14-71`; `app/src/chat.rs:1291-1304`, `3404`, `3568`; `app/src/titles.rs` | A machine on the conversation; a folder check asks its machine; the default folder exists per machine; titles are named by the conversation's own engine | Both | 3 | M | Medium | Reopen a distro conversation after a restart and after the distro stopped; switch Claude Code to Codex inside it |
+| E12 | Zeca's MCP server for Claude Code (`conversation_read`, the flock, memory) | `app/src/mcp.rs:58-67`, `102-138`, `214-245`, `390-471`; `app/src/mcp/stdio.rs:66-77` | The MCP config names `vults-wsl --mcp zeca`: a stdio relay to the bridge's socket, and the app answers the calls in its own process | Both | 3 | L | High | In a distro conversation Claude Code reads an older part of the conversation and a roost's memory |
+| E13 | Specialists: profiles, their tools relay, their GitHub grants | `crates/chat/src/mcp_tools.rs:15-100`, `201-259`; `app/src/profiles.rs`; `app/src/chat.rs:2719-2815` | The same relay with the specialist's name; grants unchanged | Both | 3 | M | High | A specialist's turn in a distro folder uses one of its tools, each act a card |
+| E14 | Mentions, the frozen context, memory for a roost | `app/src/mentions.rs:10-76`; `app/src/context.rs:18-51`; `app/src/memory.rs:122` | A mention's project carries its machine; the roost comes from D3 | App | 3 | S | Low | `@project` of a distro session resolves to it |
+| E15 | A shared checkout: a send waits when another turn works there | `app/src/chat.rs:672-687`, `1363-1377` | The comparison includes the machine | App | 3 | S | Low | Two conversations in one distro folder: the second offers a new worktree |
+| E16 | Engine and model per folder; the engine for new conversations | `app/src/settings.rs:275` | Keyed by machine and folder | App | 3 | S | Low | A pick in a distro folder does not change the Windows one |
+| E17 | API engines (Anthropic, OpenAI-compatible, Ollama, LM Studio) | `crates/chat/src/api.rs:388`; `crates/chat/src/openai.rs:432`; `crates/chat/src/tools.rs` | They run in the app and read attachments on Windows: no change. A local model server inside the distro is reached as any `localhost` address (row B15's caveat) | App | 4 | S | Low | An API turn in a distro conversation with an attachment |
+
+### F. Activity
+
+| # | Feature, today | Assumes the local machine | Change | Runs | Ph | Size | Risk | Validated by |
+|---|---|---|---|---|---|---|---|---|
+| F1 | History of turns; By project | `crates/store/src/lib.rs:84-111`; `crates/core/src/turns.rs:53-56`; `app/src/records.rs:50-105` | A machine column on `turns`; By project separates namesakes | App | 4 | S | Low | Turns of a distro session are listed under its project and distro |
+| F2 | Week, recap, digest, the journal and its recall | `crates/store/src/journal.rs:22-32`; `crates/store/src/recall.rs:18-51` | A machine column on `journal` | App | 4 | S | Low | The week counts distro work |
+| F3 | Cost: the local usage scan of Claude's and Codex's transcripts | `app/src/usage_scan.rs:44-100`, `158-267`; `crates/agents/src/usage_scan.rs:205-235`; `crates/store/src/usage.rs:10-26` | `usage.scan` runs in the bridge from the watermarks the app keeps; `usage_logs` is keyed by machine and path; `usage_hours` gains the machine | Both | 4 | M | Medium | Tokens spent in the distro appear in Cost, once, and not again after a restart |
+| F4 | The scan of OpenCode's database and Antigravity's conversations | `app/src/usage_scan.rs:104-155`; `crates/agents/src/usage_db.rs:21`, `109` | Read in the bridge (SQLite there, Q4) | Bridge | 4 | M | Medium | OpenCode turns run in the distro are priced |
+| F5 | Plans: Codex's and Claude's windows, resets, pace | `app/src/usage.rs:218-354`; `crates/chat/src/claude_account.rs:11-55`; `crates/chat/src/codex_server.rs:446-451` | The CLI of each machine is asked through the launcher; a card per account, naming its machine when two differ; the gate's switches stay one per feature | Both | 4 | M | Medium | Signed in to different Claude accounts on Windows and in the distro: two cards, each with its own numbers |
+| F6 | Banked resets: read and use | `app/src/resets.rs:68-135`; `crates/chat/src/claude_resets.rs:28-192`; `crates/chat/src/lib.rs:220` | The sign-in files are read where Claude Code lives (`account.files`); the request still leaves from the app through the gate. The token crosses the stream in memory and is never stored (ADR 0007 gains this) | Both | 4 | M | High (rule 4) | Each kind of banked reset of the distro's account is read; one is used with its confirmation |
+| F7 | Spend and budget by day and roost | `crates/store/src/spend.rs:12-22`; `app/src/spend.rs` | Follows D3's roost key | App | 4 | S | Low | A distro chat turn's cost counts once in today's spend |
+| F8 | Prices, retention, *Clear history*, traces | `app/src/pricing.rs:59-126`; `crates/store/src/lib.rs:299-313`; `crates/store/src/traces.rs` | Global: none. *Clear history* also clears the new columns' rows | App | 4 | S | Low | *Clear history* leaves no distro row behind |
+
+### G. Connections
+
+| # | Feature, today | Assumes the local machine | Change | Runs | Ph | Size | Risk | Validated by |
+|---|---|---|---|---|---|---|---|---|
+| G1 | GitHub through `gh` and its login | `crates/connectors/src/github.rs:41-47`, `885`, `1118` | Proposed: Connections keep the Windows `gh`, one login for the app (Q5). If only the distro has `gh`, the connector runs it there through the launcher | Both | 4 | M | Medium | The GitHub row works with `gh` signed in on Windows; and with `gh` only in the distro |
+| G2 | GitLab (`glab`), Gitea (token in the keyring) | `crates/connectors/src/gitlab.rs:107`; `crates/connectors/src/gitea.rs` | Same rule as G1; Gitea is HTTP, unchanged | Both | 4 | S | Low | Not regressed |
+| G3 | *Work on this*, perched sessions on an item, Create PR, checks | `ui/src/surfaces/nest/connections.ts:135-346`; `app/src/issue_acts.rs`; `ui/src/surfaces/nest/workspace-forge.ts` | A session's folder carries its machine; a pull request from a distro branch uses the connector's account after D10's push | App | 4 | S | Medium | *Work on this* into a distro folder; Create PR from a distro conversation |
+
+### H. Zeca
+
+| # | Feature, today | Assumes the local machine | Change | Runs | Ph | Size | Risk | Validated by |
+|---|---|---|---|---|---|---|---|---|
+| H1 | Memory as a git repository in the app's data folder | `crates/zeca/src/memory.rs:137-143`, `544`, `755`; `crates/zeca/src/facts.rs:16-27`; `app/src/paths.rs:80-82` | Stays on Windows, one memory. Roost files follow D3's key | App | 4 | S | Low | A fact learned in a distro conversation is in the same memory, under its roost |
+| H2 | Memory proposals, with their folder | `crates/store/src/proposals.rs:16-35`; `ui/src/surfaces/nest/memory.ts:110` | A machine column | App | 4 | S | Low | A proposal from distro work names where it came from |
+| H3 | Sleep, the journal summary, recall | `app/src/sleep.rs`, `journal.rs`, `recall.rs` | None | App | 4 | S | Low | A night runs with distro rows in the journal |
+| H4 | Zeca's read-only view of the flock; spoken flock reads | `crates/zeca/src/flock.rs`; `app/src/flock_tools.rs` | The view carries the machine's label | App | 4 | S | Low | "What is running?" names the distro session |
+| H5 | Routines (scheduled tasks) | not built (roadmap E) | Their design (S1) takes a machine on a task's folder from the start | — | — | — | — | Not applicable until built |
+
+### I. Voice, dictation, media, meetings
+
+| # | Feature, today | Assumes the local machine | Change | Runs | Ph | Size | Risk | Validated by |
+|---|---|---|---|---|---|---|---|---|
+| I1 | Push-to-talk into the chat; voice conversation; meetings | `crates/voice`, `crates/audio`, `app/src/voice.rs`, `app/src/meetings.rs` | None: the microphone and models are on Windows | App | 4 | S | Low | Voice into a distro conversation's draft |
+| I2 | Dictation aimed at a session: its terminal, its project words | `app/src/dictation.rs:150-234`; `crates/store/src/dictations.rs:23-37` | Vocabulary read through the bridge; the target follows B16 (typing into terminals is not on Windows yet, WIN-9) | Both | 4 | S | Medium | Dictating with a distro session in front uses its project's words |
+| I3 | Voice commands: flock navigation, project mute, terminal focus | `app/src/voice_commands.rs`; `crates/dictation/src/command.rs` | Names resolve over the view, which has the machine; focus follows B16 | App | 4 | S | Low | "Mute <project>" on a distro project |
+| I4 | What is playing; keep awake | `crates/media`; `app/src/awake.rs` | None; a working distro session keeps the PC awake as a local one does | App | 4 | S | Low | Keep awake holds during a distro turn |
+
+### J. The phone
+
+| # | Feature, today | Assumes the local machine | Change | Runs | Ph | Size | Risk | Validated by |
+|---|---|---|---|---|---|---|---|---|
+| J1 | A card sent to the paired phone, with its folder; the signed binding | `crates/link/src/card.rs:57-74`; `crates/core/src/ledger.rs:26-65` | The card and the binding include the machine (a link version step) | App | 4 | M | High (rule 2) | A distro card answered from the phone names the distro; an answer bound to another machine is refused (test) |
+| J2 | The relay and push | `crates/relay`; `app/src/phone.rs` | None | App | 4 | S | Low | Not regressed |
+
+### K. Settings, the store, diagnostics
+
+| # | Feature, today | Assumes the local machine | Change | Runs | Ph | Size | Risk | Validated by |
+|---|---|---|---|---|---|---|---|---|
+| K1 | No place for machines | `ui/src/surfaces/settings/pages.ts:15-33` | Settings → **Machines**: this computer and each distro, its state, enable, versions, update, retry, remove | App | 1 | M | Low | Every state of A6 is readable there, in light and dark, at 480 × 360 |
+| K2 | Per-folder and per-agent rows: Agents, Approvals (*Always*), Projects | `ui/src/surfaces/settings/main.ts:378-560`, `810-1150` | Rows name their machine; Agents is grouped by it | App | 1 | M | Low | A rule and a project of the distro are listed with it and can be removed |
+| K3 | The Settings search index | `ui/src/surfaces/settings/search-index.gen.ts`; `scripts/check-settings-ui.mjs` | Regenerated with the new page | App | 1 | S | Low | Searching "WSL" or a distro's name finds Machines |
+| K4 | `settings.json`: rules, projects, picks, instructions, actions, worktrees keyed by folder | `app/src/settings.rs:13`, `65`, `197`, `275-287`, `2444-2600` | A settings version step that gives each a machine; `local` entries keep working untouched | App | 1 | M | Medium | An old file opens with everything in place; a new file read by the older app loses nothing local (test) |
+| K5 | The store, at migration 36 | `crates/store/src/lib.rs:81-183`, `264-286` | Migration 37 onward: `machine TEXT NOT NULL DEFAULT 'local'` on `turns`, `audit`, `conversations`, `journal`, `memory_proposals`, `usage_hours`, `dictations`; `usage_logs` rebuilt with machine in its key; a policy consent's `subject` names its machine. `audit` is append-only by triggers: adding a column there is *not verified* | App | 1 | M | High | A copy of the owner's real database migrates and every page still reads |
+| K6 | Generated twins: `view.gen.ts`, `agents.gen.ts`, `labs.gen.ts` | `crates/core/src/view.rs:716-850`; `crates/agents/src/registry.rs:344` | Regenerated | App | 1 | S | Low | Their freshness tests pass |
+| K7 | The diagnostic report, logs, space used | `app/src/doctor.rs:277-372` | A section per machine: state, bridge and hook versions, kernel, the login PATH's folders (no values of other variables) | App | 4 | S | Low | The report names the distro and its bridge version |
+| K8 | Updates of the app | `app/src/update.rs` | After an update the bridge is updated at connect (A7) | App | 1 | (A7) | Low | Update the app with the distro running: sessions keep arriving |
+| K9 | Uninstalling Vults | `app/installer/` | The uninstaller cannot reach a distro. Leftover hooks stay silent (rule 1); the docs give the removal steps | — | 4 | S | Low | After uninstalling, an agent in the distro runs with no delay and no output |
+| K10 | The machine's identity | — | What a machine's id is (name or registry GUID) decides whether a deleted and recreated distro inherits rules and policies (Q7) | App | 1 | S | High | Unregister and recreate the test distro with the same name: no rule or policy answers there |
+
+### L. Languages and docs
+
+| # | Feature, today | Assumes the local machine | Change | Runs | Ph | Size | Risk | Validated by |
+|---|---|---|---|---|---|---|---|---|
+| L1 | Four languages, whole sentences | `crates/core/src/i18n.rs`; `ui/src/i18n/{pt-BR,es,zh}.ts` | Every new sentence in English, Brazilian Portuguese, Spanish and Simplified Chinese, in its PR; machine states and bridge error codes become sentences in the app | App | 1-4 | M | Low | `scripts/check-i18n.sh`; each machine state read in the four languages |
+| L2 | Docs in English and Brazilian Portuguese | `docs/guide/`, `docs/reference/protocol.md`, `docs/reference/settings.md`, `docs/contributing/architecture.md`, `docs/contributing/windows-development.md`, `docs/safety.md`, `CLAUDE.md` | A guide page for WSL; the bridge in the protocol reference; files written in the distro in Settings and files; the layers table and `check-layers.sh`; safety (what crosses the stream); each with its translation | App | 1-4 | M | Low | `docs.yml` green; the guide followed on the fresh distro by someone who did not write it |
+
+**113 rows** (A 9, B 22, C 15, D 16, E 17, F 8, G 3, H 5, I 4, J 2, K 10, L 2). Two are "not
+applicable" by design (D15, H5) and are closed by this page.
+
+## 4. Phases
+
+Each phase ships behind the Lab `wsl` and is testable alone. The order is forced: the machine must
+exist before anything can name one; the chat needs phase 2's folder checks and diffs; usage needs
+the launcher of phase 3 for the CLIs' own account calls.
+
+### Phase 0: spike on the fresh distro
+
+Answers Q1 to Q4 and the *not verified* notes with throwaway code, before any crate is created.
+
+**Exit:** each answer written into this page.
+
+### Phase 1: the bridge, the machine, the flock
+
+Rows A1 to A9, B1 to B9, B14, B20 to B22, C0 to C13, K1 to K6, K8, K10.
+
+**Exit test:** with the Lab on and the fresh distro enabled from Settings → Machines, install the
+hooks of Claude Code and Codex (diff, click, backup). Start each in the distro: both perch with the
+distro's name. A `PermissionRequest` is allowed from the island and the tool runs; another is
+denied; a third expires and the agent asks in its terminal. *Always* answers the identical request
+next time and no request on Windows. Kill the bridge: the next tool call in the distro is not
+delayed. `wsl --shutdown`: the birds leave, Machines says *Stopped*; start the distro: they come
+back without restarting Vults. Windows sessions behave as before, with the Lab on and off.
+
+### Phase 2: git and files
+
+Rows B12, B13, B18, D1 to D13, D16.
+
+**Exit test:** a distro session's card shows repo, branch and the diff of an edit. A conversation
+pointed at a distro folder (picked in the dialog) has a complete workspace bar; Uncommitted and
+Branch match `git diff` in the distro; a commit and a push from Changes land; a worktree is added
+and removed; `@` lists files; *Open in* opens the folder. Nothing in this phase runs `git.exe`
+against the distro.
+
+### Phase 3: the chat
+
+Rows B11, B19, D14, E1 to E16.
+
+**Exit test:** in a distro folder, a Claude Code turn and a Codex turn each run a command behind a
+card, edit a file and reply; *Send now* steers a running Claude Code turn; Stop leaves no process
+in the distro; an attachment dropped from Explorer is read; an engine switch hands the conversation
+over; a project action runs in the distro; Zeca's `conversation_read` answers; `/continue` resumes
+a session that ended; one ACP engine completes a turn.
+
+### Phase 4: usage, plans and the rest
+
+Rows B10, B15 to B17, C14, E17, F1 to F8, G1 to G3, H1 to H4, I1 to I4, J1, J2, K7, K9, and what
+is left of L1 and L2.
+
+**Exit test:** Cost shows the distro's tokens once; Plans shows the distro's Claude account with its
+resets, and one banked reset is used; a dev server started in the distro opens from its card; jump
+brings the distro's terminal forward; a card is answered from the phone; the guide exists in both
+languages.
+
+## 5. Definition of done and the owner's test plan
+
+**Done** is every row of section 3 checked on a fresh distro with real accounts, each check
+recorded (date, Windows build, WSL version, distro, app revision) in the PR that closes the
+section. Then the Lab graduates.
+
+Never use the owner's existing distro for this. Never test with a development build that repoints
+the real `~/.claude` hooks on Windows without restoring them.
+
+### Prepare
+
+1. `wsl --install -d <a current Ubuntu> --name vults-test` (or import a clean image under that
+   name). Create a normal user: a distro whose default user is root is a second run, later.
+2. Inside it: `git`, `gh`, a version manager (mise or nvm) and Node through it, then the agents
+   with their real sign-ins: Claude Code, Codex, OpenCode, Qwen Code, Copilot CLI, Cursor's CLI,
+   Factory Droid, Kimi Code, Antigravity's CLI, Hermes Agent. An agent with no Linux build is
+   written down as such, with its vendor's page, and its rows close as *not available on Linux*.
+3. Clone one private GitHub repository twice: in the distro's home and on `C:\`. Add a scratch
+   repository with no remote.
+4. Install the Vults build under test from its installer, not from `tauri dev`.
+
+### Walk
+
+For each row, do what *Validated by* says and note pass or fail. The order that saves time:
+
+1. **Machines** (A6, A7, K1, K10): enable `vults-test`; read every state by stopping, starting and
+   shutting WSL down.
+2. **Agents** (C0 to C13): for each agent, install, look at the backup, run it, answer a card,
+   remove.
+3. **Flock** (B1 to B9, B14, B20 to B22): one long Claude Code session and one Codex session;
+   allow, deny, expire, *Always*, a policy, a question, a plan, a subagent, a kill.
+4. **Rule 1** (A1): with Vults closed, with the bridge killed, and with the distro freshly booted
+   and Vults not yet connected, time a tool call: no delay you can feel, no output.
+5. **Git and files** (section D): on the clone in the distro, then on the clone under `/mnt/c`.
+6. **Chat** (section E): Claude Code, Codex, then each ACP engine; attachments; a specialist.
+7. **Activity** (section F), **Connections** (G), **Zeca** (H), **voice** (I), **phone** (J).
+8. **Hard cases:** `[automount] enabled=false`; `[interop] enabled=false`; systemd on and off; a
+   second distro enabled at once; a distro name with a space; the distro on WSL1 (must be refused
+   with a sentence); Windows in each of the four languages of the app.
+9. **Nothing regressed on Windows:** the R3 smoke with the Lab on.
+
+## 6. Open questions
+
+For the owner:
+
+- **Q3. May Vults start a stopped distro, and does it hold it up?** A bridge that runs keeps the
+  distro (and its memory) alive. Options: (a) start every enabled distro with Vults and hold it;
+  (b) attach only while the distro already runs, and let the bridge exit when it has had no
+  session, chat or call for some minutes, so WSL can stop it. Proposed: (b), with a per-distro
+  *Start with Vults* switch, off. This PC is also used for games.
+- **Q5. Whose `gh`?** Connections on the Windows `gh` and login (proposed: it is the user's inbox,
+  not a folder's), on the distro's, or chosen per machine. Decides G1 to G3.
+- **Q6. Updating the two binaries in the distro without a new click** after the first consent
+  (proposed, as the Windows hook is today), or a click each time.
+- **Q7. A machine's identity:** the distro's name (readable, but a recreated distro inherits its
+  rules and policies) or its registry GUID with the name as a label (proposed). The GUID's location
+  is *not verified*.
+- **Q9. The same Windows folder seen from both sides** (`C:\proj` and `/mnt/c/proj`): two places
+  with separate rules, policies and instructions (proposed: a rule never crosses machines), sharing
+  only their roost when the repository has a remote. Or one project.
+- **Q10. Root as the distro's default user:** supported as any user (proposed), or refused.
+- **Q11. Budgets of the usage and reset gates:** one per feature for all machines (proposed) or one
+  per machine.
+- **Q12. Agents with no Linux build** (found in the test plan's step 2): their rows close as *not
+  available on Linux*, which the done rule must allow.
+
+Technical, answered by phase 0:
+
+- **Q1. The socket path.** Do a bridge started by `wsl.exe -- <path>` and an agent's shell agree on
+  `XDG_RUNTIME_DIR`, with and without systemd? If not: the bridge binds the fallback path too and
+  the hook tries both, or one fixed path under the user's home.
+- **Q2. Is `wsl.exe`'s stdio 8-bit clean** and unbuffered enough for a card's 800 ms
+  acknowledgement, cold and warm? Measure the hook's round trip.
+- **Q4. Does the bridge link `crates/agents`** (and so bundled SQLite)? Yes keeps one
+  implementation of installs, metrics and the scan, and needs a C toolchain per target: built in
+  Linux CI, and on a developer's Windows with a cross linker or inside a distro. No keeps the
+  bridge pure Rust and moves database reads to copies on Windows, which live metrics read too
+  often for. Proposed: yes.
+- **Q8. Localhost forwarding:** does *Open* reach a distro's server in NAT and in mirrored mode? If
+  not, whether an address by the distro's IP may pass `local_origin` (`app/src/runtime.rs:2326`).
+- **Q13. Which terminal variables reach a distro** (`WT_SESSION`, VS Code's), for B16.
+- **Q14. `wsl.exe` when the app is killed:** does the bridge always see stdin close, or does it
+  also need a parent-death signal?

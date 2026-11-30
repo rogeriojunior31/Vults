@@ -164,6 +164,28 @@ Implemented and tested; each closes only with a check in the running app, record
 - [ ] WIN-8 · Installer with source identity, update/restart, settings and models kept, Unicode paths · P1 · M
 - [ ] WIN-9 · Still Linux-only: meeting recording, voice conversation, MCP agent questions, specialist GitHub tools, typing into terminals, terminal tabs/panes for *Open terminal* · P2 · L
 
+## WSL
+
+Agents inside a WSL2 distro, through a bridge in the distro: the map is [wsl.md](wsl.md) (decision,
+protocol, the feature matrix, phases, test plan, open questions). **Done rule, set by the owner on
+2026-11-30: WSL support ships only when every row of its matrix is validated on a fresh distro with
+real accounts; no subset is called WSL support.** Until WSL-13 everything stays behind the Lab `wsl`.
+
+- [ ] WSL-0 · Spike on a fresh distro: the socket path, `wsl.exe` stdio and its round trip, keeping a distro up, the cross-build; the owner's answers to wsl.md's questions written into it · P1 · S
+- [ ] WSL-1 · The machine, first-class: `MachineId` on sessions, rules, policies, project prefs, the view, `Incoming`, the store (migration 37) and `settings.json`; everything is `local`, nothing behaves differently (phase 1) · P1 · L · Needs: WSL-0
+- [ ] WSL-2 · The bridge `vults-wsl`: hook relay with ack-then-decide unchanged, hello and versions, same-user socket; the supervisor per distro with its states; Linux binaries built in CI and bundled in the Windows installer (phase 1) · P1 · L · Needs: WSL-1
+- [ ] WSL-3 · Settings → Machines: distros found, enable on a click, copy and update of the two binaries, every state readable, the Lab `wsl` (phase 1) · P1 · M · Needs: WSL-2
+- [ ] WSL-4 · Hooks installed in the distro for every agent (diff, dated backup, click, Codex trust read only), CLI detection with the login shell's PATH, doctor and Agents rows per machine (phase 1) · P1 · M · Needs: WSL-2
+- [ ] WSL-5 · The flock for distro sessions: cards, questions, plans, *Always* rules and policies by machine, the audit, presence, machine labels in four languages; phase 1's exit test · P1 · M · Needs: WSL-3, WSL-4
+- [ ] WSL-6 · `crates/workspace` out of `app/src/folder.rs`, run by the bridge: repo and diff on a card, Changes, commit, push, worktrees, the workspace bar, `@`, the folder picker (phase 2) · P1 · L · Needs: WSL-5
+- [ ] WSL-7 · Path translation both ways, *Open in* and *Open folder* for a distro folder; phase 2's exit test · P1 · M · Needs: WSL-6
+- [ ] WSL-8 · The chat CLIs through the bridge: the `Launcher`, Claude Code, Codex and ACP drivers, engines, models and sign-in per machine, attachments copied into the distro, project actions (phase 3) · P1 · L · Needs: WSL-7
+- [ ] WSL-9 · Zeca's MCP server, the specialists' tools and `/continue` for a distro; phase 3's exit test · P1 · L · Needs: WSL-8
+- [ ] WSL-10 · Usage scan, live metrics, Plans and banked resets read where each account lives (phase 4) · P1 · L · Needs: WSL-9
+- [ ] WSL-11 · The rest of the matrix: local servers, jump and focus, the phone's card binding, Connections' `gh`, memory roosts, dictation words, the question MCP, diagnostics (phase 4) · P1 · L · Needs: WSL-9
+- [ ] WSL-12 · Docs in both languages: a WSL guide, the bridge in the protocol reference, Settings and files, safety, the layers table and `check-layers.sh`, `CLAUDE.md` · P1 · M · Needs: WSL-11
+- [ ] WSL-13 · Acceptance: every matrix row walked on a fresh distro with real accounts (wsl.md section 5), recorded; then the Lab graduates · P1 · M · Needs: WSL-10, WSL-11, WSL-12
+
 ## Island and Flock
 
 - [ ] FF2 · Measure a minimized Nest's idle CPU on KDE Wayland; fix only if not near idle · P2 · S

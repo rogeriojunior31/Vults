@@ -310,7 +310,7 @@ forwarded with `ssh -R`, stamps the host, and keeps local rules and *Always* awa
 8. A hub view: each host's state and failing hop, its agents, sessions and last event. M
 9. Read-only remote diffs and listing, bounded. S-M
 10. Tailscale discovery from the local CLI. S
-11. Later: WSL as a host, Windows and macOS. L
+11. WSL as a host: its own plan, [wsl.md](wsl.md) and the roadmap's [WSL](ROADMAP.md#wsl) section (it brings the machine concept the steps above reuse). Later: Windows and macOS. L
 
 ## 7. Threads: conversations that look after themselves
 
