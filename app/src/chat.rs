@@ -4176,9 +4176,24 @@ pub async fn chat_commit(
         return Err("Write a commit message first.".into());
     }
     tokio::task::spawn_blocking(move || {
-        let id = crate::folder::commit_seen(&folder, &message, &mark)?;
-        tracing::info!(folder = %folder.display(), commit = %id, "committed from Changes");
-        Ok(id)
+        let result = crate::folder::commit_seen(&folder, &message, &mark);
+        // Every git write from the Nest is audited with how it went (section 4, step 9).
+        let outcome = match &result {
+            Ok(id) => format!("commit {id} · ok"),
+            Err(reason) => format!("failed: {}", reason.lines().next().unwrap_or("")),
+        };
+        crate::audit::keep(Audit::new(
+            Actor::Human,
+            Act::ExternalWrite,
+            "you",
+            &folder.to_string_lossy(),
+            "git_commit",
+            &outcome,
+        ));
+        if let Ok(id) = &result {
+            tracing::info!(folder = %folder.display(), commit = %id, "committed from Changes");
+        }
+        result
     })
     .await
     .map_err(|_| "The commit could not run.".to_string())?
@@ -4204,6 +4219,21 @@ pub async fn chat_push(
         .ok_or("The GitHub connector is off or its daily request limit is spent.")?;
     let pushed = tauri::async_runtime::spawn_blocking(move || {
         let result = crate::folder::push(&folder, &branch);
+        let outcome = match &result {
+            Ok(()) => format!("{branch} -> origin · ok"),
+            Err(reason) => format!(
+                "{branch} -> origin · failed: {}",
+                reason.lines().next().unwrap_or("")
+            ),
+        };
+        crate::audit::keep(Audit::new(
+            Actor::Human,
+            Act::ExternalWrite,
+            "you",
+            &folder.to_string_lossy(),
+            "git_push",
+            &outcome,
+        ));
         if result.is_ok() {
             tracing::info!(folder = %folder.display(), branch = %branch, "pushed from the forge bar");
         }

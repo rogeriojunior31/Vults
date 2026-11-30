@@ -165,6 +165,7 @@ What changed in each release, newest first. Each release's notes on GitHub come 
 
 ### Changed
 
+- **Chat**: each commit from Changes and each push from the GitHub button is written in the audit log with how it went.
 - **Chat**: switching engines keeps the one that leaves: switching back resumes its own session and hands it only what was said since. The handoff also says in short which tools each turn used and why one failed, and sizes itself to the model taking over.
 - **Icons**: the last text glyphs used as icons (✓ ↗ ↻ × and the step marks) are Lucide icons beside their words, in the Nest, Connections, the island's attention tags and the chat's find bar; a check keeps new ones out.
 - **Connections**: the rail lists only the connections that are on (turning one on is Settings' or the first-run setup's job, with **Add a connection** at its end), folds to its marks, and the chosen connection's views and repositories close and open; the layout is kept.

@@ -202,7 +202,8 @@ there too. The **Side panel** beside it has four tabs: **Memory** shows what Zec
 removed and its diffs, or, under **Uncommitted**, what git has uncommitted in the conversation's
 folder, new files included, read again after each turn (there, with a message, **Commit all**
 asks once more over the files just read, then commits them all; the repository's own hooks run,
-and a folder that changed meanwhile is not committed. When the list leaves something out (a binary
+and a folder that changed meanwhile is not committed; each commit and each push is written in the
+audit log with how it went. When the list leaves something out (a binary
 file, a file too large to show, or more than it can list), Commit all waits and says to commit from
 a terminal, so nothing goes in unseen. After a commit, the note says to push it from the GitHub
 button when the repository is on GitHub); **Files** finds files and folders in the conversation's folder; **Project** holds

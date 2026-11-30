@@ -1,5 +1,5 @@
 # Conversando com o Zeca
-<!-- source: 9fdda86e05ab -->
+<!-- source: af1a47757b41 -->
 
 Os painéis laterais redimensionáveis seguem o ponteiro que iniciou o arraste, ignoram toques adicionais e encerram o arraste quando a janela perde o foco. O cancelamento preserva a largura atual e mantém os rascunhos. Quando o espaço limita um painel, o arraste e o redimensionamento pelo teclado partem da largura visível; reduzir apenas o espaço disponível não sobrescreve a largura salva. Os controles de redimensionar e recolher usam a mesma cor de foco de teclado que o restante do tema selecionado.
 
@@ -221,7 +221,8 @@ ali também. O **Painel lateral** ao lado tem quatro abas: **Memória** mostra o
 removidas e os seus diffs, ou, em **Não commitadas**, o que o git tem de não commitado na pasta da
 conversa, arquivos novos incluídos, lido de novo a cada turno (ali, com uma mensagem, **Commitar
 tudo** pergunta mais uma vez sobre os arquivos recém-lidos e então commita todos; os hooks do próprio
-repositório rodam, e uma pasta que mudou nesse meio-tempo não é commitada. Quando a lista deixa algo
+repositório rodam, e uma pasta que mudou nesse meio-tempo não é commitada; cada commit e cada push fica no log de
+auditoria com o resultado. Quando a lista deixa algo
 de fora (um arquivo binário, um arquivo grande demais para mostrar, ou mais do que ela consegue
 listar), Commitar tudo espera e diz para commitar num terminal, então nada entra sem ser visto.
 Depois de um commit, o aviso diz para enviá-lo pelo botão do GitHub quando o repositório está no
