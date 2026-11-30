@@ -912,12 +912,10 @@ mod tests {
             s.connectors.insert(f.into(), true);
             assert!(!switched_on(&s, f), "a connector named like {f} never opens it");
         }
-        s.claude_usage = true;
-        assert!(
-            !switched_on(&s, CLAUDE_RESET) && !switched_on(&s, CLAUDE_RESETS_READ),
-            "the Claude usage read never opens Claude's sign-in"
-        );
+        // Claude's banked resets follow Claude usage; the old switch of their own opens nothing.
         s.claude_resets = true;
+        assert!(!switched_on(&s, CLAUDE_RESET) && !switched_on(&s, CLAUDE_RESETS_READ));
+        s.claude_usage = true;
         assert!(switched_on(&s, CLAUDE_RESET) && switched_on(&s, CLAUDE_RESETS_READ));
         assert!(!switched_on(&s, CODEX_RESET));
         s.codex_usage = Some(true);
