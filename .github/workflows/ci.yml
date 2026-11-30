@@ -106,6 +106,48 @@ jobs:
         if: runner.os == 'Linux'
         run: scripts/check-hook-start.sh
 
+  # The two Linux binaries a WSL distro gets from the Windows app (docs/dev/wsl.md): the bridge
+  # and the hook, static, so a distro's own libc does not matter. Built and kept as an artifact
+  # on every run; not in the Windows installer yet (wsl.md, "What WSL-2's groundwork built").
+  # Their tests run in the `rust` job on Linux, the bridge's socket and process tests included.
+  linux-bridge:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: x86_64-unknown-linux-musl
+            os: ubuntu-latest
+          # Windows on ARM runs arm64 distros. Built on an ARM runner: no cross linker to keep.
+          - target: aarch64-unknown-linux-musl
+            os: ubuntu-24.04-arm
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.target }}
+      - name: target
+        run: rustup target add ${{ matrix.target }}
+      - name: build
+        run: cargo build --release --target ${{ matrix.target }} -p vults-hook -p vults-wsl
+      - name: static, and the bridge says hello
+        run: scripts/check-linux-bridge.sh target/${{ matrix.target }}/release
+      # Rule 1's budget holds for the hook a distro's agents run too.
+      - name: hook cold start
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y hyperfine
+          scripts/check-hook-start.sh target/${{ matrix.target }}/release/vults-hook
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux-bridge-${{ matrix.target }}
+          path: |
+            target/${{ matrix.target }}/release/vults-hook
+            target/${{ matrix.target }}/release/vults-wsl
+          retention-days: 3
+
   checks:
     runs-on: ubuntu-latest
     steps:
