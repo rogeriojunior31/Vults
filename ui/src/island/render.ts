@@ -1030,11 +1030,11 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
     // Ctrl+K waits for a card or a connector's card to be read: so does the button.
     if (cardWaits || boardOpen) search.disabled = true;
     const nestTab = view === "settings" || view === "now" ? "flock" : view;
-    // Size and sounds in one menu: Mini folds, as the fold button did; Room and Full take what the
-    // island shows to the Nest (from the gear's view, Room is Settings itself in the Nest).
+    // Size and sounds in one menu: Mini folds, as the fold button did; Room and Full always open the
+    // Nest, at what the island shows (the gear's view goes to the Flock: its own link opens Settings).
     const sizes = sizeMenu(
       "quick",
-      (s) => (s === "mini" ? foldNow() : view === "settings" && s === "room" ? actions.openSettings(quickPage === "general" ? undefined : quickPage) : actions.setSize?.(s, nestTab)),
+      (s) => (s === "mini" ? foldNow() : actions.setSize?.(s, nestTab)),
       { off: fsm.pinned && !held ? ["mini"] : [], sound: { on: soundOn, set: (on) => actions.setSounds(on) }, fullClass: "island-fullscreen" },
     );
     const mark = el("img", { class: "app-mark" });
