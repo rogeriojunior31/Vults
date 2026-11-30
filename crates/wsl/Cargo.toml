@@ -1,0 +1,24 @@
+[package]
+name = "vults-wsl"
+description = "The bridge the app starts inside a WSL distro: relays the hooks there over its standard streams"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "vults-wsl"
+path = "src/main.rs"
+
+[dependencies]
+vults-protocol.workspace = true
+vults-peer.workspace = true
+vults-ipc.workspace = true
+# io-std: the stream to the app is this process's standard input and output.
+tokio = { workspace = true, features = ["io-std"] }
+
+[lints]
+workspace = true

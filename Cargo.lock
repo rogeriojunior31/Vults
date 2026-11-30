@@ -7387,6 +7387,7 @@ dependencies = [
 name = "vults-ipc"
 version = "0.1.9"
 dependencies = [
+ "serde_json",
  "tokio",
  "vults-peer",
  "vults-protocol",
@@ -7538,6 +7539,16 @@ dependencies = [
  "tracing",
  "vults-audio",
  "whisper-rs",
+]
+
+[[package]]
+name = "vults-wsl"
+version = "0.1.9"
+dependencies = [
+ "tokio",
+ "vults-ipc",
+ "vults-peer",
+ "vults-protocol",
 ]
 
 [[package]]

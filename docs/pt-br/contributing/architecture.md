@@ -1,5 +1,5 @@
 # Arquitetura
-<!-- source: f5736727fa15 -->
+<!-- source: 792ca1468dd9 -->
 
 O acompanhamento de agentes flui num só sentido, por um único loop de execução:
 
@@ -25,7 +25,7 @@ mais baixa; `scripts/check-layers.sh` verifica isso na CI (os testes podem ir al
 |---|---|---|
 | **Experience** | `app`, `platform`, `ui/` | Todas as superfícies: a ilha, o widget, as configurações, a bandeja, o Zeca e o bando |
 | **Connect** | `connectors`, `chat`, `audio`, `voice`, `dictation`, `media`, `zeca`, `link`, `relay`, `evals`, `spike` | O que vai além dos agentes: GitHub, as CLIs e APIs do chat, o microfone, o que está tocando, um telefone pareado |
-| **Core** | `core`, `protocol`, `peer`, `ipc`, `hook`, `agents`, `agent-config`, `store` | Sessões, eventos, aprovações e decisões: o que os agentes estão fazendo e o que o humano disse |
+| **Core** | `core`, `protocol`, `peer`, `ipc`, `hook`, `wsl`, `agents`, `agent-config`, `store` | Sessões, eventos, aprovações e decisões: o que os agentes estão fazendo e o que o humano disse |
 | base | `brand`, `secrets` | O nome, o chaveiro do sistema |
 
 Só o `app` liga as camadas entre si: Connect nunca chama Experience, e Core não conhece nenhuma das duas.
@@ -38,10 +38,11 @@ crate `zeca` em Connect, que lê o bando mas nunca responde a uma permissão
 | Crate | Papel | Não pode usar |
 |---|---|---|
 | `brand` | O nome, o slug e o bundle id do app; gera `ui/src/brand.ts` | nada |
-| `protocol` | Mensagens versionadas hook ↔ app, limites, nomes de socket e pipe | tokio, Tauri |
+| `protocol` | Mensagens versionadas hook ↔ app, limites, nomes de socket e pipe; a máquina em que um agente roda; os quadros app ↔ ponte de uma distro WSL (`bridge`) | tokio, Tauri |
 | `peer` | Verificações de mesmo usuário nas duas pontas da conexão | tokio, Tauri |
 | `hook` | Lê o JSON de hook do agente, o encaminha, imprime a decisão no formato do agente | tokio, HTTP |
-| `ipc` | Servidor assíncrono: limites de conexão, confirmar-e-depois-decidir, roteamento para o app | Tauri |
+| `ipc` | Servidor assíncrono: limites de conexão, confirmar-e-depois-decidir, roteamento para o app; a ponta do app no fluxo de uma ponte, cujos hooks retransmitidos entram no mesmo tratador de conexão (`bridge`) | Tauri |
+| `wsl` | `vults-wsl`, a ponte que o app inicia dentro de uma distro WSL: ela escuta ali no socket do hook de Linux e retransmite cada conexão pela entrada e saída padrão; ela nunca decide. Atrás do Lab `wsl`, ainda não distribuída | Tauri, a rede |
 | `core` | Domínio puro: sessões, aprovações (cada card uma oferta no ledger: presa ao pedido exato, respondida uma vez, só no prazo), classes de ação, as linhas de auditoria, alertas, a view, cujos tipos TypeScript ele gera em `ui/src/view.gen.ts` (um teste verifica que está atualizado); relógio injetado | IO, async, Tauri |
 | `agents` | O registro de todos os agentes (id, nome, forma no fio, instalação, como roda, o que consegue fazer; `ui/src/agents.gen.ts` é o gêmeo dele) e, por agente (Claude Code, Codex, Antigravity, OpenCode, Hermes Agent, Qwen Code, Copilot CLI, Cursor, Factory Droid, Kimi Code, qualquer outro): nomes de eventos, ferramenta → atividade, entradas de instalação, confiança do Codex; o trait `AgentDriver` para um agente que o próprio app roda (sem runtime) | Tauri, tokio |
 | `agent-config` | Edições seguras das configurações dos agentes (JSON, TOML com os comentários mantidos, arquivos de plugin inteiros): leitura estrita, diff, fingerprint, backup, escrita atômica | Tauri |
