@@ -52,6 +52,8 @@ What changed in each release, newest first. Each release's notes on GitHub come 
 
 ### Added
 
+- **Chat**: Recent can group conversations by project: each folder heads its own, with **+** for a new conversation there; the choice is kept.
+
 - **Chat**: the Nest's Changes can show what git has uncommitted in the conversation's folder (**Uncommitted**), new files included, beside what the agent reported in the conversation.
 
 - **Chat**: with Claude, **Send now** on a queued message puts it into the reply running now; Claude reads it before its next step, and the conversation shows your message where it did.

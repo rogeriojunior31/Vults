@@ -326,6 +326,7 @@ export function createNest(
     list: () => chat.conversations(),
     open: (id) => { chat.openConversation(id); if (!wide.matches) setRecent(false, true); },
     fresh: () => { chat.newConversation(); if (!wide.matches) setRecent(false, true); },
+    freshIn: (folder) => { if (chat.workIn(folder) && !wide.matches) setRecent(false, true); },
     busy: () => !chat.canLeave(),
     close: () => setRecent(false, true),
     rename: (id, title) => chat.renameConversation(id, title).then(ok => { if (ok) refreshTitle(); return ok; }),

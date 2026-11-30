@@ -270,7 +270,9 @@ What is saved is what the chat shows: your messages and the names of the files y
 replies, errors and stops; never a card's answer (the audit log keeps those) and never an
 *Always in this chat* rule, so a conversation opened again asks as a new one would. The newest 200
 are kept, in the same local `vults.sqlite` as the activity history; **Settings → History and budget →
-Clear history** removes them all. A conversation whose folder is gone can't be opened again.
+Clear history** removes them all. A conversation whose folder is gone can't be opened again. Recent
+lists them **By day** or **By project**: each folder heads its conversations, the five latest first,
+with **+** beside its name for a new conversation there.
 
 While Zeca replies you can open another conversation or start a new one: his reply goes on behind
 it, *Replying…* beside it in Recent, and opening it again shows the reply as it goes, with any card

@@ -788,6 +788,27 @@ assert.deepEqual(opened, [34], "Even an old row cannot switch conversations duri
 recentBusy = false; search.value = ""; search.fire("input");
 assert.equal(recent.element.querySelector(".nest-recent-busy"),recentBusyNotice,"Updates retain one live-status node");
 assert.equal(recentBusyNotice.hidden,true);assert.equal(recent.element.querySelector(".nest-new-chat").disabled,false);
+// By project (section 4): each folder heads its conversations, the latest five shown, with a new
+// conversation there beside its name; the choice is kept.
+{
+  const started = [];
+  const grouped = createRecent({ list: async () => rows, open() {}, fresh() {}, freshIn: folder => started.push(folder), busy: () => false });
+  document.body.replaceChildren(grouped.element);
+  grouped.refresh(); await tick();
+  grouped.element.querySelector(".nest-recent-grouping").children.find(b => b.textContent === "By project").fire("click");
+  const heads = [...grouped.element.querySelectorAll(".nest-recent-project")].map(h => h.textContent);
+  assert.deepEqual(heads, ["current", "legacy"], "a group per folder, the latest used first");
+  assert.equal(grouped.element.querySelectorAll(".nest-recent-row").length, 6, "five of current's, legacy's one");
+  grouped.element.querySelector(".nest-recent-project-new").fire("click");
+  assert.deepEqual(started, ["/work/current"]);
+  grouped.element.querySelector(".nest-recent-project-more").fire("click");
+  assert.equal(grouped.element.querySelectorAll(".nest-recent-row").length, 35, "more shows the rest of that project");
+  const again = createRecent({ list: async () => rows, open() {}, fresh() {}, busy: () => false });
+  again.refresh(); await tick();
+  assert.ok(again.element.querySelector(".nest-recent-project"), "the grouping is kept");
+  again.element.querySelector(".nest-recent-grouping").children.find(b => b.textContent === "By day").fire("click");
+  document.body.replaceChildren(recent.element);
+}
 let showMore = recent.element.querySelectorAll("button").find(n => n.textContent === "Show more");
 showMore.focus();
 recent.refresh(); requests.at(-1).resolve(rows); await tick();

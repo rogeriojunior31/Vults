@@ -82,6 +82,7 @@ end as *finished* on the island and die in the chat)
 
 **F. Deeper work**
 - [x] Section 4 step 6 · git-backed Changes: *Uncommitted* beside *This conversation* · P2 · S
+- [x] Section 4 step 3 · Recent by project: a group per folder, *+* for a new conversation there (by folder; the project record of step 1 later) · P2 · S
 - [ ] Section 4 · Code: projects with their context, handoff v2, branch-against-base Changes, a worktree per conversation · P2 · L
 - [x] X7 · Steer a running turn: *Send now* on a queued message, Claude only (stream-json `priority: next`, read back by `--replay-user-messages`) · P2 · M
 - [ ] X11 · Zeca hands a task to a specialist (Labs) · P2 · M

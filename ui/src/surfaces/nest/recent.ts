@@ -10,6 +10,8 @@ export interface RecentActions {
   list: () => Promise<ConversationView[]>;
   open: (id: number) => void;
   fresh: () => void;
+  /** A new conversation in a project's folder (section 4): its group's own button. */
+  freshIn?: (folder: string) => void;
   /** A turn runs: opening or starting one waits for it to end. */
   busy: () => boolean;
   close?: () => void;
@@ -25,7 +27,11 @@ export interface RecentActions {
 
 /** Keep the initial list short; filtering searches every loaded conversation. */
 const SHOWN = 30;
+/** Per project, the conversations shown before *Show more*. */
+const PER_PROJECT = 5;
 const QUERY = "vults.recent-query";
+/** By day or by project, as the user last chose. */
+const GROUPING = "vults.recent-grouping";
 
 export function createRecent(on: RecentActions): { element: HTMLElement; refresh: () => void; clear: () => void } {
   const back = on.close ? el("button", { class: "nest-recent-back", onclick: on.close }) : null;
@@ -38,10 +44,16 @@ export function createRecent(on: RecentActions): { element: HTMLElement; refresh
   try { search.value = localStorage.getItem(QUERY) ?? ""; } catch { /* Search still works without local storage. */ }
   const rememberQuery = () => { try { localStorage.setItem(QUERY, search.value); } catch { /* Keep the current view usable. */ } };
   const head = el("div", { class: "nest-recent-head" });
+  let byProject = false;
+  try { byProject = localStorage.getItem(GROUPING) === "project"; } catch { /* By day without local storage. */ }
+  /** Projects whose list is open past PER_PROJECT. */
+  const opened = new Set<string>();
+  const grouping = el("div", { class: "segmented nest-recent-grouping" });
+  grouping.setAttribute("role", "group");
   const status = el("div", { class: "nest-recent-status" });
   status.setAttribute("role", "status");
   const list = el("div", { class: "nest-recent-list" });
-  const element = el("aside", { class: "nest-recent" }, el("div", { class: "nest-recent-actions" }, back, fresh), busyNotice, search, head, status, list);
+  const element = el("aside", { class: "nest-recent" }, el("div", { class: "nest-recent-actions" }, back, fresh), busyNotice, search, grouping, head, status, list);
   let asked = 0;
   let rows: ConversationView[] | null = null;
   let failed = false;
@@ -122,6 +134,19 @@ export function createRecent(on: RecentActions): { element: HTMLElement; refresh
     element.setAttribute("aria-label", t("Recent"));
     if (back) back.textContent = t("Back to Chat");
     head.textContent = t("Recent");
+    grouping.setAttribute("aria-label", t("Group conversations"));
+    grouping.replaceChildren(...([[false, t("By day")], [true, t("By project")]] as [boolean, string][]).map(([project, label]) => {
+      const b = el("button", { class: byProject === project ? "on" : "", text: label, onclick: () => {
+        if (byProject === project) return;
+        byProject = project;
+        try { localStorage.setItem(GROUPING, project ? "project" : "day"); } catch { /* Kept for this window. */ }
+        returning = `grouping:${project}`;
+        paint();
+      } });
+      b.setAttribute("aria-pressed", String(byProject === project));
+      b.dataset.recentFocus = `grouping:${project}`;
+      return b;
+    }));
     const nextStatusKey = JSON.stringify([failed, loading, rows === null, locale()]);
     if (nextStatusKey !== statusKey) {
       statusKey = nextStatusKey;
@@ -144,12 +169,42 @@ export function createRecent(on: RecentActions): { element: HTMLElement; refresh
       parts.push(el("h3", { class: "nest-recent-day", text: t("Pinned conversations") }));
       for (const c of pinned) parts.push(item(c, busy));
     }
-    let previousDay = "";
-    for (const c of shown) {
-      const group = day(c.updatedMs);
-      if (group !== previousDay) parts.push(el("h3", { class: "nest-recent-day", text: group }));
-      previousDay = group;
-      parts.push(item(c, busy));
+    if (byProject) {
+      // Each folder its group, the one used last first; the chat's own folder is its own group.
+      const groups = new Map<string, ConversationView[]>();
+      for (const c of matches) {
+        const key = c.folder ?? "";
+        groups.set(key, [...(groups.get(key) ?? []), c]);
+      }
+      for (const [folder, list] of groups) {
+        const name = folder ? folder.split(/[\\/]/).filter(Boolean).at(-1) ?? folder : t("Zeca's own folder");
+        const start = folder && on.freshIn
+          ? el("button", { class: "nest-recent-project-new", onclick: () => { if (!on.busy()) on.freshIn!(folder); } }, icon("plus", 12, 2))
+          : null;
+        if (start) {
+          start.setAttribute("aria-label", t("New conversation in {project}", { project: name }));
+          start.title = start.getAttribute("aria-label")!;
+          start.disabled = busy;
+          start.dataset.recentFocus = `project-new:${folder}`;
+        }
+        const header = el("h3", { class: "nest-recent-day nest-recent-project" }, el("span", { text: name }), start);
+        if (folder) header.title = folder;
+        parts.push(header);
+        const all = opened.has(folder) || query;
+        for (const c of all ? list : list.slice(0, PER_PROJECT)) parts.push(item(c, busy));
+        if (!all && list.length > PER_PROJECT) {
+          const more = el("button", { class: "nest-recent-project-more", text: t("{n} more", { n: list.length - PER_PROJECT }), onclick: () => { opened.add(folder); returning = null; paint(); } });
+          parts.push(more);
+        }
+      }
+    } else {
+      let previousDay = "";
+      for (const c of shown) {
+        const group = day(c.updatedMs);
+        if (group !== previousDay) parts.push(el("h3", { class: "nest-recent-day", text: group }));
+        previousDay = group;
+        parts.push(item(c, busy));
+      }
     }
     if (rows !== null && !matches.length && !pinned.length) {
       parts.push(viewState("empty", query ? t("No conversations match your search.") : t("No conversations yet.")));
@@ -159,7 +214,7 @@ export function createRecent(on: RecentActions): { element: HTMLElement; refresh
         parts.push(clear);
       }
     }
-    if (!expanded && matches.length > SHOWN) {
+    if (!byProject && !expanded && matches.length > SHOWN) {
       const more = el("button", { class: "outline", text: t("Show more"), onclick: () => { expanded = true; paint(false); list.querySelectorAll<HTMLElement>(".nest-recent-row")[SHOWN]?.focus(); } });
       more.dataset.recentFocus = "show-more";
       parts.push(more);
