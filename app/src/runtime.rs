@@ -820,7 +820,7 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
                 let _ = reply.send(());
                 continue;
             }
-            Msg::Hook(Incoming::Event(event)) => {
+            Msg::Hook(Incoming::Event { event, .. }) => {
                 tracing::debug!(agent = ?event.agent, event = %event.event, "hook");
                 // The plan's usage, not a session's: it goes to the header, never to the core. The
                 // session's cost goes to its card.
@@ -926,6 +926,7 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
                 event,
                 reply,
                 received,
+                ..
             }) => {
                 if !request_live(&reply, received, now) {
                     reply.decline();
@@ -1821,6 +1822,8 @@ pub async fn rule_remove(app: AppHandle, index: usize, inbox: tauri::State<'_, I
 pub async fn ask_human(app: &AppHandle, event: vults_protocol::Event) -> vults_ipc::Local {
     let (reply, answer) = vults_ipc::ReplyHandle::local();
     let request = Msg::Hook(Incoming::Request {
+        // The app runs these agents itself, on this computer.
+        machine: vults_protocol::MachineId::local(),
         event,
         reply,
         received: std::time::Instant::now(),
