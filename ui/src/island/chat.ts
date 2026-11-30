@@ -55,6 +55,8 @@ export interface ChatBackend {
   decide(id: string, answer: ChatAnswer): void | Promise<void>;
   /** Stops the turn running now. */
   stop(): void | Promise<void>;
+  /** Sends a message into the reply running now (X7): true when the engine took it. */
+  steer?(text: string, generation?: number): Promise<boolean>;
   reset(provider: ChatProvider | null, generation?: number): Promise<ChatProvider | ChatReset>;
   /** The models the provider's CLI offers. */
   models(provider: ChatProvider): Promise<ModelChoice[]>;
@@ -2129,6 +2131,15 @@ export class ChatPanel {
     }
     const last = this.messages[this.messages.length - 1];
     const follow = this.following && this.atEnd();
+    if (d.kind === "steered") {
+      // The user's message, read by the engine now: it follows the reply so far, which ends.
+      this.messages.push({ who: "you", text: d.text, files: [], at: Date.now() });
+      this.replyBreak = true;
+      this.paint();
+      this.after(follow);
+      this.changed();
+      return;
+    }
     if (d.kind === "text") {
       if (d.text) {
         this.react("speak");
@@ -2392,8 +2403,30 @@ export class ChatPanel {
       remove.replaceChildren(icon("close", 10, 2.2));
       remove.title = t("Remove from the queue");
       remove.setAttribute("aria-label", remove.title);
-      return el("div", { class: "queue-item" }, el("span", { class: "queue-label", text: t("Queued") }), el("span", { class: "queue-text", text: words }), remove);
+      // Into the reply running now, for an engine that reads words mid-turn (X7).
+      const now = this.backend.steer && this.busy && q.text && !q.files.length && !q.mentions.length && this.provider === "claude"
+        ? el("button", { class: "queue-now", text: t("Send now"), onclick: () => void this.steerQueued(i) })
+        : null;
+      if (now) now.title = t("Zeca reads it before his next step, without waiting for the reply to end.");
+      return el("div", { class: "queue-item" }, el("span", { class: "queue-label", text: t("Queued") }), el("span", { class: "queue-text", text: words }), now, remove);
     }));
+  }
+
+  /** A queued message goes into the reply running now; it stays queued when the engine can't
+   *  take it (the reply ended meanwhile, or this engine reads no words mid-turn). */
+  private async steerQueued(i: number): Promise<void> {
+    const q = this.queued[i];
+    if (!q || !this.backend.steer || !this.busy) return;
+    const took = await this.backend.steer(q.text, this.generation).catch(() => false);
+    if (!took) {
+      this.announce(t("Zeca can't read it now: it stays queued for after his reply."));
+      return;
+    }
+    const at = this.queued.indexOf(q);
+    if (at >= 0) this.queued.splice(at, 1);
+    this.paintQueue();
+    this.keepDraft();
+    this.changed();
   }
 
   /** The next queued message goes, as if typed and sent now. With both windows open, the one that

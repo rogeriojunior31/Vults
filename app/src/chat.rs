@@ -28,12 +28,24 @@ const INBOX_KEEP: Duration = Duration::from_secs(7 * 24 * 3600);
 #[derive(Debug, Clone)]
 pub struct ChatState(Arc<ChatInner>);
 
+/// The running turn's handle for words sent mid-turn (X7).
+#[derive(Clone)]
+struct Steer(Arc<dyn vults_agents::driver::Interrupter>);
+
+impl std::fmt::Debug for Steer {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Steer")
+    }
+}
+
 #[derive(Debug)]
 pub struct ChatInner {
     chat: Mutex<Chat>,
     waiting: Arc<Waiting>,
     /// Stops the turn running now, if one is.
     stop: std::sync::Mutex<Option<oneshot::Sender<()>>>,
+    /// Steers the turn running now (X7): more words its engine reads before its next step.
+    steer: std::sync::Mutex<Option<Steer>>,
     /// The saved conversation the chat is in; none until its first message.
     current: std::sync::Mutex<Option<ConversationId>>,
     generation: std::sync::atomic::AtomicU32,
@@ -656,6 +668,7 @@ impl ChatState {
             chat: Mutex::new(Chat::new(Provider::Claude, paths::chat_dir())),
             waiting: Arc::default(),
             stop: std::sync::Mutex::new(None),
+            steer: std::sync::Mutex::new(None),
             current: std::sync::Mutex::new(None),
             generation: std::sync::atomic::AtomicU32::new(1),
             profile: Default::default(),
@@ -1070,6 +1083,31 @@ async fn send(
         tauri::async_runtime::spawn(async move {
             let mut terminal = None;
             while let Some(delta) = rx.recv().await {
+                // Words the user sent mid-turn reached the engine (X7): what was said so far is
+                // saved, then their message, and the reply goes on after it.
+                if let Delta::Steered { text } = &delta
+                    && let Some(id) = state.current()
+                {
+                    let now = crate::traces::now_ms();
+                    let before = state
+                        .live
+                        .lock()
+                        .map(|mut l| {
+                            let lines = l.lines();
+                            l.segments.clear();
+                            l.text.clear();
+                            l.sent = Some((text.clone(), Vec::new()));
+                            lines
+                        })
+                        .unwrap_or_default();
+                    for (who, line) in before {
+                        crate::writer::send(crate::writer::Job::Say(id, who, line, Vec::new(), now));
+                    }
+                    crate::writer::send(crate::writer::Job::Say(id, "you", text.clone(), Vec::new(), now));
+                    if let Ok(mut s) = said.lock() {
+                        s.0.clear();
+                    }
+                }
                 if let Ok(mut s) = said.lock() {
                     match &delta {
                         Delta::Text { text } => {
@@ -1481,7 +1519,13 @@ async fn send(
         }
         chat.set_fallback(vults_chat::handoff(&from, &said, vults_chat::HANDOFF_BUDGET));
     }
+    if let Ok(mut steer) = state.steer.lock() {
+        *steer = chat.interrupter().map(Steer);
+    }
     chat.send(Turn { text, files, context }, tx, approver, stop).await;
+    if let Ok(mut steer) = state.steer.lock() {
+        *steer = None;
+    }
     drop(stop_guard);
     let (session, history, outside) = (chat.session(), chat.history(), chat.outside());
     let started = chat.started();
@@ -1848,6 +1892,26 @@ fn decide_for(
             crate::traces::tool(turn, &asked.tool, &asked.target, asked.since_ms, status);
         }
     }
+}
+
+/// A message the user sends while Zeca replies, read by his engine before its next step instead
+/// of waiting for the reply to end (X7). False when the engine can't take it now: it stays queued.
+#[tauri::command]
+pub fn chat_steer(
+    window: tauri::Webview,
+    host: tauri::State<'_, ChatHost>,
+    text: String,
+    generation: u32,
+) -> bool {
+    if !crate::runtime::card_host(&window) || text.trim().is_empty() {
+        return false;
+    }
+    let state = host.front();
+    if state.check_generation(generation).is_err() {
+        return false;
+    }
+    let steer = state.steer.lock().ok().and_then(|s| s.clone());
+    steer.is_some_and(|s| s.0.steer(text))
 }
 
 /// The saved conversations whose reply goes on behind the one shown (R7), for Recent's mark.

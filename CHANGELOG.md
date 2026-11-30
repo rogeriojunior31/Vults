@@ -52,6 +52,8 @@ What changed in each release, newest first. Each release's notes on GitHub come 
 
 ### Added
 
+- **Chat**: with Claude, **Send now** on a queued message puts it into the reply running now; Claude reads it before its next step, and the conversation shows your message where it did.
+
 - **Chat**: while Zeca replies you can open another conversation or start a new one; his reply goes on behind it (*Replying…* in Recent), and opening it again shows the reply as it goes, cards included.
 
 - **First start**: a new install opens a short setup, one step per feature: the language, your agents (each one's change shown before it is written), Zeca, his look and the flock, dictation with the voice model for your language and a microphone test, and connections. Every step can be skipped; **Settings → General → Run the setup again** opens it later.

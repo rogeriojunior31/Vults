@@ -3604,6 +3604,10 @@ body.still #island .inner:has(.main > .chat) .need-strip.top { animation: none; 
 .queue-label { flex: none; color: var(--fg-dim); font: 600 10px/1 var(--font); text-transform: uppercase; letter-spacing: 0.4px; }
 .queue-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg); font: var(--text-s) var(--font); }
 .queue-remove { flex: none; display: grid; place-items: center; width: 20px; height: 20px; border: 0; border-radius: 6px; background: transparent; color: var(--fg-dim); cursor: pointer; }
+/* Into the reply running now (X7): a small text button before the remove mark. */
+.queue-now { flex: none; height: 20px; padding: 0 8px; border: 1px solid var(--line); border-radius: 6px; background: transparent; color: var(--fg); font-size: 11px; cursor: pointer; }
+.queue-now:hover { background: var(--raised); }
+.queue-now:focus-visible { outline: 2px solid var(--focus, var(--accent)); outline-offset: 1px; }
 .queue-remove:hover { background: var(--bg); color: var(--fg); }
 .chat-setup-notice { padding: 8px 10px; }
 #island .chat-setup-notice p { font-size: 11px; }

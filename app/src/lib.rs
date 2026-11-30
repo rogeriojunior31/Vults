@@ -281,6 +281,7 @@ pub fn run() {
             chat::chat_decide,
             chat::chat_stop,
             chat::chat_running,
+            chat::chat_steer,
             chat::api_key_status,
             chat::chat_engines,
             chat::api_key_set,

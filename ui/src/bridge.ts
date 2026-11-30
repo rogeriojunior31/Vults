@@ -480,6 +480,8 @@ export type ChatActivity = {
 
 export type ChatDelta =
   | { kind: "text"; text: string }
+  /** Words the user sent mid-turn reached the engine (X7): the reply so far ends, their message follows. */
+  | { kind: "steered"; text: string }
   /** How full the model's context is: each part only when the engine says. */
   | { kind: "context"; used: number | null; window: number | null }
   | { kind: "activity"; event: ChatActivityEvent }
@@ -921,6 +923,8 @@ export const Bridge = {
   chatSend: (text: string, files: string[], folder: string | null, mentions: ChatMention[] = [], generation?: number) => invoke<void>("chat_send", { text, files, folder, mentions, generation }),
   chatDecide: (id: string, answer: ChatAnswer) => invoke<void>("chat_decide", { id, answer }),
   chatStop: () => invoke<void>("chat_stop"),
+  /** Sends a message into the reply running now (X7); false when the engine can't take it now. */
+  chatSteer: (text: string, generation: number) => invoke<boolean>("chat_steer", { text, generation }),
   chatReset: (provider: ChatProvider | null, generation?: number) => invoke<{ provider: ChatProvider; generation: number }>("chat_reset", { provider, generation }),
   chatReply: (id: string, text: string) => invoke<void>("chat_reply", { id, text }),
   /** The system's folder chooser for where the chat works; null when cancelled. */

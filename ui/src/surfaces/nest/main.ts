@@ -32,6 +32,7 @@ const nest = createNest(
       send: (text, files, folder, mentions, generation) => Bridge.chatSend(text, files, folder, mentions, generation),
       decide: (id, answer) => void Bridge.chatDecide(id, answer),
       stop: () => void Bridge.chatStop(),
+      steer: (text: string, generation?: number) => Bridge.chatSteer(text, generation ?? 0),
       reset: (provider, generation) => Bridge.chatReset(provider, generation),
       keyboard: () => {},
       models: (provider) => Bridge.chatModels(provider),

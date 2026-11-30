@@ -59,6 +59,8 @@ pub(crate) enum Line {
         id: String,
         ok: bool,
     },
+    /// A message of the user's read back (`--replay-user-messages`), by the id it was sent with.
+    Replayed(String),
     Done(Option<Reported>),
     /// The turn ended early (`error_during_execution`): what an interrupt brings.
     Stopped(Option<Reported>),
@@ -91,6 +93,9 @@ fn command_with(
         "--verbose",
     ])
     .arg("--include-partial-messages")
+    // Each message the user sent comes back once Claude Code read it: words sent mid-turn (X7)
+    // are known to have reached it, or still to come.
+    .arg("--replay-user-messages")
     .args(["--permission-prompt-tool", "stdio"]);
     // Flag settings beat the user's: one `--settings` with all of ours.
     let mut flags = serde_json::Map::new();
@@ -256,6 +261,9 @@ pub(crate) fn parse(raw: &str) -> Line {
         },
         // A subagent's own words are its work, not Zeca's reply: its steps still show.
         Some("stream_event") if v["parent_tool_use_id"].is_string() => Line::Other,
+        Some("user") if v["isReplay"] == true => v["uuid"]
+            .as_str()
+            .map_or(Line::Other, |u| Line::Replayed(u.to_string())),
         Some("stream_event") => {
             let delta = &v["event"]["delta"];
             if v["event"]["type"] == "content_block_delta" && delta["type"] == "thinking_delta" {
@@ -597,6 +605,11 @@ async fn run(
     let mut wake: Option<tokio::time::Instant> = None;
     // That turn's first words open a paragraph of their own.
     let mut woke = false;
+    // Words sent mid-turn (X7) not read back yet: a result before they are is not the end, their
+    // own turn comes after it.
+    let mut unread = std::collections::HashMap::<String, String>::new();
+    let mut sent = 0u32;
+    stop.take_steers(true);
     let end = loop {
         let next = tokio::select! {
             biased;
@@ -608,6 +621,18 @@ async fn run(
             }
             () = sleep_until(deadline) => break EndReason::Interrupted,
             () = sleep_until(wake), if deadline.is_none() => break EndReason::Done,
+            text = stop.next_steer(), if deadline.is_none() => {
+                sent += 1;
+                let id = format!("00000000-0000-4000-8000-{sent:012}");
+                let message = json!({ "type": "user", "uuid": id, "priority": "next",
+                    "message": { "role": "user", "content": text } });
+                if write(&mut stdin, &message).await.is_ok() {
+                    unread.insert(id, text);
+                    // A reply that had ended waits for this one's turn.
+                    wake = None;
+                }
+                continue;
+            }
             line = lines.next_line() => line,
         };
         let Ok(Some(raw)) = next else {
@@ -667,6 +692,13 @@ async fn run(
                         output: text,
                     })
                     .await;
+                }
+            }
+            // Read now: what Claude says from here answers it, so the reply so far ends here.
+            Line::Replayed(id) => {
+                if let Some(text) = unread.remove(&id) {
+                    woke = true;
+                    sink.event(Event::Steered(text)).await;
                 }
             }
             Line::TaskEnded { id, ok } => {
@@ -735,9 +767,11 @@ async fn run(
                     *seen = Some(r.total);
                     sink.event(Event::Usage(usage)).await;
                 }
-                // Its subagents still run in this process: closing it would end them.
-                if !tasks.is_empty() && deadline.is_none() {
+                // Its subagents still run in this process: closing it would end them. Words sent
+                // mid-turn and not read yet get a turn of their own after this one.
+                if (!tasks.is_empty() || !unread.is_empty()) && deadline.is_none() {
                     waiting = true;
+                    woke = false;
                     continue;
                 }
                 break if deadline.is_some() {
@@ -749,6 +783,7 @@ async fn run(
             Line::Other => {}
         }
     };
+    stop.take_steers(false);
     // Closing stdin ends the process; one that won't is ended.
     drop(stdin);
     if tokio::time::timeout(EXIT_GRACE, child.wait()).await.is_err() {

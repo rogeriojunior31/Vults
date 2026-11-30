@@ -82,7 +82,8 @@ end as *finished* on the island and die in the chat)
 
 **F. Deeper work**
 - [ ] Section 4 · Code: projects with their context, handoff v2, git-backed Changes, a worktree per conversation · P2 · L
-- [ ] X7, X11 · Steer a running turn; Zeca hands a task to a specialist (Labs) · P2 · M
+- [x] X7 · Steer a running turn: *Send now* on a queued message, Claude only (stream-json `priority: next`, read back by `--replay-user-messages`) · P2 · M
+- [ ] X11 · Zeca hands a task to a specialist (Labs) · P2 · M
 - [ ] B1-B2 · Open links in; a session's local server with *Open* · P2 · S-M
 - [ ] B3, T7 · Preview window; resume after a usage limit (Lab) · P3 · L
 

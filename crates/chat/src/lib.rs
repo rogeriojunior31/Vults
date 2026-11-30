@@ -636,6 +636,11 @@ pub enum Delta {
     },
     /// The user stopped the turn.
     Stopped,
+    /// Words the user sent while the turn ran reached the agent (X7): the reply so far ends, the
+    /// user's message follows it, and the agent's next words start a new reply.
+    Steered {
+        text: String,
+    },
     Error {
         message: String,
     },
@@ -1018,6 +1023,7 @@ impl Sink for TurnSink<'_> {
                     }
                     Delta::ToolState { active: false }
                 }
+                Event::Steered(text) => Delta::Steered { text },
                 // The turn's end is for the review (W6) and the Nest; the chat ends its turn when
                 // the driver returns.
                 Event::Session(_) | Event::TurnEnd(_) => return,
@@ -1554,6 +1560,19 @@ impl Chat {
         }
     }
 
+    /// What stops this conversation's turns and, for an engine that reads words mid-turn, steers
+    /// them (X7); none for the API. Its CLI's driver is made here when it has none yet.
+    pub fn interrupter(&mut self) -> Option<Arc<dyn vults_agents::driver::Interrupter>> {
+        if matches!(
+            self.provider,
+            Provider::Claude | Provider::Codex | Provider::Acp(_)
+        ) && self.driver.is_none()
+        {
+            self.driver = drivers::for_cli(self.provider, self.spec.clone());
+        }
+        self.driver.as_ref().map(|d| d.interrupter())
+    }
+
     /// Runs one turn, streaming deltas to `out`. Ends with `Done`, `Error`, or `Stopped` when
     /// `stop` fires first: a CLI is interrupted and given [`STOP_GRACE`] to end its turn (its
     /// conversation goes on next time); past that, or for the API, the turn is dropped.
@@ -1588,14 +1607,7 @@ impl Chat {
             });
         }
         let name = self.name();
-        if matches!(
-            self.provider,
-            Provider::Claude | Provider::Codex | Provider::Acp(_)
-        ) && self.driver.is_none()
-        {
-            self.driver = drivers::for_cli(self.provider, self.spec.clone());
-        }
-        let interrupter = self.driver.as_ref().map(|d| d.interrupter());
+        let interrupter = self.interrupter();
         let stopped = std::sync::atomic::AtomicBool::new(false);
         // What the turn says goes through here: each delta is a sign of life for the idle watch.
         let (relay, mut relayed) = mpsc::channel::<Delta>(64);
