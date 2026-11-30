@@ -29,6 +29,7 @@ mod issue_acts;
 mod journal;
 mod lock;
 mod log;
+mod machines;
 mod mcp;
 mod media;
 mod meeting_assets;

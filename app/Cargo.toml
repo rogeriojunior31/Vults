@@ -47,7 +47,8 @@ tracing-appender = "0.2"
 serde.workspace = true
 serde_json.workspace = true
 toml_edit = "0.25"
-tokio.workspace = true
+# process: the `wsl.exe` child a distro's bridge runs behind (machines/bridge.rs).
+tokio = { workspace = true, features = ["process"] }
 
 # Linux enables Vulkan by default; Windows developers can opt in with voice-vulkan.
 [target.'cfg(target_os = "linux")'.dependencies]
