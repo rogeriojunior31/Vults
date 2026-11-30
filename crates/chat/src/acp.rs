@@ -140,6 +140,15 @@ enum Msg {
     Other,
 }
 
+/// The session an update is about: an agent that runs a subtask in a session of its own may send
+/// that one's updates on the same connection.
+fn session_of(raw: &str) -> Option<String> {
+    let v: Value = serde_json::from_str(raw).ok()?;
+    (v["method"] == "session/update")
+        .then(|| v["params"]["sessionId"].as_str().map(str::to_string))
+        .flatten()
+}
+
 fn classify(raw: &str) -> Msg {
     let Ok(v) = serde_json::from_str::<Value>(raw) else {
         return Msg::Other;
@@ -1036,7 +1045,10 @@ impl AcpDriver {
                 }
                 line = conn.next() => line?,
             };
+            // Another session's words and plan are not this conversation's; its steps still show.
+            let foreign = session_of(&line).is_some_and(|s| s.as_str() != &*session);
             match classify(&line) {
+                Msg::Text(_) | Msg::Thought(_) | Msg::Plan(_) if foreign => {}
                 Msg::Response { id: got, result } if got == id => {
                     let mut usage = usage_of(&result);
                     if let Some(total) = cost {
@@ -1259,6 +1271,21 @@ pub fn inside(dir: &Path, path: &str) -> bool {
 mod tests {
     #![allow(clippy::unwrap_used)]
     use super::*;
+
+    /// Updates name their session; only another session's are told apart, never a request's.
+    #[test]
+    fn an_update_names_its_session() {
+        assert_eq!(
+            session_of(r#"{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"child","update":{"sessionUpdate":"agent_message_chunk"}}}"#).as_deref(),
+            Some("child")
+        );
+        assert_eq!(
+            session_of(
+                r#"{"jsonrpc":"2.0","id":0,"method":"session/request_permission","params":{"sessionId":"s"}}"#
+            ),
+            None
+        );
+    }
 
     #[test]
     fn an_edit_named_relative_and_absolute_is_one_file() {

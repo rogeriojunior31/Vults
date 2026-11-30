@@ -68,7 +68,7 @@ end as *finished* on the island and die in the chat)
 - [x] R1, R2 + R8 (hooks) · Held, not finished: a Stop with subagents running keeps the session *Delegating*; every agent's subagents counted (Copilot, Hermes `agent_id`; OpenCode child sessions; start from the subagent tool where there is no start event) · P0 · M
 - [x] R4 · Claude's chat process outlives the turn: background subagents keep running (one activity row each, *Waiting on a subagent…*); Claude's own turn after them continues the reply; Stop ends all · P0 · L
 - [ ] R6 · A subagent's own steps folded under its row (by `parent_tool_use_id`), *Runs on its own*; today they show among the main agent's · P1 · M
-- [ ] R5 · Codex and ACP: thread and session filters, subagents parsed · P1 · M
+- [x] R5 · Codex and ACP: a subagent's thread or session no longer ends the turn or speaks in the reply; Codex's spawned agents show as *Agent* rows · P1 · M
 - [ ] R3 · The island and the Nest show each subagent and what it does · P1 · M
 - [ ] R7 · Conversations run side by side: opening another leaves the running one going · P1 · L
 - [ ] R8 · Engine fixtures (Claude background subagent after the root result, Codex child thread, OpenCode child session) and the guide · P1 · M

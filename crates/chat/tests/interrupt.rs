@@ -80,6 +80,8 @@ while IFS= read -r -t 20 line; do
       echo '{"method":"turn/completed","params":{"threadId":"th1","turn":{"id":"u1","status":"interrupted","error":null}}}' ;;
     *'"method":"turn/start"'*)
       echo '{"id":5,"result":{"turn":{"id":"u2"}}}'
+      echo '{"method":"item/agentMessage/delta","params":{"threadId":"child","delta":"child words"}}'
+      echo '{"method":"turn/completed","params":{"threadId":"child","turn":{"id":"c1","status":"completed","error":null}}}'
       echo '{"method":"item/agentMessage/delta","params":{"delta":"again"}}'
       echo '{"method":"turn/completed","params":{"threadId":"th1","turn":{"id":"u2","status":"completed","error":null}}}' ;;
   esac
@@ -167,6 +169,8 @@ async fn resumes(driver: &mut Box<dyn AgentDriver>) {
         "{events:?}"
     );
     assert!(events.contains(&Event::Text("again".into())));
+    // A subagent's thread neither speaks for the conversation nor ends its turn.
+    assert!(!events.contains(&Event::Text("child words".into())), "{events:?}");
 }
 
 #[tokio::test]

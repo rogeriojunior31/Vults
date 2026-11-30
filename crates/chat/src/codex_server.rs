@@ -99,6 +99,16 @@ pub(crate) enum Msg {
     },
 }
 
+/// The thread a notification is about, when it names one: a subagent's runs on a thread of its
+/// own, whose words and turn end are not this conversation's.
+pub(crate) fn thread_of(raw: &str) -> Option<String> {
+    let v: Value = serde_json::from_str(raw).ok()?;
+    if v.get("id").is_some() {
+        return None;
+    }
+    v["params"]["threadId"].as_str().map(str::to_string)
+}
+
 pub(crate) fn classify(raw: &str) -> Msg {
     let Ok(v) = serde_json::from_str::<Value>(raw) else {
         return Msg::Other;
@@ -261,9 +271,8 @@ fn change_diff(changes: &Value) -> Option<String> {
     crate::diff_bounded(&parts.join("\n"))
 }
 
-/// A tool item's id, tool and target, as the island names them; none for other items (the
-/// user's message, the reply, reasoning).
-/// A tool item's id, tool, card target and whole detail.
+/// A tool item's id, tool, card target and whole detail, as the island names them; none for other
+/// items (the user's message, the reply, reasoning).
 fn tool_item(item: &Value) -> Option<(String, String, String, String)> {
     let id = item["id"].as_str()?.to_string();
     let (tool, detail) = match item["type"].as_str()? {
@@ -284,6 +293,15 @@ fn tool_item(item: &Value) -> Option<(String, String, String, String)> {
         "webSearch" => (
             "web_search".to_string(),
             item["query"].as_str().unwrap_or_default().to_string(),
+        ),
+        // A subagent the agent started (multi-agent): its own thread works on the prompt.
+        "collabAgentToolCall" => (
+            "Agent".to_string(),
+            item["prompt"]
+                .as_str()
+                .or_else(|| item["tool"].as_str())
+                .unwrap_or_default()
+                .to_string(),
         ),
         "mcpToolCall" => (
             format!(
@@ -562,6 +580,8 @@ impl AppServer {
                 line = self.lines.next_line() => line,
             };
             let raw = line.map_err(|e| e.to_string())?.ok_or("Codex stopped")?;
+            // A subagent's thread: its steps show, its words and its turn's end are its own.
+            let foreign = !self.thread.is_empty() && thread_of(&raw).is_some_and(|t| t != self.thread);
             let msg = match classify(&raw) {
                 Msg::RefreshAuth { id } => {
                     Box::pin(self.refresh_auth(&id)).await?;
@@ -569,6 +589,15 @@ impl AppServer {
                 }
                 Msg::Request { id } => {
                     self.refuse(&id).await?;
+                    continue;
+                }
+                Msg::TurnDone { .. }
+                | Msg::Delta(_)
+                | Msg::Reasoning(_)
+                | Msg::Usage { .. }
+                | Msg::Plan(_)
+                    if foreign =>
+                {
                     continue;
                 }
                 msg => msg,
@@ -850,6 +879,25 @@ fn config_overrides(spec: &Spec) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A subagent's notifications name its own thread; an answer to a request names none.
+    #[test]
+    fn a_subagents_thread_is_told_apart() {
+        assert_eq!(
+            thread_of(r#"{"method":"turn/completed","params":{"threadId":"child","turn":{"id":"c1"}}}"#)
+                .as_deref(),
+            Some("child")
+        );
+        assert_eq!(thread_of(r#"{"id":3,"result":{"turn":{"id":"u1"}}}"#), None);
+        assert_eq!(
+            thread_of(r#"{"method":"item/agentMessage/delta","params":{"delta":"hi"}}"#),
+            None
+        );
+        let spawn = r#"{"method":"item/started","params":{"item":{"id":"s1","type":"collabAgentToolCall","tool":"spawnAgent","prompt":"review the tests"}}}"#;
+        assert!(
+            matches!(classify(spawn), Msg::ToolStart { ref tool, ref detail, .. } if tool == "Agent" && detail == "review the tests")
+        );
+    }
 
     #[test]
     fn a_plan_update_is_the_plan() {
