@@ -39,7 +39,7 @@ export function createMeetingSettings(api: MeetingSettingsBackend, configure: ()
     notice.hidden = !notice.textContent;
     notice.classList.toggle("error", error); notice.setAttribute("role", error ? "alert" : "status");
     reload.textContent = t("Reload meeting settings"); (reload as HTMLButtonElement).disabled = loading || saving;
-    provider.textContent = t("Chat & voice");
+    provider.textContent = t("Agents");
     element.replaceChildren(
       row(t("Enable meeting summaries"), t("Off by default. Generating sends the transcript to the chosen API model. Up to 20 tries a day; the provider may charge."), input),
       destination,

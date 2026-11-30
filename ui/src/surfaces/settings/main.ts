@@ -63,8 +63,8 @@ interface Panel {
 const dictation = dictationStatus(true);
 const meetingAssets = createMeetingAssets({ status: Bridge.meetingAssetsStatus, review: Bridge.meetingAssetsReview,
   begin: Bridge.meetingAssetsBegin, cancel: Bridge.meetingAssetsCancel });
-const realtimeSettings = createRealtimeSettings({ load: Bridge.voiceRealtimeSettings, save: Bridge.setVoiceRealtime }, () => choosePage("chat"));
-const meetingSettings = createMeetingSettings({ load: Bridge.appSettings, providers: Bridge.apiProviders, enable: Bridge.setMeetingSummary }, () => choosePage("chat"));
+const realtimeSettings = createRealtimeSettings({ load: Bridge.voiceRealtimeSettings, save: Bridge.setVoiceRealtime }, () => { apiSelected = "openai"; choosePage("agents"); });
+const meetingSettings = createMeetingSettings({ load: Bridge.appSettings, providers: Bridge.apiProviders, enable: Bridge.setMeetingSummary }, () => choosePage("agents"));
 const dictationDoctor = createDictationDoctor({ report: Bridge.dictationDoctor, start: Bridge.dictationMicStart,
   status: Bridge.dictationMicStatus, stop: Bridge.dictationMicStop });
 /** The same six-second test under the microphone picker: a level to see before dictating. */
@@ -73,7 +73,7 @@ const voiceMicTest = createDictationDoctor({ report: Bridge.dictationDoctor, sta
 const questionAgents = createQuestionAgents({ settings: Bridge.appSettings, set: Bridge.setQuestionAgents,
   status: Bridge.questionInstallStatus, preview: Bridge.questionInstallPreview, apply: Bridge.questionInstallApply });
 const cleanupSettings = createCleanupSettings({ load: Bridge.appSettings, providers: Bridge.apiProviders, apps: Bridge.dictationStyles,
-  enable: Bridge.setDictationCleanup, options: Bridge.setDictationStyleOptions, app: Bridge.setDictationAppStyle }, () => choosePage("chat"));
+  enable: Bridge.setDictationCleanup, options: Bridge.setDictationStyleOptions, app: Bridge.setDictationAppStyle }, () => choosePage("agents"));
 Bridge.onDictationStyles(() => { if (page === "dictation") cleanupSettings.refresh(); });
 const root = document.getElementById("settings")!;
 const gitea = createGitea({ read: Bridge.giteaConnection, save: Bridge.setGiteaConnection });
@@ -108,7 +108,7 @@ const budget = createBudget({ today: Bridge.spendToday, setBudget: Bridge.budget
 Bridge.onSpend(() => { if (page === "activity") budget.refresh(); });
 // Settings is a dialog over the Nest: its own small header (drag, title, close); the Nest stays as it
 // was under it, and Esc or the close button returns to it.
-const dialogTitle = el("h2", { class: "dialog-title" });
+const dialogTitle = el("span", { class: "dialog-title" });
 const dialogClose = el("button", { class: "dialog-close", onclick: () => void Bridge.closeSettings() }, icon("close", 16, 2));
 const dialogHead = el("header", { class: "dialog-head" }, dialogTitle, dialogClose);
 dialogHead.setAttribute("data-tauri-drag-region", "");
@@ -123,13 +123,21 @@ root.before(dialogHead);
 document.body.classList.add("dialog");
 // Dictation's pages read which session is in front, for their context.
 Bridge.onView((v) => dictation.context(v));
-// Alt+1 to 5 go to a Nest tab (Settings closes); Esc closes Settings, unless a field or menu takes it.
+// Alt+1 to 5 go to a Nest tab (Settings closes); Ctrl+F or / focuses search; Esc closes Settings, unless a field or menu takes it.
 window.addEventListener("keydown", (e) => {
   const pick = tabByKey(e, zeca);
+  const inField = !!(e.target as Element | null)?.closest?.("input, textarea, select, [contenteditable]");
   if (pick) {
     e.preventDefault();
     void Bridge.openNest(pick);
-  } else if (e.key === "Escape" && !e.defaultPrevented && !e.isComposing && !(e.target as Element | null)?.closest?.("input, textarea, select, [contenteditable]")) {
+  } else if (((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "f") || (!e.ctrlKey && !e.metaKey && !e.altKey && e.key === "/" && !inField)) {
+    const searchInput = root.querySelector<HTMLInputElement>(".settings-search");
+    if (searchInput) {
+      e.preventDefault();
+      searchInput.focus();
+      searchInput.select();
+    }
+  } else if (e.key === "Escape" && !e.defaultPrevented && !e.isComposing && !inField) {
     e.preventDefault();
     void Bridge.closeSettings();
   }
@@ -665,8 +673,10 @@ function slider(current: number, disabled: boolean): HTMLElement {
   });
   input.addEventListener("change", () => {
     const percent = Number(input.value);
-    void Bridge.setVolume(percent).then(
-      () => {
+    saveSetting(
+      input,
+      async () => {
+        await Bridge.setVolume(percent);
         savedVolume = percent;
         // The island may have muted the sounds since: then the preview stays quiet too.
         if (!sounds) return;
@@ -1047,12 +1057,20 @@ function agentCards(): HTMLElement[] {
     for (const a of agents) {
       const [line, kind] = state(a);
       const on = a.kind === agentSelected;
-      const item = el("button", { class: `provider-item${on ? " on" : ""}`, onclick: () => { agentSelected = a.kind; render(); } },
+      const item = el("button", { class: `provider-item${on ? " on" : ""}` },
         brandMark(a.kind, a.name, 18),
         el("span", { class: "provider-text" }, el("span", { class: "provider-name", text: a.name }), el("span", { class: "provider-state", text: line })),
         dot(kind));
+      item.addEventListener("click", (event) => {
+        agentSelected = a.kind;
+        render();
+        if (event.detail > 0 && window.matchMedia?.("(max-width: 700px)").matches) {
+          root.querySelector<HTMLElement>(".agent-detail")?.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
+        }
+      });
       item.setAttribute("role", "radio");
       item.setAttribute("aria-checked", String(on));
+      item.tabIndex = on ? 0 : -1;
       item.dataset.setting = `agent:${a.kind}`;
       list.append(item);
     }
@@ -1063,7 +1081,10 @@ function agentCards(): HTMLElement[] {
     const at = items.indexOf(document.activeElement as HTMLButtonElement);
     const next = event.key === "Home" ? 0 : event.key === "End" ? items.length - 1 : (at + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
     event.preventDefault();
-    items[next]?.focus();
+    const target = items[next];
+    if (!target) return;
+    target.focus();
+    target.click();
   });
   const chosen = all.find(a => a.kind === agentSelected);
   const detail = chosen
@@ -1176,14 +1197,14 @@ function zecaToolRows(id: string): HTMLElement | null {
           used(z.cachedSnapshotUsage?.[id]?.calls ?? 0, z.cachedSnapshotUsage?.[id]?.lastUsed ?? null),
           (on) => Bridge.setConnectorSnapshot(id, on)),
       ];
-  return el("div", { class: "connector-zeca" }, el("h3", { class: "connector-zeca-head", text: t("What Zeca can do") }), ...rows);
+  return el("div", { class: "connector-zeca" }, el("p", { class: "connector-zeca-head", text: t("What Zeca can do") }), ...rows);
 }
 
 function connectorsPage(): HTMLElement[] {
   return [
     el("h1", { text: t("Connection setup") }),
     el("p", { class: "lede", text: t("News from outside services on the island. Each one is off until you switch it on.") }),
-    ...(presence === "paused" ? [el("p", { class: "note", text: t("Paused: connectors do not check anything until you pick another presence in General.") })] : []),
+    ...(presence === "paused" ? [el("div", { class: "inline" }, el("p", { class: "note", text: t("Paused: connectors do not check anything until you pick another presence in General.") }), button(t("Island"), () => choosePage("island")))] : []),
     ...(connectorsFailed
       ? [readState(true, "", t("Could not read which connections are on. Their switches stay as they are."), () => void refreshConnectors())]
       : !connectorsRead ? [readState(false, t("Reading your connections…"), "", () => {})] : []),
@@ -2156,17 +2177,27 @@ function providerList(): HTMLElement {
   const list = el("div", { class: "provider-list" });
   list.setAttribute("role", "radiogroup");
   list.setAttribute("aria-label", t("Provider"));
+  const firstId = apiProviders[0]?.id ?? null;
+  const hasSelected = apiProviders.some(x => x.id === apiSelected);
   const item = (x: ApiProvider) => {
     const s = apiSummary(x);
-    const b = el("button", { class: `provider-item${x.id === apiSelected ? " on" : ""}`, onclick: () => {
-      if (x.id === apiSelected) return;
-      apiSelected = x.id;
-      apiMessage = null;
-      render();
-      void Bridge.apiProviderSet(x.id).then(() => refreshApi());
-    } }, brandMark(x.id, x.label, 18), el("span", { class: "provider-text" }, el("span", { class: "provider-name", text: x.label }), el("span", { class: "provider-state", text: s.headline })), dot(s.dot));
+    const on = x.id === apiSelected;
+    const b = el("button", { class: `provider-item${on ? " on" : ""}` }, brandMark(x.id, x.label, 18), el("span", { class: "provider-text" }, el("span", { class: "provider-name", text: x.label }), el("span", { class: "provider-state", text: s.headline })), dot(s.dot));
+    b.addEventListener("click", (event) => {
+      const clicked = event.detail > 0;
+      if (x.id !== apiSelected) {
+        apiSelected = x.id;
+        apiMessage = null;
+        render();
+        void Bridge.apiProviderSet(x.id).then(() => refreshApi());
+      }
+      if (clicked && window.matchMedia?.("(max-width: 700px)").matches) {
+        root.querySelector<HTMLElement>(".provider-detail:not(.agent-detail)")?.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
+      }
+    });
     b.setAttribute("role", "radio");
-    b.setAttribute("aria-checked", String(x.id === apiSelected));
+    b.setAttribute("aria-checked", String(on));
+    b.tabIndex = on || (!hasSelected && x.id === firstId) ? 0 : -1;
     b.dataset.setting = `provider:${x.id}`;
     return b;
   };
@@ -2175,14 +2206,17 @@ function providerList(): HTMLElement {
     return items.length ? [el("span", { class: "provider-group", text: label }), ...items] : [];
   };
   list.append(...group(t("Cloud, with your key"), false), ...group(t("On this machine"), true));
-  // Arrows move through the list, as a radio group does.
+  // Arrows move through the list and select, as a radio group does.
   list.addEventListener("keydown", event => {
     if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
     const items = [...list.querySelectorAll<HTMLButtonElement>(".provider-item")];
     const at = items.indexOf(document.activeElement as HTMLButtonElement);
     const next = event.key === "Home" ? 0 : event.key === "End" ? items.length - 1 : (at + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
     event.preventDefault();
-    items[next]?.focus();
+    const target = items[next];
+    if (!target) return;
+    target.focus();
+    target.click();
   });
   return list;
 }
@@ -2273,7 +2307,7 @@ function spaceRow(): HTMLElement {
 function chatPage(): HTMLElement[] {
   return [
     el("h1", { text: t("Chat & voice") }),
-    ...(zeca ? [] : [el("p", { class: "note", text: t("Chat and voice need Zeca. Turn him on in Zeca.") })]),
+    ...(zeca ? [] : [el("div", { class: "inline" }, el("p", { class: "note", text: t("Chat and voice need Zeca. Turn him on in Zeca.") }), button(t("Zeca"), () => choosePage("zeca")))]),
     el("p", {
       class: "lede",
       text: t("How Zeca's chat asks, searches the web and listens. Its agents and providers are in Agents."),
@@ -2566,7 +2600,16 @@ function modelRow(p: ApiProvider): [string, string, HTMLElement] {
   if (!p.model) select.append(new Option(t("Choose a model"), "", true, true));
   for (const m of choices) select.append(new Option(m, m, false, m === p.model));
   select.addEventListener("change", () => {
-    void Bridge.apiModelSet(p.id, select.value).then(() => refreshApi());
+    const next = select.value;
+    const prev = p.model ?? "";
+    saveSetting(
+      select,
+      async () => {
+        await Bridge.apiModelSet(p.id, next);
+        await refreshApi();
+      },
+      () => { select.value = prev; },
+    );
   });
   const listed = t("Listed live from {provider}: {n} models.", { provider: p.label, n: list.models.length });
   const missing = p.model && !list.models.includes(p.model) ? ` ${t("{model} is no longer listed.", { model: p.model })}` : "";
@@ -2846,6 +2889,7 @@ function zecaPage(): HTMLElement[] {
     const canvas = document.createElement("canvas");
     canvas.width = W * SCALE;
     canvas.height = (WIRE + 4) * SCALE;
+    canvas.setAttribute("aria-hidden", "true");
     canvases.push({ id, canvas });
     const button = el(
       "button",
@@ -2853,8 +2897,10 @@ function zecaPage(): HTMLElement[] {
         class: `species${id === zecaSpecies ? " on" : ""}`,
         onclick: () => {
           if (id === zecaSpecies) return;
-          void Bridge.setZecaSpecies(id).then(
-            () => {
+          saveSetting(
+            button,
+            async () => {
+              await Bridge.setZecaSpecies(id);
               zecaSpecies = id;
               render();
             },
@@ -3224,11 +3270,16 @@ function render(): void {
   sidePanel(nav, "settings", "Settings", 200, "left", 160, 280);
   const picker = el("select", { class: "settings-page-picker" });
   picker.setAttribute("aria-label", t("Settings page"));
-  for (const p of PAGES) {
-    const option = el("option", { text: t(p.label) });
-    option.value = p.id;
-    option.selected = p.id === page;
-    picker.append(option);
+  for (const g of GROUPS) {
+    const group = el("optgroup");
+    group.label = t(g.label);
+    for (const p of PAGES.filter((item) => item.group === g.id)) {
+      const option = el("option", { text: t(p.label) });
+      option.value = p.id;
+      option.selected = p.id === page;
+      group.append(option);
+    }
+    picker.append(group);
   }
   picker.addEventListener("change", () => picker.value === "dictation" ? chooseDictation("voice") : choosePage(picker.value as Page));
   const title = content.find(node => node.tagName === "H1");
@@ -3242,7 +3293,7 @@ function render(): void {
   root.classList.toggle("dictation-preferences", preferences);
   if (tool) {
     main.id = "nest-pane-dictation";
-    main.setAttribute("role", "tabpanel"); main.setAttribute("aria-labelledby", "nest-tab-dictation");
+    main.setAttribute("role", "tabpanel"); main.setAttribute("aria-label", t("Dictation"));
     dictationNavigation.select(`dictation${dictationSection}`);
     root.replaceChildren(dictationNavigation.element, main);
     dictationNavigation.relabel();

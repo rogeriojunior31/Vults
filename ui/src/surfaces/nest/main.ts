@@ -192,6 +192,7 @@ const nest = createNest(
       issues: (q, after) => Bridge.githubIssues(q, after),
       openIssue: (repository, number) => void Bridge.githubIssueOpen(repository, number),
       prFiles: (repository, number, page) => Bridge.githubPrFiles(repository, number, page),
+      rowReads: { failure: Bridge.githubBranchFailure, release: Bridge.githubLatestRelease },
       issueActs: {
         propose: act => Bridge.githubIssuePropose(act),
         confirm: id => Bridge.githubIssueConfirm(id),

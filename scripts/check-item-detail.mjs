@@ -400,3 +400,43 @@ console.log("check-item-detail: board keys, item parts, untrusted text as text, 
   assert.equal(workDraft({ kind: "issue", repository: "me/app", number: 9, title: "T", url: "u", body: { text: "  ", cut: false } }), "Work on issue me/app#9: T\nu");
   console.log("check-item-detail: Work on this quotes the item as untrusted, bounded context");
 }
+
+// A board row's reading: a failing branch says what broke (jobs, failed steps, GitHub's error lines),
+// a release shows its notes and files; read once per row and commit, again after a failure.
+{
+  const bundle = await build({ configFile: false, root, logLevel: "silent", build: {
+    write: false, minify: false, lib: { entry: `${root}src/surfaces/nest/connections-runs.ts`, formats: ["es"] },
+  } });
+  const code = bundle[0].output.find(part => part.type === "chunk").code;
+  const { createRowReading } = await import(`data:text/javascript;base64,${Buffer.from(code).toString("base64")}`);
+  const asked = [];
+  let fail = true;
+  const reads = {
+    failure: (repo, branch) => { asked.push(["failure", repo, branch]); return fail ? Promise.reject("offline") : Promise.resolve({ commit: "abc", actions: true, jobs: [
+      { workflow: "ci", name: "rust", steps: ["test"], errors: [{ message: "assertion failed: left == right", path: "src/a.rs", line: 4 }] }] }); },
+    release: repo => { asked.push(["release", repo]); return Promise.resolve({ tag: "v1", name: "One", author: "ana", notes: "## Changes\n- fast", cut: false, assets: [{ name: "app.exe", size: 2048, downloads: 1 }], moreAssets: 0 }); },
+  };
+  const reading = createRowReading(reads, () => {}, e => e);
+  const branch = { item: "branch:o/r", group: "branches", checks: "failing", facts: { repo: "o/r", branch: "main", updated: 5, runs: [] } };
+  assert.ok(reading.view(branch).textContent.includes("Reading what failed"));
+  await tick();
+  let v = reading.view(branch);
+  assert.ok(v.textContent.includes("Could not read it: offline"), "a failed read says why");
+  fail = false;
+  v.querySelectorAll("button").find(b => b.textContent === "Try again").click(); await tick();
+  v = reading.view(branch);
+  assert.ok(v.textContent.includes("What broke") && v.textContent.includes("Failed at: test"));
+  assert.ok(v.textContent.includes("assertion failed: left == right") && v.textContent.includes("src/a.rs:4"));
+  reading.view(branch);
+  assert.equal(asked.filter(a => a[0] === "failure").length, 2, "read once per commit, plus the retry");
+  reading.view({ ...branch, facts: { ...branch.facts, updated: 6 } }); await tick();
+  assert.equal(asked.filter(a => a[0] === "failure").length, 3, "a new commit is read anew");
+  assert.equal(reading.view({ ...branch, checks: "passing" }), null, "a green branch reads nothing");
+  const rel = { item: "release:o/r", group: "releases", checks: null, facts: { repo: "o/r", branch: null, updated: 9, runs: [] } };
+  reading.view(rel); await tick();
+  v = reading.view(rel);
+  assert.ok(v.textContent.includes("Release notes") && v.textContent.includes("v1, by @ana"));
+  assert.ok(v.textContent.includes("app.exe") && v.textContent.includes("2 KB · 1 download"));
+  console.log("check-item-detail: a failing branch says what broke and a release shows its notes, read once per commit");
+}
+

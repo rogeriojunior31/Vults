@@ -152,9 +152,11 @@ export function row(title: string, about: string, control: HTMLElement, more?: s
   titleElement.id = titleId;
   const description = el("div", { class: "row-about", text: about });
   description.id = `${titleId}-about`;
-  if (!control.matches("input, select, textarea, button")) control.setAttribute("role", "group");
-  control.setAttribute("aria-labelledby", titleId);
-  control.setAttribute("aria-describedby", description.id);
+  const isControl = control.matches("input, select, textarea, button");
+  const isStatic = control.matches("code, .badge, .keycaps");
+  if (!isControl && !isStatic && !control.hasAttribute("role")) control.setAttribute("role", "group");
+  if (!control.hasAttribute("aria-label") && !control.hasAttribute("aria-labelledby")) control.setAttribute("aria-labelledby", titleId);
+  if (!isStatic) control.setAttribute("aria-describedby", description.id);
   control.dataset.setting = title;
   fields(control).forEach((field, i) => {
     if (field !== control) field.dataset.setting = `${title}:${i}`;

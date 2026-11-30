@@ -679,6 +679,12 @@ export const Bridge = {
   closeSetup: () => invoke<void>("close_setup"),
   setSetupDone: (done: boolean) => invoke<void>("set_setup_done", { done }),
   closeSettings: () => invoke<void>("close_settings"),
+  /** What broke on a failing branch's newest commit, read on GitHub for its detail. */
+  githubBranchFailure: (repository: string, branch: string) =>
+    invoke<import("./surfaces/nest/connections-runs").BranchFailure>("github_branch_failure", { repository, branch }),
+  /** A repository's newest release: notes and files. */
+  githubLatestRelease: (repository: string) =>
+    invoke<import("./surfaces/nest/connections-runs").LatestRelease>("github_latest_release", { repository }),
   githubItemDetail: (repository: string, number: number, before: string | null) =>
     invoke<import("./surfaces/nest/connections-detail").ItemDetail>("github_item_detail", { repository, number, before }),
   githubPrFiles: (repository: string, number: number, page: number) =>

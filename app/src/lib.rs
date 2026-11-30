@@ -348,6 +348,8 @@ pub fn run() {
             connectors::set_gitea_connection,
             connectors::connectors_refresh,
             connectors::github_item_detail,
+            connectors::github_branch_failure,
+            connectors::github_latest_release,
             connectors::github_issues,
             connectors::github_issue_open,
             connectors::github_repo_labels,

@@ -9,6 +9,7 @@ import { CONNECTORS, connectorError, withCode } from "../../connectors";
 import { el } from "../../dom";
 import { createItemDetail, type IssueActs, type ReadItem } from "./connections-detail";
 import type { ReadFiles } from "./connections-code";
+import { createRowReading, type RowReads } from "./connections-runs";
 import { createIssues, type IssuePage, type IssueQuery } from "./connections-issues";
 import { locale, t, tk } from "../../i18n";
 import { copyTextButton } from "../../clipboard";
@@ -41,6 +42,8 @@ export interface ConnectionsActions {
   openIssue?: (repository: string, number: number) => void;
   /** Issue actions from the detail (C4, C5): proposed, previewed, confirmed by a click. */
   issueActs?: IssueActs;
+  /** What a failing branch broke and a release's notes, for their detail. */
+  rowReads?: RowReads;
   /** A pull request's changed files for its Code tab (C8). */
   prFiles?: ReadFiles;
   /** How each merge went, from the app. */
@@ -149,6 +152,7 @@ export function createConnections(actions: ConnectionsActions & { zeca: () => Co
   const element = el("div", { class: "nest-connections" });
   // The detail pane's reading of a GitHub item, loaded when its row is opened.
   const reading = actions.itemDetail ? createItemDetail(actions.itemDetail, () => draw(), fid, actions.issueActs ?? null, actions.prFiles ?? null, actions.workOn ?? null) : null;
+  const rowReading = actions.rowReads ? createRowReading(actions.rowReads, () => draw(), fid) : null;
   const issueTab = actions.issues
     ? createIssues({ read: actions.issues, reading, open: (repo, n) => actions.openIssue?.(repo, n), ask: () => actions.zeca(), fid, redraw: () => draw() })
     : null;
@@ -386,6 +390,7 @@ export function createConnections(actions: ConnectionsActions & { zeca: () => Co
       confirm,
       merging?.state === "refused" ? el("p", { class: "conn-refused", text: t("GitHub did not merge it: {error}", { error: merging.error }) }) : null,
       checkList ?? (checks ? el("p", { class: "conn-check-summary", text: checks }) : null),
+      b.connector === "github" ? rowReading?.view(r) ?? null : null,
       b.connector === "github" ? reading?.view(r.item) ?? null : null,
       command || facts.some(([, value]) => !!value) ? technical : null,
     );
@@ -770,6 +775,7 @@ export function createConnections(actions: ConnectionsActions & { zeca: () => Co
     if (refreshing) return;
     refreshing = true;
     reading?.forget();
+    rowReading?.forget();
     if (tab === "issues") issueTab?.reload();
     void actions.refresh().then(() => { refreshError = false; }, () => { refreshError = true; }).finally(() => {
       refreshing = false;

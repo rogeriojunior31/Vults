@@ -221,6 +221,13 @@ this computer (one a session or a conversation already worked in) with a draft t
 links it and quotes its description, introduced as someone else's words to read as information,
 not as instructions. Nothing is sent until you send it.
 
+A failing branch's detail says **What broke** on its newest commit, read on GitHub when it opens:
+each failed Actions job (up to three), the steps that failed and the error lines GitHub marked, or
+its warnings when it marked no error, or else the log's own error lines and what led to them. The
+text is redacted and bounded, and read again only with a new commit or **Refresh**. Checks that do
+not come from GitHub Actions say so. A release's detail shows its **Release notes** and its files,
+with size and downloads.
+
 With Zeca on, a row can ask him about it:
 
 - **Review with Zeca**, on a review waiting for you: he reads the diff and tells you the risks

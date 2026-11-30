@@ -15,26 +15,31 @@ export function createGitea(native: Native) {
   token.type = "password"; token.maxLength = 4096; token.autocomplete = "new-password";
   token.dataset.setting = "gitea-token"; token.spellcheck = false;
   const status = el("p", { class: "note" }); status.setAttribute("role", "status");
+  const setStatus = (text: string, isError = false) => {
+    status.textContent = text;
+    status.classList.toggle("error", isError);
+    status.setAttribute("role", isError ? "alert" : "status");
+  };
   let current: Connection | null = null;
   let busy = false, enabled = false, active = false, asked = false;
   const load = async () => {
     if (busy) return;
     token.value = "";
     busy = true; update();
-    try { current = await native.read(); url.value = current.baseUrl ?? ""; status.textContent = ""; }
-    catch { status.textContent = t("Could not read the Gitea connection."); }
+    try { current = await native.read(); url.value = current.baseUrl ?? ""; setStatus(""); }
+    catch { setStatus(t("Could not read the Gitea connection."), true); }
     finally { busy = false; update(); }
   };
   const write = async (clear: boolean) => {
     if (busy || enabled || !active || !current) return;
     busy = true;
     const secret = clear ? "" : token.value;
-    token.value = ""; status.textContent = t("Saving…"); update();
+    token.value = ""; setStatus(t("Saving…")); update();
     try {
       current = await native.save(url.value, secret, current.generation, clear);
       url.value = current.baseUrl ?? "";
-      status.textContent = t("Saved. Turn on Gitea separately to start checking.");
-    } catch (error) { status.textContent = connectorError(String(error)); }
+      setStatus(t("Saved. Turn on Gitea separately to start checking."));
+    } catch (error) { setStatus(connectorError(String(error)), true); }
     finally { busy = false; update(); }
   };
   const save = button(t("Save connection"), () => void write(false), true);
@@ -42,12 +47,12 @@ export function createGitea(native: Native) {
   let removing = false;
   const clear = button(t("Remove connection"), () => {
     if (busy || enabled || !active || !current?.generation) return;
-    if (!removing) { removing = true; status.textContent = t("The Gitea URL and token are removed from this computer."); update(); cancel.focus(); return; }
+    if (!removing) { removing = true; setStatus(t("The Gitea URL and token are removed from this computer.")); update(); cancel.focus(); return; }
     removing = false;
     void write(true);
   });
   clear.classList.add("quiet");
-  const cancel = button(t("Cancel"), () => { removing = false; status.textContent = ""; update(); clear.focus(); });
+  const cancel = button(t("Cancel"), () => { removing = false; setStatus(""); update(); clear.focus(); });
   const retry = button(t("Reload connection"), () => void load());
   function update() {
     url.disabled = token.disabled = busy || enabled || !current;

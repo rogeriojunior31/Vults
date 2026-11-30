@@ -568,6 +568,271 @@ async fn find_job_for_log(
     ))
 }
 
+/// What broke on a branch's newest commit, for the Nest's detail: each failed Actions job of that
+/// commit's runs (at most three), its failed steps and GitHub's own error annotations. Read on the
+/// user's click; the text is the repository's, so it is redacted and bounded, and drawn as text.
+pub async fn branch_failure(repository: &str, branch: &str) -> Result<Value, Error> {
+    let (owner, name) = checked_repository(repository)?;
+    if !plain_ref(branch) {
+        return Err(Error::Other("That is not a branch name.".into()));
+    }
+    let query = branch.replace('+', "%2B");
+    let runs = gh_api_json(
+        &format!("repos/{owner}/{name}/actions/runs?branch={query}&per_page=10"),
+        256 * 1024,
+    )
+    .await?;
+    let (head, failed) = newest_failed_runs(&runs)?;
+    let mut jobs = Vec::new();
+    for (run_id, attempt, workflow) in failed {
+        if jobs.len() >= FAILURE_JOBS {
+            break;
+        }
+        let page = gh_api_json(
+            &format!("repos/{owner}/{name}/actions/runs/{run_id}/attempts/{attempt}/jobs?per_page=30"),
+            256 * 1024,
+        )
+        .await?;
+        for job in failed_jobs(&page, run_id) {
+            if jobs.len() >= FAILURE_JOBS {
+                break;
+            }
+            // A job is a check run: its annotations carry the error lines GitHub picked out. A
+            // failed read leaves the job's steps, not the whole summary.
+            let notes = gh_api_json(
+                &format!(
+                    "repos/{owner}/{name}/check-runs/{}/annotations?per_page=30",
+                    job.id
+                ),
+                128 * 1024,
+            )
+            .await
+            .ok();
+            let errors = notes.as_ref().map(errors_of).unwrap_or_default();
+            // Nothing marked: the log's own error lines, and what led to the first one.
+            let mut excerpt = None;
+            if errors.is_empty()
+                && let Ok((true, log, _, _)) = gh_api_partial(
+                    &format!("repos/{owner}/{name}/actions/jobs/{}/logs", job.id),
+                    None,
+                    1024 * 1024,
+                )
+                .await
+            {
+                excerpt = log_errors(&String::from_utf8_lossy(&log));
+            }
+            jobs.push(json!({
+                "workflow": workflow, "name": job.name, "url": job.url, "steps": job.steps,
+                "errors": errors, "excerpt": excerpt,
+            }));
+        }
+    }
+    Ok(json!({ "source": source(repository), "commit": head, "actions": head.is_some(), "jobs": jobs }))
+}
+
+/// Failed jobs shown at most, and error lines per job.
+const FAILURE_JOBS: usize = 3;
+const FAILURE_ERRORS: usize = 5;
+
+const FAILED: [&str; 3] = ["failure", "timed_out", "startup_failure"];
+
+/// The newest commit of a branch's runs and its failed runs (id, attempt, workflow), newest first;
+/// no commit when the branch has no Actions runs (its checks come from elsewhere).
+/// A failed run: its id, attempt and workflow name.
+type FailedRun = (u64, u64, String);
+
+fn newest_failed_runs(page: &Value) -> Result<(Option<String>, Vec<FailedRun>), Error> {
+    let runs = page["workflow_runs"]
+        .as_array()
+        .ok_or_else(|| Error::Partial("GitHub omitted the Actions runs.".into()))?;
+    let Some(head) = runs
+        .first()
+        .and_then(|r| r["head_sha"].as_str())
+        .filter(|h| commit(h))
+    else {
+        return Ok((None, Vec::new()));
+    };
+    let failed = runs
+        .iter()
+        .filter(|r| r["head_sha"].as_str() == Some(head))
+        .filter(|r| r["conclusion"].as_str().is_some_and(|c| FAILED.contains(&c)))
+        .filter_map(|r| {
+            let id = r["id"].as_u64().filter(|&n| n > 0)?;
+            let attempt = r["run_attempt"].as_u64().filter(|&n| n > 0)?;
+            Some((
+                id,
+                attempt,
+                short_text(r["name"].as_str().unwrap_or_default(), 200),
+            ))
+        })
+        .take(FAILURE_JOBS)
+        .collect();
+    Ok((Some(head.to_owned()), failed))
+}
+
+struct FailedJob {
+    id: u64,
+    name: String,
+    url: Value,
+    steps: Vec<String>,
+}
+
+/// A run attempt's failed jobs, each with the names of its failed steps.
+fn failed_jobs(page: &Value, run_id: u64) -> Vec<FailedJob> {
+    page["jobs"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|j| j["run_id"].as_u64() == Some(run_id))
+        .filter(|j| j["conclusion"].as_str().is_some_and(|c| FAILED.contains(&c)))
+        .filter_map(|j| {
+            Some(FailedJob {
+                id: j["id"].as_u64()?,
+                name: short_text(j["name"].as_str()?, 200),
+                url: j["html_url"]
+                    .as_str()
+                    .filter(|u| u.starts_with("https://"))
+                    .map_or(Value::Null, |u| json!(u)),
+                steps: j["steps"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter(|s| s["conclusion"].as_str().is_some_and(|c| FAILED.contains(&c)))
+                    .filter_map(|s| s["name"].as_str())
+                    .map(|s| short_text(s, 200))
+                    .take(3)
+                    .collect(),
+            })
+        })
+        .collect()
+}
+
+/// A failed job's annotations worth reading: its failures, or its warnings when it has none (an
+/// action may report its cause as a warning), never the bare "Process completed with exit code".
+/// Each message redacted and bounded, with where when GitHub says.
+fn errors_of(annotations: &Value) -> Vec<Value> {
+    let all: Vec<&Value> = annotations.as_array().into_iter().flatten().collect();
+    let generic = |a: &&Value| {
+        a["message"]
+            .as_str()
+            .is_some_and(|m| m.trim_start().starts_with("Process completed with exit code"))
+    };
+    let failures: Vec<&Value> = all
+        .iter()
+        .copied()
+        .filter(|a| a["annotation_level"] == "failure")
+        .filter(|a| !generic(a))
+        .collect();
+    let picked = if failures.is_empty() {
+        all.iter()
+            .copied()
+            .filter(|a| a["annotation_level"] == "warning")
+            .filter(|a| !generic(a))
+            .collect()
+    } else {
+        failures
+    };
+    picked
+        .into_iter()
+        .filter_map(|a| {
+            let message = a["message"].as_str()?.trim();
+            (!message.is_empty()).then(|| {
+                json!({
+                    "message": short_text(&vults_core::redact::secrets(message), 600),
+                    "path": a["path"].as_str().filter(|p| !p.is_empty() && *p != ".github").map(|p| short_text(p, 300)),
+                    "line": a["start_line"].as_u64(),
+                })
+            })
+        })
+        .take(FAILURE_ERRORS)
+        .collect()
+}
+
+/// A job log's error lines (`##[error]`) and the few lines before the first, without timestamps
+/// or terminal colors, redacted and bounded; none when the log marks no error.
+fn log_errors(log: &str) -> Option<String> {
+    let clean = |line: &str| {
+        // `2026-11-28T13:27:15.0452679Z text`: the time is the runner's, not the error's.
+        let line = line
+            .split_once(' ')
+            .filter(|(t, _)| t.len() >= 20 && t.ends_with('Z') && t.as_bytes()[4] == b'-')
+            .map_or(line, |(_, rest)| rest);
+        let mut out = String::with_capacity(line.len());
+        let mut chars = line.chars();
+        while let Some(c) = chars.next() {
+            if c == '\u{1b}' {
+                for c in chars.by_ref() {
+                    if c.is_ascii_alphabetic() {
+                        break;
+                    }
+                }
+            } else {
+                out.push(c);
+            }
+        }
+        out
+    };
+    let lines: Vec<String> = log.lines().map(clean).collect();
+    let marked: Vec<usize> = lines
+        .iter()
+        .enumerate()
+        .filter(|(_, l)| l.starts_with("##[error]"))
+        .map(|(i, _)| i)
+        .collect();
+    let first = *marked.first()?;
+    let mut picked: Vec<String> = lines[first.saturating_sub(6)..first]
+        .iter()
+        .filter(|l| !l.trim().is_empty() && !l.starts_with("##["))
+        .cloned()
+        .collect();
+    picked.extend(
+        marked
+            .iter()
+            .take(5)
+            .map(|&i| lines[i].trim_start_matches("##[error]").to_string()),
+    );
+    Some(short_text(&vults_core::redact::secrets(&picked.join("\n")), 2000))
+}
+
+/// `text` cut at `max` bytes, with an ellipsis when cut.
+fn short_text(text: &str, max: usize) -> String {
+    match bounded_text(text, max) {
+        (t, true) => format!("{t}…"),
+        (t, false) => t,
+    }
+}
+
+/// A repository's newest release (the one its card row shows): its notes, bounded and redacted,
+/// and its files. Read on the user's click.
+pub async fn latest_release(repository: &str) -> Result<Value, Error> {
+    let (owner, name) = checked_repository(repository)?;
+    let list = gh_api_json(&format!("repos/{owner}/{name}/releases?per_page=1"), 512 * 1024).await?;
+    Ok(release_answer(&list, repository))
+}
+
+fn release_answer(list: &Value, repository: &str) -> Value {
+    let Some(r) = list.as_array().and_then(|a| a.first()) else {
+        return Value::Null;
+    };
+    let (notes, cut) = bounded_text(
+        &vults_core::redact::secrets(r["body"].as_str().unwrap_or_default()),
+        16 * 1024,
+    );
+    let assets = r["assets"].as_array().map(Vec::as_slice).unwrap_or_default();
+    json!({
+        "source": source(repository),
+        "tag": r["tag_name"].as_str().map(|t| short_text(t, 200)),
+        "name": r["name"].as_str().map(|t| short_text(t, 300)),
+        "author": r["author"]["login"].as_str().map(|t| short_text(t, 100)),
+        "url": r["html_url"].as_str().filter(|u| u.starts_with("https://")),
+        "notes": notes, "cut": cut,
+        "assets": assets.iter().take(10).filter_map(|a| Some(json!({
+            "name": short_text(a["name"].as_str()?, 200), "size": a["size"].as_u64(), "downloads": a["download_count"].as_u64(),
+        }))).collect::<Vec<_>>(),
+        "moreAssets": assets.len().saturating_sub(10),
+    })
+}
+
 /// Reads the active branch rulesets/rules with an explicit REST page.
 pub async fn branch_rules(repository: &str, branch: &str, page: u32) -> Result<Value, Error> {
     let (owner, name) = checked_repository(repository)?;
@@ -4338,5 +4603,106 @@ mod actions_log_tests {
             )
             .is_err()
         );
+    }
+}
+
+#[cfg(test)]
+mod failure_tests {
+    use super::{errors_of, failed_jobs, log_errors, newest_failed_runs as failed_runs, release_answer};
+    use serde_json::json;
+
+    const A: &str = "0123456789abcdef0123456789abcdef01234567";
+    const B: &str = "1123456789abcdef0123456789abcdef01234567";
+
+    #[test]
+    fn only_the_newest_commits_failed_runs_are_read() {
+        let page = json!({ "workflow_runs": [
+            { "id": 3, "run_attempt": 2, "name": "ci", "head_sha": A, "conclusion": "failure" },
+            { "id": 2, "run_attempt": 1, "name": "docs", "head_sha": A, "conclusion": "success" },
+            { "id": 1, "run_attempt": 1, "name": "ci", "head_sha": B, "conclusion": "failure" },
+        ]});
+        let (head, failed) = failed_runs(&page).unwrap();
+        assert_eq!(head.as_deref(), Some(A));
+        assert_eq!(
+            failed,
+            vec![(3, 2, "ci".to_string())],
+            "an older commit's failure is not this one's"
+        );
+        let (none, _) = failed_runs(&json!({ "workflow_runs": [] })).unwrap();
+        assert!(none.is_none(), "no Actions runs: the checks come from elsewhere");
+        assert!(failed_runs(&json!({})).is_err());
+    }
+
+    #[test]
+    fn a_failed_job_names_its_failed_steps_and_stays_in_its_run() {
+        let page = json!({ "jobs": [
+            { "id": 7, "run_id": 3, "name": "rust", "conclusion": "failure", "html_url": "https://github.com/o/r/job/7",
+              "steps": [{ "name": "build", "conclusion": "success" }, { "name": "test", "conclusion": "failure" }] },
+            { "id": 8, "run_id": 3, "name": "lint", "conclusion": "success", "steps": [] },
+            { "id": 9, "run_id": 4, "name": "other", "conclusion": "failure", "steps": [] },
+        ]});
+        let jobs = failed_jobs(&page, 3);
+        assert_eq!(jobs.len(), 1);
+        assert_eq!(
+            (jobs[0].id, jobs[0].name.as_str(), jobs[0].steps.clone()),
+            (7, "rust", vec!["test".to_string()])
+        );
+    }
+
+    #[test]
+    fn errors_are_failure_annotations_redacted_and_bounded() {
+        let long = "x".repeat(2000);
+        let notes = json!([
+            { "annotation_level": "warning", "message": "deprecated" },
+            { "annotation_level": "failure", "message": "token ghp_0123456789abcdefghijklmnopqrstuvwxyz leaked", "path": "src/a.rs", "start_line": 4 },
+            { "annotation_level": "failure", "message": long, "path": ".github" },
+        ]);
+        let errors = errors_of(&notes);
+        assert_eq!(errors.len(), 2);
+        assert!(
+            !errors[0]["message"].as_str().unwrap().contains("ghp_0123456789"),
+            "secrets never reach the view"
+        );
+        assert_eq!(
+            (errors[0]["path"].as_str(), errors[0]["line"].as_u64()),
+            (Some("src/a.rs"), Some(4))
+        );
+        assert!(errors[1]["message"].as_str().unwrap().len() <= 604 && errors[1]["path"].is_null());
+    }
+
+    #[test]
+    fn a_job_without_failures_reads_its_warnings_never_the_exit_code() {
+        let notes = json!([
+            { "annotation_level": "failure", "message": "Process completed with exit code 1." },
+            { "annotation_level": "warning", "message": "Leaks detected, see job summary", "path": ".github" },
+        ]);
+        let errors = errors_of(&notes);
+        assert_eq!(errors.len(), 1);
+        assert_eq!(errors[0]["message"], "Leaks detected, see job summary");
+    }
+
+    #[test]
+    fn a_logs_error_lines_come_with_what_led_to_them() {
+        let log = "2026-11-28T13:27:15.0452679Z Compiling app\n2026-11-28T13:27:16.0000000Z \u{1b}[31merror[E0308]\u{1b}[0m: mismatched types\n2026-11-28T13:27:16.1000000Z ##[error]Process completed with exit code 101.\n";
+        let got = log_errors(log).unwrap();
+        assert_eq!(
+            got,
+            "Compiling app\nerror[E0308]: mismatched types\nProcess completed with exit code 101."
+        );
+        assert!(log_errors("2026-11-28T13:27:15.0452679Z all good\n").is_none());
+    }
+
+    #[test]
+    fn a_release_reads_its_notes_and_files() {
+        let list = json!([{ "tag_name": "v1.0", "name": "One", "html_url": "https://github.com/o/r/releases/tag/v1.0",
+            "author": { "login": "ana" }, "body": "## Changes\n- fast",
+            "assets": [{ "name": "app.exe", "size": 10, "download_count": 3 }] }]);
+        let r = release_answer(&list, "o/r");
+        assert_eq!(
+            (r["tag"].as_str(), r["notes"].as_str(), r["cut"].as_bool()),
+            (Some("v1.0"), Some("## Changes\n- fast"), Some(false))
+        );
+        assert_eq!(r["assets"][0]["downloads"], 3);
+        assert!(release_answer(&json!([]), "o/r").is_null());
     }
 }

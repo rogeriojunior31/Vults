@@ -3522,3 +3522,16 @@ body:has(#nest.full) .settings-scrim { border-radius: 0; }
 .usage-table td:first-child { display: flex; align-items: center; gap: 6px; }
 .usage-source.unpriced { color: var(--fg-dim); }
 .usage-source.reported { color: var(--fg); }
+/* A board row's reading on GitHub: what broke on a failing branch, a release's notes and files. */
+.row-reading { display: grid; gap: 8px; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border); }
+.row-reading .item-section-head { margin: 0; }
+.fail-job { display: grid; gap: 6px; padding: 10px 12px; border-radius: var(--radius-control); background: var(--float); }
+.fail-job-name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin: 0; font-size: var(--text-m); }
+.fail-job-name .muted { font-size: var(--text-s); }
+.fail-steps { margin: 0; font-size: var(--text-s); color: var(--fg-dim); }
+.fail-errors { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.fail-message { margin: 0; padding: 6px 8px; border-radius: 6px; background: var(--input); color: var(--error-text); font: var(--text-s)/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.fail-where { display: block; margin-top: 2px; color: var(--fg-muted); font: var(--text-s) var(--mono); overflow-wrap: anywhere; }
+.release-files ul { display: grid; gap: 4px; margin: 6px 0 0; padding: 0; list-style: none; }
+.release-files li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; font-size: var(--text-s); }
+.release-file { font-family: var(--mono); overflow-wrap: anywhere; }

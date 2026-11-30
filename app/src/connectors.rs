@@ -601,6 +601,48 @@ pub async fn github_branch_state(
     result.map_err(|e| e.to_string())
 }
 
+/// A failing branch's detail: what broke on its newest commit (failed jobs, steps, GitHub's error
+/// lines). The Nest only, the connector on, one gate request for the read.
+#[tauri::command]
+pub async fn github_branch_failure(
+    app: AppHandle,
+    window: tauri::Webview,
+    repository: String,
+    branch: String,
+) -> Result<serde_json::Value, String> {
+    if window.label() != crate::NEST {
+        return Err("A branch's failure is read for the Nest.".into());
+    }
+    if !github_on(&app) {
+        return Err("Turn on the GitHub connector first (Settings → Connections).".into());
+    }
+    let request = crate::gate::connector_request(&app, "github")
+        .ok_or("The GitHub connector is off or its daily request limit is spent.")?;
+    let result = vults_connectors::github::branch_failure(&repository, &branch).await;
+    request.finish(result.is_ok());
+    result.map_err(|e| e.to_string())
+}
+
+/// A release row's detail: the repository's newest release, its notes and files.
+#[tauri::command]
+pub async fn github_latest_release(
+    app: AppHandle,
+    window: tauri::Webview,
+    repository: String,
+) -> Result<serde_json::Value, String> {
+    if window.label() != crate::NEST {
+        return Err("A release is read for the Nest.".into());
+    }
+    if !github_on(&app) {
+        return Err("Turn on the GitHub connector first (Settings → Connections).".into());
+    }
+    let request = crate::gate::connector_request(&app, "github")
+        .ok_or("The GitHub connector is off or its daily request limit is spent.")?;
+    let result = vults_connectors::github::latest_release(&repository).await;
+    request.finish(result.is_ok());
+    result.map_err(|e| e.to_string())
+}
+
 /// A pull request's Code tab (C8): a page of its changed files with their patches, on the click.
 #[tauri::command]
 pub async fn github_pr_files(

@@ -102,7 +102,7 @@ export function createCleanupSettings(api: CleanupBackend, providerSettings: () 
     notice.hidden = !notice.textContent || (on && messageScope !== "settings"); notice.setAttribute("role", error || failed ? "alert" : "status");
     const reload = button(t("Reload clean-up settings"), () => void refresh()); reload.dataset.styleControl = "reload"; (reload as HTMLButtonElement).disabled = loading || saving;
     const destination = provider ? t("Text and spelling/style context go to {provider} ({model}). No audio is sent.", { provider: provider.label, model: provider.model }) : t("Choose an API provider in Chat & voice before enabling clean-up.");
-    const providerLink = button(t("Chat & voice"), providerSettings); providerLink.dataset.styleControl = "provider";
+    const providerLink = button(t("Agents"), providerSettings); providerLink.dataset.styleControl = "provider";
     const processing = el("details", { class: "cleanup-processing" }, el("summary", { text: t("Processing and costs") }),
       el("p", { class: "hint", text: t("Off by default. Up to 2,000 requests per 24 hours; your provider may charge. If it fails, your local text stays.") }),
       el("p", { class: "hint", text: provider?.local ? t("The selected provider uses a local endpoint on this computer.") : t("With a cloud provider, dictated text leaves this computer when clean-up is enabled.") }));

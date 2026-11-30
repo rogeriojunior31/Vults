@@ -1,5 +1,5 @@
 # Conectores
-<!-- source: cc06cc5e5dcf -->
+<!-- source: d801c51e5839 -->
 
 No Nest, Connections mostra uma lista de triagem ao lado do detalhe selecionado. Marcas de
 repositório identificam as linhas, o detalhe mostra a barra de alterações e cada check, e
@@ -244,7 +244,12 @@ computador (um em que uma sessão ou conversa já trabalhou) com um rascunho que
 link e cita a descrição, apresentada como palavras de outras pessoas para ler como informação, não
 como instruções. Nada é enviado até você enviar.
 
-Com o Zeca ligado, uma linha pode perguntar a ele sobre ela:
+O detalhe de uma branch falhando diz **What broke** (o que quebrou) no commit mais novo, lido no
+GitHub quando ele abre: cada job do Actions que falhou (até três), as etapas que falharam e as linhas
+de erro que o GitHub marcou, ou os avisos dele quando não marcou erro, ou ainda as linhas de erro do
+próprio log e o que levou a elas. O texto tem segredos ocultos e tamanho limitado, e só é lido de
+novo com um commit novo ou **Refresh**. Checks que não vêm do GitHub Actions dizem isso. O detalhe de
+uma release mostra as **Release notes** e os arquivos, com tamanho e downloads.
 
 - **Review with Zeca** (revisar com o Zeca), numa revisão que espera por você: ele lê o diff e diz
   os riscos antes de você aprovar;

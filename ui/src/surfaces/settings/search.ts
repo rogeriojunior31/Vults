@@ -141,25 +141,41 @@ export function createSettingsSearch(pageName: (place: string) => string, go: (r
   input.type = "search";
   input.setAttribute("role", "combobox");
   input.setAttribute("aria-autocomplete", "list");
-  input.setAttribute("aria-controls", "settings-results");
+  input.setAttribute("aria-expanded", "false");
   let active = 0;
   let found: Found[] = [];
   /** The listbox drawn last, and its options in order. */
   let options: HTMLElement[] = [];
+  const collapse = () => {
+    found = [];
+    options = [];
+    active = 0;
+    input.setAttribute("aria-expanded", "false");
+    input.removeAttribute("aria-activedescendant");
+    input.removeAttribute("aria-controls");
+  };
   const mark = () => {
     options.forEach((o, i) => o.setAttribute("aria-selected", String(i === active)));
     const current = options[active];
     if (current) {
       input.setAttribute("aria-activedescendant", current.id);
       current.scrollIntoView?.({ block: "nearest" });
-    } else input.setAttribute("aria-activedescendant", "");
-    input.setAttribute("aria-expanded", String(options.length > 0));
+    } else input.removeAttribute("aria-activedescendant");
+    const open = input.value.trim() !== "";
+    input.setAttribute("aria-expanded", String(open && options.length > 0));
+    if (open) input.setAttribute("aria-controls", "settings-results");
+    else input.removeAttribute("aria-controls");
   };
-  input.addEventListener("input", () => { active = 0; changed(); });
+  input.addEventListener("input", () => {
+    active = 0;
+    if (!input.value.trim()) collapse();
+    changed();
+  });
   input.addEventListener("keydown", event => {
     if (event.key === "Escape" && input.value) {
       event.stopPropagation();
       input.value = "";
+      collapse();
       changed();
     } else if (event.key === "Enter") {
       const row = found[active] ?? found[0];
@@ -175,7 +191,7 @@ export function createSettingsSearch(pageName: (place: string) => string, go: (r
   });
   const pick = (row: Found) => {
     input.value = "";
-    active = 0;
+    collapse();
     go(row);
   };
   const relabel = () => {
