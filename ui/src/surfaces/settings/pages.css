@@ -1017,3 +1017,10 @@ select.field, input.field[type="number"], input.field[inputmode="decimal"] { fon
 /* Connection setup: what Zeca may do with this connection, under its card's own settings. */
 .connector-zeca { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
 .connector-zeca-head { margin: 0 0 4px; font-size: var(--text-s); font-weight: 600; color: var(--fg-dim); }
+
+/* Policies: starter rule chips inside the collapsible syntax guide. */
+.policy-help { margin-bottom: 4px; }
+.policy-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.policy-chip { min-height: 28px; padding: 3px 9px; border: 1px solid var(--border); font: 500 11px/1.3 var(--mono); }
+.zeca-inactive { opacity: 0.62; transition: opacity var(--motion-fast) var(--ease-out); }
+.zeca-inactive:hover, .zeca-inactive:focus-within { opacity: 0.92; }

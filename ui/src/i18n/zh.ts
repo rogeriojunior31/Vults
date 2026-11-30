@@ -3219,4 +3219,11 @@ export default {
   "Plan sent back with what to change": "计划已退回并附上修改意见",
   "Allow the plan, and this session edits files without asking until it ends, as Claude Code's own terminal offers. Its commands still come as cards.": "允许该计划，此会话在结束前编辑文件不再询问，与 Claude Code 自己终端提供的选项相同。它的命令仍以卡片形式出现。",
   "Plan allowed, and its session accepts edits": "计划已允许，其会话接受编辑",
+  "Choose an API provider and model in Agents first.": "请先在代理中选择 API 提供商和模型。",
+  "Choose an API provider in Agents before enabling clean-up.": "启用润色前，请先在代理中选择一个 API 提供商。",
+  "Save an API key or choose a local provider in Agents.": "请在代理中保存 API 密钥或选择本地提供商。",
+  "Paused: connectors do not check anything until you pick another presence in Island.": "已暂停：在灵动岛中选择其他在线状态之前，连接不会执行检查。",
+  "Rule reference": "规则参考",
+  "Each line starts with allow, deny, ask, project or agents. Targets: read, read-external, write, external, command or tool. Click a starter rule to append it:": "每行以 allow、deny、ask、project 或 agents 开头。目标包括：read、read-external、write、external、command 或 tool。点击示例规则即可追加：",
+  "Unsaved changes. Press Esc or close again to discard.": "有未保存的更改。再次按 Esc 或关闭即可放弃。",
 } satisfies Record<string, string>;

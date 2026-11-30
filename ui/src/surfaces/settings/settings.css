@@ -206,8 +206,8 @@ body.still #settings .page-enter { animation: none; }
 .meeting-assets-consent input { flex: 0 0 auto; margin-top: 3px; }
 .meeting-assets .actions { flex-wrap: wrap; }
 
-.meeting-assets-package { margin-top: 12px; }
-.meeting-assets-package > summary { cursor: pointer; color: var(--fg-dim); }
+.meeting-assets-package { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border); }
+.meeting-assets-package-title { margin: 0 0 6px; color: var(--fg); font-size: var(--text-s); font-weight: 600; }
 
 .meeting-summary-settings p { overflow-wrap: anywhere; }
 
@@ -305,6 +305,9 @@ body.dialog { border-color: var(--line-strong, var(--chrome-line)); border-radiu
   user-select: none;
 }
 .dialog-title { flex: 1; margin: 0; font-size: var(--text-m); font-weight: 600; color: var(--fg); }
+.dialog-warn { font-size: var(--text-s); color: var(--warn); }
+.dialog-warn[hidden] { display: none; }
+.zeca-details { display: flex; flex-direction: column; gap: 16px; }
 .dialog-close {
   display: inline-grid;
   place-items: center;

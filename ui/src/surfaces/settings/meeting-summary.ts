@@ -30,7 +30,7 @@ export function createMeetingSettings(api: MeetingSettingsBackend, configure: ()
     input.setAttribute("aria-busy", String(saving));
     destination.textContent = chosen
       ? t("Transcript text goes to {provider} ({model}). No audio is sent.", { provider: chosen.label, model: chosen.model || t("Choose a model") })
-      : t("Choose an API provider and model in Chat & voice first.");
+      : t("Choose an API provider and model in Agents first.");
     const error = message === "failed" || failed || providerFailed;
     notice.textContent = saving ? t("Saving…") : loading ? t("Reading meeting settings…")
       : message === "failed" ? t("Could not confirm the change. Reload saved settings or try again.")

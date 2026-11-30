@@ -109,8 +109,28 @@ Bridge.onSpend(() => { if (page === "activity") budget.refresh(); });
 // Settings is a dialog over the Nest: its own small header (drag, title, close); the Nest stays as it
 // was under it, and Esc or the close button returns to it.
 const dialogTitle = el("span", { class: "dialog-title" });
-const dialogClose = el("button", { class: "dialog-close", onclick: () => void Bridge.closeSettings() }, icon("close", 16, 2));
-const dialogHead = el("header", { class: "dialog-head" }, dialogTitle, dialogClose);
+const dialogWarn = el("span", { class: "dialog-warn" });
+dialogWarn.setAttribute("role", "alert");
+dialogWarn.hidden = true;
+let closeArmed = false;
+const hasUnsavedDraft = () => policyEditing() || windowsShortcuts.pending() > 0;
+const clearCloseWarn = () => {
+  closeArmed = false;
+  dialogWarn.textContent = "";
+  dialogWarn.hidden = true;
+};
+const requestCloseSettings = () => {
+  if (hasUnsavedDraft() && !closeArmed) {
+    closeArmed = true;
+    dialogWarn.textContent = t("Unsaved changes. Press Esc or close again to discard.");
+    dialogWarn.hidden = false;
+    return;
+  }
+  clearCloseWarn();
+  void Bridge.closeSettings();
+};
+const dialogClose = el("button", { class: "dialog-close", onclick: requestCloseSettings }, icon("close", 16, 2));
+const dialogHead = el("header", { class: "dialog-head" }, dialogTitle, dialogWarn, dialogClose);
 dialogHead.setAttribute("data-tauri-drag-region", "");
 dialogTitle.setAttribute("data-tauri-drag-region", "");
 const relabelDialog = () => {
@@ -139,7 +159,7 @@ window.addEventListener("keydown", (e) => {
     }
   } else if (e.key === "Escape" && !e.defaultPrevented && !e.isComposing && !inField) {
     e.preventDefault();
-    void Bridge.closeSettings();
+    requestCloseSettings();
   }
 });
 const asked = (section: string): Page | null => section === "chatmemory" ? "zeca" : section === "dictationdiagnostics" ? "about" : dictationSetting(section) ? "dictation" : PAGES.find((p) => p.id === section)?.id ?? null;
@@ -1204,7 +1224,7 @@ function connectorsPage(): HTMLElement[] {
   return [
     el("h1", { text: t("Connection setup") }),
     el("p", { class: "lede", text: t("News from outside services on the island. Each one is off until you switch it on.") }),
-    ...(presence === "paused" ? [el("div", { class: "inline" }, el("p", { class: "note", text: t("Paused: connectors do not check anything until you pick another presence in General.") }), button(t("Island"), () => choosePage("island")))] : []),
+    ...(presence === "paused" ? [el("div", { class: "inline" }, el("p", { class: "note", text: t("Paused: connectors do not check anything until you pick another presence in Island.") }), button(t("Island"), () => choosePage("island")))] : []),
     ...(connectorsFailed
       ? [readState(true, "", t("Could not read which connections are on. Their switches stay as they are."), () => void refreshConnectors())]
       : !connectorsRead ? [readState(false, t("Reading your connections…"), "", () => {})] : []),
@@ -2568,10 +2588,19 @@ function keyRow(p: ApiProvider, done: (text: string, error?: boolean) => void): 
   input.placeholder = p.keyHint ? `${p.keyHint}…` : t("Paste the key");
   input.autocomplete = "off";
   input.spellcheck = false;
+  let saving = false;
+  const saveBtn = button(t("Save"), () => save(), true);
+  const syncBtn = () => { saveBtn.disabled = saving || !input.value.trim(); };
+  syncBtn();
+  input.addEventListener("input", syncBtn);
   const save = () => {
-    Bridge.apiKeySet(p.id, input.value)
+    if (saving || !input.value.trim()) return;
+    saving = true;
+    syncBtn();
+    Bridge.apiKeySet(p.id, input.value.trim())
       .then(() => done(t("Saved. Choose the API in the chat to use it.")))
-      .catch((e) => done(failure(t("Could not save the key."), e), true));
+      .catch((e) => done(failure(t("Could not save the key."), e), true))
+      .finally(() => { saving = false; syncBtn(); });
   };
   input.addEventListener("keydown", (e) => {
     if (e.key === "Enter") save();
@@ -2579,7 +2608,7 @@ function keyRow(p: ApiProvider, done: (text: string, error?: boolean) => void): 
   return [
     t("{provider} API key", { provider: p.label }),
     t("Kept in the system keyring, never in a file. Usage is billed to your account there."),
-    el("div", { class: "inline" }, input, button(t("Save"), save, true)),
+    el("div", { class: "inline" }, input, saveBtn),
   ];
 }
 
@@ -2690,14 +2719,24 @@ function webRows(): HTMLElement[] {
     input.placeholder = "https://search.example.com";
     input.value = w.searxngUrl ?? "";
     input.spellcheck = false;
-    const save = () =>
-      Bridge.setSearxngUrl(input.value)
+    let saving = false;
+    const saveBtn = button(t("Save"), () => void save(), true);
+    const syncBtn = () => { saveBtn.disabled = saving || !input.value.trim(); };
+    syncBtn();
+    input.addEventListener("input", syncBtn);
+    const save = () => {
+      if (saving || !input.value.trim()) return;
+      saving = true;
+      syncBtn();
+      return Bridge.setSearxngUrl(input.value.trim())
         .then(() => said(t("Saved.")))
-        .catch((e) => said(failure(t("Could not save the address."), e), true));
+        .catch((e) => said(failure(t("Could not save the address."), e), true))
+        .finally(() => { saving = false; syncBtn(); });
+    };
     input.addEventListener("keydown", (e) => {
       if (e.key === "Enter") void save();
     });
-    rows.push(row(t("Your SearXNG"), t("Its address; it must answer in JSON (format=json)."), el("div", { class: "inline" }, input, button(t("Save"), () => void save(), true))));
+    rows.push(row(t("Your SearXNG"), t("Its address; it must answer in JSON (format=json)."), el("div", { class: "inline" }, input, saveBtn)));
   } else if (w.hasKey) {
     rows.push(
       row(
@@ -2717,14 +2756,24 @@ function webRows(): HTMLElement[] {
     input.placeholder = t("Paste the key");
     input.autocomplete = "off";
     input.spellcheck = false;
-    const save = () =>
-      Bridge.setWebKey(w.engine, input.value)
+    let saving = false;
+    const saveBtn = button(t("Save"), () => void save(), true);
+    const syncBtn = () => { saveBtn.disabled = saving || !input.value.trim(); };
+    syncBtn();
+    input.addEventListener("input", syncBtn);
+    const save = () => {
+      if (saving || !input.value.trim()) return;
+      saving = true;
+      syncBtn();
+      return Bridge.setWebKey(w.engine, input.value.trim())
         .then(() => said(t("Saved.")))
-        .catch((e) => said(failure(t("Could not save the key."), e), true));
+        .catch((e) => said(failure(t("Could not save the key."), e), true))
+        .finally(() => { saving = false; syncBtn(); });
+    };
     input.addEventListener("keydown", (e) => {
       if (e.key === "Enter") void save();
     });
-    rows.push(row(t("Search key"), t("Kept in the system keyring and sent only to that engine."), el("div", { class: "inline" }, input, button(t("Save"), () => void save(), true))));
+    rows.push(row(t("Search key"), t("Kept in the system keyring and sent only to that engine."), el("div", { class: "inline" }, input, saveBtn)));
   }
   if (webMessage) rows.push(el("div", { class: "row" }, el("p", { class: `note${webMessage.error ? " error" : " ok"}`, text: webMessage.text })));
   return rows;
@@ -2984,27 +3033,31 @@ function zecaPage(): HTMLElement[] {
               render();
             }),
           )))),
-    el("h2", { class: "settings-group-title", text: t("Look") }),
-    el("section", { class: "card rows" },
-      row(
-        t("What he wears"),
-        t("Only Zeca wears it; the flock keeps its feathers."),
-        // The looks are labelled with tk(): translated here, where they are shown.
-        dropdown(LOOKS.map(l => ({ ...l, label: t(l.label) })), withDefault("zecaLook", zecaLook), async (look) => {
-          await Bridge.setZecaLook(look);
-          zecaLook = look;
-          shown.delete(zecaCanvas);
-          labelPreview();
-          paint();
-        }),
-        t("Auto picks a seasonal hat: witch (Oct 1 to Nov 1), Santa (Dec 1 to 26), party (Dec 31 to Jan 2), bunny ears (Good Friday to Easter Monday). Other outfits only when you pick them."),
+    el(
+      "div",
+      { class: zeca ? "zeca-details" : "zeca-details zeca-inactive" },
+      el("h2", { class: "settings-group-title", text: t("Look") }),
+      el("section", { class: "card rows" },
+        row(
+          t("What he wears"),
+          t("Only Zeca wears it; the flock keeps its feathers."),
+          // The looks are labelled with tk(): translated here, where they are shown.
+          dropdown(LOOKS.map(l => ({ ...l, label: t(l.label) })), withDefault("zecaLook", zecaLook), async (look) => {
+            await Bridge.setZecaLook(look);
+            zecaLook = look;
+            shown.delete(zecaCanvas);
+            labelPreview();
+            paint();
+          }),
+          t("Auto picks a seasonal hat: witch (Oct 1 to Nov 1), Santa (Dec 1 to 26), party (Dec 31 to Jan 2), bunny ears (Good Friday to Easter Monday). Other outfits only when you pick them."),
+        ),
       ),
+      ...memorySection(),
+      el("h2", { class: "settings-group-title", text: t("Species") }),
+      el("p", { class: "note", text: t("The one you pick is Zeca on the island and in Chat.") }),
+      ...group("new-world", t("Vultures of the Americas")),
+      disclosure(t("Vultures of Africa, Europe and Asia"), ...group("old-world", t("Vultures of Africa, Europe and Asia")).slice(1)),
     ),
-    ...memorySection(),
-    el("h2", { class: "settings-group-title", text: t("Species") }),
-    el("p", { class: "note", text: t("The one you pick is Zeca on the island and in Chat.") }),
-    ...group("new-world", t("Vultures of the Americas")),
-    disclosure(t("Vultures of Africa, Europe and Asia"), ...group("old-world", t("Vultures of Africa, Europe and Asia")).slice(1)),
   ];
 }
 
@@ -3268,6 +3321,8 @@ function render(): void {
   );
   const narrowSearch = narrow ? el("div", { class: "settings-narrow-search" }, settingsSearch.input, results) : null;
   sidePanel(nav, "settings", "Settings", 200, "left", 160, 280);
+  nav.querySelector(".panel-tools > strong")?.setAttribute("aria-hidden", "true");
+  if (!hasUnsavedDraft()) clearCloseWarn();
   const picker = el("select", { class: "settings-page-picker" });
   picker.setAttribute("aria-label", t("Settings page"));
   for (const g of GROUPS) {

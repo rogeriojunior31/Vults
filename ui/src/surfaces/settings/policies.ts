@@ -76,11 +76,50 @@ function editor(render: () => void): HTMLElement {
       fresh?.setSelectionRange(at, at);
     }
   });
+  const appendRule = (line: string) => {
+    const base = area.value.trimEnd();
+    area.value = base ? `${base}\n${line}\n` : `${line}\n`;
+    draft = area.value;
+    if (review && review.text !== draft) {
+      review = null;
+      render();
+      const fresh = document.querySelector<HTMLTextAreaElement>(".policy-editor");
+      fresh?.focus();
+      fresh?.setSelectionRange(draft.length, draft.length);
+      return;
+    }
+    area.focus();
+    area.setSelectionRange(area.value.length, area.value.length);
+  };
+  const help = el(
+    "details",
+    { class: "row-more policy-help" },
+    el("summary", { text: t("Rule reference") }),
+    el("p", {
+      text: t("Each line starts with allow, deny, ask, project or agents. Targets: read, read-external, write, external, command or tool. Click a starter rule to append it:"),
+    }),
+    el(
+      "div",
+      { class: "policy-chips" },
+      ...[
+        "allow read",
+        "allow command git status",
+        "allow command git diff *",
+        "deny external",
+      ].map((rule) => {
+        const chip = el("button", { class: "btn quiet policy-chip", text: rule, onclick: () => appendRule(rule) });
+        chip.type = "button";
+        return chip;
+      }),
+    ),
+  );
+  help.dataset.setting = "policy-help";
   const preview = review?.preview;
   const reviewed = review?.text;
   return el(
     "section",
     { class: "card policy-edit" },
+    help,
     area,
     preview?.error
       ? el("p", {

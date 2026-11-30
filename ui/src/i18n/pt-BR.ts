@@ -3219,4 +3219,11 @@ export default {
   "Plan sent back with what to change": "Plano devolvido com o que mudar",
   "Allow the plan, and this session edits files without asking until it ends, as Claude Code's own terminal offers. Its commands still come as cards.": "Permite o plano, e esta sessão edita arquivos sem perguntar até terminar, como o próprio terminal do Claude Code oferece. Os comandos dela continuam vindo como cards.",
   "Plan allowed, and its session accepts edits": "Plano permitido, e a sessão dele aceita edições",
+  "Choose an API provider and model in Agents first.": "Escolha primeiro um provedor de API e um modelo em Agentes.",
+  "Choose an API provider in Agents before enabling clean-up.": "Escolha um provedor de API em Agentes antes de ativar a revisão.",
+  "Save an API key or choose a local provider in Agents.": "Salve uma chave de API ou escolha um provedor local em Agentes.",
+  "Paused: connectors do not check anything until you pick another presence in Island.": "Pausado: os conectores não verificam nada até você escolher outra presença em Ilha.",
+  "Rule reference": "Referência de regras",
+  "Each line starts with allow, deny, ask, project or agents. Targets: read, read-external, write, external, command or tool. Click a starter rule to append it:": "Cada linha começa com allow, deny, ask, project ou agents. Alvos: read, read-external, write, external, command ou tool. Clique em uma regra pronta para inserir:",
+  "Unsaved changes. Press Esc or close again to discard.": "Alterações não salvas. Pressione Esc ou feche novamente para descartar.",
 } satisfies Record<string, string>;

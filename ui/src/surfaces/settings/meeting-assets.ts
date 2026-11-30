@@ -31,8 +31,8 @@ export function createMeetingAssets(api: MeetingAssetsBackend) {
   const consent = el("label", { class: "meeting-assets-consent" }, check, consentText);
   const review = el("button", { class: "btn" }), begin = el("button", { class: "btn primary" }), cancel = el("button", { class: "btn" });
   const actions = el("div", { class: "actions" }, review, begin, cancel);
-  const packageTitle = el("summary");
-  const packageDetails = el("details", { class: "meeting-assets-package" }, packageTitle, about, contents, policy);
+  const packageTitle = el("p", { class: "meeting-assets-package-title" });
+  const packageDetails = el("div", { class: "meeting-assets-package" }, packageTitle, about, contents, policy);
   const element = el("details", { class: "card meeting-assets" }, title, phase, progress, amount, feedback, actions, consent, packageDetails);
   element.dataset.setting = "meeting-assets";
   packageDetails.dataset.setting = "meeting-assets-package";
