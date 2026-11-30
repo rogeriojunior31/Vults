@@ -86,7 +86,8 @@ No personal account or live-service acceptance is claimed by the offline fixture
 
 ## Cached GitLab and Gitea chat reads
 
-In **Room > Connections > For Zeca**, enable `gitlab_snapshot` or `gitea_snapshot` separately.
+In **Settings > Connection setup**, under GitLab's or Gitea's **What Zeca can do**, turn on **Read
+the latest board** (`gitlab_snapshot` or `gitea_snapshot`) separately.
 Both are off by default and require Zeca and their connector to be on. Supported companion API
 chats and realtime voice can read the existing board without a CLI call, keyring access, network
 request or budget charge. Each call rechecks permission, pause and lock state. Reconnecting Gitea
@@ -239,7 +240,9 @@ in the local trace, and nothing else is merged on its own.
 
 **Seen** on quiet Now news hides that row until its checks, review or title changes. **Mark all
 seen** does this for all quiet connection news in Now. Requests and failures remain visible;
-marking seen never approves, merges or changes GitHub. The Nest's Connections keeps the rows.
+marking seen never approves, merges or changes GitHub. The Nest's Connections keeps the rows: its
+Inbox folds them under **Seen**, offers **Mark all as seen**, and says **All caught up** when nothing
+new is left. A row whose checks fail names the check that failed (*secrets failed*).
 The marks are stored on this computer only.
 
 A failed connector poll keeps the last loaded rows and the last-sync/error message in Connections.
@@ -250,14 +253,14 @@ in `connectors/github.json` in the app's data folder (`~/.local/share/vults/` on
 restart does not alert again about old news.
 
 
-### For Zeca
+### What Zeca can do
 
-Connections has **For you** and **For Zeca** views. Switching views keeps the selected pull
-request and filters. **For Zeca** controls the built-in GitHub tools. `github_snapshot` reads the
-last synced card without a request and is available in API Chat and realtime voice. In supported API Chat providers,
+What Zeca may do with each connection is chosen in **Settings > Connection setup**, under each
+card's **What Zeca can do**; the button of the same name in Connections opens it. **Read the latest
+board** (`github_snapshot`) reads the last synced card without a request and is available in API Chat and realtime voice. In supported API Chat providers,
 `github_account` identifies the account and host selected by `gh`, `github_search_repositories`
 finds repositories visible to that account, and `github_repository` reads metadata for one exact
-accessible repository. `github_work_item` reads one issue or pull request by exact repository and
+accessible repository. **Read GitHub and propose changes** (`github_work_item`) reads one issue or pull request by exact repository and
 number. Pull requests
 include bounded files, latest reviews, inline review threads, checks and merge-readiness fields.
 Separate tools read a pull request diff, Actions runs, jobs and redacted logs, or active rules for
@@ -276,9 +279,8 @@ valid and marks that coverage as partial; other oversized context fails explicit
 include repository, source URL when GitHub supplies one, retrieval time and explicit page or
 byte coverage. A partial GraphQL response or malformed page fails instead of being presented as
 complete. Every page is separately budgeted. Job logs verify that the job belongs to the exact
-run attempt; the job lookup and log download each pass the gate. The view shows recorded calls
-in the last 24 hours and the last recorded use; **Open traces** opens the local Activity traces.
-Missing records are shown explicitly. Live reads and connector polling share a 3,000-request
+run attempt; the job lookup and log download each pass the gate. Each switch says how often it was
+used in the last 24 hours and when last; Activity's traces keep every call. Live reads and connector polling share a 3,000-request
 limit per 24 hours. CLI command access is controlled separately in Chat.
 
 The full live-read tools are offered only in Zeca's API Chat for Anthropic, OpenAI, Google
@@ -306,7 +308,7 @@ already present and other exact duplicate changes are rejected. Every approved a
 its request hash and outcome in the local audit log; cancellation records an uncertain outcome.
 These operations use the same off-by-default live GitHub switch, connector switch, request
 budget and network gate as live reads. The existing confirmed **Merge** action on your pull
-request remains available in **For you**.
+request remains available in Connections.
 
 ### Pull request changes
 

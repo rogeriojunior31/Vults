@@ -87,9 +87,10 @@ function chip(label: Label): HTMLElement {
 }
 
 function body(text: Text, empty: string): HTMLElement {
-  const box = el("div", { class: "item-body markdown" });
+  const box = el("section", { class: "item-body markdown" }, el("h4", { class: "item-section-head", text: t("Description") }));
   if (!text.text.trim()) box.append(el("p", { class: "muted", text: empty }));
-  else box.append(renderFull(text.text));
+  // Under the title (h3) and this heading (h4): the author's own headings start at h5.
+  else box.append(renderFull(text.text, 4));
   if (text.cut) box.append(el("p", { class: "note", text: t("Cut here: open it on GitHub to read the rest.") }));
   return box;
 }
@@ -155,6 +156,8 @@ export function createItemDetail(read: ReadItem, redraw: () => void, fid: <E ext
     preview: { lines: string[]; ids: number[]; verb: string; done?: () => void } | null;
     labels: { all: Label[] | null; on: Set<string> } | null;
     assignees: string | null;
+    /** An issue's *More changes* is open. */
+    more: boolean;
     /** A pull request's tab, and its review draft. */
     tab: "summary" | "timeline" | "code";
     verdict: ReviewEvent;
@@ -163,7 +166,7 @@ export function createItemDetail(read: ReadItem, redraw: () => void, fid: <E ext
   const work = new Map<string, Work>();
   const workOf = (k: string): Work => {
     let w = work.get(k);
-    if (!w) work.set(k, w = { draft: "", busy: false, note: null, failed: false, preview: null, labels: null, assignees: null, tab: "summary", verdict: "COMMENT", method: "squash" });
+    if (!w) work.set(k, w = { draft: "", busy: false, note: null, failed: false, preview: null, labels: null, assignees: null, more: false, tab: "summary", verdict: "COMMENT", method: "squash" });
     return w;
   };
   const cache = new Map<string, Entry>();
@@ -237,7 +240,6 @@ export function createItemDetail(read: ReadItem, redraw: () => void, fid: <E ext
         ? fid(el("button", { class: "outline item-older", text: entry.loadingOlder ? t("Loading…") : t("Load older activity"), onclick: () => older(ref.repository, ref.number) }), "act:item-older")
         : null,
       events.length ? el("ol", { class: "item-events" }, ...events.map(line)) : el("p", { class: "muted", text: t("No activity yet.") }));
-    const refresh = fid(el("button", { class: "ghost item-refresh", text: t("Refresh"), onclick: () => { load(ref.repository, ref.number); redraw(); } }), "act:item-refresh");
     if (it.kind === "pr" && it.pr) {
       // A pull request reads in two tabs (C6): what it is and what is said on its code, then all
       // that happened to it.
@@ -267,15 +269,13 @@ export function createItemDetail(read: ReadItem, redraw: () => void, fid: <E ext
         acts && !workOf(k).preview ? mergeBox(it, k) : null];
       return el("div", { class: "item-detail" },
         people, labels, assignees, tabs,
-        ...(w.tab === "summary" ? summary : w.tab === "code" && code ? [code.view(it.repository, it.number, pr.headOid, pr.threads, !!acts && it.state === "open")] : [timeline]),
-        refresh);
+        ...(w.tab === "summary" ? summary : w.tab === "code" && code ? [code.view(it.repository, it.number, pr.headOid, pr.threads, !!acts && it.state === "open")] : [timeline]));
     }
     return el("div", { class: "item-detail" },
       people, labels, assignees,
       body(it.body, t("No description.")),
       reactions, linked, timeline,
-      acts && it.kind === "issue" ? issueActions(it, k, () => load(ref.repository, ref.number)) : null,
-      refresh);
+      acts && it.kind === "issue" ? issueActions(it, k, () => load(ref.repository, ref.number)) : null);
   };
 
   /** An open pull request's state (C11): ready or back to draft, and a merge with its method. Each
@@ -551,7 +551,15 @@ export function createItemDetail(read: ReadItem, redraw: () => void, fid: <E ext
     return el("section", { class: "issue-actions" },
       el("h4", { text: t("Act on it") }),
       note,
-      el("div", { class: "issue-compose" }, text, el("div", { class: "conn-acts" }, send, state, editLabels, editAssignees)),
+      el("div", { class: "issue-compose" }, text, el("div", { class: "conn-acts" }, send)),
+      (() => {
+        const more = el("details", { class: "issue-more" },
+          fid(el("summary", { text: t("More changes") }), "act:issue-more"),
+          el("div", { class: "conn-acts" }, editLabels, editAssignees, state)) as HTMLDetailsElement;
+        more.open = w.more || !!w.labels || w.assignees !== null;
+        more.addEventListener("toggle", () => { w.more = more.open; });
+        return more;
+      })(),
       labelsEditor(), assigneesEditor(),
       el("p", { class: "muted issue-actions-hint", text: t("Each change shows what it will do on GitHub first, and runs only on your click. Every one is audited.") }));
   };

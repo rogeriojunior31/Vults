@@ -1129,6 +1129,10 @@ function agentsPage(): HTMLElement[] {
 
 // ── Connectors ───────────────────────────────────────────────────────────────
 
+/** What Zeca may do with each connection: read here, chosen on this page (moved from the Nest). */
+let zecaTools: import("../../bridge").ConnectorZecaTools | null = null;
+let zecaToolsFailed = false;
+
 async function refreshConnectors(): Promise<void> {
   try {
     connectorStatus = new Map((await Bridge.connectorsStatus()).map((c) => [c.id, c]));
@@ -1137,7 +1141,42 @@ async function refreshConnectors(): Promise<void> {
   } catch {
     connectorsFailed = true;
   }
+  try {
+    zecaTools = await Bridge.connectorZecaTools();
+    zecaToolsFailed = false;
+  } catch {
+    zecaToolsFailed = true;
+  }
   if (page === "connectors") render();
+}
+
+/** One connection's part of *What Zeca can do*: each tool in plain words, its use in the last day,
+ *  its technical name under More. */
+function zecaToolRows(id: string): HTMLElement | null {
+  const z = zecaTools;
+  if (!z || !["github", "gitlab", "gitea"].includes(id)) return null;
+  const used = (calls: number, last: number | null) => last == null
+    ? t("Not used yet.")
+    : t("Used {n} times in the last 24 hours, last {when}.", { n: calls, when: ago(last / 1000) });
+  const tool = (title: string, about: string, on: boolean, name: string, use: string, save: (on: boolean) => Promise<void>) =>
+    row(title, `${about} ${use}`, toggle(on, async (next) => { await save(next); zecaTools = await Bridge.connectorZecaTools().catch(() => zecaTools); }),
+      t("Technical name: {name}.", { name }));
+  const rows = id === "github"
+    ? [
+        tool(t("Read the latest board"), t("Zeca reads pull requests, checks and review requests from the last sync. No new request to GitHub."),
+          z.snapshot, "github_snapshot", used(z.calls, z.lastUsed), Bridge.setConnectorZecaSnapshot),
+        tool(t("Read GitHub and propose changes"), t("Zeca reads repositories, issues, pull requests and Actions live. Every change he proposes shows an approval card first; merges too."),
+          z.workItem, "github_work_item", used(z.liveReadCalls, z.liveReadLastUsed), Bridge.setConnectorZecaWorkItem),
+      ]
+    : [
+        tool(t("Read the latest board"), id === "gitlab"
+          ? t("Zeca reads the GitLab board from the last sync, in API chats and realtime voice. No new request.")
+          : t("Zeca reads the Gitea board from the last sync, in API chats and realtime voice. No new request."),
+          z.cachedSnapshots?.[id] === true, `${id}_snapshot`,
+          used(z.cachedSnapshotUsage?.[id]?.calls ?? 0, z.cachedSnapshotUsage?.[id]?.lastUsed ?? null),
+          (on) => Bridge.setConnectorSnapshot(id, on)),
+      ];
+  return el("div", { class: "connector-zeca" }, el("h3", { class: "connector-zeca-head", text: t("What Zeca can do") }), ...rows);
 }
 
 function connectorsPage(): HTMLElement[] {
@@ -1182,6 +1221,7 @@ function connectorsPage(): HTMLElement[] {
         el("p", { class: "row-about", text: t(c.about) }),
         c.id === "gitea" ? gitea.element : null,
         c.id === "github" ? githubCheck.element : null,
+        zecaToolRows(c.id),
         c.id === "gitea" && st?.account && st.host ? el("p", { class: "note", text: t("Last successful Gitea account: {account} on {host}.", { account: st.account, host: st.host }) }) : null,
         c.id === "github" && st?.account && st.host ? el("p", { class: "note", text: t("Last successful GitHub CLI account: {account} on {host}.", { account: st.account, host: st.host }) }) : null,
         c.id === "gitlab" && st?.account && st.host ? el("p", { class: "note", text: t("Last successful GitLab CLI account: {account} on {host}.", { account: st.account, host: st.host }) }) : null,
@@ -1192,6 +1232,8 @@ function connectorsPage(): HTMLElement[] {
           : null,
       );
     }),
+    ...(zecaToolsFailed ? [el("p", { class: "note error", text: t("Could not load Zeca's connector tools.") })] : []),
+    ...(zecaTools ? [el("p", { class: "note", text: t("Cached reads use no network budget. Live GitHub tools and connector polling share a limit of {n} per 24 hours.", { n: zecaTools.budget }) })] : []),
   ];
 }
 

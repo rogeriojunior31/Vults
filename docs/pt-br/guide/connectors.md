@@ -1,5 +1,5 @@
 # Conectores
-<!-- source: 76a77efe8873 -->
+<!-- source: cc06cc5e5dcf -->
 
 No Nest, Connections mostra uma lista de triagem ao lado do detalhe selecionado. Marcas de
 repositório identificam as linhas, o detalhe mostra a barra de alterações e cada check, e
@@ -97,7 +97,8 @@ inicia novas consultas. Os testes locais não comprovam a aceitação com uma co
 <a id="cached-gitlab-and-gitea-chat-reads"></a>
 ## Leituras em cache do GitLab e Gitea no chat
 
-Em **Room > Connections > Para o Zeca**, ative `gitlab_snapshot` ou `gitea_snapshot` separadamente.
+Em **Settings > Connection setup**, no **What Zeca can do** do GitLab ou do Gitea, ligue **Read the
+latest board** (`gitlab_snapshot` ou `gitea_snapshot`) separadamente.
 Ambos vêm desligados e exigem o Zeca e o respectivo conector ligados. Chats por API do companheiro
 compatíveis e voz em tempo real leem o painel existente sem executar CLI, acessar o cofre, consultar
 a rede ou consumir orçamento. Cada chamada verifica novamente permissão, pausa e bloqueio.
@@ -263,7 +264,9 @@ Cada merge escreve uma linha no rastro local, e nada é mergeado por conta próp
 **Seen** nas notícias tranquilas do Now oculta aquela linha até os checks, a revisão ou o título
 mudarem. **Mark all seen** faz isso para todas as notícias tranquilas das conexões no Now.
 Solicitações e falhas continuam visíveis; marcar como visto nunca aprova, faz merge nem muda o GitHub.
-As Connections do Nest mantêm as linhas. As marcações ficam somente neste computador.
+As Connections do Nest mantêm as linhas: a Inbox as recolhe em **Seen**, oferece **Mark all as
+seen** e diz **All caught up** quando não sobra nada novo. Uma linha com checks falhando nomeia o
+check que falhou (*secrets failed*). As marcações ficam somente neste computador.
 
 Uma consulta do conector que falha mantém as últimas linhas carregadas e a informação de sincronização
 ou erro nas Connections. Um card de permissão fica na frente do Quick até ser respondido ou
@@ -274,16 +277,16 @@ mais) fica guardado em `connectors/github.json` na pasta de dados do app (`~/.lo
 no Linux), para que uma reinicialização não gere alertas de novo sobre novidades antigas.
 
 
-<a id="for-zeca"></a>
-### Para o Zeca
+<a id="what-zeca-can-do"></a>
+### O que o Zeca pode fazer
 
-Connections tem as telas **Para você** e **Para o Zeca**. Alternar entre elas mantém o pull
-request selecionado e os filtros. **Para o Zeca** controla as ferramentas GitHub integradas.
-`github_snapshot` lê o card da última sincronização sem fazer uma requisição e está disponível no
+O que o Zeca pode fazer com cada conexão é escolhido em **Settings > Connection setup**, no **What
+Zeca can do** de cada card; o botão de mesmo nome em Connections abre essa tela. **Read the latest
+board** (`github_snapshot`) lê o card da última sincronização sem fazer uma requisição e está disponível no
 Chat API e na voz em tempo real. Nos provedores compatíveis do Chat API, `github_account` identifica a
 conta e o host selecionados no `gh`, `github_search_repositories` encontra repositórios visíveis para
 essa conta e `github_repository` lê os metadados de um repositório acessível pelo nome exato.
-`github_work_item` lê uma issue ou um pull request pelo repositório e número exatos. Pull requests incluem páginas limitadas de arquivos,
+**Read GitHub and propose changes** (`github_work_item`) lê uma issue ou um pull request pelo repositório e número exatos. Pull requests incluem páginas limitadas de arquivos,
 revisões recentes, tópicos de revisão em linha, verificações e dados de prontidão para merge.
 Ferramentas separadas leem o diff de um pull request, execuções, tarefas e logs do Actions com
 segredos ocultos, ou as regras ativas de uma branch. Cada operação busca apenas o próprio contexto.
@@ -301,9 +304,8 @@ tarefas são leituras separadas, limitadas a 48 KiB de texto retornado; os segre
 ocultos. Os resultados incluem repositório, URL de origem quando fornecida pelo GitHub, horário
 de leitura e limites explícitos de página ou bytes. Uma resposta GraphQL parcial ou uma página
 malformada gera erro em vez de parecer completa. Cada página consome outra requisição do
-orçamento. A tela mostra chamadas registradas nas últimas 24 horas e o último uso registrado;
-**Abrir rastros** abre os rastros locais em Atividade. A ausência de registros aparece
-explicitamente. Leituras ao vivo e consultas do conector compartilham um limite de 3.000
+orçamento. Cada chave diz quantas vezes foi usada nas últimas 24 horas e quando foi a última; os rastros de
+Atividade guardam cada chamada. Leituras ao vivo e consultas do conector compartilham um limite de 3.000
 requisições a cada 24 horas. O acesso a comandos da CLI é controlado separadamente no Chat. O
 Chat reduz diffs e logs grandes para preservar o envelope JSON válido de 16 KiB e sinaliza a
 cobertura parcial; outros contextos grandes falham explicitamente. Os logs verificam se o job
@@ -335,7 +337,7 @@ publicados e outras alterações duplicadas exatas são recusados. Cada tentativ
 o hash da solicitação e o resultado no log de auditoria local; cancelar registra um resultado
 incerto. Essas operações usam os mesmos controles desligados por padrão de GitHub ao vivo,
 conexão, orçamento de requisições e portão de rede das leituras. A ação **Merge**, com
-confirmação, continua disponível no seu pull request em **Para você**.
+confirmação, continua disponível no seu pull request em Connections.
 
 <a id="pull-request-changes"></a>
 ### Alterações em pull requests

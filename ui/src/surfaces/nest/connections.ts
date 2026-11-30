@@ -4,7 +4,7 @@ import { sidePanel } from "./panels";
 // Refresh), its tabs (Inbox, Pull requests, Actions, Releases), its rows, and the row picked in
 // detail beside them: its facts, each check, a command to copy. Only connectors that exist are
 // offered (ADR 0006), and only what each row holds is shown; turning one on stays in Settings.
-import type { BoardView, ConnectorStatus, ConnectionsPlace, ConnectorZecaTools } from "../../bridge";
+import type { BoardView, ConnectorStatus, ConnectionsPlace } from "../../bridge";
 import { CONNECTORS, connectorError, withCode } from "../../connectors";
 import { el } from "../../dom";
 import { createItemDetail, type IssueActs, type ReadItem } from "./connections-detail";
@@ -19,11 +19,8 @@ import { icon } from "../../island/icons";
 import type { CheckState, RowView, Said, ViewModel } from "../../view.gen";
 
 export interface ConnectionsActions {
-  zecaTools?: () => Promise<ConnectorZecaTools>;
-  setSnapshot?: (on: boolean) => Promise<void>;
-  setCachedSnapshot?: (provider: string, on: boolean) => Promise<void>;
-  setWorkItem?: (on: boolean) => Promise<void>;
-  traces?: () => void;
+  /** Settings → Connection setup, where what Zeca may do with each connection is chosen. */
+  zecaSettings?: () => void;
   loadPlace?: () => Promise<ConnectionsPlace | null>;
   savePlace?: (place: ConnectionsPlace) => Promise<void>;
   open: (connector: string, item: string) => void;
@@ -104,10 +101,17 @@ const stateOf = (r: RowView): string => (r.checks === "failing" || r.review === 
  *  that a review waits. */
 const label = (r: RowView): { text: string; kind: string } | null =>
   r.facts.release ? { text: t(RELEASE[r.facts.release]), kind: r.facts.release }
-    : r.checks === "failing" ? { text: t(CHECKS.failing), kind: "failing" }
+    : r.checks === "failing" ? { text: failedText(r), kind: "failing" }
     : r.review === "changes" ? tag(r)
     : r.checks === "running" ? { text: t(CHECKS.running), kind: "running" }
     : tag(r) ?? (r.checks ? { text: t(CHECKS[r.checks]), kind: r.checks } : r.group === "to-review" ? { text: t("Review requested"), kind: "requested" } : null);
+
+/** What failed, by name when the connector said: "secrets failed", "secrets and 2 more failed". */
+function failedText(r: RowView): string {
+  const failed = r.facts.runs.filter(c => c.state === "failed").map(c => c.name);
+  if (!failed.length) return t(CHECKS.failing);
+  return failed.length === 1 ? t("{check} failed", { check: failed[0] }) : t("{check} and {n} more failed", { check: failed[0], n: failed.length - 1 });
+}
 
 /** Marks a control so the keyboard focus comes back to it when the tab is drawn again. */
 function fid<E extends HTMLElement>(e: E, id: string): E {
@@ -152,19 +156,8 @@ export function createConnections(actions: ConnectionsActions & { zeca: () => Co
   search.type = "search";
   const searchKey = "vults.connections-query";
   try { search.value = localStorage.getItem(searchKey) ?? ""; } catch { /* Filtering remains local without storage. */ }
-  let zecaFace = false;
-  let tools: ConnectorZecaTools | null = null;
-  let toolsReading = false;
-  let toolsFailed = false;
-  let snapshotSaving = false;
-  const cachedPending = new Map<string, boolean>();
-  const cachedFailed = new Set<string>();
-  let snapshotChoice: boolean | null = null;
-  let snapshotFailed = false;
-  let workItemSaving = false;
-  let workItemChoice: boolean | null = null;
-  let workItemFailed = false;
-  let toolsAsked = 0;
+  /** The Inbox's seen rows, folded under their own heading until opened. */
+  let showSeen = false;
   let view: ViewModel | null = null;
   let status = new Map<string, ConnectorStatus>();
   /** The status answered once: until then nothing is offered, so an enabled connector that has
@@ -184,7 +177,7 @@ export function createConnections(actions: ConnectionsActions & { zeca: () => Co
   let restored = !actions.loadPlace;
   let saved: Promise<void> = Promise.resolve();
   const remember = () => {
-    const place = { chosen, picked, repo, tab, detailOpen, ...(zecaFace ? { zeca: true } : {}) };
+    const place = { chosen, picked, repo, tab, detailOpen };
     saved = saved.catch(() => {}).then(() => actions.savePlace?.(place));
     void saved.catch(() => {});
   };
@@ -250,7 +243,7 @@ export function createConnections(actions: ConnectionsActions & { zeca: () => Co
       ),
       `row:${r.item}`,
     );
-    line.setAttribute("aria-pressed", String(r.item === picked));
+    if (r.item === picked) line.setAttribute("aria-current", "true");
     line.title = r.title;
     return line;
   };
@@ -355,7 +348,7 @@ export function createConnections(actions: ConnectionsActions & { zeca: () => Co
       checkList.dataset.state = state;
       checkDisclosures.set(k, checkList);
     }
-    const context = r.group === "releases" ? [] : [f.branch, f.author ? `@${f.author}` : null, diffLine(r)].filter((x): x is string => !!x);
+    const context = r.group === "releases" ? [] : [r.group === "branches" ? null : f.branch, f.author ? `@${f.author}` : null, diffLine(r)].filter((x): x is string => !!x);
     const heading = fid(el("h3", { text: r.title }), "detail:title");
     heading.tabIndex = -1;
     const panel = el(
@@ -402,108 +395,6 @@ export function createConnections(actions: ConnectionsActions & { zeca: () => Co
     panel.setAttribute("aria-label", r.title);
     panel.setAttribute("role", "region");
     return panel;
-  };
-
-  const readTools = () => {
-    if (!actions.zecaTools || toolsReading || snapshotSaving || workItemSaving || cachedPending.size) return;
-    const mine = ++toolsAsked;
-    toolsReading = true;
-    void actions.zecaTools().then(next => {
-      if (mine === toolsAsked) { tools = next; toolsFailed = false; }
-    }, () => { if (mine === toolsAsked) toolsFailed = true; }).finally(() => {
-      if (mine === toolsAsked) toolsReading = false;
-      draw();
-    });
-    draw();
-  };
-  const toolView = (enabled: boolean): HTMLElement[] => {
-    const retry = () => fid(el("button", { class: "outline", text: t("Try again"), onclick: readTools }), "act:tools-retry");
-    const failure = toolsFailed ? viewState("error", t("Could not load Zeca's connector tools."), tools ? t("The last loaded view is kept and may be out of date.") : undefined, retry()) : null;
-    if (!tools) return [failure ?? viewState("loading", t("Reading connector tool settings…"))];
-    const control = fid(el("input", { class: "toggle" }), "act:snapshot");
-    control.type = "checkbox"; control.checked = snapshotChoice ?? tools.snapshot;
-    control.disabled = snapshotSaving || !actions.setSnapshot;
-    control.setAttribute("aria-label", t("Let Zeca read the GitHub snapshot"));
-    control.setAttribute("aria-busy", String(snapshotSaving));
-    control.addEventListener("change", () => {
-      if (snapshotSaving || !actions.setSnapshot || !tools) { control.checked = snapshotChoice ?? tools?.snapshot ?? false; return; }
-      const next = control.checked;
-      snapshotChoice = next;
-      ++toolsAsked; toolsReading = false; snapshotSaving = true; snapshotFailed = false;
-      void actions.setSnapshot(next).then(() => { if (tools) tools.snapshot = next; }, () => { snapshotFailed = true; }).finally(() => { snapshotSaving = false; snapshotChoice = null; draw(); });
-      draw();
-    });
-    const feedback = el("p", { class: `conn-tool-feedback${snapshotFailed ? " error" : ""}`, text: snapshotSaving ? t("Saving…") : snapshotFailed ? t("Could not save. Your previous choice is restored. Try again.") : "" });
-    feedback.setAttribute("role", snapshotFailed ? "alert" : "status");
-    const row = (name: string, about: string, state: string, action?: HTMLElement, stats?: string) => el("article", { class: "conn-zeca-tool" },
-      el("div", { class: "conn-tool-copy" }, el("div", { class: "conn-tool-title" }, el("code", { text: name }), el("span", { class: "conn-tag", text: state })),
-        el("p", { text: about }), stats ? el("small", { text: stats }) : null),
-      action ? el("div", { class: "conn-tool-actions" }, action) : null);
-    const last = tools.lastUsed == null ? t("Never recorded") : ago(tools.lastUsed / 1000, Date.now() / 1000);
-    const snapshot = row("github_snapshot", t("Reads pull requests, checks and review requests from the last sync. No new GitHub request."), t("Reads"), control,
-      t("Recorded calls in the last 24 hours: {n}. Last recorded use: {when}.", { n: tools.calls, when: last }));
-    snapshot.append(feedback);
-    const workItemControl = fid(el("input", { class: "toggle" }), "act:work-item");
-    workItemControl.type = "checkbox";
-    workItemControl.checked = workItemChoice ?? tools.workItem;
-    workItemControl.disabled = workItemSaving || !actions.setWorkItem;
-    workItemControl.setAttribute("aria-label", t("Let Zeca use GitHub tools with approval for changes"));
-    workItemControl.setAttribute("aria-busy", String(workItemSaving));
-    workItemControl.addEventListener("change", () => {
-      if (workItemSaving || !actions.setWorkItem || !tools) { workItemControl.checked = workItemChoice ?? tools?.workItem ?? false; return; }
-      const next = workItemControl.checked;
-      workItemChoice = next;
-      ++toolsAsked; toolsReading = false; workItemSaving = true; workItemFailed = false;
-      void actions.setWorkItem(next).then(() => { if (tools) tools.workItem = next; }, () => { workItemFailed = true; }).finally(() => { workItemSaving = false; workItemChoice = null; draw(); });
-      draw();
-    });
-    const workItemFeedback = el("p", { class: `conn-tool-feedback${workItemFailed ? " error" : ""}`, text: workItemSaving ? t("Saving…") : workItemFailed ? t("Could not save. Your previous choice is restored. Try again.") : "" });
-    workItemFeedback.setAttribute("role", workItemFailed ? "alert" : "status");
-    const workItemLast = tools.liveReadLastUsed == null ? t("Never recorded") : ago(tools.liveReadLastUsed / 1000, Date.now() / 1000);
-    const workItem = row("github_work_item", t("Read repositories, issues, pull requests, checks and Actions through your GitHub connection. Issue, pull request and Actions changes always show an approval card and are checked again before they run."), t("Reads and approved changes"), workItemControl,
-      t("Recorded calls in the last 24 hours: {n}. Last recorded use: {when}.", { n: tools.liveReadCalls, when: workItemLast }));
-    workItem.append(workItemFeedback);
-    const cached = (["gitlab", "gitea"] as const).map(provider => {
-      const control = fid(el("input", { class: "toggle" }), `act:snapshot:${provider}`);
-      control.type = "checkbox";
-      control.checked = cachedPending.get(provider) ?? tools?.cachedSnapshots?.[provider] === true;
-      control.disabled = !actions.setCachedSnapshot || cachedPending.has(provider);
-      control.setAttribute("aria-busy", String(cachedPending.has(provider)));
-      control.setAttribute("aria-label", provider === "gitlab" ? t("Let Zeca read the GitLab snapshot") : t("Let Zeca read the Gitea snapshot"));
-      const feedback = el("p", { class: `conn-tool-feedback${cachedFailed.has(provider) ? " error" : ""}`, text: cachedPending.has(provider) ? t("Saving…") : cachedFailed.has(provider) ? t("Could not save. Your previous choice is restored. Try again.") : "" });
-      feedback.setAttribute("role", cachedFailed.has(provider) ? "alert" : "status");
-      control.addEventListener("change", () => {
-        if (!actions.setCachedSnapshot || cachedPending.has(provider)) return;
-        const next = control.checked;
-        cachedPending.set(provider, next); cachedFailed.delete(provider); ++toolsAsked; toolsReading = false;
-        void actions.setCachedSnapshot(provider, next).then(() => {
-          if (tools) (tools.cachedSnapshots ??= {})[provider] = next;
-        }, () => {
-          cachedFailed.add(provider);
-        }).finally(() => { cachedPending.delete(provider); draw(); });
-        draw();
-      });
-      const usage = tools?.cachedSnapshotUsage?.[provider];
-      const last = usage?.lastUsed == null ? t("Never recorded") : ago(usage.lastUsed / 1000, Date.now() / 1000);
-      const entry = row(`${provider}_snapshot`, provider === "gitlab"
-        ? t("Reads the cached GitLab board in API chat and realtime voice. No new network request. Freshness is unknown; live actions and specialist access are not enabled.")
-        : t("Reads the cached Gitea board in API chat and realtime voice. No new network request. Freshness is unknown; live actions and specialist access are not enabled."), t("Reads"), control,
-        t("Recorded calls in the last 24 hours: {n}. Last recorded use: {when}.", { n: usage?.calls ?? 0, when: last }));
-      entry.append(feedback);
-      return entry;
-    });
-    return [
-      ...(failure ? [failure] : []),
-      el("p", { class: "conn-tool-intro", text: t("Control Zeca's connector tools in supported API chats. Cached snapshots also work in realtime voice and require Zeca and their connector to be on. CLI command access is managed separately in Chat.") }),
-      ...(!enabled ? [el("p", { class: "conn-status", text: t("GitHub is off. Turn on the connector in Settings to receive snapshots.") })] : []),
-      ...(!actions.zeca() ? [el("p", { class: "conn-status", text: t("Zeca is off. Your tool choice is kept for when he is turned on.") })] : []),
-      snapshot,
-      workItem,
-      ...cached,
-      row("github_pull_request_merge", t("Proposes a merge of the exact commit after checking reviews, checks and branch rules. Every merge needs its own approval. Branch deletion is separate."), t("Reads and approved changes")),
-      el("div", { class: "conn-tool-footer" }, el("p", { text: t("Cached reads use no network budget. Live GitHub tools and connector polling share a limit of {n} per 24 hours.", { n: tools.budget }) }),
-        fid(el("button", { class: "outline", text: t("Open traces"), onclick: () => actions.traces?.() }), "act:tool-traces")),
-    ];
   };
 
   const draw = (resetList = false) => {
@@ -624,12 +515,21 @@ export function createConnections(actions: ConnectionsActions & { zeca: () => Co
           ),
           `tab:${id}`,
         );
-        b.setAttribute("aria-pressed", String(id === shown));
+        b.setAttribute("role", "tab");
+        b.setAttribute("aria-selected", String(id === shown));
+        b.tabIndex = id === shown ? 0 : -1;
         return b;
       };
       const inTab = mine.filter(TABS[shown]);
       const rows = inTab.filter(r => !query || [r.title, r.name, r.facts.repo, r.facts.branch, r.facts.author ? `@${r.facts.author}` : null].filter(Boolean)
         .join(" ").toLocaleLowerCase(locale()).includes(query));
+      // Actions: what is failing first, then what runs.
+      if (shown === "runs") {
+        const rank = (r: RowView) => (r.checks === "failing" ? 0 : r.checks === "running" ? 1 : 2);
+        rows.sort((a, b) => rank(a) - rank(b));
+      }
+      // The Inbox keeps what you saw apart, folded: what is new leads.
+      const seenNow = (r: RowView) => shown === "inbox" && isSeen(board.connector, r);
       const heads =
         shown === "inbox"
           ? INBOX.map((g) => ({ label: board.connector === "gitlab" && g.label === "Your pull requests" ? t("Your merge requests") : t(g.label), has: g.has }))
@@ -637,19 +537,24 @@ export function createConnections(actions: ConnectionsActions & { zeca: () => Co
             ? GROUPS.filter((g) => g.id !== "branches").map((g) => ({ label: board.connector === "gitlab" && g.id === "yours" ? t("Your merge requests") : t(g.label), has: (r: RowView) => r.group === g.id }))
             : [{ label: "", has: () => true }];
       // The first row shown is picked, in the sections' order.
+      const seenRows = heads.flatMap((g) => rows.filter(g.has)).filter(seenNow);
       if (!picked || !rows.some((r) => r.item === picked)) {
-        picked = heads.flatMap((g) => rows.filter(g.has))[0]?.item ?? null;
+        picked = heads.flatMap((g) => rows.filter(g.has).filter((r) => !seenNow(r)))[0]?.item ?? null;
         detailOpen = false;
         asking = null;
       }
       const groups = heads.flatMap((g) => {
-        const these = rows.filter(g.has);
+        const these = rows.filter(g.has).filter((r) => !seenNow(r));
         return these.length ? [...(g.label ? [el("div", { class: "records-head" }, el("span", { text: g.label }), el("span", { class: "conn-count", text: String(these.length) }))] : []), ...these.map((r) => row(board, r))] : [];
       });
-      const empty = query ? t("No items match your search.") : shown === "inbox" ? t("Nothing needs you right now.") : repo ? t("Nothing here for this repository.") : t("Nothing open right now.");
+      const empty = query ? t("No items match your search.") : shown === "inbox" ? t("All caught up.") : repo ? t("Nothing here for this repository.") : shown === "prs" ? t("No pull requests waiting on you.") : shown === "rels" ? t("No releases yet.") : t("Nothing open right now.");
+      const why = query ? empty
+        : shown === "inbox" ? t("Review requests, your pull requests that need something and failing branches show here as they come.")
+        : shown === "prs" ? t("Pull requests you opened, and those whose review is asked of you, show here.")
+        : undefined;
       const emptyRow = () =>
         viewState("empty", query ? t("No results") : empty,
-          query ? empty : undefined,
+          why,
           repo || query
             ? el("button", {
                 class: "outline",
@@ -684,6 +589,19 @@ export function createConnections(actions: ConnectionsActions & { zeca: () => Co
           draw(true);
         });
       }
+      if (seenRows.some((r) => r.item === picked)) showSeen = true;
+      if (seenRows.length) {
+        const fold = fid(el("button", { class: "conn-seen-fold", onclick: () => { showSeen = !showSeen; draw(); } },
+          icon(showSeen ? "chevronDown" : "chevron", 12, 2), el("span", { text: t("Seen ({n})", { n: seenRows.length }) })), "act:seen-fold");
+        fold.setAttribute("aria-expanded", String(showSeen));
+        groups.push(fold, ...(showSeen ? seenRows.map((r) => row(board, r)) : []));
+      }
+      const unseen = shown === "inbox" ? rows.filter((r) => !seenNow(r) && r.group !== "releases") : [];
+      if (unseen.length > 1) {
+        const all = fid(el("button", { class: "ghost conn-seen-all", text: t("Mark all as seen"), onclick: () => { markSeen(board, unseen); draw(); } }), "act:seen-all");
+        all.title = t("Seen: leaves Quick until it changes, stays in Room");
+        groups.push(all);
+      }
       const pick = rows.find((r) => r.item === picked);
       // Asks the connectors again; the answer comes as new rows and a new status, read after. The
       // button stays enabled (and keeps the keyboard): a second click while asking is ignored.
@@ -706,19 +624,21 @@ export function createConnections(actions: ConnectionsActions & { zeca: () => Co
             el("div", { class: "conn-source" },
               !chips ? el("span", { class: "conn-chip on", text: name(board.connector) }) : null,
               el("div", { class: "conn-sync" }, el("p", { class: `conn-status${stale || st?.overBudget ? " stale" : st?.lastOk ? "" : " pending"}`, text: line }), refresh))),
-          el("div", { class: "conn-actions" }, fid(el("button", { class: "outline", text: t("Manage connections"), onclick: actions.settings }), "act:manage")),
+          el("div", { class: "conn-actions" },
+            actions.zecaSettings ? fid(el("button", { class: "ghost", text: t("What Zeca can do"), onclick: actions.zecaSettings }), "act:zeca-settings") : null,
+            fid(el("button", { class: "outline", text: t("Manage connections"), onclick: actions.settings }), "act:manage")),
         ),
         el(
           "nav",
           { class: "nest-subs conn-tabs" },
           tabButton("inbox", t("Inbox"), fresh ? t("{n} new", { n: fresh }) : null),
-          tabButton("prs", board.connector === "gitlab" ? t("Merge requests") : t("Pull requests"), String(count("prs"))),
-          tabButton("runs", board.connector === "gitlab" ? t("Pipelines") : t("Actions"), failing ? t("{n} failing", { n: failing }) : String(count("runs")), failing > 0),
-          tabButton("rels", t("Releases"), String(count("rels"))),
+          tabButton("prs", board.connector === "gitlab" ? t("Merge requests") : t("Pull requests"), count("prs") ? String(count("prs")) : null),
+          tabButton("runs", board.connector === "gitlab" ? t("Pipelines") : t("Actions"), failing ? t("{n} failing", { n: failing }) : count("runs") ? String(count("runs")) : null, failing > 0),
+          tabButton("rels", t("Releases"), count("rels") ? String(count("rels")) : null),
           issueTab && board.connector === "github" ? tabButton("issues", t("Issues"), issueTab.count()?.toString() ?? null) : null,
         ),
         shown === "issues" && issueTab ? issueTab.toolbar() : el("div", { class: "conn-toolbar" }, el("div", { class: "conn-search-box" }, icon("search", 15, 1.8), search), pickRepo,
-          el("span", { class: "conn-results", text: t("Results: {shown} of {total}", { shown: rows.length, total: inTab.length }) })),
+          query || repo ? el("span", { class: "conn-results", text: t("Results: {shown} of {total}", { shown: rows.length, total: inTab.length }) }) : null),
         shown === "issues" && issueTab ? issueTab.body(window.innerWidth < 900, () => draw()) : (() => {
           const narrow = window.innerWidth < 900;
           const showDetail = !!pick && (!narrow || detailOpen);
@@ -726,12 +646,13 @@ export function createConnections(actions: ConnectionsActions & { zeca: () => Co
             "div",
             { class: `conn-body${showDetail && narrow ? " detail-open" : ""}` },
             narrow && showDetail ? null : (() => {
-              const list = el("div", { class: "conn-list" }, ...(groups.length ? groups : [emptyRow()]));
+              const caughtUp = shown === "inbox" && !query && !rows.some((r) => !seenNow(r));
+              const list = el("div", { class: "conn-list" }, ...(caughtUp || !groups.length ? [emptyRow(), ...groups] : groups));
               fid(list, "act:list");
               list.tabIndex = 0;
-              list.setAttribute("aria-label", t("Connections"));
+              list.setAttribute("aria-label", t("Items"));
               list.setAttribute("role", "region");
-              sidePanel(list, "connections", "Connections", 380, "left", 240, 560);
+              sidePanel(list, "connections", "Items", 380, "left", 240, 560);
               return list;
             })(),
             showDetail ? detail(board, pick!, narrow) : null,
@@ -739,27 +660,12 @@ export function createConnections(actions: ConnectionsActions & { zeca: () => Co
         })(),
       ];
     }
-    const faces = el("div", { class: "nest-subs conn-faces" }, ...[false, true].map(zeca => {
-      const button = fid(el("button", { class: `nest-sub${zecaFace === zeca ? " on" : ""}`, text: zeca ? t("For Zeca") : t("For you"), onclick: () => {
-        zecaFace = zeca; asking = null; remember();
-        if (zeca) readTools();
-        draw();
-      } }), zeca ? "face:zeca" : "face:you");
-      button.setAttribute("aria-pressed", String(zecaFace === zeca));
-      return button;
-    }));
-    faces.setAttribute("role", "group");
-    faces.setAttribute("aria-label", t("Connection audience"));
-    if (actions.zecaTools) {
-      const split = body.findIndex(node => node.classList.contains("conn-tabs"));
-      if (split >= 0) {
-        // The audience sits in the header row, beside Manage connections.
-        body.find(node => node.classList.contains("conn-head"))?.querySelector(".conn-actions")?.prepend(faces);
-        if (zecaFace) body.splice(split, body.length, ...toolView(isOn("github")));
-      } else if (known) {
-        body = [el("header", { class: "activity-heading conn-head" }, el("h2", { text: t("Connections") }), fid(el("button", { class: "outline", text: t("Manage connections"), onclick: actions.settings }), "act:manage")), faces, ...(zecaFace ? toolView(isOn("github")) : [])];
-      }
-    }
+    const tabList = body.find(node => node.classList.contains("conn-tabs"));
+    tabList?.setAttribute("role", "tablist");
+    tabList?.setAttribute("aria-label", t("Views"));
+    // A narrow window scrolls the tabs sideways: the chosen one stays in sight.
+    const chosenTab = tabList?.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (tabList && chosenTab) requestAnimationFrame(() => chosenTab.scrollIntoView?.({ block: "nearest", inline: "nearest" }));
     const statusWarning = statusFailed ? viewState("error", t("Connection status could not load. Try again."), undefined,
       fid(el("button", { class: "outline", text: t("Try again"), onclick: readStatus }), "act:status-retry")) : null;
     statusWarning?.setAttribute("role", "alert");
@@ -768,7 +674,7 @@ export function createConnections(actions: ConnectionsActions & { zeca: () => Co
       ...(!board && refreshError ? [viewState("error", t("Connections could not update. Try again."))] : []),
       ...(chips ? [chips] : []),
       ...body,
-      ...(zecaFace ? [] : pending).map(c => {
+      ...pending.map(c => {
         // A first check that failed says so, with the fix at hand: never "is on" beside a red error.
         const error = status.get(c.id)?.error ?? null;
         const fix = error && error.includes("gh auth login") ? "gh auth login" : error && error.includes("glab auth login") ? "glab auth login --hostname gitlab.com" : null;
@@ -783,7 +689,7 @@ export function createConnections(actions: ConnectionsActions & { zeca: () => Co
             copy,
             fid(el("button", { class: "outline", text: refreshing ? t("Checking…") : error ? t("Check again") : t("↻ Refresh"), onclick: poll }), `refresh:${c.id}`)));
       }),
-      ...(!zecaFace && !board && add ? [add] : []),
+      ...(!board && add ? [add] : []),
       ...(!board && !add && !pending.length && !statusFailed ? [viewState("loading", t("Checking connections…"))] : []),
     );
     element.setAttribute("aria-busy", String(refreshing));
@@ -806,9 +712,25 @@ export function createConnections(actions: ConnectionsActions & { zeca: () => Co
   const rememberQuery = () => { try { localStorage.setItem(searchKey, search.value); } catch { /* Keep the current search usable. */ } };
   search.addEventListener("input", () => { asking = null; rememberQuery(); draw(true); });
   element.addEventListener("keydown", e => {
+    const at = e.target as HTMLElement;
+    const along = (all: HTMLElement[], key: string) => {
+      const i = all.indexOf(at);
+      if (i < 0) return null;
+      return key === "Home" ? all[0] : key === "End" ? all.at(-1)! : all[(i + (key === "ArrowRight" || key === "ArrowDown" ? 1 : -1) + all.length) % all.length];
+    };
+    if (at.getAttribute("role") === "tab" && ["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) {
+      const next = along([...element.querySelectorAll<HTMLElement>('[role="tab"]')], e.key);
+      if (next) { e.preventDefault(); next.focus(); next.click(); }
+      return;
+    }
+    if (at.classList.contains("conn-row") && ["ArrowUp", "ArrowDown"].includes(e.key)) {
+      const next = along([...(at.closest(".conn-list")?.querySelectorAll<HTMLElement>(".conn-row") ?? [])], e.key);
+      if (next) { e.preventDefault(); next.focus(); next.click(); }
+      return;
+    }
     if (e.key !== "Escape" || e.isComposing || e.keyCode === 229 || e.defaultPrevented) return;
     if (asking) { asking = null; draw(); element.querySelector<HTMLElement>('[data-fid="act:merge"]')?.focus(); }
-    else if (!zecaFace && detailOpen && window.innerWidth < 900) {
+    else if (detailOpen && window.innerWidth < 900) {
       detailOpen = false; remember(); draw();
       element.querySelector<HTMLElement>(`[data-fid="row:${CSS.escape(picked ?? "")}"]`)?.focus();
     } else if (e.target === search && search.value) { search.value = ""; rememberQuery(); draw(true); search.focus(); }
@@ -818,10 +740,9 @@ export function createConnections(actions: ConnectionsActions & { zeca: () => Co
   // CSS and the list/detail DOM must switch at the same breakpoint.
   matchMedia("(min-width: 900px)").addEventListener("change", () => draw());
   void actions.loadPlace?.().then((place) => {
-    if (!restored && place) { ({ chosen, picked, repo, tab, detailOpen } = place); zecaFace = place.zeca ?? false; }
+    if (!restored && place) ({ chosen, picked, repo, tab, detailOpen } = place);
   }, () => {}).then(() => {
     restored = true;
-    if (zecaFace) readTools();
     draw();
     if (detailOpen && element.offsetParent !== null) {
       (element.querySelector<HTMLElement>(".conn-back") ?? element.querySelector<HTMLElement>(".conn-row.on"))?.focus();
@@ -848,6 +769,8 @@ export function createConnections(actions: ConnectionsActions & { zeca: () => Co
   const poll = () => {
     if (refreshing) return;
     refreshing = true;
+    reading?.forget();
+    if (tab === "issues") issueTab?.reload();
     void actions.refresh().then(() => { refreshError = false; }, () => { refreshError = true; }).finally(() => {
       refreshing = false;
       readStatus();
@@ -864,7 +787,6 @@ export function createConnections(actions: ConnectionsActions & { zeca: () => Co
     element,
     select: (connector, item) => {
       restored = true;
-      zecaFace = false;
       chosen = connector; picked = item; repo = null; tab = "inbox";
       search.value = ""; detailOpen = true; focusDetail = true; asking = null;
       rememberQuery();
@@ -885,7 +807,6 @@ export function createConnections(actions: ConnectionsActions & { zeca: () => Co
       return saved;
     },
     refresh: () => {
-      if (zecaFace) readTools();
       draw();
       readStatus();
     },

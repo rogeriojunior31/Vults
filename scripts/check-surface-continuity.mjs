@@ -594,7 +594,7 @@ for (const width of [480, 760, 900, 1180]) {
     nest.open("connections"); await nest.flushState();
     assert.equal(active.get(canvas), false, "Leaving Chat stops its renderer");
     assert.deepEqual(connectionPlace, { chosen: "github", picked: row.item, repo: "org/alpha", tab: "prs", detailOpen: width < 900 });
-    if (width >= 900) assert.equal(page.querySelector('[data-fid="row:org/alpha#7"]').getAttribute("aria-pressed"), "true");
+    if (width >= 900) assert.equal(page.querySelector('[data-fid="row:org/alpha#7"]').getAttribute("aria-current"), "true");
     else assert.ok(page.textContent.includes("Review alpha"), "Narrow recreation restores the selected connection detail");
     const technical = page.querySelector(".conn-technical");
     assert.ok(technical, "Selected connections expose technical details separately");
@@ -985,7 +985,7 @@ const cSearch = connectionUI.element.querySelector(".conn-search");
 assert.equal(cSearch.getAttribute("aria-label"), "Search connections");
 cSearch.focus(); cSearch.value = "needle"; cSearch.fire("input");
 assert.equal(connectionUI.element.querySelectorAll(".conn-row").length, 1);
-assert.equal(connectionUI.element.querySelector(".conn-row").getAttribute("aria-pressed"), "true");
+assert.equal(connectionUI.element.querySelector(".conn-row").getAttribute("aria-current"), "true");
 assert.equal(document.activeElement, cSearch);
 assert.ok(connectionUI.element.textContent.includes("Results: 1 of 2"));
 cSearch.value = "@missing"; cSearch.fire("input");
@@ -1010,7 +1010,7 @@ connectionView = { boards: [{ connector: "github", rows: [{ ...mergeRow, checks:
   facts: { ...mergeRow.facts, runs: [{ name: "Fine", state: "passed" }, { name: "Very long failed check name", state: "failed" }] } }, second] }] };
 connectionUI.update(connectionView); connectionReads.at(-1).resolve(healthy); await tick();
 assert.equal(connectionUI.element.querySelector(".conn-check-list").open, true, "Newly failing checks become visible even after success was collapsed");
-assert.equal(cAt("row:org/alpha#7").querySelector(".conn-tag").textContent, "Checks failing", "A review approval cannot conceal failing checks");
+assert.equal(cAt("row:org/alpha#7").querySelector(".conn-tag").textContent, "Very long failed check name failed", "A review approval cannot conceal failing checks, named by the one that failed");
 assert.ok(connectionUI.element.querySelector(".conn-check").classList.contains("failed"));
 const checkOverview = cAt("row:org/alpha#7").querySelector(".conn-check-bar");
 assert.equal(checkOverview.children.length, 2);
@@ -1714,86 +1714,26 @@ console.log("check-surface-continuity: every species/accessory preview fits with
 console.log("check-surface-continuity: repeated export privacy changes and standalone setting feedback remain bounded");
 
 {
+  // What Zeca may do with a connection is chosen in Settings: the Nest only links there.
   storage.delete("vults.connections-query");
-  const reads = [], writes = [], liveWrites = [], cachedWrites = [], places = [];
-  let openedTraces = 0, settingsOpens = 0, remoteActions = 0;
+  let zecaSettingsOpens = 0, remoteActions = 0;
   const panel = createConnections({
     status: async () => [{ id: "github", enabled: true, lastOk: 100, error: null, watching: 1, overBudget: false }],
-    zecaTools: () => new Promise((resolve, reject) => reads.push({ resolve, reject })),
-    setSnapshot: on => new Promise((resolve, reject) => writes.push({ on, resolve, reject })),
-    setCachedSnapshot: (provider,on) => new Promise((resolve,reject)=>cachedWrites.push({provider,on,resolve,reject})),
-    setWorkItem: on => new Promise((resolve, reject) => liveWrites.push({ on, resolve, reject })),
-    savePlace: async place => { places.push(place); },
-    traces: () => { openedTraces++; },
-    refresh: async () => { remoteActions++; }, settings: () => { settingsOpens++; },
+    zecaSettings: () => { zecaSettingsOpens++; },
+    savePlace: async () => {},
+    refresh: async () => { remoteActions++; }, settings: () => {},
     open() { remoteActions++; }, merge: async () => { remoteActions++; }, onMerged() {}, zeca: () => null,
   });
   const page = panel.element;
   const action = id => page.querySelectorAll("[data-fid]").find(node => node.dataset.fid === id);
   panel.update({ boards: [{ connector: "github", rows: [row] }] }); await tick();
-  action("row:org/alpha#7").click(); await tick();
-  action("face:zeca").click(); await tick();
-  assert.ok(page.textContent.includes("Reading connector tool settings"));
-  assert.equal(remoteActions, 0, "Opening tool settings makes no GitHub request");
-  reads[0].reject(new Error("Read failed")); await tick();
-  assert.ok(page.textContent.includes("Could not load"));
-  action("act:tools-retry").click(); await tick();
-  reads[1].resolve({ snapshot: true, calls: 0, lastUsed: null, workItem: false, workItemCalls: 0, workItemLastUsed: null, budget: 3000 }); await tick();
-  assert.ok(page.textContent.includes("Never recorded"));
-  assert.ok(page.textContent.includes("Zeca is off"));
-  assert.ok(page.textContent.includes("Issue, pull request and Actions changes always show an approval card"));
-  assert.ok(page.textContent.includes("Branch deletion is separate."));
-  assert.ok(!page.textContent.includes("Merging through Zeca is not available yet"));
-  assert.ok(!page.textContent.includes("Creating or editing GitHub issues through Zeca is not available yet."));
-  assert.equal(page.querySelectorAll("input").length, 4, "GitLab and Gitea have independent cached switches beside existing GitHub tools");
-  assert.equal(action("act:snapshot:gitlab").checked,false);
-  assert.equal(action("act:snapshot:gitea").checked,false);
-  const cachedStale=action("act:snapshot:gitlab");cachedStale.checked=true;cachedStale.fire("change");cachedStale.fire("change");await tick();
-  assert.equal(cachedWrites.length,1);assert.equal(cachedWrites[0].provider,"gitlab");
-  assert.equal(action("act:snapshot:gitlab").disabled,true);assert.equal(action("act:snapshot:gitlab").checked,true);
-  panel.refresh();await tick();assert.equal(reads.length,2,"Refresh cannot replace a pending service permission");
-  assert.equal(action("act:snapshot:gitea").checked,false);
-  cachedWrites[0].reject(new Error("Disk full"));await tick();assert.equal(action("act:snapshot:gitlab").checked,false);
-  assert.ok(page.textContent.includes("previous choice"));
-  action("act:snapshot:gitea").checked=true;action("act:snapshot:gitea").fire("change");await tick();
-  cachedWrites[1].resolve();await tick();assert.equal(action("act:snapshot:gitea").checked,true);assert.equal(action("act:snapshot:gitlab").checked,false);
-  const stale = action("act:snapshot"); stale.checked = false; stale.fire("change"); stale.fire("change"); await tick();
-  assert.equal(writes.length, 1); assert.equal(writes[0].on, false);
-  assert.equal(action("act:snapshot").disabled, true);
-  assert.equal(action("act:snapshot").checked, false, "The pending choice remains visible");
-  panel.refresh(); await tick(); assert.equal(reads.length, 2, "Refresh cannot overwrite a pending switch");
-  writes[0].reject(new Error("Disk full")); await tick();
-  assert.equal(action("act:snapshot").checked, true);
-  assert.ok(page.querySelector('[role="alert"]').textContent.includes("previous choice"));
-  action("act:snapshot").checked = false; action("act:snapshot").fire("change"); await tick();
-  writes[1].resolve(); await tick(); assert.equal(action("act:snapshot").checked, false);
-  assert.equal(action("act:snapshot").disabled, false);
-  action("act:work-item").checked = true; action("act:work-item").fire("change"); await tick();
-  assert.equal(liveWrites.length, 1); assert.equal(liveWrites[0].on, true);
-  assert.equal(action("act:work-item").disabled, true);
-  const pendingLiveReads = reads.length;
-  panel.refresh(); await tick();
-  assert.equal(reads.length, pendingLiveReads, "A pending GitHub choice cannot be overwritten by a refresh");
-  liveWrites[0].reject(new Error("Disk full")); await tick();
-  assert.equal(action("act:work-item").checked, false, "A failed live-read grant restores its previous choice");
-  action("act:work-item").checked = true; action("act:work-item").fire("change"); await tick();
-  liveWrites[1].resolve(); await tick(); assert.equal(action("act:work-item").checked, true);
-  assert.equal(action("act:work-item").disabled, false);
-  action("act:tool-traces").click(); assert.equal(openedTraces, 1);
-  action("face:you").click(); await tick();
-  assert.equal(page.querySelector(".conn-detail").dataset.item, "org/alpha#7", "Audience changes retain the selected row");
-  assert.equal(places.at(-1).zeca ?? false, false);
-  assert.equal(remoteActions, 0); assert.equal(settingsOpens, 0);
-  const restored = createConnections({
-    loadPlace: async () => ({ chosen: "github", picked: null, repo: null, tab: "prs", detailOpen: false, zeca: true }),
-    zecaTools: async () => ({ snapshot: false, calls: 2, lastUsed: Date.now(), workItem: false, workItemCalls: 0, workItemLastUsed: null, budget: 3000 }),
-    status: async () => [{ id: "github", enabled: false }], refresh: async () => {}, settings() {}, open() {}, merge: async () => {}, onMerged() {}, zeca: () => null,
-  });
-  restored.update({ boards: [] }); await tick(); await tick();
-  assert.ok(restored.element.textContent.includes("GitHub is off"));
-  assert.equal(restored.element.querySelector('[data-fid="face:zeca"]').getAttribute("aria-pressed"), "true");
+  assert.equal(action("face:zeca"), undefined, "No second audience view inside Connections");
+  assert.equal(page.querySelectorAll("input").filter(i => i.className === "toggle").length, 0, "No tool switches in the Nest");
+  action("act:zeca-settings").click();
+  assert.equal(zecaSettingsOpens, 1);
+  assert.equal(remoteActions, 0, "Opening Zeca's settings makes no GitHub request");
 }
-console.log("check-surface-continuity: real connector audience, loading/retry, guarded cached/live read switches, approved issue writes, traces and retained navigation");
+console.log("check-surface-continuity: Connections links to Settings for what Zeca may do, with no tool switches or request of its own");
 
 // A queue or async acceptance never becomes a completed merge or unlocks another click.
 for(const [status,label] of [["queued","In merge queue"],["accepted_pending_verification","Merge pending"]]){

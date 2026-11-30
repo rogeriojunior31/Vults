@@ -1003,3 +1003,7 @@ select.field, input.field[type="number"], input.field[inputmode="decimal"] { fon
 .flock-bird { display: grid; justify-items: center; gap: 4px; text-align: center; }
 .flock-bird canvas { image-rendering: pixelated; }
 .flock-bird .species-name { font-size: var(--text-s); color: var(--fg); line-height: 1.3; }
+
+/* Connection setup: what Zeca may do with this connection, under its card's own settings. */
+.connector-zeca { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+.connector-zeca-head { margin: 0 0 4px; font-size: var(--text-s); font-weight: 600; color: var(--fg-dim); }

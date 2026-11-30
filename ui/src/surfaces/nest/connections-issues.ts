@@ -7,6 +7,7 @@ import { t, tk } from "../../i18n";
 import { ago } from "../../island/board";
 import { icon } from "../../island/icons";
 import type { createItemDetail } from "./connections-detail";
+import { sidePanel } from "./panels";
 
 export type IssueQuery = {
   involvement: "involves" | "assigned" | "author" | "mentions";
@@ -63,7 +64,11 @@ export function createIssues(d: Deps) {
   let more = false;
   let label: string | null = null;
   let picked: string | null = null;
+  /** At narrow widths the picked issue is its own view, only once the user opened it. */
+  let opened = false;
   let asked = 0;
+  /** The less used filters are folded; open stays open across redraws. */
+  let filtersOpen = false;
   const key = (r: IssueRow) => `issue:${r.repository}#${r.number}`;
   const remember = () => { try { localStorage.setItem(KEY, JSON.stringify(query)); } catch { /* kept for this window */ } };
 
@@ -102,7 +107,8 @@ export function createIssues(d: Deps) {
     return s;
   };
 
-  /** The tab's toolbar: state, involvement, sort, label, the search and Refresh. */
+  /** The tab's toolbar: state and the search; involvement, sort and label folded under Filters.
+   *  Refresh is the page's own, in its header. */
   const toolbar = (): HTMLElement => {
     const states = el("div", { class: "conn-issue-states" }, ...STATES.map(([v, text]) => {
       const b = d.fid(el("button", { class: `nest-sub${query.state === v ? " on" : ""}`, text: t(text), onclick: () => change({ state: v }) }), `issues:state:${v}`);
@@ -123,22 +129,28 @@ export function createIssues(d: Deps) {
     const pickLabel = labels.length
       ? select("issues:label", t("Label"), [["", t("All labels")], ...labels.map(l => [l, l] as [string, string])], label ?? "", v => { label = v || null; d.redraw(); })
       : null;
-    const refresh = d.fid(el("button", { class: "outline", text: state === "loading" ? t("Checking…") : t("↻ Refresh"), onclick: load }), "issues:refresh");
-    refresh.setAttribute("aria-busy", String(state === "loading"));
+    // How many filters differ from the default, so a folded one still says it filters.
+    const set = Number(query.involvement !== "involves") + Number(query.sort !== "updated") + Number(!!label);
+    const filters = el("details", { class: "conn-filters" },
+      d.fid(el("summary", { text: set ? t("Filters ({n})", { n: set }) : t("Filters") }), "issues:filters"),
+      el("div", { class: "conn-filter-body" },
+        select("issues:involvement", t("Involvement"), INVOLVEMENT, query.involvement, v => change({ involvement: v })),
+        select("issues:sort", t("Sort"), SORTS, query.sort, v => change({ sort: v })),
+        pickLabel)) as HTMLDetailsElement;
+    filters.open = filtersOpen;
+    filters.addEventListener("toggle", () => { filtersOpen = filters.open; });
     return el("div", { class: "conn-toolbar conn-issue-toolbar" },
-      states,
-      select("issues:involvement", t("Involvement"), INVOLVEMENT, query.involvement, v => change({ involvement: v })),
-      select("issues:sort", t("Sort"), SORTS, query.sort, v => change({ sort: v })),
-      pickLabel,
       el("div", { class: "conn-search-box" }, icon("search", 15, 1.8), words),
-      refresh);
+      states,
+      filters);
   };
 
   const detail = (r: IssueRow): HTMLElement => {
     const ask = d.ask();
+    // As on the other tabs: Zeca's question first when he is on, the way to GitHub after it.
     const acts = [
-      d.fid(el("button", { class: "primary", text: t("Open in {name} ↗", { name: "GitHub" }), onclick: () => d.open(r.repository, r.number) }), "issues:open"),
-      ...(ask ? [d.fid(el("button", { class: "outline", text: t("Ask Zeca about it"), onclick: () => ask(t("About {repository}#{number}, “{title}”: what is it asking, and what would you do first?", { repository: r.repository, number: r.number, title: r.title })) }), "issues:ask")] : []),
+      ...(ask ? [d.fid(el("button", { class: "primary", text: t("Ask Zeca about it"), onclick: () => ask(t("About {repository}#{number}, “{title}”: what is it asking, and what would you do first?", { repository: r.repository, number: r.number, title: r.title })) }), "issues:ask")] : []),
+      d.fid(el("button", { class: ask ? "outline" : "primary", text: t("Open in {name} ↗", { name: "GitHub" }), onclick: () => d.open(r.repository, r.number) }), "issues:open"),
     ];
     const head = el("h3", { text: r.title });
     head.tabIndex = -1;
@@ -166,7 +178,7 @@ export function createIssues(d: Deps) {
     const row = (r: IssueRow) => {
       const b = d.fid(el("button", {
         class: `conn-row issue ${r.state}${r.state === "open" ? " good" : ""}${key(r) === picked ? " on" : ""}`,
-        onclick: () => { picked = key(r); d.redraw(); },
+        onclick: () => { picked = key(r); opened = true; d.redraw(); },
       },
       icon("circleDot", 15, 1.6),
       el("span", { class: "conn-row-words" },
@@ -178,7 +190,7 @@ export function createIssues(d: Deps) {
           return c;
         })) : null),
       r.state === "closed" ? el("span", { class: "conn-row-side" }, el("span", { class: "conn-tag muted", text: t("Closed") })) : null), `issue:${key(r)}`);
-      b.setAttribute("aria-pressed", String(key(r) === picked));
+      if (key(r) === picked) b.setAttribute("aria-current", "true");
       return b;
     };
     const list = d.fid(el("div", { class: "conn-list" },
@@ -190,14 +202,18 @@ export function createIssues(d: Deps) {
     list.tabIndex = 0;
     list.setAttribute("role", "region");
     list.setAttribute("aria-label", t("Issues"));
-    const showDetail = !!pick;
+    // The same list width as the other tabs, resized together.
+    sidePanel(list, "connections", "Items", 380, "left", 240, 560);
+    const showDetail = !!pick && (!narrow || opened);
     return el("div", { class: `conn-body${narrow && showDetail ? " detail-open" : ""}` },
-      narrow && showDetail ? d.fid(el("button", { class: "outline conn-back", text: `← ${t("Issues")}`, onclick: () => { picked = null; back(); } }), "issues:back") : list,
-      pick ? detail(pick) : null);
+      narrow && showDetail ? d.fid(el("button", { class: "outline conn-back", text: `← ${t("Issues")}`, onclick: () => { opened = false; back(); } }), "issues:back") : list,
+      showDetail ? detail(pick) : null);
   };
 
   return {
     toolbar, body,
+    /** GitHub searched again: the header's Refresh. */
+    reload: () => load(),
     /** The tab's count, once read. */
     count: () => (state === "ready" ? total : null),
   };

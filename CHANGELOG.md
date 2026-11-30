@@ -138,6 +138,7 @@ What changed in each release, newest first. Each release's notes on GitHub come 
 
 ### Changed
 
+- **Connections**: the GitHub tab is refined. The Inbox folds what you saw under **Seen**, offers **Mark all as seen** and says **All caught up**; a failing row names the check that failed; Issues uses the same list, actions and single Refresh as the other tabs, its less used filters folded; the tabs and rows work with the arrow keys; the narrow layout no longer clips a row's tag. What Zeca may do with each connection moved to **Settings > Connection setup**.
 - **Connections, refined**: the title, source, sync and audience share one header row; issue rows drop the repeated repository mark and color their state; tags and counts read in the interface's face; the picked row is a surface, not an orange edge; an item's description has real headings, a readable measure and task boxes that keep their wrapped lines beside them; the timeline no longer repeats a label under its sentence.
 
 - **Settings opens as a dialog over the Nest**: the Nest dims and stays as it was under it (draft, scroll, selection); the close button, **Esc** or a click on the dimmed Nest returns to it. Settings keeps its own isolated page, the only one that writes configs and keys.

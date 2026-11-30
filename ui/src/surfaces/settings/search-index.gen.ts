@@ -65,6 +65,8 @@ export const SETTINGS_INDEX: { place: string; title: string }[] = [
   { place: "activity", title: "Keep a history" },
   { place: "activity", title: "Clear history" },
   { place: "connectors", title: "Check access" },
+  { place: "connectors", title: "Read the latest board" },
+  { place: "connectors", title: "Read GitHub and propose changes" },
   { place: "connectors", title: "Gitea base URL" },
   { place: "connectors", title: "Gitea access token" },
   { place: "phone", title: "Answer cards from a phone" },

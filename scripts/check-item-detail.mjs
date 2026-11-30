@@ -20,6 +20,7 @@ class Element {
   get textContent() { return (this.text ?? "") + this.children.map(n => n.textContent).join(""); }
   append(...children) { for (const n of children) { if (n === null || n === undefined) continue; const c = typeof n === "string" ? Object.assign(new Element("#text"), { text: n }) : n; if (c.tagName === "#FRAGMENT") { this.append(...c.children); continue; } c.parentElement = this; this.children.push(c); } }
   appendChild(n) { this.append(n); return n; }
+  prepend(...children) { const had = this.children; this.children = []; this.append(...children); this.children.push(...had); }
   replaceChildren(...children) { this.text = ""; this.children = []; this.append(...children); }
   matches(selector) { return selector.split(",").some(s => { s = s.trim(); return s.startsWith(".") ? this.classList.contains(s.slice(1)) : this.tagName === s.toUpperCase(); }); }
   querySelectorAll(selector) { return nodes(this).slice(1).filter(n => n.matches(selector)); }
@@ -148,7 +149,7 @@ console.log("check-item-detail: board keys, item parts, untrusted text as text, 
   assert.equal(asked.at(-1)[0].state, "closed");
   const labelPick = tab.toolbar().querySelectorAll("select").find(s => s.attributes["aria-label"] === "Label");
   labelPick.value = "bug"; labelPick.listeners.change();
-  assert.deepEqual(tab.body(false, () => {}).querySelectorAll("strong").map(s => s.textContent), ["T1"], "a label filters what is loaded");
+  assert.deepEqual(tab.body(false, () => {}).querySelectorAll(".conn-row").map(r => r.querySelector("strong").textContent), ["T1"], "a label filters what is loaded");
   console.log("check-item-detail: the Issues tab's filters, Enter to search, Load more, grouping and label filter");
 }
 

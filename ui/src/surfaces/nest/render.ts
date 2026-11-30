@@ -255,7 +255,6 @@ export function createNest(
   // A row's question for Zeca opens the Chat with it in the composer; nothing is sent.
   const connections = createConnections({
     ...backend.connections,
-    traces: () => open("traces"),
     // *Work on this* (X6): the Chat in a clone of the item's repository when one is known, the
     // item quoted in the draft; nothing is sent.
     workOn: (it) => { void workOn(it); },
