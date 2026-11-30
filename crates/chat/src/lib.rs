@@ -1855,7 +1855,8 @@ impl Chat {
                     outside: &self.outside,
                     fetching: Default::default(),
                     running: Default::default(),
-                    zeca_mcp: self.provider == Provider::Claude && self.spec.mcp_config.is_some(),
+                    zeca_mcp: matches!(self.provider, Provider::Claude | Provider::Codex)
+                        && self.spec.mcp_config.is_some(),
                 };
                 #[cfg(any(target_os = "linux", windows))]
                 if let Some(service) = service {

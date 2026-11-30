@@ -1,5 +1,5 @@
 # Conversando com o Zeca
-<!-- source: 264394828683 -->
+<!-- source: 4005504f7099 -->
 
 Os painéis laterais redimensionáveis seguem o ponteiro que iniciou o arraste, ignoram toques adicionais e encerram o arraste quando a janela perde o foco. O cancelamento preserva a largura atual e mantém os rascunhos. Quando o espaço limita um painel, o arraste e o redimensionamento pelo teclado partem da largura visível; reduzir apenas o espaço disponível não sobrescreve a largura salva. Os controles de redimensionar e recolher usam a mesma cor de foco de teclado que o restante do tema selecionado.
 
@@ -50,10 +50,12 @@ em andamento, o outro motor assume: as linhas ficam, uma nota diz quem continua,
 dele começa com o que já foi dito (a sua primeira mensagem e as linhas mais recentes, em resumo as
 ferramentas que cada turno usou e por que uma falhou, até um oitavo do contexto do modelo dele). O
 motor que sai guarda a própria sessão: voltar para ele a retoma, e ele recebe só o que foi dito
-desde que saiu; sem nada dito nesse meio-tempo, ele só continua e nenhuma nota aparece. Quando a passagem deixa linhas antigas de fora, o Claude Code pode lê-las com a
+desde que saiu; sem nada dito nesse meio-tempo, ele só continua e nenhuma nota aparece. Quando a passagem deixa linhas antigas de fora, o Claude Code e o Codex podem lê-las com a
 ferramenta `conversation_read` do Zeca: só leitura, só desta conversa, uma página de até 50 linhas
-por vez, com segredos ocultados (o Claude Code pergunta antes da chamada, como para qualquer
-ferramenta). **Esc** primeiro fecha um seletor aberto e depois fecha o chat; a conversa continua lá quando você volta.
+por vez, com segredos ocultados (o motor pergunta antes da chamada, como para qualquer
+ferramenta). Num chat do Codex, uma ferramenta de qualquer servidor MCP agora também pergunta com um
+card; o seu sim vale para aquela chamada, e uma aprovação duradoura é sempre uma regra *Always* que
+você cria no Vults. **Esc** primeiro fecha um seletor aberto e depois fecha o chat; a conversa continua lá quando você volta.
 Só um seletor fica aberto por vez. **↑/↓** no botão abre a lista e foca uma opção;
 **↑/↓**, **Home** e **End** percorrem as opções sem aplicá-las. **Enter** ou um clique escolhe;
 **Esc** devolve o foco ao botão. Clicar fora fecha a lista. O carregamento dos modelos mantém

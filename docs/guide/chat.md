@@ -50,9 +50,11 @@ conversation already going, the other engine takes it over: the lines stay, a no
 on, and its first turn starts with what was said so far (your first message and the latest lines,
 in short the tools each turn used and why one failed, up to an eighth of its model's context). The
 engine that leaves keeps its own session: switching back resumes it, and it hears only what was
-said since it left; with nothing said since, it simply goes on and no note is shown. When the handoff leaves earlier lines out, Claude Code can read them with Zeca's
+said since it left; with nothing said since, it simply goes on and no note is shown. When the handoff leaves earlier lines out, Claude Code and Codex can read them with Zeca's
 `conversation_read` tool: read-only, this conversation only, a page of up to 50 lines at a time,
-with secrets redacted (Claude Code asks you before the call, as for any tool). **Esc**
+with secrets redacted (the engine asks you before the call, as for any tool). In a Codex chat a
+tool of any MCP server now asks with a card too; your yes is for that one call, and a lasting
+approval is only ever an *Always* rule you make in Vults. **Esc**
 first dismisses an open selector, then closes the chat; the conversation is still there when you come back.
 Only one selector opens at a time. **↑/↓** on its trigger opens it and focuses a choice;
 **↑/↓**, **Home** and **End** move between choices without applying them. **Enter** or a click

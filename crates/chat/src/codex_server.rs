@@ -11,7 +11,7 @@ use tokio::process::{ChildStdin, ChildStdout, Command};
 
 use std::collections::HashMap;
 
-use vults_agents::driver::{Ask, EndReason, Event, Settings, Sink, Spec};
+use vults_agents::driver::{Ask, EndReason, Event, Role, Settings, Sink, Spec};
 
 use crate::drivers::Stop;
 use crate::{Turn, Usage, full, is_image, prompt, target};
@@ -69,6 +69,11 @@ pub(crate) enum Msg {
     },
     Delta(String),
     Reasoning(String),
+    /// An MCP server's tool asks to run, through Codex (`mcpServer/elicitation/request`).
+    ApproveMcp {
+        id: Value,
+        params: Value,
+    },
     /// A tool item began or ended (a command, a file change, an MCP call).
     ToolStart {
         id: String,
@@ -142,6 +147,10 @@ pub(crate) fn classify(raw: &str) -> Msg {
             reason: v["params"]["reason"].as_str().unwrap_or_default().to_string(),
         },
         (Some(id), Some("account/chatgptAuthTokens/refresh")) => Msg::RefreshAuth { id: id.clone() },
+        (Some(id), Some("mcpServer/elicitation/request")) => Msg::ApproveMcp {
+            id: id.clone(),
+            params: v["params"].clone(),
+        },
         (Some(id), Some(_)) => Msg::Request { id: id.clone() },
         (None, Some("item/started")) if v["params"]["item"]["type"] == "fileChange" => Msg::Changes {
             item: v["params"]["item"]["id"].as_str().unwrap_or_default().to_string(),
@@ -709,6 +718,27 @@ impl AppServer {
                     let yes = answer(sink, ask, stop, &mut stopping).await;
                     self.answer(&req, yes).await?;
                 }
+                Msg::ApproveMcp { id: req, params } => {
+                    // An MCP server's tool asks through Codex: a card as any tool's, answered in
+                    // the form Codex gave. A page to open elsewhere is not ours to answer.
+                    let yes = if params["mode"] == "url" {
+                        false
+                    } else {
+                        let server = params["serverName"].as_str().unwrap_or("mcp");
+                        let message = params["message"].as_str().unwrap_or_default();
+                        let tool = format!("mcp__{server}");
+                        let ask = Ask {
+                            id: req.to_string(),
+                            target: target(&tool, message),
+                            full: full(message),
+                            input: json!({ "server": server, "message": message }),
+                            tool,
+                        };
+                        answer(sink, ask, stop, &mut stopping).await
+                    };
+                    self.write(&json!({ "id": req, "result": mcp_answer(&params, yes) }))
+                        .await?;
+                }
                 Msg::ApproveChange {
                     id: req,
                     item,
@@ -885,12 +915,213 @@ fn config_overrides(spec: &Spec) -> Vec<String> {
             roots.join(",")
         ));
     }
+    out.extend(zeca_mcp(spec));
     out
+}
+
+/// Zeca's own MCP server for this conversation (its `conversation_read` reads the lines a handoff
+/// left out), as `-c` overrides from the config the app wrote for it. A specialist's server goes
+/// through its isolated runtime instead. Anything but a plain command and string arguments under
+/// a plain name is left out: Codex then simply has no such server.
+fn zeca_mcp(spec: &Spec) -> Vec<String> {
+    if spec.role == Role::Specialist {
+        return Vec::new();
+    }
+    let Some(config) = spec
+        .mcp_config
+        .as_ref()
+        .and_then(|p| std::fs::read(p).ok())
+        .filter(|b| b.len() <= 16384)
+        .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
+    else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    for (name, server) in config["mcpServers"].as_object().into_iter().flatten() {
+        let plain = !name.is_empty()
+            && name
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_');
+        let (Some(command), Some(args)) = (server["command"].as_str(), server["args"].as_array()) else {
+            continue;
+        };
+        if !plain || !args.iter().all(Value::is_string) {
+            continue;
+        }
+        out.push(format!("mcp_servers.{name}.command={}", json!(command)));
+        out.push(format!("mcp_servers.{name}.args={}", json!(args)));
+    }
+    out
+}
+
+/// Whether a choice's or a field's words mean an approval that lasts (a session, always).
+fn lasting(words: &str) -> bool {
+    let w = words.to_lowercase();
+    ["session", "always", "permanent", "forever", "persistent"]
+        .iter()
+        .any(|k| w.contains(k))
+}
+
+/// The answer to Codex's `mcpServer/elicitation/request`, in the form it asked for. A no is
+/// `decline`. A yes is for this once only (a lasting approval is Vults' own *Always*, never
+/// Codex's): the once choice of each list, false for a lasting switch, a field's default
+/// otherwise. A required field with none of those, or a page to open elsewhere, is `cancel`,
+/// which leaves no decision saved.
+fn mcp_answer(params: &Value, yes: bool) -> Value {
+    if !yes && params["mode"] != "url" {
+        return json!({ "action": "decline" });
+    }
+    if params["mode"] == "url" {
+        return json!({ "action": "cancel" });
+    }
+    let schema = &params["requestedSchema"];
+    let Some(properties) = schema["properties"].as_object() else {
+        return if schema.is_object() || schema.is_null() {
+            json!({ "action": "accept", "content": {} })
+        } else {
+            json!({ "action": "cancel" })
+        };
+    };
+    let mut content = serde_json::Map::new();
+    for (key, field) in properties {
+        let mut options: Vec<&str> = field["oneOf"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|o| o["const"].as_str())
+            .collect();
+        if options.is_empty() {
+            options = field["enum"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str)
+                .collect();
+        }
+        let once = options.iter().find(|o| {
+            let o = o.trim().to_lowercase().replace(['_', '-', ' '], "");
+            matches!(
+                o.as_str(),
+                "once"
+                    | "accept"
+                    | "approve"
+                    | "allow"
+                    | "allowonce"
+                    | "acceptonce"
+                    | "approveonce"
+                    | "onceonly"
+                    | "allowthistime"
+                    | "acceptthistime"
+                    | "approvethistime"
+            )
+        });
+        let named = lasting(key)
+            || key.eq_ignore_ascii_case("persist")
+            || lasting(field["title"].as_str().unwrap_or(""))
+            || lasting(field["description"].as_str().unwrap_or(""));
+        if let Some(once) = once {
+            content.insert(key.clone(), json!(once));
+        } else if field["type"] == "boolean" && named {
+            content.insert(key.clone(), json!(false));
+        } else if !field["default"].is_null() {
+            content.insert(key.clone(), field["default"].clone());
+        }
+    }
+    let missing = schema["required"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .any(|k| !content.contains_key(k));
+    if missing {
+        return json!({ "action": "cancel" });
+    }
+    json!({ "action": "accept", "content": content })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_mcp_tools_approval_is_a_card_answered_in_codexs_form() {
+        let request = json!({ "serverName": "vults-zeca", "threadId": "t", "turnId": "u", "mode": "form",
+            "message": "Allow vults-zeca to run conversation_read?",
+            "_meta": { "persist": ["session", "always"] },
+            "requestedSchema": { "type": "object", "required": ["approval"], "properties": { "approval": { "type": "string", "oneOf": [
+                { "const": "once", "title": "Allow once" }, { "const": "session", "title": "Allow for this session" }, { "const": "always", "title": "Always allow" } ] } } } });
+        let line =
+            json!({ "id": "s2", "method": "mcpServer/elicitation/request", "params": request }).to_string();
+        assert!(matches!(classify(&line), Msg::ApproveMcp { .. }));
+        assert_eq!(
+            mcp_answer(&request, true),
+            json!({ "action": "accept", "content": { "approval": "once" } }),
+            "a yes is for this once"
+        );
+        assert_eq!(mcp_answer(&request, false), json!({ "action": "decline" }));
+        // A plain list, a lasting switch, a default; a required field nothing answers cancels.
+        let mut plain = request.clone();
+        plain["requestedSchema"] = json!({ "type": "object", "required": ["approval"], "properties": {
+            "approval": { "type": "string", "enum": ["once", "always"] },
+            "always": { "type": "boolean", "title": "Always allow Safari" },
+            "note": { "type": "string", "default": "ok" } } });
+        assert_eq!(
+            mcp_answer(&plain, true),
+            json!({ "action": "accept", "content": { "approval": "once", "always": false, "note": "ok" } })
+        );
+        let mut unknown = request.clone();
+        unknown["requestedSchema"] = json!({ "type": "object", "required": ["token"], "properties": { "token": { "type": "string" } } });
+        assert_eq!(
+            mcp_answer(&unknown, true),
+            json!({ "action": "cancel" }),
+            "never a guess at a required answer"
+        );
+        let mut only_lasting = request.clone();
+        only_lasting["requestedSchema"]["properties"]["approval"]["oneOf"] = json!([{ "const": "always" }]);
+        assert_eq!(
+            mcp_answer(&only_lasting, true),
+            json!({ "action": "cancel" }),
+            "a lasting approval is never given for a once"
+        );
+        // A page to open elsewhere is not answered here, and saves no refusal.
+        let url = json!({ "serverName": "x", "mode": "url", "url": "https://example.com", "elicitationId": "e", "message": "Sign in" });
+        assert_eq!(mcp_answer(&url, true), json!({ "action": "cancel" }));
+        assert_eq!(mcp_answer(&url, false), json!({ "action": "cancel" }));
+        let bare = json!({ "serverName": "x", "mode": "form", "message": "Allow?", "requestedSchema": { "type": "object" } });
+        assert_eq!(
+            mcp_answer(&bare, true),
+            json!({ "action": "accept", "content": {} })
+        );
+    }
+
+    #[test]
+    fn zecas_server_reaches_codex_as_overrides_and_only_in_a_plain_shape() {
+        let dir = std::env::temp_dir().join(format!("vults-codex-mcp-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("7.json");
+        std::fs::write(&file, json!({ "mcpServers": {
+            "vults-zeca": { "command": "C:\\Program Files\\Vults\\vults.exe", "args": ["--zeca-mcp", "--conversation", "7"] },
+            "bad name": { "command": "x", "args": [] },
+            "odd": { "command": "x", "args": [1] } } }).to_string()).unwrap();
+        let mut spec = Spec::in_dir(dir.clone());
+        spec.mcp_config = Some(file.clone());
+        assert_eq!(
+            zeca_mcp(&spec),
+            [
+                r#"mcp_servers.vults-zeca.command="C:\\Program Files\\Vults\\vults.exe""#.to_string(),
+                r#"mcp_servers.vults-zeca.args=["--zeca-mcp","--conversation","7"]"#.to_string(),
+            ]
+        );
+        spec.role = Role::Specialist;
+        assert!(
+            zeca_mcp(&spec).is_empty(),
+            "a specialist's tools go through its isolated runtime"
+        );
+        spec.role = Role::default();
+        spec.mcp_config = Some(dir.join("missing.json"));
+        assert!(zeca_mcp(&spec).is_empty());
+        std::fs::remove_dir_all(&dir).ok();
+    }
 
     /// A subagent's notifications name its own thread; an answer to a request names none.
     #[test]
@@ -1168,9 +1399,17 @@ b.txt"
                 changes: json!([{ "path": "/w/a.rs", "kind": "update", "diff": "" }]),
             }
         );
+        // An MCP tool's approval is a card now; any other request the chat does not know is refused.
         assert_eq!(
             classify(r#"{"id":"s2","method":"mcpServer/elicitation/request","params":{}}"#),
-            Msg::Request { id: json!("s2") }
+            Msg::ApproveMcp {
+                id: json!("s2"),
+                params: json!({})
+            }
+        );
+        assert_eq!(
+            classify(r#"{"id":"s3","method":"some/unknown/request","params":{}}"#),
+            Msg::Request { id: json!("s3") }
         );
         assert_eq!(
             classify(r#"{"method":"error","params":{"error":{"message":"x"},"willRetry":true}}"#),

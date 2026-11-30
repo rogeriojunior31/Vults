@@ -56,6 +56,7 @@ What changed in each release, newest first. Each release's notes on GitHub come 
 
 ### Added
 
+- **Chat**: Codex gets Zeca's own tools too, so after a handoff it can read the earlier lines with `conversation_read`; an MCP tool in a Codex chat asks with a card instead of being refused.
 - **Chat**: in Recent's **By project**, a project can be pinned to the top or archived out of the list; its conversations stay as they are.
 - **Chat**: a repository can propose project actions in `.vults/actions.json`; the Project tab shows them as a diff and keeps them only when you accept.
 - **Activity**: Plans offers each kind of Claude's banked resets on its own (full, weekly, 5-hour, Fable), each with what it clears.

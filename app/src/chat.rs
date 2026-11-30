@@ -1444,7 +1444,7 @@ async fn send(
     };
     // Zeca's own tools for Claude Code (M7), told which conversation they serve, so
     // `conversation_read` reads this one and no other.
-    if companion && !chat.started() && chat.provider() == Provider::Claude {
+    if companion && !chat.started() && matches!(chat.provider(), Provider::Claude | Provider::Codex) {
         chat.set_mcp_config(crate::mcp::config_file(conversation.map(|c| c.0)));
     }
     let shown: Vec<String> = files.iter().map(|f| f.to_string_lossy().into_owned()).collect();
@@ -2354,7 +2354,7 @@ fn conversation_spec(
             &dir,
             || crate::settings::project_instructions(app, &dir.to_string_lossy()),
         ),
-        mcp_config: (c.profile.is_none() && provider == Provider::Claude)
+        mcp_config: (c.profile.is_none() && matches!(provider, Provider::Claude | Provider::Codex))
             .then(|| crate::mcp::config_file(Some(c.id.0)))
             .flatten(),
         ..vults_agents::driver::Spec::in_dir(dir)
