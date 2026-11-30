@@ -126,11 +126,11 @@ key sign-in says it has no plan limits. Above the cards, a line names the window
 when it is at 70% or more, or runs out before its reset at this pace.
 
 **Banked resets.** A reset clears a plan's current limits once. Codex reports how many your plan
-has banked with its usage read. Claude Code does not report them, so Claude's count appears only
-with **Settings → General → Claude's banked resets** on: off by default, because Vults then reads
+has banked with its usage read. Claude Code does not report them, so Claude's count is read with
+**Settings → General → Claude usage** on: Vults then reads
 Claude Code's sign-in from its own file (`~/.claude/.credentials.json`) for each call and sends it
-only to Anthropic, never storing or logging it ([Safety](../safety.md)). The count is read at most
-every 30 minutes.
+only to Anthropic, never storing or logging it ([Safety](../safety.md)). The count is read when the switch
+turns on, on **Read again**, and at most every 30 minutes after.
 
 While a reset is banked, the card offers **Use a reset**. Claude banks kinds apart, and offers each
 on its own as Claude Code does: a **full** reset (the 5 hours and the week), a **weekly** one, a

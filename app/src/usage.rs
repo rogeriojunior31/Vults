@@ -392,6 +392,7 @@ pub fn usage_read_now(window: tauri::Webview) -> Result<(), String> {
         return Err("only the Nest can do this".into());
     }
     wake();
+    crate::resets::wake();
     Ok(())
 }
 

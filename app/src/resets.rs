@@ -119,7 +119,11 @@ pub fn start(app: &AppHandle) {
         let gate = crate::gate::shared(&app);
         let mut wait = EVERY;
         loop {
-            if !crate::usage::locked(&app) && gate.allow(crate::gate::CLAUDE_RESETS_READ) {
+            // Off, nothing is read: not the sign-in, not Anthropic.
+            if crate::settings::claude_resets(&app)
+                && !crate::usage::locked(&app)
+                && gate.allow(crate::gate::CLAUDE_RESETS_READ)
+            {
                 let started = Instant::now();
                 let read = vults_chat::claude_resets::read(&claude_files(), crate::usage::epoch_now()).await;
                 gate.done(crate::gate::CLAUDE_RESETS_READ, read.is_ok(), started.elapsed());
@@ -131,7 +135,8 @@ pub fn start(app: &AppHandle) {
                         EVERY
                     }
                     Err(e) => {
-                        tracing::debug!("claude resets: {e}");
+                        // The error never carries the sign-in: only what failed.
+                        tracing::warn!("claude resets: {e}");
                         (wait * 2).min(MAX_WAIT)
                     }
                 };

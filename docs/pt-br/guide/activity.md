@@ -1,5 +1,5 @@
 # Atividade
-<!-- source: 88bcb947c41e -->
+<!-- source: a498c99c5002 -->
 
 Week compara os números com a semana anterior do calendário, mostra os turnos registrados por
 agente e identifica os meses e dias da semana na grade anual. Uma base de comparação ausente ou
@@ -141,10 +141,9 @@ de plano. Acima dos cartões, uma linha diz qual janela está mais perto do limi
 
 **Reinícios guardados.** Um reinício zera uma vez os limites atuais de um plano. O Codex informa
 quantos o seu plano guardou junto com a leitura de uso. O Claude Code não os informa, então a
-contagem do Claude só aparece com **Settings → General → Claude's banked resets** ligado: desligado
-por padrão, porque aí o Vults lê o login do Claude Code no próprio arquivo dele
+contagem do Claude é lida com **Settings → General → Claude usage** ligado: aí o Vults lê o login do Claude Code no próprio arquivo dele
 (`~/.claude/.credentials.json`) a cada chamada e o envia só para a Anthropic, sem nunca guardar nem
-registrar em log ([Segurança](../safety.md)). A contagem é lida no máximo a cada 30 minutos.
+registrar em log ([Segurança](../safety.md)). A contagem é lida quando o interruptor liga, em **Read again**, e no máximo a cada 30 minutos depois.
 
 Enquanto há um reinício guardado, o cartão oferece **Use a reset**. O Claude guarda tipos separados,
 e oferece cada um por si, como o Claude Code faz: um reinício **completo** (as 5 horas e a semana),

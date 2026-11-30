@@ -1057,15 +1057,19 @@ pub fn claude_usage(app: &AppHandle) -> bool {
 pub fn set_claude_usage(app: AppHandle, on: bool) -> Result<(), String> {
     edit(&app, |s| s.claude_usage = on)?;
     crate::usage::wake();
+    // The banked resets follow this switch: read now, or forget what was read.
+    if on {
+        crate::resets::wake();
+    } else {
+        crate::resets::forget_claude();
+    }
     Ok(())
 }
 
-/// Claude's banked resets: whether Vults may read Claude Code's sign-in for them (ADR 0007).
+/// Claude's banked resets (ADR 0007): they follow **Claude usage**, as the plan's windows do.
+/// Off, Claude Code's sign-in is never read.
 pub fn claude_resets(app: &AppHandle) -> bool {
-    app.state::<SettingsState>()
-        .0
-        .lock()
-        .is_ok_and(|s| s.claude_resets)
+    claude_usage(app)
 }
 
 #[tauri::command]

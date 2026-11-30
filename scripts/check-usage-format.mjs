@@ -271,7 +271,7 @@ assert.equal(rows[0].querySelector(".plan-bar").getAttribute("role"), "meter");
 assert.ok(text(rows[1]).includes("3 d"), "days left for a week");
 assert.ok(text(rows[2]).includes("Opus") && text(rows[2]).includes("—") && text(rows[2]).includes("reading again"), "past its reset the figure is unknown");
 assert.ok(!text(rows[2]).includes("12%"), "never the old value as if current");
-assert.ok(text(claude).includes("turn on Claude's banked resets"), "Claude's resets need their own switch, said so");
+assert.ok(text(claude).includes("turn on Claude usage"), "Claude's resets follow Claude usage, said so");
 assert.ok(!all(plans.element).some(n => n.tag === "button" && n.textContent.includes("Use a reset")), "no reset is offered without its switch and a backend");
 assert.ok(text(codex).includes("Codex usage is off"), "a plan not connected says how to connect it");
 all(codex).find(n => n.tag === "button" && n.textContent === "Open Settings").click();
@@ -342,7 +342,7 @@ resetsAsked[0].resolve(view([], [{ agent: "codex", left: 1, next_expiry: null },
   [source("claude", { resets: false }), source("codex", { resets: true })]));
 await tick();
 const useButtons = () => all(withResets.element).filter(n => n.tag === "button" && n.textContent === "Use a reset");
-assert.equal(useButtons().length, 1, "Claude's banked resets switch off: only Codex offers one");
+assert.equal(useButtons().length, 1, "Claude usage off: only Codex offers one");
 assert.equal(useButtons()[0].parentElement.parentElement.parentElement.dataset.agent, "codex");
 useButtons()[0].click();
 await tick();

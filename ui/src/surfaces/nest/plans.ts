@@ -226,7 +226,7 @@ function card(agent: Agent, view: UsageView, nowSec: number, b: PlansBackend, re
         ? t("1 reset banked · it expires {when}", { when: resetWhen(credits.next_expiry, nowSec) })
         : t("{n} resets banked · the next expires {when}", { n: credits.left, when: resetWhen(credits.next_expiry, nowSec) }))
     : agent === "claude" && !source?.resets
-      ? t("Banked resets: turn on Claude's banked resets in Settings → General to see them")
+      ? t("Banked resets: turn on Claude usage in Settings → General to see them")
       : t("Banked resets: not reported");
   const how = agent === "claude"
     ? t("Opens claude.ai's usage page in your browser, where resets are used. Vults sends nothing itself.")

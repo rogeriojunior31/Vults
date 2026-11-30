@@ -168,6 +168,7 @@ What changed in each release, newest first. Each release's notes on GitHub come 
 
 ### Changed
 
+- **Activity**: Claude's banked resets follow **Claude usage** instead of a switch of their own, are read as soon as it turns on or on **Read again**, and nothing is read while it is off.
 - **Activity**: in Usage on this computer, Tokens is drawn as smooth stacked bands and Cost's columns rise when the chart opens.
 - **Activity**: History, Traces and Audit are one **Log** tab, with a switch for Agents, Zeca, and Answers and changes; Activity has six tabs instead of eight.
 - **Chat**: each commit from Changes and each push from the GitHub button is written in the audit log with how it went.
