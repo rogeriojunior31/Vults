@@ -498,6 +498,143 @@ pub fn workspace_diff(cwd: &Path) -> Option<vults_core::Diff> {
     Some(result)
 }
 
+/// What the branch checked out at `cwd` committed since it left its base (section 4, step 6): the
+/// base (`origin/HEAD`, else `origin/main`/`origin/master`, else `main`/`master`), how many
+/// commits it is ahead, and the diff from their merge base to HEAD. Read from git's objects only:
+/// two commits are compared, no working file is opened, and external diff drivers and textconv are
+/// off. None outside a repository or with no base to compare to.
+pub struct BranchDiff {
+    pub base: String,
+    pub ahead: u32,
+    pub diff: vults_core::Diff,
+}
+
+pub fn branch_diff(cwd: &Path) -> Option<BranchDiff> {
+    let top = top(cwd)?;
+    let verify = |r: &str| git(&top, &["rev-parse", "--verify", "--quiet", r]).is_some();
+    let base = git(&top, &["rev-parse", "--abbrev-ref", "origin/HEAD"])
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty() && s != "origin/HEAD" && verify(s))
+        .or_else(|| {
+            ["origin/main", "origin/master", "main", "master"]
+                .into_iter()
+                .find(|r| verify(r))
+                .map(str::to_string)
+        })?;
+    let merge_base = git(&top, &["merge-base", "HEAD", &base])?.trim().to_string();
+    if !merge_base.bytes().all(|b| b.is_ascii_hexdigit()) || merge_base.is_empty() {
+        return None;
+    }
+    let ahead = git(&top, &["rev-list", "--count", &format!("{merge_base}..HEAD")])?
+        .trim()
+        .parse()
+        .ok()?;
+    let patch = git(
+        &top,
+        &[
+            "-c",
+            "diff.external=",
+            "diff",
+            "--no-ext-diff",
+            "--no-textconv",
+            "--no-color",
+            "--no-renames",
+            "-U3",
+            &merge_base,
+            "HEAD",
+            "--",
+        ],
+    )?;
+    Some(BranchDiff {
+        base,
+        ahead,
+        diff: parse_patch(&patch),
+    })
+}
+
+/// git's unified diff, file by file, within the same budgets as the working-tree preview: a binary
+/// file, an odd path or a diff past the budget sets `cut`.
+fn parse_patch(patch: &str) -> vults_core::Diff {
+    use vults_core::{Diff, FileDiff, Hunk};
+    const LINES: usize = 16_000;
+    let mut result = Diff::default();
+    let mut kept = 0usize;
+    for section in patch
+        .split("\ndiff --git ")
+        .map(|s| s.strip_prefix("diff --git ").unwrap_or(s))
+    {
+        if section.trim().is_empty() {
+            continue;
+        }
+        let mut lines = section.lines();
+        let mut path = None;
+        let mut file = None;
+        for line in lines.by_ref() {
+            if line.starts_with("Binary files ") {
+                result.cut = true;
+                break;
+            }
+            if let Some(p) = line.strip_prefix("+++ b/") {
+                path = Some(p.to_string());
+            } else if line == "+++ /dev/null" {
+                // Deleted: its name is on the --- line read before.
+            } else if let Some(p) = line.strip_prefix("--- a/") {
+                path = Some(p.to_string());
+            }
+            if line.starts_with("+++ ") {
+                let name = path.take().unwrap_or_default();
+                if name.is_empty()
+                    || Path::new(&name)
+                        .components()
+                        .any(|c| !matches!(c, std::path::Component::Normal(_)))
+                {
+                    result.cut = true;
+                    break;
+                }
+                file = Some(FileDiff {
+                    path: name,
+                    added: 0,
+                    removed: 0,
+                    hunks: Vec::new(),
+                });
+                break;
+            }
+        }
+        let Some(mut f) = file else { continue };
+        for line in lines {
+            if let Some(header) = line.strip_prefix("@@ -") {
+                let Some((old, rest)) = header.split_once(" +") else {
+                    continue;
+                };
+                let new = rest.split_once(" @@").map_or(rest, |(n, _)| n);
+                let start = |s: &str| s.split(',').next()?.parse::<u32>().ok();
+                f.hunks.push(Hunk {
+                    old_start: start(old),
+                    new_start: start(new),
+                    lines: Vec::new(),
+                });
+            } else if !line.starts_with('\\')
+                && let Some(h) = f.hunks.last_mut()
+            {
+                if line.starts_with('+') {
+                    f.added += 1;
+                }
+                if line.starts_with('-') {
+                    f.removed += 1;
+                }
+                if kept < LINES {
+                    h.lines.push(line.chars().take(5000).collect());
+                    kept += 1;
+                } else {
+                    result.cut = true;
+                }
+            }
+        }
+        result.files.push(f);
+    }
+    result
+}
+
 /// One working tree of a repository, as `git worktree list` names it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Worktree {
@@ -935,6 +1072,73 @@ mod tests {
             "init",
         ]);
         dir
+    }
+
+    #[test]
+    fn a_branch_is_compared_with_its_base_from_gits_objects() {
+        let dir = repo("branch-diff");
+        let run = |args: &[&str]| {
+            assert!(
+                Command::new("git")
+                    .arg("-C")
+                    .arg(&dir)
+                    .args(["-c", "user.name=t", "-c", "user.email=t@t"])
+                    .args(args)
+                    .status()
+                    .unwrap()
+                    .success()
+            )
+        };
+        run(&["branch", "-M", "main"]);
+        assert!(
+            branch_diff(&dir).is_some_and(|b| b.ahead == 0 && b.diff.files.is_empty()),
+            "on its base: nothing ahead"
+        );
+        run(&["checkout", "-q", "-b", "feat/x"]);
+        std::fs::write(
+            dir.join("kept.rs"),
+            "a
+b
+",
+        )
+        .unwrap();
+        std::fs::write(
+            dir.join("new.rs"),
+            "new
+",
+        )
+        .unwrap();
+        std::fs::write(dir.join("blob.bin"), [0u8, 1, 2]).unwrap();
+        run(&["add", "-A"]);
+        run(&["commit", "-qm", "one"]);
+        std::fs::remove_file(dir.join("dirty.rs")).unwrap();
+        run(&["commit", "-qam", "two"]);
+        // Uncommitted work is not the branch's.
+        std::fs::write(
+            dir.join("new.rs"),
+            "changed after
+",
+        )
+        .unwrap();
+        let b = branch_diff(&dir).unwrap();
+        assert_eq!((b.base.as_str(), b.ahead), ("main", 2));
+        let paths: Vec<_> = b.diff.files.iter().map(|f| f.path.as_str()).collect();
+        assert_eq!(paths, ["dirty.rs", "kept.rs", "new.rs"], "{paths:?}");
+        assert!(b.diff.cut, "the binary is left out and says so");
+        let new = b.diff.files.iter().find(|f| f.path == "new.rs").unwrap();
+        assert_eq!((new.added, new.removed), (1, 0));
+        assert!(new.hunks[0].lines.iter().any(|l| l == "+new"));
+        assert_eq!(
+            b.diff
+                .files
+                .iter()
+                .find(|f| f.path == "dirty.rs")
+                .unwrap()
+                .removed,
+            1,
+            "a deletion keeps its name"
+        );
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     #[test]

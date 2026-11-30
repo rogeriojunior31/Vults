@@ -1,5 +1,5 @@
 # Conversando com o Zeca
-<!-- source: af1a47757b41 -->
+<!-- source: ee46eb14fe0a -->
 
 Os painéis laterais redimensionáveis seguem o ponteiro que iniciou o arraste, ignoram toques adicionais e encerram o arraste quando a janela perde o foco. O cancelamento preserva a largura atual e mantém os rascunhos. Quando o espaço limita um painel, o arraste e o redimensionamento pelo teclado partem da largura visível; reduzir apenas o espaço disponível não sobrescreve a largura salva. Os controles de redimensionar e recolher usam a mesma cor de foco de teclado que o restante do tema selecionado.
 
@@ -226,7 +226,8 @@ auditoria com o resultado. Quando a lista deixa algo
 de fora (um arquivo binário, um arquivo grande demais para mostrar, ou mais do que ela consegue
 listar), Commitar tudo espera e diz para commitar num terminal, então nada entra sem ser visto.
 Depois de um commit, o aviso diz para enviá-lo pelo botão do GitHub quando o repositório está no
-GitHub); **Arquivos** acha arquivos e pastas na pasta da conversa; **Projeto** guarda as suas
+GitHub), ou, em **Branch**, o que a branch commitou desde que saiu da base (`origin/HEAD`, senão
+`main` ou `master`), com quantos commits à frente; **Arquivos** acha arquivos e pastas na pasta da conversa; **Projeto** guarda as suas
 instruções para o Zeca naquela pasta (até 4.000 caracteres), que ele lê em toda conversa ali como
 palavras suas, a partir da próxima. Uma worktree compartilha as instruções e as ações do projeto do
 seu repositório: elas ficam guardadas para a cópia principal, que a aba nomeia. Em Mudanças e

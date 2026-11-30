@@ -4148,6 +4148,35 @@ pub async fn chat_folder_diff(folder: Option<String>) -> Option<FolderDiff> {
     .flatten()
 }
 
+/// The conversation folder's branch against its base (section 4, step 6), for Changes' Branch.
+#[derive(serde::Serialize)]
+pub struct BranchWork {
+    base: String,
+    ahead: u32,
+    diff: vults_core::Diff,
+}
+
+#[tauri::command]
+pub async fn chat_branch_diff(folder: Option<String>) -> Option<BranchWork> {
+    let folder = folder
+        .map(PathBuf::from)
+        .filter(|f| f.is_absolute() && *f != paths::chat_dir())?;
+    tokio::task::spawn_blocking(move || {
+        let b = folder
+            .is_dir()
+            .then(|| crate::folder::branch_diff(&folder))
+            .flatten()?;
+        Some(BranchWork {
+            base: b.base,
+            ahead: b.ahead,
+            diff: b.diff,
+        })
+    })
+    .await
+    .ok()
+    .flatten()
+}
+
 /// The folder's uncommitted work and the mark a commit of it must carry.
 #[derive(serde::Serialize)]
 pub struct FolderDiff {

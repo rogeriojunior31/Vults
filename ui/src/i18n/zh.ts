@@ -3417,4 +3417,11 @@ export default {
   "This period is older than the usage Vults keeps.": "此时段早于 Vults 保留的用量。",
   "Keep usage longer in Settings → General to see it next time.": "在“设置 → 通用”中延长用量保留时长，下次即可看到。",
   "The hatched days are older than the usage Vults keeps: unknown, not zero.": "带斜线的日期早于 Vults 保留的用量：未知，而不是零。",
+  "1 commit since {base}, in these files:": "自 {base} 以来 1 次提交，涉及这些文件：",
+  "No base to compare with: this folder is not in a git repository, or it has no main branch.": "没有可比较的基准：此文件夹不在 git 仓库中，或仓库没有主分支。",
+  "Nothing committed on this branch since {base}.": "自 {base} 以来，此分支没有提交。",
+  "Reading the branch…": "正在读取分支…",
+  "Some files are not shown: binary or too large.": "部分文件未显示：二进制文件或过大。",
+  "The branch could not be read.": "无法读取分支。",
+  "{n} commits since {base}, in these files:": "自 {base} 以来 {n} 次提交，涉及这些文件：",
 } satisfies Record<string, string>;

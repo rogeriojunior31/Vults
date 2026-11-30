@@ -206,7 +206,8 @@ and a folder that changed meanwhile is not committed; each commit and each push 
 audit log with how it went. When the list leaves something out (a binary
 file, a file too large to show, or more than it can list), Commit all waits and says to commit from
 a terminal, so nothing goes in unseen. After a commit, the note says to push it from the GitHub
-button when the repository is on GitHub); **Files** finds files and folders in the conversation's folder; **Project** holds
+button when the repository is on GitHub), or, under **Branch**, what the branch committed since it
+left its base (`origin/HEAD`, else `main` or `master`), with how many commits ahead; **Files** finds files and folders in the conversation's folder; **Project** holds
 your instructions for Zeca in that folder (up to 4,000 characters), which he reads in every
 conversation there as your own words, from the next one on. A worktree shares its repository's
 instructions and project actions: they are kept for the main checkout, which the tab names. In

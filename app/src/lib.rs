@@ -289,6 +289,7 @@ pub fn run() {
             chat::chat_running,
             chat::chat_steer,
             chat::chat_folder_diff,
+            chat::chat_branch_diff,
             settings::chat_project_instructions,
             settings::set_chat_project_instructions,
             settings::chat_project_actions,

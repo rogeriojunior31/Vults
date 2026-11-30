@@ -3417,4 +3417,11 @@ export default {
   "This period is older than the usage Vults keeps.": "Este período é mais antigo que o uso que o Vults guarda.",
   "Keep usage longer in Settings → General to see it next time.": "Guarde o uso por mais tempo em Configurações → Geral para ver da próxima vez.",
   "The hatched days are older than the usage Vults keeps: unknown, not zero.": "Os dias hachurados são mais antigos que o uso que o Vults guarda: desconhecidos, não zero.",
+  "1 commit since {base}, in these files:": "1 commit desde {base}, nestes arquivos:",
+  "No base to compare with: this folder is not in a git repository, or it has no main branch.": "Sem base para comparar: esta pasta não está num repositório git, ou ele não tem branch principal.",
+  "Nothing committed on this branch since {base}.": "Nada commitado nesta branch desde {base}.",
+  "Reading the branch…": "Lendo a branch…",
+  "Some files are not shown: binary or too large.": "Alguns arquivos não aparecem: binários ou grandes demais.",
+  "The branch could not be read.": "Não foi possível ler a branch.",
+  "{n} commits since {base}, in these files:": "{n} commits desde {base}, nestes arquivos:",
 } satisfies Record<string, string>;

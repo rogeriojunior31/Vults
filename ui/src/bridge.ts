@@ -680,6 +680,8 @@ export const Bridge = {
   setChatProjectActions: (folder: string, actions: ProjectAction[]) => invoke<void>("set_chat_project_actions", { folder, actions }),
   /** Opens a terminal in the folder running the action, if it still runs `command` (the line shown). */
   chatProjectActionRun: (folder: string, name: string, command: string) => invoke<void>("chat_project_action_run", { folder, name, command }),
+  /** The folder's branch against its base: base, commits ahead and the diff (null outside git). */
+  chatBranchDiff: (folder: string) => invoke<{ base: string; ahead: number; diff: Diff } | null>("chat_branch_diff", { folder }),
   chatFolderDiff: (folder: string) => invoke<{ diff: Diff; mark: string } | null>("chat_folder_diff", { folder }),
   /** Commits everything uncommitted in the folder, if it still reads as `mark`; its short id. */
   /** Pushes the folder's branch to origin (the forge bar's Push). */

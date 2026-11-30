@@ -78,7 +78,7 @@ const inFolder = (folder: string, path: string) =>
 
 type Change = { path: string; added: number; removed: number; diffs: string[] };
 /** Where Changes reads from: what the agent reported in this conversation, or git itself. */
-type Source = "conversation" | "uncommitted";
+type Source = "conversation" | "uncommitted" | "branch";
 
 /** git's own diff, as Changes lists it: each hunk with its header, as an agent's diff reads. */
 export function fromGit(diff: { files: { path: string; added: number; removed: number; hunks: { old_start: number | null; new_start: number | null; lines: string[] }[] }[]; cut?: boolean }): Change[] {
@@ -99,6 +99,8 @@ export type GitWork = {
   onGitHub?: () => boolean;
   /** A commit was made: what reads the branch (its commits ahead) reads it again. */
   committed?: () => void;
+  /** What the folder's branch committed since its base: the base, commits ahead, the diff. */
+  branch?: (folder: string) => Promise<{ base: string; ahead: number; diff: Parameters<typeof fromGit>[0] } | null>;
 };
 
 export function createWorkspace(memory: HTMLElement, chat: () => ChatPanel, openIn: ReturnType<typeof import("./open-in").createOpenIn> | null = null, gitWork: GitWork | null = null, notes: ProjectNotes | null = null, actions: { backend: ProjectActionsBackend; saved: (folder: string) => void } | null = null): {
@@ -224,14 +226,37 @@ export function createWorkspace(memory: HTMLElement, chat: () => ChatPanel, open
     });
   };
 
+  /** The branch against its base (section 4, step 6): read when Branch shows, like Uncommitted. */
+  let branchWork: { folder: string; base: string; ahead: number; list: Change[] | null; failed: boolean; none: boolean; cut: boolean } | null = null;
+  let branchAsked = 0;
+  const readBranch = () => {
+    const folder = chat().workFolder();
+    if (!gitWork?.branch || !folder) { branchWork = null; return; }
+    const n = ++branchAsked;
+    branchWork = { folder, base: branchWork?.base ?? "", ahead: branchWork?.ahead ?? 0, list: branchWork?.folder === folder ? branchWork.list : null, failed: false, none: false, cut: false };
+    gitWork.branch(folder).then(b => {
+      if (n !== branchAsked) return;
+      branchWork = b
+        ? { folder, base: b.base, ahead: b.ahead, list: fromGit(b.diff), failed: false, none: false, cut: !!b.diff.cut }
+        : { folder, base: "", ahead: 0, list: [], failed: false, none: true, cut: false };
+      shown = ""; paintChanges();
+    }, () => {
+      if (n !== branchAsked) return;
+      branchWork = { folder, base: "", ahead: 0, list: null, failed: true, none: false, cut: false };
+      shown = ""; paintChanges();
+    });
+  };
+
   const paintSources = () => {
     sources.hidden = !gitWork || !chat().workFolder();
     sources.setAttribute("aria-label", t("Changes from"));
-    sources.replaceChildren(...([["conversation", t("This conversation")], ["uncommitted", t("Uncommitted")]] as [Source, string][]).map(([id, label]) => {
+    const choices: [Source, string][] = [["conversation", t("This conversation")], ["uncommitted", t("Uncommitted")], ...(gitWork?.branch ? [["branch", t("Branch")] as [Source, string]] : [])];
+    sources.replaceChildren(...choices.map(([id, label]) => {
       const b = el("button", { class: source === id ? "on" : "", text: label, onclick: () => {
         if (source === id) return;
         source = id;
         if (id === "uncommitted") readUncommitted();
+        if (id === "branch") readBranch();
         shown = ""; paintChanges();
       } });
       b.setAttribute("aria-pressed", String(source === id));
@@ -297,6 +322,7 @@ export function createWorkspace(memory: HTMLElement, chat: () => ChatPanel, open
 
   const paintChanges = () => {
     if (!chat().workFolder() || !gitWork) source = "conversation";
+    if (source === "branch") return paintBranch();
     const fromGitNow = source === "uncommitted";
     const list = fromGitNow ? git?.list ?? [] : chat().changes();
     paintCommit(fromGitNow ? list.length : 0);
@@ -421,11 +447,46 @@ export function createWorkspace(memory: HTMLElement, chat: () => ChatPanel, open
   };
   notesBox.addEventListener("input", paintNotes);
 
+  /** Branch: a line saying against what and how far ahead, then the same file rows as the others. */
+  function paintBranch(): void {
+    paintCommit(0);
+    const b = branchWork;
+    const key = JSON.stringify(["branch", b, [...open], locale()]);
+    if (key === shown) return;
+    shown = key;
+    paintSources();
+    if (!b || b.list === null) {
+      changeList.replaceChildren(el("p", { class: "workspace-empty", text: b?.failed ? t("The branch could not be read.") : t("Reading the branch…") }));
+      return;
+    }
+    if (b.none) {
+      changeList.replaceChildren(el("p", { class: "workspace-empty", text: t("No base to compare with: this folder is not in a git repository, or it has no main branch.") }));
+      return;
+    }
+    const head = el("p", { class: "workspace-hint workspace-branch-head", text: b.ahead === 0
+      ? t("Nothing committed on this branch since {base}.", { base: b.base })
+      : b.ahead === 1 ? t("1 commit since {base}, in these files:", { base: b.base }) : t("{n} commits since {base}, in these files:", { n: b.ahead, base: b.base }) });
+    const cut = b.cut ? el("p", { class: "workspace-hint", text: t("Some files are not shown: binary or too large.") }) : null;
+    changeList.replaceChildren(head, ...b.list.map(change => {
+      const row = el("details", { class: "workspace-change" },
+        el("summary", {},
+          el("span", { class: "workspace-path", text: change.path }),
+          el("span", { class: "tool-counts" }, el("span", { class: "d-add", text: `+${change.added}` }), el("span", { class: "d-del", text: `−${change.removed}` }))),
+        el("div", { class: "activity-diff" }, ...change.diffs.map((d, i) => diffView(change, d, i))),
+        el("div", { class: "workspace-actions" },
+          el("button", { class: "btn secondary", text: t("Reference in the draft"), onclick: () => chat().reference(change.path) }),
+          openIn && chat().workFolder() ? openButton(change) : null));
+      row.open = open.has(change.path);
+      row.addEventListener("toggle", () => { if (row.open) open.add(change.path); else open.delete(change.path); });
+      return row;
+    }), ...(cut ? [cut] : []));
+  }
+
   function show(next: Tab): void {
     tab = next;
     paintTabs();
     if (tab === "project") readNotes();
-    if (tab === "changes") { if (source === "uncommitted") readUncommitted(); shown = ""; paintChanges(); }
+    if (tab === "changes") { if (source === "uncommitted") readUncommitted(); if (source === "branch") readBranch(); shown = ""; paintChanges(); }
     if (tab === "files") { findFiles(); search.focus(); }
   }
 
@@ -447,6 +508,6 @@ export function createWorkspace(memory: HTMLElement, chat: () => ChatPanel, open
   return { element, show, changed: () => {
     // Another conversation may be in another folder: its own instructions show.
     if (tab === "project") { readNotes(); return; }
-    if (tab !== "changes") return; if (source === "uncommitted") readUncommitted(); paintChanges();
+    if (tab !== "changes") return; if (source === "uncommitted") readUncommitted(); if (source === "branch") readBranch(); paintChanges();
   }, relabel };
 }
