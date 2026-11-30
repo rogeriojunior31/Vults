@@ -2032,7 +2032,7 @@ impl ConnectionsPlace {
             || self
                 .tab
                 .as_deref()
-                .is_some_and(|t| !matches!(t, "inbox" | "prs" | "runs" | "rels" | "issues"))
+                .is_some_and(|t| !matches!(t, "repos" | "inbox" | "prs" | "runs" | "rels" | "issues"))
         {
             return Err("Invalid connection navigation state.".into());
         }

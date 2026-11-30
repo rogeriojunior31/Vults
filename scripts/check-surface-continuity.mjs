@@ -1931,6 +1931,19 @@ console.log("check-surface-continuity: All connections merges every board's Inbo
   assert.equal(page.querySelectorAll(".conn-repo-pick").length, 0, "the repositories close under their heading");
   action("act:repos-fold").click(); await tick();
   assert.ok(page.querySelectorAll(".conn-repo-pick").length > 0);
+  // Repositories: every repository as a card, the failing first, with who works there; a card
+  // leads to that repository's items.
+  action("tab:repos").click(); await tick();
+  const cards = page.querySelectorAll(".conn-repo-card");
+  assert.ok(cards.length >= 1, "every repository at a glance");
+  assert.ok(cards[0].classList.contains("failing"), "the failing repository leads");
+  assert.ok(cards[0].textContent.includes("test failed"), "its card names what failed");
+  assert.ok(cards[0].textContent.includes("working here"), "the flock working there perches on it");
+  cards[0].fire("click"); await tick();
+  assert.equal(action("tab:runs").getAttribute("aria-selected"), "true", "a failing repository opens on its runs");
+  assert.ok(page.querySelectorAll(".conn-repo-pick").find(b => b.classList.contains("on")), "and the rail shows it filtered");
+  page.querySelectorAll(".conn-repo-pick").find(b => b.classList.contains("on")).click(); await tick();
+  action("tab:inbox").click(); await tick();
   const tabs = page.querySelector(".conn-views");
   assert.equal(tabs.getAttribute("role"), "tablist");
   assert.equal(tabs.getAttribute("aria-orientation"), "vertical", "the rail's views run down");

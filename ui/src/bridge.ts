@@ -441,7 +441,7 @@ export type ConnectionsPlace = {
   chosen: string | null;
   picked: string | null;
   repo: string | null;
-  tab: "inbox" | "prs" | "runs" | "rels" | "issues" | null;
+  tab: "repos" | "inbox" | "prs" | "runs" | "rels" | "issues" | null;
   detailOpen: boolean;
   zeca?: boolean;
 };

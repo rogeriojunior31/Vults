@@ -150,6 +150,10 @@ console.log("check-item-detail: board keys, item parts, untrusted text as text, 
   const labelPick = tab.toolbar().querySelectorAll("select").find(s => s.attributes["aria-label"] === "Label");
   labelPick.value = "bug"; labelPick.listeners.change();
   assert.deepEqual(tab.body(false, () => {}).querySelectorAll(".conn-row").map(r => r.querySelector("strong").textContent), ["T1"], "a label filters what is loaded");
+  tab.scope("me/a"); await tick();
+  assert.match(asked.at(-1)[0].words, /repo:me\/a$/, "the rail's repository scopes the search, as every other view");
+  tab.scope(null); await tick();
+  assert.ok(!asked.at(-1)[0].words.includes("repo:"), "and leaves it when unpicked");
   console.log("check-item-detail: the Issues tab's filters, Enter to search, Load more, grouping and label filter");
 }
 

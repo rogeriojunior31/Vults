@@ -75,11 +75,16 @@ export function createIssues(d: Deps) {
   const key = (r: IssueRow) => `issue:${r.repository}#${r.number}`;
   const remember = () => { try { localStorage.setItem(KEY, JSON.stringify(query)); } catch { /* kept for this window */ } };
 
+  /** The repository the rail picked: GitHub is searched in it alone, as every other view is. */
+  let scope: string | null = null;
+  const scoped = (q: IssueQuery): IssueQuery => scope && /^[\w.-]+\/[\w.-]+$/.test(scope)
+    ? { ...q, words: `${q.words} repo:${scope}`.trim() }
+    : q;
   const load = () => {
     const mine = ++asked;
     state = "loading";
     d.redraw();
-    d.read(query, null).then(
+    d.read(scoped(query), null).then(
       page => {
         if (mine !== asked) return;
         items = page.items; total = page.total; next = page.next; state = "ready";
@@ -94,7 +99,7 @@ export function createIssues(d: Deps) {
     const mine = asked;
     more = true;
     d.redraw();
-    d.read(query, next).then(
+    d.read(scoped(query), next).then(
       page => { if (mine === asked) { items = [...items, ...page.items]; next = page.next; } more = false; d.redraw(); },
       () => { more = false; error = t("Could not load more issues."); d.redraw(); },
     );
@@ -217,6 +222,12 @@ export function createIssues(d: Deps) {
     toolbar, body,
     /** GitHub searched again: the header's Refresh. */
     reload: () => load(),
+    /** The rail's repository (or none): a change searches again. */
+    scope: (repo: string | null) => {
+      if (repo === scope) return;
+      scope = repo;
+      if (state !== "idle") load();
+    },
     /** The tab's count, once read. */
     count: () => (state === "ready" ? total : null),
   };

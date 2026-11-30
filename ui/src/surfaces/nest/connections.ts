@@ -60,16 +60,18 @@ export interface ConnectionsAsk {
   ask: ((text: string) => void) | null;
 }
 
-type Tab = "inbox" | "prs" | "runs" | "rels" | "issues";
+type Tab = "repos" | "inbox" | "prs" | "runs" | "rels" | "issues";
 /** Each view's name, as the catalogs key it; GitLab names two of them its own way. */
 const viewKey = (id: Tab, connector: string | null): string =>
   connector === "gitlab" && id === "prs" ? "Merge requests" : connector === "gitlab" && id === "runs" ? "Pipelines"
-    : ({ inbox: "Inbox", prs: "Pull requests", runs: "Actions", rels: "Releases", issues: "Issues" } as const)[id];
+    : ({ repos: "Repositories", inbox: "Inbox", prs: "Pull requests", runs: "Actions", rels: "Releases", issues: "Issues" } as const)[id];
 /** What waits on the user: a review asked of them, their pull request failing, sent back or ready
  *  to merge, a default branch failing. */
 const needs = (r: RowView) =>
   r.group === "to-review" || (r.group === "yours" && (r.checks === "failing" || r.review === "changes" || r.merge)) || (r.group === "branches" && r.checks === "failing");
 const TABS: Record<Tab, (r: RowView) => boolean> = {
+  // The overview draws repositories, not rows.
+  repos: () => false,
   inbox: needs,
   prs: (r) => r.group === "yours" || r.group === "to-review",
   runs: (r) => r.group === "branches",
@@ -628,7 +630,8 @@ export function createConnections(actions: ConnectionsActions & { zeca: () => Co
       const mine = boards.flatMap((b) => b.rows).filter((r) => !repo || r.facts.repo === repo);
       const count = (id: Tab) => mine.filter(TABS[id]).length;
       // Under All connections only the Inbox applies: the other views are one connection's.
-      const shown: Tab = merged ? "inbox" : tab ?? (count("inbox") ? "inbox" : "prs");
+      // Until one is picked: what needs you, else the pull requests, else every repository at a glance.
+      const shown: Tab = merged ? "inbox" : tab ?? (count("inbox") ? "inbox" : count("prs") || !repos.length ? "prs" : "repos");
       const fresh = mine.filter((r) => needs(r) && !isSeen(boardOf(r).connector, r)).length;
       const failing = mine.filter((r) => r.group === "branches" && r.checks === "failing").length;
       const tabButton = (id: Tab, word: string, badge: string | null, hot = false) => {
@@ -767,6 +770,7 @@ export function createConnections(actions: ConnectionsActions & { zeca: () => Co
       const views = board && el(
           "nav",
           { class: "conn-tabs conn-views" },
+          repos.length ? tabButton("repos", t("Repositories"), String(repos.length)) : null,
           tabButton("inbox", t("Inbox"), fresh ? t("{n} new", { n: fresh }) : null, fresh > 0),
           tabButton("prs", board.connector === "gitlab" ? t("Merge requests") : t("Pull requests"), count("prs") ? String(count("prs")) : null),
           tabButton("runs", board.connector === "gitlab" ? t("Pipelines") : t("Actions"), failing ? t("{n} failing", { n: failing }) : count("runs") ? String(count("runs")) : null, failing > 0),
@@ -808,13 +812,62 @@ export function createConnections(actions: ConnectionsActions & { zeca: () => Co
         );
       const narrow = window.innerWidth < 900;
       const showDetail = shown !== "issues" && !!pick && (!narrow || detailOpen);
+      const overview = (): HTMLElement => {
+        if (!board) return el("div");
+        const now = Date.now() / 1000;
+        const rank = (x: string) => {
+          const rs = board.rows.filter((r) => r.facts.repo === x);
+          const ci = rs.find((r) => r.group === "branches")?.checks;
+          const waiting = rs.filter((r) => needs(r) && !isSeen(board.connector, r)).length;
+          const updated = Math.max(0, ...rs.map((r) => r.facts.updated ?? 0));
+          return { rs, ci, waiting, updated };
+        };
+        const shownRepos = repos
+          .filter((x) => !query || x.toLocaleLowerCase(locale()).includes(query))
+          .map((x) => ({ x, ...rank(x) }))
+          .sort((a, b) => Number(b.ci === "failing") - Number(a.ci === "failing") || b.waiting - a.waiting || b.updated - a.updated);
+        if (!shownRepos.length)
+          return viewState("empty", query ? t("No results") : t("No repositories yet."), query ? t("No repositories match your search.") : undefined);
+        const cards = shownRepos.map(({ x, rs, ci, waiting, updated }) => {
+          const [owner, short] = x.includes("/") ? [x.slice(0, x.indexOf("/") + 1), x.slice(x.indexOf("/") + 1)] : ["", x];
+          const branch = rs.find((r) => r.group === "branches");
+          const prs = rs.filter((r) => r.group === "yours" || r.group === "to-review");
+          const release = rs.find((r) => r.group === "releases");
+          const tag = release ? release.name.split(" ").at(-1) ?? release.name : null;
+          const birds = perched(x);
+          const ciWords = ci === "failing" && branch ? failedText(branch) : ci ? t(CHECKS[ci]) : t("No checks");
+          const card = fid(el("button", { class: `conn-repo-card ${ci ?? "none"}${repo === x ? " on" : ""}`, onclick: () => {
+            // Its items: what failed when its branch fails, else its pull requests, else its branch.
+            repo = x; tab = ci === "failing" ? "runs" : prs.length ? "prs" : "runs"; picked = null; detailOpen = false; remember(); draw(true);
+          } },
+            el("span", { class: "conn-repo-card-head" }, brandMark(board.connector, name(board.connector), 16),
+              el("span", { class: "conn-repo-card-name" }, owner ? el("span", { class: "conn-repo-owner", text: owner }) : null, el("strong", { text: short })),
+              waiting ? el("span", { class: "conn-rail-count", text: String(waiting) }) : null),
+            el("span", { class: `conn-repo-card-ci ${ci ?? "none"}` }, el("span", { class: `conn-ci ${ci ?? "none"}` }), el("span", { class: "conn-repo-card-ci-words", text: ciWords }),
+              branch ? checksBar(branch.facts.runs) : null),
+            branch ? el("span", { class: "conn-repo-card-commit", text: branch.title }) : null,
+            el("span", { class: "conn-repo-card-facts" },
+              el("span", { class: "conn-repo-fact" }, icon("pull", 13, 1.6), el("span", { text: prs.length === 1 ? t("1 open") : t("{n} open", { n: prs.length }) })),
+              tag ? el("span", { class: "conn-repo-fact" }, icon("tag", 13, 1.6), el("span", { text: tag })) : null,
+              updated ? el("span", { class: "conn-repo-fact muted", text: ago(updated, now) }) : null),
+            ...birds.slice(0, 2).map((b) => el("span", { class: "conn-perch" }, icon("flock", 13, 1.6),
+              el("span", { text: t("{agent} working here", { agent: b.agent_name ?? AGENT_NAME[b.agent] }) }))),
+          ), `repo-card:${x}`);
+          card.setAttribute("aria-label", [x, ciWords, prs.length === 1 ? t("1 open pull request") : t("{n} open pull requests", { n: prs.length }), tag, waiting ? t("{n} new", { n: waiting }) : null].filter(Boolean).join(", "));
+          return card;
+        });
+        const grid = el("div", { class: "conn-repo-grid" }, ...cards);
+        grid.setAttribute("role", "list");
+        for (const c of cards) c.setAttribute("role", "listitem");
+        return grid;
+      };
       const work = el("div", { class: "conn-main" },
         // A connection on whose first check failed or ran out of budget says so here, with its fix;
         // one only waiting says it in the rail.
         ...pending.filter((c) => status.get(c.id)?.error || status.get(c.id)?.overBudget).map(waitingCard),
         shown === "issues" && issueTab ? issueTab.toolbar() : el("div", { class: "conn-toolbar" }, el("div", { class: "conn-search-box" }, icon("search", 15, 1.8), search), pickRepo,
           query || repo ? el("span", { class: "conn-results", text: t("Results: {shown} of {total}", { shown: rows.length, total: inTab.length }) }) : null),
-        shown === "issues" && issueTab ? issueTab.body(narrow, () => draw()) : (() => {
+        shown === "repos" ? overview() : shown === "issues" && issueTab ? (issueTab.scope(repo), issueTab.body(narrow, () => draw())) : (() => {
           return el(
             "div",
             { class: `conn-body${showDetail && narrow ? " detail-open" : ""}` },
