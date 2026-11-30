@@ -35,6 +35,14 @@ this document defines how the UI presents them.
   `ui/src/island/icons.ts`; only the flock keeps the product's own drawing. Add an icon by
   taking Lucide's, never by drawing a second style. Reuse the font stack. Do not introduce a
   second icon set, downloaded font, component framework or theme for a prototype.
+- Draw them through `icon(name, size, stroke)`: 13-14 px in rows, chips and menus, 14-16 px in
+  buttons and tabs, 18-20 px in empty states; stroke 1.6-1.8, and 2 at 12-13 px so thin lines hold.
+  An icon sits beside its words, or the control carries an `aria-label`; it never carries meaning
+  alone. A status icon that stands for a word (running, done) is `role="img"` with that word.
+- No text glyph stands in for an icon (✓ ✕ × ▾ ▸ ↗ ↻ ● ⌃): `scripts/check-icons.mjs` fails on a new
+  one, or on a new hand-drawn SVG outside `icons.ts` and `brands.ts`. Arrows inside a sentence
+  (Settings → Chat) are words, not icons. Drawings made from data (charts) and pure decoration
+  (the drop zone's marching border) are drawn in code.
 - A provider, agent or connection is shown with its official mark beside its name
   (`ui/src/brands.ts`, `brandMark()`), in the brand's color unless black or white, which take the
   text's color; one without a mark gets its initials. A mark only names; status stays a dot and words.
