@@ -3519,7 +3519,25 @@ button.conn-rail-head:hover:not(.on), .conn-repo-pick:hover:not(.on) { backgroun
 .nest-connections .conn-views { display: grid; gap: 2px; margin: 4px 0 8px 23px; padding-left: 12px; border-left: 1px solid var(--border); background: none; }
 .nest-connections .conn-views .nest-sub { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 30px; padding: 0 8px; border-radius: 6px; font-size: var(--text-m); text-align: left; }
 .nest-connections .conn-views .nest-sub.on { background: var(--raised); color: var(--fg); box-shadow: none; }
-.conn-rail-sub { margin: 8px 0 4px; padding: 0 8px; color: var(--fg-muted); font-size: var(--text-s); font-weight: 500; }
+.conn-rail-sub { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 28px; margin: 6px 0 2px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; color: var(--fg-muted); font: 500 var(--text-s)/1.4 var(--font); text-align: left; cursor: pointer; }
+.conn-rail-sub:hover { color: var(--fg); background: var(--raised); }
+.conn-rail-sub:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.conn-rail-sub-count { margin-left: auto; font-variant-numeric: tabular-nums; }
+/* The chosen connection's head says it opens and closes its views. */
+.conn-rail-chevron { flex: none; display: grid; place-items: center; color: var(--fg-dim); }
+/* Fold: a slim rail of marks; every connection still one click away. */
+.conn-rail-fold { align-self: flex-end; display: grid; place-items: center; width: 28px; height: 28px; margin: -2px -2px 2px 0; border: 0; border-radius: 6px; background: transparent; color: var(--fg-dim); cursor: pointer; }
+.conn-rail-fold:hover { background: var(--raised); color: var(--fg); }
+.conn-rail-fold:focus-visible, .conn-rail-add:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.nest-connections .conn-shell.rail-folded { grid-template-columns: 56px minmax(0, 1fr); }
+.conn-rail.folded { padding: 6px 4px; align-items: center; }
+.conn-rail.folded .conn-rail-fold { align-self: center; margin: 0 0 4px; }
+.conn-rail.folded .conn-rail-head { justify-content: center; width: 44px; padding: 6px 0; }
+.conn-rail.folded :is(.conn-rail-words, .conn-rail-count, .conn-rail-chevron, .conn-rail-note, .conn-rail-add > span) { display: none; }
+/* One quiet line to Settings, at the rail's end. */
+.conn-rail-add { display: flex; align-items: center; gap: 8px; margin-top: auto; min-height: 32px; padding: 0 10px; border: 1px dashed var(--control-border); border-radius: var(--radius-control); background: transparent; color: var(--fg-dim); font: var(--text-s) var(--font); cursor: pointer; }
+.conn-rail-add:hover { color: var(--fg); border-color: var(--fg-muted); }
+.conn-rail.folded .conn-rail-add { justify-content: center; width: 36px; padding: 0; }
 .conn-repos { display: grid; gap: 2px; margin: 0 0 8px 23px; padding-left: 12px; border-left: 1px solid var(--border); }
 .conn-repo-item { display: grid; min-width: 0; }
 .conn-repo-pick { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; min-height: 28px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; color: var(--fg-dim); font: var(--text-m) var(--font); text-align: left; cursor: pointer; }
@@ -3559,6 +3577,8 @@ button.conn-rail-head:hover:not(.on), .conn-repo-pick:hover:not(.on) { backgroun
   .nest-connections .conn-shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 12px; }
   /* The rail becomes a strip: the connections first, then the chosen one's views in one row. */
   .conn-rail { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px; padding: 4px; overflow: visible; }
+  .conn-rail-add { margin-top: 0; }
+  .conn-rail-add > span { display: none; }
   .conn-rail-head { width: auto; flex: 0 1 auto; min-height: 40px; padding: 4px 8px; gap: 8px; }
   .conn-rail-head .conn-ring:not(.conn-ring-all) { width: 28px; height: 28px; }
   /* The account steps aside; a state that is not plain synced stays in words. */

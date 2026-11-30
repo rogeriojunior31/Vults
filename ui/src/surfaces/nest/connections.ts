@@ -179,6 +179,12 @@ export function createConnections(actions: ConnectionsActions & { zeca: () => Co
   try { search.value = localStorage.getItem(searchKey) ?? ""; } catch { /* Filtering remains local without storage. */ }
   /** The Inbox's seen rows, folded under their own heading until opened. */
   let showSeen = false;
+  /** The rail's layout, kept on this computer: folded to its marks, and the chosen connection's
+   *  views and repositories open or closed. */
+  const RAIL_KEY = "vults.connections.rail";
+  const railState = { folded: false, views: true, repos: true };
+  try { Object.assign(railState, JSON.parse(localStorage.getItem(RAIL_KEY) ?? "{}")); } catch { /* Open by default. */ }
+  const keepRail = () => { try { localStorage.setItem(RAIL_KEY, JSON.stringify(railState)); } catch { /* Kept for this window. */ } };
   let view: ViewModel | null = null;
   let status = new Map<string, ConnectorStatus>();
   /** The status answered once: until then nothing is offered, so an enabled connector that has
@@ -499,24 +505,16 @@ export function createConnections(actions: ConnectionsActions & { zeca: () => Co
     const off = known ? CONNECTORS.filter((c) => !isOn(c.id)) : [];
     // On, but its first poll has not brought a card yet.
     const pending = CONNECTORS.filter((c) => !hasCard(c.id) && status.get(c.id)?.enabled === true);
-    const add = off.length
-      ? el(
-          "section",
-          { class: "nest-add" },
-          el("h3", { text: t("Add a connection") }),
-          ...off.map((c) =>
-            el(
-              "div",
-              { class: "nest-add-row" },
-              el("p", {}, el("strong", { text: c.name }), el("span", { text: t(c.about) })),
-              fid(el("button", { class: "outline", text: t("Turn on in Settings…"), onclick: actions.settings }), `add:${c.id}`),
-            ),
-          ),
-        )
+    // None on: one way to Settings, not a list of every connector there could be.
+    const add = known && off.length === CONNECTORS.length
+      ? viewState("empty", t("No connection is on."), t("Turn one on in Settings or in the first-run setup; it shows here once it answers."),
+          fid(el("button", { class: "outline", text: t("Add a connection"), onclick: actions.settings }), "act:add-connection"))
       : null;
     const rail = (views: HTMLElement | null, repoList: HTMLElement | null): HTMLElement => {
       const now = Date.now() / 1000;
-      const blocks = CONNECTORS.filter((c) => isOn(c.id) || known).flatMap((c) => {
+      const wide = window.innerWidth >= 900;
+      const folded = wide && railState.folded;
+      const blocks = CONNECTORS.filter((c) => isOn(c.id)).flatMap((c) => {
         const b = all.find((x) => x.connector === c.id);
         const st = status.get(c.id);
         const on = isOn(c.id);
@@ -536,15 +534,24 @@ export function createConnections(actions: ConnectionsActions & { zeca: () => Co
         const words = el("span", { class: "conn-rail-words" }, el("strong", { text: c.name }), second);
         const isChosen = !!b && b.connector === chosen;
         const fresh = b ? b.rows.filter((r) => needs(r) && !isSeen(b.connector, r)).length : 0;
+        // The chosen one's head opens and closes its views and repositories (wide only: narrow,
+        // the views row is the only way between them).
+        const open = !wide || railState.views;
         const head = b
           ? fid(el("button", { class: `conn-rail-head${isChosen ? " on" : ""}`, onclick: () => {
-              if (isChosen) return;
+              if (isChosen) {
+                if (!wide || folded) return;
+                railState.views = !railState.views; keepRail(); draw();
+                return;
+              }
               chosen = b.connector; picked = null; detailOpen = false; repo = null; tab = null; remember(); draw(true);
-            } }, ring, words, isChosen ? null : newCount(fresh)), `chip:${b.connector}`)
-          : el("div", { class: "conn-rail-head off" }, ring, words,
-              !on ? fid(el("button", { class: "ghost conn-rail-on", text: t("Turn on"), onclick: actions.settings }), `add:${c.id}`) : null);
+            } }, ring, words, isChosen ? null : newCount(fresh),
+            isChosen && wide && !folded ? el("span", { class: "conn-rail-chevron" }, icon(open ? "chevronDown" : "chevron", 12, 2)) : null), `chip:${b.connector}`)
+          : el("div", { class: "conn-rail-head off" }, ring, words);
+        head.title = folded ? `${c.name} · ${said}` : "";
         if (b) head.setAttribute("aria-current", String(isChosen));
-        return isChosen ? [head, ...(views ? [views] : []), ...(repoList ? [repoList] : [])] : [head];
+        if (b && isChosen && wide && !folded) head.setAttribute("aria-expanded", String(open));
+        return isChosen && open && !folded ? [head, ...(views ? [views] : []), ...(repoList ? [repoList] : [])] : [head];
       });
       const everyone = (() => {
         if (!offerAll) return [];
@@ -562,7 +569,18 @@ export function createConnections(actions: ConnectionsActions & { zeca: () => Co
         head.setAttribute("aria-current", String(merged));
         return merged ? [head, el("p", { class: "conn-rail-note", text: t("Choose a connection for its views and repositories.") })] : [head];
       })();
-      const r = el("nav", { class: "conn-rail" }, ...everyone, ...blocks);
+      const foldButton = wide ? fid(el("button", { class: "conn-rail-fold", onclick: () => { railState.folded = !railState.folded; keepRail(); draw(); } },
+        icon(folded ? "sideRight" : "sideLeft", 15)), "act:rail-fold") : null;
+      if (foldButton) {
+        const name = folded ? t("Show the connections") : t("Fold the connections");
+        foldButton.title = name;
+        foldButton.setAttribute("aria-label", name);
+        foldButton.setAttribute("aria-expanded", String(!folded));
+      }
+      // Turning one on is Settings' job: one quiet line, however many connectors there are.
+      const addLink = fid(el("button", { class: "conn-rail-add", onclick: actions.settings }, icon("plus", 13, 2), el("span", { text: t("Add a connection") })), "act:rail-add");
+      if (folded) { addLink.title = t("Add a connection"); addLink.setAttribute("aria-label", t("Add a connection")); }
+      const r = el("nav", { class: `conn-rail${folded ? " folded" : ""}` }, ...(foldButton ? [foldButton] : []), ...everyone, ...blocks, addLink);
       r.setAttribute("aria-label", t("Connections"));
       return r;
     };
@@ -758,9 +776,12 @@ export function createConnections(actions: ConnectionsActions & { zeca: () => Co
       // Its repositories: a CI dot each, the flock's sessions working there perched under it; a
       // click shows that repository only (again, all of them).
       const branchOf = (x: string) => board?.rows.find((r) => r.group === "branches" && r.facts.repo === x);
+      const reposHead = fid(el("button", { class: "conn-rail-sub", onclick: () => { railState.repos = !railState.repos; keepRail(); draw(); } },
+        icon(railState.repos ? "chevronDown" : "chevron", 11, 2), el("span", { text: t("Repositories") }), el("span", { class: "conn-rail-sub-count", text: String(repos.length) })), "act:repos-fold");
+      reposHead.setAttribute("aria-expanded", String(railState.repos));
       const repoList = repos.length ? el("div", { class: "conn-repos" },
-        el("p", { class: "conn-rail-sub", text: t("Repositories") }),
-        ...repos.map((x) => {
+        reposHead,
+        ...(!railState.repos ? [] : repos).map((x) => {
           const ci = branchOf(x)?.checks;
           const pick = fid(el("button", { class: `conn-repo-pick${repo === x ? " on" : ""}`, onclick: () => {
             repo = repo === x ? null : x; picked = null; detailOpen = false; remember(); draw(true);
@@ -822,7 +843,7 @@ export function createConnections(actions: ConnectionsActions & { zeca: () => Co
       body = [
         ...(failure ? [failure] : []),
         // Narrow, a row's detail is its own view: the strip and the search step aside until Back.
-        el("div", { class: `conn-shell${narrow && showDetail ? " detail-open" : ""}` }, rail(views, repoList), work),
+        el("div", { class: `conn-shell${narrow && showDetail ? " detail-open" : ""}${!narrow && railState.folded ? " rail-folded" : ""}` }, rail(views, repoList), work),
       ];
     }
     const tabList = body.map((node) => node.querySelector<HTMLElement>(".conn-tabs")).find(Boolean);

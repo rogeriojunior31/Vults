@@ -158,10 +158,14 @@ that may no longer work.
 Once GitHub has answered, **Now** in Quick gathers the rows that need an action. A row opens
 its selected detail in the Nest's **Connections**; **Open in GitHub** there opens its link.
 Connections keeps the full list, including quieter rows and releases. It reads in three panes: a
-rail with each connection (its mark, account and a ring for how its sync goes, said in words
-beside the account when it is not simply synced; one that is off offers **Turn on**), the chosen one's views (Inbox, Pull requests, Actions, Releases, Issues) and
+rail with each connection that is on (its mark, account and a ring for how its sync goes, said in
+words beside the account when it is not simply synced), the chosen one's views (Inbox, Pull requests, Actions, Releases, Issues) and
 its repositories, each with its checks' dot and the flock's sessions working there; then the list;
 then the detail. A repository in the rail shows only its rows; another click shows them all again.
+A connection that is off stays out of the rail: it is turned on in Settings or in the first-run
+setup, and **Add a connection** at the rail's end opens Settings. The rail folds to its marks with
+the button at its top; a click on the chosen connection closes or opens its views and repositories,
+and **Repositories** closes on its own. This layout is kept on this computer.
 With two or more connections on, **All connections** leads the rail: one Inbox across all of them,
 grouped as usual (review requests, your pull and merge requests, failing), each row with its
 connection's mark, and a search that finds rows by a connection's name too. Views and

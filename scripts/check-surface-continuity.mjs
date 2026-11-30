@@ -1068,7 +1068,18 @@ assert.equal(unknownUI.element.querySelector(".nest-add"), null, "An unreadable 
 unknownUI.element.querySelector('[data-fid="act:status-retry"]').fire("click"); unknownReads.at(-1).resolve(healthy); await tick();
 assert.ok(unknownUI.element.querySelector(".conn-waiting"));
 assert.equal(unknownUI.element.querySelector('[data-fid="add:github"]'), null, "The enabled GitHub connector is not offered as off");
-assert.ok(unknownUI.element.querySelector('[data-fid="add:gitlab"]'), "GitLab is independently available in Settings");
+assert.equal(unknownUI.element.querySelector('[data-fid="add:gitlab"]'), null, "A connector that is off is not listed: turning it on is Settings' job");
+assert.ok(!unknownUI.element.textContent.includes("No connection is on"), "One connection on never reads as none");
+{
+  // None on: one way to Settings instead of every connector there could be.
+  let opened = 0;
+  const noneUI = createConnections({ status: async () => [{ id: "github", enabled: false, lastOk: null, error: null, watching: 0, overBudget: false }],
+    refresh: async () => {}, onMerged() {}, merge: async () => {}, open() {}, settings() { opened++; }, zeca: () => null });
+  noneUI.update({ boards: [] }); await tick(); await tick();
+  assert.ok(noneUI.element.textContent.includes("No connection is on."));
+  noneUI.element.querySelector('[data-fid="act:add-connection"]').fire("click");
+  assert.equal(opened, 1, "Add a connection opens Settings");
+}
 console.log("check-surface-continuity: Connections search/filter/empty states, independent scroll, explicit actions, check priority/disclosures, narrow Escape and stale status ordering without side effects");
 
 
@@ -1899,7 +1910,27 @@ console.log("check-surface-continuity: All connections merges every board's Inbo
   assert.ok(action("chip:github").textContent.includes("@me · github.com"));
   assert.equal(ring("gitlab").getAttribute("aria-label"), "Its last check failed");
   assert.equal(ring("gitlab").parentElement.querySelector(".conn-rail-state").textContent, "Its last check failed", "a failed check is written, not only red");
-  assert.equal(ring("gitea").getAttribute("aria-label"), "Off");
+  assert.equal(page.querySelectorAll(".conn-rail-head").find(h => h.textContent.startsWith("Gitea")), undefined, "a connector that is off stays out of the rail");
+  assert.ok(action("act:rail-add"), "one quiet way to add a connection ends the rail");
+  // The rail folds to its marks and back, and the chosen connection's views and repositories close
+  // and open; the layout is kept on this computer.
+  action("act:rail-fold").click(); await tick();
+  assert.ok(page.querySelector(".conn-rail").classList.contains("folded"));
+  assert.ok(page.querySelector(".conn-shell").classList.contains("rail-folded"));
+  assert.equal(page.querySelector(".conn-views"), null, "folded, only the marks stay");
+  assert.equal(action("act:rail-fold").getAttribute("aria-expanded"), "false");
+  assert.ok(JSON.parse(storage.get("vults.connections.rail")).folded);
+  action("act:rail-fold").click(); await tick();
+  assert.equal(page.querySelector(".conn-rail").classList.contains("folded"), false);
+  action("chip:github").click(); await tick();
+  assert.equal(page.querySelector(".conn-views"), null, "the chosen head closes its views");
+  assert.equal(action("chip:github").getAttribute("aria-expanded"), "false");
+  action("chip:github").click(); await tick();
+  assert.ok(page.querySelector(".conn-views"), "and opens them again");
+  action("act:repos-fold").click(); await tick();
+  assert.equal(page.querySelectorAll(".conn-repo-pick").length, 0, "the repositories close under their heading");
+  action("act:repos-fold").click(); await tick();
+  assert.ok(page.querySelectorAll(".conn-repo-pick").length > 0);
   const tabs = page.querySelector(".conn-views");
   assert.equal(tabs.getAttribute("role"), "tablist");
   assert.equal(tabs.getAttribute("aria-orientation"), "vertical", "the rail's views run down");
@@ -1938,8 +1969,8 @@ console.log("check-surface-continuity: All connections merges every board's Inbo
     settings() {}, open() {}, merge: async () => {}, onMerged() {}, zeca: () => null });
   empty.update({ boards: [] }); await tick(); await tick();
   assert.equal(empty.element.children[0].querySelector("h2").textContent, "Connections", "the title leads every state");
-  assert.ok(empty.element.querySelector(".nest-add"), "with nothing on, Add a connection is the next step");
-  assert.equal(empty.element.querySelector('[data-fid="act:manage"]'), null, "each row already opens Settings");
+  assert.ok(empty.element.querySelector('[data-fid="act:add-connection"]'), "with nothing on, Add a connection is the next step");
+  assert.equal(empty.element.querySelector('[data-fid="act:manage"]'), null, "the empty state's button already opens Settings");
   // On and waiting, a poll that fails says so with Try again, which polls again.
   const waitingUI = createConnections({ status: async () => [{ id: "github", enabled: true, lastOk: null, error: null, watching: 0, overBudget: false }],
     refresh: async () => { refreshes++; throw Error("offline"); }, settings() {}, open() {}, merge: async () => {}, onMerged() {}, zeca: () => null });
