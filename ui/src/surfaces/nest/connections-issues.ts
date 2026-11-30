@@ -158,7 +158,7 @@ export function createIssues(d: Deps) {
     // As on the other tabs: Zeca's question first when he is on, the way to GitHub after it.
     const acts = [
       ...(ask ? [d.fid(el("button", { class: "primary", text: t("Ask Zeca about it"), onclick: () => ask(t("About {repository}#{number}, “{title}”: what is it asking, and what would you do first?", { repository: r.repository, number: r.number, title: r.title })) }), "issues:ask")] : []),
-      d.fid(el("button", { class: ask ? "outline" : "primary", text: t("Open in {name} ↗", { name: "GitHub" }), onclick: () => d.open(r.repository, r.number) }), "issues:open"),
+      d.fid(el("button", { class: ask ? "outline" : "primary", onclick: () => d.open(r.repository, r.number) }, el("span", { text: t("Open in {name}", { name: "GitHub" }) }), icon("openOut", 13, 2)), "issues:open"),
     ];
     const head = el("h3", { text: r.title });
     head.tabIndex = -1;
@@ -214,7 +214,7 @@ export function createIssues(d: Deps) {
     sidePanel(list, "connections", "Items", 380, "left", 240, 560);
     const showDetail = !!pick && (!narrow || opened);
     return el("div", { class: `conn-body${narrow && showDetail ? " detail-open" : ""}` },
-      narrow && showDetail ? d.fid(el("button", { class: "outline conn-back", text: `← ${t("Issues")}`, onclick: () => { opened = false; back(); } }), "issues:back") : list,
+      narrow && showDetail ? d.fid(el("button", { class: "outline conn-back", onclick: () => { opened = false; back(); } }, icon("arrowLeft", 14, 2), el("span", { text: t("Issues") })), "issues:back") : list,
       showDetail ? detail(pick) : null);
   };
 

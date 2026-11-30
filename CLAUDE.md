@@ -153,6 +153,7 @@ node scripts/check-chat-paths.mjs  # @ lists the folder's files and folders; a d
 node scripts/check-chat-asks.mjs  # an agent's question gets options; typing while a card waits answers it
 node scripts/check-chat-thread.mjs  # edits show their diff, the status line says what runs, ↑/↓ history, Ctrl+F, kept nodes
 node scripts/check-usage-format.mjs  # tokens as 1.25K or 1M, a plan window's pace
+node scripts/check-icons.mjs  # one icon language: no glyph icons or new hand-drawn SVG outside icons.ts and brands.ts
 node scripts/check-item-detail.mjs  # Connections: an item's reading, Issues, Code, every GitHub change previewed then clicked
 node scripts/check-workspace-bar.mjs  # the Chat's repository, branch, worktrees and Open in
 cargo fmt --all --check

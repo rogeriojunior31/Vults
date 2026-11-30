@@ -278,7 +278,7 @@ export function createConnections(actions: ConnectionsActions & { zeca: () => Co
         marked ? el("span", { class: "conn-repo-mark" }, brandMark(b.connector, name(b.connector), 20)) : null,
         icon(iconOf(r), 15, 1.6),
         el("span", { class: "conn-row-words" }, el("strong", { text: r.title }),
-          el("span", { class: "conn-row-meta" }, el("small", { text: sub(r) }), isSeen(b.connector, r) ? el("span", { class: "conn-seen", text: t("✓ Seen") }) : null)),
+          el("span", { class: "conn-row-meta" }, el("small", { text: sub(r) }), isSeen(b.connector, r) ? el("span", { class: "conn-seen" }, icon("check", 12, 2), el("span", { text: t("Seen") })) : null)),
         when || end || r.facts.runs.length ? el("span", { class: "conn-row-side" }, when,
           end ? el("span", { class: `conn-tag ${end.kind}`, text: end.text }) : null, checksBar(r.facts.runs)) : null,
       ),
@@ -345,10 +345,10 @@ export function createConnections(actions: ConnectionsActions & { zeca: () => Co
         : t("The Chat opens with the failure in the draft, in a clone of this repository when one is known. Nothing is sent.");
       acts.push(send);
     }
-    if (r.link) acts.push(fid(el("button", { class: acts.length ? "outline" : "primary", text: t("Open in {name} ↗", { name: name(b.connector) }), onclick: () => actions.open(b.connector, r.item) }), "act:open"));
+    if (r.link) acts.push(fid(el("button", { class: acts.length ? "outline" : "primary", onclick: () => actions.open(b.connector, r.item) }, el("span", { text: t("Open in {name}", { name: name(b.connector) }) }), icon("openOut", 13, 2)), "act:open"));
     // A release never reaches Quick: nothing for ✓ to clear.
     if (r.group !== "releases" && !isSeen(b.connector, r)) {
-      const done = fid(el("button", { class: "outline", text: t("✓ Seen"), onclick: () => (markSeen(b, [r]), draw()) }), "act:seen");
+      const done = fid(el("button", { class: "outline", onclick: () => (markSeen(b, [r]), draw()) }, icon("check", 14, 2), el("span", { text: t("Seen") })), "act:seen");
       done.title = t("Seen: leaves Quick until it changes, stays in Room");
       acts.push(done);
     }
@@ -418,7 +418,7 @@ export function createConnections(actions: ConnectionsActions & { zeca: () => Co
         ? fid(
             el("button", {
               class: "outline conn-back",
-              text: `← ${t("Connections")}`,
+              text: t("Connections"),
               onclick: () => {
                 detailOpen = false;
                 remember();
@@ -600,7 +600,7 @@ export function createConnections(actions: ConnectionsActions & { zeca: () => Co
           : status.get(c.id)?.overBudget ? el("p", { class: "conn-status stale", text: t("Daily request limit reached. Checks resume when the budget resets.") }) : null,
         el("div", { class: "conn-actions" },
           copy,
-          fid(el("button", { class: "outline", text: refreshing ? t("Checking…") : error ? t("Check again") : t("↻ Refresh"), onclick: poll }), `refresh:${c.id}`)));
+          fid(el("button", { class: "outline", onclick: poll }, icon("retry", 14, 2), el("span", { text: refreshing ? t("Checking…") : error ? t("Check again") : t("Refresh") })), `refresh:${c.id}`)));
     };
     let body: HTMLElement[] = [];
     /** The page's title row, always first: a warning sits under it, never above it. */
@@ -758,11 +758,8 @@ export function createConnections(actions: ConnectionsActions & { zeca: () => Co
       // Asks the connectors again; the answer comes as new rows and a new status, read after. The
       // button stays enabled (and keeps the keyboard): a second click while asking is ignored.
       const refresh = fid(
-        el("button", {
-          class: "outline",
-          text: refreshing ? t("Checking…") : t("↻ Refresh"),
-          onclick: poll,
-        }),
+        el("button", { class: "outline", onclick: poll },
+          icon("retry", 14, 2), el("span", { text: refreshing ? t("Checking…") : t("Refresh") })),
         "act:refresh",
       );
       refresh.setAttribute("aria-busy", String(refreshing));

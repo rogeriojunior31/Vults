@@ -8,6 +8,7 @@ import { t, tk } from "../../i18n";
 import { statusWords } from "../../island/views";
 import { money } from "../../cost";
 import { viewState } from "./view-state";
+import { icon } from "../../island/icons";
 
 const CHECKS = {
   passing: tk("Checks passing"),
@@ -259,7 +260,7 @@ export function createRoosts(backend: RoostsBackend): { element: HTMLElement; re
     title.textContent = t("By project");
     about.textContent = t("Repositories, worktrees and the sessions working in each one.");
     note.textContent = t("Each project's bird, and whether it is muted, pinned or hidden, are its preferences.");
-    preferences.textContent = t("Preferences ↗");
+    preferences.replaceChildren(el("span", { text: t("Preferences") }), icon("openOut", 13, 2));
     search.placeholder = t("Find a project, branch or agent…");
     search.setAttribute("aria-label", search.placeholder);
     element.setAttribute("aria-busy", String(busy));

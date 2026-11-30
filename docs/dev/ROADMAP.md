@@ -91,8 +91,8 @@ end as *finished* on the island and die in the chat)
 - [ ] B3, T7 · Preview window; resume after a usage limit (Lab) · P3 · L
 
 **G. Icons across the whole app** (section 13, after A to F so each surface is redrawn once)
-- [ ] I1 · Inventory and a check against new hand-drawn icons and glyphs · P1 · S
-- [ ] I2, I3, I4 · The island, the Nest, the widget, the dictation overlay and Settings leftovers in Lucide and marks · P1 · M
+- [x] I1 · Inventory and a check against new hand-drawn icons and glyphs (`scripts/check-icons.mjs`, its floor in `icons-baseline.json`) · P1 · S
+- [x] I2, I3, I4 · The island, the Nest, the widget, the dictation overlay and Settings leftovers in Lucide and marks (no glyph icon left; the drop border and the usage chart stay drawn) · P1 · M
 - [ ] I5, I6, I7 · Tray icons per state, the app icon at every size, DESIGN.md and screenshots · P2 · M
 
 **H. Environments** (section 6): other machines over SSH, after F · P3 · L

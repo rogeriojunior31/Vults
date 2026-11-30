@@ -886,8 +886,8 @@ export class ChatPanel {
     }
     // Ctrl+F (⌘F) finds in the conversation; Enter steps through, Escape closes.
     const step = (dir: 1 | -1) => () => { this.findAt += dir; this.paintFind(true); };
-    const findButton = (label: string, glyph: string, onclick: () => void) => {
-      const b = el("button", { class: "ghost find-step", text: glyph, onclick });
+    const findButton = (label: string, glyph: "chevronUp" | "chevronDown" | "close", onclick: () => void) => {
+      const b = el("button", { class: "ghost find-step", onclick }, icon(glyph, 14, 2));
       b.setAttribute("aria-label", label);
       b.title = label;
       return b;
@@ -895,8 +895,8 @@ export class ChatPanel {
     this.element.classList.add(`window-${this.opts.window ?? "quick"}`);
     this.findCount.setAttribute("aria-live", "polite");
     this.findBar.append(this.findInput, this.findCount,
-      findButton(t("Previous match"), "↑", step(-1)), findButton(t("Next match"), "↓", step(1)),
-      findButton(t("Close search"), "×", () => this.closeFind()));
+      findButton(t("Previous match"), "chevronUp", step(-1)), findButton(t("Next match"), "chevronDown", step(1)),
+      findButton(t("Close search"), "close", () => this.closeFind()));
     this.findInput.addEventListener("input", () => { this.findAt = 0; this.paintFind(true); });
     this.findInput.addEventListener("keydown", event => {
       if (event.isComposing || event.keyCode === 229) return;

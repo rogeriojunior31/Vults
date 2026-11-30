@@ -881,7 +881,7 @@ export function createNest(
               chooseTab("flock");
             },
           },
-          el("i", { text: failed ? "×" : "!" }),
+          icon(failed ? "close" : "warning", 12, 2.2),
           el("span", { text: s.project || agentName(s) }),
         );
         b.dataset.key = `${s.agent}:${s.id}`;

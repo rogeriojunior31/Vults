@@ -523,7 +523,7 @@ export function createFlock(on: FlockActions & FlockAsk): {
     const current = workspaceRead!;
     const refresh = fid(el("button", { class: "outline", text: current.pending ? t("Loading the changes…") : t("Refresh changes"), onclick: () => { readWorkspace(s); draw(); } }), "act:workspace-refresh");
     refresh.disabled = current.pending;
-    const focus = fid(el("button", { class: "outline", text: focusDiff ? t("Back to the card") : t("Focus diff ↗"), onclick: () => {
+    const focus = fid(el("button", { class: "outline", text: focusDiff ? t("Back to the card") : t("Focus diff"), onclick: () => {
       if (!view || key(frontOf(view) ?? s) !== key(s) || waits(s) || view.approval || !current.data?.files.length) return;
       focusDiff = !focusDiff; draw();
     } }), "act:workspace-focus");
@@ -681,7 +681,7 @@ export function createFlock(on: FlockActions & FlockAsk): {
     const steps = tickerSteps(s);
     if (!steps.length || s.status !== "working") return null;
     const row = (step: (typeof steps)[number], now: boolean) => {
-      const p = el("p", { class: `card-tick${now ? " now" : ""}` }, el("span", { text: `${now ? "›" : "✓"} ${step.text}` }));
+      const p = el("p", { class: `card-tick${now ? " now" : ""}` }, icon(now ? "chevron" : "check", 12, 2), el("span", { text: step.text }));
       const d = step.diff;
       if (d) p.append(fid(el("button", { class: "diffbtn", text: `+${d.added} −${d.removed}`, onclick: () => showChange(s, d.step) }), `act:tick-diff:${d.step}`));
       return p;
@@ -1023,7 +1023,7 @@ export function createFlock(on: FlockActions & FlockAsk): {
     const focusButton = fid(
       el("button", {
         class: "outline",
-        text: focusDiff ? t("Back to the card") : t("Focus diff ↗"),
+        text: focusDiff ? t("Back to the card") : t("Focus diff"),
         onclick: () => {
           const front = view && frontOf(view);
           if (!front || key(front) !== key(s) || waits(front) || view?.approval || shownDiff?.diff === null) return;
@@ -1075,8 +1075,10 @@ export function createFlock(on: FlockActions & FlockAsk): {
         // Its mark: what it changed, else the latest while the session is still at it (working, or
         // waiting on a card), else done.
         const busy = s.status === "working" || s.status === "approval" || s.status === "question";
-        const mark = step.diff ? `+${step.diff.added}` : step.n === latest && busy ? "→" : "✓";
-        return el("div", { class: "activity-row" }, time, el("div", {}, el("strong", { text: step.text })), el("span", { text: mark }));
+        // Its change, else whether it still runs or is done, as an icon with words for a reader.
+        const mark = step.diff ? el("span", { text: `+${step.diff.added}` })
+          : (() => { const running = step.n === latest && busy; const m = icon(running ? "chevron" : "check", 13, 2); m.setAttribute("role", "img"); m.setAttribute("aria-label", running ? t("Running") : t("Done")); return m; })();
+        return el("div", { class: "activity-row" }, time, el("div", {}, el("strong", { text: step.text })), mark);
       });
   };
 
