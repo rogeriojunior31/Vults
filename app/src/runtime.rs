@@ -396,7 +396,7 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
     #[cfg(any(target_os = "linux", windows))]
     let mut voice_commands = crate::voice_commands::Commands::new(Instant::now());
     if let Ok(s) = app.state::<crate::settings::SettingsState>().0.lock() {
-        state.rules = s.rules.clone();
+        state.rules = s.all_rules();
         state.policies = crate::policies::active();
         state.flock = s.flock;
         state.outfit = s.zeca_look;
@@ -1282,7 +1282,7 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
                 }
                 Effect::SaveRules(rules) => {
                     let count = rules.len();
-                    match crate::settings::edit(&app, |s| s.rules = rules) {
+                    match crate::settings::edit(&app, |s| s.set_rules(rules)) {
                         Ok(()) => tracing::info!(count, "always-allow rules saved"),
                         // The rule still applies until the app quits; only the file is behind.
                         Err(e) => tracing::warn!(count, error = %e, "always-allow rules not saved"),
@@ -1808,7 +1808,7 @@ pub async fn question_release(
         .map_err(|_| ())
 }
 
-/// The always-allow rules, for Settings.
+/// The always-allow rules, for Settings: this computer's.
 #[tauri::command]
 pub fn rules_list(state: tauri::State<'_, crate::settings::SettingsState>) -> Vec<core::Rule> {
     state.0.lock().map(|s| s.rules.clone()).unwrap_or_default()
@@ -1822,7 +1822,8 @@ pub async fn rule_remove(app: AppHandle, index: usize, inbox: tauri::State<'_, I
         if index < s.rules.len() {
             s.rules.remove(index);
         }
-        rules = s.rules.clone();
+        // The core holds every machine's.
+        rules = s.all_rules();
     })?;
     tracing::info!(count = rules.len(), "always-allow rule removed");
     inbox

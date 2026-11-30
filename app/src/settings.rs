@@ -60,9 +60,15 @@ pub struct Settings {
     /// (from version 11).
     #[serde(default)]
     pub open_on_hover: bool,
-    /// Permissions the user chose to always allow (exact tool and target, per project).
+    /// Permissions the user chose to always allow (exact tool and target, per project), on this
+    /// computer. Another machine's are in `machine_rules`.
     #[serde(default)]
     pub rules: Vec<vults_core::Rule>,
+    /// The same, for another machine (a WSL distro), each naming it (from version 53). Apart from
+    /// `rules`: a release from before machines reads no machine, and would take a distro's rule
+    /// for this computer's.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub machine_rules: Vec<vults_core::Rule>,
     /// The monitor the island sits on, by maker and model; `None` lets the compositor choose.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub monitor: Option<String>,
@@ -421,6 +427,16 @@ fn fold_after() -> u32 {
 }
 
 impl Settings {
+    /// Every *Always* rule, of every machine, for the core.
+    pub fn all_rules(&self) -> Vec<vults_core::Rule> {
+        self.rules.iter().chain(&self.machine_rules).cloned().collect()
+    }
+
+    /// Keeps the rules the core saved: this computer's under `rules`, as ever, the others apart.
+    pub fn set_rules(&mut self, all: Vec<vults_core::Rule>) {
+        (self.rules, self.machine_rules) = all.into_iter().partition(|rule| rule.machine.is_local());
+    }
+
     /// Every project's choices, by machine and folder, for the core.
     pub fn project_prefs(&self) -> BTreeMap<vults_core::ProjectKey, vults_core::ProjectPrefs> {
         let here = self
@@ -496,6 +512,7 @@ impl Default for Settings {
             fold_after: fold_after(),
             open_on_hover: false,
             rules: Vec::new(),
+            machine_rules: Vec::new(),
             budget_daily_cents: None,
             budget_told: None,
             monitor: None,
@@ -3297,6 +3314,7 @@ rm -rf ~"}]}"#,
             fold_after: 30,
             open_on_hover: false,
             rules: vec![serde_json::from_str(RULE).unwrap()],
+            machine_rules: Vec::new(),
             budget_daily_cents: None,
             budget_told: None,
             monitor: Some("Samsung Electric Company LS27AG32x".into()),
@@ -3670,6 +3688,110 @@ rm -rf ~"}]}"#,
         // A corner this version does not know: no widget, and only that field falls back.
         let (s, _) = parse(r#"{ "version": 7, "widget": "middle", "visitors": false }"#);
         assert_eq!((s.widget, s.visitors), (None, false));
+    }
+
+    #[test]
+    fn a_file_from_before_machines_is_this_computers_and_is_written_as_it_was() {
+        use vults_core::{MachineId, ProjectKey};
+        let old = format!(
+            r#"{{ "version": 52, "rules": [{RULE}], "projects": {{ "/home/me/site": {{ "pin": true }} }} }}"#
+        );
+        let (s, aside) = read(&old);
+        assert!(aside.is_none(), "read in full");
+        assert_eq!(s.version, VERSION);
+        assert_eq!(s.rules.len(), 1);
+        assert_eq!(s.rules[0].machine, MachineId::local());
+        assert_eq!(s.all_rules(), s.rules);
+        assert!(s.machine_rules.is_empty() && s.machine_projects.is_empty());
+        let projects = s.project_prefs();
+        assert_eq!(
+            projects.keys().collect::<Vec<_>>(),
+            [&ProjectKey::local("/home/me/site")]
+        );
+        assert!(projects[&ProjectKey::local("/home/me/site")].pin);
+        // Written back with no machine anywhere: a release from before machines reads all of it.
+        let text = serde_json::to_string(&s).unwrap();
+        assert!(!text.contains("machine"), "{text}");
+        let written: serde_json::Value = serde_json::from_str(&text).unwrap();
+        assert_eq!(
+            written["rules"][0],
+            serde_json::from_str::<serde_json::Value>(RULE).unwrap()
+        );
+        assert_eq!(
+            written["projects"],
+            serde_json::json!({ "/home/me/site": { "pin": true } })
+        );
+        // What the core saves for this computer alone leaves the file the same.
+        let mut again = s.clone();
+        again.set_rules(s.all_rules());
+        again.set_project_prefs(&projects);
+        assert_eq!(again, s);
+    }
+
+    #[test]
+    fn another_machines_rules_and_projects_are_kept_apart_from_this_computers() {
+        use vults_core::{MachineId, ProjectKey, ProjectPrefs};
+        let ubuntu = MachineId::wsl("Ubuntu").unwrap();
+        let here: vults_core::Rule = serde_json::from_str(RULE).unwrap();
+        let there = vults_core::Rule {
+            machine: ubuntu.clone(),
+            ..here.clone()
+        };
+        let pinned = ProjectPrefs {
+            pin: true,
+            ..ProjectPrefs::default()
+        };
+        let muted = ProjectPrefs {
+            mute: true,
+            ..ProjectPrefs::default()
+        };
+        // The same folder path on both.
+        let projects = BTreeMap::from([
+            (ProjectKey::local("/home/me/site"), pinned),
+            (
+                ProjectKey {
+                    machine: ubuntu,
+                    folder: "/home/me/site".into(),
+                },
+                muted,
+            ),
+        ]);
+        let mut s = Settings::default();
+        s.set_rules(vec![there.clone(), here.clone()]);
+        s.set_project_prefs(&projects);
+        assert_eq!(
+            (&s.rules, &s.machine_rules),
+            (&vec![here.clone()], &vec![there.clone()])
+        );
+        assert_eq!(s.all_rules(), [here, there]);
+        assert_eq!(s.project_prefs(), projects);
+        // What a release from before machines reads (`rules`, `projects`) is this computer's only:
+        // it never takes the distro's rule for one of its own.
+        let text = serde_json::to_string(&s).unwrap();
+        let written: serde_json::Value = serde_json::from_str(&text).unwrap();
+        assert_eq!(written["rules"].as_array().unwrap().len(), 1);
+        assert!(written["rules"][0].get("machine").is_none());
+        assert_eq!(written["machine_rules"][0]["machine"], "wsl:Ubuntu");
+        assert_eq!(
+            written["projects"],
+            serde_json::json!({ "/home/me/site": { "pin": true } })
+        );
+        assert_eq!(
+            written["machine_projects"],
+            serde_json::json!({ "wsl:Ubuntu": { "/home/me/site": { "mute": true } } })
+        );
+        let (back, clean) = parse(&text);
+        assert!(clean);
+        assert_eq!(back, s);
+        // A machine this version cannot name: those rules fall back to none, never to this computer.
+        let (odd, clean) = parse(&text.replace("wsl:Ubuntu", "elsewhere"));
+        assert!(!clean);
+        assert!(odd.machine_rules.is_empty() && odd.machine_projects.is_empty());
+        assert_eq!(odd.rules, s.rules);
+        // With the last of them gone, the keys are not written.
+        s.set_rules(s.rules.clone());
+        s.set_project_prefs(&BTreeMap::new());
+        assert!(!serde_json::to_string(&s).unwrap().contains("machine"));
     }
 
     #[test]
