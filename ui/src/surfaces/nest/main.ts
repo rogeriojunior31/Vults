@@ -78,7 +78,7 @@ const nest = createNest(
     removeWorktree: Bridge.chatWorktreeRemove,
     folderDiff: { read: Bridge.chatFolderDiff, commit: Bridge.chatCommit, branch: Bridge.chatBranchDiff },
     projectNotes: { read: Bridge.chatProjectInstructions, write: Bridge.setChatProjectInstructions },
-    projectActions: { read: Bridge.chatProjectActions, write: Bridge.setChatProjectActions, run: Bridge.chatProjectActionRun },
+    projectActions: { read: Bridge.chatProjectActions, write: Bridge.setChatProjectActions, run: Bridge.chatProjectActionRun, proposed: Bridge.chatProjectActionsFile },
     retitle: Bridge.chatRetitle,
     usageLocal: Bridge.usageLocal,
     openPlanPage: Bridge.openPlanPage,

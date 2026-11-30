@@ -3450,4 +3450,11 @@ export default {
   "Use one of {name}'s banked resets now? It spends one reset and cannot be undone.": "Usar agora um dos reinícios guardados do {name}? Isso gasta um reinício e não pode ser desfeito.",
   "Banked resets: turn on Claude usage in Settings → General to see them": "Reinícios guardados: ligue o Uso do Claude em Configurações → Geral para vê-los",
   "Reads your Claude plan's usage via Claude Code every 5 minutes, and its banked resets with Claude Code's sign-in, sent only to Anthropic; no prompt sent, nothing spent without your click. Session reports work when off.": "Lê o uso do seu plano Claude pelo Claude Code a cada 5 minutos, e os reinícios guardados com o login do Claude Code, enviado só para a Anthropic; nenhum prompt é enviado, nada é gasto sem o seu clique. Os relatórios de sessão funcionam com isso desligado.",
+  "This repository's actions file (.vults/actions.json) is not valid, so nothing is proposed from it.": "O arquivo de ações deste repositório (.vults/actions.json) não é válido, então nada é proposto a partir dele.",
+  "New: {name}": "Nova: {name}",
+  "Changes: {name}": "Muda: {name}",
+  "Accepted the repository's actions.": "Ações do repositório aceitas.",
+  "Not now": "Agora não",
+  "This repository proposes actions": "Este repositório propõe ações",
+  "From .vults/actions.json. Nothing is saved or run until you accept, and each action still runs only when you click it.": "Do arquivo .vults/actions.json. Nada é salvo nem executado até você aceitar, e cada ação continua rodando só quando você clica nela.",
 } satisfies Record<string, string>;

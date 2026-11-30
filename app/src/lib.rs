@@ -294,6 +294,7 @@ pub fn run() {
             settings::chat_project_instructions,
             settings::set_chat_project_instructions,
             settings::chat_project_actions,
+            settings::chat_project_actions_file,
             settings::set_chat_project_actions,
             settings::chat_project_action_run,
             chat::chat_commit,

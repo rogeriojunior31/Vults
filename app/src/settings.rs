@@ -2092,6 +2092,58 @@ pub async fn chat_project_actions(
     Ok(project_actions(&app, &project_key_of(folder).await))
 }
 
+/// What `.vults/actions.json` says, checked as kept actions are: `{"actions":[{name, command,
+/// icon?}]}`. Unknown fields are refused, so a file never carries more than the diff shows.
+pub fn proposed_actions(text: &str) -> Result<Vec<ProjectAction>, String> {
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct One {
+        name: String,
+        command: String,
+        #[serde(default)]
+        icon: Option<String>,
+    }
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct File {
+        actions: Vec<One>,
+    }
+    let file: File = serde_json::from_str(text).map_err(|_| "invalid".to_string())?;
+    check_actions(
+        file.actions
+            .into_iter()
+            .map(|a| ProjectAction {
+                name: a.name,
+                command: a.command,
+                icon: a.icon,
+            })
+            .collect(),
+    )
+}
+
+/// The actions the folder's repository proposes in `.vults/actions.json` (section 4): read and
+/// checked, never kept or run here. The Project tab shows them as a diff against the user's own,
+/// and only a click there saves them, through [`set_chat_project_actions`]. None with no file.
+#[tauri::command]
+pub async fn chat_project_actions_file(
+    window: tauri::Webview,
+    folder: String,
+) -> Result<Option<Vec<ProjectAction>>, String> {
+    if window.label() != crate::NEST {
+        return Err("Project actions are read from the Nest.".into());
+    }
+    let folder = std::path::PathBuf::from(folder);
+    if !folder.is_absolute() {
+        return Ok(None);
+    }
+    tauri::async_runtime::spawn_blocking(move || match crate::folder::actions_file(&folder)? {
+        Some(text) => proposed_actions(&text).map(Some),
+        None => Ok(None),
+    })
+    .await
+    .map_err(|_| "unreadable".to_string())?
+}
+
 /// Saves a folder's actions; an empty list forgets them. Saving runs nothing.
 #[tauri::command]
 pub async fn set_chat_project_actions(
@@ -2648,6 +2700,29 @@ mod tests {
                 ..action("Icon", "ls")
             };
             assert!(check_actions(vec![a]).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn a_repositorys_actions_file_is_checked_like_kept_actions() {
+        let ok = proposed_actions(r#"{"actions":[{"name":" Test ","command":"npm test","icon":"flask"},{"name":"Dev","command":"npm run dev"}]}"#).unwrap();
+        assert_eq!(
+            ok.iter()
+                .map(|a| (a.name.as_str(), a.command.as_str()))
+                .collect::<Vec<_>>(),
+            [("Test", "npm test"), ("Dev", "npm run dev")]
+        );
+        for bad in [
+            "",
+            "[]",
+            r#"{"actions":[{"name":"A","command":"ls
+rm -rf ~"}]}"#,
+            r#"{"actions":[{"name":"A","command":"ls"},{"name":"a","command":"pwd"}]}"#,
+            r#"{"actions":[{"name":"A","command":"ls","run":true}]}"#,
+            r#"{"actions":[{"name":"A","command":"ls"}],"autorun":"A"}"#,
+            r#"{"actions":[{"name":"A"}]}"#,
+        ] {
+            assert!(proposed_actions(bad).is_err(), "{bad}");
         }
     }
 

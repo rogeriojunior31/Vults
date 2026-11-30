@@ -1,5 +1,5 @@
 # Conversando com o Zeca
-<!-- source: ee46eb14fe0a -->
+<!-- source: 3a1dac92e880 -->
 
 Os painéis laterais redimensionáveis seguem o ponteiro que iniciou o arraste, ignoram toques adicionais e encerram o arraste quando a janela perde o foco. O cancelamento preserva a largura atual e mantém os rascunhos. Quando o espaço limita um painel, o arraste e o redimensionamento pelo teclado partem da largura visível; reduzir apenas o espaço disponível não sobrescreve a largura salva. Os controles de redimensionar e recolher usam a mesma cor de foco de teclado que o restante do tema selecionado.
 
@@ -257,7 +257,20 @@ não roda nada. **Executar…** mostra antes o comando e a pasta; só **Executar
 terminal na pasta, que roda o comando pelo shell e fica aberto para você ler a saída. O Vults nunca
 roda uma ação escondida e não lê nada da saída. Na linha ao lado do título, uma pasta com ações
 mostra as três primeiras como botões e o resto em **+N mais**, também fora de um repositório git;
-cada uma abre a mesma confirmação. As ações ainda não são lidas de um arquivo no repositório.
+cada uma abre a mesma confirmação.
+
+Um repositório pode propor ações em `.vults/actions.json`, na raiz dele:
+
+```json
+{ "actions": [{ "name": "Test", "command": "npm test", "icon": "flask" }] }
+```
+
+O Vults só lê esse arquivo. A aba Projeto então mostra **This repository proposes actions** com um
+diff em relação às suas: cada ação nova com o comando inteiro, e cada uma cujo comando mudaria,
+antes e depois. Nada é salvo nem executado até você clicar em **Accept**, que adiciona as novas e
+atualiza as alteradas, deixando as suas outras ações como estão; **Not now** esconde aquela proposta
+até o arquivo propor outra coisa. Depois que um pull muda um comando, ele é proposto de novo: uma
+ação aceita nunca muda sozinha. Um arquivo que não é válido não propõe nada.
 
 Com o conector do GitHub ligado, o botão do GitHub no fim da linha mostra a pull request aberta da
 branch com um ponto para os checks (verde passando, vermelho falhando, amarelo rodando) e a abre. Sem

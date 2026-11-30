@@ -3450,4 +3450,11 @@ export default {
   "Use one of {name}'s banked resets now? It spends one reset and cannot be undone.": "现在使用 {name} 的一次已存重置？这会消耗一次重置，且无法撤销。",
   "Banked resets: turn on Claude usage in Settings → General to see them": "已存重置：在“设置 → 通用”中开启 Claude 用量即可查看",
   "Reads your Claude plan's usage via Claude Code every 5 minutes, and its banked resets with Claude Code's sign-in, sent only to Anthropic; no prompt sent, nothing spent without your click. Session reports work when off.": "每 5 分钟通过 Claude Code 读取你的 Claude 套餐用量，并使用 Claude Code 的登录信息读取已存重置（仅发送给 Anthropic）；不发送任何提示词，未经你点击不会消耗任何东西。关闭后会话报告仍可使用。",
+  "This repository's actions file (.vults/actions.json) is not valid, so nothing is proposed from it.": "此仓库的操作文件（.vults/actions.json）无效，因此不会据此提出任何操作。",
+  "New: {name}": "新增：{name}",
+  "Changes: {name}": "更改：{name}",
+  "Accepted the repository's actions.": "已接受仓库的操作。",
+  "Not now": "暂不",
+  "This repository proposes actions": "此仓库提出了操作",
+  "From .vults/actions.json. Nothing is saved or run until you accept, and each action still runs only when you click it.": "来自 .vults/actions.json。在你接受之前不会保存或运行任何内容，且每个操作仍只在你点击时运行。",
 } satisfies Record<string, string>;

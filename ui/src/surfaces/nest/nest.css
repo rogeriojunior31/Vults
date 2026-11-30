@@ -3658,6 +3658,16 @@ button.conn-rail-head:hover:not(.on), .conn-repo-pick:hover:not(.on) { backgroun
 .action-form-row, .action-run-row { display: flex; gap: 6px; }
 .action-problem, .action-run-note { margin: 0; color: var(--fg-dim); font-size: var(--text-s); }
 .action-problem:empty, .action-run-note:empty { display: none; }
+/* A repository's proposed actions: a diff to accept, never a control that runs. The whole command
+   shows, wrapped: accepting what is cut off would be accepting unseen. */
+.action-proposal { display: grid; gap: 6px; padding: 8px; border: 1px solid var(--chrome-line); border-radius: var(--radius-control); background: var(--panel); }
+.action-proposal > p { margin: 0; }
+.action-diffs { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.action-diff { display: grid; gap: 2px; min-width: 0; }
+.action-diff strong { font-size: var(--text-m); font-weight: 600; }
+.action-diff code { font: var(--text-s)/1.4 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.action-diff code.d-add::before { content: "+ "; }
+.action-diff code.d-del::before { content: "− "; }
 .action-run { display: grid; gap: 6px; padding: 6px; }
 .action-run-head { margin: 0; font-size: var(--text-s); color: var(--fg-dim); }
 .action-run-line { margin: 0; padding: 6px 8px; max-height: 120px; overflow: auto; border-radius: var(--radius-control); background: var(--input); color: var(--fg); font: var(--text-s)/1.45 var(--mono); white-space: pre-wrap; word-break: break-all; }

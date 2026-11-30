@@ -237,7 +237,20 @@ characters), the command (one line, up to 1,000 characters) and an icon. Saving 
 folder, which runs the command through the shell and stays open so you read its output. Vults never
 runs an action hidden and reads none of its output. On the line beside the title, a folder with
 actions shows the first three as buttons and the rest under **+N more**, outside a git repository
-too; each opens the same confirmation. Actions are not read from a file in the repository yet.
+too; each opens the same confirmation.
+
+A repository can propose actions in `.vults/actions.json` at its top:
+
+```json
+{ "actions": [{ "name": "Test", "command": "npm test", "icon": "flask" }] }
+```
+
+Vults only reads that file. The Project tab then shows **This repository proposes actions** with a
+diff against your own: each new action with its whole command, and each one whose command would
+change, before and after. Nothing is saved or run until you click **Accept**, which adds the new
+ones and updates the changed ones, leaving your other actions as they are; **Not now** hides that
+proposal until the file proposes something else. After a pull changes a command, it is proposed
+again: an accepted action never changes on its own. A file that is not valid proposes nothing.
 
 With the GitHub connector on, the GitHub button at the end of the line shows the branch's open pull
 request with a dot for its checks (green passing, red failing, yellow running) and opens it.

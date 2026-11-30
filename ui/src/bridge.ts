@@ -678,6 +678,8 @@ export const Bridge = {
   chatProjectInstructions: (folder: string) => invoke<{ text: string; root: string }>("chat_project_instructions", { folder }),
   setChatProjectInstructions: (folder: string, text: string) => invoke<void>("set_chat_project_instructions", { folder, text }),
   /** A project folder's actions (name, command, icon), empty when none. */
+  /** The actions the folder's repository proposes in `.vults/actions.json`: read, never kept or run. */
+  chatProjectActionsFile: (folder: string) => invoke<{ name: string; command: string; icon?: string | null }[] | null>("chat_project_actions_file", { folder }),
   chatProjectActions: (folder: string) => invoke<ProjectAction[]>("chat_project_actions", { folder }),
   setChatProjectActions: (folder: string, actions: ProjectAction[]) => invoke<void>("set_chat_project_actions", { folder, actions }),
   /** Opens a terminal in the folder running the action, if it still runs `command` (the line shown). */

@@ -452,6 +452,54 @@ assert.match(forge.element.textContent, /Pull request #10 created\./);
   assert.deepEqual(writes.at(-1)[1].map(a => a.name), ["Lint"]);
   assert.equal(draftProblem([], { name: "A", command: "ls\nrm -rf ~" }, null), "An action is one line, with no control characters.");
 
+  // A repository's .vults/actions.json is a proposal: a diff of what it adds and what it changes,
+  // nothing kept or run before Accept, and the user's own other actions untouched.
+  {
+    const { actionsDiff, acceptDiff } = await load("project-actions.ts");
+    const mine = [{ name: "Lint", command: "npm run lint", icon: "play" }, { name: "Mine", command: "make", icon: "terminal" }];
+    const theirs = [{ name: "lint", command: "npm run lint -- --fix" }, { name: "Dev", command: "npm run dev", icon: "play" }, { name: "Mine", command: "make" }];
+    const diff = actionsDiff(mine, theirs);
+    assert.deepEqual(diff.added.map(a => a.name), ["Dev"]);
+    assert.deepEqual(diff.changed.map(c => [c.was.command, c.now.command]), [["npm run lint", "npm run lint -- --fix"]], "the same name with another command is a change, shown both ways");
+    assert.deepEqual(acceptDiff(mine, diff).map(a => [a.name, a.command]), [["Lint", "npm run lint -- --fix"], ["Mine", "make"], ["Dev", "npm run dev"]]);
+    const store = {};
+    globalThis.localStorage = { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = v; } };
+    const kept2 = { "/prop": mine.map(a => ({ ...a })) };
+    const writes2 = [], runs2 = [];
+    let proposed = theirs;
+    const backend2 = {
+      read: async f => (kept2[f] ?? []).map(a => ({ ...a })),
+      write: async (f, list) => { writes2.push(list); kept2[f] = list; },
+      run: async (...args) => { runs2.push(args); },
+      proposed: async () => proposed,
+    };
+    const chat2 = { ...chat, workFolder: () => "/prop" };
+    const ws2 = createWorkspace(new Element("div"), () => chat2, null, null, notes, { backend: backend2, saved() {} });
+    ws2.show("project"); await tick(); await tick(); await tick();
+    assert.ok(ws2.element.textContent.includes("This repository proposes actions"));
+    assert.ok(ws2.element.textContent.includes("New: Dev") && ws2.element.textContent.includes("npm run dev"));
+    assert.ok(ws2.element.textContent.includes("Changes: lint") && ws2.element.textContent.includes("npm run lint -- --fix"), "a changed command shows before and after");
+    assert.equal(writes2.length + runs2.length, 0, "reading a proposal keeps and runs nothing");
+    find(ws2.element, "Not now").click();
+    assert.ok(!ws2.element.textContent.includes("This repository proposes actions"), "a dismissed proposal stays quiet");
+    assert.equal(writes2.length, 0);
+    // The file changes (a pull): it is a new proposal, asked again.
+    proposed = [...theirs, { name: "Build", command: "npm run build" }];
+    const ws3 = createWorkspace(new Element("div"), () => chat2, null, null, notes, { backend: backend2, saved() {} });
+    ws3.show("project"); await tick(); await tick(); await tick();
+    assert.ok(ws3.element.textContent.includes("New: Build"), "a different proposal asks again");
+    find(ws3.element, "Accept").click(); await tick(); await tick();
+    assert.deepEqual(writes2.at(-1).map(a => [a.name, a.command]), [["Lint", "npm run lint -- --fix"], ["Mine", "make"], ["Dev", "npm run dev"], ["Build", "npm run build"]]);
+    assert.equal(runs2.length, 0, "accepting saves, it runs nothing");
+    assert.ok(!ws3.element.textContent.includes("This repository proposes actions"), "nothing left to propose");
+    // An invalid file proposes nothing and says so.
+    backend2.proposed = async () => { throw "invalid"; };
+    const ws4 = createWorkspace(new Element("div"), () => chat2, null, null, notes, { backend: backend2, saved() {} });
+    ws4.show("project"); await tick(); await tick(); await tick();
+    assert.ok(ws4.element.textContent.includes("is not valid"));
+    assert.equal(find(ws4.element, "Accept"), undefined);
+  }
+
   // The bar: nothing without actions; three buttons, then a menu; a click shows, a second runs.
   const bar = createActionBar(actions);
   let told = 0; bar.listen(() => told++);
@@ -484,4 +532,4 @@ assert.match(forge.element.textContent, /Pull request #10 created\./);
   assert.equal(wb.element.querySelectorAll(".workspace-branch").length, 0);
 }
 
-console.log("check-workspace-bar: repository, branch, worktrees, Chat here and New worktree; Open in remembers the editor; the branch's pull request with its checks dot; Create pull request only through a preview; Commit all only after a confirmation over a fresh read and never over a cut diff, Push only after a confirmation and again for commits ahead; Project instructions read and saved per folder, never before they are read, a worktree's kept for its repository; project actions kept, shown and run only on a click, three in the bar and the rest in a menu");
+console.log("check-workspace-bar: repository, branch, worktrees, Chat here and New worktree; Open in remembers the editor; the branch's pull request with its checks dot; Create pull request only through a preview; Commit all only after a confirmation over a fresh read and never over a cut diff, Push only after a confirmation and again for commits ahead; Project instructions read and saved per folder, never before they are read, a worktree's kept for its repository; project actions kept, shown and run only on a click, three in the bar and the rest in a menu; a repository's actions file only proposes, as a diff accepted with a click");

@@ -13,7 +13,36 @@ export type ProjectActionsBackend = {
   write: (folder: string, actions: ProjectAction[]) => Promise<void>;
   /** Opens a terminal in `folder` running the action, if it still runs `command`. */
   run: (folder: string, name: string, command: string) => Promise<void>;
+  /** What the repository's `.vults/actions.json` proposes; null with no file. Read only. */
+  proposed?: (folder: string) => Promise<ProjectAction[] | null>;
 };
+
+/** What accepting a repository's proposal would change in the user's own actions: the ones it
+ *  adds and the ones whose command it changes. The user's other actions stay as they are. */
+export type ActionsDiff = { added: ProjectAction[]; changed: { was: ProjectAction; now: ProjectAction }[] };
+export function actionsDiff(mine: ProjectAction[], theirs: ProjectAction[]): ActionsDiff {
+  const diff: ActionsDiff = { added: [], changed: [] };
+  for (const now of theirs) {
+    const was = mine.find(a => a.name.toLowerCase() === now.name.toLowerCase());
+    if (!was) diff.added.push(now);
+    else if (was.command !== now.command) diff.changed.push({ was, now });
+  }
+  return diff;
+}
+/** The user's actions with a proposal accepted: changed ones in place, new ones after. */
+export function acceptDiff(mine: ProjectAction[], diff: ActionsDiff): ProjectAction[] {
+  const next = mine.map(a => {
+    const c = diff.changed.find(x => x.was === a);
+    return c ? { ...a, command: c.now.command, icon: c.now.icon ?? a.icon } : a;
+  });
+  return [...next, ...diff.added.map(a => ({ ...a, icon: actionIcon(a) }))];
+}
+/** Proposals the user dismissed, per folder: the same proposal stays quiet, a new one asks again. */
+const DISMISSED = "vults.actions.dismissed";
+const dismissed = (): Record<string, string> => {
+  try { return JSON.parse(localStorage.getItem(DISMISSED) ?? "{}") as Record<string, string>; } catch { return {}; }
+};
+const print = (d: ActionsDiff) => JSON.stringify([d.added.map(a => [a.name, a.command]), d.changed.map(c => [c.now.name, c.now.command])]);
 
 /** As the app keeps them, at most. */
 export const ACTIONS_MAX = 12;
@@ -106,6 +135,42 @@ export function createActionsEditor(backend: ProjectActionsBackend, saved: (fold
   let running: number | null = null;
   let busy = false;
   let said = "";
+  /** The repository's own actions file: what it proposes, or that it could not be read. */
+  let theirs: ProjectAction[] | "invalid" | null = null;
+
+  /** The repository's proposal as a diff: nothing of it is kept or run before Accept. */
+  const proposal = (): HTMLElement | null => {
+    if (!folder || !list || theirs === null) return null;
+    if (theirs === "invalid") {
+      return el("p", { class: "workspace-hint action-proposal-bad", text: t("This repository's actions file (.vults/actions.json) is not valid, so nothing is proposed from it.") });
+    }
+    const diff = actionsDiff(list, theirs);
+    if (!diff.added.length && !diff.changed.length) return null;
+    const at = folder, mark = print(diff);
+    if (dismissed()[at] === mark) return null;
+    const items = [
+      ...diff.added.map(a => el("li", { class: "action-diff add" },
+        el("strong", { text: t("New: {name}", { name: a.name }) }), el("code", { class: "d-add", text: a.command }))),
+      ...diff.changed.map(c => el("li", { class: "action-diff change" },
+        el("strong", { text: t("Changes: {name}", { name: c.now.name }) }),
+        el("code", { class: "d-del", text: c.was.command }), el("code", { class: "d-add", text: c.now.command }))),
+    ];
+    const accept = el("button", { class: "btn primary", text: t("Accept"), onclick: () => {
+      void write(acceptDiff(list ?? [], diff), t("Accepted the repository's actions."));
+    } }) as HTMLButtonElement;
+    accept.disabled = busy || editing !== null;
+    const later = el("button", { class: "btn secondary", text: t("Not now"), onclick: () => {
+      try { localStorage.setItem(DISMISSED, JSON.stringify({ ...dismissed(), [at]: mark })); } catch { /* Asked again next time. */ }
+      paint();
+    } });
+    const box = el("section", { class: "action-proposal" },
+      el("p", { class: "workspace-notes-head" }, el("strong", { text: t("This repository proposes actions") })),
+      el("p", { class: "workspace-hint", text: t("From .vults/actions.json. Nothing is saved or run until you accept, and each action still runs only when you click it.") }),
+      el("ul", { class: "action-diffs" }, ...items),
+      el("div", { class: "action-form-row" }, accept, later));
+    box.setAttribute("aria-label", t("This repository proposes actions"));
+    return box;
+  };
 
   const write = async (next: ProjectAction[], done: string) => {
     if (!folder || busy) return false;
@@ -204,17 +269,22 @@ export function createActionsEditor(backend: ProjectActionsBackend, saved: (fold
     } }) as HTMLButtonElement;
     add.disabled = busy || list.length >= ACTIONS_MAX || editing !== null;
     if (list.length >= ACTIONS_MAX) add.title = t("A project keeps at most {n} actions.", { n: ACTIONS_MAX });
-    element.replaceChildren(head, hint,
+    const proposed = proposal();
+    element.replaceChildren(head, hint, ...(proposed ? [proposed] : []),
       ...(rows.length ? rows : [el("p", { class: "workspace-empty", text: t("No actions yet. Add one for what you run often here, such as the tests or the dev server.") })]),
       add, note);
   }
 
   function load(next: string | null): void {
     if (next === folder) return;
-    folder = next; list = null; failed = false; editing = null; running = null; said = "";
+    folder = next; list = null; failed = false; editing = null; running = null; said = ""; theirs = null;
     const mine = ++asked;
     paint();
     if (!next) return;
+    backend.proposed?.(next).then(
+      got => { if (mine === asked) { theirs = got; paint(); } },
+      () => { if (mine === asked) { theirs = "invalid"; paint(); } },
+    );
     backend.read(next).then(
       got => { if (mine === asked) { list = got; paint(); } },
       () => { if (mine === asked) { failed = true; paint(); } },

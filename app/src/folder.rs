@@ -635,6 +635,30 @@ fn parse_patch(patch: &str) -> vults_core::Diff {
     result
 }
 
+/// The actions a repository proposes, as text: `.vults/actions.json` at the top of the checkout
+/// `folder` is in (a worktree reads its own branch's file). None outside a repository or with no
+/// such file. Only a regular file inside the checkout and under 64 KiB is read: never a link out
+/// of it. Reading it runs nothing; what it proposes is kept only on the user's click.
+pub fn actions_file(folder: &Path) -> Result<Option<String>, String> {
+    const MAX: u64 = 64 * 1024;
+    let Some(top) = top(folder).and_then(|t| t.canonicalize().ok()) else {
+        return Ok(None);
+    };
+    let file = top.join(".vults").join("actions.json");
+    let meta = match std::fs::symlink_metadata(&file) {
+        Ok(meta) => meta,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(_) => return Err("unreadable".into()),
+    };
+    let inside = file.canonicalize().is_ok_and(|f| f.starts_with(&top));
+    if !meta.is_file() || meta.len() > MAX || !inside {
+        return Err("unreadable".into());
+    }
+    std::fs::read_to_string(&file)
+        .map(Some)
+        .map_err(|_| "unreadable".into())
+}
+
 /// One working tree of a repository, as `git worktree list` names it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Worktree {
@@ -1072,6 +1096,34 @@ mod tests {
             "init",
         ]);
         dir
+    }
+
+    #[test]
+    fn a_repositorys_actions_file_is_read_only_from_inside_the_checkout() {
+        let dir = repo("actions-file");
+        assert_eq!(actions_file(&dir), Ok(None), "no file, no proposal");
+        std::fs::create_dir_all(dir.join(".vults")).unwrap();
+        std::fs::write(dir.join(".vults/actions.json"), r#"{"actions":[]}"#).unwrap();
+        assert_eq!(actions_file(&dir).unwrap().as_deref(), Some(r#"{"actions":[]}"#));
+        assert_eq!(
+            actions_file(&dir.join(".vults")).unwrap().as_deref(),
+            Some(r#"{"actions":[]}"#),
+            "from a subfolder too"
+        );
+        std::fs::write(dir.join(".vults/actions.json"), vec![b' '; 64 * 1024 + 1]).unwrap();
+        assert!(actions_file(&dir).is_err(), "a file past the limit is not read");
+        std::fs::remove_file(dir.join(".vults/actions.json")).unwrap();
+        std::fs::create_dir(dir.join(".vults/actions.json")).unwrap();
+        assert!(actions_file(&dir).is_err(), "only a regular file");
+        let outside = std::env::temp_dir().join(format!("vults-actions-none-{}", std::process::id()));
+        std::fs::create_dir_all(&outside).unwrap();
+        assert_eq!(
+            actions_file(&outside),
+            Ok(None),
+            "outside a repository nothing is proposed"
+        );
+        std::fs::remove_dir_all(&outside).ok();
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     #[test]
