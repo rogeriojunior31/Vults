@@ -46,6 +46,7 @@ class Element {
   get isConnected() { return this === document.body || !!this.parentElement?.isConnected; }
   getAttribute(name) { return this.attributes[name] ?? null; }
   hasAttribute(name) { return name in this.attributes; }
+  removeAttribute(name) { delete this.attributes[name]; }
   closest(selector) { return this.matches(selector) ? this : this.parentElement?.closest(selector) ?? null; }
   addEventListener(name, fn) { (this.listeners[name] ??= []).push(fn); }
   dispatchEvent(event) { this.fire(event.type); return true; }
