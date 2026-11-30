@@ -1187,6 +1187,7 @@ export default {
   "A conversation keeps its model; New starts another.": "Uma conversa mantém o modelo dela; Novo começa outra.",
   "The model and effort for new conversations in this folder.": "O modelo e o esforço das novas conversas nesta pasta.",
   "Clean": "Limpo",
+  "In my repositories": "Nos meus repositórios",
   "1 download": "1 download",
   "Failed at: {steps}": "Falhou em: {steps}",
   "GitHub has no failed Actions job for this commit now: it may have been run again.": "O GitHub não tem agora nenhum job do Actions falhando neste commit: ele pode ter rodado de novo.",

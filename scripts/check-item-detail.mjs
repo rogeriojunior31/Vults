@@ -130,7 +130,7 @@ console.log("check-item-detail: board keys, item parts, untrusted text as text, 
   let draws = 0;
   const tab = createIssues({ read, reading: null, open() {}, ask: () => null, fid: e => e, redraw: () => { draws++; } });
   tab.body(false, () => {}); await tick();
-  assert.deepEqual(asked[0], [{ involvement: "involves", state: "open", sort: "updated", words: "" }, null], "open issues involving me, recently updated");
+  assert.deepEqual(asked[0], [{ involvement: "owned", state: "open", sort: "updated", words: "" }, null], "open issues in my repositories, whoever opened them, recently updated");
   let body = tab.body(false, () => {});
   assert.deepEqual(body.querySelectorAll(".records-head").map(h => h.children[0].textContent), ["me/a"]);
   assert.equal(tab.count(), 3);

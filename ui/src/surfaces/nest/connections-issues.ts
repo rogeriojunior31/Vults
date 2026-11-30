@@ -10,7 +10,7 @@ import type { createItemDetail } from "./connections-detail";
 import { sidePanel } from "./panels";
 
 export type IssueQuery = {
-  involvement: "involves" | "assigned" | "author" | "mentions";
+  involvement: "owned" | "involves" | "assigned" | "author" | "mentions";
   state: "open" | "closed" | "all";
   sort: "updated" | "created";
   words: string;
@@ -23,20 +23,23 @@ export type IssueRow = {
 export type IssuePage = { total: number; items: IssueRow[]; next: string | null };
 
 const INVOLVEMENT: [IssueQuery["involvement"], string][] = [
+  // Issues others open in your repositories involve you only once you take part: owned comes first.
+  ["owned", tk("In my repositories")],
   ["involves", tk("Involving me")], ["assigned", tk("Assigned to me")], ["author", tk("Opened by me")], ["mentions", tk("Mentioning me")],
 ];
 const STATES: [IssueQuery["state"], string][] = [["open", tk("Open issues")], ["closed", tk("Closed issues")], ["all", tk("All issues")]];
 const SORTS: [IssueQuery["sort"], string][] = [["updated", tk("Recently updated")], ["created", tk("Newest")]];
-const KEY = "vults.connections.issues";
+// v2: the default became "In my repositories"; an older saved "Involving me" was never a choice.
+const KEY = "vults.connections.issues.v2";
 
-const fresh = (): IssueQuery => ({ involvement: "involves", state: "open", sort: "updated", words: "" });
+const fresh = (): IssueQuery => ({ involvement: "owned", state: "open", sort: "updated", words: "" });
 function saved(): IssueQuery {
   try {
     const q = JSON.parse(localStorage.getItem(KEY) ?? "null");
     const pick = <T extends string>(v: unknown, all: [T, string][], d: T): T => all.some(([k]) => k === v) ? v as T : d;
     if (!q || typeof q !== "object") return fresh();
     return {
-      involvement: pick(q.involvement, INVOLVEMENT, "involves"),
+      involvement: pick(q.involvement, INVOLVEMENT, "owned"),
       state: pick(q.state, STATES, "open"),
       sort: pick(q.sort, SORTS, "updated"),
       words: typeof q.words === "string" ? q.words.slice(0, 160) : "",
@@ -130,7 +133,7 @@ export function createIssues(d: Deps) {
       ? select("issues:label", t("Label"), [["", t("All labels")], ...labels.map(l => [l, l] as [string, string])], label ?? "", v => { label = v || null; d.redraw(); })
       : null;
     // How many filters differ from the default, so a folded one still says it filters.
-    const set = Number(query.involvement !== "involves") + Number(query.sort !== "updated") + Number(!!label);
+    const set = Number(query.involvement !== "owned") + Number(query.sort !== "updated") + Number(!!label);
     const filters = el("details", { class: "conn-filters" },
       d.fid(el("summary", { text: set ? t("Filters ({n})", { n: set }) : t("Filters") }), "issues:filters"),
       el("div", { class: "conn-filter-body" },

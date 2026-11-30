@@ -1187,6 +1187,7 @@ export default {
   "A conversation keeps its model; New starts another.": "一段对话会保持它的模型；新建可开始另一段。",
   "The model and effort for new conversations in this folder.": "此文件夹中新对话的模型和力度。",
   "Clean": "干净",
+  "In my repositories": "在我的仓库中",
   "1 download": "1 次下载",
   "Failed at: {steps}": "失败于：{steps}",
   "GitHub has no failed Actions job for this commit now: it may have been run again.": "GitHub 目前没有这个提交失败的 Actions 作业：它可能已经重新运行。",

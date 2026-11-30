@@ -452,6 +452,8 @@ pub fn issue_url(repository: &str, number: u32) -> Option<String> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Involvement {
+    /// Every issue in the repositories the person owns, whoever opened it.
+    Owned,
     Involves,
     Assigned,
     Author,
@@ -493,6 +495,7 @@ pub fn issues_query(
         ));
     }
     let who = match involvement {
+        Involvement::Owned => "user:@me",
         Involvement::Involves => "involves:@me",
         Involvement::Assigned => "assignee:@me",
         Involvement::Author => "author:@me",
@@ -652,6 +655,10 @@ mod issues_tests {
         assert_eq!(
             issues_query(Involvement::Involves, IssueState::Open, IssueSort::Updated, "").unwrap(),
             "is:issue involves:@me is:open archived:false sort:updated-desc"
+        );
+        assert_eq!(
+            issues_query(Involvement::Owned, IssueState::Open, IssueSort::Updated, "").unwrap(),
+            "is:issue user:@me is:open archived:false sort:updated-desc"
         );
         assert_eq!(
             issues_query(
