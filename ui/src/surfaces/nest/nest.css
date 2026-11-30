@@ -1844,6 +1844,8 @@ button.touched-row:hover,
 }
 .nest-recent-row:hover { background: var(--float); }
 .nest-recent-row.current { background: var(--raised); }
+/* A conversation still replying behind the one shown. */
+.nest-recent-running { margin-left: 6px; font-size: 11px; font-weight: 500; color: var(--fg-dim); }
 .nest-recent-row.current .nest-recent-title { font-weight: 600; }
 .nest-recent-title { grid-column: 1 / -1; color: var(--fg); }
 .nest-recent-title, .nest-recent-meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

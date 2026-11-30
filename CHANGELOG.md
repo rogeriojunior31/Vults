@@ -52,6 +52,8 @@ What changed in each release, newest first. Each release's notes on GitHub come 
 
 ### Added
 
+- **Chat**: while Zeca replies you can open another conversation or start a new one; his reply goes on behind it (*Replying…* in Recent), and opening it again shows the reply as it goes, cards included.
+
 - **First start**: a new install opens a short setup, one step per feature: the language, your agents (each one's change shown before it is written), Zeca, his look and the flock, dictation with the voice model for your language and a microphone test, and connections. Every step can be skipped; **Settings → General → Run the setup again** opens it later.
 
 - **Windows installer**: Vults' own installer and uninstaller, in the app's look and language: Zeca on the wire, Install, Update or Repair as the case may be, the folder to change, a live progress bar, a desktop shortcut to tick and Open Vults at the end; uninstalling says what stays behind and can also delete settings, rules and history. Zeca moves on its pages and the buttons answer the pointer; an open Vults is closed after the first page says so. It installs for the current user, with no administrator prompt.

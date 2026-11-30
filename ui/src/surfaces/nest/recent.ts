@@ -228,7 +228,9 @@ export function createRecent(on: RecentActions): { element: HTMLElement; refresh
     }
     const project = c.folder?.split(/[\\/]/).filter(Boolean).at(-1);
     const button = el("button", { class: `nest-recent-row${c.current ? " current" : ""}`, onclick: () => { if (!on.busy() || c.current) on.open(c.id); } },
-      el("span", { class: "nest-recent-title" }, c.pinned && !c.archived ? icon("pin", 11, 2) : null, document.createTextNode(name)),
+      el("span", { class: "nest-recent-title" }, c.pinned && !c.archived ? icon("pin", 11, 2) : null, document.createTextNode(name),
+        // Still replying behind the one shown (R7): opening it shows the reply as it goes.
+        c.running ? el("span", { class: "nest-recent-running", text: t("Replying…") }) : null),
       el("span", { class: "nest-recent-meta", text: [project, c.label].filter(Boolean).join(" · ") }),
       el("time", { class: "nest-recent-time", text: new Date(c.updatedMs).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" }) }),
       // Markdown marks read as noise in a one-line excerpt.

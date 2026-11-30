@@ -271,6 +271,11 @@ replies, errors and stops; never a card's answer (the audit log keeps those) and
 are kept, in the same local `vults.sqlite` as the activity history; **Settings → History and budget →
 Clear history** removes them all. A conversation whose folder is gone can't be opened again.
 
+While Zeca replies you can open another conversation or start a new one: his reply goes on behind
+it, *Replying…* beside it in Recent, and opening it again shows the reply as it goes, with any card
+it waits on. A conversation with messages queued for after its reply, and a specialist's, wait for
+the reply to end.
+
 Quitting Vults from the tray while a turn runs, in Zeca's chat or a specialist's, asks first: quitting
 stops the turn; what it said so far is kept in the conversation, marked as stopped, and a message
 carries on from there.

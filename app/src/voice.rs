@@ -264,8 +264,7 @@ pub fn voice_start(
     if !crate::runtime::card_host(&window) {
         return Err("Chat voice belongs to the island or Nest.".into());
     }
-    app.state::<crate::chat::ChatState>()
-        .check_companion(generation)?;
+    crate::chat::front(&app).check_companion(generation)?;
     #[cfg(any(target_os = "linux", windows))]
     if crate::questions::active(&app) {
         return Err("Use the physical dictation key to edit the question before sending.".into());
@@ -290,7 +289,8 @@ pub fn voice_start(
                 vad,
                 ended: Box::new(move || {
                     if events
-                        .state::<crate::chat::ChatState>()
+                        .state::<crate::chat::ChatHost>()
+                        .front()
                         .check_companion(generation)
                         .is_ok()
                     {
@@ -314,7 +314,8 @@ pub fn voice_start(
     let mut recorder = Recorder::start_guarded(
         move |level| {
             if levels
-                .state::<crate::chat::ChatState>()
+                .state::<crate::chat::ChatHost>()
+                .front()
                 .check_companion(generation)
                 .is_ok()
             {
@@ -331,8 +332,7 @@ pub fn voice_start(
             return Err("The recording was cancelled.".into());
         }
 
-        app.state::<crate::chat::ChatState>()
-            .check_companion(generation)?;
+        crate::chat::front(&app).check_companion(generation)?;
         // The text so far, dimmed, while the user speaks (on a GPU only); the final text replaces it.
         if let Some(id) = preview_model {
             let (loader, events) = (app.clone(), app.clone());
@@ -341,7 +341,8 @@ pub fn voice_start(
                 preview_language,
                 move |text| {
                     if events
-                        .state::<crate::chat::ChatState>()
+                        .state::<crate::chat::ChatHost>()
+                        .front()
                         .check_companion(generation)
                         .is_ok()
                     {
@@ -400,8 +401,7 @@ pub async fn voice_stop(app: AppHandle, window: tauri::Webview) -> Result<String
     let Some((generation, recorder)) = recorder else {
         return Ok(String::new());
     };
-    app.state::<crate::chat::ChatState>()
-        .check_companion(generation)?;
+    crate::chat::front(&app).check_companion(generation)?;
     let id = settings::voice_model(&app).ok_or("No voice model is chosen.")?;
     let language = language(&app);
     let vad = vults_voice::vad_path(&models_dir());
@@ -414,8 +414,7 @@ pub async fn voice_stop(app: AppHandle, window: tauri::Webview) -> Result<String
     })
     .await
     .map_err(|e| e.to_string())??;
-    app.state::<crate::chat::ChatState>()
-        .check_companion(generation)?;
+    crate::chat::front(&app).check_companion(generation)?;
     Ok(text)
 }
 

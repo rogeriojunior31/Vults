@@ -300,4 +300,13 @@ panel.receive({ kind: "text", text: "Found it." });
 panel.receive({ kind: "done" });
 await tick();
 
-console.log("check-chat-thread: the context meter follows the engine; edits show their diff and counts, the status line says what runs, turns say how long they ran, nodes are kept, ↑/↓ walk earlier messages, Edit puts the last back, Ctrl+F finds and steps, a subagent's steps sit in its row while the turn waits on it");
+// R7: while Zeca replies, another conversation can be opened (his goes on behind it); with
+// messages queued for after the reply, it waits.
+await send("Keep working on it");
+assert.ok(panel.isBusy() && panel.canLeave(), "a reply going on does not hold the chat");
+await send("And then this");
+assert.equal(panel.canLeave(), false, "queued messages keep the conversation until they go");
+panel.receive({ kind: "done" });
+await tick();
+
+console.log("check-chat-thread: the context meter follows the engine; edits show their diff and counts, the status line says what runs, turns say how long they ran, nodes are kept, ↑/↓ walk earlier messages, Edit puts the last back, Ctrl+F finds and steps, a subagent's steps sit in its row while the turn waits on it, a reply going on lets another conversation open");

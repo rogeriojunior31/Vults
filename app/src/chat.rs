@@ -176,7 +176,8 @@ impl Draft {
 }
 
 #[tauri::command]
-pub fn chat_draft(state: tauri::State<'_, ChatState>) -> Result<DraftView, String> {
+pub fn chat_draft(host: tauri::State<'_, ChatHost>) -> Result<DraftView, String> {
+    let state = host.front();
     let draft = state.draft.lock().map_err(|e| e.to_string())?;
     Ok(DraftView {
         draft: draft.clone(),
@@ -194,10 +195,11 @@ pub struct DraftView {
 #[tauri::command]
 pub fn chat_draft_set(
     window: tauri::Webview,
-    state: tauri::State<'_, ChatState>,
+    host: tauri::State<'_, ChatHost>,
     draft: Draft,
     generation: u32,
 ) -> Result<(), String> {
+    let state = host.front();
     if !crate::runtime::card_host(&window) {
         return Err("Chat draft belongs to the island or Nest.".into());
     }
@@ -223,9 +225,10 @@ pub fn chat_draft_set(
 #[tauri::command]
 pub fn chat_take_queued(
     window: tauri::Webview,
-    state: tauri::State<'_, ChatState>,
+    host: tauri::State<'_, ChatHost>,
     generation: u32,
 ) -> Result<Option<Queued>, String> {
+    let state = host.front();
     if !crate::runtime::card_host(&window) {
         return Err("Chat draft belongs to the island or Nest.".into());
     }
@@ -254,9 +257,10 @@ pub fn chat_take_queued(
 pub fn chat_prepare_zeca(
     app: AppHandle,
     window: tauri::Webview,
-    state: tauri::State<'_, ChatState>,
+    host: tauri::State<'_, ChatHost>,
     generation: u32,
 ) -> Result<(), String> {
+    let state = host.front();
     if !crate::runtime::card_host(&window) {
         return Err("Chat draft belongs to the island or Nest.".into());
     }
@@ -551,6 +555,101 @@ fn settle(
     }
 }
 
+/// Zeca's chat: the conversation in front, which the windows show, and those whose turn goes on
+/// behind it after the user opened another (R7). Each is its own [`ChatState`], as a specialist's.
+#[derive(Debug)]
+pub struct ChatHost {
+    front: std::sync::Mutex<ChatState>,
+    behind: std::sync::Mutex<Vec<ChatState>>,
+}
+
+impl ChatHost {
+    pub fn new() -> Self {
+        Self {
+            front: std::sync::Mutex::new(ChatState::new()),
+            behind: std::sync::Mutex::new(Vec::new()),
+        }
+    }
+
+    pub fn front(&self) -> ChatState {
+        match self.front.lock() {
+            Ok(f) => f.clone(),
+            Err(poisoned) => poisoned.into_inner().clone(),
+        }
+    }
+
+    pub(crate) fn is_front(&self, state: &ChatState) -> bool {
+        Arc::ptr_eq(&self.front().0, &state.0)
+    }
+
+    /// Every conversation with a live state: the front's, then those behind it.
+    pub fn all(&self) -> Vec<ChatState> {
+        let mut all = vec![self.front()];
+        if let Ok(behind) = self.behind.lock() {
+            all.extend(behind.iter().cloned());
+        }
+        all
+    }
+
+    /// The front, ready for another conversation: one that is replying goes on behind it and a
+    /// fresh chat takes the front. `generation` is the window's, checked against the front first.
+    fn ready(&self, generation: u32) -> Result<ChatState, String> {
+        let mut front = self.front.lock().map_err(|_| "Chat is busy.")?;
+        front.check_generation(generation)?;
+        // A first message not saved yet has no conversation to come back to: it waits.
+        if !replying(&front) || front.current().is_none() {
+            return Ok(front.clone());
+        }
+        let fresh = ChatState::new();
+        let left = std::mem::replace(&mut *front, fresh.clone());
+        self.behind.lock().map_err(|_| "Chat is busy.")?.push(left);
+        Ok(fresh)
+    }
+
+    /// The conversation `id`, replying behind the front, comes back to it; the front goes behind
+    /// if it is replying too.
+    fn bring(&self, id: ConversationId) -> Option<ChatState> {
+        let mut behind = self.behind.lock().ok()?;
+        let i = behind.iter().position(|s| s.current() == Some(id))?;
+        let back = behind.remove(i);
+        let mut front = self.front.lock().ok()?;
+        let old = std::mem::replace(&mut *front, back.clone());
+        if replying(&old) {
+            behind.push(old);
+        }
+        Some(back)
+    }
+
+    /// A turn behind the front ended: its state goes.
+    fn settle(&self, state: &ChatState) {
+        if let Ok(mut behind) = self.behind.lock() {
+            behind.retain(|s| !Arc::ptr_eq(&s.0, &state.0));
+        }
+    }
+
+    /// The conversations replying behind the front.
+    pub(crate) fn running(&self) -> Vec<ConversationId> {
+        self.behind
+            .lock()
+            .map(|b| {
+                b.iter()
+                    .filter(|s| replying(s))
+                    .filter_map(ChatState::current)
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+}
+
+fn replying(state: &ChatState) -> bool {
+    state.live.lock().is_ok_and(|l| l.busy)
+}
+
+/// The conversation the windows show.
+pub(crate) fn front<R: tauri::Runtime>(app: &AppHandle<R>) -> ChatState {
+    app.state::<ChatHost>().front()
+}
+
 impl ChatState {
     pub fn new() -> Self {
         Self(Arc::new(ChatInner {
@@ -660,7 +759,12 @@ impl ChatState {
 }
 
 pub(crate) fn attention(app: &AppHandle) -> Option<vults_core::AttentionItem> {
-    let count = app.try_state::<ChatState>()?.waiting.pending_count()
+    let count = app
+        .try_state::<ChatHost>()?
+        .all()
+        .iter()
+        .map(|s| s.waiting.pending_count())
+        .sum::<usize>()
         + app
             .try_state::<SpecialistChatState>()
             .map_or(0, |state| state.pending_count());
@@ -739,7 +843,15 @@ fn route_sync(app: &AppHandle, profile: Option<&str>, s: Sync) {
     }
 }
 
-fn route_delta(app: &AppHandle, profile: Option<&str>, delta: &Delta) {
+fn route_delta(app: &AppHandle, state: &ChatState, profile: Option<&str>, delta: &Delta) {
+    // A conversation replying behind the front: not the windows' chat, only its working mark.
+    if profile.is_none() && !app.state::<ChatHost>().is_front(state) {
+        let _ = app.emit(
+            "chat-behind",
+            serde_json::json!({ "conversation": state.current().map(|c| c.0), "waiting": matches!(delta, Delta::Permission { .. }) }),
+        );
+        return;
+    }
     if let Some(profile) = profile {
         let _ = app.emit_to(
             crate::NEST,
@@ -765,7 +877,7 @@ pub async fn chat_send(
 ) -> Result<(), String> {
     send(
         app,
-        (*window.app_handle().state::<ChatState>()).clone(),
+        front(window.app_handle()),
         Origin::Window(window.label().into(), generation),
         text,
         files,
@@ -830,11 +942,11 @@ impl Origin {
         }
         #[cfg(any(target_os = "linux", windows))]
         if let Self::Voice(ticket, generation) = self {
-            app.state::<ChatState>().check_companion(*generation)?;
+            front(app).check_companion(*generation)?;
             if !saved.command_chat() || crate::lock::locked(app) || ticket.dispatch(|| ()).is_none() {
                 return Err("Voice command handoff was cancelled.".into());
             }
-            let state = app.state::<ChatState>();
+            let state = front(app);
             let draft = state.draft.lock().map_err(|_| "Chat draft is busy.")?;
             if draft.has_content() {
                 return Err("Finish the Chat draft before sending a voice command.".into());
@@ -846,12 +958,12 @@ impl Origin {
 
 #[cfg(any(target_os = "linux", windows))]
 pub(crate) fn voice_command(app: AppHandle, text: String, ticket: crate::dictation::worker::Ticket) {
-    let generation = app.state::<ChatState>().generation();
+    let generation = front(&app).generation();
     tauri::async_runtime::spawn(async move {
         let origin = Origin::Voice(ticket.clone(), generation);
         if send(
             app.clone(),
-            (*app.state::<ChatState>()).clone(),
+            front(&app),
             origin,
             text.clone(),
             Vec::new(),
@@ -1023,7 +1135,7 @@ async fn send(
                         terminal = Some(delta);
                     }
                 } else {
-                    route_delta(&app, specialist.as_deref(), &delta);
+                    route_delta(&app, &state, specialist.as_deref(), &delta);
                 }
             }
             terminal
@@ -1423,7 +1535,21 @@ async fn send(
         turn.end(e.0.as_ref(), e.1);
     }
     if let Some(terminal) = terminal {
-        route_delta(&app, origin.specialist_profile(), &terminal);
+        route_delta(&app, &state, origin.specialist_profile(), &terminal);
+    }
+    // Done behind the front: its state goes, and what it held is worth remembering (M6).
+    if companion {
+        let host = app.state::<ChatHost>();
+        if !host.is_front(&state) {
+            host.settle(&state);
+            if let Some(id) = state.current() {
+                crate::memory::conversation_ended(&app, id, chat.outside().is_some());
+            }
+            let _ = app.emit(
+                "chat-behind",
+                serde_json::json!({ "conversation": state.current().map(|c| c.0), "ended": true }),
+            );
+        }
     }
     crate::runtime::recheck(&app);
     drop(chat);
@@ -1626,12 +1752,8 @@ pub enum ChatAnswer {
 
 /// The user's answer to a permission card. Only a click calls this.
 #[tauri::command]
-pub fn chat_decide(
-    window: tauri::Webview,
-    state: tauri::State<'_, ChatState>,
-    id: String,
-    answer: ChatAnswer,
-) {
+pub fn chat_decide(window: tauri::Webview, host: tauri::State<'_, ChatHost>, id: String, answer: ChatAnswer) {
+    let state = host.front();
     // Like an agent's card, the chat's is answered on the island or in the Nest (ADR 0006).
     if !crate::runtime::card_host(&window) {
         return;
@@ -1643,7 +1765,8 @@ pub fn chat_decide(
 /// the agent reads them (Claude Code); one that takes no words gets a plain no. The words are never
 /// kept in the audit log, only that the user said no.
 #[tauri::command]
-pub fn chat_reply(window: tauri::Webview, state: tauri::State<'_, ChatState>, id: String, text: String) {
+pub fn chat_reply(window: tauri::Webview, host: tauri::State<'_, ChatHost>, id: String, text: String) {
+    let state = host.front();
     if !crate::runtime::card_host(&window) {
         return;
     }
@@ -1727,20 +1850,30 @@ fn decide_for(
     }
 }
 
+/// The saved conversations whose reply goes on behind the one shown (R7), for Recent's mark.
+#[tauri::command]
+pub fn chat_running(host: tauri::State<'_, ChatHost>) -> Vec<i64> {
+    host.running().into_iter().map(|c| c.0).collect()
+}
+
 /// Stop on the chat: ends the turn running now. Whatever it was waiting on is a no.
 #[tauri::command]
-pub fn chat_stop(state: tauri::State<'_, ChatState>) {
+pub fn chat_stop(host: tauri::State<'_, ChatHost>) {
+    let state = host.front();
     end_turn(&state);
 }
 
 /// Zeca switched off: ends the turn running now, then drops the conversation, and with it the
 /// Codex app-server a chat may keep alive.
 pub fn stop(app: &AppHandle) {
-    end_turn(&app.state::<ChatState>());
+    // Every conversation's turn, those replying behind the front too.
+    for state in app.state::<ChatHost>().all() {
+        end_turn(&state);
+    }
     // An open Nest stays (ADR 0006): it hides its Chat tab when it hears Zeca is off.
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
-        let state = app.state::<ChatState>();
+        let state = front(&app);
         let mut chat = state.chat.lock().await;
         let provider = chat.provider();
         *chat = Chat::new(provider, paths::chat_dir());
@@ -1785,17 +1918,13 @@ impl Drop for TurnStop<'_> {
 
 /// A chat turn runs now (the sleep waits for it, M8).
 pub fn busy(app: &AppHandle) -> bool {
-    app.state::<ChatState>().live.lock().is_ok_and(|l| l.busy)
+    app.state::<ChatHost>().all().iter().any(replying)
 }
 
 /// Quitting while a turn runs: what it said so far is kept in its conversation, marked as stopped,
 /// so reopening it shows where it was cut and a message carries on from there. Waits until written.
 pub async fn keep_cut_turns(app: &AppHandle) {
-    let mut states: Vec<ChatState> = app
-        .try_state::<ChatState>()
-        .map(|s| s.inner().clone())
-        .into_iter()
-        .collect();
+    let mut states: Vec<ChatState> = app.try_state::<ChatHost>().map(|h| h.all()).unwrap_or_default();
     if let Some(specialists) = app.try_state::<SpecialistChatState>()
         && let Ok(runtimes) = specialists.0.lock()
     {
@@ -1828,7 +1957,7 @@ pub fn any_busy(app: &AppHandle) -> bool {
 /// The saved record of the chat's conversation was removed (Clear history): the next message
 /// saves it anew rather than into a record that is gone.
 pub async fn forget_current(app: &AppHandle) {
-    app.state::<ChatState>().set_saved(None);
+    front(app).set_saved(None);
     let runtimes = app
         .state::<SpecialistChatState>()
         .0
@@ -1879,14 +2008,16 @@ pub struct Reset {
 #[tauri::command]
 pub async fn chat_reset(
     window: tauri::Webview,
-    state: tauri::State<'_, ChatState>,
+    host: tauri::State<'_, ChatHost>,
     provider: Option<Provider>,
     generation: u32,
 ) -> Result<Reset, String> {
     if !crate::runtime::card_host(&window) {
         return Err("Chat history belongs to the island or Nest.".into());
     }
-    let mut chat = state.navigation(generation)?;
+    // A conversation still replying goes on behind the new one (R7).
+    let state = host.ready(generation)?;
+    let mut chat = state.navigation(state.generation())?;
     state.waiting.close_all();
     crate::voice::cancel(window.app_handle());
     // *New conversation* starts with the engine chosen in Settings, if any, else the one before.
@@ -1937,7 +2068,7 @@ pub async fn chat_switch_engine(
         return Err("Chat history belongs to the island or Nest.".into());
     }
     engine_allowed(&app, provider)?;
-    let state = app.state::<ChatState>();
+    let state = front(&app);
     let mut chat = state.navigation(generation)?;
     if chat.is_specialist() {
         return Err("A specialist keeps its executor.".into());
@@ -1984,7 +2115,13 @@ pub async fn chat_switch_engine(
 
 /// The conversation the chat is in now, as saved, for a window that opens on it (the Nest).
 #[tauri::command]
-pub async fn chat_current(state: tauri::State<'_, ChatState>) -> Result<Option<Opened>, String> {
+pub async fn chat_current(host: tauri::State<'_, ChatHost>) -> Result<Option<Opened>, String> {
+    current_view(host.front()).await
+}
+
+/// What a window shows for `state`'s conversation: its saved lines and, while it replies, the
+/// reply so far, its activity and the cards it waits on.
+async fn current_view(state: ChatState) -> Result<Option<Opened>, String> {
     let generation = state.generation();
     let Some(id) = state.current() else {
         return Ok(None);
@@ -2056,6 +2193,8 @@ pub struct ConversationView {
     updated_ms: i64,
     /// The one the chat is in now.
     current: bool,
+    /// Still replying behind the one shown (R7).
+    running: bool,
     /// Kept at the top of the list (T2).
     pinned: bool,
     /// Put away: shown only under Archived (T2).
@@ -2499,8 +2638,10 @@ pub(crate) async fn store<T: Send + 'static>(
 
 /// The saved conversations, the latest used first.
 #[tauri::command]
-pub async fn chat_conversations(state: tauri::State<'_, ChatState>) -> Result<Vec<ConversationView>, String> {
+pub async fn chat_conversations(host: tauri::State<'_, ChatHost>) -> Result<Vec<ConversationView>, String> {
+    let state = host.front();
     let current = state.current();
+    let running = host.running();
     // Every one kept (at most KEEP, plus the pinned): Archived and search need the older ones too.
     let list = store(|s| s.conversations(u32::MAX)).await?;
     Ok(list
@@ -2513,6 +2654,7 @@ pub async fn chat_conversations(state: tauri::State<'_, ChatState>) -> Result<Ve
                 provider: engine_provider(&c.engine)?,
                 label: engine_label(&c.engine),
                 current: current == Some(c.id),
+                running: running.contains(&c.id),
                 id: c.id.0,
                 title: c.title,
                 folder: (!c.folder.is_empty()).then_some(c.folder),
@@ -3088,9 +3230,18 @@ pub async fn chat_open(
     if !crate::runtime::card_host(&window) {
         return Err("Chat history belongs to the island or Nest.".into());
     }
-    let state = app.state::<ChatState>();
-    let mut chat = state.navigation(generation)?;
     let id = ConversationId(id);
+    let host = app.state::<ChatHost>();
+    // Still replying behind the front: it comes back as it is, its reply going on (R7).
+    host.front().check_generation(generation)?;
+    if let Some(back) = host.bring(id) {
+        crate::runtime::recheck(&app);
+        return current_view(back)
+            .await?
+            .ok_or_else(|| "That conversation is gone.".to_string());
+    }
+    let state = host.ready(generation)?;
+    let mut chat = state.navigation(state.generation())?;
     let (c, lines) = store(move |s| Ok((s.conversation(id)?, s.conversation_messages(id)?))).await?;
     let c = c.ok_or("That conversation is gone.")?;
     if c.profile.is_some() {
@@ -3278,7 +3429,7 @@ pub async fn chat_fork(
     if !crate::runtime::card_host(&window) {
         return Err("Chat history belongs to the island or Nest.".into());
     }
-    let state = app.state::<ChatState>();
+    let state = front(&app);
     if state.navigation(generation)?.is_specialist() {
         return Err("A specialist's conversation cannot be forked.".into());
     }
@@ -3367,9 +3518,10 @@ pub async fn chat_mark(
 #[tauri::command]
 pub async fn chat_delete(
     window: tauri::Webview,
-    state: tauri::State<'_, ChatState>,
+    host: tauri::State<'_, ChatHost>,
     id: i64,
 ) -> Result<bool, String> {
+    let state = host.front();
     if !crate::runtime::card_host(&window) {
         return Err("Chat history belongs to the island or Nest.".into());
     }
@@ -4664,6 +4816,39 @@ mod tests {
         assert!(fork_lines(&lines, 0).is_none());
     }
 
+    /// R7: a conversation still replying goes on behind the next one, comes back as it is, and
+    /// leaves once its turn ended; a first message not saved yet still waits.
+    #[test]
+    fn a_replying_conversation_goes_on_behind_and_comes_back() {
+        let host = ChatHost::new();
+        let first = host.front();
+        // Not replying: the same front.
+        let same = host.ready(first.generation()).unwrap();
+        assert!(Arc::ptr_eq(&same.0, &first.0));
+        // Replying with no saved conversation yet: it stays in front.
+        first.live(|l| l.busy = true);
+        assert!(Arc::ptr_eq(&host.ready(first.generation()).unwrap().0, &first.0));
+        // Replying in conversation 7: it goes behind, a fresh chat takes the front.
+        first.set_current(Some(ConversationId(7)));
+        let fresh = host.ready(first.generation()).unwrap();
+        assert!(!Arc::ptr_eq(&fresh.0, &first.0));
+        assert!(host.is_front(&fresh) && !host.is_front(&first));
+        assert_eq!(host.running(), vec![ConversationId(7)]);
+        assert_eq!(host.all().len(), 2);
+        // An old window's generation is refused, as before.
+        assert!(host.ready(first.generation()).is_err());
+        // Opening 7 again brings it to the front; the idle fresh one is dropped.
+        let back = host.bring(ConversationId(7)).unwrap();
+        assert!(Arc::ptr_eq(&back.0, &first.0) && host.is_front(&first));
+        assert!(host.running().is_empty());
+        assert_eq!(host.all().len(), 1);
+        // Left again and its turn ends behind: it goes.
+        let other = host.ready(first.generation()).unwrap();
+        first.live(|l| l.busy = false);
+        host.settle(&first);
+        assert!(host.running().is_empty() && host.is_front(&other));
+    }
+
     #[test]
     fn navigation_never_waits_for_a_turn_or_accepts_an_obsolete_source() {
         let state = ChatState::new();
@@ -4724,12 +4909,12 @@ mod tests {
         )));
         app.manage(ChatState::new());
         let ticket = crate::dictation::worker::Ticket::test_command();
-        let origin = Origin::Voice(ticket.clone(), app.state::<ChatState>().generation());
+        let origin = Origin::Voice(ticket.clone(), front(app).generation());
         assert!(origin.check(app.handle()).is_err(), "No implicit model grant");
         let settings = app.state::<SettingsState>();
         settings.0.lock().unwrap().dictation_command_chat = true;
         assert!(origin.check(app.handle()).is_ok());
-        let chat = app.state::<ChatState>();
+        let chat = front(app);
         let reserved = origin.reserve(&chat).unwrap().unwrap();
         assert!(
             origin.reserve(&chat).is_err(),

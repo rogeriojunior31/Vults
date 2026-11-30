@@ -403,7 +403,7 @@ export type AgentRow = {
 };
 
 /** A saved conversation in the chat's list. */
-export type ConversationView = { id: number; title: string; provider: ChatProvider; label: string; folder: string | null; updatedMs: number; current: boolean; pinned?: boolean; archived?: boolean };
+export type ConversationView = { id: number; title: string; provider: ChatProvider; label: string; folder: string | null; updatedMs: number; current: boolean; running?: boolean; pinned?: boolean; archived?: boolean };
 export type SpecialistConversationView = ConversationView & { profileTitle: string; profileRevision: number };
 export type AgentGithubGrant = { version:number; enabled:boolean; repository:string; host:string; account:string };
 export type AgentSnapshotGrant = AgentGithubGrant & { namespace: string };
@@ -1055,6 +1055,10 @@ export const Bridge = {
   /** `exclusive`: the island was opened from the keyboard, with no click to give it the focus. */
   islandKeyboard: (on: boolean, exclusive = false) => invoke<void>("surface_keyboard", { on, exclusive }),
   firstName: () => invoke<string | null>("first_name"),
+  /** A conversation replying behind the one shown changed: it waits on a card, or it ended (R7). */
+  onChatBehind(cb: (e: { conversation: number | null; waiting?: boolean; ended?: boolean }) => void): void {
+    void listen<{ conversation: number | null; waiting?: boolean; ended?: boolean }>("chat-behind", (e) => cb(e.payload));
+  },
   onChat(cb: (d: ChatDelta) => void): void {
     void listen<ChatDelta>("chat", (e) => cb(e.payload));
   },

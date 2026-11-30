@@ -1650,6 +1650,13 @@ export class ChatPanel {
     this.input.focus();
   }
 
+  /** Another conversation can be opened or started now. Zeca's own goes on replying behind it
+   *  (R7); a specialist's, or one with messages queued for after its turn, waits. */
+  canLeave(): boolean {
+    if (this.navigating || this.historyPending || this.specialistChoiceSaving) return false;
+    return !this.busy || (!this.opts.specialist && !this.queued.length);
+  }
+
   /** A turn runs: no other conversation can be opened or started until it ends. */
   isBusy(): boolean {
     return this.busy || this.navigating || !!this.historyPending || this.specialistChoiceSaving;
@@ -2565,12 +2572,13 @@ export class ChatPanel {
 
   /** New, or another provider: the conversation so far stays saved, in the list. */
   private ask(what: ChatProvider | "new"): void {
-    if (this.busy || this.navigating || this.historyPending || this.specialistChoiceSaving || this.opts.specialist?.state?.archived) return;
+    // A new conversation, or another engine for this one: switching engines waits for the reply.
+    if (!this.canLeave() || (what !== "new" && this.busy) || this.opts.specialist?.state?.archived) return;
     void this.navigate({ provider: what === "new" ? null : what });
   }
 
   private async navigate(target: { id: number } | { provider: ChatProvider | null }): Promise<void> {
-    if (this.isBusy()) return;
+    if (!this.canLeave()) return;
     this.navigating = true;
     let source = this.sourceVersion;
     this.paintHead(); this.paintSend(); this.changed();

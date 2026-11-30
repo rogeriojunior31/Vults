@@ -4,7 +4,7 @@
 use std::path::PathBuf;
 
 use serde::Serialize;
-use tauri::{AppHandle, Manager};
+use tauri::AppHandle;
 
 /// What `/continue` says back, as `/remember` does: an English sentence the window translates, and
 /// its detail.
@@ -37,7 +37,7 @@ pub async fn continue_command(
     else {
         return Ok(None);
     };
-    let state = app.state::<crate::chat::ChatState>();
+    let state = crate::chat::front(&app);
     let _recipient = state.companion_command(generation, folder.as_deref())?;
     let words = rest.trim().to_string();
     if words == "stop" {

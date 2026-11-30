@@ -280,6 +280,7 @@ pub fn run() {
             chat::set_chat_pick,
             chat::chat_decide,
             chat::chat_stop,
+            chat::chat_running,
             chat::api_key_status,
             chat::chat_engines,
             chat::api_key_set,
@@ -639,7 +640,7 @@ pub fn run() {
             installer::ensure_hook_exe(&handle);
             #[cfg(target_os = "linux")]
             settings::move_legacy_autostart(&handle);
-            handle.manage(chat::ChatState::new());
+            handle.manage(chat::ChatHost::new());
             handle.manage(chat::SpecialistChatState::default());
             chat::clean_inbox();
             tray::start(&handle)?;

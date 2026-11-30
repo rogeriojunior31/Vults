@@ -55,6 +55,8 @@ export interface Nest {
   memoryChanged: () => void;
   /** A conversation was named by a model (T3): its title and the list read again. */
   chatTitled: () => void;
+  /** A conversation replying behind the shown one changed (R7): Recent's mark follows. */
+  chatBehind: () => void;
   dictationChanged: (erased?: boolean) => void;
   commandContextChanged: () => void;
   meetingsErased: () => void;
@@ -322,7 +324,7 @@ export function createNest(
     list: () => chat.conversations(),
     open: (id) => { chat.openConversation(id); if (!wide.matches) setRecent(false, true); },
     fresh: () => { chat.newConversation(); if (!wide.matches) setRecent(false, true); },
-    busy: () => chat.isBusy(),
+    busy: () => !chat.canLeave(),
     close: () => setRecent(false, true),
     rename: (id, title) => chat.renameConversation(id, title).then(ok => { if (ok) refreshTitle(); return ok; }),
     remove: (id) => chat.deleteConversation(id),
@@ -1077,6 +1079,7 @@ export function createNest(
     relabel,
     memoryChanged,
     chatTitled: () => { refreshTitle(); if (tab === "chat") recent.refresh(); },
+    chatBehind: () => { if (tab === "chat") recent.refresh(); },
     dictationChanged: (erased = false) => {
       if (erased) dictationArea.invalidate();
       if (tab === "dictation") dictationArea.refresh();

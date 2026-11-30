@@ -259,6 +259,7 @@ void restoreNavigation(Bridge.onNestTab, Bridge.nestTabReady, tab => {
 }, () => navigationRevision, asked);
 Bridge.onMemory(() => nest.memoryChanged());
 Bridge.onChatTitled(() => nest.chatTitled());
+Bridge.onChatBehind(() => nest.chatBehind());
 Bridge.onDictationHistory(erased => nest.dictationChanged(erased));
 Bridge.onMeetingArchiveErased(() => nest.meetingsErased());
 Bridge.onUsage((windows) => { nest.chat.setUsage(windows); nest.usageChanged(); });
