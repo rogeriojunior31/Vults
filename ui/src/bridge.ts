@@ -649,6 +649,8 @@ export const Bridge = {
   editorFound: () => invoke<boolean>("editor_found"),
   stepDiff: (agent: AgentKind, id: string, step: number) => invoke<Diff | null>("step_diff", { agent, id, step }),
   workspaceDiff: (agent: AgentKind, id: string) => invoke<Diff>("workspace_diff", { agent, id }),
+  /** Opens a session's local server (`http://localhost:5173`) in the system browser. */
+  openLocalServer: (url: string) => invoke<void>("open_local_server", { url }),
   /** What is uncommitted in a conversation's folder, from git (null outside a repository). */
   chatFolderDiff: (folder: string) => invoke<{ diff: Diff; mark: string } | null>("chat_folder_diff", { folder }),
   /** Commits everything uncommitted in the folder, if it still reads as `mark`; its short id. */

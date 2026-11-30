@@ -156,7 +156,9 @@ lines: its name and state, then its agent, step number, and the running time and
 agent reports (left out when it reports none). Select a bird or row (or use **↑ ↓**) to put that session in front. Hover for the complete
 project, branch, agent and state. A right click, the menu key or **Shift+F10** opens the existing
 quick actions: terminal, folder, Activity, last diff, focus, mute, pin and hide. A waiting card
-keeps its own session in front.
+keeps its own session in front. When a session's command output names a local server
+(`http://localhost:5173`, `127.0.0.1:8000`), its card lists it under **Local server** with a button
+that opens it in the browser; the three latest stay, and only this computer's addresses open.
 
 ![The Nest's Flock: five sessions on the wire, the session list with its filters, and the selected session's cost, context, recent steps and changed files](../assets/nest-flock.png)
 

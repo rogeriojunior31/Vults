@@ -87,7 +87,8 @@ end as *finished* on the island and die in the chat)
 - [ ] Section 4 · Code: projects with their context, handoff v2, branch-against-base Changes, a worktree per conversation · P2 · L
 - [x] X7 · Steer a running turn: *Send now* on a queued message, Claude only (stream-json `priority: next`, read back by `--replay-user-messages`) · P2 · M
 - [ ] X11 · Zeca hands a task to a specialist (Labs) · P2 · M
-- [ ] B1-B2 · Open links in; a session's local server with *Open* · P2 · S-M
+- [x] B2 · A session's local servers on its card, *Open* in the system browser (a Vults preview window waits for B3) · P2 · M
+- [ ] B1 · Open links in the system browser or a Vults window (needs B3's window) · P2 · S
 - [ ] B3, T7 · Preview window; resume after a usage limit (Lab) · P3 · L
 
 **G. Icons across the whole app** (section 13, after A to F so each surface is redrawn once)

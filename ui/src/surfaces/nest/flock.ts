@@ -44,6 +44,8 @@ export interface FlockActions {
   hush: (s: SessionView, hush: Hush) => void;
   /** The session's folder, in the editor or the file manager. */
   openFolder: (s: SessionView) => void;
+  /** Opens a local server its output named (B2), in the system browser. */
+  openServer?: (url: string) => void;
   /** Mute, pin or hide the session's project, or undo it (kept by folder). */
   projectPref: (s: SessionView, pref: ProjectPref, on: boolean) => void;
   /** Settings, at the agents' hooks: the empty flock's next step. */
@@ -942,6 +944,16 @@ export function createFlock(on: FlockActions & FlockAsk): {
       ),
       question ? null : words ? el("p", { class: "card-words", text: words }) : null,
       ticker,
+      // Local servers its output named: each opens in the browser, the latest first.
+      s.servers?.length && on.openServer ? el("div", { class: "card-servers" },
+        el("span", { class: "card-servers-label", text: s.servers.length === 1 ? t("Local server") : t("Local servers") }),
+        ...s.servers.map((url, i) => {
+          const b = fid(el("button", { class: "outline card-server", onclick: () => on.openServer?.(url) },
+            el("span", { class: "card-server-url", text: url.replace(/^https?:\/\//, "") }), icon("openOut", 13, 2)), `act:server:${i}`);
+          b.title = t("Open {url} in the browser", { url });
+          b.setAttribute("aria-label", b.title);
+          return b;
+        })) : null,
       silenceOf(s),
       laneOwns ? el("p", { class: "rule-scope lane-pointer", text: t("Answer it in Waiting for you, beside this card.") }) : null,
       permission ? el("div", { class: `decision-block${laneOwns ? " lane-owned" : ""}` }, ...decision(s, permission, "act")) : null,

@@ -6423,3 +6423,43 @@ fn each_running_subagent_shows_its_latest_step() {
     );
     assert!(s.view().sessions[0].delegates.is_empty());
 }
+
+#[test]
+fn local_servers_keep_the_latest_first_each_once_and_three_at_most() {
+    let mut s = State::default();
+    let now = Instant::now();
+    visible(&mut s, agent("a", read_step()), now);
+    let seen = |urls: &[&str]| Input::Servers {
+        session: key("a"),
+        urls: urls.iter().map(|u| (*u).to_string()).collect(),
+    };
+    visible(&mut s, seen(&["http://localhost:5173"]), now);
+    visible(
+        &mut s,
+        seen(&["http://localhost:3000", "http://localhost:5173"]),
+        now,
+    );
+    assert_eq!(
+        s.view().sessions[0].servers,
+        vec!["http://localhost:3000", "http://localhost:5173"]
+    );
+    visible(&mut s, seen(&["http://localhost:1", "http://localhost:2"]), now);
+    assert_eq!(
+        s.view().sessions[0].servers,
+        vec![
+            "http://localhost:1",
+            "http://localhost:2",
+            "http://localhost:3000"
+        ]
+    );
+    // A session not known (yet) keeps nothing.
+    visible(
+        &mut s,
+        Input::Servers {
+            session: key("b"),
+            urls: vec!["http://localhost:9".into()],
+        },
+        now,
+    );
+    assert!(!s.sessions.contains_key(&key("b")));
+}

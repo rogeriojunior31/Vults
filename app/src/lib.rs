@@ -206,6 +206,7 @@ pub fn run() {
             questions::text_question_depart,
             runtime::step_diff,
             runtime::workspace_diff,
+            runtime::open_local_server,
             runtime::decide,
             runtime::layout,
             runtime::surface_keyboard,

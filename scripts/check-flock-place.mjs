@@ -540,3 +540,22 @@ console.log('check-flock-place: metric provenance, separate read ages and cumula
   assert.equal(nodes(late.element).filter(node => node.className === "returned-request" || node.className === "expired-note").length, 0, "The session moving on ends it");
   console.log("check-flock-place: shared deadline always shown, a noted expiry, the session asking in its terminal and its card keeping the request");
 }
+
+// B2: a session's local servers sit on its card, the latest first; Open goes to the browser.
+{
+  const opened = [];
+  const servers = createFlock({ ...backend, loadPlace: async () => null, openServer: (url) => opened.push(url) });
+  servers.update({ ...view, approval: null, sessions: [{ ...session, status: "working", attention: "info", card: false, servers: ["http://localhost:5173", "http://127.0.0.1:8000"] }] });
+  await tick();
+  const row = nodes(servers.element).find((n) => n.className === "card-servers");
+  assert.ok(row, "the card lists its local servers");
+  assert.ok(row.textContent.includes("Local servers") && row.textContent.includes("localhost:5173"));
+  const first = nodes(row).find((n) => n.tag === "button");
+  assert.equal(first.attributes?.["aria-label"] ?? first.title, "Open http://localhost:5173 in the browser");
+  first.listeners.click();
+  assert.deepEqual(opened, ["http://localhost:5173"]);
+  servers.update({ ...view, approval: null, sessions: [{ ...session, status: "working", attention: "info", card: false, servers: [] }] });
+  await tick();
+  assert.ok(!nodes(servers.element).some((n) => n.className === "card-servers"), "none, no row");
+  console.log("check-flock-place: a session's local servers on its card, each opening in the browser");
+}

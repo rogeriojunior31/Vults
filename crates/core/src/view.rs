@@ -228,6 +228,8 @@ pub struct SessionView {
     /// The branch its folder has checked out.
     #[cfg_attr(test, ts(optional = nullable))]
     pub branch: Option<String>,
+    /// Local servers its tool output named, the latest first, to open from its card (B2).
+    pub servers: Vec<String>,
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
@@ -521,6 +523,7 @@ impl State {
                     roost_key: s.repo.as_ref().map(|r| r.key.clone()),
                     roost: s.repo.as_ref().map(|r| r.name.clone()),
                     branch: s.repo.as_ref().and_then(|r| r.branch.clone()),
+                    servers: s.servers.clone(),
                 }
             })
             .collect();

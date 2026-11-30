@@ -229,7 +229,11 @@ roost_key?: string | null, roost?: string | null,
 /**
  * The branch its folder has checked out.
  */
-branch?: string | null, };
+branch?: string | null,
+/**
+ * Local servers its tool output named, the latest first, to open from its card (B2).
+ */
+servers: Array<string>, };
 
 export type DiffSummary = { step: number, added: number, removed: number, files: number, };
 

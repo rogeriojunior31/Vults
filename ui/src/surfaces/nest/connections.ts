@@ -65,6 +65,8 @@ type Tab = "repos" | "inbox" | "prs" | "runs" | "rels" | "issues";
 const viewKey = (id: Tab, connector: string | null): string =>
   connector === "gitlab" && id === "prs" ? "Merge requests" : connector === "gitlab" && id === "runs" ? "Pipelines"
     : ({ repos: "Repositories", inbox: "Inbox", prs: "Pull requests", runs: "Actions", rels: "Releases", issues: "Issues" } as const)[id];
+/** Each view's Lucide drawing, beside its name in the rail. */
+const VIEW_ICON = { repos: "folder", inbox: "inbox", prs: "pull", runs: "zap", rels: "tag", issues: "circleDot" } as const;
 /** What waits on the user: a review asked of them, their pull request failing, sent back or ready
  *  to merge, a default branch failing. */
 const needs = (r: RowView) =>
@@ -648,7 +650,7 @@ export function createConnections(actions: ConnectionsActions & { zeca: () => Co
                 draw(true);
               },
             },
-            el("span", { text: word }),
+            el("span", { class: "conn-view-word" }, icon(VIEW_ICON[id], 14, 1.8), el("span", { text: word })),
             badge ? el("b", { class: hot ? "hot" : "", text: badge }) : null,
           ),
           `tab:${id}`,

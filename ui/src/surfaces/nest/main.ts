@@ -177,6 +177,7 @@ const nest = createNest(
       usage: () => Bridge.usage(),
       hush: (s, hush) => void Bridge.sessionHush(s.agent, s.id, hush),
       openFolder: (s) => void Bridge.sessionOpenFolder(s.agent, s.id),
+      openServer: (url) => void Bridge.openLocalServer(url).catch((e) => console.warn("open server", e)),
       projectPref: (s, pref, on) => void Bridge.sessionProjectPref(s.agent, s.id, pref, on),
     },
     connections: {

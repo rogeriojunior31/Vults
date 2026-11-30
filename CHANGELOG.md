@@ -52,6 +52,8 @@ What changed in each release, newest first. Each release's notes on GitHub come 
 
 ### Added
 
+- **Nest**: a session's card lists the local servers its commands' output named (`http://localhost:5173`), each with a button that opens it in the browser; only this computer's addresses open.
+- **Connections**: each view in the rail has its icon.
 - **Connections**: a Repositories view shows every repository of a connection as a card (checks and what failed, open pull requests, latest release, last change, the flock working there), the failing first; a repository picked in the rail now scopes Issues too.
 - **Connections → All connections**: with two or more connections on, the rail starts with one Inbox across all of them, each row marked with its connection, seen rows folded and search across every board; the choice is remembered.
 - **Connections → Send to the session**: a failing branch or pull request opens the Chat with a draft naming the repository, branch and commit, the failed checks and What broke (quoted as the run's output; a title, branch or check name keeps to one line, so a fork's author cannot write a line of instructions into it), in the folder of the flock's session working there when there is one; nothing is sent until you send it.

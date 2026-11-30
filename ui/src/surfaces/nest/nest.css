@@ -3628,3 +3628,11 @@ button.conn-rail-head:hover:not(.on), .conn-repo-pick:hover:not(.on) { backgroun
 .conn-filter-chip:hover { border-color: var(--fg-muted); }
 .conn-filter-chip:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 .conn-filter-chip svg { color: var(--fg-dim); }
+/* A view's icon beside its name; muted until it is the one shown. */
+.conn-view-word { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.conn-view-word > svg { flex: none; color: var(--fg-muted); }
+.conn-views .nest-sub.on .conn-view-word > svg, .conn-views .nest-sub:hover .conn-view-word > svg { color: var(--fg); }
+/* A session's local servers on its card, each a button to the browser. */
+.card-servers { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 4px 0; }
+.card-servers-label { color: var(--fg-muted); font-size: var(--text-s); }
+.card-server { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 0 10px; font: var(--text-s) var(--mono); }

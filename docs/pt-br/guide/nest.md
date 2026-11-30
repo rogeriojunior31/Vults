@@ -1,5 +1,5 @@
 # O Nest
-<!-- source: f2659d0ce8ff -->
+<!-- source: cb4f2e725e7a -->
 
 O Nest é a janela do próprio Vults, para quando a ilha fica pequena: o bando inteiro, o
 chat, o que aconteceu e as suas conexões. Abra pelo ícone da bandeja (**Nest…**) ou pela
@@ -109,7 +109,9 @@ contexto que o agente informa (omitidos quando ele não informa). Selecione uma 
 sessão para a frente. Passe o mouse para ver projeto, branch, agente e estado completos. O clique
 direito, a tecla de menu ou **Shift+F10** abre as ações rápidas existentes: terminal, pasta,
 Activity, último diff, foco, silenciar, fixar e esconder. Um card aguardando mantém a própria
-sessão na frente.
+sessão na frente. Quando a saída de um comando da sessão cita um servidor local
+(`http://localhost:5173`, `127.0.0.1:8000`), o card dela o lista em **Local server** com um botão
+que o abre no navegador; ficam os três mais recentes, e só endereços deste computador abrem.
 
 ![O Flock do Nest: cinco sessões no fio, a lista de sessões com seus filtros e o custo, o contexto, os passos recentes e os arquivos alterados da sessão escolhida](../../assets/nest-flock.png)
 

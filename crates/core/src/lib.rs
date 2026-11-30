@@ -687,6 +687,12 @@ pub enum Input {
         cwd: String,
         repo: Option<Repo>,
     },
+    /// Local servers a session's tool output named (`http://localhost:5173`), as the app read them
+    /// from a finished call: offered on its card to open (B2).
+    Servers {
+        session: SessionKey,
+        urls: Vec<String>,
+    },
     /// Files that changed in a session's folder during its last turn, by their absolute paths,
     /// as the app saw them (`Effect::Folder`): its agent's commands wrote some of them.
     FolderChanged {
@@ -827,6 +833,9 @@ pub enum Effect {
     },
 }
 
+/// Local servers a session keeps on its card, at most.
+pub const SERVERS_SHOWN: usize = 3;
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Session {
     pub key: SessionKey,
@@ -905,6 +914,8 @@ pub struct Session {
     pub context_tokens: Option<u64>,
     /// The repository its folder is in (`Input::Repo`).
     pub repo: Option<Repo>,
+    /// Local servers its tool output named, the latest first (`Input::Servers`).
+    pub servers: Vec<String>,
     /// A request that went back to its terminal unanswered: the agent asks there now.
     pub returned: Option<Returned>,
 }
@@ -1331,6 +1342,16 @@ fn apply(state: &mut State, input: Input, now: Instant) -> Vec<Effect> {
                         outside: true,
                     });
                 }
+            }
+            Vec::new()
+        }
+        Input::Servers { session, urls } => {
+            if let Some(s) = state.sessions.get_mut(&session) {
+                for url in urls.into_iter().rev() {
+                    s.servers.retain(|u| *u != url);
+                    s.servers.insert(0, url);
+                }
+                s.servers.truncate(SERVERS_SHOWN);
             }
             Vec::new()
         }
@@ -1788,6 +1809,7 @@ fn on_agent(state: &mut State, update: AgentUpdate, now: Instant, run_ended: boo
         context_percent: None,
         context_tokens: None,
         repo: None,
+        servers: Vec::new(),
         returned: None,
     });
     session.process_gone = false;

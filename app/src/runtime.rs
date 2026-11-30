@@ -546,6 +546,8 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
         }
         // The session's own title, once its event made the session known.
         let mut titled = None;
+        // Local servers a finished call's output named (B2), for its session's card.
+        let mut servers_seen = None;
         let input = match msg {
             Msg::RequestGone { id, reply } => {
                 if !waiting
@@ -904,7 +906,19 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
                     Some(report.input(session))
                 } else {
                     titled = vults_agents::claude_title(&event);
-                    parse(&event)
+                    let parsed = parse(&event);
+                    if let Some(Input::Agent(u)) = &parsed
+                        && matches!(u.event, core::AgentEvent::ToolFinished { .. })
+                    {
+                        let urls = vults_agents::servers::local_servers(&event.payload);
+                        if !urls.is_empty() {
+                            servers_seen = Some(Input::Servers {
+                                session: u.session.clone(),
+                                urls,
+                            });
+                        }
+                    }
+                    parsed
                 }
             }
             Msg::Hook(Incoming::Request {
@@ -1127,6 +1141,9 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
                 continue;
             }
         };
+        if let Some(seen) = servers_seen {
+            core::reduce(&mut state, seen, now);
+        }
         let effects = if let Some(input) = input {
             let heard = match &input {
                 Input::Agent(update) | Input::RunEnded(update) => Some((
@@ -2301,6 +2318,62 @@ pub async fn session_open_file(
         .send(Msg::User(Intent::OpenFile { session, step, file }))
         .await
         .map_err(|_| ())
+}
+
+/// Whether `url` is exactly a local server's origin as `vults_agents::servers` writes it: this
+/// computer's address and a port, nothing else (no path, no user, no other host).
+fn local_origin(url: &str) -> bool {
+    let Some(rest) = url
+        .strip_prefix("http://")
+        .or_else(|| url.strip_prefix("https://"))
+    else {
+        return false;
+    };
+    let Some((host, port)) = rest.rsplit_once(':') else {
+        return false;
+    };
+    matches!(host, "localhost" | "127.0.0.1" | "[::1]")
+        && !port.is_empty()
+        && port.len() <= 5
+        && port.chars().all(|c| c.is_ascii_digit())
+        && port.parse::<u32>().is_ok_and(|p| (1..=65535).contains(&p))
+}
+
+/// *Open* on a session's local server (B2): in the system browser, from the Nest only.
+#[tauri::command]
+pub fn open_local_server(app: AppHandle, window: tauri::Webview, url: String) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    if window.label() != crate::NEST || !local_origin(&url) {
+        return Err("Only a local server's address opens here.".into());
+    }
+    app.opener()
+        .open_url(url, None::<&str>)
+        .map_err(|e| e.to_string())
+}
+
+#[cfg(test)]
+mod local_origin_tests {
+    #[test]
+    fn only_this_computers_origin_opens() {
+        for ok in [
+            "http://localhost:5173",
+            "https://127.0.0.1:8443",
+            "http://[::1]:3000",
+        ] {
+            assert!(super::local_origin(ok), "{ok}");
+        }
+        for bad in [
+            "http://localhost:5173/x",
+            "http://evil.com:80",
+            "http://localhost",
+            "file:///etc",
+            "http://user@localhost:1",
+            "http://localhost:70000",
+            "javascript:alert(1)",
+        ] {
+            assert!(!super::local_origin(bad), "{bad}");
+        }
+    }
 }
 
 /// Local read-only working-tree preview for a session the core actually knows.
