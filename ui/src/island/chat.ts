@@ -263,6 +263,8 @@ function doing(tool: string, detail: string): string {
   const what = brief(detail, 56);
   const name = tool.replace(/^mcp__[^_]+__/, "");
   if (!what) return t("Using {tool}…", { tool: name });
+  if (/^(Agent|Task|spawn_agent|delegate_task)$/i.test(tool)) return t("Delegating: {what}…", { what });
+  if (tool === "Background") return t("In the background: {what}…", { what });
   if (/^(Bash|shell|exec|execute|run_shell_command|commandExecution)$/i.test(tool)) return t("Running {what}…", { what });
   if (/^(Edit|MultiEdit|Write|NotebookEdit|apply_patch|edit|write_file|replace)$/i.test(tool)) return t("Editing {what}…", { what: shortName(what) });
   if (/^(Read|read_file|view|cat)$/i.test(tool)) return t("Reading {what}…", { what: shortName(what) });
@@ -2897,9 +2899,18 @@ export class ChatPanel {
     // How the turn worked, in one line: how long, how many tools, and while it runs, what it runs.
     const count = data.tools.length === 1 ? t("1 tool") : data.tools.length ? t("{n} tools", { n: data.tools.length }) : "";
     const running = !m.ended ? [...data.tools].reverse().find(tool => tool.ok === null) : undefined;
+    // Work the agent left running past its reply (background subagents, commands): the turn waits.
+    const held = !m.ended ? data.tools.filter(tool => tool.id.startsWith("task:") && tool.ok === null) : [];
+    const agents = held.filter(tool => tool.tool === "Agent").length;
+    const headline = !m.ended
+      ? agents === 1 && held.length === 1 ? t("Waiting on a subagent…")
+        : agents === held.length && agents > 1 ? t("Waiting on {n} subagents…", { n: agents })
+        : held.length ? t("Waiting on background work…")
+        : t("Working…")
+      : m.took !== undefined ? t("Worked for {time}", { time: duration(m.took) }) : t("Activity");
     kept.summary.replaceChildren(
       icon("chevron", 12, 2),
-      el("span", { class: "activity-headline", text: !m.ended ? t("Working…") : m.took !== undefined ? t("Worked for {time}", { time: duration(m.took) }) : t("Activity") }),
+      el("span", { class: "activity-headline", text: headline }),
       ...(count ? [el("span", { class: "activity-took", text: count })] : []),
       ...(running ? [el("span", { class: "activity-now", text: `${running.tool} ${brief(running.detail)}`.trim() })] : []),
       // How far its plan is, on the closed line too.

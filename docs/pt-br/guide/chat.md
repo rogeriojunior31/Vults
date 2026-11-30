@@ -1,5 +1,5 @@
 # Conversando com o Zeca
-<!-- source: 3a779249381f -->
+<!-- source: 3f6d35a1bf49 -->
 
 Os painéis laterais redimensionáveis seguem o ponteiro que iniciou o arraste, ignoram toques adicionais e encerram o arraste quando a janela perde o foco. O cancelamento preserva a largura atual e mantém os rascunhos. Quando o espaço limita um painel, o arraste e o redimensionamento pelo teclado partem da largura visível; reduzir apenas o espaço disponível não sobrescreve a largura salva. Os controles de redimensionar e recolher usam a mesma cor de foco de teclado que o restante do tema selecionado.
 
@@ -329,6 +329,10 @@ Com a memória ligada, o que o Zeca lembra e o que ele recupera também entram: 
   Codex e os agentes ACP recebem um não simples).
 - Enquanto o Zeca responde, o botão de enviar vira **Stop**: ele encerra o turno ali, e tudo o que o
   turno estava esperando vira um não.
+- Com o Claude, um subagente ou comando que o turno começa em segundo plano continua rodando depois
+  da resposta: o turno fica aberto, *Waiting on a subagent…*, cada um como uma linha da atividade, e o
+  que o Claude diz quando eles terminam chega como continuação da mesma resposta. **Stop** encerra
+  eles também.
 - A resposta chega à medida que é escrita. Role para cima para ler e ela fica onde você está, com um
   botão *↓ new text* para voltar ao fim.
 - Cada mensagem mostra quando foi dita ao lado das suas ações: a hora se foi hoje, o dia antes
