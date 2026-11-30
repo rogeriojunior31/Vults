@@ -8,7 +8,7 @@ What changed in each release, newest first. Each release's notes on GitHub come 
 
 - **Chat**: with Claude, background subagents and commands no longer die with the reply: the turn stays open while they run (*Waiting on a subagent…*, one row each, its own steps inside it), and Claude's report once they end comes as more of the same reply; Stop ends them. A subagent's own words no longer slip into Zeca's reply, and with Codex or an ACP agent a subagent's thread no longer ends the turn early; Codex's spawned agents show as rows of their own.
 
-- **The island**: an agent that stops while its subagents still work (Claude Code's background agents) no longer looks finished: its bird keeps delegating and finishes, with its last reply, when the last subagent ends. Agents that announce no subagent start (Copilot, Cursor, Droid, Kimi, OpenCode, Antigravity) count their subagents from the call that launches them, and OpenCode's child sessions count on their parent instead of arriving as birds of their own.
+- **The island**: an agent that stops while its subagents still work (Claude Code's background agents) no longer looks finished: its bird keeps delegating, its card says what each subagent does now, and it finishes, with its last reply, when the last subagent ends. Agents that announce no subagent start (Copilot, Cursor, Droid, Kimi, OpenCode, Antigravity) count their subagents from the call that launches them, and OpenCode's child sessions count on their parent instead of arriving as birds of their own.
 
 - **Chat**: a turn whose engine sent empty thinking no longer shows an *Activity* line that vanished on reopening; the conversation reads the same live and reopened.
 

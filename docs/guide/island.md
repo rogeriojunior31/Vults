@@ -250,7 +250,7 @@ Below, the island's whole width (about 500 px on screen, the presentation menu's
 
 | Session | Card |
 |---|---|
-| Working | Its project, the agent, steps so far, running subagents and, for Claude Code, *≈$1.37*: what its tokens would cost at API prices (a subscription is not charged it), then the step just done and the current one |
+| Working | Its project, the agent, steps so far, running subagents (with what each one does now, under the steps) and, for Claude Code, *≈$1.37*: what its tokens would cost at API prices (a subscription is not charged it), then the step just done and the current one |
 | Idle | *Waiting for the next prompt*, and the last step |
 | Needs permission | The exact command, file or URL, with **Deny** and **Allow** ([Approvals](approvals.md)) |
 | Has a question | For a question the island can't answer (Qwen Code, OpenCode 2): the question, and **Open terminal**. Claude Code's and OpenCode 1's questions get a [card](approvals.md#questions) |

@@ -174,6 +174,8 @@ pub struct SessionView {
     #[cfg_attr(test, ts(optional = nullable))]
     pub returned: Option<crate::Returned>,
     pub subagents: u32,
+    /// What each running subagent is doing now, as steps read (*Reading main.rs*).
+    pub delegates: Vec<String>,
     /// What it has cost so far at API prices, when its agent says: a subscription is not charged it.
     #[cfg_attr(test, ts(optional = nullable))]
     pub cost_usd: Option<f64>,
@@ -470,6 +472,11 @@ impl State {
                     step_count: s.step_count,
                     returned: s.returned.clone(),
                     subagents: s.subagents,
+                    delegates: s
+                        .delegates
+                        .iter()
+                        .map(|(_, st)| i18n::step(self.lang, st.activity, &st.tool, st.detail.as_deref()))
+                        .collect(),
                     cost_usd: s.cost_usd,
                     cost_estimated: s.cost_estimated,
                     metric_info: s.metric_info.clone(),

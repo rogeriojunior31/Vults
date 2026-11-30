@@ -182,6 +182,10 @@ step_count: number,
  */
 returned?: Returned | null, subagents: number,
 /**
+ * What each running subagent is doing now, as steps read (*Reading main.rs*).
+ */
+delegates: Array<string>,
+/**
  * What it has cost so far at API prices, when its agent says: a subscription is not charged it.
  */
 cost_usd?: number | null, cost_estimated?: boolean, metric_info?: MetricInfo, cost_age_secs?: number | null, elapsed_age_secs?: number | null, context_age_secs?: number | null, price_checked_at?: number | null,

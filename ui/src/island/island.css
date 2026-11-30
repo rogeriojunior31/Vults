@@ -840,6 +840,18 @@ body.still .compact.needs::after {
   color: var(--fg-dim);
   white-space: nowrap;
 }
+/* A delegating session's subagents: what each one does now, on a branch under the ticker. */
+.delegates {
+  display: grid;
+  gap: 2px;
+  margin: 4px 0 0 2px;
+  padding: 0 0 0 10px;
+  border-left: 1px solid var(--line);
+  list-style: none;
+  font-size: 11px;
+  color: var(--fg-dim);
+}
+.delegates li { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 /* The permission card. */
 .ask-what {
   font-size: 13px;

@@ -69,7 +69,7 @@ end as *finished* on the island and die in the chat)
 - [x] R4 · Claude's chat process outlives the turn: background subagents keep running (one activity row each, *Waiting on a subagent…*); Claude's own turn after them continues the reply; Stop ends all · P0 · L
 - [x] R6 · A subagent's own steps folded under its row (Claude's `parent_tool_use_id`) · P1 · M
 - [x] R5 · Codex and ACP: a subagent's thread or session no longer ends the turn or speaks in the reply; Codex's spawned agents show as *Agent* rows · P1 · M
-- [ ] R3 · The island and the Nest show each subagent and what it does · P1 · M
+- [x] R3 · The island and the Nest show each subagent and what it does · P1 · M
 - [ ] R7 · Conversations run side by side: opening another leaves the running one going · P1 · L
 - [ ] R8 · Engine fixtures (Claude background subagent after the root result, Codex child thread, OpenCode child session) and the guide · P1 · M
 

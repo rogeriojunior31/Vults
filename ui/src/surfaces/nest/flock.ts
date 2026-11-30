@@ -920,7 +920,16 @@ export function createFlock(on: FlockActions & FlockAsk): {
         el("span", { class: "card-verb card-state", text: stateText(s) }),
         // Working: its subagents, steps so far and cost at API prices, as the prototype's head says.
         s.status === "working" && s.subagents > 0
-          ? el("span", { class: "card-verb", text: s.subagents === 1 ? t("+1 subagent") : t("+{n} subagents", { n: s.subagents }) })
+          ? (() => {
+              const chip = el("span", { class: "card-verb", text: s.subagents === 1 ? t("+1 subagent") : t("+{n} subagents", { n: s.subagents }) });
+              // What each one does now, on hover and for screen readers.
+              const doing = s.delegates ?? [];
+              if (doing.length) {
+                chip.title = doing.join(" · ");
+                chip.setAttribute("aria-label", `${chip.textContent}: ${doing.join(", ")}`);
+              }
+              return chip;
+            })()
           : null,
         s.status === "working" && s.step_count > 0
           ? el("span", { class: "card-verb", text: s.step_count === 1 ? t("1 step") : t("{n} steps", { n: s.step_count }) })

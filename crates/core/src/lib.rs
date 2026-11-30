@@ -76,6 +76,8 @@ pub const REST_AFTER: Duration = Duration::from_secs(30);
 /// A session held open by its subagents after its main agent stopped finishes after this long
 /// with no event at all: a subagent's stop that never came must not keep the bird working.
 pub const HELD_SILENT: Duration = Duration::from_secs(30 * 60);
+/// How many subagents' latest steps a session keeps for the island.
+pub const DELEGATES_SHOWN: usize = 4;
 
 /// What an agent is doing right now; each one has its own animation clip.
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -848,6 +850,9 @@ pub struct Session {
     /// tool name: an agent that sends no start event (Copilot, Cursor, Droid, Kimi, OpenCode,
     /// Antigravity) counts its subagents from them, and the call's end settles one.
     pub delegating: Vec<String>,
+    /// Each running subagent's latest step, by its id (at most [`DELEGATES_SHOWN`]): what the
+    /// island shows under the session while it delegates.
+    pub delegates: Vec<(String, Step)>,
     pub updated: Instant,
     /// Last actual agent event; status changes and metric reads never advance it.
     pub event_at: Instant,
@@ -1752,6 +1757,7 @@ fn on_agent(state: &mut State, update: AgentUpdate, now: Instant, run_ended: boo
         subagents: 0,
         held: false,
         delegating: Vec::new(),
+        delegates: Vec::new(),
         updated: now,
         event_at: since,
         process_gone: false,
@@ -1829,6 +1835,13 @@ fn on_agent(state: &mut State, update: AgentUpdate, now: Instant, run_ended: boo
         AgentEvent::ToolStarted(step) => {
             session.status = Status::Working;
             session.activity = Some(step.activity);
+            if let Some(id) = agent_id.as_deref() {
+                session.delegates.retain(|(d, _)| d != id);
+                session.delegates.push((id.to_string(), step.clone()));
+                if session.delegates.len() > DELEGATES_SHOWN {
+                    session.delegates.remove(0);
+                }
+            }
             if step.activity == Activity::Subagent && agent_id.is_none() {
                 session.subagents += 1;
                 session.delegating.push(step.tool.clone());
@@ -2019,6 +2032,7 @@ fn on_agent(state: &mut State, update: AgentUpdate, now: Instant, run_ended: boo
                 session.status = Status::Finished;
                 session.activity = None;
                 session.delegating.clear();
+                session.delegates.clear();
             }
         }
         AgentEvent::StopFailed { error } => {
@@ -2028,6 +2042,7 @@ fn on_agent(state: &mut State, update: AgentUpdate, now: Instant, run_ended: boo
             session.held = false;
             session.subagents = 0;
             session.delegating.clear();
+            session.delegates.clear();
             session.note = error.and_then(note);
         }
         AgentEvent::SessionEnded => {
@@ -2055,8 +2070,12 @@ fn on_agent(state: &mut State, update: AgentUpdate, now: Instant, run_ended: boo
         }
         AgentEvent::SubagentStopped => {
             session.subagents = session.subagents.saturating_sub(1);
+            if let Some(id) = agent_id.as_deref() {
+                session.delegates.retain(|(d, _)| d != id);
+            }
             if session.subagents == 0 {
                 session.delegating.clear();
+                session.delegates.clear();
             }
             effects.extend(release_held(session, now));
         }
@@ -2084,6 +2103,7 @@ fn release_held(session: &mut Session, now: Instant) -> Vec<Effect> {
     session.status = Status::Finished;
     session.activity = None;
     session.delegating.clear();
+    session.delegates.clear();
     // The subagents' own steps opened a turn of their own after the stop.
     end_turn(session, now, false)
 }

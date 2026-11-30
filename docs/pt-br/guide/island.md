@@ -1,5 +1,5 @@
 # A ilha
-<!-- source: 85a2357c8adb -->
+<!-- source: 490c0ad2a5f9 -->
 
 A ilha fica pendurada na borda de cima da tela. No KDE Plasma, Hyprland, Sway e outros compositores
 com layer-shell, ela fica acima de todas as janelas, como um painel; no GNOME, é uma janela comum
@@ -277,7 +277,7 @@ Embaixo, na largura toda da ilha (cerca de 500 px na tela, o **Quick** do menu d
 
 | Sessão | Card |
 |---|---|
-| Trabalhando | O projeto, o agente, os passos até agora, os subagentes rodando e, para o Claude Code, *≈$1.37*: quanto os tokens dela custariam a preços de API (uma assinatura não é cobrada disso), depois o passo que acabou e o atual |
+| Trabalhando | O projeto, o agente, os passos até agora, os subagentes rodando (com o que cada um faz agora, embaixo dos passos) e, para o Claude Code, *≈$1.37*: quanto os tokens dela custariam a preços de API (uma assinatura não é cobrada disso), depois o passo que acabou e o atual |
 | Ociosa | *Waiting for the next prompt*, e o último passo |
 | Precisa de permissão | O comando, arquivo ou URL exato, com **Deny** e **Allow** ([Aprovações](approvals.md)) |
 | Tem uma pergunta | Para uma pergunta que a ilha não consegue responder (Qwen Code, OpenCode 2): a pergunta, e **Open terminal**. As perguntas do Claude Code e do OpenCode 1 ganham um [card](approvals.md#questions) |

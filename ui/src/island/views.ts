@@ -548,11 +548,19 @@ function sessionBody(
     ];
   }
   ticker.sync(`${s.agent}:${s.id}`, tickerSteps(s));
+  // What each subagent does now, one line each, while the session delegates.
+  // Older views (a restored island) carry none.
+  const doing = s.delegates ?? [];
+  const delegates = doing.length
+    ? [el("ul", { class: "delegates" }, ...doing.map(step => el("li", { text: step })))]
+    : [];
+  if (delegates.length) delegates[0]!.setAttribute("aria-label", t("Its subagents"));
   return [
     head(),
     s.steps.length
       ? ticker.element
       : el("div", { class: "sub", text: t("Thinking…") }),
+    ...delegates,
     ...(s.silent ? [silenceLine(s, actions)] : []),
     go(),
   ];

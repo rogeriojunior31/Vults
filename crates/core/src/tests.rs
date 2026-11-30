@@ -6392,3 +6392,23 @@ fn a_failed_stop_is_never_held() {
         (Status::Failed, 0, false)
     );
 }
+
+/// While it delegates, the island says what each subagent does; a subagent's stop drops its line.
+#[test]
+fn each_running_subagent_shows_its_latest_step() {
+    let mut s = State::default();
+    let now = Instant::now();
+    visible(&mut s, agent("a", subagent_call("Agent")), now);
+    visible(&mut s, agent("a", AgentEvent::SubagentStarted), now);
+    visible(&mut s, agent("a", subagent_call("Agent")), now);
+    visible(&mut s, agent("a", AgentEvent::SubagentStarted), now);
+    visible(&mut s, from_subagent("a", "one", read_step()), now);
+    visible(&mut s, from_subagent("a", "two", read_step()), now);
+    visible(&mut s, from_subagent("a", "one", read_step()), now);
+    assert_eq!(s.view().sessions[0].delegates, vec!["Reading main.rs", "Reading main.rs"]);
+    visible(&mut s, from_subagent("a", "one", AgentEvent::SubagentStopped), now);
+    assert_eq!(s.sessions[&key("a")].delegates.len(), 1);
+    assert_eq!(s.sessions[&key("a")].delegates[0].0, "two");
+    visible(&mut s, from_subagent("a", "two", AgentEvent::SubagentStopped), now);
+    assert!(s.view().sessions[0].delegates.is_empty());
+}
