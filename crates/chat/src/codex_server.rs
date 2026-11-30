@@ -428,9 +428,21 @@ impl AppServer {
         Ok(server)
     }
 
-    /// The subscription's usage windows, as the server reports them. Read-only: of the
-    /// `account/*` calls, others spend a rate-limit reset or send mail, and `supportsLunaReserve`
-    /// records an experiment exposure, so none of those is ever sent.
+    /// Spends one banked rate-limit reset, only on the user's confirmed click (ADR 0007). The
+    /// same `key` across retries of one attempt makes Codex spend at most one.
+    pub(crate) async fn consume_reset(work_dir: &Path, key: &str) -> Result<Value, String> {
+        let mut server = Self::spawn(work_dir, None).await?;
+        server
+            .call(
+                "account/rateLimitResetCredit/consume",
+                json!({ "idempotencyKey": key }),
+            )
+            .await
+    }
+
+    /// The subscription's usage windows, as the server reports them. Read-only: of the other
+    /// `account/*` calls, one spends a rate-limit reset (only [`Self::consume_reset`]) or sends
+    /// mail, and `supportsLunaReserve` records an experiment exposure, so none of those is sent here.
     pub(crate) async fn rate_limits(work_dir: &Path) -> Result<Value, String> {
         let mut server = Self::spawn(work_dir, None).await?;
         server

@@ -85,6 +85,7 @@ class Element {
   querySelector(sel) { return all(this).slice(1).find(n => matches(n, sel)) ?? null; }
   querySelectorAll(sel) { return all(this).slice(1).filter(n => matches(n, sel)); }
   getBoundingClientRect() { return { left: 0, width: this.width ?? 0 }; }
+  contains(n) { return all(this).includes(n); }
 }
 globalThis.document = { createElement: tag => new Element(tag), createElementNS: (_, tag) => new Element(tag), activeElement: null, documentElement: new Element("html") };
 const kept = new Map();
@@ -270,7 +271,8 @@ assert.equal(rows[0].querySelector(".plan-bar").getAttribute("role"), "meter");
 assert.ok(text(rows[1]).includes("3 d"), "days left for a week");
 assert.ok(text(rows[2]).includes("Opus") && text(rows[2]).includes("—") && text(rows[2]).includes("reading again"), "past its reset the figure is unknown");
 assert.ok(!text(rows[2]).includes("12%"), "never the old value as if current");
-assert.ok(text(claude).includes("Banked resets: not reported by Claude Code"), "Claude's resets are unknown, said so");
+assert.ok(text(claude).includes("turn on Claude's banked resets"), "Claude's resets need their own switch, said so");
+assert.ok(!all(plans.element).some(n => n.tag === "button" && n.textContent.includes("Use a reset")), "no reset is offered without its switch and a backend");
 assert.ok(text(codex).includes("Codex usage is off"), "a plan not connected says how to connect it");
 all(codex).find(n => n.tag === "button" && n.textContent === "Open Settings").click();
 assert.deepEqual(settingsOpened, ["general"]);
@@ -327,4 +329,44 @@ assert.equal(until(90 * 60), "1 h 30 min");
 assert.equal(typeof resetWhen(sec + 60, sec), "string");
 assert.ok(windowRow({ minutes: 300, used_percent: 95, resets_at: sec + 60 }, sec).querySelector(".usage-status"), "a near-limit window carries its word, not color alone");
 
-console.log("check-usage-format: tokens as 950, 1.25K, 12.5K, 1M (never 1000K), 3B; pace and projection; scoped windows named; usage buckets by hour and local day; a nice scale, Cost in columns and Tokens in smooth bands that never overshoot, hover and keyboard readouts, range switch, empty, not-kept and failed states; Plans cards with marks, windows, resets, pace, stale figures without pace, a callout only near the limit, a minute's tick and the hand-off to the provider's page");
+// Using a banked reset: only while one is banked and its switch allows it, through a confirm that
+// starts on Cancel; each outcome is one sentence.
+const resetsAsked = [], used = [];
+const withResets = createPlans({
+  load: () => new Promise((resolve, reject) => resetsAsked.push({ resolve, reject })),
+  settings: () => {},
+  useReset: agent => new Promise(resolve => used.push({ agent, resolve })),
+});
+withResets.refresh();
+resetsAsked[0].resolve(view([], [{ agent: "codex", left: 1, next_expiry: null }, { agent: "claude", left: 2, next_expiry: null }],
+  [source("claude", { resets: false }), source("codex", { resets: true })]));
+await tick();
+const useButtons = () => all(withResets.element).filter(n => n.tag === "button" && n.textContent === "Use a reset");
+assert.equal(useButtons().length, 1, "Claude's banked resets switch off: only Codex offers one");
+assert.equal(useButtons()[0].parentElement.parentElement.parentElement.dataset.agent, "codex");
+useButtons()[0].click();
+await tick();
+const confirmBox = withResets.element.querySelector(".plan-confirm");
+assert.ok(text(confirmBox).includes("spends one reset") && text(confirmBox).includes("cannot be undone"), "the confirm says what is spent");
+assert.equal(document.activeElement.textContent, "Cancel", "the confirm starts on Cancel");
+assert.equal(useButtons().length, 1, "only the confirm's own button while it asks");
+document.activeElement.click();
+assert.equal(withResets.element.querySelector(".plan-confirm"), null, "Cancel spends nothing");
+assert.equal(used.length, 0);
+useButtons()[0].click();
+await tick();
+all(withResets.element.querySelector(".plan-confirm")).find(n => n.tag === "button" && n.textContent === "Use a reset").click();
+assert.deepEqual(used.map(u => u.agent), ["codex"], "one click after the confirm, one attempt");
+assert.ok(text(withResets.element).includes("Using a reset"));
+used[0].resolve("reset");
+await tick();
+assert.ok(text(withResets.element.querySelector(".plan-said")).includes("Codex's limits are cleared"), "the outcome in one sentence");
+assert.equal(withResets.element.querySelector(".plan-said").getAttribute("role"), "status");
+assert.equal(resetsAsked.length, 2, "the plan is read again after");
+const { resetSaid } = await bundle("surfaces/nest/plans.ts");
+for (const outcome of ["nothing-to-reset", "no-credit", "already-redeemed", "signed-out", "rate-limited", "cooling-down", "unconfirmed", "failed", "off", "limit"]) {
+  assert.ok(resetSaid(outcome, "Codex").text.length > 20, outcome);
+}
+assert.ok(resetSaid("unconfirmed", "Codex").text.includes("never a second reset"), "an unsettled attempt says a retry spends no second reset");
+
+console.log("check-usage-format: tokens as 950, 1.25K, 12.5K, 1M (never 1000K), 3B; pace and projection; scoped windows named; usage buckets by hour and local day; a nice scale, Cost in columns and Tokens in smooth bands that never overshoot, hover and keyboard readouts, range switch, empty, not-kept and failed states; Plans cards with marks, windows, resets, pace, stale figures without pace, a callout only near the limit, a minute's tick, the hand-off to the provider's page, and a banked reset used through a confirm that starts on Cancel");

@@ -21,6 +21,7 @@ mod other;
 pub mod prices;
 mod qwen;
 pub mod registry;
+pub mod resets;
 pub mod servers;
 pub mod usage;
 pub mod usage_db;

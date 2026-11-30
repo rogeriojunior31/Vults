@@ -48,6 +48,7 @@ mod questions;
 pub mod realtime;
 mod recall;
 mod records;
+mod resets;
 mod roosts;
 mod runtime;
 mod session_presence;
@@ -392,6 +393,7 @@ pub fn run() {
             settings::set_now_playing,
             settings::set_codex_usage,
             settings::set_claude_usage,
+            settings::set_claude_resets,
             settings::set_price_updates,
             pricing::model_price_status,
             pricing::refresh_model_prices,
@@ -490,6 +492,7 @@ pub fn run() {
             usage::usage,
             usage::open_plan_page,
             usage::usage_read_now,
+            resets::plan_use_reset,
             open_settings_window,
             open_setup,
             close_setup,
@@ -678,6 +681,7 @@ pub fn run() {
             pricing::start(&handle);
             update::start(&handle);
             usage::start(&handle);
+            resets::start(&handle);
             journal::start(handle.clone());
             usage_scan::start(handle.clone());
             sleep::start(handle.clone());

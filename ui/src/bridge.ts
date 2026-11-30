@@ -368,10 +368,12 @@ export type PlanSource = {
   via: "account" | "statusline" | null;
   failed_at: number | null;
   unsupported: boolean;
+  /** May a banked reset be used from the card (Codex usage, or Claude's banked-resets switch). */
+  resets?: boolean;
 };
 export type UsageView = {
   windows: { agent: string; minutes: number; used_percent: number; resets_at: number | null; scope?: string }[];
-  /** Banked resets of a plan's limit (Codex): how many are left, when the next expires. */
+  /** Banked resets of a plan's limit (Codex's, and Claude's with its switch on): how many are left, when the next expires. */
   credits?: { agent: string; left: number; next_expiry: number | null }[];
   /** Each readable plan (Claude's, Codex's): its switch, name and how fresh its figures are. */
   plans?: PlanSource[];
@@ -766,7 +768,7 @@ export const Bridge = {
       : Promise.reject(new Error("Invalid realtime voice budget.")),
   settingsDefaults: () => invoke<Record<string, unknown>>("settings_defaults"),
   appSettings: () =>
-    invoke<{ questionAgents: boolean; antigravityApprovals: boolean; labs: Record<string, boolean>; theme: Theme; history: boolean; sounds: boolean; volume: number; autostart: boolean; foldAfter: number; openOnHover: boolean; monitor: string | null; nowPlaying: boolean; codexUsage: boolean; claudeUsage: boolean; priceUpdates: boolean; usageKeepDays?: number; priceOverrides?: Record<string, { like?: string; input?: number; output?: number; cacheRead?: number; cacheWrite?: number }>; nativeChat: boolean; chatFallback?: ChatProvider | null; chatEngine?: ChatProvider | null; chatTitles?: boolean; dictationKeep: string; dictationSound: boolean; dictationCommands: boolean; dictationCommandMedia: boolean; dictationCommandApps: boolean; dictationCommandOutput: boolean; dictationCleanup: boolean; meetingSummary: boolean; dictationStyle: DictationStyle; dictationWriteIn: DictationOutputLanguage | null; dictationSessionsEnglish: boolean; dictationCommandChat: boolean; dictationMusic: DictationMusic; dictationCancelByVoice: boolean; dictationSpokenCode: boolean; dictationCutRepeats: boolean; dictationRetryBase: boolean; dictationVocabulary: boolean; dictationProjectVocabulary: boolean; dictationMicrophone: string | null; dictationDoubleTap: boolean; dictationSpaceLock: boolean; dictationEscapeCancel: boolean; dictationCaption: boolean; dictationInsert: boolean; dictationInsertAvailable: boolean; dictationWayland: boolean; chatAccess: ChatAccess; memory: boolean; journalSummary: boolean; localEmbeddings: boolean; memorySuggest: boolean; sleep: boolean; zecaSpecies: string; zecaLook: string; flock: Flock; visitors: boolean; presence: Presence; notifications: boolean; quietWhenWatching: boolean; keepAwake: boolean; zeca: boolean; widget: Corner | null; dndUntil: number | null; language: string | null; lang: string; setupDone: boolean; settingsPath: string; dataPath: string }>("app_settings"),
+    invoke<{ questionAgents: boolean; antigravityApprovals: boolean; labs: Record<string, boolean>; theme: Theme; history: boolean; sounds: boolean; volume: number; autostart: boolean; foldAfter: number; openOnHover: boolean; monitor: string | null; nowPlaying: boolean; codexUsage: boolean; claudeUsage: boolean; claudeResets?: boolean; priceUpdates: boolean; usageKeepDays?: number; priceOverrides?: Record<string, { like?: string; input?: number; output?: number; cacheRead?: number; cacheWrite?: number }>; nativeChat: boolean; chatFallback?: ChatProvider | null; chatEngine?: ChatProvider | null; chatTitles?: boolean; dictationKeep: string; dictationSound: boolean; dictationCommands: boolean; dictationCommandMedia: boolean; dictationCommandApps: boolean; dictationCommandOutput: boolean; dictationCleanup: boolean; meetingSummary: boolean; dictationStyle: DictationStyle; dictationWriteIn: DictationOutputLanguage | null; dictationSessionsEnglish: boolean; dictationCommandChat: boolean; dictationMusic: DictationMusic; dictationCancelByVoice: boolean; dictationSpokenCode: boolean; dictationCutRepeats: boolean; dictationRetryBase: boolean; dictationVocabulary: boolean; dictationProjectVocabulary: boolean; dictationMicrophone: string | null; dictationDoubleTap: boolean; dictationSpaceLock: boolean; dictationEscapeCancel: boolean; dictationCaption: boolean; dictationInsert: boolean; dictationInsertAvailable: boolean; dictationWayland: boolean; chatAccess: ChatAccess; memory: boolean; journalSummary: boolean; localEmbeddings: boolean; memorySuggest: boolean; sleep: boolean; zecaSpecies: string; zecaLook: string; flock: Flock; visitors: boolean; presence: Presence; notifications: boolean; quietWhenWatching: boolean; keepAwake: boolean; zeca: boolean; widget: Corner | null; dndUntil: number | null; language: string | null; lang: string; setupDone: boolean; settingsPath: string; dataPath: string }>("app_settings"),
   /** "While you were away" read: it goes. */
   digestDismiss: () => invoke<void>("digest_dismiss"),
   recapDismiss: () => invoke<void>("recap_dismiss"),
@@ -794,6 +796,7 @@ export const Bridge = {
   setNowPlaying: (on: boolean) => invoke<void>("set_now_playing", { on }),
   setCodexUsage: (on: boolean) => invoke<void>("set_codex_usage", { on }),
   setClaudeUsage: (on: boolean) => invoke<void>("set_claude_usage", { on }),
+  setClaudeResets: (on: boolean) => invoke<void>("set_claude_resets", { on }),
   setPriceUpdates: (on: boolean) => invoke<void>("set_price_updates", { on }),
   modelPriceStatus: () => invoke<ModelPriceStatus>("model_price_status"),
   refreshModelPrices: () => invoke<ModelPriceStatus>("refresh_model_prices"),
@@ -1099,6 +1102,8 @@ export const Bridge = {
   openPlanPage: (agent: "claude" | "codex") => invoke<void>("open_plan_page", { agent }),
   /** Plans' *Read again*: both plan reads now, each still behind its switch and the gate. */
   usageReadNow: () => invoke<void>("usage_read_now"),
+  /** Plans' *Use a reset*, after its confirm: spends one banked reset; answers the outcome's name. */
+  planUseReset: (agent: "claude" | "codex") => invoke<string>("plan_use_reset", { agent }),
   chatRetitle: (id: number) => invoke<string>("chat_retitle", { id }),
   setUsageKeep: (days: number) => invoke<void>("set_usage_keep", { days }),
   setPriceOverride: (model: string, price: { like?: string; input?: number; output?: number; cacheRead?: number; cacheWrite?: number } | null) =>

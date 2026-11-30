@@ -83,6 +83,7 @@ const nest = createNest(
     usageLocal: Bridge.usageLocal,
     openPlanPage: Bridge.openPlanPage,
     usageReadNow: Bridge.usageReadNow,
+    useReset: Bridge.planUseReset,
     forge: {
       branch: Bridge.githubBranchState,
       propose: (act) => Bridge.githubPrPropose(act),

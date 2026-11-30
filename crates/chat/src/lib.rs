@@ -23,6 +23,7 @@ pub mod activity;
 mod api;
 mod claude;
 mod claude_account;
+pub mod claude_resets;
 mod codex;
 mod codex_isolation;
 #[cfg(any(target_os = "linux", windows))]
@@ -212,6 +213,15 @@ pub async fn codex_usage(dir: &Path) -> Result<CodexUsage, String> {
         credits: vults_agents::usage::codex_credits(&read, now),
         plan: vults_agents::usage::codex_plan(&read),
     })
+}
+
+/// Uses one of Codex's banked resets through the `codex` the user logged into: Vults reads no
+/// credential. A timeout or a failed call is unsettled, so the caller keeps `key` for the retry.
+pub async fn codex_use_reset(dir: &Path, key: &str) -> vults_agents::resets::ResetOutcome {
+    match tokio::time::timeout(USAGE_TIMEOUT, codex_server::AppServer::consume_reset(dir, key)).await {
+        Ok(Ok(result)) => vults_agents::resets::codex_claim(&result),
+        _ => vults_agents::resets::ResetOutcome::Failed,
+    }
 }
 
 /// Claude's answer when the sign-in has no plan limits (an API key): not a failure to retry.

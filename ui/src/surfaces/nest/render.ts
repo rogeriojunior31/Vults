@@ -109,6 +109,7 @@ export interface NestBackend {
   openPlanPage?: (agent: "claude" | "codex") => Promise<void>;
   /** Plans' *Read again*. */
   usageReadNow?: () => Promise<void>;
+  useReset?: (agent: "claude" | "codex") => Promise<string>;
   /** Removes a worktree Vults made, with its conversation (section 4, step 8). */
   removeWorktree?: (path: string) => Promise<void>;
   /** *Name again* (T3). */
@@ -299,7 +300,7 @@ export function createNest(
     })(),
     // Each plan's windows, resets and pace; Cost keeps the money (one place for each).
     plans: createPlans({ load: backend.records.usage, settings: section => backend.settings(section),
-      openPage: backend.openPlanPage, readNow: backend.usageReadNow }),
+      openPage: backend.openPlanPage, readNow: backend.usageReadNow, useReset: backend.useReset }),
     traces: createTraces(backend.records.traces),
     // The whole log lives here, with its filters and search; Settings › Approvals keeps the rules.
     audit: createAudit(backend.records.audit, backend.records.query),

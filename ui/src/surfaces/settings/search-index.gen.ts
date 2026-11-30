@@ -25,6 +25,7 @@ export const SETTINGS_INDEX: { place: string; title: string }[] = [
   { place: "general", title: "First-run setup" },
   { place: "general", title: "Codex usage" },
   { place: "general", title: "Claude usage" },
+  { place: "general", title: "Claude's banked resets" },
   { place: "general", title: "Automatic model prices" },
   { place: "general", title: "Price catalog" },
   { place: "general", title: "Keep usage for" },

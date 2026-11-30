@@ -132,6 +132,13 @@
 .plan-note.runs-out { color: var(--warn); }
 .plan-resets { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding-top: 12px; border-top: 1px solid var(--border); }
 .plan-banked { display: flex; align-items: center; gap: 6px; font-size: 12.5px; }
+.plan-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+/* Spending a reset: its confirm and what came of it take the row's whole width. */
+.plan-confirm, .plan-said { flex-basis: 100%; margin: 0; font-size: 12.5px; line-height: 1.45; }
+.plan-confirm { display: grid; gap: 8px; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--warn); }
+.plan-confirm p { margin: 0; }
+.plan-said.ok { color: var(--ok); }
+.plan-said.warning { color: var(--warn); }
 .plan-others { margin: 0; color: var(--fg-dim); font-size: 12px; line-height: 1.45; }
 
 /* Tokens: smooth stacked bands under empty columns; the hovered bucket gets a guide line. */

@@ -1,7 +1,8 @@
 // Activity > Plans: each subscription a CLI reports, one card per provider. Its windows (five
 // hours, a week, a model's own week, a monthly cap) with how much is used, the exact reset in the
 // user's locale, the pace against an even spend and where it is heading; how fresh the figures
-// are; and its banked resets, used on the provider's own page (docs/adr/0007-plan-resets.md). The
+// are; and its banked resets, used from the card after a confirm or on the provider's own page
+// (docs/adr/0007-plan-resets.md). The
 // island's meters stay where they are; Cost keeps the money. Unknown is said, never drawn as zero.
 import type { PlanSource, UsageView, UsageWindow } from "../../bridge";
 import { el } from "../../dom";
@@ -21,6 +22,8 @@ export type PlansBackend = {
   settings: (section: string) => void;
   openPage?: (agent: Agent) => Promise<void>;
   readNow?: () => Promise<void>;
+  /** Spends one banked reset (after the card's confirm); answers the outcome's name. */
+  useReset?: (agent: Agent) => Promise<string>;
 };
 
 const NAMES: Record<Agent, string> = { claude: "Claude Code", codex: "Codex" };
@@ -120,7 +123,59 @@ function freshness(source: PlanSource | undefined, nowSec: number): HTMLElement 
   return el("span", { class: "plan-chip", text: source.via === "statusline" ? t("From the status line · {age}", { age }) : t("Read {age}", { age }) });
 }
 
-function card(agent: Agent, view: UsageView, nowSec: number, b: PlansBackend): HTMLElement {
+/** The *Use a reset* flow's state, kept across the card's repaints. */
+type ResetControl = {
+  confirming: Agent | null;
+  using: Agent | null;
+  said: Partial<Record<Agent, { text: string; tone: "ok" | "warning" }>>;
+  ask: (agent: Agent) => void;
+  cancel: () => void;
+  use: (agent: Agent) => void;
+};
+
+/** One plain sentence for each way an attempt ends (`app/src/resets.rs`'s outcome names). */
+export function resetSaid(outcome: string, name: string): { text: string; tone: "ok" | "warning" } {
+  switch (outcome) {
+    case "reset": return { tone: "ok", text: t("A reset was used: {name}'s limits are cleared. Reading the plan again.", { name }) };
+    case "nothing-to-reset": return { tone: "warning", text: t("Nothing to reset: no limit is reached right now, so no reset was spent.") };
+    case "no-credit": return { tone: "warning", text: t("No banked reset is left to use; nothing was spent.") };
+    case "already-redeemed": return { tone: "ok", text: t("That reset had already been used; no second one was spent.") };
+    case "signed-out": return { tone: "warning", text: t("Claude Code's sign-in was refused or could not be read. Sign in to Claude Code again, then try again.") };
+    case "rate-limited": return { tone: "warning", text: t("Too many attempts for now; nothing was spent. Try again in a few minutes.") };
+    case "cooling-down": return { tone: "warning", text: t("Resets are cooling down; nothing was spent. Try again later.") };
+    case "unconfirmed": return { tone: "warning", text: t("{name} did not confirm the reset. If you are still limited in a moment, try again: the same attempt is retried, never a second reset.", { name }) };
+    case "off": return { tone: "warning", text: t("This plan's switch is off in Settings → General; nothing was sent.") };
+    case "limit": return { tone: "warning", text: t("Today's limit of reset attempts is reached; nothing was sent.") };
+    default: return { tone: "warning", text: t("{name} did not answer. Try again: the same attempt is retried, never a second reset.", { name }) };
+  }
+}
+
+/** What the last attempt came to, read out as it lands. */
+function said(line: { text: string; tone: "ok" | "warning" } | undefined): HTMLElement | null {
+  if (!line) return null;
+  const p = el("p", { class: `plan-said ${line.tone}`, text: line.text });
+  p.setAttribute("role", "status");
+  return p;
+}
+
+/** The confirm before a reset is spent: says what it costs, and starts on Cancel. */
+function confirmUse(agent: Agent, reset: ResetControl): HTMLElement {
+  const name = NAMES[agent];
+  const yes = el("button", { class: "btn primary", text: t("Use a reset"), onclick: () => reset.use(agent) });
+  const no = el("button", { class: "btn secondary", text: t("Cancel"), onclick: () => reset.cancel() });
+  no.dataset.planFocus = `cancel:${agent}`;
+  const box = el("div", { class: "plan-confirm" },
+    el("p", { text: t("Use one of {name}'s banked resets now? It clears the plan's current limits and spends one reset. This cannot be undone.", { name }) }),
+    el("div", { class: "plan-acts" }, yes, no));
+  box.setAttribute("role", "group");
+  box.setAttribute("aria-label", t("Use a reset"));
+  box.addEventListener("keydown", e => { if (e.key === "Escape") { e.stopPropagation(); reset.cancel(); } });
+  // The safe answer is the default: Enter never spends a reset by accident.
+  queueMicrotask(() => { if (!box.contains(document.activeElement)) no.focus(); });
+  return box;
+}
+
+function card(agent: Agent, view: UsageView, nowSec: number, b: PlansBackend, reset: ResetControl): HTMLElement {
   const name = NAMES[agent];
   const source = view.plans?.find(p => p.agent === agent);
   const windows = view.windows.filter(w => w.agent === agent);
@@ -148,17 +203,15 @@ function card(agent: Agent, view: UsageView, nowSec: number, b: PlansBackend): H
     body.push(viewState("loading", t("Reading the plan…")));
   }
   const credits = view.credits?.find(c => c.agent === agent);
-  const banked = agent === "codex"
-    ? credits
-      ? credits.next_expiry === null
-        ? (credits.left === 1 ? t("1 reset banked") : t("{n} resets banked", { n: credits.left }))
-        : (credits.left === 1
-          ? t("1 reset banked · it expires {when}", { when: resetWhen(credits.next_expiry, nowSec) })
-          : t("{n} resets banked · the next expires {when}", { n: credits.left, when: resetWhen(credits.next_expiry, nowSec) }))
-      : t("Banked resets: not reported")
-    : t("Banked resets: not reported by Claude Code");
-  // Resets are used on the provider's own page; using one from Vults waits on docs/adr/0007, so
-  // no control here stands for it.
+  const banked = credits
+    ? credits.next_expiry === null
+      ? (credits.left === 1 ? t("1 reset banked") : t("{n} resets banked", { n: credits.left }))
+      : (credits.left === 1
+        ? t("1 reset banked · it expires {when}", { when: resetWhen(credits.next_expiry, nowSec) })
+        : t("{n} resets banked · the next expires {when}", { n: credits.left, when: resetWhen(credits.next_expiry, nowSec) }))
+    : agent === "claude" && !source?.resets
+      ? t("Banked resets: turn on Claude's banked resets in Settings → General to see them")
+      : t("Banked resets: not reported");
   const how = agent === "claude"
     ? t("Opens claude.ai's usage page in your browser, where resets are used. Vults sends nothing itself.")
     : t("Opens ChatGPT's usage page in your browser, where resets are used. Vults sends nothing itself.");
@@ -167,9 +220,23 @@ function card(agent: Agent, view: UsageView, nowSec: number, b: PlansBackend): H
   open.disabled = !b.openPage;
   open.title = how;
   open.setAttribute("aria-description", how);
+  // Using a reset spends account value (docs/adr/0007-plan-resets.md): offered only while one is
+  // banked and the plan's switch allows it, and always through a confirm whose default is Cancel.
+  const usable = !!b.useReset && !!source?.resets && (credits?.left ?? 0) > 0;
+  const acts: HTMLElement[] = [];
+  if (usable && reset.confirming !== agent) {
+    const use = el("button", { class: "btn plan-use", onclick: () => reset.ask(agent) },
+      icon("retry", 14, 1.8), el("span", { text: reset.using === agent ? t("Using a reset…") : t("Use a reset") }));
+    use.disabled = reset.using !== null;
+    use.dataset.planFocus = `use:${agent}`;
+    acts.push(use);
+  }
+  acts.push(open);
   const resets = el("section", { class: "plan-resets" },
     el("div", { class: "plan-banked" }, icon("tag", 13, 2), el("span", { text: banked })),
-    open);
+    el("div", { class: "plan-acts" }, ...acts),
+    usable && reset.confirming === agent ? confirmUse(agent, reset) : null,
+    said(reset.said[agent]));
   const section = el("article", { class: "plan-card" }, head, el("div", { class: "plan-windows" }, ...body), resets);
   section.dataset.agent = agent;
   return section;
@@ -205,6 +272,34 @@ export function createPlans(b: PlansBackend): { element: HTMLElement; refresh: (
   let failed: unknown = null;
   let asked = 0;
   let reading = false;
+  const reset: ResetControl = {
+    confirming: null,
+    using: null,
+    said: {},
+    ask: agent => { reset.confirming = agent; reset.said[agent] = undefined; paint(); },
+    cancel: () => {
+      const agent = reset.confirming;
+      reset.confirming = null;
+      paint();
+      if (agent) (element.querySelector(`[data-plan-focus="use:${agent}"]`) as HTMLElement | null)?.focus();
+    },
+    use: agent => {
+      if (!b.useReset || reset.using) return;
+      reset.confirming = null;
+      reset.using = agent;
+      paint();
+      void b.useReset(agent).then(
+        outcome => { reset.said[agent] = resetSaid(outcome, NAMES[agent]); },
+        error => { reset.said[agent] = { tone: "warning", text: t("Could not use a reset: {error}", { error: t(String(error)) }) }; },
+      ).finally(() => {
+        reset.using = null;
+        // The app reads the plan again; look twice as it lands, as *Read again* does.
+        refresh();
+        window.setTimeout(refresh, 4000);
+        window.setTimeout(refresh, 12_000);
+      });
+    },
+  };
   const readAgain = () => {
     if (!b.readNow || reading) return;
     reading = true; paint();
@@ -219,7 +314,7 @@ export function createPlans(b: PlansBackend): { element: HTMLElement; refresh: (
     again.disabled = reading || !b.readNow;
     const head = el("header", { class: "activity-heading" },
       el("div", {}, el("h2", { text: t("Plans") }),
-        el("p", { text: t("Each plan's windows as its CLI reports them: how much is used, when it resets, and how that compares with an even pace. Vults asks Claude Code and Codex for them and never reads your sign-in.") })),
+        el("p", { text: t("Each plan's windows as its CLI reports them: how much is used, when it resets, and how that compares with an even pace. Vults asks Claude Code and Codex for them, and reads Claude Code's sign-in only with Claude's banked resets on.") })),
       again);
     if (!view) {
       element.replaceChildren(head, failed !== null
@@ -232,7 +327,7 @@ export function createPlans(b: PlansBackend): { element: HTMLElement; refresh: (
       ...(failed !== null ? [viewState("error", t("Could not load {name}.", { name: t("Plans") }), t("The last loaded view is kept and may be out of date."),
         el("button", { class: "btn", text: t("Try again"), onclick: refresh }), String(failed))] : []),
       ...[tightest(view, nowSec)].filter((x): x is HTMLElement => x !== null),
-      el("div", { class: "plan-cards" }, card("claude", view, nowSec, b), card("codex", view, nowSec, b)),
+      el("div", { class: "plan-cards" }, card("claude", view, nowSec, b, reset), card("codex", view, nowSec, b, reset)),
       el("p", { class: "plan-others", text: t("OpenCode, Antigravity and the other agents do not report plan windows to Vults; their tokens and cost are in Activity → Cost.") }));
   };
   // Times, the pace and a reset passing move without a new read: a repaint each minute while the

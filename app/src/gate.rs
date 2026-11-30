@@ -1,7 +1,8 @@
 //! The network gate (ADR 0004; docs/safety.md): every request the app makes on its own, without a
 //! click at that moment, asks here first. Each feature has the user's switch, a budget over the
 //! last 24 hours, and a local trace of each request (a `request` span). Today: the connectors'
-//! polls, the update notice's look at the releases list, the Codex usage read, Zeca's web tools, the phone's relay, the journal's daily
+//! polls, the update notice's look at the releases list, the Codex usage read, a plan's banked
+//! resets (read, and used on a confirmed click), Zeca's web tools, the phone's relay, the journal's daily
 //! summary, the memory's suggestions, Zeca's sleep, opted-in dictation clean-up, meeting summaries
 //! and tool-free voice consultations.
 //! Nothing of the trace leaves the machine. `scripts/check-network.sh` keeps any other
@@ -30,6 +31,15 @@ pub const CLAUDE_USAGE: &str = "claude-usage";
 /// Conditional public metadata refresh every 15 minutes, with room for manual refreshes.
 pub const MODEL_PRICES: &str = "model-prices";
 pub const USAGE_BUDGET: usize = 400;
+/// Using one of Codex's banked resets (ADR 0007): a confirmed click each, behind **Codex usage**.
+pub const CODEX_RESET: &str = "codex-reset";
+/// Claude's banked-reset count, every 30 minutes at most, behind **Claude's banked resets**.
+pub const CLAUDE_RESETS_READ: &str = "claude-resets-read";
+pub const CLAUDE_RESETS_READ_BUDGET: usize = 60;
+/// Using one of Claude's banked resets: a confirmed click each, behind the same switch.
+pub const CLAUDE_RESET: &str = "claude-reset";
+/// A reset spends account value: a few attempts a day, retries included, are plenty.
+pub const RESET_BUDGET: usize = 10;
 /// Zeca's web tools (Z7): searches and page reads the model asks for in a chat turn.
 pub const WEB: &str = "web";
 /// A busy day of questions; only a model looping on its tools meets it.
@@ -110,6 +120,8 @@ impl Drop for Reservation {
 pub fn budget(feature: &str) -> usize {
     match feature {
         USAGE | CLAUDE_USAGE => USAGE_BUDGET,
+        CODEX_RESET | CLAUDE_RESET => RESET_BUDGET,
+        CLAUDE_RESETS_READ => CLAUDE_RESETS_READ_BUDGET,
         MODEL_PRICES => 120,
         GITHUB_CHECK => GITHUB_CHECK_BUDGET,
         UPDATE | UPDATE_NOW => UPDATE_BUDGET,
@@ -155,8 +167,10 @@ pub fn switched_on(s: &crate::settings::Settings, feature: &str) -> bool {
         cfg!(feature = "update-notice")
     } else if feature == CLAUDE_USAGE {
         s.claude_usage
-    } else if feature == USAGE {
+    } else if feature == USAGE || feature == CODEX_RESET {
         s.codex_usage.unwrap_or(false)
+    } else if feature == CLAUDE_RESETS_READ || feature == CLAUDE_RESET {
+        s.claude_resets
     } else if feature == WEB {
         s.web
     } else if feature == PHONE {
@@ -326,6 +340,9 @@ pub fn shared(app: &AppHandle) -> Arc<NetGate> {
         let mut features: Vec<&str> = vults_connectors::all().iter().map(|c| c.id()).collect();
         features.push(USAGE);
         features.push(CLAUDE_USAGE);
+        features.push(CODEX_RESET);
+        features.push(CLAUDE_RESETS_READ);
+        features.push(CLAUDE_RESET);
         features.push(MODEL_PRICES);
         features.push(GITHUB_CHECK);
         features.push(UPDATE);
@@ -412,7 +429,8 @@ fn request_span(connector: &str, ok: bool, start_ms: i64, end_ms: i64) -> Span {
 
 fn feature(key: &str) -> &'static str {
     match key {
-        USAGE | CLAUDE_USAGE | MODEL_PRICES => "usage",
+        USAGE | CLAUDE_USAGE | MODEL_PRICES | CLAUDE_RESETS_READ => "usage",
+        CODEX_RESET | CLAUDE_RESET => "plan-reset",
         WEB => "web",
         PHONE => "phone",
         JOURNAL => "journal",
@@ -883,6 +901,29 @@ mod tests {
         );
         drop(store);
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn plan_resets_have_their_own_switches_and_small_budgets() {
+        let mut s = crate::settings::Settings::default();
+        for f in [CODEX_RESET, CLAUDE_RESETS_READ, CLAUDE_RESET] {
+            assert!(!switched_on(&s, f), "{f} is off on a new install");
+            s.connectors.insert(f.into(), true);
+            assert!(!switched_on(&s, f), "a connector named like {f} never opens it");
+        }
+        s.claude_usage = true;
+        assert!(
+            !switched_on(&s, CLAUDE_RESET) && !switched_on(&s, CLAUDE_RESETS_READ),
+            "the Claude usage read never opens Claude's sign-in"
+        );
+        s.claude_resets = true;
+        assert!(switched_on(&s, CLAUDE_RESET) && switched_on(&s, CLAUDE_RESETS_READ));
+        assert!(!switched_on(&s, CODEX_RESET));
+        s.codex_usage = Some(true);
+        assert!(switched_on(&s, CODEX_RESET));
+        assert_eq!(budget(CODEX_RESET), 10);
+        assert_eq!(budget(CLAUDE_RESET), 10);
+        assert_eq!(budget(CLAUDE_RESETS_READ), 60);
     }
 
     #[test]

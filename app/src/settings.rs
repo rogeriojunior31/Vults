@@ -228,6 +228,10 @@ pub struct Settings {
     /// Read Claude Code allowance through its native CLI, independently of statusLine.
     #[serde(default)]
     pub claude_usage: bool,
+    /// Read Claude Code's sign-in to read and use Claude's banked resets (ADR 0007, option C):
+    /// the one place Vults reads another application's credential. Off by default.
+    #[serde(default)]
+    pub claude_resets: bool,
     /// Automatic refresh of the public model-price catalog, never session data.
     #[serde(default)]
     pub price_updates: bool,
@@ -509,6 +513,7 @@ impl Default for Settings {
             theme: Theme::Dark,
             codex_usage: None,
             claude_usage: false,
+            claude_resets: false,
             price_updates: false,
             usage_keep_days: USAGE_KEEP_DEFAULT,
             price_overrides: BTreeMap::new(),
@@ -625,6 +630,8 @@ pub struct Public {
     pub codex_usage: bool,
     #[serde(rename = "claudeUsage")]
     pub claude_usage: bool,
+    #[serde(rename = "claudeResets")]
+    pub claude_resets: bool,
     #[serde(rename = "priceUpdates")]
     pub price_updates: bool,
     #[serde(rename = "usageKeepDays")]
@@ -735,6 +742,7 @@ fn public(s: Settings, autostart: bool) -> Public {
         now_playing: s.now_playing,
         codex_usage: s.codex_usage.unwrap_or(false),
         claude_usage: s.claude_usage,
+        claude_resets: s.claude_resets,
         price_updates: s.price_updates,
         usage_keep_days: s.usage_keep_days,
         price_overrides: s.price_overrides.clone(),
@@ -1049,6 +1057,25 @@ pub fn claude_usage(app: &AppHandle) -> bool {
 pub fn set_claude_usage(app: AppHandle, on: bool) -> Result<(), String> {
     edit(&app, |s| s.claude_usage = on)?;
     crate::usage::wake();
+    Ok(())
+}
+
+/// Claude's banked resets: whether Vults may read Claude Code's sign-in for them (ADR 0007).
+pub fn claude_resets(app: &AppHandle) -> bool {
+    app.state::<SettingsState>()
+        .0
+        .lock()
+        .is_ok_and(|s| s.claude_resets)
+}
+
+#[tauri::command]
+pub fn set_claude_resets(app: AppHandle, on: bool) -> Result<(), String> {
+    edit(&app, |s| s.claude_resets = on)?;
+    if on {
+        crate::resets::wake();
+    } else {
+        crate::resets::forget_claude();
+    }
     Ok(())
 }
 
@@ -3207,6 +3234,7 @@ mod tests {
             theme: Theme::Dark,
             codex_usage: None,
             claude_usage: false,
+            claude_resets: false,
             price_updates: false,
             usage_keep_days: USAGE_KEEP_DEFAULT,
             price_overrides: BTreeMap::new(),

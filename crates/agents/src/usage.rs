@@ -100,7 +100,7 @@ pub fn codex(result: &Value, now: i64) -> Vec<Window> {
 }
 
 /// Banked resets of a plan's limit (Codex's `rateLimitResetCredits`): how many are left and when
-/// the next one expires. Shown only; Vults never spends one.
+/// the next one expires. Spent only on a click (`resets`, docs/adr/0007-plan-resets.md).
 #[derive(Serialize, Clone, Debug, PartialEq, Eq)]
 pub struct Credits {
     pub agent: AgentKind,

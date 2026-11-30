@@ -185,6 +185,7 @@ let savedVolume = 50;
 let nowPlaying = false;
 let codexUsage = false;
 let claudeUsage = false;
+let claudeResets = false;
 let priceUpdates = false;
 /** How long the local usage scan keeps what it read, and the user's own prices (U7). */
 let usageKeepDays = 90;
@@ -1517,6 +1518,14 @@ function generalPage(): HTMLElement[] {
         toggle(withDefault("claudeUsage", claudeUsage), async (on) => {
           await Bridge.setClaudeUsage(on);
           claudeUsage = on;
+        }),
+      ),
+      row(
+        t("Claude's banked resets"),
+        t("Vults reads Claude Code's sign-in from its own file to read and use your banked resets, sending it only to Anthropic. Nothing is spent without your click."),
+        toggle(withDefault("claudeResets", claudeResets), async (on) => {
+          await Bridge.setClaudeResets(on);
+          claudeResets = on;
         }),
       ),
       row(
@@ -3456,6 +3465,7 @@ void Bridge.appSettings().then((s) => {
   nowPlaying = s.nowPlaying;
   codexUsage = s.codexUsage;
   claudeUsage = s.claudeUsage ?? false;
+  claudeResets = s.claudeResets ?? false;
   priceUpdates = s.priceUpdates ?? false;
   usageKeepDays = s.usageKeepDays ?? 90;
   priceOverrides = s.priceOverrides ?? {};

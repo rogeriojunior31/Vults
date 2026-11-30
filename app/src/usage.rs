@@ -95,17 +95,25 @@ pub struct PlanSource {
     pub via: Option<&'static str>,
     pub failed_at: Option<i64>,
     pub unsupported: bool,
+    /// May a banked reset be used from the card: Codex's usage switch, or Claude's banked-resets
+    /// switch (ADR 0007).
+    pub resets: bool,
 }
 
 /// The plans Vults can read, Claude's and Codex's, each with what is known of its last read.
 pub fn plans(app: &AppHandle) -> Vec<PlanSource> {
     let seen = SEEN.lock().unwrap_or_else(|e| e.into_inner());
+    let codex = crate::settings::codex_usage(app);
     [
-        (AgentKind::Claude, crate::settings::claude_usage(app)),
-        (AgentKind::Codex, crate::settings::codex_usage(app)),
+        (
+            AgentKind::Claude,
+            crate::settings::claude_usage(app),
+            crate::settings::claude_resets(app),
+        ),
+        (AgentKind::Codex, codex, codex),
     ]
     .into_iter()
-    .map(|(agent, on)| {
+    .map(|(agent, on, resets)| {
         let s = seen.get(&agent).cloned().unwrap_or_default();
         PlanSource {
             agent,
@@ -115,19 +123,17 @@ pub fn plans(app: &AppHandle) -> Vec<PlanSource> {
             via: s.via,
             failed_at: s.failed_at,
             unsupported: s.unsupported,
+            resets,
         }
     })
     .collect()
 }
 
-/// The reset credits last read, for Records.
+/// The banked resets last read (Codex's with its usage, Claude's with its own switch), for the
+/// Plans tab.
 pub fn credits() -> Vec<Credits> {
-    CREDITS
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .iter()
-        .cloned()
-        .collect()
+    let codex = CREDITS.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    codex.into_iter().chain(crate::resets::claude_credits()).collect()
 }
 
 impl UsageState {
@@ -348,7 +354,7 @@ pub fn codex_installed() -> bool {
 }
 
 /// Before the runtime is up there is no view yet: counted as locked, so nothing is read.
-fn locked(app: &AppHandle) -> bool {
+pub(crate) fn locked(app: &AppHandle) -> bool {
     app.try_state::<crate::runtime::LastView>()
         .is_none_or(|v| v.locked())
 }
@@ -367,9 +373,9 @@ pub fn quota(app: &AppHandle, agent: AgentKind) -> Option<u8> {
         .max()
 }
 
-/// A plan's own usage page, where its provider shows the limits and spends a banked reset: the
-/// Plans tab hands over to it in the browser on a click. Fixed addresses only, never one the page
-/// sends: Vults itself makes no request here and reads no sign-in (docs/adr/0007-plan-resets.md).
+/// A plan's own usage page, where its provider shows the limits: the Plans tab hands over to it in
+/// the browser on a click. Fixed addresses only, never one the page sends; opening it makes no
+/// request of Vults' own (a reset used from the card is `resets.rs`).
 pub fn plan_page(agent: &str) -> Option<&'static str> {
     match agent {
         "claude" => Some("https://claude.ai/settings/usage"),
