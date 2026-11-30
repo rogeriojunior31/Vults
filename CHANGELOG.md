@@ -56,6 +56,8 @@ What changed in each release, newest first. Each release's notes on GitHub come 
 
 ### Added
 
+- **Usage**: *Usage on this computer* counts OpenCode and Antigravity too, read from their own databases (opened read-only, nothing leaves the computer): OpenCode's completed replies by model and provider, priced by that provider, and each Antigravity conversation's model calls, Gemini priced by Google.
+
 - **Chat**: **Continue in a new conversation**, in the Conversations menu, opens a new conversation in the same folder with the same engine and model, its first line linking back to the old one by title; your first message there carries what was said, and nothing is sent until you send.
 
 - **Chat**: a conversation whose engine is no longer here (its CLI removed, a Labs engine turned off) reopens with the engine chosen for new conversations, or Claude or Codex, handed over as an engine switch is, and says so. Claude Code can read the lines a handoff left out with Zeca's read-only `conversation_read` tool, for that conversation only and with secrets redacted.

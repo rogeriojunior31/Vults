@@ -1,5 +1,5 @@
 # Atividade
-<!-- source: b88551b06b12 -->
+<!-- source: 2a324345c658 -->
 
 Week compara os números com a semana anterior do calendário, mostra os turnos registrados por
 agente e identifica os meses e dias da semana na grade anual. Uma base de comparação ausente ou
@@ -76,10 +76,13 @@ Exemplo de validação nativa com totais sintéticos; esses números não são o
 e projeto. Custos de assinatura aparecem a preços de API; não são uma cobrança adicional do plano.
 Medições ausentes continuam desconhecidas. O histórico de gastos existente continua legível.
 
-**Uso neste computador**, no topo, é o que o Claude Code e o Codex usaram aqui, lido a cada dez
-minutos dos próprios logs deles (`~/.claude/projects`, `~/.codex/sessions`), incluindo sessões que o
-Vults não acompanhou. Só as contagens de tokens são guardadas (90 dias); o que foi dito fica nos
-arquivos dos agentes e nada sai do computador. Escolha **Custo** ou **Tokens** e 24 horas (por hora)
+**Uso neste computador**, no topo, é o que o Claude Code, o Codex, o OpenCode e o Antigravity usaram
+aqui, lido a cada dez minutos dos próprios logs (`~/.claude/projects`, `~/.codex/sessions`) e bancos
+de dados deles (o `opencode.db` do OpenCode em `~/.local/share/opencode`, um por conversa do
+Antigravity em `~/.gemini/antigravity-cli/conversations`, abertos só para leitura), incluindo sessões
+que o Vults não acompanhou. Os modelos do OpenCode aparecem como `<provedor>/<modelo>` e têm o preço
+desse provedor; os modelos Gemini do Antigravity, o do Google. Só as contagens de tokens são
+guardadas (90 dias); o que foi dito fica nos arquivos dos agentes e nada sai do computador. Escolha **Custo** ou **Tokens** e 24 horas (por hora)
 ou 7, 30 ou 90 dias (por dia): o total com a parte de cada provedor, um gráfico por provedor, blocos
 com os tokens processados, a entrada do cache e a nova, a saída e o que o cache economizou, e uma
 tabela por modelo. Os custos são preços de API para os mesmos tokens, por tipo (incluindo a escrita

@@ -1,5 +1,6 @@
 //! The local usage scan (U4): now and then, the lines Claude Code and Codex added to their own logs
-//! on this computer are read for their token counts and added to the `usage_hours` table. Local
+//! on this computer, and the replies OpenCode and Antigravity added to their SQLite databases
+//! (opened read-only), are read for their token counts and added to the `usage_hours` table. Local
 //! files only, no request: nothing here needs the network gate. Only the usage fields are kept;
 //! what was said never leaves the agents' files.
 
@@ -7,6 +8,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use tauri::AppHandle;
+use vults_agents::usage_db;
 use vults_agents::usage_scan::{self, CodexState, Record};
 use vults_store::usage::Reading;
 
@@ -91,6 +93,61 @@ fn scan_log(store: &mut vults_store::Store, kind: Kind, path: &Path, budget: u64
     }
 }
 
+/// OpenCode's replies since the last read: the watermark (`time_updated`, in milliseconds) is
+/// kept as the database's offset.
+fn scan_opencode(store: &mut vults_store::Store, db: &Path) -> Result<usize, String> {
+    let key = format!("opencode:{}", db.to_string_lossy());
+    let since = store
+        .usage_log(&key)
+        .map_err(|e| e.to_string())?
+        .map_or(0, |(o, _)| o);
+    let (records, next) = usage_db::opencode(db, since)?;
+    let readings: Vec<Reading> = records.into_iter().map(reading).collect();
+    store
+        .usage_add(&key, next, "", &readings)
+        .map_err(|e| e.to_string())
+}
+
+/// An Antigravity conversation, read again only when its modification time (kept as its offset)
+/// changed. Its replies are counted once each by their request ids.
+fn scan_antigravity(store: &mut vults_store::Store, db: &Path) -> Result<usize, String> {
+    let key = format!("antigravity:{}", db.to_string_lossy());
+    let last = store
+        .usage_log(&key)
+        .map_err(|e| e.to_string())?
+        .map_or(0, |(o, _)| o);
+    let Some((records, modified)) = usage_db::antigravity(db, last)? else {
+        return Ok(0);
+    };
+    let readings: Vec<Reading> = records.into_iter().map(reading).collect();
+    store
+        .usage_add(&key, modified, "", &readings)
+        .map_err(|e| e.to_string())
+}
+
+/// The databases to read: OpenCode's, and one per Antigravity conversation.
+fn databases() -> (PathBuf, Vec<PathBuf>) {
+    let opencode = crate::paths::agent_data_home()
+        .join("opencode")
+        .join("opencode.db");
+    let conversations = crate::paths::agent_dirs()
+        .home()
+        .join(".gemini")
+        .join("antigravity-cli")
+        .join("conversations");
+    let mut antigravity: Vec<PathBuf> = std::fs::read_dir(conversations)
+        .map(|entries| {
+            entries
+                .flatten()
+                .map(|e| e.path())
+                .filter(|p| p.extension().is_some_and(|x| x == "db") && p.is_file())
+                .collect()
+        })
+        .unwrap_or_default();
+    antigravity.sort();
+    (opencode, antigravity)
+}
+
 /// One pass over every log; the usage older than the days kept (Settings, U7) goes.
 fn pass(keep_days: u32) -> Result<usize, String> {
     let mut store = vults_store::Store::open(&crate::history::dir()).map_err(|e| e.to_string())?;
@@ -111,6 +168,20 @@ fn pass(keep_days: u32) -> Result<usize, String> {
             }
             // A log that can't be read now (locked, gone) is tried again next pass.
             Err(error) => tracing::debug!(%error, "usage scan skipped a log"),
+        }
+    }
+    let (opencode, antigravity) = databases();
+    if opencode.is_file() {
+        match scan_opencode(&mut store, &opencode) {
+            Ok(counted) => files += usize::from(counted > 0),
+            // Busy or of another schema: tried again next pass.
+            Err(error) => tracing::debug!(%error, "usage scan skipped OpenCode"),
+        }
+    }
+    for db in antigravity {
+        match scan_antigravity(&mut store, &db) {
+            Ok(counted) => files += usize::from(counted > 0),
+            Err(error) => tracing::debug!(%error, "usage scan skipped an Antigravity conversation"),
         }
     }
     Ok(files)
@@ -139,12 +210,20 @@ pub fn start(app: AppHandle) {
     });
 }
 
-/// The catalog's vendor for each agent's own models.
-fn vendor(provider: &str) -> Option<&'static str> {
+/// The catalog's vendor for a model an agent used, and the model as the catalog names it.
+/// OpenCode writes `<provider>/<model>` with its provider id, which is the catalog's (both come
+/// from models.dev); Antigravity's Gemini models are Google's.
+fn vendor<'a>(provider: &str, model: &'a str) -> (Option<&'a str>, &'a str) {
     match provider {
-        "claude" => Some("anthropic"),
-        "codex" => Some("openai"),
-        _ => None,
+        "claude" => (Some("anthropic"), model),
+        "codex" => (Some("openai"), model),
+        "opencode" => match model.split_once('/') {
+            Some((vendor, id)) if !vendor.is_empty() && !id.is_empty() => (Some(vendor), id),
+            _ => (None, model),
+        },
+        "antigravity" if model.starts_with("gemini") => (Some("google"), model),
+        "antigravity" if model.starts_with("claude") => (Some("anthropic"), model),
+        _ => (None, model),
     }
 }
 
@@ -205,9 +284,18 @@ pub async fn usage_local(
             };
             // A reported cost stands for the hour only when every reply in it came with one.
             let reported = (h.replies > 0 && h.reported_replies == h.replies).then_some(h.reported_usd);
+            let (vendor, model) = vendor(&h.provider, &h.model);
             let cost = match &book {
-                Some(book) => book.split_for(vendor(&h.provider), &h.model, usage, reported),
-                None => vults_agents::prices::Catalog::default().split(&h.model, usage, reported),
+                Some(book) => {
+                    let cost = book.split_for(vendor, model, usage, reported);
+                    // A price the user gave the name the Usage page shows (`opencode/big-pickle`).
+                    if cost.source == vults_agents::prices::Source::Unpriced && model != h.model {
+                        book.split_for(None, &h.model, usage, reported)
+                    } else {
+                        cost
+                    }
+                }
+                None => vults_agents::prices::Catalog::default().split(model, usage, reported),
             };
             HourView {
                 hour: h.hour,
@@ -226,4 +314,32 @@ pub async fn usage_local(
             }
         })
         .collect())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::vendor;
+
+    #[test]
+    fn each_agent_s_models_are_priced_by_their_vendor() {
+        assert_eq!(
+            vendor("claude", "claude-opus-5-5"),
+            (Some("anthropic"), "claude-opus-5-5")
+        );
+        assert_eq!(vendor("codex", "gpt-6.2"), (Some("openai"), "gpt-6.2"));
+        assert_eq!(
+            vendor("opencode", "opencode/big-pickle"),
+            (Some("opencode"), "big-pickle")
+        );
+        assert_eq!(
+            vendor("opencode", "openrouter/moonshotai/kimi-k3"),
+            (Some("openrouter"), "moonshotai/kimi-k3")
+        );
+        assert_eq!(vendor("opencode", "big-pickle"), (None, "big-pickle"));
+        assert_eq!(
+            vendor("antigravity", "gemini-4-neon"),
+            (Some("google"), "gemini-4-neon")
+        );
+        assert_eq!(vendor("antigravity", "other"), (None, "other"));
+    }
 }

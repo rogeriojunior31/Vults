@@ -151,7 +151,7 @@ pub fn is_hermes(key: &SessionKey) -> bool {
             .is_some_and(|id| !id.is_empty())
 }
 
-fn database(path: &Path) -> Option<Connection> {
+pub(crate) fn database(path: &Path) -> Option<Connection> {
     let db = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY).ok()?;
     db.busy_timeout(std::time::Duration::from_millis(50)).ok()?;
     Some(db)

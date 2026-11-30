@@ -66,10 +66,13 @@ Native validation example with synthetic totals; these figures are not the reade
 Subscription costs are shown at API prices; they are not an extra charge to your plan.
 Missing measurements stay unknown. Existing spend history remains readable.
 
-**Usage on this computer**, at the top, is what Claude Code and Codex used here, read every ten
-minutes from their own logs (`~/.claude/projects`, `~/.codex/sessions`), sessions Vults never watched
-included. Only the token counts are kept (90 days); what was said stays in the agents' files and
-nothing leaves the computer. Choose **Cost** or **Tokens** and 24 hours (by hour) or 7, 30 or 90 days
+**Usage on this computer**, at the top, is what Claude Code, Codex, OpenCode and Antigravity used
+here, read every ten minutes from their own logs (`~/.claude/projects`, `~/.codex/sessions`) and
+databases (OpenCode's `opencode.db` in `~/.local/share/opencode`, one per Antigravity conversation in
+`~/.gemini/antigravity-cli/conversations`, opened read-only), sessions Vults never watched included.
+OpenCode's models show as `<provider>/<model>` and are priced by that provider; Antigravity's Gemini
+models by Google. Only the token counts are kept (90 days); what was said stays in the agents' files
+and nothing leaves the computer. Choose **Cost** or **Tokens** and 24 hours (by hour) or 7, 30 or 90 days
 (by day): the total with each provider's share, a chart per provider, tiles for the tokens processed,
 cached and fresh input, output and what the cache saved, and a table by model. Costs are API prices
 for the same tokens, by kind (the one-hour cache write included), from the model prices in

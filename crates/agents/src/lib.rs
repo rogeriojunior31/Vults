@@ -23,6 +23,7 @@ mod qwen;
 pub mod registry;
 pub mod servers;
 pub mod usage;
+pub mod usage_db;
 pub mod usage_scan;
 
 use std::path::{Path, PathBuf};

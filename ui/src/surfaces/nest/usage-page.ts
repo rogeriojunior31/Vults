@@ -1,7 +1,7 @@
-// Usage on this computer (U6): what Claude Code and Codex used, read from their own logs by the
-// app's local scan (U4) and priced by kind (U5). Cost or tokens, over 24 hours (by hour) or 7, 30
-// or 90 days (by day): the total and where its figures come from, a chart per provider drawn as
-// plain SVG, tiles by kind and a table by model.
+// Usage on this computer (U6): what Claude Code, Codex, OpenCode and Antigravity used, read from
+// their own logs and databases by the app's local scan (U4) and priced by kind (U5). Cost or
+// tokens, over 24 hours (by hour) or 7, 30 or 90 days (by day): the total and where its figures
+// come from, a chart per provider drawn as plain SVG, tiles by kind and a table by model.
 import { el } from "../../dom";
 import { locale, t } from "../../i18n";
 import { money, tokens } from "../../cost";
@@ -26,6 +26,8 @@ const HOUR = 3_600_000;
 const PROVIDERS: Record<string, { name: string; color: string }> = {
   claude: { name: "Claude Code", color: "#D97757" },
   codex: { name: "Codex", color: "var(--fg)" },
+  opencode: { name: "OpenCode", color: "var(--agent-opencode)" },
+  antigravity: { name: "Antigravity", color: "var(--agent-other)" },
 };
 const providerOf = (id: string) => PROVIDERS[id] ?? { name: id, color: "var(--fg-dim)" };
 
@@ -130,7 +132,7 @@ export function createUsagePage(load: UsageBackend): { element: HTMLElement; ref
     const head = el("header", { class: "activity-heading" },
       el("div", {},
         el("h2", { text: t("Usage on this computer") }),
-        el("p", { text: t("What Claude Code and Codex used here, read from their own logs; sessions Vults never watched count too. Nothing leaves this computer.") })),
+        el("p", { text: t("What Claude Code, Codex, OpenCode and Antigravity used here, read from their own logs and databases; sessions Vults never watched count too. Nothing leaves this computer.") })),
       el("div", { class: "usage-controls" },
         choice<Measure>([["cost", t("Cost")], ["tokens", t("Tokens")]], measure, v => { measure = v; keep(); paint(); }, t("Show cost or tokens")),
         choice<Range>([["24h", t("24 hours")], ["7d", t("7 days")], ["30d", t("30 days")], ["90d", t("90 days")]], range, v => { range = v; keep(); refresh(); }, t("Period"))));
@@ -143,7 +145,7 @@ export function createUsagePage(load: UsageBackend): { element: HTMLElement; ref
     const starts = buckets(range, now);
     const shown = hours.filter(h => h.hour >= starts[0]!);
     if (!shown.length) {
-      element.replaceChildren(head, viewState("empty", t("No usage in this period."), t("Claude Code's and Codex's replies show here once they work on this computer.")));
+      element.replaceChildren(head, viewState("empty", t("No usage in this period."), t("Replies from Claude Code, Codex, OpenCode and Antigravity show here once they work on this computer.")));
       return;
     }
     const cost = shown.reduce((s, h) => s + costOf(h), 0);
