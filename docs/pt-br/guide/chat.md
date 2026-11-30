@@ -1,5 +1,5 @@
 # Conversando com o Zeca
-<!-- source: 3a1dac92e880 -->
+<!-- source: 264394828683 -->
 
 Os painéis laterais redimensionáveis seguem o ponteiro que iniciou o arraste, ignoram toques adicionais e encerram o arraste quando a janela perde o foco. O cancelamento preserva a largura atual e mantém os rascunhos. Quando o espaço limita um painel, o arraste e o redimensionamento pelo teclado partem da largura visível; reduzir apenas o espaço disponível não sobrescreve a largura salva. Os controles de redimensionar e recolher usam a mesma cor de foco de teclado que o restante do tema selecionado.
 
@@ -367,7 +367,10 @@ nunca uma regra *Always in this chat*, então uma conversa aberta de novo pergun
 perguntaria. As 200 mais recentes ficam guardadas, no mesmo `vults.sqlite` local do histórico de
 atividade; **Settings → History and budget → Clear history** apaga todas. Uma conversa cuja pasta sumiu não pode
 ser aberta de novo. Recentes as lista **Por dia** ou **Por projeto**: cada pasta encabeça as suas
-conversas, as cinco mais recentes primeiro, com **+** ao lado do nome para uma conversa nova ali.
+conversas, as cinco mais recentes primeiro, com **+** ao lado do nome para uma conversa nova ali. O título de um
+projeto também tem um alfinete, que mantém o projeto no topo, e um arquivar, que o tira da lista e o
+põe em *archived projects* no fim, de onde **Bring back** o traz de volta. Nenhum dos dois mexe nas
+conversas dele, e uma busca continua achando-as.
 
 Enquanto o Zeca responde, você pode abrir outra conversa ou começar uma nova: a resposta dele continua
 por trás, com *Replying…* ao lado dela em Recentes, e reabrir a conversa mostra a resposta enquanto

@@ -345,7 +345,10 @@ replies, errors and stops; never a card's answer (the audit log keeps those) and
 are kept, in the same local `vults.sqlite` as the activity history; **Settings → History and budget →
 Clear history** removes them all. A conversation whose folder is gone can't be opened again. Recent
 lists them **By day** or **By project**: each folder heads its conversations, the five latest first,
-with **+** beside its name for a new conversation there.
+with **+** beside its name for a new conversation there. A project's heading also has a pin, which
+keeps the project at the top, and an archive, which takes it out of the list and under *archived
+projects* at the end, where **Bring back** returns it. Neither touches its conversations, and a
+search still finds them.
 
 While Zeca replies you can open another conversation or start a new one: his reply goes on behind
 it, *Replying…* beside it in Recent, and opening it again shows the reply as it goes, with any card

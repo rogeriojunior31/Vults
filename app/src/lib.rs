@@ -274,6 +274,8 @@ pub fn run() {
             chat::chat_rename,
             chat::chat_delete,
             chat::chat_mark,
+            chat::chat_projects,
+            chat::chat_project_mark,
             chat::chat_search,
             chat::chat_fork,
             chat::chat_continue,

@@ -14,6 +14,7 @@ pub mod journal;
 pub mod meetings;
 pub mod money;
 pub mod profiles;
+pub mod projects;
 pub mod proposals;
 pub mod recall;
 pub mod requests;
@@ -182,6 +183,8 @@ const MIGRATIONS: &[&str] = &[
     conversations::ENGINE_SESSIONS,
     // 37: the machine each row is of, this computer for every row before it (docs/dev/wsl.md).
     MACHINE,
+    // 38: the project record: what the user set on a Chat project (section 4, step 1).
+    projects::TABLE,
 ];
 
 /// Migration 37: where each row came from, `local` (this computer) for all there was. The usage

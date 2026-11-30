@@ -56,6 +56,7 @@ What changed in each release, newest first. Each release's notes on GitHub come 
 
 ### Added
 
+- **Chat**: in Recent's **By project**, a project can be pinned to the top or archived out of the list; its conversations stay as they are.
 - **Chat**: a repository can propose project actions in `.vults/actions.json`; the Project tab shows them as a diff and keeps them only when you accept.
 - **Activity**: Plans offers each kind of Claude's banked resets on its own (full, weekly, 5-hour, Fable), each with what it clears.
 - **Activity → Plans**: **Use a reset** spends one of a plan's banked resets from its card, for Codex and Claude, after a confirm that says it cannot be undone (it starts on Cancel). Codex's goes through the `codex` you logged into; Claude's needs the new **Settings → General → Claude's banked resets**, off by default, which lets Vults read Claude Code's sign-in for each call and send it only to Anthropic, and also shows Claude's banked count. Each attempt goes through the network gate (10 a day each), is kept in the audit log, reads the plan again after, and says its outcome in one sentence; an attempt with no clear answer is retried with the same key, so it never spends two (ADR 0007, now accepted).

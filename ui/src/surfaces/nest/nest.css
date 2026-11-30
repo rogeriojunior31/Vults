@@ -1825,6 +1825,12 @@ button.touched-row:hover,
 .nest-recent-project-new:focus-visible { outline: 2px solid var(--focus, var(--accent)); }
 .nest-recent-project-more { margin: 2px 0 8px 8px; padding: 2px 6px; border: 0; background: transparent; color: var(--fg-dim); font-size: 11px; cursor: pointer; text-align: left; }
 .nest-recent-project-more:hover { color: var(--fg); }
+/* A project's pin and archive: quiet until the row is pointed at or focused; a pinned one stays lit. */
+.nest-recent-project-act.on { color: var(--accent); }
+.nest-recent-project > .nest-recent-project-act:not(.on) { opacity: 0; }
+.nest-recent-project:hover > .nest-recent-project-act, .nest-recent-project:focus-within > .nest-recent-project-act { opacity: 1; }
+@media (hover: none) { .nest-recent-project > .nest-recent-project-act:not(.on) { opacity: 1; } }
+.nest-recent-archived-projects { display: block; margin-top: 10px; }
 /* A conversation still replying behind the one shown. */
 .nest-recent-running { margin-left: 6px; font-size: 11px; font-weight: 500; color: var(--fg-dim); }
 .nest-recent-row.current .nest-recent-title { font-weight: 600; }

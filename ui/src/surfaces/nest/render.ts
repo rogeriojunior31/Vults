@@ -118,6 +118,8 @@ export interface NestBackend {
   searchChats?: (query: string) => Promise<{ id: number; excerpt: string }[]>;
   /** What is uncommitted in the conversation's folder, from git (section 4): Changes' second source. */
   folderDiff?: import("./workspace").GitWork;
+  /** Projects pinned or archived in the conversation list (section 4, steps 1 and 3). */
+  chatProjects?: NonNullable<import("./recent").RecentActions["projects"]>;
   /** A project folder's instructions for Zeca (the side panel's Project tab). */
   projectNotes?: import("./workspace").ProjectNotes;
   /** A project folder's actions: kept per folder, each run on a click in a terminal. */
@@ -358,6 +360,7 @@ export function createNest(
     remove: (id) => chat.deleteConversation(id),
     ...(backend.removeWorktree ? { removeWorktree: (path: string) => chat === companionChat ? backend.removeWorktree!(path) : Promise.reject(new Error("not supported")) } : {}),
     mark: (id, change) => chat.markConversation(id, change),
+    ...(backend.chatProjects ? { projects: backend.chatProjects } : {}),
     continueNew: { can: () => chat.canContinueNew(), run: () => { void chat.continueNew(); if (!wide.matches) setRecent(false, true); } },
     ...(backend.retitle ? { retitle: (id: number) => backend.retitle!(id) } : {}),
     // Zeca's conversations only: a specialist's history is listed apart.

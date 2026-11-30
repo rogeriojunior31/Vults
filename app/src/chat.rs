@@ -3921,6 +3921,56 @@ pub async fn chat_mark(
     .await
 }
 
+/// A Chat project's marks in the conversation list (section 4, steps 1 and 3).
+#[derive(serde::Serialize)]
+pub struct ProjectMark {
+    root: String,
+    pinned: bool,
+    archived: bool,
+}
+
+/// The projects the user pinned or archived, for *By project* in the conversation list.
+#[tauri::command]
+pub async fn chat_projects(window: tauri::Webview) -> Result<Vec<ProjectMark>, String> {
+    if window.label() != crate::NEST {
+        return Err("Projects are listed in the Nest.".into());
+    }
+    store(|s| s.projects()).await.map(|list| {
+        list.into_iter()
+            .map(|p| ProjectMark {
+                root: p.root,
+                pinned: p.pinned,
+                archived: p.archived,
+            })
+            .collect()
+    })
+}
+
+/// Pins or unpins a project, archives it or brings it back. `root` is the key the list groups
+/// by: the repository's main checkout, or the folder itself. Its conversations are not touched.
+#[tauri::command]
+pub async fn chat_project_mark(
+    window: tauri::Webview,
+    root: String,
+    pinned: Option<bool>,
+    archived: Option<bool>,
+) -> Result<(), String> {
+    if window.label() != crate::NEST {
+        return Err("Projects are marked in the Nest.".into());
+    }
+    let root = root.trim_end_matches(['/', '\\']).to_string();
+    if root.is_empty() || root.len() > 4096 || !std::path::Path::new(&root).is_absolute() {
+        return Err("That is not a project's folder.".into());
+    }
+    let now_ms = i64::try_from(
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_millis()),
+    )
+    .unwrap_or(i64::MAX);
+    store(move |s| s.project_mark(&root, pinned, archived, now_ms)).await
+}
+
 /// Deletes a saved conversation; clears the runtime only after the database succeeds.
 #[tauri::command]
 pub async fn chat_delete(

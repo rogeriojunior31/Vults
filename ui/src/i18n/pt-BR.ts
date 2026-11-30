@@ -3457,4 +3457,11 @@ export default {
   "Not now": "Agora não",
   "This repository proposes actions": "Este repositório propõe ações",
   "From .vults/actions.json. Nothing is saved or run until you accept, and each action still runs only when you click it.": "Do arquivo .vults/actions.json. Nada é salvo nem executado até você aceitar, e cada ação continua rodando só quando você clica nela.",
+  "Unpin {project}": "Desafixar {project}",
+  "Pin {project}": "Fixar {project}",
+  "Bring {project} back": "Trazer {project} de volta",
+  "Archive {project}": "Arquivar {project}",
+  "Could not save that project's place in the list.": "Não foi possível salvar o lugar desse projeto na lista.",
+  "1 archived project": "1 projeto arquivado",
+  "{n} archived projects": "{n} projetos arquivados",
 } satisfies Record<string, string>;

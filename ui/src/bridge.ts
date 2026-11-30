@@ -1114,6 +1114,9 @@ export const Bridge = {
   chatOpen: (id: number, generation?: number) => invoke<OpenedConversation>("chat_open", { id, generation }),
   chatRename: (id: number, title: string) => invoke<void>("chat_rename", { id, title }),
   chatDelete: (id: number) => invoke<boolean>("chat_delete", { id }),
+  /** The Chat projects the user pinned or archived, by root folder. */
+  chatProjects: () => invoke<{ root: string; pinned: boolean; archived: boolean }[]>("chat_projects"),
+  chatProjectMark: (root: string, pinned: boolean | null, archived: boolean | null) => invoke<void>("chat_project_mark", { root, pinned, archived }),
   chatMark: (id: number, pinned: boolean | null, archived: boolean | null) => invoke<void>("chat_mark", { id, pinned, archived }),
   chatModels: (provider: ChatProvider) => invoke<ModelChoice[]>("chat_models", { provider }),
   chatPick: (folder: string | null) => invoke<Record<string, ChatPick>>("chat_pick", { folder }),

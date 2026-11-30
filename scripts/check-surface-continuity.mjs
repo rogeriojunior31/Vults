@@ -809,6 +809,32 @@ assert.equal(recentBusyNotice.hidden,true);assert.equal(recent.element.querySele
   const again = createRecent({ list: async () => rows, open() {}, fresh() {}, busy: () => false });
   again.refresh(); await tick();
   assert.ok(again.element.querySelector(".nest-recent-project"), "the grouping is kept");
+  // A project is pinned (it leads) or archived (out of the list, under its own heading), by a
+  // button on its heading; its conversations are not touched and a search still finds them.
+  const kept = new Map(), changes = [];
+  const marked = createRecent({ list: async () => rows, open() {}, fresh() {}, busy: () => false, projects: {
+    read: async () => [...kept].map(([root, m]) => ({ root, ...m })),
+    mark: async (root, change) => { changes.push([root, change]); kept.set(root, { pinned: false, archived: false, ...change }); },
+  } });
+  document.body.replaceChildren(marked.element);
+  marked.refresh(); await tick(); await tick();
+  const headsOf = () => [...marked.element.querySelectorAll(".nest-recent-project")].map(h => h.textContent);
+  const act = label => [...marked.element.querySelectorAll(".nest-recent-project-act")].find(b => b.attributes["aria-label"] === label);
+  assert.deepEqual(headsOf(), ["current", "legacy"]);
+  act("Pin legacy").fire("click"); await tick(); await tick();
+  assert.deepEqual(changes.at(-1), ["/work/legacy", { pinned: true }]);
+  assert.deepEqual(headsOf(), ["legacy", "current"], "a pinned project leads");
+  assert.equal(act("Unpin legacy").attributes["aria-pressed"], "true");
+  act("Archive current").fire("click"); await tick(); await tick();
+  assert.deepEqual(headsOf(), ["legacy"], "an archived project leaves the list");
+  const archivedToggle = marked.element.querySelector(".nest-recent-archived-projects");
+  assert.equal(archivedToggle.textContent, "1 archived project");
+  assert.equal(archivedToggle.attributes["aria-expanded"], "false");
+  archivedToggle.fire("click");
+  assert.deepEqual(headsOf(), ["legacy", "current"], "its heading shows when asked for");
+  act("Bring current back").fire("click"); await tick(); await tick();
+  assert.deepEqual(changes.at(-1), ["/work/current", { archived: false }]);
+  assert.equal(marked.element.querySelector(".nest-recent-archived-projects"), null);
   again.element.querySelector(".nest-recent-grouping").children.find(b => b.textContent === "By day").fire("click");
   document.body.replaceChildren(recent.element);
 }

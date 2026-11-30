@@ -3457,4 +3457,11 @@ export default {
   "Not now": "暂不",
   "This repository proposes actions": "此仓库提出了操作",
   "From .vults/actions.json. Nothing is saved or run until you accept, and each action still runs only when you click it.": "来自 .vults/actions.json。在你接受之前不会保存或运行任何内容，且每个操作仍只在你点击时运行。",
+  "Unpin {project}": "取消固定 {project}",
+  "Pin {project}": "固定 {project}",
+  "Bring {project} back": "恢复 {project}",
+  "Archive {project}": "归档 {project}",
+  "Could not save that project's place in the list.": "无法保存该项目在列表中的位置。",
+  "1 archived project": "1 个已归档项目",
+  "{n} archived projects": "{n} 个已归档项目",
 } satisfies Record<string, string>;

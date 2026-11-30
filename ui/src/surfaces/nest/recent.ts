@@ -22,6 +22,11 @@ export interface RecentActions {
   /** Removes a worktree Vults made for a conversation (section 4, step 8), offered when it goes. */
   removeWorktree?: (path: string) => Promise<void>;
   mark?: (id: number, change: { pinned?: boolean; archived?: boolean }) => Promise<void>;
+  /** Projects pinned or archived in *By project* (section 4, steps 1 and 3), by root folder. */
+  projects?: {
+    read: () => Promise<{ root: string; pinned: boolean; archived: boolean }[]>;
+    mark: (root: string, change: { pinned?: boolean; archived?: boolean }) => Promise<void>;
+  };
   /** *Name again* (T3): a model names it; the new title, or why not. */
   retitle?: (id: number) => Promise<string>;
   /** *Continue in a new conversation* (section 4, step 5), on the current conversation's menu. */
@@ -91,6 +96,16 @@ export function createRecent(on: RecentActions): { element: HTMLElement; refresh
   let withWorktree = false;
   /** What became of a worktree removed with its conversation. */
   let worktreeSaid = "";
+  /** Each project's marks by root folder, and whether the archived ones are shown. */
+  let marks = new Map<string, { pinned: boolean; archived: boolean }>();
+  let showArchivedProjects = false;
+  const readMarks = () => {
+    if (!on.projects) return;
+    void on.projects.read().then(list => {
+      marks = new Map(list.map(p => [p.root.replace(/[\/]+$/, ""), { pinned: p.pinned, archived: p.archived }]));
+      paint();
+    }, () => { /* Without them the list is as it was: nothing pinned, nothing archived. */ });
+  };
   let showArchived = false;
   let actError = "";
   let acting = false;
@@ -191,7 +206,30 @@ export function createRecent(on: RecentActions): { element: HTMLElement; refresh
         const key = c.project ?? c.folder ?? "";
         groups.set(key, [...(groups.get(key) ?? []), c]);
       }
-      for (const [folder, list] of groups) {
+      // Pinned projects lead; archived ones wait under their own heading, closed until asked for
+      // (a search still finds their conversations, shown in place).
+      const markOf = (folder: string) => marks.get(folder.replace(/[\\/]+$/, ""));
+      const ordered = [...groups].sort(([a], [b]) => Number(!!markOf(b)?.pinned) - Number(!!markOf(a)?.pinned));
+      const live = ordered.filter(([folder]) => !markOf(folder)?.archived || query);
+      const archivedGroups = query ? [] : ordered.filter(([folder]) => markOf(folder)?.archived);
+      const projectAct = (folder: string, name: string, kind: "pin" | "archive", on_: boolean) => {
+        const label = kind === "pin"
+          ? (on_ ? t("Unpin {project}", { project: name }) : t("Pin {project}", { project: name }))
+          : (on_ ? t("Bring {project} back", { project: name }) : t("Archive {project}", { project: name }));
+        const b = el("button", { class: `nest-recent-project-new nest-recent-project-act${on_ ? " on" : ""}`, onclick: () => {
+          returning = `project-${kind}:${folder}`;
+          void on.projects!.mark(folder, kind === "pin" ? { pinned: !on_ } : { archived: !on_ }).then(readMarks, () => {
+            worktreeSaid = t("Could not save that project's place in the list.");
+            paint();
+          });
+        } }, icon(kind, 12, 2));
+        b.setAttribute("aria-label", label);
+        b.setAttribute("aria-pressed", String(on_));
+        b.title = label;
+        b.dataset.recentFocus = `project-${kind}:${folder}`;
+        return b;
+      };
+      const group = ([folder, list]: [string, ConversationView[]], archived: boolean) => {
         const name = folder ? folder.split(/[\\/]/).filter(Boolean).at(-1) ?? folder : t("Zeca's own folder");
         const start = folder && on.freshIn
           ? el("button", { class: "nest-recent-project-new", onclick: () => { if (!on.busy()) on.freshIn!(folder); } }, icon("plus", 12, 2))
@@ -202,15 +240,32 @@ export function createRecent(on: RecentActions): { element: HTMLElement; refresh
           start.disabled = busy;
           start.dataset.recentFocus = `project-new:${folder}`;
         }
-        const header = el("h3", { class: "nest-recent-day nest-recent-project" }, el("span", { text: name }), start);
+        const mark = markOf(folder);
+        const acts = folder && on.projects
+          ? archived
+            ? [projectAct(folder, name, "archive", true)]
+            : [projectAct(folder, name, "pin", !!mark?.pinned), projectAct(folder, name, "archive", false)]
+          : [];
+        const header = el("h3", { class: `nest-recent-day nest-recent-project${mark?.pinned ? " pinned" : ""}` },
+          el("span", { text: name }), ...acts, archived ? null : start);
         if (folder) header.title = folder;
         parts.push(header);
+        if (archived) return;
         const all = opened.has(folder) || query;
         for (const c of all ? list : list.slice(0, PER_PROJECT)) parts.push(item(c, busy));
         if (!all && list.length > PER_PROJECT) {
           const more = el("button", { class: "nest-recent-project-more", text: t("{n} more", { n: list.length - PER_PROJECT }), onclick: () => { opened.add(folder); returning = null; paint(); } });
           parts.push(more);
         }
+      };
+      for (const g of live) group(g, false);
+      if (archivedGroups.length) {
+        const toggle = el("button", { class: "nest-recent-project-more nest-recent-archived-projects", onclick: () => { showArchivedProjects = !showArchivedProjects; returning = "archived-projects"; paint(); } },
+          el("span", { text: archivedGroups.length === 1 ? t("1 archived project") : t("{n} archived projects", { n: archivedGroups.length }) }));
+        toggle.setAttribute("aria-expanded", String(showArchivedProjects));
+        toggle.dataset.recentFocus = "archived-projects";
+        parts.push(toggle);
+        if (showArchivedProjects) for (const g of archivedGroups) group(g, true);
       }
     } else {
       let previousDay = "";
@@ -388,6 +443,7 @@ export function createRecent(on: RecentActions): { element: HTMLElement; refresh
     const mine = ++asked;
     loading = true;
     paint();
+    readMarks();
     void on.list().then(
       next => { if (mine === asked) { rows = next; failed = false; } },
       () => { if (mine === asked) failed = true; },
