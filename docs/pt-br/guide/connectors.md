@@ -1,5 +1,5 @@
 # Conectores
-<!-- source: 5aa22d2edda3 -->
+<!-- source: 0bbc5d682194 -->
 
 No Nest, Connections mostra uma lista de triagem ao lado do detalhe selecionado. Marcas de
 repositório identificam as linhas, o detalhe mostra a barra de alterações e cada check, e
@@ -185,7 +185,7 @@ Actions, Releases, Issues) e os repositórios dela, cada um com o ponto dos chec
 bando trabalhando ali; depois a lista; depois o detalhe. **Repositories**, a primeira visão, mostra
 cada repositório da conexão como um cartão, os que falham primeiro: os checks (o que falhou, pelo
 nome), os pull requests abertos, a última release, quando mudou pela última vez e as sessões do bando
-trabalhando ali; um cartão abre os itens daquele repositório. Um repositório no trilho mostra só as
+trabalhando ali; um cartão abre os itens daquele repositório. Um repositório em **Filter by repository** no trilho mostra só as
 linhas dele, Issues incluída (ela busca só naquele repositório); outro clique mostra todas de novo. Uma conexão desligada fica fora do trilho: ela é ligada nos
 Ajustes ou no setup inicial, e **Add a connection** no fim do trilho abre os Ajustes. O trilho recolhe
 até só as marcas com o botão no topo dele; um clique na conexão escolhida fecha ou abre as visões e

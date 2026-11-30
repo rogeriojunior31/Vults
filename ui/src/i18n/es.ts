@@ -1187,6 +1187,7 @@ export default {
   "A conversation keeps its model; New starts another.": "Una conversación mantiene su modelo; Nuevo empieza otra.",
   "The model and effort for new conversations in this folder.": "El modelo y el esfuerzo de las nuevas conversaciones en esta carpeta.",
   "Clean": "Limpio",
+  "Filter by repository": "Filtrar por repositorio",
   "1 open pull request": "1 pull request abierto",
   "1 open": "1 abierto",
   "No checks": "Sin checks",

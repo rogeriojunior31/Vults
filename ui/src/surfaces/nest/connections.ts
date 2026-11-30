@@ -781,7 +781,7 @@ export function createConnections(actions: ConnectionsActions & { zeca: () => Co
       // click shows that repository only (again, all of them).
       const branchOf = (x: string) => board?.rows.find((r) => r.group === "branches" && r.facts.repo === x);
       const reposHead = fid(el("button", { class: "conn-rail-sub", onclick: () => { railState.repos = !railState.repos; keepRail(); draw(); } },
-        icon(railState.repos ? "chevronDown" : "chevron", 11, 2), el("span", { text: t("Repositories") }), el("span", { class: "conn-rail-sub-count", text: String(repos.length) })), "act:repos-fold");
+        icon(railState.repos ? "chevronDown" : "chevron", 11, 2), el("span", { text: t("Filter by repository") }), el("span", { class: "conn-rail-sub-count", text: String(repos.length) })), "act:repos-fold");
       reposHead.setAttribute("aria-expanded", String(railState.repos));
       const repoList = repos.length ? el("div", { class: "conn-repos" },
         reposHead,

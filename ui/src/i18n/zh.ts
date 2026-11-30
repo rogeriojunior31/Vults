@@ -1187,6 +1187,7 @@ export default {
   "A conversation keeps its model; New starts another.": "一段对话会保持它的模型；新建可开始另一段。",
   "The model and effort for new conversations in this folder.": "此文件夹中新对话的模型和力度。",
   "Clean": "干净",
+  "Filter by repository": "按仓库筛选",
   "1 open pull request": "1 个打开的拉取请求",
   "1 open": "1 个打开",
   "No checks": "没有检查",
