@@ -244,7 +244,7 @@ type Ask = {
 /** A turn's activity; `took` is how long the turn ran, when this window saw it run. */
 type ActivityMessage = { who: "activity"; data: ChatActivity; ended: boolean; took?: number };
 
-type ToolNode = { node: HTMLDetailsElement; status: HTMLElement; detail: HTMLElement; output: HTMLElement; diff: HTMLElement; counts: HTMLElement; target: HTMLElement; shown: string | undefined };
+type ToolNode = { node: HTMLDetailsElement; status: HTMLElement; detail: HTMLElement; output: HTMLElement; diff: HTMLElement; counts: HTMLElement; target: HTMLElement; kids: HTMLElement; shown: string | undefined };
 
 /** A tool's argument as one short line, for its row and the status line. */
 function brief(detail: string, max = 72): string {
@@ -2897,7 +2897,15 @@ export class ChatPanel {
     // show either: the conversation reads the same live and reopened.
     kept.node.hidden = m.ended && !data.reasoning.trim() && !data.tools.length && !data.decisions.length && !data.plan?.length;
     // How the turn worked, in one line: how long, how many tools, and while it runs, what it runs.
-    const count = data.tools.length === 1 ? t("1 tool") : data.tools.length ? t("{n} tools", { n: data.tools.length }) : "";
+    // A subagent's steps (`sub:<call>:<id>`) sit inside the row of the call that launched it.
+    const ids = new Set(data.tools.map(tool => tool.id));
+    const parentOf = (id: string): string | undefined => {
+      const call = /^sub:(.+?):/.exec(id)?.[1];
+      if (!call) return undefined;
+      return ids.has(`task:${call}`) ? `task:${call}` : ids.has(call) ? call : undefined;
+    };
+    const top = data.tools.filter(tool => !parentOf(tool.id)).length;
+    const count = top === 1 ? t("1 tool") : top ? t("{n} tools", { n: top }) : "";
     const running = !m.ended ? [...data.tools].reverse().find(tool => tool.ok === null) : undefined;
     // Work the agent left running past its reply (background subagents, commands): the turn waits.
     const held = !m.ended ? data.tools.filter(tool => tool.id.startsWith("task:") && tool.ok === null) : [];
@@ -2948,9 +2956,14 @@ export class ChatPanel {
         output.tabIndex = 0;
         output.setAttribute("role", "region");
         output.setAttribute("aria-label", t("Output"));
-        const node = el("details", { class: "activity-tool" }, el("summary", {}, el("span", { class: "tool-name", text: tool.tool }), target, counts, label), detail, diff, output);
+        // A subagent's own steps, when this row launched one.
+        const kids = el("div", { class: "activity-children" });
+        kids.setAttribute("role", "group");
+        kids.setAttribute("aria-label", t("Its steps"));
+        kids.hidden = true;
+        const node = el("details", { class: "activity-tool" }, el("summary", {}, el("span", { class: "tool-name", text: tool.tool }), target, counts, label), detail, diff, output, kids);
         node.addEventListener("toggle", () => this.changed());
-        entry = { node, status: label, detail, output, diff, counts, target, shown: undefined };
+        entry = { node, status: label, detail, output, diff, counts, target, kids, shown: undefined };
         kept!.toolNodes.set(tool.id, entry);
       }
       entry.status.textContent = status;
@@ -2965,9 +2978,20 @@ export class ChatPanel {
         if (drawn) entry.counts.setAttribute("aria-label", t("{added} lines added, {removed} removed", { added: drawn.added, removed: drawn.removed }));
       }
       if (tool.output && entry.output.textContent !== tool.output) entry.output.textContent = tool.output;
-      return entry.node;
+      return { id: tool.id, node: entry.node };
     });
-    if (kept.tools.children.length !== toolNodes.length) kept.tools.replaceChildren(...toolNodes);
+    const children = new Map<string, HTMLElement[]>();
+    for (const { id, node } of toolNodes) {
+      const parent = parentOf(id);
+      if (parent) children.set(parent, [...(children.get(parent) ?? []), node]);
+    }
+    for (const [id, entry] of kept.toolNodes) {
+      const mine = children.get(id) ?? [];
+      entry.kids.hidden = !mine.length;
+      if (entry.kids.children.length !== mine.length) entry.kids.replaceChildren(...mine);
+    }
+    const topNodes = toolNodes.filter(({ id }) => !parentOf(id)).map(({ node }) => node);
+    if (kept.tools.children.length !== topNodes.length) kept.tools.replaceChildren(...topNodes);
     kept.decisions.replaceChildren(...data.decisions.map(d => {
       const text = d.by === "full-access" ? t("Ran with full access: {target}", { target: d.target })
         : d.by === "agent" ? t("Ran by the agent's own settings, without asking: {target}", { target: d.target })

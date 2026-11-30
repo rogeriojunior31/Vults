@@ -3520,6 +3520,9 @@ body.still #island .inner:has(.main > .chat) .need-strip.top { animation: none; 
 .activity-tool .tool-target { flex: 1 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--fg-dim); font: 11px/1.4 var(--mono, monospace); }
 .activity-tool .tool-counts { flex: none; display: inline-flex; gap: 6px; font: 600 11px/1 var(--mono, monospace); }
 .activity-tool .tool-status { flex: none; margin-left: auto; }
+/* A subagent's own steps, inside its row: indented on a line, as one branch of the work. */
+.activity-children { display: grid; gap: 2px; margin: 6px 0 2px 6px; padding-left: 10px; border-left: 1px solid var(--line); }
+.activity-children > .activity-tool > summary { font-size: 11px; }
 .d-add { color: var(--ok, #5fb87a); }
 .d-del { color: var(--danger, #e06c6c); }
 .activity-diff { margin: 6px 0 0; max-height: 320px; overflow: auto; border-radius: 6px; background: var(--float); font: 11px/1.5 var(--mono, monospace); }

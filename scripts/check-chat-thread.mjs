@@ -283,4 +283,21 @@ panel.historyOpen = false;
   const line = nodes(quiet.element).find(n => n.className?.includes?.("chat-activity"));
   assert.ok(!line || line.hidden, "an empty stretch shows nothing once ended");
 }
-console.log("check-chat-thread: the context meter follows the engine; edits show their diff and counts, the status line says what runs, turns say how long they ran, nodes are kept, ↑/↓ walk earlier messages, Edit puts the last back, Ctrl+F finds and steps");
+// A background subagent: the turn waits on it, and its own steps sit inside its row.
+await send("Look around the repo");
+panel.receive({ kind: "activity", event: { type: "start", id: "a1", tool: "Agent", detail: "scan" } });
+panel.receive({ kind: "activity", event: { type: "start", id: "task:a1", tool: "Agent", detail: "scan the repo" } });
+panel.receive({ kind: "activity", event: { type: "end", id: "a1", ok: true } });
+panel.receive({ kind: "activity", event: { type: "start", id: "sub:a1:r1", tool: "Read", detail: "/w/src/main.rs" } });
+panel.paint();
+assert.ok(byClass("activity-headline").some(n => n.textContent === "Waiting on a subagent…"), "the turn says it waits on its subagent");
+const inside = byClass("activity-children").find(n => !n.hidden);
+assert.ok(inside && nodes(inside).some(n => n.classList.contains("tool-target") && n.textContent.includes("main.rs")), "the subagent's step is inside its row");
+assert.ok(byClass("activity-took").some(n => n.textContent === "2 tools"), "its steps are not the turn's own tools");
+panel.receive({ kind: "activity", event: { type: "end", id: "sub:a1:r1", ok: true } });
+panel.receive({ kind: "activity", event: { type: "end", id: "task:a1", ok: true } });
+panel.receive({ kind: "text", text: "Found it." });
+panel.receive({ kind: "done" });
+await tick();
+
+console.log("check-chat-thread: the context meter follows the engine; edits show their diff and counts, the status line says what runs, turns say how long they ran, nodes are kept, ↑/↓ walk earlier messages, Edit puts the last back, Ctrl+F finds and steps, a subagent's steps sit in its row while the turn waits on it");

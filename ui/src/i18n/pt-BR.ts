@@ -1202,6 +1202,7 @@ export default {
   "A conversation keeps its model; New starts another.": "Uma conversa mantém o modelo dela; Novo começa outra.",
   "The model and effort for new conversations in this folder.": "O modelo e o esforço das novas conversas nesta pasta.",
   "Clean": "Limpo",
+  "Its steps": "Os passos dele",
   "Delegating: {what}…": "Delegando: {what}…",
   "In the background: {what}…": "Em segundo plano: {what}…",
   "Waiting on a subagent…": "Aguardando um subagente…",

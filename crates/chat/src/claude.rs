@@ -46,6 +46,8 @@ pub(crate) enum Line {
         /// shows as its own row. A foreground one is already its tool call's row.
         background: bool,
         label: String,
+        /// The tool call that launched it: its steps (`parent_tool_use_id`) gather under it.
+        call: Option<String>,
     },
     /// Its progress, in the task's words.
     TaskProgress {
@@ -190,6 +192,32 @@ fn detail(tool: &str, input: &Value) -> Option<String> {
     }
 }
 
+/// A subagent's step, its id under the call that launched it (`sub:<call>:<id>`): the chat shows it
+/// inside that call's row.
+fn nested(parent: &str, event: Event) -> Event {
+    let under = |id: String| format!("sub:{parent}:{id}");
+    match event {
+        Event::ToolStart {
+            id,
+            tool,
+            target,
+            detail,
+        } => Event::ToolStart {
+            id: under(id),
+            tool,
+            target,
+            detail,
+        },
+        Event::ToolEnd { id, ok } => Event::ToolEnd { id: under(id), ok },
+        Event::ToolOutput { id, output } => Event::ToolOutput {
+            id: under(id),
+            output,
+        },
+        Event::ToolDiff { id, diff } => Event::ToolDiff { id: under(id), diff },
+        other => other,
+    }
+}
+
 pub(crate) fn parse(raw: &str) -> Line {
     let Ok(v) = serde_json::from_str::<Value>(raw) else {
         return Line::Other;
@@ -204,6 +232,7 @@ pub(crate) fn parse(raw: &str) -> Line {
                 agent: v["task_type"] == "local_agent",
                 background: v["is_backgrounded"] == true,
                 label: v["description"].as_str().unwrap_or_default().to_string(),
+                call: v["tool_use_id"].as_str().map(str::to_string),
             },
             None => Line::Other,
         },
@@ -318,6 +347,15 @@ pub(crate) fn parse(raw: &str) -> Line {
                     _ => vec![],
                 }
             }
+            // A subagent's steps: under the call that launched it, and its todo list is its own.
+            let events: Vec<Event> = match v["parent_tool_use_id"].as_str() {
+                Some(parent) => events
+                    .into_iter()
+                    .filter(|e| !matches!(e, Event::Plan(_)))
+                    .map(|e| nested(parent, e))
+                    .collect(),
+                None => events,
+            };
             if events.is_empty() {
                 Line::Other
             } else {
@@ -550,8 +588,8 @@ async fn run(
     let mut deadline: Option<tokio::time::Instant> = None;
     // Work the turn started that runs on its own (background subagents and commands), by task id:
     // it lives in this process, so the process stays until it ends.
-    // Each with whether it has a row of its own (background ones).
-    let mut tasks = std::collections::HashMap::<String, bool>::new();
+    // Each with its own row's id, for background ones (`task:<the call that launched it>`).
+    let mut tasks = std::collections::HashMap::<String, Option<String>>::new();
     // The turn's result came while tasks still ran: their end brings a turn Claude Code starts on
     // its own, read as more of this reply.
     let mut waiting = false;
@@ -605,12 +643,14 @@ async fn run(
                 agent,
                 background,
                 label,
+                call,
             } => {
-                tasks.insert(id.clone(), background);
-                if background {
+                let row = background.then(|| format!("task:{}", call.as_deref().unwrap_or(&id)));
+                tasks.insert(id.clone(), row.clone());
+                if let Some(row) = row {
                     let tool = if agent { "Agent" } else { "Background" };
                     sink.event(Event::ToolStart {
-                        id: format!("task:{id}"),
+                        id: row,
                         tool: tool.to_string(),
                         target: target(tool, &label),
                         detail: label,
@@ -619,21 +659,19 @@ async fn run(
                 }
             }
             Line::TaskProgress { id, text } => {
-                if tasks.get(&id) == Some(&true) && !text.is_empty() {
+                if let Some(Some(row)) = tasks.get(&id)
+                    && !text.is_empty()
+                {
                     sink.event(Event::ToolOutput {
-                        id: format!("task:{id}"),
+                        id: row.clone(),
                         output: text,
                     })
                     .await;
                 }
             }
             Line::TaskEnded { id, ok } => {
-                if tasks.remove(&id) == Some(true) {
-                    sink.event(Event::ToolEnd {
-                        id: format!("task:{id}"),
-                        ok,
-                    })
-                    .await;
+                if let Some(Some(row)) = tasks.remove(&id) {
+                    sink.event(Event::ToolEnd { id: row, ok }).await;
                 }
                 if waiting && tasks.is_empty() && deadline.is_none() {
                     wake = Some(tokio::time::Instant::now() + WAKE_GRACE);
@@ -851,7 +889,8 @@ mod tests {
                 id: "t9".into(),
                 agent: true,
                 background: true,
-                label: "scan the repo".into()
+                label: "scan the repo".into(),
+                call: None
             }
         );
         assert_eq!(
@@ -862,7 +901,8 @@ mod tests {
                 id: "b1".into(),
                 agent: false,
                 background: false,
-                label: "npm run dev".into()
+                label: "npm run dev".into(),
+                call: None
             }
         );
         assert_eq!(
@@ -886,6 +926,18 @@ mod tests {
                 r#"{"type":"stream_event","parent_tool_use_id":"a1","event":{"type":"content_block_delta","delta":{"type":"text_delta","text":"sub says"}}}"#
             ),
             Line::Other
+        );
+        // A subagent's steps: under the call that launched it.
+        assert_eq!(
+            parse(
+                r#"{"type":"assistant","parent_tool_use_id":"a1","message":{"content":[{"type":"tool_use","id":"r1","name":"Read","input":{"file_path":"/w/a.rs"}}]}}"#
+            ),
+            Line::Tools(vec![Event::ToolStart {
+                id: "sub:a1:r1".into(),
+                tool: "Read".into(),
+                target: "Read · /w/a.rs".into(),
+                detail: "/w/a.rs".into()
+            }])
         );
     }
 

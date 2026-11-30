@@ -306,8 +306,8 @@ With the memory on, what Zeca remembers and recalls joins as well: see [Zeca's m
 - While Zeca answers, the send button becomes **Stop**: it ends the turn there, and anything the turn
   was waiting on is a no.
 - With Claude, a subagent or command the turn starts in the background keeps running after the
-  reply: the turn stays open, *Waiting on a subagent…*, each one a row of its activity, and what
-  Claude says once they end comes as more of the same reply. **Stop** ends them too.
+  reply: the turn stays open, *Waiting on a subagent…*, each one a row of its activity with its own steps inside,
+  and what Claude says once they end comes as more of the same reply. **Stop** ends them too.
 - The reply streams in as it is written. Scroll up to read and it stays where you are, with a
   *↓ new text* button to jump back to the end.
 - Each message shows when it was said beside its actions: the time today, the day before that,

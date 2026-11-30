@@ -279,18 +279,18 @@ async fn interrupting_a_turn_ends_it_and_the_next_turn_resumes() {
     assert!(
         events
             .iter()
-            .any(|e| matches!(e, Event::ToolStart { id, tool, .. } if id == "task:bg1" && tool == "Agent")),
+            .any(|e| matches!(e, Event::ToolStart { id, tool, .. } if id == "task:a1" && tool == "Agent")),
         "{events:?}"
     );
     assert!(events.contains(&Event::ToolEnd {
-        id: "task:bg1".into(),
+        id: "task:a1".into(),
         ok: true
     }));
     let after = events
         .iter()
         .position(|e| {
             *e == Event::ToolEnd {
-                id: "task:bg1".into(),
+                id: "task:a1".into(),
                 ok: true,
             }
         })

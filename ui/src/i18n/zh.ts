@@ -1202,6 +1202,7 @@ export default {
   "A conversation keeps its model; New starts another.": "一段对话会保持它的模型；新建可开始另一段。",
   "The model and effort for new conversations in this folder.": "此文件夹中新对话的模型和力度。",
   "Clean": "干净",
+  "Its steps": "它的步骤",
   "Delegating: {what}…": "正在委派：{what}…",
   "In the background: {what}…": "后台运行：{what}…",
   "Waiting on a subagent…": "正在等待一个子代理…",
