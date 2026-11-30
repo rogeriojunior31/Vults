@@ -27,6 +27,92 @@ pub struct Look {
     files: HashMap<String, Option<(u64, SystemTime)>>,
 }
 
+/// How long a commit may take: the repository's own hooks run in it.
+const COMMIT_TIMEOUT: Duration = Duration::from_secs(120);
+
+/// A mark of what a working-tree diff showed: a commit goes ahead only on the same mark, so it
+/// takes exactly what the user saw (section 4, commit from Changes).
+pub fn mark(diff: &vults_core::Diff) -> String {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    serde_json::to_string(diff).unwrap_or_default().hash(&mut h);
+    format!("{:016x}", h.finish())
+}
+
+/// Commits everything uncommitted at `cwd` (`git add -A`, then `git commit`), as the user would in
+/// a terminal: unlike every read here, the repository's hooks and signing run, because it is the
+/// user's own commit, made by their click. Its short id.
+pub fn commit_all(cwd: &Path, message: &str) -> Result<String, String> {
+    let top = top(cwd).ok_or("This folder is not in a git repository.")?;
+    git_write(&top, &["add", "-A"], None)?;
+    git_write(&top, &["commit", "-q", "-F", "-"], Some(message))?;
+    git(&top, &["rev-parse", "--short", "HEAD"])
+        .map(|id| id.trim().to_owned())
+        .ok_or_else(|| "The commit was made, but its id could not be read.".into())
+}
+
+/// Git that writes: no prompt and no editor, at most [`COMMIT_TIMEOUT`]; its error's last lines.
+fn git_write(dir: &Path, args: &[&str], input: Option<&str>) -> Result<(), String> {
+    let mut git = Command::new("git");
+    #[cfg(windows)]
+    std::os::windows::process::CommandExt::creation_flags(&mut git, 0x0800_0000);
+    let mut child = git
+        .arg("-C")
+        .arg(dir)
+        .args(args)
+        .env("GIT_TERMINAL_PROMPT", "0")
+        .env("GIT_EDITOR", "true")
+        .stdin(if input.is_some() {
+            Stdio::piped()
+        } else {
+            Stdio::null()
+        })
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|_| "git could not be started.".to_string())?;
+    if let (Some(text), Some(mut stdin)) = (input, child.stdin.take()) {
+        let text = text.to_owned();
+        std::thread::spawn(move || {
+            let _ = stdin.write_all(text.as_bytes());
+        });
+    }
+    let stderr = child.stderr.take();
+    let reader = std::thread::spawn(move || {
+        let mut out = String::new();
+        if let Some(mut e) = stderr {
+            let _ = e.by_ref().take(64 * 1024).read_to_string(&mut out);
+        }
+        out
+    });
+    let deadline = Instant::now() + COMMIT_TIMEOUT;
+    let status = loop {
+        match child.try_wait() {
+            Ok(Some(status)) => break status,
+            Ok(None) if Instant::now() < deadline => std::thread::sleep(Duration::from_millis(20)),
+            _ => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return Err("git took too long and was stopped.".into());
+            }
+        }
+    };
+    let said = reader.join().unwrap_or_default();
+    if status.success() {
+        return Ok(());
+    }
+    let lines: Vec<&str> = said.lines().filter(|l| !l.trim().is_empty()).collect();
+    let tail = lines[lines.len().saturating_sub(4)..].join(
+        "
+",
+    );
+    Err(if tail.is_empty() {
+        format!("git {} failed.", args[0])
+    } else {
+        tail
+    })
+}
+
 /// A look at the repository `cwd` is in; none outside one, or when git can't tell.
 pub fn look(cwd: &Path) -> Option<Look> {
     let top = top(cwd)?;
@@ -619,6 +705,74 @@ mod tests {
             "init",
         ]);
         dir
+    }
+
+    #[test]
+    fn commit_all_takes_every_change_and_the_mark_follows_the_tree() {
+        let dir = repo("commit-all");
+        for (k, v) in [
+            ("user.name", "t"),
+            ("user.email", "t@t"),
+            ("commit.gpgsign", "false"),
+        ] {
+            assert!(
+                Command::new("git")
+                    .arg("-C")
+                    .arg(&dir)
+                    .args(["config", k, v])
+                    .status()
+                    .unwrap()
+                    .success()
+            );
+        }
+        std::fs::write(
+            dir.join("kept.rs"),
+            "b
+",
+        )
+        .unwrap();
+        std::fs::write(
+            dir.join("new.rs"),
+            "new
+",
+        )
+        .unwrap();
+        let seen = mark(&workspace_diff(&dir).unwrap());
+        assert_eq!(seen, mark(&workspace_diff(&dir).unwrap()), "same tree, same mark");
+        std::fs::write(
+            dir.join("new.rs"),
+            "newer
+",
+        )
+        .unwrap();
+        assert_ne!(
+            seen,
+            mark(&workspace_diff(&dir).unwrap()),
+            "an edit after the preview moves the mark"
+        );
+        let id = commit_all(
+            &dir,
+            "Two files
+
+with a body",
+        )
+        .unwrap();
+        assert!(!id.is_empty());
+        assert!(
+            workspace_diff(&dir).unwrap().files.is_empty(),
+            "nothing left uncommitted"
+        );
+        assert_eq!(
+            git(&dir, &["log", "-1", "--format=%B"]).unwrap().trim(),
+            "Two files
+
+with a body"
+        );
+        assert!(
+            commit_all(&dir, "empty").is_err(),
+            "nothing to commit is git's error, said back"
+        );
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     #[test]

@@ -109,7 +109,7 @@ export interface NestBackend {
   /** Every conversation's words, searched in the store (T5). */
   searchChats?: (query: string) => Promise<{ id: number; excerpt: string }[]>;
   /** What is uncommitted in the conversation's folder, from git (section 4): Changes' second source. */
-  folderDiff?: (folder: string) => Promise<import("../../bridge").Diff | null>;
+  folderDiff?: import("./workspace").GitWork;
   /** A clone of a GitHub repository on this computer, for *Work on this*. */
   folderFor?: (repository: string) => Promise<string | null>;
   /** GitHub for the chat's branch: its pull request, and creating one. */

@@ -650,7 +650,9 @@ export const Bridge = {
   stepDiff: (agent: AgentKind, id: string, step: number) => invoke<Diff | null>("step_diff", { agent, id, step }),
   workspaceDiff: (agent: AgentKind, id: string) => invoke<Diff>("workspace_diff", { agent, id }),
   /** What is uncommitted in a conversation's folder, from git (null outside a repository). */
-  chatFolderDiff: (folder: string) => invoke<Diff | null>("chat_folder_diff", { folder }),
+  chatFolderDiff: (folder: string) => invoke<{ diff: Diff; mark: string } | null>("chat_folder_diff", { folder }),
+  /** Commits everything uncommitted in the folder, if it still reads as `mark`; its short id. */
+  chatCommit: (folder: string, message: string, mark: string) => invoke<string>("chat_commit", { folder, message, mark }),
   alertOpen: (key: string) => invoke<void>("alert_open", { key }),
   alertDismiss: (key: string) => invoke<void>("alert_dismiss", { key }),
   boardOpen: (connector: string, item: string) => invoke<void>("board_open", { connector, item }),

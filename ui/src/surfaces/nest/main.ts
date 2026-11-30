@@ -72,7 +72,7 @@ const nest = createNest(
     openIn: { found: Bridge.editorsFound, open: Bridge.openIn },
     folderFor: Bridge.chatFolderFor,
     searchChats: Bridge.chatSearch,
-    folderDiff: Bridge.chatFolderDiff,
+    folderDiff: { read: Bridge.chatFolderDiff, commit: Bridge.chatCommit },
     retitle: Bridge.chatRetitle,
     usageLocal: Bridge.usageLocal,
     forge: {

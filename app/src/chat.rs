@@ -3788,19 +3788,63 @@ pub async fn chat_paths(folder: Option<String>, query: String) -> Vec<crate::cha
 /// file against HEAD, new ones included. Read only, from raw git objects (`folder::workspace_diff`);
 /// none outside a repository.
 #[tauri::command]
-pub async fn chat_folder_diff(folder: Option<String>) -> Option<vults_core::Diff> {
+pub async fn chat_folder_diff(folder: Option<String>) -> Option<FolderDiff> {
     let folder = folder
         .map(PathBuf::from)
         .filter(|f| f.is_absolute() && *f != paths::chat_dir())?;
     tokio::task::spawn_blocking(move || {
-        folder
+        let diff = folder
             .is_dir()
             .then(|| crate::folder::workspace_diff(&folder))
-            .flatten()
+            .flatten()?;
+        Some(FolderDiff {
+            mark: crate::folder::mark(&diff),
+            diff,
+        })
     })
     .await
     .ok()
     .flatten()
+}
+
+/// The folder's uncommitted work and the mark a commit of it must carry.
+#[derive(serde::Serialize)]
+pub struct FolderDiff {
+    diff: vults_core::Diff,
+    mark: String,
+}
+
+/// Commits everything uncommitted in the conversation's folder, with the user's message, on their
+/// click under the diff they saw: `mark` must still match it, or nothing is committed (section 4).
+#[tauri::command]
+pub async fn chat_commit(
+    window: tauri::Webview,
+    folder: String,
+    message: String,
+    mark: String,
+) -> Result<String, String> {
+    if !crate::runtime::card_host(&window) {
+        return Err("Not allowed here.".into());
+    }
+    let folder = PathBuf::from(folder);
+    if !folder.is_absolute() || folder == paths::chat_dir() || !folder.is_dir() {
+        return Err("The conversation has no project folder.".into());
+    }
+    let message = message.trim().to_owned();
+    if message.is_empty() {
+        return Err("Write a commit message first.".into());
+    }
+    tokio::task::spawn_blocking(move || {
+        let now = crate::folder::workspace_diff(&folder).ok_or("The folder's changes could not be read.")?;
+        if crate::folder::mark(&now) != mark {
+            return Err("stale".to_string());
+        }
+        let id = crate::folder::commit_all(&folder, &message)?;
+        tracing::info!(folder = %folder.display(), commit = %id, "committed from Changes");
+        Ok(id)
+    })
+    .await
+    .map_err(|_| "The commit could not run.".to_string())?
 }
 
 /// Opens a terminal running the engine's own sign-in (`claude auth login`, `codex login`): the

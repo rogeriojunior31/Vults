@@ -3209,6 +3209,12 @@ button.touched-row:hover,
 /* Where Changes reads from: this conversation's reports, or git's uncommitted work. */
 .workspace-sources { display: flex; gap: 2px; margin: 0 0 8px; }
 .workspace-sources button { flex: 1; }
+.workspace-commit { display: grid; gap: 6px; margin: 8px 0 0; padding: 8px; border: 1px solid var(--border); border-radius: var(--radius-card); }
+.workspace-commit-message { width: 100%; box-sizing: border-box; resize: vertical; font: inherit; }
+.workspace-commit-row { display: flex; align-items: center; justify-content: flex-end; gap: 6px; flex-wrap: wrap; }
+.workspace-commit-row .workspace-hint { flex: 1 1 12ch; }
+.workspace-commit-note { margin: 0; color: var(--fg-dim); font-size: 12px; }
+.workspace-commit-note:empty { display: none; }
 .workspace-change { margin: 0 0 6px; border: 1px solid var(--border); border-radius: var(--radius-card); }
 .workspace-change > summary { display: flex; align-items: center; gap: 8px; padding: 6px 8px; cursor: pointer; }
 .workspace-path { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 12px/1.4 var(--mono); direction: rtl; text-align: left; }

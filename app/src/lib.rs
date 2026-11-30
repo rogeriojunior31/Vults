@@ -283,6 +283,7 @@ pub fn run() {
             chat::chat_running,
             chat::chat_steer,
             chat::chat_folder_diff,
+            chat::chat_commit,
             chat::api_key_status,
             chat::chat_engines,
             chat::api_key_set,

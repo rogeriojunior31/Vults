@@ -76,7 +76,14 @@ export function fromGit(diff: { files: { path: string; added: number; removed: n
   }));
 }
 
-export function createWorkspace(memory: HTMLElement, chat: () => ChatPanel, openIn: ReturnType<typeof import("./open-in").createOpenIn> | null = null, readGit: ((folder: string) => Promise<Parameters<typeof fromGit>[0] | null>) | null = null): {
+/** The folder's work through git: read with the mark a commit must carry, and that commit. */
+export type GitWork = {
+  read: (folder: string) => Promise<{ diff: Parameters<typeof fromGit>[0]; mark: string } | null>;
+  /** Commits everything, if the folder still reads as `mark`: the new commit's short id. */
+  commit?: (folder: string, message: string, mark: string) => Promise<string>;
+};
+
+export function createWorkspace(memory: HTMLElement, chat: () => ChatPanel, openIn: ReturnType<typeof import("./open-in").createOpenIn> | null = null, gitWork: GitWork | null = null): {
   element: HTMLElement;
   show: (tab: Tab) => void;
   /** The conversation changed: the Changes tab reads it again while it shows. */
@@ -89,10 +96,19 @@ export function createWorkspace(memory: HTMLElement, chat: () => ChatPanel, open
   const changeList = el("div", { class: "workspace-change-list" });
   const sources = el("div", { class: "segmented workspace-sources" });
   sources.setAttribute("role", "group");
-  const changes = el("div", { class: "workspace-changes" }, sources, changeList);
+  // Commit from Changes (section 4): a message, then a confirmation over the files just read.
+  const message = el("textarea", { class: "workspace-commit-message" }) as HTMLTextAreaElement;
+  message.rows = 2;
+  const commitRow = el("div", { class: "workspace-commit-row" });
+  const commitNote = el("p", { class: "workspace-commit-note" });
+  commitNote.setAttribute("role", "status");
+  const commitBox = el("div", { class: "workspace-commit" }, message, commitRow, commitNote);
+  commitBox.hidden = true;
+  let committing: "idle" | "confirm" | "busy" = "idle";
+  const changes = el("div", { class: "workspace-changes" }, sources, changeList, commitBox);
   let source: Source = "conversation";
   /** git's answer for the folder, while Uncommitted shows: null until read, or outside a repository. */
-  let git: { folder: string; list: Change[] | null; failed: boolean } | null = null;
+  let git: { folder: string; list: Change[] | null; failed: boolean; mark?: string } | null = null;
   let gitAsked = 0;
   const search = el("input", { class: "workspace-search" }) as HTMLInputElement;
   const found = el("div", { class: "workspace-found" });
@@ -152,12 +168,13 @@ export function createWorkspace(memory: HTMLElement, chat: () => ChatPanel, open
 
   const readUncommitted = () => {
     const folder = chat().workFolder();
-    if (!readGit || !folder) { git = null; return; }
+    if (!gitWork || !folder) { git = null; return; }
     const n = ++gitAsked;
+    // Until read again nothing can be committed: the confirmation waits for the fresh list.
     git = { folder, list: git?.folder === folder ? git.list : null, failed: false };
-    readGit(folder).then(diff => {
+    gitWork.read(folder).then(work => {
       if (n !== gitAsked) return;
-      git = { folder, list: diff ? fromGit(diff) : [], failed: false };
+      git = { folder, list: work ? fromGit(work.diff) : [], failed: false, mark: work?.mark };
       shown = ""; paintChanges();
     }, () => {
       if (n !== gitAsked) return;
@@ -167,7 +184,7 @@ export function createWorkspace(memory: HTMLElement, chat: () => ChatPanel, open
   };
 
   const paintSources = () => {
-    sources.hidden = !readGit || !chat().workFolder();
+    sources.hidden = !gitWork || !chat().workFolder();
     sources.setAttribute("aria-label", t("Changes from"));
     sources.replaceChildren(...([["conversation", t("This conversation")], ["uncommitted", t("Uncommitted")]] as [Source, string][]).map(([id, label]) => {
       const b = el("button", { class: source === id ? "on" : "", text: label, onclick: () => {
@@ -181,10 +198,62 @@ export function createWorkspace(memory: HTMLElement, chat: () => ChatPanel, open
     }));
   };
 
+  const doCommit = async () => {
+    const folder = chat().workFolder();
+    const mark = git?.mark;
+    if (!gitWork?.commit || !folder || !mark || committing !== "confirm") return;
+    committing = "busy";
+    paintCommit(git?.list?.length ?? 0);
+    try {
+      const id = await gitWork.commit(folder, message.value, mark);
+      commitNote.textContent = t("Committed {id}.", { id });
+      message.value = "";
+    } catch (error) {
+      const why = String(error);
+      commitNote.textContent = why === "stale"
+        ? t("The files changed since you looked: check them again, then commit.")
+        : t("The commit failed: {reason}", { reason: why });
+    }
+    committing = "idle";
+    readUncommitted();
+    shown = ""; paintChanges();
+  };
+
+  function paintCommit(n: number): void {
+    commitBox.hidden = !gitWork?.commit || source !== "uncommitted" || (!n && !commitNote.textContent);
+    if (commitBox.hidden) { committing = "idle"; return; }
+    message.placeholder = t("Commit message");
+    message.setAttribute("aria-label", message.placeholder);
+    const replying = !chat().canLeave();
+    const reading = git?.list === null || !git?.mark;
+    if (committing === "confirm" && (!n || replying)) committing = "idle";
+    if (committing === "idle") {
+      const go = el("button", { class: "btn primary", text: t("Commit all ({n})", { n }), onclick: () => {
+        commitNote.textContent = "";
+        committing = "confirm";
+        readUncommitted();
+        shown = ""; paintChanges();
+      } });
+      go.disabled = !n || !message.value.trim() || replying;
+      go.title = replying ? t("Wait for the reply to end before committing.") : "";
+      commitRow.replaceChildren(go);
+    } else {
+      const ok = el("button", { class: "btn primary", text: committing === "busy" ? t("Committing…") : t("Commit"), onclick: () => void doCommit() });
+      ok.disabled = committing === "busy" || reading;
+      const cancel = el("button", { class: "btn secondary", text: t("Cancel"), onclick: () => { committing = "idle"; shown = ""; paintChanges(); } });
+      cancel.disabled = committing === "busy";
+      commitRow.replaceChildren(
+        el("span", { class: "workspace-hint", text: reading ? t("Reading the folder's changes…") : t("Commit the {n} files above? The repository's own hooks run.", { n }) }),
+        ok, cancel);
+    }
+  }
+  message.addEventListener("input", () => { if (committing === "idle") paintCommit(git?.list?.length ?? 0); });
+
   const paintChanges = () => {
-    if (!chat().workFolder() || !readGit) source = "conversation";
+    if (!chat().workFolder() || !gitWork) source = "conversation";
     const fromGitNow = source === "uncommitted";
     const list = fromGitNow ? git?.list ?? [] : chat().changes();
+    paintCommit(fromGitNow ? list.length : 0);
     const key = JSON.stringify([source, list, [...open], git?.failed, git?.list === null, locale()]);
     if (key === shown) return;
     shown = key;

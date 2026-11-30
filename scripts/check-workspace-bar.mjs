@@ -57,7 +57,7 @@ const load = async entry => {
 };
 const { createWorkspaceBar } = await load("workspace-bar.ts");
 const { createOpenIn } = await load("open-in.ts");
-const { firstLine, numberLines, askLines, fromGit } = await load("workspace.ts");
+const { firstLine, numberLines, askLines, fromGit, createWorkspace } = await load("workspace.ts");
 const tick = () => new Promise(r => setImmediate(r));
 
 // W1: nothing outside a repository; the repository and branch inside one, the worktree marked.
@@ -222,4 +222,44 @@ assert.match(forge.element.textContent, /Pull request #10 created\./);
   assert.equal(firstLine(listed[0].diffs), 4, "git's hunks open the file where they start");
 }
 
-console.log("check-workspace-bar: repository, branch, worktrees and Chat here; Open in remembers the editor; the branch's pull request with its checks dot; Create pull request only through a preview");
+// Commit from Changes (section 4): Uncommitted offers a message and Commit all; the commit goes only
+// after a confirmation over a fresh read, with that read's mark; a stale mark says to look again.
+{
+  let mark = "m1", replying = false;
+  const commits = [];
+  const diff = { files: [{ path: "a.rs", added: 1, removed: 0, hunks: [{ old_start: 1, new_start: 1, lines: ["+x"] }] }], cut: false };
+  const work = {
+    read: async () => ({ diff, mark }),
+    commit: async (f, m, k) => { commits.push([f, m, k]); if (k !== "m2") throw "stale"; return "abc123"; },
+  };
+  const chat = { workFolder: () => "/repo", changes: () => [], canLeave: () => !replying, reference() {}, draft() {}, findPaths: async () => [] };
+  const ws = createWorkspace(new Element("div"), () => chat, null, work);
+  ws.show("changes");
+  nodes(ws.element).find(n => n.tagName === "BUTTON" && n.textContent === "Uncommitted").click();
+  await tick(); await tick();
+  const box = nodes(ws.element).find(n => n.className === "workspace-commit");
+  assert.equal(box.hidden, false, "Uncommitted with files offers a commit");
+  const go = () => nodes(box).find(n => n.tagName === "BUTTON" && n.textContent.startsWith("Commit all"));
+  assert.equal(go().textContent, "Commit all (1)");
+  assert.equal(go().disabled, true, "no message, no commit");
+  const message = nodes(box).find(n => n.tagName === "TEXTAREA");
+  message.value = "Fix a"; message.listeners.input({});
+  replying = true; ws.changed();
+  assert.equal(go().disabled, true, "not while a reply runs");
+  replying = false; ws.changed(); await tick(); await tick();
+  go().click(); await tick(); await tick();
+  const confirm = () => nodes(box).find(n => n.tagName === "BUTTON" && n.textContent === "Commit");
+  assert.ok(box.textContent.includes("Commit the 1 files above?"), "a confirmation over the files read again");
+  assert.equal(commits.length, 0, "nothing before the confirmation");
+  confirm().click(); await tick(); await tick();
+  assert.deepEqual(commits[0], ["/repo", "Fix a", "m1"]);
+  assert.ok(box.textContent.includes("The files changed since you looked"), "a stale mark commits nothing and says so");
+  mark = "m2"; await tick();
+  go().click(); await tick(); await tick();
+  confirm().click(); await tick(); await tick();
+  assert.deepEqual(commits[1], ["/repo", "Fix a", "m2"]);
+  assert.ok(box.textContent.includes("Committed abc123."));
+  assert.equal(message.value, "", "the message clears after the commit");
+}
+
+console.log("check-workspace-bar: repository, branch, worktrees and Chat here; Open in remembers the editor; the branch's pull request with its checks dot; Create pull request only through a preview; Commit all only after a confirmation over a fresh read");
