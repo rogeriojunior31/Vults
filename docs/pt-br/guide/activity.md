@@ -1,5 +1,5 @@
 # Atividade
-<!-- source: 52750c7469fb -->
+<!-- source: 784f4f4ac0bc -->
 
 Week compara os números com a semana anterior do calendário, mostra os turnos registrados por
 agente e identifica os meses e dias da semana na grade anual. Uma base de comparação ausente ou
@@ -89,7 +89,8 @@ processados, a entrada do cache e a nova, a saída e o que o cache economizou, e
 modelo com uma barra para a parte de cada modelo. O gráfico empilha a coluna de cada provedor na
 cor dele, então uma coluna é o total do período; a escala tem passos redondos, e apontar para uma
 coluna, ou focar o gráfico e usar as setas (Home e End para as pontas), lê aquela hora ou dia com o
-valor exato de cada provedor e o total. Passar o mouse no nome de um provedor destaca a parte dele
+valor exato de cada provedor presente nela e o total; um leitor de tela ouve a coluna que o teclado
+escolhe. Passar o mouse no nome de um provedor destaca a parte dele
 em todas as colunas. Dias mais antigos que **Keep usage for** aparecem hachurados e são lidos como
 *não guardado*: desconhecido, não zero. Em Custo, tokens sem preço são um toco hachurado e a
 leitura diz quantos são. Trocar o período mantém o gráfico anterior, esmaecido, até o novo ser lido.
@@ -120,8 +121,10 @@ dele: o do Claude Code (com **Settings → General → Claude usage** ligado, ou
 de uma sessão) e o do Codex (com **Settings → General → Codex usage** ligado). O Vults pergunta às
 próprias CLIs, pelo portão de rede; nunca lê um login. Cada cartão diz o nome do plano (Pro, Max,
 Plus…) quando a CLI informa, e quão recentes são os números: *Lido há 2 min*, *Da linha de status*,
-ou *Desatualizado* quando a última leitura falhou ou tem mais de meia hora. **Read again** pergunta
-às duas CLIs agora (ainda atrás dos seus interruptores e do portão).
+ou *Desatualizado* quando a última leitura falhou ou tem mais de meia hora. As barras de um cartão
+desatualizado ficam apagadas e deixam de fora o ritmo e a projeção, que uma leitura antiga não dá.
+**Read again** pergunta às duas CLIs agora (ainda atrás dos seus interruptores e do portão). Os
+horários e o ritmo andam a cada minuto enquanto a aba está aberta, sem nova leitura.
 
 Cada janela (5 horas, uma semana, a semana própria de um modelo, um teto mensal de gasto ou de
 créditos) mostra quanto foi usado, o horário exato do reinício no seu idioma (*Reinicia qui 14:00 ·
@@ -131,14 +134,15 @@ faixa hachurada para onde a janela vai neste ritmo; quando isso chega a 100% ant
 cartão diz quando acaba. A partir de 70% a janela diz *Atenção*, a partir de 90% *Perto do limite*.
 Uma janela que passou do reinício mostra *—* até a próxima leitura, nunca o número antigo nem zero.
 O cartão de um plano desligado diz como ligá-lo; um login com chave de API diz que não tem limites
-de plano.
+de plano. Acima dos cartões, uma linha diz qual janela está mais perto do limite quando ela está em
+70% ou mais, ou acaba antes do reinício neste ritmo.
 
 **Reinícios guardados.** O Codex informa quantos reinícios de limite o seu plano guardou; o Claude
 Code não informa, e o cartão diz isso. **Open usage page** abre a página do próprio provedor no seu
 navegador (claude.ai, ou as configurações de uso do ChatGPT), onde um reinício é usado; no Claude
 Code, `/usage` também os mostra. O Vults em si não envia nada para lá. Usar um reinício de dentro do
-Vults é uma proposta à espera de decisão ([ADR 0007](../adr/0007-plan-resets.md)), então **Use a
-reset here** fica desligado.
+Vults é uma proposta à espera de decisão ([ADR 0007](../adr/0007-plan-resets.md)), então o cartão
+não tem controle para isso.
 
 <a id="what-a-turn-is"></a>
 

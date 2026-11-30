@@ -7244,6 +7244,7 @@ dependencies = [
  "futures-util",
  "gtk",
  "qrcode",
+ "rusqlite",
  "serde",
  "serde_json",
  "tauri",

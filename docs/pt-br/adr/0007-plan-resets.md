@@ -1,5 +1,5 @@
 # 0007. Usar os reinícios guardados de um plano
-<!-- source: acd1f3774c7c -->
+<!-- source: 21115d714e98 -->
 
 **Status:** Proposto, 2026-11-30. Nada aqui foi aceito ainda; até ser, o Vults só abre a página do
 próprio provedor (opção A).
@@ -33,7 +33,9 @@ regras que o `CLAUDE.md` e a [Segurança](../safety.md) definem para o projeto t
 O **Open usage page** do cartão abre as configurações de uso do claude.ai ou a página de uso do
 ChatGPT no navegador do usuário, a partir de endereços fixos em `app/src/usage.rs`; para o Claude,
 também indica o `/usage` no Claude Code. O Vults não faz requisição, não lê login e não gasta nada.
-O cartão diz isso antes do clique, e **Use a reset here** fica desabilitado com o motivo ao lado.
+O cartão diz isso antes do clique, e não mostra controle para usar um reinício até que uma das
+opções abaixo seja aceita: um botão sempre desabilitado apresentaria um recurso planejado como
+controle.
 
 <a id="b-codex-ask-the-cli-to-spend-one"></a>
 

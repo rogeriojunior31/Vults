@@ -121,6 +121,25 @@ pub fn antigravity(db: &Path, last: u64) -> Result<Option<(Vec<Record>, u64)>, S
     let mut step = conn
         .prepare("SELECT metadata FROM steps WHERE idx = ?1")
         .map_err(|e| e.to_string())?;
+    let now_ms = SystemTime::now()
+        .duration_since(SystemTime::UNIX_EPOCH)
+        .map_or(0, |d| d.as_millis() as u64);
+    let mut time_of = |i: i64| {
+        step.query_row([i], |r| r.get::<_, Option<Vec<u8>>>(0))
+            .optional()
+            .ok()
+            .flatten()
+            .flatten()
+            .and_then(|m| step_time_ms(&m, now_ms))
+    };
+    // A generation whose step isn't there takes the time of the one before it, or of the
+    // conversation's first step: data in the conversation itself, so a resumed conversation read
+    // again puts it in the same hour, never in the hour it was resumed (the store's seen table may
+    // have pruned that reply by then and would count it twice).
+    let first_step: Option<i64> = conn
+        .query_row("SELECT MIN(idx) FROM steps", [], |r| r.get(0))
+        .map_err(|e| e.to_string())?;
+    let mut previous = first_step.and_then(&mut time_of).unwrap_or(modified);
     let mut seen = HashSet::new();
     let mut records = Vec::new();
     for blob in blobs {
@@ -131,17 +150,8 @@ pub fn antigravity(db: &Path, last: u64) -> Result<Option<(Vec<Record>, u64)>, S
         if !seen.insert(g.request_id.clone()) {
             continue;
         }
-        let at_ms = g
-            .last_step
-            .and_then(|i| {
-                step.query_row([i], |r| r.get::<_, Option<Vec<u8>>>(0))
-                    .optional()
-                    .ok()
-                    .flatten()
-                    .flatten()
-            })
-            .and_then(|m| step_time_ms(&m))
-            .unwrap_or(modified);
+        let at_ms = g.last_step.and_then(&mut time_of).unwrap_or(previous);
+        previous = at_ms;
         records.push(Record {
             at_ms: i64::try_from(at_ms).unwrap_or(i64::MAX),
             provider: "antigravity",
@@ -211,11 +221,16 @@ fn generation(data: &[u8]) -> Option<Generation> {
 }
 
 /// A step's creation time: its metadata's field 1 is a timestamp (1 seconds, 2 nanoseconds).
-fn step_time_ms(metadata: &[u8]) -> Option<u64> {
+/// One that overflows or lies more than a day past `now_ms` is no time: the varints come from a
+/// file Vults doesn't control.
+fn step_time_ms(metadata: &[u8], now_ms: u64) -> Option<u64> {
     let at = wire::bytes(metadata, 1)?;
     let seconds = wire::varint(at, 1)?;
-    let nanos = wire::varint(at, 2).unwrap_or(0);
-    Some(seconds * 1000 + nanos / 1_000_000)
+    let nanos = wire::varint(at, 2).unwrap_or(0).min(999_999_999);
+    seconds
+        .checked_mul(1000)?
+        .checked_add(nanos / 1_000_000)
+        .filter(|ms| *ms <= now_ms.saturating_add(86_400_000))
 }
 
 /// The protobuf wire format, as much as reading Antigravity's metadata takes: varints and
@@ -514,9 +529,17 @@ mod tests {
                 }
             }
         );
+        let now = 1_796_100_000_000;
         assert_eq!(
-            step_time_ms(&step_metadata(1_796_043_766, 993_708_900)),
+            step_time_ms(&step_metadata(1_796_043_766, 993_708_900), now),
             Some(1_796_043_766_993)
+        );
+        // Malformed: an overflow, a time far past now, nanoseconds out of range.
+        assert_eq!(step_time_ms(&step_metadata(u64::MAX, 0), now), None);
+        assert_eq!(step_time_ms(&step_metadata(1_900_000_000, 0), now), None);
+        assert_eq!(
+            step_time_ms(&step_metadata(1_796_043_766, u64::MAX), now),
+            Some(1_796_043_766_999)
         );
         assert!(generation(b"\x08\x01").is_none());
         assert!(
@@ -546,21 +569,34 @@ mod tests {
         // The same request written twice counts once.
         db.execute("INSERT INTO gen_metadata (idx, data) VALUES (1, ?1)", [&one])
             .unwrap();
-        // A step that isn't there: the file's time stands in.
+        // A step that isn't there: the generation before it gives the time, never the file's,
+        // which moves when the conversation is resumed.
         db.execute(
             "INSERT INTO gen_metadata (idx, data) VALUES (2, ?1)",
             [gen_blob("req-2", "gemini-4-neon", "99", 10, 2, 0, 0)],
         )
         .unwrap();
+        // A malformed time, the same.
+        db.execute(
+            "INSERT INTO steps (idx, metadata) VALUES (5, ?1)",
+            [step_metadata(u64::MAX, 0)],
+        )
+        .unwrap();
+        db.execute(
+            "INSERT INTO gen_metadata (idx, data) VALUES (3, ?1)",
+            [gen_blob("req-3", "gemini-4-neon", "5", 10, 2, 0, 0)],
+        )
+        .unwrap();
         drop(db);
 
         let (records, modified) = antigravity(&path, 0).unwrap().unwrap();
-        assert_eq!(records.len(), 2);
+        assert_eq!(records.len(), 3);
         assert_eq!(records[0].key.as_deref(), Some("antigravity:req-1"));
         assert_eq!(records[0].provider, "antigravity");
         assert_eq!(records[0].at_ms, 1_796_043_766_500);
         assert_eq!(records[0].tokens.output, 20);
-        assert_eq!(records[1].at_ms, modified as i64);
+        assert_eq!(records[1].at_ms, 1_796_043_766_500);
+        assert_eq!(records[2].at_ms, 1_796_043_766_500);
         assert_eq!(modified_ms(&path), Some(modified));
         // Unchanged since: not read.
         assert!(antigravity(&path, modified).unwrap().is_none());

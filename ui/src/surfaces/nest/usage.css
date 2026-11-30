@@ -46,9 +46,8 @@
 .uc-x span { position: absolute; transform: translateX(-50%); color: var(--fg-muted); font-size: 11px; white-space: nowrap; }
 .uc-x span.first { transform: none; }
 .uc-x span.last { transform: translateX(-100%); }
-/* The readout: values lead, names follow; it sits beside the column on the side with more room. */
-.uc-readout { position: absolute; top: 4px; z-index: 2; display: grid; gap: 4px; min-width: 150px; max-width: min(240px, 80%); margin-left: 12px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--float); box-shadow: 0 6px 18px rgba(0, 0, 0, .28); pointer-events: none; font-size: 12px; }
-.uc-readout.flip { transform: translateX(-100%); margin-left: -12px; }
+/* The readout: values lead, names follow; placed beside the column in px, inside the plot. */
+.uc-readout { position: absolute; top: 4px; z-index: 2; display: grid; align-content: start; gap: 4px; min-width: 150px; max-width: min(240px, 80%); max-height: calc(100% - 8px); overflow: hidden; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--float); box-shadow: 0 6px 18px rgba(0, 0, 0, .28); pointer-events: none; font-size: 12px; }
 .uc-readout[hidden] { display: none; }
 .uc-when { margin: 0 0 2px; color: var(--fg-dim); font-size: 11.5px; }
 .uc-row { display: grid; grid-template-columns: 10px 12px auto 1fr; align-items: center; gap: 6px; }
@@ -96,6 +95,7 @@
 .plans .activity-heading { margin: 0; }
 .plans .activity-heading .btn { flex: none; }
 .plan-callout { display: flex; align-items: center; gap: 8px; margin: 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--panel); font-size: 12.5px; }
+.plan-callout .usage-status { display: inline-flex; }
 .plan-callout.warning { border-color: color-mix(in srgb, var(--warn) 45%, var(--border)); }
 .plan-callout.critical { border-color: color-mix(in srgb, var(--error) 50%, var(--border)); }
 .plan-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 12px; }
@@ -119,6 +119,9 @@
 .plan-fill { position: absolute; inset: 0 auto 0 0; border-radius: 999px; background: var(--mark-fill); }
 .plan-fill.warning { background: var(--warn); }
 .plan-fill.critical { background: var(--error); }
+/* Figures from an old read: dimmed, and drawn without pace or projection. */
+.plan-window.stale .plan-fill { opacity: .5; }
+.plan-window.stale .plan-figure { color: var(--fg-dim); }
 /* Where it is heading at this pace: a hatch from the fill to the projected use at the reset. */
 .plan-ghost { position: absolute; top: 0; bottom: 0; border-radius: 0 999px 999px 0; background: var(--hatch); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fg-muted) 40%, transparent); }
 /* Where an even spend would be: a tick with a gap in the card's color so it reads on any fill. */
@@ -127,8 +130,6 @@
 .plan-reset, .plan-note.runs-out { display: inline-flex; align-items: center; gap: 4px; }
 .plan-reset { color: var(--fg); }
 .plan-note.runs-out { color: var(--warn); }
-.plan-resets { display: grid; gap: 8px; padding-top: 12px; border-top: 1px solid var(--border); }
+.plan-resets { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding-top: 12px; border-top: 1px solid var(--border); }
 .plan-banked { display: flex; align-items: center; gap: 6px; font-size: 12.5px; }
-.plan-how, .plan-why, .plan-others { margin: 0; color: var(--fg-dim); font-size: 12px; line-height: 1.45; }
-.plan-why { color: var(--fg-muted); }
-.plan-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.plan-others { margin: 0; color: var(--fg-dim); font-size: 12px; line-height: 1.45; }

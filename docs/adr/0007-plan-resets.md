@@ -25,7 +25,8 @@ Using a reset spends account value and cannot be undone. Two of the paths to it 
 The card's **Open usage page** opens claude.ai's usage settings or ChatGPT's usage page in the
 user's browser, from fixed addresses in `app/src/usage.rs`; for Claude it also points to `/usage` in
 Claude Code. Vults makes no request, reads no sign-in and spends nothing. The card says this before
-the click, and **Use a reset here** stays disabled with the reason beside it.
+the click, and shows no control for using a reset until one of the options below is accepted: a
+permanently disabled button would present a planned feature as a control.
 
 ### B. Codex: ask the CLI to spend one
 

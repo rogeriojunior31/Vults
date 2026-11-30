@@ -80,6 +80,7 @@ workspace = true
 # Windows-linked test executables get their native-controls manifest from build.rs.
 [dev-dependencies]
 tokio = { workspace = true, features = ["test-util"] }
+rusqlite = { version = "0.41", default-features = false, features = ["bundled"] }
 
 [target.'cfg(not(windows))'.dev-dependencies]
 tauri = { version = "2", features = ["test"] }

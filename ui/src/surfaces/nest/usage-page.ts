@@ -216,10 +216,14 @@ export function usageChart(c: Chart): { element: HTMLElement; show: (i: number |
     columns.push(col);
     cols.append(col);
   });
+  // The readout is for the eyes; a reader hears a column only when the keyboard picks it, never a
+  // stream of them as the mouse crosses the chart.
   const readout = el("div", { class: "uc-readout" });
   readout.hidden = true;
-  readout.setAttribute("role", "status");
-  readout.setAttribute("aria-live", "polite");
+  readout.setAttribute("aria-hidden", "true");
+  const spoken = el("p", { class: "sr-only" });
+  spoken.setAttribute("role", "status");
+  spoken.setAttribute("aria-live", "polite");
   const plot = el("div", { class: "uc-plot" }, grid, cols, readout);
   plot.tabIndex = 0;
   plot.setAttribute("role", "group");
@@ -235,34 +239,50 @@ export function usageChart(c: Chart): { element: HTMLElement; show: (i: number |
   }
 
   let shown: number | null = null;
-  const show = (i: number | null) => {
+  const show = (i: number | null, speak = false) => {
     if (shown !== null) columns[shown]?.classList.remove("on");
     shown = i;
-    if (i === null) { readout.hidden = true; return; }
+    if (i === null) { readout.hidden = true; if (speak) spoken.textContent = ""; return; }
     columns[i]?.classList.add("on");
     const isLast = i === n - 1 && c.starts[i]! <= c.now && c.now < bucketEnd(c.starts[i]!, c.range);
     const title = isLast ? t("{when} (so far)", { when: bucketName(c.starts[i]!, c.range) }) : bucketName(c.starts[i]!, c.range);
     const rows: HTMLElement[] = [];
+    const lines = [title];
+    const note = (text: string) => { rows.push(el("p", { class: "uc-note", text })); lines.push(text); };
     if (c.unknown[i]) {
-      rows.push(el("p", { class: "uc-note", text: t("Not kept: older than the usage Vults keeps (Settings → General).") }));
+      note(t("Not kept: older than the usage Vults keeps (Settings → General)."));
     } else {
-      for (const [provider, row] of c.data) {
+      // Only the providers with something in this column: the readout has to fit a narrow plot.
+      const present = [...c.data].filter(([, row]) => (row[i] ?? 0) > 0);
+      for (const [provider, row] of present) {
         const key = el("span", { class: "uc-key" });
         key.style.background = providerOf(provider).color;
+        const value = fmt(row[i] ?? 0, c.measure);
         rows.push(el("div", { class: "uc-row" }, key, brandMark(provider, providerOf(provider).name, 12),
-          el("strong", { text: fmt(row[i] ?? 0, c.measure) }), el("span", { text: providerOf(provider).name })));
+          el("strong", { text: value }), el("span", { text: providerOf(provider).name })));
+        lines.push(`${providerOf(provider).name} ${value}`);
       }
-      if (c.data.size > 1) rows.push(el("div", { class: "uc-row total" }, el("strong", { text: fmt(totals[i]!, c.measure) }), el("span", { text: t("Total") })));
-      if (!c.data.size) rows.push(el("p", { class: "uc-note", text: t("No usage in this hour or day.") }));
+      if (present.length > 1) {
+        rows.push(el("div", { class: "uc-row total" }, el("strong", { text: fmt(totals[i]!, c.measure) }), el("span", { text: t("Total") })));
+        lines.push(`${t("Total")} ${fmt(totals[i]!, c.measure)}`);
+      }
+      if (!present.length && !(c.measure === "cost" && c.unpriced[i]! > 0)) note(t("No usage in this hour or day."));
       if (c.measure === "cost" && c.unpriced[i]! > 0) {
-        rows.push(el("p", { class: "uc-note", text: t("{tokens} tokens have no price and are not in this figure.", { tokens: tokens(c.unpriced[i]!) }) }));
+        note(t("{tokens} tokens have no price and are not in this figure.", { tokens: tokens(c.unpriced[i]!) }));
       }
     }
     readout.replaceChildren(el("p", { class: "uc-when", text: title }), ...rows);
     readout.hidden = false;
-    readout.style.left = `${((i + 0.5) / n) * 100}%`;
-    // The readout sits beside the column, on the side with more room.
-    readout.classList.toggle("flip", i >= n / 2);
+    if (speak) spoken.textContent = lines.join(". ");
+    // Beside the column, on the side it fits, and never past the plot's edges.
+    const width = plot.clientWidth, box = readout.offsetWidth;
+    if (!width || !box) {
+      readout.style.left = `${((i + 0.5) / n) * 100}%`;
+      return;
+    }
+    const center = ((i + 0.5) / n) * width;
+    const left = center + 12 + box <= width ? center + 12 : center - 12 - box;
+    readout.style.left = `${Math.max(0, Math.min(width - box, left))}px`;
   };
   const at = (e: PointerEvent) => {
     const box = cols.getBoundingClientRect();
@@ -271,14 +291,14 @@ export function usageChart(c: Chart): { element: HTMLElement; show: (i: number |
   };
   plot.addEventListener("pointermove", (e: PointerEvent) => show(at(e)));
   plot.addEventListener("pointerleave", () => { if (document.activeElement !== plot) show(null); });
-  plot.addEventListener("focus", () => show(shown ?? n - 1));
+  plot.addEventListener("focus", () => show(shown ?? n - 1, true));
   plot.addEventListener("blur", () => show(null));
   plot.addEventListener("keydown", (e: KeyboardEvent) => {
     const next = e.key === "ArrowLeft" ? (shown ?? n) - 1 : e.key === "ArrowRight" ? (shown ?? -1) + 1
       : e.key === "Home" ? 0 : e.key === "End" ? n - 1 : e.key === "Escape" ? null : undefined;
     if (next === undefined) return;
     e.preventDefault();
-    show(next === null ? null : Math.max(0, Math.min(n - 1, next)));
+    show(next === null ? null : Math.max(0, Math.min(n - 1, next)), true);
   });
 
   // The same figures, for a screen reader or anyone who wants them all at once.
@@ -292,7 +312,7 @@ export function usageChart(c: Chart): { element: HTMLElement; show: (i: number |
         ? [el("td", { text: t("Not kept") })]
         : [...providers.map(p => el("td", { text: fmt(c.data.get(p)![i] ?? 0, c.measure) })), el("td", { text: fmt(totals[i]!, c.measure) })])))));
   const element = el("figure", { class: "uc" },
-    el("div", { class: "uc-frame" }, yAxis, plot), xAxis, table);
+    el("div", { class: "uc-frame" }, yAxis, plot), xAxis, spoken, table);
   return { element, show };
 }
 

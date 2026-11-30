@@ -79,7 +79,8 @@ and nothing leaves the computer. Choose **Cost** or **Tokens** and 24 hours (by 
 fresh input, output and what the cache saved, and a table by model with a bar for each model's share.
 The chart stacks each provider's column in its color, so a column is the period's total; its scale
 has round steps, and pointing at a column, or focusing the chart and using the arrow keys (Home and
-End for the ends), reads out that hour or day with each provider's exact value and the total.
+End for the ends), reads out that hour or day with the exact value of each provider in it and the total; a screen
+reader hears the column the keyboard picks.
 Hovering a provider's name lights its part of every column. Days older than **Keep usage for** are
 hatched and read *not kept*: unknown, not zero. In Cost, tokens with no price are a hatched stub
 and the readout says how many. Changing the period keeps the last chart, dimmed, until the new one
@@ -108,8 +109,9 @@ Code's (with **Settings → General → Claude usage** on, or from a session's s
 (with **Settings → General → Codex usage** on). Vults asks the CLIs themselves, through the network
 gate; it never reads a sign-in. Each card names the plan (Pro, Max, Plus…) when the CLI says it, and
 how fresh its figures are: *Read 2 min ago*, *From the status line*, or *Stale* when the last read
-failed or is over half an hour old. **Read again** asks both CLIs now (still behind their switches
-and the gate).
+failed or is over half an hour old. A stale card's bars are dimmed and leave out the pace and projection,
+which an old read can't give. **Read again** asks both CLIs now (still behind their switches
+and the gate). The times and the pace move every minute while the tab is open, without a new read.
 
 Each window (5 hours, a week, a model's own week, a monthly spend cap or credit limit) shows how
 much is used, the exact reset time in your language (*Resets Thu 14:00 · in 2 d 3 h*), and the pace:
@@ -118,13 +120,14 @@ bar, a tick marks where an even spend would be now and a hatched band where the 
 at this pace; when that reaches 100% before the reset, the card says when it runs out. From 70% a
 window says *Warning*, from 90% *Near limit*. A window past its reset shows *—* until the next
 read, never its old figure or zero. A card for a plan that is off says how to turn it on; an API
-key sign-in says it has no plan limits.
+key sign-in says it has no plan limits. Above the cards, a line names the window nearest its limit
+when it is at 70% or more, or runs out before its reset at this pace.
 
 **Banked resets.** Codex reports how many limit resets your plan has banked; Claude Code does not
 report them, and the card says so. **Open usage page** opens the provider's own page in your
 browser (claude.ai, or ChatGPT's usage settings), where a reset is used; in Claude Code, `/usage`
 shows them too. Vults itself sends nothing there. Using a reset from inside Vults is a proposal
-waiting on a decision ([ADR 0007](../adr/0007-plan-resets.md)), so **Use a reset here** stays off.
+waiting on a decision ([ADR 0007](../adr/0007-plan-resets.md)), so the card has no control for it.
 
 ## What a turn is
 

@@ -1,7 +1,7 @@
 // Tokens read as t3code writes them (the unit chosen after rounding), a plan window's pace and
 // projection; the Usage page's chart (scale, hover and keyboard readouts, range switch, empty, not
 // kept and failed states) and Activity > Plans (marks, windows, resets, stale and unknown data, the
-// reset control), each through its production renderer in a small DOM. No desktop, no server.
+// callout, the minute's tick, the hand-off to the provider's page), each through its production renderer in a small DOM. No desktop, no server.
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 import { build } from "vite";
@@ -90,6 +90,9 @@ globalThis.document = { createElement: tag => new Element(tag), createElementNS:
 const kept = new Map();
 globalThis.localStorage = { getItem: key => kept.get(key) ?? null, setItem: (key, value) => kept.set(key, value) };
 globalThis.setTimeout = () => 0;
+const intervals = [];
+globalThis.setInterval = (fn, ms) => { intervals.push({ fn, ms }); return intervals.length; };
+globalThis.clearInterval = () => {};
 const tick = () => new Promise(resolve => setImmediate(resolve));
 const text = node => node.textContent;
 
@@ -170,11 +173,24 @@ assert.equal(readout.hidden, false, "hovering a column reads it out");
 assert.ok(cols[6].className.includes("on"));
 assert.ok(text(readout).includes("Claude Code") && text(readout).includes("$0.75"), "the readout gives each provider's exact value");
 assert.ok(text(readout).includes("(so far)"), "today is said to be partial");
+assert.equal(readout.getAttribute("aria-hidden"), "true", "the readout is for the eyes");
+const spoken = all(page).find(n => n.getAttribute("role") === "status");
+assert.ok(spoken && !spoken.textContent, "hovering says nothing to a screen reader");
+assert.ok(!text(readout).includes("Codex"), "a provider with nothing in the column stays out of its readout");
 assert.ok(text(readout).includes("no price"), "the unpriced tokens are said, not counted as zero");
 plot.focus();
 plot.fire("keydown", { key: "ArrowLeft" });
 assert.ok(cols[5].className.includes("on") && !cols[6].className.includes("on"), "the arrow keys step through the columns");
 assert.ok(text(readout).includes("Codex") && text(readout).includes("Antigravity") && text(readout).includes("Total"));
+assert.ok(spoken.textContent.includes("Codex") && spoken.textContent.includes("Total"), "the keyboard's column is announced");
+// In a narrow plot the readout stays inside it, on the side it fits.
+plot.clientWidth = 300; readout.offsetWidth = 200;
+plot.fire("keydown", { key: "ArrowLeft" });
+assert.equal(readout.style.left, "0px", "a column near the middle keeps the readout inside the plot");
+plot.fire("keydown", { key: "End" });
+const placed = parseFloat(readout.style.left);
+assert.ok(placed >= 0 && placed + 200 <= 300, "the last column's readout sits to its left, inside the plot");
+delete plot.clientWidth;
 plot.fire("keydown", { key: "Home" });
 assert.ok(text(readout).includes("Not kept"), "a column not kept reads as such");
 plot.fire("keydown", { key: "Escape" });
@@ -238,35 +254,62 @@ const rows = claude.querySelectorAll(".plan-window");
 assert.equal(rows.length, 3, "five hours, the week and the model's own week");
 assert.ok(text(rows[0]).includes("60%") && text(rows[0]).includes("Resets") && text(rows[0]).includes("in 2 h 30 min"), "used, and the exact reset with the time left");
 assert.ok(text(rows[0]).includes("Ahead of pace") && text(rows[0]).includes("runs out around"), "the pace and where it is heading");
+assert.ok(!rows[0].className.includes("stale"));
 assert.ok(rows[0].querySelector(".plan-tick") && rows[0].querySelector(".plan-ghost"), "the even-pace tick and the projection on the bar");
 assert.equal(rows[0].querySelector(".plan-bar").getAttribute("role"), "meter");
 assert.ok(text(rows[1]).includes("3 d"), "days left for a week");
 assert.ok(text(rows[2]).includes("Opus") && text(rows[2]).includes("—") && text(rows[2]).includes("reading again"), "past its reset the figure is unknown");
 assert.ok(!text(rows[2]).includes("12%"), "never the old value as if current");
-assert.ok(text(claude).includes("Banked resets: not reported"), "Claude's resets are unknown, said so");
+assert.ok(text(claude).includes("Banked resets: not reported by Claude Code"), "Claude's resets are unknown, said so");
 assert.ok(text(codex).includes("Codex usage is off"), "a plan not connected says how to connect it");
 all(codex).find(n => n.tag === "button" && n.textContent === "Open Settings").click();
 assert.deepEqual(settingsOpened, ["general"]);
 assert.ok(text(codex).includes("2 resets banked"));
-const here = all(claude).find(n => n.tag === "button" && n.textContent === "Use a reset here");
-assert.equal(here.disabled, true, "using a reset inside Vults waits on the decision");
-assert.ok(here.getAttribute("aria-describedby") && text(claude).includes("waits on a decision"));
-all(claude).find(n => n.tag === "button" && n.textContent.includes("Open usage page")).click();
+assert.ok(!all(plans.element).some(n => n.tag === "button" && n.disabled && n.textContent.includes("reset")), "no permanently disabled control stands for a planned feature");
+const openPage = all(claude).find(n => n.tag === "button" && n.textContent.includes("Open usage page"));
+assert.ok(openPage.getAttribute("aria-description").includes("Vults sends nothing itself"), "the hand-off says Vults sends nothing");
+openPage.click();
 assert.deepEqual(opened, ["claude"], "the provider's own page opens on a click");
-assert.ok(text(plans.element).includes("Closest to its limit: Claude Code, 5 hours at 60%"));
+const callout = plans.element.querySelector(".plan-callout");
+assert.ok(text(callout).includes("Claude Code, 5 hours at 60%: at this pace it runs out around"), "a window running out before its reset is called out");
+assert.ok(callout.querySelector(".usage-status"), "the callout carries a warning mark, not color alone");
+// A minute later the times move with no new read.
+assert.equal(intervals.length, 1, "Plans ticks while shown");
+assert.equal(intervals[0].ms, 60_000);
+const realNow = Date.now;
+Date.now = () => realNow() + 2 * 60_000;
+intervals[0].fn();
+assert.ok(text(plans.element.querySelector(".plan-card")).includes("Read 4 min ago"), "the age is read against the clock");
+Date.now = realNow;
 plans.refresh();
-plansAsked[1].resolve(view([{ agent: "claude", minutes: 300, used_percent: 60, resets_at: sec + 3600 }], [],
+plansAsked[1].resolve(view([{ agent: "codex", minutes: 300, used_percent: 20, resets_at: sec + 4 * 3600 }], [],
+  [source("claude"), source("codex", { read_at: sec - 60 })]));
+await tick();
+assert.equal(plans.element.querySelector(".plan-callout"), null, "at a normal level with no run-out, no callout");
+plans.refresh();
+plansAsked[2].resolve(view([{ agent: "codex", minutes: 300, used_percent: 92, resets_at: sec + 4 * 3600 }], [],
+  [source("claude"), source("codex", { read_at: sec - 60 })]));
+await tick();
+assert.ok(text(plans.element.querySelector(".plan-callout")).includes("Near limit: Codex, 5 hours at 92%"), "near the limit, the callout says so in words");
+assert.equal(intervals.length, 1, "one timer, however many loads");
+plans.refresh();
+plansAsked[3].resolve(view([{ agent: "claude", minutes: 300, used_percent: 60, resets_at: sec + 3600 }], [],
   [source("claude", { read_at: sec - 3 * 3600, via: "statusline", failed_at: sec - 60 }), source("codex", { failed_at: sec - 60 })]));
 await tick();
 const [staleClaude, failedCodex] = plans.element.querySelectorAll(".plan-card");
 assert.ok(text(staleClaude).includes("Stale · last read 3 h ago") && text(staleClaude).includes("Plan not reported"), "stale and unknown are said");
 assert.ok(text(failedCodex).includes("Could not read this plan"));
+const staleRow = staleClaude.querySelector(".plan-window");
+assert.ok(staleRow.className.includes("stale"), "an old read's window is drawn apart");
+assert.ok(!staleRow.querySelector(".plan-ghost") && !text(staleRow).includes("pace") && !text(staleRow).includes("runs out"), "no pace or projection from an old read");
+assert.ok(staleRow.querySelector(".plan-bar").getAttribute("aria-valuetext").startsWith("Stale · last read 3 h ago"), "a reader hears it is stale");
+assert.equal(plans.element.querySelector(".plan-callout"), null, "a stale window is never called the closest to its limit");
 plans.refresh();
-plansAsked[2].resolve(view([], [], [source("claude", { read_at: sec, failed_at: sec, unsupported: true }), source("codex")]));
+plansAsked[4].resolve(view([], [], [source("claude", { read_at: sec, failed_at: sec, unsupported: true }), source("codex")]));
 await tick();
 assert.ok(text(plans.element).includes("no plan limits") && text(plans.element).includes("Reading the plan"));
 plans.refresh();
-plansAsked[3].reject("store unavailable");
+plansAsked[5].reject("store unavailable");
 await tick();
 assert.ok(text(plans.element).includes("Could not load Plans") && text(plans.element).includes("no plan limits"), "a failed load keeps the last view");
 assert.equal(until(3 * 86400 + 2 * 3600), "3 d 2 h");
@@ -274,4 +317,4 @@ assert.equal(until(90 * 60), "1 h 30 min");
 assert.equal(typeof resetWhen(sec + 60, sec), "string");
 assert.ok(windowRow({ minutes: 300, used_percent: 95, resets_at: sec + 60 }, sec).querySelector(".usage-status"), "a near-limit window carries its word, not color alone");
 
-console.log("check-usage-format: tokens as 950, 1.25K, 12.5K, 1M (never 1000K), 3B; pace and projection; scoped windows named; usage buckets by hour and local day; a nice scale, hover and keyboard readouts, range switch, empty, not-kept and failed states; Plans cards with marks, windows, resets, pace, stale and unknown data and the reset control");
+console.log("check-usage-format: tokens as 950, 1.25K, 12.5K, 1M (never 1000K), 3B; pace and projection; scoped windows named; usage buckets by hour and local day; a nice scale, hover and keyboard readouts, range switch, empty, not-kept and failed states; Plans cards with marks, windows, resets, pace, stale figures without pace, a callout only near the limit, a minute's tick and the hand-off to the provider's page");

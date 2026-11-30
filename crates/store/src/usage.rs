@@ -86,18 +86,24 @@ impl Store {
     }
 
     /// Adds what a pass read from `path` and moves its offset, in one transaction: a pass cut short
-    /// is read again whole, never counted twice. Returns the replies counted.
+    /// is read again whole, never counted twice. Readings from before `kept_from_ms` (where the
+    /// last prune cut) are left out: their seen keys are gone, so an old conversation read again
+    /// would count them twice. Returns the replies counted.
     pub fn usage_add(
         &mut self,
         path: &str,
         offset: u64,
         state: &str,
         readings: &[Reading],
+        kept_from_ms: i64,
     ) -> Result<usize, Error> {
         let tx = self.conn.transaction()?;
         let mut counted = 0;
         for r in readings {
             let hour = r.at_ms.div_euclid(HOUR) * HOUR;
+            if hour < kept_from_ms {
+                continue;
+            }
             if let Some(key) = &r.key {
                 let fresh = tx.execute(
                     "INSERT OR IGNORE INTO usage_seen (key, hour) VALUES (?1, ?2)",
@@ -202,16 +208,17 @@ mod tests {
         let mut a = reading(HOUR + 5, Some("k1"), 10);
         a.reported_usd = Some(0.5);
         let n = s
-            .usage_add("/a", 100, "", &[a.clone(), reading(HOUR + 9, Some("k2"), 5)])
+            .usage_add("/a", 100, "", &[a.clone(), reading(HOUR + 9, Some("k2"), 5)], 0)
             .unwrap();
         assert_eq!(n, 2);
         // The same reply in another file (a resumed session): not counted again.
-        assert_eq!(s.usage_add("/b", 40, "{}", &[a]).unwrap(), 0);
+        assert_eq!(s.usage_add("/b", 40, "{}", &[a.clone()], 0).unwrap(), 0);
         s.usage_add(
             "/a",
             200,
             "",
             &[reading(2 * HOUR, None, 7), reading(2 * HOUR + 1, None, 7)],
+            0,
         )
         .unwrap();
         assert_eq!(s.usage_log("/a").unwrap(), Some((200, String::new())));
@@ -235,5 +242,8 @@ mod tests {
         );
         s.usage_prune(2 * HOUR).unwrap();
         assert_eq!(s.usage_hours(0, 3 * HOUR).unwrap().len(), 1);
+        // An old conversation read again after the prune: its pruned reply is not counted again.
+        assert_eq!(s.usage_add("/c", 1, "", &[a], 2 * HOUR).unwrap(), 0);
+        assert_eq!(s.usage_hours(0, 2 * HOUR).unwrap(), vec![]);
     }
 }

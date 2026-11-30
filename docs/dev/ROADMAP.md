@@ -62,7 +62,7 @@ Agents page and shorter copy (3).
 - [x] U5 · Cost math: 1-hour cache writes, split by kind, savings, each figure's source (context tiers are not guessed from an hour's total: base rate) · P1 · M
 - [x] U6 · The Usage page: Cost, Tokens, Limits; 24 h to 90 days; the SVG chart; tiles; table; limits with resets and pace · P1 · L · Needs: U4, U5, C2
 - [x] U7, U8 · Retention, price overrides and aliases; docs and checks · P2 · M
-- [x] U11 · Activity → Plans: a card per plan (mark, name, windows, exact resets, pace, projection, freshness, unknown said), Codex's banked resets and the provider's own page; the usage chart stacked with a real scale, hover and keyboard readouts, not-kept days, share bars and a table for screen readers · P1 · L · Needs: U6
+- [x] U11 · Activity → Plans: a card per plan (mark, name, windows, exact resets, pace, projection, freshness, stale figures without pace, a minute's tick, unknown said), Codex's banked resets and the provider's own page; the usage chart stacked with a real scale, hover and keyboard readouts, not-kept days, share bars and a table for screen readers · P1 · L · Needs: U6
 - [x] U10 · The scan reads OpenCode's database (a `time_updated` watermark) and Antigravity's conversations (protobuf metadata, re-read when changed); each priced by its vendor · P2 · M · Needs: U4
 
 **E0. Work that outlives the turn** (section 14; next, set by the owner on 2026-11-29: subagents

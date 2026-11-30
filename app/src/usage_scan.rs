@@ -54,7 +54,13 @@ fn logs() -> Vec<(Kind, PathBuf)> {
 }
 
 /// Reads one log from where it was left, as far as `budget` allows. Returns the bytes read.
-fn scan_log(store: &mut vults_store::Store, kind: Kind, path: &Path, budget: u64) -> Result<u64, String> {
+fn scan_log(
+    store: &mut vults_store::Store,
+    kind: Kind,
+    path: &Path,
+    budget: u64,
+    kept_from: i64,
+) -> Result<u64, String> {
     let key = path.to_string_lossy().into_owned();
     let (mut offset, mut state) = store
         .usage_log(&key)
@@ -83,7 +89,7 @@ fn scan_log(store: &mut vults_store::Store, kind: Kind, path: &Path, budget: u64
             state = serde_json::to_string(&codex).unwrap_or_default();
         }
         store
-            .usage_add(&key, next, &state, &readings)
+            .usage_add(&key, next, &state, &readings, kept_from)
             .map_err(|e| e.to_string())?;
         read += next.abs_diff(offset);
         offset = next;
@@ -95,7 +101,7 @@ fn scan_log(store: &mut vults_store::Store, kind: Kind, path: &Path, budget: u64
 
 /// OpenCode's replies since the last read: the watermark (`time_updated`, in milliseconds) is
 /// kept as the database's offset.
-fn scan_opencode(store: &mut vults_store::Store, db: &Path) -> Result<usize, String> {
+fn scan_opencode(store: &mut vults_store::Store, db: &Path, kept_from: i64) -> Result<usize, String> {
     let key = format!("opencode:{}", db.to_string_lossy());
     let since = store
         .usage_log(&key)
@@ -104,13 +110,13 @@ fn scan_opencode(store: &mut vults_store::Store, db: &Path) -> Result<usize, Str
     let (records, next) = usage_db::opencode(db, since)?;
     let readings: Vec<Reading> = records.into_iter().map(reading).collect();
     store
-        .usage_add(&key, next, "", &readings)
+        .usage_add(&key, next, "", &readings, kept_from)
         .map_err(|e| e.to_string())
 }
 
 /// An Antigravity conversation, read again only when its modification time (kept as its offset)
 /// changed. Its replies are counted once each by their request ids.
-fn scan_antigravity(store: &mut vults_store::Store, db: &Path) -> Result<usize, String> {
+fn scan_antigravity(store: &mut vults_store::Store, db: &Path, kept_from: i64) -> Result<usize, String> {
     let key = format!("antigravity:{}", db.to_string_lossy());
     let last = store
         .usage_log(&key)
@@ -121,7 +127,7 @@ fn scan_antigravity(store: &mut vults_store::Store, db: &Path) -> Result<usize, 
     };
     let readings: Vec<Reading> = records.into_iter().map(reading).collect();
     store
-        .usage_add(&key, modified, "", &readings)
+        .usage_add(&key, modified, "", &readings, kept_from)
         .map_err(|e| e.to_string())
 }
 
@@ -152,16 +158,15 @@ fn databases() -> (PathBuf, Vec<PathBuf>) {
 fn pass(keep_days: u32) -> Result<usize, String> {
     let mut store = vults_store::Store::open(&crate::history::dir()).map_err(|e| e.to_string())?;
     let now = crate::traces::now_ms();
-    store
-        .usage_prune(now - i64::from(keep_days) * 86_400_000)
-        .map_err(|e| e.to_string())?;
+    let kept_from = now - i64::from(keep_days) * 86_400_000;
+    store.usage_prune(kept_from).map_err(|e| e.to_string())?;
     let mut left = PASS_BYTES;
     let mut files = 0;
     for (kind, path) in logs() {
         if left == 0 {
             break;
         }
-        match scan_log(&mut store, kind, &path, left) {
+        match scan_log(&mut store, kind, &path, left, kept_from) {
             Ok(read) => {
                 left = left.saturating_sub(read);
                 files += usize::from(read > 0);
@@ -172,14 +177,14 @@ fn pass(keep_days: u32) -> Result<usize, String> {
     }
     let (opencode, antigravity) = databases();
     if opencode.is_file() {
-        match scan_opencode(&mut store, &opencode) {
+        match scan_opencode(&mut store, &opencode, kept_from) {
             Ok(counted) => files += usize::from(counted > 0),
             // Busy or of another schema: tried again next pass.
             Err(error) => tracing::debug!(%error, "usage scan skipped OpenCode"),
         }
     }
     for db in antigravity {
-        match scan_antigravity(&mut store, &db) {
+        match scan_antigravity(&mut store, &db, kept_from) {
             Ok(counted) => files += usize::from(counted > 0),
             Err(error) => tracing::debug!(%error, "usage scan skipped an Antigravity conversation"),
         }
@@ -325,7 +330,91 @@ pub async fn usage_local(app: AppHandle, from_ms: i64, to_ms: i64, scan: bool) -
 
 #[cfg(test)]
 mod tests {
-    use super::vendor;
+    #![allow(clippy::unwrap_used)]
+    use super::{scan_antigravity, vendor};
+
+    /// Protobuf: a varint field and a length-delimited one.
+    fn varint(mut n: u64, out: &mut Vec<u8>) {
+        while n >= 0x80 {
+            out.push((n as u8) | 0x80);
+            n >>= 7;
+        }
+        out.push(n as u8);
+    }
+    fn int(field: u64, n: u64) -> Vec<u8> {
+        let mut out = Vec::new();
+        varint(field << 3, &mut out);
+        varint(n, &mut out);
+        out
+    }
+    fn bytes(field: u64, b: &[u8]) -> Vec<u8> {
+        let mut out = Vec::new();
+        varint((field << 3) | 2, &mut out);
+        varint(b.len() as u64, &mut out);
+        out.extend_from_slice(b);
+        out
+    }
+    /// A `gen_metadata` row as Antigravity writes it, with no step of its own.
+    fn generation(request: &str) -> Vec<u8> {
+        let mut usage = int(2, 100);
+        usage.extend(int(3, 20));
+        let mut pair = bytes(1, b"request_id");
+        pair.extend(bytes(2, request.as_bytes()));
+        let mut g = bytes(4, &usage);
+        g.extend(bytes(19, b"gemini-4-neon"));
+        g.extend(bytes(20, &pair));
+        bytes(1, &g)
+    }
+
+    #[test]
+    fn a_resumed_conversation_is_not_counted_again_after_its_hours_are_pruned() {
+        let dir = std::env::temp_dir().join(format!("vults-usage-resumed-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let conversation = dir.join("c.db");
+        let db = rusqlite::Connection::open(&conversation).unwrap();
+        db.execute_batch(
+            "CREATE TABLE gen_metadata (idx INTEGER PRIMARY KEY, data BLOB);
+             CREATE TABLE steps (idx INTEGER PRIMARY KEY, metadata BLOB);",
+        )
+        .unwrap();
+        // Forty days ago, then a reply whose step is missing.
+        let old = crate::traces::now_ms() / 1000 - 40 * 86_400;
+        db.execute(
+            "INSERT INTO steps (idx, metadata) VALUES (0, ?1)",
+            [bytes(1, &int(1, old as u64))],
+        )
+        .unwrap();
+        db.execute(
+            "INSERT INTO gen_metadata (idx, data) VALUES (0, ?1)",
+            [generation("req-1")],
+        )
+        .unwrap();
+        let mut store = vults_store::Store::open(&dir.join("store")).unwrap();
+        assert_eq!(scan_antigravity(&mut store, &conversation, 0).unwrap(), 1);
+
+        // Thirty days kept: the reply's hour goes, and the conversation is resumed.
+        let kept_from = crate::traces::now_ms() - 30 * 86_400_000;
+        store.usage_prune(kept_from).unwrap();
+        db.execute(
+            "INSERT INTO gen_metadata (idx, data) VALUES (1, ?1)",
+            [generation("req-1")],
+        )
+        .unwrap();
+        drop(db);
+        // A different modification time, whatever the file system's resolution.
+        let later = std::time::SystemTime::now() + std::time::Duration::from_secs(5);
+        std::fs::File::options()
+            .write(true)
+            .open(&conversation)
+            .unwrap()
+            .set_modified(later)
+            .unwrap();
+        assert_eq!(scan_antigravity(&mut store, &conversation, kept_from).unwrap(), 0);
+        assert!(store.usage_hours(0, i64::MAX).unwrap().is_empty());
+        drop(store);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn each_agent_s_models_are_priced_by_their_vendor() {
