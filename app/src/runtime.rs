@@ -401,7 +401,7 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
         state.flock = s.flock;
         state.outfit = s.zeca_look;
         state.presence = s.presence;
-        state.projects = s.projects.clone();
+        state.projects = s.project_prefs();
         state.dnd_until = crate::settings::dnd_instant(s.dnd_until);
         state.lang = crate::settings::resolve(s.language.as_deref());
     }
@@ -649,6 +649,7 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
                             lifecycle_effects.extend(core::reduce(
                                 &mut state,
                                 Input::Agent(core::AgentUpdate {
+                                    machine: vults_core::MachineId::local(),
                                     session,
                                     cwd: None,
                                     terminal: Default::default(),
@@ -820,7 +821,7 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
                 let _ = reply.send(());
                 continue;
             }
-            Msg::Hook(Incoming::Event { event, .. }) => {
+            Msg::Hook(Incoming::Event { machine, event }) => {
                 tracing::debug!(agent = ?event.agent, event = %event.event, "hook");
                 // The plan's usage, not a session's: it goes to the header, never to the core. The
                 // session's cost goes to its card.
@@ -907,7 +908,7 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
                     Some(report.input(session))
                 } else {
                     titled = vults_agents::claude_title(&event);
-                    let parsed = parse(&event);
+                    let parsed = parse(&event, &machine);
                     if let Some(Input::Agent(u)) = &parsed
                         && matches!(u.event, core::AgentEvent::ToolFinished { .. })
                     {
@@ -923,10 +924,10 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
                 }
             }
             Msg::Hook(Incoming::Request {
+                machine,
                 event,
                 reply,
                 received,
-                ..
             }) => {
                 if !request_live(&reply, received, now) {
                     reply.decline();
@@ -937,9 +938,12 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
                 // timeout and agy's own rules say so; otherwise it is the step it always was, and
                 // the hook, declined, leaves agy to ask.
                 let mut input = if crate::antigravity::gate(&app, &event) {
-                    vults_agents::antigravity_permission(&event).map(Input::Agent)
+                    vults_agents::antigravity_permission(&event).map(|mut update| {
+                        update.machine = machine.clone();
+                        Input::Agent(update)
+                    })
                 } else {
-                    parse(&event)
+                    parse(&event, &machine)
                 };
                 if let Some(Input::Agent(update)) = &mut input {
                     update.received = Some(received);
@@ -1015,7 +1019,12 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
                 locked,
                 missed: if locked { Vec::new() } else { notifier.missed() },
             }),
-            Msg::Project { cwd, prefs } => Some(Input::SetProject { cwd, prefs }),
+            // Settings lists this computer's projects.
+            Msg::Project { cwd, prefs } => Some(Input::SetProject {
+                machine: vults_protocol::MachineId::local(),
+                cwd,
+                prefs,
+            }),
             #[cfg(windows)]
             Msg::WindowsTerminals(report) => {
                 windows_reading = false;
@@ -1281,7 +1290,7 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
                 }
                 Effect::SaveProjects(projects) => {
                     let count = projects.len();
-                    let save = || match crate::settings::edit(&app, |s| s.projects = projects.clone()) {
+                    let save = || match crate::settings::edit(&app, |s| s.set_project_prefs(&projects)) {
                         Ok(()) => {
                             tracing::info!(count, "project choices saved");
                             true
@@ -1302,8 +1311,13 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
                     }
                     #[cfg(not(target_os = "linux"))]
                     save();
-                    // An open Settings lists them.
-                    let _ = app.emit("settings", serde_json::json!({ "projects": projects }));
+                    // An open Settings lists them: this computer's, as `projects_list` does.
+                    let here: std::collections::BTreeMap<&str, &core::ProjectPrefs> = projects
+                        .iter()
+                        .filter(|(project, _)| project.machine.is_local())
+                        .map(|(project, prefs)| (project.folder.as_str(), prefs))
+                        .collect();
+                    let _ = app.emit("settings", serde_json::json!({ "projects": here }));
                 }
                 Effect::Folder { session, cwd, end } => look_at_folder(&mut folders, session, cwd, end, &tx),
                 // The local history (docs/guide/activity.md): off the loop, a line and a day.
@@ -1601,8 +1615,11 @@ fn is_card(input: &Option<Input>) -> bool {
     )
 }
 
-fn parse(event: &vults_protocol::Event) -> Option<Input> {
-    let update = vults_agents::parse(event)?;
+/// A hook's event for the core, on the machine its listener said (`Incoming`): the event itself
+/// never names one.
+fn parse(event: &vults_protocol::Event, machine: &vults_protocol::MachineId) -> Option<Input> {
+    let mut update = vults_agents::parse(event)?;
+    update.machine = machine.clone();
     // The chat's own CLI (native mode loads the user's hooks): Zeca's work, never a session.
     Some(if event.zeca {
         Input::Chat(update)

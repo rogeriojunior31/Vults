@@ -321,6 +321,7 @@ mod tests {
                 agent: vults_protocol::AgentKind::Claude,
                 session_id: "s".into(),
             },
+            machine: crate::MachineId::local(),
             agent_id: None,
             call_id: None,
             tool: "AskUserQuestion".into(),

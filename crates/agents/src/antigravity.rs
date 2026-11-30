@@ -111,6 +111,7 @@ impl Agent for Antigravity {
         };
 
         Some(AgentUpdate {
+            machine: vults_core::MachineId::local(),
             terminal: e.terminal.clone(),
             agent_id: None,
             call_id: None,

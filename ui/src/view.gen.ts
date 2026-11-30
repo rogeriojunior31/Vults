@@ -91,7 +91,11 @@ export type CostSource = "agent" | "agent-estimate" | "catalog";
 
 export type MetricInfo = { model: string | null, provider: string | null, price_provider: string | null, time_kind: TimeKind | null, cost_source: CostSource | null, input_tokens: number | null, output_tokens: number | null, cached_tokens: number | null, cache_write_tokens: number | null, premium_requests: number | null, service_credits: number | null, };
 
-export type SessionView = { id: string, agent: AgentKind,
+export type SessionView = { id: string,
+/**
+ * Where its agent runs: `local`, or `wsl:<distro name>`.
+ */
+machine: string, agent: AgentKind,
 /**
  * Another tool's name (`AgentKind::Other`), taken from its session id: `<name>/<id>`.
  */

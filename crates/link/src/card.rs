@@ -150,6 +150,7 @@ mod tests {
         reduce(
             &mut state,
             Input::Agent(AgentUpdate {
+                machine: vults_core::MachineId::local(),
                 session: SessionKey {
                     agent: AgentKind::Codex,
                     session_id: "s1".into(),

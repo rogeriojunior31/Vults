@@ -42,7 +42,7 @@ pub use view::{
     AlertView, ApprovalView, ChangeView, DiffSummary, EndedView, SessionRef, SessionView, TouchedView,
     ViewModel,
 };
-pub use vults_protocol::{AgentKind, Answer, Decision, Terminal};
+pub use vults_protocol::{AgentKind, Answer, Decision, MachineId, Terminal};
 
 /// Longest reply the user may type to a question.
 pub const MAX_ANSWER_LEN: usize = 2_000;
@@ -237,6 +237,9 @@ pub struct OpenEdit {
 /// An agent event, normalized by the `agents` crate.
 #[derive(Clone, Debug, PartialEq)]
 pub struct AgentUpdate {
+    /// Where the agent runs, as the listener that heard it says (`ipc::Incoming`). A hook's
+    /// message never names it: a driver leaves `local`, and the app sets the listener's.
+    pub machine: MachineId,
     pub session: SessionKey,
     pub cwd: Option<String>,
     /// Where the agent runs, so a click can bring that terminal forward.
@@ -440,13 +443,36 @@ pub struct Alert {
 }
 
 /// A permission the user chose to always allow: this exact tool and target, for this agent, in this
-/// project. Nothing broader: `cargo test` does not allow `cargo test && rm -rf build`.
+/// project, on this machine. Nothing broader: `cargo test` does not allow `cargo test && rm -rf
+/// build`, and a rule made on this computer never answers a WSL distro (the same folder there too).
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Rule {
+    /// Where it answers. Absent in a file is this computer: every rule saved before machines.
+    #[serde(default, skip_serializing_if = "MachineId::is_local")]
+    pub machine: MachineId,
     pub agent: AgentKind,
     pub cwd: String,
     pub tool: String,
     pub target: String,
+}
+
+/// A project: a folder on a machine. A Windows folder seen from a WSL distro is the project of
+/// this computer, by its Windows path (docs/dev/wsl.md, Q9); the same Linux path in two distros
+/// is two projects.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct ProjectKey {
+    pub machine: MachineId,
+    pub folder: String,
+}
+
+impl ProjectKey {
+    /// A folder of this computer.
+    pub fn local(folder: impl Into<String>) -> Self {
+        Self {
+            machine: MachineId::local(),
+            folder: folder.into(),
+        }
+    }
 }
 
 /// What the user chose for one project, by its folder (ADR 0006: sessions come and go in minutes,
@@ -744,7 +770,7 @@ pub enum Input {
         missed: Vec<SessionKey>,
     },
     /// The saved project choices, at start-up.
-    SetProjects(BTreeMap<String, ProjectPrefs>),
+    SetProjects(BTreeMap<ProjectKey, ProjectPrefs>),
     /// The language the user reads (Settings → General, or the system's).
     SetLang(i18n::Lang),
     /// Last week's recap is due (Monday morning, not shown yet, with turns): the island tells it.
@@ -755,6 +781,7 @@ pub enum Input {
     /// One project's choices, changed in the settings (all off forgets it). Core saves them, so
     /// it is the only writer of the list.
     SetProject {
+        machine: MachineId,
         cwd: String,
         prefs: ProjectPrefs,
     },
@@ -812,7 +839,7 @@ pub enum Effect {
     /// The rules changed (a new Always): write them to the settings.
     SaveRules(Vec<Rule>),
     /// The project choices changed (a quick action): write them to the settings.
-    SaveProjects(BTreeMap<String, ProjectPrefs>),
+    SaveProjects(BTreeMap<ProjectKey, ProjectPrefs>),
     /// A turn ended: the app keeps it in the local history (counts only, docs/guide/activity.md).
     Turn(turns::Turn),
     /// A turn started (`end` false) or ended in a session's folder: the app looks at what is
@@ -839,6 +866,9 @@ pub const SERVERS_SHOWN: usize = 3;
 #[derive(Clone, Debug, PartialEq)]
 pub struct Session {
     pub key: SessionKey,
+    /// Where its agent runs: the machine of the event that first reported it. Its rules, policies
+    /// and project are that machine's.
+    pub machine: MachineId,
     pub project: String,
     /// The agent's own name for the session (Claude Code's `/rename`, else the title it gave it);
     /// the island shows it with the project, which stays the folder's.
@@ -996,6 +1026,8 @@ impl Repo {
 pub struct Pending {
     pub request: RequestId,
     pub session: SessionKey,
+    /// Where the call would run: an *Always* is scoped to it, with the folder.
+    pub machine: MachineId,
     /// The subagent that asked, if any.
     pub agent_id: Option<String>,
     /// Native tool-call identity, distinct from a permission request or subagent identity.
@@ -1044,8 +1076,8 @@ pub struct State {
     pub season: u64,
     /// The pool the flock draws from, as the user chose it.
     pub flock: flock::Flock,
-    /// Each project's species while its sessions live, by folder (`flock::keep`).
-    pub breeds: BTreeMap<String, &'static str>,
+    /// Each project's species while its sessions live (`flock::keep`).
+    pub breeds: BTreeMap<ProjectKey, &'static str>,
     /// What Zeca wears, as the user chose it.
     pub outfit: looks::Outfit,
     /// The user's date, from the app; none until it says.
@@ -1056,8 +1088,8 @@ pub struct State {
     /// The session the user put in front; forgotten when it leaves.
     pub focus: Option<SessionKey>,
     pub presence: Presence,
-    /// The user's choices per project, by folder.
-    pub projects: BTreeMap<String, ProjectPrefs>,
+    /// The user's choices per project.
+    pub projects: BTreeMap<ProjectKey, ProjectPrefs>,
     /// Do not disturb until then: no sounds and no notifications at rest, no reminders; a card
     /// still opens the island with its sound and its notification (ADR 0006).
     pub dnd_until: Option<Instant>,
@@ -1094,9 +1126,8 @@ impl State {
 
     /// What the user chose for this session's project; nothing for one without a folder.
     pub fn prefs(&self, s: &Session) -> ProjectPrefs {
-        s.cwd
-            .as_ref()
-            .and_then(|cwd| self.projects.get(cwd))
+        project_of(s)
+            .and_then(|project| self.projects.get(&project))
             .cloned()
             .unwrap_or_default()
     }
@@ -1105,6 +1136,14 @@ impl State {
     pub fn visible(&self, s: &Session) -> bool {
         !self.prefs(s).hide || self.pending.iter().any(|p| p.session == s.key && shows(s, p))
     }
+}
+
+/// The session's project: its folder, on its machine. None before a folder is seen.
+fn project_of(s: &Session) -> Option<ProjectKey> {
+    s.cwd.as_ref().map(|cwd| ProjectKey {
+        machine: s.machine.clone(),
+        folder: cwd.clone(),
+    })
 }
 
 pub fn reduce(state: &mut State, input: Input, now: Instant) -> Vec<Effect> {
@@ -1424,29 +1463,33 @@ fn apply(state: &mut State, input: Input, now: Instant) -> Vec<Effect> {
             Vec::new()
         }
         Input::User(Intent::SetProjectPref { session, pref, on }) => {
-            let Some(cwd) = state.sessions.get(&session).and_then(|s| s.cwd.clone()) else {
+            let Some(project) = state.sessions.get(&session).and_then(project_of) else {
                 return Vec::new();
             };
-            let mut prefs = state.projects.get(&cwd).cloned().unwrap_or_default();
+            let mut prefs = state.projects.get(&project).cloned().unwrap_or_default();
             prefs.set(pref, on);
-            set_project(state, cwd, prefs)
+            set_project(state, project, prefs)
         }
         Input::User(Intent::SetProjectBird { session, species }) => {
-            let Some(cwd) = state.sessions.get(&session).and_then(|s| s.cwd.clone()) else {
+            let Some(project) = state.sessions.get(&session).and_then(project_of) else {
                 return Vec::new();
             };
-            let mut prefs = state.projects.get(&cwd).cloned().unwrap_or_default();
+            let mut prefs = state.projects.get(&project).cloned().unwrap_or_default();
             // Only a species the flock can be: anything else keeps the draw.
             prefs.species = species.as_deref().and_then(flock::chosen).map(str::to_string);
-            set_project(state, cwd, prefs)
+            set_project(state, project, prefs)
         }
-        Input::SetProject { cwd, mut prefs } => {
+        Input::SetProject {
+            machine,
+            cwd,
+            mut prefs,
+        } => {
             prefs.species = prefs
                 .species
                 .as_deref()
                 .and_then(flock::chosen)
                 .map(str::to_string);
-            set_project(state, cwd, prefs)
+            set_project(state, ProjectKey { machine, folder: cwd }, prefs)
         }
         Input::Locked { locked, missed } => {
             if locked {
@@ -1700,6 +1743,7 @@ fn apply(state: &mut State, input: Input, now: Instant) -> Vec<Effect> {
 
 fn on_agent(state: &mut State, update: AgentUpdate, now: Instant, run_ended: bool) -> Vec<Effect> {
     let AgentUpdate {
+        machine,
         session: key,
         cwd,
         terminal,
@@ -1708,6 +1752,13 @@ fn on_agent(state: &mut State, update: AgentUpdate, now: Instant, run_ended: boo
         event,
         received,
     } = update;
+    // A session is of the machine that first reported it. Its key does not hold the machine yet
+    // (docs/dev/wsl.md, A5), so the same id heard from another machine is dropped whole: it moves
+    // no session, and no rule or policy of either machine answers it. A request dropped here is
+    // never acknowledged, so its agent asks in its terminal.
+    if state.sessions.get(&key).is_some_and(|s| s.machine != machine) {
+        return Vec::new();
+    }
     // One spelling per folder (Windows reports one as `c:\p`, `C:/p` or `C:\p\`): one project.
     let cwd = cwd.map(|c| fspath::tidy(&c));
     // Never later than now, whatever the caller's clock said.
@@ -1767,6 +1818,7 @@ fn on_agent(state: &mut State, update: AgentUpdate, now: Instant, run_ended: boo
         .map(|(at, unix)| unix + i64::try_from(now.saturating_duration_since(at).as_secs()).unwrap_or(0));
     let session = state.sessions.entry(key.clone()).or_insert_with(|| Session {
         key: key.clone(),
+        machine: machine.clone(),
         project: String::new(),
         title: None,
         cwd: None,
@@ -1909,7 +1961,8 @@ fn on_agent(state: &mut State, update: AgentUpdate, now: Instant, run_ended: boo
                 && !policies::destructive(&tool, &target, &ask)
                 && ask.workdir.as_ref().or(session.cwd.as_ref()).is_some_and(|cwd| {
                     state.rules.iter().any(|r| {
-                        r.agent == key.agent
+                        r.machine == machine
+                            && r.agent == key.agent
                             && fspath::same(&r.cwd, cwd)
                             && r.tool == tool
                             && r.target == target
@@ -1918,6 +1971,7 @@ fn on_agent(state: &mut State, update: AgentUpdate, now: Instant, run_ended: boo
             let verdict = policies::decide(
                 &state.policies,
                 &policies::Call {
+                    machine: &machine,
                     agent: key.agent,
                     root: session.root.as_deref(),
                     cwd: ask.workdir.as_deref().or(session.cwd.as_deref()),
@@ -1952,6 +2006,7 @@ fn on_agent(state: &mut State, update: AgentUpdate, now: Instant, run_ended: boo
                         &tool,
                         &target,
                     )
+                    .on(&machine)
                     .by_consent(consent),
                 ));
                 effects.push(Effect::AckPermission(request.clone()));
@@ -1964,14 +2019,17 @@ fn on_agent(state: &mut State, update: AgentUpdate, now: Instant, run_ended: boo
                 }
             } else if ruled {
                 // The user already said always: answer at once, no card; the step says so.
-                effects.push(Effect::Audit(audit::Audit::new(
-                    audit::Actor::Rule,
-                    audit::Act::Allow,
-                    key.agent.name(),
-                    &session.project,
-                    &tool,
-                    &target,
-                )));
+                effects.push(Effect::Audit(
+                    audit::Audit::new(
+                        audit::Actor::Rule,
+                        audit::Act::Allow,
+                        key.agent.name(),
+                        &session.project,
+                        &tool,
+                        &target,
+                    )
+                    .on(&machine),
+                ));
                 effects.push(Effect::AckPermission(request.clone()));
                 effects.push(Effect::RespondPermission {
                     request,
@@ -1991,6 +2049,7 @@ fn on_agent(state: &mut State, update: AgentUpdate, now: Instant, run_ended: boo
                     Pending {
                         request,
                         session: key.clone(),
+                        machine,
                         agent_id,
                         call_id,
                         tool,
@@ -2024,6 +2083,7 @@ fn on_agent(state: &mut State, update: AgentUpdate, now: Instant, run_ended: boo
                 Pending {
                     request,
                     session: key.clone(),
+                    machine,
                     agent_id,
                     call_id,
                     tool: vults_protocol::QUESTION_TOOL.to_string(),
@@ -2290,11 +2350,11 @@ fn step_focus(state: &mut State, forward: bool) {
 }
 
 /// A project's choices, and the list to save; a project with every choice off is forgotten.
-fn set_project(state: &mut State, cwd: String, prefs: ProjectPrefs) -> Vec<Effect> {
+fn set_project(state: &mut State, project: ProjectKey, prefs: ProjectPrefs) -> Vec<Effect> {
     if prefs == ProjectPrefs::default() {
-        state.projects.remove(&cwd);
+        state.projects.remove(&project);
     } else {
-        state.projects.insert(cwd, prefs);
+        state.projects.insert(project, prefs);
     }
     vec![Effect::SaveProjects(state.projects.clone())]
 }
@@ -2484,6 +2544,7 @@ fn answer(state: &mut State, intent: Intent, by: &By, now: Instant) -> Vec<Effec
             // Without a folder there is nothing to scope the rule to: it is a plain Allow.
             if let Some(cwd) = cwd {
                 let rule = Rule {
+                    machine: p.machine,
                     agent: p.session.agent,
                     cwd,
                     tool: p.tool,
@@ -2500,6 +2561,7 @@ fn answer(state: &mut State, intent: Intent, by: &By, now: Instant) -> Vec<Effec
                         // command may go on past what the rule allows.
                         !q.ask.cut
                             && q.questions.is_empty()
+                            && q.machine == rule.machine
                             && q.session.agent == rule.agent
                             && q.tool == rule.tool
                             && q.target == rule.target
@@ -2586,14 +2648,9 @@ fn redeem_here(
 /// The audit log's line for a card that left the line.
 fn audited(state: &State, p: &Pending, actor: audit::Actor, act: audit::Act) -> Effect {
     let project = state.sessions.get(&p.session).map_or("", |s| s.project.as_str());
-    Effect::Audit(audit::Audit::new(
-        actor,
-        act,
-        p.session.agent.name(),
-        project,
-        &p.tool,
-        &p.target,
-    ))
+    Effect::Audit(
+        audit::Audit::new(actor, act, p.session.agent.name(), project, &p.tool, &p.target).on(&p.machine),
+    )
 }
 
 /// Notes how a card left the line, for the view.

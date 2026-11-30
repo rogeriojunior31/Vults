@@ -1965,6 +1965,7 @@ mod tests {
         let now = std::time::Instant::now();
         let update = |session: &str, agent, event| {
             Input::Agent(AgentUpdate {
+                machine: vults_core::MachineId::local(),
                 session: SessionKey {
                     agent,
                     session_id: session.into(),

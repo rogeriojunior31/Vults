@@ -80,6 +80,7 @@ async fn a_phone_pairs_and_answers_a_card_through_the_relay() {
     reduce(
         &mut state,
         Input::Agent(AgentUpdate {
+            machine: vults_core::MachineId::local(),
             session,
             cwd: Some("/home/me/vults".into()),
             terminal: Terminal::default(),

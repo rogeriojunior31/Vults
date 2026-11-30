@@ -49,6 +49,7 @@ fn key(id: &str) -> SessionKey {
 
 fn agent(session: &str, event: AgentEvent) -> Input {
     Input::Agent(AgentUpdate {
+        machine: MachineId::local(),
         session: key(session),
         cwd: Some("/home/me/vults".into()),
         terminal: Terminal {
@@ -420,6 +421,7 @@ fn an_old_rule_never_answers_a_destructive_call() {
     visible(
         &mut s,
         Input::SetRules(vec![Rule {
+            machine: MachineId::local(),
             agent: AgentKind::Claude,
             cwd: "/home/me/vults".into(),
             tool: "Bash".into(),
@@ -840,6 +842,7 @@ fn only_decide_can_respond() {
     ];
     // A rule saved later answers the next request, never a card already waiting.
     let rule = Rule {
+        machine: MachineId::local(),
         agent: AgentKind::Claude,
         cwd: "/home/me/vults".into(),
         tool: "Bash".into(),
@@ -871,6 +874,7 @@ fn only_decide_can_respond() {
             missed: vec![key("a"), key("b")],
         },
         Input::SetProject {
+            machine: MachineId::local(),
             cwd: "/home/me/vults".into(),
             prefs: ProjectPrefs {
                 mute: true,
@@ -2024,6 +2028,7 @@ fn always_allows_that_exact_thing_in_that_project_only() {
 
     // Another command: a card as usual.
     let other = Input::Agent(AgentUpdate {
+        machine: MachineId::local(),
         session: key("a"),
         cwd: Some("/home/me/vults".into()),
         terminal: Terminal::default(),
@@ -2072,6 +2077,7 @@ fn a_cut_target_gets_no_always() {
     visible(
         &mut s,
         Input::SetRules(vec![Rule {
+            machine: MachineId::local(),
             agent: AgentKind::Claude,
             cwd: "/home/me/vults".into(),
             tool: "Bash".into(),
@@ -2116,6 +2122,7 @@ fn a_rule_is_scoped_to_its_folder() {
     visible(
         &mut s,
         Input::SetRules(vec![Rule {
+            machine: MachineId::local(),
             agent: AgentKind::Claude,
             cwd: "/elsewhere".into(),
             tool: "Bash".into(),
@@ -2457,7 +2464,7 @@ fn a_chosen_bird_wins_over_the_draw_and_the_draws_keep_clear_of_it() {
     assert_eq!(species_of(&s, "a"), "gypaetus");
     assert!(s.view().sessions[0].bird_chosen);
     assert!(
-        matches!(&effects[..], [Effect::SaveProjects(p)] if p["/home/me/site"].species.as_deref() == Some("gypaetus"))
+        matches!(&effects[..], [Effect::SaveProjects(p)] if p[&ProjectKey::local("/home/me/site")].species.as_deref() == Some("gypaetus"))
     );
     // A new session of the project is the chosen species too.
     visible(&mut s, in_project("b", "site"), t0 + Duration::from_secs(2));
@@ -2473,7 +2480,7 @@ fn a_chosen_bird_wins_over_the_draw_and_the_draws_keep_clear_of_it() {
     );
     assert_eq!(species_of(&s, "a"), drawn);
     assert!(
-        !s.projects.contains_key("/home/me/site"),
+        !s.projects.contains_key(&ProjectKey::local("/home/me/site")),
         "no choice left: forgotten"
     );
 }
@@ -2498,7 +2505,7 @@ fn the_king_and_unknown_species_are_never_a_projects_bird() {
     // One in the file that is not a species is ignored too.
     let mut prefs = BTreeMap::new();
     prefs.insert(
-        "/home/me/site".to_string(),
+        ProjectKey::local("/home/me/site"),
         ProjectPrefs {
             species: Some("dodo".into()),
             ..ProjectPrefs::default()
@@ -2517,7 +2524,7 @@ fn a_drawn_flock_keeps_clear_of_a_chosen_one() {
     let target = flock::breed(&flock::POOL, "/home/me/p1");
     let mut prefs = BTreeMap::new();
     prefs.insert(
-        "/home/me/p0".to_string(),
+        ProjectKey::local("/home/me/p0"),
         ProjectPrefs {
             species: Some(target.into()),
             ..ProjectPrefs::default()
@@ -4487,7 +4494,7 @@ fn project_prefs_are_kept_by_folder_and_saved() {
     assert_eq!(
         effects,
         vec![Effect::SaveProjects(BTreeMap::from([(
-            "/home/me/site".to_string(),
+            ProjectKey::local("/home/me/site"),
             pinned
         )]))]
     );
@@ -4510,6 +4517,7 @@ fn project_prefs_are_kept_by_folder_and_saved() {
     let effects = visible(
         &mut s,
         Input::SetProject {
+            machine: MachineId::local(),
             cwd: "/home/me/vults".into(),
             prefs: ProjectPrefs::default(),
         },
@@ -4545,6 +4553,7 @@ fn a_muted_or_hidden_project_notifies_only_its_card() {
 #[test]
 fn in_every_preset_an_acknowledged_card_has_its_host_and_paused_never_acknowledges() {
     let rule = Rule {
+        machine: MachineId::local(),
         agent: AgentKind::Claude,
         cwd: "/home/me/vults".into(),
         tool: "Bash".into(),
@@ -4811,6 +4820,7 @@ fn hidden_and_muted_projects_still_count_and_no_path_is_kept() {
     visible(
         &mut s,
         Input::SetProject {
+            machine: MachineId::local(),
             cwd: "/home/me/secret".into(),
             prefs: ProjectPrefs {
                 mute: true,
@@ -5223,6 +5233,7 @@ mod properties {
 
     fn update(f: &From, event: AgentEvent) -> Input {
         Input::Agent(AgentUpdate {
+            machine: MachineId::local(),
             session: sender(f),
             cwd: FOLDERS[f.folder as usize].map(str::to_owned),
             terminal: Terminal::default(),
@@ -5238,6 +5249,7 @@ mod properties {
         (0..8)
             .filter(|i| bits & (1 << i) != 0)
             .map(|i| Rule {
+                machine: MachineId::local(),
                 agent: AGENTS[i & 1],
                 cwd: FOLDERS[(i >> 1) & 1].unwrap_or_default().to_owned(),
                 tool: "Bash".into(),
@@ -5646,6 +5658,7 @@ fn a_rule_never_answers_a_reused_id_while_its_old_card_waits() {
     let now = Instant::now();
     let mut s = State::default();
     let rule = Rule {
+        machine: MachineId::local(),
         agent: AgentKind::Claude,
         cwd: "/home/me/vults".into(),
         tool: "Bash".into(),
@@ -5712,6 +5725,7 @@ fn always_answers_the_same_request_only_in_the_same_folder() {
     visible(&mut s, requested("a", "r1"), now);
     // The same command, waiting in another project.
     let elsewhere = Input::Agent(AgentUpdate {
+        machine: MachineId::local(),
         session: key("b"),
         cwd: Some("/home/me/site".into()),
         terminal: Terminal::default(),
@@ -5863,6 +5877,7 @@ fn a_policy_deny_beats_an_older_always_rule() {
     visible(
         &mut s,
         Input::SetRules(vec![Rule {
+            machine: MachineId::local(),
             agent: AgentKind::Claude,
             cwd: "/home/me/vults".into(),
             tool: "Bash".into(),
@@ -6462,4 +6477,274 @@ fn local_servers_keep_the_latest_first_each_once_and_three_at_most() {
         now,
     );
     assert!(!s.sessions.contains_key(&key("b")));
+}
+
+/// The same event, heard by another machine's listener.
+fn on(machine: &MachineId, input: Input) -> Input {
+    let Input::Agent(mut u) = input else {
+        unreachable!()
+    };
+    u.machine = machine.clone();
+    Input::Agent(u)
+}
+
+fn distro(name: &str) -> MachineId {
+    MachineId::wsl(name).expect("a distro name")
+}
+
+#[test]
+fn a_session_and_its_card_are_of_the_machine_that_reported_them() {
+    let mut s = State::default();
+    let now = Instant::now();
+    let ubuntu = distro("Ubuntu");
+    visible(&mut s, requested("a", "r1"), now);
+    visible(&mut s, on(&ubuntu, requested("b", "r2")), now);
+    assert_eq!(s.sessions[&key("a")].machine, MachineId::local());
+    assert_eq!(s.sessions[&key("b")].machine, ubuntu);
+    assert_eq!(
+        s.pending.iter().map(|p| p.machine.clone()).collect::<Vec<_>>(),
+        [MachineId::local(), ubuntu.clone()]
+    );
+    assert_eq!(session_view(&s, "a").machine, MachineId::local());
+    assert_eq!(session_view(&s, "b").machine, ubuntu);
+    // The view says it as the one string the settings and the store keep.
+    let view = serde_json::to_value(s.view()).expect("the view");
+    let machines: Vec<&str> = view["sessions"]
+        .as_array()
+        .expect("sessions")
+        .iter()
+        .filter_map(|v| v["machine"].as_str())
+        .collect();
+    assert_eq!(machines.len(), 2);
+    assert!(machines.contains(&"local") && machines.contains(&"wsl:Ubuntu"));
+}
+
+#[test]
+fn a_rule_never_answers_a_card_from_another_machine() {
+    let now = Instant::now();
+    let (ubuntu, debian) = (distro("Ubuntu"), distro("Debian"));
+    let rule = |machine: &MachineId| Rule {
+        machine: machine.clone(),
+        agent: AgentKind::Claude,
+        cwd: "/home/me/vults".into(),
+        tool: "Bash".into(),
+        target: "Bash · cargo test".into(),
+    };
+    let machines = [MachineId::local(), ubuntu, debian];
+    // The same agent, folder, tool and target everywhere: only the rule's own machine is answered.
+    for ruled in &machines {
+        for asking in &machines {
+            let mut s = State::default();
+            visible(&mut s, Input::SetRules(vec![rule(ruled)]), now);
+            let effects = reduce(&mut s, on(asking, requested("a", "r1")), now);
+            let answered = effects
+                .iter()
+                .any(|e| matches!(e, Effect::RespondPermission { .. }));
+            assert_eq!(
+                answered,
+                ruled == asking,
+                "a rule for {ruled} and a card from {asking}"
+            );
+            assert_eq!(s.pending.len(), usize::from(ruled != asking));
+            // The audit line names where the answered call runs.
+            for e in &effects {
+                if let Effect::Audit(a) = e {
+                    assert_eq!((a.actor, &a.machine), (audit::Actor::Rule, asking));
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn always_makes_a_rule_for_the_cards_machine_and_answers_no_other() {
+    let mut s = State::default();
+    let now = Instant::now();
+    let ubuntu = distro("Ubuntu");
+    // The same request waits on this computer and in the distro.
+    visible(&mut s, on(&ubuntu, requested("a", "r1")), now);
+    visible(&mut s, requested("b", "r2"), now);
+    let effects = reduce(
+        &mut s,
+        Input::User(Intent::DecideAlways { request: rid("r1") }),
+        now,
+    );
+    let saved = effects.iter().find_map(|e| match e {
+        Effect::SaveRules(rules) => Some(rules.clone()),
+        _ => None,
+    });
+    let saved = saved.expect("a rule is saved");
+    assert_eq!(saved.len(), 1);
+    assert_eq!(saved[0].machine, ubuntu);
+    assert!(
+        !effects.contains(&Effect::RespondPermission {
+            request: rid("r2"),
+            decision: Decision::Allow
+        }),
+        "this computer's identical card is not the distro's to answer"
+    );
+    assert_eq!(s.pending.len(), 1);
+    assert_eq!(s.pending[0].request, rid("r2"));
+    for e in &effects {
+        if let Effect::Audit(a) = e {
+            assert_eq!(a.machine, ubuntu);
+        }
+    }
+    // The next identical request in the distro is answered; this computer's still asks.
+    visible(&mut s, decide("r2", Decision::Deny), now);
+    let again = reduce(&mut s, on(&ubuntu, requested("a", "r3")), now);
+    assert!(again.contains(&Effect::RespondPermission {
+        request: rid("r3"),
+        decision: Decision::Allow
+    }));
+    visible(&mut s, requested("b", "r4"), now);
+    assert_eq!(s.pending.len(), 1, "no rule for this computer was made");
+}
+
+#[test]
+fn a_policy_never_answers_a_card_from_another_machine() {
+    let now = Instant::now();
+    let ubuntu = distro("Ubuntu");
+    let text = "project /home/me/vults\nallow command git status\ndeny command git push *";
+    let machines = [MachineId::local(), ubuntu];
+    for accepted_on in &machines {
+        for asking in &machines {
+            let mut s = State::default();
+            let mut active = policy(3, text);
+            active.policy = active.policy.on(accepted_on.clone());
+            visible(&mut s, Input::SetPolicies(vec![active]), now);
+            visible(&mut s, on(asking, agent("a", AgentEvent::SessionStarted)), now);
+            let same = accepted_on == asking;
+            // Its allow.
+            let effects = reduce(&mut s, on(asking, shell("a", "r1", "git status")), now);
+            let allowed = effects.contains(&Effect::RespondPermission {
+                request: rid("r1"),
+                decision: Decision::Allow,
+            });
+            assert_eq!(allowed, same, "a policy for {accepted_on}, a card from {asking}");
+            // Its deny, which elsewhere is a card like any other.
+            let effects = reduce(&mut s, on(asking, shell("a", "r2", "git push origin main")), now);
+            let denied = effects.contains(&Effect::RespondPermission {
+                request: rid("r2"),
+                decision: Decision::Deny,
+            });
+            assert_eq!(denied, same);
+            assert_eq!(s.pending.len(), if same { 0 } else { 2 });
+            for e in &effects {
+                if let Effect::Audit(a) = e {
+                    assert_eq!((a.actor, &a.machine), (audit::Actor::Policy, asking));
+                }
+            }
+            // Nor does the card say a policy asked for it.
+            assert!(s.view().approval.is_none_or(|a| a.why.is_none()));
+        }
+    }
+}
+
+#[test]
+fn a_session_id_heard_from_another_machine_moves_nothing() {
+    let mut s = State::default();
+    let now = Instant::now();
+    let ubuntu = distro("Ubuntu");
+    let rule = Rule {
+        machine: MachineId::local(),
+        agent: AgentKind::Claude,
+        cwd: "/home/me/vults".into(),
+        tool: "Bash".into(),
+        target: "Bash · cargo test".into(),
+    };
+    visible(&mut s, Input::SetRules(vec![rule]), now);
+    visible(&mut s, agent("a", AgentEvent::SessionStarted), now);
+    let before = s.sessions[&key("a")].clone();
+    // The distro reports the same agent and session id: not this session, and no rule of this
+    // computer answers it. Unacknowledged, its agent asks in its terminal.
+    let effects = reduce(&mut s, on(&ubuntu, requested("a", "r1")), now);
+    assert!(effects.is_empty(), "{effects:?}");
+    assert!(s.pending.is_empty());
+    assert_eq!(s.sessions[&key("a")], before);
+    assert!(reduce(&mut s, on(&ubuntu, agent("a", AgentEvent::SessionEnded)), now).is_empty());
+    assert!(s.sessions.contains_key(&key("a")));
+    // Its own machine still drives it.
+    let effects = reduce(&mut s, requested("a", "r2"), now);
+    assert!(effects.contains(&Effect::RespondPermission {
+        request: rid("r2"),
+        decision: Decision::Allow
+    }));
+}
+
+#[test]
+fn a_project_is_a_folder_on_a_machine() {
+    let mut s = State::default();
+    let now = Instant::now();
+    let ubuntu = distro("Ubuntu");
+    // The same folder path on this computer and in the distro.
+    visible(&mut s, in_project("a", "site"), now);
+    visible(&mut s, on(&ubuntu, in_project("b", "site")), now);
+    let effects = visible(
+        &mut s,
+        Input::User(Intent::SetProjectPref {
+            session: key("b"),
+            pref: ProjectPref::Mute,
+            on: true,
+        }),
+        now,
+    );
+    let muted = ProjectPrefs {
+        mute: true,
+        ..ProjectPrefs::default()
+    };
+    let there = ProjectKey {
+        machine: ubuntu.clone(),
+        folder: "/home/me/site".into(),
+    };
+    assert_eq!(
+        effects,
+        vec![Effect::SaveProjects(BTreeMap::from([(there, muted.clone())]))]
+    );
+    assert!(session_view(&s, "b").muted);
+    assert!(
+        !session_view(&s, "a").muted,
+        "its namesake on this computer is not muted"
+    );
+    // Each is its own flock, drawing its own species.
+    let flocks: Vec<&MachineId> = s.breeds.keys().map(|p| &p.machine).collect();
+    assert_eq!(flocks, [&MachineId::local(), &ubuntu]);
+    assert_ne!(species_of(&s, "a"), species_of(&s, "b"));
+    // From the settings, by machine too.
+    visible(
+        &mut s,
+        Input::SetProject {
+            machine: MachineId::local(),
+            cwd: "/home/me/site".into(),
+            prefs: ProjectPrefs {
+                hide: true,
+                ..ProjectPrefs::default()
+            },
+        },
+        now,
+    );
+    assert_eq!(s.projects.len(), 2);
+    assert!(s.view().sessions.iter().all(|v| v.id != "a"), "hidden here");
+    assert!(s.view().sessions.iter().any(|v| v.id == "b"), "shown there");
+}
+
+#[test]
+fn a_rule_saved_before_machines_is_this_computers() {
+    let old = r#"{ "agent": "claude", "cwd": "/home/me/p", "tool": "Bash", "target": "Bash · cargo test" }"#;
+    let rule: Rule = serde_json::from_str(old).expect("an old rule");
+    assert_eq!(rule.machine, MachineId::local());
+    // Written back as it was: a release from before machines reads it unchanged.
+    assert_eq!(
+        serde_json::to_value(&rule).expect("json"),
+        serde_json::from_str::<serde_json::Value>(old).expect("json")
+    );
+    let there = Rule {
+        machine: distro("Ubuntu"),
+        ..rule
+    };
+    let text = serde_json::to_string(&there).expect("json");
+    assert!(text.contains(r#""machine":"wsl:Ubuntu""#), "{text}");
+    assert_eq!(serde_json::from_str::<Rule>(&text).expect("a rule"), there);
+    // A machine this version cannot name is refused, never read as this computer.
+    assert!(serde_json::from_str::<Rule>(&text.replace("wsl:Ubuntu", "elsewhere")).is_err());
 }

@@ -10,7 +10,7 @@ use tauri::{AppHandle, Emitter, Manager};
 
 /// Bump when a key is added or changes meaning: from 0.1.1 on, an older release then keeps a
 /// copy of the file before it writes back only the keys it knows. 0.1.0 does not read it.
-const VERSION: u32 = 52;
+const VERSION: u32 = 53;
 
 /// The `data-theme` of every window. The three SP Night themes come from the sp-night palette.
 #[derive(Serialize, Deserialize, Debug, Clone, Copy, Default, PartialEq)]
@@ -193,8 +193,14 @@ pub struct Settings {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub widget: Option<crate::widget::Corner>,
     /// Mute, pin or hide, per project folder (from version 8), and its bird (from version 12).
+    /// This computer's projects; another machine's are in `machine_projects`.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub projects: BTreeMap<String, vults_core::ProjectPrefs>,
+    /// The same choices for projects of another machine (a WSL distro), by machine, then by
+    /// folder (from version 53). Apart from `projects`, so a release from before machines still
+    /// reads this computer's.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub machine_projects: BTreeMap<vults_core::MachineId, BTreeMap<String, vults_core::ProjectPrefs>>,
     /// The daily budget, in cents of a US dollar (W9, from version 20): spent, Vults starts no new
     /// session that day. Absent, none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -415,6 +421,44 @@ fn fold_after() -> u32 {
 }
 
 impl Settings {
+    /// Every project's choices, by machine and folder, for the core.
+    pub fn project_prefs(&self) -> BTreeMap<vults_core::ProjectKey, vults_core::ProjectPrefs> {
+        let here = self
+            .projects
+            .iter()
+            .map(|(folder, prefs)| (vults_core::ProjectKey::local(folder.as_str()), prefs.clone()));
+        let elsewhere = self
+            .machine_projects
+            .iter()
+            // A hand-edited file may list this computer there: `projects` is where it is read.
+            .filter(|(machine, _)| !machine.is_local())
+            .flat_map(|(machine, projects)| {
+                projects.iter().map(move |(folder, prefs)| {
+                    let project = vults_core::ProjectKey {
+                        machine: machine.clone(),
+                        folder: folder.clone(),
+                    };
+                    (project, prefs.clone())
+                })
+            });
+        here.chain(elsewhere).collect()
+    }
+
+    /// Keeps the choices the core saved: this computer's under `projects`, as ever, the others by
+    /// their machine.
+    pub fn set_project_prefs(&mut self, all: &BTreeMap<vults_core::ProjectKey, vults_core::ProjectPrefs>) {
+        self.projects.clear();
+        self.machine_projects.clear();
+        for (project, prefs) in all {
+            let folders = if project.machine.is_local() {
+                &mut self.projects
+            } else {
+                self.machine_projects.entry(project.machine.clone()).or_default()
+            };
+            folders.insert(project.folder.clone(), prefs.clone());
+        }
+    }
+
     #[cfg(any(target_os = "linux", windows, test))]
     pub fn command_chat(&self) -> bool {
         self.dictation_commands && self.dictation_command_chat && self.zeca
@@ -506,6 +550,7 @@ impl Default for Settings {
             zeca: true,
             widget: None,
             projects: BTreeMap::new(),
+            machine_projects: BTreeMap::new(),
             dnd_until: None,
             history: true,
             recap_shown_week: None,
@@ -3306,6 +3351,7 @@ rm -rf ~"}]}"#,
             zeca: true,
             widget: None,
             projects: BTreeMap::new(),
+            machine_projects: BTreeMap::new(),
             dnd_until: None,
             history: true,
             recap_shown_week: None,

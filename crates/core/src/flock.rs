@@ -12,7 +12,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use crate::{ProjectPrefs, Session, SessionKey};
+use crate::{ProjectKey, ProjectPrefs, Session, SessionKey};
 
 /// Brazil's vultures, the king aside.
 pub const POOL: [&str; 4] = ["atratus", "aura", "burrovianus", "melambrotus"];
@@ -99,9 +99,14 @@ pub fn drawn(pool: &[&'static str], season: u64, id: &str) -> &'static str {
     pool[(mix(hash(season, id)) % pool.len() as u64) as usize]
 }
 
-/// The flock a session belongs to: its project's folder. None before a folder is seen.
-pub fn flock_of(s: &Session) -> Option<&str> {
-    s.cwd.as_deref().filter(|c| !c.is_empty())
+/// The flock a session belongs to: its project, a folder on its machine. None before a folder is
+/// seen.
+pub fn flock_of(s: &Session) -> Option<ProjectKey> {
+    let folder = s.cwd.as_deref().filter(|c| !c.is_empty())?;
+    Some(ProjectKey {
+        machine: s.machine.clone(),
+        folder: folder.to_owned(),
+    })
 }
 
 /// A species the user may choose for a project: any but the king's, which stays a role.
@@ -109,9 +114,9 @@ pub fn chosen(id: &str) -> Option<&'static str> {
     WORLD.iter().copied().find(|s| *s == id)
 }
 
-/// The species chosen for a folder, when it is one ([`chosen`]).
-fn chosen_for(projects: &BTreeMap<String, ProjectPrefs>, folder: &str) -> Option<&'static str> {
-    projects.get(folder)?.species.as_deref().and_then(chosen)
+/// The species chosen for a project, when it is one ([`chosen`]).
+fn chosen_for(projects: &BTreeMap<ProjectKey, ProjectPrefs>, project: &ProjectKey) -> Option<&'static str> {
+    projects.get(project)?.species.as_deref().and_then(chosen)
 }
 
 /// The breed a folder draws from a pool: the same at every start.
@@ -125,37 +130,37 @@ pub fn breed(pool: &[&'static str], folder: &str) -> &'static str {
 /// choose first; a flock never changes species while it lives. A flock whose species the user
 /// chose draws nothing, and the others keep clear of it.
 pub fn keep<'a>(
-    breeds: &mut BTreeMap<String, &'static str>,
+    breeds: &mut BTreeMap<ProjectKey, &'static str>,
     flock: Flock,
-    projects: &BTreeMap<String, ProjectPrefs>,
+    projects: &BTreeMap<ProjectKey, ProjectPrefs>,
     sessions: impl IntoIterator<Item = &'a Session>,
 ) {
     let pool = flock.pool();
-    let mut arrived: BTreeMap<&str, std::time::Instant> = BTreeMap::new();
+    let mut arrived: BTreeMap<ProjectKey, std::time::Instant> = BTreeMap::new();
     for s in sessions {
-        if let Some(folder) = flock_of(s) {
-            let first = arrived.entry(folder).or_insert(s.started);
+        if let Some(project) = flock_of(s) {
+            let first = arrived.entry(project).or_insert(s.started);
             *first = (*first).min(s.started);
         }
     }
     let picked: Vec<&'static str> = arrived
         .keys()
-        .filter_map(|folder| chosen_for(projects, folder))
+        .filter_map(|project| chosen_for(projects, project))
         .collect();
-    arrived.retain(|folder, _| chosen_for(projects, folder).is_none());
-    breeds.retain(|folder, species| arrived.contains_key(folder.as_str()) && pool.contains(species));
-    let mut new: Vec<(&str, std::time::Instant)> = arrived
+    arrived.retain(|project, _| chosen_for(projects, project).is_none());
+    breeds.retain(|project, species| arrived.contains_key(project) && pool.contains(species));
+    let mut new: Vec<(ProjectKey, std::time::Instant)> = arrived
         .into_iter()
-        .filter(|(folder, _)| !breeds.contains_key(*folder))
+        .filter(|(project, _)| !breeds.contains_key(project))
         .collect();
-    new.sort_by_key(|&(folder, first)| (first, folder));
-    for (folder, _) in new {
-        let drawn = breed(pool, folder);
+    new.sort_by(|(a, a_first), (b, b_first)| (a_first, a).cmp(&(b_first, b)));
+    for (project, _) in new {
+        let drawn = breed(pool, &project.folder);
         let start = pool.iter().position(|s| *s == drawn).unwrap_or(0);
         let free = (0..pool.len())
             .map(|i| pool[(start + i) % pool.len()])
             .find(|s| !breeds.values().chain(&picked).any(|taken| taken == s));
-        breeds.insert(folder.to_string(), free.unwrap_or(drawn));
+        breeds.insert(project, free.unwrap_or(drawn));
     }
 }
 
@@ -164,23 +169,24 @@ pub fn keep<'a>(
 pub fn species<'a>(
     flock: Flock,
     season: u64,
-    breeds: &BTreeMap<String, &'static str>,
-    projects: &BTreeMap<String, ProjectPrefs>,
+    breeds: &BTreeMap<ProjectKey, &'static str>,
+    projects: &BTreeMap<ProjectKey, ProjectPrefs>,
     sessions: impl IntoIterator<Item = &'a Session>,
 ) -> BTreeMap<&'a SessionKey, &'static str> {
     let mut out = BTreeMap::new();
-    let mut flocks: BTreeMap<&str, Vec<&Session>> = BTreeMap::new();
+    let mut flocks: BTreeMap<ProjectKey, Vec<&Session>> = BTreeMap::new();
     for s in sessions {
-        let folder = flock_of(s);
+        let project = flock_of(s);
         let own = || drawn(flock.pool(), season, &s.key.session_id);
         out.insert(
             &s.key,
-            folder
-                .and_then(|f| chosen_for(projects, f).or_else(|| breeds.get(f).copied()))
+            project
+                .as_ref()
+                .and_then(|p| chosen_for(projects, p).or_else(|| breeds.get(p).copied()))
                 .unwrap_or_else(own),
         );
-        if let Some(folder) = folder {
-            flocks.entry(folder).or_default().push(s);
+        if let Some(project) = project {
+            flocks.entry(project).or_default().push(s);
         }
     }
     for group in flocks.values().filter(|g| g.len() >= KING_FLOCK) {

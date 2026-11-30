@@ -76,6 +76,7 @@ impl Agent for Codex {
         };
 
         Some(AgentUpdate {
+            machine: vults_core::MachineId::local(),
             terminal: e.terminal.clone(),
             agent_id: crate::filled(text("agent_id")),
             call_id: crate::call_id(p),

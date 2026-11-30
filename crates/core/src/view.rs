@@ -104,6 +104,9 @@ pub struct AlertView {
 // `ts(optional)`: as on `ViewModel`.
 pub struct SessionView {
     pub id: String,
+    /// Where its agent runs: `local`, or `wsl:<distro name>`.
+    #[cfg_attr(test, ts(type = "string"))]
+    pub machine: crate::MachineId,
     #[cfg_attr(test, ts(as = "ts::AgentKind"))]
     pub agent: AgentKind,
     /// Another tool's name (`AgentKind::Other`), taken from its session id: `<name>/<id>`.
@@ -391,6 +394,7 @@ impl State {
                     crate::policies::why_ask(
                         &self.policies,
                         &crate::policies::Call {
+                            machine: &p.machine,
                             agent: p.session.agent,
                             root: s.and_then(|s| s.root.as_deref()),
                             cwd: p.cwd.as_deref(),
@@ -433,6 +437,7 @@ impl State {
                     .collect();
                 SessionView {
                     id: s.key.session_id.clone(),
+                    machine: s.machine.clone(),
                     agent: s.key.agent,
                     agent_name: (s.key.agent == AgentKind::Other)
                         .then(|| s.key.session_id.split_once('/').map(|(name, _)| name.to_string()))

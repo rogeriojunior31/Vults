@@ -544,7 +544,10 @@ fn settle(
     // Read from the call's whole input, as the island reads an agent's: the whole command, and
     // whether the card's text cut it.
     let core_ask = vults_agents::ask(&ask.tool, &ask.input);
+    // The chat's CLIs run on this computer.
+    let machine = vults_core::MachineId::local();
     let call = policies::Call {
+        machine: &machine,
         agent,
         root: Some(folder),
         cwd: Some(folder),
