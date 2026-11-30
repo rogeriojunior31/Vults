@@ -173,6 +173,17 @@ pub struct Message {
     pub ms: i64,
 }
 
+/// The most lines [`Store::conversation_page`] gives at once.
+pub const PAGE: usize = 50;
+
+/// A page of what was said: how many lines there are, and these, each with its number.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Page {
+    pub total: usize,
+    /// `(number, who, text)`, `who` being `you` or `zeca`.
+    pub lines: Vec<(usize, String, String)>,
+}
+
 fn title(text: &str) -> String {
     let line = text
         .lines()
@@ -402,6 +413,41 @@ impl Store {
             })
         })?;
         Ok(rows.collect::<Result<_, _>>()?)
+    }
+
+    /// What the user and Zeca said in one conversation, `count` lines from the `from`-th (1 is the
+    /// oldest), with how many there are: the agent's `conversation_read` (handoff v2). Errors,
+    /// notes and tool lines stay out; at most [`PAGE`] lines a call.
+    pub fn conversation_page(&self, id: ConversationId, from: usize, count: usize) -> Result<Page, Error> {
+        let said = "conversation = ?1 AND who IN ('you', 'zeca') AND trim(text) <> ''";
+        let total: i64 = self.conn.query_row(
+            &format!("SELECT count(*) FROM chat_messages WHERE {said}"),
+            [id.0],
+            |r| r.get(0),
+        )?;
+        let from = from.max(1);
+        let count = count.clamp(1, PAGE);
+        let mut stmt = self.conn.prepare(&format!(
+            "SELECT who, text FROM chat_messages WHERE {said} ORDER BY id LIMIT ?2 OFFSET ?3"
+        ))?;
+        let rows = stmt.query_map(
+            params![
+                id.0,
+                i64::try_from(count).unwrap_or(0),
+                i64::try_from(from - 1).unwrap_or(i64::MAX)
+            ],
+            |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)),
+        )?;
+        let lines = rows
+            .collect::<Result<Vec<_>, _>>()?
+            .into_iter()
+            .enumerate()
+            .map(|(i, (who, text))| (from + i, who, text))
+            .collect();
+        Ok(Page {
+            total: usize::try_from(total).unwrap_or(0),
+            lines,
+        })
     }
 
     pub fn conversation_rename(&mut self, id: ConversationId, to: &str) -> Result<(), Error> {
@@ -965,6 +1011,59 @@ mod engine_session_tests {
             None,
             "deleted with its conversation"
         );
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn a_page_holds_only_what_was_said_in_that_conversation() {
+        let dir = std::env::temp_dir().join(format!("vults-page-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut s = crate::Store::open(&dir).unwrap();
+        let new = super::New {
+            engine: "claude".into(),
+            title: "T".into(),
+            settings: "user".into(),
+            ..super::New::default()
+        };
+        let id = s.conversation_new(&new, 1).unwrap();
+        let other = s.conversation_new(&new, 1).unwrap();
+        s.conversation_say(other, "you", "not this one", &[], 1).unwrap();
+        for i in 0..60 {
+            s.conversation_say(
+                id,
+                if i % 2 == 0 { "you" } else { "zeca" },
+                &format!("line {i}"),
+                &[],
+                2,
+            )
+            .unwrap();
+        }
+        s.conversation_say(id, "activity", "{}", &[], 3).unwrap();
+        s.conversation_say(id, "error", "failed", &[], 3).unwrap();
+        s.conversation_say(id, "zeca", "  ", &[], 3).unwrap();
+        let page = s.conversation_page(id, 1, 3).unwrap();
+        assert_eq!(page.total, 60, "notes, tools, errors and blanks are not lines");
+        assert_eq!(
+            page.lines,
+            vec![
+                (1, "you".into(), "line 0".into()),
+                (2, "zeca".into(), "line 1".into()),
+                (3, "you".into(), "line 2".into())
+            ]
+        );
+        let last = s.conversation_page(id, 59, 10).unwrap();
+        assert_eq!(last.lines.len(), 2);
+        assert_eq!(last.lines[1], (60, "zeca".into(), "line 59".into()));
+        assert_eq!(
+            s.conversation_page(id, 0, 1000).unwrap().lines.len(),
+            super::PAGE,
+            "capped"
+        );
+        assert!(s.conversation_page(id, 61, 5).unwrap().lines.is_empty());
+        let theirs = s.conversation_page(other, 1, 50).unwrap();
+        assert_eq!(theirs.total, 1);
+        assert_eq!(theirs.lines[0].2, "not this one");
         std::fs::remove_dir_all(&dir).ok();
     }
 }

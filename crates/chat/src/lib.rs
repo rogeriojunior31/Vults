@@ -982,7 +982,9 @@ fn render(head: &str, lines: &[(String, String)], budget: usize, pin_first: bool
         .first()
         .map_or(said.len().saturating_sub(from), |&k| k.saturating_sub(from));
     if skipped > 0 {
-        out.push_str(&format!("[… {skipped} earlier lines left out]\n"));
+        out.push_str(&format!(
+            "[… {skipped} earlier lines left out; a conversation_read tool, where you have one, reads them]\n"
+        ));
     }
     for &i in &kept {
         line(&mut out, &said[i]);

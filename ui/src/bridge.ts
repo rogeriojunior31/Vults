@@ -435,6 +435,8 @@ export type OpenedConversation = {
   profileRevision?: number;
   profileSpecies?: string;
   profileLook?: string;
+  /** Reopened with another engine, its own no longer here: the one it had. */
+  handedFrom?: string;
 };
 
 /** What one of the chat's windows did, for the other to show too; each skips its own (`from`). */
@@ -980,6 +982,8 @@ export const Bridge = {
   chatSignIn: (provider: ChatProvider) => invoke<void>("chat_sign_in", { provider }),
   chatSwitchEngine: (provider: ChatProvider, generation?: number) => invoke<OpenedConversation>("chat_switch_engine", { provider, generation }),
   chatFork: (keep: number, generation?: number) => invoke<OpenedConversation>("chat_fork", { keep, generation }),
+  /** *Continue in a new conversation*: a new one whose first turn carries what was said in this one. */
+  chatContinue: (generation?: number) => invoke<OpenedConversation>("chat_continue", { generation }),
   chatCurrent: () => invoke<OpenedConversation | null>("chat_current"),
   chatDraft: () => invoke<ChatDraft>("chat_draft"),
   chatPrepareZeca: (generation?: number) => invoke<void>("chat_prepare_zeca", { generation }),

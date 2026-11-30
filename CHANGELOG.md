@@ -52,6 +52,10 @@ What changed in each release, newest first. Each release's notes on GitHub come 
 
 ### Added
 
+- **Chat**: **Continue in a new conversation**, in the Conversations menu, opens a new conversation in the same folder with the same engine and model, its first line linking back to the old one by title; your first message there carries what was said, and nothing is sent until you send.
+
+- **Chat**: a conversation whose engine is no longer here (its CLI removed, a Labs engine turned off) reopens with the engine chosen for new conversations, or Claude or Codex, handed over as an engine switch is, and says so. Claude Code can read the lines a handoff left out with Zeca's read-only `conversation_read` tool, for that conversation only and with secrets redacted.
+
 - **Chat**: project actions: the Project tab keeps up to 12 named commands per folder (the tests, the dev server), and the line beside the title offers them as buttons. Each shows its command first and runs only on your click, in a terminal opened in the folder.
 
 - **Chat**: a conversation can work in a worktree of its own: **In a new worktree…** in the folder menu (or **New worktree…** in the branch chip) says the new folder and its `vults/` branch, and makes it only on your click. A message sent into a checkout where another conversation is still working waits, back in the composer, with **Continue in a new worktree**; deleting the conversation offers to remove the worktree Vults made for it, only when nothing in it is uncommitted.

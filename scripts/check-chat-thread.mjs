@@ -353,4 +353,47 @@ await tick();
   assert.equal(made.length, 1, "cancel makes nothing");
 }
 
-console.log("check-chat-thread: the context meter follows the engine; edits show their diff and counts, the status line says what runs, turns say how long they ran, nodes are kept, ↑/↓ walk earlier messages, Edit puts the last back, Ctrl+F finds and steps, a subagent's steps sit in its row while the turn waits on it, a reply going on lets another conversation open; a send into a busy checkout waits and offers a new worktree, made only on a click");
+// Section 4, step 5: *Continue in a new conversation* opens one whose first line links back by
+// title and sends nothing; a conversation reopened with another engine says which went on with it.
+{
+  const calls = [], opens = [], sends = [];
+  const link = JSON.stringify({ id: 7, title: "Old title" });
+  const next = { generation: 2, busy: false, partial: "", waiting: [], provider: "claude", label: "Claude", folder: "/w", started: false, model: null, effort: null,
+    lines: [{ who: "continued", text: link, files: [] }] };
+  const handed = { ...next, started: true, provider: "codex", label: "Codex", handedFrom: "Claude",
+    lines: [{ who: "you", text: "Hi", files: [] }, { who: "zeca", text: "Hello", files: [] }] };
+  const go = new ChatPanel({
+    models: async () => [], pick: async () => ({}), saveDraft: async () => {}, keyboard() {},
+    send: async text => { sends.push(text); },
+    continueNew: async generation => { calls.push(generation); return next; },
+    open: async id => { opens.push(id); return id === 9 ? handed : next; },
+  }, () => {});
+  await tick();
+  go.toggle(true);
+  go.started = true;
+  go.messages = [{ who: "you", text: "A long one", files: [] }, { who: "zeca", text: "Yes.", at: 1 }];
+  go.saved = [{ id: 7, title: "Renamed since", label: "Claude", current: true }];
+  go.historyOpen = true; go.paintHistory();
+  const offer = nodes(go.element).find(n => n.classList.contains("saved-continue"));
+  assert.ok(offer && offer.textContent === "Continue in a new conversation", "the Conversations menu offers it");
+  offer.click(); await tick(); await tick();
+  assert.equal(calls.length, 1);
+  assert.deepEqual(sends, [], "nothing is sent until the user sends");
+  const note = nodes(go.element).find(n => n.classList.contains("note-link"));
+  assert.ok(note && note.textContent.includes("This conversation continues an earlier one."), "a note line links back");
+  const back = nodes(note).find(n => n.classList.contains("msg-link"));
+  assert.equal(back.textContent, "Renamed since", "by the title it has now");
+  back.click(); await tick(); await tick();
+  assert.deepEqual(opens, [7], "the link opens the earlier conversation");
+  // Not offered before the conversation started.
+  go.started = false; go.historyOpen = true; go.paintHistory();
+  assert.ok(!nodes(go.element).some(n => n.classList.contains("saved-continue")), "nothing to continue yet");
+  // Reopened, its engine gone: the note says who goes on with it.
+  go.saved = [{ id: 9, title: "Engine gone", label: "Claude", current: false }];
+  go.historyOpen = true; go.paintHistory();
+  nodes(go.element).find(n => n.dataset?.choice === "conversation:9" || (n.classList.contains("saved-open") && n.textContent.includes("Engine gone"))).click();
+  await tick(); await tick(); await tick();
+  assert.ok(go.messages.some(m => m.who === "note" && m.text === "Claude is not available here, so Codex goes on with this conversation, with what was said so far."), JSON.stringify(go.messages));
+}
+
+console.log("check-chat-thread: the context meter follows the engine; edits show their diff and counts, the status line says what runs, turns say how long they ran, nodes are kept, ↑/↓ walk earlier messages, Edit puts the last back, Ctrl+F finds and steps, a subagent's steps sit in its row while the turn waits on it, a reply going on lets another conversation open; a send into a busy checkout waits and offers a new worktree, made only on a click; Continue in a new conversation links back and sends nothing; a reopening with another engine says so");

@@ -3352,4 +3352,10 @@ export default {
   "No actions yet. Add one for what you run often here, such as the tests or the dev server.": "还没有操作。为你在这里经常运行的内容添加一个，例如测试或开发服务器。",
   "+{n} more": "另外 {n} 个",
   "More actions": "更多操作",
+  "Continue in a new conversation": "在新对话中继续",
+  "A new conversation in the same folder, with the same engine, starts from what was said here. This one stays as it is.": "在同一文件夹、使用同一引擎的新对话，将从这里已说的内容开始。此对话保持不变。",
+  "Could not start the new conversation. This one stays as it was.": "无法开始新对话。此对话保持原样。",
+  "{from} is not available here, so {engine} goes on with this conversation, with what was said so far.": "{from} 在此不可用，因此由 {engine} 带着目前已说的内容继续此对话。",
+  "This conversation continues an earlier one.": "此对话延续了之前的一个对话。",
+  "Open {title}": "打开 {title}",
 } satisfies Record<string, string>;

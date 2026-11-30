@@ -275,6 +275,7 @@ pub fn run() {
             chat::chat_mark,
             chat::chat_search,
             chat::chat_fork,
+            chat::chat_continue,
             titles::chat_retitle,
             usage_scan::usage_local,
             settings::set_chat_titles,

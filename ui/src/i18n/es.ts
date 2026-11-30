@@ -3352,4 +3352,10 @@ export default {
   "No actions yet. Add one for what you run often here, such as the tests or the dev server.": "Aún no hay acciones. Añade una para lo que ejecutas a menudo aquí, como las pruebas o el servidor de desarrollo.",
   "+{n} more": "+{n} más",
   "More actions": "Más acciones",
+  "Continue in a new conversation": "Continuar en una conversación nueva",
+  "A new conversation in the same folder, with the same engine, starts from what was said here. This one stays as it is.": "Una conversación nueva en la misma carpeta, con el mismo motor, empieza desde lo que se dijo aquí. Esta queda como está.",
+  "Could not start the new conversation. This one stays as it was.": "No se pudo empezar la conversación nueva. Esta queda como estaba.",
+  "{from} is not available here, so {engine} goes on with this conversation, with what was said so far.": "{from} no está disponible aquí, así que {engine} sigue con esta conversación, con lo que se dijo hasta ahora.",
+  "This conversation continues an earlier one.": "Esta conversación continúa una anterior.",
+  "Open {title}": "Abrir {title}",
 } satisfies Record<string, string>;

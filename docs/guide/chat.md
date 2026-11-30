@@ -50,7 +50,9 @@ conversation already going, the other engine takes it over: the lines stay, a no
 on, and its first turn starts with what was said so far (your first message and the latest lines,
 in short the tools each turn used and why one failed, up to an eighth of its model's context). The
 engine that leaves keeps its own session: switching back resumes it, and it hears only what was
-said since it left. **Esc**
+said since it left. When the handoff leaves earlier lines out, Claude Code can read them with Zeca's
+`conversation_read` tool: read-only, this conversation only, a page of up to 50 lines at a time,
+with secrets redacted (Claude Code asks you before the call, as for any tool). **Esc**
 first dismisses an open selector, then closes the chat; the conversation is still there when you come back.
 Only one selector opens at a time. **↑/↓** on its trigger opens it and focuses a choice;
 **↑/↓**, **Home** and **End** move between choices without applying them. **Enter** or a click
@@ -281,7 +283,9 @@ resumes its own session (Claude Code's session, Codex's thread; the API chat rep
 said, with each file sent kept only as a label: a text file by its name, a document by its title, an image as "an image", never the contents). The pencil renames one; the cross deletes it after a second click, with what was said in it. **Copy as Markdown**, at the top, copies the open conversation: its title, then each message under who said it, replies as written.
 If the CLI no longer has that session (its history was cleared, or the conversation came from
 another computer), the turn starts a fresh session that goes on from what was said, instead of
-failing.
+failing. If its engine is no longer here (its CLI was removed, or it is a Labs engine turned off),
+reopening it hands it over to the engine chosen for new conversations, or else to Claude or Codex,
+the same way as switching engines, and a note says which engine continues.
 
 In the Nest's list each conversation has a menu (**⋯**): **Pin** keeps it at the top, under
 *Pinned conversations*, and past the 200 kept; **Rename**; **Archive** puts it away under
@@ -296,6 +300,12 @@ its words shows the line around the match.
 (titled *↳* and the same title) with the same engine, folder and model and the messages up to that
 reply; its first turn starts from what was said, as an engine switch does. The original stays as it
 was.
+
+**Continue in a new conversation**, in the list's menu beside **Copy as Markdown**, is for a
+conversation that grew long: a new one opens in the same folder with the same engine and model,
+and its first line links back to the old one by title. Nothing is sent until you send: your first
+message then carries what was said in the old conversation, in short and up to an eighth of the
+model's context, as an engine switch does. The old one stays as it was.
 
 A conversation is titled with its first message. With **Settings → Chat & voice → Name conversations
 with a model** on (off until you turn it on), a Claude Code conversation is named after its first

@@ -73,6 +73,9 @@ export interface ChatBackend {
   switchEngine?(provider: ChatProvider, generation?: number): Promise<OpenedConversation>;
   /** *Fork from this reply* (T4): a new conversation with the first `keep` messages of this one. */
   fork?(keep: number, generation?: number): Promise<OpenedConversation>;
+  /** *Continue in a new conversation* (section 4, step 5): same folder and engine, its first turn
+   *  carrying what was said in this one; nothing is sent until the user sends. */
+  continueNew?(generation?: number): Promise<OpenedConversation>;
   rename(id: number, title: string): Promise<void>;
   /** Deletes one; true when the chat was in it (and now starts a new one). */
   remove(id: number): Promise<boolean | (ChatReset & { current: boolean })>;
@@ -119,6 +122,16 @@ export interface ChatBackend {
   setNative?: (on: boolean) => Promise<void>;
   /** Whether each CLI engine is installed and signed in, for the engine menu. */
   engines?: () => Promise<ChatEngines>;
+}
+
+/** The first line of a continued conversation: the one it continues, by id and title then. */
+function continuedLink(text: string): { id: number; title: string } | undefined {
+  try {
+    const link = JSON.parse(text) as { id?: unknown; title?: unknown };
+    return typeof link.id === "number" && typeof link.title === "string" ? { id: link.id, title: link.title } : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /** Every sentence a `/remember` or `/forget` may say back (app/src/memory.rs). */
@@ -310,7 +323,7 @@ type Message =
   | { who: "you"; text: string; files: string[]; mentions?: ChatMention[]; at?: number }
   | { who: "zeca"; text: string; error?: boolean; retry?: boolean; at?: number }
   /** `worktree`: the folder a *Continue in a new worktree* beside the note starts from. */
-  | { who: "note"; text: string; worktree?: string }
+  | { who: "note"; text: string; worktree?: string; continues?: { id: number; title: string } }
   | Ask;
 
 /** Every effort the CLIs share, as the picker names them. */
@@ -1929,6 +1942,31 @@ export class ChatPanel {
     }
   }
 
+  /** *Continue in a new conversation*: the new one opens here; its first turn, when the user sends
+   *  it, carries what was said in this one. */
+  private async continueNew(): Promise<void> {
+    if (this.isBusy() || this.navigating || !this.backend.continueNew) return;
+    this.navigating = true;
+    this.historyOpen = false;
+    const source = this.sourceVersion;
+    this.paintHead(); this.paintSend(); this.changed();
+    try {
+      await this.flushDraft();
+      const opened = await this.backend.continueNew(this.generation);
+      if (source !== this.sourceVersion) return;
+      this.load(opened);
+      this.paint();
+    } catch {
+      if (source === this.sourceVersion) {
+        this.messages.push({ who: "note", text: t("Could not start the new conversation. This one stays as it was.") });
+        this.paint();
+      }
+    } finally {
+      this.navigating = false;
+      this.paintHead(); this.paintSend(); this.changed();
+    }
+  }
+
   /** The text selected inside one reply of Zeca's, or null (a selection across messages, in your
    *  own words or outside the log is not quoted). */
   private selectedReply(): { text: string; rect: DOMRect } | null {
@@ -2714,7 +2752,13 @@ export class ChatPanel {
       if (source !== this.sourceVersion) return;
       if ("id" in target) {
         const opened = await this.backend.open(target.id, this.generation);
-        if (source === this.sourceVersion) this.load(opened, true);
+        if (source === this.sourceVersion) {
+          this.load(opened, true);
+          if (opened.handedFrom) {
+            this.messages.push({ who: "note", text: t("{from} is not available here, so {engine} goes on with this conversation, with what was said so far.", { from: opened.handedFrom, engine: this.engineName(opened.provider) }) });
+            this.paint();
+          }
+        }
       } else {
         const reset = await this.backend.reset(target.provider, this.generation);
         if (source !== this.sourceVersion) return;
@@ -2950,6 +2994,12 @@ export class ChatPanel {
       const from = m.worktree;
       return el("div", { class: "msg note note-act" }, el("p", { text: m.text }),
         el("button", { class: "btn secondary", text: t("Continue in a new worktree"), onclick: () => { this.offerWorktree(from); } }));
+    }
+    if (m.who === "note" && m.continues) {
+      const { id, title } = m.continues;
+      const back = el("button", { class: "msg-link", text: this.saved.find(c => c.id === id)?.title ?? title, onclick: () => { void this.openSaved(id); } });
+      back.setAttribute("aria-label", t("Open {title}", { title: back.textContent ?? title }));
+      return el("p", { class: "msg note note-link" }, el("span", { text: m.text }), back);
     }
     if (m.who === "note") return el("p", { class: "msg note", text: m.text });
     if (m.who === "you") {
@@ -3384,6 +3434,7 @@ export class ChatPanel {
       if (l.who === "error") return { who: "zeca", text: l.text, error: true, at: l.ms };
       if (l.who === "activity") return { who: "activity", data: readActivity(l.text), ended: true };
       if (l.who === "stopped") return { who: "note", text: t("Stopped.") };
+      if (l.who === "continued") return { who: "note", text: t("This conversation continues an earlier one."), continues: continuedLink(l.text) };
       return { who: "zeca", text: l.text, at: l.ms };
     });
     for (const message of saved) this.appeared.add(message);
@@ -3527,9 +3578,15 @@ export class ChatPanel {
     const said = this.messages.some(m => (m.who === "you" || m.who === "zeca") && m.text.trim());
     const copy = said ? copyTextButton(() => this.markdown(), "saved-copy", t("Copy this conversation as Markdown"), t("Copy as Markdown")) : null;
     copy?.prepend(icon("copy", 12, 2));
+    // A long conversation goes on in a fresh one that starts from what was said (section 4, step 5).
+    const goOn = said && this.started && !this.busy && !this.opts.specialist && this.backend.continueNew
+      ? el("button", { class: "saved-copy saved-continue", onclick: () => void this.continueNew() }, icon("branch", 12, 2), el("span", { text: t("Continue in a new conversation") }))
+      : null;
+    if (goOn) goOn.title = t("A new conversation in the same folder, with the same engine, starts from what was said here. This one stays as it is.");
     this.historyMenu.replaceChildren(
       el("span", { class: "menu-label", text: t("Conversations") }),
       ...(copy ? [copy] : []),
+      ...(goOn ? [goOn] : []),
       ...(error ? [el("span", { class: "saved-empty", text: error })] : []),
       ...(listed.length
         ? listed.map(row)

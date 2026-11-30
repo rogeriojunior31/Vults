@@ -1,5 +1,5 @@
 # Conversando com o Zeca
-<!-- source: 843c1e4428a2 -->
+<!-- source: 68dbb623fad7 -->
 
 Os painéis laterais redimensionáveis seguem o ponteiro que iniciou o arraste, ignoram toques adicionais e encerram o arraste quando a janela perde o foco. O cancelamento preserva a largura atual e mantém os rascunhos. Quando o espaço limita um painel, o arraste e o redimensionamento pelo teclado partem da largura visível; reduzir apenas o espaço disponível não sobrescreve a largura salva. Os controles de redimensionar e recolher usam a mesma cor de foco de teclado que o restante do tema selecionado.
 
@@ -50,7 +50,10 @@ em andamento, o outro motor assume: as linhas ficam, uma nota diz quem continua,
 dele começa com o que já foi dito (a sua primeira mensagem e as linhas mais recentes, em resumo as
 ferramentas que cada turno usou e por que uma falhou, até um oitavo do contexto do modelo dele). O
 motor que sai guarda a própria sessão: voltar para ele a retoma, e ele recebe só o que foi dito
-desde que saiu. **Esc** primeiro fecha um seletor aberto e depois fecha o chat; a conversa continua lá quando você volta.
+desde que saiu. Quando a passagem deixa linhas antigas de fora, o Claude Code pode lê-las com a
+ferramenta `conversation_read` do Zeca: só leitura, só desta conversa, uma página de até 50 linhas
+por vez, com segredos ocultados (o Claude Code pergunta antes da chamada, como para qualquer
+ferramenta). **Esc** primeiro fecha um seletor aberto e depois fecha o chat; a conversa continua lá quando você volta.
 Só um seletor fica aberto por vez. **↑/↓** no botão abre a lista e foca uma opção;
 **↑/↓**, **Home** e **End** percorrem as opções sem aplicá-las. **Enter** ou um clique escolhe;
 **Esc** devolve o foco ao botão. Clicar fora fecha a lista. O carregamento dos modelos mantém
@@ -300,6 +303,9 @@ retoma a própria sessão (a sessão do Claude Code, a thread do Codex; o chat p
 dito, com cada arquivo mandado guardado só como um rótulo: um arquivo de texto pelo nome, um documento pelo título, uma imagem como "uma imagem", nunca pelo conteúdo). O lápis renomeia; o xis apaga depois de um segundo clique, com tudo o que foi dito nela. **Copy as Markdown**, no topo, copia a conversa aberta: o título, depois cada mensagem sob quem a disse, as respostas como foram escritas.
 Se a CLI não tem mais essa sessão (o histórico dela foi limpo, ou a conversa veio de outro
 computador), o turno começa uma sessão nova que continua a partir do que foi dito, em vez de falhar.
+Se o motor dela não está mais aqui (a CLI foi removida, ou é um motor do Labs que foi desligado),
+reabri-la passa a conversa para o motor escolhido para conversas novas, ou então para o Claude ou o
+Codex, do mesmo jeito que a troca de motor, e uma nota diz qual motor continua.
 
 Na lista do Ninho cada conversa tem um menu (**⋯**): **Fixar** a mantém no topo, em *Fixadas*, e
 além das 200 guardadas; **Renomear**; **Arquivar** a guarda em *Arquivadas*, no fim da lista, onde
@@ -314,6 +320,12 @@ em volta do trecho.
 (com o título *↳* e o mesmo título) com o mesmo motor, pasta e modelo e as mensagens até aquela
 resposta; o primeiro turno dela parte do que foi dito, como na troca de motor. A original continua
 como estava.
+
+**Continuar em uma nova conversa**, no menu da lista ao lado de **Copy as Markdown**, é para uma
+conversa que ficou longa: uma nova abre na mesma pasta com o mesmo motor e modelo, e a primeira
+linha dela leva de volta à antiga pelo título. Nada é enviado até você enviar: a sua primeira
+mensagem leva então o que foi dito na conversa antiga, em resumo e até um oitavo do contexto do
+modelo, como na troca de motor. A antiga continua como estava.
 
 Uma conversa recebe como título a primeira mensagem. Com **Configurações → Chat e voz → Nomear
 conversas com um modelo** ligado (desligado até você ligar), uma conversa no Claude Code ganha um

@@ -4513,3 +4513,7 @@ body.still .chat .approval-enter { animation: none; }
 }
 .quote-selection[hidden] { display: none; }
 .quote-selection:hover { background: var(--raised, var(--panel)); }
+/* A continued conversation's first line: the one it continues, by title, opens on a click. */
+.msg.note.note-link { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 6px; }
+.msg.note .msg-link { padding: 0; border: 0; background: none; color: var(--fg); font: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; max-width: 40ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.msg.note .msg-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }

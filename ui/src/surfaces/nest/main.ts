@@ -51,6 +51,7 @@ const nest = createNest(
     setNative: (on) => Bridge.setNativeChat(on),
     switchEngine: (provider, generation) => Bridge.chatSwitchEngine(provider, generation),
     fork: (keep, generation) => Bridge.chatFork(keep, generation),
+    continueNew: (generation) => Bridge.chatContinue(generation),
     signIn: (provider) => Bridge.chatSignIn(provider),
     paths: (folder, query) => Bridge.chatPaths(folder, query),
     paste: (name, bytes) => Bridge.chatPaste(name, bytes),

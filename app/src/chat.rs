@@ -1386,10 +1386,6 @@ async fn send(
         // A clean Codex gets a home of its own; with the user's environment, theirs.
         let clean_codex = chat.provider() == Provider::Codex && settings == vults_chat::Settings::Isolated;
         chat.set_state_dir(clean_codex.then(|| paths::data_dir().join("chat").join("codex")));
-        // Zeca's own tools for Claude Code (M7), the same file for every conversation.
-        if chat.provider() == Provider::Claude {
-            chat.set_mcp_config(crate::mcp::config_file());
-        }
         // His memory as it is now, fixed for the whole conversation (M2).
         let folder = chat.folder().to_path_buf();
         let memory = crate::settings::memory(&app).then(paths::memory_dir);
@@ -1442,6 +1438,11 @@ async fn send(
             }
         }
     };
+    // Zeca's own tools for Claude Code (M7), told which conversation they serve, so
+    // `conversation_read` reads this one and no other.
+    if companion && !chat.started() && chat.provider() == Provider::Claude {
+        chat.set_mcp_config(crate::mcp::config_file(conversation.map(|c| c.0)));
+    }
     let shown: Vec<String> = files.iter().map(|f| f.to_string_lossy().into_owned()).collect();
     let (model, effort) = chat.pick();
     if !companion && state.current() != conversation {
@@ -1580,7 +1581,7 @@ async fn send(
         {
             said.pop();
         }
-        let budget = vults_chat::handoff_budget(chat.provider(), None);
+        let budget = vults_chat::handoff_budget(chat.provider(), chat.spec().model.as_deref());
         chat.set_fallback(vults_chat::handoff(&from, &said, budget));
     }
     if let Ok(mut steer) = state.steer.lock() {
@@ -2202,18 +2203,50 @@ pub async fn chat_switch_engine(
         return Err("A specialist keeps its executor.".into());
     }
     let id = state.current().ok_or("Start the conversation first.")?;
-    let leaving = engine_name(&chat);
+    state.waiting.close_all();
+    crate::voice::cancel(&app);
+    hand_over(&app, &mut chat, id, provider).await?;
+    let (c, lines) = store(move |s| Ok((s.conversation(id)?, s.conversation_messages(id)?))).await?;
+    let c = c.ok_or("That conversation is gone.")?;
+    state.live(|l| {
+        *l = Live {
+            started: true,
+            ..Live::default()
+        }
+    });
+    let mut conversation = opened(c, lines, true).ok_or("That conversation's engine is unknown.")?;
+    conversation.generation = state.generation();
+    sync(
+        &app,
+        Sync::Opened {
+            from: window.label().to_string(),
+            conversation: Box::new(conversation.clone()),
+        },
+    );
+    Ok(conversation)
+}
+
+/// Handoff v2, for a switch midway and a reopening alike: the engine leaving keeps its own
+/// session; one coming back resumes its own and hears only what was said since it left; any other
+/// starts with what was said so far ([`vults_chat::handoff`]). The API keeps its history in the
+/// conversation. The saved record follows.
+async fn hand_over(
+    app: &AppHandle,
+    chat: &mut Chat,
+    id: ConversationId,
+    provider: Provider,
+) -> Result<(), String> {
+    let leaving = engine_name(chat);
     let from = engine_label(&leaving);
     let folder = chat.folder().to_path_buf();
     let outside = chat.outside();
-    let lines = store(move |s| s.conversation_messages(id)).await?;
+    let (c, lines) = store(move |s| Ok((s.conversation(id)?, s.conversation_messages(id)?))).await?;
+    let c = c.ok_or("That conversation is gone.")?;
     let said: Vec<(String, String)> = lines.iter().map(|l| (l.who.clone(), l.text.clone())).collect();
     let mut next = Chat::new(provider, paths::chat_dir());
     if folder != paths::chat_dir() {
-        next.set_folder(folder);
+        next.set_folder(folder.clone());
     }
-    // Handoff v2: the engine leaving keeps its own session; one coming back takes its own and
-    // hears only what was said since it left. The API keeps its history in the conversation.
     let target = engine_name(&next);
     let kept = conversations::EngineSession {
         session: chat.session(),
@@ -2234,23 +2267,17 @@ pub async fn chat_switch_engine(
     let budget = vults_chat::handoff_budget(provider, None);
     let resumed = back.as_ref().and_then(|b| b.session.clone());
     if let Some(b) = &back {
-        next = Chat::resume(
-            provider,
-            next.spec().clone(),
-            b.session.clone(),
-            b.history.as_deref(),
-            None,
-        );
+        // Resumed as a reopening would: the same system prompt, settings and Zeca's tools.
+        let spec = conversation_spec(app, &c, provider, folder, None, None);
+        next = Chat::resume(provider, spec, b.session.clone(), b.history.as_deref(), None);
         next.set_handoff(vults_chat::handoff_since(&from, &said[b.covered..], budget));
     } else {
         next.set_handoff(vults_chat::handoff(&from, &said, budget));
     }
     next.set_outside(outside.clone());
-    state.waiting.close_all();
-    crate::voice::cancel(&app);
     *chat = next;
-    let engine = engine_name(&chat);
-    let (c, lines) = store(move |s| {
+    let engine = engine_name(chat);
+    store(move |s| {
         s.conversation_switch_engine(id, &engine, None, None)?;
         // Coming back, the conversation resumes the engine's own session.
         if let Some(session) = resumed.as_deref() {
@@ -2262,26 +2289,70 @@ pub async fn chat_switch_engine(
                 crate::traces::now_ms(),
             )?;
         }
-        Ok((s.conversation(id)?, s.conversation_messages(id)?))
+        Ok(())
     })
-    .await?;
-    let c = c.ok_or("That conversation is gone.")?;
-    state.live(|l| {
-        *l = Live {
-            started: true,
-            ..Live::default()
-        }
-    });
-    let mut conversation = opened(c, lines, true).ok_or("That conversation's engine is unknown.")?;
-    conversation.generation = state.generation();
-    sync(
-        &app,
-        Sync::Opened {
-            from: window.label().to_string(),
-            conversation: Box::new(conversation.clone()),
+    .await
+}
+
+/// What a saved conversation of Zeca's resumes with: its folder, settings, model and effort, the
+/// system prompt it began with, and his MCP server for Claude Code.
+fn conversation_spec(
+    app: &AppHandle,
+    c: &conversations::Conversation,
+    provider: Provider,
+    dir: PathBuf,
+    model: Option<String>,
+    effort: Option<&str>,
+) -> vults_agents::driver::Spec {
+    vults_agents::driver::Spec {
+        model: model.filter(|m| vults_chat::valid_model(m)),
+        effort: effort.and_then(vults_chat::Effort::parse),
+        settings: settings_of(&c.settings),
+        // The same system prompt it began with (M2); with the memory off now, the same without his
+        // facts: off means none of it reaches a model.
+        system_append: if c.profile.is_some() {
+            None
+        } else if crate::settings::memory(app) {
+            c.frozen.clone()
+        } else {
+            c.frozen.as_ref().map(|_| crate::context::frozen(None, &dir))
         },
-    );
-    Ok(conversation)
+        mcp_config: (c.profile.is_none() && provider == Provider::Claude)
+            .then(|| crate::mcp::config_file(Some(c.id.0)))
+            .flatten(),
+        ..vults_agents::driver::Spec::in_dir(dir)
+    }
+}
+
+/// The engine a reopened conversation goes on with when its own is no longer allowed (a Labs
+/// engine turned off) or installed: the one chosen for new conversations, else Claude or Codex,
+/// whichever is here. None while its own still runs, or when none other does.
+async fn reopen_engine(app: &AppHandle, provider: Provider) -> Option<Provider> {
+    let engines = files_engines().await;
+    let ready = |p: Provider| {
+        engine_allowed(app, p).is_ok()
+            && match p {
+                Provider::Claude => engines.claude != "missing",
+                Provider::Codex => engines.codex != "missing",
+                Provider::Acp(_) => engines.acp.iter().any(|e| e.id == p.name()),
+                Provider::ClaudeApi => true,
+            }
+    };
+    reopen_choice(provider, new_engine(app), ready)
+}
+
+fn reopen_choice(
+    own: Provider,
+    chosen: Option<Provider>,
+    ready: impl Fn(Provider) -> bool,
+) -> Option<Provider> {
+    if ready(own) {
+        return None;
+    }
+    chosen
+        .into_iter()
+        .chain([Provider::Claude, Provider::Codex])
+        .find(|p| *p != own && ready(*p))
 }
 
 /// The conversation the chat is in now, as saved, for a window that opens on it (the Nest).
@@ -2458,6 +2529,9 @@ pub struct Opened {
     profile_species: Option<String>,
     #[serde(rename = "profileLook", skip_serializing_if = "Option::is_none")]
     profile_look: Option<String>,
+    /// Reopened with another engine, its own no longer here: the one it had.
+    #[serde(rename = "handedFrom", skip_serializing_if = "Option::is_none")]
+    handed_from: Option<String>,
 }
 
 /// `claude`, `codex`, or `api:<provider>`: what a saved conversation runs on.
@@ -3442,27 +3516,14 @@ pub async fn chat_open(
             self::provider(p).map(|p| (p, c.model.clone().unwrap_or_else(|| p.default_model.to_string())))
         })
         .transpose()?;
-    let spec = vults_agents::driver::Spec {
-        model: c
-            .model
-            .clone()
-            .filter(|m| vults_chat::valid_model(m) && api.is_none()),
-        effort: c.effort.as_deref().and_then(vults_chat::Effort::parse),
-        settings: settings_of(&c.settings),
-        // The same system prompt it began with (M2); with the memory off now, the same without his
-        // facts: off means none of it reaches a model.
-        system_append: if c.profile.is_some() {
-            None
-        } else if crate::settings::memory(&app) {
-            c.frozen.clone()
-        } else {
-            c.frozen.as_ref().map(|_| crate::context::frozen(None, &dir))
-        },
-        mcp_config: (c.profile.is_none() && provider == Provider::Claude)
-            .then(crate::mcp::config_file)
-            .flatten(),
-        ..vults_agents::driver::Spec::in_dir(dir)
-    };
+    let spec = conversation_spec(
+        &app,
+        &c,
+        provider,
+        dir,
+        c.model.clone().filter(|_| api.is_none()),
+        c.effort.as_deref(),
+    );
     // A session id reaches Claude Code as `--resume`'s value: never anything that reads as a flag.
     let restored = restore_conversation(&c, spec, api)?;
     state.waiting.close_all();
@@ -3478,6 +3539,33 @@ pub async fn chat_open(
     chat.set_outside(c.outside.clone());
     state.set_current(Some(c.id));
     *state.draft.lock().map_err(|e| e.to_string())? = Draft::default();
+    // Its engine no longer runs here: another goes on with it, handed over as a switch is
+    // (section 4, step 5).
+    let mut handed_from = None;
+    let (c, lines) = match reopen_engine(&app, provider).await {
+        Some(to) => {
+            let id = c.id;
+            hand_over(&app, &mut chat, id, to).await?;
+            handed_from = Some(engine_label(&c.engine));
+            let (c, lines) = store(move |s| Ok((s.conversation(id)?, s.conversation_messages(id)?))).await?;
+            (c.ok_or("That conversation is gone.")?, lines)
+        }
+        None => (c, lines),
+    };
+    // *Continue in a new conversation*: until its first reply, its first turn carries what was
+    // said in the one it continues.
+    if !chat.started()
+        && let Some(source) = continued_from(&lines)
+    {
+        let source = ConversationId(source.id);
+        let (old, said) =
+            store(move |s| Ok((s.conversation(source)?, s.conversation_messages(source)?))).await?;
+        if let Some(old) = old.filter(|o| o.profile.is_none() && o.id != c.id) {
+            let said: Vec<(String, String)> = said.into_iter().map(|l| (l.who, l.text)).collect();
+            let budget = vults_chat::handoff_budget(chat.provider(), chat.spec().model.as_deref());
+            chat.set_handoff(vults_chat::handoff(&engine_label(&old.engine), &said, budget));
+        }
+    }
     let started = chat.started();
     state.live(|l| {
         *l = Live {
@@ -3487,6 +3575,7 @@ pub async fn chat_open(
     });
     let mut conversation = opened(c, lines, started).ok_or("That conversation's engine is unknown.")?;
     conversation.generation = state.generation();
+    conversation.handed_from = handed_from;
     let from = window.label().to_string();
     sync(
         &app,
@@ -3555,6 +3644,7 @@ fn opened_record(
         profile_revision: None,
         profile_species: None,
         profile_look: None,
+        handed_from: None,
     })
 }
 
@@ -3655,6 +3745,73 @@ pub async fn chat_fork(
     Ok(opened)
 }
 
+/// The line that starts a conversation made by *Continue in a new conversation*: the one it
+/// continues, by id, and its title then.
+#[derive(serde::Serialize, serde::Deserialize, Debug, PartialEq, Eq)]
+struct Continued {
+    id: i64,
+    title: String,
+}
+
+fn continued_from(lines: &[conversations::Message]) -> Option<Continued> {
+    lines
+        .first()
+        .filter(|l| l.who == "continued")
+        .and_then(|l| serde_json::from_str(&l.text).ok())
+}
+
+/// *Continue in a new conversation* (section 4, step 5): a new one in the same folder, with the
+/// same engine, model and memory, whose first turn carries what was said in this one
+/// ([`vults_chat::handoff`], its budget from the model); its first line links back. Nothing is
+/// sent until the user sends. The original stays as it was.
+#[tauri::command]
+pub async fn chat_continue(
+    app: AppHandle,
+    window: tauri::Webview,
+    generation: u32,
+) -> Result<Opened, String> {
+    if !crate::runtime::card_host(&window) {
+        return Err("Chat history belongs to the island or Nest.".into());
+    }
+    let state = front(&app);
+    if state.navigation(generation)?.is_specialist() {
+        return Err("A specialist's conversation cannot be continued in a new one.".into());
+    }
+    let source = state.current().ok_or("Start the conversation first.")?;
+    let c = store(move |s| s.conversation(source))
+        .await?
+        .ok_or("That conversation is gone.")?;
+    if c.profile.is_some() {
+        return Err("A specialist's conversation cannot be continued in a new one.".into());
+    }
+    let provider = engine_provider(&c.engine).ok_or("That conversation's engine is unknown.")?;
+    engine_allowed(&app, provider)?;
+    let link = serde_json::to_string(&Continued {
+        id: c.id.0,
+        title: c.title.clone(),
+    })
+    .map_err(|e| e.to_string())?;
+    let new = conversations::New {
+        engine: c.engine.clone(),
+        folder: c.folder.clone(),
+        // A mark, not a word: the title reads the same in every language.
+        title: format!("\u{21b3} {}", c.title),
+        model: c.model.clone(),
+        effort: c.effort.clone(),
+        settings: c.settings.clone(),
+        frozen: c.frozen.clone(),
+        profile: None,
+    };
+    let next = store(move |s| {
+        let now = crate::traces::now_ms();
+        let next = s.conversation_new(&new, now)?;
+        s.conversation_say(next, "continued", &link, &[], now)?;
+        Ok(next)
+    })
+    .await?;
+    chat_open(app, window, next.0, generation).await
+}
+
 /// One conversation found by its words (T5).
 #[derive(serde::Serialize)]
 pub struct SearchHit {
@@ -3715,6 +3872,7 @@ pub async fn chat_delete(
         s.conversation_delete(id)
     })
     .await?;
+    crate::mcp::forget_config(id.0);
     if was_current {
         state.waiting.close_all();
         crate::voice::cancel(window.app_handle());
@@ -5090,6 +5248,53 @@ mod tests {
         assert_eq!(fork_lines(&lines, 4).unwrap().len(), 5);
         assert!(fork_lines(&lines, 5).is_none());
         assert!(fork_lines(&lines, 0).is_none());
+    }
+
+    #[test]
+    fn a_reopened_conversation_keeps_its_engine_while_it_runs_here() {
+        let codex_only = |p: Provider| p == Provider::Codex;
+        assert_eq!(reopen_choice(Provider::Codex, None, codex_only), None);
+        assert_eq!(
+            reopen_choice(Provider::Claude, None, codex_only),
+            Some(Provider::Codex)
+        );
+        // The engine chosen for new conversations first, when it runs.
+        let any = |p: Provider| p != Provider::Claude;
+        assert_eq!(
+            reopen_choice(Provider::Claude, Some(Provider::ClaudeApi), any),
+            Some(Provider::ClaudeApi)
+        );
+        assert_eq!(
+            reopen_choice(Provider::Claude, None, |_| false),
+            None,
+            "none other runs"
+        );
+    }
+
+    #[test]
+    fn a_continued_conversation_names_the_one_it_continues_in_its_first_line() {
+        let m = |who: &str, text: &str| conversations::Message {
+            who: who.into(),
+            text: text.into(),
+            files: vec![],
+            ms: 0,
+        };
+        let link = serde_json::to_string(&Continued {
+            id: 4,
+            title: "Old".into(),
+        })
+        .unwrap();
+        assert_eq!(
+            continued_from(&[m("continued", &link), m("you", "go on")]),
+            Some(Continued {
+                id: 4,
+                title: "Old".into()
+            })
+        );
+        // Only as the first line, and only what reads as one.
+        assert_eq!(continued_from(&[m("you", "hi"), m("continued", &link)]), None);
+        assert_eq!(continued_from(&[m("continued", "4")]), None);
+        assert_eq!(continued_from(&[]), None);
     }
 
     /// R7: a conversation still replying goes on behind the next one, comes back as it is, and
