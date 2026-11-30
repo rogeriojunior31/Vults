@@ -100,7 +100,7 @@ where
     L: Listener,
 {
     let (out, frames_out) = mpsc::channel(256);
-    let writer = tokio::spawn(write_frames(to_app, frames_out));
+    let mut writer = tokio::spawn(write_frames(to_app, frames_out));
     let mut frames = Frames::new(from_app);
     let _ = out.try_send(Frame::Hello(Box::new(hello)));
 
@@ -123,7 +123,12 @@ where
         Some(stop) => stop,
         None => relay(&mut frames, &out, &mut listener, config).await,
     };
-    writer.abort();
+    // What is already queued (the hello, a last close) is written if the app still reads; an
+    // output that takes nothing is not waited on for long.
+    drop(out);
+    if timeout(Duration::from_millis(500), &mut writer).await.is_err() {
+        writer.abort();
+    }
     stop
 }
 

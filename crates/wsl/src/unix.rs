@@ -74,6 +74,14 @@ impl Paths {
 /// and the folders a login session would have. The second list is the temporary-folder fallback,
 /// whose per-user folder this process may create; a runtime folder is never created here.
 fn candidates(uid: u32) -> (Vec<PathBuf>, Vec<PathBuf>) {
+    // A debug bridge under test listens in the folder it is given and nowhere else, so a test
+    // never takes the socket this computer's real agents look for.
+    #[cfg(debug_assertions)]
+    if let Some(dir) = std::env::var_os("VULTS_WSL_TEST_RUNTIME_DIR").map(PathBuf::from)
+        && dir.is_absolute()
+    {
+        return (bridge::socket_candidates(&[dir], &[], uid), Vec::new());
+    }
     let mut runtime: Vec<PathBuf> = Vec::new();
     if let Some(dir) = std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from)
         && dir.is_absolute()
@@ -92,6 +100,11 @@ fn candidates(uid: u32) -> (Vec<PathBuf>, Vec<PathBuf>) {
 /// Binds every candidate that can be bound and starts accepting on each. Inside a runtime.
 pub fn listen() -> (Sockets, Paths) {
     let (in_runtime, in_tmp) = candidates(vults_peer::current_uid());
+    listen_on(&in_runtime, &in_tmp)
+}
+
+/// `in_tmp` are the paths whose folder this process may create.
+fn listen_on(in_runtime: &[PathBuf], in_tmp: &[PathBuf]) -> (Sockets, Paths) {
     let (accepting, accepted) = mpsc::channel(vults_protocol::limits::MAX_CONNECTIONS);
     let mut paths = Paths::default();
     // Two names of one folder (a bind mount) are one socket.
@@ -288,15 +301,40 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn the_hello_names_this_user_and_the_sockets() {
-        let (_sockets, paths) = listen();
+    async fn every_candidate_that_can_be_is_bound_once_and_the_hello_names_them() {
+        let root = folder("listen");
+        let runtime = root.join("vults.sock");
+        // The fallback's folder does not exist yet: made, private.
+        let fallback = root.join("vults-fallback").join("vults.sock");
+        // A runtime folder that does not exist is not made, and one open to others is not used.
+        let missing = root.join("missing").join("vults.sock");
+        let open = root.join("open");
+        std::fs::DirBuilder::new().mode(0o755).create(&open).unwrap();
+        std::fs::set_permissions(&open, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let in_runtime = [
+            runtime.clone(),
+            missing.clone(),
+            open.join("vults.sock"),
+            runtime.clone(),
+        ];
+        let (_sockets, paths) = listen_on(&in_runtime, std::slice::from_ref(&fallback));
+        assert_eq!(
+            paths.bound(),
+            [runtime.display().to_string(), fallback.display().to_string()]
+        );
+        assert!(paths.busy().is_empty());
+        assert!(!missing.parent().unwrap().exists());
+        assert!(vults_peer::is_private_dir(fallback.parent().unwrap()));
         let hello = hello(&paths);
         assert!(hello.is_bridge());
         assert!(hello.hook_matches());
         assert_eq!(hello.uid, vults_peer::current_uid());
         assert_eq!(hello.sockets, paths.bound());
-        // The temporary folder's fallback can always be made.
-        assert!(!hello.sockets.is_empty() || !hello.busy.is_empty());
+        // A second bridge finds both answered: it binds none and says which were taken.
+        let (_others, taken) = listen_on(&in_runtime, std::slice::from_ref(&fallback));
+        assert!(taken.bound().is_empty());
+        assert_eq!(taken.busy(), paths.bound());
         paths.remove();
+        assert!(!runtime.exists() && !fallback.exists());
     }
 }
