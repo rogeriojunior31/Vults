@@ -89,7 +89,7 @@ grátis; sem nenhum preço, os números mostram tokens.
 
 Em **Settings → General → Usage and prices**, **Keep usage for** define por quanto tempo essas
 contagens ficam (30, 90, 180 ou 365 dias), e **Your prices** dá preço a um modelo que o catálogo não
-conhece, ou um preço diferente: igual a outro modelo do catálogo (um apelido), ou pelos seus dólares
+conhece, ou um preço diferente: comparado a outro modelo do catálogo (um apelido), ou pelos seus dólares
 por milhão de tokens de entrada e de saída (e, se quiser, de leitura e escrita de cache). O seu preço
 vale mais que o do catálogo, e as suas tarifas funcionam com os preços automáticos desligados.
 
