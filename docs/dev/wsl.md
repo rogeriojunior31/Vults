@@ -3,7 +3,9 @@
 Vults on Windows must see, monitor and chat with agents that run inside a WSL2 distro. This page is
 the map: the decision, the protocol sketch, every feature and what it needs, the phases and the
 test plan. The tasks are in the [roadmap](ROADMAP.md#wsl). Built so far: WSL-1, the machine as a
-type with everything `local` ([what it built](#what-wsl-1-built)); nothing reaches a distro yet.
+type with everything `local` ([what it built](#what-wsl-1-built)), and the groundwork of WSL-2, the
+bridge and both ends of its stream, proven by tests and never run in a distro
+([what it built](#what-wsl-2s-groundwork-built)); nothing reaches a distro yet.
 
 **Done rule (owner, 2026-11-30):** WSL support ships only when every row of the
 [matrix](#3-feature-matrix) is validated on a fresh distro with real accounts. No subset is called
@@ -28,8 +30,10 @@ Windows                                         WSL2 distro
 
 - **The bridge** (`vults-wsl`, working name) is a small Rust binary inside the distro. No Node, no
   other runtime, no network server, no open port.
-- The app starts it **once per enabled distro** with `wsl.exe -d <distro> -- <path>/vults-wsl` and
-  talks over that process's stdin and stdout: one long-lived, private, multiplexed connection.
+- The app starts it **once per enabled distro** with
+  `wsl.exe --distribution <distro> --cd ~ --exec <absolute path>/vults-wsl` and talks over that
+  process's stdin and stdout: one long-lived, private, multiplexed connection. (`--exec`, not
+  `--`: no shell stands between, as the pitfalls below ask; so the path is whole, with no `~`.)
 - Agents in the distro run the **Linux `vults-hook`**, which reaches the bridge through a Unix
   socket with the same same-user check Linux has today (`crates/peer/src/unix.rs:58-109`). The
   bridge relays hook lines to the app and the answers back. Ack-then-decide is unchanged.
@@ -58,10 +62,11 @@ Rejected:
 |---|---|---|---|
 | `MachineId` (built: the `machine` module) and the bridge's frames (a `bridge` module, with WSL-2) | `crates/protocol` | Core | No tokio, as today. `core` and `ipc` already depend on it |
 | The machine on sessions, rules, policies, the view | `crates/core` | Core | Pure; the listener assigns the machine, never the hook |
-| The bridge binary | new `crates/wsl` (`vults-wsl`) | Core | Depends on `protocol`, `peer`, `agent-config`, `agents` and the workspace code below; std threads, no tokio, no Tauri |
+| The bridge binary (built: the hook relay) | `crates/wsl` (`vults-wsl`) | Core | Depends on `protocol`, `peer` and `ipc` today; `agent-config`, `agents` and the workspace code below come with their entries. On tokio, not std threads as first planned: it shares `ipc`'s frame reader and writer with the app's end, and it starts once per distro, not once per event as the hook does. No Tauri |
+| The app's end of the stream (built) | `crates/ipc`, the `bridge` module | Core | Feeds relayed connections to the handler the socket and the pipe use |
 | Git and working-tree reads | new `crates/workspace`, moved out of `app/src/folder.rs` and `app/src/roosts.rs::repo_of` | Core | The app runs it for `local`, the bridge runs it in the distro: one implementation |
 | Spawning a CLI on a machine | a `Launcher` trait in `crates/chat`, implemented in `app` | Connect | Same shape as `Approver` (`crates/chat/src/lib.rs:759`): Connect asks, `app` wires |
-| The supervisor (one `wsl.exe` per distro, backoff, states) | `app/src/machines/` | Experience | Owns the stream; feeds `ipc` with relayed hook connections |
+| The supervisor (one `wsl.exe` per distro, backoff, states; built: its state machine, driven by nothing yet) | `app/src/machines.rs`, `app/src/machines/` | Experience | Owns the stream; hands it to `ipc`'s `bridge` module |
 | Finding WSL and its distros (registry, `wsl.exe --list`) | `crates/platform` (Windows) | Experience | No Tauri |
 
 ### What the code contradicts or does not have yet
@@ -79,8 +84,9 @@ Found while mapping; each is a matrix row or an open question.
    machine.
 2. **The hook and its server must compute the same socket path**
    (`crates/protocol/src/lib.rs:244-250`: `$XDG_RUNTIME_DIR/vults.sock`, else
-   `/tmp/vults-<uid>/vults.sock`). A bridge started by `wsl.exe -- <path>` (no login shell) may not
-   see the `XDG_RUNTIME_DIR` the agent's terminal sees. *Not verified.* See Q1.
+   `/tmp/vults-<uid>/vults.sock`). A bridge started by `wsl.exe` (no login shell) may not
+   see the `XDG_RUNTIME_DIR` the agent's terminal sees. *Not verified.* The bridge as built does
+   not depend on it: it listens on every path a hook may compute. See Q1.
 3. **`Terminal.pid` is read as a Windows pid** in jump (`app/src/windows_terminals.rs:38-55`),
    presence (`app/src/session_presence.rs:44-73`) and focus
    (`crates/platform/src/windows/focus.rs:126-135`). A Linux pid from a distro would miss or match
@@ -164,25 +170,138 @@ nothing answers differently. Where it differs from the rows of section 3, this i
   focus). No session of another machine exists before WSL-2; the pid readers must check the
   session's machine in WSL-5, before one is shown.
 
+### What WSL-2's groundwork built
+
+The bridge, the frames and both ends of the stream, written before the phase 0 spike ran. So it
+is proven by tests over in-memory streams on Windows and by type-checking the Linux code
+(`cargo check` and `clippy` for `x86_64-unknown-linux-gnu`); **nothing here has run in a distro,
+and no `wsl.exe` was started**. Where the spike's questions are open, the code takes the answer
+that holds either way and says so. Section 2 is corrected to match; where it still differs, this
+is what stands.
+
+- **The frames** (`crates/protocol/src/bridge.rs`, no tokio). One JSON object per line, in ASCII
+  alone: a character above 127 is written as a `\u` escape and bytes travel in base64, so the
+  stream needs nothing of the pipe but lines of text (Q2). A line is at most `MAX_LINE`, a whole
+  hook message in base64 plus the frame around it; a longer one is dropped whole up to its
+  newline, and a line that is no frame is dropped too, never an error.
+
+  | Frame | Way | Holds |
+  |---|---|---|
+  | `hello` | bridge → app, first | `magic` (`vults-bridge`), `bridge` and `min` (its protocol and the oldest it speaks), `hook` (the hook protocol beside it), `build`, `uid`, `user`, `home`, `distro` (what the distro calls itself: shown, never trusted), `kernel`, `arch`, `sockets` (the paths it listens on), `busy` (paths another server answers on) |
+  | `welcome` | app → bridge | `magic`, `speak` (the protocol from here on), `app` (its build). Not a second `hello`: a stream that echoes must not look like a bridge |
+  | `ping {n}`, `pong {n}` | app → bridge, and back | The heartbeat: every 5 s. Any frame counts as a sign of life; 15 s of silence and either side takes the other for gone |
+  | `hook.open {conn}` | bridge → app | A hook connected. The bridge numbers connections and never reuses a number |
+  | `hook.line {conn, data}` | bridge → app | The hook's line, untouched, in base64 |
+  | `hook.reply {conn, data}` | app → bridge | A line for that hook, in base64 |
+  | `hook.close {conn}` | either way | That connection is over |
+  | `req {id, op, v, args}` | app → bridge | Reserved: a request of kind `op` in its version `v`. No kind exists yet |
+  | `res {id, ok \| err}` | bridge → app | Its answer; `err` is a code. Today always `unsupported` |
+
+- **Versions** (`negotiate`, `accepts`). The frames above are the base and never change shape.
+  A later protocol adds frame types, which an older side drops unread, and request kinds, each
+  with its own number; a bridge answers `unsupported` to a kind or a number it does not have. So
+  WSL-6 and WSL-8 add `git`, `files` and `exec` without breaking a bridge left in a distro. On
+  the hello the app compares the bridge's number to its own:
+
+  | The bridge's number | The app | The bridge |
+  |---|---|---|
+  | The same | Welcomes it; everything runs | Goes on |
+  | Another, and both still speak the lower of the two | Welcomes it in the lower one; only the hook relay runs, no request. It replaces the bridge and the hook, then starts it again | Goes on in that protocol |
+  | Another, and no protocol in common (the lower is under one side's `min`) | Sends nothing and closes the stream. It replaces them and starts again | Reads the end of its input and exits |
+  | The same, with a hook of another protocol | As the second row: each old hook is answered `unsupported` by the handler, as a local one is | Goes on |
+
+  A welcome in a protocol the bridge does not speak makes it exit without a word. No welcome
+  within 10 s does too.
+- **The bridge** (`crates/wsl`, the binary `vults-wsl`). `run` is the whole relay, generic over two
+  streams and a `Listener`, so the tests give it pipes and a channel. It says hello, waits for the
+  welcome (no hook is accepted before it), then: a hook's connection gets a number and a
+  `hook.open`; its one line goes up as `hook.line`; each `hook.reply` is written to that hook and
+  flushed at once, so the acknowledgement never waits for the decision; either side ends it with
+  `hook.close`. It enforces the hook server's limits itself: 32 connections (one more is dropped),
+  5 s for the line, `MAX_MESSAGE`, and a life of 115 s per connection, past the hook's own
+  patience. It decides nothing and reads no hook line. It stops when its input closes (exit 0),
+  when the app stops pinging with the pipe still open, without a welcome, or when its output
+  fails (Q14: both the closed input and the watchdog, whichever `wsl.exe` delivers).
+- **The socket** (`crates/wsl/src/unix.rs`, Linux only). The hook reads `XDG_RUNTIME_DIR` and the
+  temporary folder from its own environment, which the bridge cannot see. So the bridge listens on
+  every path a hook may compute (Q1): `$XDG_RUNTIME_DIR` as the bridge has it, `/run/user/<uid>`,
+  `/mnt/wslg/runtime-dir`, and the fallback `vults-<uid>/` under its `TMPDIR` and under `/tmp`.
+  Each under the rules of the app's own socket on Linux: a private folder of this user (a runtime
+  folder is never created, only the fallback's), mode `0600`, a file nobody answers on removed as
+  a leftover, a path somebody answers on left alone and reported in `busy`, a peer of another
+  user dropped (`SO_PEERCRED`), and at the end only its own socket files removed. Two names of
+  one folder are one socket. The hook is unchanged.
+- **The app's end** (`crates/ipc/src/bridge.rs`). `connect` skips whatever the process prints
+  before the hello (a banner, `wsl.exe`'s own UTF-16 messages), up to 64 KiB and the given wait,
+  and keeps the start of it to say why a start failed; then it negotiates and welcomes. `serve`
+  takes the machine from its caller, never from the stream, and gives each `hook.open` an
+  in-memory connection into the handler the socket and the pipe use: ack-then-decide, its
+  timeouts and `Reply::Unsupported` are the same code, and a relayed event arrives as an
+  `Incoming` of `wsl:<distro>`. When the stream ends, goes silent or the app quits, every waiting
+  hook is let go at once, so its card ends as it does when a local hook leaves.
+- **The supervisor's states** (`app/src/machines.rs`, pure: an input and the time in, actions out).
+
+  | State (A6's name) | Entered when | What the app does |
+  |---|---|---|
+  | `NotInstalled` | Turned on, and the two binaries are not in the distro | Nothing starts; WSL-3's first copy, after its click, reports `Installed` |
+  | `Starting` | Turned on with the binaries there; a backoff ran out; Retry; a copy finished | Starts `wsl.exe` and waits for the hello: 30 s until this distro has answered once, 10 s after |
+  | `Connected` (*Ready*), with the bridge's protocol, the hook's and the build | A hello in the app's protocol, with a matching hook and at least one socket | Relays. Nothing else |
+  | `VersionMismatch` (*Needs update*), relaying or not | A hello in another protocol, or with another hook | Copies its own pair over the distro's once, with no click (Q6), then ends the old bridge and starts the new one. Meanwhile the hooks are relayed if a protocol is shared. A second mismatch after the copy: it keeps relaying, or stops as failed when nothing is shared, and never copies in a loop |
+  | `BackingOff` (*Reconnecting*) | A start failed, no hello came, no socket was bound, or a working stream ended | Ends the child if one runs; if hooks were heard, retires the machine's sessions and their cards; waits 0.5 s, doubled per failure in a row, 10 s at most; then starts again. A connection that lasted 30 s clears the count |
+  | `Stopped`: off, or failed at a step (*Failed*) | The user turned it off or the app is closing; or the fifth failure in a row | Off: ends the child and retires its sessions. Failed: nothing, until Retry |
+
+  With five failures the waits are 0.5, 1, 2 and 4 s: the 10 s ceiling of section 2 is never
+  reached before the machine fails.
+- **The process** (`app/src/machines/bridge.rs`): the `wsl.exe` arguments, tested, and `run`, which
+  starts it by its full path under `System32`, logs its stderr, and reports hello, end and
+  failures to the supervisor. **Nothing calls `run` and it has never run.**
+- **CI.** The `rust` job tests the bridge on Linux, its socket and a test that starts the built
+  binary and sends a request through a real socket (`crates/wsl/tests/process.rs`). A new
+  `linux-bridge` job builds `vults-hook` and `vults-wsl` static for `x86_64` and `aarch64` musl
+  (the second on an ARM runner), checks them (`scripts/check-linux-bridge.sh`: static, the bridge
+  says hello and leaves no socket, the hook is silent with no app; and the hook's cold start), and
+  keeps them as an artifact.
+
+**Waits for the spike (WSL-0) and the test distro:** the first real run of all of it; whether a
+hook's round trip through `wsl.exe` fits the 800 ms acknowledgement (Q2); which of the socket
+paths get bound in a distro with and without systemd, read from the hello's `sockets` (Q1);
+whether the closed input arrives when the app is killed, or the watchdog is what stops the bridge
+(Q14); whether `/mnt/wslg/runtime-dir` is ever the hook's folder (if not, it leaves the list).
+
+**Left for WSL-3:** the Lab `wsl` and Settings → Machines, which drive the supervisor and call
+`run`; finding WSL and its distros; the first copy and the updates of the two binaries, with the
+home folder the absolute path needs; the core intent behind "retire this machine's sessions"
+(with WSL-5); every sentence of the states in four languages. **Left for the installer:** the
+`linux-bridge` build as a job the Windows release job needs, its two files per arch as Tauri
+resources beside `vults-hook.exe` (`app/tauri.bundle.windows.json`), in the list
+`scripts/bundle-windows.mjs` verifies, their SHA-256 compiled into the app, and how a developer's
+`npm run tauri dev` gets them (Q4). **Not built:** the two write queues with hook frames first
+(only hook frames exist), and the bridge ending its children (it has none yet).
+
 ## 2. Protocol sketch: app and bridge
 
 ### Framing
 
 One JSON object per line over the bridge's stdin and stdout, as the hook protocol does
-(`crates/protocol/src/lib.rs:1-2`). A line is at most `MAX_MESSAGE` (1 MiB). Bytes that are not
-text (file contents, images) travel base64 in chunks of 64 KiB. JSON lines survive whatever
-`wsl.exe` does to line endings; a trailing `\r` is dropped. Whether the pipe is 8-bit clean is
-*not verified* (Q2), and the framing does not depend on it. The bridge writes nothing else to
-stdout; its log goes to stderr, which the app keeps in its own log.
+(`crates/protocol/src/lib.rs:1-2`). A line is at most `MAX_LINE` (about 1.33 MiB: a hook message
+of `MAX_MESSAGE`, 1 MiB, in base64, and the frame around it; not `MAX_MESSAGE` itself as this
+page first said, which a relayed hook line of that size could not fit). Bytes that are not
+text (a hook's line, file contents, images) travel base64; large ones in chunks of 64 KiB. JSON
+lines survive whatever `wsl.exe` does to line endings; a trailing `\r` is dropped. Whether the
+pipe is 8-bit clean is *not verified* (Q2), and the framing does not depend on it: a frame is
+written in ASCII alone, anything above 127 as a `\u` escape. What the process prints before the
+hello (a banner, a warning of `wsl.exe`) is skipped; after it the bridge writes nothing but
+frames to stdout, and its log goes to stderr, which the app keeps in its own log.
 
-Every frame has `t` (type). Calls carry `id`; streams carry `ch`.
+Every frame has `t` (type). Requests carry `id`; streams carry `ch`. The first four families are
+built ([their fields](#what-wsl-2s-groundwork-built)); the rest is still a sketch.
 
 | Family | Frames | Use |
 |---|---|---|
-| Handshake | `hello` both ways | Bridge first: its version, the hook protocol version it relays, uid, user, home, distro name, kernel, arch. Then the app's version |
-| Liveness | `ping`, `pong` | Every 5 s; three missed mean a dead bridge |
-| Hook relay | `hook.open {conn}`, `hook.line {conn, line}`, `hook.reply {conn, line}`, `hook.close {conn}` | The hook's own lines, untouched. The app feeds each `conn` to the existing connection handler (`crates/ipc/src/lib.rs:367`), so ack-then-decide, its timeouts and `Reply::Unsupported` are the same code |
-| Calls | `call {id, op, args}`, `ok {id, …}`, `err {id, code}` | Short request and answer: see the table below. An `err` carries a code, never a sentence: the app writes the sentence in four languages |
+| Handshake | `hello`, then `welcome` | Bridge first: its protocol and the oldest it speaks, the hook protocol beside it, uid, user, home, distro name, kernel, arch, the sockets it bound. Then the app's `welcome`, with the protocol both speak |
+| Liveness | `ping`, `pong` | Every 5 s, from the app; three missed mean a dead bridge, and to the bridge a dead app |
+| Hook relay | `hook.open {conn}`, `hook.line {conn, data}`, `hook.reply {conn, data}`, `hook.close {conn}` | The hook's own lines, untouched. The app feeds each `conn` to the existing connection handler (`crates/ipc/src/lib.rs:367`), so ack-then-decide, its timeouts and `Reply::Unsupported` are the same code |
+| Calls | `req {id, op, v, args}`, `res {id, ok}` or `res {id, err}` | Short request and answer: see the table below. Each kind has its own version `v`. An `err` carries a code, never a sentence: the app writes the sentence in four languages |
 | Processes | `proc.spawn {ch, argv, cwd, env}`, `proc.in`, `proc.out {ch, fd, data}`, `proc.eof`, `proc.exit {ch, code}`, `proc.kill {ch}` | A child in the distro with piped stdio: the chat CLIs (stream-json, the Codex app server, ACP), `gh` if chosen. Each child is its own process group |
 | Files in | `put.open`, `put.data`, `put.close {sha256}` | Attachments into the distro's inbox; the binaries on update |
 | Watching | `watch.start`, `watch.event`, `watch.stop` | Reserved. Not built until a feature needs it |
@@ -202,7 +321,9 @@ Rules of the stream:
 
 - **Hook frames go first.** The writer on each side has two queues; `hook.*` always drains before
   anything else, and a stream's data waits for credit (a window per `ch`), so a large diff never
-  delays a card's acknowledgement (`ACK_TIMEOUT` 800 ms, the hook's `WAITING_TIMEOUT` 2 s).
+  delays a card's acknowledgement (`ACK_TIMEOUT` 800 ms, the hook's `WAITING_TIMEOUT` 2 s). Not
+  built yet: with hook frames alone there is one queue, each frame flushed as it is written. It
+  comes with the first frame that is not a hook's (WSL-6).
 - The bridge enforces the hook server's limits itself: `MAX_CONNECTIONS` 32, `READ_TIMEOUT` 5 s,
   `MAX_MESSAGE`, the private folder and `SO_PEERCRED`.
 - **The app never trusts a machine named inside a frame.** The supervisor that owns the stream
@@ -214,12 +335,17 @@ Rules of the stream:
 ### Versions
 
 - The app carries the bridge and the Linux hook that match it, and their SHA-256.
-- `hello` from the bridge states `bridge` (its protocol number) and `hook` (`protocol::VERSION`).
+- `hello` from the bridge states `bridge` (its protocol number), `min` (the oldest it still
+  speaks) and `hook` (`protocol::VERSION`).
 - Same `bridge` number: go. Different, older or newer: the app copies its own pair over them
-  (below) and restarts the bridge. An app never speaks an older bridge's dialect; there is one
-  dialect per app version.
-- If the copy fails, the machine is *Needs update*: hook relay continues only when the `hook`
-  number is the app's; everything else is off and says why.
+  (below) and restarts the bridge. For requests there is one dialect per app version: with a
+  bridge of another number the app sends none.
+- Until the copy is done, and if it fails, the machine is *Needs update*: the hook relay goes on
+  when the two still share a protocol (the lower number, within both `min`s), since the hello,
+  the heartbeat and the `hook.*` frames never change shape; everything else is off and says why.
+  This page first said both that an app never speaks an older bridge's dialect and that the hook
+  relay continues: the second stands, and `min` is what makes it safe. A hook of another protocol
+  is answered `Reply::Unsupported` event by event, as a local one is.
 - The hook and the bridge are replaced together, so they always match each other. A hook left from
   another version gets `Reply::Unsupported` as today and stays silent.
 
@@ -251,7 +377,7 @@ Values to start from; the reference implementation's are in brackets.
 | Cold start | Spawn, then wait for `hello`: 30 s the first time (the VM boots), 10 s after |
 | No `hello`, or the stream ends | *Reconnecting*: backoff from 500 ms to 10 s. After 5 failures, *Failed* with the step that failed (start, hello, version, copy) and a **Retry** button |
 | `wsl --shutdown` or `--terminate` | The stream ends: every session of that machine is marked as its process gone, every waiting card of it ends as *terminal*, running chat turns end with a sentence. Then *Stopped* |
-| App exits or crashes | stdin closes: the bridge kills its children by group, removes its socket and exits. A hook then finds no socket |
+| App exits or crashes | stdin closes: the bridge kills its children by group, removes its sockets and exits. A hook then finds no socket. If the close never arrives (Q14), the missing pings stop the bridge the same way within 15 s |
 | A call is late | 10 s for a call, 120 s for a git write (today's limits in `app/src/folder.rs:116-299`); the op fails alone, the stream stays |
 | Bridge frozen | The kernel still accepts the hook's connection; the hook gives up after its own budget (2 s), as with a frozen app today |
 
@@ -260,14 +386,16 @@ Values to start from; the reference implementation's are in brackets.
 - Targets: `x86_64-unknown-linux-musl` and `aarch64-unknown-linux-musl` (Windows on ARM runs
   arm64 distros). Static musl, so the distro's glibc does not matter. `hello` reports the arch
   before any copy: the first probe is `uname -m` through `wsl.exe --exec`.
-- CI: a `linux-bridge` job on `ubuntu-latest` builds `vults-hook` and `vults-wsl` for both targets
-  and uploads them; the Windows release job downloads them before `npm run bundle:windows`
-  (`.github/workflows/release.yml`). `ci.yml` builds them on every PR and runs the bridge's tests
-  on Linux, including a fake-`wsl.exe` harness (a pipe pair) for the supervisor on Windows.
+- CI: a `linux-bridge` job builds `vults-hook` and `vults-wsl` for both targets and uploads them
+  (built, in `ci.yml`, on every PR: `x86_64` on `ubuntu-latest`, `aarch64` on an ARM runner, so no
+  cross linker is kept); the Windows release job downloads them before `npm run bundle:windows`
+  (`.github/workflows/release.yml`; not built). The bridge's tests run on Linux in the `rust` job.
+  The pipe pair that stands in for `wsl.exe` is in the tests of `crates/ipc` and `crates/wsl`,
+  which run on Windows too; the supervisor needs none, being pure.
 - Installer: both files per arch become Tauri resources beside `vults-hook.exe`
   (`app/tauri.bundle.windows.json:7`), are added to the list `scripts/bundle-windows.mjs` verifies,
   and their SHA-256 is compiled into the app.
-- `scripts/check-hook-start.sh` gains the musl hook (cold start is rule 1's budget).
+- `scripts/check-hook-start.sh` runs on the musl hook in that job (cold start is rule 1's budget).
 - A developer's Windows build: how `npm run tauri dev` gets the two Linux binaries is Q4.
 
 ### Pitfalls the reference implementation already met
@@ -309,7 +437,7 @@ unknown. *Validated by* is what the owner sees on the fresh distro.
 
 | # | Feature, today | Assumes the local machine | Change | Runs | Ph | Size | Risk | Validated by |
 |---|---|---|---|---|---|---|---|---|
-| A1 | The hook reaches the app on a socket or pipe of this user | `crates/hook/src/main.rs:304-358`; `crates/protocol/src/lib.rs:244-255` | The Linux hook is unchanged; the bridge binds the socket. Path agreement is Q1 | Bridge | 1 | S | High (rule 1) | An agent's event reaches the island. With the bridge killed, `vults-hook` returns at once, exit 0, empty stdout |
+| A1 | The hook reaches the app on a socket or pipe of this user | `crates/hook/src/main.rs:304-358`; `crates/protocol/src/lib.rs:244-255` | The Linux hook is unchanged; the bridge binds the socket, on every path the hook may compute (Q1) | Bridge | 1 | S | High (rule 1) | An agent's event reaches the island. With the bridge killed, `vults-hook` returns at once, exit 0, empty stdout |
 | A2 | The IPC server hands `Incoming` to the runtime, one endpoint | `crates/ipc/src/lib.rs:21-32`, `196`, `367`; `app/src/runtime.rs:298-300` | `Incoming` carries the machine its listener assigned; relayed connections enter the same handler | Both | 1 | M | High | A card's Allow reaches the hook; with the app frozen the agent asks in its terminal within 2 s |
 | A3 | Same-user check on the socket | `crates/peer/src/unix.rs:58-109`; `crates/ipc/src/lib.rs:247`, `284` | The bridge runs the same checks; the app trusts only the stdio of the child it started | Bridge | 1 | S | High | A hook run as another Linux user is refused and stays silent |
 | A4 | Hook protocol v9: `Event` has cwd, pid, terminal env, no machine | `crates/protocol/src/lib.rs:11`, `131-164` | No machine field on `Event`. A separate bridge version; `WSL_DISTRO_NAME` is not needed | Both | 1 | S | Low | `docs/reference/protocol.md` matches; an old hook gets silence |
@@ -495,7 +623,9 @@ the launcher of phase 3 for the CLIs' own account calls.
 
 ### Phase 0: spike on the fresh distro
 
-Answers Q1 to Q4 and the *not verified* notes with throwaway code, before any crate is created.
+Answers Q1 to Q4 and the *not verified* notes with throwaway code. It was meant to come before
+any crate; WSL-2's groundwork was written first, around the three questions it touches (Q1, Q2,
+Q14), so the spike now also runs the real bridge.
 
 **Exit:** each answer written into this page.
 
@@ -618,9 +748,14 @@ Technical, answered by phase 0:
 
 - **Q1. The socket path.** Do a bridge started by `wsl.exe -- <path>` and an agent's shell agree on
   `XDG_RUNTIME_DIR`, with and without systemd? If not: the bridge binds the fallback path too and
-  the hook tries both, or one fixed path under the user's home.
+  the hook tries both, or one fixed path under the user's home. *Not measured. Built to hold
+  either way:* the bridge binds every path the unchanged hook may compute. The spike reads which
+  ones from the hello's `sockets`, and whether an agent's shell ever has a runtime folder that is
+  not in the list.
 - **Q2. Is `wsl.exe`'s stdio 8-bit clean** and unbuffered enough for a card's 800 ms
-  acknowledgement, cold and warm? Measure the hook's round trip.
+  acknowledgement, cold and warm? Measure the hook's round trip. *Not measured. The first half no
+  longer matters:* frames are lines of ASCII. The second half is the spike's: if `wsl.exe` holds
+  small writes back, no framing saves the acknowledgement.
 - **Q4. Does the bridge link `crates/agents`** (and so bundled SQLite)? Yes keeps one
   implementation of installs, metrics and the scan, and needs a C toolchain per target: built in
   Linux CI, and on a developer's Windows with a cross linker or inside a distro. No keeps the
@@ -630,4 +765,6 @@ Technical, answered by phase 0:
   not, whether an address by the distro's IP may pass `local_origin` (`app/src/runtime.rs:2326`).
 - **Q13. Which terminal variables reach a distro** (`WT_SESSION`, VS Code's), for B16.
 - **Q14. `wsl.exe` when the app is killed:** does the bridge always see stdin close, or does it
-  also need a parent-death signal?
+  also need a parent-death signal? *Not measured. Built to hold either way:* the bridge stops on
+  the closed input and also after 15 s without the app's pings. The spike says which one fires,
+  and whether 15 s of a bridge with no app (a hook waits its own 2 s at most) is short enough.
