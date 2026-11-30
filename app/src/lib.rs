@@ -284,6 +284,8 @@ pub fn run() {
             chat::chat_running,
             chat::chat_steer,
             chat::chat_folder_diff,
+            settings::chat_project_instructions,
+            settings::set_chat_project_instructions,
             chat::chat_commit,
             chat::api_key_status,
             chat::chat_engines,

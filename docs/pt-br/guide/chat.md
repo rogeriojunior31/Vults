@@ -1,5 +1,5 @@
 # Conversando com o Zeca
-<!-- source: 7eb23b45a880 -->
+<!-- source: af00baac0ec6 -->
 
 Os painéis laterais redimensionáveis seguem o ponteiro que iniciou o arraste, ignoram toques adicionais e encerram o arraste quando a janela perde o foco. O cancelamento preserva a largura atual e mantém os rascunhos. Quando o espaço limita um painel, o arraste e o redimensionamento pelo teclado partem da largura visível; reduzir apenas o espaço disponível não sobrescreve a largura salva. Os controles de redimensionar e recolher usam a mesma cor de foco de teclado que o restante do tema selecionado.
 
@@ -188,12 +188,14 @@ enviar, começar ou abrir outra conversa, ou sair do Vults.
 
 A seta no topo do chat da ilha abre o [Nest](nest.md), a janela do próprio Vults. A aba **Chat**
 dele é a mesma conversa, larga, com respostas em Markdown completo; os cards dela são respondidos
-ali também. O **Painel lateral** ao lado tem três abas: **Memory** mostra o que o Zeca lembra;
+ali também. O **Painel lateral** ao lado tem quatro abas: **Memory** mostra o que o Zeca lembra;
 **Changes** lista cada arquivo que o agente mudou nesta conversa, com as linhas adicionadas e
 removidas e os seus diffs, ou, em **Uncommitted**, o que o git tem de não commitado na pasta da
 conversa, arquivos novos incluídos, lido de novo a cada turno (ali, com uma mensagem, **Commit
 all** pergunta mais uma vez sobre os arquivos recém-lidos e então commita todos; os hooks do próprio
-repositório rodam, e uma pasta que mudou nesse meio-tempo não é commitada); **Files** acha arquivos e pastas na pasta da conversa. Em Changes e
+repositório rodam, e uma pasta que mudou nesse meio-tempo não é commitada); **Files** acha arquivos e pastas na pasta da conversa; **Project** guarda as suas
+instruções para o Zeca naquela pasta (até 4.000 caracteres), que ele lê em toda conversa ali como
+palavras suas, a partir da próxima. Em Changes e
 Files um clique põe o caminho no rascunho, como o **@** faz. No diff de uma mudança, clique numa
 linha (Shift+clique em outra para um intervalo) e **Perguntar sobre estas linhas** põe o arquivo, os
 números das linhas e essas linhas no rascunho. Selecione um texto numa resposta do Zeca e **Citar**

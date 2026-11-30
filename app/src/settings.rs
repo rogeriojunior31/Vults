@@ -269,6 +269,10 @@ pub struct Settings {
     /// (`claude`, `codex`): what a new conversation there starts with.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub chat_picks: BTreeMap<String, BTreeMap<String, Pick>>,
+    /// The user's instructions for Zeca per project folder (section 4, step 2): they join his
+    /// fixed context, as the user's own words, in every conversation in that folder.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub project_instructions: BTreeMap<String, String>,
     /// The Nest's window as the user last left it, in logical pixels (from version 21); absent,
     /// it opens at its default size.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -509,6 +513,7 @@ impl Default for Settings {
             specialist_access: BTreeMap::new(),
             specialist_github: BTreeMap::new(),
             chat_picks: BTreeMap::new(),
+            project_instructions: BTreeMap::new(),
             nest_size: None,
             web: false,
             memory: false,
@@ -1876,6 +1881,68 @@ pub fn set_chat_access(app: AppHandle, window: tauri::Webview, access: ChatAcces
 }
 
 /// Is Zeca's memory on (the journal written)?
+/// Instructions for a project, at most this many characters.
+pub const INSTRUCTIONS_MAX: usize = 4000;
+
+/// A folder's key for its instructions: its path without a trailing separator.
+fn project_key(folder: &str) -> String {
+    folder.trim_end_matches(['/', '\\']).to_string()
+}
+
+/// The user's instructions for Zeca in `folder`, when they wrote some.
+pub fn project_instructions(app: &AppHandle, folder: &str) -> Option<String> {
+    let state = app.state::<SettingsState>();
+    let s = state.0.lock().ok()?;
+    s.project_instructions
+        .get(&project_key(folder))
+        .filter(|t| !t.trim().is_empty())
+        .cloned()
+}
+
+/// The Nest's Project tab: a folder's instructions for Zeca.
+#[tauri::command]
+pub fn chat_project_instructions(
+    app: AppHandle,
+    window: tauri::Webview,
+    folder: String,
+) -> Result<String, String> {
+    if window.label() != crate::NEST {
+        return Err("Project instructions are read from the Nest.".into());
+    }
+    Ok(project_instructions(&app, &folder).unwrap_or_default())
+}
+
+/// Saves a folder's instructions for Zeca; empty forgets them. They apply from the next
+/// conversation there (a conversation's context is fixed when it starts).
+#[tauri::command]
+pub fn set_chat_project_instructions(
+    app: AppHandle,
+    window: tauri::Webview,
+    folder: String,
+    text: String,
+) -> Result<(), String> {
+    if window.label() != crate::NEST {
+        return Err("Project instructions are written from the Nest.".into());
+    }
+    let folder = project_key(&folder);
+    if folder.is_empty() || !std::path::Path::new(&folder).is_absolute() {
+        return Err("Choose the conversation's folder first.".into());
+    }
+    let text = text.trim().to_string();
+    if text.chars().count() > INSTRUCTIONS_MAX {
+        return Err(format!(
+            "Keep the instructions under {INSTRUCTIONS_MAX} characters."
+        ));
+    }
+    edit(&app, |s| {
+        if text.is_empty() {
+            s.project_instructions.remove(&folder);
+        } else {
+            s.project_instructions.insert(folder, text);
+        }
+    })
+}
+
 pub fn memory(app: &AppHandle) -> bool {
     let state = app.state::<SettingsState>();
     state.0.lock().map(|s| s.memory).unwrap_or(false)
@@ -2907,6 +2974,7 @@ mod tests {
             specialist_access: BTreeMap::new(),
             specialist_github: BTreeMap::new(),
             chat_picks: BTreeMap::new(),
+            project_instructions: BTreeMap::new(),
             nest_size: None,
             web: false,
             memory: false,

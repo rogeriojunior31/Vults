@@ -652,6 +652,9 @@ export const Bridge = {
   /** Opens a session's local server (`http://localhost:5173`) in the system browser. */
   openLocalServer: (url: string) => invoke<void>("open_local_server", { url }),
   /** What is uncommitted in a conversation's folder, from git (null outside a repository). */
+  /** A project folder's instructions for Zeca, empty when none. */
+  chatProjectInstructions: (folder: string) => invoke<string>("chat_project_instructions", { folder }),
+  setChatProjectInstructions: (folder: string, text: string) => invoke<void>("set_chat_project_instructions", { folder, text }),
   chatFolderDiff: (folder: string) => invoke<{ diff: Diff; mark: string } | null>("chat_folder_diff", { folder }),
   /** Commits everything uncommitted in the folder, if it still reads as `mark`; its short id. */
   chatCommit: (folder: string, message: string, mark: string) => invoke<string>("chat_commit", { folder, message, mark }),

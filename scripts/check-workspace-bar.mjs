@@ -262,4 +262,25 @@ assert.match(forge.element.textContent, /Pull request #10 created\./);
   assert.equal(message.value, "", "the message clears after the commit");
 }
 
-console.log("check-workspace-bar: repository, branch, worktrees and Chat here; Open in remembers the editor; the branch's pull request with its checks dot; Create pull request only through a preview; Commit all only after a confirmation over a fresh read");
+// Project (section 4, step 2): the folder's instructions for Zeca, read when the tab opens, saved on
+// a click, a draft kept across repaints.
+{
+  const store = { "/repo": "Use pnpm." }, writes = [];
+  const notes = { read: async (f) => store[f] ?? "", write: async (f, text) => { writes.push([f, text]); store[f] = text; } };
+  const chat = { workFolder: () => "/repo", changes: () => [], canLeave: () => true, reference() {}, draft() {}, findPaths: async () => [] };
+  const ws = createWorkspace(new Element("div"), () => chat, null, null, notes);
+  ws.show("project"); await tick(); await tick();
+  const box = nodes(ws.element).find(n => n.className === "workspace-notes");
+  assert.equal(box.value, "Use pnpm.", "the saved instructions load");
+  const save = nodes(ws.element).find(n => n.tagName === "BUTTON" && n.textContent === "Save");
+  assert.equal(save.disabled, true, "nothing to save until it changes");
+  box.value = "Use pnpm. Answer in Portuguese."; box.listeners.input({});
+  assert.equal(save.disabled, false);
+  save.click(); await tick(); await tick();
+  assert.deepEqual(writes, [["/repo", "Use pnpm. Answer in Portuguese."]]);
+  assert.ok(ws.element.textContent.includes("They apply from the next conversation"));
+  ws.changed(); await tick();
+  assert.equal(box.value, "Use pnpm. Answer in Portuguese.", "a repaint keeps the text");
+}
+
+console.log("check-workspace-bar: repository, branch, worktrees and Chat here; Open in remembers the editor; the branch's pull request with its checks dot; Create pull request only through a preview; Commit all only after a confirmation over a fresh read; Project instructions read and saved per folder");

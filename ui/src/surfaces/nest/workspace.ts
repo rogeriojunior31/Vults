@@ -5,13 +5,22 @@ import { locale, t } from "../../i18n";
 import { icon } from "../../island/icons";
 import type { ChatPanel } from "../../island/chat";
 
-type Tab = "memory" | "changes" | "files";
+type Tab = "memory" | "changes" | "files" | "project";
 
 const TABS: { id: Tab; label: () => string }[] = [
   { id: "memory", label: () => t("Memory") },
   { id: "changes", label: () => t("Changes") },
   { id: "files", label: () => t("Files") },
+  { id: "project", label: () => t("Project") },
 ];
+
+/** A project folder's instructions for Zeca: read and written by the app (section 4, step 2). */
+export type ProjectNotes = {
+  read: (folder: string) => Promise<string>;
+  write: (folder: string, text: string) => Promise<void>;
+};
+/** As the app keeps them, at most. */
+const NOTES_MAX = 4000;
 
 export type DiffLine = { kind: "hunk" | "add" | "del" | "ctx"; text: string; line: number | null };
 
@@ -83,7 +92,7 @@ export type GitWork = {
   commit?: (folder: string, message: string, mark: string) => Promise<string>;
 };
 
-export function createWorkspace(memory: HTMLElement, chat: () => ChatPanel, openIn: ReturnType<typeof import("./open-in").createOpenIn> | null = null, gitWork: GitWork | null = null): {
+export function createWorkspace(memory: HTMLElement, chat: () => ChatPanel, openIn: ReturnType<typeof import("./open-in").createOpenIn> | null = null, gitWork: GitWork | null = null, notes: ProjectNotes | null = null): {
   element: HTMLElement;
   show: (tab: Tab) => void;
   /** The conversation changed: the Changes tab reads it again while it shows. */
@@ -113,8 +122,21 @@ export function createWorkspace(memory: HTMLElement, chat: () => ChatPanel, open
   const search = el("input", { class: "workspace-search" }) as HTMLInputElement;
   const found = el("div", { class: "workspace-found" });
   const files = el("div", { class: "workspace-files" }, search, found);
-  const views: Record<Tab, HTMLElement> = { memory, changes, files };
-  const body = el("div", { class: "workspace-body" }, memory, changes, files);
+  // Project: what Zeca is told in every conversation in this folder, written by the user.
+  const project = el("div", { class: "workspace-project" });
+  const notesBox = el("textarea", { class: "workspace-notes" }) as HTMLTextAreaElement;
+  notesBox.rows = 8;
+  notesBox.maxLength = NOTES_MAX;
+  const notesSay = el("p", { class: "workspace-notes-note" });
+  notesSay.setAttribute("role", "status");
+  /** The folder the box was read for, and what it held then: a draft survives repaints. */
+  let notesFor: string | null = null;
+  let notesSaved = "";
+  let notesBusy = false;
+  const notesCount = el("span", { class: "workspace-notes-count" });
+  const saveNotes = el("button", { class: "btn primary", onclick: () => void writeNotes() }) as HTMLButtonElement;
+  const views: Record<Tab, HTMLElement> = { memory, changes, files, project };
+  const body = el("div", { class: "workspace-body" }, memory, changes, files, project);
   const element = el("div", { class: "workspace" }, tabs, body);
   const open = new Set<string>();
   let shown = "";
@@ -308,9 +330,60 @@ export function createWorkspace(memory: HTMLElement, chat: () => ChatPanel, open
   };
   search.addEventListener("input", () => { window.clearTimeout(timer); timer = window.setTimeout(findFiles, 150); });
 
+  const paintNotes = () => {
+    notesCount.textContent = `${notesBox.value.length} / ${NOTES_MAX}`;
+    saveNotes.textContent = notesBusy ? t("Saving…") : t("Save");
+    saveNotes.disabled = notesBusy || notesBox.value.trim() === notesSaved.trim();
+  };
+  const readNotes = () => {
+    const folder = chat().workFolder();
+    if (!notes || !folder) {
+      notesFor = null;
+      project.replaceChildren(el("p", { class: "workspace-empty", text: t("Choose the conversation's folder first.") }));
+      return;
+    }
+    if (folder === notesFor) return;
+    notesFor = folder;
+    notesBox.value = "";
+    notesSay.textContent = t("Reading…");
+    const name = folder.split(/[\\/]/).filter(Boolean).at(-1) ?? folder;
+    const head = el("p", { class: "workspace-notes-head" }, el("strong", { text: t("Instructions for {project}", { project: name }) }));
+    head.title = folder;
+    project.replaceChildren(head,
+      el("p", { class: "workspace-hint", text: t("Zeca reads them in every conversation in this folder, as your own words. They apply from the next conversation here.") }),
+      notesBox,
+      el("div", { class: "workspace-notes-row" }, notesCount, saveNotes),
+      notesSay);
+    paintNotes();
+    notes.read(folder).then((text) => {
+      if (notesFor !== folder) return;
+      notesSaved = text;
+      if (!notesBox.value) notesBox.value = text;
+      notesSay.textContent = "";
+      paintNotes();
+    }, () => { if (notesFor === folder) { notesSay.textContent = t("The instructions could not be read."); } });
+  };
+  const writeNotes = async () => {
+    const folder = notesFor;
+    if (!notes || !folder || notesBusy) return;
+    notesBusy = true;
+    paintNotes();
+    try {
+      await notes.write(folder, notesBox.value);
+      notesSaved = notesBox.value;
+      notesSay.textContent = notesBox.value.trim() ? t("Saved. They apply from the next conversation in this folder.") : t("Removed.");
+    } catch (error) {
+      notesSay.textContent = t("Could not save: {error}", { error: String(error) });
+    }
+    notesBusy = false;
+    paintNotes();
+  };
+  notesBox.addEventListener("input", paintNotes);
+
   function show(next: Tab): void {
     tab = next;
     paintTabs();
+    if (tab === "project") readNotes();
     if (tab === "changes") { if (source === "uncommitted") readUncommitted(); shown = ""; paintChanges(); }
     if (tab === "files") { findFiles(); search.focus(); }
   }
@@ -323,8 +396,15 @@ export function createWorkspace(memory: HTMLElement, chat: () => ChatPanel, open
     paintTabs();
     if (tab === "changes") paintChanges();
     if (tab === "files") findFiles();
+    notesBox.placeholder = t("For example: use pnpm, never touch the migrations folder, answer in Portuguese.");
+    notesBox.setAttribute("aria-label", t("Project instructions"));
+    if (tab === "project") { notesFor = null; readNotes(); }
   };
   relabel();
   // The conversation changed (a turn ended, another opened): git is read again too.
-  return { element, show, changed: () => { if (tab !== "changes") return; if (source === "uncommitted") readUncommitted(); paintChanges(); }, relabel };
+  return { element, show, changed: () => {
+    // Another conversation may be in another folder: its own instructions show.
+    if (tab === "project") { readNotes(); return; }
+    if (tab !== "changes") return; if (source === "uncommitted") readUncommitted(); paintChanges();
+  }, relabel };
 }

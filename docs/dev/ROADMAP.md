@@ -82,6 +82,7 @@ end as *finished* on the island and die in the chat)
 
 **F. Deeper work**
 - [x] Section 4 step 6 · git-backed Changes: *Uncommitted* beside *This conversation* · P2 · S
+- [x] Section 4 step 2 · Project instructions: the side panel's Project tab, joined to Zeca's fixed context as the user's words (the project record of step 1 stays per folder in Settings) · P2 · S
 - [x] Section 4 step 7 · Commit from Changes: message, confirmation over a fresh read, mark-checked (push and PR stay with the forge bar) · P2 · S
 - [x] Section 4 step 3 · Recent by project: a group per folder, *+* for a new conversation there (by folder; the project record of step 1 later) · P2 · S
 - [ ] Section 4 · Code: projects with their context, handoff v2, branch-against-base Changes, a worktree per conversation · P2 · L

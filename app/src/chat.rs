@@ -1338,9 +1338,16 @@ async fn send(
         // His memory as it is now, fixed for the whole conversation (M2).
         let folder = chat.folder().to_path_buf();
         let memory = crate::settings::memory(&app).then(paths::memory_dir);
+        // The user's instructions for this project, fixed with the rest (section 4, step 2).
+        let instructions = crate::settings::project_instructions(&app, &folder.to_string_lossy());
         let frozen =
             tauri::async_runtime::spawn_blocking(move || crate::context::frozen(memory.as_deref(), &folder));
-        chat.set_frozen(frozen.await.ok());
+        chat.set_frozen(
+            frozen
+                .await
+                .ok()
+                .map(|f| crate::context::with_instructions(f, instructions.as_deref())),
+        );
     }
     let names: Vec<String> = files
         .iter()

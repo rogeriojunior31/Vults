@@ -3636,3 +3636,14 @@ button.conn-rail-head:hover:not(.on), .conn-repo-pick:hover:not(.on) { backgroun
 .card-servers { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 4px 0; }
 .card-servers-label { color: var(--fg-muted); font-size: var(--text-s); }
 .card-server { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 0 10px; font: var(--text-s) var(--mono); }
+/* Project: the folder's instructions for Zeca, a plain editor with its count and Save. */
+.workspace-project { display: grid; gap: 8px; align-content: start; }
+.workspace-notes-head { margin: 0; font-size: var(--text-m); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.workspace-notes { width: 100%; box-sizing: border-box; min-height: 140px; resize: vertical; padding: 8px 10px; border: 1px solid var(--control-border); border-radius: var(--radius-control); background: var(--input); color: var(--fg); font: var(--text-m)/1.5 var(--font); }
+.workspace-notes::placeholder { color: var(--fg-muted); }
+.workspace-notes:focus { outline: none; border-color: var(--focus-border); }
+.workspace-notes:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.workspace-notes-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.workspace-notes-count { color: var(--fg-muted); font-size: var(--text-s); font-variant-numeric: tabular-nums; }
+.workspace-notes-note { margin: 0; color: var(--fg-dim); font-size: var(--text-s); }
+.workspace-notes-note:empty { display: none; }

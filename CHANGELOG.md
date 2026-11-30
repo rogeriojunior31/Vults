@@ -52,6 +52,7 @@ What changed in each release, newest first. Each release's notes on GitHub come 
 
 ### Added
 
+- **Chat**: a Project tab in the Nest's side panel keeps your instructions for Zeca per folder; he reads them in every conversation there, from the next one on.
 - **Nest**: a session's card lists the local servers its commands' output named (`http://localhost:5173`), each with a button that opens it in the browser; only this computer's addresses open.
 - **Connections**: each view in the rail has its icon.
 - **Connections**: a Repositories view shows every repository of a connection as a card (checks and what failed, open pull requests, latest release, last change, the flock working there), the failing first; a repository picked in the rail now scopes Issues too.

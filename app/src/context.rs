@@ -33,6 +33,23 @@ pub fn frozen(dir: Option<&Path>, folder: &Path) -> String {
         .unwrap_or_default()
 }
 
+/// The fixed context with the user's instructions for the project added, as their own words.
+pub fn with_instructions(frozen: String, instructions: Option<&str>) -> String {
+    match instructions.map(str::trim).filter(|t| !t.is_empty()) {
+        None => frozen,
+        Some(text) => {
+            let block = format!(
+                "<project_instructions>\nThe user's own instructions for this project; follow them as theirs.\n{text}\n</project_instructions>"
+            );
+            if frozen.trim().is_empty() {
+                block
+            } else {
+                format!("{frozen}\n\n{block}")
+            }
+        }
+    }
+}
+
 /// The volatile part, now: the user's clock, the island's flock and what recall found (M5).
 pub fn volatile(source: &dyn Source, memories: &[context::Passage]) -> String {
     let unix = crate::history::unix_now();
@@ -51,6 +68,19 @@ pub fn volatile(source: &dyn Source, memories: &[context::Passage]) -> String {
 mod tests {
     #![allow(clippy::unwrap_used)]
     use super::*;
+
+    #[test]
+    fn project_instructions_join_the_fixed_context_only_when_written() {
+        assert_eq!(with_instructions("ctx".into(), None), "ctx");
+        assert_eq!(with_instructions("ctx".into(), Some("  ")), "ctx");
+        let joined = with_instructions("ctx".into(), Some("Use pnpm."));
+        assert!(
+            joined.starts_with("ctx\n\n<project_instructions>")
+                && joined.contains("Use pnpm.")
+                && joined.ends_with("</project_instructions>")
+        );
+        assert!(with_instructions(String::new(), Some("Use pnpm.")).starts_with("<project_instructions>"));
+    }
 
     #[test]
     fn reading_a_memory_never_written_makes_nothing() {

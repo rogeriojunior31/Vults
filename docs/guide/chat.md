@@ -172,12 +172,14 @@ reference's readable text; reselect it if you bring that text back into a new dr
 
 The arrow at the top of the island's chat opens the [Nest](nest.md), Vults' own window. Its
 **Chat** tab is the same conversation, wide, with replies in full Markdown; its cards are answered
-there too. The **Side panel** beside it has three tabs: **Memory** shows what Zeca remembers;
+there too. The **Side panel** beside it has four tabs: **Memory** shows what Zeca remembers;
 **Changes** lists each file the agent changed in this conversation, with its lines added and
 removed and its diffs, or, under **Uncommitted**, what git has uncommitted in the conversation's
 folder, new files included, read again after each turn (there, with a message, **Commit all**
 asks once more over the files just read, then commits them all; the repository's own hooks run,
-and a folder that changed meanwhile is not committed); **Files** finds files and folders in the conversation's folder. In
+and a folder that changed meanwhile is not committed); **Files** finds files and folders in the conversation's folder; **Project** holds
+your instructions for Zeca in that folder (up to 4,000 characters), which he reads in every
+conversation there as your own words, from the next one on. In
 Changes and Files a click puts the path in the draft, as **@** does. In a change's diff, click a line
 (Shift+click another for a range) and **Ask about these lines** puts the file, the line numbers
 and those lines in the draft. Select text in one of Zeca's replies and **Quote** puts it in the
