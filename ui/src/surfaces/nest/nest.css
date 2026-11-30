@@ -245,7 +245,6 @@ body.dictation-caption-open #nest { padding-bottom: var(--dictation-caption-spac
   background: var(--panel);
 }
 .nest-connections > .activity-heading { margin-bottom: 0; }
-.nest-connections > .nest-subs { max-width: 100%; margin: 0; }
 .nest-cost .btn, .nest-connections :is(button.outline, button.primary) {
   display: inline-flex;
   align-items: center;
@@ -266,37 +265,13 @@ body.dictation-caption-open #nest { padding-bottom: var(--dictation-caption-spac
 .nest-connections button.primary { background: var(--accent); color: var(--on-accent); font-weight: 600; }
 .nest-connections button.primary:hover:not(:disabled) { background: var(--fg-bright); }
 .nest-cost .btn:disabled, .nest-connections :is(button.outline, button.primary):disabled { opacity: 0.5; cursor: default; }
-.conn-repo { box-sizing: border-box; }
 .conn-repo:focus-visible { border-color: var(--focus-border); box-shadow: var(--focus-shadow); outline: none; }
 
-/* Connections (the prototype's): connector chips, the chosen one's head and tabs, its rows by
-   group beside the one picked. */
+/* Connections in three panes (the approved sketch): the rail, the rows by group, the one picked. */
 .nest-connections {
   display: flex;
   flex-direction: column;
   gap: 12px;
-}
-.conn-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.conn-chip {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 32px;
-  padding: 0 12px;
-  border: 1px solid var(--border);
-  border-radius: 7px;
-  background: var(--float);
-  font-size: 12px;
-  color: var(--fg-dim);
-}
-.conn-chip.on {
-  border-color: var(--border-hover);
-  background: var(--raised);
-  color: var(--fg);
 }
 .conn-count {
   padding: 1px 6px;
@@ -306,9 +281,9 @@ body.dictation-caption-open #nest { padding-bottom: var(--dictation-caption-spac
 }
 .conn-head {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
-  gap: 14px;
+  gap: 12px 16px;
 }
 .conn-status {
   margin: 6px 0 0;
@@ -337,12 +312,6 @@ body.dictation-caption-open #nest { padding-bottom: var(--dictation-caption-spac
   display: grid;
   gap: 16px;
 }
-@media (min-width: 900px) {
-  .conn-body {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 0.85fr);
-    align-items: stretch;
-  }
-}
 .conn-list {
   min-width: 0;
   /* A row never widens the list: long titles wrap, so no sideways scrollbar under it. */
@@ -357,6 +326,7 @@ body.dictation-caption-open #nest { padding-bottom: var(--dictation-caption-spac
   gap: 12px;
   width: 100%;
   padding: 12px;
+  margin-bottom: 4px;
   border: 0;
   border-radius: var(--radius-control);
   text-align: left;
@@ -364,51 +334,50 @@ body.dictation-caption-open #nest { padding-bottom: var(--dictation-caption-spac
 .conn-row:hover {
   background: var(--float);
 }
+/* The picked row: a surface and a line in the text's color, as in the sketch (never sodium orange). */
 .conn-row.on {
   background: var(--raised);
-  box-shadow: inset 2px 0 var(--mark);
+  box-shadow: inset 2px 0 var(--fg);
 }
-.conn-row svg,
-.conn-detail-head svg {
+/* The kind icon takes the row's state; a brand mark only names (DESIGN.md), so it keeps its own. */
+.conn-row > svg,
+.conn-detail-head > svg:not(.brand-mark) {
   flex: none;
   color: var(--fg-dim);
 }
-.conn-row.good svg,
-.conn-detail.good .conn-detail-head svg {
-  color: var(--ok);
-}
-.conn-row.bad svg,
-.conn-detail.bad .conn-detail-head svg {
-  color: var(--error-text);
-}
-.conn-row.running svg,
-.conn-detail.running .conn-detail-head svg {
-  color: var(--warn);
-}
+.conn-row.good > svg { color: var(--ok); }
+.conn-row.bad > svg { color: var(--error-text); }
+.conn-row.running > svg { color: var(--warn); }
 .conn-row-words {
   display: grid;
   flex: 1;
   gap: 3px;
   min-width: 0;
 }
+/* A long title takes two lines at most; the row's title attribute keeps all of it. */
 .conn-row-words strong {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   overflow: hidden;
-  font-size: 13px;
+  font-size: var(--text-m);
   font-weight: 500;
-  text-overflow: ellipsis;
-  white-space: normal;
+  line-height: 1.5;
   overflow-wrap: anywhere;
 }
 .conn-row-words small {
-  font: 13px var(--font);
+  font: var(--text-s)/1.6 var(--font);
   color: var(--fg-dim);
+  overflow-wrap: anywhere;
 }
+/* State words and counts read in the interface's face, with even digits; monospace is for code. */
 .conn-tag {
   flex: none;
-  padding: 2px 7px;
-  border-radius: 4px;
+  padding: 1px 6px;
+  border-radius: 6px;
   background: var(--raised);
-  font: 12px/1.5 var(--mono);
+  font: 500 var(--text-s)/1.5 var(--font);
+  font-variant-numeric: tabular-nums;
   color: var(--fg-dim);
 }
 .conn-tag.approved,
@@ -463,29 +432,25 @@ body.dictation-caption-open #nest { padding-bottom: var(--dictation-caption-spac
   color: var(--fg-dim);
 }
 .conn-check-summary { font-variant-numeric: tabular-nums; }
-.conn-row-words small { overflow-wrap: anywhere; line-height: 1.6; }
-.conn-row-words strong { line-height: 1.5; }
-.conn-detail-head { flex-wrap: wrap; }
-.conn-detail-head .conn-tag { margin-left: auto; }
 .conn-technical .conn-cmd { border: none; }
 .conn-technical .conn-cmd code { white-space: pre-wrap; overflow-wrap: anywhere; }
 .conn-cmd button { min-width: 32px; min-height: 32px; }
+/* The detail leads as the sketch: where it lives, the title, its state and facts, then actions. */
 .conn-detail-head {
   display: flex;
   align-items: center;
   gap: 8px;
-  font: 12px var(--mono);
+  min-width: 0;
+  font: var(--text-s)/1.5 var(--font);
   color: var(--fg-dim);
 }
-.conn-detail h3 {
-  margin: 12px 0 16px;
-  font-size: 14px;
-  font-weight: 600;
-}
+.conn-detail-head > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nest-connections .conn-detail > h3 { margin: 8px 0; font-size: var(--text-xl); font-weight: 600; line-height: 1.4; letter-spacing: -.01em; }
+.conn-back { margin-bottom: 12px; }
 /* The frame stays available while the list and selected item scroll independently. */
 .nest-pane.nest-connections-pane { display: flex; overflow: hidden; }
 .nest-connections { flex: 1; min-height: 0; min-width: 0; overflow-y: auto; scrollbar-width: thin; }
-.conn-head, .conn-tabs, .conn-toolbar, .conn-chips { flex: none; }
+.conn-head, .conn-toolbar { flex: none; }
 .conn-status.pending::before { background: var(--fg-muted); }
 .conn-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .conn-search-box { display: flex; align-items: center; gap: 8px; flex: 1 1 220px; min-width: 0; padding: 0 10px; border: 1px solid var(--control-border); border-radius: var(--radius-control); background: var(--input); color: var(--fg-dim); }
@@ -501,12 +466,11 @@ body.dictation-caption-open #nest { padding-bottom: var(--dictation-caption-spac
 .conn-list { padding: 2px; }
 .conn-list .records-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding-inline: 12px; }
 .conn-list .records-head .conn-count { background: transparent; }
-.conn-row { margin-bottom: 4px; transition: background-color var(--motion-fast) var(--ease-out), box-shadow var(--motion-fast) var(--ease-out); }
-.conn-row > svg { margin-top: 3px; }
+.conn-row { transition: background-color var(--motion-fast) var(--ease-out), box-shadow var(--motion-fast) var(--ease-out); }
+.conn-row > svg { margin-top: 4px; }
 .conn-row-meta { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; }
 .conn-seen { font-size: var(--text-s); color: var(--fg-dim); }
-.conn-context { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-bottom: 16px; font: 12px/1.6 var(--mono); font-variant-numeric: tabular-nums; color: var(--fg-dim); }
-.conn-check-list { margin-top: 20px; border-top: 1px solid var(--border); }
+.conn-context { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-bottom: 16px; font: 12px/1.6 var(--mono); font-variant-numeric: tabular-nums; color: var(--fg-dim); }
 .conn-check-list > summary { display: flex; align-items: center; gap: 12px; min-height: 40px; cursor: pointer; color: var(--fg); font-size: 12px; }
 .conn-check-list > summary::after { content: "+"; margin-left: auto; color: var(--fg-dim); }
 .conn-check-list[open] > summary::after { content: "−"; }
@@ -515,19 +479,19 @@ body.dictation-caption-open #nest { padding-bottom: var(--dictation-caption-spac
 .conn-check-list .conn-check { align-items: baseline; padding-block: 4px; line-height: 1.5; }
 .conn-check-list .conn-check span:first-of-type { white-space: normal; overflow-wrap: anywhere; }
 .conn-waiting, .nest-connections .nest-add { padding: 20px; }
-.conn-waiting h3 { margin: 0 0 8px; font-size: 14px; font-weight: 600; }
+.conn-waiting h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: var(--text-m); font-weight: 600; }
 .conn-waiting p { color: var(--fg-dim); font-size: 12px; line-height: 1.6; }
 .nest-connections :is(.conn-detail, .conn-list):focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+/* Inside a scrolling list or strip an outer ring would be clipped: it is drawn inside. */
+.nest-connections :is(.conn-row, .conn-views .nest-sub):focus-visible { outline-offset: -2px; }
 @media (max-width: 760px) {
-  .conn-head { flex-direction: row; flex-wrap: wrap; }
-  .conn-actions { width: auto; }
-  .conn-toolbar .conn-repo { flex: 1 1 150px; }
+  .conn-head { flex-wrap: wrap; }
+  .conn-toolbar .conn-repo { flex: 1 1 150px; min-width: 0; max-width: 100%; }
   .conn-toolbar .conn-results { margin-left: auto; }
 }
 @media (max-height: 480px) {
   .nest-connections { gap: 6px; }
-  .nest-connections .conn-head { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
-  .nest-connections .conn-actions { width: auto; }
+  .nest-connections .conn-head { flex-wrap: wrap; gap: 6px 12px; }
   .nest-connections .conn-head h2 { font-size: var(--text-l); }
   .nest-connections .conn-status { margin-top: 2px; }
 }
@@ -2025,7 +1989,7 @@ button.touched-row:hover,
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  margin-top: 14px;
+  margin: 16px 0 8px;
 }
 .conn-acts .primary {
   margin-top: 0;
@@ -2045,7 +2009,7 @@ button.touched-row:hover,
   flex: 1 1 220px;
 }
 .conn-refused {
-  margin-top: 10px;
+  margin-top: 12px;
   font-size: 12px;
   color: var(--error-text);
 }
@@ -2061,10 +2025,10 @@ button.touched-row:hover,
    the checks one by one, a bar while they run, and the command to copy. */
 .conn-tabs .nest-sub b {
   margin-left: 6px;
-  padding: 1px 6px;
-  border-radius: 8px;
-  background: var(--raised);
-  font: 11px var(--mono);
+  padding: 0 6px;
+  border-radius: 6px;
+  font: 500 var(--text-s)/1.5 var(--font);
+  font-variant-numeric: tabular-nums;
   color: var(--fg-dim);
 }
 .conn-tabs .nest-sub b.hot {
@@ -2094,7 +2058,7 @@ button.touched-row:hover,
 }
 .conn-checks {
   display: grid;
-  gap: 7px;
+  gap: 8px;
   margin-top: 4px;
   padding-top: 12px;
   border-top: 1px solid var(--border);
@@ -2137,7 +2101,7 @@ button.touched-row:hover,
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-top: 14px;
+  margin-top: 12px;
   padding: 6px 8px;
   border: 1px solid var(--border);
   border-radius: 6px;
@@ -2399,14 +2363,6 @@ button.touched-row:hover,
   .nest-recent-search { max-width: none; }
 }
 @media (max-width: 760px) {
-  .conn-actions { width: 100%; }
-  .conn-repo { flex: 1; min-width: 0; max-width: 100%; }
-  .conn-row { flex-wrap: wrap; gap: 8px; }
-  .conn-row-words { flex-basis: calc(100% - 28px); }
-  /* The tag and the check bar go under the words, on one line, instead of being squeezed off. */
-  .conn-row > .conn-row-side { flex-direction: row; align-items: center; max-width: none; margin-left: 52px; }
-  .conn-row-side .conn-tag { font-size: var(--text-s); }
-  .conn-row-words strong { white-space: normal; overflow-wrap: anywhere; }
   .chat-titlebar .chat-head { min-width: 0; }
   .nest-chat .chat-head > .engine-box { flex: 0 1 auto; min-width: 0; max-width: calc(100% - 80px); }
   .nest-chat .engine-box .place.model { max-width: 100%; }
@@ -2978,9 +2934,6 @@ button.touched-row:hover,
 .conn-check-bar > i.waiting { background: var(--fg-dim); }
 .conn-check-bar > i.skipped { background: transparent; box-shadow: inset 0 0 0 1px var(--fg-muted); }
 .conn-check-bar > small { flex: none; color: var(--fg-dim); font: 12px/1 var(--font); }
-@media (max-width: 600px) {
-  .conn-row > .conn-row-side { flex-direction: row; align-items: center; flex-wrap: wrap; max-width: 100%; margin-left: 24px; }
-}
 
 /* Both connector audiences retain the same workspace and action owners. */
 
@@ -3305,19 +3258,12 @@ body:has(#nest.full) .settings-scrim { border-radius: 0; }
 .item-thread-comment { display: grid; gap: 4px; font-size: 12px; }
 .item-thread-comment .item-body { padding: 8px 10px; border-radius: 8px; background: var(--raised); font-size: 12.5px; }
 
-/* Connections, refined after comparing with t3code: one header row, quieter rows, readable detail. */
-.conn-head { align-items: center; }
-.conn-head-main { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; min-width: 0; }
+/* Connections' header: one row, the title and its sync line, then the page's actions. */
+.conn-head-main { display: flex; flex: 1 1 auto; align-items: center; flex-wrap: wrap; gap: 8px 16px; min-width: 0; }
 .conn-head-main h2 { margin: 0; }
 .conn-head .conn-actions { align-items: center; }
-/* State words and counts read in the interface's face, with even digits; monospace is for code. */
-.conn-tag, .conn-count, .nest-filter b { font-family: var(--font); font-variant-numeric: tabular-nums; }
-.conn-tag { border-radius: 999px; padding: 1px 8px; font-size: 11.5px; }
-/* The picked row is a surface, not a colored edge. */
-.conn-row.on { box-shadow: inset 0 0 0 1px var(--line); }
-.conn-row { padding: 10px 12px; }
-.conn-row.issue.closed svg { color: var(--fg-dim); }
-.conn-detail-head span { font-family: var(--font); color: var(--fg-dim); font-size: 12.5px; }
+.conn-count { font-family: var(--font); font-variant-numeric: tabular-nums; }
+.conn-row.issue.closed > svg { color: var(--fg-dim); }
 /* An item's own writing: headings that read as headings, and a measure the eye can follow. */
 .item-body { max-width: 75ch; }
 .item-body :is(h1, h2, h3) { margin: 1.1em 0 .4em; font-size: 15px; font-weight: 600; line-height: 1.35; }
@@ -3328,14 +3274,10 @@ body:has(#nest.full) .settings-scrim { border-radius: 0; }
 .item-timeline h4, .item-linked h4, .item-threads h4, .issue-actions h4 { font-size: 12.5px; letter-spacing: 0; }
 /* Specific enough to win over the tab's earlier rules (pages.css, island headings). */
 .nest-connections .conn-row.issue { grid-template-columns: 15px minmax(0, 1fr) auto; }
-.nest-connections .conn-row.on { box-shadow: inset 0 0 0 1px var(--line); }
-.nest-connections .conn-head-main { flex: 1 1 auto; justify-content: flex-start; }
-.nest-connections .conn-head .conn-actions > * { align-self: center; }
 .item-detail .item-body :is(h1, h2, h3, h4) { margin: 1.1em 0 .4em; font-size: 15px; font-weight: 600; line-height: 1.35; color: var(--fg); }
 .item-detail .item-body :is(h5, h6) { margin: 1em 0 .35em; font-size: 13.5px; font-weight: 600; line-height: 1.4; color: var(--fg); }
 .item-detail .item-body > :first-child { margin-top: 0; }
-.nest-connections .conn-row.issue.good svg { color: var(--ok); }
-.nest-connections .conn-tabs b { font-family: var(--font); font-variant-numeric: tabular-nums; }
+.nest-connections .conn-row.issue.good > svg { color: var(--ok); }
 /* A task's wrapped line stays beside its box. */
 .item-detail .item-body li.task-item { position: relative; margin-left: -1.1em; padding-left: 1.5em; }
 .item-detail .item-body li.task-item > .task { position: absolute; left: 0; margin-right: 0; }
@@ -3542,34 +3484,41 @@ body:has(#nest.full) .settings-scrim { border-radius: 0; }
 .nest-connections .conn-shell { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: 264px minmax(0, 1fr); gap: 16px; }
 .conn-main { display: flex; flex-direction: column; gap: 12px; min-width: 0; min-height: 0; }
 .conn-rail { display: flex; flex-direction: column; gap: 2px; min-height: 0; overflow-x: hidden; overflow-y: auto; scrollbar-width: thin; padding: 8px; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--float); }
-.conn-rail-head { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 6px 8px; border: 0; border-radius: var(--radius-control); background: transparent; color: var(--fg); text-align: left; font: inherit; }
+.conn-rail-head { display: flex; align-items: center; gap: 12px; width: 100%; min-width: 0; min-height: 48px; padding: 8px; border: 0; border-radius: var(--radius-control); background: transparent; color: var(--fg); text-align: left; font: inherit; }
 button.conn-rail-head { cursor: pointer; }
 button.conn-rail-head:hover { background: var(--raised); }
 .conn-rail-head.on { background: var(--raised); }
 .conn-rail-head:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
-.conn-rail-head.off .conn-rail-words { opacity: .75; }
+/* An off connection reads quieter through its color, not opacity: its words keep 4.5:1. */
+.conn-rail-head.off strong { color: var(--fg-dim); font-weight: 500; }
 .conn-ring { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--panel); box-shadow: inset 0 0 0 2px var(--fg-muted); }
 .conn-ring.ok { box-shadow: inset 0 0 0 2px var(--ok); }
-.conn-ring.stale, .conn-ring.pending { box-shadow: inset 0 0 0 2px var(--warn); }
+.conn-ring.stale, .conn-ring.pending, .conn-ring.limit { box-shadow: inset 0 0 0 2px var(--warn); }
 .conn-ring.bad { box-shadow: inset 0 0 0 2px var(--error-text); }
 .conn-ring.off { box-shadow: inset 0 0 0 2px var(--control-border); }
 .conn-rail-words { display: grid; min-width: 0; flex: 1; }
-.conn-rail-words strong { font-size: var(--text-m); font-weight: 600; }
+.conn-rail-words strong { overflow: hidden; font-size: var(--text-m); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .conn-rail-words small { color: var(--fg-dim); font-size: var(--text-s); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The ring's state in words beside the account, in the ring's own color. */
+.conn-rail-account + .conn-rail-state::before { content: " · "; color: var(--fg-dim); }
+.conn-ring.bad + .conn-rail-words .conn-rail-state { color: var(--error-text); }
+.conn-ring:is(.stale, .limit) + .conn-rail-words .conn-rail-state { color: var(--warn); }
 .conn-rail-count { flex: none; min-width: 20px; padding: 0 6px; border-radius: 999px; background: color-mix(in srgb, var(--error-text) 18%, transparent); color: var(--error-text); font: 600 var(--text-s)/20px var(--font); text-align: center; font-variant-numeric: tabular-nums; }
 .conn-rail-on { flex: none; min-height: 28px; font-size: var(--text-s); }
+.conn-sr { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* All connections: the marks of those that are on, two by two in one ring. */
 .conn-ring-all { grid-template-columns: repeat(2, 12px); grid-auto-rows: 12px; gap: 1px; place-content: center; box-shadow: inset 0 0 0 2px var(--border); }
 .conn-ring-all > * { width: 12px; height: 12px; }
-.conn-rail-note { margin: 0 0 6px 23px; padding: 2px 0 2px 12px; border-left: 1px solid var(--border); color: var(--fg-dim); font-size: var(--text-s); }
-/* The chosen connection's views: a vertical list hanging from it. */
-.nest-connections .conn-views { display: grid; gap: 2px; margin: 2px 0 6px 23px; padding-left: 12px; border-left: 1px solid var(--border); background: none; }
+/* What hangs from the chosen connection (its views, repositories, or All's note) lines up under
+   its ring's center: 8 px of padding plus half the 32 px ring, less the 1 px line. */
+.conn-rail-note { margin: 0 0 8px 23px; padding: 2px 0 2px 12px; border-left: 1px solid var(--border); color: var(--fg-dim); font-size: var(--text-s); }
+.nest-connections .conn-views { display: grid; gap: 2px; margin: 4px 0 8px 23px; padding-left: 12px; border-left: 1px solid var(--border); background: none; }
 .nest-connections .conn-views .nest-sub { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 30px; padding: 0 8px; border-radius: 6px; text-align: left; }
 .nest-connections .conn-views .nest-sub.on { background: var(--raised); color: var(--fg); box-shadow: none; }
-.conn-rail-sub { margin: 8px 0 2px; padding: 0 8px; color: var(--fg-muted); font-size: var(--text-s); font-weight: 500; }
-.conn-repos { display: grid; gap: 1px; margin: 0 0 6px 23px; padding-left: 12px; border-left: 1px solid var(--border); }
-.conn-repo-item { display: grid; }
-.conn-repo-pick { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 28px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; color: var(--fg-dim); font: var(--text-m) var(--font); text-align: left; cursor: pointer; }
+.conn-rail-sub { margin: 8px 0 4px; padding: 0 8px; color: var(--fg-muted); font-size: var(--text-s); font-weight: 500; }
+.conn-repos { display: grid; gap: 2px; margin: 0 0 8px 23px; padding-left: 12px; border-left: 1px solid var(--border); }
+.conn-repo-item { display: grid; min-width: 0; }
+.conn-repo-pick { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; min-height: 28px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; color: var(--fg-dim); font: var(--text-m) var(--font); text-align: left; cursor: pointer; }
 .conn-repo-pick:hover { background: var(--raised); color: var(--fg); }
 .conn-repo-pick.on { background: var(--raised); color: var(--fg); }
 .conn-repo-pick:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
@@ -3580,20 +3529,43 @@ button.conn-rail-head:hover { background: var(--raised); }
 .conn-ci.running { background: var(--warn); }
 .conn-ci.none { background: transparent; box-shadow: inset 0 0 0 1px var(--fg-muted); }
 /* A session working on this repository: the flock's own mark, perched under it. */
-.conn-perch { display: flex; align-items: center; gap: 6px; margin: 0 0 2px 23px; color: var(--fg-dim); font-size: var(--text-s); }
-.conn-perch svg { color: var(--fg); }
+.conn-perch { display: flex; align-items: center; gap: 6px; min-width: 0; margin: 0 0 2px 23px; color: var(--fg-dim); font-size: var(--text-s); }
+.conn-perch > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.conn-perch svg { flex: none; color: var(--fg); }
+.conn-perch.more { padding-left: 19px; }
+/* The list's title names its view; its count sits beside it, the fold button at the end. */
+.conn-list > .panel-tools .conn-count { margin-right: auto; margin-left: 8px; background: transparent; color: var(--fg-dim); }
 /* The repository filter lives in the rail; the select stays for the narrow strip. */
 @media (min-width: 900px) { .conn-shell .conn-toolbar .conn-repo { display: none; } }
-/* The detail reads as the place to act: a bigger title, quiet section labels. */
-.conn-detail h3 { font-size: var(--text-xl); letter-spacing: -.01em; margin: 10px 0 12px; }
-.conn-detail .item-section-head { text-transform: uppercase; letter-spacing: .04em; font-size: 11px; color: var(--fg-muted); }
-.conn-detail-head > svg:first-child { flex: none; }
+.conn-detail .item-section-head { text-transform: uppercase; letter-spacing: .04em; font-size: var(--text-s); color: var(--fg-muted); }
+/* Rows are a grid: the connection's mark, the kind, the words, then the state and checks. */
+.nest-connections .conn-row { display: grid; grid-template-columns: 28px 15px minmax(0, 1fr) auto; align-items: start; }
+@media (max-width: 760px) {
+  /* The state and checks go under the words instead of squeezing them. */
+  .nest-connections .conn-row { grid-template-columns: 28px 15px minmax(0, 1fr); row-gap: 6px; }
+  .nest-connections .conn-row > .conn-row-side { grid-column: 3; flex-direction: row; flex-wrap: wrap; align-items: center; justify-self: start; max-width: 100%; }
+}
 @media (max-width: 899px) {
-  .nest-connections .conn-shell { grid-template-columns: minmax(0, 1fr); gap: 12px; }
-  .conn-rail { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px; overflow: visible; }
-  .conn-rail-head { width: auto; min-height: 40px; }
-  .conn-rail-head .conn-rail-words small { display: none; }
-  .nest-connections .conn-views { display: flex; flex-basis: 100%; margin: 0; padding: 0; border: 0; overflow-x: auto; scrollbar-width: none; }
+  .nest-connections .conn-shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 12px; }
+  /* The rail becomes a strip: the connections first, then the chosen one's views in one row. */
+  .conn-rail { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px; padding: 4px; overflow: visible; }
+  .conn-rail-head { width: auto; flex: 0 1 auto; min-height: 40px; padding: 4px 8px; gap: 8px; }
+  .conn-rail-head .conn-ring:not(.conn-ring-all) { width: 28px; height: 28px; }
+  /* The account steps aside; a state that is not plain synced stays in words. */
+  .conn-rail-account { display: none; }
+  .conn-rail-account + .conn-rail-state::before { content: none; }
+  .nest-connections .conn-views { order: 1; display: flex; flex-basis: 100%; min-width: 0; margin: 0; padding: 2px 0 0; border: 0; border-top: 1px solid var(--border); overflow-x: auto; overscroll-behavior-x: contain; scroll-padding-inline: 4px; scrollbar-width: none; }
+  .nest-connections .conn-views::-webkit-scrollbar { display: none; }
   .nest-connections .conn-views .nest-sub { width: auto; flex: none; }
   .conn-repos, .conn-rail-note { display: none; }
+  /* A row's detail is its own view: the strip and the search step aside until Back. */
+  .conn-shell.detail-open { grid-template-rows: minmax(0, 1fr); }
+  .conn-shell.detail-open > .conn-rail, .conn-shell.detail-open .conn-toolbar, .conn-shell.detail-open .conn-waiting { display: none; }
+  .conn-body.detail-open > .conn-detail { min-height: 0; }
+}
+@media (max-width: 899px) and (max-height: 480px) {
+  .conn-rail-head { min-height: 32px; padding: 2px 6px; }
+  .conn-rail-head .conn-ring:not(.conn-ring-all) { width: 24px; height: 24px; }
+  .conn-rail-head .conn-ring > svg { width: 16px; height: 16px; }
+  .nest-connections .conn-views .nest-sub { min-height: 28px; }
 }

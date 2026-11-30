@@ -1863,6 +1863,90 @@ console.log("check-surface-continuity: Send to the session drafts the failure in
   assert.ok(single.element.querySelector(".conn-views"));
 }
 console.log("check-surface-continuity: All connections merges every board's Inbox with each row's mark, folds seen, searches all and restores");
+{
+  // The three panes' finish: a named rail whose rings speak in words, views as a tablist tied to
+  // their panel, the list titled by its view, zero counts hidden, repositories named with their
+  // state, perches in words, a failed first check beside the list, and the narrow detail's own view.
+  storage.delete("vults.connections-query");
+  window.innerWidth = 1180;
+  let refreshes = 0;
+  const now = Date.now() / 1000;
+  const status = [
+    { id: "github", enabled: true, lastOk: now, error: null, watching: 2, overBudget: false, account: "me", host: "github.com" },
+    { id: "gitlab", enabled: true, lastOk: null, error: "glab: run glab auth login", watching: 0, overBudget: false },
+    { id: "gitea", enabled: false, lastOk: null, error: null, watching: 0, overBudget: false },
+  ];
+  const panel = createConnections({ status: async () => status, savePlace: async () => {}, refresh: async () => { refreshes++; },
+    settings() {}, open() {}, merge: async () => {}, onMerged() {}, zeca: () => null });
+  const page = panel.element;
+  const action = id => page.querySelectorAll("[data-fid]").find(node => node.dataset.fid === id);
+  const failing = { ...row, item: "branch:org/alpha@main", group: "branches", name: "org/alpha", title: "main", checks: "failing",
+    facts: { ...row.facts, branch: "main", runs: [{ name: "test", state: "failed" }] } };
+  const flock = ["s1", "s2", "s3"].map(id => ({ id, agent: "codex", project: "alpha", cwd: `/w/${id}`, status: "working", attention: "none", card: false }));
+  panel.update({ boards: [{ connector: "github", rows: [row, failing] }], sessions: flock }); await tick(); await tick();
+  const rail = page.querySelector(".conn-rail");
+  assert.equal(rail.tag, "nav"); assert.equal(rail.getAttribute("aria-label"), "Connections");
+  const ring = id => (action(`chip:${id}`) ?? page.querySelectorAll(".conn-rail-head").find(h => h.textContent.startsWith(id === "gitlab" ? "GitLab" : "Gitea"))).querySelector(".conn-ring");
+  assert.equal(ring("github").getAttribute("role"), "img");
+  assert.equal(ring("github").getAttribute("aria-label"), "Synced", "the ring's color has words");
+  assert.equal(action("chip:github").querySelector(".conn-rail-state"), null, "synced needs no second word");
+  assert.ok(action("chip:github").textContent.includes("@me · github.com"));
+  assert.equal(ring("gitlab").getAttribute("aria-label"), "Its last check failed");
+  assert.equal(ring("gitlab").parentElement.querySelector(".conn-rail-state").textContent, "Its last check failed", "a failed check is written, not only red");
+  assert.equal(ring("gitea").getAttribute("aria-label"), "Off");
+  const tabs = page.querySelector(".conn-views");
+  assert.equal(tabs.getAttribute("role"), "tablist");
+  assert.equal(tabs.getAttribute("aria-orientation"), "vertical", "the rail's views run down");
+  assert.equal(action("tab:inbox").getAttribute("aria-controls"), "conn-view");
+  const view = page.querySelector(".conn-main");
+  assert.equal(view.id, "conn-view"); assert.equal(view.getAttribute("role"), "tabpanel");
+  assert.equal(view.getAttribute("aria-labelledby"), action("tab:inbox").id);
+  assert.equal(action("tab:rels").querySelector("b"), null, "a view with nothing in it shows no 0");
+  const tools = page.querySelector(".conn-list").querySelector(".panel-tools");
+  assert.equal(tools.querySelector("strong").textContent, "Inbox", "the list is titled by its view");
+  assert.equal(tools.querySelector(".conn-count").textContent, "2");
+  const alpha = action("repo:org/alpha");
+  assert.equal(alpha.getAttribute("aria-label"), "org/alpha: Checks failing", "the CI dot's color in words");
+  assert.equal(alpha.getAttribute("aria-pressed"), "false");
+  const perches = alpha.parentElement.querySelectorAll(".conn-perch").map(p => p.textContent);
+  assert.deepEqual(perches, ["Codex working here", "Codex working here", "1 more"], "perched sessions read as text");
+  const waiting = page.querySelectorAll(".conn-waiting");
+  assert.equal(waiting.length, 1); assert.ok(view.contains(waiting[0]), "a failed first check sits beside the list, not under the page");
+  assert.ok(action("copy-fix:gitlab"));
+  action(`row:${failing.item}`).click(); await tick();
+  const where = page.querySelector(".conn-detail-head").querySelector(".conn-detail-ref");
+  assert.equal(where.textContent, "org/alpha"); assert.equal(where.title, "org/alpha", "a long name keeps its whole self in the title");
+  assert.equal(page.querySelector(".conn-context").children[0].className, "conn-tag failing", "the state word leads the facts");
+  // Narrow: the views turn sideways, and a row's detail is its own view with a way back.
+  window.innerWidth = 480; panel.redraw();
+  assert.equal(page.querySelector(".conn-views").getAttribute("aria-orientation"), "horizontal");
+  action(`row:${failing.item}`).click(); await tick();
+  assert.ok(page.querySelector(".conn-shell").classList.contains("detail-open"));
+  assert.equal(document.activeElement, action("act:back-detail"));
+  action("act:back-detail").click(); await tick();
+  assert.equal(page.querySelector(".conn-shell").classList.contains("detail-open"), false);
+  assert.equal(document.activeElement, action(`row:${failing.item}`), "Back returns to the row it came from");
+  window.innerWidth = 1180;
+  // No card at all: the page keeps its title, a failed poll offers Try again.
+  const empty = createConnections({ status: async () => [], refresh: async () => { refreshes++; throw Error("offline"); },
+    settings() {}, open() {}, merge: async () => {}, onMerged() {}, zeca: () => null });
+  empty.update({ boards: [] }); await tick(); await tick();
+  assert.equal(empty.element.children[0].querySelector("h2").textContent, "Connections", "the title leads every state");
+  assert.ok(empty.element.querySelector(".nest-add"), "with nothing on, Add a connection is the next step");
+  assert.equal(empty.element.querySelector('[data-fid="act:manage"]'), null, "each row already opens Settings");
+  // On and waiting, a poll that fails says so with Try again, which polls again.
+  const waitingUI = createConnections({ status: async () => [{ id: "github", enabled: true, lastOk: null, error: null, watching: 0, overBudget: false }],
+    refresh: async () => { refreshes++; throw Error("offline"); }, settings() {}, open() {}, merge: async () => {}, onMerged() {}, zeca: () => null });
+  waitingUI.update({ boards: [] }); await tick(); await tick();
+  const at = id => waitingUI.element.querySelector(`[data-fid="${id}"]`);
+  assert.ok(at("act:manage"), "Manage connections stays while one is on and waiting");
+  const before = refreshes;
+  at("refresh:github").click(); await tick(); await tick();
+  assert.ok(waitingUI.element.textContent.includes("Connections could not update"));
+  at("act:retry").click(); await tick(); await tick();
+  assert.equal(refreshes, before + 2, "Try again polls again");
+}
+console.log("check-surface-continuity: Connections rail named with rings in words, views tablist tied to its panel, titled list, hidden zeros, repository states and perches as text, failed first check beside the list, narrow detail view and titled empty states");
 
 // A queue or async acceptance never becomes a completed merge or unlocks another click.
 for(const [status,label] of [["queued","In merge queue"],["accepted_pending_verification","Merge pending"]]){

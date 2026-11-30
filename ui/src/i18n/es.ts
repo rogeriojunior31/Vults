@@ -3245,4 +3245,7 @@ export default {
   "Find the cause and fix it, then run the failed step again to confirm.": "Encuentra la causa y corrígela; luego vuelve a ejecutar el paso que falló para confirmarlo.",
   "{agent} is working in this repository: the Chat opens in its folder, {folder}, with the failure in the draft. Nothing is sent.": "{agent} está trabajando en este repositorio: el Chat se abre en su carpeta, {folder}, con el fallo en el borrador. No se envía nada.",
   "The Chat opens with the failure in the draft, in a clone of this repository when one is known. Nothing is sent.": "El Chat se abre con el fallo en el borrador, en un clon de este repositorio cuando se conoce uno. No se envía nada.",
+  "Request limit reached": "Límite de solicitudes alcanzado",
+  "Each watched repository's default branch shows here with its latest checks.": "La rama principal de cada repositorio que sigues aparece aquí con sus checks más recientes.",
+  "Releases of the repositories you watch show here once published.": "Las releases de los repositorios que sigues aparecen aquí cuando se publican.",
 } satisfies Record<string, string>;

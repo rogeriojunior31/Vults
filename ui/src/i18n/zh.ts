@@ -3245,4 +3245,7 @@ export default {
   "Find the cause and fix it, then run the failed step again to confirm.": "找出原因并修复，然后再次运行失败的步骤以确认。",
   "{agent} is working in this repository: the Chat opens in its folder, {folder}, with the failure in the draft. Nothing is sent.": "{agent} 正在此仓库中工作：聊天将在其文件夹 {folder} 中打开，草稿中附有失败信息。不会发送任何内容。",
   "The Chat opens with the failure in the draft, in a clone of this repository when one is known. Nothing is sent.": "聊天将打开，草稿中附有失败信息；若已知此仓库的克隆，则在其中打开。不会发送任何内容。",
+  "Request limit reached": "已达请求上限",
+  "Each watched repository's default branch shows here with its latest checks.": "每个关注仓库的默认分支会显示在这里，并附上最新的检查。",
+  "Releases of the repositories you watch show here once published.": "你关注的仓库发布的版本会在发布后显示在这里。",
 } satisfies Record<string, string>;

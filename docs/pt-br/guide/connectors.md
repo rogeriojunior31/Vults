@@ -1,5 +1,5 @@
 # Conectores
-<!-- source: 349a84af4d9b -->
+<!-- source: 5d707d409e49 -->
 
 No Nest, Connections mostra uma lista de triagem ao lado do detalhe selecionado. Marcas de
 repositório identificam as linhas, o detalhe mostra a barra de alterações e cada check, e
@@ -179,14 +179,17 @@ Depois que o GitHub responde, o **Now** do Quick reúne as linhas que pedem uma 
 abre seu detalhe selecionado nas **Connections** do Nest; **Open in GitHub** ali abre seu link.
 As Connections mantêm a lista completa, inclusive linhas mais tranquilas e releases. Elas se leem
 em três painéis: um trilho com cada conexão (a marca, a conta e um anel de como vai a
-sincronização; uma desligada oferece **Turn on**), as visões da escolhida (Inbox, Pull requests,
+sincronização, dito em palavras ao lado da conta quando não está apenas sincronizada; uma desligada
+oferece **Turn on**), as visões da escolhida (Inbox, Pull requests,
 Actions, Releases, Issues) e os repositórios dela, cada um com o ponto dos checks e as sessões do
 bando trabalhando ali; depois a lista; depois o detalhe. Um repositório no trilho mostra só as linhas
 dele; outro clique mostra todas de novo. Com duas ou mais conexões ligadas, **All connections**
 (todas as conexões) abre o trilho: uma só Inbox com todas elas, agrupada como sempre (pedidos de
 revisão, seus pull e merge requests, falhando), cada linha com a marca da sua conexão, e uma busca
 que também acha as linhas pelo nome de uma conexão. Visões e repositórios são de uma conexão, então
-escolha uma para vê-los. Abaixo de 900 px o trilho vira uma faixa de conexões e visões:
+escolha uma para vê-los. Uma conexão cuja primeira verificação falhou diz o porquê ao lado da lista,
+com o comando que resolve. Abaixo de 900 px o trilho vira uma faixa de conexões e visões, e uma
+linha abre seu detalhe como uma visão própria, com um caminho de volta:
 
 ![O card do GitHub: seus pull requests, uma revisão esperando, as branches padrão e um check que falhou embaixo](../../assets/island-github-card.png)
 
