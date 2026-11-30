@@ -213,8 +213,11 @@ for (const width of [480, 760, 900, 1180]) {
     const resize = savedTransition(() => nest.flushState(), () => { transitionErrors++; });
     await mount(true); hiddenIsland();
     assert.equal(nest.current(), "audit");
-    const auditTab = nodes(page).find(node => node.dataset.sub === "audit");
+    // Audit lives under Log: the strip selects Log, and Log's switch selects Answers and changes.
+    const auditTab = nodes(page).find(node => node.dataset.sub === "records");
     assert.equal(auditTab.attributes["aria-pressed"], "true");
+    assert.equal(nodes(page).find(node => node.dataset.record === "audit").attributes["aria-pressed"], "true");
+    assert.equal(nodes(page).find(node => node.dataset.record === "history").attributes["aria-pressed"], "false");
     assert.deepEqual(auditTab.scrolledIntoView, { block: "nearest", inline: "nearest" }, "Restoring a sub-tab keeps its selection visible in the navigation strip");
     if (width === 480 && presence === "island") {
       const specialist = { id: "reviewer", built_in: true, revision: 1, title: "Reviewer", about: "Review fixture", species: "gypaetus", look: "none", instructions: "Inspect changes.", skills: [], skill_catalog: [], access: "ask" };

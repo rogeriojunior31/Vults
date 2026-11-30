@@ -3424,4 +3424,6 @@ export default {
   "Some files are not shown: binary or too large.": "Algunos archivos no se muestran: binarios o demasiado grandes.",
   "The branch could not be read.": "No se pudo leer la rama.",
   "{n} commits since {base}, in these files:": "{n} commits desde {base}, en estos archivos:",
+  "Log": "Registro",
+  "Answers and changes": "Respuestas y cambios",
 } satisfies Record<string, string>;

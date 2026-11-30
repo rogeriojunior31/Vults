@@ -3661,3 +3661,6 @@ button.conn-rail-head:hover:not(.on), .conn-repo-pick:hover:not(.on) { backgroun
 .action-run { display: grid; gap: 6px; padding: 6px; }
 .action-run-head { margin: 0; font-size: var(--text-s); color: var(--fg-dim); }
 .action-run-line { margin: 0; padding: 6px 8px; max-height: 120px; overflow: auto; border-radius: var(--radius-control); background: var(--input); color: var(--fg); font: var(--text-s)/1.45 var(--mono); white-space: pre-wrap; word-break: break-all; }
+
+/* Log: which record it shows, under the Activity strip. */
+.nest-activity > .records-switch { align-self: flex-start; margin: 12px 24px 0; }

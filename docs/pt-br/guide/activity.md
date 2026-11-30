@@ -1,5 +1,5 @@
 # Atividade
-<!-- source: 784f4f4ac0bc -->
+<!-- source: 921cca0287b7 -->
 
 Week compara os números com a semana anterior do calendário, mostra os turnos registrados por
 agente e identifica os meses e dias da semana na grade anual. Uma base de comparação ausente ou
@@ -14,7 +14,7 @@ e um botão
 **Open Activity**; o resumo e o calendário ficam no Nest. Tudo é contado neste
 computador, a partir de um histórico local que o Vults guarda enquanto os seus agentes trabalham.
 
-O Nest organiza Atividade em sete telas, com o mesmo estilo de navegação e resumo:
+O Nest organiza Atividade em seis telas, com o mesmo estilo de navegação e resumo:
 
 - **Week**: totais, tempo por dia, a grade anual e um resumo para salvar. Selecione um dia para
   ler a duração exata; **Como a atividade é contada** explica as regras de contagem.
@@ -22,12 +22,12 @@ O Nest organiza Atividade em sete telas, com o mesmo estilo de navegação e res
   aplicativos mais usados. Semana também mostra as palavras ditadas na semana do calendário
   selecionada, independentemente do histórico dos agentes.
 - **By project**: tempo por repositório, worktrees, sessões, pull requests e memória do projeto.
-- **History**: turnos concluídos agrupados por projeto, com resultado, agente, contagens e duração.
 - **Cost**: orçamento de hoje, uso neste computador, custo e tokens das últimas duas semanas e custo por projeto.
 - **Plans**: as janelas de cada plano, quando reiniciam, o ritmo e os reinícios guardados ([Planos](#plans)).
-- **Traces**: turnos do chat do Zeca e suas chamadas de ferramentas, com estado, tempo e contagens de tokens disponíveis.
-
-- **Audit**: a resposta de cada card e quem a deu, com filtros e busca
+- **Registro**: os registros, um de cada vez pelo seletor. **Agentes**: turnos concluídos agrupados
+  por projeto, com resultado, agente, contagens e duração. **Zeca**: os turnos do chat dele e suas
+  chamadas de ferramentas, com estado, tempo e contagens de tokens disponíveis. **Respostas e
+  alterações**: a resposta de cada card e quem a deu, e cada commit, push e mudança de instalação, com filtros e busca
   ([O que foi respondido](approvals.md#what-was-answered)). **Settings → Approvals** guarda as regras e
   políticas que respondem sem card, e as cinco respostas mais recentes.
 

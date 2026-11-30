@@ -166,6 +166,7 @@ What changed in each release, newest first. Each release's notes on GitHub come 
 
 ### Changed
 
+- **Activity**: History, Traces and Audit are one **Log** tab, with a switch for Agents, Zeca, and Answers and changes; Activity has six tabs instead of eight.
 - **Chat**: each commit from Changes and each push from the GitHub button is written in the audit log with how it went.
 - **Chat**: switching engines keeps the one that leaves: switching back resumes its own session and hands it only what was said since. The handoff also says in short which tools each turn used and why one failed, and sizes itself to the model taking over.
 - **Icons**: the last text glyphs used as icons (✓ ↗ ↻ × and the step marks) are Lucide icons beside their words, in the Nest, Connections, the island's attention tags and the chat's find bar; a check keeps new ones out.

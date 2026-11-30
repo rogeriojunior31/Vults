@@ -160,6 +160,11 @@ type Tab = NestTab;
 type Sub = "week" | "projects" | "history" | "cost" | "plans" | "traces" | "audit" | "dictation-statistics";
 const TABS = NEST_TABS;
 const SUBS: Sub[] = ["week", "dictation-statistics", "projects", "history", "cost", "plans", "traces", "audit"];
+/** One Log tab holds the three records few people open: the agents' turns, Zeca's work, and the
+ *  audit of answers and changes. Each keeps its own search, figures and saved place. */
+const RECORDS: Sub[] = ["history", "traces", "audit"];
+type Nav = Exclude<Sub, "history" | "traces" | "audit"> | "records";
+const NAV: Nav[] = ["week", "dictation-statistics", "projects", "cost", "plans", "records"];
 
 /** Activity owns figures; only Settings edits the daily budget (ADR 0006). */
 function costPart(
@@ -664,11 +669,20 @@ export function createNest(
     if (mounted) paintPortrait();
   }
 
-  const subButtons = SUBS.map((id) => {
-    const b = el("button", { class: "nest-sub", onclick: () => showSub(id) });
+  let lastRecord: Sub = "history";
+  const subButtons = NAV.map((id) => {
+    const b = el("button", { class: "nest-sub", onclick: () => showSub(id === "records" ? lastRecord : id) });
     b.dataset.sub = id;
     return b;
   });
+  const recordButtons = RECORDS.map((id) => {
+    const b = el("button", { onclick: () => showSub(id) });
+    b.dataset.record = id;
+    return b;
+  });
+  const recordSwitch = el("div", { class: "segmented records-switch" }, ...recordButtons);
+  recordSwitch.setAttribute("role", "group");
+  recordSwitch.hidden = true;
   const part = (id: Sub) => {
     const p = el(
       "div",
@@ -692,6 +706,7 @@ export function createNest(
     "div",
     { class: "nest-activity" },
     el("nav", { class: "nest-subs" }, ...subButtons),
+    recordSwitch,
     ...SUBS.map((id) => subPanes[id]),
   );
 
@@ -791,8 +806,16 @@ export function createNest(
   function showSub(id: Sub): void {
     sub = id;
     for (const s of SUBS) subPanes[s].hidden = s !== id;
+    const inRecords = RECORDS.includes(id);
+    if (inRecords) lastRecord = id;
+    recordSwitch.hidden = !inRecords;
+    for (const b of recordButtons) {
+      const on = b.dataset.record === id;
+      b.classList.toggle("on", on);
+      b.setAttribute("aria-pressed", String(on));
+    }
     subButtons.forEach((b) => {
-      const selected = b.dataset.sub === id;
+      const selected = b.dataset.sub === id || (b.dataset.sub === "records" && inRecords);
       b.classList.toggle("on", selected);
       b.setAttribute("aria-pressed", String(selected));
       if (selected) b.scrollIntoView({ block: "nearest", inline: "nearest" });
@@ -842,17 +865,18 @@ export function createNest(
     if (recipientErrorKind) recipientErrorMessage.textContent = recipientFailureMessage(recipientErrorKind);
     profilesLink.textContent = t("Specialists");
     profiles.relabel();
-    const subWords: Record<Sub, string> = {
+    const subWords: Record<Nav, string> = {
       week: t("Week"),
       "dictation-statistics": t("Dictation"),
       projects: t("By project"),
-      history: t("History"),
       cost: t("Cost"),
       plans: t("Plans"),
-      traces: t("Traces"),
-      audit: t("Audit"),
+      records: t("Log"),
     };
-    for (const b of subButtons) b.textContent = subWords[b.dataset.sub as Sub];
+    for (const b of subButtons) b.textContent = subWords[b.dataset.sub as Nav];
+    const recordWords: Record<string, string> = { history: t("Agents"), traces: t("Zeca"), audit: t("Answers and changes") };
+    for (const b of recordButtons) b.textContent = recordWords[b.dataset.record!]!;
+    recordSwitch.setAttribute("aria-label", t("Log"));
     memoryButton.title = t("Memory");
     memoryButton.setAttribute("aria-label", t("Memory"));
     memoryLabel.textContent = t("Side panel");

@@ -3424,4 +3424,6 @@ export default {
   "Some files are not shown: binary or too large.": "部分文件未显示：二进制文件或过大。",
   "The branch could not be read.": "无法读取分支。",
   "{n} commits since {base}, in these files:": "自 {base} 以来 {n} 次提交，涉及这些文件：",
+  "Log": "记录",
+  "Answers and changes": "回答与更改",
 } satisfies Record<string, string>;

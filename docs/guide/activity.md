@@ -12,19 +12,19 @@ grid. **Settings → History and budget** keeps the history and daily budget con
 **Open Activity** button; the recap and calendar have one home in the Nest. Activity is counted on this computer,
 from a local history that Vults keeps as your agents work.
 
-The Nest groups Activity into seven views, with the same navigation and summary style:
+The Nest groups Activity into six views, with the same navigation and summary style:
 
 - **Week**: totals, time per day, the yearly grid and a recap to save. Select a day to read its
   exact duration; **How activity is counted** explains the counting rules.
 - **Dictation**: measured words, estimated time saved, speed, daily bars and top applications.
   Week also shows dictated words for its selected calendar week, independent of agent history.
 - **By project**: time per repository, worktrees, sessions, pull requests and project memory.
-- **History**: finished turns grouped by project, with the result, agent, counts and duration.
 - **Cost**: today's budget, usage on this computer, the last two weeks of cost and tokens, and cost by project.
 - **Plans**: each plan's windows, when they reset, the pace and the banked resets ([Plans](#plans)).
-- **Traces**: Zeca's chat turns and their tool calls, with status, time and available token counts.
-
-- **Audit**: every card's answer and who gave it, with its filters and search
+- **Log**: the records, one at a time from its switch. **Agents**: finished turns grouped by
+  project, with the result, agent, counts and duration. **Zeca**: his chat turns and their tool
+  calls, with status, time and available token counts. **Answers and changes**: every card's answer
+  and who gave it, and each commit, push and setup change, with its filters and search
   ([What was answered](approvals.md#what-was-answered)). **Settings → Approvals** keeps the rules and
   policies that answer without a card, and the last five answers.
 
