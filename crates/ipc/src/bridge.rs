@@ -9,9 +9,11 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
 
+use serde_json::Value;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
-use tokio::sync::{Semaphore, mpsc};
+use tokio::sync::{Semaphore, mpsc, oneshot};
 use tokio::time::{Instant, MissedTickBehavior, timeout};
+use vults_protocol::bridge::ops::Op;
 use vults_protocol::bridge::{self, Agreement, Behind, Frame, Hello, Line, Lines, Welcome};
 use vults_protocol::{self as protocol, MachineId, limits};
 
@@ -147,6 +149,86 @@ pub struct Bridge<R, W> {
     to: W,
     hello: Hello,
     agreement: Agreement,
+    requests: Requests,
+    calls: mpsc::Receiver<Call>,
+}
+
+/// One request on its way to [`Bridge::serve`], which numbers it and sends it.
+#[derive(Debug)]
+struct Call {
+    op: Op,
+    args: Value,
+    answer: oneshot::Sender<Result<Value, String>>,
+}
+
+/// Asks a bridge for something in its distro ([`ops`]), from anywhere in the app, while
+/// [`Bridge::serve`] runs. Cheap to clone. It outlives the stream: once the bridge is gone every
+/// call answers [`CallError::Gone`].
+#[derive(Clone, Debug)]
+pub struct Requests {
+    calls: mpsc::Sender<Call>,
+    /// The bridge answers [`bridge::MAX_REQUESTS`] at once: the app sends no more than that.
+    slots: Arc<Semaphore>,
+    /// The two sides speak the same protocol. Otherwise only the hook relay runs.
+    full: bool,
+}
+
+/// Why a request got no answer. The stream itself is untouched: only that request failed.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum CallError {
+    /// The bridge's stream ended before the answer: the bridge or its distro stopped.
+    Gone,
+    /// The bridge is of another protocol, or does not have this kind in this version: it must
+    /// be updated before the app can ask it this.
+    Outdated,
+    /// No answer in the time given. A late one is dropped.
+    TimedOut,
+    /// The bridge is answering as many requests as it takes at once.
+    Busy,
+    /// Any other code the bridge answered ([`bridge::ERR_ARGS`] and its neighbours).
+    Failed(String),
+}
+
+impl Requests {
+    /// Sends the request and waits up to `wait` for its answer: the kind's `ok`. Never blocks
+    /// the hook relay: the request waits in a queue of its own, behind every hook frame.
+    pub async fn call(&self, op: Op, args: Value, wait: Duration) -> Result<Value, CallError> {
+        if !self.full {
+            return Err(CallError::Outdated);
+        }
+        // A request that fits no frame would be dropped by the writer and waited on in vain.
+        let probe = Frame::Req {
+            id: u64::MAX,
+            op: op.name.into(),
+            v: op.v,
+            args,
+        };
+        if bridge::encode(&probe).is_none() {
+            return Err(CallError::Failed(bridge::ERR_TOO_LARGE.into()));
+        }
+        let Frame::Req { args, .. } = probe else {
+            return Err(CallError::Failed(bridge::ERR_FAILED.into()));
+        };
+        let asked = async {
+            let _slot = self.slots.acquire().await.map_err(|_| CallError::Gone)?;
+            let (answer, answered) = oneshot::channel();
+            let call = Call { op, args, answer };
+            self.calls.send(call).await.map_err(|_| CallError::Gone)?;
+            match answered.await {
+                Ok(Ok(ok)) => Ok(ok),
+                Ok(Err(code)) if code == bridge::ERR_UNSUPPORTED => Err(CallError::Outdated),
+                Ok(Err(code)) if code == bridge::ERR_BUSY => Err(CallError::Busy),
+                Ok(Err(code)) => Err(CallError::Failed(code)),
+                Err(_) => Err(CallError::Gone),
+            }
+        };
+        timeout(wait, asked).await.unwrap_or(Err(CallError::TimedOut))
+    }
+
+    /// Whether both are the handle of the same stream.
+    pub fn same(&self, other: &Self) -> bool {
+        self.calls.same_channel(&other.calls)
+    }
 }
 
 /// Why [`Bridge::serve`] returned. In every case the hooks still waiting were let go: their cards
@@ -224,12 +306,21 @@ where
         to_bridge.flush().await
     };
     match timeout(wait, written).await {
-        Ok(Ok(())) => Ok(Bridge {
-            frames,
-            to: to_bridge,
-            hello,
-            agreement,
-        }),
+        Ok(Ok(())) => {
+            let (calls_in, calls) = mpsc::channel(bridge::MAX_REQUESTS);
+            Ok(Bridge {
+                frames,
+                to: to_bridge,
+                hello,
+                agreement,
+                requests: Requests {
+                    calls: calls_in,
+                    slots: Arc::new(Semaphore::new(bridge::MAX_REQUESTS)),
+                    full: matches!(agreement, Agreement::Full { .. }),
+                },
+                calls,
+            })
+        }
         _ => Err(ConnectError::Write),
     }
 }
@@ -265,6 +356,11 @@ where
         self.agreement
     }
 
+    /// The handle to ask this bridge with while it is served.
+    pub fn requests(&self) -> Requests {
+        self.requests.clone()
+    }
+
     /// Relays the distro's hooks into `incoming` as `machine`'s until the stream ends, goes
     /// silent, or the app stops listening.
     pub async fn serve(self, machine: MachineId, incoming: mpsc::Sender<Incoming>) -> End {
@@ -282,9 +378,16 @@ where
         timing: Timing,
     ) -> End {
         let (out, frames_out) = mpsc::channel(256);
-        // Requests go on the second queue: none is sent yet.
-        let (_requests, requests_out) = mpsc::channel(1);
+        // The requests' own queue: the writer takes a hook frame before any of these.
+        let (asking, requests_out) = mpsc::channel(bridge::MAX_REQUESTS * 2);
         let writer = tokio::spawn(write_frames(self.to, frames_out, requests_out));
+        // Who waits for the answer to each request sent. One nobody waits for any more (it
+        // timed out) is forgotten at the next request.
+        let mut waiting: HashMap<u64, oneshot::Sender<Result<Value, String>>> = HashMap::new();
+        let mut requests = 0u64;
+        // Kept, so the queue stays open while this serves even if the app holds no handle yet.
+        let _requests = self.requests;
+        let mut calls = self.calls;
         let slots = Arc::new(Semaphore::new(limits::MAX_CONNECTIONS));
         // The lines still to hand to each open connection's handler.
         let mut conns: HashMap<u64, mpsc::Sender<Vec<u8>>> = HashMap::new();
@@ -328,7 +431,37 @@ where
                         Frame::HookClose { conn } => {
                             conns.remove(&conn);
                         }
+                        // An answer nobody waits for (late, or to no request) is dropped.
+                        Frame::Res { id, ok, err } => {
+                            if let Some(answer) = waiting.remove(&id) {
+                                let _ = answer.send(match (ok, err) {
+                                    (Some(ok), None) => Ok(ok),
+                                    (_, Some(code)) => Err(code),
+                                    (None, None) => Err(bridge::ERR_FAILED.into()),
+                                });
+                            }
+                        }
                         _ => {}
+                    }
+                }
+                Some(call) = calls.recv() => {
+                    waiting.retain(|_, answer| !answer.is_closed());
+                    requests += 1;
+                    let frame = Frame::Req {
+                        id: requests,
+                        op: call.op.name.into(),
+                        v: call.op.v,
+                        args: call.args,
+                    };
+                    // Never waited on, as no frame is here: a full queue is a bridge that reads
+                    // nothing, and its caller is told rather than held.
+                    match asking.try_send(frame) {
+                        Ok(()) => {
+                            waiting.insert(requests, call.answer);
+                        }
+                        Err(_) => {
+                            let _ = call.answer.send(Err(bridge::ERR_BUSY.into()));
+                        }
                     }
                 }
                 _ = ping.tick() => {
@@ -345,6 +478,9 @@ where
         };
         // Every hook still waiting is let go now, not when its own timeout comes.
         drop(conns);
+        // And every request still waiting hears the bridge is gone, as will any sent from now.
+        drop(waiting);
+        drop(calls);
         writer.abort();
         end
     }
@@ -859,6 +995,261 @@ mod tests {
             fake.reply(3).await,
             Reply::Decision { id, decision: Decision::Deny, .. } if id == "r3"
         ));
+    }
+
+    type Served = tokio::task::JoinHandle<End>;
+
+    /// A fake bridge of protocol `protocol`, welcomed and served as `Ubuntu`, and the handle to
+    /// ask it with.
+    async fn asking(protocol: u32) -> (FakeBridge, mpsc::Receiver<Incoming>, Served, Requests) {
+        let (mut fake, (from, to)) = stream();
+        fake.send(Frame::Hello(Box::new(Hello {
+            bridge: protocol,
+            ..hello()
+        })))
+        .await;
+        let bridge = connect(from, to, SOON).await.unwrap();
+        assert!(matches!(fake.hear().await, Frame::Welcome(_)));
+        let requests = bridge.requests();
+        let (tx, rx) = mpsc::channel(8);
+        let machine = MachineId::wsl("Ubuntu").unwrap();
+        let served = tokio::spawn(bridge.serve_with(machine, tx, calm()));
+        (fake, rx, served, requests)
+    }
+
+    /// The next request the app wrote: its number, kind, version and arguments.
+    async fn asked(fake: &mut FakeBridge) -> (u64, String, u32, Value) {
+        match fake.hear().await {
+            Frame::Req { id, op, v, args } => (id, op, v, args),
+            other => panic!("not a request: {other:?}"),
+        }
+    }
+
+    fn ok(id: u64, ok: Value) -> Frame {
+        Frame::Res {
+            id,
+            ok: Some(ok),
+            err: None,
+        }
+    }
+
+    fn err(id: u64, code: &str) -> Frame {
+        Frame::Res {
+            id,
+            ok: None,
+            err: Some(code.into()),
+        }
+    }
+
+    #[tokio::test]
+    async fn each_kind_of_request_goes_out_by_name_and_version_and_its_answer_comes_back() {
+        use serde_json::json;
+        use vults_protocol::bridge::ops;
+        let (mut fake, _rx, _served, requests) = asking(bridge::VERSION).await;
+        let cases = [
+            (
+                ops::CONFIG_STATUS,
+                json!({ "agent": "claude" }),
+                json!({ "done": { "installed": false } }),
+            ),
+            (
+                ops::CONFIG_PREVIEW,
+                json!({ "agent": "claude", "install": true }),
+                json!({ "done": { "diff": "+ hook", "fingerprint": "00ff" } }),
+            ),
+            (
+                ops::CONFIG_APPLY,
+                json!({ "agent": "claude", "install": true, "fingerprint": "00ff" }),
+                json!({ "done": { "path": "/home/ana/.claude/settings.json", "backup": null } }),
+            ),
+            (
+                ops::WHICH,
+                json!({ "names": ["claude"] }),
+                json!({ "paths": { "claude": "/usr/bin/claude" }, "login": true }),
+            ),
+        ];
+        assert_eq!(cases.len(), ops::ALL.len(), "every kind has its round trip");
+        let mut numbers = Vec::new();
+        for (op, args, answer) in cases {
+            let calling = {
+                let (requests, args) = (requests.clone(), args.clone());
+                tokio::spawn(async move { requests.call(op, args, SOON).await })
+            };
+            let (id, name, v, sent) = asked(&mut fake).await;
+            assert_eq!((name.as_str(), v, &sent), (op.name, op.v, &args));
+            numbers.push(id);
+            fake.send(ok(id, answer.clone())).await;
+            assert_eq!(calling.await.unwrap(), Ok(answer), "{}", op.name);
+        }
+        numbers.dedup();
+        assert_eq!(numbers.len(), ops::ALL.len(), "a number is never used twice");
+    }
+
+    #[tokio::test]
+    async fn two_requests_at_once_each_get_their_own_answer() {
+        use serde_json::json;
+        use vults_protocol::bridge::ops;
+        let (mut fake, _rx, _served, requests) = asking(bridge::VERSION).await;
+        let ask = |name: &'static str| {
+            let requests = requests.clone();
+            tokio::spawn(async move {
+                requests
+                    .call(ops::CONFIG_STATUS, json!({ "agent": name }), SOON)
+                    .await
+            })
+        };
+        let (claude, codex) = (ask("claude"), ask("codex"));
+        let (first, second) = (asked(&mut fake).await, asked(&mut fake).await);
+        // Answered in the other order than they were asked.
+        for (id, _, _, args) in [second, first] {
+            fake.send(ok(id, args["agent"].clone())).await;
+        }
+        assert_eq!(claude.await.unwrap(), Ok(json!("claude")));
+        assert_eq!(codex.await.unwrap(), Ok(json!("codex")));
+    }
+
+    #[tokio::test]
+    async fn an_older_bridge_is_said_to_need_an_update() {
+        use vults_protocol::bridge::ops;
+        // A bridge of this protocol that lacks the kind (or has it in another version) says so.
+        let (mut fake, _rx, _served, requests) = asking(bridge::VERSION).await;
+        let calling = {
+            let requests = requests.clone();
+            tokio::spawn(async move { requests.call(ops::WHICH, Value::Null, SOON).await })
+        };
+        let (id, ..) = asked(&mut fake).await;
+        fake.send(err(id, bridge::ERR_UNSUPPORTED)).await;
+        assert_eq!(calling.await.unwrap(), Err(CallError::Outdated));
+        // Any other code is passed on as it is; busy has its own name.
+        for (code, expected) in [
+            (bridge::ERR_ARGS, CallError::Failed("args".into())),
+            (bridge::ERR_BUSY, CallError::Busy),
+        ] {
+            let calling = {
+                let requests = requests.clone();
+                tokio::spawn(async move { requests.call(ops::WHICH, Value::Null, SOON).await })
+            };
+            let (id, ..) = asked(&mut fake).await;
+            fake.send(err(id, code)).await;
+            assert_eq!(calling.await.unwrap(), Err(expected));
+        }
+
+        // A bridge of an older protocol only relays hooks: nothing is asked of it at all.
+        let (mut old, _rx, _served, requests) = asking(bridge::VERSION - 1).await;
+        assert_eq!(
+            requests.call(ops::CONFIG_STATUS, Value::Null, SOON).await,
+            Err(CallError::Outdated)
+        );
+        old.send(Frame::HookOpen { conn: 1 }).await;
+        old.send(Frame::HookClose { conn: 1 }).await;
+        let quiet = timeout(Duration::from_millis(80), old.hear()).await;
+        assert!(quiet.is_err(), "no request was written: {quiet:?}");
+    }
+
+    #[tokio::test]
+    async fn a_request_with_no_answer_times_out_alone_and_the_stream_goes_on() {
+        use serde_json::json;
+        use vults_protocol::bridge::ops;
+        let (mut fake, _rx, served, requests) = asking(bridge::VERSION).await;
+        let started = Instant::now();
+        let late = requests.call(ops::WHICH, json!({ "names": [] }), Duration::from_millis(150));
+        let (answer, (lost, ..)) = tokio::join!(late, asked(&mut fake));
+        assert_eq!(answer, Err(CallError::TimedOut));
+        assert!(started.elapsed() < SOON);
+        // Its answer arrives after all: dropped, and the next request is answered as usual.
+        fake.send(ok(lost, json!("too late"))).await;
+        let calling = {
+            let requests = requests.clone();
+            tokio::spawn(async move { requests.call(ops::WHICH, json!({ "names": [] }), SOON).await })
+        };
+        let (id, ..) = asked(&mut fake).await;
+        assert_ne!(id, lost);
+        fake.send(ok(id, json!("in time"))).await;
+        assert_eq!(calling.await.unwrap(), Ok(json!("in time")));
+        assert!(!served.is_finished());
+    }
+
+    #[tokio::test]
+    async fn a_bridge_that_goes_away_mid_request_fails_it_cleanly() {
+        use serde_json::json;
+        use vults_protocol::bridge::ops;
+        let (mut fake, _rx, served, requests) = asking(bridge::VERSION).await;
+        let calling = {
+            let requests = requests.clone();
+            tokio::spawn(async move {
+                requests
+                    .call(ops::CONFIG_APPLY, json!({ "agent": "claude" }), SOON)
+                    .await
+            })
+        };
+        asked(&mut fake).await;
+        // The distro is shut down: the stream ends with the request unanswered.
+        drop(fake);
+        assert_eq!(
+            timeout(SOON, calling).await.unwrap().unwrap(),
+            Err(CallError::Gone)
+        );
+        assert_eq!(timeout(SOON, served).await.unwrap().unwrap(), End::Closed);
+        // The handle outlives the stream, and says so at once from then on.
+        let started = Instant::now();
+        assert_eq!(
+            requests.call(ops::WHICH, Value::Null, SOON).await,
+            Err(CallError::Gone)
+        );
+        assert!(started.elapsed() < Duration::from_secs(1));
+    }
+
+    #[tokio::test]
+    async fn a_hook_is_acknowledged_and_decided_while_a_request_waits() {
+        use serde_json::json;
+        use vults_protocol::bridge::ops;
+        let (mut fake, mut rx, _served, requests) = asking(bridge::VERSION).await;
+        // A request the bridge takes its time with.
+        let calling = {
+            let requests = requests.clone();
+            tokio::spawn(async move { requests.call(ops::WHICH, json!({ "names": [] }), SOON).await })
+        };
+        let (id, ..) = asked(&mut fake).await;
+        // Meanwhile a card: heard, acknowledged and decided, each at once.
+        let started = Instant::now();
+        fake.send(Frame::HookOpen { conn: 4 }).await;
+        fake.send(Frame::HookLine {
+            conn: 4,
+            data: event_line("card", true),
+        })
+        .await;
+        let Some(Incoming::Request { reply, .. }) = timeout(SOON, rx.recv()).await.unwrap() else {
+            panic!("a request")
+        };
+        assert!(reply.ack());
+        assert!(matches!(fake.reply(4).await, Reply::Waiting { .. }));
+        reply.decide(Decision::Allow);
+        assert!(matches!(
+            fake.reply(4).await,
+            Reply::Decision {
+                decision: Decision::Allow,
+                ..
+            }
+        ));
+        assert!(
+            started.elapsed() < Duration::from_millis(500),
+            "the card waited: {:?}",
+            started.elapsed()
+        );
+        assert!(!calling.is_finished(), "the request is still waiting");
+        fake.send(ok(id, json!("slow"))).await;
+        assert_eq!(calling.await.unwrap(), Ok(json!("slow")));
+    }
+
+    #[tokio::test]
+    async fn a_request_too_large_for_a_frame_is_refused_before_it_is_sent() {
+        use vults_protocol::bridge::ops;
+        let (_fake, _rx, _served, requests) = asking(bridge::VERSION).await;
+        let large = Value::String("x".repeat(bridge::MAX_LINE));
+        assert_eq!(
+            requests.call(ops::WHICH, large, SOON).await,
+            Err(CallError::Failed(bridge::ERR_TOO_LARGE.into()))
+        );
     }
 
     #[tokio::test]

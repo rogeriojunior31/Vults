@@ -799,6 +799,113 @@ mod tests {
         assert_eq!(line(&mut hook).await, "now");
     }
 
+    /// Both real ends and the real installer between them: the app's handle asks each kind, the
+    /// bridge answers for a home of its own, and the answers are the types the app's commands
+    /// read. Then a bridge with no kind at all, as one from before them.
+    #[tokio::test]
+    async fn the_apps_handle_installs_and_removes_through_the_real_bridge() {
+        use serde_json::json;
+        use vults_agents::install::{Preview, Status};
+        use vults_ipc::bridge::CallError;
+        use vults_protocol::MachineId;
+        use vults_protocol::bridge::ops::{self, Outcome};
+
+        let root = std::env::temp_dir().join(format!("vults-wsl-ends-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let config = root.join(".claude").join("settings.json");
+        std::fs::create_dir_all(config.parent().unwrap()).unwrap();
+        let theirs = r#"{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"/opt/other/notify"}]}]}}"#;
+        std::fs::write(&config, theirs).unwrap();
+        let distro = service::Distro::new(root.clone(), root.join("vults-hook"), || None, |_| None);
+
+        let (to_bridge, from_app) = tokio::io::duplex(64 * 1024);
+        let (to_app, from_bridge) = tokio::io::duplex(64 * 1024);
+        let (_socket, listener) = mpsc::channel::<DuplexStream>(8);
+        let service: Arc<dyn Service> = Arc::new(distro);
+        let _bridge = tokio::spawn(run(
+            from_app,
+            to_app,
+            listener,
+            hello(),
+            service,
+            Config::default(),
+        ));
+        let connected = vults_ipc::bridge::connect(from_bridge, to_bridge, SOON)
+            .await
+            .unwrap();
+        let requests = connected.requests();
+        let (incoming, _heard) = mpsc::channel(8);
+        let _app = tokio::spawn(connected.serve(MachineId::wsl("Ubuntu").unwrap(), incoming));
+        let wait = bridge::CALL_TIMEOUT;
+
+        let answer = requests
+            .call(ops::CONFIG_STATUS, json!({ "agent": "claude" }), wait)
+            .await
+            .unwrap();
+        let status: Status = serde_json::from_value::<Outcome<Status>>(answer)
+            .unwrap()
+            .into_result()
+            .unwrap();
+        assert!(!status.installed);
+        let change = json!({ "agent": "claude", "install": true });
+        let answer = requests.call(ops::CONFIG_PREVIEW, change, wait).await.unwrap();
+        let preview: Preview = serde_json::from_value::<Outcome<Preview>>(answer)
+            .unwrap()
+            .into_result()
+            .unwrap();
+        let apply = json!({ "agent": "claude", "install": true, "fingerprint": preview.fingerprint });
+        let answer = requests.call(ops::CONFIG_APPLY, apply, wait).await.unwrap();
+        let applied = serde_json::from_value::<Outcome<ops::Applied>>(answer)
+            .unwrap()
+            .into_result()
+            .unwrap();
+        assert!(applied.backup.is_some());
+        assert!(
+            std::fs::read_to_string(&config)
+                .unwrap()
+                .contains("/opt/other/notify")
+        );
+        // Remove: the file is what it was.
+        let change = json!({ "agent": "claude", "install": false });
+        let answer = requests.call(ops::CONFIG_PREVIEW, change, wait).await.unwrap();
+        let preview: Preview = serde_json::from_value::<Outcome<Preview>>(answer)
+            .unwrap()
+            .into_result()
+            .unwrap();
+        let apply = json!({ "agent": "claude", "install": false, "fingerprint": preview.fingerprint });
+        requests.call(ops::CONFIG_APPLY, apply, wait).await.unwrap();
+        let before: serde_json::Value = serde_json::from_str(theirs).unwrap();
+        let after: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(&config).unwrap()).unwrap();
+        assert_eq!(after, before);
+        let found = requests
+            .call(ops::WHICH, json!({ "names": ["claude"] }), wait)
+            .await
+            .unwrap();
+        let found: ops::Found = serde_json::from_value(found).unwrap();
+        assert!(!found.login && found.paths.is_empty());
+        let _ = std::fs::remove_dir_all(&root);
+
+        // A bridge that has no request kind: the app hears that it must be updated.
+        let (to_bridge, from_app) = tokio::io::duplex(64 * 1024);
+        let (to_app, from_bridge) = tokio::io::duplex(64 * 1024);
+        let (_socket, listener) = mpsc::channel::<DuplexStream>(8);
+        let none = Arc::new(service::NoService);
+        let _bridge = tokio::spawn(run(from_app, to_app, listener, hello(), none, Config::default()));
+        let connected = vults_ipc::bridge::connect(from_bridge, to_bridge, SOON)
+            .await
+            .unwrap();
+        let requests = connected.requests();
+        let (incoming, _heard) = mpsc::channel(8);
+        let _app = tokio::spawn(connected.serve(MachineId::wsl("Ubuntu").unwrap(), incoming));
+        assert_eq!(
+            requests
+                .call(ops::CONFIG_STATUS, json!({ "agent": "claude" }), wait)
+                .await,
+            Err(CallError::Outdated)
+        );
+    }
+
     /// Both real ends, joined by two pipes where `wsl.exe` will stand: a hook's request crosses
     /// the bridge, the app's endpoint and its connection handler, and the answers cross back.
     #[tokio::test]
