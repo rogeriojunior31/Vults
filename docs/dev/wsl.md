@@ -744,7 +744,33 @@ Decided by the owner on 2026-11-30 (each replaces what the map proposed where it
 - **Q12. An agent with no Linux build closes its rows as *not available on Linux*,** with its
   vendor's page noted; the done rule allows exactly that and nothing else.
 
-Technical, answered by phase 0:
+### Phase 0 results
+
+Measured on 2026-11-30 on the owner's test distro: Arch Linux on WSL2 (kernel 6.18.58.1), systemd
+on, a normal user (uid 1000), Claude Code 2.1.332 and Antigravity's CLI installed through mise. The
+bridge and the hook were the static x86_64 musl binaries CI built from `main` (`dee86fb7`), copied
+to `~/.vults/bin`. A script on Windows stood in for the app: it started the bridge with
+`wsl.exe --distribution archlinux --cd ~ --exec /home/<user>/.vults/bin/vults-wsl` and answered its
+frames; the hooks were the real `vults-hook`, run and timed inside the distro.
+
+| Question | Answer, as measured |
+|---|---|
+| **Q1** socket path | The bridge bound `/run/user/1000/vults.sock` and `/tmp/vults-1000/vults.sock`, both `0600`. A hook with `XDG_RUNTIME_DIR` reached the first, a hook with it unset reached the second: both arrived. `wsl.exe --exec` did give the bridge the user's runtime folder here (systemd on). Not tried: a distro without systemd |
+| **Q2** stdio and the round trip | The bridge's lines arrived whole, ASCII, LF-ended, with no banner or other noise before the hello (0 non-frame lines in three runs). Hello 70 ms after the spawn, the distro already running. A fire-and-forget hook took 2 ms in the distro (20 of 20), 20 at once took 10 ms in all, and the frame reached Windows within 1 ms of the connection. With a decision the app sent 150 ms after its `waiting`, the hook returned Claude Code's allow in 154 to 164 ms: 4 to 14 ms over the app's own time, against the 800 ms acknowledgement |
+| **Q14** the app killed | After a forced kill of the Windows process (no pipe closed by hand) the bridge was gone and both sockets removed at the first look, 1.5 s later: the stream's end reaches it, and the 15 s watchdog is only the fallback. A clean close ended it in 8 ms (`stopped: InputClosed`, exit 0) |
+| Rule 1 | With no bridge the hook printed nothing and exited 0 in 2 ms. A reply line the hook does not understand (the stand-in once sent an empty line after `waiting`) made it exit 0 with no output in 4 ms: the agent's own prompt takes over |
+
+Also seen: the hello named the distro `archlinux`, user, home, `x86_64` and both sockets; a relayed
+event carried the distro's working folder and its terminal's `DISPLAY` and `WAYLAND_DISPLAY` only
+(**Q13**: no `WT_SESSION` reached a hook started through `wsl.exe`; a hook started from a Windows
+Terminal tab was not tried). An argument that looks like a POSIX path is rewritten by Git Bash
+before `wsl.exe` sees it (`MSYS_NO_PATHCONV=1` stops it): a trap for scripts only, the app spawns
+`wsl.exe` directly.
+
+Not measured: a cold start (the distro was not stopped, since the owner works in it), ARM, a distro
+without systemd, `[automount] enabled=false`, and **Q8** (localhost forwarding).
+
+Technical, answered by phase 0 (results above):
 
 - **Q1. The socket path.** Do a bridge started by `wsl.exe -- <path>` and an agent's shell agree on
   `XDG_RUNTIME_DIR`, with and without systemd? If not: the bridge binds the fallback path too and
