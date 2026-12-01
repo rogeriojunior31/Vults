@@ -5599,14 +5599,14 @@ mod tests {
         app.manage(SettingsState(std::sync::Mutex::new(
             crate::settings::Settings::default(),
         )));
-        app.manage(ChatState::new());
+        app.manage(ChatHost::new());
         let ticket = crate::dictation::worker::Ticket::test_command();
-        let origin = Origin::Voice(ticket.clone(), front(app).generation());
+        let origin = Origin::Voice(ticket.clone(), front(app.handle()).generation());
         assert!(origin.check(app.handle()).is_err(), "No implicit model grant");
         let settings = app.state::<SettingsState>();
         settings.0.lock().unwrap().dictation_command_chat = true;
         assert!(origin.check(app.handle()).is_ok());
-        let chat = front(app);
+        let chat = front(app.handle());
         let reserved = origin.reserve(&chat).unwrap().unwrap();
         assert!(
             origin.reserve(&chat).is_err(),

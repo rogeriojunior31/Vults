@@ -855,7 +855,15 @@ pub fn worktree_remove(path: &Path) -> Result<(), String> {
         );
     }
     let spelled = path.to_string_lossy();
-    git_write(&main, &["worktree", "remove", "--", &spelled], None)
+    // Git has the last word: it may count a file as changed that reads the same here (line
+    // endings under `core.autocrlf`). It then removes nothing, and the sentence says why.
+    git_write(&main, &["worktree", "remove", "--", &spelled], None).map_err(|e| {
+        if e.contains("contains modified or untracked files") {
+            "The worktree has uncommitted changes, so it stays. Commit or discard them first.".to_string()
+        } else {
+            e
+        }
+    })
 }
 
 /// Largest file whose text is compared with its blob when only its time moved; a bigger one counts.
@@ -1276,10 +1284,13 @@ b
         );
 
         assert!(worktree_remove(&dir).is_err(), "never the main checkout");
+        // The bytes git checked out: with `core.autocrlf` on they end in CRLF, and writing LF
+        // back would be a change to git.
+        let checked_out = std::fs::read(plan.path.join("kept.rs")).unwrap();
         std::fs::write(plan.path.join("kept.rs"), "changed\n").unwrap();
         assert!(worktree_remove(&plan.path).is_err(), "kept while it has changes");
         assert!(plan.path.is_dir());
-        std::fs::write(plan.path.join("kept.rs"), "a\n").unwrap();
+        std::fs::write(plan.path.join("kept.rs"), &checked_out).unwrap();
         // Instructions and actions of a worktree are its main checkout's.
         let canon = |p: &Path| p.canonicalize().unwrap();
         assert_eq!(canon(&project_root(&plan.path)), canon(&dir));

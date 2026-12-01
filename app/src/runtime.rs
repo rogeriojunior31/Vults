@@ -2862,10 +2862,10 @@ mod tests {
                 "tool_input": { "command": "ls" },
             }),
         };
-        let session = parse(&event(false));
+        let session = parse(&event(false), &vults_protocol::MachineId::local());
         assert!(matches!(session, Some(Input::Agent(_))) && is_card(&session));
         // Even one that says it waits (a hand-written line): declined, the terminal asks.
-        let chat = parse(&event(true));
+        let chat = parse(&event(true), &vults_protocol::MachineId::local());
         assert!(matches!(chat, Some(Input::Chat(_))) && !is_card(&chat));
     }
 }
