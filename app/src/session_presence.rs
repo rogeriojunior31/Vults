@@ -4,6 +4,16 @@ use std::time::Instant;
 use vults_core::SessionKey;
 
 pub type Candidate = (SessionKey, Instant, u32);
+
+/// A session whose process this computer can look for. A distro's is not one: its pid is a
+/// Linux pid, and a Windows process of the same number would keep it alive or retire it
+/// (docs/dev/wsl.md, B9). Its bridge going away is what retires it.
+pub fn candidate(key: &SessionKey, session: &vults_core::Session) -> Option<Candidate> {
+    if !key.machine.is_local() {
+        return None;
+    }
+    Some((key.clone(), session.event_at, session.terminal.pid?))
+}
 pub type Report = (SessionKey, Instant, u32, bool);
 
 #[derive(Default)]
@@ -15,6 +25,8 @@ impl Watcher {
             .retain(|key, _| candidates.iter().any(|(k, _, _)| k == key));
         candidates
             .iter()
+            // Whatever the caller listed: a pid of another machine is never looked up here.
+            .filter(|(key, _, _)| key.machine.is_local())
             .filter_map(|(key, event, pid)| {
                 let alive = match probe(*pid)? {
                     None => {
@@ -97,6 +109,7 @@ mod tests {
         };
         let candidate = (
             SessionKey {
+                machine: vults_core::MachineId::local(),
                 agent: vults_core::AgentKind::Claude,
                 session_id: "presence-test".into(),
             },
@@ -126,12 +139,28 @@ mod tests {
         assert_eq!(probe(0), None);
         let unobserved = (
             SessionKey {
+                machine: vults_core::MachineId::local(),
                 agent: vults_core::AgentKind::Claude,
                 session_id: "unobserved".into(),
             },
             Instant::now(),
             u32::MAX,
         );
+        // A distro's session with a pid that is a live process here: never looked at, so a
+        // Windows process of that number neither keeps it nor retires it.
+        let distro = vults_core::MachineId::wsl("Ubuntu").unwrap();
+        let far = (
+            SessionKey {
+                machine: distro,
+                agent: vults_core::AgentKind::Claude,
+                session_id: "presence-test".into(),
+            },
+            Instant::now(),
+            std::process::id(),
+        );
+        let mut watch = Watcher::default();
+        assert!(watch.read(std::slice::from_ref(&far)).is_empty());
+        assert!(watch.0.is_empty());
         assert!(
             Watcher::default().read(&[unobserved]).is_empty(),
             "Unknown ownership never closes a session"

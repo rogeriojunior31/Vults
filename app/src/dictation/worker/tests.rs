@@ -653,6 +653,7 @@ fn focus_context_belongs_to_the_initial_press_and_never_survives_cancellation() 
         identity: "kwin:one".into(),
     };
     let session = vults_core::SessionKey {
+        machine: vults_core::MachineId::local(),
         agent: vults_protocol::AgentKind::Codex,
         session_id: "s".into(),
     };
@@ -1185,6 +1186,7 @@ fn spoken_code_uses_captured_context_and_keeps_heard_history() {
                     identity: "initial-window".into(),
                 },
                 session.then(|| vults_core::SessionKey {
+                    machine: vults_core::MachineId::local(),
                     agent: vults_protocol::AgentKind::Codex,
                     session_id: "one".into(),
                 }),

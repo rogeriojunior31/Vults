@@ -71,6 +71,7 @@ pub(crate) fn view(sessions: &[SessionView], hour: Option<u8>, lang: Lang) -> Ch
             session: Some(SessionRef {
                 agent: s.agent,
                 id: s.id.clone(),
+                machine: s.machine.clone(),
             }),
         })
     };

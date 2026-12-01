@@ -57,13 +57,15 @@ pub struct ViewModel {
     pub recap: Option<crate::recap::CardView>,
 }
 
-/// One session, by its key on the wire (`SessionView`'s `agent` and `id`).
+/// One session, by its key on the wire (`SessionView`'s `agent`, `id` and `machine`).
 #[derive(Serialize, Clone, Debug, PartialEq)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 pub struct SessionRef {
     #[cfg_attr(test, ts(as = "ts::AgentKind"))]
     pub agent: AgentKind,
     pub id: String,
+    #[cfg_attr(test, ts(type = "string"))]
+    pub machine: crate::MachineId,
 }
 
 impl From<&SessionKey> for SessionRef {
@@ -71,6 +73,7 @@ impl From<&SessionKey> for SessionRef {
         SessionRef {
             agent: k.agent,
             id: k.session_id.clone(),
+            machine: k.machine.clone(),
         }
     }
 }
@@ -82,6 +85,9 @@ pub struct EndedView {
     #[cfg_attr(test, ts(as = "ts::AgentKind"))]
     pub agent: AgentKind,
     pub session: String,
+    /// The session's machine: with `agent` and `session`, its key.
+    #[cfg_attr(test, ts(type = "string"))]
+    pub machine: crate::MachineId,
     pub outcome: Outcome,
 }
 
@@ -104,9 +110,13 @@ pub struct AlertView {
 // `ts(optional)`: as on `ViewModel`.
 pub struct SessionView {
     pub id: String,
-    /// Where its agent runs: `local`, or `wsl:<distro name>`.
+    /// Where its agent runs: `local`, or `wsl:<distro name>`. Part of its key, with `agent` and
+    /// `id`: a command that names the session sends it back.
     #[cfg_attr(test, ts(type = "string"))]
     pub machine: crate::MachineId,
+    /// The machine's name for people (a WSL distro's), when it is not this computer.
+    #[cfg_attr(test, ts(optional = nullable))]
+    pub machine_name: Option<String>,
     #[cfg_attr(test, ts(as = "ts::AgentKind"))]
     pub agent: AgentKind,
     /// Another tool's name (`AgentKind::Other`), taken from its session id: `<name>/<id>`.
@@ -286,6 +296,12 @@ pub struct ApprovalView {
     pub agent: AgentKind,
     /// The session that asked, to put it in front.
     pub session: String,
+    /// That session's machine: with `agent` and `session`, its key.
+    #[cfg_attr(test, ts(type = "string"))]
+    pub machine: crate::MachineId,
+    /// The machine's name for people (a WSL distro's), when it is not this computer.
+    #[cfg_attr(test, ts(optional = nullable))]
+    pub machine_name: Option<String>,
     pub project: String,
     pub tool: String,
     pub target: String,
@@ -371,6 +387,8 @@ impl State {
             request: p.request.0.clone(),
             agent: p.session.agent,
             session: p.session.session_id.clone(),
+            machine: p.session.machine.clone(),
+            machine_name: p.session.machine.distro().map(str::to_owned),
             project: self
                 .sessions
                 .get(&p.session)
@@ -437,7 +455,8 @@ impl State {
                     .collect();
                 SessionView {
                     id: s.key.session_id.clone(),
-                    machine: s.machine.clone(),
+                    machine: s.key.machine.clone(),
+                    machine_name: s.key.machine.distro().map(str::to_owned),
                     agent: s.key.agent,
                     agent_name: (s.key.agent == AgentKind::Other)
                         .then(|| s.key.session_id.split_once('/').map(|(name, _)| name.to_string()))
@@ -464,7 +483,8 @@ impl State {
                         .or_else(|| pending.first())
                         .map(|p| p.request.0.clone()),
                     skipped: !pending.is_empty() && pending.iter().all(|p| p.skipped),
-                    raise: raises(&s.terminal),
+                    // A distro's terminal is not a window this computer can find by its pid (B16).
+                    raise: s.key.machine.is_local() && raises(&s.terminal),
                     muted: self.prefs(s).mute,
                     watched: self.watched.as_ref() == Some(&s.key) && pending.is_empty(),
                     pinned: self.prefs(s).pin,
@@ -556,6 +576,7 @@ impl State {
                     request: e.request.0.clone(),
                     agent: e.session.agent,
                     session: e.session.session_id.clone(),
+                    machine: e.session.machine.clone(),
                     outcome: e.outcome,
                 })
                 .collect(),

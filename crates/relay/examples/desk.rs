@@ -49,8 +49,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     reduce(
         &mut state,
         Input::Agent(AgentUpdate {
-            machine: vults_core::MachineId::local(),
             session: SessionKey {
+                machine: vults_core::MachineId::local(),
                 agent: AgentKind::Claude,
                 session_id: "demo".into(),
             },

@@ -25,10 +25,13 @@ struct Entry {
 pub(crate) struct Routes(HashMap<SessionKey, Entry>);
 impl Routes {
     pub fn observe(&mut self, state: &State) {
-        self.0
-            .retain(|key, _| state.sessions.get(key).is_some_and(|s| !s.process_gone));
+        self.0.retain(|key, _| {
+            key.machine.is_local() && state.sessions.get(key).is_some_and(|s| !s.process_gone)
+        });
         for (key, session) in &state.sessions {
-            if session.process_gone {
+            // A distro's session holds a Linux pid: no window of this computer is its terminal
+            // by that number (docs/dev/wsl.md, B16).
+            if session.process_gone || !key.machine.is_local() {
                 continue;
             }
             let entry = self.0.entry(key.clone()).or_insert_with(|| Entry {
@@ -96,6 +99,7 @@ impl Routes {
             row.raise = self
                 .0
                 .get(&SessionKey {
+                    machine: row.machine.clone(),
                     agent: row.agent,
                     session_id: row.id.clone(),
                 })
@@ -117,9 +121,56 @@ pub(crate) fn scan(candidates: Vec<Candidate>) -> Report {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_distro_sessions_linux_pid_is_never_looked_up_as_a_window() {
+        // This very process's pid, as a distro might report for its agent: a real Windows process.
+        let update = |machine: &vults_core::MachineId| {
+            vults_core::Input::Agent(vults_core::AgentUpdate {
+                session: SessionKey {
+                    machine: machine.clone(),
+                    agent: vults_core::AgentKind::Claude,
+                    session_id: "same-id".into(),
+                },
+                cwd: Some("/home/me/site".into()),
+                terminal: Terminal {
+                    pid: Some(std::process::id()),
+                    ..Default::default()
+                },
+                agent_id: None,
+                call_id: None,
+                event: vults_core::AgentEvent::SessionStarted,
+                received: None,
+            })
+        };
+        let distro = vults_core::MachineId::wsl("Ubuntu").unwrap();
+        let mut state = State::default();
+        vults_core::reduce(&mut state, update(&distro), Instant::now());
+        let mut routes = Routes::default();
+        routes.observe(&state);
+        assert!(routes.0.is_empty() && routes.candidates().is_empty());
+        // The same id on this computer is watched, and the distro's row is never marked.
+        vults_core::reduce(
+            &mut state,
+            update(&vults_core::MachineId::local()),
+            Instant::now(),
+        );
+        routes.observe(&state);
+        assert_eq!(routes.0.len(), 1);
+        assert!(routes.0.keys().all(|key| key.machine.is_local()));
+        for entry in routes.0.values_mut() {
+            entry.available = true;
+        }
+        let mut view = state.view();
+        routes.decorate(&mut view);
+        for row in &view.sessions {
+            assert_eq!(row.raise, row.machine.is_local(), "{}", row.machine);
+        }
+    }
     #[test]
     fn late_window_discovery_cannot_reenable_a_replaced_session_or_project() {
         let key = SessionKey {
+            machine: vults_core::MachineId::local(),
             agent: vults_core::AgentKind::Codex,
             session_id: "window-fixture".into(),
         };

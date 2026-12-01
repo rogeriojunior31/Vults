@@ -42,6 +42,12 @@ impl Binding {
         field(&mut h, p.request.0.as_str());
         field(&mut h, p.session.agent.name());
         field(&mut h, &p.session.session_id);
+        // Another machine's card is another card. This computer's adds nothing, so its binding
+        // is the one every release before machines made.
+        if !p.session.machine.is_local() {
+            h.update([2]);
+            field(&mut h, &p.session.machine.to_string());
+        }
         maybe(&mut h, p.agent_id.as_deref());
         field(&mut h, &p.tool);
         field(&mut h, &p.target);
@@ -318,6 +324,7 @@ mod tests {
         Pending {
             request: rid("q1"),
             session: crate::SessionKey {
+                machine: crate::MachineId::local(),
                 agent: vults_protocol::AgentKind::Claude,
                 session_id: "s".into(),
             },

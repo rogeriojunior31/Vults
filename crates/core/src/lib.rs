@@ -205,11 +205,25 @@ pub struct Ended {
 }
 
 /// Sessions are keyed by agent too: Claude and Codex ids may collide. Another tool's session id
-/// starts with its name (`my-tool/<id>`), so two tools never share one.
+/// starts with its name (`my-tool/<id>`), so two tools never share one. And by machine: a WSL
+/// distro's session may carry the id of one on this computer, and the two are never one session.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct SessionKey {
     pub agent: AgentKind,
     pub session_id: String,
+    /// Where the agent runs, as the listener that heard it says (`ipc::Incoming`), never a hook's
+    /// message: a driver leaves `local` and the app sets the listener's. Absent on the wire is
+    /// this computer.
+    #[serde(default, skip_serializing_if = "MachineId::is_local")]
+    pub machine: MachineId,
+}
+
+impl SessionKey {
+    /// The same agent and id, heard on `machine`.
+    pub fn on(mut self, machine: &MachineId) -> Self {
+        self.machine = machine.clone();
+        self
+    }
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -237,9 +251,6 @@ pub struct OpenEdit {
 /// An agent event, normalized by the `agents` crate.
 #[derive(Clone, Debug, PartialEq)]
 pub struct AgentUpdate {
-    /// Where the agent runs, as the listener that heard it says (`ipc::Incoming`). A hook's
-    /// message never names it: a driver leaves `local`, and the app sets the listener's.
-    pub machine: MachineId,
     pub session: SessionKey,
     pub cwd: Option<String>,
     /// Where the agent runs, so a click can bring that terminal forward.
@@ -785,6 +796,9 @@ pub enum Input {
         cwd: String,
         prefs: ProjectPrefs,
     },
+    /// A machine's hooks can no longer be heard (its bridge went away): each of its sessions ends
+    /// as one whose process is gone, and its waiting cards end with it. Never this computer.
+    MachineGone(MachineId),
     /// The app is quitting: each running turn ends at its last event, so it is kept rather than
     /// lost with the app's memory (an update, a restart).
     Closing,
@@ -1623,6 +1637,9 @@ fn apply(state: &mut State, input: Input, now: Instant) -> Vec<Effect> {
         Input::User(Intent::Jump { session }) => state
             .sessions
             .get(&session)
+            // A distro's terminal holds a Linux pid: on this computer it would name an unrelated
+            // process, so nothing is brought forward for it (docs/dev/wsl.md, B16).
+            .filter(|s| s.key.machine.is_local())
             .map(|s| vec![Effect::JumpToTerminal(s.terminal.clone())])
             .unwrap_or_default(),
         Input::User(Intent::Focus { session }) => {
@@ -1645,15 +1662,20 @@ fn apply(state: &mut State, input: Input, now: Instant) -> Vec<Effect> {
             }
             Vec::new()
         }
+        // Another machine's folder is no path of this computer (docs/dev/wsl.md, B18).
         Input::User(Intent::OpenFolder { session }) => state
             .sessions
             .get(&session)
+            .filter(|s| s.key.machine.is_local())
             .and_then(|s| s.cwd.clone())
             .filter(|cwd| is_absolute(cwd))
             .map(Effect::OpenFolder)
             .into_iter()
             .collect(),
         Input::User(Intent::OpenFile { session, step, file }) => {
+            if !session.machine.is_local() {
+                return Vec::new();
+            }
             let cwd = state.sessions.get(&session).and_then(|s| s.cwd.as_deref());
             let Some(f) = state.diff(&session, step).and_then(|d| d.files.get(file)) else {
                 return Vec::new();
@@ -1682,6 +1704,35 @@ fn apply(state: &mut State, input: Input, now: Instant) -> Vec<Effect> {
         Input::User(Intent::DismissAlert { key }) => {
             state.alerts.retain(|a| a.key != key);
             Vec::new()
+        }
+        Input::MachineGone(machine) => {
+            if machine.is_local() {
+                return Vec::new();
+            }
+            let gone: Vec<SessionKey> = state
+                .sessions
+                .keys()
+                .filter(|k| k.machine == machine)
+                .cloned()
+                .collect();
+            let mut effects = Vec::new();
+            for session in gone {
+                effects.extend(on_agent(
+                    state,
+                    AgentUpdate {
+                        session,
+                        cwd: None,
+                        terminal: Terminal::default(),
+                        agent_id: None,
+                        call_id: None,
+                        event: AgentEvent::SessionEnded,
+                        received: None,
+                    },
+                    now,
+                    false,
+                ));
+            }
+            effects
         }
         Input::Closing => state
             .sessions
@@ -1743,7 +1794,6 @@ fn apply(state: &mut State, input: Input, now: Instant) -> Vec<Effect> {
 
 fn on_agent(state: &mut State, update: AgentUpdate, now: Instant, run_ended: bool) -> Vec<Effect> {
     let AgentUpdate {
-        machine,
         session: key,
         cwd,
         terminal,
@@ -1752,13 +1802,9 @@ fn on_agent(state: &mut State, update: AgentUpdate, now: Instant, run_ended: boo
         event,
         received,
     } = update;
-    // A session is of the machine that first reported it. Its key does not hold the machine yet
-    // (docs/dev/wsl.md, A5), so the same id heard from another machine is dropped whole: it moves
-    // no session, and no rule or policy of either machine answers it. A request dropped here is
-    // never acknowledged, so its agent asks in its terminal.
-    if state.sessions.get(&key).is_some_and(|s| s.machine != machine) {
-        return Vec::new();
-    }
+    // The session's machine is in its key: the same id heard from another machine is another
+    // session, and only its own machine's rules and policies answer it.
+    let machine = key.machine.clone();
     // One spelling per folder (Windows reports one as `c:\p`, `C:/p` or `C:\p\`): one project.
     let cwd = cwd.map(|c| fspath::tidy(&c));
     // Never later than now, whatever the caller's clock said.
@@ -2129,7 +2175,11 @@ fn on_agent(state: &mut State, update: AgentUpdate, now: Instant, run_ended: boo
         }
         AgentEvent::SessionEnded => {
             effects.extend(end_turn(session, now, false));
-            if let Some(s) = state.sessions.remove(&key) {
+            // `/continue` reads this computer's transcripts: a distro's session is not offered
+            // (docs/dev/wsl.md, B19).
+            if let Some(s) = state.sessions.remove(&key)
+                && key.machine.is_local()
+            {
                 handoff::ended(
                     &mut state.closed,
                     handoff::Ended {

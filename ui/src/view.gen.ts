@@ -93,9 +93,14 @@ export type MetricInfo = { model: string | null, provider: string | null, price_
 
 export type SessionView = { id: string,
 /**
- * Where its agent runs: `local`, or `wsl:<distro name>`.
+ * Where its agent runs: `local`, or `wsl:<distro name>`. Part of its key, with `agent` and
+ * `id`: a command that names the session sends it back.
  */
-machine: string, agent: AgentKind,
+machine: string,
+/**
+ * The machine's name for people (a WSL distro's), when it is not this computer.
+ */
+machine_name?: string | null, agent: AgentKind,
 /**
  * Another tool's name (`AgentKind::Other`), taken from its session id: `<name>/<id>`.
  */
@@ -265,7 +270,15 @@ cwd?: string | null, agent: AgentKind,
 /**
  * The session that asked, to put it in front.
  */
-session: string, project: string, tool: string, target: string,
+session: string,
+/**
+ * That session's machine: with `agent` and `session`, its key.
+ */
+machine: string,
+/**
+ * The machine's name for people (a WSL distro's), when it is not this computer.
+ */
+machine_name?: string | null, project: string, tool: string, target: string,
 /**
  * The agent's own words for the action ("Run the test suite").
  */
@@ -305,9 +318,13 @@ reminders?: number,
  */
 expires_at?: number, };
 
-export type EndedView = { request: string, agent: AgentKind, session: string, outcome: Outcome, };
+export type EndedView = { request: string, agent: AgentKind, session: string,
+/**
+ * The session's machine: with `agent` and `session`, its key.
+ */
+machine: string, outcome: Outcome, };
 
-export type SessionRef = { agent: AgentKind, id: string, };
+export type SessionRef = { agent: AgentKind, id: string, machine: string, };
 
 export type Outcome = "allowed" | "denied" | "answered" | "released" | "terminal" | "expired" | "rule";
 

@@ -42,6 +42,7 @@ fn visible(state: &mut State, input: Input, now: Instant) -> Vec<Effect> {
 
 fn key(id: &str) -> SessionKey {
     SessionKey {
+        machine: crate::MachineId::local(),
         agent: AgentKind::Claude,
         session_id: id.into(),
     }
@@ -49,7 +50,6 @@ fn key(id: &str) -> SessionKey {
 
 fn agent(session: &str, event: AgentEvent) -> Input {
     Input::Agent(AgentUpdate {
-        machine: MachineId::local(),
         session: key(session),
         cwd: Some("/home/me/vults".into()),
         terminal: Terminal {
@@ -2028,7 +2028,6 @@ fn always_allows_that_exact_thing_in_that_project_only() {
 
     // Another command: a card as usual.
     let other = Input::Agent(AgentUpdate {
-        machine: MachineId::local(),
         session: key("a"),
         cwd: Some("/home/me/vults".into()),
         terminal: Terminal::default(),
@@ -5226,6 +5225,7 @@ mod properties {
 
     fn sender(f: &From) -> SessionKey {
         SessionKey {
+            machine: crate::MachineId::local(),
             agent: AGENTS[f.agent as usize],
             session_id: ["a", "b", "c"][f.session as usize].into(),
         }
@@ -5233,7 +5233,6 @@ mod properties {
 
     fn update(f: &From, event: AgentEvent) -> Input {
         Input::Agent(AgentUpdate {
-            machine: MachineId::local(),
             session: sender(f),
             cwd: FOLDERS[f.folder as usize].map(str::to_owned),
             terminal: Terminal::default(),
@@ -5725,7 +5724,6 @@ fn always_answers_the_same_request_only_in_the_same_folder() {
     visible(&mut s, requested("a", "r1"), now);
     // The same command, waiting in another project.
     let elsewhere = Input::Agent(AgentUpdate {
-        machine: MachineId::local(),
         session: key("b"),
         cwd: Some("/home/me/site".into()),
         terminal: Terminal::default(),
@@ -6099,7 +6097,8 @@ fn chat_offers_follow_local_time_and_flock_without_effects_or_answers() {
             view.chat.suggestions[0].session,
             Some(SessionRef {
                 agent: AgentKind::Claude,
-                id: "waiting".into()
+                id: "waiting".into(),
+                machine: MachineId::local(),
             })
         );
         assert_eq!(view.chat.suggestions[1].session.as_ref().unwrap().id, "failed");
@@ -6484,8 +6483,12 @@ fn on(machine: &MachineId, input: Input) -> Input {
     let Input::Agent(mut u) = input else {
         unreachable!()
     };
-    u.machine = machine.clone();
+    u.session.machine = machine.clone();
     Input::Agent(u)
+}
+
+fn key_on(machine: &MachineId, id: &str) -> SessionKey {
+    key(id).on(machine)
 }
 
 fn distro(name: &str) -> MachineId {
@@ -6500,7 +6503,7 @@ fn a_session_and_its_card_are_of_the_machine_that_reported_them() {
     visible(&mut s, requested("a", "r1"), now);
     visible(&mut s, on(&ubuntu, requested("b", "r2")), now);
     assert_eq!(s.sessions[&key("a")].machine, MachineId::local());
-    assert_eq!(s.sessions[&key("b")].machine, ubuntu);
+    assert_eq!(s.sessions[&key_on(&ubuntu, "b")].machine, ubuntu);
     assert_eq!(
         s.pending.iter().map(|p| p.machine.clone()).collect::<Vec<_>>(),
         [MachineId::local(), ubuntu.clone()]
@@ -6642,7 +6645,7 @@ fn a_policy_never_answers_a_card_from_another_machine() {
 }
 
 #[test]
-fn a_session_id_heard_from_another_machine_moves_nothing() {
+fn the_same_session_id_on_two_machines_is_two_sessions() {
     let mut s = State::default();
     let now = Instant::now();
     let ubuntu = distro("Ubuntu");
@@ -6656,20 +6659,134 @@ fn a_session_id_heard_from_another_machine_moves_nothing() {
     visible(&mut s, Input::SetRules(vec![rule]), now);
     visible(&mut s, agent("a", AgentEvent::SessionStarted), now);
     let before = s.sessions[&key("a")].clone();
-    // The distro reports the same agent and session id: not this session, and no rule of this
-    // computer answers it. Unacknowledged, its agent asks in its terminal.
+    // The distro reports the same agent and session id: a session of its own, which no rule of
+    // this computer answers. Its card is acknowledged and waits for a human.
     let effects = reduce(&mut s, on(&ubuntu, requested("a", "r1")), now);
-    assert!(effects.is_empty(), "{effects:?}");
-    assert!(s.pending.is_empty());
+    assert!(effects.contains(&Effect::AckPermission(rid("r1"))), "{effects:?}");
+    assert!(
+        !effects
+            .iter()
+            .any(|e| matches!(e, Effect::RespondPermission { .. }))
+    );
+    assert_eq!(s.sessions.len(), 2);
     assert_eq!(s.sessions[&key("a")], before);
-    assert!(reduce(&mut s, on(&ubuntu, agent("a", AgentEvent::SessionEnded)), now).is_empty());
-    assert!(s.sessions.contains_key(&key("a")));
-    // Its own machine still drives it.
+    assert_eq!(s.pending[0].session, key_on(&ubuntu, "a"));
+    // The view names each by its machine, and the card names its session's.
+    let view = s.view();
+    let mut machines: Vec<String> = view.sessions.iter().map(|v| v.machine.to_string()).collect();
+    machines.sort();
+    assert_eq!(machines, ["local", "wsl:Ubuntu"]);
+    let card = view.approval.expect("the distro's card");
+    assert_eq!(
+        (card.machine.clone(), card.machine_name.as_deref()),
+        (ubuntu.clone(), Some("Ubuntu"))
+    );
+    let named: Vec<Option<&str>> = view.sessions.iter().map(|v| v.machine_name.as_deref()).collect();
+    assert!(
+        named.contains(&None) && named.contains(&Some("Ubuntu")),
+        "{named:?}"
+    );
+    // The distro's session ends: this computer's stays, and the distro's card ends with it.
+    let effects = reduce(&mut s, on(&ubuntu, agent("a", AgentEvent::SessionEnded)), now);
+    assert!(
+        effects.contains(&Effect::ReleasePermission(rid("r1"))),
+        "{effects:?}"
+    );
+    assert!(s.sessions.contains_key(&key("a")) && s.sessions.len() == 1);
+    // Its own machine still drives this computer's, by its rule.
     let effects = reduce(&mut s, requested("a", "r2"), now);
     assert!(effects.contains(&Effect::RespondPermission {
         request: rid("r2"),
         decision: Decision::Allow
     }));
+}
+
+#[test]
+fn a_command_that_names_a_session_reaches_only_its_machines() {
+    let mut s = State::default();
+    let now = Instant::now();
+    let ubuntu = distro("Ubuntu");
+    visible(&mut s, agent("a", AgentEvent::SessionStarted), now);
+    visible(&mut s, on(&ubuntu, agent("a", AgentEvent::SessionStarted)), now);
+    // Focus goes to the session of the machine named, and the view says which.
+    let there = key_on(&ubuntu, "a");
+    reduce(
+        &mut s,
+        Input::User(Intent::Focus {
+            session: Some(there.clone()),
+        }),
+        now,
+    );
+    assert_eq!(s.focus, Some(there.clone()));
+    assert_eq!(s.view().focus.map(|f| f.machine), Some(ubuntu.clone()));
+    // A distro's terminal holds a Linux pid and its folder is no path here: neither is opened
+    // on this computer.
+    let jump = |s: &mut State, session: SessionKey| reduce(s, Input::User(Intent::Jump { session }), now);
+    assert!(jump(&mut s, there.clone()).is_empty());
+    assert!(matches!(jump(&mut s, key("a"))[..], [Effect::JumpToTerminal(_)]));
+    let open =
+        |s: &mut State, session: SessionKey| reduce(s, Input::User(Intent::OpenFolder { session }), now);
+    assert!(open(&mut s, there).is_empty());
+    assert!(matches!(open(&mut s, key("a"))[..], [Effect::OpenFolder(_)]));
+}
+
+#[test]
+fn a_machine_that_went_away_takes_its_sessions_and_cards_with_it() {
+    let mut s = State::default();
+    let now = Instant::now();
+    let ubuntu = distro("Ubuntu");
+    let debian = distro("Debian");
+    visible(&mut s, agent("a", AgentEvent::SessionStarted), now);
+    visible(&mut s, on(&ubuntu, requested("a", "r1")), now);
+    visible(&mut s, on(&ubuntu, agent("b", AgentEvent::SessionStarted)), now);
+    visible(&mut s, on(&debian, agent("a", AgentEvent::SessionStarted)), now);
+    assert_eq!((s.sessions.len(), s.pending.len()), (4, 1));
+    let effects = reduce(&mut s, Input::MachineGone(ubuntu.clone()), now);
+    // The waiting hook is let go (its connection closed with the stream), nothing is answered.
+    assert!(
+        effects.contains(&Effect::ReleasePermission(rid("r1"))),
+        "{effects:?}"
+    );
+    assert!(
+        !effects
+            .iter()
+            .any(|e| matches!(e, Effect::RespondPermission { .. }))
+    );
+    assert!(s.pending.is_empty());
+    let left: Vec<&SessionKey> = s.sessions.keys().collect();
+    assert_eq!(left.len(), 2);
+    assert!(left.iter().all(|k| k.machine != ubuntu));
+    // A distro's ended session is not offered to `/continue`: its transcript is not here.
+    assert!(s.closed.iter().all(|c| c.key.machine.is_local()));
+    // This computer never goes away.
+    assert!(reduce(&mut s, Input::MachineGone(MachineId::local()), now).is_empty());
+    assert_eq!(s.sessions.len(), 2);
+}
+
+#[test]
+fn a_cards_binding_names_another_machine_and_this_computers_is_unchanged() {
+    let mut s = State::default();
+    let now = Instant::now();
+    let ubuntu = distro("Ubuntu");
+    visible(&mut s, requested("a", "r1"), now);
+    let here = s.pending[0].clone();
+    let mut there = here.clone();
+    there.session.machine = ubuntu.clone();
+    there.machine = ubuntu;
+    assert_ne!(ledger::Binding::of(&here), ledger::Binding::of(&there));
+    // A key with no machine on the wire is this computer's, and is written as before machines.
+    let text = serde_json::to_string(&key("a")).expect("a key");
+    assert!(!text.contains("machine"), "{text}");
+    assert_eq!(
+        serde_json::from_str::<SessionKey>(&text).expect("read back"),
+        key("a")
+    );
+    let text = serde_json::to_string(&there.session).expect("a key");
+    assert!(text.contains(r#""machine":"wsl:Ubuntu""#), "{text}");
+    assert_eq!(
+        serde_json::from_str::<SessionKey>(&text).expect("read back"),
+        there.session
+    );
 }
 
 #[test]
@@ -6683,7 +6800,7 @@ fn a_project_is_a_folder_on_a_machine() {
     let effects = visible(
         &mut s,
         Input::User(Intent::SetProjectPref {
-            session: key("b"),
+            session: key_on(&ubuntu, "b"),
             pref: ProjectPref::Mute,
             on: true,
         }),
