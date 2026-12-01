@@ -577,8 +577,9 @@ mod tests {
     async fn what_the_socket_hears_is_from_this_computer() {
         let (path, mut rx) = start("machine").await;
         let mut asking = UnixStream::connect(&path).await.unwrap();
+        // A message ends with its newline: without it the server waits for the rest of the line.
         asking
-            .write_all(&request_line("PermissionRequest"))
+            .write_all(&[&request_line("PermissionRequest")[..], b"\n"].concat())
             .await
             .unwrap();
         let asked = rx.recv().await.unwrap();
@@ -588,7 +589,8 @@ mod tests {
         // The same message, not waited on.
         let line = String::from_utf8(request_line("PostToolUse"))
             .unwrap()
-            .replace(r#""wants_reply":true"#, r#""wants_reply":false"#);
+            .replace(r#""wants_reply":true"#, r#""wants_reply":false"#)
+            + "\n";
         telling.write_all(line.as_bytes()).await.unwrap();
         let told = rx.recv().await.unwrap();
         assert!(matches!(told, Incoming::Event { .. }));
