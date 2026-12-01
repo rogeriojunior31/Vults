@@ -5,6 +5,7 @@ import { emitTo, listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import type { AgentKind, Diff, RowView, SessionView, ViewModel } from "./view.gen";
 import type { InstallAgent } from "./agents.gen";
+import { sessionRef, type SessionId } from "./session-key";
 import type { Activity, GithubGrid } from "./surfaces/settings/activity";
 import { installWindowsDrop, type FileDropTransport } from "./windows-drop";
 
@@ -456,6 +457,42 @@ export type OpenedConversation = {
 };
 
 /** What one of the chat's windows did, for the other to show too; each skips its own (`from`). */
+/** The step a distro's connection stopped at. */
+export type MachineStep = "start" | "hello" | "socket" | "version" | "copy" | "ended";
+/** A WSL distro's state, as Settings → Machines says it. */
+export type MachineState =
+  | { kind: "off" }
+  | { kind: "wsl1" }
+  | { kind: "missing" }
+  | { kind: "not_installed"; failed: boolean }
+  | { kind: "installing" }
+  | { kind: "starting"; attempt: number }
+  | { kind: "connected"; build: string; bridge: number; hook: number; user: string }
+  | { kind: "updating"; build: string; relaying: boolean }
+  | { kind: "reconnecting"; attempt: number; step: MachineStep }
+  | { kind: "failed"; step: MachineStep };
+export interface MachineRow {
+  /** `wsl:<name>`: what the commands take back. */
+  machine: string;
+  name: string;
+  /** WSL's default distro. */
+  default: boolean;
+  /** 1 or 2; 0 when the distro is gone. */
+  version: number;
+  running: boolean;
+  enabled: boolean;
+  state: MachineState;
+  /** Always rules and project choices saved for this machine. */
+  rules: number;
+  projects: number;
+}
+export interface MachinesView {
+  /** `unsupported`: not Windows; `failed`: the distros could not be listed. */
+  wsl: "ready" | "not_installed" | "unsupported" | "failed";
+  /** This app's build, the one its bridge should report. */
+  build: string;
+  distros: MachineRow[];
+}
 export type ChatMention = { token: string; target: { kind: "session"; agent: string; id: string } | { kind: "project"; cwd: string } };
 export type ChatQueued = { text: string; files: string[]; mentions: ChatMention[] };
 export type ChatDraft = { generation?: number; text: string; files: string[]; folder: string | null; provider: ChatProvider | null; mentions?: ChatMention[]; queued?: ChatQueued[] };
@@ -623,11 +660,13 @@ export const Bridge = {
   decide: (request: string, decision: "allow" | "deny") => invoke<void>("decide", { request, decision }),
   layout: (x: number, y: number, width: number, height: number) =>
     invoke<void>("layout", { x, y, width, height }),
-  installStatus: (agent: InstallAgent) => invoke<InstallStatus>("install_status", { agent }),
-  installPreview: (agent: InstallAgent, install: boolean) =>
-    invoke<InstallPreview>("install_preview", { agent, install }),
-  installApply: (agent: InstallAgent, install: boolean, fingerprint: string) =>
-    invoke<string | null>("install_apply", { agent, install, fingerprint }),
+  /** `machine`: null for this computer, else the WSL distro (`wsl:<name>`) whose bridge runs the installer there. */
+  installStatus: (agent: InstallAgent, machine: string | null = null) => invoke<InstallStatus>("install_status", { agent, machine }),
+  installPreview: (agent: InstallAgent, install: boolean, machine: string | null = null) =>
+    invoke<InstallPreview>("install_preview", { agent, install, machine }),
+  /** The backup's path where the file is: on this computer, or inside the distro. */
+  installApply: (agent: InstallAgent, install: boolean, fingerprint: string, machine: string | null = null) =>
+    invoke<string | null>("install_apply", { agent, install, fingerprint, machine }),
   decideAlways: (request: string) => invoke<void>("decide_always", { request }),
   /** A Claude Code plan allowed, its session accepting edits (ADR 0002). */
   decidePlan: (request: string) => invoke<void>("decide_plan", { request }),
@@ -652,25 +691,26 @@ export const Bridge = {
   policyAccept: (text: string, shown: string, replaces: number | null) => invoke<void>("policy_accept", { text, shown, replaces }),
   policyRevoke: (consent: number) => invoke<void>("policy_revoke", { consent }),
   ruleRemove: (index: number) => invoke<void>("rule_remove", { index }),
-  sessionJump: (agent: AgentKind, id: string) => invoke<void>("session_jump", { agent, id }),
+  // Every command that names a session sends its machine too: an id alone may be another machine's.
+  sessionJump: (s: SessionId) => invoke<void>("session_jump", sessionRef(s)),
   /** Puts a session in front; null gives the choice back to core's rule. */
-  sessionFocus: (s: { agent: AgentKind; id: string } | null) => invoke<void>("session_focus", { agent: s?.agent ?? null, id: s?.id ?? null }),
+  sessionFocus: (s: SessionId | null) => invoke<void>("session_focus", s ? sessionRef(s) : { agent: null, id: null, machine: null }),
   /** Quick actions: the session's folder, or a file of a step's diff, in VS Code or the file manager. */
-  sessionOpenFolder: (agent: AgentKind, id: string) => invoke<void>("session_open_folder", { agent, id }),
-  sessionOpenFile: (agent: AgentKind, id: string, step: number, file: number) => invoke<void>("session_open_file", { agent, id, step, file }),
+  sessionOpenFolder: (s: SessionId) => invoke<void>("session_open_folder", sessionRef(s)),
+  sessionOpenFile: (s: SessionId, step: number, file: number) => invoke<void>("session_open_file", { ...sessionRef(s), step, file }),
   /** A quick action: mute, pin or hide the session's project (its folder), or undo it. */
-  sessionProjectPref: (agent: AgentKind, id: string, pref: ProjectPref, on: boolean) => invoke<void>("session_project_pref", { agent, id, pref, on }),
-  sessionProjectBird: (agent: AgentKind, id: string, species: string | null) => invoke<void>("session_project_bird", { agent, id, species }),
+  sessionProjectPref: (s: SessionId, pref: ProjectPref, on: boolean) => invoke<void>("session_project_pref", { ...sessionRef(s), pref, on }),
+  sessionProjectBird: (s: SessionId, species: string | null) => invoke<void>("session_project_bird", { ...sessionRef(s), species }),
   /** The answer to a quiet bird: it changes only its flag, never the agent. */
-  sessionHush: (agent: AgentKind, id: string, hush: Hush) => invoke<void>("session_hush", { agent, id, hush }),
+  sessionHush: (s: SessionId, hush: Hush) => invoke<void>("session_hush", { ...sessionRef(s), hush }),
   /** Every project with a choice on, by folder. */
   projectsList: () => invoke<Record<string, ProjectPrefs>>("projects_list"),
   /** One project's choices from Settings; all off forgets it. */
   projectSet: (cwd: string, prefs: ProjectPrefs) => invoke<void>("project_set", { cwd, prefs: { mute: !!prefs.mute, pin: !!prefs.pin, hide: !!prefs.hide, species: prefs.species ?? null } }),
   /** Whether `code` is on the PATH, for the quick actions' words. */
   editorFound: () => invoke<boolean>("editor_found"),
-  stepDiff: (agent: AgentKind, id: string, step: number) => invoke<Diff | null>("step_diff", { agent, id, step }),
-  workspaceDiff: (agent: AgentKind, id: string) => invoke<Diff>("workspace_diff", { agent, id }),
+  stepDiff: (s: SessionId, step: number) => invoke<Diff | null>("step_diff", { ...sessionRef(s), step }),
+  workspaceDiff: (s: SessionId) => invoke<Diff>("workspace_diff", sessionRef(s)),
   /** Opens a session's local server (`http://localhost:5173`) in the system browser. */
   openLocalServer: (url: string) => invoke<void>("open_local_server", { url }),
   /** What is uncommitted in a conversation's folder, from git (null outside a repository). */
@@ -893,6 +933,19 @@ export const Bridge = {
   phonePairCancel: () => invoke<void>("phone_pair_cancel"),
   phonePairCopy: (text: string) => invoke<void>("phone_pair_copy", { text }),
   phoneRevoke: (id: string) => invoke<void>("phone_revoke", { id }),
+  /** The machines agents run on; `refresh` reads WSL's distro list again. */
+  machinesList: (refresh: boolean) => invoke<MachinesView>("machines_list", { refresh }),
+  /** The consent click: turns the distro on, copying the two programs when they are missing. */
+  machineEnable: (machine: string) => invoke<MachinesView>("machine_enable", { machine }),
+  machineDisable: (machine: string) => invoke<MachinesView>("machine_disable", { machine }),
+  machineRetry: (machine: string) => invoke<MachinesView>("machine_retry", { machine }),
+  /** Removes that machine's Always rules, policies and project choices; the distro is untouched. */
+  machineForget: (machine: string) => invoke<MachinesView>("machine_forget", { machine }),
+  /** The agent CLIs a connected distro has, by its login shell's PATH; `fresh` asks the shell again. */
+  machineAgents: (machine: string, fresh: boolean) => invoke<{ present: string[]; login: boolean }>("machine_agents", { machine, fresh }),
+  onMachines(cb: (view: MachinesView) => void): void {
+    void listen<MachinesView>("machines", (e) => cb(e.payload));
+  },
   onPhone(cb: (e: PhoneEvent) => void): void {
     void listen<PhoneEvent>("phone", (e) => cb(e.payload));
   },

@@ -4,7 +4,7 @@
 use std::path::Path;
 
 /// One match: its path relative to the folder, with `/` separators, and whether it is a folder.
-#[derive(serde::Serialize, Debug, Clone, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Debug, Clone, PartialEq, Eq)]
 pub struct Hit {
     pub path: String,
     pub dir: bool,

@@ -288,6 +288,10 @@ code {
 .note.with-icon > svg { flex: none; margin-top: 2px; }
 .read-state .note { margin: 0; }
 .read-state .btn { align-self: flex-start; }
+/* A distro's agents, under its card on Machines: one group, the list itself being Agents' own. */
+.machine-agents { display: flex; flex-direction: column; gap: 12px; }
+.machine-agents > .shortcut-subtitle, .machine-agents > .note { margin: 0; }
+.machine-agents > .actions { justify-content: flex-start; }
 
 .inline {
   display: flex;

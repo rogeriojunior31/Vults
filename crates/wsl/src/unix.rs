@@ -190,6 +190,51 @@ async fn accept(listener: UnixListener, accepting: mpsc::Sender<UnixStream>) {
     }
 }
 
+/// How long the login shell has to say its environment: a shell slower than this is not waited
+/// on, and the agents' usual folders stand.
+const LOGIN_LIMIT: Duration = Duration::from_secs(5);
+
+/// What answers the app's requests in this distro: the home the agents see, the hook beside this
+/// bridge, and the user's login shell.
+pub fn service() -> crate::service::Distro {
+    let env = |name: &str| std::env::var_os(name).filter(|v| !v.is_empty());
+    let passwd = std::fs::read_to_string("/etc/passwd").unwrap_or_default();
+    let uid = vults_peer::current_uid();
+    // `HOME` is what an agent expands `~` with; the account's own folder when it is not set.
+    let home = env("HOME")
+        .map(PathBuf::from)
+        .filter(|p| p.is_absolute())
+        .or_else(|| crate::user_of(&passwd, uid).map(|(_, home)| PathBuf::from(home)))
+        .unwrap_or_else(|| PathBuf::from("/"));
+    // The pair is copied together: the hook is the file beside this one (`~/.vults/bin`).
+    let hook_exe = std::env::current_exe()
+        .ok()
+        .map(|exe| exe.with_file_name(vults_agents::MARKER))
+        .unwrap_or_else(|| home.join(".vults").join("bin").join(vults_agents::MARKER));
+    let shell = env("SHELL")
+        .map(PathBuf::from)
+        .filter(|p| p.is_absolute())
+        .or_else(|| crate::shell_of(&passwd, uid).map(PathBuf::from))
+        .unwrap_or_else(|| PathBuf::from("/bin/sh"));
+    let mounts = || std::fs::read_to_string("/proc/mounts").unwrap_or_default();
+    // The distro's own git, by its file: WSL puts the Windows folders on this process's `PATH`
+    // too, and nothing there is ever run for a distro's repository. The login shell is not
+    // asked for it: a git that is only on the shell's `PATH` is run by its bare name.
+    let own = crate::login::folders(&env("PATH").unwrap_or_default());
+    let own = crate::login::outside(own, &crate::login::host_mounts(&mounts()));
+    if let Some(git) = crate::login::find("git", &own) {
+        vults_workspace::git::use_program(git);
+    }
+    crate::service::Distro::new(
+        home,
+        hook_exe,
+        move || crate::login::read(&shell, &[], LOGIN_LIMIT),
+        |name| std::env::var_os(name),
+    )
+    .with_mounts(mounts)
+    .with_wslpath(crate::paths::wslpath)
+}
+
 /// The hello of this process: its versions, who it runs as, and the sockets it bound.
 pub fn hello(paths: &Paths) -> Hello {
     let uid = vults_peer::current_uid();

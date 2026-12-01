@@ -9,7 +9,7 @@ import { ISLAND_WIDTHS, restoreWidth, saveWidth, watchWidth } from "../../island
 // Settings, a webview of the Nest's window (ADR 0006): a sidebar and one page per section. Installing hooks always goes through a
 // diff the user reviews first.
 import { getVersion } from "@tauri-apps/api/app";
-import { Bridge, type WebEngine, type WebSettings, type ApiProvider, type ConnectorStatus, type Flock, type InstallAgent, type InstallPreview, type InstallStatus, type Corner, type Presence, type ProjectPrefs, type Rule, type VoiceStatus, type ChatAccess, type ChatProvider, type ModelChoice, type UpdateStatus, type DictationPermission, type DictationMusic, type Theme } from "../../bridge";
+import { Bridge, type WebEngine, type WebSettings, type ApiProvider, type ConnectorStatus, type Flock, type InstallAgent, type InstallPreview, type InstallStatus, type Corner, type Presence, type ProjectPrefs, type Rule, type VoiceStatus, type ChatAccess, type ChatProvider, type ModelChoice, type UpdateStatus, type DictationPermission, type DictationMusic, type Theme, type MachineRow } from "../../bridge";
 import { SPECIES, speciesSet } from "../../character/flock";
 import { LOOK_GROUPS, dress } from "../../character/looks";
 import { drawFrame, frameAt, type Frame } from "../../character/sprites";
@@ -17,7 +17,7 @@ import { perchOf } from "../../character/zeca";
 import { AGENTS as REGISTRY } from "../../agents";
 import { acpSummary, apiSummary, dot, engineSummary } from "./provider-status";
 import { brandMark } from "../../brands";
-import { createSettingsSearch, setListedRows, type Found } from "./search";
+import { setPlaceShown, createSettingsSearch, setListedRows, type Found } from "./search";
 import { LABS, labOn } from "../../labs";
 import { CONNECTORS, connectorError } from "../../connectors";
 import { FLOCK_POOLS, FLOCKS } from "./flock-pools";
@@ -40,9 +40,10 @@ import { readHiddenModels, setModelHidden } from "../../model-prefs";
 import { historyCard, type Activity, type ActivityActions } from "./activity";
 import { createBudget } from "./budget";
 import { phoneEvent, phonePage, refreshPhone } from "./phone";
+import { machinesEvent, machinesOff, machinesPage, refreshMachines } from "./machines";
 import { Sound } from "../../sound";
 import { icon } from "../../island/icons";
-import { GROUPS, PAGES, type Page } from "./pages";
+import { GROUPS, PAGES, pageShown, type Page } from "./pages";
 import { tabByKey } from "../nest/head";
 
 /** The agents Settings installs, from the registry; a retired one shows only while its hooks are still there, to remove
@@ -172,7 +173,22 @@ const linked = asked(location.hash.slice(1));
 let page: Page = linked ?? "general";
 /** The user went to a page: the start page no longer moves. */
 let navigated = linked !== null;
-const panels = new Map<InstallAgent, Panel>(AGENTS.map((a) => [a.kind, { status: null, message: null, pending: null }]));
+/** The agents of one machine, as Settings lists them: this computer's on Agents, a WSL distro's
+ *  under its card on Machines. One list, one card and one review for both: only where the
+ *  installer runs differs, and the app decides that from `machine`. */
+interface AgentScope {
+  /** `null` for this computer, else the distro's machine (`wsl:<name>`). */
+  machine: string | null;
+  panels: Map<InstallAgent, Panel>;
+  /** The agents whose CLI was found there; null until that is known. */
+  present: Set<string> | null;
+  /** The agent whose detail shows, kept while Settings is open. */
+  selected: string | null;
+}
+const newPanels = () => new Map<InstallAgent, Panel>(AGENTS.map((a) => [a.kind, { status: null, message: null, pending: null }]));
+const panels = newPanels();
+/** This computer's agents. */
+const local: AgentScope = { machine: null, panels, present: null, selected: null };
 let connectorStatus = new Map<string, ConnectorStatus>();
 /** Read once at least, and whether the last read failed: until then a switch is unknown, not off. */
 let connectorsRead = false;
@@ -728,19 +744,19 @@ function ago(secs: number): string {
 
 // ── Agents ───────────────────────────────────────────────────────────────────
 
-async function refresh(kind: InstallAgent): Promise<void> {
-  const panel = panels.get(kind)!;
+async function refresh(kind: InstallAgent, scope: AgentScope = local): Promise<void> {
+  const panel = scope.panels.get(kind)!;
   try {
-    panel.status = await Bridge.installStatus(kind);
+    panel.status = await Bridge.installStatus(kind, scope.machine);
   } catch (e) {
-    panel.message = { text: failure(t("Could not read this agent's setup."), e), error: true };
-    // Unreadable: that is for the Agents page to say.
-    if (!navigated) {
+    panel.message = { text: machineFailure(t("Could not read this agent's setup."), e), error: true };
+    // Unreadable: that is for the Agents page to say (this computer's only: a distro's is on Machines).
+    if (!navigated && !scope.machine) {
       navigated = true;
       page = "agents";
     }
   }
-  chooseStart();
+  if (!scope.machine) chooseStart();
   render();
 }
 
@@ -759,31 +775,32 @@ function chooseStart(): void {
   }
 }
 
-async function preview(kind: InstallAgent, install: boolean): Promise<void> {
-  const panel = panels.get(kind)!;
+async function preview(kind: InstallAgent, install: boolean, scope: AgentScope = local): Promise<void> {
+  const panel = scope.panels.get(kind)!;
   panel.message = null;
   try {
-    panel.pending = { install, preview: await Bridge.installPreview(kind, install) };
+    panel.pending = { install, preview: await Bridge.installPreview(kind, install, scope.machine) };
   } catch (e) {
-    panel.message = { text: failure(t("Could not prepare the review."), e), error: true };
+    panel.message = { text: machineFailure(t("Could not prepare the review."), e), error: true };
   }
-  await refresh(kind);
+  await refresh(kind, scope);
 }
 
-async function apply(kind: InstallAgent): Promise<void> {
-  const panel = panels.get(kind)!;
+async function apply(kind: InstallAgent, scope: AgentScope = local): Promise<void> {
+  const panel = scope.panels.get(kind)!;
   if (!panel.pending) return;
   const { install, preview } = panel.pending;
   panel.pending = null;
   try {
-    const backup = await Bridge.installApply(kind, install, preview.fingerprint);
+    const backup = await Bridge.installApply(kind, install, preview.fingerprint, scope.machine);
     const plugin = setupWord(kind) === "plugin";
     const done = plugin ? (install ? t("Plugin installed.") : t("Plugin removed.")) : install ? t("Hooks installed.") : t("Hooks removed.");
     panel.message = { text: backup ? t("{done} Backup: {path}", { done, path: backup }) : done, error: false };
   } catch (e) {
-    panel.message = { text: failure(t("Could not write the file."), e), error: true };
+    // A distro that never said whether it wrote: the state below is read again, and says.
+    panel.message = { text: writeUnconfirmed(e) ?? machineFailure(t("Could not write the file."), e), error: true };
   }
-  await refresh(kind);
+  await refresh(kind, scope);
 }
 
 function agentStatus(s: InstallStatus): HTMLElement {
@@ -807,8 +824,8 @@ function quiet(b: HTMLButtonElement): HTMLButtonElement {
   return b;
 }
 
-function agentCard(kind: InstallAgent, name: string, found = true): HTMLElement {
-  const { status: s, message, pending } = panels.get(kind)!;
+function agentCard(kind: InstallAgent, name: string, found = true, scope: AgentScope = local): HTMLElement {
+  const { status: s, message, pending } = scope.panels.get(kind)!;
   const notice = message ? el("p", { class: message.error ? "note error" : "note ok", text: message.text }) : null;
   if (!s) return el("section", { class: "card" }, el("div", { class: "card-title", text: name }), notice);
 
@@ -859,10 +876,10 @@ function agentCard(kind: InstallAgent, name: string, found = true): HTMLElement 
           "div",
           { class: "actions" },
           button(t("Cancel"), () => {
-            panels.get(kind)!.pending = null;
+            scope.panels.get(kind)!.pending = null;
             render();
           }),
-          pending.preview.diff ? button(t("Write the file"), () => void apply(kind), true) : null,
+          pending.preview.diff ? button(t("Write the file"), () => void apply(kind, scope), true) : null,
         ),
       )
     : null;
@@ -887,7 +904,8 @@ function agentCard(kind: InstallAgent, name: string, found = true): HTMLElement 
             "div",
             {},
             howItWorks(t("Hooks watch Antigravity's CLI, desktop and IDE sessions. Cost and context come only from the CLI's status line, which keeps your old command.")),
-            s.installed
+            // The switch is this computer's Antigravity's: a distro's rules are not read yet.
+            s.installed && !scope.machine
               ? row(t("Approve commands from the island"), t("Shell commands no Antigravity rule covers wait on a card: Allow runs, Deny stops, no answer falls back to Antigravity's prompt. Older hooks need Update hooks… first."), toggle(withDefault("antigravityApprovals", antigravityApprovals), async (on) => {
                   await Bridge.setAntigravityApprovals(on);
                   antigravityApprovals = on;
@@ -923,11 +941,11 @@ function agentCard(kind: InstallAgent, name: string, found = true): HTMLElement 
                 setupWord(kind) === "plugin"
                   ? s.outdated ? t("Update plugin…") : s.installed ? t("Reinstall plugin…") : t("Install plugin…")
                   : s.outdated ? t("Update hooks…") : s.installed ? t("Reinstall hooks…") : t("Install hooks…"),
-                () => void preview(kind, true),
+                () => void preview(kind, true, scope),
                 // An agent that is not on this computer has nothing due: its install stays a plain button.
                 (found && !s.installed) || s.outdated || usageHelp !== null,
               ),
-          s.installed ? quiet(button(setupWord(kind) === "plugin" ? t("Remove plugin…") : t("Remove hooks…"), () => void preview(kind, false))) : null,
+          s.installed ? quiet(button(setupWord(kind) === "plugin" ? t("Remove plugin…") : t("Remove hooks…"), () => void preview(kind, false, scope))) : null,
         ),
     review,
   );
@@ -936,19 +954,122 @@ function agentCard(kind: InstallAgent, name: string, found = true): HTMLElement 
 /** What each agent can do (W1): built once, asked again each time the page is opened. */
 const doctor = createDoctor((fresh) => Bridge.agentsDoctor(fresh), (rows) => {
   const found = rows.filter((r) => r.path !== null).map((r) => r.id).sort().join(" ");
-  if (present !== null && [...present].sort().join(" ") === found) return;
-  present = new Set(found ? found.split(" ") : []);
+  if (local.present !== null && [...local.present].sort().join(" ") === found) return;
+  // The agents the doctor found on this computer; null until it answered.
+  local.present = new Set(found ? found.split(" ") : []);
   // A review in progress keeps its place: the grouping follows on the next paint.
   if (page === "agents" && ![...panels.values()].some((p) => p.pending)) render();
 });
-/** The agents the doctor found on this computer; null until it answered. */
-let present: Set<string> | null = null;
 let doctorAsked = false;
+
+// ── A WSL distro's agents (Settings → Machines) ─────────────────────────────
+
+/** Why a distro's agents cannot be listed at all, by the app's code (`machines/agents.rs`), and
+ *  what failed on the way to one of them. */
+const MACHINE_ERRORS: Record<string, string> = {
+  "machine:lab_off": tk("Turn on Agents in WSL in Settings → Labs first."),
+  "machine:not_connected": tk("This distro is not connected right now. Check its state above, then try again."),
+  "machine:outdated": tk("The copy of Vults inside this distro is older than this app, so its agents cannot be set up from here yet. It must be updated: turn the distro off and on again to copy this app's version into it."),
+  "machine:gone": tk("The distro stopped answering before it was done. Check its state above, then try again."),
+  "machine:timed_out": tk("The distro took too long to answer. Try again."),
+  "machine:busy": tk("The distro is busy with other requests. Try again in a moment."),
+  "machine:failed": tk("The distro answered something Vults could not read."),
+};
+const machineCode = (e: unknown): string => (e instanceof Error ? e.message : String(e)).trim();
+
+/** A failure the user reads: a distro's own reason as its sentence, anything else as `failure`. */
+function machineFailure(sentence: string, e: unknown): string {
+  const known = MACHINE_ERRORS[machineCode(e)];
+  return known ? t(known) : failure(sentence, e);
+}
+
+/** An apply the distro never answered: the file may or may not have been written. */
+function writeUnconfirmed(e: unknown): string | null {
+  const code = machineCode(e);
+  return code === "machine:timed_out" || code === "machine:gone"
+    ? t("The distro did not say whether it wrote the file. Its state is read again below: check it before trying again.")
+    : null;
+}
+
+/** What Settings knows of one distro's agents while its bridge is connected. */
+interface DistroAgents {
+  scope: AgentScope;
+  /** Why they cannot be listed (the distro's copy of Vults is older, it went away); null when they can. */
+  blocked: string | null;
+  /** The login shell did not answer: only the usual folders were searched. */
+  shellSilent: boolean;
+  checking: boolean;
+}
+const distroAgents = new Map<string, DistroAgents>();
+
+/** Reads which agent CLIs the distro has and how each one's setup stands. `fresh` asks the
+ *  distro's login shell again (Check again). */
+async function readDistroAgents(machine: string, fresh: boolean): Promise<void> {
+  const known = distroAgents.get(machine);
+  if (!known || known.checking) return;
+  known.checking = true;
+  render();
+  const mine = known;
+  try {
+    const found = await Bridge.machineAgents(machine, fresh);
+    mine.scope.present = new Set(found.present);
+    mine.shellSilent = !found.login;
+    mine.blocked = null;
+  } catch (e) {
+    mine.blocked = machineFailure(t("Could not read this distro's agents."), e);
+  }
+  mine.checking = false;
+  // Forgotten meanwhile (the distro disconnected): its answer is of a bridge that is gone.
+  if (distroAgents.get(machine) !== mine) return;
+  render();
+  if (!mine.blocked) for (const a of AGENTS) if (!mine.scope.panels.get(a.kind)?.pending) void refresh(a.kind, mine.scope);
+}
+
+/** A distro's agents under its card, while it is connected: the same list, card and review as
+ *  Settings → Agents, with the installer running inside the distro. */
+function distroAgentsSection(m: MachineRow): HTMLElement[] {
+  if (m.state.kind !== "connected") {
+    // A new connection is a new bridge: what was read is of the old one.
+    distroAgents.delete(m.machine);
+    return [];
+  }
+  let known = distroAgents.get(m.machine);
+  if (!known) {
+    known = { scope: { machine: m.machine, panels: newPanels(), present: null, selected: null }, blocked: null, shellSilent: false, checking: false };
+    distroAgents.set(m.machine, known);
+    // After this paint: reading repaints, and a paint must not start inside another.
+    queueMicrotask(() => void readDistroAgents(m.machine, false));
+  }
+  const title = el("h3", { class: "shortcut-subtitle", text: t("Agents in {name}", { name: m.name }) });
+  // What the search finds this part of the page by.
+  title.dataset.setting = tk("Agents in this distro");
+  if (known.blocked) {
+    const alert = el("p", { class: "note error", text: known.blocked });
+    alert.setAttribute("role", "alert");
+    const again = button(t("Check again"), () => void readDistroAgents(m.machine, true));
+    again.setAttribute("aria-label", t("Check {name} again", { name: m.name }));
+    return [title, el("section", { class: "card read-state" }, alert, again)];
+  }
+  if (known.scope.present === null) {
+    const wait = el("section", { class: "card read-state" }, el("p", { class: "note", text: t("Looking for agents in this distro…") }));
+    wait.setAttribute("role", "status");
+    return [title, wait];
+  }
+  const again = button(known.checking ? t("Checking…") : t("Check again"), () => void readDistroAgents(m.machine, true));
+  again.setAttribute("aria-label", t("Check {name} again", { name: m.name }));
+  again.disabled = known.checking;
+  const section = el("div", { class: "machine-agents" },
+    title,
+    el("p", { class: "note", text: t("Each install writes the agent's own configuration inside the distro, after you review the change. A dated backup is kept beside the file.") }),
+    known.shellSilent ? el("p", { class: "note warn", text: t("This distro's login shell did not answer, so only the usual folders were searched. An agent installed elsewhere shows as not found.") }) : null,
+    ...agentCards(known.scope),
+    el("div", { class: "actions" }, again));
+  section.dataset.machineAgents = m.machine;
+  return [section];
+}
 
 /** The agents on this computer first, each with the step that is due; the others fold away. Before
  *  the doctor answers, or if its check fails, every agent shows as it always did. */
-/** The agent whose detail shows, kept while Settings is open. */
-let agentSelected: string | null = null;
 
 /** One agent in Zeca's chat: how its engine stands and its own sign-in; none for one that is not an
  *  engine. One still in Labs says so. */
@@ -1040,9 +1161,12 @@ function agentEngine(kind: string): HTMLElement | null {
     ...engineModelRows(id as ChatProvider));
 }
 
-function agentCards(): HTMLElement[] {
+function agentCards(scope: AgentScope = local): HTMLElement[] {
+  const { panels } = scope;
+  // A distro's words say "this distro" where this computer's say "this computer".
+  const distro = scope.machine !== null;
   const listed = AGENTS.filter((a) => !a.retired || panels.get(a.kind)?.status?.installed || panels.get(a.kind)?.message);
-  const known = present;
+  const known = scope.present;
   const here = (a: (typeof AGENTS)[number]) => {
     const p = panels.get(a.kind);
     return !known || known.has(a.kind) || !!p?.status?.installed || !!p?.status?.error || !!p?.message || !!p?.pending;
@@ -1054,11 +1178,12 @@ function agentCards(): HTMLElement[] {
   const toSetUp = found.filter((a) => !a.retired && !panels.get(a.kind)?.status?.installed);
   const retired = found.filter((a) => a.retired);
   const groups: [string, typeof found][] = [
-    [t("Connected to Vults"), connected], [known ? t("On this computer, not connected yet") : t("Checking this computer…"), toSetUp],
-    [t("No longer supported"), retired], [t("Not found on this computer"), others],
+    [t("Connected to Vults"), connected],
+    [known ? (distro ? t("In this distro, not connected yet") : t("On this computer, not connected yet")) : distro ? t("Checking this distro…") : t("Checking this computer…"), toSetUp],
+    [t("No longer supported"), retired], [distro ? t("Not found in this distro") : t("Not found on this computer"), others],
   ];
   const all = groups.flatMap(([, list]) => list);
-  if (!all.some(a => a.kind === agentSelected)) agentSelected = all[0]?.kind ?? null;
+  if (!all.some(a => a.kind === scope.selected)) scope.selected = all[0]?.kind ?? null;
   const state = (a: (typeof AGENTS)[number]): [string, "ok" | "warn" | "off"] => {
     const s = panels.get(a.kind)?.status;
     if (a.retired) return [t("No longer supported"), "warn"];
@@ -1066,32 +1191,35 @@ function agentCards(): HTMLElement[] {
     if (s?.installed) return s.outdated ? [t("Update available"), "warn"] : [t("Connected"), "ok"];
     // Until the scan says what is here, an agent is not called "not connected": it may not be installed.
     if (!known) return [t("Checking…"), "off"];
-    return others.includes(a) ? [t("Not on this computer"), "off"] : [t("Not connected yet"), "off"];
+    return others.includes(a) ? [distro ? t("Not in this distro") : t("Not on this computer"), "off"] : [t("Not connected yet"), "off"];
   };
   const list = el("div", { class: "provider-list agent-list" });
   list.setAttribute("role", "radiogroup");
-  list.setAttribute("aria-label", t("Agents"));
+  list.setAttribute("aria-label", distro ? t("Agents in this distro") : t("Agents"));
+  const of = scope.machine ?? "local";
   for (const [title, agents] of groups) {
     if (!agents.length) continue;
     list.append(el("span", { class: "provider-group", text: title }));
     for (const a of agents) {
       const [line, kind] = state(a);
-      const on = a.kind === agentSelected;
+      const on = a.kind === scope.selected;
       const item = el("button", { class: `provider-item${on ? " on" : ""}` },
         brandMark(a.kind, a.name, 18),
         el("span", { class: "provider-text" }, el("span", { class: "provider-name", text: a.name }), el("span", { class: "provider-state", text: line })),
         dot(kind));
       item.addEventListener("click", (event) => {
-        agentSelected = a.kind;
+        scope.selected = a.kind;
         render();
         if (event.detail > 0 && window.matchMedia?.("(max-width: 700px)").matches) {
-          root.querySelector<HTMLElement>(".agent-detail")?.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
+          // This list's own detail: Machines may show one list per distro.
+          const pane = [...root.querySelectorAll<HTMLElement>(".provider-pane")].find(n => n.dataset.agentsOf === of);
+          pane?.querySelector<HTMLElement>(".agent-detail")?.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
         }
       });
       item.setAttribute("role", "radio");
       item.setAttribute("aria-checked", String(on));
       item.tabIndex = on ? 0 : -1;
-      item.dataset.setting = `agent:${a.kind}`;
+      item.dataset.setting = distro ? `machine-agent:${scope.machine}:${a.kind}` : `agent:${a.kind}`;
       list.append(item);
     }
   }
@@ -1106,14 +1234,17 @@ function agentCards(): HTMLElement[] {
     target.focus();
     target.click();
   });
-  const chosen = all.find(a => a.kind === agentSelected);
+  const chosen = all.find(a => a.kind === scope.selected);
   const detail = chosen
-    ? el("div", { class: "provider-detail agent-detail" }, agentCard(chosen.kind, chosen.name, !others.includes(chosen)), agentEngine(chosen.kind))
+    // Zeca's chat runs its engines on this computer: a distro's agent has no engine row yet.
+    ? el("div", { class: "provider-detail agent-detail" }, agentCard(chosen.kind, chosen.name, !others.includes(chosen), scope), distro ? null : agentEngine(chosen.kind))
     : el("div", { class: "provider-detail" }, el("p", { class: "note", text: t("No supported agent found. Install one, then reopen this page.") }));
+  const pane = el("div", { class: "provider-pane" }, list, detail);
+  pane.dataset.agentsOf = of;
   return [
     ...(due ? [el("p", { class: "note warn with-icon" }, icon("warning", 14, 2), el("span", { text: due === 1 ? t("1 agent needs an update.") : t("{n} agents need an update.", { n: due }) }))]
       : connected.length ? [el("p", { class: "note ok with-icon" }, icon("check", 14, 2), el("span", { text: t("All connected agents are up to date.") }))] : []),
-    el("section", { class: "card provider-card" }, el("div", { class: "provider-pane" }, list, detail)),
+    el("section", { class: "card provider-card" }, pane),
   ];
 }
 
@@ -3127,6 +3258,11 @@ function renderPhone(): void {
   if (page === "phone") render();
 }
 
+/** Draws the page again when it is Machines (a distro's state changes on its own). */
+function renderMachines(): void {
+  if (page === "machines") render();
+}
+
 function chooseDictation(section: DictationSetting): void {
   focusDestination = true;
   dictationSection = section;
@@ -3155,6 +3291,7 @@ function choosePage(next: Page, section?: "memory"): void {
   }
   if (next === "chat" || next === "agents") void refreshApi();
   if (next === "phone") void refreshPhone(renderPhone);
+  if (next === "machines" && pageShown("machines", labs)) void refreshMachines(renderMachines);
   // Read again on the way in, like Projects and Phone: a stale or failed read is never shown as fresh.
   if (next === "connectors") void refreshConnectors();
   if (next === "dictation" && !dictationTool() && microphones === null && !microphonesFailed) void refreshMicrophones();
@@ -3187,6 +3324,8 @@ function listSearchRows(): void {
     ...SPECIES.filter(s => s.id !== "papa").map(s => ({ place: "zeca", title: s.name, key: `species:${s.id}`, terms: s.latin })),
   ]);
 }
+// A page behind a Lab is found only while that Lab is on.
+setPlaceShown(place => pageShown(place, labs));
 listSearchRows();
 /** Settings at its narrow layout (a page picker for the sidebar), redrawn when it changes. */
 const narrowSettings = typeof window.matchMedia === "function" ? window.matchMedia("(max-width: 650px)") : null;
@@ -3196,7 +3335,7 @@ const settingsSearch = createSettingsSearch(placeName, (row: Found) => {
   searchTarget = row;
   // An agent found opens its detail: choosing one only changes what is shown.
   const agent = AGENTS.find(a => row.key === `agent:${a.kind}`);
-  if (agent) agentSelected = agent.kind;
+  if (agent) local.selected = agent.kind;
   const section = DICTATION_SETTINGS.find(s => `dictation${s.id}` === row.place);
   if (section) chooseDictation(section.id);
   else choosePage(row.place as Page);
@@ -3281,6 +3420,9 @@ function render(): void {
               ? connectorsPage()
             : page === "phone"
               ? phonePage()
+            : page === "machines"
+              // A link or a stale place may still land here with the Lab off: it says where to turn it on.
+              ? pageShown("machines", labs) ? machinesPage(distroAgentsSection) : machinesOff(() => choosePage("labs"))
               : page === "flock"
                 ? flockPage()
               : page === "zeca"
@@ -3317,7 +3459,7 @@ function render(): void {
     ...(narrow ? [] : [settingsSearch.input]),
     ...(results && !narrow
       ? [results]
-      : GROUPS.flatMap((g) => [el("p", { class: "nav-group", text: t(g.label) }), ...PAGES.filter((p) => p.group === g.id).map(navButton)])),
+      : GROUPS.flatMap((g) => [el("p", { class: "nav-group", text: t(g.label) }), ...PAGES.filter((p) => p.group === g.id && pageShown(p.id, labs)).map(navButton)])),
   );
   const narrowSearch = narrow ? el("div", { class: "settings-narrow-search" }, settingsSearch.input, results) : null;
   sidePanel(nav, "settings", "Settings", 200, "left", 160, 280);
@@ -3328,7 +3470,7 @@ function render(): void {
   for (const g of GROUPS) {
     const group = el("optgroup");
     group.label = t(g.label);
-    for (const p of PAGES.filter((item) => item.group === g.id)) {
+    for (const p of PAGES.filter((item) => item.group === g.id && pageShown(item.id, labs))) {
       const option = el("option", { text: t(p.label) });
       option.value = p.id;
       option.selected = p.id === page;
@@ -3416,6 +3558,7 @@ window.addEventListener("pointerdown", () => void Bridge.away().catch(() => {}),
 if (page === "activity") { void refreshActivity(); budget.refresh(); }
 if (page === "phone") void refreshPhone(renderPhone);
 Bridge.onPhone(phoneEvent);
+Bridge.onMachines(machinesEvent);
 watchWidth(() => { if (page === "appearance") render(); });
 
 // What a fresh install has, for each row's *Restore default*; without it, rows offer none.
@@ -3476,6 +3619,8 @@ void Bridge.appSettings().then((s) => {
   sleep = s.sleep;
   antigravityApprovals = s.antigravityApprovals;
   labs = s.labs ?? {};
+  // Opened straight on Machines: it reads once the Labs are known.
+  if (page === "machines" && pageShown("machines", labs)) void refreshMachines(renderMachines);
   zecaSpecies = s.zecaSpecies;
   zecaLook = s.zecaLook;
   flock = s.flock;
@@ -3517,7 +3662,12 @@ Bridge.onSettingsSection((section) => {
 });
 // The island's speaker button changes the sounds too: keep the toggle and the slider in step.
 Bridge.onSettings((s) => {
-  if (s.labs !== undefined) { labs = s.labs; if (page === "labs") render(); }
+  if (s.labs !== undefined) {
+    labs = s.labs;
+    // A Lab brings or takes a page: the sidebar follows, and Machines reads once it exists.
+    if (page === "machines" && pageShown("machines", labs)) void refreshMachines(renderMachines);
+    render();
+  }
   if (s.questionAgents !== undefined) questionAgents.changed(s.questionAgents);
   cleanupSettings.update(s);
   meetingSettings.update(s);

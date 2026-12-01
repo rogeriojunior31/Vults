@@ -11,7 +11,7 @@ use serde_json::Value;
 pub mod bridge;
 mod machine;
 
-pub use machine::{MachineId, NotAMachine};
+pub use machine::{MachineId, NotAMachine, network_path};
 
 pub const VERSION: u32 = 9;
 

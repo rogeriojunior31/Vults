@@ -120,7 +120,7 @@ fn file_for(place: &str, folder: Option<&Path>) -> Option<Target> {
         "memory" => Some(plain(File::Memory)),
         "project" | "roost" => {
             let repo = crate::roosts::repo_of(folder?)?;
-            let file = repo.memory()?;
+            let file = crate::roosts::RoostMemory::memory(&repo)?;
             Some(Target {
                 place: place_of(&file, Some(&repo.name())),
                 file,

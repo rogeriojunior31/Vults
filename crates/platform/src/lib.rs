@@ -77,6 +77,8 @@ pub mod windows_surface;
 mod windows_time;
 #[cfg(windows)]
 pub mod windows_tray;
+/// WSL and its distros: reading `wsl.exe`'s list is plain text, asking Windows is Windows code.
+pub mod wsl;
 
 /// The local UTC offset at `unix` (seconds east of UTC), from the desktop's time zone; none when
 /// it can't be read. Daylight saving included: it is the offset of that instant, not of today.

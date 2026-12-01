@@ -3335,6 +3335,9 @@ body:has(#nest.full) .settings-scrim { border-radius: 0; }
 .workspace-branch:hover, .workspace-branch.on { background: var(--hover, rgba(255,255,255,.06)); }
 .workspace-branch-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .workspace-wt { padding: 0 6px; border-radius: 999px; background: rgba(255,255,255,.08); color: var(--fg-dim); font-size: 11px; }
+/* The WSL distro a conversation's folder is in, and why one could not be read. */
+.workspace-distro { padding: 0 6px; border-radius: 999px; background: rgba(255,255,255,.08); color: var(--fg-dim); font-size: 11px; white-space: nowrap; }
+.workspace-note { min-width: 0; color: var(--fg-dim); font-size: 12px; line-height: 1.35; }
 .workspace-pop {
   position: absolute; top: calc(100% + 6px); left: 0; z-index: 30; width: 380px; max-height: 360px; overflow: auto;
   padding: 8px; border: 1px solid var(--chrome-line); border-radius: 10px;

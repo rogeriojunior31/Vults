@@ -22,8 +22,14 @@ use serde_json::Value;
 /// Tells a bridge's hello from whatever else reaches the stream.
 pub const MAGIC: &str = "vults-bridge";
 
-/// The bridge protocol this build speaks. Not the hook's [`crate::VERSION`].
-pub const VERSION: u32 = 1;
+pub mod ops;
+
+/// The bridge protocol this build speaks. Not the hook's [`crate::VERSION`]. 2 brought the first
+/// request kinds ([`ops`]); a bridge of protocol 1 relays hooks and answers every request
+/// [`ERR_UNSUPPORTED`].
+/// 3 added `proc.alive`; 4 the kinds for a folder's git, files and paths. The number is how the
+/// app tells a bridge left in a distro to replace, so a new set of kinds takes a new number.
+pub const VERSION: u32 = 4;
 /// The oldest bridge protocol this build still speaks.
 pub const MIN_VERSION: u32 = 1;
 
@@ -44,6 +50,19 @@ pub const WELCOME_TIMEOUT: Duration = Duration::from_secs(10);
 /// A request kind, or a version of one, the bridge does not have. A code, never a sentence: the
 /// app writes the sentence.
 pub const ERR_UNSUPPORTED: &str = "unsupported";
+/// The request's `args` are not what its kind takes.
+pub const ERR_ARGS: &str = "args";
+/// [`MAX_REQUESTS`] are already being answered: this one was not started.
+pub const ERR_BUSY: &str = "busy";
+/// The answer does not fit a frame ([`MAX_LINE`]).
+pub const ERR_TOO_LARGE: &str = "too_large";
+/// The bridge could not finish answering (its worker stopped).
+pub const ERR_FAILED: &str = "failed";
+
+/// Requests a bridge answers at once; one more is answered [`ERR_BUSY`].
+pub const MAX_REQUESTS: usize = 8;
+/// App: time for the answer to a short request. The request fails alone; the stream stays.
+pub const CALL_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// How long both sides wait in silence before the other is taken for gone.
 pub const fn silence() -> Duration {
@@ -93,8 +112,8 @@ pub enum Frame {
     /// hook left.
     #[serde(rename = "hook.close")]
     HookClose { conn: u64 },
-    /// app → bridge: a request of kind `op` in its version `v`. Reserved: version 1 has no kind,
-    /// so every request is answered [`ERR_UNSUPPORTED`].
+    /// app → bridge: a request of kind `op` in its version `v` ([`ops`]). A kind or a version
+    /// the bridge does not have is answered [`ERR_UNSUPPORTED`]; protocol 1 had none.
     #[serde(rename = "req")]
     Req {
         id: u64,
@@ -532,7 +551,7 @@ mod tests {
         let hello = wire(&Frame::Hello(Box::new(hello())));
         assert_eq!(hello["t"], "hello");
         assert_eq!(hello["magic"], "vults-bridge");
-        assert_eq!(hello["bridge"], 1);
+        assert_eq!(hello["bridge"], VERSION);
         assert_eq!(hello["hook"], crate::VERSION);
         assert!(hello.get("busy").is_none());
         let welcome = wire(&Frame::Welcome(Welcome {

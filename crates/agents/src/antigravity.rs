@@ -111,11 +111,11 @@ impl Agent for Antigravity {
         };
 
         Some(AgentUpdate {
-            machine: vults_core::MachineId::local(),
             terminal: e.terminal.clone(),
             agent_id: None,
             call_id: None,
             session: SessionKey {
+                machine: vults_core::MachineId::local(),
                 agent: AgentKind::Other,
                 session_id: format!("{NAME}/{id}"),
             },

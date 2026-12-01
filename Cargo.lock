@@ -7247,6 +7247,7 @@ dependencies = [
  "rusqlite",
  "serde",
  "serde_json",
+ "sha2 0.10.9",
  "tauri",
  "tauri-build",
  "tauri-plugin-autostart",
@@ -7276,6 +7277,7 @@ dependencies = [
  "vults-secrets",
  "vults-store",
  "vults-voice",
+ "vults-workspace",
  "vults-zeca",
  "webview2-com",
  "windows-core",
@@ -7542,13 +7544,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "vults-workspace"
+version = "0.1.9"
+dependencies = [
+ "serde",
+ "serde_json",
+ "vults-agent-config",
+ "vults-core",
+]
+
+[[package]]
 name = "vults-wsl"
 version = "0.1.9"
 dependencies = [
+ "libc",
+ "serde",
+ "serde_json",
  "tokio",
+ "vults-agents",
  "vults-ipc",
  "vults-peer",
  "vults-protocol",
+ "vults-workspace",
 ]
 
 [[package]]

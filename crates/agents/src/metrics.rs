@@ -134,13 +134,16 @@ impl Snapshot {
 }
 
 pub fn readable(key: &SessionKey) -> bool {
-    matches!(
-        key.agent,
-        AgentKind::Codex | AgentKind::OpenCode | AgentKind::Qwen | AgentKind::Copilot
-    ) || key.agent == AgentKind::Other
-        && ["hermes/", "kimi/", "droid/"]
-            .iter()
-            .any(|prefix| key.session_id.starts_with(prefix))
+    // The files are this computer's: another machine's session has none here, and one with the
+    // same id must not lend it its numbers (docs/dev/wsl.md, B10).
+    key.machine.is_local()
+        && (matches!(
+            key.agent,
+            AgentKind::Codex | AgentKind::OpenCode | AgentKind::Qwen | AgentKind::Copilot
+        ) || key.agent == AgentKind::Other
+            && ["hermes/", "kimi/", "droid/"]
+                .iter()
+                .any(|prefix| key.session_id.starts_with(prefix)))
 }
 
 pub fn is_hermes(key: &SessionKey) -> bool {
@@ -1049,6 +1052,7 @@ mod tests {
 
     fn key(agent: AgentKind, id: &str) -> SessionKey {
         SessionKey {
+            machine: vults_core::MachineId::local(),
             agent,
             session_id: id.into(),
         }

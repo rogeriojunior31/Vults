@@ -10,8 +10,7 @@ publish.workspace = true
 vults-protocol.workspace = true
 vults-peer.workspace = true
 tokio.workspace = true
-
-[dev-dependencies]
+# A bridge request's arguments and its answer are JSON values.
 serde_json.workspace = true
 
 [lints]

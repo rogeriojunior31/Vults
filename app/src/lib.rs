@@ -5,7 +5,6 @@ mod antigravity;
 mod audit;
 mod awake;
 mod chat;
-mod chat_paths;
 mod connector_snapshots;
 mod connectors;
 mod context;
@@ -20,7 +19,6 @@ mod dictation_overlay;
 mod dictation_words;
 mod doctor;
 mod flock_tools;
-mod folder;
 mod gate;
 mod handoff;
 mod history;
@@ -448,6 +446,12 @@ pub fn run() {
             settings::set_sleep,
             settings::set_antigravity_approvals,
             settings::set_lab,
+            machines::page::machines_list,
+            machines::page::machine_enable,
+            machines::page::machine_disable,
+            machines::page::machine_retry,
+            machines::page::machine_forget,
+            machines::agents::machine_agents,
             memory::memory_command,
             memory::memory_view,
             memory::memory_decide,
@@ -697,6 +701,8 @@ pub fn run() {
                 // A clean quit leaves no socket behind; a crash's leftover is cleared at the next start.
                 if let tauri::RunEvent::Exit = event {
                     runtime::closing(app);
+                    // Every distro's bridge sees its input close, and leaves.
+                    machines::page::closing(app);
                     notify::shutdown(app);
                     realtime::shutdown(app);
                     meetings::shutdown(app);

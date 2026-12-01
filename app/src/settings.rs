@@ -10,7 +10,7 @@ use tauri::{AppHandle, Emitter, Manager};
 
 /// Bump when a key is added or changes meaning: from 0.1.1 on, an older release then keeps a
 /// copy of the file before it writes back only the keys it knows. 0.1.0 does not read it.
-const VERSION: u32 = 53;
+const VERSION: u32 = 54;
 
 /// The `data-theme` of every window. The three SP Night themes come from the sp-night palette.
 #[derive(Serialize, Deserialize, Debug, Clone, Copy, Default, PartialEq)]
@@ -97,6 +97,12 @@ pub struct Settings {
     /// (`vults_core::labs`). A missing key is off; one no longer in the table is kept, unread.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub labs: BTreeMap<String, bool>,
+    /// Settings → Machines: the WSL distros turned on, each with a click that said what is
+    /// copied into it. Vults starts each with the app and holds it up while the Lab `wsl` is on;
+    /// the two programs in it are then updated with no new click (docs/dev/wsl.md, Q3, Q6). A
+    /// distro is its name (Q7). Absent in a file from before machines: none.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeSet::is_empty")]
+    pub machines: std::collections::BTreeSet<vults_core::MachineId>,
     /// Explicit permission to paste into validated native X11 editors. Off by default.
     #[serde(default)]
     pub dictation_insert: bool,
@@ -432,6 +438,26 @@ impl Settings {
         self.rules.iter().chain(&self.machine_rules).cloned().collect()
     }
 
+    /// The distros to hold a bridge in: those turned on, while the Lab is. This computer is
+    /// never one, whatever a hand-edited file lists.
+    pub fn machines_on(&self) -> std::collections::BTreeSet<vults_core::MachineId> {
+        if !vults_core::labs::on(&self.labs, vults_core::labs::Lab::Wsl) {
+            return std::collections::BTreeSet::new();
+        }
+        self.machines.iter().filter(|m| !m.is_local()).cloned().collect()
+    }
+
+    /// *Forget this machine*: its *Always* rules and its project choices go. A distro is its
+    /// name, so one created again under it would be answered by them (docs/dev/wsl.md, K10).
+    /// This computer is never forgotten.
+    pub fn forget_machine(&mut self, machine: &vults_core::MachineId) {
+        if machine.is_local() {
+            return;
+        }
+        self.machine_rules.retain(|rule| &rule.machine != machine);
+        self.machine_projects.remove(machine);
+    }
+
     /// Keeps the rules the core saved: this computer's under `rules`, as ever, the others apart.
     pub fn set_rules(&mut self, all: Vec<vults_core::Rule>) {
         (self.rules, self.machine_rules) = all.into_iter().partition(|rule| rule.machine.is_local());
@@ -524,6 +550,7 @@ impl Default for Settings {
             question_agents: false,
             antigravity_approvals: false,
             labs: BTreeMap::new(),
+            machines: std::collections::BTreeSet::new(),
             dictation_insert: false,
             dictation_caption: true,
             dictation_sound: true,
@@ -1994,14 +2021,20 @@ pub fn project_key(folder: &str) -> String {
     if trimmed.is_empty() {
         return String::new();
     }
-    crate::folder::project_root(std::path::Path::new(trimmed))
+    vults_workspace::project_root(std::path::Path::new(trimmed))
         .to_string_lossy()
         .trim_end_matches(['/', '\\'])
         .to_string()
 }
 
-/// [`project_key`] off the async runtime: git may take a moment.
-async fn project_key_of(folder: String) -> String {
+/// [`project_key`] off the async runtime: git may take a moment. A folder inside a WSL distro is
+/// keyed by the distro itself (`machines::workspace::project_key`): this computer's git never
+/// reads it, and a folder on a mounted Windows drive keys as its Windows path, so it is the
+/// Windows project (docs/dev/wsl.md, Q9).
+pub async fn project_key_of(app: &AppHandle, folder: String) -> String {
+    if let Some(key) = crate::machines::workspace::project_key(app, &folder).await {
+        return key;
+    }
     let fallback = folder.trim_end_matches(['/', '\\']).to_string();
     tauri::async_runtime::spawn_blocking(move || project_key(&folder))
         .await
@@ -2018,9 +2051,24 @@ pub fn project_instructions_at(app: &AppHandle, key: &str) -> Option<String> {
         .cloned()
 }
 
-/// The user's instructions for Zeca in `folder`, when they wrote some. Runs git.
-pub fn project_instructions(app: &AppHandle, folder: &str) -> Option<String> {
-    project_instructions_at(app, &project_key(folder))
+/// The user's instructions for Zeca in `folder`, when they wrote some. Runs git, where the folder
+/// is.
+pub async fn project_instructions(app: &AppHandle, folder: &str) -> Option<String> {
+    let key = project_key_of(app, folder.to_string()).await;
+    project_instructions_at(app, &key)
+}
+
+/// [`project_instructions`] from code that is not async (a conversation being reopened). Runs
+/// git here for a folder of this computer, as it always did; a WSL distro's folder is asked of
+/// its distro, which this waits for.
+pub fn project_instructions_blocking(app: &AppHandle, folder: &str) -> Option<String> {
+    if !crate::machines::workspace::in_a_distro(app, None, folder) {
+        return project_instructions_at(app, &project_key(folder));
+    }
+    let key = tokio::task::block_in_place(|| {
+        tauri::async_runtime::block_on(project_key_of(app, folder.to_string()))
+    });
+    project_instructions_at(app, &key)
 }
 
 /// A folder's instructions as the Project tab shows them, with the folder they are kept under.
@@ -2040,7 +2088,7 @@ pub async fn chat_project_instructions(
     if window.label() != crate::NEST {
         return Err("Project instructions are read from the Nest.".into());
     }
-    let root = project_key_of(folder).await;
+    let root = project_key_of(&app, folder).await;
     Ok(ProjectNotes {
         text: project_instructions_at(&app, &root).unwrap_or_default(),
         root,
@@ -2059,7 +2107,7 @@ pub async fn set_chat_project_instructions(
     if window.label() != crate::NEST {
         return Err("Project instructions are written from the Nest.".into());
     }
-    let folder = project_key_of(folder).await;
+    let folder = project_key_of(&app, folder).await;
     if folder.is_empty() || !std::path::Path::new(&folder).is_absolute() {
         return Err("Choose the conversation's folder first.".into());
     }
@@ -2151,7 +2199,7 @@ pub async fn chat_project_actions(
     if window.label() != crate::NEST {
         return Err("Project actions are read from the Nest.".into());
     }
-    Ok(project_actions(&app, &project_key_of(folder).await))
+    Ok(project_actions(&app, &project_key_of(&app, folder).await))
 }
 
 /// What `.vults/actions.json` says, checked as kept actions are: `{"actions":[{name, command,
@@ -2188,22 +2236,23 @@ pub fn proposed_actions(text: &str) -> Result<Vec<ProjectAction>, String> {
 /// and only a click there saves them, through [`set_chat_project_actions`]. None with no file.
 #[tauri::command]
 pub async fn chat_project_actions_file(
+    app: AppHandle,
     window: tauri::Webview,
     folder: String,
 ) -> Result<Option<Vec<ProjectAction>>, String> {
     if window.label() != crate::NEST {
         return Err("Project actions are read from the Nest.".into());
     }
-    let folder = std::path::PathBuf::from(folder);
-    if !folder.is_absolute() {
+    use crate::machines::workspace;
+    // Read where the folder is: a WSL distro's file is read in the distro.
+    let place = workspace::place(&app, None, &folder).await?;
+    if place.local().is_some_and(|dir| !dir.is_absolute()) {
         return Ok(None);
     }
-    tauri::async_runtime::spawn_blocking(move || match crate::folder::actions_file(&folder)? {
+    match workspace::actions_file(&app, &place).await? {
         Some(text) => proposed_actions(&text).map(Some),
         None => Ok(None),
-    })
-    .await
-    .map_err(|_| "unreadable".to_string())?
+    }
 }
 
 /// Saves a folder's actions; an empty list forgets them. Saving runs nothing.
@@ -2217,7 +2266,7 @@ pub async fn set_chat_project_actions(
     if window.label() != crate::NEST {
         return Err("Project actions are written from the Nest.".into());
     }
-    let folder = project_key_of(folder).await;
+    let folder = project_key_of(&app, folder).await;
     if folder.is_empty() || !std::path::Path::new(&folder).is_absolute() {
         return Err("Choose the conversation's folder first.".into());
     }
@@ -2262,7 +2311,12 @@ pub async fn chat_project_action_run(
     }
     // Kept under the repository's main checkout, run where the conversation works (its worktree).
     let dir = folder.trim_end_matches(['/', '\\']).to_string();
-    let kept = project_actions(&app, &project_key_of(folder).await);
+    // A terminal of this computer cannot run a line in a distro's folder: that comes with the
+    // chat in a distro (docs/dev/wsl.md, E10).
+    if crate::machines::workspace::in_a_distro(&app, None, &dir) {
+        return Err(crate::machines::workspace::NOT_YET_ACTIONS.into());
+    }
+    let kept = project_actions(&app, &project_key_of(&app, folder).await);
     let action = action_to_run(&kept, &name, &command)?;
     vults_platform::terminal::run_in(std::path::Path::new(&dir), &action.command)
 }
@@ -2342,6 +2396,10 @@ pub fn set_lab(window: tauri::Webview, app: AppHandle, id: String, on: bool) -> 
         labs = s.labs.clone();
     })?;
     let _ = app.emit("settings", serde_json::json!({ "labs": labs }));
+    // Off, every distro's bridge stops at once; on, the ones turned on start.
+    if id == vults_core::labs::Lab::Wsl.id() {
+        crate::machines::page::lab_changed(&app);
+    }
     Ok(())
 }
 
@@ -3326,6 +3384,7 @@ rm -rf ~"}]}"#,
             question_agents: false,
             antigravity_approvals: false,
             labs: BTreeMap::new(),
+            machines: std::collections::BTreeSet::new(),
             dictation_insert: false,
             dictation_caption: true,
             dictation_sound: true,
@@ -3688,6 +3747,90 @@ rm -rf ~"}]}"#,
         // A corner this version does not know: no widget, and only that field falls back.
         let (s, _) = parse(r#"{ "version": 7, "widget": "middle", "visitors": false }"#);
         assert_eq!((s.widget, s.visitors), (None, false));
+    }
+
+    #[test]
+    fn the_enabled_machines_are_kept_and_an_older_file_has_none() {
+        use vults_core::MachineId;
+        // A file of the version before: read in full, nothing turned on, nothing added to it.
+        let old = format!(r#"{{ "version": 53, "rules": [{RULE}], "labs": {{ "wsl": true }} }}"#);
+        let (mut s, aside) = read(&old);
+        assert!(aside.is_none(), "read in full");
+        assert_eq!((s.version, s.rules.len()), (VERSION, 1));
+        assert!(s.machines.is_empty() && s.machines_on().is_empty());
+        let written = serde_json::to_value(&s).unwrap();
+        assert!(written.get("machines").is_none(), "none on writes no key");
+        // Turned on: kept by name, and held only while the Lab is on.
+        let arch = MachineId::wsl("archlinux").unwrap();
+        let ubuntu = MachineId::wsl("Ubuntu 24.04").unwrap();
+        s.machines.extend([arch.clone(), ubuntu.clone()]);
+        let written = serde_json::to_value(&s).unwrap();
+        assert_eq!(
+            written["machines"],
+            serde_json::json!(["wsl:Ubuntu 24.04", "wsl:archlinux"])
+        );
+        let (back, aside) = read(&written.to_string());
+        assert!(aside.is_none());
+        assert_eq!(back.machines, s.machines);
+        assert_eq!(back.machines_on().len(), 2);
+        let mut off = back.clone();
+        off.labs.clear();
+        assert!(off.machines_on().is_empty(), "Lab off: no distro is held");
+        assert_eq!(
+            off.machines.len(),
+            2,
+            "and the choice is kept for when it is on again"
+        );
+        // This computer is never a machine to start, whatever the file says.
+        let (odd, _) =
+            read(r#"{ "version": 54, "labs": { "wsl": true }, "machines": ["local", "wsl:Debian"] }"#);
+        assert_eq!(
+            odd.machines_on().into_iter().collect::<Vec<_>>(),
+            [MachineId::wsl("Debian").unwrap()]
+        );
+    }
+
+    #[test]
+    fn forgetting_a_machine_removes_its_rules_and_projects_and_no_others() {
+        use vults_core::{MachineId, ProjectKey, ProjectPrefs, Rule};
+        let ubuntu = MachineId::wsl("Ubuntu").unwrap();
+        let debian = MachineId::wsl("Debian").unwrap();
+        let rule = |machine: &MachineId| Rule {
+            machine: machine.clone(),
+            agent: vults_protocol::AgentKind::Claude,
+            cwd: "/home/me/site".into(),
+            tool: "Bash".into(),
+            target: "Bash · cargo test".into(),
+        };
+        let pinned = ProjectPrefs {
+            pin: true,
+            ..ProjectPrefs::default()
+        };
+        let project = |machine: &MachineId| ProjectKey {
+            machine: machine.clone(),
+            folder: "/home/me/site".into(),
+        };
+        let (mut s, _) = read(r#"{ "version": 54 }"#);
+        s.set_rules(vec![rule(&MachineId::local()), rule(&ubuntu), rule(&debian)]);
+        s.set_project_prefs(&BTreeMap::from([
+            (project(&MachineId::local()), pinned.clone()),
+            (project(&ubuntu), pinned.clone()),
+            (project(&debian), pinned.clone()),
+        ]));
+        s.machines.insert(ubuntu.clone());
+        s.forget_machine(&ubuntu);
+        assert_eq!(s.all_rules(), [rule(&MachineId::local()), rule(&debian)]);
+        assert_eq!(
+            s.project_prefs().keys().cloned().collect::<Vec<_>>(),
+            [project(&MachineId::local()), project(&debian)]
+        );
+        assert!(
+            s.machines.contains(&ubuntu),
+            "forgetting its rules does not turn it off"
+        );
+        // This computer is never forgotten.
+        s.forget_machine(&MachineId::local());
+        assert_eq!((s.rules.len(), s.projects.len()), (1, 1));
     }
 
     #[test]

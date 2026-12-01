@@ -69,6 +69,19 @@ impl MachineId {
     }
 }
 
+/// `\\wsl.localhost\<distro>\rest` or `\\wsl$\<distro>\rest`, as Windows names a file inside a
+/// distro: the distro's name as it is written there (Windows ignores its case) and the rest.
+/// None for any other path.
+pub fn network_path(path: &str) -> Option<(&str, &str)> {
+    let rest = path.strip_prefix(r"\\").or_else(|| path.strip_prefix("//"))?;
+    let (host, rest) = rest.split_once(['\\', '/'])?;
+    if !host.eq_ignore_ascii_case("wsl.localhost") && !host.eq_ignore_ascii_case("wsl$") {
+        return None;
+    }
+    let (distro, rest) = rest.split_once(['\\', '/']).unwrap_or((rest, ""));
+    (!distro.is_empty()).then_some((distro, rest))
+}
+
 impl fmt::Display for MachineId {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match &self.0 {
@@ -109,6 +122,29 @@ mod tests {
     use std::collections::BTreeMap;
 
     use super::*;
+
+    #[test]
+    fn a_network_path_names_its_distro() {
+        assert_eq!(
+            network_path("\\\\wsl.localhost\\Ubuntu-24.04\\home\\ana"),
+            Some(("Ubuntu-24.04", "home\\ana"))
+        );
+        assert_eq!(network_path("\\\\WSL$\\my distro\\"), Some(("my distro", "")));
+        assert_eq!(
+            network_path("//wsl.localhost/Ubuntu/home"),
+            Some(("Ubuntu", "home"))
+        );
+        assert_eq!(network_path("\\\\wsl.localhost\\Ubuntu"), Some(("Ubuntu", "")));
+        for not in [
+            "\\\\server\\share",
+            "C:\\x",
+            "\\\\wsl.localhost\\",
+            "\\\\wsl.localhost",
+            "/home",
+        ] {
+            assert_eq!(network_path(not), None, "{not:?}");
+        }
+    }
 
     #[test]
     fn local_and_a_distro_read_as_they_are_written() {

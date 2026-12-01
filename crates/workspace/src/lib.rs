@@ -1,0 +1,20 @@
+//! Git and files of a folder, run where the folder is: by the app for this computer, and by the
+//! bridge inside a WSL distro with the distro's own `git` (docs/dev/wsl.md, section D). One
+//! implementation for every machine; nothing here knows which machine it runs on.
+//!
+//! - [`git`]: looks at a turn's start and end, the working-tree and branch diffs, the count of
+//!   changes, commit and push on the user's click, worktrees.
+//! - [`repo`]: a folder's repository read from its `.git`, with no git process.
+//! - [`paths`]: the bounded file search behind the chat's `@`.
+//! - [`wire`]: whole answers as the bridge sends them, and what keeps them inside one frame.
+//!
+//! Reads run no hook, no filter and no fsmonitor and never write the index; the two writes
+//! (commit, push) and the worktree commands run only what the caller's click asked for.
+
+pub mod git;
+pub mod paths;
+pub mod repo;
+pub mod wire;
+
+pub use git::*;
+pub use repo::Repo;

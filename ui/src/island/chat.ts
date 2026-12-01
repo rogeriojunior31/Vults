@@ -8,6 +8,7 @@ import type { AgentGithubGrant, AgentSnapshotGrant, SpecialistFiles, AgentDefaul
 import { Clock } from "../clock";
 import type { ChatDraft, ChatMention, UsageWindow, SessionView, ChatView } from "../bridge";
 import { NAME_BY_KIND } from "../agents";
+import { sameSession } from "../session-key";
 import { dress } from "../character/looks";
 import { speciesSet } from "../character/flock";
 import { drawFrame, type SpriteSet } from "../character/sprites";
@@ -1300,7 +1301,7 @@ export class ChatPanel {
     }
     let text = offered.text;
     if (offered.session) {
-      const session = this.sessions.find(s => s.agent === offered.session!.agent && s.id === offered.session!.id);
+      const session = this.sessions.find(s => sameSession(s, offered.session));
       if (!session) return;
       this.mentions = this.mentions.filter(m => this.input.value.includes(m.token));
       let reference = this.mentions.find(m => m.target.kind === "session" && m.target.agent === session.agent && m.target.id === session.id);
@@ -4187,7 +4188,10 @@ export class ChatPanel {
       ? el("button", { class: "menu-item place-choose", onclick: () => {
           this.menuOpen = false;
           this.paintHead();
-          void this.backend.pickFolder!(t("Choose where the chat works")).then(folder => { if (folder) this.setPlace(folder); }, () => {});
+          // A folder picked inside a WSL distro that could not be asked says why, where a typed one does.
+          void this.backend.pickFolder!(t("Choose where the chat works")).then(folder => { if (folder) this.setPlace(folder); }, error => {
+            this.placeError = String(error); this.menuOpen = true; this.paintHead(); this.changed();
+          });
         } }, icon("folder", 13), el("span", { text: t("Choose a folder…") }))
       : null;
     if (!this.menuOpen && this.worktreeOffer && !this.worktreeOffer.making) this.worktreeOffer = null;

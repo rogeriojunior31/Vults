@@ -4,6 +4,7 @@ use vults_core::{AgentEvent, AgentKind, AgentUpdate, Ask, RequestId, Terminal};
 
 fn key(id: &str) -> SessionKey {
     SessionKey {
+        machine: vults_core::MachineId::local(),
         agent: AgentKind::Codex,
         session_id: id.into(),
     }
@@ -12,7 +13,6 @@ fn session(state: &mut State, id: &str, cwd: &str, now: Instant) {
     core::reduce(
         state,
         Input::Agent(AgentUpdate {
-            machine: vults_core::MachineId::local(),
             session: key(id),
             cwd: Some(cwd.into()),
             terminal: Terminal::default(),
@@ -312,7 +312,6 @@ fn all_transcripts_leave_waiting_cards_unanswered_and_unknown_batches_untouched(
     core::reduce(
         &mut state,
         Input::Agent(AgentUpdate {
-            machine: vults_core::MachineId::local(),
             session: key("a"),
             cwd: None,
             terminal: Terminal::default(),
@@ -331,7 +330,6 @@ fn all_transcripts_leave_waiting_cards_unanswered_and_unknown_batches_untouched(
     core::reduce(
         &mut state,
         Input::Agent(AgentUpdate {
-            machine: vults_core::MachineId::local(),
             session: key("b"),
             cwd: None,
             terminal: Terminal::default(),

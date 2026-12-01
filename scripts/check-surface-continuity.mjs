@@ -1280,6 +1280,10 @@ for (const zeca of [true, false]) {
   more.find(i => i.label === "New conversation")?.run();
   more.find(i => i.label === "Agents" && i.hint === "Settings")?.run();
   assert.deepEqual([opened, freshCount, pages], zeca ? [[7], 1, ["agents"]] : [[], 0, ["agents"]], "conversations and New only with Zeca on; Settings pages always");
+  // A Settings page behind a Lab is offered only while that Lab is on.
+  const withLabs = labs => paletteItems({ sessions: [], focus() {}, review() {}, command: null, tab() {}, settings() {}, labs });
+  assert.ok(!more.some(i => i.label === "Machines") && !withLabs({}).some(i => i.label === "Machines"), "Machines is not in the palette with its Lab off");
+  assert.ok(withLabs({ wsl: true }).some(i => i.label === "Machines" && i.hint === "Settings"), "and is with it on");
 }
 console.log("check-surface-continuity: five tabs, keyboard order with Zeca on/off, palette removal, retained continuation/memory, conversations and Settings pages");
 

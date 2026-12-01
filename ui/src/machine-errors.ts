@@ -1,0 +1,25 @@
+// Why a folder inside a WSL distro could not be read or written: the app's own sentences
+// (`app/src/machines/workspace.rs`, where a test checks each one is here), kept in the catalogs so
+// they are shown in the user's language.
+import { t, tk } from "./i18n";
+
+const SENTENCES: readonly string[] = [
+  tk("This folder is in a WSL distro. Turn on Agents in WSL in Settings → Labs to work with it."),
+  tk("This folder is in a WSL distro that is not connected. Turn the distro on in Settings → Machines, then try again."),
+  tk("The copy of Vults inside this folder's WSL distro is older than this app. Turn the distro off and on again in Settings → Machines to update it."),
+  tk("The WSL distro stopped answering before it was done. Try again."),
+  tk("The WSL distro took too long to answer. Try again."),
+  tk("The WSL distro is busy with other requests. Try again in a moment."),
+  tk("The WSL distro answered something Vults could not read."),
+  tk("That folder cannot be reached inside its WSL distro."),
+  tk("This file is in a WSL distro and has no path Windows can open."),
+  tk("A project action cannot run in a WSL distro's folder yet."),
+];
+
+const raw = (error: unknown): string => (error instanceof Error ? error.message : String(error)).trim();
+
+/** The distro's sentence in the user's language, when `error` is one of them; else null. */
+export function distroFailure(error: unknown): string | null {
+  const said = raw(error);
+  return SENTENCES.includes(said) ? t(said) : null;
+}

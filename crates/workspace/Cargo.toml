@@ -1,0 +1,18 @@
+[package]
+name = "vults-workspace"
+description = "Git and files of a folder, where the folder is: looks, diffs, commit, push, worktrees, the file search. Run by the app for this computer and by the bridge inside a WSL distro"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# Pure Rust, no Tauri and no async: the bridge (`vults-wsl`) links it into a static musl binary
+# built with no C toolchain (scripts/check-linux-bridge.sh).
+[dependencies]
+vults-core.workspace = true
+vults-agent-config.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

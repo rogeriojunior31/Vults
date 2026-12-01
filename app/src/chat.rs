@@ -1365,16 +1365,17 @@ async fn send(
     // chat offers a worktree of its own (section 4, step 8). Git is asked only when one runs.
     let others = busy_folders(&every_state(&app), Some(&state));
     if !others.is_empty() {
-        let mine = chat.folder().to_path_buf();
-        let shared = tauri::async_runtime::spawn_blocking(move || {
-            crate::folder::checkout(&mine).is_some_and(|top| {
-                others
-                    .iter()
-                    .any(|o| crate::folder::checkout(o).as_ref() == Some(&top))
-            })
-        })
-        .await
-        .unwrap_or(false);
+        // Each checkout is read where its folder is: a WSL distro's in the distro.
+        let mine = crate::machines::workspace::checkout(&app, chat.folder()).await;
+        let mut shared = false;
+        if mine.is_some() {
+            for other in &others {
+                if crate::machines::workspace::checkout(&app, other).await == mine {
+                    shared = true;
+                    break;
+                }
+            }
+        }
         if shared {
             return Err(SHARED_CHECKOUT.into());
         }
@@ -1393,10 +1394,9 @@ async fn send(
         let folder = chat.folder().to_path_buf();
         let memory = crate::settings::memory(&app).then(paths::memory_dir);
         // The user's instructions for this project, fixed with the rest (section 4, step 2).
-        // A worktree's are its repository's (settings::project_key runs git, so off the runtime).
-        let keyed = app.clone();
+        // A worktree's are its repository's (the key runs git where the folder is, so awaited).
+        let instructions = crate::settings::project_instructions(&app, &folder.to_string_lossy()).await;
         let frozen = tauri::async_runtime::spawn_blocking(move || {
-            let instructions = crate::settings::project_instructions(&keyed, &folder.to_string_lossy());
             crate::context::with_instructions(
                 crate::context::frozen(memory.as_deref(), &folder),
                 instructions.as_deref(),
@@ -2352,7 +2352,7 @@ fn conversation_spec(
             c.profile.is_some(),
             crate::settings::memory(app),
             &dir,
-            || crate::settings::project_instructions(app, &dir.to_string_lossy()),
+            || crate::settings::project_instructions_blocking(app, &dir.to_string_lossy()),
         ),
         mcp_config: (c.profile.is_none() && provider != Provider::ClaudeApi)
             .then(|| crate::mcp::config_file(Some(c.id.0)))
@@ -2945,17 +2945,26 @@ pub async fn chat_conversations(
         .filter(|c| c.profile.is_none() && made.contains(&crate::worktree::key(Path::new(&c.folder))))
         .map(|c| c.folder.clone())
         .collect();
-    let roots: HashMap<String, String> = tauri::async_runtime::spawn_blocking(move || {
-        trees
-            .into_iter()
+    // A WSL distro's worktree is asked of its distro (none when it is not connected: the
+    // conversation then lists under its own folder); this computer's git reads only its own.
+    let (theirs, ours): (Vec<String>, Vec<String>) = trees
+        .into_iter()
+        .partition(|f| crate::machines::workspace::in_a_distro(&app, None, f));
+    let mut roots: HashMap<String, String> = tauri::async_runtime::spawn_blocking(move || {
+        ours.into_iter()
             .map(|f| {
-                let root = crate::folder::project_root(Path::new(&f));
+                let root = vults_workspace::project_root(Path::new(&f));
                 (f, root.to_string_lossy().into_owned())
             })
             .collect()
     })
     .await
     .unwrap_or_default();
+    for folder in theirs {
+        if let Some(root) = crate::machines::workspace::project_key(&app, &folder).await {
+            roots.insert(folder, root);
+        }
+    }
     Ok(list
         .into_iter()
         .filter_map(|c| {
@@ -4158,47 +4167,40 @@ async fn files_engines() -> Engines {
 }
 
 /// Files and folders of the conversation's folder that match what follows `@` in the draft: relative
-/// paths only, never in the chat's own empty folder or a folder that is not there.
+/// paths only, never in the chat's own empty folder or a folder that is not there. A folder in a
+/// WSL distro is searched in the distro.
 #[tauri::command]
-pub async fn chat_paths(folder: Option<String>, query: String) -> Vec<crate::chat_paths::Hit> {
-    let Some(folder) = folder
-        .map(PathBuf::from)
-        .filter(|f| f.is_absolute() && *f != paths::chat_dir())
-    else {
+pub async fn chat_paths(
+    app: AppHandle,
+    folder: Option<String>,
+    query: String,
+    machine: Option<vults_core::MachineId>,
+) -> Vec<vults_workspace::paths::Hit> {
+    use crate::machines::workspace;
+    let Ok(Some(place)) = workspace::chat_place(&app, machine.as_ref(), folder).await else {
         return Vec::new();
     };
-    tokio::task::spawn_blocking(move || {
-        if folder.is_dir() {
-            crate::chat_paths::find(&folder, &query)
-        } else {
-            Vec::new()
-        }
-    })
-    .await
-    .unwrap_or_default()
+    workspace::search(&app, &place, &query).await.unwrap_or_default()
 }
 
 /// What is uncommitted in the conversation's folder, from git itself (section 4, step 6): every
-/// file against HEAD, new ones included. Read only, from raw git objects (`folder::workspace_diff`);
-/// none outside a repository.
+/// file against HEAD, new ones included. Read only, from raw git objects
+/// (`vults_workspace::workspace_diff`), where the folder is; none outside a repository. An error
+/// only for a WSL distro that could not be asked, as its sentence.
 #[tauri::command]
-pub async fn chat_folder_diff(folder: Option<String>) -> Option<FolderDiff> {
-    let folder = folder
-        .map(PathBuf::from)
-        .filter(|f| f.is_absolute() && *f != paths::chat_dir())?;
-    tokio::task::spawn_blocking(move || {
-        let diff = folder
-            .is_dir()
-            .then(|| crate::folder::workspace_diff(&folder))
-            .flatten()?;
-        Some(FolderDiff {
-            mark: crate::folder::mark(&diff),
-            diff,
-        })
-    })
-    .await
-    .ok()
-    .flatten()
+pub async fn chat_folder_diff(
+    app: AppHandle,
+    folder: Option<String>,
+    machine: Option<vults_core::MachineId>,
+) -> Result<Option<FolderDiff>, String> {
+    use crate::machines::workspace;
+    let Some(place) = workspace::chat_place(&app, machine.as_ref(), folder).await? else {
+        return Ok(None);
+    };
+    Ok(workspace::shown(&app, &place).await?.map(|shown| FolderDiff {
+        diff: shown.diff,
+        mark: shown.mark,
+    }))
 }
 
 /// The conversation folder's branch against its base (section 4, step 6), for Changes' Branch.
@@ -4210,24 +4212,20 @@ pub struct BranchWork {
 }
 
 #[tauri::command]
-pub async fn chat_branch_diff(folder: Option<String>) -> Option<BranchWork> {
-    let folder = folder
-        .map(PathBuf::from)
-        .filter(|f| f.is_absolute() && *f != paths::chat_dir())?;
-    tokio::task::spawn_blocking(move || {
-        let b = folder
-            .is_dir()
-            .then(|| crate::folder::branch_diff(&folder))
-            .flatten()?;
-        Some(BranchWork {
-            base: b.base,
-            ahead: b.ahead,
-            diff: b.diff,
-        })
-    })
-    .await
-    .ok()
-    .flatten()
+pub async fn chat_branch_diff(
+    app: AppHandle,
+    folder: Option<String>,
+    machine: Option<vults_core::MachineId>,
+) -> Result<Option<BranchWork>, String> {
+    use crate::machines::workspace;
+    let Some(place) = workspace::chat_place(&app, machine.as_ref(), folder).await? else {
+        return Ok(None);
+    };
+    Ok(workspace::branch(&app, &place).await?.map(|b| BranchWork {
+        base: b.base,
+        ahead: b.ahead,
+        diff: b.diff,
+    }))
 }
 
 /// The folder's uncommitted work and the mark a commit of it must carry.
@@ -4237,94 +4235,98 @@ pub struct FolderDiff {
     mark: String,
 }
 
+/// A conversation's project folder for a git write: where it is, or why there is none.
+async fn project_place(
+    app: &AppHandle,
+    machine: Option<&vults_core::MachineId>,
+    folder: String,
+) -> Result<crate::machines::workspace::Place, String> {
+    crate::machines::workspace::chat_place(app, machine, Some(folder))
+        .await?
+        .ok_or_else(|| "The conversation has no project folder.".to_string())
+}
+
 /// Commits everything uncommitted in the conversation's folder, with the user's message, on their
 /// click under the diff they saw: `mark` must still match it, or nothing is committed (section 4).
+/// In a WSL distro's folder the commit is made in the distro, by its own git and identity.
 #[tauri::command]
 pub async fn chat_commit(
+    app: AppHandle,
     window: tauri::Webview,
     folder: String,
     message: String,
     mark: String,
+    machine: Option<vults_core::MachineId>,
 ) -> Result<String, String> {
     if !crate::runtime::card_host(&window) {
         return Err("Not allowed here.".into());
     }
-    let folder = PathBuf::from(folder);
-    if !folder.is_absolute() || folder == paths::chat_dir() || !folder.is_dir() {
-        return Err("The conversation has no project folder.".into());
-    }
+    let place = project_place(&app, machine.as_ref(), folder).await?;
     let message = message.trim().to_owned();
     if message.is_empty() {
         return Err("Write a commit message first.".into());
     }
-    tokio::task::spawn_blocking(move || {
-        let result = crate::folder::commit_seen(&folder, &message, &mark);
-        // Every git write from the Nest is audited with how it went (section 4, step 9).
-        let outcome = match &result {
-            Ok(id) => format!("commit {id} · ok"),
-            Err(reason) => format!("failed: {}", reason.lines().next().unwrap_or("")),
-        };
-        crate::audit::keep(Audit::new(
+    let result = crate::machines::workspace::commit(&app, &place, &message, &mark).await;
+    // Every git write from the Nest is audited with how it went (section 4, step 9), and where.
+    let outcome = match &result {
+        Ok(id) => format!("commit {id} · ok"),
+        Err(failed) => failed.outcome(),
+    };
+    crate::audit::keep(
+        Audit::new(
             Actor::Human,
             Act::ExternalWrite,
             "you",
-            &folder.to_string_lossy(),
+            &place.shown(),
             "git_commit",
             &outcome,
-        ));
-        if let Ok(id) = &result {
-            tracing::info!(folder = %folder.display(), commit = %id, "committed from Changes");
-        }
-        result
-    })
-    .await
-    .map_err(|_| "The commit could not run.".to_string())?
+        )
+        .on(&place.machine()),
+    );
+    if let Ok(id) = &result {
+        tracing::info!(folder = %place.shown(), machine = %place.machine(), commit = %id, "committed from Changes");
+    }
+    result.map_err(|failed| failed.why)
 }
 
 /// The forge bar's *Push* (section 4, step 9): the conversation folder's branch to `origin`, on
-/// the user's click after a confirmation, through the GitHub connector's gate and trace.
+/// the user's click after a confirmation, through the GitHub connector's gate and trace. From a
+/// WSL distro's folder the push leaves the distro, with its own git and credentials.
 #[tauri::command]
 pub async fn chat_push(
     app: AppHandle,
     window: tauri::Webview,
     folder: String,
     branch: String,
+    machine: Option<vults_core::MachineId>,
 ) -> Result<(), String> {
     if window.label() != crate::NEST {
         return Err("A branch is pushed from the Nest.".into());
     }
-    let folder = PathBuf::from(folder);
-    if !folder.is_absolute() || !folder.is_dir() {
-        return Err("The conversation has no project folder.".into());
-    }
+    let place = project_place(&app, machine.as_ref(), folder).await?;
     let request = crate::gate::connector_request(&app, "github")
         .ok_or("The GitHub connector is off or its daily request limit is spent.")?;
-    let pushed = tauri::async_runtime::spawn_blocking(move || {
-        let result = crate::folder::push(&folder, &branch);
-        let outcome = match &result {
-            Ok(()) => format!("{branch} -> origin · ok"),
-            Err(reason) => format!(
-                "{branch} -> origin · failed: {}",
-                reason.lines().next().unwrap_or("")
-            ),
-        };
-        crate::audit::keep(Audit::new(
+    let pushed = crate::machines::workspace::push(&app, &place, &branch).await;
+    let outcome = match &pushed {
+        Ok(()) => format!("{branch} -> origin · ok"),
+        Err(failed) => format!("{branch} -> origin · {}", failed.outcome()),
+    };
+    crate::audit::keep(
+        Audit::new(
             Actor::Human,
             Act::ExternalWrite,
             "you",
-            &folder.to_string_lossy(),
+            &place.shown(),
             "git_push",
             &outcome,
-        ));
-        if result.is_ok() {
-            tracing::info!(folder = %folder.display(), branch = %branch, "pushed from the forge bar");
-        }
-        result
-    })
-    .await
-    .map_err(|_| "The push could not run.".to_string())?;
+        )
+        .on(&place.machine()),
+    );
+    if pushed.is_ok() {
+        tracing::info!(folder = %place.shown(), machine = %place.machine(), branch = %branch, "pushed from the forge bar");
+    }
     request.finish(pushed.is_ok());
-    pushed
+    pushed.map_err(|failed| failed.why)
 }
 
 /// Opens a terminal running the engine's own sign-in (`claude auth login`, `codex login`): the
@@ -4541,8 +4543,38 @@ pub(crate) fn checked_folder(path: &str) -> Result<String, String> {
 
 /// A typed or pasted folder, checked before the chat takes it.
 #[tauri::command]
-pub fn chat_check_folder(path: String) -> Result<String, String> {
-    checked_folder(&path)
+pub async fn chat_check_folder(app: AppHandle, path: String) -> Result<String, String> {
+    checked_folder_of(&app, &path).await
+}
+
+/// [`checked_folder`], for a folder that may be inside a WSL distro (`\\wsl.localhost\…`): that
+/// one is checked by the distro itself, through its bridge, and never read from this computer.
+/// It comes back as the distro's `wslpath` spells it for Windows, so one folder has one name;
+/// a folder on a mounted Windows drive comes back as its Windows path, and is then this
+/// computer's own (docs/dev/wsl.md, D5 and Q9). A distro that is not connected is a sentence.
+pub(crate) async fn checked_folder_of(app: &AppHandle, path: &str) -> Result<String, String> {
+    use crate::machines::workspace;
+    let typed = path.trim().trim_matches('"');
+    if !workspace::in_a_distro(app, None, typed) {
+        return checked_folder(path);
+    }
+    let place = workspace::place(app, None, typed).await?;
+    let workspace::Place::Distro(distro) = &place else {
+        return checked_folder(path);
+    };
+    let stat = workspace::stat(app, &place).await?;
+    if stat.kind != "dir" {
+        return Err("That folder doesn't exist.".into());
+    }
+    let spelled = workspace::to_windows(app, &distro.machine, vec![stat.real])
+        .await?
+        .pop()
+        .flatten()
+        .ok_or("That folder doesn't exist.")?;
+    if workspace::drive_path(&spelled) {
+        return checked_folder(&spelled);
+    }
+    Ok(spelled.trim_end_matches('\\').to_string())
 }
 
 /// The system's folder chooser, for where the chat works; none when cancelled.
@@ -4562,16 +4594,24 @@ pub async fn chat_pick_folder(
         return Ok(None);
     }
     let title: String = title.chars().filter(|c| !c.is_control()).take(80).collect();
+    let dialog = app.clone();
     let picked = tauri::async_runtime::spawn_blocking(move || {
-        app.dialog().file().set_title(title).blocking_pick_folder()
+        dialog.dialog().file().set_title(title).blocking_pick_folder()
     })
     .await
     .ok()
     .flatten();
     PICKING.store(false, Ordering::SeqCst);
-    Ok(picked
-        .and_then(|p| p.into_path().ok())
-        .and_then(|p| checked_folder(&p.to_string_lossy()).ok()))
+    let Some(picked) = picked.and_then(|p| p.into_path().ok()) else {
+        return Ok(None);
+    };
+    let picked = picked.to_string_lossy().into_owned();
+    // A folder picked inside a WSL distro that cannot be asked says why; any other folder that
+    // does not check is no choice, as before.
+    if crate::machines::workspace::in_a_distro(&app, None, &picked) {
+        return checked_folder_of(&app, &picked).await.map(Some);
+    }
+    Ok(checked_folder(&picked).ok())
 }
 
 /// A Claude Code skill the `/` menu offers: its name, and what its own description says.
@@ -4642,9 +4682,11 @@ fn skills_in(dirs: &[PathBuf]) -> Vec<Skill> {
     found
 }
 
-/// The folders the chat last worked in, newest first, those still there.
+/// The folders the chat last worked in, newest first, those still there. A folder inside a WSL
+/// distro stays listed without being looked at: looking would start a stopped distro, and it is
+/// checked when it is chosen (docs/dev/wsl.md, D6).
 #[tauri::command]
-pub async fn chat_recent_folders() -> Result<Vec<String>, String> {
+pub async fn chat_recent_folders(app: AppHandle) -> Result<Vec<String>, String> {
     let saved = store(|s| s.conversations(200)).await?;
     let mut seen = std::collections::HashSet::new();
     let chat_dir = paths::chat_dir();
@@ -4652,7 +4694,10 @@ pub async fn chat_recent_folders() -> Result<Vec<String>, String> {
         .into_iter()
         .map(|c| c.folder)
         .filter(|f| {
-            !f.is_empty() && Path::new(f) != chat_dir && seen.insert(f.clone()) && Path::new(f).is_dir()
+            !f.is_empty()
+                && Path::new(f) != chat_dir
+                && seen.insert(f.clone())
+                && (crate::machines::workspace::in_a_distro(&app, None, f) || Path::new(f).is_dir())
         })
         .take(10)
         .collect())

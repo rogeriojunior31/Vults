@@ -1,5 +1,6 @@
 import { el } from "../dom";
 import { currentLang, t } from "../i18n";
+import { sameSession, sessionKey } from "../session-key";
 import type { AttentionItem, AttentionSource, SessionView, ViewModel } from "../view.gen";
 import { CHECKS, tag } from "./board";
 import { icon, type IconName } from "./icons";
@@ -19,7 +20,7 @@ export interface NowActions {
 
 type Row = { key: string; title: string; detail: string; glyph: IconName; level: AttentionItem["level"]; open(): void; seen?: () => void };
 const sourceKey = (s: AttentionSource): string => s.kind === "request" ? `request:${s.request}`
-  : s.kind === "session" ? `session:${s.session.agent}:${s.session.id}`
+  : s.kind === "session" ? `session:${sessionKey(s.session)}`
   : s.kind === "connection" ? `connection:${s.connector}:${s.item}`
   : s.kind === "alert" ? `alert:${s.key}` : s.kind;
 
@@ -59,7 +60,7 @@ export function createNow(on: NowActions): { element: HTMLElement; update(v: Vie
       const add = (title: string, detail: string, glyph: IconName, open: () => void, seen?: () => void) => rows.push({ key, title, detail, glyph, open, seen, level: item.level });
       switch (s.kind) {
         case "request": {
-          const session = view.sessions.find(x => x.agent === s.session.agent && x.id === s.session.id);
+          const session = view.sessions.find(x => sameSession(x, s.session));
           if (!session) break;
           add(s.question ? t("{project} asks a question", { project: session.project || agentName(session) })
             : t("{project} needs your permission", { project: session.project || agentName(session) }),
@@ -68,7 +69,7 @@ export function createNow(on: NowActions): { element: HTMLElement; update(v: Vie
           break;
         }
         case "session": {
-          const session = view.sessions.find(x => x.agent === s.session.agent && x.id === s.session.id);
+          const session = view.sessions.find(x => sameSession(x, s.session));
           if (!session) break;
           if (session.returned) {
             add(t("{project} asks in its terminal", { project: session.project || agentName(session) }),

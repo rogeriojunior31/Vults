@@ -9,7 +9,7 @@ import { followClock, onDayPart } from "../../island/daypart";
 
 const widget = createWidget(document.getElementById("widget")!, {
   open: () => void Bridge.openIsland(),
-  focus: (agent, id) => void Bridge.sessionFocus({ agent, id }),
+  focus: (agent, id, machine) => void Bridge.sessionFocus({ agent, id, machine }),
 });
 // The whole window takes the mouse: it is only the widget.
 void Bridge.layout(0, 0, WIDGET_W, WIDGET_H);

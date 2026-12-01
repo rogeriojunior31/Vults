@@ -116,11 +116,11 @@ impl Agent for Claude {
         };
 
         Some(AgentUpdate {
-            machine: vults_core::MachineId::local(),
             terminal: e.terminal.clone(),
             agent_id: crate::filled(text("agent_id")),
             call_id: crate::call_id(p),
             session: SessionKey {
+                machine: vults_core::MachineId::local(),
                 agent: AgentKind::Claude,
                 session_id: text("session_id").to_string(),
             },
@@ -239,6 +239,7 @@ pub fn title(event: &Event) -> Option<vults_core::Input> {
         .filter(|id| !id.is_empty())?;
     (!title.is_empty()).then(|| vults_core::Input::SessionTitled {
         session: SessionKey {
+            machine: vults_core::MachineId::local(),
             agent: AgentKind::Claude,
             session_id: session_id.to_string(),
         },
@@ -335,6 +336,7 @@ mod tests {
         assert_eq!(
             u.session,
             SessionKey {
+                machine: vults_core::MachineId::local(),
                 agent: AgentKind::Claude,
                 session_id: "s1".into()
             }

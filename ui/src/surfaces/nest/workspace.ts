@@ -3,6 +3,7 @@
 // a commit or a project action runs only on a click after a confirmation.
 import { el } from "../../dom";
 import { locale, t } from "../../i18n";
+import { distroFailure } from "../../machine-errors";
 import { icon } from "../../island/icons";
 import type { ChatPanel } from "../../island/chat";
 import { createActionsEditor, type ProjectActionsBackend } from "./project-actions";
@@ -129,7 +130,7 @@ export function createWorkspace(memory: HTMLElement, chat: () => ChatPanel, open
   let source: Source = "conversation";
   /** git's answer for the folder, while Uncommitted shows: null until read, or outside a repository. */
   // `cut`: the diff left files out (binary, too large, too many); the app refuses to commit them unseen.
-  let git: { folder: string; list: Change[] | null; failed: boolean; mark?: string; cut?: boolean } | null = null;
+  let git: { folder: string; list: Change[] | null; failed: boolean; why?: string | null; mark?: string; cut?: boolean } | null = null;
   let gitAsked = 0;
   const search = el("input", { class: "workspace-search" }) as HTMLInputElement;
   const found = el("div", { class: "workspace-found" });
@@ -203,7 +204,7 @@ export function createWorkspace(memory: HTMLElement, chat: () => ChatPanel, open
       note.textContent = "";
       openIn!.openFile(inFolder(folder, change.path), firstLine(change.diffs)).catch(error => {
         console.warn("open in", error);
-        note.textContent = t("Could not open it in {app}.", { app: openIn!.label() });
+        note.textContent = distroFailure(error) ?? t("Could not open it in {app}.", { app: openIn!.label() });
       });
     } });
     return el("span", { class: "workspace-open" }, b, note);
@@ -219,15 +220,15 @@ export function createWorkspace(memory: HTMLElement, chat: () => ChatPanel, open
       if (n !== gitAsked) return;
       git = { folder, list: work ? fromGit(work.diff) : [], failed: false, mark: work?.mark, cut: !!work?.diff.cut };
       shown = ""; paintChanges();
-    }, () => {
+    }, (error) => {
       if (n !== gitAsked) return;
-      git = { folder, list: null, failed: true };
+      git = { folder, list: null, failed: true, why: distroFailure(error) };
       shown = ""; paintChanges();
     });
   };
 
   /** The branch against its base (section 4, step 6): read when Branch shows, like Uncommitted. */
-  let branchWork: { folder: string; base: string; ahead: number; list: Change[] | null; failed: boolean; none: boolean; cut: boolean } | null = null;
+  let branchWork: { folder: string; base: string; ahead: number; list: Change[] | null; failed: boolean; why?: string | null; none: boolean; cut: boolean } | null = null;
   let branchAsked = 0;
   const readBranch = () => {
     const folder = chat().workFolder();
@@ -240,9 +241,9 @@ export function createWorkspace(memory: HTMLElement, chat: () => ChatPanel, open
         ? { folder, base: b.base, ahead: b.ahead, list: fromGit(b.diff), failed: false, none: false, cut: !!b.diff.cut }
         : { folder, base: "", ahead: 0, list: [], failed: false, none: true, cut: false };
       shown = ""; paintChanges();
-    }, () => {
+    }, (error) => {
       if (n !== branchAsked) return;
-      branchWork = { folder, base: "", ahead: 0, list: null, failed: true, none: false, cut: false };
+      branchWork = { folder, base: "", ahead: 0, list: null, failed: true, why: distroFailure(error), none: false, cut: false };
       shown = ""; paintChanges();
     });
   };
@@ -279,9 +280,10 @@ export function createWorkspace(memory: HTMLElement, chat: () => ChatPanel, open
       gitWork.committed?.();
     } catch (error) {
       const why = String(error);
+      // A distro that could not be asked is its own whole sentence; git's own words follow ours.
       commitNote.textContent = why === "stale"
         ? t("The files changed since you looked: check them again, then commit.")
-        : why === "cut" ? CUT() : t("The commit failed: {reason}", { reason: why });
+        : why === "cut" ? CUT() : distroFailure(error) ?? t("The commit failed: {reason}", { reason: why });
     }
     committing = "idle";
     readUncommitted();
@@ -331,7 +333,7 @@ export function createWorkspace(memory: HTMLElement, chat: () => ChatPanel, open
     shown = key;
     paintSources();
     if (fromGitNow && git?.failed) {
-      changeList.replaceChildren(el("p", { class: "workspace-empty", text: t("The folder's changes could not be read.") }));
+      changeList.replaceChildren(el("p", { class: "workspace-empty", text: git?.why ?? t("The folder's changes could not be read.") }));
       return;
     }
     if (fromGitNow && git?.list === null) {
@@ -456,7 +458,7 @@ export function createWorkspace(memory: HTMLElement, chat: () => ChatPanel, open
     shown = key;
     paintSources();
     if (!b || b.list === null) {
-      changeList.replaceChildren(el("p", { class: "workspace-empty", text: b?.failed ? t("The branch could not be read.") : t("Reading the branch…") }));
+      changeList.replaceChildren(el("p", { class: "workspace-empty", text: b?.failed ? b.why ?? t("The branch could not be read.") : t("Reading the branch…") }));
       return;
     }
     if (b.none) {

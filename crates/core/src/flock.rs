@@ -102,11 +102,7 @@ pub fn drawn(pool: &[&'static str], season: u64, id: &str) -> &'static str {
 /// The flock a session belongs to: its project, a folder on its machine. None before a folder is
 /// seen.
 pub fn flock_of(s: &Session) -> Option<ProjectKey> {
-    let folder = s.cwd.as_deref().filter(|c| !c.is_empty())?;
-    Some(ProjectKey {
-        machine: s.machine.clone(),
-        folder: folder.to_owned(),
-    })
+    s.project_key().filter(|project| !project.folder.is_empty())
 }
 
 /// A species the user may choose for a project: any but the king's, which stays a role.

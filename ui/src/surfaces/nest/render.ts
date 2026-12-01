@@ -18,6 +18,7 @@ import type { AgentProfileState, AgentProfile, MediaAction, NowPlaying, Size, Sp
 import { el } from "../../dom";
 import { createPalette, paletteItems } from "../../palette";
 import { t } from "../../i18n";
+import { sameSession, sessionKey } from "../../session-key";
 import { ChatPanel, type ChatBackend } from "../../island/chat";
 import { Clock } from "../../clock";
 import { FOCUS_SCENE, Scene } from "../../island/scene";
@@ -65,6 +66,8 @@ export interface Nest {
   spendChanged: () => void;
   /** Zeca switched on or off: the Chat tab comes or goes. */
   setZeca: (on: boolean) => void;
+  /** The Labs that are on, for the palette's Settings pages. */
+  setLabs: (on: Record<string, boolean>) => void;
   /** Opens a tab by its id (`flock`, `chat`, `activity`, `connections`, or an Activity
    *  sub-tab such as `cost`), as `open_nest` asks; an unknown id is ignored. */
   open: (id: string) => void;
@@ -758,7 +761,7 @@ export function createNest(
   /** The session in front, whose terminal the footer opens. */
   const front = () => {
     const f = last?.focus;
-    return f ? last?.sessions.find((s) => s.agent === f.agent && s.id === f.id) : undefined;
+    return f ? last?.sessions.find((s) => sameSession(s, f)) : undefined;
   };
   const foot = createNestFoot({
     zeca: (on) => backend.setZeca(on),
@@ -903,6 +906,8 @@ export function createNest(
     refreshRecent();
     paintPortrait();
   };
+  /** The Labs that are on: the palette offers a Settings page behind one only then. */
+  let labs: Record<string, boolean> = {};
   const setZeca = (on: boolean) => {
     zecaOn = on;
     companionChat.setEnabled(on);
@@ -939,7 +944,7 @@ export function createNest(
           icon(failed ? "close" : "warning", 12, 2.2),
           el("span", { text: s.project || agentName(s) }),
         );
-        b.dataset.key = `${s.agent}:${s.id}`;
+        b.dataset.key = sessionKey(s);
         b.title = [s.project || agentName(s), statusText(s)].join(" · ");
         const skip = s.request ? skipButton(s.request, backend.flock.skip, t("Skip {project} for now", { project: s.project || agentName(s) })) : null;
         if (skip) skip.dataset.key = b.dataset.key;
@@ -1058,6 +1063,7 @@ export function createNest(
       open: id => { chooseTab("chat"); chat.openConversation(id); },
       fresh: () => { chooseTab("chat"); chat.newConversation(); },
       settings: page => backend.settings(page),
+      labs,
     });
     palette.open(items());
     // The saved conversations come a moment later; what was typed stays.
@@ -1145,6 +1151,7 @@ export function createNest(
     meetingsErased: dictationArea.meetingsErased,
     spendChanged,
     setZeca,
+    setLabs: (on: Record<string, boolean>) => { labs = on; },
     open,
     current: currentPlace,
     setFull,

@@ -173,11 +173,11 @@ const nest = createNest(
     flock: {
       loadPlace: Bridge.flockPlace,
       savePlace: Bridge.flockPlaceSet,
-      focus: (s) => void Bridge.sessionFocus(s && { agent: s.agent, id: s.id }),
-      jump: (s) => void Bridge.sessionJump(s.agent, s.id),
+      focus: (s) => void Bridge.sessionFocus(s),
+      jump: (s) => void Bridge.sessionJump(s),
       // The card waits on the Flock, its session in front (ADR 0006).
       review: (s) => {
-        void Bridge.sessionFocus({ agent: s.agent, id: s.id });
+        void Bridge.sessionFocus(s);
         nest.open("flock");
       },
       decide: (request, decision) => void Bridge.decide(request, decision),
@@ -186,13 +186,13 @@ const nest = createNest(
       answer: (request, answers) => void Bridge.questionAnswer(request, answers),
       release: (request) => void Bridge.questionRelease(request),
       skip: (request) => void Bridge.cardSkip(request),
-      diff: (s, step) => Bridge.stepDiff(s.agent, s.id, step),
-      workspaceDiff: s => Bridge.workspaceDiff(s.agent, s.id),
+      diff: (s, step) => Bridge.stepDiff(s, step),
+      workspaceDiff: s => Bridge.workspaceDiff(s),
       usage: () => Bridge.usage(),
-      hush: (s, hush) => void Bridge.sessionHush(s.agent, s.id, hush),
-      openFolder: (s) => void Bridge.sessionOpenFolder(s.agent, s.id),
+      hush: (s, hush) => void Bridge.sessionHush(s, hush),
+      openFolder: (s) => void Bridge.sessionOpenFolder(s),
       openServer: (url) => void Bridge.openLocalServer(url).catch((e) => console.warn("open server", e)),
-      projectPref: (s, pref, on) => void Bridge.sessionProjectPref(s.agent, s.id, pref, on),
+      projectPref: (s, pref, on) => void Bridge.sessionProjectPref(s, pref, on),
     },
     connections: {
       zecaSettings: () => void Bridge.openSettings("connectors"),
@@ -321,6 +321,7 @@ void Bridge.appSettings().then((s) => {
   questions.relabel();
   dictation.relabel();
   nest.setZeca(s.zeca);
+  nest.setLabs(s.labs ?? {});
   nest.setSound(s.sounds);
   nest.setSpecies(s.zecaSpecies);
   nest.chat.setNative(s.nativeChat);
@@ -344,6 +345,7 @@ Bridge.onSettings((s) => {
     nest.relabel();
   }
   if (s.zeca !== undefined) nest.setZeca(s.zeca);
+  if (s.labs !== undefined) nest.setLabs(s.labs);
   if (s.sounds !== undefined) nest.setSound(s.sounds);
   if (s.zecaSpecies !== undefined) nest.setSpecies(s.zecaSpecies);
   if (s.api !== undefined) nest.chat.setApi(s.api);

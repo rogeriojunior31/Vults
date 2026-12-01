@@ -15,6 +15,7 @@ vults-peer = { path = "crates/peer" }
 vults-ipc = { path = "crates/ipc" }
 vults-core = { path = "crates/core" }
 vults-agent-config = { path = "crates/agent-config" }
+vults-workspace = { path = "crates/workspace" }
 vults-agents = { path = "crates/agents" }
 vults-platform = { path = "crates/platform" }
 vults-chat = { path = "crates/chat" }

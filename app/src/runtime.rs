@@ -114,6 +114,10 @@ enum Msg {
         reply: std::sync::mpsc::SyncSender<core::DictationSafety>,
     },
     Rules(Vec<core::Rule>),
+    /// Every project's choices, after *Forget this machine* removed one machine's.
+    Projects(std::collections::BTreeMap<core::ProjectKey, core::ProjectPrefs>),
+    /// A machine's bridge went away: its sessions and their cards go with it (`machines`).
+    MachineGone(vults_core::MachineId),
     Policies(Vec<core::policies::Active>),
     Flock(core::flock::Flock),
     Outfit(core::looks::Outfit),
@@ -133,7 +137,9 @@ enum Msg {
     Phone(vults_link::answer::Verified),
     User(Intent),
     Tick,
-    SessionProcesses(Vec<crate::session_presence::Report>),
+    /// Whether each watched session's process still runs; `true` for the sessions of distros,
+    /// from what their bridges read.
+    SessionProcesses(bool, Vec<crate::session_presence::Report>),
     #[cfg(windows)]
     WindowsTerminals(crate::windows_terminals::Report),
     /// `/continue` asks which sessions in a folder may be continued (W7); only the loop knows.
@@ -152,7 +158,21 @@ enum Msg {
         session: core::SessionKey,
         turn: u64,
         end: bool,
-        look: Option<crate::folder::Look>,
+        look: Option<FolderLook>,
+    },
+    /// A distro did not answer for a session's repository: nothing changes but that the reading
+    /// is over.
+    RepoUnread(core::SessionKey),
+    /// The files a distro's turn moved, as its bridge compared its two looks.
+    FolderFiles {
+        session: core::SessionKey,
+        files: Vec<String>,
+    },
+    /// The project of a distro session's folder, as the distro translated it (`Input::Project`).
+    ProjectAt {
+        session: core::SessionKey,
+        cwd: String,
+        project: Option<core::ProjectKey>,
     },
     WorkspaceDiff {
         session: core::SessionKey,
@@ -175,13 +195,21 @@ const REPO_FRESH: Duration = Duration::from_secs(60);
 /// still out.
 type Readings = HashMap<core::SessionKey, (String, Instant, bool)>;
 
+/// A look at a session's folder: this computer's is held here, a WSL distro's stays in its
+/// bridge and is named by its number there (docs/dev/wsl.md, B13).
+#[derive(Debug)]
+pub enum FolderLook {
+    Here(vults_workspace::Look),
+    There(u64),
+}
+
 /// A session's turn being looked at: the two looks, as they come back.
 #[derive(Default)]
 struct FolderTurn {
     /// Which turn: a look that comes back for an older one is dropped.
     turn: u64,
-    before: Option<crate::folder::Look>,
-    after: Option<crate::folder::Look>,
+    before: Option<FolderLook>,
+    after: Option<FolderLook>,
 }
 
 /// The turns being looked at, and the sessions whose look is still out.
@@ -195,6 +223,7 @@ struct Folders {
 /// Takes a look at `cwd` off the loop, for the session's turn starting or ending. One look per
 /// session at a time: a folder that hangs holds one blocking thread, not one per turn.
 fn look_at_folder(
+    app: &AppHandle,
     folders: &mut Folders,
     session: core::SessionKey,
     cwd: String,
@@ -225,8 +254,27 @@ fn look_at_folder(
     };
     folders.out.insert(session.clone());
     let tx = tx.clone();
+    // A distro's folder is no path of this computer: its own bridge looks at it there, with the
+    // distro's git, and keeps the look (docs/dev/wsl.md, B13).
+    if !session.machine.is_local() {
+        let app = app.clone();
+        tauri::async_runtime::spawn(async move {
+            let look = crate::machines::workspace::look(&app, &session.machine, &cwd)
+                .await
+                .map(FolderLook::There);
+            let _ = tx
+                .send(Msg::Folder {
+                    session,
+                    turn,
+                    end,
+                    look,
+                })
+                .await;
+        });
+        return;
+    }
     tauri::async_runtime::spawn_blocking(move || {
-        let look = crate::folder::look(std::path::Path::new(&cwd));
+        let look = vults_workspace::look(std::path::Path::new(&cwd)).map(FolderLook::Here);
         let _ = tx.blocking_send(Msg::Folder {
             session,
             turn,
@@ -260,6 +308,37 @@ fn read_repo(
     }
     repos.insert(key.clone(), (cwd.clone(), now, true));
     let tx = tx.clone();
+    // A distro's `.git` is read in the distro, through its bridge (docs/dev/wsl.md, B12), and
+    // the distro says whether the folder is one of this computer's (Q9).
+    if !key.machine.is_local() {
+        let app = app.clone();
+        tauri::async_runtime::spawn(async move {
+            use crate::machines::workspace;
+            // Only an answer changes the project: a distro that is silent for a moment must not
+            // move a session back from its Windows project.
+            if let Ok(project) = workspace::windows_project(&app, &key.machine, &cwd).await {
+                let _ = tx
+                    .send(Msg::ProjectAt {
+                        session: key.clone(),
+                        cwd: cwd.clone(),
+                        project: project.map(core::ProjectKey::local),
+                    })
+                    .await;
+            }
+            // A distro that did not answer leaves the card's repository as it was: only the
+            // reading is over, so the next event asks again.
+            let read = match workspace::session_repo(&app, &key.machine, &cwd).await {
+                Ok(repo) => Msg::Repo {
+                    session: key,
+                    cwd,
+                    repo,
+                },
+                Err(_) => Msg::RepoUnread(key),
+            };
+            let _ = tx.send(read).await;
+        });
+        return;
+    }
     #[cfg(any(target_os = "linux", windows))]
     let app = app.clone();
     #[cfg(not(any(target_os = "linux", windows)))]
@@ -294,6 +373,8 @@ pub fn start(app: AppHandle) {
     crate::memory::refresh_attention(&app);
 
     let (hooks_tx, mut hooks_rx) = mpsc::channel(64);
+    // A WSL distro's hooks arrive on the same queue as the pipe's, each from its bridge.
+    crate::machines::page::start(&app, hooks_tx.clone());
     tauri::async_runtime::spawn(async move {
         match Endpoint::for_current_user() {
             Ok(endpoint) => {
@@ -452,6 +533,9 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
     let mut metrics_reading = false;
     let process_watcher = std::sync::Arc::new(Mutex::new(crate::session_presence::Watcher::default()));
     let mut processes_reading = false;
+    // A distro's sessions have a watcher of their own: each look forgets what it was not shown.
+    let distro_watcher = std::sync::Arc::new(Mutex::new(crate::session_presence::Watcher::default()));
+    let mut distros_reading = false;
     #[cfg(windows)]
     let mut windows_terminals = crate::windows_terminals::Routes::default();
     #[cfg(windows)]
@@ -649,7 +733,6 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
                             lifecycle_effects.extend(core::reduce(
                                 &mut state,
                                 Input::Agent(core::AgentUpdate {
-                                    machine: vults_core::MachineId::local(),
                                     session,
                                     cwd: None,
                                     terminal: Default::default(),
@@ -800,13 +883,7 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
             }
             #[cfg(any(target_os = "linux", windows))]
             Msg::DictationSessions { reply } => {
-                let _ = reply.send(
-                    state
-                        .sessions
-                        .iter()
-                        .map(|(key, session)| (key.clone(), session.terminal.clone()))
-                        .collect(),
-                );
+                let _ = reply.send(local_terminals(&state));
                 continue;
             }
             Msg::Closing(reply) => {
@@ -836,6 +913,7 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
                         continue;
                     };
                     let session = core::SessionKey {
+                        machine: machine.clone(),
                         agent: event.agent,
                         session_id: format!("hermes/{id}"),
                     };
@@ -865,6 +943,7 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
                         report
                     };
                     let session = core::SessionKey {
+                        machine: machine.clone(),
                         agent: event.agent,
                         session_id: format!("{agent}/{id}"),
                     };
@@ -878,7 +957,10 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
                     let windows = vults_agents::usage::claude(&event.payload, crate::usage::epoch_now());
                     // Only a subscription reports its windows: its costs are at API prices.
                     let plan = if windows.is_empty() { "" } else { "subscription" };
-                    if !windows.is_empty() {
+                    // The header's plan and the day's spend are this computer's account: a
+                    // distro's may be another one, counted where it lives (docs/dev/wsl.md, F5, F7).
+                    let here = machine.is_local();
+                    if !windows.is_empty() && here {
                         crate::usage::note_read(event.agent, "statusline", None, false);
                         crate::usage::set(&app, event.agent, windows);
                     }
@@ -887,12 +969,14 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
                         continue;
                     };
                     let session = core::SessionKey {
+                        machine: machine.clone(),
                         agent: event.agent,
                         session_id: id.to_string(),
                     };
                     // The day's spend (W9): what the session's total grew by. Only a session the
                     // flock knows, so a stray statusLine never adds to the user's spend.
                     if let Some(usd) = usd
+                        && here
                         && state
                             .sessions
                             .get(&session)
@@ -939,7 +1023,7 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
                 // the hook, declined, leaves agy to ask.
                 let mut input = if crate::antigravity::gate(&app, &event) {
                     vults_agents::antigravity_permission(&event).map(|mut update| {
-                        update.machine = machine.clone();
+                        update.session.machine = machine.clone();
                         Input::Agent(update)
                     })
                 } else {
@@ -1008,6 +1092,11 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
             }
             Msg::Phone(_) => None,
             Msg::Rules(rules) => Some(Input::SetRules(rules)),
+            Msg::Projects(projects) => Some(Input::SetProjects(projects)),
+            Msg::MachineGone(machine) => {
+                tracing::info!(%machine, "machine gone: its sessions retire");
+                Some(Input::MachineGone(machine))
+            }
             Msg::Policies(list) => Some(Input::SetPolicies(list)),
             Msg::Flock(flock) => Some(Input::SetFlock(flock)),
             Msg::Outfit(outfit) => Some(Input::SetOutfit(outfit)),
@@ -1031,8 +1120,12 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
                 windows_terminals.apply(report);
                 Some(Input::Tick)
             }
-            Msg::SessionProcesses(reports) => {
-                processes_reading = false;
+            Msg::SessionProcesses(distro, reports) => {
+                if distro {
+                    distros_reading = false;
+                } else {
+                    processes_reading = false;
+                }
                 for (key, event, pid, alive) in reports {
                     if state
                         .sessions
@@ -1060,7 +1153,7 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
                         .sessions
                         .iter()
                         .filter(|(key, _)| !vults_agents::metrics::is_hermes(key))
-                        .filter_map(|(key, s)| Some((key.clone(), s.event_at, s.terminal.pid?)))
+                        .filter_map(|(key, s)| crate::session_presence::candidate(key, s))
                         .collect();
                     if !candidates.is_empty() {
                         processes_reading = true;
@@ -1071,7 +1164,32 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
                                 .lock()
                                 .unwrap_or_else(|e| e.into_inner())
                                 .read(&candidates);
-                            let _ = tx.blocking_send(Msg::SessionProcesses(reports));
+                            let _ = tx.blocking_send(Msg::SessionProcesses(false, reports));
+                        });
+                    }
+                }
+                if !distros_reading {
+                    // A distro's pids are Linux pids: only its bridge can look them up.
+                    let candidates: Vec<_> = state
+                        .sessions
+                        .iter()
+                        .filter(|(key, _)| !vults_agents::metrics::is_hermes(key))
+                        .filter_map(|(key, s)| crate::session_presence::distro_candidate(key, s))
+                        .collect();
+                    if !candidates.is_empty() {
+                        distros_reading = true;
+                        let watcher = distro_watcher.clone();
+                        let tx = tx.clone();
+                        let app = app.clone();
+                        tauri::async_runtime::spawn(async move {
+                            let births = crate::machines::agents::births(&app, &candidates).await;
+                            let reports = watcher
+                                .lock()
+                                .unwrap_or_else(|e| e.into_inner())
+                                .judge(&candidates, |key, pid| {
+                                    births.get(&key.machine)?.get(&pid).copied()
+                                });
+                            let _ = tx.send(Msg::SessionProcesses(true, reports)).await;
                         });
                     }
                 }
@@ -1097,9 +1215,31 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
                     continue;
                 }
                 let app = app.clone();
+                // A distro's repository is read in the distro (docs/dev/wsl.md, D8): the same
+                // read, by the same code, with the distro's git.
+                if !session.machine.is_local() {
+                    tauri::async_runtime::spawn(async move {
+                        use crate::machines::workspace;
+                        let folder = cwd.unwrap_or_default();
+                        let result = match workspace::place(&app, Some(&session.machine), &folder).await {
+                            Ok(place) => workspace::shown(&app, &place).await.and_then(|shown| {
+                                shown
+                                    .map(|shown| shown.diff)
+                                    .ok_or_else(|| "Could not read repository changes".to_string())
+                            }),
+                            Err(why) => Err(why),
+                        };
+                        let _ = reply.send(if crate::lock::locked(&app) {
+                            Err("The screen is locked".into())
+                        } else {
+                            result
+                        });
+                    });
+                    continue;
+                }
                 tauri::async_runtime::spawn_blocking(move || {
                     let result =
-                        crate::folder::workspace_diff(std::path::Path::new(&cwd.unwrap_or_default()))
+                        vults_workspace::workspace_diff(std::path::Path::new(&cwd.unwrap_or_default()))
                             .ok_or_else(|| "Could not read repository changes".to_string());
                     let _ = reply.send(if crate::lock::locked(&app) {
                         Err("The screen is locked".into())
@@ -1133,13 +1273,46 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
                 } else {
                     turn.before = Some(look);
                 }
-                let (Some(before), Some(after)) = (&turn.before, &turn.after) else {
-                    continue;
+                let files = match (&turn.before, &turn.after) {
+                    (Some(FolderLook::Here(before)), Some(FolderLook::Here(after))) => {
+                        vults_workspace::changed(before, after)
+                    }
+                    // The distro's bridge holds both looks: it compares them, and the files come
+                    // back as their own message.
+                    (Some(FolderLook::There(before)), Some(FolderLook::There(after))) => {
+                        let (app, tx, before, after) = (app.clone(), tx.clone(), *before, *after);
+                        let session = session.clone();
+                        tauri::async_runtime::spawn(async move {
+                            let files =
+                                crate::machines::workspace::changed(&app, &session.machine, before, after)
+                                    .await;
+                            if !files.is_empty() {
+                                let _ = tx.send(Msg::FolderFiles { session, files }).await;
+                            }
+                        });
+                        Vec::new()
+                    }
+                    (Some(_), Some(_)) => Vec::new(),
+                    _ => continue,
                 };
-                let files = crate::folder::changed(before, after);
                 folders.turns.remove(&session);
                 (!files.is_empty()).then_some(Input::FolderChanged { session, files })
             }
+            Msg::FolderFiles { session, files } => Some(Input::FolderChanged { session, files }),
+            Msg::RepoUnread(session) => {
+                // Read again at the session's next event, not a minute from now.
+                repos.remove(&session);
+                continue;
+            }
+            Msg::ProjectAt {
+                session,
+                cwd,
+                project,
+            } => Some(Input::Project {
+                session,
+                cwd,
+                project,
+            }),
             Msg::Repo { session, cwd, repo } => {
                 if let Some(r) = repos.get_mut(&session) {
                     r.2 = false;
@@ -1319,7 +1492,9 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
                         .collect();
                     let _ = app.emit("settings", serde_json::json!({ "projects": here }));
                 }
-                Effect::Folder { session, cwd, end } => look_at_folder(&mut folders, session, cwd, end, &tx),
+                Effect::Folder { session, cwd, end } => {
+                    look_at_folder(&app, &mut folders, session, cwd, end, &tx)
+                }
                 // The local history (docs/guide/activity.md): off the loop, a line and a day.
                 Effect::Turn(turn) => {
                     // Zeca's journal (M4) has its own switch, apart from the history's.
@@ -1410,6 +1585,25 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
                 Effect::OpenFile { path, line } => {
                     let app = app.clone();
                     tauri::async_runtime::spawn_blocking(move || crate::open::file(&app, &path, line));
+                }
+                // A distro's folder or file: its bridge says how this computer names it, and the
+                // editor opens it its own way for WSL (docs/dev/wsl.md, B18, D12).
+                Effect::OpenFolderOn { machine, path } => {
+                    let app = app.clone();
+                    tauri::async_runtime::spawn(async move {
+                        if let Err(why) = crate::open::distro_quick(&app, &machine, &path, None, true).await {
+                            tracing::info!(%machine, why, "quick action: a distro's folder was not opened");
+                        }
+                    });
+                }
+                Effect::OpenFileOn { machine, path, line } => {
+                    let app = app.clone();
+                    tauri::async_runtime::spawn(async move {
+                        if let Err(why) = crate::open::distro_quick(&app, &machine, &path, line, false).await
+                        {
+                            tracing::info!(%machine, why, "quick action: a distro's file was not opened");
+                        }
+                    });
                 }
                 Effect::OpenUrl(url) => {
                     use tauri_plugin_opener::OpenerExt;
@@ -1619,7 +1813,7 @@ fn is_card(input: &Option<Input>) -> bool {
 /// never names one.
 fn parse(event: &vults_protocol::Event, machine: &vults_protocol::MachineId) -> Option<Input> {
     let mut update = vults_agents::parse(event)?;
-    update.machine = machine.clone();
+    update.session.machine = machine.clone();
     // The chat's own CLI (native mode loads the user's hooks): Zeca's work, never a session.
     Some(if event.zeca {
         Input::Chat(update)
@@ -1861,6 +2055,18 @@ pub async fn run_ended(app: &AppHandle, update: core::AgentUpdate) {
 
 /// Request context without doing process IO on the domain loop.
 #[cfg(any(target_os = "linux", windows))]
+/// The sessions whose terminal is a process of this computer, for whatever matches one to a
+/// window or a pid here. A distro's session holds a Linux pid: read as a Windows one it would
+/// name an unrelated process, so it is never in this list (docs/dev/wsl.md, B9, B16, B17).
+fn local_terminals(state: &core::State) -> Vec<(core::SessionKey, vults_protocol::Terminal)> {
+    state
+        .sessions
+        .iter()
+        .filter(|(key, _)| key.machine.is_local())
+        .map(|(key, session)| (key.clone(), session.terminal.clone()))
+        .collect()
+}
+
 /// FF3: one read of the active window when a turn ends, never a poll. The renderer waits a
 /// moment before a finish's cue, so the answer lands before it; a late or missing one stays loud.
 fn read_watched(app: &AppHandle, state: &core::State, tx: &mpsc::Sender<Msg>) {
@@ -1878,11 +2084,7 @@ fn read_watched(app: &AppHandle, state: &core::State, tx: &mpsc::Sender<Msg>) {
         if BUSY.swap(true, Ordering::AcqRel) {
             return;
         }
-        let sessions: Vec<_> = state
-            .sessions
-            .iter()
-            .map(|(key, session)| (key.clone(), session.terminal.clone()))
-            .collect();
+        let sessions = local_terminals(state);
         let tx = tx.clone();
         let spawned = std::thread::Builder::new()
             .name("watched-focus".into())
@@ -1898,6 +2100,30 @@ fn read_watched(app: &AppHandle, state: &core::State, tx: &mpsc::Sender<Msg>) {
     }
     #[cfg(not(any(target_os = "linux", windows)))]
     let _ = (app, state, tx);
+}
+
+/// A machine's hooks can no longer be heard (its bridge ended, or it was turned off): the core
+/// retires its sessions as processes that are gone, and ends their waiting cards.
+pub(crate) fn machine_gone(app: &AppHandle, machine: vults_core::MachineId) {
+    let Some(inbox) = app.try_state::<Inbox>() else {
+        return;
+    };
+    let inbox = inbox.0.clone();
+    tauri::async_runtime::spawn(async move {
+        let _ = inbox.send(Msg::MachineGone(machine)).await;
+    });
+}
+
+/// *Forget this machine* changed the saved rules and project choices: the core takes them.
+pub(crate) async fn machine_forgotten(
+    app: &AppHandle,
+    rules: Vec<core::Rule>,
+    projects: std::collections::BTreeMap<core::ProjectKey, core::ProjectPrefs>,
+) {
+    if let Some(inbox) = app.try_state::<Inbox>() {
+        let _ = inbox.0.send(Msg::Rules(rules)).await;
+        let _ = inbox.0.send(Msg::Projects(projects)).await;
+    }
 }
 
 /// Keeps the running turns before the app quits; waits a moment at most, never holding the exit.
@@ -1992,11 +2218,13 @@ pub async fn project_set(
 pub async fn session_project_pref(
     agent: vults_protocol::AgentKind,
     id: String,
+    machine: Option<vults_core::MachineId>,
     pref: UiProjectPref,
     on: bool,
     inbox: tauri::State<'_, Inbox>,
 ) -> Result<(), ()> {
     let session = core::SessionKey {
+        machine: machine.unwrap_or_default(),
         agent,
         session_id: id,
     };
@@ -2052,10 +2280,12 @@ pub async fn clear_history(app: AppHandle) -> Result<(), String> {
 pub async fn session_project_bird(
     agent: vults_protocol::AgentKind,
     id: String,
+    machine: Option<vults_core::MachineId>,
     species: Option<String>,
     inbox: tauri::State<'_, Inbox>,
 ) -> Result<(), ()> {
     let session = core::SessionKey {
+        machine: machine.unwrap_or_default(),
         agent,
         session_id: id,
     };
@@ -2071,10 +2301,12 @@ pub async fn session_project_bird(
 pub async fn session_hush(
     agent: vults_protocol::AgentKind,
     id: String,
+    machine: Option<vults_core::MachineId>,
     hush: UiHush,
     inbox: tauri::State<'_, Inbox>,
 ) -> Result<(), ()> {
     let session = core::SessionKey {
+        machine: machine.unwrap_or_default(),
         agent,
         session_id: id,
     };
@@ -2264,9 +2496,11 @@ fn today() -> Option<core::looks::Date> {
 pub async fn session_jump(
     agent: vults_protocol::AgentKind,
     id: String,
+    machine: Option<vults_core::MachineId>,
     inbox: tauri::State<'_, Inbox>,
 ) -> Result<(), ()> {
     let session = core::SessionKey {
+        machine: machine.unwrap_or_default(),
         agent,
         session_id: id,
     };
@@ -2292,11 +2526,14 @@ pub fn shortcut_intent(app: &AppHandle, intent: Intent) {
 pub async fn session_focus(
     agent: Option<vults_protocol::AgentKind>,
     id: Option<String>,
+    machine: Option<vults_core::MachineId>,
     inbox: tauri::State<'_, Inbox>,
 ) -> Result<(), ()> {
-    let session = agent
-        .zip(id)
-        .map(|(agent, session_id)| core::SessionKey { agent, session_id });
+    let session = agent.zip(id).map(|(agent, session_id)| core::SessionKey {
+        machine: machine.unwrap_or_default(),
+        agent,
+        session_id,
+    });
     inbox
         .0
         .send(Msg::User(Intent::Focus { session }))
@@ -2309,9 +2546,11 @@ pub async fn session_focus(
 pub async fn session_open_folder(
     agent: vults_protocol::AgentKind,
     id: String,
+    machine: Option<vults_core::MachineId>,
     inbox: tauri::State<'_, Inbox>,
 ) -> Result<(), ()> {
     let session = core::SessionKey {
+        machine: machine.unwrap_or_default(),
         agent,
         session_id: id,
     };
@@ -2327,11 +2566,13 @@ pub async fn session_open_folder(
 pub async fn session_open_file(
     agent: vults_protocol::AgentKind,
     id: String,
+    machine: Option<vults_core::MachineId>,
     step: u32,
     file: usize,
     inbox: tauri::State<'_, Inbox>,
 ) -> Result<(), ()> {
     let session = core::SessionKey {
+        machine: machine.unwrap_or_default(),
         agent,
         session_id: id,
     };
@@ -2403,6 +2644,7 @@ mod local_origin_tests {
 pub async fn workspace_diff(
     agent: vults_protocol::AgentKind,
     id: String,
+    machine: Option<vults_core::MachineId>,
     inbox: tauri::State<'_, Inbox>,
 ) -> Result<core::Diff, String> {
     static READ: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(1);
@@ -2414,6 +2656,7 @@ pub async fn workspace_diff(
         .0
         .send(Msg::WorkspaceDiff {
             session: core::SessionKey {
+                machine: machine.unwrap_or_default(),
                 agent,
                 session_id: id,
             },
@@ -2429,11 +2672,13 @@ pub async fn workspace_diff(
 pub async fn step_diff(
     agent: vults_protocol::AgentKind,
     id: String,
+    machine: Option<vults_core::MachineId>,
     step: u32,
     inbox: tauri::State<'_, Inbox>,
 ) -> Result<Option<core::Diff>, ()> {
     let (reply, answer) = tokio::sync::oneshot::channel();
     let session = core::SessionKey {
+        machine: machine.unwrap_or_default(),
         agent,
         session_id: id,
     };
@@ -2761,6 +3006,7 @@ mod tests {
         let mut early = EarlyMetrics::default();
         let now = Instant::now();
         let key = |id: &str| core::SessionKey {
+            machine: vults_core::MachineId::local(),
             agent: vults_protocol::AgentKind::Claude,
             session_id: id.into(),
         };

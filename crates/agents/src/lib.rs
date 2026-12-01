@@ -14,7 +14,9 @@ pub mod driver;
 mod droid;
 mod gemini;
 mod hermes;
+pub mod install;
 mod kimi;
+#[cfg(feature = "sqlite")]
 pub mod metrics;
 mod opencode;
 mod other;
@@ -24,6 +26,7 @@ pub mod registry;
 pub mod resets;
 pub mod servers;
 pub mod usage;
+#[cfg(feature = "sqlite")]
 pub mod usage_db;
 pub mod usage_scan;
 

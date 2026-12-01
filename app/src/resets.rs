@@ -65,6 +65,26 @@ impl Keys {
     }
 }
 
+/// The least time between two reads of Claude's banked resets, across restarts too: an app
+/// started again and again (an update, a crash, development) must not ask Anthropic each time.
+const MIN_GAP: Duration = Duration::from_secs(5 * 60);
+
+fn last_read_path() -> PathBuf {
+    crate::paths::data_dir().join("claude-resets-read")
+}
+
+/// How long to wait before the first read, from when the last one was asked (Unix seconds).
+/// Nothing kept, a time in the future or one long past: no wait.
+fn first_wait(last: Option<i64>, now: i64) -> Duration {
+    let gap = i64::try_from(MIN_GAP.as_secs()).unwrap_or(i64::MAX);
+    match last {
+        Some(at) if at <= now && now - at < gap => {
+            Duration::from_secs(u64::try_from(gap - (now - at)).unwrap_or(0))
+        }
+        _ => Duration::ZERO,
+    }
+}
+
 fn keys_path() -> PathBuf {
     crate::paths::data_dir().join("plan-resets.json")
 }
@@ -118,6 +138,21 @@ pub fn start(app: &AppHandle) {
     tauri::async_runtime::spawn(async move {
         let gate = crate::gate::shared(&app);
         let mut wait = EVERY;
+        let last = std::fs::read_to_string(last_read_path())
+            .ok()
+            .and_then(|t| t.trim().parse().ok());
+        let first = first_wait(last, crate::usage::epoch_now());
+        if !first.is_zero() {
+            tracing::info!(
+                seconds = first.as_secs(),
+                "claude resets: read a moment ago, the next one waits"
+            );
+            // *Read again* still reads now.
+            tokio::select! {
+                () = tokio::time::sleep(first) => {}
+                () = WAKE.notified() => {}
+            }
+        }
         loop {
             // Off, nothing is read: not the sign-in, not Anthropic.
             let on = crate::settings::claude_resets(&app);
@@ -131,6 +166,7 @@ pub fn start(app: &AppHandle) {
             }
             if allowed {
                 let started = Instant::now();
+                let _ = std::fs::write(last_read_path(), crate::usage::epoch_now().to_string());
                 let read = vults_chat::claude_resets::read(&claude_files(), crate::usage::epoch_now()).await;
                 gate.done(crate::gate::CLAUDE_RESETS_READ, read.is_ok(), started.elapsed());
                 wait = match read {
@@ -272,6 +308,19 @@ pub async fn plan_use_reset(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_restart_does_not_read_claudes_resets_again_at_once() {
+        assert_eq!(first_wait(None, 1_000), Duration::ZERO, "never read: read now");
+        assert_eq!(first_wait(Some(1_000), 1_000), MIN_GAP);
+        assert_eq!(first_wait(Some(1_000), 1_060), MIN_GAP - Duration::from_secs(60));
+        assert_eq!(first_wait(Some(1_000), 1_000 + 5 * 60), Duration::ZERO);
+        assert_eq!(
+            first_wait(Some(9_000), 1_000),
+            Duration::ZERO,
+            "a clock set back never blocks the read"
+        );
+    }
 
     #[test]
     fn a_key_stays_until_a_settled_answer() {

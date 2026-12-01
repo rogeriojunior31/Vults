@@ -3,6 +3,7 @@
 // ticker.
 import type { Answer, ApprovalView, Hush, ProjectPref, Diff, Hunk, SessionView, UsageWindow } from "../bridge";
 import type { AgentKind } from "../view.gen";
+import { askedBy, isLocal, machineLabel, machineSentence, sessionKey } from "../session-key";
 import { NAME_BY_KIND, NAME_BY_ID } from "../agents";
 import { brandMark } from "../brands";
 import { el } from "../dom";
@@ -132,7 +133,7 @@ export interface CardActions {
   keyboard(on: boolean): void;
   /** The card changed size on its own: measure the island again. */
   relayout(): void;
-  jump(agent: SessionView["agent"], id: string): void;
+  jump(agent: SessionView["agent"], id: string, machine: string): void;
   /** OK on a finished or failed card: seen; recent successful rest keeps its deadline. */
   dismiss(s: SessionView): void;
   /** The answer to a quiet bird: snooze its flag, keep going, or dismiss it for the run. */
@@ -150,6 +151,19 @@ const WASH: Partial<Record<SessionView["status"], Wash>> = {
   failed: "red",
 };
 
+/** Where the session runs, when it is not this computer: its distro's name, the sentence on hover. */
+function machineChip(s: SessionView): HTMLElement | null {
+  const name = machineLabel(s);
+  if (name === null) return null;
+  const chip = el("span", { class: "editor machine", text: name });
+  chip.title = machineSentence(s)!;
+  return chip;
+}
+
+/** Why bringing a terminal forward is off for a distro's session: its terminal is a window this
+ *  computer cannot tell from another yet. Its folder and files do open. */
+export const notInDistro = (): string => t("Not available yet for a session in a WSL distro.");
+
 function who(
   s: SessionView,
   label: string | null,
@@ -165,6 +179,7 @@ function who(
     // Quick's session view names the agent under the project; the other cards keep the dot.
     el("span", { class: `agent ${s.agent}`, text: agentName(s) }),
     s.editor ? el("span", { class: "editor", text: s.editor }) : null,
+    machineChip(s),
     label ? el("span", { class: "label", text: label }) : null,
     ...extra,
   );
@@ -197,12 +212,18 @@ function jumpButton(
   actions: CardActions,
   kind: "primary" | "secondary" = "secondary",
 ) {
-  return button(
+  const b = button(
     openIn(s),
     kind,
-    () => actions.jump(s.agent, s.id),
+    () => actions.jump(s.agent, s.id, s.machine),
     icon("openOut", 12),
   );
+  // Nothing here can raise a window inside a distro: the button stays, off, and says why.
+  if (!isLocal(s.machine)) {
+    b.disabled = true;
+    b.title = notInDistro();
+  }
+  return b;
 }
 
 /**
@@ -442,6 +463,8 @@ function sessionBody(
         approval.description ? el("div", { class: "ask-what", text: approval.description }) : null,
         el("pre", { class: "code", text: what }),
         Object.assign(el("div", { class: "ask-what ask-scope", text: t("Working folder: {path}", { path: operationFolder ? shortPath(operationFolder) : t("Not reported") }) }), { title: operationFolder ?? "" }),
+        // Where the command will run, when it is not this computer.
+        machineSentence(approval) ? el("div", { class: "ask-what ask-scope ask-machine", text: machineSentence(approval)! }) : null,
         // One line on why it asks, when there is more to say (ADR 0006); the buttons stay put.
         approval.why
           ? el("div", { class: `ask-why ${approval.why}` },
@@ -480,7 +503,7 @@ function sessionBody(
       return parts.filter((n): n is HTMLElement => n !== null);
     }
     case "question":
-      if (approval && approval.agent === s.agent && approval.session === s.id && approval.questions.length)
+      if (approval && askedBy(approval, s) && approval.questions.length)
         return questionBody(s, approval, actions);
       return [
         who(s, t("has a question")),
@@ -547,7 +570,7 @@ function sessionBody(
       go(),
     ];
   }
-  ticker.sync(`${s.agent}:${s.id}`, tickerSteps(s));
+  ticker.sync(sessionKey(s), tickerSteps(s));
   // What each subagent does now, one line each, while the session delegates.
   // Older views (a restored island) carry none.
   const doing = s.delegates ?? [];
@@ -891,8 +914,13 @@ export function menuCard(
     return b;
   };
   const items: HTMLElement[] = [];
+  // A distro's terminal is out of reach: it stays in the menu, off. Its folder and files open
+  // through the distro's bridge.
+  const local = isLocal(s.machine);
   items.push(
-    s.raise
+    !local
+      ? item("openOut", t("Open terminal"), null, notInDistro())
+      : s.raise
       ? item("openOut", openIn(s), () => actions.jump(s))
       : item("openOut", t("Open terminal"), null, "This desktop does not let the app bring a terminal's window forward"),
   );
@@ -921,7 +949,8 @@ export function menuCard(
   const close = el("button", { class: "icon-btn", onclick: () => actions.close() }, icon("close", 12));
   close.title = t("Close (Esc)");
   const body: HTMLElement[] = [el("div", { class: "card-head" }, who(s, null), close), el("div", { class: "menu-items" }, ...items)];
-  if (!s.raise)
+  if (!local) body.push(el("div", { class: "hint", text: machineSentence(s)! }));
+  else if (!s.raise)
     body.push(el("div", { class: "hint", text: s.cwd ? t("This desktop can't bring a terminal forward: open its folder instead.") : t("This desktop can't bring a terminal forward.") }));
   return el("section", { class: "card focus menu-view" }, perch, el("div", { class: "focus-body" }, ...body));
 }

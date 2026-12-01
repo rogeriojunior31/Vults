@@ -4,6 +4,7 @@
 // keeps the species the user picked for him in the settings, and wears the look of the day. He is
 // never a session's bird: a session keeps its own even in front, so the flock never trades birds.
 import type { SessionView } from "../bridge";
+import { sessionKey } from "../session-key";
 import { speciesSet, type Rig } from "../character/flock";
 import { dress } from "../character/looks";
 
@@ -29,7 +30,7 @@ export function setZecaLook(id: string | null): void {
 }
 export const zecaLook = (): string | null => look;
 
-const key = (s: SessionView) => `${s.agent}:${s.id}`;
+const key = sessionKey;
 /** FNV-1a: a session id to a stable number (its place in the thermal). */
 export function hash(text: string): number {
   let h = 2166136261;

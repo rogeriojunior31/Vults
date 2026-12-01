@@ -5,6 +5,7 @@ import { Bird, type Perch, type Thermal } from "../character/director";
 import { FrameCache, frameWidth, type SpriteSet } from "../character/sprites";
 import { Clock } from "../clock";
 import type { SessionView } from "../bridge";
+import { sessionKey } from "../session-key";
 import { clipFor, musicOn } from "./behavior";
 import { dayPart } from "./daypart";
 import { perchOf } from "../character/zeca";
@@ -36,7 +37,7 @@ function flourish(set: SpriteSet, hash: number, b: SkyBox): Thermal["flourish"] 
 
 /** Room kept between a circling bird and the island's edge. */
 const MARGIN = 14;
-const key = (s: SessionView) => `${s.agent}:${s.id}`;
+const key = sessionKey;
 const REST_MS = 30_000;
 /** Resting birds go up, only by day (no sun, no thermal); with a song playing the idle ones court
  *  on the wire instead. */

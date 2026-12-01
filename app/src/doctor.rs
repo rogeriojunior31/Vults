@@ -133,7 +133,7 @@ fn version(exe: &Path) -> Option<String> {
 
 /// The hooks' state, from what Settings → Agents reads.
 fn hooks(id: &str) -> &'static str {
-    let Ok(s) = crate::installer::install_status(id.to_string()) else {
+    let Ok(s) = crate::installer::local_status(id) else {
         return "error";
     };
     if s.error.is_some() {

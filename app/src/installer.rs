@@ -1,421 +1,159 @@
-//! Installing the hooks into an agent's config: preview (a diff), then apply exactly what the
-//! user saw, after a dated backup. Agents go by the name their hooks run with: `claude`, `codex`,
-//! `antigravity`, `qwen`, `kimi`, whose hooks are tables in its TOML config, and `opencode`,
-//! which loads a plugin file of ours instead of hooks;
-//! `gemini` only takes out the hooks Gemini CLI kept from before its support ended.
+//! Installing the hooks into an agent's config: the Tauri commands over `vults_agents::install`
+//! (preview a diff, then apply exactly what the user saw, after a dated backup), the audit line
+//! of each write, and the copy of the hook relay this computer's entries run.
+//!
+//! Each command names its machine. This computer's runs here; a WSL distro's runs in the distro,
+//! by the same code, asked through its bridge (`machines::agents`). The click is checked here
+//! for both, and the audit line is written here for both.
 
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
-use serde::Serialize;
 use tauri::{AppHandle, Manager};
+use vults_agents::install::{self, Place};
+use vults_core::MachineId;
+use vults_core::audit::{Act, Actor, Audit};
+use vults_protocol::bridge::ops;
 
+pub use vults_agents::install::{Preview, Status};
+
+use crate::machines::agents;
 use crate::paths::{agent_dirs, config_home, hook_exe};
-use vults_agent_config::{self as config, plugin, status_line};
-use vults_agents::{Agent, MARKER, PluginAgent, TomlAgent, installable, plugin_marker};
 
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Status {
-    pub agent: String,
-    pub config_path: String,
-    pub hook_path: String,
-    pub hook_ready: bool,
-    pub installed: bool,
-    /// Installed, but not what this version would write (an older timeout, a missing entry):
-    /// reinstalling brings what is new, such as answering Claude Code's questions on the island.
-    pub outdated: bool,
-    /// Outdated only because the hooks run another copy of the hook (another data folder,
-    /// another build): the path they run. Updating points them to this app's.
-    pub other_hook_path: Option<String>,
-    /// Set when the config cannot be read: the UI shows it and offers nothing to write.
-    pub error: Option<String>,
-    /// Why installing (or updating) would be refused right now, so the UI does not offer it: the
-    /// user's status line is saved beside another data folder's hook.
-    pub install_blocked: Option<String>,
-    /// Codex only: whether it will actually run our hooks.
-    pub codex: Option<CodexTrust>,
-    /// Claude Code only: whose statusLine the config has, "none", "ours" or "theirs". Ours
-    /// brings the plan's usage to the island; theirs is saved beside the hook and kept running.
-    pub status_line: Option<&'static str>,
+/// This computer: its agents' folders and the hook beside the app's data.
+fn here() -> Place {
+    Place {
+        dirs: agent_dirs(),
+        config_home: config_home(),
+        hook_exe: hook_exe(),
+    }
 }
 
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct CodexTrust {
-    pub hooks_disabled: bool,
-    pub untrusted: usize,
-    pub total: usize,
-    /// Codex's config.toml could not be read or parsed: the counts above say nothing.
-    pub error: Option<String>,
+/// The distro a command is for; none for this computer, which an absent machine means too.
+fn distro(machine: Option<MachineId>) -> Option<MachineId> {
+    machine.filter(|machine| !machine.is_local())
 }
 
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Preview {
-    pub diff: String,
-    pub fingerprint: String,
+/// File reads and writes, off the runtime's own threads.
+async fn blocking<T: Send + 'static>(
+    work: impl FnOnce() -> Result<T, String> + Send + 'static,
+) -> Result<T, String> {
+    tauri::async_runtime::spawn_blocking(work)
+        .await
+        .map_err(|_| "The installer stopped before it finished.".to_string())?
 }
 
-struct Target {
-    agent: &'static dyn Agent,
-    path: PathBuf,
-    status_line: Option<String>,
+/// This computer's status, for the doctor too.
+pub fn local_status(agent: &str) -> Result<Status, String> {
+    install::status(&here(), agent)
 }
 
-fn target(name: &str) -> Result<Target, String> {
-    let agent = installable(name).ok_or_else(|| format!("{name} is not supported yet"))?;
-    Ok(Target {
-        agent,
-        path: agent.config_file(&agent_dirs()),
-        status_line: agent.status_line(&hook_exe()),
-    })
+#[tauri::command]
+pub async fn install_status(
+    app: AppHandle,
+    agent: String,
+    machine: Option<MachineId>,
+) -> Result<Status, String> {
+    let Some(machine) = distro(machine) else {
+        return blocking(move || local_status(&agent)).await;
+    };
+    let asked = ops::Agent { agent };
+    agents::installer(&app, &machine, ops::CONFIG_STATUS, &asked, agents::CALL_TIMEOUT)
+        .await
+        .map_err(agents::Refused::message)
 }
 
-/// The hooks and, where the agent has one, the statusLine: one diff, one backup, one click.
-/// The second half is the sidecar beside the hook that keeps the user's own status line.
-fn change(
+#[tauri::command]
+pub async fn install_preview(
+    app: AppHandle,
+    agent: String,
     install: bool,
-    t: &Target,
-) -> impl Fn(&serde_json::Value, Option<&serde_json::Value>) -> (serde_json::Value, Option<serde_json::Value>) + '_
-{
-    move |current, saved| {
-        if install {
-            let next = t.agent.install(current, &hook_exe());
-            match &t.status_line {
-                Some(command) => status_line::install(&next, saved, command, MARKER),
-                None => (next, saved.cloned()),
-            }
-        } else {
-            status_line::uninstall(&t.agent.uninstall(current), saved, MARKER)
-        }
-    }
-}
-
-/// Where the user's old statusLine is kept: beside the hook, which runs it from there. That is
-/// the hook the config's statusLine runs now, which may be another data folder's: removing the
-/// hooks must put back what that one saved.
-fn sidecar(t: &Target, install: bool) -> Result<PathBuf, String> {
-    let ours = hook_exe().with_file_name(status_line::PREVIOUS_FILE);
-    // Unreadable is unknown: which hook's saved status line to put back can't be told.
-    let current = config::read_json(&t.path).map_err(|e| e.to_string())?;
-    let running = current["statusLine"]["command"]
-        .as_str()
-        .filter(|c| config::runs_ours(c, MARKER))
-        .and_then(vults_agents::hook_exe_of)
-        .map(|exe| exe.with_file_name(status_line::PREVIOUS_FILE));
-    match running {
-        Some(other) if other != ours && install && other.exists() => Err(format!(
-            "Your own status line is saved beside the other hook, in {}. Remove the hooks first, which puts it back, then install them again.",
-            other.display()
-        )),
-        Some(other) if !install => Ok(other),
-        _ => Ok(ours),
-    }
-}
-
-/// Installing must not overwrite a hook of the user's that has our hook's name.
-fn refuse_overwrite(t: &Target, install: bool) -> Result<(), String> {
-    match config::read_json(&t.path) {
-        Ok(current) if install => t.agent.install_blocked(&current).map_or(Ok(()), Err),
-        _ => Ok(()),
-    }
-}
-
-/// A plugin agent's file, and what this version writes there.
-fn plugin_target(p: &PluginAgent) -> Vec<(PathBuf, String)> {
-    (p.files)(&agent_dirs(), &config_home(), &hook_exe())
-}
-
-fn plugin_status(p: &PluginAgent, agent: String) -> Status {
-    let files = plugin_target(p);
-    let path = files.first().map(|f| f.0.clone()).unwrap_or_default();
-    let marker = plugin_marker();
-    let installed = files.iter().all(|(path, _)| plugin::installed(path, &marker));
-    Status {
-        config_path: path.display().to_string(),
-        hook_path: hook_exe().display().to_string(),
-        hook_ready: hook_exe().exists(),
-        installed,
-        outdated: files.iter().any(|(path, _)| plugin::installed(path, &marker))
-            && files.iter().any(|(path, text)| !plugin::up_to_date(path, text)),
-        other_hook_path: None,
-        error: None,
-        install_blocked: files.iter().find_map(|(path, _)| plugin::blocked(path, &marker)),
-        codex: None,
-        status_line: None,
-        agent,
-    }
-}
-
-/// A TOML agent's hooks: ours set, or taken out, among the other tools'.
-fn toml_change(t: &TomlAgent, install: bool) -> impl Fn(&mut config::toml::toml_edit::DocumentMut) + '_ {
-    move |doc| {
-        if install {
-            config::toml::with_ours(doc, t.key, &(t.tables)(&hook_exe()), MARKER);
-        } else {
-            config::toml::remove_ours(doc, t.key, MARKER);
-        }
-    }
-}
-
-fn toml_status(t: &TomlAgent, agent: String) -> Status {
-    let path = (t.file)(&agent_dirs());
-    let (installed, outdated, error, blocked) = match config::toml::read(&path) {
-        Ok(doc) => {
-            let installed = config::toml::our_command(&doc, t.key, MARKER).is_some();
-            let current = config::toml::ours_match(&doc, t.key, &(t.tables)(&hook_exe()), MARKER);
-            let blocked = config::toml::taken(&doc, t.key).then(|| {
-                format!(
-                    "The \"{}\" key in this file is not a list of hooks. Fix or remove it, then install.",
-                    t.key
-                )
-            });
-            (installed, installed && !current, None, blocked)
-        }
-        Err(e) => (false, false, Some(e.to_string()), None),
+    machine: Option<MachineId>,
+) -> Result<Preview, String> {
+    let Some(machine) = distro(machine) else {
+        return blocking(move || install::preview(&here(), &agent, install)).await;
     };
-    Status {
-        config_path: path.display().to_string(),
-        hook_path: hook_exe().display().to_string(),
-        hook_ready: hook_exe().exists(),
-        installed,
-        outdated,
-        other_hook_path: None,
-        error,
-        install_blocked: blocked,
-        codex: None,
-        status_line: None,
-        agent,
-    }
+    let asked = ops::Change { agent, install };
+    agents::installer(&app, &machine, ops::CONFIG_PREVIEW, &asked, agents::CALL_TIMEOUT)
+        .await
+        .map_err(agents::Refused::message)
 }
 
-/// No config.toml is Codex with nothing trusted yet; one that can't be read or parsed is unknown.
-fn codex_trust(hooks: &serde_json::Value, hooks_path: &Path) -> CodexTrust {
-    let file = vults_agents::codex_home(&agent_dirs()).join("config.toml");
-    let toml = match std::fs::read_to_string(&file) {
-        Ok(text) => Ok(text),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(String::new()),
-        Err(e) => Err(format!("{}: {e}", file.display())),
-    };
-    match toml.and_then(|t| {
-        vults_agents::codex_trust(hooks, hooks_path, &t, MARKER)
-            .map_err(|e| format!("{}: {e}", file.display()))
-    }) {
-        Ok(t) => CodexTrust {
-            hooks_disabled: t.hooks_disabled,
-            untrusted: t.untrusted,
-            total: t.total,
-            error: None,
-        },
-        Err(error) => CodexTrust {
-            hooks_disabled: false,
-            untrusted: 0,
-            total: 0,
-            error: Some(error),
-        },
-    }
-}
-
+/// Returns the backup's path, if there was a file to back up: on this computer, or in the
+/// distro. From the Settings window only, whatever the machine.
 #[tauri::command]
-pub fn install_status(agent: String) -> Result<Status, String> {
-    if let Some(p) = vults_agents::plugin(&agent) {
-        return Ok(plugin_status(p, agent));
-    }
-    if let Some(t) = vults_agents::toml_agent(&agent) {
-        return Ok(toml_status(t, agent));
-    }
-    let t = target(&agent)?;
-    let path = &t.path;
-    let (installed, error, current) = match config::read_json(path) {
-        Ok(v) => (t.agent.installed(&v), None, v),
-        Err(e) => (false, Some(e.to_string()), serde_json::Value::Null),
-    };
-    let auxiliary_error = (agent == "antigravity")
-        .then(|| {
-            vults_agents::antigravity_metrics_files(&agent_dirs(), &hook_exe(), true)
-                .err()
-                .map(|e| e.to_string())
-        })
-        .flatten();
-    let error = error.or_else(|| auxiliary_error.clone());
-    let install_blocked = auxiliary_error
-        .or_else(|| sidecar(&t, true).err())
-        .or_else(|| t.agent.install_blocked(&current));
-    // A missing or someone else's statusLine has its own note. Ours may need the periodic
-    // refresh added by newer versions, just as the hooks may need another event.
-    let outdated = installed
-        && ((agent == "antigravity"
-            && vults_agents::antigravity_metrics_files(&agent_dirs(), &hook_exe(), true)
-                .is_ok_and(|files| files.iter().any(|(_, before, next)| before != next)))
-            || !t.agent.up_to_date(&current, &hook_exe())
-            || t.status_line.as_ref().is_some_and(|command| {
-                status_line::owner(&current, MARKER) == status_line::Owner::Ours
-                    && status_line::with_ours(&current, command, MARKER) != current
-            }));
-    // Read-only: trust lives in Codex's config.toml, which only Codex writes.
-    let codex = (agent == "codex").then(|| codex_trust(&current, path));
-    Ok(Status {
-        config_path: path.display().to_string(),
-        hook_path: hook_exe().display().to_string(),
-        hook_ready: hook_exe().exists(),
-        installed,
-        outdated,
-        other_hook_path: vults_agents::other_hook(t.agent, &current, &hook_exe())
-            .map(|p| p.display().to_string()),
-        error,
-        install_blocked,
-        codex,
-        status_line: t.status_line.map(|_| match status_line::owner(&current, MARKER) {
-            status_line::Owner::None => "none",
-            status_line::Owner::Ours => "ours",
-            status_line::Owner::Theirs => "theirs",
-        }),
-        agent,
-    })
-}
-
-#[tauri::command]
-pub fn install_preview(agent: String, install: bool) -> Result<Preview, String> {
-    if agent == "antigravity" {
-        let files = vults_agents::antigravity_metrics_files(&agent_dirs(), &hook_exe(), install)
-            .map_err(|e| e.to_string())?;
-        let p = config::json_bundle::preview(&files).map_err(|e| e.to_string())?;
-        return Ok(Preview {
-            diff: p.diff,
-            fingerprint: p.fingerprint,
-        });
-    }
-
-    if let Some(p) = vults_agents::plugin(&agent) {
-        let files = plugin_target(p);
-        let p = plugin::preview_files(&files, install, &plugin_marker()).map_err(|e| e.to_string())?;
-        return Ok(Preview {
-            diff: p.diff,
-            fingerprint: p.fingerprint,
-        });
-    }
-    if let Some(t) = vults_agents::toml_agent(&agent) {
-        let path = (t.file)(&agent_dirs());
-        if let Some(blocked) = toml_status(t, agent.clone()).install_blocked.filter(|_| install) {
-            return Err(blocked);
-        }
-        let p = config::toml::preview(&path, toml_change(t, install)).map_err(|e| e.to_string())?;
-        return Ok(Preview {
-            diff: p.diff,
-            fingerprint: p.fingerprint,
-        });
-    }
-    let t = target(&agent)?;
-    refuse_overwrite(&t, install)?;
-    let p = if t.status_line.is_some() {
-        status_line::preview(&t.path, &sidecar(&t, install)?, change(install, &t))
-    } else {
-        config::preview(&t.path, |v| change(install, &t)(v, None).0)
-    }
-    .map_err(|e| e.to_string())?;
-    let mut diff = p.diff;
-    // A JSON file can't say it, so the review does: their status line is not lost.
-    let current = config::read_json(&t.path).unwrap_or_default();
-    if install
-        && t.status_line.is_some()
-        && status_line::owner(&current, MARKER) == status_line::Owner::Theirs
-    {
-        let command = current["statusLine"]["command"].as_str().unwrap_or_default();
-        diff = format!(
-            "Your status line keeps running: it is saved beside the hook, which runs `{command}` and shows what it prints. Removing the hooks puts it back.\n\n{diff}"
-        );
-    }
-    Ok(Preview {
-        diff,
-        fingerprint: p.fingerprint,
-    })
-}
-
-/// Returns the backup's path, if there was a file to back up.
-#[tauri::command]
-pub fn install_apply(
+pub async fn install_apply(
     window: tauri::Webview,
+    app: AppHandle,
     agent: String,
     install: bool,
     fingerprint: String,
+    machine: Option<MachineId>,
 ) -> Result<Option<String>, String> {
     crate::settings_page(&window)?;
-    let now = SystemTime::now();
-    if agent == "antigravity" {
-        let files = vults_agents::antigravity_metrics_files(&agent_dirs(), &hook_exe(), install)
-            .map_err(|e| e.to_string())?;
-        let backup = config::json_bundle::apply(&files, &fingerprint, now).map_err(|e| e.to_string())?;
-        audit_config(&agent, install, &files[0].0);
-        return Ok(backup.map(|p| p.display().to_string()));
-    }
-    if let Some(p) = vults_agents::plugin(&agent) {
-        let files = plugin_target(p);
-        let path = files.first().map(|f| f.0.clone()).unwrap_or_default();
-        let result = plugin::apply_files(&files, &fingerprint, install, &plugin_marker(), now);
-        match &result {
-            Ok(_) => {
-                tracing::info!(agent, install, "agent plugin written");
-                audit_config(&agent, install, &path);
+    let Some(machine) = distro(machine) else {
+        return blocking(move || {
+            match install::apply(&here(), &agent, install, &fingerprint, SystemTime::now()) {
+                Ok(applied) => {
+                    tracing::info!(agent, install, "agent config written");
+                    let shown = crate::paths::shown(&applied.path);
+                    audit_config(&MachineId::local(), &agent, install, &shown);
+                    Ok(applied.backup.map(|p| p.display().to_string()))
+                }
+                Err(e) => {
+                    tracing::warn!(agent, install, "agent config not written: {e}");
+                    Err(e)
+                }
             }
-            Err(e) => tracing::warn!(agent, install, "agent plugin not written: {e}"),
-        }
-        return result
-            .map(|backup| backup.map(|b| b.display().to_string()))
-            .map_err(|e| e.to_string());
-    }
-    if let Some(t) = vults_agents::toml_agent(&agent) {
-        let path = (t.file)(&agent_dirs());
-        if let Some(blocked) = toml_status(t, agent.clone()).install_blocked.filter(|_| install) {
-            return Err(blocked);
-        }
-        let result = config::toml::apply(&path, &fingerprint, toml_change(t, install), now);
-        match &result {
-            Ok(_) => {
-                tracing::info!(agent, install, "agent config written");
-                audit_config(&agent, install, &path);
-            }
-            Err(e) => tracing::warn!(agent, install, "agent config not written: {e}"),
-        }
-        return result
-            .map(|backup| backup.map(|b| b.display().to_string()))
-            .map_err(|e| e.to_string());
-    }
-    let t = target(&agent)?;
-    refuse_overwrite(&t, install)?;
-    let result = if t.status_line.is_some() {
-        status_line::apply(
-            &t.path,
-            &sidecar(&t, install)?,
-            &fingerprint,
-            change(install, &t),
-            now,
-        )
-    } else {
-        config::apply(&t.path, &fingerprint, |v| change(install, &t)(v, None).0, now)
+        })
+        .await;
     };
-    match &result {
-        Ok(_) => {
-            tracing::info!(agent, install, "agent config written");
-            audit_config(&agent, install, &t.path);
+    // The bridge reads the files again and refuses when they are not the ones this fingerprint
+    // was computed from: the same rule as above, kept where the files are.
+    let asked = ops::Apply {
+        agent: agent.clone(),
+        install,
+        fingerprint,
+    };
+    let applied: Result<ops::Applied, _> =
+        agents::installer(&app, &machine, ops::CONFIG_APPLY, &asked, agents::APPLY_TIMEOUT).await;
+    match applied {
+        Ok(applied) => {
+            tracing::info!(%machine, agent, install, "agent config written in the distro");
+            audit_config(&machine, &agent, install, &applied.path);
+            Ok(applied.backup)
         }
-        Err(e) => tracing::warn!(agent, install, "agent config not written: {e}"),
+        Err(refused) => {
+            // The request was sent and its answer lost: the file may have been written. The
+            // audit must not miss a write, so the line says what is known.
+            if matches!(
+                refused,
+                agents::Refused::Machine(agents::Unreachable::TimedOut | agents::Unreachable::Gone)
+            ) {
+                audit_config(&machine, &agent, install, UNCONFIRMED);
+            }
+            let why = refused.message();
+            tracing::warn!(%machine, agent, install, "agent config not written in the distro: {why}");
+            Err(why)
+        }
     }
-    result
-        .map(|backup| backup.map(|b| b.display().to_string()))
-        .map_err(|e| e.to_string())
 }
 
-/// The audit log's line for a config the user's click wrote (ADR 0003).
-fn audit_config(agent: &str, install: bool, path: &std::path::Path) {
-    use vults_core::audit::{Act, Actor, Audit};
+/// The audit line's target when a distro was asked to write and never said whether it did.
+const UNCONFIRMED: &str = "(asked; the distro's answer was lost, so the write is not confirmed)";
+
+/// The audit log's line for a config the user's click wrote (ADR 0003), on its machine.
+fn audit_config(machine: &MachineId, agent: &str, install: bool, target: &str) {
+    crate::audit::keep(audit_line(machine, agent, install, target));
+}
+
+fn audit_line(machine: &MachineId, agent: &str, install: bool, target: &str) -> Audit {
     let act = if install {
         Act::ConfigInstall
     } else {
         Act::ConfigRemove
     };
-    let shown = crate::paths::shown(path);
-    crate::audit::keep(Audit::new(Actor::Human, act, agent, "", "config", &shown));
+    Audit::new(Actor::Human, act, agent, "", "config", target).on(machine)
 }
 
 /// Copies the hook next to the app's data, where the agents' configs point. In a bundle it is a
@@ -523,6 +261,43 @@ fn replace(temp: &Path, dest: &Path) -> std::io::Result<()> {
             Ok(())
         }
         result => result,
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod machine_tests {
+    use super::*;
+
+    #[test]
+    fn a_command_with_no_machine_or_with_local_is_for_this_computer() {
+        assert_eq!(distro(None), None);
+        assert_eq!(distro(Some(MachineId::local())), None);
+        let arch = MachineId::wsl("archlinux").unwrap();
+        assert_eq!(distro(Some(arch.clone())), Some(arch));
+        // What the page sends: the machine's own text, or nothing.
+        let sent: Option<MachineId> = serde_json::from_str("\"wsl:archlinux\"").unwrap();
+        assert_eq!(sent.unwrap().distro(), Some("archlinux"));
+        let sent: Option<MachineId> = serde_json::from_str("null").unwrap();
+        assert_eq!(distro(sent), None);
+    }
+
+    #[test]
+    fn each_write_is_an_audit_line_that_names_its_machine() {
+        let here = audit_line(&MachineId::local(), "claude", true, "~/.claude/settings.json");
+        assert_eq!(
+            (here.actor, here.act, here.agent.as_str(), here.tool.as_str()),
+            (Actor::Human, Act::ConfigInstall, "claude", "config")
+        );
+        assert!(here.machine.is_local());
+        let arch = MachineId::wsl("archlinux").unwrap();
+        let there = audit_line(&arch, "claude", false, "/home/ana/.claude/settings.json");
+        assert_eq!(there.act, Act::ConfigRemove);
+        assert_eq!(there.machine, arch);
+        assert_eq!(there.target, "/home/ana/.claude/settings.json");
+        // A write nobody confirmed is still a line, and says so.
+        let lost = audit_line(&arch, "claude", true, UNCONFIRMED);
+        assert!(lost.target.contains("not confirmed"));
     }
 }
 

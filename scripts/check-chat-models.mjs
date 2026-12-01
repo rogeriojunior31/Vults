@@ -499,7 +499,7 @@ globalThis.voiceTestCreateNest = (_root, backend) => {
   const chat = new ChatPanel(backend.chat, () => {}, { window: "nest" });
   const noop = () => {};
   return globalThis.voiceTestNest = { chat, current: () => "chat", open: tab => voiceViewActions.push(tab), flushState: () => chat.flushDraft(), setFull: noop,
-    setZeca: on => chat.setEnabled(on), setSound: noop, setSpecies: noop, setKeys: noop, setMedia: noop,
+    setZeca: on => chat.setEnabled(on), setLabs: noop, setSound: noop, setSpecies: noop, setKeys: noop, setMedia: noop,
     commandContextChanged: () => { commandContextInvalidations++; },
     memoryChanged: noop, usageChanged: noop, spendChanged: noop, relabel: noop, view: noop, shortcut: noop };
 };

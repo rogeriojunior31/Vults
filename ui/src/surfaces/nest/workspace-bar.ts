@@ -7,9 +7,10 @@ import { el } from "../../dom";
 import { t } from "../../i18n";
 import { icon } from "../../island/icons";
 import { brandMark } from "../../brands";
+import { distroFailure } from "../../machine-errors";
 
 /** `ahead`: commits on the branch its upstream lacks; null with no upstream. */
-export type Workspace = { name: string; github: string | null; branch: string | null; worktree: boolean; root: string; ahead?: number | null };
+export type Workspace = { name: string; github: string | null; branch: string | null; worktree: boolean; root: string; ahead?: number | null; /** The WSL distro the folder is in; none on this computer. */ distro?: string | null };
 export type WorktreeRow = { path: string; branch: string | null; current: boolean; changes: number | null };
 
 export type WorkspaceBarBackend = {
@@ -45,6 +46,8 @@ export function createWorkspaceBar(backend: WorkspaceBarBackend, opts: {
   let rows: WorktreeRow[] | null = null;
   let failed = false;
   let listAsked = 0;
+  /** Why a folder inside a WSL distro could not be read (the distro is off, older, silent). */
+  let unreachable: string | null = null;
 
   const close = (focus: boolean) => {
     if (!open) return;
@@ -104,8 +107,11 @@ export function createWorkspaceBar(backend: WorkspaceBarBackend, opts: {
   function paint(): void {
     if (!shown) {
       const actions = opts.actions?.has() ? opts.actions.element : null;
-      element.hidden = !actions;
-      element.replaceChildren(...(actions ? [actions] : []));
+      // A distro's folder that could not be read says why, where its repository would show.
+      const why = unreachable ? el("span", { class: "workspace-note", text: unreachable }) : null;
+      if (why) why.setAttribute("role", "status");
+      element.hidden = !actions && !why;
+      element.replaceChildren(...(why ? [why] : []), ...(actions ? [actions] : []));
       return;
     }
     element.hidden = false;
@@ -113,6 +119,9 @@ export function createWorkspaceBar(backend: WorkspaceBarBackend, opts: {
       shown.github ? brandMark("github", "GitHub", 13) : icon("folder", 13, 1.8),
       el("span", { text: shown.name }));
     repo.title = shown.root;
+    // Where its git runs: the distro's name, as a session's card shows it.
+    const distro = shown.distro ? el("span", { class: "machine workspace-distro", text: shown.distro }) : null;
+    if (distro) distro.title = t("This folder is in the WSL distro {name}: its git runs there.", { name: shown.distro! });
     const chip = el("button", { class: `workspace-branch${open ? " on" : ""}`, onclick: () => {
       open = !open;
       if (open) loadList(); else paint();
@@ -128,7 +137,7 @@ export function createWorkspaceBar(backend: WorkspaceBarBackend, opts: {
     chip.setAttribute("aria-expanded", String(open));
     chip.setAttribute("aria-haspopup", "dialog");
     chip.title = shown.worktree ? t("This folder is a worktree. Show the repository's worktrees.") : t("Show the repository's worktrees.");
-    element.replaceChildren(repo, el("span", { class: "workspace-sep", text: "·" }), chip, ...(open ? [list()] : []), ...(opts.openIn ? [opts.openIn] : []), ...(opts.forge ? [opts.forge.element] : []), ...(opts.actions ? [opts.actions.element] : []));
+    element.replaceChildren(repo, ...(distro ? [distro] : []), el("span", { class: "workspace-sep", text: "·" }), chip, ...(open ? [list()] : []), ...(opts.openIn ? [opts.openIn] : []), ...(opts.forge ? [opts.forge.element] : []), ...(opts.actions ? [opts.actions.element] : []));
   }
 
   /** Reads the folder's repository again when the folder changed or the last read is old. */
@@ -140,11 +149,11 @@ export function createWorkspaceBar(backend: WorkspaceBarBackend, opts: {
     at = Date.now();
     opts.actions?.refresh(now, force);
     const mine = ++asked;
-    if (!now) { shown = null; opts.forge?.update(null); paint(); return; }
+    if (!now) { shown = null; unreachable = null; opts.forge?.update(null); paint(); return; }
     backend.read(now).then(w => {
       if (mine !== asked) return;
-      shown = w; opts.forge?.update(w); paint();
-    }, () => { if (mine === asked) { shown = null; opts.forge?.update(null); paint(); } });
+      shown = w; unreachable = null; opts.forge?.update(w); paint();
+    }, (error) => { if (mine === asked) { shown = null; unreachable = distroFailure(error); opts.forge?.update(null); paint(); } });
   };
 
   opts.actions?.listen(paint);

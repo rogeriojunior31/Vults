@@ -191,7 +191,7 @@ Changes tab reads only the agent's reported diffs.
    rest; short tool and command outcomes; the budget from the target model's context; a read-only
    `conversation_read` tool for the lines left out. M
 5. The handoff on reopening with another engine, and *Continue in a new conversation*. S
-6. Git-backed Changes: uncommitted and branch-against-base diffs from `app/src/folder.rs` (no hooks,
+6. Git-backed Changes: uncommitted and branch-against-base diffs from `crates/workspace/src/git.rs` (no hooks,
    no filters), a source picker in the side panel. M
 7. Project actions (name, command, icon): run on a click only, in a terminal; one from a repo file is
    shown as a diff and accepted with a click. M

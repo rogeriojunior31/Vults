@@ -5,7 +5,7 @@ import { tk } from "./i18n";
 /** Said word for word by the app when a turn would start in a checkout another turn works in. */
 export const SHARED_CHECKOUT = tk("Another conversation is working in this checkout. Wait for its reply to end, or continue in a new worktree.");
 
-// The app's own reasons (app/src/folder.rs, worktree.rs), known so they read in the user's language.
+// The app's own reasons (crates/workspace/src/git.rs, app/src/worktree.rs), known so they read in the user's language.
 export const WORKTREE_SAID = [
   tk("This folder is not in a git repository."),
   tk("This repository has no commit yet: commit once before making a worktree."),

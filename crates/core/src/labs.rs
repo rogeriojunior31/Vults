@@ -12,6 +12,9 @@ pub enum Lab {
     AcpCopilot,
     /// Kimi Code as a chat engine (ACP), not yet checked with a live turn.
     AcpKimi,
+    /// Agents inside a WSL distro, through a bridge in the distro (docs/dev/wsl.md). Off, no
+    /// `wsl.exe` is ever started.
+    Wsl,
 }
 
 /// One row of Settings → Labs.
@@ -51,6 +54,14 @@ pub const LABS: &[Entry] = &[
         id: "acp-kimi",
         name: "Kimi Code in the chat",
         about: "Offer Kimi Code as an engine of Zeca's chat, through the Agent Client Protocol. It has not been checked with a live turn yet: a failed turn may look finished.",
+        restart: false,
+        requires: None,
+    },
+    Entry {
+        lab: Lab::Wsl,
+        id: "wsl",
+        name: "Agents in WSL",
+        about: "Show the sessions of agents that run inside a WSL distro, and answer their cards. Each distro is turned on in Settings, under Machines. It is still being built: sessions and cards arrive, but git, files and the chat do not reach a distro yet.",
         restart: false,
         requires: None,
     },
@@ -144,5 +155,8 @@ mod tests {
         assert!(on(&chosen, Lab::AcpKimi));
         assert_eq!(Lab::of_acp("kimi"), Some(Lab::AcpKimi));
         assert_eq!(Lab::of_acp("opencode"), None, "a checked engine is not a lab");
+        // WSL is off until chosen: nothing of it starts by itself.
+        assert!(!on(&chosen, Lab::Wsl));
+        assert_eq!(Lab::of("wsl"), Some(Lab::Wsl));
     }
 }

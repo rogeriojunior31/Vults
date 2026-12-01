@@ -195,14 +195,17 @@ mod tests {
         let dirs = crate::Dirs::home_only(&root);
         let keys = [
             SessionKey {
+                machine: vults_core::MachineId::local(),
                 agent: AgentKind::Copilot,
                 session_id: "c1".into(),
             },
             SessionKey {
+                machine: vults_core::MachineId::local(),
                 agent: AgentKind::Other,
                 session_id: "kimi/k1".into(),
             },
             SessionKey {
+                machine: vults_core::MachineId::local(),
                 agent: AgentKind::Other,
                 session_id: "droid/d1".into(),
             },
@@ -246,6 +249,7 @@ mod tests {
             file(
                 &dirs,
                 &SessionKey {
+                    machine: vults_core::MachineId::local(),
                     agent: AgentKind::Other,
                     session_id: "droid/../d1".into()
                 }

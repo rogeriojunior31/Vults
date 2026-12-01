@@ -3,6 +3,7 @@ use serde_json::json;
 use vults_core::{self as core, AgentEvent, AgentKind, AgentUpdate, Input, SessionKey, State, Terminal};
 fn key(id: &str) -> SessionKey {
     SessionKey {
+        machine: vults_core::MachineId::local(),
         agent: AgentKind::Codex,
         session_id: id.into(),
     }
@@ -13,7 +14,6 @@ pub(super) fn fixture(now: Instant) -> State {
         core::reduce(
             &mut state,
             Input::Agent(AgentUpdate {
-                machine: vults_core::MachineId::local(),
                 session: key(id),
                 cwd: Some(path.into()),
                 terminal: Terminal::default(),
@@ -68,7 +68,6 @@ fn isolated_context_expiry_and_bilingual_reads_reuse_v8_dispatch() {
     core::reduce(
         &mut state,
         Input::Agent(AgentUpdate {
-            machine: vults_core::MachineId::local(),
             session: key("c"),
             cwd: Some("/work/api-gateway".into()),
             terminal: Terminal::default(),
