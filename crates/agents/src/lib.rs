@@ -14,6 +14,7 @@ pub mod driver;
 mod droid;
 mod gemini;
 mod hermes;
+pub mod install;
 mod kimi;
 #[cfg(feature = "sqlite")]
 pub mod metrics;
