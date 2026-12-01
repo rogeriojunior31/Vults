@@ -7,8 +7,10 @@ type ([what it built](#what-wsl-1-built)); the bridge and both ends of its strea
 ([WSL-2's groundwork](#what-wsl-2s-groundwork-built)); and the slice that ends with a distro's
 session on the flock: finding the distros, the Lab, Settings → Machines, the copy of the two
 programs, the supervisor running real bridges, and the machine in a session's key
-([what it built](#what-this-slice-built)). A distro's hooks reach the app once an agent's
-configuration in the distro names `vults-hook`: writing that entry is WSL-4, not built.
+([what it built](#what-this-slice-built)); and the hooks of a distro's agents, installed, updated
+and removed from Settings → Machines through the bridge
+([what WSL-4 built](#what-wsl-4-built)). A distro's hooks reach the app once an agent's
+configuration in the distro names `vults-hook`: the first real install is the owner's click.
 
 **Done rule (owner, 2026-11-30):** WSL support ships only when every row of the
 [matrix](#3-feature-matrix) is validated on a fresh distro with real accounts. No subset is called
@@ -65,8 +67,9 @@ Rejected:
 |---|---|---|---|
 | `MachineId` (built: the `machine` module) and the bridge's frames (a `bridge` module, with WSL-2) | `crates/protocol` | Core | No tokio, as today. `core` and `ipc` already depend on it |
 | The machine on sessions, rules, policies, the view | `crates/core` | Core | Pure; the listener assigns the machine, never the hook |
-| The bridge binary (built: the hook relay) | `crates/wsl` (`vults-wsl`) | Core | Depends on `protocol`, `peer` and `ipc` today; `agent-config`, `agents` and the workspace code below come with their entries. On tokio, not std threads as first planned: it shares `ipc`'s frame reader and writer with the app's end, and it starts once per distro, not once per event as the hook does. No Tauri |
-| The app's end of the stream (built) | `crates/ipc`, the `bridge` module | Core | Feeds relayed connections to the handler the socket and the pipe use |
+| The bridge binary (built: the hook relay, the agents' installer, `which`) | `crates/wsl` (`vults-wsl`) | Core | Depends on `protocol`, `peer`, `ipc` and, since WSL-4, `agents` without its SQLite feature (and through it `agent-config` and `core`); the workspace code below comes with its entry. On tokio, not std threads as first planned: it shares `ipc`'s frame reader and writer with the app's end, and it starts once per distro, not once per event as the hook does. No Tauri |
+| The app's end of the stream (built) | `crates/ipc`, the `bridge` module | Core | Feeds relayed connections to the handler the socket and the pipe use; `Requests` sends a `req` and awaits its `res` |
+| Install status, preview, apply (built, WSL-4) | `crates/agents`, the `install` module | Core | Moved out of `app/src/installer.rs`, by `Place` (the agents' folders, the hook). The app runs it for `local`, the bridge in the distro: one implementation |
 | Git and working-tree reads | new `crates/workspace`, moved out of `app/src/folder.rs` and `app/src/roosts.rs::repo_of` | Core | The app runs it for `local`, the bridge runs it in the distro: one implementation |
 | Spawning a CLI on a machine | a `Launcher` trait in `crates/chat`, implemented in `app` | Connect | Same shape as `Approver` (`crates/chat/src/lib.rs:759`): Connect asks, `app` wires |
 | The supervisor (one `wsl.exe` per distro, backoff, states; built: its state machine, driven by nothing yet) | `app/src/machines.rs`, `app/src/machines/` | Experience | Owns the stream; hands it to `ipc`'s `bridge` module |
@@ -108,7 +111,9 @@ Found while mapping; each is a matrix row or an open question.
    Windows those guarantees are lost, so it must run in the bridge.
 7. **`crates/agents` links bundled SQLite** (`crates/agents/Cargo.toml`), a C dependency. If the
    bridge links `agents`, cross-compiling it from Windows needs a C toolchain for the target. See
-   Q4.
+   Q4. *Settled in WSL-4 for the installer:* SQLite is the default feature `sqlite` of `agents`
+   (`metrics`, `usage_db`), and the bridge depends on `agents` without it, so it stays pure Rust.
+   The database reads of F4 and B10 are still to place (WSL-10).
 8. **The stashed SSH work** (`stash@{0}`, *wip: ssh remote sessions*) folds the host into strings
    (`host:/path`, `host/session-id`) and lets the hook name its host. The owner asked for a
    first-class machine, and the listener must assign it. The stash is a reference, not the base.
@@ -195,8 +200,8 @@ is what stands.
   | `hook.line {conn, data}` | bridge → app | The hook's line, untouched, in base64 |
   | `hook.reply {conn, data}` | app → bridge | A line for that hook, in base64 |
   | `hook.close {conn}` | either way | That connection is over |
-  | `req {id, op, v, args}` | app → bridge | Reserved: a request of kind `op` in its version `v`. No kind exists yet |
-  | `res {id, ok \| err}` | bridge → app | Its answer; `err` is a code. Today always `unsupported` |
+  | `req {id, op, v, args}` | app → bridge | A request of kind `op` in its version `v`. Reserved here; the first kinds came with protocol 2 ([WSL-4](#what-wsl-4-built)) |
+  | `res {id, ok \| err}` | bridge → app | Its answer; `err` is a code. A bridge of protocol 1 always answers `unsupported` |
 
 - **Versions** (`negotiate`, `accepts`). The frames above are the base and never change shape.
   A later protocol adds frame types, which an older side drops unread, and request kinds, each
@@ -277,7 +282,8 @@ home folder the absolute path needs; the core intent behind "retire this machine
 resources beside `vults-hook.exe` (`app/tauri.bundle.windows.json`), in the list
 `scripts/bundle-windows.mjs` verifies, their SHA-256 compiled into the app, and how a developer's
 `npm run tauri dev` gets them (Q4). **Not built:** the two write queues with hook frames first
-(only hook frames exist), and the bridge ending its children (it has none yet).
+(only hook frames exist; built with the first requests, in [WSL-4](#what-wsl-4-built)), and the
+bridge ending its children (it has none yet).
 
 ### What this slice built
 
@@ -367,11 +373,137 @@ Measured on the test distro by the ignored test of `app/src/machines/bridge.rs`:
 printing nothing; `run` over 7 ms after its stop, no `vults-wsl` process and no socket left; a
 hook with no bridge silent.
 
-**Left:** the hook entries in the distro's agent configurations (WSL-4), without which no real
+**Left:** the hook entries in the distro's agent configurations (WSL-4, [built
+since](#what-wsl-4-built): they are written by the owner's click), without which no real
 session arrives; the pair in the Windows installer with its sums (`app/tauri.bundle.windows.json`
 is untouched); the walk in the running app; a distro's policies; an audit line for the copy; the
 machine on Settings' rule and project rows (K2) and on the Audit page (B8); the gate's budgets
 per machine (Q11).
+
+### What WSL-4 built
+
+The hooks of a distro's agents, from Settings → Machines, on 2026-12-01: rows C0 to C11 and the
+detection half of C12, with C13 on the Machines page. Proven by tests, three groups of them on the
+real test distro (Arch, WSL2, systemd, the login shell fish); **not yet walked in the running
+app, and no real agent configuration was read or written**: every test on the distro ran with a
+throwaway home. The first real install is the owner's click. Where it differs from sections 2
+and 3, this is what stands.
+
+- **One installer** (`crates/agents/src/install.rs`). Status, preview and apply left
+  `app/src/installer.rs` with no change of behaviour and take a `Place`: the agents' folders
+  (`Dirs`), the config folder, and the hook the entries run. The app gives this computer's and
+  keeps the Tauri commands, the click's check and the audit line. None of the seven
+  `cfg!(windows)` sites of point 1 was touched: the bridge is a Linux build, so they already
+  answer for Linux there.
+- **Q4, settled for the installer.** `agents` has a default feature `sqlite` (`metrics`,
+  `usage_db`, the `rusqlite` dependency); the bridge depends on `agents` with
+  `default-features = false` and stays pure Rust: `agents`, `core` and `agent-config` build for
+  `x86_64-unknown-linux-musl` from Windows with `rust-lld` and no C toolchain (checked by
+  building, and `cargo tree` for that target lists no `-sys` crate and no `cc`). Every other
+  dependent keeps the default. The bridge grew from 721 664 to 1 685 648 bytes (`core` brings
+  `url` and its tables). Where F4's and B10's database reads run is open again: linking SQLite
+  into the bridge would undo this.
+- **Protocol 2** (`crates/protocol/src/bridge.rs`, `bridge/ops.rs`). The bridge protocol is 2, the
+  oldest spoken still 1. Protocol 1 had no request kind, so the number is how the app tells a
+  bridge to replace: with a bridge of protocol 1 the two agree on the hook relay alone, the app
+  copies its own pair over once (as before), and asks nothing meanwhile. The kinds, each with its
+  own version:
+
+  | Kind | `v` | Takes | Gives |
+  |---|---|---|---|
+  | `config.status` | 1 | `{agent}` | The install status (`vults_agents::install::Status`, the JSON Settings already reads) |
+  | `config.preview` | 1 | `{agent, install}` | `{diff, fingerprint}` |
+  | `config.apply` | 1 | `{agent, install, fingerprint}` | `{path, backup}`: the file written and its dated backup, as paths in the distro |
+  | `which` | 1 | `{names, fresh}` | `{paths, login}`: each name found and its file; whether the login shell answered |
+
+  A kind or a version a bridge lacks is `err: "unsupported"`, and the page then says the
+  distro's copy must be updated. Other codes: `args`, `busy` (eight requests are answered at
+  once), `too_large` (the answer fits no frame), `failed`. **What a kind itself refuses is not an
+  `err`**: `ok` holds `{"done": …}` or `{"refused": "<sentence>"}`, the installer's own sentence
+  (a file changed since its preview, a config that cannot be read), shown after the app's
+  sentence exactly as the same refusal is shown for this computer. Section 2 said an `err`
+  never carries a sentence: that still holds, and this is why the refusal is not one. `env.login`
+  and `version` of section 2 are not built: the login shell's answer is used inside the bridge
+  and never sent, and no CLI is run.
+- **The bridge answers** (`crates/wsl/src/service.rs`). A request runs on a blocking thread, off
+  the relay's task. `config.*` call the installer with the distro's place: the home is `HOME`
+  (the account's folder when unset), the agents' folders follow the login shell's variables
+  (`CLAUDE_CONFIG_DIR`…), and **the hook is the file beside the bridge itself**
+  (`/proc/self/exe`'s folder, so `~/.vults/bin/vults-hook`, absolute), which is true however the
+  home is named. One `config.apply` runs at a time. It reads the files again and refuses when
+  they are not the ones the fingerprint was computed from; the backup, the atomic rename and the
+  `0600` mode are `agent-config`'s own, native there.
+- **The login shell** (`crates/wsl/src/login.rs`). `which` looks through the login shell's
+  `PATH`, then the usual per-user folders (`~/.local/bin`, mise's shims, `~/.bun/bin`,
+  `~/.cargo/bin`, `~/.npm-global/bin`). The shell is asked as the app asks it on Linux
+  (`-l -i -c`), printing its environment between **two** markers; only `PATH`, the agents'
+  folder variables and three XDG and mise names are kept, in memory, for ten minutes (*Check
+  again* asks afresh). Five seconds at most; then the usual folders alone, and the page says the
+  shell did not answer. Three things measured on the test distro changed the code:
+  - an interactive bash started in a new process group only **stopped itself** (it found a
+    terminal it was not in the foreground of): the shell now gets a session of its own
+    (`setsid`);
+  - the user's fish configuration starts an `ssh-agent`, which kept the shell's output open:
+    reading to the end of the stream never returned. The answer is read up to its end marker,
+    and the shell is waited for off the request's thread;
+  - **WSL appends the Windows `PATH` to the distro's**: 48 of 73 folders were on mounted drives,
+    one `which` of eleven names took over ten seconds, and npm's launcher of a Windows CLI
+    (a file named as the command, with no extension) would have been taken for the distro's.
+    Folders under a mount of the host's file systems (`9p`, `drvfs`, `virtiofs` in
+    `/proc/mounts`, wherever the automount root is) are not looked in.
+
+  With the noisy fixture (a banner before, a line at exit) nothing but the environment was read;
+  fish answered in 27 ms with the fixture, 417 ms with the owner's own configuration.
+- **Two write queues** (`vults_ipc::bridge::write_frames`), on both ends: the hook relay and the
+  heartbeat on the first, requests and answers on the second, the first always written first. A
+  hook frame waits for the frame in hand at most. Credit per stream is still not built: no frame
+  is larger than a line yet.
+- **The app asks** (`vults_ipc::bridge::Requests`). `Bridge::requests` gives a handle that
+  outlives the stream; `call(op, args, wait)` numbers the request, sends it and awaits its `res`.
+  It fails alone: `Gone` (the stream ended, also for a request in flight), `Outdated` (another
+  protocol, to which nothing is sent, or `unsupported`), `TimedOut` (a late answer is dropped),
+  `Busy`, `Failed(code)`. The app never has more than eight in flight. 10 s for a status, a
+  preview or a `which`, 30 s for an apply.
+- **C0, the commands** (`app/src/installer.rs`, `app/src/machines/agents.rs`).
+  `install_status`, `install_preview` and `install_apply` take `machine`: absent or `local` runs
+  here, `wsl:<distro>` goes to that machine's bridge. A distro is asked only with the Lab on and
+  its supervisor `Connected`; `VersionMismatch` is *outdated* even while its hooks are relayed.
+  Apply is refused outside the Settings window before anything is asked, and writes an audit
+  line with the machine (`Audit::on`) and the distro's path. **When the distro's answer to an
+  apply is lost** (a timeout, the stream ending) the file may have been written: the audit line
+  is written anyway and says the write is not confirmed, and the page says so and reads the
+  state again. `machine_agents` is `which` for the registry's commands.
+- **C12 and C13, the page** (`ui/src/surfaces/settings/main.ts`, `machines.ts`). Under a
+  connected distro's card: *Agents in {name}*, drawn by the functions of Settings → Agents
+  (`agentCards`, `agentCard`, the review), now given an `AgentScope` (the machine, its panels,
+  what was found). So the groups, the states, **Install hooks…**, **Update hooks…**, **Remove
+  hooks…**, the diff, *Write the file* and the backup's path are the same code. What differs: the
+  words say *this distro*, there is no engine row (the chat runs on this computer until WSL-8),
+  and Antigravity's approvals switch is this computer's only (B22 is not built). An agent with no
+  CLI in the distro is under *Not found in this distro* (Q12) and can still be installed, as on
+  this computer.
+
+Measured by the ignored test `machines::agents::tests::a_real_distro…`, with `HOME` and
+`XDG_CONFIG_HOME` under `/tmp/vults-wsl4-<pid>`: `which` found the fixture's `claude` through
+fish and its banner; a fresh fixture read as not installed, its status line *theirs*; the
+preview named `'/home/<user>/.vults/bin/vults-hook' --agent claude PermissionRequest`; an apply
+whose file was changed behind it answered *changed since the preview. Nothing was written*, and
+no backup appeared; the next apply wrote the file at mode 600 with
+`settings.json.bak-<date>` beside it holding the old bytes, the other tool's hook in place and
+the user's status line saved beside the hook; remove gave back the same JSON and took the saved
+status line away. Then, with the distro's own home and only `which`: `claude` and `agy`, both
+under mise's installs, in 2.5 s. The Linux unit tests of the installer, of `agent-config`, of the
+protocol and of the bridge (129 tests) ran inside the distro as static test programs.
+
+**Left for WSL-4 to close:** the walk in the running app and the first real install, both the
+owner's; a CLI's version and the doctor's rows per machine (`version` is not built, and the
+doctor still describes this computer only); the Agents page itself does not group by machine
+(K2): a distro's agents are on Machines. **Known and open:** the interactive login shell runs
+what the user's startup files run for every terminal (on the test distro, one more `ssh-agent`
+per ask: the reason the answer is kept ten minutes), and the app's own copy of this probe
+(`app/src/paths.rs`, Linux) still reads to the end of the stream; `config.apply` has no
+confirmation after a lost answer beyond the state read again; a distro's Codex trust is read
+there and was not tried against a real Codex.
 
 ## 2. Protocol sketch: app and bridge
 
@@ -401,11 +533,12 @@ built ([their fields](#what-wsl-2s-groundwork-built)); the rest is still a sketc
 | Files in | `put.open`, `put.data`, `put.close {sha256}` | Attachments into the distro's inbox; the binaries on update |
 | Watching | `watch.start`, `watch.event`, `watch.stop` | Reserved. Not built until a feature needs it |
 
-Calls (`op`):
+Calls (`op`). Built: `config.status`, `config.preview`, `config.apply` and `which`
+([their arguments and answers](#what-wsl-4-built)); the rest is still a sketch.
 
 | Group | Ops | Replaces |
 |---|---|---|
-| Environment | `env.login` (PATH and agent folders from the login shell), `which`, `version` | `app/src/paths.rs:238-323`, `app/src/doctor.rs:52-132` |
+| Environment | `env.login` (PATH and agent folders from the login shell), `which` (built), `version` | `app/src/paths.rs:238-323`, `app/src/doctor.rs:52-132`. As built, the login shell's answer stays inside the bridge: `env.login` is not a kind |
 | Paths | `path.to_windows`, `path.to_linux`, `fs.stat`, `fs.list`, `fs.read` (bounded) | `app/src/chat_paths.rs:41-102`, `is_dir` checks |
 | Agent configs | `config.status`, `config.preview`, `config.apply {fingerprint}` | `app/src/installer.rs:221-407` |
 | Workspace | `repo.of`, `ws.look`, `ws.changed`, `ws.diff`, `ws.branch_diff`, `ws.commit`, `ws.push`, `ws.worktrees`, `ws.worktree_plan`, `ws.worktree_add`, `ws.worktree_remove` | `app/src/folder.rs`, `app/src/roosts.rs:86-163` |
@@ -416,16 +549,19 @@ Rules of the stream:
 
 - **Hook frames go first.** The writer on each side has two queues; `hook.*` always drains before
   anything else, and a stream's data waits for credit (a window per `ch`), so a large diff never
-  delays a card's acknowledgement (`ACK_TIMEOUT` 800 ms, the hook's `WAITING_TIMEOUT` 2 s). Not
-  built yet: with hook frames alone there is one queue, each frame flushed as it is written. It
-  comes with the first frame that is not a hook's (WSL-6).
+  delays a card's acknowledgement (`ACK_TIMEOUT` 800 ms, the hook's `WAITING_TIMEOUT` 2 s). The
+  two queues are built, with the first requests (WSL-4, not WSL-6 as this page first said):
+  hook frames and the heartbeat on one, requests and answers on the other. The credit per
+  stream is not: nothing larger than one line crosses yet.
 - The bridge enforces the hook server's limits itself: `MAX_CONNECTIONS` 32, `READ_TIMEOUT` 5 s,
   `MAX_MESSAGE`, the private folder and `SO_PEERCRED`.
 - **The app never trusts a machine named inside a frame.** The supervisor that owns the stream
   stamps its machine on everything it reads.
 - A write to an agent's config is one `config.apply` carrying the fingerprint of the preview the
   user saw; the bridge re-reads, compares, backs up with a date and writes atomically, inside the
-  distro. No other op writes an agent's config.
+  distro. No other op writes an agent's config. (Built. A status line the user had is saved
+  beside the hook, in `~/.vults/bin`, by the same apply: the one file it writes outside the
+  agent's own folder, as on this computer.)
 
 ### Versions
 
@@ -434,7 +570,8 @@ Rules of the stream:
   speaks) and `hook` (`protocol::VERSION`).
 - Same `bridge` number: go. Different, older or newer: the app copies its own pair over them
   (below) and restarts the bridge. For requests there is one dialect per app version: with a
-  bridge of another number the app sends none.
+  bridge of another number the app sends none. The number is 2 since the first request kinds
+  (WSL-4); 1 is still spoken, for the hook relay of a bridge not replaced yet.
 - Until the copy is done, and if it fails, the machine is *Needs update*: the hook relay goes on
   when the two still share a protocol (the lower number, within both `min`s), since the hello,
   the heartbeat and the `hook.*` frames never change shape; everything else is off and says why.
@@ -504,7 +641,12 @@ From reading t3code's WSL code (ideas only, no code taken):
 - `--exec` has no login-shell PATH. Capture it once: run the login shell, print a marker, then
   `env -0`, read only what follows the marker (rc files print noise), keep spaces, drop a trailing
   `\r`, refuse a PATH entry that is not absolute. Vults already does this on Linux
-  (`app/src/paths.rs:267-305`, 2 s); it moves into the bridge.
+  (`app/src/paths.rs:267-305`, 2 s); it moves into the bridge. *As built (WSL-4):* the bridge
+  has its own (`crates/wsl/src/login.rs`), the app's stays for the Linux app. One marker was not
+  enough: a shell's exit also prints, so the answer ends at a second marker and is read only up
+  to it; the shell needs a session of its own; and folders of the Windows host are left out of
+  the search. What `--exec` does give the bridge, measured: `HOME`, `USER`, `SHELL`,
+  `XDG_RUNTIME_DIR`, and a `PATH` that ends in the Windows one.
 - `--cd ~`, or the child inherits the Windows working folder mapped under `/mnt`.
 - Never build `/mnt/c` by hand: the automount root is configurable and may be off. Ask `wslpath`
   inside the distro (it needs no interop). Parse `\\wsl.localhost\<distro>\…` and `\\wsl$\<distro>\…`
@@ -882,7 +1024,10 @@ Technical, answered by phase 0 (results above):
   implementation of installs, metrics and the scan, and needs a C toolchain per target: built in
   Linux CI, and on a developer's Windows with a cross linker or inside a distro. No keeps the
   bridge pure Rust and moves database reads to copies on Windows, which live metrics read too
-  often for. Proposed: yes.
+  often for. Proposed: yes. *As built (WSL-4), neither whole:* the bridge links `agents` for the
+  installer and stays pure Rust, SQLite being a feature it builds without. So the installs have
+  one implementation and a Windows developer builds the bridge with `rust-lld` alone; the
+  database reads (F4, B10) are the part of this question still open.
 - **Q8. Localhost forwarding:** does *Open* reach a distro's server in NAT and in mirrored mode? If
   not, whether an address by the distro's IP may pass `local_origin` (`app/src/runtime.rs:2326`).
 - **Q13. Which terminal variables reach a distro** (`WT_SESSION`, VS Code's), for B16.
