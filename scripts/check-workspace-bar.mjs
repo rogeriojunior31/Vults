@@ -532,4 +532,104 @@ assert.match(forge.element.textContent, /Pull request #10 created\./);
   assert.equal(wb.element.querySelectorAll(".workspace-branch").length, 0);
 }
 
-console.log("check-workspace-bar: repository, branch, worktrees, Chat here and New worktree; Open in remembers the editor; the branch's pull request with its checks dot; Create pull request only through a preview; Commit all only after a confirmation over a fresh read and never over a cut diff, Push only after a confirmation and again for commits ahead; Project instructions read and saved per folder, never before they are read, a worktree's kept for its repository; project actions kept, shown and run only on a click, three in the bar and the rest in a menu; a repository's actions file only proposes, as a diff accepted with a click");
+// A folder inside a WSL distro (docs/dev/wsl.md, section D): the conversation names it the way
+// Windows does, the app reads it in the distro, and the bar says which distro its git runs in.
+// Its worktrees come back spelled the same way, so Chat here stays in the distro.
+{
+  const unc = "\\\\wsl.localhost\\Ubuntu\\home\\dev\\app";
+  const asked = [], here = [];
+  let answer = () => Promise.resolve({ name: "me/app", github: "me/app", branch: "main", worktree: false, root: unc, distro: "Ubuntu" });
+  const bar = createWorkspaceBar({
+    read: f => { asked.push(f); return answer(); },
+    worktrees: async () => [
+      { path: unc, branch: "main", current: true, changes: 0 },
+      { path: `${unc}-k3x9qa`, branch: "vults/k3x9qa", current: false, changes: 2 },
+    ],
+  }, { folder: () => unc, chatHere: p => here.push(p) });
+  bar.refresh(); await tick();
+  assert.deepEqual(asked, [unc], "the folder goes to the app as the conversation names it");
+  const distro = bar.element.querySelector(".workspace-distro");
+  assert.equal(distro.textContent, "Ubuntu", "the bar names the distro");
+  assert.equal(distro.title, "This folder is in the WSL distro Ubuntu: its git runs there.");
+  bar.element.querySelector(".workspace-branch").click(); await tick();
+  const rows = bar.element.querySelectorAll(".workspace-tree");
+  assert.match(rows[1].textContent, /vults\/k3x9qa.*app-k3x9qa · 2 changes.*Chat here/);
+  rows[1].querySelector("button").click();
+  assert.deepEqual(here, [`${unc}-k3x9qa`], "Chat here goes to the distro's worktree by the same spelling");
+  // A local folder's bar shows no distro.
+  answer = () => Promise.resolve({ name: "me/app", github: null, branch: "main", worktree: false, root: "C:\\src\\app", distro: null });
+  bar.refresh(true); await tick();
+  assert.equal(bar.element.querySelector(".workspace-distro"), null);
+
+  // The distro is not connected: one whole sentence where the repository would show, no chip to
+  // click, and the bar comes back by itself when the distro answers again.
+  const NOT_CONNECTED = "This folder is in a WSL distro that is not connected. Turn the distro on in Settings → Machines, then try again.";
+  answer = () => Promise.reject(NOT_CONNECTED);
+  bar.refresh(true); await tick();
+  assert.equal(bar.element.hidden, false, "the bar stays to say why");
+  assert.equal(bar.element.querySelector(".workspace-note").textContent, NOT_CONNECTED);
+  assert.equal(bar.element.querySelector(".workspace-branch"), null);
+  // Any other failure is not the distro's: the bar hides as it always did.
+  answer = () => Promise.reject("gone");
+  bar.refresh(true); await tick();
+  assert.equal(bar.element.hidden, true);
+  answer = () => Promise.resolve({ name: "me/app", github: "me/app", branch: "main", worktree: false, root: unc, distro: "Ubuntu" });
+  bar.refresh(true); await tick();
+  assert.equal(bar.element.querySelector(".workspace-note"), null);
+  assert.equal(bar.element.querySelector(".workspace-distro").textContent, "Ubuntu");
+
+  // Changes for that folder: the diff and the commit go by the same folder; a distro that could
+  // not be asked says its sentence instead of the generic line, for the read and for the commit.
+  const diff = { files: [{ path: "a.rs", added: 1, removed: 0, hunks: [{ old_start: 1, new_start: 1, lines: ["+x"] }] }], cut: false };
+  const reads = [], commits = [];
+  let down = false;
+  const TIMED_OUT = "The WSL distro took too long to answer. Try again.";
+  const work = {
+    read: async f => { reads.push(f); if (down) throw NOT_CONNECTED; return { diff, mark: "m" }; },
+    branch: async () => { throw NOT_CONNECTED; },
+    commit: async (...a) => { commits.push(a); throw TIMED_OUT; },
+  };
+  const chat = { workFolder: () => unc, changes: () => [], canLeave: () => true, reference() {}, draft() {}, findPaths: async () => [] };
+  const ws = createWorkspace(new Element("div"), () => chat, null, work);
+  ws.show("changes");
+  const source = name => nodes(ws.element).find(n => n.tagName === "BUTTON" && n.textContent === name);
+  source("Uncommitted").click(); await tick(); await tick();
+  assert.deepEqual(reads[0], unc);
+  const box = nodes(ws.element).find(n => n.className === "workspace-commit");
+  const message = nodes(box).find(n => n.tagName === "TEXTAREA");
+  message.value = "Fix a"; message.listeners.input({});
+  nodes(box).find(n => n.tagName === "BUTTON" && n.textContent.startsWith("Commit all")).click(); await tick(); await tick();
+  nodes(box).find(n => n.tagName === "BUTTON" && n.textContent === "Commit").click(); await tick(); await tick();
+  assert.deepEqual(commits, [[unc, "Fix a", "m"]]);
+  assert.ok(box.textContent.includes(TIMED_OUT), "a commit the distro did not answer says so");
+  assert.ok(!box.textContent.includes("The commit failed:"), "as its own sentence, not as git's words");
+  source("Branch").click(); await tick(); await tick();
+  assert.ok(ws.element.textContent.includes(NOT_CONNECTED), "Branch says why it could not be read");
+  assert.ok(!ws.element.textContent.includes("The branch could not be read."));
+  down = true;
+  source("Uncommitted").click(); await tick(); await tick();
+  assert.ok(ws.element.textContent.includes(NOT_CONNECTED), "and so does Uncommitted");
+  assert.ok(!ws.element.textContent.includes("The folder's changes could not be read."));
+}
+
+// *Open in* for a folder inside a distro: the folder goes to the app as it is named, the app picks
+// the editor's own way for WSL; a failure that is the distro's shows its sentence.
+{
+  const unc = "\\\\wsl.localhost\\Ubuntu\\home\\dev\\app";
+  const opened = [];
+  let fail = null;
+  const openIn = createOpenIn({ found: async () => [{ id: "vscode", name: "VS Code" }], open: async (...a) => { opened.push(a); if (fail) throw fail; } });
+  await tick();
+  const button = openIn.button(() => unc);
+  button.querySelector(".open-in-main").click(); await tick();
+  assert.deepEqual(opened.at(-1), ["vscode", unc, null]);
+  const NO_PATH = "This file is in a WSL distro and has no path Windows can open.";
+  fail = NO_PATH;
+  button.querySelector(".open-in-main").click(); await tick(); await tick();
+  assert.equal(button.querySelector(".open-in-note").textContent, NO_PATH);
+  fail = "boom";
+  button.querySelector(".open-in-main").click(); await tick(); await tick();
+  assert.equal(button.querySelector(".open-in-note").textContent, "Could not open it in VS Code.");
+}
+
+console.log("check-workspace-bar: repository, branch, worktrees, Chat here and New worktree; Open in remembers the editor; the branch's pull request with its checks dot; Create pull request only through a preview; Commit all only after a confirmation over a fresh read and never over a cut diff, Push only after a confirmation and again for commits ahead; Project instructions read and saved per folder, never before they are read, a worktree's kept for its repository; project actions kept, shown and run only on a click, three in the bar and the rest in a menu; a repository's actions file only proposes, as a diff accepted with a click; a folder inside a WSL distro names its distro, keeps its spelling for worktrees, Changes, commit and Open in, and says in one sentence when its distro cannot be asked");

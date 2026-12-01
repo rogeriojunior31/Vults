@@ -60,14 +60,25 @@ const { ChatPanel } = await import(`data:text/javascript;base64,${Buffer.from(ch
 const nodes = element => [element, ...element.children.flatMap(nodes)];
 const tick = () => new Promise(resolve => setImmediate(resolve));
 const asked = [], pastes = [], skillsAsked = [];
+// A folder inside a WSL distro, as Windows names it, and why one could not be checked: the
+// app's own sentence (app/src/machines/workspace.rs), which the catalogs carry.
+const DISTRO = "\\\\wsl.localhost\\Ubuntu\\home\\dev\\app";
+const NOT_CONNECTED = "This folder is in a WSL distro that is not connected. Turn the distro on in Settings → Machines, then try again.";
+let picking = async () => "/work/picked";
 const panel = new ChatPanel({
   models: async () => [], pick: async () => ({}), saveDraft: async () => {}, keyboard() {},
   paste: async (name, bytes) => { pastes.push([name, bytes.length]); return `/inbox/${name}`; },
   paths: async (folder, query) => { asked.push([folder, query]); return [{ path: "src/auth", dir: true }, { path: "src/auth token.rs", dir: false }]; },
-  checkFolder: async path => { if (path === "/nowhere") throw "That folder doesn't exist."; return path.replace(/\/$/, ""); },
+  checkFolder: async path => {
+    if (path === "/nowhere") throw "That folder doesn't exist.";
+    if (path.startsWith("\\\\wsl$\\Off\\")) throw NOT_CONNECTED;
+    // The app answers with the one spelling the distro gives for the folder.
+    if (path.toLowerCase().startsWith("\\\\wsl$\\ubuntu\\")) return `\\\\wsl.localhost\\Ubuntu\\${path.slice(14).replace(/\\$/, "")}`;
+    return path.replace(/\/$/, "");
+  },
   recentFolders: async () => ["/work/site", "/work/api"],
   skills: async folder => (skillsAsked.push(folder), [{ name: "review", about: "Review the change" }, { name: "remember", about: "a skill named as a command" }]),
-  pickFolder: async () => "/work/picked",
+  pickFolder: () => picking(),
 }, () => {});
 await tick();
 panel.toggle(true);
@@ -111,6 +122,31 @@ place.listeners.click({}); await tick();
 placeMenu().find(b => b.textContent.includes("Choose a folder")).listeners.click({});
 await tick(); await tick();
 assert.equal(panel.folder, "/work/picked", "the chooser's folder is the place");
+// A folder inside a WSL distro (docs/dev/wsl.md, D4 and D5): typed the old way, it becomes the
+// distro's one spelling; `@` then asks for its files by that folder, and the app searches in the
+// distro. A distro that is not connected says so in its sentence, typed or picked.
+place.listeners.click({}); await tick();
+const typed = nodes(panel.element).find(n => n.className === "place-input");
+typed.value = "\\\\wsl$\\ubuntu\\home\\dev\\app\\"; typed.listeners.keydown({ key: "Enter", preventDefault() {}, stopPropagation() {} });
+await tick(); await tick();
+assert.equal(panel.folder, DISTRO, "a typed distro folder is the place, as the distro spells it");
+await typeAt("Look at @aut");
+assert.deepEqual(asked.at(-1), [DISTRO, "aut"], "@ asks for the distro folder's files");
+input.value = "";
+place.listeners.click({}); await tick();
+const again = nodes(panel.element).find(n => n.className === "place-input");
+again.value = "\\\\wsl$\\Off\\home\\dev"; again.listeners.keydown({ key: "Enter", preventDefault() {}, stopPropagation() {} });
+await tick(); await tick();
+assert.ok(panel.element.textContent.includes(NOT_CONNECTED), "a distro that is not connected says so");
+assert.equal(panel.folder, DISTRO, "and the place stays where it was");
+again.listeners.input({});
+assert.ok(!panel.element.textContent.includes(NOT_CONNECTED), "typing again clears it");
+picking = async () => { throw NOT_CONNECTED; };
+placeMenu().find(b => b.textContent.includes("Choose a folder")).listeners.click({});
+await tick(); await tick();
+assert.ok(panel.element.textContent.includes(NOT_CONNECTED), "a picked folder of that distro says the same");
+assert.equal(panel.folder, DISTRO);
+picking = async () => "/work/picked";
 // A project's Chat here: the chat that hasn't started works there.
 assert.equal(panel.workIn("/work/roost"), true);
 assert.equal(panel.folder, "/work/roost");
@@ -151,4 +187,4 @@ assert.equal(prevented, false, "a short paste is left to the draft");
 input.listeners.paste({ clipboardData: { files: [{ type: "image/png", name: "shot.png", arrayBuffer: async () => new ArrayBuffer(3) }], getData: () => "" }, preventDefault() {} });
 await tick(); await tick(); await tick();
 assert.deepEqual(pastes.at(-1), ["shot.png", 3]);
-console.log("check-chat-paths: @ lists the conversation folder's files and folders and puts the chosen path in the draft; a folder dropped first sets the place, later it goes in by its path; the place menu offers recent folders, a checked typed path and the chooser; / lists the chat's commands and, with your setup, your Claude Code skills; long pastes and images attach");
+console.log("check-chat-paths: @ lists the conversation folder's files and folders and puts the chosen path in the draft; a folder dropped first sets the place, later it goes in by its path; the place menu offers recent folders, a checked typed path and the chooser; / lists the chat's commands and, with your setup, your Claude Code skills; long pastes and images attach; a folder inside a WSL distro is the place by its one spelling, @ asks for its files, and a distro that is not connected says so");

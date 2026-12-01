@@ -160,7 +160,8 @@ function machineChip(s: SessionView): HTMLElement | null {
   return chip;
 }
 
-/** Why an action is off for a distro's session: the app does not reach into a distro yet. */
+/** Why bringing a terminal forward is off for a distro's session: its terminal is a window this
+ *  computer cannot tell from another yet. Its folder and files do open. */
 export const notInDistro = (): string => t("Not available yet for a session in a WSL distro.");
 
 function who(
@@ -913,7 +914,8 @@ export function menuCard(
     return b;
   };
   const items: HTMLElement[] = [];
-  // A distro's terminal, folder and files are out of reach: those stay in the menu, off.
+  // A distro's terminal is out of reach: it stays in the menu, off. Its folder and files open
+  // through the distro's bridge.
   const local = isLocal(s.machine);
   items.push(
     !local
@@ -922,7 +924,7 @@ export function menuCard(
       ? item("openOut", openIn(s), () => actions.jump(s))
       : item("openOut", t("Open terminal"), null, "This desktop does not let the app bring a terminal's window forward"),
   );
-  if (s.cwd) items.push(item("folder", opts.editor ? t("Open folder in VS Code") : t("Open folder"), local ? () => actions.openFolder(s) : null, local ? undefined : notInDistro()));
+  if (s.cwd) items.push(item("folder", opts.editor ? t("Open folder in VS Code") : t("Open folder"), () => actions.openFolder(s)));
   if (s.steps.length) items.push(item("list", t("Activity"), () => actions.activity(s)));
   const edit = lastDiff(s);
   if (edit) {
@@ -932,7 +934,7 @@ export function menuCard(
     const words = opts.editor
       ? many ? t("Open its first file in VS Code") : t("Open its file in VS Code")
       : many ? t("Show its first file in the folder") : t("Show its file in the folder");
-    items.push(item("file", words, local ? () => actions.openFile(s, edit.step) : null, local ? undefined : notInDistro()));
+    items.push(item("file", words, () => actions.openFile(s, edit.step)));
   }
   items.push(opts.focused ? item("flock", t("Let the flock choose"), () => actions.focus(null)) : item("flock", t("Keep in front"), () => actions.focus(s)));
   // The project's choices, kept by folder: sessions come and go, a project stays (ADR 0006).

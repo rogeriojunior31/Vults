@@ -148,22 +148,43 @@ const permission = (s, ask) => focusCard({ ...s, status: "approval", attention: 
 assert.ok(words(permission(distro, distroAsk)).includes("Runs in the WSL distro Ubuntu."), "The permission card says where the command will run");
 assert.ok(!words(permission(local, localAsk)).includes("WSL"), "A local permission card says nothing new");
 
-// Its quick actions that cannot work yet stay in the menu, off.
-const menu = s => menuCard({ ...s, diffs: [] }, new Element("div"), { editor: false, focused: false },
-  { jump() {}, openFolder() {}, openFile() {}, activity() {}, bird() {}, diff() {}, focus() {}, projectPref() {}, close() {} });
+// Its terminal cannot be brought forward yet: that stays in the menu, off. Its folder and its
+// changed file open, through the distro's bridge, and the action names the distro's session.
+const opened = [];
+const menu = (s, changes = []) => menuCard({ ...s, diffs: [], changes }, new Element("div"), { editor: false, focused: false },
+  { jump() {}, openFolder(of) { opened.push(["folder", of.machine]); }, openFile(of, step) { opened.push(["file", of.machine, step]); },
+    activity() {}, bird() {}, diff() {}, focus() {}, projectPref() {}, close() {} });
 const item = (card, text) => nodes(card).find(node => node.tag === "button" && node.textContent === text);
 assert.ok("disabled" in item(menu(distro), "Open terminal").attributes, "Open terminal is off for a distro's session");
-assert.ok("disabled" in item(menu(distro), "Open folder").attributes, "and so is Open folder");
+assert.ok(item(menu(distro), "Open terminal").title.includes("WSL distro"), "and says why");
+assert.ok(!("disabled" in item(menu(distro), "Open folder").attributes), "Open folder is on for a distro's session");
+item(menu(distro), "Open folder").listeners.click();
+const edited = [{ step: 4, text: "Edit main.rs", files: 1 }];
+const file = item(menu(distro, edited), "Show its file in the folder");
+assert.ok(file && !("disabled" in file.attributes), "and so is its changed file");
+file.listeners.click();
+assert.deepEqual(opened, [["folder", "wsl:Ubuntu"], ["file", "wsl:Ubuntu", 4]], "Both name the distro's session");
 assert.ok(!("disabled" in item(menu(local), "Open terminal").attributes));
 assert.ok(!("disabled" in item(menu(local), "Open folder").attributes));
 assert.ok(!("disabled" in item(menu(distro), "Mute this project").attributes), "What the core can do for it stays on");
+// The Nest's row menu offers the folder of a distro's session too.
+invoked.length = 0;
+Bridge.sessionOpenFolder(distro);
+assert.deepEqual(invoked.at(-1), ["session_open_folder", { agent: "claude", id: "one", machine: "wsl:Ubuntu" }]);
 
-// The workspace diff reads this computer's git: asked for the local session, never for the distro's.
+// The repository's changes are read where the folder is: asked for the distro's session with its
+// machine, as for the local one; a distro that cannot be asked says so in its own sentence.
 const changes = createFlock({ ...backend, loadPlace: async () => ({ query: "", onlyNeeds: false, detail: "diff" }) });
 const showing = s => ({ sessions: [local, distro], alerts: [], approval: null, front: { agent: s.agent, id: s.id, machine: s.machine }, focus: { agent: s.agent, id: s.id, machine: s.machine } });
-asked.length = 0;
+asked.length = 0; invoked.length = 0;
 changes.update(showing(distro)); await tick(); changes.update(showing(distro)); await tick();
-assert.deepEqual(asked, [], "The workspace diff is never asked for a distro's session");
+assert.deepEqual(asked, [sessionKey(distro)], "The workspace diff is asked for a distro's session");
+assert.deepEqual(invoked.find(([command]) => command === "workspace_diff"), ["workspace_diff", { agent: "claude", id: "one", machine: "wsl:Ubuntu" }], "naming its machine");
 changes.update(showing(local)); await tick(); changes.update(showing(local)); await tick();
-assert.deepEqual(asked, ["claude:one"], "and still is for the local one");
-console.log("check-session-machine: local keys unchanged, a distro's session has its own row, key, name and machine in every command");
+assert.deepEqual(asked, [sessionKey(distro), "claude:one"], "and still is for the local one");
+const NOT_CONNECTED = "This folder is in a WSL distro that is not connected. Turn the distro on in Settings → Machines, then try again.";
+const off = createFlock({ ...backend, workspaceDiff: () => Promise.reject(NOT_CONNECTED), loadPlace: async () => ({ query: "", onlyNeeds: false, detail: "diff" }) });
+off.update(showing(distro)); await tick(); off.update(showing(distro)); await tick();
+assert.ok(words(off.element).includes(NOT_CONNECTED), "A distro that is not connected says so, whole");
+assert.ok(!words(off.element).includes("Check the session folder"), "instead of the folder's generic line");
+console.log("check-session-machine: local keys unchanged, a distro's session has its own row, key, name and machine in every command; its folder, its file and its repository's changes are reached through its machine");

@@ -4188,7 +4188,10 @@ export class ChatPanel {
       ? el("button", { class: "menu-item place-choose", onclick: () => {
           this.menuOpen = false;
           this.paintHead();
-          void this.backend.pickFolder!(t("Choose where the chat works")).then(folder => { if (folder) this.setPlace(folder); }, () => {});
+          // A folder picked inside a WSL distro that could not be asked says why, where a typed one does.
+          void this.backend.pickFolder!(t("Choose where the chat works")).then(folder => { if (folder) this.setPlace(folder); }, error => {
+            this.placeError = String(error); this.menuOpen = true; this.paintHead(); this.changed();
+          });
         } }, icon("folder", 13), el("span", { text: t("Choose a folder…") }))
       : null;
     if (!this.menuOpen && this.worktreeOffer && !this.worktreeOffer.making) this.worktreeOffer = null;

@@ -5,6 +5,7 @@ import { el } from "../../dom";
 import { t } from "../../i18n";
 import { icon } from "../../island/icons";
 import { brandMark } from "../../brands";
+import { distroFailure } from "../../machine-errors";
 
 export type EditorFound = { id: string; name: string };
 export type OpenInBackend = {
@@ -61,7 +62,7 @@ export function createOpenIn(backend: OpenInBackend): {
         paint();
         // The app's reason is English for the logs; the person reads it in their language.
         console.warn("open in", c.id, error);
-        note.textContent = t("Could not open it in {app}.", { app: c.name });
+        note.textContent = distroFailure(error) ?? t("Could not open it in {app}.", { app: c.name });
         note.hidden = false;
       });
     };

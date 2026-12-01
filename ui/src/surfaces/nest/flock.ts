@@ -2,7 +2,8 @@
 import type { Answer, Diff, FlockPlace, Hush, ProjectPref, UsageWindow } from "../../bridge";
 import type { AgentKind, ApprovalView, SessionView, TouchedView, ViewModel } from "../../view.gen";
 import { el } from "../../dom";
-import { askKey, askedBy, isLocal, machineLabel, machineSentence, sameSession, sessionKey } from "../../session-key";
+import { askKey, askedBy, machineLabel, machineSentence, sameSession, sessionKey } from "../../session-key";
+import { distroFailure } from "../../machine-errors";
 import { copyTextButton } from "../../clipboard";
 import { t, locale } from "../../i18n";
 import { AGENTS } from "../../agents.gen";
@@ -387,8 +388,8 @@ export function createFlock(on: FlockActions & FlockAsk): {
       el("div", { class: "nest-menu-head", text: s.project || agentName(s) }),
       ...[
         s.raise === true ? item(t("Open terminal"), () => on.jump(s)) : null,
-        // A distro's folder is out of reach of this computer's file manager.
-        s.cwd && isLocal(s.machine) ? item(t("Open folder"), () => on.openFolder(s)) : null,
+        // A distro's folder opens too: its bridge says how this computer names it.
+        s.cwd ? item(t("Open folder"), () => on.openFolder(s)) : null,
         s.steps.length && canFront
           ? item(t("Activity"), () => {
               on.focus(s);
@@ -486,12 +487,12 @@ export function createFlock(on: FlockActions & FlockAsk): {
   let shownDiff: { owner: string; step: number; diff: Diff | null | undefined } | null = null;
   let focusDiff = false;
   let restoredChange: FlockPlace["change"] = null;
-  let workspaceRead: { owner: string; cwd: string | null; data: Diff | null; loaded: boolean; pending: boolean; failed: boolean; file: string | null } | null = null;
+  let workspaceRead: { owner: string; cwd: string | null; data: Diff | null; loaded: boolean; pending: boolean; failed: boolean; why: string | null; file: string | null } | null = null;
   let workspaceTimer: number | undefined;
   let workspaceAbout = false;
 
   function armWorkspace(): void {
-    if (!on.workspaceDiff || !active || document.hidden || detail !== "diff" || !view || !frontOf(view) || !isLocal(frontOf(view)!.machine)) {
+    if (!on.workspaceDiff || !active || document.hidden || detail !== "diff" || !view || !frontOf(view)) {
       window.clearTimeout(workspaceTimer); workspaceTimer = undefined; return;
     }
     if (workspaceTimer !== undefined) return;
@@ -503,18 +504,18 @@ export function createFlock(on: FlockActions & FlockAsk): {
   }
 
   function readWorkspace(s: SessionView): void {
-    // It reads this computer's git: a distro's folder is not there.
-    if (!on.workspaceDiff || !isLocal(s.machine)) return;
+    // Read where the folder is: a distro's by its own git, through its bridge.
+    if (!on.workspaceDiff) return;
     if (!workspaceRead || workspaceRead.owner !== key(s) || workspaceRead.cwd !== s.cwd)
-      workspaceRead = { owner: key(s), cwd: s.cwd, data: null, loaded: false, pending: false, failed: false, file: null };
+      workspaceRead = { owner: key(s), cwd: s.cwd, data: null, loaded: false, pending: false, failed: false, why: null, file: null };
     const reading = workspaceRead;
     if (reading.pending) return;
     reading.pending = true; reading.loaded = true;
     void Promise.resolve().then(() => on.workspaceDiff!(s)).then(data => {
       if (workspaceRead !== reading) return;
-      reading.data = data; reading.failed = false;
+      reading.data = data; reading.failed = false; reading.why = null;
       if (!data.files.some(f => f.path === reading.file)) reading.file = data.files[0]?.path ?? null;
-    }, () => { if (workspaceRead === reading) reading.failed = true; }).finally(() => {
+    }, (error) => { if (workspaceRead === reading) { reading.failed = true; reading.why = distroFailure(error); } }).finally(() => {
       if (workspaceRead !== reading) return;
       reading.pending = false;
       if (active) draw();
@@ -523,7 +524,7 @@ export function createFlock(on: FlockActions & FlockAsk): {
   }
 
   function workspaceChanges(s: SessionView): HTMLElement[] {
-    if (!on.workspaceDiff || !isLocal(s.machine) || !active || document.hidden) return [];
+    if (!on.workspaceDiff || !active || document.hidden) return [];
     if (!workspaceRead || workspaceRead.owner !== key(s) || workspaceRead.cwd !== s.cwd || !workspaceRead.loaded) readWorkspace(s);
     const current = workspaceRead!;
     const refresh = fid(el("button", { class: "outline", text: current.pending ? t("Loading the changes…") : t("Refresh changes"), onclick: () => { readWorkspace(s); draw(); } }), "act:workspace-refresh");
@@ -540,7 +541,8 @@ export function createFlock(on: FlockActions & FlockAsk): {
     about.addEventListener("toggle", () => { workspaceAbout = about.open; });
     const out = [el("header", { class: "session-section-head workspace-head" }, el("h3", { text: t("Repository changes") }), refresh, focus),
       el("p", { class: "detail-footnote", text: t("Local changes against HEAD, including command edits.") }), about];
-    if (current.failed) out.push(el("p", { class: "detail-footnote", text: t("Could not read repository changes. Check the session folder and try again.") }));
+    // A distro that could not be asked says so itself; anything else is the folder's.
+    if (current.failed) out.push(el("p", { class: "detail-footnote", text: current.why ?? t("Could not read repository changes. Check the session folder and try again.") }));
     const data = current.data;
     if (!data) return out;
     if (!data.files.length) out.push(el("p", { class: "detail-footnote", text: t("No local text changes found.") }));
@@ -1016,7 +1018,7 @@ export function createFlock(on: FlockActions & FlockAsk): {
       if (!localEdits) focusDiff = false;
       return [
         ...local,
-        !on.workspaceDiff || !isLocal(s.machine) ? el("p", { class: "detail-footnote", text: t("No changes kept for this session yet.") }) : null,
+        !on.workspaceDiff ? el("p", { class: "detail-footnote", text: t("No changes kept for this session yet.") }) : null,
         files.length ? touchedList(s, files) : null,
       ].filter((e): e is HTMLElement => e !== null);
     }
@@ -1067,7 +1069,7 @@ export function createFlock(on: FlockActions & FlockAsk): {
     const where = d && d.files.length === 1 ? d.files[0].path : t("{n} files", { n: sum.files });
     const out: HTMLElement[] = [
       ...local,
-      ...(on.workspaceDiff && isLocal(s.machine) ? [el("h3", { text: t("Agent-reported edits") })] : []),
+      ...(on.workspaceDiff ? [el("h3", { text: t("Agent-reported edits") })] : []),
       el("div", { class: "diff-toolbar" }, pick, focusButton),
       el("div", { class: "diff-caption" }, el("span", { text: t("Modified · +{added} −{removed}", { added: sum.added, removed: sum.removed }) }), el("span", { text: where })),
       d === undefined
