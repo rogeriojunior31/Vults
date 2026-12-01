@@ -10,7 +10,7 @@ use tauri::{AppHandle, Emitter, Manager};
 
 /// Bump when a key is added or changes meaning: from 0.1.1 on, an older release then keeps a
 /// copy of the file before it writes back only the keys it knows. 0.1.0 does not read it.
-const VERSION: u32 = 53;
+const VERSION: u32 = 54;
 
 /// The `data-theme` of every window. The three SP Night themes come from the sp-night palette.
 #[derive(Serialize, Deserialize, Debug, Clone, Copy, Default, PartialEq)]
@@ -97,6 +97,12 @@ pub struct Settings {
     /// (`vults_core::labs`). A missing key is off; one no longer in the table is kept, unread.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub labs: BTreeMap<String, bool>,
+    /// Settings → Machines: the WSL distros turned on, each with a click that said what is
+    /// copied into it. Vults starts each with the app and holds it up while the Lab `wsl` is on;
+    /// the two programs in it are then updated with no new click (docs/dev/wsl.md, Q3, Q6). A
+    /// distro is its name (Q7). Absent in a file from before machines: none.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeSet::is_empty")]
+    pub machines: std::collections::BTreeSet<vults_core::MachineId>,
     /// Explicit permission to paste into validated native X11 editors. Off by default.
     #[serde(default)]
     pub dictation_insert: bool,
@@ -432,6 +438,26 @@ impl Settings {
         self.rules.iter().chain(&self.machine_rules).cloned().collect()
     }
 
+    /// The distros to hold a bridge in: those turned on, while the Lab is. This computer is
+    /// never one, whatever a hand-edited file lists.
+    pub fn machines_on(&self) -> std::collections::BTreeSet<vults_core::MachineId> {
+        if !vults_core::labs::on(&self.labs, vults_core::labs::Lab::Wsl) {
+            return std::collections::BTreeSet::new();
+        }
+        self.machines.iter().filter(|m| !m.is_local()).cloned().collect()
+    }
+
+    /// *Forget this machine*: its *Always* rules and its project choices go. A distro is its
+    /// name, so one created again under it would be answered by them (docs/dev/wsl.md, K10).
+    /// This computer is never forgotten.
+    pub fn forget_machine(&mut self, machine: &vults_core::MachineId) {
+        if machine.is_local() {
+            return;
+        }
+        self.machine_rules.retain(|rule| &rule.machine != machine);
+        self.machine_projects.remove(machine);
+    }
+
     /// Keeps the rules the core saved: this computer's under `rules`, as ever, the others apart.
     pub fn set_rules(&mut self, all: Vec<vults_core::Rule>) {
         (self.rules, self.machine_rules) = all.into_iter().partition(|rule| rule.machine.is_local());
@@ -524,6 +550,7 @@ impl Default for Settings {
             question_agents: false,
             antigravity_approvals: false,
             labs: BTreeMap::new(),
+            machines: std::collections::BTreeSet::new(),
             dictation_insert: false,
             dictation_caption: true,
             dictation_sound: true,
@@ -3326,6 +3353,7 @@ rm -rf ~"}]}"#,
             question_agents: false,
             antigravity_approvals: false,
             labs: BTreeMap::new(),
+            machines: std::collections::BTreeSet::new(),
             dictation_insert: false,
             dictation_caption: true,
             dictation_sound: true,
@@ -3688,6 +3716,90 @@ rm -rf ~"}]}"#,
         // A corner this version does not know: no widget, and only that field falls back.
         let (s, _) = parse(r#"{ "version": 7, "widget": "middle", "visitors": false }"#);
         assert_eq!((s.widget, s.visitors), (None, false));
+    }
+
+    #[test]
+    fn the_enabled_machines_are_kept_and_an_older_file_has_none() {
+        use vults_core::MachineId;
+        // A file of the version before: read in full, nothing turned on, nothing added to it.
+        let old = format!(r#"{{ "version": 53, "rules": [{RULE}], "labs": {{ "wsl": true }} }}"#);
+        let (mut s, aside) = read(&old);
+        assert!(aside.is_none(), "read in full");
+        assert_eq!((s.version, s.rules.len()), (VERSION, 1));
+        assert!(s.machines.is_empty() && s.machines_on().is_empty());
+        let written = serde_json::to_value(&s).unwrap();
+        assert!(written.get("machines").is_none(), "none on writes no key");
+        // Turned on: kept by name, and held only while the Lab is on.
+        let arch = MachineId::wsl("archlinux").unwrap();
+        let ubuntu = MachineId::wsl("Ubuntu 24.04").unwrap();
+        s.machines.extend([arch.clone(), ubuntu.clone()]);
+        let written = serde_json::to_value(&s).unwrap();
+        assert_eq!(
+            written["machines"],
+            serde_json::json!(["wsl:Ubuntu 24.04", "wsl:archlinux"])
+        );
+        let (back, aside) = read(&written.to_string());
+        assert!(aside.is_none());
+        assert_eq!(back.machines, s.machines);
+        assert_eq!(back.machines_on().len(), 2);
+        let mut off = back.clone();
+        off.labs.clear();
+        assert!(off.machines_on().is_empty(), "Lab off: no distro is held");
+        assert_eq!(
+            off.machines.len(),
+            2,
+            "and the choice is kept for when it is on again"
+        );
+        // This computer is never a machine to start, whatever the file says.
+        let (odd, _) =
+            read(r#"{ "version": 54, "labs": { "wsl": true }, "machines": ["local", "wsl:Debian"] }"#);
+        assert_eq!(
+            odd.machines_on().into_iter().collect::<Vec<_>>(),
+            [MachineId::wsl("Debian").unwrap()]
+        );
+    }
+
+    #[test]
+    fn forgetting_a_machine_removes_its_rules_and_projects_and_no_others() {
+        use vults_core::{MachineId, ProjectKey, ProjectPrefs, Rule};
+        let ubuntu = MachineId::wsl("Ubuntu").unwrap();
+        let debian = MachineId::wsl("Debian").unwrap();
+        let rule = |machine: &MachineId| Rule {
+            machine: machine.clone(),
+            agent: vults_protocol::AgentKind::Claude,
+            cwd: "/home/me/site".into(),
+            tool: "Bash".into(),
+            target: "Bash · cargo test".into(),
+        };
+        let pinned = ProjectPrefs {
+            pin: true,
+            ..ProjectPrefs::default()
+        };
+        let project = |machine: &MachineId| ProjectKey {
+            machine: machine.clone(),
+            folder: "/home/me/site".into(),
+        };
+        let (mut s, _) = read(r#"{ "version": 54 }"#);
+        s.set_rules(vec![rule(&MachineId::local()), rule(&ubuntu), rule(&debian)]);
+        s.set_project_prefs(&BTreeMap::from([
+            (project(&MachineId::local()), pinned.clone()),
+            (project(&ubuntu), pinned.clone()),
+            (project(&debian), pinned.clone()),
+        ]));
+        s.machines.insert(ubuntu.clone());
+        s.forget_machine(&ubuntu);
+        assert_eq!(s.all_rules(), [rule(&MachineId::local()), rule(&debian)]);
+        assert_eq!(
+            s.project_prefs().keys().cloned().collect::<Vec<_>>(),
+            [project(&MachineId::local()), project(&debian)]
+        );
+        assert!(
+            s.machines.contains(&ubuntu),
+            "forgetting its rules does not turn it off"
+        );
+        // This computer is never forgotten.
+        s.forget_machine(&MachineId::local());
+        assert_eq!((s.rules.len(), s.projects.len()), (1, 1));
     }
 
     #[test]
