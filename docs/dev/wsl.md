@@ -9,8 +9,10 @@ session on the flock: finding the distros, the Lab, Settings → Machines, the c
 programs, the supervisor running real bridges, and the machine in a session's key
 ([what it built](#what-this-slice-built)); and the hooks of a distro's agents, installed, updated
 and removed from Settings → Machines through the bridge
-([what WSL-4 built](#what-wsl-4-built)). A distro's hooks reach the app once an agent's
-configuration in the distro names `vults-hook`: the first real install is the owner's click.
+([what WSL-4 built](#what-wsl-4-built)); and git, files and paths of a distro's folder, run in
+the distro by the bridge ([what WSL-6 and WSL-7 built](#what-wsl-6-and-wsl-7-built)). A distro's
+hooks reach the app once an agent's configuration in the distro names `vults-hook`: the first
+real install is the owner's click.
 
 **Done rule (owner, 2026-11-30):** WSL support ships only when every row of the
 [matrix](#3-feature-matrix) is validated on a fresh distro with real accounts. No subset is called
@@ -67,10 +69,10 @@ Rejected:
 |---|---|---|---|
 | `MachineId` (built: the `machine` module) and the bridge's frames (a `bridge` module, with WSL-2) | `crates/protocol` | Core | No tokio, as today. `core` and `ipc` already depend on it |
 | The machine on sessions, rules, policies, the view | `crates/core` | Core | Pure; the listener assigns the machine, never the hook |
-| The bridge binary (built: the hook relay, the agents' installer, `which`) | `crates/wsl` (`vults-wsl`) | Core | Depends on `protocol`, `peer`, `ipc` and, since WSL-4, `agents` without its SQLite feature (and through it `agent-config` and `core`); the workspace code below comes with its entry. On tokio, not std threads as first planned: it shares `ipc`'s frame reader and writer with the app's end, and it starts once per distro, not once per event as the hook does. No Tauri |
+| The bridge binary (built: the hook relay, the agents' installer, `which`, git, files and paths) | `crates/wsl` (`vults-wsl`) | Core | Depends on `protocol`, `peer`, `ipc`, since WSL-4 `agents` without its SQLite feature (and through it `agent-config` and `core`), and since WSL-6 `workspace`. On tokio, not std threads as first planned: it shares `ipc`'s frame reader and writer with the app's end, and it starts once per distro, not once per event as the hook does. No Tauri |
 | The app's end of the stream (built) | `crates/ipc`, the `bridge` module | Core | Feeds relayed connections to the handler the socket and the pipe use; `Requests` sends a `req` and awaits its `res` |
 | Install status, preview, apply (built, WSL-4) | `crates/agents`, the `install` module | Core | Moved out of `app/src/installer.rs`, by `Place` (the agents' folders, the hook). The app runs it for `local`, the bridge in the distro: one implementation |
-| Git and working-tree reads | new `crates/workspace`, moved out of `app/src/folder.rs` and `app/src/roosts.rs::repo_of` | Core | The app runs it for `local`, the bridge runs it in the distro: one implementation |
+| Git and working-tree reads (built, WSL-6) | `crates/workspace` (`vults-workspace`), moved out of `app/src/folder.rs`, `app/src/chat_paths.rs` and the `.git` reader of `app/src/roosts.rs` | Core | The app runs it for `local`, the bridge runs it in the distro: one implementation. Pure Rust, on `core` (the diff types) and `agent-config` (the text diff) |
 | Spawning a CLI on a machine | a `Launcher` trait in `crates/chat`, implemented in `app` | Connect | Same shape as `Approver` (`crates/chat/src/lib.rs:759`): Connect asks, `app` wires |
 | The supervisor (one `wsl.exe` per distro, backoff, states; built: its state machine, driven by nothing yet) | `app/src/machines.rs`, `app/src/machines/` | Experience | Owns the stream; hands it to `ipc`'s `bridge` module |
 | Finding WSL and its distros (registry, `wsl.exe --list`) | `crates/platform` (Windows) | Experience | No Tauri |
@@ -358,6 +360,7 @@ has perched. Where it differs from sections 2 and 3, this is what stands.
   presence watcher, the Windows terminal routes or the focus match, and `metrics::readable` is
   false for it. Its jump, *Open folder*, *Open file*, repository, folder looks and workspace
   diff do nothing until the bridge carries them (WSL-6, WSL-7, WSL-11); the UI disables them.
+  (All but the jump are [built since](#what-wsl-6-and-wsl-7-built).)
   Nothing retires a distro's session whose agent died without a `SessionEnd` but its bridge
   going away (`proc.alive` is B9's other half).
 - **F5, F7, held back.** A distro's Claude Code status line feeds its session's card, but not
@@ -505,6 +508,183 @@ per ask: the reason the answer is kept ten minutes), and the app's own copy of t
 confirmation after a lost answer beyond the state read again; a distro's Codex trust is read
 there and was not tried against a real Codex.
 
+### What WSL-6 and WSL-7 built
+
+Git, files and paths of a folder that lives inside a distro, on 2026-12-01: rows B12, B13, B18,
+D1, D2, D4, D5, D7 to D12 and D16, with the parts of D3, D6 and B20 said below. Proven by tests,
+one group of them on the real test distro with throwaway repositories; **not yet walked in the
+running app**, a push was only made to a repository beside the fixture (no real credential was
+used), and no editor was started. Where it differs from sections 2 and 3, this is what stands.
+
+- **One implementation** (`crates/workspace`, `vults-workspace`, Core). `app/src/folder.rs`,
+  `app/src/chat_paths.rs` and the `.git` reader of `app/src/roosts.rs` left the app with no change
+  of behaviour: `git` (looks, the working-tree and branch diffs, the count of changes, commit,
+  push, worktrees, the project root, a repository's actions file), `repo` (a folder's repository
+  from its `.git`, no git process), `paths` (the search behind `@`) and `wire` (whole answers:
+  what one call gives, built once here for both sides). Every test moved with its code and runs
+  on Windows and, as a static test program, inside the distro. The crate is pure Rust: the
+  bridge still cross-builds from Windows with `rust-lld` (1 861 296 bytes, from 1 685 648).
+- **Protocol 3** (`crates/protocol/src/bridge.rs`, `bridge/ops.rs`). Seventeen new kinds, each at
+  version 1. The number went from 2 to 3 though each kind has its own version: the number is
+  how the app tells a bridge left in a distro to replace (a bridge of another number is copied
+  over once and asked nothing meanwhile), and between two builds of one app version nothing
+  else would. Section 2's sketch named these `ws.*`, `fs.*` and `path.to_windows`,
+  `path.to_linux`; as built:
+
+  | Kind | Takes | Gives |
+  |---|---|---|
+  | `repo.of` | `{cwd}` | The repository (root, shared git dir, `origin` as host and path, branch), whether the folder is a linked worktree, commits ahead of its upstream; null outside one, or at the home folder and above |
+  | `repo.look` | `{cwd}` | `{look}`: the number of a look the bridge keeps (each file's size and time); null outside a repository or past 100 000 files |
+  | `repo.changed` | `{before, after}` | `{files, cut}`: the files that moved between the two looks, as paths of the distro; the looks are then forgotten |
+  | `repo.diff` | `{cwd}` | `{diff, mark}`: the working tree against HEAD, and the mark a commit of it must carry; null outside a repository |
+  | `repo.branch` | `{cwd}` | `{base, ahead, diff}`; null with no base |
+  | `repo.changes` | `{cwd}` | `{count}` |
+  | `repo.commit` | `{cwd, message, mark}` | `{done: {id}}`, or `{refused}`: `stale`, `cut`, or git's last lines |
+  | `repo.push` | `{cwd, branch}` | `{done: {}}` or `{refused}` |
+  | `repo.worktrees` | `{cwd}` | The rows of the branch chip: path, branch, current, changes of the first eight |
+  | `repo.worktree.plan` | `{cwd}` | `{done: {path, branch, base}}` or `{refused}` |
+  | `repo.worktree.add` | `{cwd, path, branch}` | `{done: {}}` or `{refused}` |
+  | `repo.worktree.remove` | `{path}` | `{done: {}}` or `{refused}` |
+  | `repo.project` | `{cwd}` | `{root}`: where the folder's project record is kept (a linked worktree's is its main checkout's) |
+  | `repo.actions` | `{cwd}` | `{done: text or null}`: `.vults/actions.json`, read and never run |
+  | `files.search` | `{folder, query}` | At most twelve relative paths |
+  | `files.stat` | `{path}` | `{kind, real}`: `dir`, `file` or `none` |
+  | `path.translate` | `{to: windows or distro, paths}` | `{paths}`, one per path asked, null for one with no form on the other side |
+
+  A folder is an absolute path of the distro; anything else is `err: "args"`. `fs.list` and
+  `fs.read` of the sketch are not built: nothing in the UI lists a folder or reads a file but
+  through the kinds above.
+- **Answers and the frame.** Only a diff can outgrow a frame (16 000 lines of up to 5 000
+  characters, each character above 127 six bytes on the wire). The existing budgets stand, and
+  past one mebibyte of frame the bridge drops whole files from the diff's end and marks it as
+  cut (`wire::fit`). The mark is of the diff as sent, and `repo.commit` trims the fresh read the
+  same way before comparing, so a commit still takes exactly what was shown; a cut diff is
+  never committed, here as on this computer. `repo.changed` names at most 2 000 files. A look
+  never crosses the stream: the bridge keeps it (48 at most, 400 000 files together, twelve
+  hours) and a look it no longer has only costs that turn its list of files.
+- **The bridge answers** (`crates/wsl/src/workspace.rs`). The shared code, with the distro's own
+  `git`, named by its file from the bridge's `PATH` without the folders of the Windows host
+  (`/usr/sbin/git` on the test distro), its config and its credentials. Nothing is added to the
+  safety of the functions and nothing is taken: reads run no hook, filter or fsmonitor; a
+  commit takes only what the diff with that mark showed; a push sends only the branch checked
+  out, to `origin`, with no prompt; a worktree is removed only while clean. A write happens
+  only for the kind the app sent after the user's click, and each is a line of the bridge's
+  own log (the folder, never a file's content).
+- **Paths** (`crates/wsl/src/paths.rs`, WSL-7). `wslpath` is asked once per mount root (each
+  mount of the host's file systems in `/proc/mounts`, and `/`), and the answer kept while the
+  mounts read the same; a path under a root is that root's Windows form with the rest appended.
+  A name Windows cannot spell (`:`, `*`, `?`…) goes to `wslpath` whole. A Windows path becomes
+  a path under the mount whose Windows form is its drive: with no such mount (`[automount]`
+  off, a drive not mounted) it has no distro form, and the answer is null, never a guessed
+  `/mnt/c`. `\\wsl.localhost\<distro>\…` and `\\wsl$\<distro>\…` become the distro's own path
+  when the distro is this one, by what `wslpath` calls its root.
+- **A folder names its machine** (`app/src/machines/workspace.rs`). A session of a distro has
+  its machine and a path of the distro. A conversation knows only a folder string: when that is
+  how Windows names a file inside a distro, the distro is taken from the path (named as it is
+  registered: Windows ignores its case there), the path is translated by the distro itself, and
+  what comes back (a worktree's folder, the repository's root) is spelled the Windows way
+  again. So a conversation in a distro folder needs no machine of its own yet, and its
+  worktrees, Recent and *Chat here* keep one spelling. With the Lab `wsl` off no folder is a
+  distro's, and everything reads as before. **This is where the page was wrong:** D5 said a
+  network path of an enabled distro becomes that machine and its Linux path. The conversation
+  keeps the network path until WSL-8 gives it a machine; only the work is done in the distro.
+- **Every command that takes a folder routes by it**: `chat_workspace`, `chat_worktrees`,
+  `chat_paths`, `chat_folder_diff`, `chat_branch_diff`, `chat_commit`, `chat_push`,
+  `chat_worktree_plan`, `chat_worktree_add`, `chat_worktree_remove`, `chat_project_actions_file`,
+  `chat_check_folder`, `chat_pick_folder`, `open_in`, the project key of the instructions and
+  actions, the shared-checkout check of a send, and Recent's grouping of worktrees. None of
+  them runs this computer's `git` against a distro's files with the Lab on, which a conversation
+  in a network folder did until now (and still does with the Lab off). A distro that cannot be asked fails with one sentence
+  (`workspace::sentence`: off, not connected, older, gone, slow, busy, unreadable), which the
+  UI has in its catalogs in four languages (`ui/src/machine-errors.ts`; a test in the app
+  checks each sentence is there).
+- **The audit lines** of commit and push name the machine (`Audit::on`) and the folder as the
+  distro names it. When the distro's answer to a commit or a push is lost (a timeout, the
+  stream ending), the write may have happened: the line says *not confirmed*, as an agent's
+  config write does.
+- **B12, B13, a distro session's card.** The runtime reads its repository through `repo.of`
+  (at its start, on a new folder, at most each minute), takes a look at a turn's start and end
+  through `repo.look` and compares them through `repo.changed`, and reads the repository's
+  changes for the Nest through `repo.diff`. The Nest's detail and the island's menu no longer
+  turn these off for a distro.
+- **B18, D12, opening** (`app/src/open.rs`). `Effect::OpenFolderOn` and `OpenFileOn` carry the
+  machine (this computer's effects are unchanged). The distro says what the path is, then:
+
+  | Editor | A folder or a file inside a distro |
+  |---|---|
+  | VS Code, VS Code Insiders, Cursor, Windsurf | Its own WSL window: `--remote wsl+<distro>` and the path as the distro names it (`-g path:line` for a file). It needs the editor's WSL extension, which the editor offers to install |
+  | VSCodium, Zed, Sublime Text, the JetBrains IDEs | The network path (`\\wsl.localhost\<distro>\…`), as any folder |
+  | The file manager | The network path: the folder opened, a file shown in its folder |
+
+  A session's quick actions use VS Code when `code` is installed, else the file manager, as on
+  this computer. **Not exercised:** no editor was started on the test computer; the arguments
+  are tested, the editors' behaviour with them is taken from their documentation.
+- **Q9, the project key.** A distro session whose folder is on a mounted Windows drive is the
+  Windows project: the runtime asks the distro for the folder's Windows form and, when that is a
+  drive path, tells the core (`Input::Project`), which keys the session's mute, pin, hide and
+  bird by `local` and the Windows folder. A conversation's instructions and actions key the same
+  way (`workspace::project_key`), and a repository with no remote on a mounted drive gets the
+  roost key its Windows side has. Rules and policies are not touched: they keep the machine a
+  command runs on. A folder of the distro's own is keyed by its network path for a
+  conversation, and by machine and Linux path for a session: **two keys for one folder** until
+  WSL-8 gives a conversation its machine.
+- **D3, in part.** A distro repository's roost key: its remote's when it has one (one GitHub
+  repository cloned on both sides is one roost), else `local:<machine>:<git dir>`. The Nest's
+  Roosts page still groups only this computer's sessions (it reads each folder's `.git` here),
+  so a distro session has its repository on its card and is in no roost row yet.
+- **D6, in part.** A recent folder inside a distro stays listed without being looked at (looking
+  would start a stopped distro); it is not marked as unreachable, and says so when chosen.
+
+Measured by the ignored test `machines::workspace_real::a_real_distro…`, with a debug bridge
+copied to `/tmp/vults-wsl6-<pid>/bin`, a home and a socket folder of its own there, and
+repositories under the same folder (a release bridge, timed once the same way, gave the same
+numbers within a few milliseconds): hello in 110 to 140 ms; `repo.of` 12 ms; a look 22 ms and
+the comparison of two under 1 ms; the working-tree diff 65 ms, the branch diff 65 ms, the
+count 54 ms; a commit with an old mark refused as `stale` in 66 ms with nothing committed, then
+the commit of the diff read again in 128 ms (`git log` in the distro: the new id, the tree
+clean); a push of another branch refused, the branch checked out pushed to a bare repository
+beside it in 62 to 103 ms; a worktree planned (54 ms), added (42 ms), listed (96 ms), kept
+while it held a new file, removed clean (85 to 105 ms); the search 1 ms, a stat under 1 ms; a
+first translation 6 to 24 ms, the next ones 1 ms. The Linux unit tests of the workspace, the
+bridge and the protocol (110 tests) ran inside the distro as static test programs, and so did
+the core's (all but the five that read this repository's own files). The workspace's 23 ran
+once more with their repositories on a mounted Windows drive: 22 passed, in 8.6 s against
+0.7 s in the distro's own file system; the one that did not is its own fixture (a FIFO cannot
+be made there).
+
+**A repository on a mounted Windows drive**, checked out there by Git for Windows with
+`core.autocrlf` (200 files of two lines, CRLF on disk): the distro translated its folder both
+ways (`C:\…\Temp\…` to `/mnt/c/…/Temp/…` and back); the count of changes was 0 (line ends git
+converts on checkout are not a change) and 1 after an edit. Two things to know:
+
+- **Speed.** Across the mount each file costs about 5 ms: the count took 1.1 s, a look 0.95 s
+  and the working-tree diff 5.9 s for those 200 files, against 20 to 65 ms for a repository in
+  the distro's own file system. A large repository on `/mnt/c` will pass the app's 45 s for a
+  read, which then fails alone with its sentence; its turn gets no list of files. Reading it
+  from Windows instead (it is a Windows folder) would be faster and is not built.
+- **Line ends.** The working-tree diff compares each file with its blob as text, so with CRLF
+  on disk and LF in the blob it showed all 200 files as changed, while the count said 0. This
+  is the shared code and reads the same on Windows for a checkout with `core.autocrlf`; it was
+  moved as it is. It should compare as the count does before this is called done.
+
+**Known and open:** the walk in the running app; a push with a real credential (a credential
+helper and a key with no passphrase are git's own and should work; an `ssh-agent` started by a
+terminal is not in the bridge's environment, so a key behind one fails with git's own words); a
+`git` that is only on the login shell's `PATH` is not found (the login shell is not asked for
+it: it starts what the user's startup files start); D13 (sharing a roost's instructions file)
+and the Roosts page for a distro; the picker does not start at the distro's home; the two keys
+for one distro folder said above; the Windows form of a path is asked per call (a few
+milliseconds), not kept in the app. **What waits for WSL-8** and says so: a project action in a
+distro's folder is refused with its sentence (a terminal of this computer would run it on
+Windows); a conversation in a distro folder still starts its CLI on this computer against the
+network path, as before; *Open terminal* for a distro's session stays off (WSL-11).
+
+**A trap for the next real-distro test:** `VULTS_WSL_TEST_RUNTIME_DIR` moves the bridge's
+sockets only in a debug build. A release bridge started with it goes for the real paths; the
+first run of the test above did that, found each one answered on by the owner's own bridge, and
+bound none. The test now refuses a bridge that is not a debug build, by looking for the
+variable's name in the file, before it starts anything.
+
 ## 2. Protocol sketch: app and bridge
 
 ### Framing
@@ -534,7 +714,10 @@ built ([their fields](#what-wsl-2s-groundwork-built)); the rest is still a sketc
 | Watching | `watch.start`, `watch.event`, `watch.stop` | Reserved. Not built until a feature needs it |
 
 Calls (`op`). Built: `config.status`, `config.preview`, `config.apply` and `which`
-([their arguments and answers](#what-wsl-4-built)); the rest is still a sketch.
+([their arguments and answers](#what-wsl-4-built)), and the Paths and Workspace groups under
+other names than this table first gave them (`repo.*`, `files.search`, `files.stat`,
+`path.translate`: [the table of what was built](#what-wsl-6-and-wsl-7-built)); the rest is still
+a sketch.
 
 | Group | Ops | Replaces |
 |---|---|---|
@@ -570,8 +753,11 @@ Rules of the stream:
   speaks) and `hook` (`protocol::VERSION`).
 - Same `bridge` number: go. Different, older or newer: the app copies its own pair over them
   (below) and restarts the bridge. For requests there is one dialect per app version: with a
-  bridge of another number the app sends none. The number is 2 since the first request kinds
-  (WSL-4); 1 is still spoken, for the hook relay of a bridge not replaced yet.
+  bridge of another number the app sends none. The number was 2 with the first request kinds
+  (WSL-4) and is 3 since the kinds for git, files and paths (WSL-6): a new set of kinds takes a
+  new number, so a bridge that lacks them is replaced by the app itself instead of answering
+  `unsupported` until the next release. 1 is still spoken, for the hook relay of a bridge not
+  replaced yet.
 - Until the copy is done, and if it fails, the machine is *Needs update*: the hook relay goes on
   when the two still share a protocol (the lower number, within both `min`s), since the hello,
   the heartbeat and the `hook.*` frames never change shape; everything else is off and says why.
@@ -611,7 +797,7 @@ Values to start from; the reference implementation's are in brackets.
 | No `hello`, or the stream ends | *Reconnecting*: backoff from 500 ms to 10 s. After 5 failures, *Failed* with the step that failed (start, hello, version, copy) and a **Retry** button |
 | `wsl --shutdown` or `--terminate` | The stream ends: every session of that machine is marked as its process gone, every waiting card of it ends as *terminal*, running chat turns end with a sentence. Then *Stopped* |
 | App exits or crashes | stdin closes: the bridge kills its children by group, removes its sockets and exits. A hook then finds no socket. If the close never arrives (Q14), the missing pings stop the bridge the same way within 15 s |
-| A call is late | 10 s for a call, 120 s for a git write (today's limits in `app/src/folder.rs:116-299`); the op fails alone, the stream stays |
+| A call is late | 10 s for a call, 120 s for a git write (git's own limits, now in `crates/workspace/src/git.rs`); the op fails alone, the stream stays. As built, the app waits 10 s for a stat, a search or a translation, 45 s for a read that runs git several times, and 130 s for a commit or a push |
 | Bridge frozen | The kernel still accepts the hook's connection; the hook gives up after its own budget (2 s), as with a frozen app today |
 
 ### Building and shipping the Linux binaries
