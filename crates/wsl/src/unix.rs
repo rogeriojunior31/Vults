@@ -216,13 +216,23 @@ pub fn service() -> crate::service::Distro {
         .filter(|p| p.is_absolute())
         .or_else(|| crate::shell_of(&passwd, uid).map(PathBuf::from))
         .unwrap_or_else(|| PathBuf::from("/bin/sh"));
+    let mounts = || std::fs::read_to_string("/proc/mounts").unwrap_or_default();
+    // The distro's own git, by its file: WSL puts the Windows folders on this process's `PATH`
+    // too, and nothing there is ever run for a distro's repository. The login shell is not
+    // asked for it: a git that is only on the shell's `PATH` is run by its bare name.
+    let own = crate::login::folders(&env("PATH").unwrap_or_default());
+    let own = crate::login::outside(own, &crate::login::host_mounts(&mounts()));
+    if let Some(git) = crate::login::find("git", &own) {
+        vults_workspace::git::use_program(git);
+    }
     crate::service::Distro::new(
         home,
         hook_exe,
         move || crate::login::read(&shell, &[], LOGIN_LIMIT),
         |name| std::env::var_os(name),
     )
-    .with_mounts(|| std::fs::read_to_string("/proc/mounts").unwrap_or_default())
+    .with_mounts(mounts)
+    .with_wslpath(crate::paths::wslpath)
 }
 
 /// The hello of this process: its versions, who it runs as, and the sockets it bound.

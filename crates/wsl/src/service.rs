@@ -23,6 +23,7 @@ use vults_agents::install::{self, Place};
 use vults_protocol::bridge::{self, ops};
 
 use crate::login;
+use crate::workspace::Workspace;
 
 /// Answers one request. Called off the relay's own task, so it may read files and wait for a
 /// shell; `Err` is one of the protocol's codes.
@@ -64,6 +65,8 @@ pub struct Distro {
     mounts: fn() -> String,
     /// One config change at a time: two applies never read and write the same file at once.
     writing: Mutex<()>,
+    /// Git and files of the distro's folders, and the paths between the two sides.
+    workspace: Workspace,
 }
 
 impl std::fmt::Debug for Distro {
@@ -85,6 +88,7 @@ impl Distro {
         own: impl Fn(&str) -> Option<OsString> + Send + Sync + 'static,
     ) -> Self {
         Self {
+            workspace: Workspace::new(home.clone()),
             home,
             hook_exe,
             ask: Box::new(ask),
@@ -98,6 +102,13 @@ impl Distro {
     /// With the distro's mounts read by `mounts` (the text of `/proc/mounts`).
     pub fn with_mounts(mut self, mounts: fn() -> String) -> Self {
         self.mounts = mounts;
+        self
+    }
+
+    /// With the distro's `wslpath` run by `run`, for the paths between the two sides; the mounts
+    /// are the ones [`Self::with_mounts`] reads, so it comes after it.
+    pub fn with_wslpath(mut self, run: impl Fn(&[&str]) -> Option<String> + Send + Sync + 'static) -> Self {
+        self.workspace = Workspace::new(self.home.clone()).with_paths(run, self.mounts);
         self
     }
 
@@ -219,6 +230,10 @@ impl Service for Distro {
             .into_iter()
             .find(|known| known.name == op && known.v == v)
             .ok_or(bridge::ERR_UNSUPPORTED)?;
+        let asked = match self.workspace.answer(op, asked) {
+            Ok(answer) => return answer,
+            Err(not_its_kind) => not_its_kind,
+        };
         if op == ops::CONFIG_STATUS {
             let asked: ops::Agent = args(asked)?;
             ok(&ops::Outcome::of(install::status(&self.place(), &asked.agent)))

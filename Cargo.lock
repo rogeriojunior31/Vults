@@ -7565,6 +7565,7 @@ dependencies = [
  "vults-ipc",
  "vults-peer",
  "vults-protocol",
+ "vults-workspace",
 ]
 
 [[package]]

@@ -24,9 +24,11 @@ use vults_protocol::bridge::{self, Frame, Hello};
 use vults_protocol::limits;
 
 pub mod login;
+pub mod paths;
 pub mod service;
 #[cfg(unix)]
 pub mod unix;
+pub mod workspace;
 
 pub use service::Service;
 
@@ -904,6 +906,169 @@ mod tests {
                 .await,
             Err(CallError::Outdated)
         );
+    }
+
+    /// The app's handle and a real bridge over the stream, for a path's translation: the kind
+    /// that needs no folder of this computer, so it runs on every system.
+    #[tokio::test]
+    async fn the_apps_handle_translates_paths_through_the_real_bridge() {
+        use serde_json::json;
+        use vults_protocol::MachineId;
+        use vults_protocol::bridge::ops;
+
+        let home = std::path::PathBuf::from("/home/ana");
+        let distro = service::Distro::new(home.clone(), home.join("vults-hook"), || None, |_| None)
+            .with_mounts(|| "C:\\134 /mnt/c 9p rw,aname=drvfs 0 0\n".to_string())
+            .with_wslpath(|args| match args {
+                ["-w", "/"] => Some("\\\\wsl.localhost\\Ubuntu\\".into()),
+                ["-w", "/mnt/c"] => Some("C:\\".into()),
+                _ => None,
+            });
+        let (to_bridge, from_app) = tokio::io::duplex(64 * 1024);
+        let (to_app, from_bridge) = tokio::io::duplex(64 * 1024);
+        let (_socket, listener) = mpsc::channel::<DuplexStream>(8);
+        let service: Arc<dyn Service> = Arc::new(distro);
+        let _bridge = tokio::spawn(run(
+            from_app,
+            to_app,
+            listener,
+            hello(),
+            service,
+            Config::default(),
+        ));
+        let connected = vults_ipc::bridge::connect(from_bridge, to_bridge, SOON)
+            .await
+            .unwrap();
+        let requests = connected.requests();
+        let (incoming, _heard) = mpsc::channel(8);
+        let _app = tokio::spawn(connected.serve(MachineId::wsl("Ubuntu").unwrap(), incoming));
+        let ask = |to: &'static str, paths: serde_json::Value| {
+            let requests = requests.clone();
+            async move {
+                let args = json!({ "to": to, "paths": paths });
+                let answer = requests
+                    .call(ops::PATH_TRANSLATE, args, bridge::CALL_TIMEOUT)
+                    .await
+                    .unwrap();
+                serde_json::from_value::<ops::Translated>(answer).unwrap().paths
+            }
+        };
+        assert_eq!(
+            ask("windows", json!(["/mnt/c/proj/src", "/home/ana/proj"])).await,
+            [
+                Some("C:\\proj\\src".to_string()),
+                Some("\\\\wsl.localhost\\Ubuntu\\home\\ana\\proj".to_string())
+            ]
+        );
+        assert_eq!(
+            ask("distro", json!(["C:\\proj", "E:\\none"])).await,
+            [Some("/mnt/c/proj".to_string()), None]
+        );
+        // A folder that is no path of the distro is a malformed request, said as its code.
+        assert_eq!(
+            requests
+                .call(ops::REPO_DIFF, json!({ "cwd": "C:\\proj" }), bridge::CALL_TIMEOUT)
+                .await,
+            Err(vults_ipc::bridge::CallError::Failed(bridge::ERR_ARGS.into()))
+        );
+    }
+
+    /// Git through both real ends, in a repository of its own: what is uncommitted, a commit of
+    /// exactly that, and a diff too large for a frame, which arrives cut instead of failing.
+    /// Unix only: a request names a folder by its path in the distro.
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn the_apps_handle_reads_and_commits_a_repository_through_the_real_bridge() {
+        use serde_json::json;
+        use vults_protocol::MachineId;
+        use vults_protocol::bridge::ops::{self, Outcome};
+        use vults_workspace::wire;
+
+        let root = std::env::temp_dir().join(format!("vults-wsl-ends-repo-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let repo = root.join("proj");
+        std::fs::create_dir_all(&repo).unwrap();
+        let git = |args: &[&str]| {
+            let out = std::process::Command::new("git")
+                .arg("-C")
+                .arg(&repo)
+                .args(args)
+                .output()
+                .unwrap();
+            assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+        };
+        git(&["init", "-q", "-b", "main"]);
+        git(&["config", "user.name", "t"]);
+        git(&["config", "user.email", "t@t"]);
+        git(&["config", "commit.gpgsign", "false"]);
+        std::fs::write(repo.join("a.txt"), "one\n").unwrap();
+        git(&["add", "."]);
+        git(&["commit", "-qm", "init"]);
+
+        let distro = service::Distro::new(root.join("home"), root.join("vults-hook"), || None, |_| None);
+        let (to_bridge, from_app) = tokio::io::duplex(64 * 1024);
+        let (to_app, from_bridge) = tokio::io::duplex(64 * 1024);
+        let (_socket, listener) = mpsc::channel::<DuplexStream>(8);
+        let service: Arc<dyn Service> = Arc::new(distro);
+        let _bridge = tokio::spawn(run(
+            from_app,
+            to_app,
+            listener,
+            hello(),
+            service,
+            Config::default(),
+        ));
+        let connected = vults_ipc::bridge::connect(from_bridge, to_bridge, SOON)
+            .await
+            .unwrap();
+        let requests = connected.requests();
+        let (incoming, _heard) = mpsc::channel(8);
+        let _app = tokio::spawn(connected.serve(MachineId::wsl("Ubuntu").unwrap(), incoming));
+        let wait = Duration::from_secs(60);
+        let cwd = json!({ "cwd": repo.display().to_string() });
+
+        std::fs::write(repo.join("a.txt"), "one\ntwo\n").unwrap();
+        let answer = requests.call(ops::REPO_DIFF, cwd.clone(), wait).await.unwrap();
+        let shown: wire::Shown = serde_json::from_value::<Option<wire::Shown>>(answer)
+            .unwrap()
+            .unwrap();
+        assert_eq!(shown.diff.files.len(), 1);
+        assert!(!shown.diff.cut);
+        let commit = json!({ "cwd": repo.display().to_string(), "message": "two", "mark": shown.mark });
+        let answer = requests.call(ops::REPO_COMMIT, commit, wait).await.unwrap();
+        let made = serde_json::from_value::<Outcome<ops::Committed>>(answer)
+            .unwrap()
+            .into_result()
+            .unwrap();
+        assert!(!made.id.is_empty());
+
+        // Twelve new files of 200 KiB each: far past one frame. The answer still comes, with the
+        // files that fit and the mark of exactly those; committing it is refused as cut.
+        let line = format!("{}\n", "x".repeat(99));
+        for n in 0..12 {
+            std::fs::write(repo.join(format!("big-{n:02}.txt")), line.repeat(2000)).unwrap();
+        }
+        let answer = requests.call(ops::REPO_DIFF, cwd, wait).await.unwrap();
+        let shown: wire::Shown = serde_json::from_value::<Option<wire::Shown>>(answer)
+            .unwrap()
+            .unwrap();
+        assert!(shown.diff.cut, "a diff past the frame says it stops short");
+        assert!(
+            (1..12).contains(&shown.diff.files.len()),
+            "{}",
+            shown.diff.files.len()
+        );
+        let commit = json!({ "cwd": repo.display().to_string(), "message": "big", "mark": shown.mark });
+        let answer = requests.call(ops::REPO_COMMIT, commit, wait).await.unwrap();
+        let refused = serde_json::from_value::<Outcome<ops::Committed>>(answer)
+            .unwrap()
+            .into_result()
+            .unwrap_err();
+        assert_eq!(
+            refused, "cut",
+            "what the user did not see whole is never committed"
+        );
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     /// Both real ends, joined by two pipes where `wsl.exe` will stand: a hook's request crosses
