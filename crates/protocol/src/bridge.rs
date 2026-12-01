@@ -27,7 +27,7 @@ pub mod ops;
 /// The bridge protocol this build speaks. Not the hook's [`crate::VERSION`]. 2 brought the first
 /// request kinds ([`ops`]); a bridge of protocol 1 relays hooks and answers every request
 /// [`ERR_UNSUPPORTED`].
-pub const VERSION: u32 = 2;
+pub const VERSION: u32 = 3;
 /// The oldest bridge protocol this build still speaks.
 pub const MIN_VERSION: u32 = 1;
 

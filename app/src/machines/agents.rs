@@ -107,6 +107,39 @@ pub async fn call<T: DeserializeOwned>(
     serde_json::from_value(answer).map_err(|_| Unreachable::Failed)
 }
 
+/// What each connected distro's bridge says of its sessions' processes ([`ops::PROC_ALIVE`]),
+/// by machine and pid. A machine that is not connected, is older than the kind or does not
+/// answer in time is left out: nothing is concluded about its sessions.
+pub async fn births(
+    app: &AppHandle,
+    candidates: &[crate::session_presence::Candidate],
+) -> std::collections::HashMap<MachineId, std::collections::BTreeMap<u32, Option<u64>>> {
+    let mut asked: std::collections::HashMap<MachineId, Vec<u32>> = std::collections::HashMap::new();
+    for (key, _, pid) in candidates {
+        let pids = asked.entry(key.machine.clone()).or_default();
+        if !pids.contains(pid) && pids.len() < ops::MAX_PIDS {
+            pids.push(*pid);
+        }
+    }
+    let mut told = std::collections::HashMap::new();
+    for (machine, pids) in asked {
+        let Ok(requests) = reach(app, &machine) else {
+            continue;
+        };
+        let answer: Result<ops::Births, _> = call(
+            &requests,
+            ops::PROC_ALIVE,
+            &ops::Pids { pids },
+            Duration::from_secs(5),
+        )
+        .await;
+        if let Ok(answer) = answer {
+            told.insert(machine, answer.births);
+        }
+    }
+    told
+}
+
 /// A kind of the installer's: its result, or the refusal as the command's error (the bridge's
 /// failure as its code, the installer's own refusal in its words).
 pub async fn installer<T: DeserializeOwned>(

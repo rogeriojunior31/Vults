@@ -137,7 +137,9 @@ enum Msg {
     Phone(vults_link::answer::Verified),
     User(Intent),
     Tick,
-    SessionProcesses(Vec<crate::session_presence::Report>),
+    /// Whether each watched session's process still runs; `true` for the sessions of distros,
+    /// from what their bridges read.
+    SessionProcesses(bool, Vec<crate::session_presence::Report>),
     #[cfg(windows)]
     WindowsTerminals(crate::windows_terminals::Report),
     /// `/continue` asks which sessions in a folder may be continued (W7); only the loop knows.
@@ -464,6 +466,9 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
     let mut metrics_reading = false;
     let process_watcher = std::sync::Arc::new(Mutex::new(crate::session_presence::Watcher::default()));
     let mut processes_reading = false;
+    // A distro's sessions have a watcher of their own: each look forgets what it was not shown.
+    let distro_watcher = std::sync::Arc::new(Mutex::new(crate::session_presence::Watcher::default()));
+    let mut distros_reading = false;
     #[cfg(windows)]
     let mut windows_terminals = crate::windows_terminals::Routes::default();
     #[cfg(windows)]
@@ -1048,8 +1053,12 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
                 windows_terminals.apply(report);
                 Some(Input::Tick)
             }
-            Msg::SessionProcesses(reports) => {
-                processes_reading = false;
+            Msg::SessionProcesses(distro, reports) => {
+                if distro {
+                    distros_reading = false;
+                } else {
+                    processes_reading = false;
+                }
                 for (key, event, pid, alive) in reports {
                     if state
                         .sessions
@@ -1088,7 +1097,32 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
                                 .lock()
                                 .unwrap_or_else(|e| e.into_inner())
                                 .read(&candidates);
-                            let _ = tx.blocking_send(Msg::SessionProcesses(reports));
+                            let _ = tx.blocking_send(Msg::SessionProcesses(false, reports));
+                        });
+                    }
+                }
+                if !distros_reading {
+                    // A distro's pids are Linux pids: only its bridge can look them up.
+                    let candidates: Vec<_> = state
+                        .sessions
+                        .iter()
+                        .filter(|(key, _)| !vults_agents::metrics::is_hermes(key))
+                        .filter_map(|(key, s)| crate::session_presence::distro_candidate(key, s))
+                        .collect();
+                    if !candidates.is_empty() {
+                        distros_reading = true;
+                        let watcher = distro_watcher.clone();
+                        let tx = tx.clone();
+                        let app = app.clone();
+                        tauri::async_runtime::spawn(async move {
+                            let births = crate::machines::agents::births(&app, &candidates).await;
+                            let reports = watcher
+                                .lock()
+                                .unwrap_or_else(|e| e.into_inner())
+                                .judge(&candidates, |key, pid| {
+                                    births.get(&key.machine)?.get(&pid).copied()
+                                });
+                            let _ = tx.send(Msg::SessionProcesses(true, reports)).await;
                         });
                     }
                 }

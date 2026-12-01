@@ -1067,6 +1067,11 @@ mod tests {
                 json!({ "names": ["claude"] }),
                 json!({ "paths": { "claude": "/usr/bin/claude" }, "login": true }),
             ),
+            (
+                ops::PROC_ALIVE,
+                json!({ "pids": [842, 900] }),
+                json!({ "births": { "842": 5120, "900": null } }),
+            ),
         ];
         assert_eq!(cases.len(), ops::ALL.len(), "every kind has its round trip");
         let mut numbers = Vec::new();

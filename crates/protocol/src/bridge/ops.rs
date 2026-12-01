@@ -42,8 +42,35 @@ pub const CONFIG_APPLY: Op = Op {
 /// is on no other). Takes [`Which`], gives [`Found`]. Runs none of the commands it finds.
 pub const WHICH: Op = Op { name: "which", v: 1 };
 
+/// Whether processes of the distro still run: how the app learns that an agent whose terminal was
+/// closed is gone, since a Linux pid means nothing on the Windows side. Takes [`Pids`], gives
+/// [`Births`]. Reads `/proc` only.
+pub const PROC_ALIVE: Op = Op {
+    name: "proc.alive",
+    v: 1,
+};
+
 /// Every kind this build has.
-pub const ALL: [Op; 4] = [CONFIG_STATUS, CONFIG_PREVIEW, CONFIG_APPLY, WHICH];
+pub const ALL: [Op; 5] = [CONFIG_STATUS, CONFIG_PREVIEW, CONFIG_APPLY, WHICH, PROC_ALIVE];
+
+/// Most process ids one [`Pids`] may ask about.
+pub const MAX_PIDS: usize = 256;
+
+/// [`PROC_ALIVE`]: process ids, as the distro's hooks reported them.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
+pub struct Pids {
+    pub pids: Vec<u32>,
+}
+
+/// What a [`PROC_ALIVE`] found. A pid the bridge could tell about is here: with its start time
+/// while it runs (a pid given to another process later has another), with none once it is gone.
+/// A pid that is not here could not be told (another user's process, an unreadable entry) and
+/// proves nothing.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
+pub struct Births {
+    #[serde(default)]
+    pub births: BTreeMap<u32, Option<u64>>,
+}
 
 /// Most names one [`Which`] may ask for, and the longest of them.
 pub const MAX_NAMES: usize = 64;
@@ -142,6 +169,23 @@ pub fn is_command_name(name: &str) -> bool {
 #[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn what_a_bridge_read_of_processes_tells_running_gone_and_unknown_apart() {
+        let births: Births = serde_json::from_str(r#"{"births":{"842":5120,"900":null}}"#).unwrap();
+        assert_eq!(
+            births.births.get(&842),
+            Some(&Some(5120)),
+            "running, with its start time"
+        );
+        assert_eq!(births.births.get(&900), Some(&None), "gone");
+        assert_eq!(births.births.get(&7), None, "not told: nothing is concluded");
+        assert_eq!(
+            serde_json::to_value(Pids { pids: vec![842] }).unwrap(),
+            serde_json::json!({ "pids": [842] })
+        );
+        assert!(ALL.contains(&PROC_ALIVE));
+    }
     use serde_json::json;
 
     #[test]
@@ -153,7 +197,8 @@ mod tests {
                 ("config.status", 1),
                 ("config.preview", 1),
                 ("config.apply", 1),
-                ("which", 1)
+                ("which", 1),
+                ("proc.alive", 1)
             ]
         );
     }

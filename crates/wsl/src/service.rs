@@ -176,6 +176,43 @@ fn shown(path: &Path) -> String {
     path.display().to_string()
 }
 
+/// A process of this user's: its start time while it runs, none once it is gone or a zombie.
+/// Outer none when it cannot be told (another user's, an entry that will not read): never a
+/// reason to call it gone.
+#[cfg(target_os = "linux")]
+fn birth(pid: u32) -> Option<Option<u64>> {
+    use std::os::unix::fs::MetadataExt;
+    if pid <= 1 {
+        return None;
+    }
+    let uid = std::fs::metadata("/proc/self").ok()?.uid();
+    let path = format!("/proc/{pid}");
+    match std::fs::metadata(&path) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Some(None),
+        Err(_) => return None,
+        Ok(meta) if meta.uid() != uid => return None,
+        Ok(_) => {}
+    }
+    let stat = match std::fs::read_to_string(format!("{path}/stat")) {
+        Ok(s) => s,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Some(None),
+        Err(_) => return None,
+    };
+    // The name may hold spaces and parentheses: the fields start after the last `)`.
+    let fields: Vec<_> = stat.rsplit_once(')')?.1.split_whitespace().collect();
+    if matches!(*fields.first()?, "Z" | "X" | "x") {
+        return Some(None);
+    }
+    Some(Some(fields.get(19)?.parse().ok()?))
+}
+
+/// Only a Linux build has a `/proc` to read: elsewhere (this crate's tests on Windows) nothing
+/// can be told.
+#[cfg(not(target_os = "linux"))]
+fn birth(_pid: u32) -> Option<Option<u64>> {
+    None
+}
+
 impl Service for Distro {
     fn answer(&self, op: &str, v: u32, asked: Value) -> Result<Value, &'static str> {
         let op = ops::ALL
@@ -221,6 +258,17 @@ impl Service for Distro {
                 return Err(bridge::ERR_ARGS);
             }
             ok(&self.which(&asked))
+        } else if op == ops::PROC_ALIVE {
+            let asked: ops::Pids = args(asked)?;
+            if asked.pids.len() > ops::MAX_PIDS {
+                return Err(bridge::ERR_ARGS);
+            }
+            let births = asked
+                .pids
+                .into_iter()
+                .filter_map(|pid| birth(pid).map(|born| (pid, born)))
+                .collect();
+            ok(&ops::Births { births })
         } else {
             Err(bridge::ERR_UNSUPPORTED)
         }
@@ -231,6 +279,23 @@ impl Service for Distro {
 #[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
+
+    /// On Linux this is the real `/proc`: this test process runs, pid 1 is never ours to tell,
+    /// and a pid no process has is gone. Elsewhere nothing can be told.
+    #[test]
+    fn a_process_is_told_running_gone_or_not_at_all() {
+        let me = std::process::id();
+        if cfg!(target_os = "linux") {
+            assert!(matches!(birth(me), Some(Some(_))), "this process runs");
+            assert_eq!(birth(me), birth(me), "the same start time each look");
+            // Above the kernel's default pid limit: no process has it.
+            assert_eq!(birth(4_194_305), Some(None));
+        } else {
+            assert_eq!(birth(me), None);
+        }
+        assert_eq!(birth(0), None);
+        assert_eq!(birth(1), None, "init is not this user's agent");
+    }
     use serde_json::json;
     use std::sync::atomic::{AtomicUsize, Ordering};
     use vults_agents::install::{Preview, Status};
