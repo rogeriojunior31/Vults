@@ -361,8 +361,8 @@ has perched. Where it differs from sections 2 and 3, this is what stands.
   false for it. Its jump, *Open folder*, *Open file*, repository, folder looks and workspace
   diff do nothing until the bridge carries them (WSL-6, WSL-7, WSL-11); the UI disables them.
   (All but the jump are [built since](#what-wsl-6-and-wsl-7-built).)
-  Nothing retires a distro's session whose agent died without a `SessionEnd` but its bridge
-  going away (`proc.alive` is B9's other half).
+  A distro's session whose agent died without a `SessionEnd` is retired by `proc.alive`
+  ([built since](#process-liveness-in-a-distro)); before it, only its bridge going away did.
 - **F5, F7, held back.** A distro's Claude Code status line feeds its session's card, but not
   the header's plan windows nor the day's spend: its account may be another one (WSL-10).
 - **B1.** The island's card, the permission card and the Nest's flock rows name the distro,
@@ -508,6 +508,27 @@ per ask: the reason the answer is kept ten minutes), and the app's own copy of t
 confirmation after a lost answer beyond the state read again; a distro's Codex trust is read
 there and was not tried against a real Codex.
 
+### Process liveness in a distro
+
+B9's other half, on 2026-12-01, after the owner saw a second bird stay for one Claude Code in the
+distro. Bridge protocol 3 added `proc.alive` (`v` 1): it takes `{pids}` (at most 256) and gives
+`{births}`, each pid the bridge could tell about with its start time while it runs and null once
+gone; a pid of another user's process or an unreadable entry is left out and proves nothing. The
+bridge reads its own `/proc` (`crates/wsl/src/service.rs`, `birth`). On the minute's tick the app
+asks each connected distro for its sessions' pids (`app/src/machines/agents.rs`, `births`) and
+judges them with the rule this computer uses (`session_presence::Watcher::judge`): a session
+leaves only after its process was seen running and then not, or its pid went to another process.
+A bridge that is older, not connected or silent for 5 s is left out: nothing is concluded.
+
+Measured on the test distro: a stand-in agent (a Node process that reported a session through
+the real hook) ended after 100 s, and its bird left at the next look. A shell is not such an
+agent: the hook reports the agent past any shell, and a session with no pid is never watched.
+
+The second bird itself had another cause, fixed in core for every machine: one Claude Code
+process that starts a session under another id (a clear, a resume) sends no `SessionEnd` for the
+one before. A session start from the same process on the same machine now ends the older one,
+unless a card still waits on it.
+
 ### What WSL-6 and WSL-7 built
 
 Git, files and paths of a folder that lives inside a distro, on 2026-12-01: rows B12, B13, B18,
@@ -524,7 +545,8 @@ used), and no editor was started. Where it differs from sections 2 and 3, this i
   what one call gives, built once here for both sides). Every test moved with its code and runs
   on Windows and, as a static test program, inside the distro. The crate is pure Rust: the
   bridge still cross-builds from Windows with `rust-lld` (1 861 296 bytes, from 1 685 648).
-- **Protocol 3** (`crates/protocol/src/bridge.rs`, `bridge/ops.rs`). Seventeen new kinds, each at
+- **Protocol 4** (`crates/protocol/src/bridge.rs`, `bridge/ops.rs`; 3 is `proc.alive`, built the
+  same day and joined first). Seventeen new kinds, each at
   version 1. The number went from 2 to 3 though each kind has its own version: the number is
   how the app tells a bridge left in a distro to replace (a bridge of another number is copied
   over once and asked nothing meanwhile), and between two builds of one app version nothing
