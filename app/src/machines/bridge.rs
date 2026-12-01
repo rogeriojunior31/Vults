@@ -18,6 +18,53 @@ const BELOW_NORMAL_PRIORITY_CLASS: u32 = 0x0000_4000;
 /// ended. Phase 0 saw 8 ms.
 pub const CLOSE_GRACE: std::time::Duration = std::time::Duration::from_secs(2);
 
+/// The handle to ask each machine's bridge with, while that bridge is served: what the app's
+/// commands reach a distro through. A machine is here from its bridge's welcome until its
+/// stream ends; whether it may be asked at all (the Lab, its state) is the caller's check.
+#[derive(Clone, Debug, Default)]
+pub struct Bridges(std::sync::Arc<std::sync::Mutex<Handles>>);
+
+type Handles = std::collections::BTreeMap<MachineId, vults_ipc::bridge::Requests>;
+
+impl Bridges {
+    pub fn of(&self, machine: &MachineId) -> Option<vults_ipc::bridge::Requests> {
+        self.0.lock().ok()?.get(machine).cloned()
+    }
+
+    /// Keeps `requests` as the machine's handle until the guard drops.
+    pub fn hold(&self, machine: &MachineId, requests: vults_ipc::bridge::Requests) -> Held {
+        if let Ok(mut handles) = self.0.lock() {
+            handles.insert(machine.clone(), requests.clone());
+        }
+        Held {
+            bridges: self.clone(),
+            machine: machine.clone(),
+            requests,
+        }
+    }
+}
+
+/// A machine's handle, in [`Bridges`] for as long as this lives.
+#[derive(Debug)]
+pub struct Held {
+    bridges: Bridges,
+    machine: MachineId,
+    requests: vults_ipc::bridge::Requests,
+}
+
+impl Drop for Held {
+    fn drop(&mut self) {
+        // Only its own: a bridge started since for the same machine keeps the place.
+        if let Ok(mut handles) = self.bridges.0.lock()
+            && handles
+                .get(&self.machine)
+                .is_some_and(|held| held.same(&self.requests))
+        {
+            handles.remove(&self.machine);
+        }
+    }
+}
+
 /// The arguments `wsl.exe` gets to start the bridge at `bridge` (its path inside the distro) in
 /// the distro `machine` names; none for this computer or for a path that is not absolute.
 ///
@@ -44,6 +91,7 @@ pub async fn run(
     hello_wait: std::time::Duration,
     incoming: tokio::sync::mpsc::Sender<vults_ipc::Incoming>,
     report: tokio::sync::mpsc::Sender<super::Input>,
+    bridges: Bridges,
     mut stop: tokio::sync::oneshot::Receiver<()>,
 ) {
     use std::process::Stdio;
@@ -94,6 +142,9 @@ pub async fn run(
             Err(ConnectError::Incompatible { hello, .. }) => return Input::Incompatible { hello },
             Err(ConnectError::Write) => return Input::NoHello(NoHello::Ended),
         };
+        // Reachable before the supervisor hears the hello, and no longer once this future is
+        // done or dropped (a stop): a command never finds the handle of a bridge given up on.
+        let _held = bridges.hold(&machine, bridge.requests());
         let hello = Input::Hello {
             hello: Box::new(bridge.hello().clone()),
             agreement: bridge.agreement(),
@@ -232,6 +283,7 @@ mod tests {
             COLD_HELLO,
             incoming_tx,
             report_tx,
+            Bridges::default(),
             stopped,
         ));
         let Some(Input::Hello { hello, agreement }) = timeout(COLD_HELLO, reports.recv()).await.unwrap()

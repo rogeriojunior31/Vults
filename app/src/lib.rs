@@ -453,6 +453,7 @@ pub fn run() {
             machines::page::machine_disable,
             machines::page::machine_retry,
             machines::page::machine_forget,
+            machines::agents::machine_agents,
             memory::memory_command,
             memory::memory_view,
             memory::memory_decide,

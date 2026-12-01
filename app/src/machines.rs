@@ -15,6 +15,7 @@ use std::time::{Duration, Instant};
 use vults_ipc::bridge::{End, NoHello};
 use vults_protocol::bridge::{Agreement, Hello};
 
+pub mod agents;
 pub mod bridge;
 pub mod host;
 pub mod install;

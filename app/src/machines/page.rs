@@ -257,6 +257,18 @@ pub fn view(
 pub struct Machines {
     host: Host,
     listing: Mutex<Result<Vec<Distro>, ListError>>,
+    /// The handle of each bridge being served, for the commands that ask a distro.
+    bridges: super::bridge::Bridges,
+}
+
+impl Machines {
+    pub fn statuses(&self) -> BTreeMap<MachineId, Status> {
+        self.host.statuses()
+    }
+
+    pub fn bridges(&self) -> &super::bridge::Bridges {
+        &self.bridges
+    }
 }
 
 fn current(app: &AppHandle) -> Option<View> {
@@ -304,14 +316,17 @@ fn sync(app: &AppHandle, clicked: Option<MachineId>) {
 /// Starts the host and every machine already turned on. `incoming` is the runtime's own queue of
 /// hook messages: a distro's arrive there as the pipe's do.
 pub fn start(app: &AppHandle, incoming: mpsc::Sender<Incoming>) {
+    let bridges = super::bridge::Bridges::default();
     let world = AppWorld {
         app: app.clone(),
         incoming,
+        bridges: bridges.clone(),
     };
     let (host, task) = Host::new(world, BUILD);
     tauri::async_runtime::spawn(task);
     app.manage(Machines {
         host,
+        bridges,
         // Listed when the page asks: nothing runs `wsl.exe` before a machine is turned on.
         listing: Mutex::new(if cfg!(windows) {
             Ok(Vec::new())
@@ -455,6 +470,7 @@ pub async fn machine_forget(
 struct AppWorld {
     app: AppHandle,
     incoming: mpsc::Sender<Incoming>,
+    bridges: super::bridge::Bridges,
 }
 
 impl World for AppWorld {
@@ -469,6 +485,7 @@ impl World for AppWorld {
         use super::install::{Wsl, probe};
 
         let (machine, incoming) = (machine.clone(), self.incoming.clone());
+        let bridges = self.bridges.clone();
         Box::pin(async move {
             // The start's first question, which also boots a stopped distro: where its home
             // is, and whether the pair is there.
@@ -491,7 +508,8 @@ impl World for AppWorld {
                     report.send(input);
                 }
             };
-            let run = super::bridge::run(machine, found.bridge_path(), hello_wait, incoming, said, stop);
+            let path = found.bridge_path();
+            let run = super::bridge::run(machine, path, hello_wait, incoming, said, bridges, stop);
             tokio::join!(run, relay);
         })
     }
@@ -504,7 +522,7 @@ impl World for AppWorld {
         report: Reporter,
         _stop: oneshot::Receiver<()>,
     ) -> Task {
-        let _ = &self.incoming;
+        let _ = (&self.incoming, &self.bridges);
         Box::pin(async move { report.send(Input::SpawnFailed) })
     }
 
