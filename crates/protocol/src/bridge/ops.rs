@@ -109,6 +109,10 @@ pub struct Applied {
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Which {
     pub names: Vec<String>,
+    /// Ask the login shell again instead of using what it said before (the page's *Check
+    /// again*: a CLI was installed since).
+    #[serde(default)]
+    pub fresh: bool,
 }
 
 /// What a [`WHICH`] found.

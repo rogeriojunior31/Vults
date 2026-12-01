@@ -22,11 +22,15 @@ fn main() {
             "vults-wsl {}: listening on {:?}, left alone {:?}",
             hello.build, hello.sockets, hello.busy
         );
+        // The login shell is asked at the first request, not here: a bridge nobody asks anything
+        // of starts no shell.
+        let service = std::sync::Arc::new(vults_wsl::unix::service());
         let stop = vults_wsl::run(
             tokio::io::stdin(),
             tokio::io::stdout(),
             sockets,
             hello,
+            service,
             vults_wsl::Config::default(),
         )
         .await;

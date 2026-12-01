@@ -1,0 +1,439 @@
+//! What the bridge answers besides relaying hooks: the request kinds of
+//! `vults_protocol::bridge::ops`, for the distro it runs in.
+//!
+//! The agents' configs are edited here, where the files are, by the code the app runs for its
+//! own computer (`vults_agents::install`): strict read, diff, fingerprint, dated backup, atomic
+//! write, private modes. Being a Linux build, what it writes is what a Linux agent reads: the
+//! POSIX hook command, the distro's own paths.
+//!
+//! It asks nobody and decides nothing: a write happens only for a `config.apply`, which the app
+//! sends after the user's click on the diff, carrying that diff's fingerprint. The bridge reads
+//! the files again and refuses when they are no longer the ones the user saw.
+
+use std::collections::HashMap;
+use std::ffi::OsString;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant, SystemTime};
+
+use serde::Serialize;
+use serde::de::DeserializeOwned;
+use serde_json::Value;
+use vults_agents::install::{self, Place};
+use vults_protocol::bridge::{self, ops};
+
+use crate::login;
+
+/// Answers one request. Called off the relay's own task, so it may read files and wait for a
+/// shell; `Err` is one of the protocol's codes.
+pub trait Service: Send + Sync + 'static {
+    fn answer(&self, op: &str, v: u32, args: Value) -> Result<Value, &'static str>;
+}
+
+/// A bridge with no request kind: every one is unsupported, as with protocol 1.
+#[derive(Debug, Clone, Copy)]
+pub struct NoService;
+
+impl Service for NoService {
+    fn answer(&self, _op: &str, _v: u32, _args: Value) -> Result<Value, &'static str> {
+        Err(bridge::ERR_UNSUPPORTED)
+    }
+}
+
+/// The login shell's answer is kept this long: its startup files rarely change while the app
+/// runs, and a request must not wait for a shell each time. A `which` may ask for a fresh one.
+const KEEP: Duration = Duration::from_secs(600);
+
+/// What the login shell said, or that it said nothing.
+type Login = Option<Arc<HashMap<String, OsString>>>;
+type Ask = Box<dyn Fn() -> Option<HashMap<String, OsString>> + Send + Sync>;
+type Own = Box<dyn Fn(&str) -> Option<OsString> + Send + Sync>;
+
+/// The distro this process runs in, as the user whose agents it serves.
+pub struct Distro {
+    home: PathBuf,
+    /// The hook beside this bridge: what an agent's entries run.
+    hook_exe: PathBuf,
+    /// Asks the login shell for its environment; none when it did not answer.
+    ask: Ask,
+    asked: Mutex<Option<(Instant, Login)>>,
+    /// This process's own variables, for what the shell did not say.
+    own: Own,
+    /// One config change at a time: two applies never read and write the same file at once.
+    writing: Mutex<()>,
+}
+
+impl std::fmt::Debug for Distro {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Distro")
+            .field("home", &self.home)
+            .field("hook_exe", &self.hook_exe)
+            .finish_non_exhaustive()
+    }
+}
+
+impl Distro {
+    /// `ask` reads the login shell's environment ([`login::read`]) and `own` this process's; a
+    /// test gives its own of both, so it never looks at the folders of this computer's agents.
+    pub fn new(
+        home: PathBuf,
+        hook_exe: PathBuf,
+        ask: impl Fn() -> Option<HashMap<String, OsString>> + Send + Sync + 'static,
+        own: impl Fn(&str) -> Option<OsString> + Send + Sync + 'static,
+    ) -> Self {
+        Self {
+            home,
+            hook_exe,
+            ask: Box::new(ask),
+            own: Box::new(own),
+            asked: Mutex::new(None),
+            writing: Mutex::new(()),
+        }
+    }
+
+    /// The login shell's environment, asked once and kept; `fresh` asks again.
+    pub fn login(&self, fresh: bool) -> Login {
+        // Held while the shell runs: a second request waits for the first one's answer instead
+        // of starting a second shell.
+        let mut asked = self.asked.lock().unwrap_or_else(|e| e.into_inner());
+        if !fresh
+            && let Some((at, kept)) = asked.as_ref()
+            && at.elapsed() < KEEP
+        {
+            return kept.clone();
+        }
+        let answer = (self.ask)().map(Arc::new);
+        *asked = Some((Instant::now(), answer.clone()));
+        answer
+    }
+
+    /// A variable as the user's agents see it: the login shell's, else this process's own.
+    fn var(&self, login: &Login, name: &str) -> Option<OsString> {
+        login
+            .as_ref()
+            .and_then(|vars| vars.get(name).cloned())
+            .or_else(|| (self.own)(name).filter(|v| !v.is_empty()))
+    }
+
+    /// Where this distro's agents keep their files.
+    fn place(&self) -> Place {
+        let login = self.login(false);
+        let config_home = self
+            .var(&login, "XDG_CONFIG_HOME")
+            .map(PathBuf::from)
+            .filter(|p| p.is_absolute())
+            .unwrap_or_else(|| self.home.join(".config"));
+        Place {
+            dirs: vults_agents::Dirs::new(&self.home, |name| self.var(&login, name)),
+            config_home,
+            hook_exe: self.hook_exe.clone(),
+        }
+    }
+
+    fn which(&self, asked: &ops::Which) -> ops::Found {
+        let login = self.login(asked.fresh);
+        let path = self.var(&login, "PATH").unwrap_or_default();
+        let mut dirs = login::folders(&path);
+        let usual = login::usual_folders(&self.home, |name| self.var(&login, name).map(PathBuf::from));
+        for dir in usual {
+            if !dirs.contains(&dir) {
+                dirs.push(dir);
+            }
+        }
+        let paths = asked
+            .names
+            .iter()
+            .filter_map(|name| Some((name.clone(), login::find(name, &dirs)?.display().to_string())))
+            .collect();
+        ops::Found {
+            paths,
+            login: login.is_some(),
+        }
+    }
+}
+
+fn args<T: DeserializeOwned>(args: Value) -> Result<T, &'static str> {
+    serde_json::from_value(args).map_err(|_| bridge::ERR_ARGS)
+}
+
+fn ok<T: Serialize>(answer: &T) -> Result<Value, &'static str> {
+    serde_json::to_value(answer).map_err(|_| bridge::ERR_FAILED)
+}
+
+fn shown(path: &Path) -> String {
+    path.display().to_string()
+}
+
+impl Service for Distro {
+    fn answer(&self, op: &str, v: u32, asked: Value) -> Result<Value, &'static str> {
+        let op = ops::ALL
+            .into_iter()
+            .find(|known| known.name == op && known.v == v)
+            .ok_or(bridge::ERR_UNSUPPORTED)?;
+        if op == ops::CONFIG_STATUS {
+            let asked: ops::Agent = args(asked)?;
+            ok(&ops::Outcome::of(install::status(&self.place(), &asked.agent)))
+        } else if op == ops::CONFIG_PREVIEW {
+            let asked: ops::Change = args(asked)?;
+            ok(&ops::Outcome::of(install::preview(
+                &self.place(),
+                &asked.agent,
+                asked.install,
+            )))
+        } else if op == ops::CONFIG_APPLY {
+            let asked: ops::Apply = args(asked)?;
+            let _one = self.writing.lock().unwrap_or_else(|e| e.into_inner());
+            let applied = install::apply(
+                &self.place(),
+                &asked.agent,
+                asked.install,
+                &asked.fingerprint,
+                SystemTime::now(),
+            );
+            // The bridge's own log (standard error, which the app keeps): the path, no content.
+            match &applied {
+                Ok(applied) => eprintln!(
+                    "vults-wsl: {} config written: {}",
+                    asked.agent,
+                    applied.path.display()
+                ),
+                Err(why) => eprintln!("vults-wsl: {} config not written: {why}", asked.agent),
+            }
+            ok(&ops::Outcome::of(applied.map(|applied| ops::Applied {
+                path: shown(&applied.path),
+                backup: applied.backup.as_deref().map(shown),
+            })))
+        } else if op == ops::WHICH {
+            let asked: ops::Which = args(asked)?;
+            if asked.names.len() > ops::MAX_NAMES || !asked.names.iter().all(|n| ops::is_command_name(n)) {
+                return Err(bridge::ERR_ARGS);
+            }
+            ok(&self.which(&asked))
+        } else {
+            Err(bridge::ERR_UNSUPPORTED)
+        }
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use vults_agents::install::{Preview, Status};
+
+    struct Home {
+        root: PathBuf,
+        distro: Distro,
+        asks: Arc<AtomicUsize>,
+    }
+
+    /// A distro whose home is a folder of its own, with a login shell that puts `tools` first
+    /// in the `PATH` and says nothing else.
+    fn home(name: &str) -> Home {
+        let root = std::env::temp_dir().join(format!("vults-wsl-service-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let hook = root.join(".vults").join("bin").join("vults-hook");
+        std::fs::create_dir_all(hook.parent().unwrap()).unwrap();
+        std::fs::write(&hook, b"hook").unwrap();
+        let asks = Arc::new(AtomicUsize::new(0));
+        let (counted, tools) = (asks.clone(), root.join("tools"));
+        let ask = move || {
+            counted.fetch_add(1, Ordering::SeqCst);
+            Some(HashMap::from([(
+                "PATH".to_string(),
+                tools.clone().into_os_string(),
+            )]))
+        };
+        let distro = Distro::new(root.clone(), hook, ask, |_| None);
+        Home { root, distro, asks }
+    }
+
+    impl Drop for Home {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.root);
+        }
+    }
+
+    fn done<T: DeserializeOwned>(answer: Result<Value, &'static str>) -> T {
+        let outcome: ops::Outcome<T> = serde_json::from_value(answer.unwrap()).unwrap();
+        outcome.into_result().unwrap()
+    }
+
+    fn refused(answer: Result<Value, &'static str>) -> String {
+        let outcome: ops::Outcome<Value> = serde_json::from_value(answer.unwrap()).unwrap();
+        outcome.into_result().unwrap_err()
+    }
+
+    const THEIRS: &str = r#"{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"/opt/other/notify"}]}]},"statusLine":{"type":"command","command":"~/bin/my-line.sh"}}"#;
+
+    #[test]
+    fn status_preview_and_apply_are_the_installers_own_in_this_home() {
+        let home = home("config");
+        let config = home.root.join(".claude").join("settings.json");
+        std::fs::create_dir_all(config.parent().unwrap()).unwrap();
+        std::fs::write(&config, THEIRS).unwrap();
+        let ask = |op: ops::Op, args: Value| home.distro.answer(op.name, op.v, args);
+
+        let status: Status = done(ask(ops::CONFIG_STATUS, json!({ "agent": "claude" })));
+        assert_eq!(Path::new(&status.config_path), config);
+        assert!(status.hook_ready && !status.installed);
+        assert_eq!(Path::new(&status.hook_path), home.distro.hook_exe);
+
+        let preview: Preview = done(ask(
+            ops::CONFIG_PREVIEW,
+            json!({ "agent": "claude", "install": true }),
+        ));
+        assert!(preview.diff.contains("--agent claude PermissionRequest"));
+        assert_eq!(
+            std::fs::read_to_string(&config).unwrap(),
+            THEIRS,
+            "a preview writes nothing"
+        );
+
+        // The file changed behind the preview's back: refused, in the installer's own words.
+        std::fs::write(&config, THEIRS.replace("my-line", "other-line")).unwrap();
+        let stale = json!({ "agent": "claude", "install": true, "fingerprint": preview.fingerprint });
+        let why = refused(ask(ops::CONFIG_APPLY, stale));
+        assert!(!why.is_empty());
+        assert!(std::fs::read_to_string(&config).unwrap().contains("other-line"));
+
+        let preview: Preview = done(ask(
+            ops::CONFIG_PREVIEW,
+            json!({ "agent": "claude", "install": true }),
+        ));
+        let applied: ops::Applied = done(ask(
+            ops::CONFIG_APPLY,
+            json!({ "agent": "claude", "install": true, "fingerprint": preview.fingerprint }),
+        ));
+        assert_eq!(Path::new(&applied.path), config);
+        let backup = PathBuf::from(applied.backup.unwrap());
+        assert_eq!(backup.parent(), config.parent());
+        assert!(std::fs::read_to_string(&backup).unwrap().contains("other-line"));
+        let written = std::fs::read_to_string(&config).unwrap();
+        assert!(written.contains("/opt/other/notify"), "{written}");
+        let status: Status = done(ask(ops::CONFIG_STATUS, json!({ "agent": "claude" })));
+        assert!(status.installed && !status.outdated);
+
+        // An agent the installer does not know is the installer's refusal, not a broken request.
+        assert!(refused(ask(ops::CONFIG_STATUS, json!({ "agent": "nobody" }))).contains("nobody"));
+    }
+
+    #[test]
+    fn a_kind_or_a_version_it_does_not_have_is_unsupported_and_bad_arguments_are_said() {
+        let home = home("codes");
+        let distro = &home.distro;
+        assert_eq!(distro.answer("git", 1, json!({})), Err(bridge::ERR_UNSUPPORTED));
+        assert_eq!(
+            distro.answer(ops::CONFIG_STATUS.name, 2, json!({ "agent": "claude" })),
+            Err(bridge::ERR_UNSUPPORTED)
+        );
+        assert_eq!(
+            distro.answer(ops::CONFIG_STATUS.name, 1, json!({})),
+            Err(bridge::ERR_ARGS)
+        );
+        assert_eq!(
+            distro.answer(
+                ops::CONFIG_APPLY.name,
+                1,
+                json!({ "agent": "claude", "install": true })
+            ),
+            Err(bridge::ERR_ARGS),
+            "an apply with no fingerprint is never a write"
+        );
+        for names in [
+            json!(["../sh"]),
+            json!(["a b"]),
+            json!(["/bin/sh"]),
+            json!("claude"),
+        ] {
+            assert_eq!(
+                distro.answer(ops::WHICH.name, 1, json!({ "names": names })),
+                Err(bridge::ERR_ARGS)
+            );
+        }
+        assert_eq!(
+            NoService.answer("which", 1, json!({})),
+            Err(bridge::ERR_UNSUPPORTED)
+        );
+    }
+
+    #[test]
+    fn which_looks_where_the_login_shell_looks_and_asks_it_once() {
+        let home = home("which");
+        let tools = home.root.join("tools");
+        std::fs::create_dir_all(&tools).unwrap();
+        let make = |dir: &Path, name: &str| {
+            std::fs::create_dir_all(dir).unwrap();
+            std::fs::write(dir.join(name), b"#!/bin/sh\n").unwrap();
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                std::fs::set_permissions(dir.join(name), std::fs::Permissions::from_mode(0o755)).unwrap();
+            }
+        };
+        make(&tools, "claude");
+        // Not on the shell's PATH, but where mise keeps its shims.
+        let shims = home.root.join(".local").join("share").join("mise").join("shims");
+        make(&shims, "agy");
+        let ask = |fresh: bool| -> ops::Found {
+            let args = json!({ "names": ["claude", "agy", "codex"], "fresh": fresh });
+            serde_json::from_value(home.distro.answer(ops::WHICH.name, 1, args).unwrap()).unwrap()
+        };
+        let found = ask(false);
+        assert!(found.login);
+        assert_eq!(Path::new(&found.paths["claude"]), tools.join("claude"));
+        assert_eq!(Path::new(&found.paths["agy"]), shims.join("agy"));
+        assert!(
+            !found.paths.contains_key("codex"),
+            "not installed is simply not there"
+        );
+        assert_eq!(home.asks.load(Ordering::SeqCst), 1);
+        // Kept: a second look starts no second shell, until a fresh one is asked for.
+        ask(false);
+        assert_eq!(home.asks.load(Ordering::SeqCst), 1);
+        ask(true);
+        assert_eq!(home.asks.load(Ordering::SeqCst), 2);
+    }
+
+    #[test]
+    fn a_shell_that_does_not_answer_leaves_the_usual_folders() {
+        let root = std::env::temp_dir().join(format!("vults-wsl-service-silent-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let bin = root.join(".local").join("bin");
+        std::fs::create_dir_all(&bin).unwrap();
+        std::fs::write(bin.join("claude"), b"#!/bin/sh\n").unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(bin.join("claude"), std::fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        let distro = Distro::new(root.clone(), root.join("vults-hook"), || None, |_| None);
+        let args = json!({ "names": ["claude"] });
+        let found: ops::Found =
+            serde_json::from_value(distro.answer(ops::WHICH.name, 1, args).unwrap()).unwrap();
+        assert!(!found.login, "the page can say the shell was not heard");
+        assert_eq!(Path::new(&found.paths["claude"]), bin.join("claude"));
+        // And the agents keep their usual folders.
+        let place = distro.place();
+        assert_eq!(place.config_home, root.join(".config"));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn the_login_shells_folders_move_an_agents_config() {
+        let root = std::env::temp_dir().join(format!("vults-wsl-service-dirs-{}", std::process::id()));
+        let moved = root.join("elsewhere");
+        let said = moved.clone();
+        let ask = move || {
+            Some(HashMap::from([(
+                "CLAUDE_CONFIG_DIR".to_string(),
+                said.clone().into_os_string(),
+            )]))
+        };
+        let distro = Distro::new(root.clone(), root.join("vults-hook"), ask, |_| None);
+        let status: Status = done(distro.answer(ops::CONFIG_STATUS.name, 1, json!({ "agent": "claude" })));
+        assert_eq!(Path::new(&status.config_path), moved.join("settings.json"));
+    }
+}

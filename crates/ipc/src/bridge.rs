@@ -71,18 +71,52 @@ impl<R: AsyncRead + Unpin> Frames<R> {
 }
 
 /// Writes every frame it is handed, each flushed at once (a card's acknowledgement must not sit
-/// in a buffer), until the stream fails or every sender is gone. One writer per stream, so two
-/// frames never mix.
-pub async fn write_frames<W: AsyncWrite + Unpin>(mut to: W, mut frames: mpsc::Receiver<Frame>) {
-    while let Some(frame) = frames.recv().await {
-        // A frame over the limit is dropped: its hook hears nothing and the agent carries on.
-        let Some(line) = bridge::encode(&frame) else {
-            continue;
+/// in a buffer), until the stream fails or every sender of `first` is gone. One writer per
+/// stream, so two frames never mix.
+///
+/// Two queues: `first` holds the hook relay and the heartbeat, `rest` the requests and their
+/// answers. Whenever both hold a frame, `first`'s is written: however many answers wait, a
+/// card's acknowledgement is at most one frame behind. When `first` closes, what `rest` already
+/// holds is written and the writer ends.
+pub async fn write_frames<W: AsyncWrite + Unpin>(
+    mut to: W,
+    mut first: mpsc::Receiver<Frame>,
+    mut rest: mpsc::Receiver<Frame>,
+) {
+    let mut rest_open = true;
+    loop {
+        let frame = tokio::select! {
+            biased;
+            frame = first.recv() => match frame {
+                Some(frame) => frame,
+                None => break,
+            },
+            frame = rest.recv(), if rest_open => match frame {
+                Some(frame) => frame,
+                None => {
+                    rest_open = false;
+                    continue;
+                }
+            },
         };
-        if to.write_all(&line).await.is_err() || to.flush().await.is_err() {
+        if !write_frame(&mut to, &frame).await {
             return;
         }
     }
+    while let Ok(frame) = rest.try_recv() {
+        if !write_frame(&mut to, &frame).await {
+            return;
+        }
+    }
+}
+
+/// Whether the stream still takes what is written.
+async fn write_frame<W: AsyncWrite + Unpin>(to: &mut W, frame: &Frame) -> bool {
+    // A frame over the limit is dropped: its hook hears nothing and the agent carries on.
+    let Some(line) = bridge::encode(frame) else {
+        return true;
+    };
+    to.write_all(&line).await.is_ok() && to.flush().await.is_ok()
 }
 
 /// Why no bridge said hello.
@@ -248,7 +282,9 @@ where
         timing: Timing,
     ) -> End {
         let (out, frames_out) = mpsc::channel(256);
-        let writer = tokio::spawn(write_frames(self.to, frames_out));
+        // Requests go on the second queue: none is sent yet.
+        let (_requests, requests_out) = mpsc::channel(1);
+        let writer = tokio::spawn(write_frames(self.to, frames_out, requests_out));
         let slots = Arc::new(Semaphore::new(limits::MAX_CONNECTIONS));
         // The lines still to hand to each open connection's handler.
         let mut conns: HashMap<u64, mpsc::Sender<Vec<u8>>> = HashMap::new();
@@ -823,5 +859,60 @@ mod tests {
             fake.reply(3).await,
             Reply::Decision { id, decision: Decision::Deny, .. } if id == "r3"
         ));
+    }
+
+    #[tokio::test]
+    async fn the_writer_puts_a_hook_frame_ahead_of_every_answer_that_waits() {
+        const ANSWERS: u64 = 40;
+        let (hooks, first) = mpsc::channel(8);
+        let (answers, rest) = mpsc::channel(64);
+        for id in 0..ANSWERS {
+            let large = serde_json::Value::String("x".repeat(1000));
+            answers
+                .try_send(Frame::Res {
+                    id,
+                    ok: Some(large),
+                    err: None,
+                })
+                .unwrap();
+        }
+        hooks.try_send(Frame::HookOpen { conn: 7 }).unwrap();
+        // A stream that holds about one frame: the writer waits on the reader, as on a slow pipe.
+        let (to, from) = tokio::io::duplex(1024);
+        let writer = tokio::spawn(write_frames(to, first, rest));
+        let mut frames = Frames::new(from);
+        let mut next = async || match timeout(SOON, frames.next()).await.unwrap() {
+            Read::Frame(frame) => Some(frame),
+            Read::End => None,
+            other => panic!("not a frame: {other:?}"),
+        };
+        // Queued after forty answers, written first.
+        assert_eq!(next().await, Some(Frame::HookOpen { conn: 7 }));
+        let mut seen = 0;
+        for _ in 0..2 {
+            assert!(matches!(next().await, Some(Frame::Res { .. })));
+            seen += 1;
+        }
+        // One that arrives while answers are being written waits for the frame in hand at
+        // most (and the one the writer may already have picked), never for the queue.
+        hooks.send(Frame::HookClose { conn: 7 }).await.unwrap();
+        let mut behind = 0;
+        loop {
+            match next().await {
+                Some(Frame::HookClose { conn: 7 }) => break,
+                Some(Frame::Res { .. }) => behind += 1,
+                other => panic!("unexpected: {other:?}"),
+            }
+        }
+        assert!(behind <= 2, "the hook frame waited behind {behind} answers");
+        seen += behind;
+        // The hook queue closes: what the other still holds is written, then the stream ends.
+        drop(hooks);
+        while let Some(frame) = next().await {
+            assert!(matches!(frame, Frame::Res { .. }));
+            seen += 1;
+        }
+        assert_eq!(seen, ANSWERS);
+        timeout(SOON, writer).await.unwrap().unwrap();
     }
 }

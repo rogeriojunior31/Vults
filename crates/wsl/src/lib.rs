@@ -12,6 +12,7 @@
 
 use std::collections::HashMap;
 use std::future::Future;
+use std::sync::Arc;
 use std::time::Duration;
 
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
@@ -22,8 +23,12 @@ use vults_ipc::bridge::{Frames, Read, write_frames};
 use vults_protocol::bridge::{self, Frame, Hello};
 use vults_protocol::limits;
 
+pub mod login;
+pub mod service;
 #[cfg(unix)]
 pub mod unix;
+
+pub use service::Service;
 
 /// Where hooks connect. On a distro, the Unix sockets; in a test, a channel.
 pub trait Listener: Send {
@@ -93,14 +98,26 @@ impl Stop {
 /// Says `hello`, waits for the app's welcome, then relays hook connections until a [`Stop`].
 /// No hook is accepted before the welcome: one that connects meanwhile waits in the socket's
 /// queue, within its own time limits.
-pub async fn run<R, W, L>(from_app: R, to_app: W, mut listener: L, hello: Hello, config: Config) -> Stop
+///
+/// `service` answers the app's requests, each off this task: a slow one holds no hook, and its
+/// answer waits behind every hook frame on the way out.
+pub async fn run<R, W, L>(
+    from_app: R,
+    to_app: W,
+    mut listener: L,
+    hello: Hello,
+    service: Arc<dyn Service>,
+    config: Config,
+) -> Stop
 where
     R: AsyncRead + Unpin,
     W: AsyncWrite + Unpin + Send + 'static,
     L: Listener,
 {
     let (out, frames_out) = mpsc::channel(256);
-    let mut writer = tokio::spawn(write_frames(to_app, frames_out));
+    // The answers' own queue: the writer takes a hook frame before any of these.
+    let (answers, answers_out) = mpsc::channel(bridge::MAX_REQUESTS * 2);
+    let mut writer = tokio::spawn(write_frames(to_app, frames_out, answers_out));
     let mut frames = Frames::new(from_app);
     let _ = out.try_send(Frame::Hello(Box::new(hello)));
 
@@ -121,8 +138,9 @@ where
     };
     let stop = match stop {
         Some(stop) => stop,
-        None => relay(&mut frames, &out, &mut listener, config).await,
+        None => relay(&mut frames, &out, &answers, &mut listener, service, config).await,
     };
+    drop(answers);
     // What is already queued (the hello, a last close) is written if the app still reads; an
     // output that takes nothing is not waited on for long.
     drop(out);
@@ -135,13 +153,18 @@ where
 async fn relay<R, L>(
     frames: &mut Frames<R>,
     out: &mpsc::Sender<Frame>,
+    answers: &mpsc::Sender<Frame>,
     listener: &mut L,
+    service: Arc<dyn Service>,
     config: Config,
 ) -> Stop
 where
     R: AsyncRead + Unpin,
     L: Listener,
 {
+    // The requests being answered. Ends with this function: an answer nobody will read is not
+    // waited for (a write already started on its thread still finishes whole).
+    let mut requests = JoinSet::new();
     // The replies still to write to each open hook connection. Dropping a sender closes it.
     let mut conns: HashMap<u64, mpsc::Sender<Vec<u8>>> = HashMap::new();
     // Ends with this function: no hook connection outlives the stream to the app.
@@ -172,13 +195,11 @@ where
                     Frame::HookClose { conn } => {
                         conns.remove(&conn);
                     }
-                    // No request kind exists in this version.
-                    Frame::Req { id, .. } => {
-                        let _ = out.try_send(Frame::Res {
-                            id,
-                            ok: None,
-                            err: Some(bridge::ERR_UNSUPPORTED.into()),
-                        });
+                    Frame::Req { id, .. } if requests.len() >= bridge::MAX_REQUESTS => {
+                        let _ = answers.try_send(refusal(id, bridge::ERR_BUSY));
+                    }
+                    Frame::Req { id, op, v, args } => {
+                        requests.spawn(answer(service.clone(), answers.clone(), id, op, v, args));
                     }
                     _ => {}
                 }
@@ -203,10 +224,48 @@ where
                     conns.remove(&conn);
                 }
             }
+            Some(_) = requests.join_next(), if !requests.is_empty() => {}
             () = tokio::time::sleep_until(heard + config.silence) => return Stop::AppSilent,
             () = out.closed() => return Stop::OutputClosed,
         }
     }
+}
+
+fn refusal(id: u64, code: &str) -> Frame {
+    Frame::Res {
+        id,
+        ok: None,
+        err: Some(code.into()),
+    }
+}
+
+/// One request: answered on a thread of its own kind (it reads files, it may wait for a shell),
+/// then queued behind the hook frames.
+async fn answer(
+    service: Arc<dyn Service>,
+    answers: mpsc::Sender<Frame>,
+    id: u64,
+    op: String,
+    v: u32,
+    args: serde_json::Value,
+) {
+    let answered = tokio::task::spawn_blocking(move || service.answer(&op, v, args)).await;
+    let frame = match answered {
+        Ok(Ok(ok)) => Frame::Res {
+            id,
+            ok: Some(ok),
+            err: None,
+        },
+        Ok(Err(code)) => refusal(id, code),
+        Err(_) => refusal(id, bridge::ERR_FAILED),
+    };
+    // An answer that fits no frame would be dropped by the writer, and the app would wait its
+    // whole timeout for it: said instead.
+    let frame = match bridge::encode(&frame) {
+        Some(_) => frame,
+        None => refusal(id, bridge::ERR_TOO_LARGE),
+    };
+    let _ = answers.send(frame).await;
 }
 
 /// One hook's connection: its line up, the app's replies down as they come, until either side is
@@ -285,6 +344,15 @@ pub fn user_of(passwd: &str, uid: u32) -> Option<(String, String)> {
         let _gid = fields.next()?;
         let _comment = fields.next()?;
         Some((name.to_string(), fields.next()?.to_string()))
+    })
+}
+
+/// The login shell of `uid` in the text of `/etc/passwd`: its last field.
+pub fn shell_of(passwd: &str, uid: u32) -> Option<String> {
+    passwd.lines().find_map(|line| {
+        let fields: Vec<&str> = line.split(':').collect();
+        let shell = *fields.get(6)?;
+        (fields[2].parse() == Ok(uid) && shell.starts_with('/')).then(|| shell.to_string())
     })
 }
 
@@ -398,10 +466,14 @@ mod tests {
     }
 
     fn start(config: Config) -> (App, Socket, JoinHandle<Stop>) {
+        start_with(Arc::new(service::NoService), config)
+    }
+
+    fn start_with(service: Arc<dyn Service>, config: Config) -> (App, Socket, JoinHandle<Stop>) {
         let (to_bridge, from_app) = tokio::io::duplex(256 * 1024);
         let (to_app, from_bridge) = tokio::io::duplex(256 * 1024);
         let (socket, listener) = mpsc::channel(64);
-        let running = tokio::spawn(run(from_app, to_app, listener, hello(), config));
+        let running = tokio::spawn(run(from_app, to_app, listener, hello(), service, config));
         let app = App {
             frames: Frames::new(from_bridge),
             to_bridge,
@@ -740,7 +812,8 @@ mod tests {
         let socket = Socket(socket);
         // Something printed before the bridge speaks, as a shell might.
         to_app.write_all(b"motd: hello\r\n").await.unwrap();
-        let bridge = tokio::spawn(run(from_app, to_app, listener, hello(), Config::default()));
+        let none = Arc::new(service::NoService);
+        let bridge = tokio::spawn(run(from_app, to_app, listener, hello(), none, Config::default()));
         let connected = vults_ipc::bridge::connect(from_bridge, to_bridge, SOON)
             .await
             .unwrap();
@@ -808,6 +881,212 @@ mod tests {
         assert_eq!(user_of(passwd, 0), Some(("root".into(), "/root".into())));
         assert_eq!(user_of(passwd, 1001), None);
         assert_eq!(user_of("", 0), None);
+        assert_eq!(shell_of(passwd, 1000).as_deref(), Some("/bin/zsh"));
+        assert_eq!(shell_of(passwd, 1).as_deref(), Some("/usr/sbin/nologin"));
+        assert_eq!(shell_of(passwd, 1001), None);
+        assert_eq!(shell_of("ana:x:1000:1000::/home/ana:\n", 1000), None);
+    }
+
+    /// Answers what a test tells it to, as slowly as it is told.
+    struct Scripted {
+        wait: Duration,
+        calls: std::sync::Mutex<Vec<(String, u32)>>,
+    }
+
+    impl Scripted {
+        fn taking(wait: Duration) -> Arc<Self> {
+            Arc::new(Self {
+                wait,
+                calls: std::sync::Mutex::new(Vec::new()),
+            })
+        }
+    }
+
+    impl Service for Scripted {
+        fn answer(
+            &self,
+            op: &str,
+            v: u32,
+            args: serde_json::Value,
+        ) -> Result<serde_json::Value, &'static str> {
+            self.calls.lock().unwrap().push((op.to_string(), v));
+            std::thread::sleep(self.wait);
+            match op {
+                "echo" => Ok(args),
+                "huge" => Ok(serde_json::Value::String("x".repeat(bridge::MAX_LINE))),
+                "panic" => panic!("a request that breaks its worker"),
+                _ => Err(bridge::ERR_UNSUPPORTED),
+            }
+        }
+    }
+
+    fn req(id: u64, op: &str, args: serde_json::Value) -> Frame {
+        Frame::Req {
+            id,
+            op: op.into(),
+            v: 1,
+            args,
+        }
+    }
+
+    #[tokio::test]
+    async fn a_request_is_answered_by_its_number_whatever_becomes_of_it() {
+        let service = Scripted::taking(Duration::ZERO);
+        let (mut app, _socket, running) = start_with(service.clone(), Config::default());
+        app.welcome().await;
+        app.send(req(1, "echo", serde_json::json!({ "agent": "claude" })))
+            .await;
+        assert_eq!(
+            app.hear().await,
+            Frame::Res {
+                id: 1,
+                ok: Some(serde_json::json!({ "agent": "claude" })),
+                err: None
+            }
+        );
+        // A kind it does not have, an answer too large for a frame, a worker that broke: each
+        // is said by a code, and the bridge goes on.
+        for (id, op, code) in [
+            (2, "git", bridge::ERR_UNSUPPORTED),
+            (3, "huge", bridge::ERR_TOO_LARGE),
+            (4, "panic", bridge::ERR_FAILED),
+        ] {
+            app.send(req(id, op, serde_json::Value::Null)).await;
+            assert_eq!(app.hear().await, refusal(id, code), "{op}");
+        }
+        assert_eq!(service.calls.lock().unwrap().len(), 4);
+        assert!(!running.is_finished());
+    }
+
+    #[tokio::test]
+    async fn a_slow_request_holds_no_hook_and_no_heartbeat() {
+        let service = Scripted::taking(Duration::from_millis(600));
+        let (mut app, socket, _running) = start_with(service, Config::default());
+        app.welcome().await;
+        app.send(req(1, "echo", serde_json::json!("slow"))).await;
+        let asked = Instant::now();
+        // While it is being answered: a hook's whole round trip, and a ping.
+        let mut hook = socket.hook("ask").await;
+        let (conn, _) = app.next_hook().await;
+        app.reply(conn, "waiting").await;
+        assert_eq!(line(&mut hook).await, "waiting");
+        app.send(Frame::Ping { n: 3 }).await;
+        assert_eq!(app.hear().await, Frame::Pong { n: 3 });
+        assert!(
+            asked.elapsed() < Duration::from_millis(400),
+            "the hook waited for the request: {:?}",
+            asked.elapsed()
+        );
+        // Then the answer, behind them.
+        assert_eq!(
+            app.hear().await,
+            Frame::Res {
+                id: 1,
+                ok: Some(serde_json::json!("slow")),
+                err: None
+            }
+        );
+        assert!(asked.elapsed() >= Duration::from_millis(600));
+    }
+
+    #[tokio::test]
+    async fn more_requests_than_the_limit_are_told_busy_at_once() {
+        let service = Scripted::taking(Duration::from_millis(400));
+        let (mut app, _socket, _running) = start_with(service, Config::default());
+        app.welcome().await;
+        let over = bridge::MAX_REQUESTS as u64 + 1;
+        for id in 1..=over {
+            app.send(req(id, "echo", serde_json::json!(id))).await;
+        }
+        // The one over the limit is refused while the others are still being answered.
+        assert_eq!(app.hear().await, refusal(over, bridge::ERR_BUSY));
+        let mut answered = Vec::new();
+        for _ in 1..over {
+            match app.hear().await {
+                Frame::Res { id, ok: Some(_), .. } => answered.push(id),
+                other => panic!("unexpected: {other:?}"),
+            }
+        }
+        answered.sort_unstable();
+        assert_eq!(answered, (1..over).collect::<Vec<_>>());
+    }
+
+    #[tokio::test]
+    async fn the_installers_kinds_answer_through_the_stream_for_this_home() {
+        use vults_protocol::bridge::ops;
+        let root = std::env::temp_dir().join(format!("vults-wsl-run-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let config = root.join(".claude").join("settings.json");
+        let tools = root.join("tools");
+        std::fs::create_dir_all(config.parent().unwrap()).unwrap();
+        std::fs::create_dir_all(&tools).unwrap();
+        std::fs::write(&config, r#"{"model":"opus"}"#).unwrap();
+        std::fs::write(tools.join("claude"), b"#!/bin/sh\n").unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(tools.join("claude"), std::fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        let path = tools.clone().into_os_string();
+        let distro = service::Distro::new(
+            root.clone(),
+            root.join("vults-hook"),
+            move || Some(HashMap::from([("PATH".to_string(), path.clone())])),
+            |_| None,
+        );
+        let (mut app, _socket, _running) = start_with(Arc::new(distro), Config::default());
+        app.welcome().await;
+        let mut id = 0;
+        let mut ask = async |app: &mut App, op: ops::Op, args: serde_json::Value| {
+            id += 1;
+            app.send(Frame::Req {
+                id,
+                op: op.name.into(),
+                v: op.v,
+                args,
+            })
+            .await;
+            match app.hear().await {
+                Frame::Res {
+                    id: of,
+                    ok: Some(ok),
+                    err: None,
+                } if of == id => ok,
+                other => panic!("no answer to {}: {other:?}", op.name),
+            }
+        };
+        let agent = serde_json::json!({ "agent": "claude" });
+        let status = ask(&mut app, ops::CONFIG_STATUS, agent).await;
+        assert_eq!(status["done"]["installed"], false);
+        let change = serde_json::json!({ "agent": "claude", "install": true });
+        let preview = ask(&mut app, ops::CONFIG_PREVIEW, change).await;
+        let fingerprint = preview["done"]["fingerprint"].as_str().unwrap().to_string();
+        assert!(
+            preview["done"]["diff"]
+                .as_str()
+                .unwrap()
+                .contains("--agent claude")
+        );
+        let apply = serde_json::json!({ "agent": "claude", "install": true, "fingerprint": fingerprint });
+        let applied = ask(&mut app, ops::CONFIG_APPLY, apply.clone()).await;
+        assert!(
+            applied["done"]["backup"]
+                .as_str()
+                .unwrap()
+                .contains("settings.json.bak-")
+        );
+        // The same fingerprint again: the file is no longer the one it was computed from.
+        let again = ask(&mut app, ops::CONFIG_APPLY, apply).await;
+        assert!(again["refused"].is_string(), "{again}");
+        let found = ask(
+            &mut app,
+            ops::WHICH,
+            serde_json::json!({ "names": ["claude", "agy"] }),
+        )
+        .await;
+        assert_eq!(found["login"], true);
+        assert!(found["paths"]["claude"].is_string() && found["paths"].get("agy").is_none());
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]

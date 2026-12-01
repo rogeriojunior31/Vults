@@ -7546,7 +7546,11 @@ dependencies = [
 name = "vults-wsl"
 version = "0.1.9"
 dependencies = [
+ "libc",
+ "serde",
+ "serde_json",
  "tokio",
+ "vults-agents",
  "vults-ipc",
  "vults-peer",
  "vults-protocol",

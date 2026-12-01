@@ -17,8 +17,18 @@ path = "src/main.rs"
 vults-protocol.workspace = true
 vults-peer.workspace = true
 vults-ipc.workspace = true
+# The installer of the agents' hooks, run here for this distro. Without its default features:
+# those link bundled SQLite (C), and this binary is built static for musl with no C toolchain
+# (scripts/check-linux-bridge.sh). Not through the workspace table, whose entry keeps the default.
+vults-agents = { path = "../agents", default-features = false }
+serde.workspace = true
+serde_json.workspace = true
 # io-std: the stream to the app is this process's standard input and output.
 tokio = { workspace = true, features = ["io-std"] }
+
+[target.'cfg(unix)'.dependencies]
+# setsid for the login shell the bridge asks (src/login.rs).
+libc.workspace = true
 
 [dev-dependencies]
 # process: tests/process.rs runs the built bridge (Linux only).
