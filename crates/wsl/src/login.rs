@@ -69,6 +69,57 @@ pub fn folders(path: &std::ffi::OsStr) -> Vec<PathBuf> {
     dirs
 }
 
+/// Where the Windows host's drives and shares are mounted in a distro, from the text of
+/// `/proc/mounts`: the mounts whose file system is the host's (`9p`, `drvfs`, `virtiofs`).
+///
+/// WSL appends the Windows `PATH` to a distro's, so most of its folders are there. They hold no
+/// agent for this distro: a Windows CLI's own launcher (npm writes one with no extension, named
+/// as the command) would be taken for it. And each look crosses to Windows: measured in the test
+/// distro, 48 such folders made one `which` of eleven names take over ten seconds.
+pub fn host_mounts(mounts: &str) -> Vec<PathBuf> {
+    mounts
+        .lines()
+        .filter_map(|line| {
+            let mut fields = line.split(' ');
+            let (_device, at, kind) = (fields.next()?, fields.next()?, fields.next()?);
+            matches!(kind, "9p" | "drvfs" | "virtiofs").then(|| PathBuf::from(unescaped(at)))
+        })
+        .collect()
+}
+
+/// A mount point as it is named: `/proc/mounts` writes a space, a tab, a newline and a backslash
+/// as `\` and three octal digits.
+fn unescaped(field: &str) -> String {
+    let bytes = field.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut at = 0;
+    while at < bytes.len() {
+        let octal = bytes
+            .get(at + 1..at + 4)
+            .filter(|_| bytes[at] == b'\\')
+            .and_then(|digits| std::str::from_utf8(digits).ok())
+            .and_then(|digits| u8::from_str_radix(digits, 8).ok());
+        match octal {
+            Some(byte) => {
+                out.push(byte);
+                at += 4;
+            }
+            None => {
+                out.push(bytes[at]);
+                at += 1;
+            }
+        }
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+/// `dirs` without the folders that are under one of `mounts`.
+pub fn outside(dirs: Vec<PathBuf>, mounts: &[PathBuf]) -> Vec<PathBuf> {
+    dirs.into_iter()
+        .filter(|dir| !mounts.iter().any(|mount| dir.starts_with(mount)))
+        .collect()
+}
+
 /// The per-user folders CLIs install into, which only a shell profile puts on the `PATH`: looked
 /// in after the `PATH` itself, as the app does on its own computer.
 pub fn usual_folders(home: &Path, var: impl Fn(&str) -> Option<PathBuf>) -> Vec<PathBuf> {
@@ -140,34 +191,70 @@ pub fn read(
     }
     let mut child = command.spawn().ok()?;
     let mut out = child.stdout.take()?;
-    let reader = std::thread::spawn(move || {
+    // Read up to the end marker, never to the end of the stream: what a startup file left
+    // running (an `ssh-agent`, measured in a distro) holds the pipe open long after the shell
+    // has answered and gone.
+    let (said, heard) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
         let mut bytes = Vec::new();
+        let mut chunk = [0u8; 8192];
         // Bounded: an environment is kilobytes, and a startup file that prints without end must
         // not fill the memory.
-        let _ = (&mut out).take(4 * 1024 * 1024).read_to_end(&mut bytes);
-        bytes
-    });
-    let start = Instant::now();
-    loop {
-        match child.try_wait() {
-            Ok(Some(_)) => break,
-            Ok(None) if start.elapsed() < limit => std::thread::sleep(Duration::from_millis(20)),
-            _ => {
-                // Its own children may keep the pipe open: the reader is left, never joined.
-                let group = format!("-{}", child.id());
-                let _ = Command::new("kill")
-                    .args(["-KILL", "--", &group])
-                    .stdin(Stdio::null())
-                    .stdout(Stdio::null())
-                    .stderr(Stdio::null())
-                    .status();
-                let _ = child.kill();
-                let _ = child.wait();
-                return None;
+        while bytes.len() < 4 * 1024 * 1024 {
+            match out.read(&mut chunk) {
+                Ok(0) | Err(_) => break,
+                Ok(n) => {
+                    // The marker may sit across two reads: look from a little before this one.
+                    let from = bytes.len().saturating_sub(END.len() + 1);
+                    bytes.extend_from_slice(&chunk[..n]);
+                    if ends(&bytes[from..]) {
+                        break;
+                    }
+                }
             }
         }
-    }
-    parse(&reader.join().ok()?)
+        let _ = said.send(bytes);
+    });
+    let answer = heard.recv_timeout(limit).ok().and_then(|bytes| parse(&bytes));
+    // The shell leaves by itself right after its answer. One that did not answer, or does not
+    // leave, is ended with its whole process group, off this thread; and it is always waited
+    // for, so none stays behind as a zombie.
+    let grace = if answer.is_some() {
+        Duration::from_secs(2)
+    } else {
+        Duration::ZERO
+    };
+    std::thread::spawn(move || {
+        let group = libc::pid_t::try_from(child.id()).ok();
+        let signal = |signal: libc::c_int| {
+            if let Some(group) = group {
+                // SAFETY: a signal to the process group this function made for the shell.
+                unsafe { libc::kill(-group, signal) };
+            }
+        };
+        let start = Instant::now();
+        while start.elapsed() < grace {
+            if matches!(child.try_wait(), Ok(Some(_)) | Err(_)) {
+                // What a closing terminal tells the jobs a shell leaves behind: its startup
+                // files' background commands end, and a daemon in a session of its own stays.
+                signal(libc::SIGHUP);
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        signal(libc::SIGKILL);
+        let _ = child.kill();
+        let _ = child.wait();
+    });
+    answer
+}
+
+/// Whether the shell's answer is whole in `bytes`: the end marker as a record of its own.
+#[cfg(unix)]
+fn ends(bytes: &[u8]) -> bool {
+    bytes
+        .windows(END.len() + 1)
+        .any(|w| &w[..END.len()] == END && w[END.len()] == 0)
 }
 
 #[cfg(test)]
@@ -213,6 +300,45 @@ mod tests {
             folders(std::ffi::OsStr::new(&path)),
             [PathBuf::from(&a), PathBuf::from(&b)]
         );
+    }
+
+    #[test]
+    fn the_windows_hosts_folders_are_told_from_the_distros_own() {
+        // As a distro lists them: the drives, the drivers share, and its own disks.
+        let mounts = "none /mnt/wsl tmpfs rw,relatime 0 0\n\
+                      drivers /usr/lib/wsl/drivers 9p ro,nosuid,nodev,noatime,aname=drivers;fmask=222 0 0\n\
+                      /dev/sdd / ext4 rw,relatime,discard 0 0\n\
+                      C:\\134 /mnt/c 9p rw,noatime,aname=drvfs;path=C:\\;uid=1000 0 0\n\
+                      D:\\134 /win/my\\040drive drvfs rw,noatime 0 0\n\
+                      share /srv/host virtiofs rw 0 0\n\
+                      broken\n";
+        let found = host_mounts(mounts);
+        assert_eq!(
+            found,
+            [
+                PathBuf::from("/usr/lib/wsl/drivers"),
+                PathBuf::from("/mnt/c"),
+                // Wherever the automount root is, and with a space in its name.
+                PathBuf::from("/win/my drive"),
+                PathBuf::from("/srv/host"),
+            ]
+        );
+        let dirs = [
+            "/usr/bin",
+            "/mnt/c/Users/ana/AppData/Roaming/npm",
+            "/mnt/cache/bin",
+            "/win/my drive/tools",
+            "/home/ana/.local/bin",
+            "/mnt/c",
+        ]
+        .map(PathBuf::from)
+        .to_vec();
+        assert_eq!(
+            outside(dirs, &found),
+            // A folder whose name only starts as a mount's does is not under it.
+            ["/usr/bin", "/mnt/cache/bin", "/home/ana/.local/bin"].map(PathBuf::from)
+        );
+        assert!(host_mounts("").is_empty());
     }
 
     #[test]
@@ -267,16 +393,23 @@ mod tests {
         let home = std::env::temp_dir().join(format!("vults-wsl-login-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&home);
         std::fs::create_dir_all(home.join("tools")).unwrap();
-        // What `sh -l` reads: the profile of the home it is given.
+        // What `sh -l` reads: the profile of the home it is given. It also leaves something
+        // running that holds the shell's output open, as a profile that starts an agent does.
         std::fs::write(
             home.join(".profile"),
-            "echo 'Welcome back'\nprintf 'PATH=/from/a/banner\\0'\nexport PATH=\"$HOME/tools:$PATH\"\nexport CODEX_HOME=\"$HOME/codex home\"\nexport SECRET_TOKEN=abc\n",
+            "echo 'Welcome back'\nprintf 'PATH=/from/a/banner\\0'\nexport PATH=\"$HOME/tools:$PATH\"\nexport CODEX_HOME=\"$HOME/codex home\"\nexport SECRET_TOKEN=abc\nsleep 20 &\n",
         )
         .unwrap();
         let sh = Path::new("/bin/sh");
         // Only the child's home changes, and ENV keeps this computer's own `sh` startup file out.
         let with = [("HOME", home.as_os_str()), ("ENV", std::ffi::OsStr::new(""))];
+        let asked = std::time::Instant::now();
         let vars = read(sh, &with, Duration::from_secs(10)).expect("the shell answered");
+        assert!(
+            asked.elapsed() < Duration::from_secs(8),
+            "the answer waited for what the profile left running: {:?}",
+            asked.elapsed()
+        );
         let dirs = folders(vars.get("PATH").unwrap());
         assert_eq!(dirs[0], home.join("tools"), "{dirs:?}");
         assert!(!dirs.contains(&PathBuf::from("/from/a/banner")));

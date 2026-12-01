@@ -59,6 +59,9 @@ pub struct Distro {
     asked: Mutex<Option<(Instant, Login)>>,
     /// This process's own variables, for what the shell did not say.
     own: Own,
+    /// The text of `/proc/mounts`, read at each look: where the Windows host's folders are, so
+    /// no command is looked for there ([`login::host_mounts`]).
+    mounts: fn() -> String,
     /// One config change at a time: two applies never read and write the same file at once.
     writing: Mutex<()>,
 }
@@ -86,9 +89,16 @@ impl Distro {
             hook_exe,
             ask: Box::new(ask),
             own: Box::new(own),
+            mounts: String::new,
             asked: Mutex::new(None),
             writing: Mutex::new(()),
         }
+    }
+
+    /// With the distro's mounts read by `mounts` (the text of `/proc/mounts`).
+    pub fn with_mounts(mut self, mounts: fn() -> String) -> Self {
+        self.mounts = mounts;
+        self
     }
 
     /// The login shell's environment, asked once and kept; `fresh` asks again.
@@ -140,6 +150,8 @@ impl Distro {
                 dirs.push(dir);
             }
         }
+        // WSL appends the Windows PATH: nothing there is an agent of this distro.
+        let dirs = login::outside(dirs, &login::host_mounts(&(self.mounts)()));
         let paths = asked
             .names
             .iter()
@@ -395,6 +407,45 @@ mod tests {
         assert_eq!(home.asks.load(Ordering::SeqCst), 1);
         ask(true);
         assert_eq!(home.asks.load(Ordering::SeqCst), 2);
+    }
+
+    /// WSL puts the Windows PATH on the distro's: a launcher there, named as the command, is the
+    /// Windows CLI's, and is never taken for this distro's.
+    #[cfg(unix)]
+    #[test]
+    fn a_command_in_a_folder_of_the_windows_host_is_not_this_distros() {
+        use std::os::unix::fs::PermissionsExt;
+        static MOUNTS: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+        let root = std::env::temp_dir().join(format!("vults-wsl-service-mounts-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        // The login shell's first folder, `tools`, stands for a mounted Windows drive.
+        let tools = root.join("tools");
+        std::fs::create_dir_all(&tools).unwrap();
+        std::fs::write(tools.join("claude"), b"#!/bin/sh\n").unwrap();
+        std::fs::set_permissions(tools.join("claude"), std::fs::Permissions::from_mode(0o755)).unwrap();
+        let path = tools.clone().into_os_string();
+        let distro = Distro::new(
+            root.clone(),
+            root.join("vults-hook"),
+            move || Some(HashMap::from([("PATH".to_string(), path.clone())])),
+            |_| None,
+        )
+        .with_mounts(|| MOUNTS.get().cloned().unwrap_or_default());
+        let look = || -> ops::Found {
+            let args = json!({ "names": ["claude"] });
+            serde_json::from_value(distro.answer(ops::WHICH.name, 1, args).unwrap()).unwrap()
+        };
+        assert!(
+            look().paths.contains_key("claude"),
+            "found while the folder is the distro's own"
+        );
+        MOUNTS
+            .set(format!("C:\\134 {} 9p rw,aname=drvfs 0 0\n", tools.display()))
+            .unwrap();
+        let found = look();
+        assert!(found.paths.is_empty(), "{found:?}");
+        assert!(found.login);
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]

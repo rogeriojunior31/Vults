@@ -222,6 +222,7 @@ pub fn service() -> crate::service::Distro {
         move || crate::login::read(&shell, &[], LOGIN_LIMIT),
         |name| std::env::var_os(name),
     )
+    .with_mounts(|| std::fs::read_to_string("/proc/mounts").unwrap_or_default())
 }
 
 /// The hello of this process: its versions, who it runs as, and the sockets it bound.
