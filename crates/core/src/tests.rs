@@ -6784,15 +6784,160 @@ fn a_command_that_names_a_session_reaches_only_its_machines() {
     );
     assert_eq!(s.focus, Some(there.clone()));
     assert_eq!(s.view().focus.map(|f| f.machine), Some(ubuntu.clone()));
-    // A distro's terminal holds a Linux pid and its folder is no path here: neither is opened
-    // on this computer.
+    // A distro's terminal holds a Linux pid: it is not looked for on this computer.
     let jump = |s: &mut State, session: SessionKey| reduce(s, Input::User(Intent::Jump { session }), now);
     assert!(jump(&mut s, there.clone()).is_empty());
     assert!(matches!(jump(&mut s, key("a"))[..], [Effect::JumpToTerminal(_)]));
+    // Its folder is no path here either: the effect names the machine, which is asked for it.
     let open =
         |s: &mut State, session: SessionKey| reduce(s, Input::User(Intent::OpenFolder { session }), now);
-    assert!(open(&mut s, there).is_empty());
+    assert_eq!(
+        open(&mut s, there),
+        vec![Effect::OpenFolderOn {
+            machine: ubuntu.clone(),
+            path: "/home/me/vults".into()
+        }]
+    );
     assert!(matches!(open(&mut s, key("a"))[..], [Effect::OpenFolder(_)]));
+}
+
+#[test]
+fn a_distro_sessions_changed_file_opens_on_its_machine() {
+    let mut s = State::default();
+    let now = Instant::now();
+    let ubuntu = distro("Ubuntu");
+    let step = Step {
+        activity: Activity::Edit,
+        tool: "Edit".into(),
+        detail: Some("main.rs".into()),
+    };
+    let diff = Diff {
+        files: vec![FileDiff {
+            path: "src/main.rs".into(),
+            added: 1,
+            removed: 0,
+            hunks: vec![Hunk {
+                old_start: Some(3),
+                new_start: Some(3),
+                lines: vec![" a".into(), "+b".into()],
+            }],
+        }],
+        cut: false,
+    };
+    visible(
+        &mut s,
+        on(&ubuntu, agent("a", AgentEvent::ToolStarted(step))),
+        now,
+    );
+    let finished = AgentEvent::ToolFinished {
+        failed: false,
+        target: None,
+        diff: Some(diff),
+    };
+    visible(&mut s, on(&ubuntu, agent("a", finished)), now);
+    let there = key_on(&ubuntu, "a");
+    let step = s.sessions[&there].diffs.back().expect("a kept edit").step;
+    let effects = reduce(
+        &mut s,
+        Input::User(Intent::OpenFile {
+            session: there,
+            step,
+            file: 0,
+        }),
+        now,
+    );
+    assert_eq!(
+        effects,
+        vec![Effect::OpenFileOn {
+            machine: ubuntu,
+            path: "/home/me/vults/src/main.rs".into(),
+            line: Some(4)
+        }]
+    );
+}
+
+#[test]
+fn a_windows_folder_seen_from_a_distro_is_the_windows_project() {
+    let mut s = State::default();
+    let now = Instant::now();
+    let ubuntu = distro("Ubuntu");
+    let there = key_on(&ubuntu, "b");
+    let mounted = "/home/me/site";
+    visible(&mut s, on(&ubuntu, in_project("b", "site")), now);
+    let windows = ProjectKey::local("C:\\work\\site");
+    let rehome = |project: Option<ProjectKey>, cwd: &str| Input::Project {
+        session: there.clone(),
+        cwd: cwd.into(),
+        project,
+    };
+    // Said for another folder than the session is in: dropped.
+    reduce(&mut s, rehome(Some(windows.clone()), "/elsewhere"), now);
+    assert_eq!(
+        s.sessions[&there].project_key().map(|p| p.machine),
+        Some(ubuntu.clone())
+    );
+    // Never to a project of another distro, and never for a session of this computer.
+    let other = ProjectKey {
+        machine: distro("Debian"),
+        folder: "/home/me/site".into(),
+    };
+    reduce(&mut s, rehome(Some(other), mounted), now);
+    assert_eq!(
+        s.sessions[&there].project_key().map(|p| p.machine),
+        Some(ubuntu.clone())
+    );
+    visible(&mut s, in_project("a", "site"), now);
+    reduce(
+        &mut s,
+        Input::Project {
+            session: key("a"),
+            cwd: mounted.into(),
+            project: Some(windows.clone()),
+        },
+        now,
+    );
+    assert_eq!(
+        s.sessions[&key("a")].project_key(),
+        Some(ProjectKey::local(mounted))
+    );
+
+    // The distro says its folder is a Windows one: the session's project is the Windows project.
+    reduce(&mut s, rehome(Some(windows.clone()), mounted), now);
+    assert_eq!(s.sessions[&there].project_key(), Some(windows.clone()));
+    let effects = visible(
+        &mut s,
+        Input::User(Intent::SetProjectPref {
+            session: there.clone(),
+            pref: ProjectPref::Mute,
+            on: true,
+        }),
+        now,
+    );
+    let muted = ProjectPrefs {
+        mute: true,
+        ..ProjectPrefs::default()
+    };
+    assert_eq!(
+        effects,
+        vec![Effect::SaveProjects(BTreeMap::from([(windows.clone(), muted)]))],
+        "the choice is kept under the Windows folder, on this computer"
+    );
+    assert!(session_view(&s, "b").muted);
+    // The session itself, its card and its rules stay the distro's.
+    assert_eq!(s.sessions[&there].machine, ubuntu);
+    // It moved to a folder of its own: the project follows the folder again.
+    visible(&mut s, on(&ubuntu, in_project("b", "other")), now);
+    assert_eq!(
+        s.sessions[&there].project_key(),
+        Some(ProjectKey {
+            machine: ubuntu.clone(),
+            folder: "/home/me/other".into()
+        })
+    );
+    // And back, said to be the distro's own after all.
+    visible(&mut s, on(&ubuntu, in_project("b", "site")), now);
+    reduce(&mut s, rehome(None, mounted), now);
+    assert_eq!(s.sessions[&there].project_key().map(|p| p.machine), Some(ubuntu));
 }
 
 #[test]

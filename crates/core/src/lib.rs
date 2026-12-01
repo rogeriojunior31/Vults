@@ -724,6 +724,16 @@ pub enum Input {
         cwd: String,
         repo: Option<Repo>,
     },
+    /// The project a session of another machine belongs to, when its folder there is a folder of
+    /// this computer (a Windows drive mounted in a WSL distro, as the distro itself translated
+    /// it): its choices are then the Windows project's (docs/dev/wsl.md, Q9). For that `cwd`
+    /// only; `None` when the folder is the machine's own. Rules and policies are not touched:
+    /// they keep the machine a command runs on.
+    Project {
+        session: SessionKey,
+        cwd: String,
+        project: Option<ProjectKey>,
+    },
     /// Local servers a session's tool output named (`http://localhost:5173`), as the app read them
     /// from a finished call: offered on its card to open (B2).
     Servers {
@@ -850,6 +860,18 @@ pub enum Effect {
         path: String,
         line: Option<u32>,
     },
+    /// [`Effect::OpenFolder`] for a session of another machine: the path is that machine's. The
+    /// app asks the machine how this computer names it before it opens anything.
+    OpenFolderOn {
+        machine: MachineId,
+        path: String,
+    },
+    /// [`Effect::OpenFile`] for a session of another machine.
+    OpenFileOn {
+        machine: MachineId,
+        path: String,
+        line: Option<u32>,
+    },
     /// The rules changed (a new Always): write them to the settings.
     SaveRules(Vec<Rule>),
     /// The project choices changed (a quick action): write them to the settings.
@@ -958,6 +980,9 @@ pub struct Session {
     pub context_tokens: Option<u64>,
     /// The repository its folder is in (`Input::Repo`).
     pub repo: Option<Repo>,
+    /// Its project when that is not its own machine's folder, with the folder it was read for
+    /// (`Input::Project`).
+    pub project_at: Option<(String, ProjectKey)>,
     /// Local servers its tool output named, the latest first (`Input::Servers`).
     pub servers: Vec<String>,
     /// A request that went back to its terminal unanswered: the agent asks there now.
@@ -1154,10 +1179,24 @@ impl State {
 
 /// The session's project: its folder, on its machine. None before a folder is seen.
 fn project_of(s: &Session) -> Option<ProjectKey> {
-    s.cwd.as_ref().map(|cwd| ProjectKey {
-        machine: s.machine.clone(),
-        folder: cwd.clone(),
-    })
+    s.project_key()
+}
+
+impl Session {
+    /// The session's project: its folder on its machine, or the folder of this computer that its
+    /// machine says that folder is (`Input::Project`). None before a folder is seen.
+    pub fn project_key(&self) -> Option<ProjectKey> {
+        let cwd = self.cwd.as_deref()?;
+        if let Some((at, project)) = &self.project_at
+            && at == cwd
+        {
+            return Some(project.clone());
+        }
+        Some(ProjectKey {
+            machine: self.machine.clone(),
+            folder: cwd.to_owned(),
+        })
+    }
 }
 
 pub fn reduce(state: &mut State, input: Input, now: Instant) -> Vec<Effect> {
@@ -1416,6 +1455,22 @@ fn apply(state: &mut State, input: Input, now: Instant) -> Vec<Effect> {
             }
             Vec::new()
         }
+        Input::Project {
+            session,
+            cwd,
+            project,
+        } => {
+            // Only a session of another machine is ever re-homed, and only to this computer.
+            if let Some(s) = state.sessions.get_mut(&session)
+                && !s.machine.is_local()
+                && s.cwd.as_deref() == Some(cwd.as_str())
+            {
+                s.project_at = project
+                    .filter(|p| p.machine.is_local() && is_absolute(&p.folder))
+                    .map(|p| (cwd, p));
+            }
+            Vec::new()
+        }
         Input::User(Intent::OpenRow { connector, item }) => board::url(state, &connector, &item)
             .map(Effect::OpenUrl)
             .into_iter()
@@ -1662,20 +1717,26 @@ fn apply(state: &mut State, input: Input, now: Instant) -> Vec<Effect> {
             }
             Vec::new()
         }
-        // Another machine's folder is no path of this computer (docs/dev/wsl.md, B18).
+        // Another machine's folder is no path of this computer: the effect names the machine,
+        // and the app asks it for the path (docs/dev/wsl.md, B18).
         Input::User(Intent::OpenFolder { session }) => state
             .sessions
             .get(&session)
-            .filter(|s| s.key.machine.is_local())
             .and_then(|s| s.cwd.clone())
             .filter(|cwd| is_absolute(cwd))
-            .map(Effect::OpenFolder)
+            .map(|path| {
+                if session.machine.is_local() {
+                    Effect::OpenFolder(path)
+                } else {
+                    Effect::OpenFolderOn {
+                        machine: session.machine.clone(),
+                        path,
+                    }
+                }
+            })
             .into_iter()
             .collect(),
         Input::User(Intent::OpenFile { session, step, file }) => {
-            if !session.machine.is_local() {
-                return Vec::new();
-            }
             let cwd = state.sessions.get(&session).and_then(|s| s.cwd.as_deref());
             let Some(f) = state.diff(&session, step).and_then(|d| d.files.get(file)) else {
                 return Vec::new();
@@ -1691,7 +1752,15 @@ fn apply(state: &mut State, input: Input, now: Instant) -> Vec<Effect> {
                 let context = h.lines.iter().take_while(|l| l.starts_with(' ')).count() as u32;
                 h.new_start.filter(|n| *n > 0).map(|n| n + context)
             });
-            vec![Effect::OpenFile { path, line }]
+            if session.machine.is_local() {
+                vec![Effect::OpenFile { path, line }]
+            } else {
+                vec![Effect::OpenFileOn {
+                    machine: session.machine.clone(),
+                    path,
+                    line,
+                }]
+            }
         }
         Input::User(Intent::FocusNext) => {
             step_focus(state, true);
@@ -1933,6 +2002,7 @@ fn on_agent(state: &mut State, update: AgentUpdate, now: Instant, run_ended: boo
         context_percent: None,
         context_tokens: None,
         repo: None,
+        project_at: None,
         servers: Vec::new(),
         returned: None,
     });
