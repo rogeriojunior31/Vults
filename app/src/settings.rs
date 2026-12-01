@@ -2027,8 +2027,14 @@ pub fn project_key(folder: &str) -> String {
         .to_string()
 }
 
-/// [`project_key`] off the async runtime: git may take a moment.
-async fn project_key_of(folder: String) -> String {
+/// [`project_key`] off the async runtime: git may take a moment. A folder inside a WSL distro is
+/// keyed by the distro itself (`machines::workspace::project_key`): this computer's git never
+/// reads it, and a folder on a mounted Windows drive keys as its Windows path, so it is the
+/// Windows project (docs/dev/wsl.md, Q9).
+pub async fn project_key_of(app: &AppHandle, folder: String) -> String {
+    if let Some(key) = crate::machines::workspace::project_key(app, &folder).await {
+        return key;
+    }
     let fallback = folder.trim_end_matches(['/', '\\']).to_string();
     tauri::async_runtime::spawn_blocking(move || project_key(&folder))
         .await
@@ -2045,9 +2051,24 @@ pub fn project_instructions_at(app: &AppHandle, key: &str) -> Option<String> {
         .cloned()
 }
 
-/// The user's instructions for Zeca in `folder`, when they wrote some. Runs git.
-pub fn project_instructions(app: &AppHandle, folder: &str) -> Option<String> {
-    project_instructions_at(app, &project_key(folder))
+/// The user's instructions for Zeca in `folder`, when they wrote some. Runs git, where the folder
+/// is.
+pub async fn project_instructions(app: &AppHandle, folder: &str) -> Option<String> {
+    let key = project_key_of(app, folder.to_string()).await;
+    project_instructions_at(app, &key)
+}
+
+/// [`project_instructions`] from code that is not async (a conversation being reopened). Runs
+/// git here for a folder of this computer, as it always did; a WSL distro's folder is asked of
+/// its distro, which this waits for.
+pub fn project_instructions_blocking(app: &AppHandle, folder: &str) -> Option<String> {
+    if !crate::machines::workspace::in_a_distro(app, None, folder) {
+        return project_instructions_at(app, &project_key(folder));
+    }
+    let key = tokio::task::block_in_place(|| {
+        tauri::async_runtime::block_on(project_key_of(app, folder.to_string()))
+    });
+    project_instructions_at(app, &key)
 }
 
 /// A folder's instructions as the Project tab shows them, with the folder they are kept under.
@@ -2067,7 +2088,7 @@ pub async fn chat_project_instructions(
     if window.label() != crate::NEST {
         return Err("Project instructions are read from the Nest.".into());
     }
-    let root = project_key_of(folder).await;
+    let root = project_key_of(&app, folder).await;
     Ok(ProjectNotes {
         text: project_instructions_at(&app, &root).unwrap_or_default(),
         root,
@@ -2086,7 +2107,7 @@ pub async fn set_chat_project_instructions(
     if window.label() != crate::NEST {
         return Err("Project instructions are written from the Nest.".into());
     }
-    let folder = project_key_of(folder).await;
+    let folder = project_key_of(&app, folder).await;
     if folder.is_empty() || !std::path::Path::new(&folder).is_absolute() {
         return Err("Choose the conversation's folder first.".into());
     }
@@ -2178,7 +2199,7 @@ pub async fn chat_project_actions(
     if window.label() != crate::NEST {
         return Err("Project actions are read from the Nest.".into());
     }
-    Ok(project_actions(&app, &project_key_of(folder).await))
+    Ok(project_actions(&app, &project_key_of(&app, folder).await))
 }
 
 /// What `.vults/actions.json` says, checked as kept actions are: `{"actions":[{name, command,
@@ -2215,22 +2236,23 @@ pub fn proposed_actions(text: &str) -> Result<Vec<ProjectAction>, String> {
 /// and only a click there saves them, through [`set_chat_project_actions`]. None with no file.
 #[tauri::command]
 pub async fn chat_project_actions_file(
+    app: AppHandle,
     window: tauri::Webview,
     folder: String,
 ) -> Result<Option<Vec<ProjectAction>>, String> {
     if window.label() != crate::NEST {
         return Err("Project actions are read from the Nest.".into());
     }
-    let folder = std::path::PathBuf::from(folder);
-    if !folder.is_absolute() {
+    use crate::machines::workspace;
+    // Read where the folder is: a WSL distro's file is read in the distro.
+    let place = workspace::place(&app, None, &folder).await?;
+    if place.local().is_some_and(|dir| !dir.is_absolute()) {
         return Ok(None);
     }
-    tauri::async_runtime::spawn_blocking(move || match vults_workspace::actions_file(&folder)? {
+    match workspace::actions_file(&app, &place).await? {
         Some(text) => proposed_actions(&text).map(Some),
         None => Ok(None),
-    })
-    .await
-    .map_err(|_| "unreadable".to_string())?
+    }
 }
 
 /// Saves a folder's actions; an empty list forgets them. Saving runs nothing.
@@ -2244,7 +2266,7 @@ pub async fn set_chat_project_actions(
     if window.label() != crate::NEST {
         return Err("Project actions are written from the Nest.".into());
     }
-    let folder = project_key_of(folder).await;
+    let folder = project_key_of(&app, folder).await;
     if folder.is_empty() || !std::path::Path::new(&folder).is_absolute() {
         return Err("Choose the conversation's folder first.".into());
     }
@@ -2289,7 +2311,12 @@ pub async fn chat_project_action_run(
     }
     // Kept under the repository's main checkout, run where the conversation works (its worktree).
     let dir = folder.trim_end_matches(['/', '\\']).to_string();
-    let kept = project_actions(&app, &project_key_of(folder).await);
+    // A terminal of this computer cannot run a line in a distro's folder: that comes with the
+    // chat in a distro (docs/dev/wsl.md, E10).
+    if crate::machines::workspace::in_a_distro(&app, None, &dir) {
+        return Err(crate::machines::workspace::NOT_YET_ACTIONS.into());
+    }
+    let kept = project_actions(&app, &project_key_of(&app, folder).await);
     let action = action_to_run(&kept, &name, &command)?;
     vults_platform::terminal::run_in(std::path::Path::new(&dir), &action.command)
 }

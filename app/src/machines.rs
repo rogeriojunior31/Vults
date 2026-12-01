@@ -20,6 +20,7 @@ pub mod bridge;
 pub mod host;
 pub mod install;
 pub mod page;
+pub mod workspace;
 
 /// Wait for the first hello after a distro is turned on: its virtual machine may have to boot.
 pub const COLD_HELLO: Duration = Duration::from_secs(30);

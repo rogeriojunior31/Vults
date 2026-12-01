@@ -158,7 +158,21 @@ enum Msg {
         session: core::SessionKey,
         turn: u64,
         end: bool,
-        look: Option<vults_workspace::Look>,
+        look: Option<FolderLook>,
+    },
+    /// A distro did not answer for a session's repository: nothing changes but that the reading
+    /// is over.
+    RepoUnread(core::SessionKey),
+    /// The files a distro's turn moved, as its bridge compared its two looks.
+    FolderFiles {
+        session: core::SessionKey,
+        files: Vec<String>,
+    },
+    /// The project of a distro session's folder, as the distro translated it (`Input::Project`).
+    ProjectAt {
+        session: core::SessionKey,
+        cwd: String,
+        project: Option<core::ProjectKey>,
     },
     WorkspaceDiff {
         session: core::SessionKey,
@@ -181,13 +195,21 @@ const REPO_FRESH: Duration = Duration::from_secs(60);
 /// still out.
 type Readings = HashMap<core::SessionKey, (String, Instant, bool)>;
 
+/// A look at a session's folder: this computer's is held here, a WSL distro's stays in its
+/// bridge and is named by its number there (docs/dev/wsl.md, B13).
+#[derive(Debug)]
+pub enum FolderLook {
+    Here(vults_workspace::Look),
+    There(u64),
+}
+
 /// A session's turn being looked at: the two looks, as they come back.
 #[derive(Default)]
 struct FolderTurn {
     /// Which turn: a look that comes back for an older one is dropped.
     turn: u64,
-    before: Option<vults_workspace::Look>,
-    after: Option<vults_workspace::Look>,
+    before: Option<FolderLook>,
+    after: Option<FolderLook>,
 }
 
 /// The turns being looked at, and the sessions whose look is still out.
@@ -201,15 +223,14 @@ struct Folders {
 /// Takes a look at `cwd` off the loop, for the session's turn starting or ending. One look per
 /// session at a time: a folder that hangs holds one blocking thread, not one per turn.
 fn look_at_folder(
+    app: &AppHandle,
     folders: &mut Folders,
     session: core::SessionKey,
     cwd: String,
     end: bool,
     tx: &mpsc::Sender<Msg>,
 ) {
-    // Git and the working tree are read on this computer: a distro's folder is not one of its
-    // paths, and waits for the bridge to read it there (docs/dev/wsl.md, B13).
-    if !session.machine.is_local() || folders.out.contains(&session) {
+    if folders.out.contains(&session) {
         return;
     }
     let turn = if end {
@@ -233,8 +254,27 @@ fn look_at_folder(
     };
     folders.out.insert(session.clone());
     let tx = tx.clone();
+    // A distro's folder is no path of this computer: its own bridge looks at it there, with the
+    // distro's git, and keeps the look (docs/dev/wsl.md, B13).
+    if !session.machine.is_local() {
+        let app = app.clone();
+        tauri::async_runtime::spawn(async move {
+            let look = crate::machines::workspace::look(&app, &session.machine, &cwd)
+                .await
+                .map(FolderLook::There);
+            let _ = tx
+                .send(Msg::Folder {
+                    session,
+                    turn,
+                    end,
+                    look,
+                })
+                .await;
+        });
+        return;
+    }
     tauri::async_runtime::spawn_blocking(move || {
-        let look = vults_workspace::look(std::path::Path::new(&cwd));
+        let look = vults_workspace::look(std::path::Path::new(&cwd)).map(FolderLook::Here);
         let _ = tx.blocking_send(Msg::Folder {
             session,
             turn,
@@ -256,10 +296,6 @@ fn read_repo(
     tx: &mpsc::Sender<Msg>,
     session_started: bool,
 ) {
-    // A distro's `.git` is read in the distro, through its bridge (docs/dev/wsl.md, B12).
-    if !key.machine.is_local() {
-        return;
-    }
     // A session core forgot (it ended) is read anew if it comes back.
     let Some(cwd) = state.sessions.get(&key).and_then(|s| s.cwd.clone()) else {
         repos.remove(&key);
@@ -272,6 +308,37 @@ fn read_repo(
     }
     repos.insert(key.clone(), (cwd.clone(), now, true));
     let tx = tx.clone();
+    // A distro's `.git` is read in the distro, through its bridge (docs/dev/wsl.md, B12), and
+    // the distro says whether the folder is one of this computer's (Q9).
+    if !key.machine.is_local() {
+        let app = app.clone();
+        tauri::async_runtime::spawn(async move {
+            use crate::machines::workspace;
+            // Only an answer changes the project: a distro that is silent for a moment must not
+            // move a session back from its Windows project.
+            if let Ok(project) = workspace::windows_project(&app, &key.machine, &cwd).await {
+                let _ = tx
+                    .send(Msg::ProjectAt {
+                        session: key.clone(),
+                        cwd: cwd.clone(),
+                        project: project.map(core::ProjectKey::local),
+                    })
+                    .await;
+            }
+            // A distro that did not answer leaves the card's repository as it was: only the
+            // reading is over, so the next event asks again.
+            let read = match workspace::session_repo(&app, &key.machine, &cwd).await {
+                Ok(repo) => Msg::Repo {
+                    session: key,
+                    cwd,
+                    repo,
+                },
+                Err(_) => Msg::RepoUnread(key),
+            };
+            let _ = tx.send(read).await;
+        });
+        return;
+    }
     #[cfg(any(target_os = "linux", windows))]
     let app = app.clone();
     #[cfg(not(any(target_os = "linux", windows)))]
@@ -1142,17 +1209,34 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
                 Some(Input::Tick)
             }
             Msg::WorkspaceDiff { session, reply } => {
-                // A distro's repository is read in the distro (docs/dev/wsl.md, D8).
-                let cwd = state
-                    .sessions
-                    .get(&session)
-                    .filter(|_| session.machine.is_local())
-                    .and_then(|s| s.cwd.clone());
+                let cwd = state.sessions.get(&session).and_then(|s| s.cwd.clone());
                 if state.locked || crate::lock::locked(&app) || cwd.is_none() {
                     let _ = reply.send(Err("The session folder is unavailable".into()));
                     continue;
                 }
                 let app = app.clone();
+                // A distro's repository is read in the distro (docs/dev/wsl.md, D8): the same
+                // read, by the same code, with the distro's git.
+                if !session.machine.is_local() {
+                    tauri::async_runtime::spawn(async move {
+                        use crate::machines::workspace;
+                        let folder = cwd.unwrap_or_default();
+                        let result = match workspace::place(&app, Some(&session.machine), &folder).await {
+                            Ok(place) => workspace::shown(&app, &place).await.and_then(|shown| {
+                                shown
+                                    .map(|shown| shown.diff)
+                                    .ok_or_else(|| "Could not read repository changes".to_string())
+                            }),
+                            Err(why) => Err(why),
+                        };
+                        let _ = reply.send(if crate::lock::locked(&app) {
+                            Err("The screen is locked".into())
+                        } else {
+                            result
+                        });
+                    });
+                    continue;
+                }
                 tauri::async_runtime::spawn_blocking(move || {
                     let result =
                         vults_workspace::workspace_diff(std::path::Path::new(&cwd.unwrap_or_default()))
@@ -1189,13 +1273,46 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
                 } else {
                     turn.before = Some(look);
                 }
-                let (Some(before), Some(after)) = (&turn.before, &turn.after) else {
-                    continue;
+                let files = match (&turn.before, &turn.after) {
+                    (Some(FolderLook::Here(before)), Some(FolderLook::Here(after))) => {
+                        vults_workspace::changed(before, after)
+                    }
+                    // The distro's bridge holds both looks: it compares them, and the files come
+                    // back as their own message.
+                    (Some(FolderLook::There(before)), Some(FolderLook::There(after))) => {
+                        let (app, tx, before, after) = (app.clone(), tx.clone(), *before, *after);
+                        let session = session.clone();
+                        tauri::async_runtime::spawn(async move {
+                            let files =
+                                crate::machines::workspace::changed(&app, &session.machine, before, after)
+                                    .await;
+                            if !files.is_empty() {
+                                let _ = tx.send(Msg::FolderFiles { session, files }).await;
+                            }
+                        });
+                        Vec::new()
+                    }
+                    (Some(_), Some(_)) => Vec::new(),
+                    _ => continue,
                 };
-                let files = vults_workspace::changed(before, after);
                 folders.turns.remove(&session);
                 (!files.is_empty()).then_some(Input::FolderChanged { session, files })
             }
+            Msg::FolderFiles { session, files } => Some(Input::FolderChanged { session, files }),
+            Msg::RepoUnread(session) => {
+                // Read again at the session's next event, not a minute from now.
+                repos.remove(&session);
+                continue;
+            }
+            Msg::ProjectAt {
+                session,
+                cwd,
+                project,
+            } => Some(Input::Project {
+                session,
+                cwd,
+                project,
+            }),
             Msg::Repo { session, cwd, repo } => {
                 if let Some(r) = repos.get_mut(&session) {
                     r.2 = false;
@@ -1375,7 +1492,9 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
                         .collect();
                     let _ = app.emit("settings", serde_json::json!({ "projects": here }));
                 }
-                Effect::Folder { session, cwd, end } => look_at_folder(&mut folders, session, cwd, end, &tx),
+                Effect::Folder { session, cwd, end } => {
+                    look_at_folder(&app, &mut folders, session, cwd, end, &tx)
+                }
                 // The local history (docs/guide/activity.md): off the loop, a line and a day.
                 Effect::Turn(turn) => {
                     // Zeca's journal (M4) has its own switch, apart from the history's.
@@ -1466,6 +1585,25 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
                 Effect::OpenFile { path, line } => {
                     let app = app.clone();
                     tauri::async_runtime::spawn_blocking(move || crate::open::file(&app, &path, line));
+                }
+                // A distro's folder or file: its bridge says how this computer names it, and the
+                // editor opens it its own way for WSL (docs/dev/wsl.md, B18, D12).
+                Effect::OpenFolderOn { machine, path } => {
+                    let app = app.clone();
+                    tauri::async_runtime::spawn(async move {
+                        if let Err(why) = crate::open::distro_quick(&app, &machine, &path, None, true).await {
+                            tracing::info!(%machine, why, "quick action: a distro's folder was not opened");
+                        }
+                    });
+                }
+                Effect::OpenFileOn { machine, path, line } => {
+                    let app = app.clone();
+                    tauri::async_runtime::spawn(async move {
+                        if let Err(why) = crate::open::distro_quick(&app, &machine, &path, line, false).await
+                        {
+                            tracing::info!(%machine, why, "quick action: a distro's file was not opened");
+                        }
+                    });
                 }
                 Effect::OpenUrl(url) => {
                     use tauri_plugin_opener::OpenerExt;

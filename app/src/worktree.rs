@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 
 use tauri::AppHandle;
 
+use crate::machines::workspace;
 use crate::settings;
 
 /// A new worktree, as the chat shows it before it is made.
@@ -24,13 +25,11 @@ fn host(window: &tauri::Webview) -> Result<(), String> {
     }
 }
 
-fn project(folder: &str) -> Result<PathBuf, String> {
-    let dir = PathBuf::from(folder);
-    if dir.is_absolute() && dir.is_dir() {
-        Ok(dir)
-    } else {
-        Err("The conversation has no project folder.".into())
-    }
+/// The conversation's folder, where it is (this computer, or a WSL distro by its network path).
+async fn project(app: &AppHandle, folder: &str) -> Result<workspace::Place, String> {
+    workspace::chat_place(app, None, Some(folder.to_string()))
+        .await?
+        .ok_or_else(|| "The conversation has no project folder.".to_string())
 }
 
 /// The key a worktree is recorded under: its path without a trailing separator.
@@ -40,14 +39,16 @@ pub fn key(path: &Path) -> String {
 
 /// Where a worktree of `folder`'s repository would go, and its branch; nothing is written.
 #[tauri::command]
-pub async fn chat_worktree_plan(window: tauri::Webview, folder: String) -> Result<Plan, String> {
+pub async fn chat_worktree_plan(
+    app: AppHandle,
+    window: tauri::Webview,
+    folder: String,
+) -> Result<Plan, String> {
     host(&window)?;
-    let dir = project(&folder)?;
-    let plan = tauri::async_runtime::spawn_blocking(move || vults_workspace::worktree_plan(&dir))
-        .await
-        .map_err(|_| "The repository could not be read.".to_string())??;
+    let place = project(&app, &folder).await?;
+    let (path, plan) = workspace::worktree_plan(&app, &place).await?;
     Ok(Plan {
-        path: plan.path.to_string_lossy().into_owned(),
+        path,
         branch: plan.branch,
         base: plan.base,
     })
@@ -64,19 +65,14 @@ pub async fn chat_worktree_add(
     branch: String,
 ) -> Result<String, String> {
     host(&window)?;
-    let dir = project(&folder)?;
-    let target = PathBuf::from(&path);
-    let made = target.clone();
-    tauri::async_runtime::spawn_blocking(move || {
-        let result = vults_workspace::worktree_add(&dir, &made, &branch);
-        if result.is_ok() {
-            tracing::info!(folder = %made.display(), branch = %branch, "worktree made for a conversation");
-        }
-        result
-    })
-    .await
-    .map_err(|_| "git could not be started.".to_string())??;
-    let recorded = key(&target);
+    let place = project(&app, &folder).await?;
+    workspace::worktree_add(&app, &place, &path, &branch)
+        .await
+        .map_err(|failed| failed.why)?;
+    tracing::info!(folder = %path, machine = %place.machine(), branch = %branch, "worktree made for a conversation");
+    // As the conversation spells folders: a distro's worktree is recorded by its network path,
+    // which names its distro.
+    let recorded = key(Path::new(&path));
     settings::edit(&app, |s| {
         s.chat_worktrees.insert(recorded.clone());
     })?;
@@ -125,17 +121,17 @@ pub async fn chat_worktree_remove(
     if in_use(folders.iter().map(String::as_str), &dir) {
         return Err("Another conversation still works in that worktree, so it stays.".into());
     }
-    if dir.is_dir() {
-        let gone = dir.clone();
-        tauri::async_runtime::spawn_blocking(move || {
-            let result = vults_workspace::worktree_remove(&gone);
-            if result.is_ok() {
-                tracing::info!(folder = %gone.display(), "worktree removed with its conversation");
-            }
-            result
-        })
-        .await
-        .map_err(|_| "git could not be started.".to_string())??;
+    // Where the worktree is: a distro's is asked of the distro, never read from here.
+    let place = workspace::place(&app, None, &recorded).await?;
+    let there = match &place {
+        workspace::Place::Local(dir) => dir.is_dir(),
+        workspace::Place::Distro(_) => workspace::stat(&app, &place).await?.kind == "dir",
+    };
+    if there {
+        workspace::worktree_remove(&app, &place)
+            .await
+            .map_err(|failed| failed.why)?;
+        tracing::info!(folder = %recorded, machine = %place.machine(), "worktree removed with its conversation");
     }
     // Gone already (removed by hand): only the record goes.
     settings::edit(&app, |s| {

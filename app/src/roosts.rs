@@ -483,32 +483,35 @@ pub struct Workspace {
     pub root: String,
     /// Commits on the branch that its upstream lacks; none without an upstream (never pushed).
     pub ahead: Option<u32>,
+    /// The WSL distro the folder is in; none on this computer.
+    pub distro: Option<String>,
 }
 
-/// A conversation's folder, when it is one the bar can read: absolute, a folder, not the chat's own.
-fn chat_folder(folder: Option<String>) -> Option<PathBuf> {
-    folder
-        .map(PathBuf::from)
-        .filter(|f| f.is_absolute() && *f != crate::paths::chat_dir() && f.is_dir())
-}
-
+/// The repository of a conversation's folder, read where the folder is: on this computer, or in
+/// its WSL distro through the bridge. None outside a repository; an error only for a distro that
+/// could not be asked, as its sentence.
 #[tauri::command]
-pub async fn chat_workspace(folder: Option<String>) -> Option<Workspace> {
-    let folder = chat_folder(folder)?;
-    tauri::async_runtime::spawn_blocking(move || {
-        let repo = repo_of(&folder)?;
-        Some(Workspace {
-            name: repo.name(),
-            github: repo.github(),
-            branch: repo.branch.clone(),
-            worktree: std::fs::symlink_metadata(repo.root.join(".git")).is_ok_and(|m| m.is_file()),
-            root: repo.root.to_string_lossy().into_owned(),
-            ahead: vults_workspace::ahead(&repo.root),
-        })
-    })
-    .await
-    .ok()
-    .flatten()
+pub async fn chat_workspace(
+    app: AppHandle,
+    folder: Option<String>,
+    machine: Option<vults_core::MachineId>,
+) -> Result<Option<Workspace>, String> {
+    use crate::machines::workspace;
+    let Some(place) = workspace::chat_place(&app, machine.as_ref(), folder).await? else {
+        return Ok(None);
+    };
+    let Some((at, root)) = workspace::repo_at(&app, &place).await? else {
+        return Ok(None);
+    };
+    Ok(Some(Workspace {
+        name: at.repo.name(),
+        github: at.repo.github(),
+        branch: at.repo.branch.clone(),
+        worktree: at.linked,
+        root,
+        ahead: at.ahead,
+        distro: place.machine().distro().map(str::to_string),
+    }))
 }
 
 /// The first of `candidates` whose repository is `repository` on GitHub, as its top folder.
@@ -537,12 +540,14 @@ pub async fn chat_folder_for(app: AppHandle, repository: String) -> Option<Strin
         })
         .unwrap_or_default();
     candidates.extend(
-        crate::chat::chat_recent_folders()
+        crate::chat::chat_recent_folders(app.clone())
             .await
             .unwrap_or_default()
             .into_iter()
             .map(PathBuf::from),
     );
+    // A clone inside a WSL distro is not read from this computer.
+    candidates.retain(|dir| !crate::machines::workspace::in_a_distro(&app, None, &dir.to_string_lossy()));
     tauri::async_runtime::spawn_blocking(move || folder_for(&repository, candidates))
         .await
         .ok()
@@ -561,13 +566,16 @@ pub struct WorktreeRow {
     pub changes: Option<usize>,
 }
 
-/// Worktrees whose changes are counted: each count reads that tree's text files.
-const COUNTED: usize = 8;
-
 /// The repository's worktrees, for the branch chip: Vults lists them, the agent creates them.
+/// Empty when they cannot be read (the bar already says why for a distro that is not connected).
 #[tauri::command]
-pub async fn chat_worktrees(folder: Option<String>) -> Vec<WorktreeRow> {
-    let Some(folder) = chat_folder(folder) else {
+pub async fn chat_worktrees(
+    app: AppHandle,
+    folder: Option<String>,
+    machine: Option<vults_core::MachineId>,
+) -> Vec<WorktreeRow> {
+    use crate::machines::workspace;
+    let Ok(Some(place)) = workspace::chat_place(&app, machine.as_ref(), folder).await else {
         return Vec::new();
     };
     // One read at a time: a click while it counts must not start a second walk of every tree.
@@ -575,28 +583,17 @@ pub async fn chat_worktrees(folder: Option<String>) -> Vec<WorktreeRow> {
     let Ok(_permit) = READ.acquire().await else {
         return Vec::new();
     };
-    tauri::async_runtime::spawn_blocking(move || {
-        let here = repo_of(&folder).map(|r| r.root.canonicalize().unwrap_or(r.root));
-        let list = vults_workspace::worktrees(&folder).unwrap_or_default();
-        list.into_iter()
-            .enumerate()
-            .map(|(i, w)| {
-                let canon = w.path.canonicalize().unwrap_or_else(|_| w.path.clone());
-                let counted = (i < COUNTED && canon.is_dir())
-                    .then(|| vults_workspace::changes(&canon))
-                    .flatten();
-                WorktreeRow {
-                    // The folder as this system spells it (git writes `/` on Windows too).
-                    path: canon.to_string_lossy().trim_start_matches(r"\\?\").to_string(),
-                    branch: w.branch,
-                    current: here.as_deref() == Some(canon.as_path()),
-                    changes: counted,
-                }
-            })
-            .collect()
-    })
-    .await
-    .unwrap_or_default()
+    workspace::tree_rows(&app, &place)
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .map(|row| WorktreeRow {
+            path: row.path,
+            branch: row.branch,
+            current: row.current,
+            changes: row.changes,
+        })
+        .collect()
 }
 
 #[cfg(test)]

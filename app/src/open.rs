@@ -280,9 +280,135 @@ pub fn editors_found() -> Vec<Found> {
 
 /// *Open in* (W3): a folder, or a file at its line, in the editor `id`, or in the file manager
 /// (`files`). Only an existing absolute path goes on, as one argument; no shell sees it.
+///
+/// A path inside a WSL distro (a distro session's, by its `machine`, or one Windows names
+/// `\\wsl.localhost\…`) is checked by the distro and opened the way [`distro_arguments`] says.
 #[tauri::command]
-pub fn open_in(app: AppHandle, id: String, path: String, line: Option<u32>) -> Result<(), String> {
-    let target = existing(&path, |p| p.exists()).ok_or("That file or folder is not there any more.")?;
+pub async fn open_in(
+    app: AppHandle,
+    id: String,
+    path: String,
+    line: Option<u32>,
+    machine: Option<vults_core::MachineId>,
+) -> Result<(), String> {
+    use crate::machines::workspace;
+    if workspace::in_a_distro(&app, machine.as_ref(), &path) {
+        let place = workspace::place(&app, machine.as_ref(), &path).await?;
+        if let workspace::Place::Distro(distro) = &place {
+            return open_in_distro(&app, &id, distro, line).await;
+        }
+    }
+    open_here(&app, &id, &path, line)
+}
+
+/// How an editor opens what is inside a WSL distro.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum InWsl {
+    /// As a WSL window of its own: `--remote wsl+<distro>` and the path as the distro names it
+    /// (VS Code and the forks that ship a WSL remote).
+    Remote,
+    /// By the path Windows names it (`\\wsl.localhost\<distro>\…`), as any folder.
+    Network,
+}
+
+/// Which way editor `id` takes. The remote form is the editor's own for WSL and needs its WSL
+/// extension, which the editor offers to install; every other editor opens the network path.
+fn in_wsl(id: &str) -> InWsl {
+    match id {
+        "vscode" | "vscode-insiders" | "cursor" | "windsurf" => InWsl::Remote,
+        _ => InWsl::Network,
+    }
+}
+
+/// The arguments that open a distro's `path` (at `line`, for a file) in `e`: `path` is the
+/// distro's own for [`InWsl::Remote`], the Windows network path otherwise. The distro's name and
+/// the path are each one argument; no shell sees them.
+fn distro_arguments(e: &Editor, distro: &str, path: &str, line: Option<u32>) -> Vec<std::ffi::OsString> {
+    let mut args: Vec<std::ffi::OsString> = Vec::new();
+    if in_wsl(e.id) == InWsl::Remote {
+        args.push("--remote".into());
+        args.push(format!("wsl+{distro}").into());
+    }
+    args.extend(arguments(e, Path::new(path), line));
+    args
+}
+
+/// *Open in* for a folder or a file of a distro: the distro says what it is, then the editor
+/// opens it its own way for WSL, or the file manager shows its network path.
+async fn open_in_distro(
+    app: &AppHandle,
+    id: &str,
+    distro: &crate::machines::workspace::Distro,
+    line: Option<u32>,
+) -> Result<(), String> {
+    use crate::machines::workspace;
+    let place = workspace::Place::Distro(distro.clone());
+    let kind = workspace::stat(app, &place).await?.kind;
+    if kind == "none" {
+        return Err("That file or folder is not there any more.".into());
+    }
+    let name = distro.machine.distro().unwrap_or_default().to_string();
+    let network = || async {
+        workspace::to_windows(app, &distro.machine, vec![distro.path.clone()])
+            .await?
+            .pop()
+            .flatten()
+            .ok_or_else(|| "This file is in a WSL distro and has no path Windows can open.".to_string())
+    };
+    use tauri_plugin_opener::OpenerExt;
+    if id == "files" {
+        let path = network().await?;
+        let shown = if kind == "dir" {
+            app.opener().open_path(path, None::<&str>)
+        } else {
+            app.opener().reveal_item_in_dir(Path::new(&path))
+        };
+        return shown.map_err(|e| e.to_string());
+    }
+    let e = EDITORS.iter().find(|e| e.id == id).ok_or("Unknown editor.")?;
+    let found = std::env::var_os("PATH")
+        .and_then(|p| program(e, &p))
+        .ok_or("That editor is not installed any more.")?;
+    let line = line.filter(|_| kind == "file");
+    let path = match in_wsl(e.id) {
+        InWsl::Remote => distro.path.clone(),
+        InWsl::Network => network().await?,
+    };
+    let args = distro_arguments(e, &name, &path, line);
+    if spawn(Some(found), args.iter().map(|a| a.as_os_str())) {
+        Ok(())
+    } else {
+        Err("The editor did not start.".into())
+    }
+}
+
+/// A quick action on a distro session's card: its folder, or a changed file at its line, in VS
+/// Code as a WSL window when `code` is installed, else in the file manager by its network path.
+pub async fn distro_quick(
+    app: &AppHandle,
+    machine: &vults_core::MachineId,
+    path: &str,
+    line: Option<u32>,
+    folder: bool,
+) -> Result<(), String> {
+    use crate::machines::workspace;
+    let place = workspace::place(app, Some(machine), path).await?;
+    let workspace::Place::Distro(distro) = &place else {
+        return Err("Not a distro's path.".into());
+    };
+    let kind = workspace::stat(app, &place).await?.kind;
+    if kind != if folder { "dir" } else { "file" } {
+        return Err("That file or folder is not there any more.".into());
+    }
+    if crate::lock::locked(app) {
+        return Err("The screen is locked".into());
+    }
+    let id = if editor().is_some() { "vscode" } else { "files" };
+    open_in_distro(app, id, distro, line).await
+}
+
+fn open_here(app: &AppHandle, id: &str, path: &str, line: Option<u32>) -> Result<(), String> {
+    let target = existing(path, |p| p.exists()).ok_or("That file or folder is not there any more.")?;
     use tauri_plugin_opener::OpenerExt;
     if id == "files" {
         let shown = if target.is_dir() {
@@ -353,6 +479,41 @@ mod tests {
             arguments(by("idea"), file, Some(7)),
             vec!["--line".into(), "7".into(), file.as_os_str().to_os_string()]
         );
+        // Inside a WSL distro: the VS Code family opens a WSL window on the distro's own path,
+        // every other editor the path Windows names; the distro and the path are one argument each.
+        let linux = "/home/ana/my proj/src/a b.rs";
+        assert_eq!(
+            distro_arguments(by("vscode"), "Ubuntu 24.04", linux, Some(12)),
+            vec![
+                std::ffi::OsString::from("--remote"),
+                "wsl+Ubuntu 24.04".into(),
+                "-g".into(),
+                "/home/ana/my proj/src/a b.rs:12".into()
+            ]
+        );
+        assert_eq!(
+            distro_arguments(by("cursor"), "Ubuntu", "/home/ana/proj", None),
+            vec![
+                std::ffi::OsString::from("--remote"),
+                "wsl+Ubuntu".into(),
+                "/home/ana/proj".into()
+            ]
+        );
+        let network = r"\\wsl.localhost\Ubuntu\home\ana\proj\a.rs";
+        assert_eq!(
+            distro_arguments(by("zed"), "Ubuntu", network, Some(3)),
+            vec![std::ffi::OsString::from(format!("{network}:3"))]
+        );
+        assert_eq!(
+            distro_arguments(by("idea"), "Ubuntu", network, None),
+            vec![std::ffi::OsString::from(network)]
+        );
+        let remote: Vec<_> = EDITORS
+            .iter()
+            .filter(|e| in_wsl(e.id) == InWsl::Remote)
+            .map(|e| e.id)
+            .collect();
+        assert_eq!(remote, ["vscode", "vscode-insiders", "cursor", "windsurf"]);
         // No editor's Windows program is a script that needs a shell.
         assert!(
             EDITORS
