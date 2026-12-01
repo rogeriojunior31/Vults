@@ -158,6 +158,7 @@ node scripts/check-usage-format.mjs  # tokens as 1.25K or 1M, a plan window's pa
 node scripts/check-icons.mjs  # one icon language: no glyph icons or new hand-drawn SVG outside icons.ts and brands.ts
 node scripts/check-item-detail.mjs  # Connections: an item's reading, Issues, Code, every GitHub change previewed then clicked
 node scripts/check-workspace-bar.mjs  # the Chat's repository, branch, worktrees and Open in
+node scripts/check-session-machine.mjs  # a distro's session has its own key, row and name, and its machine in every command
 cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace

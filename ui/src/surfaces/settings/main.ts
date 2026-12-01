@@ -17,7 +17,7 @@ import { perchOf } from "../../character/zeca";
 import { AGENTS as REGISTRY } from "../../agents";
 import { acpSummary, apiSummary, dot, engineSummary } from "./provider-status";
 import { brandMark } from "../../brands";
-import { createSettingsSearch, setListedRows, type Found } from "./search";
+import { setPlaceShown, createSettingsSearch, setListedRows, type Found } from "./search";
 import { LABS, labOn } from "../../labs";
 import { CONNECTORS, connectorError } from "../../connectors";
 import { FLOCK_POOLS, FLOCKS } from "./flock-pools";
@@ -40,9 +40,10 @@ import { readHiddenModels, setModelHidden } from "../../model-prefs";
 import { historyCard, type Activity, type ActivityActions } from "./activity";
 import { createBudget } from "./budget";
 import { phoneEvent, phonePage, refreshPhone } from "./phone";
+import { machinesEvent, machinesOff, machinesPage, refreshMachines } from "./machines";
 import { Sound } from "../../sound";
 import { icon } from "../../island/icons";
-import { GROUPS, PAGES, type Page } from "./pages";
+import { GROUPS, PAGES, pageShown, type Page } from "./pages";
 import { tabByKey } from "../nest/head";
 
 /** The agents Settings installs, from the registry; a retired one shows only while its hooks are still there, to remove
@@ -3127,6 +3128,11 @@ function renderPhone(): void {
   if (page === "phone") render();
 }
 
+/** Draws the page again when it is Machines (a distro's state changes on its own). */
+function renderMachines(): void {
+  if (page === "machines") render();
+}
+
 function chooseDictation(section: DictationSetting): void {
   focusDestination = true;
   dictationSection = section;
@@ -3155,6 +3161,7 @@ function choosePage(next: Page, section?: "memory"): void {
   }
   if (next === "chat" || next === "agents") void refreshApi();
   if (next === "phone") void refreshPhone(renderPhone);
+  if (next === "machines" && pageShown("machines", labs)) void refreshMachines(renderMachines);
   // Read again on the way in, like Projects and Phone: a stale or failed read is never shown as fresh.
   if (next === "connectors") void refreshConnectors();
   if (next === "dictation" && !dictationTool() && microphones === null && !microphonesFailed) void refreshMicrophones();
@@ -3187,6 +3194,8 @@ function listSearchRows(): void {
     ...SPECIES.filter(s => s.id !== "papa").map(s => ({ place: "zeca", title: s.name, key: `species:${s.id}`, terms: s.latin })),
   ]);
 }
+// A page behind a Lab is found only while that Lab is on.
+setPlaceShown(place => pageShown(place, labs));
 listSearchRows();
 /** Settings at its narrow layout (a page picker for the sidebar), redrawn when it changes. */
 const narrowSettings = typeof window.matchMedia === "function" ? window.matchMedia("(max-width: 650px)") : null;
@@ -3281,6 +3290,9 @@ function render(): void {
               ? connectorsPage()
             : page === "phone"
               ? phonePage()
+            : page === "machines"
+              // A link or a stale place may still land here with the Lab off: it says where to turn it on.
+              ? pageShown("machines", labs) ? machinesPage() : machinesOff(() => choosePage("labs"))
               : page === "flock"
                 ? flockPage()
               : page === "zeca"
@@ -3317,7 +3329,7 @@ function render(): void {
     ...(narrow ? [] : [settingsSearch.input]),
     ...(results && !narrow
       ? [results]
-      : GROUPS.flatMap((g) => [el("p", { class: "nav-group", text: t(g.label) }), ...PAGES.filter((p) => p.group === g.id).map(navButton)])),
+      : GROUPS.flatMap((g) => [el("p", { class: "nav-group", text: t(g.label) }), ...PAGES.filter((p) => p.group === g.id && pageShown(p.id, labs)).map(navButton)])),
   );
   const narrowSearch = narrow ? el("div", { class: "settings-narrow-search" }, settingsSearch.input, results) : null;
   sidePanel(nav, "settings", "Settings", 200, "left", 160, 280);
@@ -3328,7 +3340,7 @@ function render(): void {
   for (const g of GROUPS) {
     const group = el("optgroup");
     group.label = t(g.label);
-    for (const p of PAGES.filter((item) => item.group === g.id)) {
+    for (const p of PAGES.filter((item) => item.group === g.id && pageShown(item.id, labs))) {
       const option = el("option", { text: t(p.label) });
       option.value = p.id;
       option.selected = p.id === page;
@@ -3416,6 +3428,7 @@ window.addEventListener("pointerdown", () => void Bridge.away().catch(() => {}),
 if (page === "activity") { void refreshActivity(); budget.refresh(); }
 if (page === "phone") void refreshPhone(renderPhone);
 Bridge.onPhone(phoneEvent);
+Bridge.onMachines(machinesEvent);
 watchWidth(() => { if (page === "appearance") render(); });
 
 // What a fresh install has, for each row's *Restore default*; without it, rows offer none.
@@ -3476,6 +3489,8 @@ void Bridge.appSettings().then((s) => {
   sleep = s.sleep;
   antigravityApprovals = s.antigravityApprovals;
   labs = s.labs ?? {};
+  // Opened straight on Machines: it reads once the Labs are known.
+  if (page === "machines" && pageShown("machines", labs)) void refreshMachines(renderMachines);
   zecaSpecies = s.zecaSpecies;
   zecaLook = s.zecaLook;
   flock = s.flock;
@@ -3517,7 +3532,12 @@ Bridge.onSettingsSection((section) => {
 });
 // The island's speaker button changes the sounds too: keep the toggle and the slider in step.
 Bridge.onSettings((s) => {
-  if (s.labs !== undefined) { labs = s.labs; if (page === "labs") render(); }
+  if (s.labs !== undefined) {
+    labs = s.labs;
+    // A Lab brings or takes a page: the sidebar follows, and Machines reads once it exists.
+    if (page === "machines" && pageShown("machines", labs)) void refreshMachines(renderMachines);
+    render();
+  }
   if (s.questionAgents !== undefined) questionAgents.changed(s.questionAgents);
   cleanupSettings.update(s);
   meetingSettings.update(s);

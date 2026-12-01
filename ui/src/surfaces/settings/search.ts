@@ -69,9 +69,14 @@ const rowTerms = (row: Found) => {
   return terms ? `${t(terms)} ${terms}` : "";
 };
 
+/** Whether a place is offered now (a page behind a Lab is not, while it is off): its rows and the
+ *  page itself stay out of the results, so none leads to a page that is not there. */
+let placeShown: (place: string) => boolean = () => true;
+export function setPlaceShown(shown: (place: string) => boolean): void { placeShown = shown; }
+
 /** Every place a page result opens, with the name it shows under (the page's own). */
 const PAGE_PLACES = ["zeca", "chat", "agents", "general", "appearance", "island", "sound", "shortcuts", "dictationvoice",
-  "flock", "approvals", "projects", "activity", "connectors", "phone", "labs", "about"];
+  "flock", "approvals", "projects", "activity", "connectors", "phone", "machines", "labs", "about"];
 
 /** Words a page is also found by, as people search for it. Proper names stay as they are. */
 const PAGE_TERMS: Record<string, string> = {
@@ -90,6 +95,7 @@ const PAGE_TERMS: Record<string, string> = {
   activity: tk("activity, history, budget, cost, spending, clear history, erase, delete, usage"),
   connectors: tk("connections, connectors, integrations, GitHub, GitLab, Gitea"),
   phone: tk("phone, mobile, pair, relay"),
+  machines: tk("machines, WSL, distro, Linux, Ubuntu"),
   labs: tk("labs, experiments, beta"),
   about: tk("about, version, diagnostics, logs, help, docs"),
 };
@@ -128,9 +134,9 @@ export function search(query: string, pageName: (place: string) => string): Foun
     if (score) scored.push([score, order, row]);
   };
   [...SETTINGS_INDEX, ...[...PLATFORM_ROWS, ...DRAWN_ROWS, ...listed].filter(r => !SETTINGS_INDEX.some(x => x.title === r.title))]
-    .forEach((row, i) => rank(row, rowTerms(row), i));
+    .forEach((row, i) => { if (placeShown(row.place)) rank(row, rowTerms(row), i); });
   // A page is its own result, found by its name and its words; it comes after its rows.
-  PAGE_PLACES.forEach((place, i) => rank({ place, title: pageName(place) }, pageTerms(place), SETTINGS_INDEX.length + i));
+  PAGE_PLACES.filter(placeShown).forEach((place, i) => rank({ place, title: pageName(place) }, pageTerms(place), SETTINGS_INDEX.length + i));
   return scored.sort((a, b) => b[0] - a[0] || a[1] - b[1]).slice(0, 30).map(([, , row]) => row);
 }
 

@@ -2,6 +2,7 @@
 import type { Answer, Diff, FlockPlace, Hush, ProjectPref, UsageWindow } from "../../bridge";
 import type { AgentKind, ApprovalView, SessionView, TouchedView, ViewModel } from "../../view.gen";
 import { el } from "../../dom";
+import { askKey, askedBy, isLocal, machineLabel, machineSentence, sameSession, sessionKey } from "../../session-key";
 import { copyTextButton } from "../../clipboard";
 import { t, locale } from "../../i18n";
 import { AGENTS } from "../../agents.gen";
@@ -59,7 +60,7 @@ export interface FlockAsk {
 
 type Detail = FlockPlace["detail"];
 
-const key = (s: SessionView) => `${s.agent}:${s.id}`;
+const key = sessionKey;
 const waits = (s: SessionView) => s.status === "approval" || s.status === "question" || s.waiting === true;
 /** What *Needs you* keeps: the island's own test. */
 export { needsYou };
@@ -378,15 +379,16 @@ export function createFlock(on: FlockActions & FlockAsk): {
       return b;
     };
     const edit = lastDiff(s);
-    const inFront = !!view?.focus && view.focus.agent === s.agent && view.focus.id === s.id;
+    const inFront = sameSession(view?.focus, s);
     // A card that waits keeps its session in front: only that one's Activity and diff can show.
     const waiting = view?.approval ?? null;
-    const canFront = !waiting || (waiting.agent === s.agent && waiting.session === s.id);
+    const canFront = !waiting || askedBy(waiting, s);
     menu.replaceChildren(
       el("div", { class: "nest-menu-head", text: s.project || agentName(s) }),
       ...[
         s.raise === true ? item(t("Open terminal"), () => on.jump(s)) : null,
-        s.cwd ? item(t("Open folder"), () => on.openFolder(s)) : null,
+        // A distro's folder is out of reach of this computer's file manager.
+        s.cwd && isLocal(s.machine) ? item(t("Open folder"), () => on.openFolder(s)) : null,
         s.steps.length && canFront
           ? item(t("Activity"), () => {
               on.focus(s);
@@ -489,7 +491,7 @@ export function createFlock(on: FlockActions & FlockAsk): {
   let workspaceAbout = false;
 
   function armWorkspace(): void {
-    if (!on.workspaceDiff || !active || document.hidden || detail !== "diff" || !view || !frontOf(view)) {
+    if (!on.workspaceDiff || !active || document.hidden || detail !== "diff" || !view || !frontOf(view) || !isLocal(frontOf(view)!.machine)) {
       window.clearTimeout(workspaceTimer); workspaceTimer = undefined; return;
     }
     if (workspaceTimer !== undefined) return;
@@ -501,7 +503,8 @@ export function createFlock(on: FlockActions & FlockAsk): {
   }
 
   function readWorkspace(s: SessionView): void {
-    if (!on.workspaceDiff) return;
+    // It reads this computer's git: a distro's folder is not there.
+    if (!on.workspaceDiff || !isLocal(s.machine)) return;
     if (!workspaceRead || workspaceRead.owner !== key(s) || workspaceRead.cwd !== s.cwd)
       workspaceRead = { owner: key(s), cwd: s.cwd, data: null, loaded: false, pending: false, failed: false, file: null };
     const reading = workspaceRead;
@@ -520,7 +523,7 @@ export function createFlock(on: FlockActions & FlockAsk): {
   }
 
   function workspaceChanges(s: SessionView): HTMLElement[] {
-    if (!on.workspaceDiff || !active || document.hidden) return [];
+    if (!on.workspaceDiff || !isLocal(s.machine) || !active || document.hidden) return [];
     if (!workspaceRead || workspaceRead.owner !== key(s) || workspaceRead.cwd !== s.cwd || !workspaceRead.loaded) readWorkspace(s);
     const current = workspaceRead!;
     const refresh = fid(el("button", { class: "outline", text: current.pending ? t("Loading the changes…") : t("Refresh changes"), onclick: () => { readWorkspace(s); draw(); } }), "act:workspace-refresh");
@@ -566,7 +569,7 @@ export function createFlock(on: FlockActions & FlockAsk): {
 
   /** Who is in front, as core says it for every surface: a waiting card's session, then the focus. */
   const frontOf = (v: ViewModel): SessionView | null => {
-    const at = (r: ViewModel["front"]) => (r ? v.sessions.find((s) => s.agent === r.agent && s.id === r.id) : undefined);
+    const at = (r: ViewModel["front"]) => (r ? v.sessions.find((s) => sameSession(s, r)) : undefined);
     return at(v.front) ?? at(v.focus) ?? v.sessions[0] ?? null;
   };
   const visible = (v: ViewModel): SessionView[] => {
@@ -590,10 +593,10 @@ export function createFlock(on: FlockActions & FlockAsk): {
         const s = byKey.get(slot.key);
         if (!s) return [];
         // A destructive request and one that went back to its terminal each have their own mark.
-        const ask = (v.waiting ?? []).find(w => w.agent === s.agent && w.session === s.id) ?? (v.approval?.agent === s.agent && v.approval.session === s.id ? v.approval : null);
+        const ask = (v.waiting ?? []).find(w => askedBy(w, s)) ?? (v.approval && askedBy(v.approval, s) ? v.approval : null);
         const destructive = ask?.why === "destructive" && !ask.questions.length;
         const returned = !!s.returned;
-        const label = [s.project || agentName(s), agentName(s), stateText(s), destructive ? t("Destructive: no policy ever allows it") : null].filter(Boolean).join(" · ");
+        const label = [s.project || agentName(s), agentName(s), machineLabel(s), stateText(s), destructive ? t("Destructive: no policy ever allows it") : null].filter(Boolean).join(" · ");
         const b = fid(el("button", { class: `habitat-bird${front && key(front) === slot.key ? " front" : ""}`, onclick: () => on.focus(s) }), `bird:${slot.key}`);
         menuOn(b, s);
         b.style.left = `${slot.x - 4}px`;
@@ -642,6 +645,14 @@ export function createFlock(on: FlockActions & FlockAsk): {
     m.setAttribute("aria-hidden", "true");
     return m;
   };
+  /** Where the session runs, when it is not this computer: the distro's name, its sentence on hover. */
+  const machineChip = (s: SessionView): HTMLElement | null => {
+    const name = machineLabel(s);
+    if (name === null) return null;
+    const chip = el("span", { class: "ed-chip machine", text: name });
+    chip.title = machineSentence(s)!;
+    return chip;
+  };
   const roost = (s: SessionView, front: boolean) => {
     const b = fid(el("button", { class: "roost-card", onclick: () => {
       choosing = false; element.classList.remove("choosing-session"); back.focus(); on.focus(s);
@@ -649,7 +660,7 @@ export function createFlock(on: FlockActions & FlockAsk): {
     menuOn(b, s);
     b.style.setProperty("--bird-color", colorOf(s.agent));
     b.setAttribute("aria-pressed", String(front));
-    b.title = [s.project || agentName(s), s.title, s.branch, agentName(s), stateText(s)].filter(Boolean).join(" · ");
+    b.title = [s.project || agentName(s), s.title, s.branch, agentName(s), machineSentence(s), stateText(s)].filter(Boolean).join(" · ");
     // Two lines: the name and its state, then what it has done. What the agent did not report is
     // left out, not printed as "Not reported".
     const done = s.step_count === 0 && s.elapsed_ms == null && s.context_percent == null && s.context_tokens == null
@@ -661,7 +672,7 @@ export function createFlock(on: FlockActions & FlockAsk): {
           : s.context_percent == null ? contextUsed(s) : t("Context used: {percent}%", { percent: Math.round(s.context_percent) })]
         .filter(Boolean).join(" · ");
     b.append(
-      el("div", { class: "roost-label" }, el("strong", { text: s.project || agentName(s) }), el("span", { class: `roost-sub ${tone(s)}`, text: stateText(s) }), marker(needsYou(s))),
+      el("div", { class: "roost-label" }, el("strong", { text: s.project || agentName(s) }), machineChip(s), el("span", { class: `roost-sub ${tone(s)}`, text: stateText(s) }), marker(needsYou(s))),
       el("div", { class: "roost-agent", text: done }),
     );
     const meter = contextMeter(s);
@@ -867,6 +878,8 @@ export function createFlock(on: FlockActions & FlockAsk): {
             el("span", { text: permission.why === "destructive" ? t("Destructive: no policy ever allows it") : t("Your policy asks first for this") }))
         : null,
       Object.assign(el("p", { class: "rule-scope", text: t("Working folder: {path}", { path: folder ? shortPath(folder) : t("Not reported") }) }), { title: folder ?? "" }),
+      // Where the command will run, when it is not this computer.
+      machineSentence(permission) ? el("p", { class: "rule-scope ask-machine", text: machineSentence(permission)! }) : null,
       permissionActions(s, permission, at),
     ];
   };
@@ -897,7 +910,7 @@ export function createFlock(on: FlockActions & FlockAsk): {
 
   /** The session in front: its state, what it is doing or asks, and what can be done from here. */
   const card = (v: ViewModel, s: SessionView) => {
-    const ask = v.approval && v.approval.agent === s.agent && v.approval.session === s.id ? v.approval : null;
+    const ask = v.approval && askedBy(v.approval, s) ? v.approval : null;
     // A finished or failed turn says how it ended (its last reply, its error), as the island does.
     const ended = s.status === "finished" || s.status === "failed";
     const ticker = ask || detail === "session" ? null : tickerOf(s);
@@ -919,6 +932,7 @@ export function createFlock(on: FlockActions & FlockAsk): {
         { class: "app-card-head" },
         tag,
         s.editor ? el("span", { class: "ed-chip", text: s.editor }) : null,
+        machineChip(s),
         el("span", { class: "card-verb card-state", text: stateText(s) }),
         // Working: its subagents, steps so far and cost at API prices, as the prototype's head says.
         s.status === "working" && s.subagents > 0
@@ -1002,7 +1016,7 @@ export function createFlock(on: FlockActions & FlockAsk): {
       if (!localEdits) focusDiff = false;
       return [
         ...local,
-        !on.workspaceDiff ? el("p", { class: "detail-footnote", text: t("No changes kept for this session yet.") }) : null,
+        !on.workspaceDiff || !isLocal(s.machine) ? el("p", { class: "detail-footnote", text: t("No changes kept for this session yet.") }) : null,
         files.length ? touchedList(s, files) : null,
       ].filter((e): e is HTMLElement => e !== null);
     }
@@ -1053,7 +1067,7 @@ export function createFlock(on: FlockActions & FlockAsk): {
     const where = d && d.files.length === 1 ? d.files[0].path : t("{n} files", { n: sum.files });
     const out: HTMLElement[] = [
       ...local,
-      ...(on.workspaceDiff ? [el("h3", { text: t("Agent-reported edits") })] : []),
+      ...(on.workspaceDiff && isLocal(s.machine) ? [el("h3", { text: t("Agent-reported edits") })] : []),
       el("div", { class: "diff-toolbar" }, pick, focusButton),
       el("div", { class: "diff-caption" }, el("span", { text: t("Modified · +{added} −{removed}", { added: sum.added, removed: sum.removed }) }), el("span", { text: where })),
       d === undefined
@@ -1106,6 +1120,7 @@ export function createFlock(on: FlockActions & FlockAsk): {
       [t("Provider"), s.metric_info?.provider],
       [t("Pricing provider"), s.metric_info?.price_provider],
       [t("Editor"), s.editor],
+      [t("Machine"), machineSentence(s)],
       [t("Status"), stateText(s)],
       [t("Cost so far"), sessionCost(s)],
       [responseTime(s) ? t("Model response time") : t("Running time"), runningTime(s)],
@@ -1359,7 +1374,7 @@ export function createFlock(on: FlockActions & FlockAsk): {
     const canBatch = rows.filter(batchable).length >= 2;
     if (!canBatch) laneBatch = false;
     const row = (w: ApprovalView) => {
-      const session = v.sessions.find(s => s.agent === w.agent && s.id === w.session) ?? null;
+      const session = v.sessions.find(s => askedBy(w, s)) ?? null;
       const who = session ? agentName(session) : AGENTS.find(a => a.kind === w.agent)?.name ?? w.agent;
       const destructive = w.why === "destructive";
       const current = v.approval?.request === w.request;
@@ -1377,7 +1392,7 @@ export function createFlock(on: FlockActions & FlockAsk): {
       }
       // The whole row opens the request in the card, where it is answered with its command in full.
       const open = fid(el("button", { class: "lane-open", onclick: () => session && on.focus(session) },
-        el("span", { class: "lane-who" }, destructive ? icon("warning", 13, 2) : null, el("strong", { text: w.project || who }), el("span", { text: who }), deadline(w.expires_at)),
+        el("span", { class: "lane-who" }, destructive ? icon("warning", 13, 2) : null, el("strong", { text: w.project || who }), el("span", { text: [who, machineLabel(w)].filter(Boolean).join(" · ") }), deadline(w.expires_at)),
         Object.assign(el("code", { class: "lane-command", text: what }), { title: what }),
         el("span", { class: "lane-scope", text: destructive ? t("Destructive: no policy ever allows it") : w.cut ? t("Only the full command can be allowed: open it") : t("Working folder: {path}", { path: folder ? shortPath(folder) : t("Not reported") }) })), `lane:open:${w.request}`);
       open.title = current ? t("Answering this one") : t("Answer this one");
@@ -1407,8 +1422,8 @@ export function createFlock(on: FlockActions & FlockAsk): {
       el("ul", { class: "lane-rows" }, ...rows.map(row)),
       ...(foot ? [foot] : []),
     );
-    laneOrder = rows.flatMap(w => v.sessions.find(s => s.agent === w.agent && s.id === w.session) ?? []);
-    return new Set(rows.map(w => `${w.agent}:${w.session}`));
+    laneOrder = rows.flatMap(w => v.sessions.find(s => askedBy(w, s)) ?? []);
+    return new Set(rows.map(askKey));
   }
 
   function drawExpired(v: ViewModel): void {

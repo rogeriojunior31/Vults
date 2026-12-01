@@ -5,7 +5,7 @@ import { el } from "./dom";
 import { t } from "./i18n";
 import type { SessionView } from "./view.gen";
 import { agentName } from "./island/views";
-import { PAGES } from "./surfaces/settings/pages";
+import { PAGES, pageShown } from "./surfaces/settings/pages";
 
 export interface PaletteItem {
   label: string;
@@ -31,6 +31,8 @@ export interface PaletteContext {
   fresh?: () => void;
   /** Opens a Settings page by its id. */
   settings?: (page: string) => void;
+  /** The Labs that are on: a Settings page behind one is offered only then. */
+  labs?: Record<string, boolean>;
 }
 
 /** Each palette's list gets its own id, for its input's `aria-controls`. */
@@ -64,7 +66,7 @@ export function paletteItems(c: PaletteContext): PaletteItem[] {
   const open = c.open;
   const saved = run && open ? (c.conversations ?? []).slice(0, 50).map((conv) => ({ label: conv.title, hint: t("Conversation · {engine}", { engine: conv.label }), run: () => open(conv.id) })) : [];
   const settings = c.settings;
-  const pages = settings ? PAGES.map((p) => ({ label: t(p.label), hint: t("Settings"), run: () => settings(p.id) })) : [];
+  const pages = settings ? PAGES.filter((p) => pageShown(p.id, c.labs ?? {})).map((p) => ({ label: t(p.label), hint: t("Settings"), run: () => settings(p.id) })) : [];
   return [...sessions, ...commands, ...create, ...tabs.map(([id, label]) => ({ label, hint: t("In the Nest"), run: () => c.tab(id) })), ...saved, ...pages];
 }
 

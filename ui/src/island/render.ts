@@ -12,6 +12,7 @@ import { Clock } from "../clock";
 import { DEADLINE_SOON_S, DEADLINE_URGENT_S, REQUEST_MS as EXPIRES_MS, deadlineText, paintClock, secondsLeft } from "../deadline";
 import type { AlertView, Answer, CardView, DigestView, Hush, ProjectPref, ApprovalView, Attention, ConnectorStatus, Diff, MediaAction, NowPlaying, Size, Presence, Flock, Outcome, SessionRef, SessionView, UpdateStatus, UsageWindow, ViewModel } from "../bridge";
 import type { WeekView } from "../view.gen";
+import { isLocal, machineLabel, sessionKey } from "../session-key";
 import { el } from "../dom";
 import { updateBox, updateShown, type UpdateActions } from "./update";
 import { settledCue } from "./cues";
@@ -69,25 +70,26 @@ export interface Actions extends UpdateActions {
   layout(x: number, y: number, width: number, height: number): void;
   openAlert(key: string): void;
   dismissAlert(key: string): void;
-  /** Brings the session's terminal forward. */
-  jump(agent: SessionView["agent"], id: string): void;
+  /** Brings the session's terminal forward. A session is named by its agent, its id and, last, its
+   *  machine: an id alone may be another machine's. */
+  jump(agent: SessionView["agent"], id: string, machine: string): void;
   /** Puts the session in front: core keeps the choice, the next view carries it (absent in tests
    *  that build their own island: the click alone holds it there). */
-  focus?(agent: SessionView["agent"], id: string): void;
+  focus?(agent: SessionView["agent"], id: string, machine: string): void;
   /** Gives the choice of the session in front back to core's rule. */
   unfocus?(): void;
   /** Quick actions: the session's folder, or one file of a step's diff, in the editor (absent in
    *  tests that do not open things). */
-  openFolder?(agent: SessionView["agent"], id: string): void;
-  openFile?(agent: SessionView["agent"], id: string, step: number, file: number): void;
+  openFolder?(agent: SessionView["agent"], id: string, machine: string): void;
+  openFile?(agent: SessionView["agent"], id: string, step: number, file: number, machine: string): void;
   /** A quick action on the session's project: mute, pin or hide it, or undo it (absent in tests
    *  that do not set them). */
-  projectPref?(agent: SessionView["agent"], id: string, pref: ProjectPref, on: boolean): void;
+  projectPref?(agent: SessionView["agent"], id: string, pref: ProjectPref, on: boolean, machine: string): void;
   /** A quick action: the session's project's bird, or null for the pool's draw (absent in tests
    *  that do not set it). */
-  projectBird?(agent: SessionView["agent"], id: string, species: string | null): void;
+  projectBird?(agent: SessionView["agent"], id: string, species: string | null, machine: string): void;
   /** The answer to a quiet bird (absent in tests that do not answer one). */
-  hush?(agent: SessionView["agent"], id: string, hush: Hush): void;
+  hush?(agent: SessionView["agent"], id: string, hush: Hush, machine: string): void;
   /** The digest read and closed (absent in tests). */
   dismissDigest?(): void;
   /** Last week's recap read, or opened in Settings → Activity (absent in tests). */
@@ -98,7 +100,7 @@ export interface Actions extends UpdateActions {
   /** Whether VS Code is there now: asked each time the menu opens, so its words stay true. */
   editorFound?(): Promise<boolean>;
   /** A step's whole diff; null once the step is gone. */
-  stepDiff(agent: SessionView["agent"], id: string, step: number): Promise<Diff | null>;
+  stepDiff(agent: SessionView["agent"], id: string, step: number, machine: string): Promise<Diff | null>;
   /** Settings in the Nest, at that page (General when none). */
   openSettings(page?: string): void;
   /** The size switch's Room and Full (ADR 0006), at the Nest's tab for what the island shows. */
@@ -192,7 +194,7 @@ const SETTLE_MS: Partial<Record<Attention, number>> = {
   done: 3000,
 };
 
-const key = (s: SessionView) => `${s.agent}:${s.id}`;
+const key = sessionKey;
 /** What a settled card names: the command for a permission, the question for a question. */
 const cardTarget = (a: ApprovalView): string => a.questions[0]?.question ?? a.target;
 /** No motion when the user asked for less (or the lab takes a still). */
@@ -586,7 +588,7 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
     diffOpen = { session: k, step, text, diff: undefined };
     Sound.play("tap");
     render(raw);
-    void actions.stepDiff(s.agent, s.id, step).then((diff) => {
+    void actions.stepDiff(s.agent, s.id, step, s.machine).then((diff) => {
       if (diffOpen?.session !== k || diffOpen.step !== step) return;
       diffOpen = { ...diffOpen, diff };
       render(raw);
@@ -602,7 +604,7 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
   const birdActions: BirdActions = {
     pick: (s, species) => {
       birdsOpen = null;
-      actions.projectBird?.(s.agent, s.id, species);
+      actions.projectBird?.(s.agent, s.id, species, s.machine);
       Sound.play("tap");
       render(raw);
     },
@@ -612,7 +614,7 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
     },
   };
   /** Core's focus, as a session key. */
-  const focusKey = (): string | null => (last.focus ? `${last.focus.agent}:${last.focus.id}` : null);
+  const focusKey = (): string | null => (last.focus ? key(last.focus) : null);
   /** A session's quick actions, in place of its card; the island opens for them. A card waiting
    *  is the one thing to read: the menu waits for it, like the looks. */
   const openMenu = (k: string) => {
@@ -637,18 +639,18 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
   const menuActions: MenuActions = {
     jump: (s) => {
       menuOpen = null;
-      actions.jump(s.agent, s.id);
+      actions.jump(s.agent, s.id, s.machine);
       render(raw);
     },
     openFolder: (s) => {
       menuOpen = null;
-      actions.openFolder?.(s.agent, s.id);
+      actions.openFolder?.(s.agent, s.id, s.machine);
       Sound.play("tap");
       render(raw);
     },
     openFile: (s, step) => {
       menuOpen = null;
-      actions.openFile?.(s.agent, s.id, step, 0);
+      actions.openFile?.(s.agent, s.id, step, 0, s.machine);
       Sound.play("tap");
       render(raw);
     },
@@ -677,7 +679,7 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
     },
     projectPref: (s, pref, on) => {
       menuOpen = null;
-      actions.projectPref?.(s.agent, s.id, pref, on);
+      actions.projectPref?.(s.agent, s.id, pref, on, s.machine);
       Sound.play("tap");
       render(raw);
     },
@@ -767,7 +769,7 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
     diffOpen = null;
     activityOpen = null;
     birdsOpen = null;
-    actions.focus?.(s.agent, s.id);
+    actions.focus?.(s.agent, s.id, s.machine);
     jumpNoteUntil = 0;
     if (tap) Sound.play("tap");
     render(raw);
@@ -1180,7 +1182,7 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
     const skipFocused = root.contains(document.activeElement) && document.activeElement?.classList.contains("card-skip");
     // The click holds until core's focus names it: a view sent before core took the click must
     // not swing the front back for a moment.
-    if (picked && v.focus && `${v.focus.agent}:${v.focus.id}` === picked) picked = null;
+    if (picked && v.focus && key(v.focus) === picked) picked = null;
     if (v !== last) cues(v);
     const prev = last;
     if (prev?.approval?.request !== v.approval?.request) actedLast = null;
@@ -1231,7 +1233,7 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
     // Core says who is in front (the card's session, the user's choice, the first at work). While
     // the island holds a state back (not settled yet, or said OK to) it holds back core's reason
     // for it too, and picks among what it shows.
-    const ref = (r: SessionRef | null | undefined) => (r ? shownByKey.get(`${r.agent}:${r.id}`) : undefined);
+    const ref = (r: SessionRef | null | undefined) => (r ? shownByKey.get(key(r)) : undefined);
     const coreFront = ref(v.front);
     const asCore = coreFront && coreFront === byKey.get(key(coreFront)) ? coreFront : null;
     const chosen = picked ? shownByKey.get(picked) : null;
@@ -1645,7 +1647,7 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
         const s = byKey.get(slot.key);
         if (!s) return [];
         const name = s.project || agentName(s);
-        const said = [name, agentName(s), statusText(s)].join(" · ");
+        const said = [name, agentName(s), machineLabel(s), statusText(s)].filter(Boolean).join(" · ");
         // The prototype's roost: the bird, and its name under it; "!" when it needs you.
         const mark = el("span", { class: "marker", text: needsYou(s) ? "!" : "" });
         mark.setAttribute("aria-hidden", "true");
@@ -1719,7 +1721,7 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
       { class: "session-dots" },
       ...sessions.map((s) => {
         const d = el("button", { class: `session-dot ${s.agent}${open && key(open) === key(s) ? " on" : ""}`, onclick: () => pick(s) });
-        const said = [s.project || agentName(s), statusText(s)].join(" · ");
+        const said = [s.project || agentName(s), machineLabel(s), statusText(s)].filter(Boolean).join(" · ");
         d.title = said;
         d.setAttribute("aria-label", said);
         return d;
@@ -1980,7 +1982,7 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
     },
     openChat: () => { chat.toggle(true); void chat.askZeca(); },
     hush: (s: SessionView, hush: Hush) => {
-      actions.hush?.(s.agent, s.id, hush);
+      actions.hush?.(s.agent, s.id, hush, s.machine);
       Sound.play("tap");
     },
   };
@@ -2228,7 +2230,7 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
     const choice = /^[1-9]$/.test(k) ? card?.querySelectorAll<HTMLButtonElement>(".question-card .choice")[Number(k) - 1] : undefined;
     if (k === "ArrowDown" || k === "j") walk(1);
     else if (k === "ArrowUp" || k === "k") walk(-1);
-    else if (k === "Enter" && inFront && !cardOnScreen) actions.jump(inFront.agent, inFront.id);
+    else if (k === "Enter" && inFront && !cardOnScreen && isLocal(inFront.machine)) actions.jump(inFront.agent, inFront.id, inFront.machine);
     else if (k === "m" && inFront) openMenu(key(inFront));
     else if (k === "y" && cardOnScreen && cardOnScreen.questions.length === 0 && !allowsByKey(cardOnScreen)) refuseAllowKey(card);
     else if ((k === "y" || k === "n") && cardOnScreen && cardOnScreen.questions.length === 0) {

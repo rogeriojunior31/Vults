@@ -7,6 +7,7 @@
 import { pixelRatio, watchPixelRatio } from "../pixel-ratio";
 import { Clock } from "../clock";
 import type { SessionView } from "../bridge";
+import { sessionKey } from "../session-key";
 import { Bird, type Shot } from "../character/director";
 import { FrameCache, frameAt, type Clip, type Frame, type SpriteSet } from "../character/sprites";
 import { perchOf } from "../character/zeca";
@@ -646,7 +647,7 @@ export class Scene {
   }
 }
 
-const key = (s: SessionView) => `${s.agent}:${s.id}`;
+const key = sessionKey;
 
 /** The mark over Zeca in the chat: thinking while it answers, a question while it asks. */
 function talkingEmote(clip: string): string | null {

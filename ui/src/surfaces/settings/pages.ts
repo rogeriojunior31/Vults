@@ -1,8 +1,9 @@
 // The Settings pages and their sidebar groups, shared with the Nest's palette.
 import { tk } from "../../i18n";
 import type { IconName } from "../../island/icons";
+import { labOn } from "../../labs";
 
-export type Page = "zeca" | "dictation" | "general" | "appearance" | "island" | "sound" | "shortcuts" | "agents" | "chat" | "approvals" | "projects" | "activity" | "connectors" | "phone" | "flock" | "labs" | "about";
+export type Page = "zeca" | "dictation" | "general" | "appearance" | "island" | "sound" | "shortcuts" | "agents" | "chat" | "approvals" | "projects" | "activity" | "connectors" | "phone" | "machines" | "flock" | "labs" | "about";
 
 /** The sidebar's groups, in the prototype's order: how it feels, the work, the system. */
 export const GROUPS = [
@@ -12,7 +13,8 @@ export const GROUPS = [
   { id: "system", label: tk("System") },
 ] as const;
 
-export const PAGES: { id: Page; label: string; group: (typeof GROUPS)[number]["id"]; icon: IconName }[] = [
+/** `lab`: the page exists only while that Lab is on (`pageShown`). */
+export const PAGES: { id: Page; label: string; group: (typeof GROUPS)[number]["id"]; icon: IconName; lab?: string }[] = [
   { id: "zeca", label: "Zeca", group: "companion", icon: "bird" },
   { id: "chat", label: tk("Chat & voice"), group: "companion", icon: "chat" },
   { id: "agents", label: tk("Agents"), group: "companion", icon: "terminal" },
@@ -29,6 +31,14 @@ export const PAGES: { id: Page; label: string; group: (typeof GROUPS)[number]["i
   { id: "activity", label: tk("History and budget"), group: "system", icon: "bars" },
   { id: "connectors", label: tk("Connection setup"), group: "system", icon: "plug" },
   { id: "phone", label: tk("Phone"), group: "system", icon: "phone" },
+  { id: "machines", label: tk("Machines"), group: "system", icon: "terminal", lab: "wsl" },
   { id: "labs", label: tk("Labs"), group: "system", icon: "flask" },
   { id: "about", label: tk("About"), group: "system", icon: "info" },
 ];
+
+/** Whether a page (by id) is offered: one behind a Lab only while it is on. An unknown id is not this
+ *  list's to hide. */
+export const pageShown = (id: string, labs: Record<string, boolean>): boolean => {
+  const lab = PAGES.find(p => p.id === id)?.lab;
+  return lab === undefined || labOn(labs, lab);
+};

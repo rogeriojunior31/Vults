@@ -6,6 +6,7 @@ import { idleClip } from "../../island/behavior";
 import { assignSpecies, zecaShown } from "../../island/flock";
 import { BIRD_W, Scene, type SceneLayout } from "../../island/scene";
 import { t } from "../../i18n";
+import { sessionKey } from "../../session-key";
 
 /** The widget's size in CSS pixels; the window (a layer surface) is exactly this. */
 export const WIDGET_W = 212;
@@ -30,7 +31,7 @@ export const WIDGET_SCENE: SceneLayout = {
 };
 
 const RANK: Record<SessionView["attention"], number> = { "needs-you": 4, failed: 3, done: 2, info: 1, quiet: 0 };
-const key = (s: { agent: string; id: string }) => `${s.agent}:${s.id}`;
+const key = sessionKey;
 
 /** The birds shown: the session in front (core's rule), then the others by how much they want
  *  the user, keeping the wire's order among equals. */
@@ -61,7 +62,7 @@ export interface WidgetActions {
   /** Brings the island up. */
   open(): void;
   /** Puts a session in front first. */
-  focus(agent: SessionView["agent"], id: string): void;
+  focus(agent: SessionView["agent"], id: string, machine: string): void;
 }
 
 export interface Widget {
@@ -115,7 +116,7 @@ export function createWidget(root: HTMLElement, actions: WidgetActions): Widget 
       const x = e.clientX - box.left;
       const hit = scene.slots().find((s) => x >= s.x && x < s.x + s.width);
       const session = hit && hit.key !== "zeca" ? shown.find((s) => key(s) === hit.key) : undefined;
-      if (session && (!raw.approval || (session.waiting && !session.card))) actions.focus(session.agent, session.id);
+      if (session && (!raw.approval || (session.waiting && !session.card))) actions.focus(session.agent, session.id, session.machine);
     }
     actions.open();
   });

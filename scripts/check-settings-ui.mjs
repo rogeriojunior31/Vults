@@ -67,6 +67,9 @@ const pendingBudgets = [];
 let budgetReads = 0;
 let holdSettings = false;
 const root = new Element("div"), events = {}, writes = [], routes = [];
+// Settings → Machines: what the app would answer, and every machine command asked of it.
+const machineCalls = [];
+let machinesView = { wsl: "ready", build: "1.4.0", distros: [] };
 root.id = "settings";
 globalThis.document = { body: new Element("body"), documentElement: new Element("html"),
   getElementById: () => root, createElement: tag => new Element(tag),
@@ -128,6 +131,8 @@ globalThis.settingsTestBridge = new Proxy({}, { get: (_obj, name) => {
       case "activity": return { history: true };
       case "openNest": routes.push(args[0]); return;
       case "closeSettings": routes.push("closed"); return;
+      case "machinesList": case "machineEnable": case "machineDisable": case "machineRetry": case "machineForget":
+        machineCalls.push([name, ...args]); return machinesView;
       case "diagnosticReport": return "Vults 0.0.0\nSystem: linux x86_64\n";
       default:
         if (/^(set|installApply|installPreview|apiKey|phonePair|clear|ruleRemove)/.test(name)) writes.push([name, ...args]);
@@ -970,6 +975,177 @@ assert.ok(removalButtons().every(b => b.disabled), "Both buttons wait for the re
 finishRemoval(); await tick(); await tick();
 assert.deepEqual(removalButtons().map(b => b.textContent), ["Remove"]);
 console.log('check-settings-ui: a removal asks first, cancels by button or Escape and runs once');
+
+// Settings → Machines lives behind its Lab: absent while it is off, then one card per distro, each
+// state in words, every command with its machine, and the page following the app's events.
+{
+  const distro = (name, state, more = {}) => ({ machine: `wsl:${name}`, name, default: false, version: 2, running: false,
+    enabled: !["off", "wsl1", "missing"].includes(state.kind), state, rules: 0, projects: 0, ...more });
+  const card = name => page().querySelectorAll("section.card").find(c => c.dataset.machine === `wsl:${name}`);
+  const within = (name, label) => card(name).querySelectorAll("button").find(b => b.textContent === label);
+  const COPY = "Turning this on copies two programs, vults-wsl and vults-hook, to ~/.vults/bin inside the distro.";
+  const MEMORY = "kept running, and uses memory, while Vults runs. Turning it off here stops Vults' bridge, so WSL can stop the distro.";
+  const LOCKED = "Machines opens once you turn on Agents in WSL in Settings → Labs.";
+  const field = root.querySelector("input.settings-search");
+  const found = async words => { field.value = words; field.fire("input"); await tick(); const all = root.querySelectorAll(".settings-result").map(b => b.textContent); field.value = ""; field.fire("input"); await tick(); return all; };
+
+  await go("General");
+  assert.equal(nav("Machines"), undefined, "With the Lab off, Machines is not in the sidebar");
+  assert.ok(!root.querySelector("select.settings-page-picker").textContent.includes("Machines"), "nor in the narrow page picker");
+  assert.ok(!(await found("distro")).some(x => x.startsWith("Machines")), "nor in the search");
+  // A link that still names the page says where to turn it on, and asks the app nothing.
+  events.onSettingsSection("machines"); await tick();
+  assert.ok(page().textContent.includes(LOCKED));
+  assert.equal(page().querySelector("[data-machine]"), null);
+  assert.deepEqual(machineCalls, [], "The page reads nothing while its Lab is off");
+  button("Labs").fire("click"); await tick();
+  assert.equal(location.hash, "labs", "and its one button opens Labs");
+
+  machinesView = { wsl: "ready", build: "1.4.0", distros: [
+    distro("Ubuntu", { kind: "off" }, { default: true, running: true }),
+    distro("Debian", { kind: "off" }),
+    distro("Legacy", { kind: "wsl1" }, { version: 1 }),
+    distro("Gone", { kind: "missing" }, { version: 0, rules: 3, projects: 2 }),
+    distro("Fresh", { kind: "not_installed", failed: false }),
+    distro("NoCopy", { kind: "not_installed", failed: true }),
+    distro("Copying", { kind: "installing" }),
+    distro("Booting", { kind: "starting", attempt: 2 }),
+    distro("Arch", { kind: "connected", build: "1.4.0", bridge: 3, hook: 7, user: "dev" }, { running: true, rules: 1 }),
+    distro("Older", { kind: "updating", build: "1.3.0", relaying: true }),
+    distro("Swap", { kind: "updating", build: "1.3.0", relaying: false }),
+    distro("Flaky", { kind: "reconnecting", attempt: 4, step: "hello" }),
+    ...["start", "hello", "socket", "version", "copy", "ended"].map(step => distro(`Fail-${step}`, { kind: "failed", step })),
+  ] };
+  events.onSettings({ labs: { wsl: true } }); await tick();
+  assert.ok(nav("Machines"), "Turning the Lab on brings the page to the sidebar");
+  assert.ok((await found("distro")).some(x => x.startsWith("Machines")), "and to the search");
+  await go("Machines");
+  assert.deepEqual(machineCalls, [["machinesList", true]], "Opening the page reads the distro list again");
+  assert.equal(page().querySelectorAll("h1").length, 1);
+  assert.ok(page().textContent.includes("This Windows PC, where Vults runs."), "This computer comes first, with no control");
+  assert.equal(page().querySelectorAll(".row").find(r => r.querySelector(".row-title")?.textContent === "This computer").querySelectorAll("button, input").length, 0);
+  assert.ok(page().textContent.includes(MEMORY), "The page says an enabled distro keeps running and uses memory, and how to stop it");
+  for (const [name, words] of [
+    ["Ubuntu", "Off. The distro is running."],
+    ["Debian", "Off. The distro is stopped."],
+    ["Legacy", "Only WSL 2 distros can be turned on: convert it with wsl --set-version Legacy 2."],
+    ["Gone", "This distro no longer exists. Its saved rules are kept until you forget this machine."],
+    ["Fresh", "On, but the two programs are not in the distro yet."],
+    ["NoCopy", "The two programs could not be copied into the distro."],
+    ["Copying", "Copying the two programs into the distro…"],
+    ["Booting", "Starting, attempt 2. It may take a while when the distro has to start first."],
+    ["Arch", "Connected as dev. Build 1.4.0, bridge protocol 3, hook protocol 7."],
+    ["Older", "Another version (1.3.0) was found in the distro and is being replaced. Its sessions still arrive meanwhile."],
+    ["Swap", "Another version (1.3.0) was found in the distro and is being replaced. Its sessions arrive once that is done."],
+    ["Flaky", "Reconnecting, attempt 4. Vults started in the distro but did not answer."],
+    ["Fail-start", "The distro could not be started."],
+    ["Fail-hello", "Vults started in the distro but did not answer."],
+    ["Fail-socket", "Vults could not open the socket that agents reach it through."],
+    ["Fail-version", "The distro still speaks another version, even after being replaced."],
+    ["Fail-copy", "The two programs could not be copied into the distro."],
+    ["Fail-ended", "The connection kept ending."],
+  ]) {
+    const line = card(name)?.querySelector(".row-about");
+    assert.ok(line?.textContent.includes(words), `${name} says its state in words: ${line?.textContent}`);
+    assert.equal(line.getAttribute("role"), "status", "A state that changes on its own is a live status");
+    // Retry is offered where something failed, and nowhere else.
+    assert.equal(!!within(name, "Retry"), name.startsWith("Fail-") || name === "NoCopy", `${name}: Retry only after a failure`);
+  }
+  assert.ok(card("Ubuntu").textContent.includes("Default distro"), "WSL's default distro is marked");
+  assert.ok(!card("Debian").textContent.includes("Default distro"));
+  // Before the consent click the row says what is copied and where; a distro that is on no longer asks.
+  for (const name of ["Ubuntu", "Debian"]) {
+    assert.ok(card(name).textContent.includes(COPY), `${name} says what turning it on copies, and where`);
+    assert.ok(card(name).textContent.includes("Later updates of those two programs happen without a new click."));
+    assert.ok(within(name, "Turn on") && !within(name, "Turn off"));
+  }
+  assert.ok(!card("Arch").textContent.includes(COPY));
+  assert.ok(within("Arch", "Turn off") && !within("Arch", "Turn on"), "A distro that is on offers only the way off");
+  assert.ok(!within("Legacy", "Turn on") && !within("Legacy", "Turn off"), "A WSL 1 distro cannot be turned on");
+  assert.ok(!card("Legacy").textContent.includes(COPY));
+  assert.ok(!within("Gone", "Turn on"), "A distro that no longer exists cannot be turned on");
+  assert.equal(within("Ubuntu", "Turn on").getAttribute("aria-label"), "Turn on Ubuntu", "Each distro's button names its distro");
+
+  machineCalls.length = 0;
+  within("Debian", "Turn on").fire("click"); await tick();
+  assert.deepEqual(machineCalls, [["machineEnable", "wsl:Debian"]], "Turn on asks for that distro, by its machine");
+  within("Arch", "Turn off").fire("click"); await tick();
+  assert.deepEqual(machineCalls.at(-1), ["machineDisable", "wsl:Arch"], "Turn off asks for that distro");
+  within("Fail-socket", "Retry").fire("click"); await tick();
+  assert.deepEqual(machineCalls.at(-1), ["machineRetry", "wsl:Fail-socket"], "Retry asks the app to try that distro again");
+  within("NoCopy", "Retry").fire("click"); await tick();
+  assert.deepEqual(machineCalls.at(-1), ["machineEnable", "wsl:NoCopy"], "A failed copy is retried by the same consent");
+
+  // A command that fails says so in its distro's card, with the app's own words, and can be tried again.
+  globalThis.failReads = new Set(["machineDisable"]);
+  within("Arch", "Turn off").fire("click"); await tick();
+  assert.ok(card("Arch").querySelector(".note.error")?.textContent.includes("Could not turn off this distro."));
+  assert.equal(card("Arch").querySelector(".note.error").getAttribute("role"), "alert");
+  assert.equal(card("Debian").querySelector(".note.error"), null, "Only that distro's card carries the failure");
+  assert.equal(within("Arch", "Turn off").disabled, false);
+  globalThis.failReads = new Set();
+  within("Arch", "Turn off").fire("click"); await tick();
+  assert.equal(card("Arch").querySelector(".note.error"), null, "The next try clears it");
+
+  // Forget asks first, says exactly what goes and what stays, and names the machine it forgets.
+  machineCalls.length = 0;
+  within("Gone", "Forget this machine…").fire("click");
+  assert.deepEqual(machineCalls, [], "The first click only asks");
+  const effect = card("Gone").querySelector(".confirm-effect").textContent;
+  assert.ok(effect.includes("its Always rules (3), its policies and its project choices (2)"), "with the counts it removes");
+  assert.ok(effect.includes("The distro itself is not touched."));
+  assert.ok(effect.includes("A distro created again under the same name is the same machine"));
+  assert.equal(document.activeElement.textContent, "Cancel", "Cancel takes the focus");
+  // The app reports a state meanwhile: the question stays where the user left it.
+  events.onMachines(machinesView); await tick();
+  assert.ok(within("Gone", "Forget this machine"), "A repaint keeps the question open");
+  within("Gone", "Cancel").fire("click");
+  assert.deepEqual(machineCalls, []);
+  within("Gone", "Forget this machine…").fire("click");
+  within("Gone", "Forget this machine").fire("click"); await tick(); await tick();
+  assert.deepEqual(machineCalls, [["machineForget", "wsl:Gone"]], "The confirmed click forgets that machine, once");
+
+  // The page follows the app: an event repaints the states without a read.
+  machineCalls.length = 0;
+  events.onMachines({ wsl: "ready", build: "1.4.0", distros: [distro("Debian", { kind: "connected", build: "1.4.0", bridge: 3, hook: 7, user: "ana" }, { running: true })] }); await tick();
+  assert.ok(card("Debian").querySelector(".row-about").textContent.includes("Connected as ana."), "A machines event repaints the row");
+  assert.equal(card("Ubuntu"), undefined);
+  assert.deepEqual(machineCalls, []);
+  // WSL itself: absent, not this system, unreadable, or empty, each in one sentence.
+  for (const [wsl, words, retry] of [
+    ["not_installed", "WSL is not installed on this computer.", false],
+    ["unsupported", "WSL distros exist only on Windows.", false],
+    ["failed", "Could not list the WSL distros.", true],
+  ]) {
+    events.onMachines({ wsl, build: "1.4.0", distros: [] }); await tick();
+    assert.ok(page().textContent.includes(words), `${wsl} is said in words`);
+    assert.equal(page().querySelector("[data-machine]"), null);
+    assert.equal(!!button("Try again"), retry, `${wsl}: a retry only where one can help`);
+    assert.equal(button("Turn on"), undefined, "Nothing is offered");
+  }
+  button("Try again").fire("click"); await tick();
+  assert.deepEqual(machineCalls, [["machinesList", true]], "Try again reads the distro list again");
+  events.onMachines({ wsl: "ready", build: "1.4.0", distros: [] }); await tick();
+  assert.ok(page().textContent.includes("No WSL distro was found on this computer."));
+  button("Refresh").fire("click"); await tick();
+  assert.deepEqual(machineCalls.at(-1), ["machinesList", true], "Refresh reads the distro list again");
+  globalThis.failReads = new Set(["machinesList"]);
+  await go("General"); await go("Machines");
+  assert.ok(page().textContent.includes("Could not read the machines."), "A failed read says so instead of looking empty");
+  globalThis.failReads = new Set();
+  button("Try again").fire("click"); await tick();
+  assert.ok(card("Ubuntu"), "and recovers on Try again");
+
+  // The Lab goes off with the page open: it leaves the sidebar and says where it went.
+  events.onSettings({ labs: {} }); await tick();
+  assert.equal(nav("Machines"), undefined);
+  assert.ok(page().textContent.includes(LOCKED));
+  assert.equal(page().querySelector("[data-machine]"), null);
+  // Back on for the search index below, which lists every page that can be shown.
+  events.onSettings({ labs: { wsl: true } }); await tick();
+  assert.ok(card("Ubuntu"), "Turned on again, the open page reads and draws its distros");
+  console.log("check-settings-ui: Machines behind its Lab, every distro state in words, consent text, commands by machine, confirmed Forget and live repaint");
+}
 
 // Settings search: the index holds every row each page draws, and a result opens its row.
 {
