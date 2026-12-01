@@ -53,7 +53,7 @@ fn agent(session: &str, event: AgentEvent) -> Input {
         session: key(session),
         cwd: Some("/home/me/vults".into()),
         terminal: Terminal {
-            pid: Some(42),
+            pid: Some(pid_of(session)),
             ..Default::default()
         },
         agent_id: None,
@@ -61,6 +61,12 @@ fn agent(session: &str, event: AgentEvent) -> Input {
         received: None,
         event,
     })
+}
+
+/// Each session its own process (42 for `a`): two ids from one process would be one Claude Code
+/// that started over, and the older would leave.
+fn pid_of(session: &str) -> u32 {
+    42 + session.bytes().map(u32::from).sum::<u32>() - u32::from(b'a')
 }
 
 /// The same, from one of the session's subagents.
@@ -6699,6 +6705,65 @@ fn the_same_session_id_on_two_machines_is_two_sessions() {
         request: rid("r2"),
         decision: Decision::Allow
     }));
+}
+
+#[test]
+fn a_claude_code_process_that_starts_another_session_ends_the_one_it_had() {
+    let mut s = State::default();
+    let now = Instant::now();
+    let ubuntu = distro("Ubuntu");
+    // One process, pid 7: its first conversation, then another id after a clear or a resume.
+    let same = |session: &str, event: AgentEvent| {
+        let Input::Agent(mut u) = agent(session, event) else {
+            unreachable!()
+        };
+        u.terminal.pid = Some(7);
+        Input::Agent(u)
+    };
+    visible(&mut s, same("first", AgentEvent::SessionStarted), now);
+    visible(&mut s, agent("other", AgentEvent::SessionStarted), now);
+    // The same pid in a distro is another process: it never ends this computer's session.
+    visible(
+        &mut s,
+        on(&ubuntu, same("first", AgentEvent::SessionStarted)),
+        now,
+    );
+    assert_eq!(s.sessions.len(), 3);
+    visible(&mut s, same("second", AgentEvent::SessionStarted), now);
+    let ids = |s: &State| {
+        let mut ids: Vec<_> = s
+            .sessions
+            .keys()
+            .map(|k| (k.session_id.clone(), k.machine.is_local()))
+            .collect();
+        ids.sort();
+        ids
+    };
+    assert_eq!(
+        ids(&s),
+        [
+            ("first".into(), false),
+            ("other".into(), true),
+            ("second".into(), true)
+        ],
+        "the older bird of that process leaves; another process and another machine stay"
+    );
+    // A tool event under a new id is not a new conversation: only a session start ends the old.
+    visible(&mut s, same("third", AgentEvent::PromptSubmitted), now);
+    assert!(s.sessions.contains_key(&key("second")));
+    // A card still waiting keeps its session until it is answered.
+    visible(&mut s, same("second", AgentEvent::SessionStarted), now);
+    let Input::Agent(mut ask) = requested("second", "r9") else {
+        unreachable!()
+    };
+    ask.terminal.pid = Some(7);
+    reduce(&mut s, Input::Agent(ask), now);
+    visible(&mut s, same("fourth", AgentEvent::SessionStarted), now);
+    assert!(
+        s.sessions.contains_key(&key("second")),
+        "a waiting card keeps its session"
+    );
+    assert!(!s.sessions.contains_key(&key("third")));
 }
 
 #[test]

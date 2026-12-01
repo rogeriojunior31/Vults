@@ -1858,6 +1858,32 @@ fn on_agent(state: &mut State, update: AgentUpdate, now: Instant, run_ended: boo
         }
     }
 
+    // One process of Claude Code holds one conversation: a session it starts under another id
+    // (`/clear`, a resume) ends the one it had, with no SessionEnd of its own for it. That bird
+    // leaves, unless a card still waits on it.
+    if matches!(event, AgentEvent::SessionStarted)
+        && key.agent == AgentKind::Claude
+        && let Some(pid) = terminal.pid
+    {
+        let older: Vec<SessionKey> = state
+            .sessions
+            .iter()
+            .filter(|(other, s)| {
+                **other != key
+                    && other.agent == key.agent
+                    && other.machine == key.machine
+                    && s.terminal.pid == Some(pid)
+                    && !state.pending.iter().any(|p| &p.session == *other)
+            })
+            .map(|(other, _)| other.clone())
+            .collect();
+        for other in older {
+            if let Some(mut s) = state.sessions.remove(&other) {
+                effects.extend(end_turn(&mut s, now, false));
+            }
+        }
+    }
+
     // The wall clock now: the last one the app said, moved on by the monotonic clock since.
     let wall = state
         .clock
