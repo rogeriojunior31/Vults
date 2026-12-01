@@ -158,7 +158,7 @@ enum Msg {
         session: core::SessionKey,
         turn: u64,
         end: bool,
-        look: Option<crate::folder::Look>,
+        look: Option<vults_workspace::Look>,
     },
     WorkspaceDiff {
         session: core::SessionKey,
@@ -186,8 +186,8 @@ type Readings = HashMap<core::SessionKey, (String, Instant, bool)>;
 struct FolderTurn {
     /// Which turn: a look that comes back for an older one is dropped.
     turn: u64,
-    before: Option<crate::folder::Look>,
-    after: Option<crate::folder::Look>,
+    before: Option<vults_workspace::Look>,
+    after: Option<vults_workspace::Look>,
 }
 
 /// The turns being looked at, and the sessions whose look is still out.
@@ -234,7 +234,7 @@ fn look_at_folder(
     folders.out.insert(session.clone());
     let tx = tx.clone();
     tauri::async_runtime::spawn_blocking(move || {
-        let look = crate::folder::look(std::path::Path::new(&cwd));
+        let look = vults_workspace::look(std::path::Path::new(&cwd));
         let _ = tx.blocking_send(Msg::Folder {
             session,
             turn,
@@ -1155,7 +1155,7 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
                 let app = app.clone();
                 tauri::async_runtime::spawn_blocking(move || {
                     let result =
-                        crate::folder::workspace_diff(std::path::Path::new(&cwd.unwrap_or_default()))
+                        vults_workspace::workspace_diff(std::path::Path::new(&cwd.unwrap_or_default()))
                             .ok_or_else(|| "Could not read repository changes".to_string());
                     let _ = reply.send(if crate::lock::locked(&app) {
                         Err("The screen is locked".into())
@@ -1192,7 +1192,7 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
                 let (Some(before), Some(after)) = (&turn.before, &turn.after) else {
                     continue;
                 };
-                let files = crate::folder::changed(before, after);
+                let files = vults_workspace::changed(before, after);
                 folders.turns.remove(&session);
                 (!files.is_empty()).then_some(Input::FolderChanged { session, files })
             }

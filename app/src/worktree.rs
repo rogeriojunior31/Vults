@@ -43,7 +43,7 @@ pub fn key(path: &Path) -> String {
 pub async fn chat_worktree_plan(window: tauri::Webview, folder: String) -> Result<Plan, String> {
     host(&window)?;
     let dir = project(&folder)?;
-    let plan = tauri::async_runtime::spawn_blocking(move || crate::folder::worktree_plan(&dir))
+    let plan = tauri::async_runtime::spawn_blocking(move || vults_workspace::worktree_plan(&dir))
         .await
         .map_err(|_| "The repository could not be read.".to_string())??;
     Ok(Plan {
@@ -68,7 +68,7 @@ pub async fn chat_worktree_add(
     let target = PathBuf::from(&path);
     let made = target.clone();
     tauri::async_runtime::spawn_blocking(move || {
-        let result = crate::folder::worktree_add(&dir, &made, &branch);
+        let result = vults_workspace::worktree_add(&dir, &made, &branch);
         if result.is_ok() {
             tracing::info!(folder = %made.display(), branch = %branch, "worktree made for a conversation");
         }
@@ -128,7 +128,7 @@ pub async fn chat_worktree_remove(
     if dir.is_dir() {
         let gone = dir.clone();
         tauri::async_runtime::spawn_blocking(move || {
-            let result = crate::folder::worktree_remove(&gone);
+            let result = vults_workspace::worktree_remove(&gone);
             if result.is_ok() {
                 tracing::info!(folder = %gone.display(), "worktree removed with its conversation");
             }

@@ -295,7 +295,7 @@ impl Ask {
 }
 
 /// What a finished edit changed, file by file, for the island's diff card.
-#[derive(Serialize, Clone, Debug, PartialEq, Eq, Default)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, Default)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Diff {
     pub files: Vec<FileDiff>,
@@ -303,7 +303,7 @@ pub struct Diff {
     pub cut: bool,
 }
 
-#[derive(Serialize, Clone, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 pub struct FileDiff {
     pub path: String,
@@ -312,7 +312,7 @@ pub struct FileDiff {
     pub hunks: Vec<Hunk>,
 }
 
-#[derive(Serialize, Clone, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Hunk {
     /// The hunk's first line in the old and the new file, when the agent said.

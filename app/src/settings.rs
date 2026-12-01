@@ -2021,7 +2021,7 @@ pub fn project_key(folder: &str) -> String {
     if trimmed.is_empty() {
         return String::new();
     }
-    crate::folder::project_root(std::path::Path::new(trimmed))
+    vults_workspace::project_root(std::path::Path::new(trimmed))
         .to_string_lossy()
         .trim_end_matches(['/', '\\'])
         .to_string()
@@ -2225,7 +2225,7 @@ pub async fn chat_project_actions_file(
     if !folder.is_absolute() {
         return Ok(None);
     }
-    tauri::async_runtime::spawn_blocking(move || match crate::folder::actions_file(&folder)? {
+    tauri::async_runtime::spawn_blocking(move || match vults_workspace::actions_file(&folder)? {
         Some(text) => proposed_actions(&text).map(Some),
         None => Ok(None),
     })

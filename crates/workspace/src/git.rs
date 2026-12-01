@@ -56,7 +56,19 @@ pub fn commit_all(cwd: &Path, message: &str) -> Result<String, String> {
 /// something out (a binary, a large file, past the budget): `git add -A` would take what the user
 /// never saw, and the mark does not cover it.
 pub fn commit_seen(cwd: &Path, message: &str, seen: &str) -> Result<String, String> {
-    let now = workspace_diff(cwd).ok_or("The folder's changes could not be read.")?;
+    commit_shown(cwd, message, seen, |diff| diff)
+}
+
+/// [`commit_seen`] where the diff was shown through `shown` (the bridge trims one to a frame,
+/// [`crate::wire::fit`]): the same trim is applied before the marks are compared, and a diff it
+/// had to cut is never committed.
+pub fn commit_shown(
+    cwd: &Path,
+    message: &str,
+    seen: &str,
+    shown: impl Fn(vults_core::Diff) -> vults_core::Diff,
+) -> Result<String, String> {
+    let now = shown(workspace_diff(cwd).ok_or("The folder's changes could not be read.")?);
     if mark(&now) != seen {
         return Err("stale".into());
     }
@@ -199,7 +211,7 @@ pub fn look(cwd: &Path) -> Option<Look> {
 
 /// The repository's top, spelled from `cwd`: git resolves symlinks (`/home` on some systems), and
 /// the agent names its files under the folder it was given.
-fn top(cwd: &Path) -> Option<PathBuf> {
+pub(crate) fn top(cwd: &Path) -> Option<PathBuf> {
     let prefix = git(cwd, &["rev-parse", "--show-prefix"])?;
     let up = Path::new(prefix.trim_end()).components().count();
     let mut top = cwd.to_path_buf();
@@ -503,6 +515,7 @@ pub fn workspace_diff(cwd: &Path) -> Option<vults_core::Diff> {
 /// commits it is ahead, and the diff from their merge base to HEAD. Read from git's objects only:
 /// two commits are compared, no working file is opened, and external diff drivers and textconv are
 /// off. None outside a repository or with no base to compare to.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct BranchDiff {
     pub base: String,
     pub ahead: u32,
@@ -710,7 +723,7 @@ fn plain_branch(branch: &str) -> bool {
 
 /// A new worktree for a conversation (section 4, step 8): the folder it goes in, beside the
 /// checkout, its new `vults/` branch, and what that branch starts from.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct WorktreePlan {
     pub path: PathBuf,
     pub branch: String,

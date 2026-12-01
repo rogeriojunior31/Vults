@@ -13,64 +13,19 @@ use vults_zeca::memory::Memory;
 
 use crate::flock_tools::Source;
 
-/// A folder's repository, read from its `.git` on this computer (no network). Everything in it is
-/// the folder's own claim (an agent can write `.git/config`): good for grouping and display, never
-/// proof of which repository it is.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Repo {
-    /// The working tree's top folder.
-    pub root: PathBuf,
-    /// The repository's shared git dir: the worktrees of one repository have the same.
-    pub common: PathBuf,
-    /// The `origin` remote as (host, path), lowercased host, path without `.git`.
-    pub origin: Option<(String, String)>,
-    /// The checked-out branch; none on a detached HEAD (or one we can't read).
-    pub branch: Option<String>,
-}
+pub use vults_workspace::repo::Repo;
+#[cfg(test)]
+use vults_workspace::repo::{host_path, repo_within};
 
-impl Repo {
-    /// `owner/repo` when `origin` is on GitHub.
-    pub fn github(&self) -> Option<String> {
-        let (host, path) = self.origin.as_ref()?;
-        let tame = |s: &str| {
-            !s.is_empty()
-                && s.chars()
-                    .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
-        };
-        let (owner, repo) = path.split_once('/')?;
-        (matches!(host.as_str(), "github.com" | "www.github.com") && tame(owner) && tame(repo))
-            .then(|| path.clone())
-    }
-
-    /// The roost's key, one namespace per kind so no two kinds meet: the GitHub repository, the
-    /// remote elsewhere, or (with no remote) the repository's own git dir on this computer.
-    pub fn key(&self) -> String {
-        match (&self.github(), &self.origin) {
-            (Some(gh), _) => format!("github:{}", gh.to_lowercase()),
-            (None, Some((host, path))) => format!("git:{host}/{}", path.to_lowercase()),
-            (None, None) => format!("local:{}", self.common.display()),
-        }
-    }
-
-    /// What the Nest calls it.
-    pub fn name(&self) -> String {
-        if let Some(gh) = self.github() {
-            return gh;
-        }
-        let last = |p: &str| p.rsplit('/').next().unwrap_or(p).to_string();
-        match &self.origin {
-            Some((_, path)) => last(path),
-            None => self
-                .root
-                .file_name()
-                .map(|n| n.to_string_lossy().into_owned())
-                .unwrap_or_default(),
-        }
-    }
-
+/// A roost's memory, named from its repository.
+pub trait RoostMemory {
     /// The roost's memory file: its name, readable, and a hash of its key, so names that slug
     /// alike (`a-b/c`, `a/b-c`, a folder named `owner-repo`) never share a memory.
-    pub fn memory(&self) -> Option<File> {
+    fn memory(&self) -> Option<File>;
+}
+
+impl RoostMemory for Repo {
+    fn memory(&self) -> Option<File> {
         let key = self.key();
         let hash = key.bytes().fold(0x811c_9dc5_u32, |h, b| {
             (h ^ u32::from(b)).wrapping_mul(0x0100_0193)
@@ -80,147 +35,11 @@ impl Repo {
     }
 }
 
-/// The repository `dir` is in, walking up to its `.git` (a folder, or a worktree's file naming
-/// its git dir), never as far as the home folder: a dotfiles repository there is not a project, and
-/// the chat's own folder lives under it.
+/// The repository `dir` is in on this computer, walking up to its `.git`, never as far as the
+/// home folder: a dotfiles repository there is not a project, and the chat's own folder lives
+/// under it.
 pub fn repo_of(dir: &Path) -> Option<Repo> {
-    repo_within(dir, &crate::paths::home())
-}
-
-fn repo_within(dir: &Path, stop: &Path) -> Option<Repo> {
-    let mut at = Some(dir);
-    while let Some(d) = at {
-        if stop.starts_with(d) {
-            return None;
-        }
-        if let Some(git) = git_dir(&d.join(".git")) {
-            // A worktree's own HEAD; the remotes are in the shared dir (`commondir`).
-            let common = small(&git.join("commondir"))
-                .map(|c| git.join(c.trim()))
-                .unwrap_or_else(|| git.clone());
-            let common = common.canonicalize().unwrap_or(common);
-            let branch = small(&git.join("HEAD"))
-                .and_then(|h| h.trim().strip_prefix("ref: refs/heads/").map(str::to_string))
-                // The reftable format leaves this stub in HEAD: the branch is elsewhere.
-                .filter(|b| b != ".invalid");
-            let origin = small(&common.join("config"))
-                .and_then(|c| origin(&c))
-                .and_then(|url| host_path(&url));
-            return Some(Repo {
-                root: d.to_path_buf(),
-                common,
-                origin,
-                branch,
-            });
-        }
-        at = d.parent();
-    }
-    None
-}
-
-/// Most a file under `.git` is read for: a HEAD, a pointer or a config is far smaller.
-const SMALL: u64 = 64 * 1024;
-
-/// A small regular file's text. A FIFO, a device (`/dev/zero` through a link) or anything large
-/// planted in `.git` must not hang or flood the app.
-fn small(path: &Path) -> Option<String> {
-    use std::io::Read;
-    let meta = std::fs::metadata(path).ok()?;
-    if !meta.is_file() || meta.len() > SMALL {
-        return None;
-    }
-    let mut open = std::fs::OpenOptions::new();
-    open.read(true);
-    // A FIFO swapped in after the check above would block `open` for good: never wait on one.
-    #[cfg(target_os = "linux")]
-    {
-        use std::os::unix::fs::OpenOptionsExt;
-        const O_NONBLOCK: i32 = 0o4000;
-        open.custom_flags(O_NONBLOCK);
-    }
-    let file = open.open(path).ok()?;
-    if !file.metadata().ok()?.is_file() {
-        return None;
-    }
-    let mut text = String::new();
-    file.take(SMALL).read_to_string(&mut text).ok()?;
-    Some(text)
-}
-
-fn git_dir(dot: &Path) -> Option<PathBuf> {
-    let meta = std::fs::metadata(dot).ok()?;
-    if meta.is_dir() {
-        return Some(dot.to_path_buf());
-    }
-    let text = small(dot)?;
-    let path = PathBuf::from(text.trim().strip_prefix("gitdir:")?.trim());
-    let path = if path.is_relative() {
-        dot.parent()?.join(path)
-    } else {
-        path
-    };
-    path.is_dir().then_some(path)
-}
-
-/// A config line with its comment cut (`;` or `#` outside quotes) and its quotes taken off.
-fn uncomment(line: &str) -> String {
-    let mut out = String::new();
-    let mut quoted = false;
-    for c in line.chars() {
-        match c {
-            '"' => quoted = !quoted,
-            ';' | '#' if !quoted => break,
-            c => out.push(c),
-        }
-    }
-    out.trim().to_string()
-}
-
-/// The `origin` remote's URL from a git config. Section and key names ignore case, as git's do;
-/// the remote's name does not. (`insteadOf` and `include` are not followed.)
-fn origin(config: &str) -> Option<String> {
-    let mut inside = false;
-    for raw in config.lines() {
-        let trimmed = raw.trim();
-        if let Some(head) = trimmed.strip_prefix('[') {
-            let head = head.split(']').next().unwrap_or_default();
-            let (section, sub) = head.split_once(char::is_whitespace).unwrap_or((head, ""));
-            inside = section.eq_ignore_ascii_case("remote") && sub.trim() == "\"origin\"";
-            continue;
-        }
-        let line = uncomment(trimmed);
-        if inside
-            && let Some((k, v)) = line.split_once('=')
-            && k.trim().eq_ignore_ascii_case("url")
-        {
-            return Some(v.trim().to_string());
-        }
-    }
-    None
-}
-
-/// (host, path) from a remote URL: `scheme://[user@]host[:port]/path` or `[user@]host:path`. The
-/// host is matched whole, so `notgithub.com` or a path holding `github.com/` is not GitHub.
-fn host_path(url: &str) -> Option<(String, String)> {
-    let (host, path) = match url.split_once("://") {
-        Some((_, rest)) => {
-            let (authority, path) = rest.split_once('/')?;
-            let host = authority.rsplit('@').next()?;
-            let host = host.split(':').next()?;
-            (host, path)
-        }
-        None => {
-            let (authority, path) = url.split_once(':')?;
-            // A local path (`/srv/repo`, `C:\repo`) is not a host.
-            if authority.contains('/') || authority.len() < 2 {
-                return None;
-            }
-            (authority.rsplit('@').next()?, path)
-        }
-    };
-    let path = path.trim_matches('/');
-    let path = path.strip_suffix(".git").unwrap_or(path);
-    (!host.is_empty() && !path.is_empty()).then(|| (host.to_lowercase(), path.to_string()))
+    vults_workspace::repo::repo_within(dir, &crate::paths::home())
 }
 
 /// One roost, as the Nest shows it.
@@ -684,7 +503,7 @@ pub async fn chat_workspace(folder: Option<String>) -> Option<Workspace> {
             branch: repo.branch.clone(),
             worktree: std::fs::symlink_metadata(repo.root.join(".git")).is_ok_and(|m| m.is_file()),
             root: repo.root.to_string_lossy().into_owned(),
-            ahead: crate::folder::ahead(&repo.root),
+            ahead: vults_workspace::ahead(&repo.root),
         })
     })
     .await
@@ -758,13 +577,13 @@ pub async fn chat_worktrees(folder: Option<String>) -> Vec<WorktreeRow> {
     };
     tauri::async_runtime::spawn_blocking(move || {
         let here = repo_of(&folder).map(|r| r.root.canonicalize().unwrap_or(r.root));
-        let list = crate::folder::worktrees(&folder).unwrap_or_default();
+        let list = vults_workspace::worktrees(&folder).unwrap_or_default();
         list.into_iter()
             .enumerate()
             .map(|(i, w)| {
                 let canon = w.path.canonicalize().unwrap_or_else(|_| w.path.clone());
                 let counted = (i < COUNTED && canon.is_dir())
-                    .then(|| crate::folder::changes(&canon))
+                    .then(|| vults_workspace::changes(&canon))
                     .flatten();
                 WorktreeRow {
                     // The folder as this system spells it (git writes `/` on Windows too).

@@ -1367,10 +1367,10 @@ async fn send(
     if !others.is_empty() {
         let mine = chat.folder().to_path_buf();
         let shared = tauri::async_runtime::spawn_blocking(move || {
-            crate::folder::checkout(&mine).is_some_and(|top| {
+            vults_workspace::checkout(&mine).is_some_and(|top| {
                 others
                     .iter()
-                    .any(|o| crate::folder::checkout(o).as_ref() == Some(&top))
+                    .any(|o| vults_workspace::checkout(o).as_ref() == Some(&top))
             })
         })
         .await
@@ -2949,7 +2949,7 @@ pub async fn chat_conversations(
         trees
             .into_iter()
             .map(|f| {
-                let root = crate::folder::project_root(Path::new(&f));
+                let root = vults_workspace::project_root(Path::new(&f));
                 (f, root.to_string_lossy().into_owned())
             })
             .collect()
@@ -4160,7 +4160,7 @@ async fn files_engines() -> Engines {
 /// Files and folders of the conversation's folder that match what follows `@` in the draft: relative
 /// paths only, never in the chat's own empty folder or a folder that is not there.
 #[tauri::command]
-pub async fn chat_paths(folder: Option<String>, query: String) -> Vec<crate::chat_paths::Hit> {
+pub async fn chat_paths(folder: Option<String>, query: String) -> Vec<vults_workspace::paths::Hit> {
     let Some(folder) = folder
         .map(PathBuf::from)
         .filter(|f| f.is_absolute() && *f != paths::chat_dir())
@@ -4169,7 +4169,7 @@ pub async fn chat_paths(folder: Option<String>, query: String) -> Vec<crate::cha
     };
     tokio::task::spawn_blocking(move || {
         if folder.is_dir() {
-            crate::chat_paths::find(&folder, &query)
+            vults_workspace::paths::find(&folder, &query)
         } else {
             Vec::new()
         }
@@ -4189,10 +4189,10 @@ pub async fn chat_folder_diff(folder: Option<String>) -> Option<FolderDiff> {
     tokio::task::spawn_blocking(move || {
         let diff = folder
             .is_dir()
-            .then(|| crate::folder::workspace_diff(&folder))
+            .then(|| vults_workspace::workspace_diff(&folder))
             .flatten()?;
         Some(FolderDiff {
-            mark: crate::folder::mark(&diff),
+            mark: vults_workspace::mark(&diff),
             diff,
         })
     })
@@ -4217,7 +4217,7 @@ pub async fn chat_branch_diff(folder: Option<String>) -> Option<BranchWork> {
     tokio::task::spawn_blocking(move || {
         let b = folder
             .is_dir()
-            .then(|| crate::folder::branch_diff(&folder))
+            .then(|| vults_workspace::branch_diff(&folder))
             .flatten()?;
         Some(BranchWork {
             base: b.base,
@@ -4258,7 +4258,7 @@ pub async fn chat_commit(
         return Err("Write a commit message first.".into());
     }
     tokio::task::spawn_blocking(move || {
-        let result = crate::folder::commit_seen(&folder, &message, &mark);
+        let result = vults_workspace::commit_seen(&folder, &message, &mark);
         // Every git write from the Nest is audited with how it went (section 4, step 9).
         let outcome = match &result {
             Ok(id) => format!("commit {id} · ok"),
@@ -4300,7 +4300,7 @@ pub async fn chat_push(
     let request = crate::gate::connector_request(&app, "github")
         .ok_or("The GitHub connector is off or its daily request limit is spent.")?;
     let pushed = tauri::async_runtime::spawn_blocking(move || {
-        let result = crate::folder::push(&folder, &branch);
+        let result = vults_workspace::push(&folder, &branch);
         let outcome = match &result {
             Ok(()) => format!("{branch} -> origin · ok"),
             Err(reason) => format!(

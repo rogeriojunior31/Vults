@@ -7277,6 +7277,7 @@ dependencies = [
  "vults-secrets",
  "vults-store",
  "vults-voice",
+ "vults-workspace",
  "vults-zeca",
  "webview2-com",
  "windows-core",
@@ -7540,6 +7541,16 @@ dependencies = [
  "tracing",
  "vults-audio",
  "whisper-rs",
+]
+
+[[package]]
+name = "vults-workspace"
+version = "0.1.9"
+dependencies = [
+ "serde",
+ "serde_json",
+ "vults-agent-config",
+ "vults-core",
 ]
 
 [[package]]

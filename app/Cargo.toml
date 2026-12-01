@@ -22,6 +22,7 @@ vults-ipc.workspace = true
 vults-core.workspace = true
 vults-agents.workspace = true
 vults-agent-config.workspace = true
+vults-workspace.workspace = true
 vults-platform.workspace = true
 vults-chat.workspace = true
 vults-media.workspace = true

@@ -16,7 +16,7 @@ use crate::flock_tools::Source;
 /// A memory never written is not made here: reading it must leave no folder behind (M6's first
 /// accepted proposal makes it).
 pub fn frozen(dir: Option<&Path>, folder: &Path) -> String {
-    let roost = crate::roosts::repo_of(folder).and_then(|r| r.memory());
+    let roost = crate::roosts::repo_of(folder).and_then(|r| crate::roosts::RoostMemory::memory(&r));
     let memory = if let Some(dir) = dir.filter(|d| d.join(".git").exists()) {
         Memory::open(dir)
             .inspect_err(|e| tracing::warn!("{e}: the chat starts without it"))
