@@ -74,6 +74,7 @@ export const SETTINGS_INDEX: { place: string; title: string }[] = [
   { place: "phone", title: "Relay" },
   { place: "phone", title: "Pair a phone" },
   { place: "machines", title: "This computer" },
+  { place: "machines", title: "Agents in this distro" },
   { place: "labs", title: "Qwen Code in the chat" },
   { place: "labs", title: "Copilot CLI in the chat" },
   { place: "labs", title: "Kimi Code in the chat" },

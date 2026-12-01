@@ -70,6 +70,26 @@ const root = new Element("div"), events = {}, writes = [], routes = [];
 // Settings → Machines: what the app would answer, and every machine command asked of it.
 const machineCalls = [];
 let machinesView = { wsl: "ready", build: "1.4.0", distros: [] };
+// A distro's agents: what its bridge would answer, every call that names a machine, and the
+// machine each of this computer's own installer calls named (none).
+const agentCalls = [], localInstallMachines = [];
+const distroAgents = { present: ["claude"], login: true, installed: new Set(), outdated: new Set(), fail: {} };
+const distroStatus = agent => ({ agent, installed: distroAgents.installed.has(agent), outdated: distroAgents.outdated.has(agent),
+  hookReady: true, hookPath: "/home/dev/.vults/bin/vults-hook", configPath: `/home/dev/.${agent}/settings.json`, otherHookPath: null,
+  error: null, installBlocked: null, codex: null, statusLine: agent === "claude" ? "theirs" : null });
+const distroAnswer = (name, args) => {
+  agentCalls.push([name, ...args]);
+  if (distroAgents.fail[name]) throw new Error(distroAgents.fail[name]);
+  switch (name) {
+    case "machineAgents": return { present: distroAgents.present, login: distroAgents.login };
+    case "installStatus": return distroStatus(args[0]);
+    case "installPreview": return { diff: `--- /home/dev/.${args[0]}/settings.json\n+ '/home/dev/.vults/bin/vults-hook' --agent ${args[0]} Stop`, fingerprint: "f00d" };
+    case "installApply":
+      distroAgents.installed[args[1] ? "add" : "delete"](args[0]);
+      distroAgents.outdated.delete(args[0]);
+      return `/home/dev/.${args[0]}/settings.json.bak-20261201-000000Z`;
+  }
+};
 root.id = "settings";
 globalThis.document = { body: new Element("body"), documentElement: new Element("html"),
   getElementById: () => root, createElement: tag => new Element(tag),
@@ -119,7 +139,16 @@ globalThis.settingsTestBridge = new Proxy({}, { get: (_obj, name) => {
       case "monitors": case "rulesList": case "policiesList": case "agentsDoctor": case "nestAudit": return [];
       case "connectorsStatus": return [{ id: "github", enabled: false, lastOk: null, error: null, watching: 0, overBudget: false, account: "maintainer", host: "github.com" }, { id: "gitlab", enabled: false, lastOk: null, error: null, watching: 0, overBudget: false, account: "reviewer", host: "gitlab.com" }];
       case "projectPrefs": return {};
-      case "installStatus": return { installed: false, hookReady: true, statusLine: "ours", configPath: "/home/example/agent.json" };
+      case "machineAgents": return distroAnswer(name, args);
+      case "installStatus":
+        if (args[1]) return distroAnswer(name, args);
+        localInstallMachines.push(args[1]);
+        return { installed: false, hookReady: true, statusLine: "ours", configPath: "/home/example/agent.json" };
+      case "installPreview": case "installApply":
+        if (args.at(-1)?.startsWith?.("wsl:")) return distroAnswer(name, args);
+        localInstallMachines.push(args.at(-1));
+        writes.push([name, ...args]);
+        return {};
       case "apiProviders": return { selected: "example", providers: [{ id: "example", label: "Example", local: false, hasKey: false }] };
       case "webSettings": return { on: false, engine: "brave", hasKey: false };
       case "commandCheck": return { status: "parsed", actions: [{ action: "focus", target: "api", value: null, status: "recognized", candidates: [] }] };
@@ -1145,6 +1174,144 @@ console.log('check-settings-ui: a removal asks first, cancels by button or Escap
   events.onSettings({ labs: { wsl: true } }); await tick();
   assert.ok(card("Ubuntu"), "Turned on again, the open page reads and draws its distros");
   console.log("check-settings-ui: Machines behind its Lab, every distro state in words, consent text, commands by machine, confirmed Forget and live repaint");
+}
+
+// A connected distro lists its agents under its card, as Agents lists this computer's: found or
+// not in the distro, each one's state, and Install, Update and Remove through the same review,
+// every call naming the distro. A bridge that is older says so and offers nothing to write.
+{
+  const distro = (name, state) => ({ machine: `wsl:${name}`, name, default: false, version: 2, running: true,
+    enabled: state.kind !== "off", state, rules: 0, projects: 0 });
+  const connected = { kind: "connected", build: "1.4.0", bridge: 2, hook: 9, user: "dev" };
+  const settle = async () => { for (let i = 0; i < 8; i++) await tick(); };
+  const show = async distros => { events.onMachines({ wsl: "ready", build: "1.4.0", distros }); await settle(); };
+  const agents = name => page().querySelectorAll("div.machine-agents").find(n => n.dataset.machineAgents === `wsl:${name}`);
+  const item = (name, agent) => agents(name).querySelectorAll("button.provider-item").find(b => b.querySelector(".provider-name").textContent === agent);
+  const act = (name, label) => agents(name).querySelectorAll("button").find(b => b.textContent === label);
+  const groups = name => agents(name).querySelectorAll(".provider-group").map(g => g.textContent);
+  const calls = kind => agentCalls.filter(c => c[0] === kind);
+  const BACKUP = "/home/dev/.claude/settings.json.bak-20261201-000000Z";
+
+  await go("Machines");
+  // From a clean start: the page above already showed a connected distro.
+  await show([distro("Arch", { kind: "off" })]);
+  agentCalls.length = 0;
+  await show([distro("Arch", connected), distro("Debian", { kind: "off" }), distro("Booting", { kind: "starting", attempt: 1 })]);
+  assert.deepEqual(calls("machineAgents"), [["machineAgents", "wsl:Arch", false]], "Only the connected distro is asked which agents it has, once");
+  assert.ok(calls("installStatus").length > 5 && calls("installStatus").every(c => c[2] === "wsl:Arch"), "Each agent's state is read from that distro");
+  assert.ok(calls("installStatus").some(c => c[1] === "claude") && calls("installStatus").some(c => c[1] === "codex"), "for every agent the installer knows");
+  assert.equal(agents("Debian"), undefined, "A distro that is off lists no agents");
+  assert.equal(agents("Booting"), undefined, "nor one that is still starting");
+  const section = agents("Arch");
+  assert.ok(section.textContent.includes("Agents in Arch"), "The list names its distro");
+  assert.ok(section.textContent.includes("Each install writes the agent's own configuration inside the distro, after you review the change. A dated backup is kept beside the file."));
+  assert.deepEqual(groups("Arch"), ["In this distro, not connected yet", "Not found in this distro"], "Found in the distro first, the rest after");
+  assert.ok(item("Arch", "Claude Code").textContent.includes("Not connected yet"), "An agent whose CLI the distro has is ready to connect");
+  assert.ok(item("Arch", "Codex").textContent.includes("Not in this distro"), "One it does not have says so, in the distro's words");
+  assert.equal(item("Arch", "Claude Code").getAttribute("aria-checked"), "true", "The first agent found is the one shown");
+  assert.equal(item("Arch", "Claude Code").dataset.setting, "machine-agent:wsl:Arch:claude");
+  assert.equal(section.querySelector(".agent-detail").querySelector(".path").textContent, "/home/dev/.claude/settings.json", "Its config is the distro's own path");
+  assert.ok(!section.textContent.includes("In Zeca's chat"), "The chat's engines are this computer's: a distro's agent has no engine row");
+  assert.ok(!section.textContent.includes("on this computer"), "Nothing in a distro's list speaks of this computer");
+  assert.equal(act("Arch", "Check again").getAttribute("aria-label"), "Check Arch again");
+
+  // Install: the first click only prepares the review; the second writes, with that fingerprint.
+  agentCalls.length = 0;
+  assert.ok(act("Arch", "Install hooks…").classList.contains("primary"), "Installing is the step that is due");
+  act("Arch", "Install hooks…").fire("click"); await settle();
+  assert.deepEqual(calls("installPreview"), [["installPreview", "claude", true, "wsl:Arch"]], "The preview is asked of the distro");
+  assert.deepEqual(calls("installApply"), [], "and nothing is written before the review");
+  assert.ok(agents("Arch").textContent.includes("Review the install"));
+  assert.ok(agents("Arch").querySelector("pre.diff").textContent.includes("'/home/dev/.vults/bin/vults-hook' --agent claude Stop"), "The diff shows the distro's own hook command");
+  assert.equal(act("Arch", "Install hooks…"), undefined, "While a review is open no other write is offered");
+  act("Arch", "Write the file").fire("click"); await settle();
+  assert.deepEqual(calls("installApply"), [["installApply", "claude", true, "f00d", "wsl:Arch"]], "The write carries the fingerprint of the diff that was shown, and the distro");
+  assert.ok(agents("Arch").textContent.includes(`Hooks installed. Backup: ${BACKUP}`), "The backup's path in the distro is shown after");
+  assert.deepEqual(groups("Arch"), ["Connected to Vults", "Not found in this distro"]);
+  assert.ok(item("Arch", "Claude Code").textContent.includes("Connected"));
+
+  // Update: Check again asks the distro's shell afresh and reads every state again.
+  distroAgents.outdated.add("claude");
+  agentCalls.length = 0;
+  act("Arch", "Check again").fire("click"); await settle();
+  assert.deepEqual(calls("machineAgents"), [["machineAgents", "wsl:Arch", true]], "Check again asks the login shell again");
+  assert.ok(item("Arch", "Claude Code").textContent.includes("Update available"));
+  assert.ok(act("Arch", "Update hooks…").classList.contains("primary"), "An update is the step that is due");
+  act("Arch", "Update hooks…").fire("click"); await settle();
+  act("Arch", "Write the file").fire("click"); await settle();
+  assert.deepEqual(calls("installApply"), [["installApply", "claude", true, "f00d", "wsl:Arch"]]);
+  assert.ok(item("Arch", "Claude Code").textContent.includes("Connected"));
+
+  // Remove: its own review, then the hooks are gone and the backup is named.
+  agentCalls.length = 0;
+  act("Arch", "Remove hooks…").fire("click"); await settle();
+  assert.deepEqual(calls("installPreview"), [["installPreview", "claude", false, "wsl:Arch"]]);
+  assert.ok(agents("Arch").textContent.includes("Review the removal"));
+  act("Arch", "Cancel").fire("click"); await settle();
+  assert.deepEqual(calls("installApply"), [], "Cancel writes nothing");
+  act("Arch", "Remove hooks…").fire("click"); await settle();
+  act("Arch", "Write the file").fire("click"); await settle();
+  assert.deepEqual(calls("installApply"), [["installApply", "claude", false, "f00d", "wsl:Arch"]]);
+  assert.ok(agents("Arch").textContent.includes(`Hooks removed. Backup: ${BACKUP}`));
+  assert.ok(item("Arch", "Claude Code").textContent.includes("Not connected yet"));
+
+  // The distro's own installer refuses (the file changed since the preview): its words follow ours.
+  distroAgents.fail.installApply = "/home/dev/.claude/settings.json changed since the preview. Nothing was written: review the new diff";
+  act("Arch", "Install hooks…").fire("click"); await settle();
+  act("Arch", "Write the file").fire("click"); await settle();
+  assert.ok(agents("Arch").querySelector(".note.error").textContent.includes("Could not write the file. Details: /home/dev/.claude/settings.json changed since the preview."), "A refusal from the distro is said as this computer's is");
+  // The distro never answered the write: the page does not claim either outcome.
+  distroAgents.fail.installApply = "machine:timed_out";
+  act("Arch", "Install hooks…").fire("click"); await settle();
+  act("Arch", "Write the file").fire("click"); await settle();
+  assert.equal(agents("Arch").querySelector(".note.error").textContent, "The distro did not say whether it wrote the file. Its state is read again below: check it before trying again.");
+  // Any other failure on the way is a whole sentence, never a code.
+  distroAgents.fail = { installPreview: "machine:not_connected" };
+  act("Arch", "Install hooks…").fire("click"); await settle();
+  assert.equal(agents("Arch").querySelector(".note.error").textContent, "This distro is not connected right now. Check its state above, then try again.");
+  assert.ok(!/machine:[a-z_]/.test(page().textContent), "No code reaches the page");
+  distroAgents.fail = {};
+
+  // An older bridge: the page says it must be updated, and offers nothing to write.
+  distroAgents.fail = { machineAgents: "machine:outdated" };
+  agentCalls.length = 0;
+  act("Arch", "Check again").fire("click"); await settle();
+  const older = page().querySelectorAll("section.card.read-state").find(c => c.textContent.includes("is older than this app"));
+  assert.ok(older, "An older bridge is said in words");
+  assert.ok(older.textContent.includes("The copy of Vults inside this distro is older than this app, so its agents cannot be set up from here yet. It must be updated: turn the distro off and on again to copy this app's version into it."));
+  assert.equal(older.querySelector(".note.error").getAttribute("role"), "alert");
+  assert.equal(agents("Arch"), undefined, "and no agent is listed");
+  assert.equal(page().querySelectorAll("button").find(b => b.textContent === "Install hooks…"), undefined, "nor any install offered");
+  assert.deepEqual(calls("installStatus"), [], "No agent's state is asked of a bridge that cannot answer");
+  distroAgents.fail = {};
+  older.querySelectorAll("button").find(b => b.textContent === "Check again").fire("click"); await settle();
+  assert.ok(agents("Arch"), "Once it answers again the list is back");
+
+  // A login shell that did not answer: said, since an agent may then be missed.
+  distroAgents.login = false;
+  act("Arch", "Check again").fire("click"); await settle();
+  assert.ok(agents("Arch").textContent.includes("This distro's login shell did not answer, so only the usual folders were searched."));
+  distroAgents.login = true;
+  act("Arch", "Check again").fire("click"); await settle();
+  assert.ok(!agents("Arch").textContent.includes("login shell did not answer"));
+
+  // The connection drops: its agents leave with it, and a new connection reads them again.
+  agentCalls.length = 0;
+  await show([distro("Arch", { kind: "reconnecting", attempt: 1, step: "ended" })]);
+  assert.equal(agents("Arch"), undefined, "A distro that is not connected lists no agents");
+  assert.deepEqual(agentCalls, [], "and nothing is asked of it");
+  await show([distro("Arch", connected)]);
+  assert.deepEqual(calls("machineAgents"), [["machineAgents", "wsl:Arch", false]], "A new connection is a new bridge: read again");
+  assert.ok(agents("Arch"));
+
+  // This computer's Agents page is the same list with no machine: none of its calls names one.
+  await go("Agents"); await settle();
+  assert.ok(page().querySelector(".provider-pane").dataset.agentsOf === "local");
+  assert.ok(page().textContent.includes("Agents on this computer"));
+  assert.equal(page().querySelector("div.machine-agents"), null);
+  assert.ok(localInstallMachines.length > 0 && localInstallMachines.every(m => m === null || m === undefined), "This computer's installer calls name no machine");
+  await go("Machines"); await settle();
+  console.log("check-settings-ui: a connected distro's agents by its login shell, Install, Update and Remove through the review with the distro named, refusals in words, an older bridge said, this computer unchanged");
 }
 
 // Settings search: the index holds every row each page draws, and a result opens its row.

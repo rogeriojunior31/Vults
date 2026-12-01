@@ -660,11 +660,13 @@ export const Bridge = {
   decide: (request: string, decision: "allow" | "deny") => invoke<void>("decide", { request, decision }),
   layout: (x: number, y: number, width: number, height: number) =>
     invoke<void>("layout", { x, y, width, height }),
-  installStatus: (agent: InstallAgent) => invoke<InstallStatus>("install_status", { agent }),
-  installPreview: (agent: InstallAgent, install: boolean) =>
-    invoke<InstallPreview>("install_preview", { agent, install }),
-  installApply: (agent: InstallAgent, install: boolean, fingerprint: string) =>
-    invoke<string | null>("install_apply", { agent, install, fingerprint }),
+  /** `machine`: null for this computer, else the WSL distro (`wsl:<name>`) whose bridge runs the installer there. */
+  installStatus: (agent: InstallAgent, machine: string | null = null) => invoke<InstallStatus>("install_status", { agent, machine }),
+  installPreview: (agent: InstallAgent, install: boolean, machine: string | null = null) =>
+    invoke<InstallPreview>("install_preview", { agent, install, machine }),
+  /** The backup's path where the file is: on this computer, or inside the distro. */
+  installApply: (agent: InstallAgent, install: boolean, fingerprint: string, machine: string | null = null) =>
+    invoke<string | null>("install_apply", { agent, install, fingerprint, machine }),
   decideAlways: (request: string) => invoke<void>("decide_always", { request }),
   /** A Claude Code plan allowed, its session accepting edits (ADR 0002). */
   decidePlan: (request: string) => invoke<void>("decide_plan", { request }),
@@ -939,6 +941,8 @@ export const Bridge = {
   machineRetry: (machine: string) => invoke<MachinesView>("machine_retry", { machine }),
   /** Removes that machine's Always rules, policies and project choices; the distro is untouched. */
   machineForget: (machine: string) => invoke<MachinesView>("machine_forget", { machine }),
+  /** The agent CLIs a connected distro has, by its login shell's PATH; `fresh` asks the shell again. */
+  machineAgents: (machine: string, fresh: boolean) => invoke<{ present: string[]; login: boolean }>("machine_agents", { machine, fresh }),
   onMachines(cb: (view: MachinesView) => void): void {
     void listen<MachinesView>("machines", (e) => cb(e.payload));
   },

@@ -155,7 +155,8 @@ export function machinesOff(openLabs: () => void): HTMLElement[] {
   ];
 }
 
-export function machinesPage(): HTMLElement[] {
+/** `agentsOf` draws a distro's agents under its card (Settings' own agents list, in `main.ts`). */
+export function machinesPage(agentsOf: (m: MachineRow) => HTMLElement[] = () => []): HTMLElement[] {
   const head = [
     el("h1", { text: t("Machines") }),
     el("p", { class: "lede", text: t("Where your agents run: this computer, and the WSL distros you turn on here.") }),
@@ -181,7 +182,7 @@ export function machinesPage(): HTMLElement[] {
     ...head,
     // Once for the section: what a distro that is on costs, and how to stop paying it.
     el("p", { class: "note", text: t("A distro you turn on is started with Vults and kept running, and uses memory, while Vults runs. Turning it off here stops Vults' bridge, so WSL can stop the distro.") }),
-    ...view.distros.map(distroCard),
+    ...view.distros.flatMap(m => [distroCard(m), ...agentsOf(m)]),
     refresh,
   ];
 }
