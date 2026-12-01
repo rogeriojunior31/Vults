@@ -250,6 +250,7 @@ CHANGELOG line. Every config write follows rule 3.
 
 ## Settings and distribution
 
+- [ ] BUILD-1 · Build time and the size of `target/` (112 GiB when cleaned on 2026-11-30): measure with `cargo build --timings`, then line-tables-only debug info for dependencies, `rust-lld` on Windows, voice (whisper.cpp) optional in a dev build, a shared compile cache for worktrees, and `app` split into smaller crates; report before and after · P2 · M
 - [ ] FF4.5 · What's new after an update, 1 to 4 items per version, four languages, a CI check · P2 · M
 - [ ] UPD · Signed updater with channels, after a signing key exists · P2 · L
 - [ ] LANG · More UI languages; Arabic needs a right-to-left pass first · P3 · M each
