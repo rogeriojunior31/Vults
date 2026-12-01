@@ -83,3 +83,26 @@ assert.equal(permission.tool_use_id, 'a');
 assert.equal(permission.tool_input.old_string, 'before');
 assert.equal(parallel.filter(event => event.hook_event_name === 'Stop').length, 2);
 cleanup2();
+
+// A subagent is a child session: its events reach its parent as the subagent's, never as a
+// second session, and its own prompt is not a new turn of the parent.
+const v1c = await plugin.server({ client: {}, directory: '/w' });
+await v1c.event({ event: { type: 'session.created', properties: { info: { id: 'main' } } } });
+await v1c['tool.execute.before']({ sessionID: 'main', callID: 't1', tool: 'task' }, { args: { description: 'explore' } });
+await v1c.event({ event: { type: 'session.created', properties: { info: { id: 'kid', parentID: 'main' } } } });
+await v1c['chat.message']({ sessionID: 'kid' });
+await v1c['tool.execute.before']({ sessionID: 'kid', callID: 'k1', tool: 'read' }, { args: { filePath: '/w/a.ts' } });
+await v1c.event({ event: { type: 'session.idle', properties: { sessionID: 'kid' } } });
+await v1c.event({ event: { type: 'session.deleted', properties: { info: { id: 'kid' } } } });
+await v1c['tool.execute.after']({ sessionID: 'main', callID: 't1', tool: 'task' });
+await v1c.event({ event: { type: 'session.idle', properties: { sessionID: 'main' } } });
+const withChild = (await untilRecords(18)).slice(11);
+assert.deepEqual(withChild.map(e => [e.hook_event_name, e.session_id, e.agent_id ?? null]), [
+  ['SessionStart', 'main', null],
+  ['PreToolUse', 'main', null],
+  ['SubagentStart', 'main', 'kid'],
+  ['PreToolUse', 'main', 'kid'],
+  ['SubagentStop', 'main', 'kid'],
+  ['PostToolUse', 'main', null],
+  ['Stop', 'main', null],
+]);

@@ -140,6 +140,15 @@ enum Msg {
     Other,
 }
 
+/// The session an update is about: an agent that runs a subtask in a session of its own may send
+/// that one's updates on the same connection.
+fn session_of(raw: &str) -> Option<String> {
+    let v: Value = serde_json::from_str(raw).ok()?;
+    (v["method"] == "session/update")
+        .then(|| v["params"]["sessionId"].as_str().map(str::to_string))
+        .flatten()
+}
+
 fn classify(raw: &str) -> Msg {
     let Ok(v) = serde_json::from_str::<Value>(raw) else {
         return Msg::Other;
@@ -642,6 +651,9 @@ impl Conn {
         cmd.envs(spec.env.iter().map(|(k, v)| (k, v)));
         // It asks on this channel: its own hooks ask nothing (two cards for one call).
         cmd.env(vults_protocol::RUN_ENV, "1");
+        // Every ACP process is Vults' own (the chat, or the model list read in acp-models): its
+        // hooks report Zeca's work, never a session in the flock.
+        cmd.env(vults_protocol::ZECA_ENV, "1");
         crate::dies_with_app(&mut cmd)
             .current_dir(&spec.dir)
             .stdin(Stdio::piped())
@@ -813,6 +825,18 @@ impl Conn {
     }
 }
 
+/// Zeca's own MCP server for this conversation, in ACP's stdio form, so the agent can read the
+/// lines a handoff left out (`conversation_read`); it asks through `session/request_permission`
+/// as for any tool. Empty for a specialist or with no config.
+fn mcp_servers(spec: &Spec) -> Value {
+    Value::Array(
+        crate::codex_server::zeca_servers(spec)
+            .into_iter()
+            .map(|(name, command, args)| json!({ "name": name, "command": command, "args": args, "env": [] }))
+            .collect(),
+    )
+}
+
 /// The models an agent offers, `(id, name)`, as a session it opens in `dir` lists them; that
 /// session is closed when the agent can, and its process goes with the call.
 pub async fn models(key: &str, dir: &Path) -> Result<Vec<(String, String)>, String> {
@@ -919,7 +943,7 @@ impl AcpDriver {
         };
         let resumed = match resume {
             Some(id) => {
-                let params = json!({ "sessionId": id, "cwd": cwd, "mcpServers": [] });
+                let params = json!({ "sessionId": id, "cwd": cwd, "mcpServers": mcp_servers(&self.spec) });
                 let mut got = conn.call(method, params.clone()).await;
                 if got.as_ref().is_err_and(|e| wants_sign_in(e)) && conn.sign_in().await {
                     got = conn.call(method, params).await;
@@ -928,7 +952,7 @@ impl AcpDriver {
                     .map(|v| conn.opened(&v))
             }
             None => {
-                let params = json!({ "cwd": cwd, "mcpServers": [] });
+                let params = json!({ "cwd": cwd, "mcpServers": mcp_servers(&self.spec) });
                 let mut made = conn.call("session/new", params.clone()).await;
                 // Signed in already (its own login), it may still want to be told which way.
                 if made.as_ref().is_err_and(|e| wants_sign_in(e)) && conn.sign_in().await {
@@ -1033,7 +1057,10 @@ impl AcpDriver {
                 }
                 line = conn.next() => line?,
             };
+            // Another session's words and plan are not this conversation's; its steps still show.
+            let foreign = session_of(&line).is_some_and(|s| s.as_str() != &*session);
             match classify(&line) {
+                Msg::Text(_) | Msg::Thought(_) | Msg::Plan(_) if foreign => {}
                 Msg::Response { id: got, result } if got == id => {
                     let mut usage = usage_of(&result);
                     if let Some(total) = cost {
@@ -1256,6 +1283,37 @@ pub fn inside(dir: &Path, path: &str) -> bool {
 mod tests {
     #![allow(clippy::unwrap_used)]
     use super::*;
+
+    #[test]
+    fn zecas_server_goes_to_an_acp_session_in_its_stdio_form() {
+        let dir = std::env::temp_dir().join(format!("vults-acp-mcp-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("9.json");
+        std::fs::write(&file, json!({ "mcpServers": { "vults-zeca": { "command": "/opt/vults", "args": ["--zeca-mcp", "--conversation", "9"] } } }).to_string()).unwrap();
+        let mut spec = Spec::in_dir(dir.clone());
+        assert_eq!(mcp_servers(&spec), json!([]), "no config, no server");
+        spec.mcp_config = Some(file);
+        assert_eq!(
+            mcp_servers(&spec),
+            json!([{ "name": "vults-zeca", "command": "/opt/vults", "args": ["--zeca-mcp", "--conversation", "9"], "env": [] }])
+        );
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// Updates name their session; only another session's are told apart, never a request's.
+    #[test]
+    fn an_update_names_its_session() {
+        assert_eq!(
+            session_of(r#"{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"child","update":{"sessionUpdate":"agent_message_chunk"}}}"#).as_deref(),
+            Some("child")
+        );
+        assert_eq!(
+            session_of(
+                r#"{"jsonrpc":"2.0","id":0,"method":"session/request_permission","params":{"sessionId":"s"}}"#
+            ),
+            None
+        );
+    }
 
     #[test]
     fn an_edit_named_relative_and_absolute_is_one_file() {

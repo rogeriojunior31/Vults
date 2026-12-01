@@ -48,14 +48,16 @@ pub struct Line {
     pub tool: String,
     pub target: String,
     pub consent: Option<i64>,
+    /// Where the answered call ran: `local`, or `wsl:<distro name>` (migration 37).
+    pub machine: String,
 }
 
 pub(crate) fn insert_audit(conn: &rusqlite::Connection, at: i64, a: &Audit) -> Result<(), Error> {
     conn.execute(
         // Never later than the database's own clock: a line from a clock run ahead would
         // otherwise be guarded, and kept, for years.
-        "INSERT INTO audit (at, actor, act, agent, project, tool, target, consent)
-             VALUES (MIN(?1, CAST(strftime('%s', 'now') AS INTEGER)), ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+        "INSERT INTO audit (at, actor, act, agent, project, tool, target, consent, machine)
+             VALUES (MIN(?1, CAST(strftime('%s', 'now') AS INTEGER)), ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
         params![
             at,
             a.actor.name(),
@@ -64,7 +66,8 @@ pub(crate) fn insert_audit(conn: &rusqlite::Connection, at: i64, a: &Audit) -> R
             a.project,
             a.tool,
             a.target,
-            a.consent
+            a.consent,
+            a.machine.to_string()
         ],
     )?;
     Ok(())
@@ -190,7 +193,7 @@ impl Store {
     /// The newest `limit` lines, newest first.
     pub fn audit(&self, limit: u32) -> Result<Vec<Line>, Error> {
         let mut stmt = self.conn.prepare(
-            "SELECT at, actor, act, agent, project, tool, target, consent FROM audit
+            "SELECT at, actor, act, agent, project, tool, target, consent, machine FROM audit
              ORDER BY at DESC, id DESC LIMIT ?1",
         )?;
         let rows = stmt.query_map([limit], |r| {
@@ -203,6 +206,7 @@ impl Store {
                 tool: r.get(5)?,
                 target: r.get(6)?,
                 consent: r.get(7)?,
+                machine: r.get(8)?,
             })
         })?;
         Ok(rows.collect::<Result<_, _>>()?)

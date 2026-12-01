@@ -30,6 +30,7 @@ class Element {
   append(...nodes) { for (const node of nodes) node.parentElement = this; this.children.push(...nodes); }
   prepend(...nodes) { for (const node of nodes) node.parentElement = this; this.children.unshift(...nodes); }
   replaceChildren(...nodes) { this.text = ""; this.children = []; this.append(...nodes); }
+  after(...nodes) { const p = this.parentElement; const i = p.children.indexOf(this); for (const n of nodes) n.parentElement = p; p.children.splice(i + 1, 0, ...nodes); }
   replaceWith(node) { this.parentElement.children.splice(this.parentElement.children.indexOf(this), 1, node); node.parentElement = this.parentElement; }
   addEventListener(event, fn) { this.listeners[event] = fn; }
   setAttribute(name, value) { this.attributes[name] = value; }
@@ -200,11 +201,16 @@ panel.receive({ kind: "done" }); await tick();
 const meter = byClass("context-meter")[0];
 assert.ok(meter.hidden, "no meter before the engine says");
 panel.receive({ kind: "context", used: 42000, window: null });
-assert.ok(!meter.hidden && meter.textContent === "42K", "tokens alone");
+assert.ok(!meter.hidden && meter.textContent === "42K of context", "tokens alone");
 panel.receive({ kind: "context", used: null, window: 200000 });
-assert.equal(meter.textContent, "21%");
+assert.equal(meter.textContent, "21% of context");
 panel.receive({ kind: "context", used: 170000, window: null });
 assert.ok(meter.classList.contains("full"), "past 80% it warns");
+// Text after a code block is part of the reply: a fence's closing line never swallows what follows.
+panel.messages = [{ who: "zeca", text: "Before.\n\n```ts\nconst a = 1;\n```\n\n- after one\n- after two\n\n```\nsecond\n```\nEnd." }];
+panel.paint();
+for (const words of ["Before.", "const a = 1;", "after one", "after two", "second", "End."])
+  assert.ok(panel.element.textContent.includes(words), `"${words}" is shown`);
 // t3code's Copy thread: the open conversation as Markdown, from the Conversations menu.
 let copied = null;
 Object.defineProperty(globalThis.navigator, "clipboard", { value: { writeText: async text => { copied = text; } }, configurable: true });
@@ -219,4 +225,196 @@ assert.ok(copied.includes("Done: **cargo** passes.") && !copied.includes("Switch
 panel.messages = []; panel.paintHistory();
 assert.ok(!nodes(panel.element).some(n => n.classList.contains("saved-copy")), "nothing to copy, no button");
 panel.historyOpen = false;
-console.log("check-chat-thread: the context meter follows the engine; edits show their diff and counts, the status line says what runs, turns say how long they ran, nodes are kept, ↑/↓ walk earlier messages, Edit puts the last back, Ctrl+F finds and steps");
+// t3code's fallback: an empty conversation leaves an engine at its limit for the one chosen in
+// Settings, says so, and a started one never switches by itself.
+{
+  const resets = [];
+  const spare = new ChatPanel({
+    models: async () => [], pick: async () => ({}), saveDraft: async () => {}, keyboard() {},
+    send: async () => {}, reset: async provider => { resets.push(provider); return provider; },
+  }, () => {});
+  await tick();
+  spare.toggle(true);
+  spare.provider = "claude"; spare.started = false;
+  spare.engines = { claude: "signed-in", codex: "signed-in" };
+  const later = Math.floor(Date.now() / 1000) + 3600;
+  spare.setFallback("codex");
+  spare.setUsage([{ agent: "claude", minutes: 300, used_percent: 100, resets_at: later }]);
+  await tick(); await tick(); await tick();
+  assert.deepEqual(resets, ["codex"], "an empty conversation starts with the fallback");
+  assert.equal(spare.provider, "codex");
+  assert.ok(spare.messages.some(m => m.who === "note" && m.text.startsWith("Claude Code is at its limit until")), "and says why");
+  spare.provider = "claude"; spare.started = true;
+  spare.setUsage([{ agent: "claude", minutes: 300, used_percent: 100, resets_at: later }]);
+  await tick(); await tick();
+  assert.deepEqual(resets, ["codex"], "a started conversation never switches by itself");
+  spare.started = false;
+  spare.setUsage([{ agent: "claude", minutes: 10080, used_percent: 100, resets_at: later, scope: "Opus" }]);
+  await tick(); await tick();
+  assert.deepEqual(resets, ["codex"], "a model's own weekly row is not the plan's limit");
+  spare.setFallback(null);
+  spare.setUsage([{ agent: "claude", minutes: 300, used_percent: 100, resets_at: later }]);
+  await tick(); await tick();
+  assert.deepEqual(resets, ["codex"], "no fallback chosen, no switch");
+}
+// Quick shows a long table's first six rows and hands the whole of it to the Nest.
+{
+  let opened = 0;
+  const quick = new ChatPanel({ models: async () => [], pick: async () => ({}), keyboard() {}, openNest: () => { opened++; } }, () => {}, { window: "island" });
+  await tick();
+  quick.messages = [{ who: "zeca", text: "| # | Repo |\n|---|---|\n| 1 | repo1 |\n| 2 | repo2 |\n| 3 | repo3 |\n| 4 | repo4 |\n| 5 | repo5 |\n| 6 | repo6 |\n| 7 | repo7 |\n| 8 | repo8 |\n| 9 | repo9 |\n| 10 | repo10 |\n" }];
+  quick.paint();
+  const bodyRows = nodes(quick.element).filter(n => n.tag === "tr" && n.parentElement?.tag === "tbody");
+  assert.equal(bodyRows.filter(r => !r.hidden).length, 6, "six rows show in Quick");
+  const more = nodes(quick.element).find(n => n.className?.includes?.("table-more"));
+  assert.ok(more && more.textContent.includes("See all 10 rows in the Nest"), "the rest is offered in the Nest");
+  more.click(); assert.equal(opened, 1);
+}
+// An engine's empty thinking leaves no activity line once the turn ends: it is not saved either.
+{
+  const quiet = new ChatPanel({ models: async () => [], pick: async () => ({}), keyboard() {}, send: async () => {} }, () => {});
+  await tick();
+  quiet.messages = [{ who: "you", text: "e dit", files: [] }];
+  quiet.busy = true;
+  quiet.receive({ kind: "activity", event: { type: "reasoning", text: "" } });
+  quiet.receive({ kind: "text", text: "What did you mean?" });
+  quiet.receive({ kind: "done" });
+  quiet.paint();
+  const line = nodes(quiet.element).find(n => n.className?.includes?.("chat-activity"));
+  assert.ok(!line || line.hidden, "an empty stretch shows nothing once ended");
+}
+// A background subagent: the turn waits on it, and its own steps sit inside its row.
+await send("Look around the repo");
+panel.receive({ kind: "activity", event: { type: "start", id: "a1", tool: "Agent", detail: "scan" } });
+panel.receive({ kind: "activity", event: { type: "start", id: "task:a1", tool: "Agent", detail: "scan the repo" } });
+panel.receive({ kind: "activity", event: { type: "end", id: "a1", ok: true } });
+panel.receive({ kind: "activity", event: { type: "start", id: "sub:a1:r1", tool: "Read", detail: "/w/src/main.rs" } });
+panel.paint();
+assert.ok(byClass("activity-headline").some(n => n.textContent === "Waiting on a subagent…"), "the turn says it waits on its subagent");
+const inside = byClass("activity-children").find(n => !n.hidden);
+assert.ok(inside && nodes(inside).some(n => n.classList.contains("tool-target") && n.textContent.includes("main.rs")), "the subagent's step is inside its row");
+assert.ok(byClass("activity-took").some(n => n.textContent === "2 tools"), "its steps are not the turn's own tools");
+panel.receive({ kind: "activity", event: { type: "end", id: "sub:a1:r1", ok: true } });
+panel.receive({ kind: "activity", event: { type: "end", id: "task:a1", ok: true } });
+panel.receive({ kind: "text", text: "Found it." });
+panel.receive({ kind: "done" });
+await tick();
+
+// R7: while Zeca replies, another conversation can be opened (his goes on behind it); with
+// messages queued for after the reply, it waits.
+await send("Keep working on it");
+assert.ok(panel.isBusy() && panel.canLeave(), "a reply going on does not hold the chat");
+await send("And then this");
+assert.equal(panel.canLeave(), false, "queued messages keep the conversation until they go");
+panel.receive({ kind: "done" });
+await tick();
+
+// Section 4, step 8: a send into a checkout another conversation's turn works in waits, with its
+// words back in the composer, and offers a worktree; the folder menu says where one goes before
+// the click that makes it.
+{
+  const SHARED = "Another conversation is working in this checkout. Wait for its reply to end, or continue in a new worktree.";
+  const made = [];
+  const wt = new ChatPanel({
+    models: async () => [], pick: async () => ({}), saveDraft: async () => {}, keyboard() {},
+    send: async () => { throw SHARED; },
+    worktreePlan: async folder => ({ path: `${folder}-ab12cd`, branch: "vults/ab12cd", base: "main" }),
+    worktreeAdd: async (folder, path, branch) => { made.push([folder, path, branch]); return path; },
+  }, () => {});
+  await tick();
+  wt.toggle(true);
+  wt.folder = "/w/app";
+  const box = () => nodes(wt.element).find(n => n.classList.contains("place-worktree"));
+  const field = nodes(wt.element).find(n => n.tag === "textarea");
+  field.value = "Fix the login"; field.listeners.input({});
+  field.listeners.keydown({ key: "Enter", preventDefault() {}, stopPropagation() {} });
+  await tick(); await tick();
+  assert.equal(field.value, "Fix the login", "the message goes back to the composer");
+  assert.ok(!wt.messages.some(m => m.who === "you") && !wt.isBusy(), "nothing was sent, no turn runs");
+  const held = nodes(wt.element).find(n => n.classList.contains("note-act"));
+  assert.ok(held && held.textContent.includes("Wait for its reply to end"), "the note says why");
+  nodes(held).find(n => n.tag === "button" && n.textContent === "Continue in a new worktree").click();
+  await tick();
+  assert.ok(box().textContent.includes("Creates the folder /w/app-ab12cd on a new branch vults/ab12cd, from main."), box().textContent);
+  assert.deepEqual(made, [], "nothing is made before the click");
+  nodes(box()).find(n => n.classList.contains("place-worktree-make")).click();
+  await tick(); await tick();
+  assert.deepEqual(made, [["/w/app", "/w/app-ab12cd", "vults/ab12cd"]]);
+  assert.equal(wt.workFolder(), "/w/app-ab12cd", "the conversation works in the new worktree");
+  assert.equal(box(), undefined, "the offer is gone");
+  assert.equal(field.value, "Fix the login", "the words wait to be sent there");
+  // From the folder menu: shown, then cancelled, and nothing is made.
+  const start = nodes(wt.element).find(n => n.classList.contains("place-worktree-start"));
+  assert.ok(start && start.textContent === "In a new worktree…", "the folder menu offers one");
+  start.click(); await tick();
+  assert.ok(box().textContent.includes("vults/ab12cd"));
+  nodes(box()).find(n => n.classList.contains("place-worktree-cancel")).click();
+  assert.equal(box(), undefined);
+  assert.equal(made.length, 1, "cancel makes nothing");
+}
+
+// Section 4, step 5: *Continue in a new conversation* opens one whose first line links back by
+// title and sends nothing; a conversation reopened with another engine says which went on with it.
+{
+  const calls = [], opens = [], sends = [];
+  const link = JSON.stringify({ id: 7, title: "Old title" });
+  const next = { generation: 2, busy: false, partial: "", waiting: [], provider: "claude", label: "Claude", folder: "/w", started: false, model: null, effort: null,
+    lines: [{ who: "continued", text: link, files: [] }] };
+  const handed = { ...next, started: true, provider: "codex", label: "Codex", handedFrom: "Claude",
+    lines: [{ who: "you", text: "Hi", files: [] }, { who: "zeca", text: "Hello", files: [] }] };
+  const go = new ChatPanel({
+    models: async () => [], pick: async () => ({}), saveDraft: async () => {}, keyboard() {},
+    send: async text => { sends.push(text); },
+    continueNew: async generation => { calls.push(generation); return next; },
+    open: async id => { opens.push(id); return id === 9 ? handed : next; },
+  }, () => {});
+  await tick();
+  go.toggle(true);
+  go.started = true;
+  go.messages = [{ who: "you", text: "A long one", files: [] }, { who: "zeca", text: "Yes.", at: 1 }];
+  go.saved = [{ id: 7, title: "Renamed since", label: "Claude", current: true }];
+  go.historyOpen = true; go.paintHistory();
+  const offer = nodes(go.element).find(n => n.classList.contains("saved-continue"));
+  assert.ok(offer && offer.textContent === "Continue in a new conversation", "the Conversations menu offers it");
+  offer.click(); await tick(); await tick();
+  assert.equal(calls.length, 1);
+  assert.deepEqual(sends, [], "nothing is sent until the user sends");
+  const note = nodes(go.element).find(n => n.classList.contains("note-link"));
+  assert.ok(note && note.textContent.includes("This conversation continues an earlier one."), "a note line links back");
+  const back = nodes(note).find(n => n.classList.contains("msg-link"));
+  assert.equal(back.textContent, "Renamed since", "by the title it has now");
+  back.click(); await tick(); await tick();
+  assert.deepEqual(opens, [7], "the link opens the earlier conversation");
+  // Not offered before the conversation started.
+  go.started = false; go.historyOpen = true; go.paintHistory();
+  assert.ok(!nodes(go.element).some(n => n.classList.contains("saved-continue")), "nothing to continue yet");
+  // Reopened, its engine gone: the note says who goes on with it.
+  go.saved = [{ id: 9, title: "Engine gone", label: "Claude", current: false }];
+  go.historyOpen = true; go.paintHistory();
+  nodes(go.element).find(n => n.dataset?.choice === "conversation:9" || (n.classList.contains("saved-open") && n.textContent.includes("Engine gone"))).click();
+  await tick(); await tick(); await tick();
+  assert.ok(go.messages.some(m => m.who === "note" && m.text === "Claude is not available here, so Codex goes on with this conversation, with what was said so far."), JSON.stringify(go.messages));
+}
+
+// Handoff v2: switching to another engine says who goes on; switching back to the engine's own
+// session with nothing said since says nothing, the conversation is just where it was.
+{
+  const base = { generation: 3, busy: false, partial: "", waiting: [], label: "", folder: "/w", started: true, model: null, effort: null,
+    lines: [{ who: "you", text: "Hi", files: [] }, { who: "zeca", text: "Hello", files: [] }] };
+  let same = false;
+  const sw = new ChatPanel({
+    models: async () => [], pick: async () => ({}), saveDraft: async () => {}, keyboard() {},
+    switchEngine: async (provider) => ({ ...base, provider, sameSession: same }),
+  }, () => {});
+  await tick();
+  sw.toggle(true);
+  sw.started = true;
+  const notes = () => sw.messages.filter(m => m.who === "note").map(m => m.text);
+  await sw.switchEngine("codex");
+  assert.deepEqual(notes(), ["Codex continues this conversation from here, with what was said so far."]);
+  same = true;
+  await sw.switchEngine("claude");
+  assert.deepEqual(notes(), [], "back to its own session with nothing new: no note");
+}
+
+console.log("check-chat-thread: the context meter follows the engine; edits show their diff and counts, the status line says what runs, turns say how long they ran, nodes are kept, ↑/↓ walk earlier messages, Edit puts the last back, Ctrl+F finds and steps, a subagent's steps sit in its row while the turn waits on it, a reply going on lets another conversation open; a send into a busy checkout waits and offers a new worktree, made only on a click; Continue in a new conversation links back and sends nothing; a reopening with another engine says so");

@@ -91,7 +91,11 @@ export type CostSource = "agent" | "agent-estimate" | "catalog";
 
 export type MetricInfo = { model: string | null, provider: string | null, price_provider: string | null, time_kind: TimeKind | null, cost_source: CostSource | null, input_tokens: number | null, output_tokens: number | null, cached_tokens: number | null, cache_write_tokens: number | null, premium_requests: number | null, service_credits: number | null, };
 
-export type SessionView = { id: string, agent: AgentKind,
+export type SessionView = { id: string,
+/**
+ * Where its agent runs: `local`, or `wsl:<distro name>`.
+ */
+machine: string, agent: AgentKind,
 /**
  * Another tool's name (`AgentKind::Other`), taken from its session id: `<name>/<id>`.
  */
@@ -182,6 +186,10 @@ step_count: number,
  */
 returned?: Returned | null, subagents: number,
 /**
+ * What each running subagent is doing now, as steps read (*Reading main.rs*).
+ */
+delegates: Array<string>,
+/**
  * What it has cost so far at API prices, when its agent says: a subscription is not charged it.
  */
 cost_usd?: number | null, cost_estimated?: boolean, metric_info?: MetricInfo, cost_age_secs?: number | null, elapsed_age_secs?: number | null, context_age_secs?: number | null, price_checked_at?: number | null,
@@ -225,7 +233,11 @@ roost_key?: string | null, roost?: string | null,
 /**
  * The branch its folder has checked out.
  */
-branch?: string | null, };
+branch?: string | null,
+/**
+ * Local servers its tool output named, the latest first, to open from its card (B2).
+ */
+servers: Array<string>, };
 
 export type DiffSummary = { step: number, added: number, removed: number, files: number, };
 

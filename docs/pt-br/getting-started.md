@@ -1,5 +1,5 @@
 # Primeiros passos
-<!-- source: 2b73621366eb -->
+<!-- source: fdcce6117ccb -->
 
 <a id="install"></a>
 
@@ -45,15 +45,16 @@ quando você entra na sessão.
 O instalador do Windows é uma prévia. Para compilar o Vults no Windows, veja
 [Desenvolvimento no Windows](contributing/windows-development.md).
 
-O instalador pergunta se o Vults é só para você ou para todos os usuários do computador.
-**Instalar apenas pra mim** instala em `%LOCALAPPDATA%\Programs\Vults` e nunca precisa de
-administrador; uma conta padrão sempre instala assim. **Instalar pra qualquer um usando este
-computador** instala em `%ProgramFiles%\Vults` e precisa de administrador. Numa conta de
-administrador, o Windows pede aprovação (UAC) quando o instalador abre, seja qual for a escolha. Nos
-dois casos, cada usuário guarda suas configurações, hooks e histórico em `%LOCALAPPDATA%\Vults`, e o
-Vults instala os hooks desse usuário na primeira vez que abre. Uma atualização mantém a escolha e a
-pasta anteriores. Para uma instalação silenciosa, rode o instalador com `/S` e `/CURRENTUSER` ou
-`/ALLUSERS` (este num prompt elevado).
+O instalador é do próprio Vults. Ele instala só para você, em `%LOCALAPPDATA%\Vults`, a não ser que
+você escolha outra pasta na primeira página, e nunca pede administrador. Aberto de novo, ele oferece
+**Atualizar** ou **Reparar**, e **Desinstalar o Vults**. A desinstalação pergunta se também deve apagar
+o que o Vults guarda neste computador: configurações, regras, histórico, chats, a memória do Zeca e os
+modelos de voz. Desmarcado, eles ficam para uma próxima instalação; chaves salvas no Gerenciador de
+Credenciais ficam de qualquer jeito. Um Vults aberto é fechado antes, e o instalador avisa. Para uma
+instalação silenciosa, rode-o com `/S`.
+
+Uma instalação para todos os usuários feita por uma versão anterior fica em `%ProgramFiles%\Vults`:
+desinstale-a pelas Configurações do Windows antes de instalar esta.
 
 Os atalhos do Windows usam teclas que não escrevem caracteres para preservar o AltGr:
 **Ctrl+Alt+Space** abre a ilha; **Ctrl+Alt+Left/Right** muda a sessão; **Ctrl+Alt+F1/F2/F3** seleciona
@@ -74,6 +75,15 @@ O Linux mantém seu editor de atalhos do desktop.
 Reuniões, a conversa com o Zeca, perguntas de agentes por MCP, as ferramentas de GitHub dos
 especialistas, digitar em terminais e na maioria dos apps, e abas de terminal no *Abrir terminal*
 ainda são só do Linux.
+
+<a id="first-start"></a>
+
+## Primeira abertura
+
+Na primeira vez que abre, o Vults mostra uma configuração inicial curta, uma etapa por recurso: o idioma; seus
+agentes, com a mudança de cada um mostrada antes de ser escrita; o Zeca, o visual dele e o bando; o
+ditado, com o modelo de voz certo para o seu idioma e um teste de microfone; e conexões como o GitHub.
+Toda etapa pode ser pulada, e **Configurações → Geral → Abrir a configuração inicial de novo** abre ela depois.
 
 <a id="connecting-your-agents"></a>
 

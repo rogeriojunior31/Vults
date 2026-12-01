@@ -104,6 +104,9 @@ pub struct AlertView {
 // `ts(optional)`: as on `ViewModel`.
 pub struct SessionView {
     pub id: String,
+    /// Where its agent runs: `local`, or `wsl:<distro name>`.
+    #[cfg_attr(test, ts(type = "string"))]
+    pub machine: crate::MachineId,
     #[cfg_attr(test, ts(as = "ts::AgentKind"))]
     pub agent: AgentKind,
     /// Another tool's name (`AgentKind::Other`), taken from its session id: `<name>/<id>`.
@@ -174,6 +177,8 @@ pub struct SessionView {
     #[cfg_attr(test, ts(optional = nullable))]
     pub returned: Option<crate::Returned>,
     pub subagents: u32,
+    /// What each running subagent is doing now, as steps read (*Reading main.rs*).
+    pub delegates: Vec<String>,
     /// What it has cost so far at API prices, when its agent says: a subscription is not charged it.
     #[cfg_attr(test, ts(optional = nullable))]
     pub cost_usd: Option<f64>,
@@ -226,6 +231,8 @@ pub struct SessionView {
     /// The branch its folder has checked out.
     #[cfg_attr(test, ts(optional = nullable))]
     pub branch: Option<String>,
+    /// Local servers its tool output named, the latest first, to open from its card (B2).
+    pub servers: Vec<String>,
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
@@ -387,6 +394,7 @@ impl State {
                     crate::policies::why_ask(
                         &self.policies,
                         &crate::policies::Call {
+                            machine: &p.machine,
                             agent: p.session.agent,
                             root: s.and_then(|s| s.root.as_deref()),
                             cwd: p.cwd.as_deref(),
@@ -429,6 +437,7 @@ impl State {
                     .collect();
                 SessionView {
                     id: s.key.session_id.clone(),
+                    machine: s.machine.clone(),
                     agent: s.key.agent,
                     agent_name: (s.key.agent == AgentKind::Other)
                         .then(|| s.key.session_id.split_once('/').map(|(name, _)| name.to_string()))
@@ -470,6 +479,11 @@ impl State {
                     step_count: s.step_count,
                     returned: s.returned.clone(),
                     subagents: s.subagents,
+                    delegates: s
+                        .delegates
+                        .iter()
+                        .map(|(_, st)| i18n::step(self.lang, st.activity, &st.tool, st.detail.as_deref()))
+                        .collect(),
                     cost_usd: s.cost_usd,
                     cost_estimated: s.cost_estimated,
                     metric_info: s.metric_info.clone(),
@@ -514,6 +528,7 @@ impl State {
                     roost_key: s.repo.as_ref().map(|r| r.key.clone()),
                     roost: s.repo.as_ref().map(|r| r.name.clone()),
                     branch: s.repo.as_ref().and_then(|r| r.branch.clone()),
+                    servers: s.servers.clone(),
                 }
             })
             .collect();

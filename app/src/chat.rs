@@ -28,12 +28,24 @@ const INBOX_KEEP: Duration = Duration::from_secs(7 * 24 * 3600);
 #[derive(Debug, Clone)]
 pub struct ChatState(Arc<ChatInner>);
 
+/// The running turn's handle for words sent mid-turn (X7).
+#[derive(Clone)]
+struct Steer(Arc<dyn vults_agents::driver::Interrupter>);
+
+impl std::fmt::Debug for Steer {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Steer")
+    }
+}
+
 #[derive(Debug)]
 pub struct ChatInner {
     chat: Mutex<Chat>,
     waiting: Arc<Waiting>,
     /// Stops the turn running now, if one is.
     stop: std::sync::Mutex<Option<oneshot::Sender<()>>>,
+    /// Steers the turn running now (X7): more words its engine reads before its next step.
+    steer: std::sync::Mutex<Option<Steer>>,
     /// The saved conversation the chat is in; none until its first message.
     current: std::sync::Mutex<Option<ConversationId>>,
     generation: std::sync::atomic::AtomicU32,
@@ -133,6 +145,21 @@ pub struct Draft {
     provider: Option<Provider>,
     #[serde(default)]
     mentions: Vec<crate::mentions::Mention>,
+    /// Messages written while a turn ran, in order: kept with the draft so leaving a window or
+    /// opening the other keeps them, and taken one at a time (`chat_take_queued`) so only one
+    /// window sends each.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    queued: Vec<Queued>,
+}
+
+/// A message waiting for the turn that runs to end.
+#[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
+pub struct Queued {
+    text: String,
+    #[serde(default)]
+    files: Vec<String>,
+    #[serde(default)]
+    mentions: Vec<crate::mentions::Mention>,
 }
 
 impl Draft {
@@ -146,15 +173,23 @@ impl Draft {
             || self.files.len() > 256
             || self.files.iter().any(|f| f.len() > 4096)
             || self.folder.as_ref().is_some_and(|f| f.len() > 4096)
+            || self.queued.len() > 20
+            || self.queued.iter().any(|q| {
+                q.text.len() > 1024 * 1024 || q.files.len() > 256 || q.files.iter().any(|f| f.len() > 4096)
+            })
         {
             return Err("Chat draft is too large.".into());
         }
-        crate::mentions::validate(&self.mentions)
+        crate::mentions::validate(&self.mentions)?;
+        self.queued
+            .iter()
+            .try_for_each(|q| crate::mentions::validate(&q.mentions))
     }
 }
 
 #[tauri::command]
-pub fn chat_draft(state: tauri::State<'_, ChatState>) -> Result<DraftView, String> {
+pub fn chat_draft(host: tauri::State<'_, ChatHost>) -> Result<DraftView, String> {
+    let state = host.front();
     let draft = state.draft.lock().map_err(|e| e.to_string())?;
     Ok(DraftView {
         draft: draft.clone(),
@@ -172,10 +207,11 @@ pub struct DraftView {
 #[tauri::command]
 pub fn chat_draft_set(
     window: tauri::Webview,
-    state: tauri::State<'_, ChatState>,
+    host: tauri::State<'_, ChatHost>,
     draft: Draft,
     generation: u32,
 ) -> Result<(), String> {
+    let state = host.front();
     if !crate::runtime::card_host(&window) {
         return Err("Chat draft belongs to the island or Nest.".into());
     }
@@ -196,14 +232,47 @@ pub fn chat_draft_set(
     Ok(())
 }
 
+/// The next queued message, taken out of the saved draft: the window that gets it sends it, and
+/// the other window, told by the sync, does not. None when the queue is empty (taken already).
+#[tauri::command]
+pub fn chat_take_queued(
+    window: tauri::Webview,
+    host: tauri::State<'_, ChatHost>,
+    generation: u32,
+) -> Result<Option<Queued>, String> {
+    let state = host.front();
+    if !crate::runtime::card_host(&window) {
+        return Err("Chat draft belongs to the island or Nest.".into());
+    }
+    let (next, draft) = {
+        let mut saved = state.draft.lock().map_err(|e| e.to_string())?;
+        state.check_generation(generation)?;
+        if saved.queued.is_empty() {
+            return Ok(None);
+        }
+        let next = saved.queued.remove(0);
+        (next, saved.clone())
+    };
+    sync(
+        window.app_handle(),
+        Sync::Draft {
+            generation,
+            from: window.label().into(),
+            draft,
+        },
+    );
+    Ok(Some(next))
+}
+
 /// Preparing a question never resets a conversation or grants permission to send it.
 #[tauri::command]
 pub fn chat_prepare_zeca(
     app: AppHandle,
     window: tauri::Webview,
-    state: tauri::State<'_, ChatState>,
+    host: tauri::State<'_, ChatHost>,
     generation: u32,
 ) -> Result<(), String> {
+    let state = host.front();
     if !crate::runtime::card_host(&window) {
         return Err("Chat draft belongs to the island or Nest.".into());
     }
@@ -230,6 +299,8 @@ struct Live {
     /// The turn in the order it happened: each stretch of activity and the words after it, saved
     /// as such so a conversation reopens as it ran.
     segments: Vec<(vults_chat::activity::Activity, String)>,
+    /// Where the running turn works, for the guard against two turns in one checkout.
+    folder: Option<PathBuf>,
 }
 
 impl Live {
@@ -473,7 +544,10 @@ fn settle(
     // Read from the call's whole input, as the island reads an agent's: the whole command, and
     // whether the card's text cut it.
     let core_ask = vults_agents::ask(&ask.tool, &ask.input);
+    // The chat's CLIs run on this computer.
+    let machine = vults_core::MachineId::local();
     let call = policies::Call {
+        machine: &machine,
         agent,
         root: Some(folder),
         cwd: Some(folder),
@@ -498,12 +572,143 @@ fn settle(
     }
 }
 
+/// Zeca's chat: the conversation in front, which the windows show, and those whose turn goes on
+/// behind it after the user opened another (R7). Each is its own [`ChatState`], as a specialist's.
+#[derive(Debug)]
+pub struct ChatHost {
+    front: std::sync::Mutex<ChatState>,
+    behind: std::sync::Mutex<Vec<ChatState>>,
+}
+
+impl ChatHost {
+    pub fn new() -> Self {
+        Self {
+            front: std::sync::Mutex::new(ChatState::new()),
+            behind: std::sync::Mutex::new(Vec::new()),
+        }
+    }
+
+    pub fn front(&self) -> ChatState {
+        match self.front.lock() {
+            Ok(f) => f.clone(),
+            Err(poisoned) => poisoned.into_inner().clone(),
+        }
+    }
+
+    pub(crate) fn is_front(&self, state: &ChatState) -> bool {
+        Arc::ptr_eq(&self.front().0, &state.0)
+    }
+
+    /// Every conversation with a live state: the front's, then those behind it.
+    pub fn all(&self) -> Vec<ChatState> {
+        let mut all = vec![self.front()];
+        if let Ok(behind) = self.behind.lock() {
+            all.extend(behind.iter().cloned());
+        }
+        all
+    }
+
+    /// The front, ready for another conversation: one that is replying goes on behind it and a
+    /// fresh chat takes the front. `generation` is the window's, checked against the front first.
+    fn ready(&self, generation: u32) -> Result<ChatState, String> {
+        let mut front = self.front.lock().map_err(|_| "Chat is busy.")?;
+        front.check_generation(generation)?;
+        // A first message not saved yet has no conversation to come back to: it waits.
+        if !replying(&front) || front.current().is_none() {
+            return Ok(front.clone());
+        }
+        let fresh = ChatState::new();
+        let left = std::mem::replace(&mut *front, fresh.clone());
+        self.behind.lock().map_err(|_| "Chat is busy.")?.push(left);
+        Ok(fresh)
+    }
+
+    /// The conversation `id`, replying behind the front, comes back to it; the front goes behind
+    /// if it is replying too.
+    fn bring(&self, id: ConversationId) -> Option<ChatState> {
+        let mut behind = self.behind.lock().ok()?;
+        let i = behind.iter().position(|s| s.current() == Some(id))?;
+        let back = behind.remove(i);
+        let mut front = self.front.lock().ok()?;
+        let old = std::mem::replace(&mut *front, back.clone());
+        if replying(&old) {
+            behind.push(old);
+        }
+        Some(back)
+    }
+
+    /// A turn behind the front ended: its state goes.
+    fn settle(&self, state: &ChatState) {
+        if let Ok(mut behind) = self.behind.lock() {
+            behind.retain(|s| !Arc::ptr_eq(&s.0, &state.0));
+        }
+    }
+
+    /// The conversations replying behind the front.
+    pub(crate) fn running(&self) -> Vec<ConversationId> {
+        self.behind
+            .lock()
+            .map(|b| {
+                b.iter()
+                    .filter(|s| replying(s))
+                    .filter_map(ChatState::current)
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+}
+
+/// Said word for word when a turn would start in a checkout another turn works in: the chat offers
+/// *Continue in a new worktree* on it.
+pub(crate) const SHARED_CHECKOUT: &str = "Another conversation is working in this checkout. Wait for its reply to end, or continue in a new worktree.";
+
+/// Every conversation with a live state, Zeca's and the specialists'.
+fn every_state<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> Vec<ChatState> {
+    let mut all = app.state::<ChatHost>().all();
+    if let Ok(specialists) = app.state::<SpecialistChatState>().0.lock() {
+        all.extend(specialists.values().cloned());
+    }
+    all
+}
+
+/// The folders where a conversation other than `except` has a turn running now.
+fn busy_folders(states: &[ChatState], except: Option<&ChatState>) -> Vec<PathBuf> {
+    states
+        .iter()
+        .filter(|s| except.is_none_or(|e| !Arc::ptr_eq(&s.0, &e.0)))
+        .filter_map(|s| {
+            s.live
+                .lock()
+                .ok()
+                .filter(|l| l.busy)
+                .and_then(|l| l.folder.clone())
+        })
+        .collect()
+}
+
+/// Whether a turn runs in `folder` now, in any conversation: a worktree is not removed under it.
+pub(crate) fn busy_in<R: tauri::Runtime>(app: &tauri::AppHandle<R>, folder: &Path) -> bool {
+    busy_folders(&every_state(app), None)
+        .iter()
+        .any(|f| f.starts_with(folder))
+}
+
+fn replying(state: &ChatState) -> bool {
+    state.live.lock().is_ok_and(|l| l.busy)
+}
+
+/// The conversation the windows show.
+pub(crate) fn front<R: tauri::Runtime>(app: &AppHandle<R>) -> ChatState {
+    app.state::<ChatHost>().front()
+}
+
 impl ChatState {
     pub fn new() -> Self {
         Self(Arc::new(ChatInner {
             chat: Mutex::new(Chat::new(Provider::Claude, paths::chat_dir())),
             waiting: Arc::default(),
             stop: std::sync::Mutex::new(None),
+            steer: std::sync::Mutex::new(None),
             current: std::sync::Mutex::new(None),
             generation: std::sync::atomic::AtomicU32::new(1),
             profile: Default::default(),
@@ -607,7 +812,12 @@ impl ChatState {
 }
 
 pub(crate) fn attention(app: &AppHandle) -> Option<vults_core::AttentionItem> {
-    let count = app.try_state::<ChatState>()?.waiting.pending_count()
+    let count = app
+        .try_state::<ChatHost>()?
+        .all()
+        .iter()
+        .map(|s| s.waiting.pending_count())
+        .sum::<usize>()
         + app
             .try_state::<SpecialistChatState>()
             .map_or(0, |state| state.pending_count());
@@ -686,7 +896,15 @@ fn route_sync(app: &AppHandle, profile: Option<&str>, s: Sync) {
     }
 }
 
-fn route_delta(app: &AppHandle, profile: Option<&str>, delta: &Delta) {
+fn route_delta(app: &AppHandle, state: &ChatState, profile: Option<&str>, delta: &Delta) {
+    // A conversation replying behind the front: not the windows' chat, only its working mark.
+    if profile.is_none() && !app.state::<ChatHost>().is_front(state) {
+        let _ = app.emit(
+            "chat-behind",
+            serde_json::json!({ "conversation": state.current().map(|c| c.0), "waiting": matches!(delta, Delta::Permission { .. }) }),
+        );
+        return;
+    }
     if let Some(profile) = profile {
         let _ = app.emit_to(
             crate::NEST,
@@ -712,7 +930,7 @@ pub async fn chat_send(
 ) -> Result<(), String> {
     send(
         app,
-        (*window.app_handle().state::<ChatState>()).clone(),
+        front(window.app_handle()),
         Origin::Window(window.label().into(), generation),
         text,
         files,
@@ -777,11 +995,11 @@ impl Origin {
         }
         #[cfg(any(target_os = "linux", windows))]
         if let Self::Voice(ticket, generation) = self {
-            app.state::<ChatState>().check_companion(*generation)?;
+            front(app).check_companion(*generation)?;
             if !saved.command_chat() || crate::lock::locked(app) || ticket.dispatch(|| ()).is_none() {
                 return Err("Voice command handoff was cancelled.".into());
             }
-            let state = app.state::<ChatState>();
+            let state = front(app);
             let draft = state.draft.lock().map_err(|_| "Chat draft is busy.")?;
             if draft.has_content() {
                 return Err("Finish the Chat draft before sending a voice command.".into());
@@ -793,12 +1011,12 @@ impl Origin {
 
 #[cfg(any(target_os = "linux", windows))]
 pub(crate) fn voice_command(app: AppHandle, text: String, ticket: crate::dictation::worker::Ticket) {
-    let generation = app.state::<ChatState>().generation();
+    let generation = front(&app).generation();
     tauri::async_runtime::spawn(async move {
         let origin = Origin::Voice(ticket.clone(), generation);
         if send(
             app.clone(),
-            (*app.state::<ChatState>()).clone(),
+            front(&app),
             origin,
             text.clone(),
             Vec::new(),
@@ -905,6 +1123,31 @@ async fn send(
         tauri::async_runtime::spawn(async move {
             let mut terminal = None;
             while let Some(delta) = rx.recv().await {
+                // Words the user sent mid-turn reached the engine (X7): what was said so far is
+                // saved, then their message, and the reply goes on after it.
+                if let Delta::Steered { text } = &delta
+                    && let Some(id) = state.current()
+                {
+                    let now = crate::traces::now_ms();
+                    let before = state
+                        .live
+                        .lock()
+                        .map(|mut l| {
+                            let lines = l.lines();
+                            l.segments.clear();
+                            l.text.clear();
+                            l.sent = Some((text.clone(), Vec::new()));
+                            lines
+                        })
+                        .unwrap_or_default();
+                    for (who, line) in before {
+                        crate::writer::send(crate::writer::Job::Say(id, who, line, Vec::new(), now));
+                    }
+                    crate::writer::send(crate::writer::Job::Say(id, "you", text.clone(), Vec::new(), now));
+                    if let Ok(mut s) = said.lock() {
+                        s.0.clear();
+                    }
+                }
                 if let Ok(mut s) = said.lock() {
                     match &delta {
                         Delta::Text { text } => {
@@ -970,7 +1213,7 @@ async fn send(
                         terminal = Some(delta);
                     }
                 } else {
-                    route_delta(&app, specialist.as_deref(), &delta);
+                    route_delta(&app, &state, specialist.as_deref(), &delta);
                 }
             }
             terminal
@@ -1118,6 +1361,24 @@ async fn send(
         let effort = effort.filter(|e| effort_fits(chat.provider(), pick.model.as_deref(), *e));
         chat.set_pick(pick.model, effort);
     }
+    // Two agents writing one checkout at once undo each other's work: the send waits, and the
+    // chat offers a worktree of its own (section 4, step 8). Git is asked only when one runs.
+    let others = busy_folders(&every_state(&app), Some(&state));
+    if !others.is_empty() {
+        let mine = chat.folder().to_path_buf();
+        let shared = tauri::async_runtime::spawn_blocking(move || {
+            crate::folder::checkout(&mine).is_some_and(|top| {
+                others
+                    .iter()
+                    .any(|o| crate::folder::checkout(o).as_ref() == Some(&top))
+            })
+        })
+        .await
+        .unwrap_or(false);
+        if shared {
+            return Err(SHARED_CHECKOUT.into());
+        }
+    }
     if !chat.started() && companion {
         let native = settings::native_chat(&app);
         let dir = chat.folder().to_path_buf();
@@ -1128,15 +1389,19 @@ async fn send(
         // A clean Codex gets a home of its own; with the user's environment, theirs.
         let clean_codex = chat.provider() == Provider::Codex && settings == vults_chat::Settings::Isolated;
         chat.set_state_dir(clean_codex.then(|| paths::data_dir().join("chat").join("codex")));
-        // Zeca's own tools for Claude Code (M7), the same file for every conversation.
-        if chat.provider() == Provider::Claude {
-            chat.set_mcp_config(crate::mcp::config_file());
-        }
         // His memory as it is now, fixed for the whole conversation (M2).
         let folder = chat.folder().to_path_buf();
         let memory = crate::settings::memory(&app).then(paths::memory_dir);
-        let frozen =
-            tauri::async_runtime::spawn_blocking(move || crate::context::frozen(memory.as_deref(), &folder));
+        // The user's instructions for this project, fixed with the rest (section 4, step 2).
+        // A worktree's are its repository's (settings::project_key runs git, so off the runtime).
+        let keyed = app.clone();
+        let frozen = tauri::async_runtime::spawn_blocking(move || {
+            let instructions = crate::settings::project_instructions(&keyed, &folder.to_string_lossy());
+            crate::context::with_instructions(
+                crate::context::frozen(memory.as_deref(), &folder),
+                instructions.as_deref(),
+            )
+        });
         chat.set_frozen(frozen.await.ok());
     }
     let names: Vec<String> = files
@@ -1177,6 +1442,11 @@ async fn send(
             }
         }
     };
+    // Zeca's own tools for Claude Code (M7), told which conversation they serve, so
+    // `conversation_read` reads this one and no other.
+    if companion && !chat.started() && chat.provider() != Provider::ClaudeApi {
+        chat.set_mcp_config(crate::mcp::config_file(conversation.map(|c| c.0)));
+    }
     let shown: Vec<String> = files.iter().map(|f| f.to_string_lossy().into_owned()).collect();
     let (model, effort) = chat.pick();
     if !companion && state.current() != conversation {
@@ -1194,6 +1464,7 @@ async fn send(
     state.live(|l| {
         l.busy = true;
         l.started = true;
+        l.folder = Some(chat.folder().to_path_buf());
         l.sent = Some((text.clone(), shown.clone()));
         l.text.clear();
     });
@@ -1314,9 +1585,16 @@ async fn send(
         {
             said.pop();
         }
-        chat.set_fallback(vults_chat::handoff(&from, &said, vults_chat::HANDOFF_BUDGET));
+        let budget = vults_chat::handoff_budget(chat.provider(), chat.spec().model.as_deref());
+        chat.set_fallback(vults_chat::handoff(&from, &said, budget));
+    }
+    if let Ok(mut steer) = state.steer.lock() {
+        *steer = chat.interrupter().map(Steer);
     }
     chat.send(Turn { text, files, context }, tx, approver, stop).await;
+    if let Ok(mut steer) = state.steer.lock() {
+        *steer = None;
+    }
     drop(stop_guard);
     let (session, history, outside) = (chat.session(), chat.history(), chat.outside());
     let started = chat.started();
@@ -1334,6 +1612,7 @@ async fn send(
         if companion && !reply.is_empty() {
             crate::journal::chat(&app, "zeca", &folder, &reply, outside.is_some());
         }
+        let replied = !reply.is_empty();
         let stopped = ended.lock().is_ok_and(|e| e.1 == "stopped");
         // The turn as it ran: its stretches of activity and words in order, then how it ended.
         let mut lines = state.live.lock().map(|l| l.lines()).unwrap_or_default();
@@ -1348,6 +1627,10 @@ async fn send(
             crate::writer::send(crate::writer::Job::Say(id, who, text, Vec::new(), now));
         }
         crate::writer::send(crate::writer::Job::Save(id, session, history, outside, now));
+        // Its first reply names it, when the user turned titles by a model on (T3).
+        if companion && claude && replied {
+            crate::titles::after_reply(&app, id);
+        }
     }
     if !companion {
         crate::writer::flush().await;
@@ -1365,7 +1648,21 @@ async fn send(
         turn.end(e.0.as_ref(), e.1);
     }
     if let Some(terminal) = terminal {
-        route_delta(&app, origin.specialist_profile(), &terminal);
+        route_delta(&app, &state, origin.specialist_profile(), &terminal);
+    }
+    // Done behind the front: its state goes, and what it held is worth remembering (M6).
+    if companion {
+        let host = app.state::<ChatHost>();
+        if !host.is_front(&state) {
+            host.settle(&state);
+            if let Some(id) = state.current() {
+                crate::memory::conversation_ended(&app, id, chat.outside().is_some());
+            }
+            let _ = app.emit(
+                "chat-behind",
+                serde_json::json!({ "conversation": state.current().map(|c| c.0), "ended": true }),
+            );
+        }
     }
     crate::runtime::recheck(&app);
     drop(chat);
@@ -1405,6 +1702,18 @@ fn engine_key(provider: Provider) -> Option<&'static str> {
         Provider::Claude => Some("claude"),
         Provider::Codex => Some("codex"),
         Provider::ClaudeApi | Provider::Acp(_) => None,
+    }
+}
+
+/// The engine chosen in Settings for new conversations.
+fn new_engine(app: &AppHandle) -> Option<Provider> {
+    let state = app.state::<SettingsState>();
+    let engine = state.0.lock().ok()?.chat_engine.clone()?;
+    match engine.as_str() {
+        "claude" => Some(Provider::Claude),
+        "codex" => Some(Provider::Codex),
+        "api" => Some(Provider::ClaudeApi),
+        _ => None,
     }
 }
 
@@ -1459,7 +1768,19 @@ static CODEX_MODELS: std::sync::Mutex<Option<Vec<vults_chat::ModelChoice>>> = st
 #[tauri::command]
 pub async fn chat_models(provider: Provider) -> Result<Vec<vults_chat::ModelChoice>, String> {
     match provider {
-        Provider::Claude => Ok(vults_chat::claude_models()),
+        // The user's Claude Code lists its own, once a session asks; kept until the app quits.
+        Provider::Claude => {
+            static KNOWN: std::sync::Mutex<Option<Vec<vults_chat::ModelChoice>>> =
+                std::sync::Mutex::new(None);
+            if let Some(known) = KNOWN.lock().ok().and_then(|m| m.clone()) {
+                return Ok(known);
+            }
+            let models = vults_chat::claude_models_live(&paths::chat_dir()).await;
+            if let Ok(mut m) = KNOWN.lock() {
+                *m = Some(models.clone());
+            }
+            Ok(models)
+        }
         Provider::Codex => {
             if let Some(known) = CODEX_MODELS.lock().ok().and_then(|m| m.clone()) {
                 return Ok(known);
@@ -1544,12 +1865,8 @@ pub enum ChatAnswer {
 
 /// The user's answer to a permission card. Only a click calls this.
 #[tauri::command]
-pub fn chat_decide(
-    window: tauri::Webview,
-    state: tauri::State<'_, ChatState>,
-    id: String,
-    answer: ChatAnswer,
-) {
+pub fn chat_decide(window: tauri::Webview, host: tauri::State<'_, ChatHost>, id: String, answer: ChatAnswer) {
+    let state = host.front();
     // Like an agent's card, the chat's is answered on the island or in the Nest (ADR 0006).
     if !crate::runtime::card_host(&window) {
         return;
@@ -1561,7 +1878,8 @@ pub fn chat_decide(
 /// the agent reads them (Claude Code); one that takes no words gets a plain no. The words are never
 /// kept in the audit log, only that the user said no.
 #[tauri::command]
-pub fn chat_reply(window: tauri::Webview, state: tauri::State<'_, ChatState>, id: String, text: String) {
+pub fn chat_reply(window: tauri::Webview, host: tauri::State<'_, ChatHost>, id: String, text: String) {
+    let state = host.front();
     if !crate::runtime::card_host(&window) {
         return;
     }
@@ -1645,20 +1963,50 @@ fn decide_for(
     }
 }
 
+/// A message the user sends while Zeca replies, read by his engine before its next step instead
+/// of waiting for the reply to end (X7). False when the engine can't take it now: it stays queued.
+#[tauri::command]
+pub fn chat_steer(
+    window: tauri::Webview,
+    host: tauri::State<'_, ChatHost>,
+    text: String,
+    generation: u32,
+) -> bool {
+    if !crate::runtime::card_host(&window) || text.trim().is_empty() {
+        return false;
+    }
+    let state = host.front();
+    if state.check_generation(generation).is_err() {
+        return false;
+    }
+    let steer = state.steer.lock().ok().and_then(|s| s.clone());
+    steer.is_some_and(|s| s.0.steer(text))
+}
+
+/// The saved conversations whose reply goes on behind the one shown (R7), for Recent's mark.
+#[tauri::command]
+pub fn chat_running(host: tauri::State<'_, ChatHost>) -> Vec<i64> {
+    host.running().into_iter().map(|c| c.0).collect()
+}
+
 /// Stop on the chat: ends the turn running now. Whatever it was waiting on is a no.
 #[tauri::command]
-pub fn chat_stop(state: tauri::State<'_, ChatState>) {
+pub fn chat_stop(host: tauri::State<'_, ChatHost>) {
+    let state = host.front();
     end_turn(&state);
 }
 
 /// Zeca switched off: ends the turn running now, then drops the conversation, and with it the
 /// Codex app-server a chat may keep alive.
 pub fn stop(app: &AppHandle) {
-    end_turn(&app.state::<ChatState>());
+    // Every conversation's turn, those replying behind the front too.
+    for state in app.state::<ChatHost>().all() {
+        end_turn(&state);
+    }
     // An open Nest stays (ADR 0006): it hides its Chat tab when it hears Zeca is off.
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
-        let state = app.state::<ChatState>();
+        let state = front(&app);
         let mut chat = state.chat.lock().await;
         let provider = chat.provider();
         *chat = Chat::new(provider, paths::chat_dir());
@@ -1703,7 +2051,31 @@ impl Drop for TurnStop<'_> {
 
 /// A chat turn runs now (the sleep waits for it, M8).
 pub fn busy(app: &AppHandle) -> bool {
-    app.state::<ChatState>().live.lock().is_ok_and(|l| l.busy)
+    app.state::<ChatHost>().all().iter().any(replying)
+}
+
+/// Quitting while a turn runs: what it said so far is kept in its conversation, marked as stopped,
+/// so reopening it shows where it was cut and a message carries on from there. Waits until written.
+pub async fn keep_cut_turns(app: &AppHandle) {
+    let mut states: Vec<ChatState> = app.try_state::<ChatHost>().map(|h| h.all()).unwrap_or_default();
+    if let Some(specialists) = app.try_state::<SpecialistChatState>()
+        && let Ok(runtimes) = specialists.0.lock()
+    {
+        states.extend(runtimes.values().cloned());
+    }
+    let now = crate::traces::now_ms();
+    for state in states {
+        let id = state.current.lock().ok().and_then(|c| *c);
+        let lines = state.live.lock().ok().filter(|l| l.busy).map(|l| l.lines());
+        let (Some(id), Some(mut lines)) = (id, lines) else {
+            continue;
+        };
+        lines.push(("stopped", String::new()));
+        for (who, text) in lines {
+            crate::writer::send(crate::writer::Job::Say(id, who, text, Vec::new(), now));
+        }
+    }
+    crate::writer::flush().await;
 }
 
 /// A turn runs in Zeca's chat or in any specialist's: quitting now would cut it.
@@ -1718,7 +2090,7 @@ pub fn any_busy(app: &AppHandle) -> bool {
 /// The saved record of the chat's conversation was removed (Clear history): the next message
 /// saves it anew rather than into a record that is gone.
 pub async fn forget_current(app: &AppHandle) {
-    app.state::<ChatState>().set_saved(None);
+    front(app).set_saved(None);
     let runtimes = app
         .state::<SpecialistChatState>()
         .0
@@ -1769,17 +2141,26 @@ pub struct Reset {
 #[tauri::command]
 pub async fn chat_reset(
     window: tauri::Webview,
-    state: tauri::State<'_, ChatState>,
+    host: tauri::State<'_, ChatHost>,
     provider: Option<Provider>,
     generation: u32,
 ) -> Result<Reset, String> {
     if !crate::runtime::card_host(&window) {
         return Err("Chat history belongs to the island or Nest.".into());
     }
-    let mut chat = state.navigation(generation)?;
+    // A conversation still replying goes on behind the new one (R7).
+    let state = host.ready(generation)?;
+    let mut chat = state.navigation(state.generation())?;
     state.waiting.close_all();
     crate::voice::cancel(window.app_handle());
-    let provider = provider.unwrap_or(chat.provider());
+    // *New conversation* starts with the engine chosen in Settings, if any, else the one before.
+    let provider = provider
+        .or_else(|| {
+            (!chat.is_specialist())
+                .then(|| new_engine(window.app_handle()))
+                .flatten()
+        })
+        .unwrap_or(chat.provider());
     let outside_before = chat.outside().is_some();
     let companion = !chat.is_specialist();
     *chat = Chat::new(provider, paths::chat_dir());
@@ -1820,32 +2201,16 @@ pub async fn chat_switch_engine(
         return Err("Chat history belongs to the island or Nest.".into());
     }
     engine_allowed(&app, provider)?;
-    let state = app.state::<ChatState>();
+    let state = front(&app);
     let mut chat = state.navigation(generation)?;
     if chat.is_specialist() {
         return Err("A specialist keeps its executor.".into());
     }
     let id = state.current().ok_or("Start the conversation first.")?;
-    let from = engine_label(&engine_name(&chat));
-    let folder = chat.folder().to_path_buf();
-    let outside = chat.outside();
-    let lines = store(move |s| s.conversation_messages(id)).await?;
-    let said: Vec<(String, String)> = lines.iter().map(|l| (l.who.clone(), l.text.clone())).collect();
-    let mut next = Chat::new(provider, paths::chat_dir());
-    if folder != paths::chat_dir() {
-        next.set_folder(folder);
-    }
-    next.set_handoff(vults_chat::handoff(&from, &said, vults_chat::HANDOFF_BUDGET));
-    next.set_outside(outside);
     state.waiting.close_all();
     crate::voice::cancel(&app);
-    *chat = next;
-    let engine = engine_name(&chat);
-    let (c, lines) = store(move |s| {
-        s.conversation_switch_engine(id, &engine, None, None)?;
-        Ok((s.conversation(id)?, s.conversation_messages(id)?))
-    })
-    .await?;
+    let same_session = hand_over(&app, &mut chat, id, provider).await?;
+    let (c, lines) = store(move |s| Ok((s.conversation(id)?, s.conversation_messages(id)?))).await?;
     let c = c.ok_or("That conversation is gone.")?;
     state.live(|l| {
         *l = Live {
@@ -1855,6 +2220,7 @@ pub async fn chat_switch_engine(
     });
     let mut conversation = opened(c, lines, true).ok_or("That conversation's engine is unknown.")?;
     conversation.generation = state.generation();
+    conversation.same_session = same_session;
     sync(
         &app,
         Sync::Opened {
@@ -1865,9 +2231,176 @@ pub async fn chat_switch_engine(
     Ok(conversation)
 }
 
+/// Handoff v2, for a switch midway and a reopening alike: the engine leaving keeps its own
+/// session; one coming back resumes its own and hears only what was said since it left; any other
+/// starts with what was said so far ([`vults_chat::handoff`]). The API keeps its history in the
+/// conversation. The saved record follows.
+/// Lines an engine never saw carry no news: no words of the user's or Zeca's, no tool calls (a
+/// note, an empty line). Coming back to its own session then, nothing is announced.
+fn nothing_since(lines: &[(String, String)]) -> bool {
+    lines
+        .iter()
+        .all(|(who, text)| !matches!(who.as_str(), "you" | "zeca" | "activity") || text.trim().is_empty())
+}
+
+/// True when the engine came back to its own session with nothing said since it left.
+async fn hand_over(
+    app: &AppHandle,
+    chat: &mut Chat,
+    id: ConversationId,
+    provider: Provider,
+) -> Result<bool, String> {
+    let leaving = engine_name(chat);
+    let from = engine_label(&leaving);
+    let folder = chat.folder().to_path_buf();
+    let outside = chat.outside();
+    let (c, lines) = store(move |s| Ok((s.conversation(id)?, s.conversation_messages(id)?))).await?;
+    let c = c.ok_or("That conversation is gone.")?;
+    let said: Vec<(String, String)> = lines.iter().map(|l| (l.who.clone(), l.text.clone())).collect();
+    let mut next = Chat::new(provider, paths::chat_dir());
+    if folder != paths::chat_dir() {
+        next.set_folder(folder.clone());
+    }
+    let target = engine_name(&next);
+    let kept = conversations::EngineSession {
+        session: chat.session(),
+        history: chat.history(),
+        covered: said.len(),
+    };
+    let api = provider == Provider::ClaudeApi;
+    let back = store(move |s| {
+        s.engine_session_keep(id, &leaving, &kept)?;
+        if api {
+            Ok(None)
+        } else {
+            s.engine_session_take(id, &target)
+        }
+    })
+    .await?
+    .filter(|b| b.session.as_deref().is_some_and(valid_session) && b.covered <= said.len());
+    let budget = vults_chat::handoff_budget(provider, None);
+    let resumed = back.as_ref().and_then(|b| b.session.clone());
+    let same_session = back.as_ref().is_some_and(|b| nothing_since(&said[b.covered..]));
+    if let Some(b) = &back {
+        // Resumed as a reopening would: the same system prompt, settings and Zeca's tools.
+        let spec = conversation_spec(app, &c, provider, folder, None, None);
+        next = Chat::resume(provider, spec, b.session.clone(), b.history.as_deref(), None);
+        next.set_handoff(vults_chat::handoff_since(&from, &said[b.covered..], budget));
+    } else {
+        next.set_handoff(vults_chat::handoff(&from, &said, budget));
+    }
+    next.set_outside(outside.clone());
+    *chat = next;
+    let engine = engine_name(chat);
+    store(move |s| {
+        s.conversation_switch_engine(id, &engine, None, None)?;
+        // Coming back, the conversation resumes the engine's own session.
+        if let Some(session) = resumed.as_deref() {
+            s.conversation_save(
+                id,
+                Some(session),
+                None,
+                outside.as_deref(),
+                crate::traces::now_ms(),
+            )?;
+        }
+        Ok(())
+    })
+    .await?;
+    Ok(same_session)
+}
+
+/// The system prompt a saved conversation resumes with: the one it began with (M2); with the memory
+/// off now, the same without his facts (off means none of it reaches a model) but still with the
+/// project's instructions, which are the user's own words, not memory. None for a specialist.
+fn resumed_prompt(
+    frozen: Option<&str>,
+    specialist: bool,
+    memory: bool,
+    dir: &Path,
+    instructions: impl FnOnce() -> Option<String>,
+) -> Option<String> {
+    if specialist {
+        return None;
+    }
+    let frozen = frozen?;
+    if memory {
+        return Some(frozen.to_owned());
+    }
+    Some(crate::context::with_instructions(
+        crate::context::frozen(None, dir),
+        instructions().as_deref(),
+    ))
+}
+
+/// What a saved conversation of Zeca's resumes with: its folder, settings, model and effort, the
+/// system prompt it began with, and his MCP server for Claude Code.
+fn conversation_spec(
+    app: &AppHandle,
+    c: &conversations::Conversation,
+    provider: Provider,
+    dir: PathBuf,
+    model: Option<String>,
+    effort: Option<&str>,
+) -> vults_agents::driver::Spec {
+    vults_agents::driver::Spec {
+        model: model.filter(|m| vults_chat::valid_model(m)),
+        effort: effort.and_then(vults_chat::Effort::parse),
+        settings: settings_of(&c.settings),
+        system_append: resumed_prompt(
+            c.frozen.as_deref(),
+            c.profile.is_some(),
+            crate::settings::memory(app),
+            &dir,
+            || crate::settings::project_instructions(app, &dir.to_string_lossy()),
+        ),
+        mcp_config: (c.profile.is_none() && provider != Provider::ClaudeApi)
+            .then(|| crate::mcp::config_file(Some(c.id.0)))
+            .flatten(),
+        ..vults_agents::driver::Spec::in_dir(dir)
+    }
+}
+
+/// The engine a reopened conversation goes on with when its own is no longer allowed (a Labs
+/// engine turned off) or installed: the one chosen for new conversations, else Claude or Codex,
+/// whichever is here. None while its own still runs, or when none other does.
+async fn reopen_engine(app: &AppHandle, provider: Provider) -> Option<Provider> {
+    let engines = files_engines().await;
+    let ready = |p: Provider| {
+        engine_allowed(app, p).is_ok()
+            && match p {
+                Provider::Claude => engines.claude != "missing",
+                Provider::Codex => engines.codex != "missing",
+                Provider::Acp(_) => engines.acp.iter().any(|e| e.id == p.name()),
+                Provider::ClaudeApi => true,
+            }
+    };
+    reopen_choice(provider, new_engine(app), ready)
+}
+
+fn reopen_choice(
+    own: Provider,
+    chosen: Option<Provider>,
+    ready: impl Fn(Provider) -> bool,
+) -> Option<Provider> {
+    if ready(own) {
+        return None;
+    }
+    chosen
+        .into_iter()
+        .chain([Provider::Claude, Provider::Codex])
+        .find(|p| *p != own && ready(*p))
+}
+
 /// The conversation the chat is in now, as saved, for a window that opens on it (the Nest).
 #[tauri::command]
-pub async fn chat_current(state: tauri::State<'_, ChatState>) -> Result<Option<Opened>, String> {
+pub async fn chat_current(host: tauri::State<'_, ChatHost>) -> Result<Option<Opened>, String> {
+    current_view(host.front()).await
+}
+
+/// What a window shows for `state`'s conversation: its saved lines and, while it replies, the
+/// reply so far, its activity and the cards it waits on.
+async fn current_view(state: ChatState) -> Result<Option<Opened>, String> {
     let generation = state.generation();
     let Some(id) = state.current() else {
         return Ok(None);
@@ -1939,6 +2472,17 @@ pub struct ConversationView {
     updated_ms: i64,
     /// The one the chat is in now.
     current: bool,
+    /// Still replying behind the one shown (R7).
+    running: bool,
+    /// Kept at the top of the list (T2).
+    pinned: bool,
+    /// Put away: shown only under Archived (T2).
+    archived: bool,
+    /// Its folder is a worktree Vults made for it: deleting it offers to remove that too.
+    worktree: bool,
+    /// That worktree's repository (its main checkout), which Recent groups it under.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    project: Option<String>,
 }
 
 #[derive(serde::Serialize)]
@@ -2025,6 +2569,13 @@ pub struct Opened {
     profile_species: Option<String>,
     #[serde(rename = "profileLook", skip_serializing_if = "Option::is_none")]
     profile_look: Option<String>,
+    /// Reopened with another engine, its own no longer here: the one it had.
+    #[serde(rename = "handedFrom", skip_serializing_if = "Option::is_none")]
+    handed_from: Option<String>,
+    /// A switch back to an engine's own session with nothing said since it left: the conversation
+    /// is just where it was, so the chat says nothing about who goes on.
+    #[serde(rename = "sameSession", skip_serializing_if = "std::ops::Not::not")]
+    same_session: bool,
 }
 
 /// `claude`, `codex`, or `api:<provider>`: what a saved conversation runs on.
@@ -2365,7 +2916,7 @@ pub(crate) fn specialist_brief(profile: &Snapshot) -> String {
 }
 
 /// One thing done with the database, off the async runtime.
-async fn store<T: Send + 'static>(
+pub(crate) async fn store<T: Send + 'static>(
     work: impl FnOnce(&mut vults_store::Store) -> Result<T, vults_store::Error> + Send + 'static,
 ) -> Result<T, String> {
     tauri::async_runtime::spawn_blocking(move || {
@@ -2378,9 +2929,33 @@ async fn store<T: Send + 'static>(
 
 /// The saved conversations, the latest used first.
 #[tauri::command]
-pub async fn chat_conversations(state: tauri::State<'_, ChatState>) -> Result<Vec<ConversationView>, String> {
+pub async fn chat_conversations(
+    app: AppHandle,
+    host: tauri::State<'_, ChatHost>,
+) -> Result<Vec<ConversationView>, String> {
+    let state = host.front();
     let current = state.current();
-    let list = store(|s| s.conversations(50)).await?;
+    let running = host.running();
+    let made = crate::worktree::worktrees(&app);
+    // Every one kept (at most KEEP, plus the pinned): Archived and search need the older ones too.
+    let list = store(|s| s.conversations(u32::MAX)).await?;
+    // A worktree Vults made groups under its repository's main checkout in Recent's By project.
+    let trees: Vec<String> = list
+        .iter()
+        .filter(|c| c.profile.is_none() && made.contains(&crate::worktree::key(Path::new(&c.folder))))
+        .map(|c| c.folder.clone())
+        .collect();
+    let roots: HashMap<String, String> = tauri::async_runtime::spawn_blocking(move || {
+        trees
+            .into_iter()
+            .map(|f| {
+                let root = crate::folder::project_root(Path::new(&f));
+                (f, root.to_string_lossy().into_owned())
+            })
+            .collect()
+    })
+    .await
+    .unwrap_or_default();
     Ok(list
         .into_iter()
         .filter_map(|c| {
@@ -2388,13 +2963,18 @@ pub async fn chat_conversations(state: tauri::State<'_, ChatState>) -> Result<Ve
                 return None;
             }
             Some(ConversationView {
+                project: roots.get(&c.folder).filter(|r| **r != c.folder).cloned(),
                 provider: engine_provider(&c.engine)?,
                 label: engine_label(&c.engine),
                 current: current == Some(c.id),
+                running: running.contains(&c.id),
                 id: c.id.0,
                 title: c.title,
+                worktree: made.contains(&crate::worktree::key(Path::new(&c.folder))),
                 folder: (!c.folder.is_empty()).then_some(c.folder),
                 updated_ms: c.updated_ms,
+                pinned: c.pinned,
+                archived: c.archived,
             })
         })
         .collect())
@@ -2964,9 +3544,18 @@ pub async fn chat_open(
     if !crate::runtime::card_host(&window) {
         return Err("Chat history belongs to the island or Nest.".into());
     }
-    let state = app.state::<ChatState>();
-    let mut chat = state.navigation(generation)?;
     let id = ConversationId(id);
+    let host = app.state::<ChatHost>();
+    // Still replying behind the front: it comes back as it is, its reply going on (R7).
+    host.front().check_generation(generation)?;
+    if let Some(back) = host.bring(id) {
+        crate::runtime::recheck(&app);
+        return current_view(back)
+            .await?
+            .ok_or_else(|| "That conversation is gone.".to_string());
+    }
+    let state = host.ready(generation)?;
+    let mut chat = state.navigation(state.generation())?;
     let (c, lines) = store(move |s| Ok((s.conversation(id)?, s.conversation_messages(id)?))).await?;
     let c = c.ok_or("That conversation is gone.")?;
     if c.profile.is_some() {
@@ -2989,27 +3578,14 @@ pub async fn chat_open(
             self::provider(p).map(|p| (p, c.model.clone().unwrap_or_else(|| p.default_model.to_string())))
         })
         .transpose()?;
-    let spec = vults_agents::driver::Spec {
-        model: c
-            .model
-            .clone()
-            .filter(|m| vults_chat::valid_model(m) && api.is_none()),
-        effort: c.effort.as_deref().and_then(vults_chat::Effort::parse),
-        settings: settings_of(&c.settings),
-        // The same system prompt it began with (M2); with the memory off now, the same without his
-        // facts: off means none of it reaches a model.
-        system_append: if c.profile.is_some() {
-            None
-        } else if crate::settings::memory(&app) {
-            c.frozen.clone()
-        } else {
-            c.frozen.as_ref().map(|_| crate::context::frozen(None, &dir))
-        },
-        mcp_config: (c.profile.is_none() && provider == Provider::Claude)
-            .then(crate::mcp::config_file)
-            .flatten(),
-        ..vults_agents::driver::Spec::in_dir(dir)
-    };
+    let spec = conversation_spec(
+        &app,
+        &c,
+        provider,
+        dir,
+        c.model.clone().filter(|_| api.is_none()),
+        c.effort.as_deref(),
+    );
     // A session id reaches Claude Code as `--resume`'s value: never anything that reads as a flag.
     let restored = restore_conversation(&c, spec, api)?;
     state.waiting.close_all();
@@ -3025,6 +3601,33 @@ pub async fn chat_open(
     chat.set_outside(c.outside.clone());
     state.set_current(Some(c.id));
     *state.draft.lock().map_err(|e| e.to_string())? = Draft::default();
+    // Its engine no longer runs here: another goes on with it, handed over as a switch is
+    // (section 4, step 5).
+    let mut handed_from = None;
+    let (c, lines) = match reopen_engine(&app, provider).await {
+        Some(to) => {
+            let id = c.id;
+            hand_over(&app, &mut chat, id, to).await?;
+            handed_from = Some(engine_label(&c.engine));
+            let (c, lines) = store(move |s| Ok((s.conversation(id)?, s.conversation_messages(id)?))).await?;
+            (c.ok_or("That conversation is gone.")?, lines)
+        }
+        None => (c, lines),
+    };
+    // *Continue in a new conversation*: until its first reply, its first turn carries what was
+    // said in the one it continues.
+    if !chat.started()
+        && let Some(source) = continued_from(&lines)
+    {
+        let source = ConversationId(source.id);
+        let (old, said) =
+            store(move |s| Ok((s.conversation(source)?, s.conversation_messages(source)?))).await?;
+        if let Some(old) = old.filter(|o| o.profile.is_none() && o.id != c.id) {
+            let said: Vec<(String, String)> = said.into_iter().map(|l| (l.who, l.text)).collect();
+            let budget = vults_chat::handoff_budget(chat.provider(), chat.spec().model.as_deref());
+            chat.set_handoff(vults_chat::handoff(&engine_label(&old.engine), &said, budget));
+        }
+    }
     let started = chat.started();
     state.live(|l| {
         *l = Live {
@@ -3034,6 +3637,7 @@ pub async fn chat_open(
     });
     let mut conversation = opened(c, lines, started).ok_or("That conversation's engine is unknown.")?;
     conversation.generation = state.generation();
+    conversation.handed_from = handed_from;
     let from = window.label().to_string();
     sync(
         &app,
@@ -3102,6 +3706,8 @@ fn opened_record(
         profile_revision: None,
         profile_species: None,
         profile_look: None,
+        handed_from: None,
+        same_session: false,
     })
 }
 
@@ -3126,13 +3732,253 @@ pub async fn chat_rename(window: tauri::Webview, id: i64, title: String) -> Resu
     .await
 }
 
+/// The lines of a conversation up to its `keep`-th message (yours or Zeca's), with the notes
+/// between them; none when it has fewer.
+fn fork_lines(lines: &[conversations::Message], keep: usize) -> Option<Vec<conversations::Message>> {
+    let mut said = 0;
+    for (i, l) in lines.iter().enumerate() {
+        if matches!(l.who.as_str(), "you" | "zeca") {
+            said += 1;
+            if said == keep {
+                return Some(lines[..=i].to_vec());
+            }
+        }
+    }
+    None
+}
+
+/// *Fork from this reply* (T4): a new conversation with the same engine, folder, model and
+/// memory, holding what was said up to that reply; its first turn starts from it ([`handoff`]).
+/// The original stays as it was.
+#[tauri::command]
+pub async fn chat_fork(
+    app: AppHandle,
+    window: tauri::Webview,
+    keep: usize,
+    generation: u32,
+) -> Result<Opened, String> {
+    if !crate::runtime::card_host(&window) {
+        return Err("Chat history belongs to the island or Nest.".into());
+    }
+    let state = front(&app);
+    if state.navigation(generation)?.is_specialist() {
+        return Err("A specialist's conversation cannot be forked.".into());
+    }
+    let source = state.current().ok_or("Start the conversation first.")?;
+    let (c, lines) = store(move |s| Ok((s.conversation(source)?, s.conversation_messages(source)?))).await?;
+    let c = c.ok_or("That conversation is gone.")?;
+    if c.profile.is_some() {
+        return Err("A specialist's conversation cannot be forked.".into());
+    }
+    let provider = engine_provider(&c.engine).ok_or("That conversation's engine is unknown.")?;
+    engine_allowed(&app, provider)?;
+    let kept = fork_lines(&lines, keep).ok_or("That reply is not in the conversation.")?;
+    let said: Vec<(String, String)> = kept.iter().map(|l| (l.who.clone(), l.text.clone())).collect();
+    let handoff = vults_chat::handoff(
+        &engine_label(&c.engine),
+        &said,
+        vults_chat::handoff_budget(provider, c.model.as_deref()),
+    );
+    let fork = store(move |s| {
+        let fork = successor(s, &c, crate::traces::now_ms())?;
+        for l in &kept {
+            s.conversation_say(fork, &l.who, &l.text, &l.files, l.ms)?;
+        }
+        Ok(fork)
+    })
+    .await?;
+    let opened = chat_open(app.clone(), window, fork.0, generation).await?;
+    // The fork has no session of its own yet: its first turn carries what was said.
+    state
+        .chat
+        .try_lock()
+        .map_err(|_| "Chat is busy.")?
+        .set_handoff(handoff);
+    Ok(opened)
+}
+
+/// A new conversation going on from `c` (*Fork from this reply*, *Continue in a new conversation*):
+/// its engine, folder, model, settings and memory, titled with a mark. Its outside-content taint
+/// (Z8) goes along: what it carries over may hold that content, so memory and the journal keep
+/// leaving it out.
+fn successor(
+    s: &mut vults_store::Store,
+    c: &conversations::Conversation,
+    now: i64,
+) -> Result<ConversationId, vults_store::Error> {
+    let new = conversations::New {
+        engine: c.engine.clone(),
+        folder: c.folder.clone(),
+        // A mark, not a word: the title reads the same in every language.
+        title: format!("\u{21b3} {}", c.title),
+        model: c.model.clone(),
+        effort: c.effort.clone(),
+        settings: c.settings.clone(),
+        frozen: c.frozen.clone(),
+        profile: None,
+    };
+    let next = s.conversation_new(&new, now)?;
+    if let Some(outside) = c.outside.as_deref() {
+        s.conversation_save(next, None, None, Some(outside), now)?;
+    }
+    Ok(next)
+}
+
+/// The line that starts a conversation made by *Continue in a new conversation*: the one it
+/// continues, by id, and its title then.
+#[derive(serde::Serialize, serde::Deserialize, Debug, PartialEq, Eq)]
+struct Continued {
+    id: i64,
+    title: String,
+}
+
+fn continued_from(lines: &[conversations::Message]) -> Option<Continued> {
+    lines
+        .first()
+        .filter(|l| l.who == "continued")
+        .and_then(|l| serde_json::from_str(&l.text).ok())
+}
+
+/// *Continue in a new conversation* (section 4, step 5): a new one in the same folder, with the
+/// same engine, model and memory, whose first turn carries what was said in this one
+/// ([`vults_chat::handoff`], its budget from the model); its first line links back. Nothing is
+/// sent until the user sends. The original stays as it was.
+#[tauri::command]
+pub async fn chat_continue(
+    app: AppHandle,
+    window: tauri::Webview,
+    generation: u32,
+) -> Result<Opened, String> {
+    if !crate::runtime::card_host(&window) {
+        return Err("Chat history belongs to the island or Nest.".into());
+    }
+    let state = front(&app);
+    if state.navigation(generation)?.is_specialist() {
+        return Err("A specialist's conversation cannot be continued in a new one.".into());
+    }
+    let source = state.current().ok_or("Start the conversation first.")?;
+    let c = store(move |s| s.conversation(source))
+        .await?
+        .ok_or("That conversation is gone.")?;
+    if c.profile.is_some() {
+        return Err("A specialist's conversation cannot be continued in a new one.".into());
+    }
+    let provider = engine_provider(&c.engine).ok_or("That conversation's engine is unknown.")?;
+    engine_allowed(&app, provider)?;
+    let link = serde_json::to_string(&Continued {
+        id: c.id.0,
+        title: c.title.clone(),
+    })
+    .map_err(|e| e.to_string())?;
+    let next = store(move |s| {
+        let now = crate::traces::now_ms();
+        let next = successor(s, &c, now)?;
+        s.conversation_say(next, "continued", &link, &[], now)?;
+        Ok(next)
+    })
+    .await?;
+    chat_open(app, window, next.0, generation).await
+}
+
+/// One conversation found by its words (T5).
+#[derive(serde::Serialize)]
+pub struct SearchHit {
+    id: i64,
+    excerpt: String,
+}
+
+/// *Search every conversation* (T5): what was said in Zeca's saved conversations, read locally.
+#[tauri::command]
+pub async fn chat_search(window: tauri::Webview, query: String) -> Result<Vec<SearchHit>, String> {
+    if window.label() != crate::NEST {
+        return Err("Conversations are searched from the Nest.".into());
+    }
+    let hits = store(move |s| s.conversation_search(&query, 50)).await?;
+    Ok(hits
+        .into_iter()
+        .map(|h| SearchHit {
+            id: h.id.0,
+            excerpt: h.excerpt,
+        })
+        .collect())
+}
+
+/// Pins or unpins a saved conversation, archives it or brings it back (T2).
+#[tauri::command]
+pub async fn chat_mark(
+    window: tauri::Webview,
+    id: i64,
+    pinned: Option<bool>,
+    archived: Option<bool>,
+) -> Result<(), String> {
+    if !crate::runtime::card_host(&window) {
+        return Err("Chat history belongs to the island or Nest.".into());
+    }
+    store(move |s| {
+        history_owner(s, ConversationId(id), None)?;
+        s.conversation_mark(ConversationId(id), pinned, archived)
+    })
+    .await
+}
+
+/// A Chat project's marks in the conversation list (section 4, steps 1 and 3).
+#[derive(serde::Serialize)]
+pub struct ProjectMark {
+    root: String,
+    pinned: bool,
+    archived: bool,
+}
+
+/// The projects the user pinned or archived, for *By project* in the conversation list.
+#[tauri::command]
+pub async fn chat_projects(window: tauri::Webview) -> Result<Vec<ProjectMark>, String> {
+    if window.label() != crate::NEST {
+        return Err("Projects are listed in the Nest.".into());
+    }
+    store(|s| s.projects()).await.map(|list| {
+        list.into_iter()
+            .map(|p| ProjectMark {
+                root: p.root,
+                pinned: p.pinned,
+                archived: p.archived,
+            })
+            .collect()
+    })
+}
+
+/// Pins or unpins a project, archives it or brings it back. `root` is the key the list groups
+/// by: the repository's main checkout, or the folder itself. Its conversations are not touched.
+#[tauri::command]
+pub async fn chat_project_mark(
+    window: tauri::Webview,
+    root: String,
+    pinned: Option<bool>,
+    archived: Option<bool>,
+) -> Result<(), String> {
+    if window.label() != crate::NEST {
+        return Err("Projects are marked in the Nest.".into());
+    }
+    let root = root.trim_end_matches(['/', '\\']).to_string();
+    if root.is_empty() || root.len() > 4096 || !std::path::Path::new(&root).is_absolute() {
+        return Err("That is not a project's folder.".into());
+    }
+    let now_ms = i64::try_from(
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_millis()),
+    )
+    .unwrap_or(i64::MAX);
+    store(move |s| s.project_mark(&root, pinned, archived, now_ms)).await
+}
+
 /// Deletes a saved conversation; clears the runtime only after the database succeeds.
 #[tauri::command]
 pub async fn chat_delete(
     window: tauri::Webview,
-    state: tauri::State<'_, ChatState>,
+    host: tauri::State<'_, ChatHost>,
     id: i64,
 ) -> Result<bool, String> {
+    let state = host.front();
     if !crate::runtime::card_host(&window) {
         return Err("Chat history belongs to the island or Nest.".into());
     }
@@ -3144,6 +3990,7 @@ pub async fn chat_delete(
         s.conversation_delete(id)
     })
     .await?;
+    crate::mcp::forget_config(id.0);
     if was_current {
         state.waiting.close_all();
         crate::voice::cancel(window.app_handle());
@@ -3329,6 +4176,155 @@ pub async fn chat_paths(folder: Option<String>, query: String) -> Vec<crate::cha
     })
     .await
     .unwrap_or_default()
+}
+
+/// What is uncommitted in the conversation's folder, from git itself (section 4, step 6): every
+/// file against HEAD, new ones included. Read only, from raw git objects (`folder::workspace_diff`);
+/// none outside a repository.
+#[tauri::command]
+pub async fn chat_folder_diff(folder: Option<String>) -> Option<FolderDiff> {
+    let folder = folder
+        .map(PathBuf::from)
+        .filter(|f| f.is_absolute() && *f != paths::chat_dir())?;
+    tokio::task::spawn_blocking(move || {
+        let diff = folder
+            .is_dir()
+            .then(|| crate::folder::workspace_diff(&folder))
+            .flatten()?;
+        Some(FolderDiff {
+            mark: crate::folder::mark(&diff),
+            diff,
+        })
+    })
+    .await
+    .ok()
+    .flatten()
+}
+
+/// The conversation folder's branch against its base (section 4, step 6), for Changes' Branch.
+#[derive(serde::Serialize)]
+pub struct BranchWork {
+    base: String,
+    ahead: u32,
+    diff: vults_core::Diff,
+}
+
+#[tauri::command]
+pub async fn chat_branch_diff(folder: Option<String>) -> Option<BranchWork> {
+    let folder = folder
+        .map(PathBuf::from)
+        .filter(|f| f.is_absolute() && *f != paths::chat_dir())?;
+    tokio::task::spawn_blocking(move || {
+        let b = folder
+            .is_dir()
+            .then(|| crate::folder::branch_diff(&folder))
+            .flatten()?;
+        Some(BranchWork {
+            base: b.base,
+            ahead: b.ahead,
+            diff: b.diff,
+        })
+    })
+    .await
+    .ok()
+    .flatten()
+}
+
+/// The folder's uncommitted work and the mark a commit of it must carry.
+#[derive(serde::Serialize)]
+pub struct FolderDiff {
+    diff: vults_core::Diff,
+    mark: String,
+}
+
+/// Commits everything uncommitted in the conversation's folder, with the user's message, on their
+/// click under the diff they saw: `mark` must still match it, or nothing is committed (section 4).
+#[tauri::command]
+pub async fn chat_commit(
+    window: tauri::Webview,
+    folder: String,
+    message: String,
+    mark: String,
+) -> Result<String, String> {
+    if !crate::runtime::card_host(&window) {
+        return Err("Not allowed here.".into());
+    }
+    let folder = PathBuf::from(folder);
+    if !folder.is_absolute() || folder == paths::chat_dir() || !folder.is_dir() {
+        return Err("The conversation has no project folder.".into());
+    }
+    let message = message.trim().to_owned();
+    if message.is_empty() {
+        return Err("Write a commit message first.".into());
+    }
+    tokio::task::spawn_blocking(move || {
+        let result = crate::folder::commit_seen(&folder, &message, &mark);
+        // Every git write from the Nest is audited with how it went (section 4, step 9).
+        let outcome = match &result {
+            Ok(id) => format!("commit {id} · ok"),
+            Err(reason) => format!("failed: {}", reason.lines().next().unwrap_or("")),
+        };
+        crate::audit::keep(Audit::new(
+            Actor::Human,
+            Act::ExternalWrite,
+            "you",
+            &folder.to_string_lossy(),
+            "git_commit",
+            &outcome,
+        ));
+        if let Ok(id) = &result {
+            tracing::info!(folder = %folder.display(), commit = %id, "committed from Changes");
+        }
+        result
+    })
+    .await
+    .map_err(|_| "The commit could not run.".to_string())?
+}
+
+/// The forge bar's *Push* (section 4, step 9): the conversation folder's branch to `origin`, on
+/// the user's click after a confirmation, through the GitHub connector's gate and trace.
+#[tauri::command]
+pub async fn chat_push(
+    app: AppHandle,
+    window: tauri::Webview,
+    folder: String,
+    branch: String,
+) -> Result<(), String> {
+    if window.label() != crate::NEST {
+        return Err("A branch is pushed from the Nest.".into());
+    }
+    let folder = PathBuf::from(folder);
+    if !folder.is_absolute() || !folder.is_dir() {
+        return Err("The conversation has no project folder.".into());
+    }
+    let request = crate::gate::connector_request(&app, "github")
+        .ok_or("The GitHub connector is off or its daily request limit is spent.")?;
+    let pushed = tauri::async_runtime::spawn_blocking(move || {
+        let result = crate::folder::push(&folder, &branch);
+        let outcome = match &result {
+            Ok(()) => format!("{branch} -> origin · ok"),
+            Err(reason) => format!(
+                "{branch} -> origin · failed: {}",
+                reason.lines().next().unwrap_or("")
+            ),
+        };
+        crate::audit::keep(Audit::new(
+            Actor::Human,
+            Act::ExternalWrite,
+            "you",
+            &folder.to_string_lossy(),
+            "git_push",
+            &outcome,
+        ));
+        if result.is_ok() {
+            tracing::info!(folder = %folder.display(), branch = %branch, "pushed from the forge bar");
+        }
+        result
+    })
+    .await
+    .map_err(|_| "The push could not run.".to_string())?;
+    request.finish(pushed.is_ok());
+    pushed
 }
 
 /// Opens a terminal running the engine's own sign-in (`claude auth login`, `codex login`): the
@@ -3576,6 +4572,74 @@ pub async fn chat_pick_folder(
     Ok(picked
         .and_then(|p| p.into_path().ok())
         .and_then(|p| checked_folder(&p.to_string_lossy()).ok()))
+}
+
+/// A Claude Code skill the `/` menu offers: its name, and what its own description says.
+#[derive(serde::Serialize, Debug, PartialEq, Eq)]
+pub struct Skill {
+    name: String,
+    about: String,
+}
+
+/// The skills a Claude Code conversation started with your setup can run (t3code's *skills in the
+/// slash menu*): `~/.claude/skills/*/SKILL.md`, then the folder's own `.claude/skills`. Local reads
+/// only, each file bounded; a name the CLI could not take is left out.
+#[tauri::command]
+pub async fn chat_skills(folder: Option<String>) -> Result<Vec<Skill>, String> {
+    let mut dirs = vec![paths::home().join(".claude").join("skills")];
+    if let Some(folder) = folder.as_deref().and_then(|f| checked_folder(f).ok()) {
+        dirs.push(Path::new(&folder).join(".claude").join("skills"));
+    }
+    tauri::async_runtime::spawn_blocking(move || skills_in(&dirs))
+        .await
+        .map_err(|e| e.to_string())
+}
+
+fn skills_in(dirs: &[PathBuf]) -> Vec<Skill> {
+    use std::io::Read;
+    let mut found: Vec<Skill> = Vec::new();
+    for dir in dirs {
+        let Ok(entries) = std::fs::read_dir(dir) else {
+            continue;
+        };
+        for entry in entries.flatten().take(500) {
+            let mut text = String::new();
+            let Ok(file) = std::fs::File::open(entry.path().join("SKILL.md")) else {
+                continue;
+            };
+            if file.take(16 * 1024).read_to_string(&mut text).is_err() {
+                continue;
+            }
+            let field = |key: &str| {
+                text.lines()
+                    .skip(1)
+                    .take_while(|l| l.trim() != "---")
+                    .find_map(|l| {
+                        l.strip_prefix(key)?
+                            .strip_prefix(':')
+                            .map(|v| v.trim().trim_matches('"').to_string())
+                    })
+            };
+            let name = field("name").unwrap_or_else(|| entry.file_name().to_string_lossy().into_owned());
+            let fine = !name.is_empty()
+                && name.len() <= 64
+                && name
+                    .chars()
+                    .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, '-' | '_' | ':'));
+            if !text.starts_with("---") || !fine || found.iter().any(|s| s.name == name) {
+                continue;
+            }
+            let about: String = field("description")
+                .unwrap_or_default()
+                .chars()
+                .take(120)
+                .collect();
+            found.push(Skill { name, about });
+        }
+    }
+    found.sort_by(|a, b| a.name.cmp(&b.name));
+    found.truncate(200);
+    found
 }
 
 /// The folders the chat last worked in, newest first, those still there.
@@ -3885,6 +4949,18 @@ pub fn clean_inbox() {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn coming_back_with_nothing_said_since_is_the_same_session() {
+        let line = |who: &str, text: &str| (who.to_string(), text.to_string());
+        assert!(super::nothing_since(&[]));
+        assert!(super::nothing_since(&[
+            line("note", "Codex continues"),
+            line("you", "  ")
+        ]));
+        assert!(!super::nothing_since(&[line("you", "And the tests?")]));
+        assert!(!super::nothing_since(&[line("activity", "{\"tools\":[]}")]));
+    }
+
     #[test]
     fn a_chosen_folder_must_be_there() {
         let dir = std::env::temp_dir();
@@ -4341,6 +5417,131 @@ mod tests {
     }
 
     #[test]
+    fn a_fork_keeps_the_lines_up_to_its_reply_with_the_notes_between() {
+        let m = |who: &str| conversations::Message {
+            who: who.into(),
+            text: who.into(),
+            files: vec![],
+            ms: 0,
+        };
+        let lines = vec![m("you"), m("zeca"), m("stopped"), m("you"), m("zeca")];
+        let kept = fork_lines(&lines, 2).unwrap();
+        assert_eq!(
+            kept.iter().map(|l| l.who.as_str()).collect::<Vec<_>>(),
+            ["you", "zeca"]
+        );
+        assert_eq!(fork_lines(&lines, 4).unwrap().len(), 5);
+        assert!(fork_lines(&lines, 5).is_none());
+        assert!(fork_lines(&lines, 0).is_none());
+    }
+
+    #[test]
+    fn a_reopened_conversation_keeps_its_engine_while_it_runs_here() {
+        let codex_only = |p: Provider| p == Provider::Codex;
+        assert_eq!(reopen_choice(Provider::Codex, None, codex_only), None);
+        assert_eq!(
+            reopen_choice(Provider::Claude, None, codex_only),
+            Some(Provider::Codex)
+        );
+        // The engine chosen for new conversations first, when it runs.
+        let any = |p: Provider| p != Provider::Claude;
+        assert_eq!(
+            reopen_choice(Provider::Claude, Some(Provider::ClaudeApi), any),
+            Some(Provider::ClaudeApi)
+        );
+        assert_eq!(
+            reopen_choice(Provider::Claude, None, |_| false),
+            None,
+            "none other runs"
+        );
+    }
+
+    #[test]
+    fn a_continued_conversation_names_the_one_it_continues_in_its_first_line() {
+        let m = |who: &str, text: &str| conversations::Message {
+            who: who.into(),
+            text: text.into(),
+            files: vec![],
+            ms: 0,
+        };
+        let link = serde_json::to_string(&Continued {
+            id: 4,
+            title: "Old".into(),
+        })
+        .unwrap();
+        assert_eq!(
+            continued_from(&[m("continued", &link), m("you", "go on")]),
+            Some(Continued {
+                id: 4,
+                title: "Old".into()
+            })
+        );
+        // Only as the first line, and only what reads as one.
+        assert_eq!(continued_from(&[m("you", "hi"), m("continued", &link)]), None);
+        assert_eq!(continued_from(&[m("continued", "4")]), None);
+        assert_eq!(continued_from(&[]), None);
+    }
+
+    /// R7: a conversation still replying goes on behind the next one, comes back as it is, and
+    /// leaves once its turn ended; a first message not saved yet still waits.
+    #[test]
+    fn a_replying_conversation_goes_on_behind_and_comes_back() {
+        let host = ChatHost::new();
+        let first = host.front();
+        // Not replying: the same front.
+        let same = host.ready(first.generation()).unwrap();
+        assert!(Arc::ptr_eq(&same.0, &first.0));
+        // Replying with no saved conversation yet: it stays in front.
+        first.live(|l| l.busy = true);
+        assert!(Arc::ptr_eq(&host.ready(first.generation()).unwrap().0, &first.0));
+        // Replying in conversation 7: it goes behind, a fresh chat takes the front.
+        first.set_current(Some(ConversationId(7)));
+        let fresh = host.ready(first.generation()).unwrap();
+        assert!(!Arc::ptr_eq(&fresh.0, &first.0));
+        assert!(host.is_front(&fresh) && !host.is_front(&first));
+        assert_eq!(host.running(), vec![ConversationId(7)]);
+        assert_eq!(host.all().len(), 2);
+        // An old window's generation is refused, as before.
+        assert!(host.ready(first.generation()).is_err());
+        // Opening 7 again brings it to the front; the idle fresh one is dropped.
+        let back = host.bring(ConversationId(7)).unwrap();
+        assert!(Arc::ptr_eq(&back.0, &first.0) && host.is_front(&first));
+        assert!(host.running().is_empty());
+        assert_eq!(host.all().len(), 1);
+        // Left again and its turn ends behind: it goes.
+        let other = host.ready(first.generation()).unwrap();
+        first.live(|l| l.busy = false);
+        host.settle(&first);
+        assert!(host.running().is_empty() && host.is_front(&other));
+    }
+
+    /// Section 4, step 8: a turn running behind is seen with its folder by any other conversation,
+    /// never by its own.
+    #[test]
+    fn a_turn_running_elsewhere_is_seen_with_its_folder() {
+        let host = ChatHost::new();
+        let first = host.front();
+        first.set_current(Some(ConversationId(3)));
+        let repo = std::env::temp_dir().join("vults-guard-repo");
+        first.live(|l| {
+            l.busy = true;
+            l.folder = Some(repo.clone());
+        });
+        let second = host.ready(first.generation()).unwrap();
+        assert!(
+            busy_folders(&host.all(), Some(&first)).is_empty(),
+            "never its own turn"
+        );
+        assert_eq!(busy_folders(&host.all(), Some(&second)), vec![repo.clone()]);
+        assert_eq!(busy_folders(&host.all(), None), vec![repo]);
+        first.live(|l| l.busy = false);
+        assert!(
+            busy_folders(&host.all(), Some(&second)).is_empty(),
+            "an ended turn holds nothing"
+        );
+    }
+
+    #[test]
     fn navigation_never_waits_for_a_turn_or_accepts_an_obsolete_source() {
         let state = ChatState::new();
         state.set_current(Some(ConversationId(42)));
@@ -4398,14 +5599,14 @@ mod tests {
         app.manage(SettingsState(std::sync::Mutex::new(
             crate::settings::Settings::default(),
         )));
-        app.manage(ChatState::new());
+        app.manage(ChatHost::new());
         let ticket = crate::dictation::worker::Ticket::test_command();
-        let origin = Origin::Voice(ticket.clone(), app.state::<ChatState>().generation());
+        let origin = Origin::Voice(ticket.clone(), front(app.handle()).generation());
         assert!(origin.check(app.handle()).is_err(), "No implicit model grant");
         let settings = app.state::<SettingsState>();
         settings.0.lock().unwrap().dictation_command_chat = true;
         assert!(origin.check(app.handle()).is_ok());
-        let chat = app.state::<ChatState>();
+        let chat = front(app.handle());
         let reserved = origin.reserve(&chat).unwrap().unwrap();
         assert!(
             origin.reserve(&chat).is_err(),
@@ -4490,9 +5691,15 @@ mod tests {
                     id: "exact-session".into(),
                 },
             }],
+            queued: vec![Queued {
+                text: "Then update the docs".into(),
+                ..Queued::default()
+            }],
         };
         draft.validate().unwrap();
         let restored: Draft = serde_json::from_str(&serde_json::to_string(&draft).unwrap()).unwrap();
+        assert_eq!(restored.queued.len(), 1, "the queue is kept with the draft");
+        assert_eq!(restored.queued[0].text, "Then update the docs");
         assert_eq!(restored.text, draft.text);
         assert_eq!(restored.files, draft.files);
         assert_eq!(restored.folder, draft.folder);
@@ -4501,6 +5708,19 @@ mod tests {
         let old: Draft =
             serde_json::from_str(r#"{"text":"old draft","files":[],"folder":null,"provider":null}"#).unwrap();
         assert!(old.mentions.is_empty());
+        assert!(
+            old.queued.is_empty(),
+            "a draft from before the queue reads with none"
+        );
+        assert!(
+            Draft {
+                queued: vec![Queued::default(); 21],
+                ..Draft::default()
+            }
+            .validate()
+            .is_err(),
+            "the queue is bounded"
+        );
         assert!(
             Draft {
                 text: "x".repeat(1024 * 1024 + 1),
@@ -4785,6 +6005,66 @@ mod tests {
         std::fs::remove_dir_all(&tmp).unwrap();
     }
     #[test]
+    fn a_conversation_continued_or_forked_keeps_its_outside_taint() {
+        let dir = std::env::temp_dir().join(format!("vults-chat-successor-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let mut store = vults_store::Store::open(&dir).unwrap();
+        let new = conversations::New {
+            engine: "claude".into(),
+            folder: dir.to_string_lossy().into_owned(),
+            title: "Long one".into(),
+            settings: "isolated".into(),
+            frozen: Some("ctx".into()),
+            ..Default::default()
+        };
+        let clean = store.conversation_new(&new, 1).unwrap();
+        let tainted = store.conversation_new(&new, 2).unwrap();
+        store
+            .conversation_save(tainted, None, None, Some("WebFetch"), 3)
+            .unwrap();
+        let c = store.conversation(tainted).unwrap().unwrap();
+        let next = successor(&mut store, &c, 4).unwrap();
+        let next = store.conversation(next).unwrap().unwrap();
+        assert_eq!(next.outside.as_deref(), Some("WebFetch"));
+        assert_eq!(next.title, "\u{21b3} Long one");
+        assert_eq!(next.frozen.as_deref(), Some("ctx"));
+        let c = store.conversation(clean).unwrap().unwrap();
+        let next = successor(&mut store, &c, 5).unwrap();
+        assert_eq!(store.conversation(next).unwrap().unwrap().outside, None);
+        drop(store);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_reopened_conversation_keeps_its_project_instructions_with_the_memory_off() {
+        let dir = std::env::temp_dir();
+        let said = || Some("Use pnpm.".to_string());
+        let off = resumed_prompt(Some("ctx and facts"), false, false, &dir, said).unwrap();
+        assert!(
+            off.contains("<project_instructions>") && off.contains("Use pnpm."),
+            "{off}"
+        );
+        assert!(
+            !off.contains("ctx and facts"),
+            "the memory off rebuilds it without his facts"
+        );
+        assert_eq!(
+            resumed_prompt(Some("as it began"), false, true, &dir, said).as_deref(),
+            Some("as it began")
+        );
+        assert_eq!(
+            resumed_prompt(Some("x"), true, false, &dir, said),
+            None,
+            "a specialist"
+        );
+        assert_eq!(
+            resumed_prompt(None, false, false, &dir, said),
+            None,
+            "began without one"
+        );
+    }
+
+    #[test]
     fn specialist_records_are_hidden_from_zeca_and_listed_only_under_their_profile() {
         let dir = std::env::temp_dir().join(format!("vults-chat-profile-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
@@ -4967,5 +6247,42 @@ mod tests {
         );
         drop(store);
         std::fs::remove_dir_all(dir).unwrap();
+    }
+}
+
+#[cfg(test)]
+mod skill_tests {
+    #![allow(clippy::unwrap_used)]
+    use super::*;
+
+    #[test]
+    fn skills_are_read_from_their_frontmatter() {
+        let root = std::env::temp_dir().join(format!("vults-skills-{}", std::process::id()));
+        let write = |dir: &str, text: &str| {
+            std::fs::create_dir_all(root.join(dir)).unwrap();
+            std::fs::write(root.join(dir).join("SKILL.md"), text).unwrap();
+        };
+        write(
+            "review",
+            "---\nname: review\ndescription: \"Review the change\"\n---\nBody",
+        );
+        write("Bad Name", "---\nname: Bad Name\n---\n");
+        write("plain", "no frontmatter");
+        write("tdd", "---\ndescription: Test first\n---\n");
+        let got = skills_in(&[root.clone(), root.join("missing")]);
+        std::fs::remove_dir_all(&root).unwrap();
+        assert_eq!(
+            got,
+            vec![
+                Skill {
+                    name: "review".into(),
+                    about: "Review the change".into()
+                },
+                Skill {
+                    name: "tdd".into(),
+                    about: "Test first".into()
+                },
+            ]
+        );
     }
 }

@@ -1,5 +1,5 @@
 # Conectores
-<!-- source: da27270d619b -->
+<!-- source: ea03fb5fc4e6 -->
 
 No Nest, Connections mostra uma lista de triagem ao lado do detalhe selecionado. Marcas de
 repositório identificam as linhas, o detalhe mostra a barra de alterações e cada check, e
@@ -97,7 +97,8 @@ inicia novas consultas. Os testes locais não comprovam a aceitação com uma co
 <a id="cached-gitlab-and-gitea-chat-reads"></a>
 ## Leituras em cache do GitLab e Gitea no chat
 
-Em **Room > Connections > Para o Zeca**, ative `gitlab_snapshot` ou `gitea_snapshot` separadamente.
+Em **Settings > Connection setup**, no **What Zeca can do** do GitLab ou do Gitea, ligue **Read the
+latest board** (`gitlab_snapshot` ou `gitea_snapshot`) separadamente.
 Ambos vêm desligados e exigem o Zeca e o respectivo conector ligados. Chats por API do companheiro
 compatíveis e voz em tempo real leem o painel existente sem executar CLI, acessar o cofre, consultar
 a rede ou consumir orçamento. Cada chamada verifica novamente permissão, pausa e bloqueio.
@@ -176,7 +177,26 @@ conta que funcionou é marcada como uma que pode não funcionar mais.
 
 Depois que o GitHub responde, o **Now** do Quick reúne as linhas que pedem uma ação. Uma linha
 abre seu detalhe selecionado nas **Connections** do Nest; **Open in GitHub** ali abre seu link.
-As Connections mantêm a lista completa, inclusive linhas mais tranquilas e releases:
+As Connections mantêm a lista completa, inclusive linhas mais tranquilas e releases. Elas se leem
+em três painéis: um trilho com cada conexão (a marca, a conta e um anel de como vai a
+sincronização, dito em palavras ao lado da conta quando não está apenas sincronizada; só as ligadas
+aparecem), as visões da escolhida (Inbox, Pull requests,
+Actions, Releases, Issues) e os repositórios dela, cada um com o ponto dos checks e as sessões do
+bando trabalhando ali; depois a lista; depois o detalhe. **Repositories**, a primeira visão, mostra
+cada repositório da conexão como um cartão, os que falham primeiro: os checks (o que falhou, pelo
+nome), os pull requests abertos, a última release, quando mudou pela última vez e as sessões do bando
+trabalhando ali; um cartão abre os itens daquele repositório. Um repositório em **Filter by repository** no trilho mostra só as
+linhas dele, Issues incluída (ela busca só naquele repositório); **All repositories** no topo dessa lista, ou o chip ao lado da
+busca que nomeia o filtro, mostra todas de novo. Uma conexão desligada fica fora do trilho: ela é ligada nos
+Ajustes ou no setup inicial, e **Add a connection** no fim do trilho abre os Ajustes. O trilho recolhe
+até só as marcas com o botão no topo dele; um clique na conexão escolhida fecha ou abre as visões e
+os repositórios, e **Repositories** fecha sozinho. Esse layout fica guardado neste computador. Com duas ou mais conexões ligadas, **All connections**
+(todas as conexões) abre o trilho: uma só Inbox com todas elas, agrupada como sempre (pedidos de
+revisão, seus pull e merge requests, falhando), cada linha com a marca da sua conexão, e uma busca
+que também acha as linhas pelo nome de uma conexão. Visões e repositórios são de uma conexão, então
+escolha uma para vê-los. Uma conexão cuja primeira verificação falhou diz o porquê ao lado da lista,
+com o comando que resolve. Abaixo de 900 px o trilho vira uma faixa de conexões e visões, e uma
+linha abre seu detalhe como uma visão própria, com um caminho de volta:
 
 ![O card do GitHub: seus pull requests, uma revisão esperando, as branches padrão e um check que falhou embaixo](../../assets/island-github-card.png)
 
@@ -190,7 +210,73 @@ As Connections mantêm a lista completa, inclusive linhas mais tranquilas e rele
 Selecione uma linha para ver o detalhe e escolha **Open in GitHub** para seguir o link. Quando um pull request é mergeado ou fechado, ou uma
 solicitação de revisão é retirada, os alertas dele vão junto.
 
-Com o Zeca ligado, uma linha pode perguntar a ele sobre ela:
+O detalhe de um pull request também o lê no GitHub, ao abri-lo: o estado, quem abriu e quando, as
+labels com as cores delas, os responsáveis, a descrição, as reações, as issues que ele fecha e a
+atividade (comentários, revisões, labels, commits, merges), a mais nova por último, com **Load older
+activity** em cima. O texto é do autor: é mostrado como texto, nunca executado. Essa leitura passa
+pelo `gh`, só com o conector GitHub ligado, e conta nas requisições diárias dele.
+
+A aba **Issues** lista as issues do GitHub nos seus repositórios, de quem quer que as tenha aberto,
+agrupadas por repositório: **Open issues**, **Closed issues** ou **All issues**; em **Filters**, nos
+seus repositórios, que envolvem você, atribuídas a você, abertas
+por você ou que mencionam você; atualizadas recentemente ou mais novas primeiro. A busca pergunta ao
+GitHub no **Enter** (`repo:` e `label:` funcionam ali como no GitHub), o menu de labels filtra o que
+já foi carregado e **Load more** traz a próxima página. Uma issue abre no mesmo detalhe de um pull
+request, com **Open in GitHub** e, com o Zeca ligado, **Ask Zeca about it**. A aba pesquisa quando
+abre e quando um filtro muda, nunca num intervalo.
+
+Em uma issue, **Act on it** comenta, fecha ou reabre, edita as labels (as do próprio repositório) e
+define os responsáveis. Cada mudança primeiro lê o GitHub e mostra o que vai fazer, com qual conta
+(*This changes owner/repo#7 on GitHub: Comment on it, as @você*), citando o comentário; só o seu
+clique a executa. O GitHub é lido de novo antes e depois da escrita, uma proposta com mais de dez
+minutos não é executada, e toda mudança fica no log de auditoria como sua.
+
+O detalhe de um pull request tem duas abas: **Summary** (a descrição, as reações, as issues que ele
+fecha, os comentários de revisão com arquivo e linha, resolvidos ou não) e **Timeline** (tudo o que
+aconteceu com ele). Enquanto está aberto, **Your review** envia **Comment**, **Approve** ou **Request
+changes**: um comentário ou um pedido de mudanças precisa de um resumo. A prévia diz para qual commit
+é o veredito (*Approve it at commit abc1234, as @você*), e se o pull request avançar antes do seu
+clique, nada é enviado.
+
+Uma terceira aba, **Code**, lista os arquivos alterados, cem de cada vez (**Load more files**), cada
+um com o patch, os números de linha antigos e novos e os comentários de revisão na linha deles; os dez
+primeiros abrem, o resto espera fechado. **Viewed** fecha um arquivo e o conta (*3 of 12 files
+viewed*); fica guardado neste computador para aquele commit, então um push novo recomeça todos como não
+vistos. Um arquivo binário ou grande demais diz isso e deixa para o GitHub.
+
+Enquanto o pull request está aberto, o número de uma linha em **Code** abre um comentário naquela
+linha (uma linha removida, no número antigo dela). **Add to review** o guarda, tracejado, no código;
+até dez vão com **Your review**, e a prévia os conta (*With 2 comments on lines*). Quando o GitHub
+recebe a revisão, eles são apagados. Cada conversa de revisão em **Summary** tem **Resolve** (ou
+**Reopen**): a prévia diz o arquivo, a linha e a sua conta, o GitHub é lido de novo antes e depois, e
+fica na auditoria.
+
+O **Summary** de um pull request aberto termina em **Merge**: escolha **Squash**, **Merge commit** ou
+**Rebase** e depois **Merge pull request**. A prévia diz a branch de destino e o commit (*Squash and
+merge it into main at commit abc1234, as @você*); no seu clique o GitHub confere de novo revisões,
+checks e regras da branch, um segundo clique no mesmo commit é recusado, e a branch não é apagada. Um
+rascunho não é mergeado: **Ready for review** antes (ou **Back to draft** no sentido contrário). **Rerun failed checks** lê as execuções do Actions que
+falharam naquele commit e mostra a prévia de rodar de novo os jobs que falharam em cada uma (até
+cinco); um clique as envia, e a mesma tentativa nunca roda de novo duas vezes.
+
+**Work on this**, numa issue ou pull request aberta, abre o Chat num clone do repositório dela neste
+computador (um em que uma sessão ou conversa já trabalhou) com um rascunho que nomeia o item, traz o
+link e cita a descrição, apresentada como palavras de outras pessoas para ler como informação, não
+como instruções. Nada é enviado até você enviar.
+
+O detalhe de uma branch falhando diz **What broke** (o que quebrou) no commit mais novo, lido no
+GitHub quando ele abre: cada job do Actions que falhou (até três), as etapas que falharam e as linhas
+de erro que o GitHub marcou, ou os avisos dele quando não marcou erro, ou ainda as linhas de erro do
+próprio log e o que levou a elas. O texto tem segredos ocultos e tamanho limitado, e só é lido de
+novo com um commit novo ou **Refresh**. Checks que não vêm do GitHub Actions dizem isso. O detalhe de
+uma release mostra as **Release notes** e os arquivos, com tamanho e downloads.
+
+**Send to the session** (enviar para a sessão), ao lado de **Ask Zeca why** numa branch falhando ou
+num pull request com checks falhando, abre o Chat com um rascunho que nomeia o repositório, a branch
+e o commit, lista os checks que falharam e, depois que **What broke** foi lido, cita esse texto como
+a saída da própria execução, para ler como informação, não como instruções. O Chat abre na pasta da
+sessão do bando que trabalha naquele repositório quando há uma (o botão diz qual agente está lá),
+senão como **Work on this** faz. Nada é enviado até você enviar.
 
 - **Review with Zeca** (revisar com o Zeca), numa revisão que espera por você: ele lê o diff e diz
   os riscos antes de você aprovar;
@@ -210,7 +296,9 @@ Cada merge escreve uma linha no rastro local, e nada é mergeado por conta próp
 **Seen** nas notícias tranquilas do Now oculta aquela linha até os checks, a revisão ou o título
 mudarem. **Mark all seen** faz isso para todas as notícias tranquilas das conexões no Now.
 Solicitações e falhas continuam visíveis; marcar como visto nunca aprova, faz merge nem muda o GitHub.
-As Connections do Nest mantêm as linhas. As marcações ficam somente neste computador.
+As Connections do Nest mantêm as linhas: a Inbox as recolhe em **Seen**, oferece **Mark all as
+seen** e diz **All caught up** quando não sobra nada novo. Uma linha com checks falhando nomeia o
+check que falhou (*secrets failed*). As marcações ficam somente neste computador.
 
 Uma consulta do conector que falha mantém as últimas linhas carregadas e a informação de sincronização
 ou erro nas Connections. Um card de permissão fica na frente do Quick até ser respondido ou
@@ -221,16 +309,16 @@ mais) fica guardado em `connectors/github.json` na pasta de dados do app (`~/.lo
 no Linux), para que uma reinicialização não gere alertas de novo sobre novidades antigas.
 
 
-<a id="for-zeca"></a>
-### Para o Zeca
+<a id="what-zeca-can-do"></a>
+### O que o Zeca pode fazer
 
-Connections tem as telas **Para você** e **Para o Zeca**. Alternar entre elas mantém o pull
-request selecionado e os filtros. **Para o Zeca** controla as ferramentas GitHub integradas.
-`github_snapshot` lê o card da última sincronização sem fazer uma requisição e está disponível no
+O que o Zeca pode fazer com cada conexão é escolhido em **Settings > Connection setup**, no **What
+Zeca can do** de cada card; o botão de mesmo nome em Connections abre essa tela. **Read the latest
+board** (`github_snapshot`) lê o card da última sincronização sem fazer uma requisição e está disponível no
 Chat API e na voz em tempo real. Nos provedores compatíveis do Chat API, `github_account` identifica a
 conta e o host selecionados no `gh`, `github_search_repositories` encontra repositórios visíveis para
 essa conta e `github_repository` lê os metadados de um repositório acessível pelo nome exato.
-`github_work_item` lê uma issue ou um pull request pelo repositório e número exatos. Pull requests incluem páginas limitadas de arquivos,
+**Read GitHub and propose changes** (`github_work_item`) lê uma issue ou um pull request pelo repositório e número exatos. Pull requests incluem páginas limitadas de arquivos,
 revisões recentes, tópicos de revisão em linha, verificações e dados de prontidão para merge.
 Ferramentas separadas leem o diff de um pull request, execuções, tarefas e logs do Actions com
 segredos ocultos, ou as regras ativas de uma branch. Cada operação busca apenas o próprio contexto.
@@ -248,9 +336,8 @@ tarefas são leituras separadas, limitadas a 48 KiB de texto retornado; os segre
 ocultos. Os resultados incluem repositório, URL de origem quando fornecida pelo GitHub, horário
 de leitura e limites explícitos de página ou bytes. Uma resposta GraphQL parcial ou uma página
 malformada gera erro em vez de parecer completa. Cada página consome outra requisição do
-orçamento. A tela mostra chamadas registradas nas últimas 24 horas e o último uso registrado;
-**Abrir rastros** abre os rastros locais em Atividade. A ausência de registros aparece
-explicitamente. Leituras ao vivo e consultas do conector compartilham um limite de 3.000
+orçamento. Cada chave diz quantas vezes foi usada nas últimas 24 horas e quando foi a última; os rastros de
+Atividade guardam cada chamada. Leituras ao vivo e consultas do conector compartilham um limite de 3.000
 requisições a cada 24 horas. O acesso a comandos da CLI é controlado separadamente no Chat. O
 Chat reduz diffs e logs grandes para preservar o envelope JSON válido de 16 KiB e sinaliza a
 cobertura parcial; outros contextos grandes falham explicitamente. Os logs verificam se o job
@@ -282,7 +369,7 @@ publicados e outras alterações duplicadas exatas são recusados. Cada tentativ
 o hash da solicitação e o resultado no log de auditoria local; cancelar registra um resultado
 incerto. Essas operações usam os mesmos controles desligados por padrão de GitHub ao vivo,
 conexão, orçamento de requisições e portão de rede das leituras. A ação **Merge**, com
-confirmação, continua disponível no seu pull request em **Para você**.
+confirmação, continua disponível no seu pull request em Connections.
 
 <a id="pull-request-changes"></a>
 ### Alterações em pull requests

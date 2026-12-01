@@ -35,6 +35,14 @@ this document defines how the UI presents them.
   `ui/src/island/icons.ts`; only the flock keeps the product's own drawing. Add an icon by
   taking Lucide's, never by drawing a second style. Reuse the font stack. Do not introduce a
   second icon set, downloaded font, component framework or theme for a prototype.
+- Draw them through `icon(name, size, stroke)`: 13-14 px in rows, chips and menus, 14-16 px in
+  buttons and tabs, 18-20 px in empty states; stroke 1.6-1.8, and 2 at 12-13 px so thin lines hold.
+  An icon sits beside its words, or the control carries an `aria-label`; it never carries meaning
+  alone. A status icon that stands for a word (running, done) is `role="img"` with that word.
+- No text glyph stands in for an icon (✓ ✕ × ▾ ▸ ↗ ↻ ● ⌃): `scripts/check-icons.mjs` fails on a new
+  one, or on a new hand-drawn SVG outside `icons.ts` and `brands.ts`. Arrows inside a sentence
+  (Settings → Chat) are words, not icons. Drawings made from data (charts) and pure decoration
+  (the drop zone's marching border) are drawn in code.
 - A provider, agent or connection is shown with its official mark beside its name
   (`ui/src/brands.ts`, `brandMark()`), in the brand's color unless black or white, which take the
   text's color; one without a mark gets its initials. A mark only names; status stays a dot and words.
@@ -218,15 +226,19 @@ truth when that theme changes. Keep `--agent-*` colors as agent identity.
   and switching to a different conversation. Explain that wait visibly without
   assuming Zeca is the recipient. When compact Recent hides the history toggle,
   reclaim its header column while preserving recipient, executor and access.
-- Keep an editable draft, attachments and Send visible. The Nest and Quick composer use one
-  rounded writing row, with attachment on the left and microphone/Send on the right. The Nest
-  rests near 52-54 px high; multiline drafts grow within their bounds and files stay above it. Quick provides at least
-  one comfortable draft line that grows with its content, with a small animated
-  companion beside conversation actions and the executor beside the draft. The
+- Keep an editable draft, attachments and Send visible. The Nest and Quick composer is one
+  rounded box (16 px): the draft on top, then one quiet footer with the attachment, the executor
+  (engine, model and effort), the folder, access and your setup on the left, and the microphone
+  and Send on the right. Send is its one filled action. Multiline drafts grow within their bounds
+  and files stay above them. The header keeps who it talks to and the conversation (recipient,
+  history, New), never the executor. In Quick the folder and access move up to the header beside
+  the conversation's actions, so its footer keeps only the message's own controls; Quick keeps Zeca there once the
+  conversation has messages: the same animated, dressed perch (the user's own look and species),
+  small at the header's left. The
   minimum Nest uses a smaller composer while retaining at least 40 px of transcript space.
-- Empty Quick Chat stays short, with its greeting beside Zeca. Actual messages grow
-  its transcript up to the overlay limit. Selectors overlay the existing surface;
-  opening or loading them never reserves extra chat height.
+- Quick Chat opens with a resting transcript height (200 CSS px), its greeting beside Zeca.
+  Actual messages grow it up to the overlay limit. A footer menu (model, folder, access) opens
+  above the composer and the chat grows to 330 px while it is open, so the menu is never clipped.
 - Suggested prompts fill a draft and leave sending to the user. Show them only
   in Room's empty state; a growing transcript should not compete with a persistent row of
   the same prompts.

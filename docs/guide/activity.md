@@ -19,14 +19,16 @@ The Nest groups Activity into six views, with the same navigation and summary st
 - **Dictation**: measured words, estimated time saved, speed, daily bars and top applications.
   Week also shows dictated words for its selected calendar week, independent of agent history.
 - **By project**: time per repository, worktrees, sessions, pull requests and project memory.
-- **History**: finished turns grouped by project, with the result, agent, counts and duration.
-- **Cost**: today's budget, plan windows, the last two weeks of cost and tokens, and cost by project.
-- **Traces**: Zeca's chat turns and their tool calls, with status, time and available token counts.
+- **Cost**: today's budget, usage on this computer, the last two weeks of cost and tokens, and cost by project.
+- **Plans**: each plan's windows, when they reset, the pace and the banked resets ([Plans](#plans)).
+- **Log**: the records, one at a time from its switch. **Agents**: finished turns grouped by
+  project, with the result, agent, counts and duration. **Zeca**: his chat turns and their tool
+  calls, with status, time and available token counts. **Answers and changes**: every card's answer
+  and who gave it, and each commit, push and setup change, with its filters and search
+  ([What was answered](approvals.md#what-was-answered)). **Settings → Approvals** keeps the rules and
+  policies that answer without a card, and the last five answers.
 
-The log of every card's answer is not here: it is in **Settings → Approvals**, beside the rules
-and policies whose answers it records ([What was answered](approvals.md#what-was-answered)).
-
-History, like the audit log in Approvals, shows the latest 200 records. Their summaries describe the records loaded in
+History, like Audit, shows the latest 200 records. Their summaries describe the records loaded in
 that view, and searching filters the list without changing those totals. Group headings show
 the number of matching records. Navigation, search and resizing do not modify the stored history.
 
@@ -52,7 +54,7 @@ Migration 24 starts independent daily application totals. Older lifetime applica
 preserved; a weekly/monthly breakdown missing those old measurements is labeled partial.
 No transcript, session or window title is added to these usage aggregates. Retained stage timings
 still follow transcript retention and appear in
-[Dictation > Diagnostics](dictation.md#diagnostics). Usage totals and memory-only session
+[Settings > About > Dictation diagnostics](dictation.md#diagnostics). Usage totals and memory-only session
 counters have separate lifetimes. **Dictation settings** opens that configuration page. Room/Full keep the selected statistics period.
 
 ![Dictation statistics with synthetic usage in the native app](../assets/dictation-statistics.png)
@@ -61,9 +63,38 @@ Native validation example with synthetic totals; these figures are not the reade
 
 ## Cost and a daily budget
 
-**Activity → Cost** shows today's recorded spend, plan windows and costs by day and project.
+**Activity → Cost** shows today's recorded spend and costs by day and project; plan windows are in
+[Plans](#plans).
 Subscription costs are shown at API prices; they are not an extra charge to your plan.
 Missing measurements stay unknown. Existing spend history remains readable.
+
+**Usage on this computer**, at the top, is what Claude Code, Codex, OpenCode and Antigravity used
+here, read every ten minutes from their own logs (`~/.claude/projects`, `~/.codex/sessions`) and
+databases (OpenCode's `opencode.db` in `~/.local/share/opencode`, one per Antigravity conversation in
+`~/.gemini/antigravity-cli/conversations`, opened read-only), sessions Vults never watched included.
+OpenCode's models show as `<provider>/<model>` and are priced by that provider; Antigravity's Gemini
+models by Google. Only the token counts are kept (90 days); what was said stays in the agents' files
+and nothing leaves the computer. Choose **Cost** or **Tokens** and 24 hours (by hour) or 7, 30 or 90 days
+(by day): the total, a chart, each provider's share, tiles for the tokens processed, cached and
+fresh input, output and what the cache saved, and a table by model with a bar for each model's share.
+In **Cost** the chart stacks each provider's column in its color, so a column is the period's total;
+in **Tokens** each provider is a smooth band stacked on the others, so the top edge is the total. Its scale
+has round steps, and pointing at a column, or focusing the chart and using the arrow keys (Home and
+End for the ends), reads out that hour or day with the exact value of each provider in it and the total; a screen
+reader hears the column the keyboard picks.
+Hovering a provider's name lights its part of every column. Days older than **Keep usage for** are
+hatched and read *not kept*: unknown, not zero. In Cost, tokens with no price are a hatched stub
+and the readout says how many. Changing the period keeps the last chart, dimmed, until the new one
+is read. A table with the same figures is there for screen readers. Costs are API prices
+for the same tokens, by kind (the one-hour cache write included), from the model prices in
+**Settings → General → Usage and prices** (automatic, or your own prices there); a cost an agent reported wins. A model without a price says
+*unpriced* and is never counted as free; with no prices at all the figures show tokens.
+
+In **Settings → General → Usage and prices**, **Keep usage for** sets how long these counts stay
+(30, 90, 180 or 365 days), and **Your prices** prices a model the catalog doesn't know, or
+differently: like another model in the catalog (an alias), or by your own dollars per million
+tokens for input and output (and, optionally, cache reads and writes). Your price wins over the
+catalog's, and your own rates work with automatic prices off.
 
 **Budget settings** opens **Settings → History and budget**, the only place to edit the daily budget.
 Enter US dollars, from $0.01 to $10,000, or leave it empty for no budget. Saving disables the
@@ -71,6 +102,49 @@ controls until the write finishes; a failed write keeps your draft for another a
 At 80% Vults notifies you; once spent, it notifies you again and starts no new session until
 tomorrow, including `/continue`. It never stops a running session or blocks an agent you started.
 Zeca's Chat, summaries and sleep have their own limits and are not counted in this budget.
+
+## Plans
+
+**Activity → Plans** shows each plan Vults can read, one card per provider with its mark: Claude
+Code's (with **Settings → General → Claude usage** on, or from a session's status line) and Codex's
+(with **Settings → General → Codex usage** on). Vults asks the CLIs themselves, through the network
+gate; for the windows it never reads a sign-in (Claude's banked resets, below, are the one
+exception). Each card names the plan (Pro, Max, Plus…) when the CLI says it, and
+how fresh its figures are: *Read 2 min ago*, *From the status line*, or *Stale* when the last read
+failed or is over half an hour old. A stale card's bars are dimmed and leave out the pace and projection,
+which an old read can't give. **Read again** asks both CLIs now (still behind their switches
+and the gate). The times and the pace move every minute while the tab is open, without a new read.
+
+Each window (5 hours, a week, a model's own week, a monthly spend cap or credit limit) shows how
+much is used, the exact reset time in your language (*Resets Thu 14:00 · in 2 d 3 h*), and the pace:
+*Ahead of pace*, *On pace* or *Under pace*, compared with an even spend over the window. On the
+bar, a tick marks where an even spend would be now and a hatched band where the window is heading
+at this pace; when that reaches 100% before the reset, the card says when it runs out. From 70% a
+window says *Warning*, from 90% *Near limit*. A window past its reset shows *—* until the next
+read, never its old figure or zero. A card for a plan that is off says how to turn it on; an API
+key sign-in says it has no plan limits. Above the cards, a line names the window nearest its limit
+when it is at 70% or more, or runs out before its reset at this pace.
+
+**Banked resets.** A reset clears a plan's current limits once. Codex reports how many your plan
+has banked with its usage read. Claude Code does not report them, so Claude's count is read with
+**Settings → General → Claude usage** on: Vults then reads
+Claude Code's sign-in from its own file (`~/.claude/.credentials.json`) for each call and sends it
+only to Anthropic, never storing or logging it ([Safety](../safety.md)). The count is read when the switch
+turns on, on **Read again**, and at most every 30 minutes after.
+
+While a reset is banked, the card offers **Use a reset**. Claude banks kinds apart, and offers each
+on its own as Claude Code does: a **full** reset (the 5 hours and the week), a **weekly** one, a
+**5-hour** one, and a **Fable** one, which gives back what Fable used of the week without resetting
+the whole week. It asks first: the confirm says it spends
+one reset and cannot be undone, and starts on **Cancel**. Codex's reset goes through the `codex`
+you logged into; Claude's goes to Anthropic with Claude Code's sign-in. Each attempt goes through
+the network gate (10 a day for each), is kept in the audit log with its outcome, and is followed by
+a new read of the plan. The card then says, in one sentence, what happened: the limits were
+cleared, there was nothing to reset, no reset was left, it was already used, or the provider did
+not confirm or answer. An attempt that got no clear answer keeps its key, so trying again never
+spends a second reset. **Open usage page** still opens the provider's own page in your browser
+(claude.ai, or ChatGPT's usage settings); in Claude Code, `/usage` shows them too
+([ADR 0007](../adr/0007-plan-resets.md)).
 
 ## What a turn is
 

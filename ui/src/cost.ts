@@ -83,3 +83,27 @@ export function pace(w: Pick<UsageWindow, "minutes" | "used_percent" | "resets_a
 export function paceLabel(p: Pace): string {
   return p === "ahead" ? t("Ahead of pace") : p === "under" ? t("Under pace") : t("On pace");
 }
+
+export type Projection = {
+  /** The share of the window gone, 0 to 1: where an even spend would be. */
+  elapsed: number;
+  /** The use at the reset if it keeps this pace, capped at 100; none too early in the window to say. */
+  atReset: number | null;
+  /** When it reaches 100% at this pace, if that comes before the reset (epoch seconds). */
+  runsOutAt: number | null;
+};
+
+/** Where a plan window is heading. None without a reset time, or once the reset has passed (its
+ *  figure is then unknown until the next read, not zero). */
+export function projection(w: Pick<UsageWindow, "minutes" | "used_percent" | "resets_at">, nowSec = Date.now() / 1000): Projection | null {
+  if (w.resets_at === null || w.minutes <= 0 || nowSec >= w.resets_at) return null;
+  const length = w.minutes * 60;
+  const start = w.resets_at - length;
+  const gone = Math.max(0, Math.min(length, nowSec - start));
+  const elapsed = gone / length;
+  // In the first 2% of a window one reply would project as a wall: too early to say.
+  if (elapsed < 0.02 || w.used_percent <= 0) return { elapsed, atReset: w.used_percent <= 0 && elapsed >= 0.02 ? 0 : null, runsOutAt: null };
+  const atReset = Math.min(100, w.used_percent / elapsed);
+  const out = start + (100 / w.used_percent) * gone;
+  return { elapsed, atReset, runsOutAt: w.used_percent < 100 && out < w.resets_at ? out : null };
+}

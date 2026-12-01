@@ -651,6 +651,135 @@ pub async fn roosts(app: AppHandle) -> Vec<Roost> {
     .unwrap_or_default()
 }
 
+/// The chat's workspace bar (W1): the repository its folder is in, the branch, and whether the
+/// folder is a worktree. Read from `.git` on this computer, no network.
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Workspace {
+    pub name: String,
+    pub github: Option<String>,
+    pub branch: Option<String>,
+    /// The folder is a linked worktree (its `.git` is a file), not the main checkout.
+    pub worktree: bool,
+    pub root: String,
+    /// Commits on the branch that its upstream lacks; none without an upstream (never pushed).
+    pub ahead: Option<u32>,
+}
+
+/// A conversation's folder, when it is one the bar can read: absolute, a folder, not the chat's own.
+fn chat_folder(folder: Option<String>) -> Option<PathBuf> {
+    folder
+        .map(PathBuf::from)
+        .filter(|f| f.is_absolute() && *f != crate::paths::chat_dir() && f.is_dir())
+}
+
+#[tauri::command]
+pub async fn chat_workspace(folder: Option<String>) -> Option<Workspace> {
+    let folder = chat_folder(folder)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let repo = repo_of(&folder)?;
+        Some(Workspace {
+            name: repo.name(),
+            github: repo.github(),
+            branch: repo.branch.clone(),
+            worktree: std::fs::symlink_metadata(repo.root.join(".git")).is_ok_and(|m| m.is_file()),
+            root: repo.root.to_string_lossy().into_owned(),
+            ahead: crate::folder::ahead(&repo.root),
+        })
+    })
+    .await
+    .ok()
+    .flatten()
+}
+
+/// The first of `candidates` whose repository is `repository` on GitHub, as its top folder.
+fn folder_for(repository: &str, candidates: impl IntoIterator<Item = PathBuf>) -> Option<String> {
+    let want = repository.to_lowercase();
+    candidates.into_iter().find_map(|dir| {
+        let repo = repo_of(&dir)?;
+        (repo.github()?.to_lowercase() == want).then(|| repo.root.to_string_lossy().into_owned())
+    })
+}
+
+/// *Work on this* (X6): a folder on this computer holding `repository`, from the sessions on the
+/// wire first, then the folders the chat worked in. None when no such clone is known: the chat
+/// then asks for a folder as usual.
+#[tauri::command]
+pub async fn chat_folder_for(app: AppHandle, repository: String) -> Option<String> {
+    let mut candidates: Vec<PathBuf> = app
+        .view()
+        .map(|view| {
+            view["sessions"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|s| s["cwd"].as_str().map(PathBuf::from))
+                .collect()
+        })
+        .unwrap_or_default();
+    candidates.extend(
+        crate::chat::chat_recent_folders()
+            .await
+            .unwrap_or_default()
+            .into_iter()
+            .map(PathBuf::from),
+    );
+    tauri::async_runtime::spawn_blocking(move || folder_for(&repository, candidates))
+        .await
+        .ok()
+        .flatten()
+}
+
+/// One row of the branch chip's list (W2).
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct WorktreeRow {
+    pub path: String,
+    pub branch: Option<String>,
+    /// The conversation's own folder is in this one.
+    pub current: bool,
+    /// Files not committed in it; none when it was not read (past the first few, or failed).
+    pub changes: Option<usize>,
+}
+
+/// Worktrees whose changes are counted: each count reads that tree's text files.
+const COUNTED: usize = 8;
+
+/// The repository's worktrees, for the branch chip: Vults lists them, the agent creates them.
+#[tauri::command]
+pub async fn chat_worktrees(folder: Option<String>) -> Vec<WorktreeRow> {
+    let Some(folder) = chat_folder(folder) else {
+        return Vec::new();
+    };
+    // One read at a time: a click while it counts must not start a second walk of every tree.
+    static READ: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(1);
+    let Ok(_permit) = READ.acquire().await else {
+        return Vec::new();
+    };
+    tauri::async_runtime::spawn_blocking(move || {
+        let here = repo_of(&folder).map(|r| r.root.canonicalize().unwrap_or(r.root));
+        let list = crate::folder::worktrees(&folder).unwrap_or_default();
+        list.into_iter()
+            .enumerate()
+            .map(|(i, w)| {
+                let canon = w.path.canonicalize().unwrap_or_else(|_| w.path.clone());
+                let counted = (i < COUNTED && canon.is_dir())
+                    .then(|| crate::folder::changes(&canon))
+                    .flatten();
+                WorktreeRow {
+                    // The folder as this system spells it (git writes `/` on Windows too).
+                    path: canon.to_string_lossy().trim_start_matches(r"\\?\").to_string(),
+                    branch: w.branch,
+                    current: here.as_deref() == Some(canon.as_path()),
+                    changes: counted,
+                }
+            })
+            .collect()
+    })
+    .await
+    .unwrap_or_default()
+}
+
 #[cfg(test)]
 mod tests {
     #![allow(clippy::unwrap_used)]

@@ -1,0 +1,826 @@
+//! The bridge: a process the app starts inside a WSL distro (docs/dev/wsl.md). Agents there run
+//! the Linux `vults-hook`, which connects to this process's socket as it would to the app's on
+//! Linux; the bridge carries each connection over its standard input and output to the app on
+//! Windows, as the frames of `vults_protocol::bridge`.
+//!
+//! It relays and never decides: a hook's line goes up untouched, the app's answer comes down
+//! untouched, and only the app turns a click into that answer. With the bridge gone the hook
+//! finds no socket and exits in silence, as with the app closed.
+//!
+//! [`run`] is the whole relay, over any two streams and any [`Listener`], so it is tested without
+//! a distro. The socket itself is in [`unix`].
+
+use std::collections::HashMap;
+use std::future::Future;
+use std::time::Duration;
+
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
+use tokio::sync::mpsc;
+use tokio::task::JoinSet;
+use tokio::time::{Instant, timeout};
+use vults_ipc::bridge::{Frames, Read, write_frames};
+use vults_protocol::bridge::{self, Frame, Hello};
+use vults_protocol::limits;
+
+#[cfg(unix)]
+pub mod unix;
+
+/// Where hooks connect. On a distro, the Unix sockets; in a test, a channel.
+pub trait Listener: Send {
+    type Conn: AsyncRead + AsyncWrite + Unpin + Send + 'static;
+
+    /// The next hook's connection, already checked to be this user's; none when no more will
+    /// come. Must be safe to drop mid-wait.
+    fn accept(&mut self) -> impl Future<Output = Option<Self::Conn>> + Send;
+}
+
+/// The relay's limits. [`Config::default`] is what runs in a distro: the hook server's own limits,
+/// enforced here as the app enforces them on its socket.
+#[derive(Clone, Copy, Debug)]
+pub struct Config {
+    /// Time for the app to welcome the hello.
+    pub welcome_wait: Duration,
+    /// Silence from the app after which it is taken for gone.
+    pub silence: Duration,
+    /// Time for a hook to send its line.
+    pub read_timeout: Duration,
+    /// Longest a hook's connection is kept, answered or not: past the hook's own patience.
+    pub connection_life: Duration,
+    /// Simultaneous hook connections; one more is dropped at once.
+    pub max_connections: usize,
+}
+
+impl Default for Config {
+    fn default() -> Self {
+        Self {
+            welcome_wait: bridge::WELCOME_TIMEOUT,
+            silence: bridge::silence(),
+            read_timeout: limits::READ_TIMEOUT,
+            connection_life: limits::DECISION_BUDGET + Duration::from_secs(5),
+            max_connections: limits::MAX_CONNECTIONS,
+        }
+    }
+}
+
+/// Why the relay ended. Each ends the process: the app starts a bridge again when it wants one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Stop {
+    /// Standard input closed: the app, or the `wsl.exe` between us, is gone.
+    InputClosed,
+    /// The input is open but the app stopped pinging: killed without the pipe closing.
+    AppSilent,
+    /// The app never welcomed the hello.
+    NotWelcomed,
+    /// The app welcomed it in a protocol this build does not speak.
+    Refused,
+    /// Standard output no longer takes what is written.
+    OutputClosed,
+}
+
+impl Stop {
+    /// The process's exit code: 0 only for the ordinary end.
+    pub fn code(self) -> i32 {
+        match self {
+            Self::InputClosed => 0,
+            Self::AppSilent => 3,
+            Self::NotWelcomed => 4,
+            Self::Refused => 5,
+            Self::OutputClosed => 6,
+        }
+    }
+}
+
+/// Says `hello`, waits for the app's welcome, then relays hook connections until a [`Stop`].
+/// No hook is accepted before the welcome: one that connects meanwhile waits in the socket's
+/// queue, within its own time limits.
+pub async fn run<R, W, L>(from_app: R, to_app: W, mut listener: L, hello: Hello, config: Config) -> Stop
+where
+    R: AsyncRead + Unpin,
+    W: AsyncWrite + Unpin + Send + 'static,
+    L: Listener,
+{
+    let (out, frames_out) = mpsc::channel(256);
+    let mut writer = tokio::spawn(write_frames(to_app, frames_out));
+    let mut frames = Frames::new(from_app);
+    let _ = out.try_send(Frame::Hello(Box::new(hello)));
+
+    let welcome = async {
+        loop {
+            match frames.next().await {
+                Read::Frame(Frame::Welcome(welcome)) => return Some(welcome),
+                Read::End => return None,
+                Read::Frame(_) | Read::Noise(_) | Read::TooLong => {}
+            }
+        }
+    };
+    let stop = match timeout(config.welcome_wait, welcome).await {
+        Err(_) => Some(Stop::NotWelcomed),
+        Ok(None) => Some(Stop::InputClosed),
+        Ok(Some(welcome)) if !bridge::accepts(&welcome) => Some(Stop::Refused),
+        Ok(Some(_)) => None,
+    };
+    let stop = match stop {
+        Some(stop) => stop,
+        None => relay(&mut frames, &out, &mut listener, config).await,
+    };
+    // What is already queued (the hello, a last close) is written if the app still reads; an
+    // output that takes nothing is not waited on for long.
+    drop(out);
+    if timeout(Duration::from_millis(500), &mut writer).await.is_err() {
+        writer.abort();
+    }
+    stop
+}
+
+async fn relay<R, L>(
+    frames: &mut Frames<R>,
+    out: &mpsc::Sender<Frame>,
+    listener: &mut L,
+    config: Config,
+) -> Stop
+where
+    R: AsyncRead + Unpin,
+    L: Listener,
+{
+    // The replies still to write to each open hook connection. Dropping a sender closes it.
+    let mut conns: HashMap<u64, mpsc::Sender<Vec<u8>>> = HashMap::new();
+    // Ends with this function: no hook connection outlives the stream to the app.
+    let mut hooks = JoinSet::new();
+    let mut next_conn = 1u64;
+    let mut listening = true;
+    let mut heard = Instant::now();
+    loop {
+        tokio::select! {
+            read = frames.next() => {
+                let frame = match read {
+                    Read::End => return Stop::InputClosed,
+                    Read::Noise(_) | Read::TooLong => continue,
+                    Read::Frame(frame) => frame,
+                };
+                heard = Instant::now();
+                match frame {
+                    // Never waited on: a full queue means the app is not reading, and the hooks
+                    // behind it give up on their own.
+                    Frame::Ping { n } => {
+                        let _ = out.try_send(Frame::Pong { n });
+                    }
+                    Frame::HookReply { conn, data } => {
+                        if conns.get(&conn).is_some_and(|replies| replies.try_send(data).is_err()) {
+                            conns.remove(&conn);
+                        }
+                    }
+                    Frame::HookClose { conn } => {
+                        conns.remove(&conn);
+                    }
+                    // No request kind exists in this version.
+                    Frame::Req { id, .. } => {
+                        let _ = out.try_send(Frame::Res {
+                            id,
+                            ok: None,
+                            err: Some(bridge::ERR_UNSUPPORTED.into()),
+                        });
+                    }
+                    _ => {}
+                }
+            }
+            accepted = listener.accept(), if listening => {
+                let Some(hook) = accepted else {
+                    listening = false;
+                    continue;
+                };
+                // Over the limit the connection is dropped: the hook gives up, the agent carries on.
+                if conns.len() >= config.max_connections {
+                    continue;
+                }
+                let conn = next_conn;
+                next_conn += 1;
+                let (replies, to_hook) = mpsc::channel(8);
+                conns.insert(conn, replies);
+                hooks.spawn(relay_hook(conn, hook, to_hook, out.clone(), config));
+            }
+            Some(ended) = hooks.join_next(), if !hooks.is_empty() => {
+                if let Ok(conn) = ended {
+                    conns.remove(&conn);
+                }
+            }
+            () = tokio::time::sleep_until(heard + config.silence) => return Stop::AppSilent,
+            () = out.closed() => return Stop::OutputClosed,
+        }
+    }
+}
+
+/// One hook's connection: its line up, the app's replies down as they come, until either side is
+/// done or its time is up. Returns its number.
+async fn relay_hook<C>(
+    conn: u64,
+    mut hook: C,
+    mut replies: mpsc::Receiver<Vec<u8>>,
+    out: mpsc::Sender<Frame>,
+    config: Config,
+) -> u64
+where
+    C: AsyncRead + AsyncWrite + Unpin,
+{
+    if out.send(Frame::HookOpen { conn }).await.is_err() {
+        return conn;
+    }
+    let ours = relay_hook_lines(conn, &mut hook, &mut replies, &out, config).await;
+    // When the app closed it, it already knows.
+    if ours {
+        let _ = out.send(Frame::HookClose { conn }).await;
+    }
+    conn
+}
+
+/// Whether the connection ended on this side (the hook left, sent nothing, or ran out of time)
+/// rather than by the app closing it.
+async fn relay_hook_lines<C>(
+    conn: u64,
+    hook: &mut C,
+    replies: &mut mpsc::Receiver<Vec<u8>>,
+    out: &mpsc::Sender<Frame>,
+    config: Config,
+) -> bool
+where
+    C: AsyncRead + AsyncWrite + Unpin,
+{
+    let Ok(Some(data)) = timeout(config.read_timeout, vults_ipc::read_line(hook)).await else {
+        return true;
+    };
+    if out.send(Frame::HookLine { conn, data }).await.is_err() {
+        return true;
+    }
+    let (mut from_hook, mut to_hook) = tokio::io::split(hook);
+    let life = tokio::time::sleep(config.connection_life);
+    tokio::pin!(life);
+    let mut unexpected = [0u8; 1];
+    loop {
+        tokio::select! {
+            // In the order they came: a reply queued before the app's close is still written.
+            biased;
+            reply = replies.recv() => {
+                let Some(mut line) = reply else { return false };
+                line.push(b'\n');
+                // Written and flushed at once: the acknowledgement must not wait for the decision.
+                if to_hook.write_all(&line).await.is_err() || to_hook.flush().await.is_err() {
+                    return true;
+                }
+            }
+            // The hook sends one line, then only reads: the end, an error or more bytes end it.
+            _ = from_hook.read(&mut unexpected) => return true,
+            () = &mut life => return true,
+        }
+    }
+}
+
+/// The name and home folder of `uid` in the text of `/etc/passwd`.
+pub fn user_of(passwd: &str, uid: u32) -> Option<(String, String)> {
+    passwd.lines().find_map(|line| {
+        let mut fields = line.split(':');
+        let name = fields.next()?;
+        let _password = fields.next()?;
+        if fields.next()?.parse() != Ok(uid) {
+            return None;
+        }
+        let _gid = fields.next()?;
+        let _comment = fields.next()?;
+        Some((name.to_string(), fields.next()?.to_string()))
+    })
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use super::*;
+    use tokio::io::DuplexStream;
+    use tokio::task::JoinHandle;
+    use vults_protocol::bridge::Welcome;
+
+    const SOON: Duration = Duration::from_secs(5);
+
+    /// Hooks arrive on a channel instead of a socket.
+    impl Listener for mpsc::Receiver<DuplexStream> {
+        type Conn = DuplexStream;
+
+        async fn accept(&mut self) -> Option<DuplexStream> {
+            self.recv().await
+        }
+    }
+
+    /// The app's end of the two pipes that stand in for the standard streams.
+    struct App {
+        frames: Frames<DuplexStream>,
+        to_bridge: DuplexStream,
+    }
+
+    impl App {
+        async fn say(&mut self, bytes: &[u8]) {
+            self.to_bridge.write_all(bytes).await.unwrap();
+        }
+
+        async fn send(&mut self, frame: Frame) {
+            self.say(&bridge::encode(&frame).unwrap()).await;
+        }
+
+        async fn hear(&mut self) -> Frame {
+            match timeout(SOON, self.frames.next()).await.expect("a frame in time") {
+                Read::Frame(frame) => frame,
+                other => panic!("not a frame: {other:?}"),
+            }
+        }
+
+        /// Nothing more is written for a while.
+        async fn hears_nothing(&mut self) {
+            let quiet = timeout(Duration::from_millis(80), self.frames.next()).await;
+            assert!(quiet.is_err(), "unexpected: {quiet:?}");
+        }
+
+        async fn welcome(&mut self) -> Hello {
+            let Frame::Hello(hello) = self.hear().await else {
+                panic!("a hello first")
+            };
+            self.send(Frame::Welcome(Welcome {
+                magic: bridge::MAGIC.into(),
+                speak: bridge::VERSION,
+                app: "test".into(),
+            }))
+            .await;
+            *hello
+        }
+
+        /// The open and the line of the next hook: its connection number and what it sent.
+        async fn next_hook(&mut self) -> (u64, Vec<u8>) {
+            let Frame::HookOpen { conn } = self.hear().await else {
+                panic!("an open")
+            };
+            match self.hear().await {
+                Frame::HookLine { conn: of, data } if of == conn => (conn, data),
+                other => panic!("not the line of {conn}: {other:?}"),
+            }
+        }
+
+        async fn reply(&mut self, conn: u64, line: &str) {
+            self.send(Frame::HookReply {
+                conn,
+                data: line.as_bytes().to_vec(),
+            })
+            .await;
+        }
+    }
+
+    /// Where a hook connects in a test.
+    struct Socket(mpsc::Sender<DuplexStream>);
+
+    impl Socket {
+        /// A hook that connected and sent `line`.
+        async fn hook(&self, line: &str) -> DuplexStream {
+            let mut hook = self.connect().await;
+            hook.write_all(line.as_bytes()).await.unwrap();
+            hook.write_all(b"\n").await.unwrap();
+            hook
+        }
+
+        async fn connect(&self) -> DuplexStream {
+            let (hook, bridge_end) = tokio::io::duplex(64 * 1024);
+            self.0.send(bridge_end).await.unwrap();
+            hook
+        }
+    }
+
+    fn hello() -> Hello {
+        Hello {
+            magic: bridge::MAGIC.into(),
+            bridge: bridge::VERSION,
+            min: bridge::MIN_VERSION,
+            hook: vults_protocol::VERSION,
+            ..Hello::default()
+        }
+    }
+
+    fn start(config: Config) -> (App, Socket, JoinHandle<Stop>) {
+        let (to_bridge, from_app) = tokio::io::duplex(256 * 1024);
+        let (to_app, from_bridge) = tokio::io::duplex(256 * 1024);
+        let (socket, listener) = mpsc::channel(64);
+        let running = tokio::spawn(run(from_app, to_app, listener, hello(), config));
+        let app = App {
+            frames: Frames::new(from_bridge),
+            to_bridge,
+        };
+        (app, Socket(socket), running)
+    }
+
+    /// A line the hook should have been written, newline included.
+    async fn line(hook: &mut DuplexStream) -> String {
+        // Byte by byte: what follows the newline is the next line's.
+        let read = async {
+            let mut line = Vec::new();
+            loop {
+                match hook.read_u8().await.expect("a line, not the end") {
+                    b'\n' => return line,
+                    byte => line.push(byte),
+                }
+            }
+        };
+        String::from_utf8(timeout(SOON, read).await.expect("a line in time")).unwrap()
+    }
+
+    /// The hook's connection was closed, with nothing more written.
+    async fn closed(hook: &mut DuplexStream) {
+        let mut rest = Vec::new();
+        timeout(SOON, hook.read_to_end(&mut rest))
+            .await
+            .expect("closed in time")
+            .unwrap();
+        assert!(rest.is_empty(), "{}", String::from_utf8_lossy(&rest));
+    }
+
+    #[tokio::test]
+    async fn a_hooks_line_reaches_the_app_and_the_answer_returns_to_that_hook() {
+        let (mut app, socket, _running) = start(Config::default());
+        assert_eq!(app.welcome().await, hello());
+        let mut hook = socket.hook(r#"{"kind":"event","id":"a"}"#).await;
+        let (conn, sent) = app.next_hook().await;
+        // Untouched.
+        assert_eq!(sent, br#"{"kind":"event","id":"a"}"#);
+        app.reply(conn, r#"{"kind":"decision","id":"a"}"#).await;
+        assert_eq!(line(&mut hook).await, r#"{"kind":"decision","id":"a"}"#);
+        // The app is done with it: the hook's connection closes, and the bridge adds no word.
+        app.send(Frame::HookClose { conn }).await;
+        closed(&mut hook).await;
+        app.hears_nothing().await;
+    }
+
+    #[tokio::test]
+    async fn the_acknowledgement_reaches_the_hook_before_any_decision_exists() {
+        let (mut app, socket, _running) = start(Config::default());
+        app.welcome().await;
+        let mut hook = socket.hook("ask").await;
+        let (conn, _) = app.next_hook().await;
+        app.reply(conn, "waiting").await;
+        // Read by the hook while the decision is not even written: nothing held it back.
+        assert_eq!(line(&mut hook).await, "waiting");
+        let mut more = [0u8; 1];
+        assert!(
+            timeout(Duration::from_millis(80), hook.read(&mut more))
+                .await
+                .is_err()
+        );
+        app.reply(conn, "decision").await;
+        app.send(Frame::HookClose { conn }).await;
+        // A reply sent right before the close is still written.
+        assert_eq!(line(&mut hook).await, "decision");
+        closed(&mut hook).await;
+    }
+
+    #[tokio::test]
+    async fn many_hooks_interleave_and_each_gets_its_own_answer() {
+        let (mut app, socket, _running) = start(Config::default());
+        app.welcome().await;
+        let mut hooks = Vec::new();
+        for i in 0..20 {
+            hooks.push(socket.hook(&format!("hook-{i}")).await);
+        }
+        // Opens and lines of different hooks arrive in any order.
+        let mut conn_of = HashMap::new();
+        let mut opened = std::collections::HashSet::new();
+        while conn_of.len() < hooks.len() {
+            match app.hear().await {
+                Frame::HookOpen { conn } => assert!(opened.insert(conn), "a number used twice"),
+                Frame::HookLine { conn, data } => {
+                    assert!(opened.contains(&conn), "a line before its open");
+                    conn_of.insert(String::from_utf8(data).unwrap(), conn);
+                }
+                other => panic!("unexpected: {other:?}"),
+            }
+        }
+        // Answered in another order than they came, two lines each, mixed.
+        for i in (0..hooks.len()).rev() {
+            app.reply(conn_of[&format!("hook-{i}")], &format!("ack-{i}"))
+                .await;
+        }
+        for i in 0..hooks.len() {
+            app.reply(conn_of[&format!("hook-{i}")], &format!("answer-{i}"))
+                .await;
+        }
+        for (i, hook) in hooks.iter_mut().enumerate() {
+            assert_eq!(line(hook).await, format!("ack-{i}"));
+            assert_eq!(line(hook).await, format!("answer-{i}"));
+        }
+    }
+
+    #[tokio::test]
+    async fn a_hook_the_app_never_answers_is_closed_and_holds_nobody() {
+        let config = Config {
+            connection_life: Duration::from_millis(300),
+            ..Config::default()
+        };
+        let (mut app, socket, _running) = start(config);
+        app.welcome().await;
+        let mut ignored = socket.hook("ignored").await;
+        let (ignored_conn, _) = app.next_hook().await;
+        // Another hook is served while the first one waits.
+        let mut served = socket.hook("served").await;
+        let (conn, _) = app.next_hook().await;
+        app.reply(conn, "answer").await;
+        assert_eq!(line(&mut served).await, "answer");
+        // The first one's time runs out: closed with no word, and the app is told.
+        closed(&mut ignored).await;
+        assert_eq!(app.hear().await, Frame::HookClose { conn: ignored_conn });
+    }
+
+    #[tokio::test]
+    async fn a_hook_that_leaves_is_reported() {
+        let (mut app, socket, _running) = start(Config::default());
+        app.welcome().await;
+        let hook = socket.hook("leaving").await;
+        let (conn, _) = app.next_hook().await;
+        drop(hook);
+        assert_eq!(app.hear().await, Frame::HookClose { conn });
+        // A reply for it now goes nowhere and breaks nothing.
+        app.reply(conn, "late").await;
+        app.send(Frame::Ping { n: 1 }).await;
+        assert_eq!(app.hear().await, Frame::Pong { n: 1 });
+    }
+
+    #[tokio::test]
+    async fn a_hook_that_sends_no_line_or_too_long_a_one_is_closed() {
+        let config = Config {
+            read_timeout: Duration::from_millis(100),
+            ..Config::default()
+        };
+        let (mut app, socket, _running) = start(config);
+        app.welcome().await;
+        // Connected, and silent.
+        let mut silent = socket.connect().await;
+        let Frame::HookOpen { conn } = app.hear().await else {
+            panic!("an open")
+        };
+        assert_eq!(app.hear().await, Frame::HookClose { conn });
+        closed(&mut silent).await;
+        // More than a hook's message, with no newline.
+        let mut flood = socket.connect().await;
+        let Frame::HookOpen { conn } = app.hear().await else {
+            panic!("an open")
+        };
+        let piece = vec![b'x'; 32 * 1024];
+        while flood.write_all(&piece).await.is_ok() {}
+        assert_eq!(app.hear().await, Frame::HookClose { conn });
+        // Bytes that are no text at all are a line like any other: the app judges it, not us.
+        let mut odd = socket.connect().await;
+        odd.write_all(b"\xff\x00\xfe\n").await.unwrap();
+        let (_, sent) = app.next_hook().await;
+        assert_eq!(sent, b"\xff\x00\xfe");
+    }
+
+    #[tokio::test]
+    async fn garbage_and_oversized_lines_from_the_app_are_dropped() {
+        let (mut app, socket, running) = start(Config::default());
+        app.welcome().await;
+        app.say(b"\n{not json\n\xff\xfe\x00\n").await;
+        let piece = vec![b'x'; 64 * 1024];
+        for _ in 0..(bridge::MAX_LINE / piece.len() + 2) {
+            app.say(&piece).await;
+        }
+        app.say(b"\n").await;
+        // Frames that fit nothing: a reply and a close for no connection, a type from the future,
+        // frames only a bridge sends.
+        app.reply(77, "nobody").await;
+        app.send(Frame::HookClose { conn: 78 }).await;
+        app.say(b"{\"t\":\"proc.spawn\",\"ch\":1}\n").await;
+        app.send(Frame::HookOpen { conn: 5 }).await;
+        app.send(Frame::Hello(Box::new(hello()))).await;
+        // A request of a kind this version does not have is answered, by its number.
+        app.send(Frame::Req {
+            id: 9,
+            op: "git".into(),
+            v: 1,
+            args: Default::default(),
+        })
+        .await;
+        assert_eq!(
+            app.hear().await,
+            Frame::Res {
+                id: 9,
+                ok: None,
+                err: Some("unsupported".into())
+            }
+        );
+        // And the relay still works.
+        let mut hook = socket.hook("after").await;
+        let (conn, _) = app.next_hook().await;
+        app.reply(conn, "fine").await;
+        assert_eq!(line(&mut hook).await, "fine");
+        assert!(!running.is_finished());
+    }
+
+    #[tokio::test]
+    async fn connections_over_the_limit_are_dropped_at_once() {
+        let config = Config {
+            max_connections: 2,
+            ..Config::default()
+        };
+        let (mut app, socket, _running) = start(config);
+        app.welcome().await;
+        let _first = socket.hook("one").await;
+        let (first, _) = app.next_hook().await;
+        let _second = socket.hook("two").await;
+        app.next_hook().await;
+        let mut third = socket.hook("three").await;
+        closed(&mut third).await;
+        app.hears_nothing().await;
+        // A slot freed is a slot again.
+        app.send(Frame::HookClose { conn: first }).await;
+        app.send(Frame::Ping { n: 1 }).await;
+        assert_eq!(app.hear().await, Frame::Pong { n: 1 });
+        let _fourth = socket.hook("four").await;
+        let (_, sent) = app.next_hook().await;
+        assert_eq!(sent, b"four");
+    }
+
+    #[tokio::test]
+    async fn it_stops_when_its_input_closes_and_lets_its_hooks_go() {
+        let (mut app, socket, running) = start(Config::default());
+        app.welcome().await;
+        let mut hook = socket.hook("held").await;
+        app.next_hook().await;
+        // The app is gone: the pipe closes.
+        drop(app.to_bridge);
+        assert_eq!(timeout(SOON, running).await.unwrap().unwrap(), Stop::InputClosed);
+        closed(&mut hook).await;
+    }
+
+    #[tokio::test]
+    async fn it_stops_when_the_app_goes_silent_with_the_pipe_open() {
+        let config = Config {
+            silence: Duration::from_millis(150),
+            ..Config::default()
+        };
+        let (mut app, _socket, running) = start(config);
+        app.welcome().await;
+        // Pings keep it up well past the silence it allows.
+        for n in 0..8 {
+            tokio::time::sleep(Duration::from_millis(50)).await;
+            app.send(Frame::Ping { n }).await;
+            assert_eq!(app.hear().await, Frame::Pong { n });
+        }
+        assert!(!running.is_finished());
+        // The pipe stays open, and noise on it is not the app.
+        app.say(b"noise\n").await;
+        let stop = timeout(SOON, running).await.unwrap().unwrap();
+        assert_eq!(stop, Stop::AppSilent);
+    }
+
+    #[tokio::test]
+    async fn it_serves_nobody_before_the_welcome_and_stops_without_one() {
+        let config = Config {
+            welcome_wait: Duration::from_millis(200),
+            ..Config::default()
+        };
+        let (mut app, socket, running) = start(config);
+        assert!(matches!(app.hear().await, Frame::Hello(_)));
+        // A hook connects before the app answered: not relayed.
+        let _early = socket.hook("early").await;
+        app.say(b"{\"t\":\"ping\",\"n\":1}\nnoise\n").await;
+        app.hears_nothing().await;
+        assert_eq!(timeout(SOON, running).await.unwrap().unwrap(), Stop::NotWelcomed);
+
+        // A welcome in a protocol it does not speak.
+        let (mut app, _socket, running) = start(Config::default());
+        app.hear().await;
+        app.send(Frame::Welcome(Welcome {
+            magic: bridge::MAGIC.into(),
+            speak: bridge::VERSION + 1,
+            app: "later".into(),
+        }))
+        .await;
+        assert_eq!(timeout(SOON, running).await.unwrap().unwrap(), Stop::Refused);
+
+        // The app closed the stream instead of welcoming (no protocol in common).
+        let (app, _socket, running) = start(Config::default());
+        drop(app.to_bridge);
+        assert_eq!(timeout(SOON, running).await.unwrap().unwrap(), Stop::InputClosed);
+    }
+
+    #[tokio::test]
+    async fn it_stops_when_its_output_takes_no_more() {
+        let (mut app, _socket, running) = start(Config::default());
+        app.welcome().await;
+        let App {
+            frames,
+            mut to_bridge,
+        } = app;
+        drop(frames);
+        // The next thing it writes fails.
+        let ping = bridge::encode(&Frame::Ping { n: 1 }).unwrap();
+        to_bridge.write_all(&ping).await.unwrap();
+        assert_eq!(timeout(SOON, running).await.unwrap().unwrap(), Stop::OutputClosed);
+    }
+
+    #[tokio::test]
+    async fn a_hook_waiting_at_the_welcome_is_served_after_it() {
+        let (mut app, socket, _running) = start(Config::default());
+        let mut hook = socket.hook("early").await;
+        app.welcome().await;
+        let (conn, sent) = app.next_hook().await;
+        assert_eq!(sent, b"early");
+        app.reply(conn, "now").await;
+        assert_eq!(line(&mut hook).await, "now");
+    }
+
+    /// Both real ends, joined by two pipes where `wsl.exe` will stand: a hook's request crosses
+    /// the bridge, the app's endpoint and its connection handler, and the answers cross back.
+    #[tokio::test]
+    async fn a_request_crosses_both_ends_acknowledged_then_decided() {
+        use vults_ipc::Incoming;
+        use vults_protocol::{Decision, MachineId};
+
+        let (to_bridge, from_app) = tokio::io::duplex(64 * 1024);
+        let (mut to_app, from_bridge) = tokio::io::duplex(64 * 1024);
+        let (socket, listener) = mpsc::channel(8);
+        let socket = Socket(socket);
+        // Something printed before the bridge speaks, as a shell might.
+        to_app.write_all(b"motd: hello\r\n").await.unwrap();
+        let bridge = tokio::spawn(run(from_app, to_app, listener, hello(), Config::default()));
+        let connected = vults_ipc::bridge::connect(from_bridge, to_bridge, SOON)
+            .await
+            .unwrap();
+        assert_eq!(connected.hello(), &hello());
+        let (incoming, mut heard) = mpsc::channel(8);
+        let distro = MachineId::wsl("Ubuntu").unwrap();
+        let app = tokio::spawn(connected.serve(distro.clone(), incoming));
+
+        let request = format!(
+            r#"{{"kind":"event","v":{},"id":"r1","agent":"codex","event":"PermissionRequest","wants_reply":true,"payload":{{}}}}"#,
+            vults_protocol::VERSION
+        );
+        let mut hook = socket.hook(&request).await;
+        let Some(Incoming::Request {
+            machine,
+            event,
+            reply,
+            ..
+        }) = timeout(SOON, heard.recv()).await.unwrap()
+        else {
+            panic!("a request")
+        };
+        assert_eq!(machine, distro);
+        assert_eq!(event.id, "r1");
+        // The card is up: the hook hears it at once, with no decision made.
+        assert!(reply.ack());
+        assert!(line(&mut hook).await.contains(r#""kind":"waiting""#));
+        let mut more = [0u8; 1];
+        assert!(
+            timeout(Duration::from_millis(80), hook.read(&mut more))
+                .await
+                .is_err()
+        );
+        // The click.
+        reply.decide(Decision::Deny);
+        let decision = line(&mut hook).await;
+        assert!(decision.contains(r#""kind":"decision""#), "{decision}");
+        assert!(decision.contains(r#""decision":"deny""#), "{decision}");
+        closed(&mut hook).await;
+
+        // A hook that leaves while its card waits takes the card with it.
+        let hook = socket.hook(&request.replace("r1", "r2")).await;
+        let Some(Incoming::Request { reply, .. }) = timeout(SOON, heard.recv()).await.unwrap() else {
+            panic!("a request")
+        };
+        drop(hook);
+        timeout(SOON, reply.closed()).await.expect("the handle closes");
+
+        // The app quits: its end returns, the stream closes, the bridge stops.
+        drop(heard);
+        assert_eq!(
+            timeout(SOON, app).await.unwrap().unwrap(),
+            vults_ipc::bridge::End::AppClosing
+        );
+        assert_eq!(timeout(SOON, bridge).await.unwrap().unwrap(), Stop::InputClosed);
+    }
+
+    #[test]
+    fn the_user_is_read_from_the_password_file() {
+        let passwd = "root:x:0:0:root:/root:/bin/bash\n\
+                      daemon:x:1:1:daemon:/usr/sbin:/usr/sbin/nologin\n\
+                      broken line\n\
+                      ana:x:1000:1000:Ana,,,:/home/ana:/bin/zsh\n";
+        assert_eq!(user_of(passwd, 1000), Some(("ana".into(), "/home/ana".into())));
+        assert_eq!(user_of(passwd, 0), Some(("root".into(), "/root".into())));
+        assert_eq!(user_of(passwd, 1001), None);
+        assert_eq!(user_of("", 0), None);
+    }
+
+    #[test]
+    fn only_the_ordinary_end_exits_with_zero() {
+        let stops = [
+            Stop::InputClosed,
+            Stop::AppSilent,
+            Stop::NotWelcomed,
+            Stop::Refused,
+            Stop::OutputClosed,
+        ];
+        let codes: std::collections::HashSet<i32> = stops.iter().map(|stop| stop.code()).collect();
+        assert_eq!(codes.len(), stops.len());
+        assert_eq!(Stop::InputClosed.code(), 0);
+    }
+}

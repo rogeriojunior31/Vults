@@ -59,10 +59,12 @@ const chunk = bundles[0].output.find(part => part.type === "chunk");
 const { ChatPanel } = await import(`data:text/javascript;base64,${Buffer.from(chunk.code).toString("base64")}`);
 const nodes = element => [element, ...element.children.flatMap(nodes)];
 const tick = () => new Promise(resolve => setImmediate(resolve));
-const sent = [];
+const sent = [], steered = [];
+let steerTakes = true;
 const panel = new ChatPanel({
   models: async () => [], pick: async () => ({}), saveDraft: async () => {}, keyboard() {},
   send: async (text) => { sent.push(text); },
+  steer: async (text) => { steered.push(text); return steerTakes; },
 }, () => {});
 await tick();
 panel.toggle(true);
@@ -88,10 +90,58 @@ await tick(); await tick();
 assert.deepEqual(sent, ["First question", "Second, written while Zeca works"], "a turn that ended well sends the next one");
 assert.equal(queue().hidden, true, "nothing waits any more");
 
+// Send now (X7): a queued message goes into the reply running now; the engine taking it is what
+// moves it out of the queue, and its words show where the engine read them.
+await type("Send me now");
+const now = () => nodes(queue()).find(n => n.className === "queue-now");
+steerTakes = false;
+now().click(); await tick(); await tick();
+assert.deepEqual(steered, ["Send me now"]);
+assert.equal(nodes(queue()).filter(n => n.className === "queue-item").length, 1, "an engine that can't take it keeps it queued");
+steerTakes = true;
+now().click(); await tick(); await tick();
+assert.equal(queue().hidden, true, "taken, it leaves the queue");
+panel.receive({ kind: "text", text: "Before" });
+panel.receive({ kind: "steered", text: "Send me now" });
+panel.receive({ kind: "text", text: "After" });
+panel.paint();
+const said = nodes(panel.element).filter(n => n.classList?.contains("msg")).map(n => n.textContent);
+assert.ok(said.findIndex(t => t.includes("Send me now")) > said.findIndex(t => t.includes("Before")) && said.findIndex(t => t.includes("After")) > said.findIndex(t => t.includes("Send me now")), "the reply splits where the engine read the message");
+
 await type("Fourth, queued");
 panel.receive({ kind: "stopped" });
 await tick(); await tick();
 assert.deepEqual(sent.length, 2, "Stop never sends the queue on its own");
 assert.equal(input.value, "Fourth, queued", "after Stop the queued words come back into the draft");
 assert.equal(queue().hidden, true);
-console.log("check-chat-queue: messages queue while a turn runs, go in order after it ends well, can be removed, and return to the draft after Stop");
+// The queue lives with the saved draft: leaving and coming back keeps it, and with Quick and the
+// Room both open the next message goes from one of them only.
+{
+  let saved = { text: "", files: [], folder: null, provider: null };
+  const twoSent = [];
+  const backend = () => ({
+    models: async () => [], pick: async () => ({}), keyboard() {},
+    draft: async () => ({ ...saved, generation: 0 }),
+    saveDraft: async draft => { saved = structuredClone(draft); },
+    takeQueued: async () => saved.queued?.length ? saved.queued.shift() : null,
+    send: async text => { twoSent.push(text); },
+  });
+  const quick = new ChatPanel(backend(), () => {});
+  await tick(); quick.toggle(true); await tick();
+  const quickInput = nodes(quick.element).find(node => node.tag === "textarea");
+  const say = async (text) => { quickInput.value = text; quickInput.listeners.input?.({}); quickInput.listeners.keydown({ key: "Enter", preventDefault() {}, stopPropagation() {} }); await tick(); await tick(); };
+  await say("Start");
+  await say("Then this, queued");
+  assert.deepEqual(saved.queued?.map(q => q.text), ["Then this, queued"], "the queue is saved with the draft");
+  // Leave and come back: a new window reads the draft and shows the queue.
+  const room = new ChatPanel(backend(), () => {}, { window: "nest" });
+  await tick(); room.toggle(true); await tick(); await tick();
+  const roomQueue = nodes(room.element).find(node => node.className === "chat-queue");
+  assert.ok(roomQueue && !roomQueue.hidden && roomQueue.textContent.includes("Then this, queued"), "coming back, the queue is still there");
+  // The turn ends in both windows: the queued message goes once.
+  room.busy = true;
+  quick.receive({ kind: "done" }); room.receive({ kind: "done" });
+  for (let i = 0; i < 8; i++) await tick();
+  assert.deepEqual(twoSent.filter(t => t === "Then this, queued"), ["Then this, queued"], "only one window sends it");
+}
+console.log("check-chat-queue: messages queue while a turn runs, go in order after it ends well, can be removed, and return to the draft after Stop; the queue is kept with the draft and goes once with both windows open; Send now puts one into the reply running now");

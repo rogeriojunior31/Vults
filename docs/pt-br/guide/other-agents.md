@@ -1,5 +1,5 @@
 # Outros agentes
-<!-- source: d429ffa1ee8c -->
+<!-- source: cdb90cbf6db5 -->
 
 Claude Code, Codex, Antigravity, OpenCode, Hermes Agent, Qwen Code, Copilot CLI, Cursor, Factory Droid e Kimi Code já vêm integrados (**Settings →
 Agents**). Qualquer outra ferramenta também pode colocar suas sessões no fio, se ela rodar um
@@ -37,13 +37,22 @@ termine todo comando de hook em `|| exit 0`, ou uma ferramenta que trata um hook
 
 **Settings → Agents**, em *What each agent can do*, mostra cada agente embutido: se a CLI dele está no `PATH` e a versão, se os
 hooks estão instalados e atualizados (e, no Codex, confiáveis), e o que ele consegue fazer com o
-Vults. **Check again** pergunta de novo; a resposta fica guardada por dez minutos. No Windows, o
-Vults também procura, depois do seu `PATH`, nas pastas de CLIs por usuário que existirem:
-`%USERPROFILE%\.local\bin` (o instalador do Claude Code), `%APPDATA%\npm`, `%LOCALAPPDATA%\pnpm`,
-`%USERPROFILE%\.bun\bin`, os `shims` do mise, os `shims` do Scoop e os `Links` do winget, e no PATH
-que o Windows salvou desde que você entrou. Uma CLI que só o perfil do seu shell adiciona
-(`mise activate`) passa a ser encontrada quando o Vults abre pelo menu Iniciar; uma instalada com o
-Vults aberto aparece depois de reiniciá-lo.
+Vults. Quando a CLI tem um único comando de atualização (Claude Code, Codex, OpenCode, Qwen Code,
+Copilot CLI, Cursor, Gemini CLI), *Update* o mostra com **Copy**, para rodar num terminal (`mise upgrade <ferramenta>` quando o mise
+instalou a CLI, para qualquer agente): o Vults
+nunca o executa e não consulta nada online. Em *In Zeca's chat*, **Show models** lista os modelos do motor: quantos
+o seletor mostra, aquele com que as conversas novas começam, um filtro e uma caixa por modelo; um
+modelo desmarcado fica fora do seletor do chat neste computador (o que uma conversa usa sempre
+aparece). **Check again** pergunta de novo; a resposta fica guardada por dez minutos. O Vults também
+procura, depois do seu `PATH`, nas pastas de CLIs por usuário que existirem, então uma CLI que só o
+perfil do seu shell adiciona (`mise activate`) é encontrada quando o Vults abre pelo atalho, pela
+bandeja ou pelo menu Iniciar. No Windows: `%USERPROFILE%\.local\bin` (o instalador do Claude Code),
+`%APPDATA%\npm`, `%LOCALAPPDATA%\pnpm`, `%USERPROFILE%\.bun\bin`, os `shims` do mise (em
+`%MISE_DATA_DIR%` ou `%LOCALAPPDATA%\mise`), os `shims` do Scoop, `%USERPROFILE%\.cargo\bin` e os
+`Links` do winget, e o PATH que o Windows salvou desde que você entrou. No Linux: `~/.local/bin`, os
+`shims` do mise (em `$MISE_DATA_DIR`, `$XDG_DATA_HOME/mise` ou `~/.local/share/mise`),
+`~/.bun/bin`, `~/.cargo/bin` e `~/.npm-global/bin`. Uma CLI instalada com o Vults aberto aparece
+depois de reiniciá-lo.
 
 | | Permissões | Perguntas | Diffs | Parar um turno | Sandbox | Iniciado pelo Vults |
 |---|---|---|---|---|---|---|

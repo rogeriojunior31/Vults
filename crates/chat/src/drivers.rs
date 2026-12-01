@@ -55,6 +55,10 @@ pub fn acp(name: &str, spec: Spec, session: Option<String>) -> Option<Box<dyn Ag
 pub struct Stop {
     pressed: AtomicBool,
     wake: Notify,
+    /// A turn that takes words mid-turn runs now (Claude's): `steer` queues them for it.
+    steerable: AtomicBool,
+    steers: std::sync::Mutex<std::collections::VecDeque<String>>,
+    steered: Notify,
 }
 
 impl Stop {
@@ -78,6 +82,26 @@ impl Stop {
     /// The turn is over: the next one starts unpressed.
     pub(crate) fn release(&self) {
         self.pressed.store(false, Ordering::SeqCst);
+        self.steerable.store(false, Ordering::SeqCst);
+    }
+
+    /// The running turn takes words mid-turn from now (true) or no longer (false). Words queued
+    /// for a turn that could not take them stay with the app, which sends them after it.
+    pub(crate) fn take_steers(&self, on: bool) {
+        self.steerable.store(on, Ordering::SeqCst);
+    }
+
+    /// The next words sent mid-turn; pending until some come.
+    pub(crate) async fn next_steer(&self) -> String {
+        loop {
+            let woken = self.steered.notified();
+            tokio::pin!(woken);
+            woken.as_mut().enable();
+            if let Some(text) = self.steers.lock().ok().and_then(|mut q| q.pop_front()) {
+                return text;
+            }
+            woken.await;
+        }
     }
 }
 
@@ -96,6 +120,18 @@ impl Interrupter for Stop {
         self.pressed.store(true, Ordering::SeqCst);
         self.wake.notify_waiters();
         Box::pin(async { Ok(()) })
+    }
+
+    fn steer(&self, text: String) -> bool {
+        if !self.steerable.load(Ordering::SeqCst) || self.pressed() {
+            return false;
+        }
+        let Ok(mut q) = self.steers.lock() else {
+            return false;
+        };
+        q.push_back(text);
+        self.steered.notify_one();
+        true
     }
 }
 

@@ -396,12 +396,12 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
     #[cfg(any(target_os = "linux", windows))]
     let mut voice_commands = crate::voice_commands::Commands::new(Instant::now());
     if let Ok(s) = app.state::<crate::settings::SettingsState>().0.lock() {
-        state.rules = s.rules.clone();
+        state.rules = s.all_rules();
         state.policies = crate::policies::active();
         state.flock = s.flock;
         state.outfit = s.zeca_look;
         state.presence = s.presence;
-        state.projects = s.projects.clone();
+        state.projects = s.project_prefs();
         state.dnd_until = crate::settings::dnd_instant(s.dnd_until);
         state.lang = crate::settings::resolve(s.language.as_deref());
     }
@@ -546,6 +546,8 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
         }
         // The session's own title, once its event made the session known.
         let mut titled = None;
+        // Local servers a finished call's output named (B2), for its session's card.
+        let mut servers_seen = None;
         let input = match msg {
             Msg::RequestGone { id, reply } => {
                 if !waiting
@@ -647,6 +649,7 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
                             lifecycle_effects.extend(core::reduce(
                                 &mut state,
                                 Input::Agent(core::AgentUpdate {
+                                    machine: vults_core::MachineId::local(),
                                     session,
                                     cwd: None,
                                     terminal: Default::default(),
@@ -818,7 +821,7 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
                 let _ = reply.send(());
                 continue;
             }
-            Msg::Hook(Incoming::Event(event)) => {
+            Msg::Hook(Incoming::Event { machine, event }) => {
                 tracing::debug!(agent = ?event.agent, event = %event.event, "hook");
                 // The plan's usage, not a session's: it goes to the header, never to the core. The
                 // session's cost goes to its card.
@@ -876,6 +879,7 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
                     // Only a subscription reports its windows: its costs are at API prices.
                     let plan = if windows.is_empty() { "" } else { "subscription" };
                     if !windows.is_empty() {
+                        crate::usage::note_read(event.agent, "statusline", None, false);
                         crate::usage::set(&app, event.agent, windows);
                     }
                     let usd = vults_agents::usage::claude_cost(&event.payload);
@@ -904,10 +908,23 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
                     Some(report.input(session))
                 } else {
                     titled = vults_agents::claude_title(&event);
-                    parse(&event)
+                    let parsed = parse(&event, &machine);
+                    if let Some(Input::Agent(u)) = &parsed
+                        && matches!(u.event, core::AgentEvent::ToolFinished { .. })
+                    {
+                        let urls = vults_agents::servers::local_servers(&event.payload);
+                        if !urls.is_empty() {
+                            servers_seen = Some(Input::Servers {
+                                session: u.session.clone(),
+                                urls,
+                            });
+                        }
+                    }
+                    parsed
                 }
             }
             Msg::Hook(Incoming::Request {
+                machine,
                 event,
                 reply,
                 received,
@@ -921,9 +938,12 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
                 // timeout and agy's own rules say so; otherwise it is the step it always was, and
                 // the hook, declined, leaves agy to ask.
                 let mut input = if crate::antigravity::gate(&app, &event) {
-                    vults_agents::antigravity_permission(&event).map(Input::Agent)
+                    vults_agents::antigravity_permission(&event).map(|mut update| {
+                        update.machine = machine.clone();
+                        Input::Agent(update)
+                    })
                 } else {
-                    parse(&event)
+                    parse(&event, &machine)
                 };
                 if let Some(Input::Agent(update)) = &mut input {
                     update.received = Some(received);
@@ -999,7 +1019,12 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
                 locked,
                 missed: if locked { Vec::new() } else { notifier.missed() },
             }),
-            Msg::Project { cwd, prefs } => Some(Input::SetProject { cwd, prefs }),
+            // Settings lists this computer's projects.
+            Msg::Project { cwd, prefs } => Some(Input::SetProject {
+                machine: vults_protocol::MachineId::local(),
+                cwd,
+                prefs,
+            }),
             #[cfg(windows)]
             Msg::WindowsTerminals(report) => {
                 windows_reading = false;
@@ -1127,6 +1152,9 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
                 continue;
             }
         };
+        if let Some(seen) = servers_seen {
+            core::reduce(&mut state, seen, now);
+        }
         let effects = if let Some(input) = input {
             let heard = match &input {
                 Input::Agent(update) | Input::RunEnded(update) => Some((
@@ -1254,7 +1282,7 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
                 }
                 Effect::SaveRules(rules) => {
                     let count = rules.len();
-                    match crate::settings::edit(&app, |s| s.rules = rules) {
+                    match crate::settings::edit(&app, |s| s.set_rules(rules)) {
                         Ok(()) => tracing::info!(count, "always-allow rules saved"),
                         // The rule still applies until the app quits; only the file is behind.
                         Err(e) => tracing::warn!(count, error = %e, "always-allow rules not saved"),
@@ -1262,7 +1290,7 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
                 }
                 Effect::SaveProjects(projects) => {
                     let count = projects.len();
-                    let save = || match crate::settings::edit(&app, |s| s.projects = projects.clone()) {
+                    let save = || match crate::settings::edit(&app, |s| s.set_project_prefs(&projects)) {
                         Ok(()) => {
                             tracing::info!(count, "project choices saved");
                             true
@@ -1283,8 +1311,13 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
                     }
                     #[cfg(not(target_os = "linux"))]
                     save();
-                    // An open Settings lists them.
-                    let _ = app.emit("settings", serde_json::json!({ "projects": projects }));
+                    // An open Settings lists them: this computer's, as `projects_list` does.
+                    let here: std::collections::BTreeMap<&str, &core::ProjectPrefs> = projects
+                        .iter()
+                        .filter(|(project, _)| project.machine.is_local())
+                        .map(|(project, prefs)| (project.folder.as_str(), prefs))
+                        .collect();
+                    let _ = app.emit("settings", serde_json::json!({ "projects": here }));
                 }
                 Effect::Folder { session, cwd, end } => look_at_folder(&mut folders, session, cwd, end, &tx),
                 // The local history (docs/guide/activity.md): off the loop, a line and a day.
@@ -1582,8 +1615,11 @@ fn is_card(input: &Option<Input>) -> bool {
     )
 }
 
-fn parse(event: &vults_protocol::Event) -> Option<Input> {
-    let update = vults_agents::parse(event)?;
+/// A hook's event for the core, on the machine its listener said (`Incoming`): the event itself
+/// never names one.
+fn parse(event: &vults_protocol::Event, machine: &vults_protocol::MachineId) -> Option<Input> {
+    let mut update = vults_agents::parse(event)?;
+    update.machine = machine.clone();
     // The chat's own CLI (native mode loads the user's hooks): Zeca's work, never a session.
     Some(if event.zeca {
         Input::Chat(update)
@@ -1772,7 +1808,7 @@ pub async fn question_release(
         .map_err(|_| ())
 }
 
-/// The always-allow rules, for Settings.
+/// The always-allow rules, for Settings: this computer's.
 #[tauri::command]
 pub fn rules_list(state: tauri::State<'_, crate::settings::SettingsState>) -> Vec<core::Rule> {
     state.0.lock().map(|s| s.rules.clone()).unwrap_or_default()
@@ -1786,7 +1822,8 @@ pub async fn rule_remove(app: AppHandle, index: usize, inbox: tauri::State<'_, I
         if index < s.rules.len() {
             s.rules.remove(index);
         }
-        rules = s.rules.clone();
+        // The core holds every machine's.
+        rules = s.all_rules();
     })?;
     tracing::info!(count = rules.len(), "always-allow rule removed");
     inbox
@@ -1803,6 +1840,8 @@ pub async fn rule_remove(app: AppHandle, index: usize, inbox: tauri::State<'_, I
 pub async fn ask_human(app: &AppHandle, event: vults_protocol::Event) -> vults_ipc::Local {
     let (reply, answer) = vults_ipc::ReplyHandle::local();
     let request = Msg::Hook(Incoming::Request {
+        // The app runs these agents itself, on this computer.
+        machine: vults_protocol::MachineId::local(),
         event,
         reply,
         received: std::time::Instant::now(),
@@ -2303,6 +2342,62 @@ pub async fn session_open_file(
         .map_err(|_| ())
 }
 
+/// Whether `url` is exactly a local server's origin as `vults_agents::servers` writes it: this
+/// computer's address and a port, nothing else (no path, no user, no other host).
+fn local_origin(url: &str) -> bool {
+    let Some(rest) = url
+        .strip_prefix("http://")
+        .or_else(|| url.strip_prefix("https://"))
+    else {
+        return false;
+    };
+    let Some((host, port)) = rest.rsplit_once(':') else {
+        return false;
+    };
+    matches!(host, "localhost" | "127.0.0.1" | "[::1]")
+        && !port.is_empty()
+        && port.len() <= 5
+        && port.chars().all(|c| c.is_ascii_digit())
+        && port.parse::<u32>().is_ok_and(|p| (1..=65535).contains(&p))
+}
+
+/// *Open* on a session's local server (B2): in the system browser, from the Nest only.
+#[tauri::command]
+pub fn open_local_server(app: AppHandle, window: tauri::Webview, url: String) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    if window.label() != crate::NEST || !local_origin(&url) {
+        return Err("Only a local server's address opens here.".into());
+    }
+    app.opener()
+        .open_url(url, None::<&str>)
+        .map_err(|e| e.to_string())
+}
+
+#[cfg(test)]
+mod local_origin_tests {
+    #[test]
+    fn only_this_computers_origin_opens() {
+        for ok in [
+            "http://localhost:5173",
+            "https://127.0.0.1:8443",
+            "http://[::1]:3000",
+        ] {
+            assert!(super::local_origin(ok), "{ok}");
+        }
+        for bad in [
+            "http://localhost:5173/x",
+            "http://evil.com:80",
+            "http://localhost",
+            "file:///etc",
+            "http://user@localhost:1",
+            "http://localhost:70000",
+            "javascript:alert(1)",
+        ] {
+            assert!(!super::local_origin(bad), "{bad}");
+        }
+    }
+}
+
 /// Local read-only working-tree preview for a session the core actually knows.
 #[tauri::command]
 pub async fn workspace_diff(
@@ -2767,10 +2862,10 @@ mod tests {
                 "tool_input": { "command": "ls" },
             }),
         };
-        let session = parse(&event(false));
+        let session = parse(&event(false), &vults_protocol::MachineId::local());
         assert!(matches!(session, Some(Input::Agent(_))) && is_card(&session));
         // Even one that says it waits (a hand-written line): declined, the terminal asks.
-        let chat = parse(&event(true));
+        let chat = parse(&event(true), &vults_protocol::MachineId::local());
         assert!(matches!(chat, Some(Input::Chat(_))) && !is_card(&chat));
     }
 }

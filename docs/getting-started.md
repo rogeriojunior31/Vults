@@ -40,14 +40,15 @@ Vults when you log in.
 The Windows installer is a preview. To build Vults on Windows, see
 [Windows development](contributing/windows-development.md).
 
-The installer asks whether to install Vults for you only or for every user of the computer.
-**Install just for me** goes to `%LOCALAPPDATA%\Programs\Vults` and never needs an administrator;
-a standard account always installs this way. **Install for anyone using this computer** goes to
-`%ProgramFiles%\Vults` and needs an administrator. On an administrator account, Windows asks for
-approval (UAC) when the installer opens, whichever you choose. Either way each user keeps their own
-settings, hooks and history in `%LOCALAPPDATA%\Vults`, and Vults installs that user's hooks on its
-first run. An update keeps the earlier choice and folder. For a silent install, run the installer
-with `/S` and `/CURRENTUSER` or `/ALLUSERS` (the latter from an elevated prompt).
+The installer is Vults' own. It installs for you only, in `%LOCALAPPDATA%\Vults` unless you pick
+another folder on its first page, and never asks for an administrator. Run again, it offers
+**Update** or **Repair**, and **Uninstall Vults**. Uninstalling asks whether to also delete what
+Vults keeps on this computer: settings, rules, history, chats, Zeca's memory and voice models.
+Unticked, they stay for a later install; keys saved in Credential Manager stay either way. An open
+Vults is closed first, and the installer says so. For a silent install, run it with `/S`.
+
+An install made for every user by an earlier version stays in `%ProgramFiles%\Vults`: uninstall it
+from Windows' Settings before installing this one.
 
 Windows shortcuts use non-printing keys to preserve AltGr: **Ctrl+Alt+Space** opens the island;
 **Ctrl+Alt+Left/Right** changes the session; **Ctrl+Alt+F1/F2/F3** selects Mini/Quick/Room;
@@ -66,6 +67,13 @@ one of those, disable it or choose another combination here. Linux retains its d
 
 Meetings, talking with Zeca, agent questions over MCP, the specialists' GitHub tools, typing into
 terminals and most apps, and terminal tabs for *Open terminal* are still Linux-only.
+
+## First start
+
+On its first start, Vults opens a short setup, one step per feature: the language; your agents,
+each one's change shown before it is written; Zeca, his look and the flock; dictation, with the
+voice model suited to your language and a microphone test; and connections such as GitHub. Every
+step can be skipped, and **Settings → General → Run the setup again** opens it later.
 
 ## Connecting your agents
 

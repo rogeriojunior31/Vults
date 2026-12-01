@@ -42,7 +42,7 @@ pub use view::{
     AlertView, ApprovalView, ChangeView, DiffSummary, EndedView, SessionRef, SessionView, TouchedView,
     ViewModel,
 };
-pub use vults_protocol::{AgentKind, Answer, Decision, Terminal};
+pub use vults_protocol::{AgentKind, Answer, Decision, MachineId, Terminal};
 
 /// Longest reply the user may type to a question.
 pub const MAX_ANSWER_LEN: usize = 2_000;
@@ -73,6 +73,11 @@ const SESSION_TTL: Duration = Duration::from_secs(30 * 60);
 const FINISHED_TTL: Duration = Duration::from_secs(10 * 60);
 /// A resting session keeps its recent green mark before it may take to the sky.
 pub const REST_AFTER: Duration = Duration::from_secs(30);
+/// A session held open by its subagents after its main agent stopped finishes after this long
+/// with no event at all: a subagent's stop that never came must not keep the bird working.
+pub const HELD_SILENT: Duration = Duration::from_secs(30 * 60);
+/// How many subagents' latest steps a session keeps for the island.
+pub const DELEGATES_SHOWN: usize = 4;
 
 /// What an agent is doing right now; each one has its own animation clip.
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -232,6 +237,9 @@ pub struct OpenEdit {
 /// An agent event, normalized by the `agents` crate.
 #[derive(Clone, Debug, PartialEq)]
 pub struct AgentUpdate {
+    /// Where the agent runs, as the listener that heard it says (`ipc::Incoming`). A hook's
+    /// message never names it: a driver leaves `local`, and the app sets the listener's.
+    pub machine: MachineId,
     pub session: SessionKey,
     pub cwd: Option<String>,
     /// Where the agent runs, so a click can bring that terminal forward.
@@ -435,13 +443,36 @@ pub struct Alert {
 }
 
 /// A permission the user chose to always allow: this exact tool and target, for this agent, in this
-/// project. Nothing broader: `cargo test` does not allow `cargo test && rm -rf build`.
+/// project, on this machine. Nothing broader: `cargo test` does not allow `cargo test && rm -rf
+/// build`, and a rule made on this computer never answers a WSL distro (the same folder there too).
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Rule {
+    /// Where it answers. Absent in a file is this computer: every rule saved before machines.
+    #[serde(default, skip_serializing_if = "MachineId::is_local")]
+    pub machine: MachineId,
     pub agent: AgentKind,
     pub cwd: String,
     pub tool: String,
     pub target: String,
+}
+
+/// A project: a folder on a machine. A Windows folder seen from a WSL distro is the project of
+/// this computer, by its Windows path (docs/dev/wsl.md, Q9); the same Linux path in two distros
+/// is two projects.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct ProjectKey {
+    pub machine: MachineId,
+    pub folder: String,
+}
+
+impl ProjectKey {
+    /// A folder of this computer.
+    pub fn local(folder: impl Into<String>) -> Self {
+        Self {
+            machine: MachineId::local(),
+            folder: folder.into(),
+        }
+    }
 }
 
 /// What the user chose for one project, by its folder (ADR 0006: sessions come and go in minutes,
@@ -682,6 +713,12 @@ pub enum Input {
         cwd: String,
         repo: Option<Repo>,
     },
+    /// Local servers a session's tool output named (`http://localhost:5173`), as the app read them
+    /// from a finished call: offered on its card to open (B2).
+    Servers {
+        session: SessionKey,
+        urls: Vec<String>,
+    },
     /// Files that changed in a session's folder during its last turn, by their absolute paths,
     /// as the app saw them (`Effect::Folder`): its agent's commands wrote some of them.
     FolderChanged {
@@ -733,7 +770,7 @@ pub enum Input {
         missed: Vec<SessionKey>,
     },
     /// The saved project choices, at start-up.
-    SetProjects(BTreeMap<String, ProjectPrefs>),
+    SetProjects(BTreeMap<ProjectKey, ProjectPrefs>),
     /// The language the user reads (Settings → General, or the system's).
     SetLang(i18n::Lang),
     /// Last week's recap is due (Monday morning, not shown yet, with turns): the island tells it.
@@ -744,6 +781,7 @@ pub enum Input {
     /// One project's choices, changed in the settings (all off forgets it). Core saves them, so
     /// it is the only writer of the list.
     SetProject {
+        machine: MachineId,
         cwd: String,
         prefs: ProjectPrefs,
     },
@@ -801,7 +839,7 @@ pub enum Effect {
     /// The rules changed (a new Always): write them to the settings.
     SaveRules(Vec<Rule>),
     /// The project choices changed (a quick action): write them to the settings.
-    SaveProjects(BTreeMap<String, ProjectPrefs>),
+    SaveProjects(BTreeMap<ProjectKey, ProjectPrefs>),
     /// A turn ended: the app keeps it in the local history (counts only, docs/guide/activity.md).
     Turn(turns::Turn),
     /// A turn started (`end` false) or ended in a session's folder: the app looks at what is
@@ -822,9 +860,15 @@ pub enum Effect {
     },
 }
 
+/// Local servers a session keeps on its card, at most.
+pub const SERVERS_SHOWN: usize = 3;
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Session {
     pub key: SessionKey,
+    /// Where its agent runs: the machine of the event that first reported it. Its rules, policies
+    /// and project are that machine's.
+    pub machine: MachineId,
     pub project: String,
     /// The agent's own name for the session (Claude Code's `/rename`, else the title it gave it);
     /// the island shows it with the project, which stays the folder's.
@@ -838,6 +882,16 @@ pub struct Session {
     /// Every step so far, not just the ones kept.
     pub step_count: u32,
     pub subagents: u32,
+    /// The main agent stopped while subagents still worked: the session stays working until
+    /// the last one ends (or [`HELD_SILENT`] passes without an event).
+    pub held: bool,
+    /// Subagent tool calls the main agent started that no subagent start has claimed yet, by
+    /// tool name: an agent that sends no start event (Copilot, Cursor, Droid, Kimi, OpenCode,
+    /// Antigravity) counts its subagents from them, and the call's end settles one.
+    pub delegating: Vec<String>,
+    /// Each running subagent's latest step, by its id (at most [`DELEGATES_SHOWN`]): what the
+    /// island shows under the session while it delegates.
+    pub delegates: Vec<(String, Step)>,
     pub updated: Instant,
     /// Last actual agent event; status changes and metric reads never advance it.
     pub event_at: Instant,
@@ -890,6 +944,8 @@ pub struct Session {
     pub context_tokens: Option<u64>,
     /// The repository its folder is in (`Input::Repo`).
     pub repo: Option<Repo>,
+    /// Local servers its tool output named, the latest first (`Input::Servers`).
+    pub servers: Vec<String>,
     /// A request that went back to its terminal unanswered: the agent asks there now.
     pub returned: Option<Returned>,
 }
@@ -970,6 +1026,8 @@ impl Repo {
 pub struct Pending {
     pub request: RequestId,
     pub session: SessionKey,
+    /// Where the call would run: an *Always* is scoped to it, with the folder.
+    pub machine: MachineId,
     /// The subagent that asked, if any.
     pub agent_id: Option<String>,
     /// Native tool-call identity, distinct from a permission request or subagent identity.
@@ -1018,8 +1076,8 @@ pub struct State {
     pub season: u64,
     /// The pool the flock draws from, as the user chose it.
     pub flock: flock::Flock,
-    /// Each project's species while its sessions live, by folder (`flock::keep`).
-    pub breeds: BTreeMap<String, &'static str>,
+    /// Each project's species while its sessions live (`flock::keep`).
+    pub breeds: BTreeMap<ProjectKey, &'static str>,
     /// What Zeca wears, as the user chose it.
     pub outfit: looks::Outfit,
     /// The user's date, from the app; none until it says.
@@ -1030,8 +1088,8 @@ pub struct State {
     /// The session the user put in front; forgotten when it leaves.
     pub focus: Option<SessionKey>,
     pub presence: Presence,
-    /// The user's choices per project, by folder.
-    pub projects: BTreeMap<String, ProjectPrefs>,
+    /// The user's choices per project.
+    pub projects: BTreeMap<ProjectKey, ProjectPrefs>,
     /// Do not disturb until then: no sounds and no notifications at rest, no reminders; a card
     /// still opens the island with its sound and its notification (ADR 0006).
     pub dnd_until: Option<Instant>,
@@ -1068,9 +1126,8 @@ impl State {
 
     /// What the user chose for this session's project; nothing for one without a folder.
     pub fn prefs(&self, s: &Session) -> ProjectPrefs {
-        s.cwd
-            .as_ref()
-            .and_then(|cwd| self.projects.get(cwd))
+        project_of(s)
+            .and_then(|project| self.projects.get(&project))
             .cloned()
             .unwrap_or_default()
     }
@@ -1079,6 +1136,14 @@ impl State {
     pub fn visible(&self, s: &Session) -> bool {
         !self.prefs(s).hide || self.pending.iter().any(|p| p.session == s.key && shows(s, p))
     }
+}
+
+/// The session's project: its folder, on its machine. None before a folder is seen.
+fn project_of(s: &Session) -> Option<ProjectKey> {
+    s.cwd.as_ref().map(|cwd| ProjectKey {
+        machine: s.machine.clone(),
+        folder: cwd.clone(),
+    })
 }
 
 pub fn reduce(state: &mut State, input: Input, now: Instant) -> Vec<Effect> {
@@ -1319,6 +1384,16 @@ fn apply(state: &mut State, input: Input, now: Instant) -> Vec<Effect> {
             }
             Vec::new()
         }
+        Input::Servers { session, urls } => {
+            if let Some(s) = state.sessions.get_mut(&session) {
+                for url in urls.into_iter().rev() {
+                    s.servers.retain(|u| *u != url);
+                    s.servers.insert(0, url);
+                }
+                s.servers.truncate(SERVERS_SHOWN);
+            }
+            Vec::new()
+        }
         Input::Repo { session, cwd, repo } => {
             if let Some(s) = state.sessions.get_mut(&session)
                 && s.cwd.as_deref() == Some(cwd.as_str())
@@ -1388,29 +1463,33 @@ fn apply(state: &mut State, input: Input, now: Instant) -> Vec<Effect> {
             Vec::new()
         }
         Input::User(Intent::SetProjectPref { session, pref, on }) => {
-            let Some(cwd) = state.sessions.get(&session).and_then(|s| s.cwd.clone()) else {
+            let Some(project) = state.sessions.get(&session).and_then(project_of) else {
                 return Vec::new();
             };
-            let mut prefs = state.projects.get(&cwd).cloned().unwrap_or_default();
+            let mut prefs = state.projects.get(&project).cloned().unwrap_or_default();
             prefs.set(pref, on);
-            set_project(state, cwd, prefs)
+            set_project(state, project, prefs)
         }
         Input::User(Intent::SetProjectBird { session, species }) => {
-            let Some(cwd) = state.sessions.get(&session).and_then(|s| s.cwd.clone()) else {
+            let Some(project) = state.sessions.get(&session).and_then(project_of) else {
                 return Vec::new();
             };
-            let mut prefs = state.projects.get(&cwd).cloned().unwrap_or_default();
+            let mut prefs = state.projects.get(&project).cloned().unwrap_or_default();
             // Only a species the flock can be: anything else keeps the draw.
             prefs.species = species.as_deref().and_then(flock::chosen).map(str::to_string);
-            set_project(state, cwd, prefs)
+            set_project(state, project, prefs)
         }
-        Input::SetProject { cwd, mut prefs } => {
+        Input::SetProject {
+            machine,
+            cwd,
+            mut prefs,
+        } => {
             prefs.species = prefs
                 .species
                 .as_deref()
                 .and_then(flock::chosen)
                 .map(str::to_string);
-            set_project(state, cwd, prefs)
+            set_project(state, ProjectKey { machine, folder: cwd }, prefs)
         }
         Input::Locked { locked, missed } => {
             if locked {
@@ -1639,6 +1718,14 @@ fn apply(state: &mut State, input: Input, now: Instant) -> Vec<Effect> {
             for s in state.sessions.values_mut().filter(|s| turns::silent(s, now)) {
                 effects.extend(end_turn(s, now, false));
             }
+            for s in state
+                .sessions
+                .values_mut()
+                .filter(|s| s.held && now.saturating_duration_since(s.event_at) >= HELD_SILENT)
+            {
+                s.subagents = 0;
+                effects.extend(release_held(s, now));
+            }
             for s in state.sessions.values_mut() {
                 s.watch.level = silence::level(s, now);
             }
@@ -1656,6 +1743,7 @@ fn apply(state: &mut State, input: Input, now: Instant) -> Vec<Effect> {
 
 fn on_agent(state: &mut State, update: AgentUpdate, now: Instant, run_ended: bool) -> Vec<Effect> {
     let AgentUpdate {
+        machine,
         session: key,
         cwd,
         terminal,
@@ -1664,6 +1752,13 @@ fn on_agent(state: &mut State, update: AgentUpdate, now: Instant, run_ended: boo
         event,
         received,
     } = update;
+    // A session is of the machine that first reported it. Its key does not hold the machine yet
+    // (docs/dev/wsl.md, A5), so the same id heard from another machine is dropped whole: it moves
+    // no session, and no rule or policy of either machine answers it. A request dropped here is
+    // never acknowledged, so its agent asks in its terminal.
+    if state.sessions.get(&key).is_some_and(|s| s.machine != machine) {
+        return Vec::new();
+    }
     // One spelling per folder (Windows reports one as `c:\p`, `C:/p` or `C:\p\`): one project.
     let cwd = cwd.map(|c| fspath::tidy(&c));
     // Never later than now, whatever the caller's clock said.
@@ -1723,6 +1818,7 @@ fn on_agent(state: &mut State, update: AgentUpdate, now: Instant, run_ended: boo
         .map(|(at, unix)| unix + i64::try_from(now.saturating_duration_since(at).as_secs()).unwrap_or(0));
     let session = state.sessions.entry(key.clone()).or_insert_with(|| Session {
         key: key.clone(),
+        machine: machine.clone(),
         project: String::new(),
         title: None,
         cwd: None,
@@ -1732,6 +1828,9 @@ fn on_agent(state: &mut State, update: AgentUpdate, now: Instant, run_ended: boo
         step_at: VecDeque::new(),
         step_count: 0,
         subagents: 0,
+        held: false,
+        delegating: Vec::new(),
+        delegates: Vec::new(),
         updated: now,
         event_at: since,
         process_gone: false,
@@ -1762,6 +1861,7 @@ fn on_agent(state: &mut State, update: AgentUpdate, now: Instant, run_ended: boo
         context_percent: None,
         context_tokens: None,
         repo: None,
+        servers: Vec::new(),
         returned: None,
     });
     session.process_gone = false;
@@ -1793,19 +1893,33 @@ fn on_agent(state: &mut State, update: AgentUpdate, now: Instant, run_ended: boo
         .flatten();
     // A note belongs to the state it explains; anything that changes the state drops it. The
     // session's own news also means the terminal's question was answered there.
-    if !matches!(event, AgentEvent::SubagentStarted | AgentEvent::SubagentStopped) {
+    // A held session's subagents working on keep the main agent's last words.
+    let held_work = session.held && agent_id.is_some();
+    if !matches!(event, AgentEvent::SubagentStarted | AgentEvent::SubagentStopped) && !held_work {
         session.note = None;
         session.returned = None;
     }
     match event {
         AgentEvent::SessionStarted => session.status = Status::Idle,
         AgentEvent::PromptSubmitted => {
+            session.held = false;
             session.status = Status::Thinking;
             session.activity = Some(Activity::Think);
         }
         AgentEvent::ToolStarted(step) => {
             session.status = Status::Working;
             session.activity = Some(step.activity);
+            if let Some(id) = agent_id.as_deref() {
+                session.delegates.retain(|(d, _)| d != id);
+                session.delegates.push((id.to_string(), step.clone()));
+                if session.delegates.len() > DELEGATES_SHOWN {
+                    session.delegates.remove(0);
+                }
+            }
+            if step.activity == Activity::Subagent && agent_id.is_none() {
+                session.subagents += 1;
+                session.delegating.push(step.tool.clone());
+            }
             push_step(session, step, wall, agent_id.as_deref(), call_id.as_deref());
         }
         AgentEvent::Edited { step, diff } => {
@@ -1818,9 +1932,18 @@ fn on_agent(state: &mut State, update: AgentUpdate, now: Instant, run_ended: boo
         }
         // A parallel call may still wait for its answer: its card stays only while the session
         // says it needs approval.
-        AgentEvent::ToolFinished { failed, diff, .. } => {
+        AgentEvent::ToolFinished { failed, diff, target } => {
             if !state.pending.iter().any(|p| p.session == key) {
                 session.status = Status::Working;
+            }
+            // A subagent call the agent never announced a start for ends with its own call.
+            let tool = target.as_deref().map(|t| t.split(" · ").next().unwrap_or(t));
+            if agent_id.is_none()
+                && let Some(i) = tool.and_then(|tool| session.delegating.iter().position(|d| d == tool))
+            {
+                session.delegating.remove(i);
+                session.subagents = session.subagents.saturating_sub(1);
+                effects.extend(release_held(session, now));
             }
             if let Some(diff) = diff.filter(|_| !failed) {
                 attach(session, diff, agent_id.as_deref(), call_id.as_deref());
@@ -1838,7 +1961,8 @@ fn on_agent(state: &mut State, update: AgentUpdate, now: Instant, run_ended: boo
                 && !policies::destructive(&tool, &target, &ask)
                 && ask.workdir.as_ref().or(session.cwd.as_ref()).is_some_and(|cwd| {
                     state.rules.iter().any(|r| {
-                        r.agent == key.agent
+                        r.machine == machine
+                            && r.agent == key.agent
                             && fspath::same(&r.cwd, cwd)
                             && r.tool == tool
                             && r.target == target
@@ -1847,6 +1971,7 @@ fn on_agent(state: &mut State, update: AgentUpdate, now: Instant, run_ended: boo
             let verdict = policies::decide(
                 &state.policies,
                 &policies::Call {
+                    machine: &machine,
                     agent: key.agent,
                     root: session.root.as_deref(),
                     cwd: ask.workdir.as_deref().or(session.cwd.as_deref()),
@@ -1881,6 +2006,7 @@ fn on_agent(state: &mut State, update: AgentUpdate, now: Instant, run_ended: boo
                         &tool,
                         &target,
                     )
+                    .on(&machine)
                     .by_consent(consent),
                 ));
                 effects.push(Effect::AckPermission(request.clone()));
@@ -1893,14 +2019,17 @@ fn on_agent(state: &mut State, update: AgentUpdate, now: Instant, run_ended: boo
                 }
             } else if ruled {
                 // The user already said always: answer at once, no card; the step says so.
-                effects.push(Effect::Audit(audit::Audit::new(
-                    audit::Actor::Rule,
-                    audit::Act::Allow,
-                    key.agent.name(),
-                    &session.project,
-                    &tool,
-                    &target,
-                )));
+                effects.push(Effect::Audit(
+                    audit::Audit::new(
+                        audit::Actor::Rule,
+                        audit::Act::Allow,
+                        key.agent.name(),
+                        &session.project,
+                        &tool,
+                        &target,
+                    )
+                    .on(&machine),
+                ));
                 effects.push(Effect::AckPermission(request.clone()));
                 effects.push(Effect::RespondPermission {
                     request,
@@ -1920,6 +2049,7 @@ fn on_agent(state: &mut State, update: AgentUpdate, now: Instant, run_ended: boo
                     Pending {
                         request,
                         session: key.clone(),
+                        machine,
                         agent_id,
                         call_id,
                         tool,
@@ -1953,6 +2083,7 @@ fn on_agent(state: &mut State, update: AgentUpdate, now: Instant, run_ended: boo
                 Pending {
                     request,
                     session: key.clone(),
+                    machine,
                     agent_id,
                     call_id,
                     tool: vults_protocol::QUESTION_TOOL.to_string(),
@@ -1973,15 +2104,27 @@ fn on_agent(state: &mut State, update: AgentUpdate, now: Instant, run_ended: boo
         AgentEvent::RateLimited => session.status = Status::RateLimited,
         AgentEvent::Stopped { message } => {
             effects.extend(end_turn(session, now, false));
-            session.status = Status::Finished;
-            session.activity = None;
-            session.subagents = 0;
             session.note = message.and_then(note);
+            if session.subagents > 0 {
+                // Its subagents still work (background agents): delegating, not finished.
+                session.held = true;
+                session.status = Status::Working;
+                session.activity = Some(Activity::Subagent);
+            } else {
+                session.status = Status::Finished;
+                session.activity = None;
+                session.delegating.clear();
+                session.delegates.clear();
+            }
         }
         AgentEvent::StopFailed { error } => {
             effects.extend(end_turn(session, now, true));
             session.status = Status::Failed;
             session.activity = None;
+            session.held = false;
+            session.subagents = 0;
+            session.delegating.clear();
+            session.delegates.clear();
             session.note = error.and_then(note);
         }
         AgentEvent::SessionEnded => {
@@ -1999,8 +2142,25 @@ fn on_agent(state: &mut State, update: AgentUpdate, now: Instant, run_ended: boo
                 );
             }
         }
-        AgentEvent::SubagentStarted => session.subagents += 1,
-        AgentEvent::SubagentStopped => session.subagents = session.subagents.saturating_sub(1),
+        // A start the main agent's subagent call already counted claims that call instead.
+        AgentEvent::SubagentStarted => {
+            if session.delegating.is_empty() {
+                session.subagents += 1;
+            } else {
+                session.delegating.remove(0);
+            }
+        }
+        AgentEvent::SubagentStopped => {
+            session.subagents = session.subagents.saturating_sub(1);
+            if let Some(id) = agent_id.as_deref() {
+                session.delegates.retain(|(d, _)| d != id);
+            }
+            if session.subagents == 0 {
+                session.delegating.clear();
+                session.delegates.clear();
+            }
+            effects.extend(release_held(session, now));
+        }
     }
     if let Some(pending) = state.pending.iter().find(|p| p.session == key)
         && let Some(session) = state.sessions.get_mut(&key)
@@ -2016,6 +2176,20 @@ fn on_agent(state: &mut State, update: AgentUpdate, now: Instant, run_ended: boo
 }
 
 /// Ends the session's turn, if one runs: its line for the history, and a last look at its folder.
+/// A held session whose last subagent ended finishes now, with the main agent's last words.
+fn release_held(session: &mut Session, now: Instant) -> Vec<Effect> {
+    if !session.held || session.subagents > 0 {
+        return Vec::new();
+    }
+    session.held = false;
+    session.status = Status::Finished;
+    session.activity = None;
+    session.delegating.clear();
+    session.delegates.clear();
+    // The subagents' own steps opened a turn of their own after the stop.
+    end_turn(session, now, false)
+}
+
 fn end_turn(session: &mut Session, now: Instant, failed: bool) -> Vec<Effect> {
     let Some(turn) = turns::end(session, now, failed) else {
         return Vec::new();
@@ -2176,11 +2350,11 @@ fn step_focus(state: &mut State, forward: bool) {
 }
 
 /// A project's choices, and the list to save; a project with every choice off is forgotten.
-fn set_project(state: &mut State, cwd: String, prefs: ProjectPrefs) -> Vec<Effect> {
+fn set_project(state: &mut State, project: ProjectKey, prefs: ProjectPrefs) -> Vec<Effect> {
     if prefs == ProjectPrefs::default() {
-        state.projects.remove(&cwd);
+        state.projects.remove(&project);
     } else {
-        state.projects.insert(cwd, prefs);
+        state.projects.insert(project, prefs);
     }
     vec![Effect::SaveProjects(state.projects.clone())]
 }
@@ -2370,6 +2544,7 @@ fn answer(state: &mut State, intent: Intent, by: &By, now: Instant) -> Vec<Effec
             // Without a folder there is nothing to scope the rule to: it is a plain Allow.
             if let Some(cwd) = cwd {
                 let rule = Rule {
+                    machine: p.machine,
                     agent: p.session.agent,
                     cwd,
                     tool: p.tool,
@@ -2386,6 +2561,7 @@ fn answer(state: &mut State, intent: Intent, by: &By, now: Instant) -> Vec<Effec
                         // command may go on past what the rule allows.
                         !q.ask.cut
                             && q.questions.is_empty()
+                            && q.machine == rule.machine
                             && q.session.agent == rule.agent
                             && q.tool == rule.tool
                             && q.target == rule.target
@@ -2472,14 +2648,9 @@ fn redeem_here(
 /// The audit log's line for a card that left the line.
 fn audited(state: &State, p: &Pending, actor: audit::Actor, act: audit::Act) -> Effect {
     let project = state.sessions.get(&p.session).map_or("", |s| s.project.as_str());
-    Effect::Audit(audit::Audit::new(
-        actor,
-        act,
-        p.session.agent.name(),
-        project,
-        &p.tool,
-        &p.target,
-    ))
+    Effect::Audit(
+        audit::Audit::new(actor, act, p.session.agent.name(), project, &p.tool, &p.target).on(&p.machine),
+    )
 }
 
 /// Notes how a card left the line, for the view.

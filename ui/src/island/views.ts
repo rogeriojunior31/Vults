@@ -4,6 +4,7 @@
 import type { Answer, ApprovalView, Hush, ProjectPref, Diff, Hunk, SessionView, UsageWindow } from "../bridge";
 import type { AgentKind } from "../view.gen";
 import { NAME_BY_KIND, NAME_BY_ID } from "../agents";
+import { brandMark } from "../brands";
 import { el } from "../dom";
 import { locale, t, tk } from "../i18n";
 import { icon, type IconName } from "./icons";
@@ -547,11 +548,19 @@ function sessionBody(
     ];
   }
   ticker.sync(`${s.agent}:${s.id}`, tickerSteps(s));
+  // What each subagent does now, one line each, while the session delegates.
+  // Older views (a restored island) carry none.
+  const doing = s.delegates ?? [];
+  const delegates = doing.length
+    ? [el("ul", { class: "delegates" }, ...doing.map(step => el("li", { text: step })))]
+    : [];
+  if (delegates.length) delegates[0]!.setAttribute("aria-label", t("Its subagents"));
   return [
     head(),
     s.steps.length
       ? ticker.element
       : el("div", { class: "sub", text: t("Thinking…") }),
+    ...delegates,
     ...(s.silent ? [silenceLine(s, actions)] : []),
     go(),
   ];
@@ -800,14 +809,17 @@ export function usageMeters(windows: UsageWindow[], nowSecs: number): HTMLElemen
     "div",
     { class: "usage" },
     ...agents.map((agent) =>
-      el(
-        "span",
-        { class: "agent-usage" },
-        el("span", { class: `dot ${agent}` }),
-        // Each plan says whose it is: "Claude 5h 19%", not a bare figure.
-        el("span", { class: "usage-agent", text: (NAME_BY_KIND[agent as keyof typeof NAME_BY_KIND] ?? agent).split(" ")[0] }),
-        ...live.filter((w) => w.agent === agent).map((w) => meter(w)),
-      ),
+      (() => {
+        // Each plan says whose it is by its maker's mark (Anthropic, OpenAI), its name for screen
+        // readers and on hover: "[mark] 5h 19%", not a bare figure.
+        const name = NAME_BY_KIND[agent as keyof typeof NAME_BY_KIND] ?? agent;
+        const row = el("span", { class: "agent-usage" },
+          brandMark(agent === "claude" ? "anthropic" : agent === "codex" ? "openai" : agent, name, 13),
+          el("span", { class: "usage-agent", text: name }),
+          ...live.filter((w) => w.agent === agent).map((w) => meter(w)));
+        row.title = name;
+        return row;
+      })(),
     ),
   );
 }
@@ -815,7 +827,9 @@ export function usageMeters(windows: UsageWindow[], nowSecs: number): HTMLElemen
 function meter(w: UsageWindow): HTMLElement {
   const level = w.used_percent >= 90 ? " high" : w.used_percent >= 70 ? " warn" : "";
   // 70% and above says its level in words too, not only by color.
-  const m = el("span", { class: `meter${level}`, text: level ? t("{span} {pct}% · {level}", { span: span(w.minutes), pct: w.used_percent, level: usageLabel(w.used_percent) }) : `${span(w.minutes)} ${w.used_percent}%` });
+  // A model's own weekly row and the spend cap say what they count: "Opus 7d 0%", "Spend 12%".
+  const what = w.scope === "spend" ? t("Spend") : w.scope === "credits" ? t("Credits") : w.scope ? `${w.scope.split(" ")[0]} ${span(w.minutes)}` : span(w.minutes);
+  const m = el("span", { class: `meter${level}`, text: level ? t("{span} {pct}% · {level}", { span: what, pct: w.used_percent, level: usageLabel(w.used_percent) }) : `${what} ${w.used_percent}%` });
   m.setAttribute("role", "meter");
   m.setAttribute("aria-valuemin", "0");
   m.setAttribute("aria-valuemax", "100");

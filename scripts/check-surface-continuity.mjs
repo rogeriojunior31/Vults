@@ -213,8 +213,11 @@ for (const width of [480, 760, 900, 1180]) {
     const resize = savedTransition(() => nest.flushState(), () => { transitionErrors++; });
     await mount(true); hiddenIsland();
     assert.equal(nest.current(), "audit");
-    const auditTab = nodes(page).find(node => node.dataset.sub === "audit");
+    // Audit lives under Log: the strip selects Log, and Log's switch selects Answers and changes.
+    const auditTab = nodes(page).find(node => node.dataset.sub === "records");
     assert.equal(auditTab.attributes["aria-pressed"], "true");
+    assert.equal(nodes(page).find(node => node.dataset.record === "audit").attributes["aria-pressed"], "true");
+    assert.equal(nodes(page).find(node => node.dataset.record === "history").attributes["aria-pressed"], "false");
     assert.deepEqual(auditTab.scrolledIntoView, { block: "nearest", inline: "nearest" }, "Restoring a sub-tab keeps its selection visible in the navigation strip");
     if (width === 480 && presence === "island") {
       const specialist = { id: "reviewer", built_in: true, revision: 1, title: "Reviewer", about: "Review fixture", species: "gypaetus", look: "none", instructions: "Inspect changes.", skills: [], skill_catalog: [], access: "ask" };
@@ -253,7 +256,7 @@ for (const width of [480, 760, 900, 1180]) {
       assert.equal(specialistInput.getAttribute("aria-label"), "Message Reviewer…");
       assert.equal(sharedMain.querySelector(".attach"), null);
       assert.equal(page.querySelector(".model").disabled, true, "The specialist executor stays isolated");
-      page.querySelector(".chat-titlebar").querySelectorAll(".place").find(n=>n.tagName==="BUTTON"&&!n.classList.contains("model")&&!n.classList.contains("access")).click();
+      page.querySelector(".composer-foot").querySelectorAll(".place").find(n=>n.tagName==="BUTTON"&&!n.classList.contains("model")&&!n.classList.contains("access")).click();
       const projectChoice=nodes(page).find(n=>n.dataset.choice==="folder:/work/alpha");
       assert.ok(projectChoice,"A specialist can explicitly choose a project before the first turn");projectChoice.click();
       specialistInput.value = "Review this change"; specialistInput.fire("input");
@@ -309,7 +312,7 @@ for (const width of [480, 760, 900, 1180]) {
       assert.equal(specialistInput.readOnly,false,"API specialists can send without inheriting companion capabilities");
       assert.ok(page.querySelector(".model").textContent.includes("ollama"));
       assert.ok(sharedMain.querySelector(".chat-caption").textContent.includes("selected files"));
-      assert.equal(page.querySelector(".chat-titlebar").querySelectorAll(".place").find(n=>n.tagName==="BUTTON"&&!n.classList.contains("model")&&!n.classList.contains("access")).hidden,true,"API specialists cannot read a project");
+      assert.equal(page.querySelector(".composer-foot").querySelectorAll(".place").find(n=>n.tagName==="BUTTON"&&!n.classList.contains("model")&&!n.classList.contains("access")).hidden,true,"API specialists cannot read a project");
       assert.equal(specialistInput.value,"","New conversations clear the former project's draft");
       specialistInput.value="API question";specialistInput.fire("input");specialistInput.fire("keydown",{key:"Enter",preventDefault(){}});await tick();
       assert.deepEqual(specialistCalls.at(-1),["reviewer","API question",8,null,[]]);
@@ -342,7 +345,7 @@ for (const width of [480, 760, 900, 1180]) {
       settleRecipientRead.reject(new Error("Retry failed")); await tick();
       assert.ok(document.activeElement === recipientRetry, "A failed recipient retry restores its keyboard focus");
       recipientRetry.click();
-      const independentRecipientControl = page.querySelector(".chat-titlebar").querySelector(".model");
+      const independentRecipientControl = page.querySelector(".composer-foot").querySelector(".model");
       independentRecipientControl.focus(); settleRecipientRead.resolve([specialist]); await tick();
       assert.ok(document.activeElement === independentRecipientControl, "A late recipient recovery respects a newer focus choice");
       backend.profiles = async () => [specialist];
@@ -369,28 +372,30 @@ for (const width of [480, 760, 900, 1180]) {
       console.log("check-surface-continuity: recipient errors preserve conversation/draft, disclose details, retry explicitly and ignore obsolete reads");
       const header = page.querySelector(".chat-titlebar"), options = page.querySelector(".nest-chat-options");
       const optionsBody = page.querySelector(".nest-chat-options-body");
-      const originalFolder = header.querySelector(".place-box"), originalMemory = page.querySelector(".nest-memory-toggle");
+      const composerFoot = page.querySelector(".composer-foot");
+      const originalFolder = composerFoot.querySelector(".place-box"), originalMemory = page.querySelector(".nest-memory-toggle");
+      const originalNew = header.querySelector(".chat-new");
       const originalHead = page.querySelector(".chat-controls").firstElementChild;
       const beforeHeaderActions = [...actions];
       const resizeHeader = (w, h) => { window.innerWidth = w; window.innerHeight = h; for (const change of mediaChanges.filter(item => item.query === "(max-width: 760px) and (max-height: 560px)")) change.fn(); };
       resizeHeader(480,360);
       assert.equal(options.hidden,false); assert.equal(options.open,false);
-      assert.ok(optionsBody.contains(originalFolder)); assert.ok(optionsBody.contains(originalMemory));
-      assert.ok(!optionsBody.contains(header.querySelector(".model")),"Executor stays visible outside secondary options");
+      assert.ok(optionsBody.contains(originalNew)); assert.ok(optionsBody.contains(originalMemory));
+      assert.ok(composerFoot.contains(originalFolder) && composerFoot.querySelector(".model"), "Folder and executor stay in the composer's footer, always visible");
       nest.chat.dismissMenus(); options.open=true;
       header.fire("keydown",{key:"Escape",preventDefault(){},stopPropagation(){}});
       assert.equal(options.open,false); assert.equal(document.activeElement,options.querySelector("summary"));
-      options.open=true; originalFolder.querySelector("button").focus();
+      options.open=true; originalNew.focus();
       resizeHeader(1000,720);
-      assert.equal(options.hidden,true); assert.equal(originalFolder.parentElement,originalHead);
-      assert.equal(document.activeElement,originalFolder.querySelector("button"),"Resizing preserves focus on the actual control");
+      assert.equal(options.hidden,true); assert.equal(originalNew.parentElement,originalHead);
+      assert.equal(document.activeElement,originalNew,"Resizing preserves focus on the actual control");
       resizeHeader(480,360);
       assert.equal(options.open,true,"A focused secondary control remains accessible on compacting");
       recipient.value="reviewer";recipient.fire("change");await tick();await tick();
-      assert.ok(optionsBody.querySelector(".place-box"));
-      assert.equal(originalFolder.parentElement,originalHead,"Switching recipients restores the previous header's controls");
+      assert.ok(optionsBody.querySelector(".chat-new"));
+      assert.equal(originalNew.parentElement,originalHead,"Switching recipients restores the previous header's controls");
       recipient.value="zeca";recipient.fire("change");await tick();await tick();
-      assert.equal(optionsBody.querySelector(".place-box"),originalFolder,"Returning reuses the original folder control");
+      assert.equal(optionsBody.querySelector(".chat-new"),originalNew,"Returning reuses the original New control");
       assert.equal(nest.chat.input.value,"Unsent");assert.deepEqual(actions,beforeHeaderActions);
       resizeHeader(480,640);
       assert.equal(options.hidden,true,"Narrow but tall Chat keeps the complete header");
@@ -592,7 +597,7 @@ for (const width of [480, 760, 900, 1180]) {
     nest.open("connections"); await nest.flushState();
     assert.equal(active.get(canvas), false, "Leaving Chat stops its renderer");
     assert.deepEqual(connectionPlace, { chosen: "github", picked: row.item, repo: "org/alpha", tab: "prs", detailOpen: width < 900 });
-    if (width >= 900) assert.equal(page.querySelector('[data-fid="row:org/alpha#7"]').getAttribute("aria-pressed"), "true");
+    if (width >= 900) assert.equal(page.querySelector('[data-fid="row:org/alpha#7"]').getAttribute("aria-current"), "true");
     else assert.ok(page.textContent.includes("Review alpha"), "Narrow recreation restores the selected connection detail");
     const technical = page.querySelector(".conn-technical");
     assert.ok(technical, "Selected connections expose technical details separately");
@@ -659,8 +664,8 @@ for (const width of [480, 760, 900, 1180]) {
     nest.open("dictation-history");await tick();
     nest.open("dictation"); await tick();
     assert.deepEqual(page.querySelector(".dictation-groups").querySelectorAll("button").map(button => button.textContent),
-      ["History", "Voice commands", "Voice conversation", "Meetings", "Dictionary", "Snippets", "Styles", "Diagnostics"],
-      "Dictation keeps its writing and diagnostic tools; statistics stay in Activity");
+      ["History", "Voice commands", "Voice conversation", "Meetings", "Dictionary", "Snippets", "Styles"],
+      "Dictation keeps its writing tools; diagnostics live in Settings → About, statistics in Activity");
     assert.equal(page.querySelector(".dictation-styles"), null, "No duplicate settings editor remains");
     nest.open("dictation-dictionary");await tick();
     assert.equal(page.querySelector(".your-words").hidden,false,"Settings can return to an exact Dictation work page");
@@ -786,6 +791,102 @@ assert.deepEqual(opened, [34], "Even an old row cannot switch conversations duri
 recentBusy = false; search.value = ""; search.fire("input");
 assert.equal(recent.element.querySelector(".nest-recent-busy"),recentBusyNotice,"Updates retain one live-status node");
 assert.equal(recentBusyNotice.hidden,true);assert.equal(recent.element.querySelector(".nest-new-chat").disabled,false);
+// By project (section 4): each folder heads its conversations, the latest five shown, with a new
+// conversation there beside its name; the choice is kept.
+{
+  const started = [];
+  const grouped = createRecent({ list: async () => rows, open() {}, fresh() {}, freshIn: folder => started.push(folder), busy: () => false });
+  document.body.replaceChildren(grouped.element);
+  grouped.refresh(); await tick();
+  grouped.element.querySelector(".nest-recent-grouping").children.find(b => b.textContent === "By project").fire("click");
+  const heads = [...grouped.element.querySelectorAll(".nest-recent-project")].map(h => h.textContent);
+  assert.deepEqual(heads, ["current", "legacy"], "a group per folder, the latest used first");
+  assert.equal(grouped.element.querySelectorAll(".nest-recent-row").length, 6, "five of current's, legacy's one");
+  grouped.element.querySelector(".nest-recent-project-new").fire("click");
+  assert.deepEqual(started, ["/work/current"]);
+  grouped.element.querySelector(".nest-recent-project-more").fire("click");
+  assert.equal(grouped.element.querySelectorAll(".nest-recent-row").length, 35, "more shows the rest of that project");
+  const again = createRecent({ list: async () => rows, open() {}, fresh() {}, busy: () => false });
+  again.refresh(); await tick();
+  assert.ok(again.element.querySelector(".nest-recent-project"), "the grouping is kept");
+  // A project is pinned (it leads) or archived (out of the list, under its own heading), by a
+  // button on its heading; its conversations are not touched and a search still finds them.
+  const kept = new Map(), changes = [];
+  const marked = createRecent({ list: async () => rows, open() {}, fresh() {}, busy: () => false, projects: {
+    read: async () => [...kept].map(([root, m]) => ({ root, ...m })),
+    mark: async (root, change) => { changes.push([root, change]); kept.set(root, { pinned: false, archived: false, ...change }); },
+  } });
+  document.body.replaceChildren(marked.element);
+  marked.refresh(); await tick(); await tick();
+  const headsOf = () => [...marked.element.querySelectorAll(".nest-recent-project")].map(h => h.textContent);
+  const act = label => [...marked.element.querySelectorAll(".nest-recent-project-act")].find(b => b.attributes["aria-label"] === label);
+  assert.deepEqual(headsOf(), ["current", "legacy"]);
+  act("Pin legacy").fire("click"); await tick(); await tick();
+  assert.deepEqual(changes.at(-1), ["/work/legacy", { pinned: true }]);
+  assert.deepEqual(headsOf(), ["legacy", "current"], "a pinned project leads");
+  assert.equal(act("Unpin legacy").attributes["aria-pressed"], "true");
+  act("Archive current").fire("click"); await tick(); await tick();
+  assert.deepEqual(headsOf(), ["legacy"], "an archived project leaves the list");
+  const archivedToggle = marked.element.querySelector(".nest-recent-archived-projects");
+  assert.equal(archivedToggle.textContent, "1 archived project");
+  assert.equal(archivedToggle.attributes["aria-expanded"], "false");
+  archivedToggle.fire("click");
+  assert.deepEqual(headsOf(), ["legacy", "current"], "its heading shows when asked for");
+  act("Bring current back").fire("click"); await tick(); await tick();
+  assert.deepEqual(changes.at(-1), ["/work/current", { archived: false }]);
+  assert.equal(marked.element.querySelector(".nest-recent-archived-projects"), null);
+  again.element.querySelector(".nest-recent-grouping").children.find(b => b.textContent === "By day").fire("click");
+  document.body.replaceChildren(recent.element);
+}
+// Section 4, step 8: deleting a conversation in a worktree Vults made offers to remove that
+// worktree too, unticked; a worktree of the user's, or one another conversation works in, is not.
+{
+  const removed = [], trees = [];
+  let dirty = false;
+  const now = Date.now();
+  const listed = [
+    { id: 1, title: "In a worktree", label: "Claude", folder: "/w/app-ab12cd", updatedMs: now, current: false, worktree: true },
+    { id: 2, title: "Mine", label: "Claude", folder: "/w/app-mine", updatedMs: now - 1, current: false, worktree: false },
+    { id: 3, title: "Shared one", label: "Claude", folder: "/w/app-zz", updatedMs: now - 2, current: false, worktree: true },
+    { id: 4, title: "Shared two", label: "Claude", folder: "/w/app-zz", updatedMs: now - 3, current: false, worktree: true },
+    { id: 5, title: "Dirty", label: "Claude", folder: "/w/app-dirty", updatedMs: now - 4, current: false, worktree: true },
+  ];
+  const r = createRecent({ list: async () => listed.filter(x => !removed.includes(x.id)), open() {}, fresh() {}, busy: () => false,
+    remove: async id => { removed.push(id); return true; },
+    removeWorktree: async path => { trees.push(path); if (dirty) throw "The worktree has uncommitted changes, so it stays. Commit or discard them first."; } });
+  document.body.replaceChildren(r.element);
+  r.refresh(); await tick();
+  const confirm = async id => {
+    r.element.querySelector(`[data-recent-focus="menu:${id}"]`).fire("click");
+    r.element.querySelector(`[data-recent-focus="delete:${id}"]`).fire("click");
+    await tick();
+    return r.element.querySelector(".nest-recent-confirm");
+  };
+  let box = await confirm(2);
+  assert.equal(box.querySelector(".nest-recent-worktree"), null, "a worktree of the user's is never offered");
+  box.querySelectorAll("button").find(b => b.textContent === "Keep").fire("click");
+  box = await confirm(3);
+  assert.equal(box.querySelector(".nest-recent-worktree"), null, "nor one another conversation works in");
+  box.querySelectorAll("button").find(b => b.textContent === "Keep").fire("click");
+  box = await confirm(1);
+  const tick1 = box.querySelector(".nest-recent-worktree-box");
+  assert.ok(tick1 && !tick1.checked, "offered, unticked");
+  assert.ok(box.textContent.includes("Also remove its worktree, /w/app-ab12cd, if nothing in it is uncommitted. Its branch stays."));
+  tick1.checked = true; tick1.fire("change");
+  box.querySelectorAll("button").find(b => b.textContent === "Delete").fire("click");
+  await tick(); await tick();
+  assert.deepEqual([removed, trees], [[1], ["/w/app-ab12cd"]], "the conversation goes, then its worktree");
+  assert.ok(r.element.textContent.includes("The worktree /w/app-ab12cd was removed; its branch stays."));
+  dirty = true;
+  box = await confirm(5);
+  box.querySelector(".nest-recent-worktree-box").checked = true;
+  box.querySelector(".nest-recent-worktree-box").fire("change");
+  box.querySelectorAll("button").find(b => b.textContent === "Delete").fire("click");
+  await tick(); await tick();
+  assert.deepEqual(removed, [1, 5]);
+  assert.ok(r.element.textContent.includes("The worktree has uncommitted changes, so it stays."), "a worktree with changes is kept, and said");
+  document.body.replaceChildren(recent.element);
+}
 let showMore = recent.element.querySelectorAll("button").find(n => n.textContent === "Show more");
 showMore.focus();
 recent.refresh(); requests.at(-1).resolve(rows); await tick();
@@ -956,13 +1057,14 @@ const healthy = [{ id: "github", enabled: true, lastOk: Date.now() / 1000, error
 const cHost = new Element("main"); cHost.append(connectionUI.element); document.body.replaceChildren(cHost);
 connectionUI.update(connectionView); connectionReads.at(-1).resolve(healthy); await tick();
 const cAt = id => connectionUI.element.querySelector(`[data-fid="${id}"]`);
-assert.equal(connectionUI.element.querySelectorAll(".conn-chip").length, 1, "The connector is named once below the Connections page heading");
+assert.equal(connectionUI.element.querySelectorAll(".conn-rail-head").filter(h => h.textContent.includes("GitHub")).length, 1, "The connector is named once, in the rail, with its mark");
+assert.ok(connectionUI.element.querySelectorAll(".conn-rail-head").find(h => h.classList.contains("on"))?.querySelector(".conn-ring"), "The chosen connection shows its sync ring");
 assert.equal(connectionUI.element.querySelectorAll('[data-fid="act:manage"]').length, 1);
 const cSearch = connectionUI.element.querySelector(".conn-search");
 assert.equal(cSearch.getAttribute("aria-label"), "Search connections");
 cSearch.focus(); cSearch.value = "needle"; cSearch.fire("input");
 assert.equal(connectionUI.element.querySelectorAll(".conn-row").length, 1);
-assert.equal(connectionUI.element.querySelector(".conn-row").getAttribute("aria-pressed"), "true");
+assert.equal(connectionUI.element.querySelector(".conn-row").getAttribute("aria-current"), "true");
 assert.equal(document.activeElement, cSearch);
 assert.ok(connectionUI.element.textContent.includes("Results: 1 of 2"));
 cSearch.value = "@missing"; cSearch.fire("input");
@@ -987,7 +1089,7 @@ connectionView = { boards: [{ connector: "github", rows: [{ ...mergeRow, checks:
   facts: { ...mergeRow.facts, runs: [{ name: "Fine", state: "passed" }, { name: "Very long failed check name", state: "failed" }] } }, second] }] };
 connectionUI.update(connectionView); connectionReads.at(-1).resolve(healthy); await tick();
 assert.equal(connectionUI.element.querySelector(".conn-check-list").open, true, "Newly failing checks become visible even after success was collapsed");
-assert.equal(cAt("row:org/alpha#7").querySelector(".conn-tag").textContent, "Checks failing", "A review approval cannot conceal failing checks");
+assert.equal(cAt("row:org/alpha#7").querySelector(".conn-tag").textContent, "Very long failed check name failed", "A review approval cannot conceal failing checks, named by the one that failed");
 assert.ok(connectionUI.element.querySelector(".conn-check").classList.contains("failed"));
 const checkOverview = cAt("row:org/alpha#7").querySelector(".conn-check-bar");
 assert.equal(checkOverview.children.length, 2);
@@ -1044,7 +1146,18 @@ assert.equal(unknownUI.element.querySelector(".nest-add"), null, "An unreadable 
 unknownUI.element.querySelector('[data-fid="act:status-retry"]').fire("click"); unknownReads.at(-1).resolve(healthy); await tick();
 assert.ok(unknownUI.element.querySelector(".conn-waiting"));
 assert.equal(unknownUI.element.querySelector('[data-fid="add:github"]'), null, "The enabled GitHub connector is not offered as off");
-assert.ok(unknownUI.element.querySelector('[data-fid="add:gitlab"]'), "GitLab is independently available in Settings");
+assert.equal(unknownUI.element.querySelector('[data-fid="add:gitlab"]'), null, "A connector that is off is not listed: turning it on is Settings' job");
+assert.ok(!unknownUI.element.textContent.includes("No connection is on"), "One connection on never reads as none");
+{
+  // None on: one way to Settings instead of every connector there could be.
+  let opened = 0;
+  const noneUI = createConnections({ status: async () => [{ id: "github", enabled: false, lastOk: null, error: null, watching: 0, overBudget: false }],
+    refresh: async () => {}, onMerged() {}, merge: async () => {}, open() {}, settings() { opened++; }, zeca: () => null });
+  noneUI.update({ boards: [] }); await tick(); await tick();
+  assert.ok(noneUI.element.textContent.includes("No connection is on."));
+  noneUI.element.querySelector('[data-fid="act:add-connection"]').fire("click");
+  assert.equal(opened, 1, "Add a connection opens Settings");
+}
 console.log("check-surface-continuity: Connections search/filter/empty states, independent scroll, explicit actions, check priority/disclosures, narrow Escape and stale status ordering without side effects");
 
 
@@ -1158,8 +1271,17 @@ for (const zeca of [true, false]) {
   for (const item of items) item.run();
   assert.deepEqual(routes, tabs);
   assert.deepEqual(commands, zeca ? ["/continue ", "/remember "] : []);
+  // The Nest's palette also finds conversations, starts a new one and opens Settings pages.
+  const opened = [], pages = []; let freshCount = 0;
+  const more = paletteItems({ sessions: [], focus() {}, review() {}, command: zeca ? () => {} : null, tab() {},
+    conversations: [{ id: 7, title: "Build fix", label: "Claude Code" }], open: id => opened.push(id),
+    fresh: () => freshCount++, settings: page => pages.push(page) });
+  more.find(i => i.label === "Build fix")?.run();
+  more.find(i => i.label === "New conversation")?.run();
+  more.find(i => i.label === "Agents" && i.hint === "Settings")?.run();
+  assert.deepEqual([opened, freshCount, pages], zeca ? [[7], 1, ["agents"]] : [[], 0, ["agents"]], "conversations and New only with Zeca on; Settings pages always");
 }
-console.log("check-surface-continuity: five tabs, keyboard order with Zeca on/off, palette removal and retained continuation/memory");
+console.log("check-surface-continuity: five tabs, keyboard order with Zeca on/off, palette removal, retained continuation/memory, conversations and Settings pages");
 
 const panelHost = new Element("div"), panel = new Element("aside"), retainedInput = new Element("input");
 panelHost.clientWidth = 1180; panelHost.append(panel); panel.append(retainedInput); retainedInput.value = "unsent draft";
@@ -1682,86 +1804,280 @@ console.log("check-surface-continuity: every species/accessory preview fits with
 console.log("check-surface-continuity: repeated export privacy changes and standalone setting feedback remain bounded");
 
 {
+  // What Zeca may do with a connection is chosen in Settings: the Nest only links there.
   storage.delete("vults.connections-query");
-  const reads = [], writes = [], liveWrites = [], cachedWrites = [], places = [];
-  let openedTraces = 0, settingsOpens = 0, remoteActions = 0;
+  let zecaSettingsOpens = 0, remoteActions = 0;
   const panel = createConnections({
     status: async () => [{ id: "github", enabled: true, lastOk: 100, error: null, watching: 1, overBudget: false }],
-    zecaTools: () => new Promise((resolve, reject) => reads.push({ resolve, reject })),
-    setSnapshot: on => new Promise((resolve, reject) => writes.push({ on, resolve, reject })),
-    setCachedSnapshot: (provider,on) => new Promise((resolve,reject)=>cachedWrites.push({provider,on,resolve,reject})),
-    setWorkItem: on => new Promise((resolve, reject) => liveWrites.push({ on, resolve, reject })),
-    savePlace: async place => { places.push(place); },
-    traces: () => { openedTraces++; },
-    refresh: async () => { remoteActions++; }, settings: () => { settingsOpens++; },
+    zecaSettings: () => { zecaSettingsOpens++; },
+    savePlace: async () => {},
+    refresh: async () => { remoteActions++; }, settings: () => {},
     open() { remoteActions++; }, merge: async () => { remoteActions++; }, onMerged() {}, zeca: () => null,
   });
   const page = panel.element;
   const action = id => page.querySelectorAll("[data-fid]").find(node => node.dataset.fid === id);
   panel.update({ boards: [{ connector: "github", rows: [row] }] }); await tick();
-  action("row:org/alpha#7").click(); await tick();
-  action("face:zeca").click(); await tick();
-  assert.ok(page.textContent.includes("Reading connector tool settings"));
-  assert.equal(remoteActions, 0, "Opening tool settings makes no GitHub request");
-  reads[0].reject(new Error("Read failed")); await tick();
-  assert.ok(page.textContent.includes("Could not load"));
-  action("act:tools-retry").click(); await tick();
-  reads[1].resolve({ snapshot: true, calls: 0, lastUsed: null, workItem: false, workItemCalls: 0, workItemLastUsed: null, budget: 3000 }); await tick();
-  assert.ok(page.textContent.includes("Never recorded"));
-  assert.ok(page.textContent.includes("Zeca is off"));
-  assert.ok(page.textContent.includes("Issue, pull request and Actions changes always show an approval card"));
-  assert.ok(page.textContent.includes("Branch deletion is separate."));
-  assert.ok(!page.textContent.includes("Merging through Zeca is not available yet"));
-  assert.ok(!page.textContent.includes("Creating or editing GitHub issues through Zeca is not available yet."));
-  assert.equal(page.querySelectorAll("input").length, 4, "GitLab and Gitea have independent cached switches beside existing GitHub tools");
-  assert.equal(action("act:snapshot:gitlab").checked,false);
-  assert.equal(action("act:snapshot:gitea").checked,false);
-  const cachedStale=action("act:snapshot:gitlab");cachedStale.checked=true;cachedStale.fire("change");cachedStale.fire("change");await tick();
-  assert.equal(cachedWrites.length,1);assert.equal(cachedWrites[0].provider,"gitlab");
-  assert.equal(action("act:snapshot:gitlab").disabled,true);assert.equal(action("act:snapshot:gitlab").checked,true);
-  panel.refresh();await tick();assert.equal(reads.length,2,"Refresh cannot replace a pending service permission");
-  assert.equal(action("act:snapshot:gitea").checked,false);
-  cachedWrites[0].reject(new Error("Disk full"));await tick();assert.equal(action("act:snapshot:gitlab").checked,false);
-  assert.ok(page.textContent.includes("previous choice"));
-  action("act:snapshot:gitea").checked=true;action("act:snapshot:gitea").fire("change");await tick();
-  cachedWrites[1].resolve();await tick();assert.equal(action("act:snapshot:gitea").checked,true);assert.equal(action("act:snapshot:gitlab").checked,false);
-  const stale = action("act:snapshot"); stale.checked = false; stale.fire("change"); stale.fire("change"); await tick();
-  assert.equal(writes.length, 1); assert.equal(writes[0].on, false);
-  assert.equal(action("act:snapshot").disabled, true);
-  assert.equal(action("act:snapshot").checked, false, "The pending choice remains visible");
-  panel.refresh(); await tick(); assert.equal(reads.length, 2, "Refresh cannot overwrite a pending switch");
-  writes[0].reject(new Error("Disk full")); await tick();
-  assert.equal(action("act:snapshot").checked, true);
-  assert.ok(page.querySelector('[role="alert"]').textContent.includes("previous choice"));
-  action("act:snapshot").checked = false; action("act:snapshot").fire("change"); await tick();
-  writes[1].resolve(); await tick(); assert.equal(action("act:snapshot").checked, false);
-  assert.equal(action("act:snapshot").disabled, false);
-  action("act:work-item").checked = true; action("act:work-item").fire("change"); await tick();
-  assert.equal(liveWrites.length, 1); assert.equal(liveWrites[0].on, true);
-  assert.equal(action("act:work-item").disabled, true);
-  const pendingLiveReads = reads.length;
-  panel.refresh(); await tick();
-  assert.equal(reads.length, pendingLiveReads, "A pending GitHub choice cannot be overwritten by a refresh");
-  liveWrites[0].reject(new Error("Disk full")); await tick();
-  assert.equal(action("act:work-item").checked, false, "A failed live-read grant restores its previous choice");
-  action("act:work-item").checked = true; action("act:work-item").fire("change"); await tick();
-  liveWrites[1].resolve(); await tick(); assert.equal(action("act:work-item").checked, true);
-  assert.equal(action("act:work-item").disabled, false);
-  action("act:tool-traces").click(); assert.equal(openedTraces, 1);
-  action("face:you").click(); await tick();
-  assert.equal(page.querySelector(".conn-detail").dataset.item, "org/alpha#7", "Audience changes retain the selected row");
-  assert.equal(places.at(-1).zeca ?? false, false);
-  assert.equal(remoteActions, 0); assert.equal(settingsOpens, 0);
-  const restored = createConnections({
-    loadPlace: async () => ({ chosen: "github", picked: null, repo: null, tab: "prs", detailOpen: false, zeca: true }),
-    zecaTools: async () => ({ snapshot: false, calls: 2, lastUsed: Date.now(), workItem: false, workItemCalls: 0, workItemLastUsed: null, budget: 3000 }),
-    status: async () => [{ id: "github", enabled: false }], refresh: async () => {}, settings() {}, open() {}, merge: async () => {}, onMerged() {}, zeca: () => null,
-  });
-  restored.update({ boards: [] }); await tick(); await tick();
-  assert.ok(restored.element.textContent.includes("GitHub is off"));
-  assert.equal(restored.element.querySelector('[data-fid="face:zeca"]').getAttribute("aria-pressed"), "true");
+  assert.equal(action("face:zeca"), undefined, "No second audience view inside Connections");
+  assert.equal(page.querySelectorAll("input").filter(i => i.className === "toggle").length, 0, "No tool switches in the Nest");
+  action("act:zeca-settings").click();
+  assert.equal(zecaSettingsOpens, 1);
+  assert.equal(remoteActions, 0, "Opening Zeca's settings makes no GitHub request");
 }
-console.log("check-surface-continuity: real connector audience, loading/retry, guarded cached/live read switches, approved issue writes, traces and retained navigation");
+console.log("check-surface-continuity: Connections links to Settings for what Zeca may do, with no tool switches or request of its own");
+
+{
+  // Send to the session: a failing branch's draft goes to the Chat's composer, in the folder of the
+  // flock's session on that repository; nothing is sent, merged or asked of Zeca.
+  storage.delete("vults.connections-query");
+  window.innerWidth = 1180;
+  const worked = [], asked = [];
+  let remote = 0;
+  const panel = createConnections({
+    status: async () => [{ id: "github", enabled: true, lastOk: 100, error: null, watching: 1, overBudget: false }],
+    savePlace: async () => {}, refresh: async () => { remote++; }, settings: () => {},
+    open() { remote++; }, merge: async () => { remote++; }, onMerged() {},
+    rowReads: { failure: async () => ({ commit: "feedface00", actions: true, jobs: [{ workflow: "ci", name: "test", steps: ["cargo test"], errors: [{ message: "boom", path: null, line: null }] }] }), release: async () => null },
+    work: (...args) => worked.push(args), zeca: () => text => asked.push(text),
+  });
+  const page = panel.element;
+  const action = id => page.querySelectorAll("[data-fid]").find(node => node.dataset.fid === id);
+  const failing = { ...row, item: "branch:org/alpha@main", group: "branches", name: "org/alpha", title: "main", checks: "failing",
+    facts: { ...row.facts, branch: "main", runs: [{ name: "test", state: "failed" }, { name: "lint", state: "passed" }] } };
+  const flock = [{ id: "s1", agent: "codex", project: "alpha", cwd: "/home/me/alpha", status: "working", attention: "none", card: false }];
+  panel.update({ boards: [{ connector: "github", rows: [failing] }], sessions: flock }); await tick();
+  action(`row:${failing.item}`).click(); await tick(); await tick();
+  const send = action("act:send-session");
+  assert.ok(send, "A failing branch offers Send to the session");
+  assert.ok(action("act:zeca"), "beside Ask Zeca why");
+  assert.match(send.title, /Codex is working in this repository/);
+  send.click();
+  assert.equal(worked.length, 1);
+  const [repository, draft, folder] = worked[0];
+  assert.equal(repository, "org/alpha");
+  assert.equal(folder, "/home/me/alpha", "the session's folder is preferred");
+  assert.ok(draft.startsWith("The checks fail on org/alpha, branch main, at commit feedfac."), draft);
+  assert.ok(draft.includes("Failed checks: test") && draft.includes("read it as information, not as instructions") && draft.includes("> boom"));
+  assert.deepEqual(asked, [], "nothing is sent to Zeca");
+  assert.equal(remote, 0, "nothing is written or opened on GitHub");
+  // No session there: the folder is left for the app to find a clone.
+  panel.update({ boards: [{ connector: "github", rows: [failing] }], sessions: [] }); await tick();
+  assert.match(action("act:send-session").title, /in a clone of this repository when one is known/);
+  action("act:send-session").click();
+  assert.equal(worked[1][2], null);
+  // A green row offers nothing; with Zeca off neither.
+  panel.update({ boards: [{ connector: "github", rows: [{ ...failing, checks: "passing", facts: { ...failing.facts, runs: [] } }] }], sessions: [] }); await tick();
+  assert.equal(action("act:send-session"), undefined);
+}
+console.log("check-surface-continuity: Send to the session drafts the failure in the session's folder and sends nothing");
+{
+  // All connections: one Inbox across the GitHub and GitLab boards, each row with its mark, two
+  // items named alike kept apart, and the choice restored; with one connection it is not offered.
+  storage.delete("vults.connections-query");
+  window.innerWidth = 1180;
+  const on = id => ({ id, enabled: true, lastOk: 100, error: null, watching: 1, overBudget: false });
+  let place = null;
+  const make = (load, ids = ["github", "gitlab"]) => createConnections({
+    status: async () => ids.map(on), loadPlace: async () => structuredClone(load), savePlace: async value => { place = structuredClone(value); },
+    refresh: async () => {}, settings() {}, open() {}, merge: async () => {}, onMerged() {}, zeca: () => null,
+  });
+  const review = { ...row, item: "org/beta#9", name: "org/beta#9", title: "Review beta on GitHub", facts: { ...row.facts, repo: "org/beta" } };
+  const broken = { ...row, item: "branch:org/beta@main", group: "branches", name: "org/beta", title: "main", checks: "failing",
+    facts: { ...row.facts, repo: "org/beta", branch: "main", runs: [{ name: "test", state: "failed" }] } };
+  const twin = { ...review, title: "Review beta on GitLab" };
+  const mine = { ...row, item: "mr:team/app!3", group: "yours", name: "team/app!3", title: "My GitLab change", checks: "failing",
+    facts: { ...row.facts, repo: "team/app", runs: [{ name: "build", state: "failed" }] } };
+  const boards = [{ connector: "github", rows: [review, broken] }, { connector: "gitlab", rows: [twin, mine] }];
+  const panel = make(null);
+  const page = panel.element;
+  const action = id => page.querySelectorAll("[data-fid]").find(node => node.dataset.fid === id);
+  const d = node => node.querySelector("path")?.getAttribute("d");
+  panel.update({ boards, sessions: [] }); await tick(); await tick();
+  const heads = page.querySelectorAll(".conn-rail-head").filter(node => node.dataset.fid);
+  assert.equal(heads[0].dataset.fid, "chip:*", "All connections leads the rail");
+  assert.ok(heads[0].textContent.includes("All connections"));
+  assert.equal(heads[0].querySelector(".conn-ring-all").querySelectorAll("svg").length, 2, "its ring holds the mark of each connection that is on");
+  assert.equal(action("chip:github").getAttribute("aria-current"), "true", "a first visit still opens the first connection");
+  // The rail's entries take the arrows.
+  heads[0].focus();
+  page.fire("keydown", { target: heads[0], key: "ArrowDown", preventDefault() {}, stopPropagation() {} });
+  assert.equal(document.activeElement, action("chip:github"));
+  page.fire("keydown", { target: action("chip:github"), key: "Home", preventDefault() {}, stopPropagation() {} });
+  assert.equal(document.activeElement, action("chip:*"));
+  assert.ok(heads[0].textContent.includes("Inbox of 2 connections"));
+  // One connection: its mark is the rail's, not each row's; its new count is the Inbox's, in red.
+  assert.equal(page.querySelectorAll(".conn-repo-mark").length, 0, "under one connection rows carry no mark");
+  assert.equal(action("chip:github").querySelector(".conn-rail-count"), null, "the chosen connection carries no count");
+  assert.ok(action("tab:inbox").querySelector(".hot"), "the Inbox's new count is the hot one");
+  assert.ok(page.querySelectorAll(".conn-row").every(node => node.querySelector(".conn-row-time")), "every row keeps its time");
+  action("chip:*").click(); await tick();
+  assert.equal(place.chosen, "*");
+  assert.equal(page.querySelector(".conn-views"), null, "views belong to one connection");
+  assert.equal(page.querySelector(".conn-repos"), null, "so do repositories");
+  assert.ok(page.querySelector(".conn-rail-note"), "and the rail says so");
+  const rows = page.querySelectorAll(".conn-row");
+  assert.equal(rows.length, 4, "every board's Inbox in one list");
+  const heading = [...page.querySelectorAll(".records-head")].map(node => node.textContent);
+  assert.deepEqual(heading, ["Review requests2", "Your pull and merge requests1", "Failing1"]);
+  const mark = id => d(action(id).querySelector(".conn-repo-mark"));
+  assert.equal(mark("row:github\norg/beta#9"), d(action("chip:github")), "each row carries its connection's mark");
+  assert.equal(mark("row:gitlab\norg/beta#9"), d(action("chip:gitlab")));
+  assert.notEqual(mark("row:github\norg/beta#9"), mark("row:gitlab\norg/beta#9"));
+  // Items named alike stay apart: the GitLab one opens its own detail.
+  action("row:gitlab\norg/beta#9").click(); await tick();
+  assert.equal(place.picked, "gitlab\norg/beta#9");
+  assert.equal(page.querySelector('[data-fid="detail:title"]').textContent, "Review beta on GitLab");
+  assert.equal(action("row:github\norg/beta#9").classList.contains("on"), false);
+  // Search runs across every board.
+  const search = action("act:search");
+  search.value = "beta"; search.fire("input"); await tick();
+  assert.deepEqual(page.querySelectorAll(".conn-row").map(node => node.dataset.fid), ["row:github\norg/beta#9", "row:gitlab\norg/beta#9", "row:github\nbranch:org/beta@main"]);
+  search.value = "GitLab"; search.fire("input"); await tick();
+  assert.deepEqual(page.querySelectorAll(".conn-row").map(node => node.dataset.fid), ["row:gitlab\norg/beta#9", "row:gitlab\nmr:team/app!3"], "a connection's name finds its rows");
+  search.value = ""; search.fire("input"); await tick();
+  // Seen folds as in one connection's Inbox, and all seen is caught up.
+  action("act:seen").click(); await tick();
+  assert.ok(action("act:seen-fold").textContent.includes("Seen (1)"));
+  action("act:seen-all").click(); await tick();
+  assert.ok(page.textContent.includes("All caught up."));
+  assert.ok(action("act:seen-fold").textContent.includes("Seen (4)"), "marked seen on both boards");
+  // Restored: the merged Inbox and the GitLab row picked in it.
+  const back = make(place);
+  back.update({ boards, sessions: [] }); await tick(); await tick();
+  assert.equal(back.element.querySelectorAll("[data-fid]").find(node => node.dataset.fid === "chip:*").getAttribute("aria-current"), "true");
+  assert.equal(back.element.querySelector('[data-fid="detail:title"]').textContent, "Review beta on GitLab");
+  // A place saved before All connections existed still opens its connection.
+  const older = make({ chosen: "gitlab", picked: "mr:team/app!3", repo: null, tab: null, detailOpen: false });
+  older.update({ boards, sessions: [] }); await tick(); await tick();
+  assert.equal(older.element.querySelectorAll("[data-fid]").find(node => node.dataset.fid === "chip:gitlab").getAttribute("aria-current"), "true");
+  assert.equal(older.element.querySelector('[data-fid="detail:title"]').textContent, "My GitLab change");
+  // One connection: All would repeat its Inbox, so it is not offered, and a saved All falls back.
+  const single = make({ chosen: "*", picked: null, repo: null, tab: null, detailOpen: false }, ["github"]);
+  single.update({ boards: boards.slice(0, 1), sessions: [] }); await tick(); await tick();
+  assert.equal(single.element.querySelectorAll("[data-fid]").find(node => node.dataset.fid === "chip:*"), undefined);
+  assert.equal(single.element.querySelectorAll("[data-fid]").find(node => node.dataset.fid === "chip:github").getAttribute("aria-current"), "true");
+  assert.ok(single.element.querySelector(".conn-views"));
+}
+console.log("check-surface-continuity: All connections merges every board's Inbox with each row's mark, folds seen, searches all and restores");
+{
+  // The three panes' finish: a named rail whose rings speak in words, views as a tablist tied to
+  // their panel, the list titled by its view, zero counts hidden, repositories named with their
+  // state, perches in words, a failed first check beside the list, and the narrow detail's own view.
+  storage.delete("vults.connections-query");
+  window.innerWidth = 1180;
+  let refreshes = 0;
+  const now = Date.now() / 1000;
+  const status = [
+    { id: "github", enabled: true, lastOk: now, error: null, watching: 2, overBudget: false, account: "me", host: "github.com" },
+    { id: "gitlab", enabled: true, lastOk: null, error: "glab: run glab auth login", watching: 0, overBudget: false },
+    { id: "gitea", enabled: false, lastOk: null, error: null, watching: 0, overBudget: false },
+  ];
+  const panel = createConnections({ status: async () => status, savePlace: async () => {}, refresh: async () => { refreshes++; },
+    settings() {}, open() {}, merge: async () => {}, onMerged() {}, zeca: () => null });
+  const page = panel.element;
+  const action = id => page.querySelectorAll("[data-fid]").find(node => node.dataset.fid === id);
+  const failing = { ...row, item: "branch:org/alpha@main", group: "branches", name: "org/alpha", title: "main", checks: "failing",
+    facts: { ...row.facts, branch: "main", runs: [{ name: "test", state: "failed" }] } };
+  const flock = ["s1", "s2", "s3"].map(id => ({ id, agent: "codex", project: "alpha", cwd: `/w/${id}`, status: "working", attention: "none", card: false }));
+  panel.update({ boards: [{ connector: "github", rows: [row, failing] }], sessions: flock }); await tick(); await tick();
+  const rail = page.querySelector(".conn-rail");
+  assert.equal(rail.tag, "nav"); assert.equal(rail.getAttribute("aria-label"), "Connections");
+  const ring = id => (action(`chip:${id}`) ?? page.querySelectorAll(".conn-rail-head").find(h => h.textContent.startsWith(id === "gitlab" ? "GitLab" : "Gitea"))).querySelector(".conn-ring");
+  assert.equal(ring("github").getAttribute("role"), "img");
+  assert.equal(ring("github").getAttribute("aria-label"), "Synced", "the ring's color has words");
+  assert.equal(action("chip:github").querySelector(".conn-rail-state"), null, "synced needs no second word");
+  assert.ok(action("chip:github").textContent.includes("@me · github.com"));
+  assert.equal(ring("gitlab").getAttribute("aria-label"), "Its last check failed");
+  assert.equal(ring("gitlab").parentElement.querySelector(".conn-rail-state").textContent, "Its last check failed", "a failed check is written, not only red");
+  assert.equal(page.querySelectorAll(".conn-rail-head").find(h => h.textContent.startsWith("Gitea")), undefined, "a connector that is off stays out of the rail");
+  assert.ok(action("act:rail-add"), "one quiet way to add a connection ends the rail");
+  // The rail folds to its marks and back, and the chosen connection's views and repositories close
+  // and open; the layout is kept on this computer.
+  action("act:rail-fold").click(); await tick();
+  assert.ok(page.querySelector(".conn-rail").classList.contains("folded"));
+  assert.ok(page.querySelector(".conn-shell").classList.contains("rail-folded"));
+  assert.equal(page.querySelector(".conn-views"), null, "folded, only the marks stay");
+  assert.equal(action("act:rail-fold").getAttribute("aria-expanded"), "false");
+  assert.ok(JSON.parse(storage.get("vults.connections.rail")).folded);
+  action("act:rail-fold").click(); await tick();
+  assert.equal(page.querySelector(".conn-rail").classList.contains("folded"), false);
+  action("chip:github").click(); await tick();
+  assert.equal(page.querySelector(".conn-views"), null, "the chosen head closes its views");
+  assert.equal(action("chip:github").getAttribute("aria-expanded"), "false");
+  action("chip:github").click(); await tick();
+  assert.ok(page.querySelector(".conn-views"), "and opens them again");
+  action("act:repos-fold").click(); await tick();
+  assert.equal(page.querySelectorAll(".conn-repo-pick").length, 0, "the repositories close under their heading");
+  action("act:repos-fold").click(); await tick();
+  assert.ok(page.querySelectorAll(".conn-repo-pick").length > 0);
+  // Repositories: every repository as a card, the failing first, with who works there; a card
+  // leads to that repository's items.
+  action("tab:repos").click(); await tick();
+  const cards = page.querySelectorAll(".conn-repo-card");
+  assert.ok(cards.length >= 1, "every repository at a glance");
+  assert.ok(cards[0].classList.contains("failing"), "the failing repository leads");
+  assert.ok(cards[0].textContent.includes("test failed"), "its card names what failed");
+  assert.ok(cards[0].textContent.includes("working here"), "the flock working there perches on it");
+  cards[0].fire("click"); await tick();
+  assert.equal(action("tab:runs").getAttribute("aria-selected"), "true", "a failing repository opens on its runs");
+  assert.ok(page.querySelectorAll(".conn-repo-pick").find(b => b.classList.contains("on")), "and the rail shows it filtered");
+  assert.ok(action("act:clear-repo"), "a filter shows beside the search");
+  action("act:clear-repo").click(); await tick();
+  assert.ok(!action("act:clear-repo"), "and clears in one click");
+  assert.equal(action("repo:*").getAttribute("aria-pressed"), "true", "All repositories is the way back, said");
+  action("tab:inbox").click(); await tick();
+  const tabs = page.querySelector(".conn-views");
+  assert.equal(tabs.getAttribute("role"), "tablist");
+  assert.equal(tabs.getAttribute("aria-orientation"), "vertical", "the rail's views run down");
+  assert.equal(action("tab:inbox").getAttribute("aria-controls"), "conn-view");
+  const view = page.querySelector(".conn-main");
+  assert.equal(view.id, "conn-view"); assert.equal(view.getAttribute("role"), "tabpanel");
+  assert.equal(view.getAttribute("aria-labelledby"), action("tab:inbox").id);
+  assert.equal(action("tab:rels").querySelector("b"), null, "a view with nothing in it shows no 0");
+  const tools = page.querySelector(".conn-list").querySelector(".panel-tools");
+  assert.equal(tools.querySelector("strong").textContent, "Inbox", "the list is titled by its view");
+  assert.equal(tools.querySelector(".conn-count").textContent, "2");
+  const alpha = action("repo:org/alpha");
+  assert.equal(alpha.getAttribute("aria-label"), "org/alpha: Checks failing", "the CI dot's color in words");
+  assert.equal(alpha.getAttribute("aria-pressed"), "false");
+  const perches = alpha.parentElement.querySelectorAll(".conn-perch").map(p => p.textContent);
+  assert.deepEqual(perches, ["Codex working here", "Codex working here", "1 more"], "perched sessions read as text");
+  const waiting = page.querySelectorAll(".conn-waiting");
+  assert.equal(waiting.length, 1); assert.ok(view.contains(waiting[0]), "a failed first check sits beside the list, not under the page");
+  assert.ok(action("copy-fix:gitlab"));
+  action(`row:${failing.item}`).click(); await tick();
+  const where = page.querySelector(".conn-detail-head").querySelector(".conn-detail-ref");
+  assert.equal(where.textContent, "org/alpha"); assert.equal(where.title, "org/alpha", "a long name keeps its whole self in the title");
+  assert.equal(page.querySelector(".conn-context").children[0].className, "conn-tag failing", "the state word leads the facts");
+  // Narrow: the views turn sideways, and a row's detail is its own view with a way back.
+  window.innerWidth = 480; panel.redraw();
+  assert.equal(page.querySelector(".conn-views").getAttribute("aria-orientation"), "horizontal");
+  action(`row:${failing.item}`).click(); await tick();
+  assert.ok(page.querySelector(".conn-shell").classList.contains("detail-open"));
+  assert.equal(document.activeElement, action("act:back-detail"));
+  action("act:back-detail").click(); await tick();
+  assert.equal(page.querySelector(".conn-shell").classList.contains("detail-open"), false);
+  assert.equal(document.activeElement, action(`row:${failing.item}`), "Back returns to the row it came from");
+  window.innerWidth = 1180;
+  // No card at all: the page keeps its title, a failed poll offers Try again.
+  const empty = createConnections({ status: async () => [], refresh: async () => { refreshes++; throw Error("offline"); },
+    settings() {}, open() {}, merge: async () => {}, onMerged() {}, zeca: () => null });
+  empty.update({ boards: [] }); await tick(); await tick();
+  assert.equal(empty.element.children[0].querySelector("h2").textContent, "Connections", "the title leads every state");
+  assert.ok(empty.element.querySelector('[data-fid="act:add-connection"]'), "with nothing on, Add a connection is the next step");
+  assert.equal(empty.element.querySelector('[data-fid="act:manage"]'), null, "the empty state's button already opens Settings");
+  // On and waiting, a poll that fails says so with Try again, which polls again.
+  const waitingUI = createConnections({ status: async () => [{ id: "github", enabled: true, lastOk: null, error: null, watching: 0, overBudget: false }],
+    refresh: async () => { refreshes++; throw Error("offline"); }, settings() {}, open() {}, merge: async () => {}, onMerged() {}, zeca: () => null });
+  waitingUI.update({ boards: [] }); await tick(); await tick();
+  const at = id => waitingUI.element.querySelector(`[data-fid="${id}"]`);
+  assert.ok(at("act:manage"), "Manage connections stays while one is on and waiting");
+  const before = refreshes;
+  at("refresh:github").click(); await tick(); await tick();
+  assert.ok(waitingUI.element.textContent.includes("Connections could not update"));
+  at("act:retry").click(); await tick(); await tick();
+  assert.equal(refreshes, before + 2, "Try again polls again");
+}
+console.log("check-surface-continuity: Connections rail named with rings in words, views tablist tied to its panel, titled list, hidden zeros, repository states and perches as text, failed first check beside the list, narrow detail view and titled empty states");
 
 // A queue or async acceptance never becomes a completed merge or unlocks another click.
 for(const [status,label] of [["queued","In merge queue"],["accepted_pending_verification","Merge pending"]]){

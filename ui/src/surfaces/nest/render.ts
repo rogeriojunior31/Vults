@@ -5,6 +5,12 @@ import { createDictationArea, type DictationAreaBackend } from "./dictation/area
 import { createDictationStatistics } from "./dictation/statistics";
 import { sidePanel } from "./panels";
 import { createWorkspace } from "./workspace";
+import { createWorkspaceBar } from "./workspace-bar";
+import { createActionBar } from "./project-actions";
+import { createOpenIn } from "./open-in";
+import { createForge } from "./workspace-forge";
+import { createUsagePage } from "./usage-page";
+import { createPlans } from "./plans";
 // The Nest's page takes its backend: four tabs and the gear (ADR 0006). Chat keeps
 // Memory beside it; Activity holds Week, By project, History, Cost, Traces and Audit.
 // Specialist recipients remain available with Zeca off.
@@ -28,7 +34,7 @@ import { viewState } from "./view-state";
 import { createMemory, type MemoryBackend } from "./memory";
 import { createRecent } from "./recent";
 import {
-  createAuditPointer,
+  createAudit,
   createHistory,
   createTraces,
   createUsage,
@@ -48,6 +54,10 @@ export interface Nest {
   relabel: () => void;
   /** The memory changed: its panel reads it again, when open. */
   memoryChanged: () => void;
+  /** A conversation was named by a model (T3): its title and the list read again. */
+  chatTitled: () => void;
+  /** A conversation replying behind the shown one changed (R7): Recent's mark follows. */
+  chatBehind: () => void;
   dictationChanged: (erased?: boolean) => void;
   commandContextChanged: () => void;
   meetingsErased: () => void;
@@ -91,6 +101,35 @@ export interface NestBackend {
   chat: ChatBackend;
   dictation: DictationAreaBackend;
   roosts: RoostsBackend;
+  /** The chat's workspace bar: the folder's repository, branch and worktrees. */
+  workspace?: import("./workspace-bar").WorkspaceBarBackend;
+  /** Usage on this computer, from the agents' own logs (U4-U6). */
+  usageLocal?: import("./usage-page").UsageBackend;
+  /** A plan's own usage page in the browser, from the Plans tab. */
+  openPlanPage?: (agent: "claude" | "codex") => Promise<void>;
+  /** Plans' *Read again*. */
+  usageReadNow?: () => Promise<void>;
+  useReset?: (agent: "claude" | "codex") => Promise<string>;
+  /** Removes a worktree Vults made, with its conversation (section 4, step 8). */
+  removeWorktree?: (path: string) => Promise<void>;
+  /** *Name again* (T3). */
+  retitle?: (id: number) => Promise<string>;
+  /** Every conversation's words, searched in the store (T5). */
+  searchChats?: (query: string) => Promise<{ id: number; excerpt: string }[]>;
+  /** What is uncommitted in the conversation's folder, from git (section 4): Changes' second source. */
+  folderDiff?: import("./workspace").GitWork;
+  /** Projects pinned or archived in the conversation list (section 4, steps 1 and 3). */
+  chatProjects?: NonNullable<import("./recent").RecentActions["projects"]>;
+  /** A project folder's instructions for Zeca (the side panel's Project tab). */
+  projectNotes?: import("./workspace").ProjectNotes;
+  /** A project folder's actions: kept per folder, each run on a click in a terminal. */
+  projectActions?: import("./project-actions").ProjectActionsBackend;
+  /** A clone of a GitHub repository on this computer, for *Work on this*. */
+  folderFor?: (repository: string) => Promise<string | null>;
+  /** GitHub for the chat's branch: its pull request, and creating one. */
+  forge?: import("./workspace-forge").ForgeBackend;
+  /** *Open in*: the editors on this computer. */
+  openIn?: import("./open-in").OpenInBackend;
   memory: MemoryBackend;
   records: RecordsBackend;
   spend: () => Promise<SpendToday>;
@@ -121,15 +160,21 @@ export interface NestBackend {
 const ROOSTS_EVERY_MS = 1500;
 
 type Tab = NestTab;
-type Sub = "week" | "projects" | "history" | "cost" | "traces" | "audit" | "dictation-statistics";
+type Sub = "week" | "projects" | "history" | "cost" | "plans" | "traces" | "audit" | "dictation-statistics";
 const TABS = NEST_TABS;
-const SUBS: Sub[] = ["week", "dictation-statistics", "projects", "history", "cost", "traces", "audit"];
+const SUBS: Sub[] = ["week", "dictation-statistics", "projects", "history", "cost", "plans", "traces", "audit"];
+/** One Log tab holds the three records few people open: the agents' turns, Zeca's work, and the
+ *  audit of answers and changes. Each keeps its own search, figures and saved place. */
+const RECORDS: Sub[] = ["history", "traces", "audit"];
+type Nav = Exclude<Sub, "history" | "traces" | "audit"> | "records";
+const NAV: Nav[] = ["week", "dictation-statistics", "projects", "cost", "plans", "records"];
 
 /** Activity owns figures; only Settings edits the daily budget (ADR 0006). */
 function costPart(
   today: () => Promise<SpendToday>,
   usage: { element: HTMLElement; refresh: () => void },
   settings: () => void,
+  local: { element: HTMLElement; refresh: () => void } | null = null,
 ): { element: HTMLElement; refresh: () => void } {
   const title = el("h2");
   const about = el("p");
@@ -151,18 +196,19 @@ function costPart(
   };
   const refresh = () => {
     title.textContent = t("Cost");
-    about.textContent = t("Your plan windows, recorded cost and daily budget on this computer.");
+    about.textContent = t("What the agents cost on this computer, against your daily budget. Plan windows are in Plans.");
     configure.textContent = t("Budget settings");
     const mine = ++asked;
     draw();
     void today().then(value => { if (mine === asked) { loaded = value; draw(); } },
       error => { if (mine === asked) draw(error); });
     usage.refresh();
+    local?.refresh();
   };
   return {
     element: el("div", { class: "nest-cost" },
       el("header", { class: "activity-heading" }, el("div", {}, title, about), configure),
-      spend, usage.element,
+      spend, ...(local ? [local.element] : []), usage.element,
     ),
     refresh,
   };
@@ -179,11 +225,13 @@ export function createNest(
   let mounted = false;
   // The side pane's Changes follow the conversation; it is made further down.
   let workspaceChanged = () => {};
+  let workspaceBar: ReturnType<typeof createWorkspaceBar> | null = null;
   // A change in the conversation (a message, New, another one opened) may change Recent.
   let recentTimer: number | undefined;
   const chatChanged = () => {
     if (mounted) paintPortrait();
     workspaceChanged();
+    workspaceBar?.refresh();
     window.clearTimeout(recentTimer);
     recentTimer = window.setTimeout(() => refreshRecent(), 400);
   };
@@ -226,7 +274,9 @@ export function createNest(
   // A row's question for Zeca opens the Chat with it in the composer; nothing is sent.
   const connections = createConnections({
     ...backend.connections,
-    traces: () => open("traces"),
+    // *Work on this* (X6) and *Send to the session*: the Chat in the folder given, else in a clone
+    // of the repository when one is known, the draft ready; nothing is sent.
+    work: (repository, draft, folder) => { void workIn(repository, draft, folder); },
     zeca: () =>
       zecaOn
         ? (text: string) => {
@@ -248,16 +298,27 @@ export function createNest(
     history: createHistory(backend.records.history, backend.records.query),
     cost: (() => {
       const usage = createUsage(backend.records.usage);
-      return costPart(backend.spend, usage, () => backend.settings("activity"));
+      return costPart(backend.spend, usage, () => backend.settings("activity"), backend.usageLocal ? createUsagePage(backend.usageLocal) : null);
     })(),
+    // Each plan's windows, resets and pace; Cost keeps the money (one place for each).
+    plans: createPlans({ load: backend.records.usage, settings: section => backend.settings(section),
+      openPage: backend.openPlanPage, readNow: backend.usageReadNow, useReset: backend.useReset }),
     traces: createTraces(backend.records.traces),
-    audit: createAuditPointer(backend.records.audit, backend.records.rules),
+    // The whole log lives here, with its filters and search; Settings › Approvals keeps the rules.
+    audit: createAudit(backend.records.audit, backend.records.query),
   };
 
   // Chat: the conversation, and Zeca's memory beside it when asked for.
   const memoryBack = el("button", { class: "nest-memory-back", text: t("Back to Chat") });
   // The side pane: Memory, the conversation's Changes, and its folder's Files.
-  const workspace = createWorkspace(memory.element, () => chat);
+  const openIn = backend.openIn ? createOpenIn(backend.openIn) : null;
+  const actionBar = backend.projectActions ? createActionBar(backend.projectActions) : null;
+  // A commit from Changes says where it goes next, and the bar reads the branch's commits ahead again.
+  const gitWork = backend.folderDiff
+    ? { ...backend.folderDiff, onGitHub: () => workspaceBar?.github() ?? false, committed: () => workspaceBar?.refresh(true) }
+    : null;
+  const workspace = createWorkspace(memory.element, () => chat, openIn, gitWork, backend.projectNotes ?? null,
+    backend.projectActions ? { backend: backend.projectActions, saved: () => workspaceBar?.refresh(true) } : null);
   const memoryPane = el("aside", { class: "nest-memory" }, memoryBack, workspace.element);
   const memoryPanel = sidePanel(memoryPane, "memory", "Side panel", 340, "right", 220, 440);
   memoryPane.hidden = true;
@@ -292,14 +353,38 @@ export function createNest(
     list: () => chat.conversations(),
     open: (id) => { chat.openConversation(id); if (!wide.matches) setRecent(false, true); },
     fresh: () => { chat.newConversation(); if (!wide.matches) setRecent(false, true); },
-    busy: () => chat.isBusy(),
+    freshIn: (folder) => { if (chat.workIn(folder) && !wide.matches) setRecent(false, true); },
+    busy: () => !chat.canLeave(),
     close: () => setRecent(false, true),
+    rename: (id, title) => chat.renameConversation(id, title).then(ok => { if (ok) refreshTitle(); return ok; }),
+    remove: (id) => chat.deleteConversation(id),
+    ...(backend.removeWorktree ? { removeWorktree: (path: string) => chat === companionChat ? backend.removeWorktree!(path) : Promise.reject(new Error("not supported")) } : {}),
+    mark: (id, change) => chat.markConversation(id, change),
+    ...(backend.chatProjects ? { projects: backend.chatProjects } : {}),
+    continueNew: { can: () => chat.canContinueNew(), run: () => { void chat.continueNew(); if (!wide.matches) setRecent(false, true); } },
+    ...(backend.retitle ? { retitle: (id: number) => backend.retitle!(id) } : {}),
+    // Zeca's conversations only: a specialist's history is listed apart.
+    searchText: (query) => (chat === companionChat && backend.searchChats ? backend.searchChats(query) : Promise.resolve([])),
   });
   /** A sidebar when wide, a separate view on explicit request when narrow. */
   const wide = window.matchMedia("(min-width: 900px)");
   // The title bar, as the prototype draws it: the conversations' column, the conversation's title,
   // the chat's own pickers (moved here from its head) and the Memory panel.
   const chatTitle = el("h2", { class: "chat-title" });
+  workspaceBar = backend.workspace
+    ? createWorkspaceBar(backend.workspace, {
+      folder: () => chat.workFolder(),
+      chatHere: (path) => { void chatIn(path); },
+      newWorktree: () => { chat.offerWorktree(); },
+      ...(actionBar ? { actions: actionBar } : {}),
+      ...(openIn ? { openIn: openIn.button(() => chat.workFolder()) } : {}),
+      ...(backend.forge ? { forge: createForge(backend.forge, {
+        title: () => chatTitle.textContent ?? "",
+        files: () => chat.changes().map(c => c.path),
+      }) } : {}),
+    })
+    : null;
+  const chatTitleGroup = el("div", { class: "chat-title-group" }, chatTitle, workspaceBar?.element ?? null);
   const recentButton = el("button", {
     class: "chat-ico recent-toggle",
     onclick: () => {
@@ -324,6 +409,7 @@ export function createNest(
   const refreshRecent = () => {
     if (tab !== "chat") return;
     refreshTitle();
+    workspaceBar?.refresh();
     if (wide.matches && !chatPane.classList.contains("no-recent") || !wide.matches && chatPane.classList.contains("recent-open")) recent.refresh();
   };
   wide.addEventListener("change", () => {
@@ -414,7 +500,7 @@ export function createNest(
   const optionsSummary = el("summary", { class: "chat-ico" }, icon("chevronDown", 14));
   const optionsBody = el("div", { class: "nest-chat-options-body" });
   const chatOptions = el("details", { class: "nest-chat-options" }, optionsSummary, optionsBody);
-  const chatTitlebar = el("header", { class: "chat-titlebar" }, recentButton, chatTitle, recipientControl, chatControls, memoryButton, chatOptions);
+  const chatTitlebar = el("header", { class: "chat-titlebar" }, recentButton, chatTitleGroup, recipientControl, chatControls, memoryButton, chatOptions);
   let controlHead = companionHead;
   const headOrder = new WeakMap<HTMLElement, Node[]>();
   function closeChatOptions(returnFocus: boolean): void {
@@ -425,7 +511,9 @@ export function createNest(
   function restoreChatHeader(): void {
     const order = headOrder.get(controlHead);
     if (order) controlHead.replaceChildren(...order);
-    chatTitlebar.replaceChildren(recentButton, chatTitle, recipientControl, chatControls, memoryButton, chatOptions);
+    // The short header moved the title into its menu: back beside the workspace bar.
+    chatTitleGroup.prepend(chatTitle);
+    chatTitlebar.replaceChildren(recentButton, chatTitleGroup, recipientControl, chatControls, memoryButton, chatOptions);
     optionsBody.replaceChildren();
   }
   function arrangeChatHeader(): void {
@@ -553,6 +641,18 @@ export function createNest(
     companionChat.workIn(folder);
   }
 
+  async function workIn(repository: string, draft: string, given: string | null): Promise<void> {
+    if (!zecaOn) return;
+    const folder = given ?? await backend.folderFor?.(repository).catch(() => null) ?? null;
+    if (folder) await chatIn(folder);
+    else {
+      const selected = await selectRecipient(null);
+      if (!selected || chat !== companionChat) return;
+      show("chat");
+    }
+    companionChat.draft(draft);
+  }
+
   async function askCompanion(text: string): Promise<void> {
     const selected = await selectRecipient(null);
     if (selected && chat === companionChat && zecaOn) await companionChat.askZeca(text);
@@ -573,14 +673,20 @@ export function createNest(
     if (mounted) paintPortrait();
   }
 
-  const subButtons = SUBS.map((id) => {
-    const b = el("button", { class: "nest-sub", onclick: () => showSub(id) });
+  let lastRecord: Sub = "history";
+  const subButtons = NAV.map((id) => {
+    const b = el("button", { class: "nest-sub", onclick: () => showSub(id === "records" ? lastRecord : id) });
     b.dataset.sub = id;
-    // The audit log lives in Settings > Approvals: Activity no longer offers it as a tab. The route
-    // stays, so a saved place or a link still lands on the pointer to it.
-    if (id === "audit") b.hidden = true;
     return b;
   });
+  const recordButtons = RECORDS.map((id) => {
+    const b = el("button", { onclick: () => showSub(id) });
+    b.dataset.record = id;
+    return b;
+  });
+  const recordSwitch = el("div", { class: "segmented records-switch" }, ...recordButtons);
+  recordSwitch.setAttribute("role", "group");
+  recordSwitch.hidden = true;
   const part = (id: Sub) => {
     const p = el(
       "div",
@@ -596,6 +702,7 @@ export function createNest(
     projects: part("projects"),
     history: part("history"),
     cost: part("cost"),
+    plans: part("plans"),
     traces: part("traces"),
     audit: part("audit"),
   };
@@ -603,6 +710,7 @@ export function createNest(
     "div",
     { class: "nest-activity" },
     el("nav", { class: "nest-subs" }, ...subButtons),
+    recordSwitch,
     ...SUBS.map((id) => subPanes[id]),
   );
 
@@ -702,8 +810,16 @@ export function createNest(
   function showSub(id: Sub): void {
     sub = id;
     for (const s of SUBS) subPanes[s].hidden = s !== id;
+    const inRecords = RECORDS.includes(id);
+    if (inRecords) lastRecord = id;
+    recordSwitch.hidden = !inRecords;
+    for (const b of recordButtons) {
+      const on = b.dataset.record === id;
+      b.classList.toggle("on", on);
+      b.setAttribute("aria-pressed", String(on));
+    }
     subButtons.forEach((b) => {
-      const selected = b.dataset.sub === id;
+      const selected = b.dataset.sub === id || (b.dataset.sub === "records" && inRecords);
       b.classList.toggle("on", selected);
       b.setAttribute("aria-pressed", String(selected));
       if (selected) b.scrollIntoView({ block: "nearest", inline: "nearest" });
@@ -753,19 +869,23 @@ export function createNest(
     if (recipientErrorKind) recipientErrorMessage.textContent = recipientFailureMessage(recipientErrorKind);
     profilesLink.textContent = t("Specialists");
     profiles.relabel();
-    const subWords: Record<Sub, string> = {
+    const subWords: Record<Nav, string> = {
       week: t("Week"),
       "dictation-statistics": t("Dictation"),
       projects: t("By project"),
-      history: t("History"),
       cost: t("Cost"),
-      traces: t("Traces"),
-      audit: t("Audit"),
+      plans: t("Plans"),
+      records: t("Log"),
     };
-    for (const b of subButtons) b.textContent = subWords[b.dataset.sub as Sub];
+    for (const b of subButtons) b.textContent = subWords[b.dataset.sub as Nav];
+    const recordWords: Record<string, string> = { history: t("Agents"), traces: t("Zeca"), audit: t("Answers and changes") };
+    for (const b of recordButtons) b.textContent = recordWords[b.dataset.record!]!;
+    recordSwitch.setAttribute("aria-label", t("Log"));
     memoryButton.title = t("Memory");
     memoryButton.setAttribute("aria-label", t("Memory"));
     memoryLabel.textContent = t("Side panel");
+    openIn?.relabel();
+    workspaceBar?.relabel();
     memoryBack.textContent = t("Back to Chat");
     recentButton.title = t("Recent");
     recentButton.setAttribute("aria-label", t("Recent"));
@@ -816,7 +936,7 @@ export function createNest(
               chooseTab("flock");
             },
           },
-          el("i", { text: failed ? "×" : "!" }),
+          icon(failed ? "close" : "warning", 12, 2.2),
           el("span", { text: s.project || agentName(s) }),
         );
         b.dataset.key = `${s.agent}:${s.id}`;
@@ -924,24 +1044,37 @@ export function createNest(
   root.append(paletteHost);
   function openPalette(): void {
     paletteHost.hidden = false;
-    palette.open(
-      paletteItems({
-        sessions: last?.sessions ?? [],
-        focus: backend.flock.focus,
-        review: backend.flock.review,
-        command: zecaOn
-          ? (text) => {
-              void askCompanion(text);
-            }
-          : null,
-        tab: id => { if (id === "dictation") chooseTab("dictation"); else open(id); },
-      }),
-    );
+    const items = (conversations: { id: number; title: string; label: string }[] = []) => paletteItems({
+      sessions: last?.sessions ?? [],
+      focus: backend.flock.focus,
+      review: backend.flock.review,
+      command: zecaOn
+        ? (text) => {
+            void askCompanion(text);
+          }
+        : null,
+      tab: id => { if (id === "dictation") chooseTab("dictation"); else open(id); },
+      conversations,
+      open: id => { chooseTab("chat"); chat.openConversation(id); },
+      fresh: () => { chooseTab("chat"); chat.newConversation(); },
+      settings: page => backend.settings(page),
+    });
+    palette.open(items());
+    // The saved conversations come a moment later; what was typed stays.
+    if (zecaOn) void chat.conversations().then(list => { if (!paletteHost.hidden) palette.update(items(list)); }, () => {});
   }
   window.addEventListener("keydown", (e) => {
-    if (!(e.ctrlKey || e.metaKey) || e.altKey || e.key.toLowerCase() !== "k") return;
-    e.preventDefault();
-    openPalette();
+    if (!(e.ctrlKey || e.metaKey) || e.altKey || e.isComposing) return;
+    const key = e.key.toLowerCase();
+    if (key === "k" && !e.shiftKey) {
+      e.preventDefault();
+      openPalette();
+    } else if (key === "n" && !e.shiftKey && zecaOn) {
+      // A new conversation in the Chat tab, wherever the focus is: /new without typing it.
+      e.preventDefault();
+      chooseTab("chat");
+      chat.newConversation();
+    }
   });
   // Alt+1 to 5 pick a tab by the key's place, whatever the layout (a hidden Chat is skipped); Esc
   // leaves Full for the size before it. Neither while typing, composing or speaking.
@@ -1001,6 +1134,8 @@ export function createNest(
     view,
     relabel,
     memoryChanged,
+    chatTitled: () => { refreshTitle(); if (tab === "chat") recent.refresh(); },
+    chatBehind: () => { if (tab === "chat") recent.refresh(); },
     dictationChanged: (erased = false) => {
       if (erased) dictationArea.invalidate();
       if (tab === "dictation") dictationArea.refresh();
@@ -1022,7 +1157,7 @@ export function createNest(
     },
     usageChanged: () => {
       flock.usageChanged();
-      if (tab === "activity" && sub === "cost") parts.cost.refresh();
+      if (tab === "activity" && (sub === "cost" || sub === "plans")) parts[sub].refresh();
     },
     setKeys: (keys) => {
       chatKeys = keys;

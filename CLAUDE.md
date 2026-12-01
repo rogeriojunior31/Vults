@@ -129,7 +129,9 @@ application.
    every answer is audited).
 3. Never write an agent's config without a dated backup, a diff the user saw, and a click.
    Preserve third-party hooks. Never write Codex's `trusted_hash`.
-4. Secrets only in the OS keyring. No telemetry. The app makes a request on its own only when the
+4. Secrets only in the OS keyring. The one exception: with **Claude usage** on, Vults
+   reads Claude Code's own sign-in from its file at the moment of each call to read and use banked
+   resets, holds it only in memory and sends it only to Anthropic (ADR 0007). No telemetry. The app makes a request on its own only when the
    user turned that feature on: the update check (not built yet; at most daily) and each request
    on the user's behalf (connectors, web tools the model calls, Zeca's sleep, routines, the phone's
    relay and push), with its own switch, budget and local trace, through one network gate in `app`
@@ -153,6 +155,9 @@ node scripts/check-chat-paths.mjs  # @ lists the folder's files and folders; a d
 node scripts/check-chat-asks.mjs  # an agent's question gets options; typing while a card waits answers it
 node scripts/check-chat-thread.mjs  # edits show their diff, the status line says what runs, ↑/↓ history, Ctrl+F, kept nodes
 node scripts/check-usage-format.mjs  # tokens as 1.25K or 1M, a plan window's pace
+node scripts/check-icons.mjs  # one icon language: no glyph icons or new hand-drawn SVG outside icons.ts and brands.ts
+node scripts/check-item-detail.mjs  # Connections: an item's reading, Issues, Code, every GitHub change previewed then clicked
+node scripts/check-workspace-bar.mjs  # the Chat's repository, branch, worktrees and Open in
 cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace

@@ -93,13 +93,14 @@ function cells(line: string): string[] {
 const TABLE_RULE = /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\s*$/;
 
 /** The same readable reply structure in Quick and Room, including incomplete streamed fences. */
-export function renderFull(text: string): DocumentFragment {
+export function renderFull(text: string, base = 2): DocumentFragment {
   const frag = document.createDocumentFragment();
-  // The capture keeps each fence's info: [text, info, code, text, …].
+  // Every fence line, opening or closing, splits and leaves its info: [text, info, code, info, text, …].
+  // Even items alternate outside and inside a fence; an odd item is the info of the fence before it.
   const parts = text.split(/^```([^\n]*)\n?/m);
   parts.forEach((part, i) => {
-    if (i % 3 === 1) return;
-    if (i % 3 === 2) {
+    if (i % 2 === 1) return;
+    if ((i / 2) % 2 === 1) {
       frag.append(codeBlock(part.replace(/\n$/, ""), parts[i - 1]));
       return;
     }
@@ -114,8 +115,8 @@ export function renderFull(text: string): DocumentFragment {
       const heading = /^(#{1,6})\s+(.*)$/.exec(line);
       if (heading) {
         flush();
-        // Never larger than the chat's own titles: h3 and below.
-        const level = Math.min(6, heading[1].length + 2);
+        // Never larger than the chat's own titles (h3 and below), or than the section it sits in.
+        const level = Math.min(6, heading[1].length + base);
         frag.append(el(`h${level}` as "h3", {}, ...inlineFull(heading[2])));
         continue;
       }

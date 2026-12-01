@@ -6,6 +6,28 @@ What changed in each release, newest first. Each release's notes on GitHub come 
 
 ### Fixed
 
+- **Agents**: CLIs installed with mise (agy, opencode, codex, claude) are found when Vults starts from its shortcut, the tray or the Start menu, without `mise activate` in a shell: mise's shims folder (`MISE_DATA_DIR`, or mise's data folder) joins the end of Vults' `PATH` on Windows and Linux, and `~/.cargo/bin` does on Windows too.
+
+- **Chat, code work**: *Commit all* in Changes no longer commits files the list could not show (a binary, a large file, past its limit): it waits and says to commit from a terminal, and after a commit says to push it from the GitHub button. The GitHub button offers *Push to GitHub* again for commits made after the first push, beside an open pull request too. A worktree shares its repository's project instructions and actions, and Recent's *By project* lists it under its repository. Deleting a conversation no longer removes its worktree while it holds ignored files (a `.env`) or another conversation works in it. *Continue in a new conversation* is in the Nest's Recent menu too, and keeps the old conversation's outside-content mark, as a fork does. A reopened conversation keeps its project instructions with the memory off. Text carried to another engine can no longer pose as your words. The Project tab can no longer save over instructions it has not read yet, offers *Try again* when it cannot read them, and keeps a draft when the language changes. A narrow Nest keeps a compact workspace bar with the GitHub button, and quick actions are named for screen readers.
+
+- **Chat**: with Claude, background subagents and commands no longer die with the reply: the turn stays open while they run (*Waiting on a subagent…*, one row each, its own steps inside it), and Claude's report once they end comes as more of the same reply; Stop ends them. A subagent's own words no longer slip into Zeca's reply, and with Codex or an ACP agent a subagent's thread no longer ends the turn early; Codex's spawned agents show as rows of their own.
+
+- **The island**: an agent that stops while its subagents still work (Claude Code's background agents) no longer looks finished: its bird keeps delegating, its card says what each subagent does now, and it finishes, with its last reply, when the last subagent ends. Agents that announce no subagent start (Copilot, Cursor, Droid, Kimi, OpenCode, Antigravity) count their subagents from the call that launches them, and OpenCode's child sessions count on their parent instead of arriving as birds of their own.
+
+- **Chat**: a turn whose engine sent empty thinking no longer shows an *Activity* line that vanished on reopening; the conversation reads the same live and reopened.
+
+- **Quick**: the folder button always opens its menu (in a conversation already going, another folder starts a new conversation there, and the menu says so); clicking Zeca works again once he sits small in the header; a new conversation's header stays on one row.
+
+- **Chat**: the attach and open-in-Room buttons are named in the app's language (they kept English); *Open Flock* reads *Abrir Bando* in Portuguese and *Abrir Bandada* in Spanish.
+
+- **The flock**: reading an ACP agent's models (OpenCode, Antigravity) no longer adds an *acp-models* session; every ACP process Vults starts is marked as its own.
+
+- **Chat**: everything a reply said after a code block was dropped from view; it shows again, in Quick and the Room.
+
+- **Chat**: messages queued while a turn runs are kept with the draft, so closing Quick or the Room and coming back keeps them; with both open, each goes once.
+
+- **Chat**: the *new text* button no longer stays on after you scroll to the end while a reply streams; it shows only when there is more below, and following resumes once you stop scrolling.
+
 - **Settings**: Dictation's sound and feedback rows sit under Recording as meant; its Windows notes show once instead of in every group; Gitea's empty address no longer reads *undefined*; About's logo hides when its image is missing; Chat & voice no longer names the old Flock & Zeca page.
 
 - **Settings → Chat & voice**: *Who answers Zeca's cards* no longer says destructive commands ask under full access.
@@ -34,13 +56,153 @@ What changed in each release, newest first. Each release's notes on GitHub come 
 
 ### Added
 
+- **Chat**: Codex and the other agent engines get Zeca's own tools too, so after a handoff they can read the earlier lines with `conversation_read`; an MCP tool in a Codex chat asks with a card instead of being refused.
+- **Chat**: in Recent's **By project**, a project can be pinned to the top or archived out of the list; its conversations stay as they are.
+- **Chat**: a repository can propose project actions in `.vults/actions.json`; the Project tab shows them as a diff and keeps them only when you accept.
+- **Activity**: Plans offers each kind of Claude's banked resets on its own (full, weekly, 5-hour, Fable), each with what it clears.
+- **Activity → Plans**: **Use a reset** spends one of a plan's banked resets from its card, for Codex and Claude, after a confirm that says it cannot be undone (it starts on Cancel). Codex's goes through the `codex` you logged into; Claude's needs the new **Settings → General → Claude's banked resets**, off by default, which lets Vults read Claude Code's sign-in for each call and send it only to Anthropic, and also shows Claude's banked count. Each attempt goes through the network gate (10 a day each), is kept in the audit log, reads the plan again after, and says its outcome in one sentence; an attempt with no clear answer is retried with the same key, so it never spends two (ADR 0007, now accepted).
+- **Chat**: Changes gains **Branch**, what the conversation folder's branch committed since its base, with how many commits ahead.
+- **Activity → Plans**: a tab of its own beside Cost, one card per plan with its mark (Claude Code's and Codex's): the plan's name, each window (5 hours, the week, a model's own week, a monthly cap) with how much is used, the exact reset in your language and the time left, the pace compared with an even spend, a tick where an even spend would be and a hatched band where the window is heading, and when it runs out at this pace. It says how fresh the figures are (*Read 2 min ago*, *From the status line*, *Stale*); stale figures are dimmed and drawn without pace or projection. Times and pace move every minute without a new read. A callout names the window nearest its limit only from 70% or when one runs out before its reset. The card shows *—* for a window past its reset until the next read, and says how to turn on a plan that is off. **Read again** asks both CLIs now. Banked resets: Codex's count, Claude's said to be unreported, and **Open usage page** opens the provider's own page, where a reset is used; using one from inside Vults waits on a decision ([ADR 0007](docs/adr/0007-plan-resets.md)) and has no control yet. *Your plans* left Cost.
+
+- **Usage**: the chart stacks each provider's column in its color with a real scale (round steps, labelled gridlines) and dates under it; pointing at a column, or the arrow keys, Home and End, read out that hour or day with the exact value of each provider in it and the total, inside the chart however narrow (a screen reader hears the keyboard's column, not every column the mouse crosses); a provider's name lights its part of every column; days older than what Vults keeps are hatched as *not kept*, never zero, and tokens with no price show as a hatched stub; changing the period keeps the last chart, dimmed, until the new one is read; a table carries the same figures for screen readers; and each model in the table has a bar for its share.
+
+- **Usage**: *Usage on this computer* counts OpenCode and Antigravity too, read from their own databases (opened read-only, nothing leaves the computer): OpenCode's completed replies by model and provider, priced by that provider, and each Antigravity conversation's model calls, Gemini priced by Google. A conversation resumed after its old days were dropped is not counted again, and a malformed time in it is ignored.
+
+- **Chat**: **Continue in a new conversation**, in the Conversations menu, opens a new conversation in the same folder with the same engine and model, its first line linking back to the old one by title; your first message there carries what was said, and nothing is sent until you send.
+
+- **Chat**: a conversation whose engine is no longer here (its CLI removed, a Labs engine turned off) reopens with the engine chosen for new conversations, or Claude or Codex, handed over as an engine switch is, and says so. Claude Code can read the lines a handoff left out with Zeca's read-only `conversation_read` tool, for that conversation only and with secrets redacted.
+
+- **Chat**: project actions: the Project tab keeps up to 12 named commands per folder (the tests, the dev server), and the line beside the title offers them as buttons. Each shows its command first and runs only on your click, in a terminal opened in the folder.
+
+- **Chat**: a conversation can work in a worktree of its own: **In a new worktree…** in the folder menu (or **New worktree…** in the branch chip) says the new folder and its `vults/` branch, and makes it only on your click. A message sent into a checkout where another conversation is still working waits, back in the composer, with **Continue in a new worktree**; deleting the conversation offers to remove the worktree Vults made for it, only when nothing in it is uncommitted.
+
+- **Chat**: a branch not on GitHub yet offers **Push to GitHub** in the Chat's GitHub button, asked once more, so commit, push and pull request all happen from the Nest.
+- **Chat**: a Project tab in the Nest's side panel keeps your instructions for Zeca per folder; he reads them in every conversation there, from the next one on.
+- **Nest**: a session's card lists the local servers its commands' output named (`http://localhost:5173`), each with a button that opens it in the browser; only this computer's addresses open.
+- **Connections**: each view in the rail has its icon.
+- **Connections**: a Repositories view shows every repository of a connection as a card (checks and what failed, open pull requests, latest release, last change, the flock working there), the failing first; a repository picked in the rail now scopes Issues too.
+- **Connections → All connections**: with two or more connections on, the rail starts with one Inbox across all of them, each row marked with its connection, seen rows folded and search across every board; the choice is remembered.
+- **Connections → Send to the session**: a failing branch or pull request opens the Chat with a draft naming the repository, branch and commit, the failed checks and What broke (quoted as the run's output; a title, branch or check name keeps to one line, so a fork's author cannot write a line of instructions into it), in the folder of the flock's session working there when there is one; nothing is sent until you send it.
+- **Connections**: a failing branch's detail says what broke on its newest commit (failed jobs, steps and error lines, read on GitHub); a release's detail shows its notes and files.
+
+- **Chat**: Changes can commit what is uncommitted in the conversation's folder: a message, **Commit all**, then a confirmation over the files just read; nothing is committed if they changed meanwhile.
+
+- **Chat**: Recent can group conversations by project: each folder heads its own, with **+** for a new conversation there; the choice is kept.
+
+- **Chat**: the Nest's Changes can show what git has uncommitted in the conversation's folder (**Uncommitted**), new files included, beside what the agent reported in the conversation.
+
+- **Chat**: with Claude, **Send now** on a queued message puts it into the reply running now; Claude reads it before its next step, and the conversation shows your message where it did.
+
+- **Chat**: while Zeca replies you can open another conversation or start a new one; his reply goes on behind it (*Replying…* in Recent), and opening it again shows the reply as it goes, cards included.
+
+- **First start**: a new install opens a short setup, one step per feature: the language, your agents (each one's change shown before it is written), Zeca, his look and the flock, dictation with the voice model for your language and a microphone test, and connections. Every step can be skipped; **Settings → General → Run the setup again** opens it later.
+
+- **Windows installer**: Vults' own installer and uninstaller, in the app's look and language: Zeca on the wire, Install, Update or Repair as the case may be, the folder to change, a live progress bar, a desktop shortcut to tick and Open Vults at the end; uninstalling says what stays behind and can also delete settings, rules and history. Zeca moves on its pages and the buttons answer the pointer; an open Vults is closed after the first page says so. It installs for the current user, with no administrator prompt.
+
+- **Settings**: choices no longer cut their own value beside Restore default; a shorter dictation or usage retention asks before it erases; Windows shortcuts can be recorded from the keys pressed, and two actions on the same keys are flagged before Apply; search marks the row it found until you leave it, and finds Activity, erase and delete; Flock shows the birds the chosen flock draws from; Projects opens the Nest's Flock, where the choices are made.
+
+- **Settings**: search finds agents, API providers, species and the Always and Policies lists, and lands on the chosen option of a group; Windows shortcuts mark what is not applied, with a bar to Apply or Discard that stays in view and a mark in the sidebar; full access marks Chat & voice and Approvals in the sidebar; Restore default is an icon beside its control; Clear history confirms in red; empty rule lists stay open and say how to make one; Dictation names where your words go and warns when the GPU model has no GPU; Agents says "Checking…" until the scan ends.
+
+- **Settings → Restore default**: a row whose value differs from a fresh install's offers to restore it, through the row's own save. Search lands on the row in every language, with row-level words ("whisper", "full access"); on Windows each key is edited once, in its group, with one Apply; Approvals and diagnostics use the same folds as every page; plainer names (A question for you, Play sounds, Turn off voice input).
+
+- **Settings**: search finds every page by the words people use for it (in your language or English), only where a word starts, ranked, with the arrow keys and in narrow windows too; full access's warning sits under its own control, with Edit policies; Approvals leads with what answers without a card and the last five answers, and the whole log is back in **Activity → Audit**.
+
+- **Settings → General → Usage and prices**: how long the local usage is kept, and your own prices for a model (like another model, or your rates), used by Usage on this computer.
+
+- **Activity → Cost → Usage on this computer**: what Claude Code and Codex used here, read locally from their own logs (sessions Vults never watched too), as cost or tokens over 24 hours or 7, 30 or 90 days: a chart per provider, tiles by kind, cache savings and a table by model, each cost saying whether it was reported, priced or unpriced.
+
+- **Conversations → named by a model** (off until you turn it on, Settings → Chat & voice): a Claude Code conversation is named after its first reply by Claude's smallest model, through the network gate; *Name again* in its menu.
+
+- **Conversations → search every one, fork from a reply**: the Nest's search finds conversations by what was said in them, with the line around the match; *Fork from here* under a reply starts a new conversation with the messages up to it, the original untouched.
+
+- **Chat → Ask about lines, Quote, Work on this**: lines picked in the side panel's Changes go into the draft with their file and numbers; text selected in a reply is quoted into the draft; *Work on this* on an issue or pull request opens the Chat in its repository with the item quoted as untrusted context.
+
+- **Conversations → Pin, Archive, Delete with a question**: each conversation in the Nest's list has a menu to pin it (kept at the top and never pruned), rename it, archive it (an *Archived* list with *Unarchive*) or delete it after a confirmation that defaults to *Keep*. Quick shows the pinned first and hides the archived.
+
+- **The Nest's Chat → GitHub for the branch**: the branch's open pull request with its checks dot, opened from the bar; *Create pull request* drafted from the conversation (title, changed files, default base, draft), previewed with the account and sent only on the click.
+
+- **The Nest's Chat → Open in**: the conversation's folder in an editor found on this computer (VS Code and its forks, Cursor, Windsurf, Zed, Sublime Text, JetBrains IDEs) or the file manager, the last one used first; a changed file from the side panel's Changes opens at its first changed line.
+
+- **The Nest's Chat → workspace bar**: beside the title, the repository the conversation's folder is in and its branch (marked *worktree* when it is one); the branch chip lists the repository's worktrees with their uncommitted files and *Chat here*. Read from git on this computer, no filter or hook runs.
+
+- **Connections → Rerun failed checks**: the Actions runs that failed on an open pull request's head, previewed and rerun (their failed jobs) on one click, never the same attempt twice.
+
+- **Connections → merge with a method, ready or draft**: Squash, Merge commit or Rebase from an open pull request's Summary, previewed with the base and the commit, checked again by GitHub on the click; Ready for review and Back to draft the same way.
+
+- **Connections → Resolve a review thread** (or reopen it), previewed with its file, line and your account, checked again on GitHub before and after the click, and audited.
+
+- **Connections → comments on lines**: in an open pull request's Code tab, a line's number opens a comment that goes with your review (up to ten), counted in its preview.
+
+- **Connections → a pull request's Code tab**: changed files a hundred at a time, each patch with line numbers and the review comments at their line, and *Viewed* per file, kept on this computer for the commit.
+
+- **Connections → a pull request's Summary and Timeline, and your review**: review comments with file and line, everything that happened, and Comment, Approve or Request changes, previewed with the commit it is for and sent only on your click.
+
+- **Connections → an issue's actions**: comment, close or reopen, labels (from the repository's) and assignees. Each reads GitHub first and shows what it will do and as whom; only a click runs it, GitHub is checked again before and after, and every change is audited as yours.
+
+- **Connections → Issues**: the GitHub issues you take part in, grouped by repository, with state, involvement, sort, a GitHub search on Enter, a label filter and *Load more*; each opens in the item detail with *Open in GitHub* and *Ask Zeca about it*.
+
+- **Connections → a pull request's detail reads it from GitHub**: state, author, labels in their colors, assignees, the description in Markdown, reactions, the issues it closes, and its activity with *Load older activity*. Read on opening, through `gh` and the gate, only with the GitHub connector on; the text is drawn as text.
+
+- **Dictation → Voice → Test**: an installed model records four seconds and shows what it heard; nothing is saved.
+
+- **Settings → Agents → In Zeca's chat → Models**: how many models the picker shows, the one new conversations start with, a filter, and a checkbox per model to keep it out of the chat's picker.
+
+- **Settings → Agents**: each agent whose CLI has one update command shows it, with *Copy* (`mise upgrade <tool>` when mise installed it); Vults never runs it.
+
+- **Settings → About → Space used**: one line with what voice models, meetings, the database and the logs take on the disk, and *Measure again*.
+
+- **Settings → Chat & voice → Conversations**: the engine *New conversation* starts with (or the last one used) and, for Claude Code and Codex, its model; *Who answers Zeca's cards* and the CLI setup each sit in their own group.
+
+- **Test the microphone in Voice**: the six-second level test, under the microphone picker.
+- **The Room's palette** (Ctrl+K) also finds saved conversations, New conversation and every Settings page.
+- **Favorite models**: a star keeps a model at the top of the chat's picker.
+- **Ctrl+N in the Room** opens Chat with a new conversation; Keyboard shortcuts lists it.
+- **Remove a voice model** you no longer use, to free its space; the one in use stays.
+- **Help in About**: open the logs folder, and copy a report (version, system, each agent's version and hooks state; no paths or names) to paste where you ask for help.
+- **Codex's banked limit resets** in Records: how many are left and when the next expires, from the read Vults already makes.
+- **A fallback engine when a plan is at its limit** (Settings → Chat & voice): a new conversation starts with it and says why; one already going never switches.
+- **Your Claude Code skills in the `/` menu**: with your setup on, the chat lists `~/.claude/skills` and the folder's own by name and description.
+- **Search settings**: a field atop the Settings sidebar finds any row by a word of its title, in English or the app's language, and opens its page at that row; the index is generated from the pages and checked.
 - **Every plan window**: a model's own weekly allowance, Claude's monthly spend cap, a Free or Go plan's monthly Codex window and Codex's monthly credit limit, from the answers Vults already asks for.
 - **Tokens and pace like t3code's**: tokens read 1.25K, 12.5K or 1.2M everywhere; each plan window says whether it is ahead of, on or under pace (Records, the chat's usage tooltip).
-- **Quitting mid-turn asks first**: from the tray, while a turn runs in any chat.
+- **Quitting mid-turn asks first**: from the tray, while a turn runs in any chat; what it said so far is kept, marked as stopped.
 - **Copy as Markdown** in the chat's Conversations menu: the open conversation, its title and each message under who said it.
 - **Keep the computer awake while agents work** (Settings → General, on): a logind sleep inhibitor while a session or a chat turn works; the screen still locks.
 
 ### Changed
+
+- **Activity**: Claude's banked resets are asked for with Claude Code's user agent and installed version, which the endpoints answer them to; a read that finds nothing says why in the log.
+- **Activity**: Claude's banked resets follow **Claude usage** instead of a switch of their own, are read as soon as it turns on or on **Read again**, and nothing is read while it is off.
+- **Activity**: in Usage on this computer, Tokens is drawn as smooth stacked bands and Cost's columns rise when the chart opens.
+- **Activity**: History, Traces and Audit are one **Log** tab, with a switch for Agents, Zeca, and Answers and changes; Activity has six tabs instead of eight.
+- **Chat**: each commit from Changes and each push from the GitHub button is written in the audit log with how it went.
+- **Chat**: switching engines keeps the one that leaves: switching back resumes its own session and hands it only what was said since. The handoff also says in short which tools each turn used and why one failed, and sizes itself to the model taking over.
+- **Icons**: the last text glyphs used as icons (✓ ↗ ↻ × and the step marks) are Lucide icons beside their words, in the Nest, Connections, the island's attention tags and the chat's find bar; a check keeps new ones out.
+- **Connections**: the rail lists only the connections that are on (turning one on is Settings' or the first-run setup's job, with **Add a connection** at its end), folds to its marks, and the chosen connection's views and repositories close and open; the layout is kept.
+- **Connections**: redesigned in three panes. A rail shows each connection with its mark, account and sync ring (off ones offer Turn on), the chosen one's views and its repositories with the flock's sessions working there; the list and the detail follow. Issues starts with every issue in your repositories.
+- **Connections, three panes finished**: each ring says its state in words too (a failed or out-of-date sync is written beside the account); the list is titled by its view with its count, and a view with nothing in it shows no 0; a repository names its checks' state to screen readers and the flock perched there reads as text (*1 more* past two); the detail leads with where it lives, its title and its state word, as in the sketch, and the picked row carries the sketch's line in the text's color; a connection whose first check failed says so beside the list instead of under the page; with no connection yet the page keeps its title and a failed poll offers **Try again**. Narrow, the views strip keeps the chosen view in sight and a row's detail is its own view, the strip and search stepping aside until **Back**. A connection's mark keeps its own color instead of taking the row's state, and an off connection's words keep a readable contrast.
+- **Connections**: the GitHub tab is refined. The Inbox folds what you saw under **Seen**, offers **Mark all as seen** and says **All caught up**; a failing row names the check that failed; Issues uses the same list, actions and single Refresh as the other tabs, its less used filters folded; the tabs and rows work with the arrow keys; the narrow layout no longer clips a row's tag. What Zeca may do with each connection moved to **Settings > Connection setup**.
+- **Connections, refined**: the title, source, sync and audience share one header row; issue rows drop the repeated repository mark and color their state; tags and counts read in the interface's face; the picked row is a surface, not an orange edge; an item's description has real headings, a readable measure and task boxes that keep their wrapped lines beside them; the timeline no longer repeats a label under its sentence.
+
+- **Settings opens as a dialog over the Nest**: the Nest dims and stays as it was under it (draft, scroll, selection); the close button, **Esc** or a click on the dimmed Nest returns to it. Settings keeps its own isolated page, the only one that writes configs and keys.
+
+- **Diagnostics in one place**: Dictation's diagnostics (microphone test, capture and delivery timings) move to **Settings → About**, under Help; Dictation no longer has a Diagnostics page. The microphone test stays under the microphone picker in Voice.
+
+- **Model picker**: OpenCode's models are grouped under their provider (*opencode*, *openrouter*) and named without its prefix, in the picker and the composer. A long catalog shows its first six models (plus the starred and the chosen one) and *More models (N)* for the rest; a search still sees all. The effort choices stay on one row at Quick's width, and the link to Settings is no longer cut.
+
+- **Quick, after its second critique**: a long table shows its first six rows with *See all N rows in the Nest*; the plan ring leaves the footer (the Flock header and the picker show it) and the context meter says *of context*; the model picker opens on its search, announces the chosen model and never covers the header; each saved conversation shows its date, and its rename and delete (a bin now) appear on hover or focus, named with the conversation's title.
+
+- **Quick**: the folder and access sit in the header beside history and New, so the composer's footer keeps only the attachment, engine, setup, microphone and Send.
+
+- **Quick's chat, after a design critique**: its header keeps your own Zeca, animated and small, once there are messages; tables keep words whole and scroll sideways instead of crushing columns; full access stays in the warning color in the footer; follow-up chips appear only when they fit the reply (simpler for long or dense replies, next after a failure, the Flock when a session is named).
+
+- **Plan usage in the island's header** shows each plan by its maker's mark (Anthropic, OpenAI) instead of a dot and a name; a model's own weekly row names its model (*Fable 7d 0%*).
+
+- **The model picker lists what your Claude Code offers**: every model from its own answer (Opus 5.5, Fable 5.2, Sonnet 5.5, Haiku 5.5 and older ones), with each one's efforts; the three aliases only when it does not answer. Quick opens taller and grows while a footer menu is open, so the picker is never cut.
+
+- **The model picker**: two panes, the engines on the left and the browsed engine's models on the right with search, stars and a check, and its effort in one row; no more cramped three columns or cut names.
+
+- **Chat, Quick and the Room**: one rounded composer, the draft on top and a quiet footer under it with the attachment, engine and model, folder, access, microphone and a filled Send; the header keeps who it talks to and the conversation. A turn's activity reads *Worked for 12s · 3 tools* and, while it runs, what runs now; *Scroll to the end* is a quiet pill; the long keyboard hint under the Room's composer is gone.
 
 - **Settings → Agents**: every agent and API provider in one page, as t3code's Providers: a list with each mark and state beside the chosen agent's hooks and its engine in Zeca's chat (Sign in, Check again); the API providers below. Chat & voice keeps permissions, web and voice.
 

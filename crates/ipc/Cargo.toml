@@ -11,5 +11,8 @@ vults-protocol.workspace = true
 vults-peer.workspace = true
 tokio.workspace = true
 
+[dev-dependencies]
+serde_json.workspace = true
+
 [lints]
 workspace = true

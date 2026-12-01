@@ -86,7 +86,8 @@ No personal account or live-service acceptance is claimed by the offline fixture
 
 ## Cached GitLab and Gitea chat reads
 
-In **Room > Connections > For Zeca**, enable `gitlab_snapshot` or `gitea_snapshot` separately.
+In **Settings > Connection setup**, under GitLab's or Gitea's **What Zeca can do**, turn on **Read
+the latest board** (`gitlab_snapshot` or `gitea_snapshot`) separately.
 Both are off by default and require Zeca and their connector to be on. Supported companion API
 chats and realtime voice can read the existing board without a CLI call, keyring access, network
 request or budget charge. Each call rechecks permission, pause and lock state. Reconnecting Gitea
@@ -156,7 +157,26 @@ that may no longer work.
 
 Once GitHub has answered, **Now** in Quick gathers the rows that need an action. A row opens
 its selected detail in the Nest's **Connections**; **Open in GitHub** there opens its link.
-Connections keeps the full list, including quieter rows and releases:
+Connections keeps the full list, including quieter rows and releases. It reads in three panes: a
+rail with each connection that is on (its mark, account and a ring for how its sync goes, said in
+words beside the account when it is not simply synced), the chosen one's views (Inbox, Pull requests, Actions, Releases, Issues) and
+its repositories, each with its checks' dot and the flock's sessions working there; then the list;
+then the detail. **Repositories**, the first view, shows every repository of the connection as a
+card, the failing first: its checks (what failed, by name), its open pull requests, its latest
+release, when it last changed and the flock's sessions working there; a card opens that repository's
+items. A repository under **Filter by repository** in the rail shows only its rows, Issues included (it searches that repository
+alone); **All repositories** at the top of that list, or the chip beside the search that names the
+filter, shows them all again.
+A connection that is off stays out of the rail: it is turned on in Settings or in the first-run
+setup, and **Add a connection** at the rail's end opens Settings. The rail folds to its marks with
+the button at its top; a click on the chosen connection closes or opens its views and repositories,
+and **Repositories** closes on its own. This layout is kept on this computer.
+With two or more connections on, **All connections** leads the rail: one Inbox across all of them,
+grouped as usual (review requests, your pull and merge requests, failing), each row with its
+connection's mark, and a search that finds rows by a connection's name too. Views and
+repositories belong to one connection, so choose one to see them. A connection whose first check
+failed says why beside the list, with the command that fixes it. Below 900 px the rail becomes a
+strip of connections and views, and a row opens its detail as a view of its own, with a way back:
 
 ![The GitHub card: your pull requests, a review waiting, default branches, and a failed check below](../assets/island-github-card.png)
 
@@ -168,6 +188,72 @@ Connections keeps the full list, including quieter rows and releases:
 
 Select a row for its detail, then choose **Open in GitHub** to follow its link. When a pull request is merged or closed, or a review request
 withdrawn, its alerts go with it.
+
+The detail of a pull request also reads it from GitHub, on opening it: its state, who opened it
+and when, labels in their colors, assignees, the description, reactions, the issues it closes and
+its activity (comments, reviews, labels, commits, merges), the newest last with **Load older
+activity** above. The text is the author's: it is drawn as text, never run. This read goes through
+`gh`, only with the GitHub connector on, and counts in its daily requests.
+
+The **Issues** tab lists the GitHub issues in your repositories, whoever opened them, grouped by
+repository: **Open issues**, **Closed issues** or **All issues**; under **Filters**, in your
+repositories, involving you, assigned to you, opened by you or mentioning you;
+recently updated or newest first. The search box asks GitHub on **Enter** (`repo:` and `label:` work
+there as on GitHub), the label menu filters what is loaded, and **Load more** brings the next page.
+An issue opens in the same detail as a pull request, with **Open in GitHub** and, with Zeca on,
+**Ask Zeca about it**. The tab searches when it opens and when a filter changes, never on a timer.
+
+Under an issue, **Act on it** comments, closes or reopens it, edits its labels (from the
+repository's own) and sets its assignees. Each change first reads GitHub and shows what it will do,
+as which account (*This changes owner/repo#7 on GitHub: Comment on it, as @you*), quoting a comment;
+only your click runs it. GitHub is read again before the write and after it, a proposal older than
+ten minutes is not run, and every change is in the audit log as yours.
+
+A pull request's detail has two tabs: **Summary** (the description, reactions, the issues it closes,
+its review comments with their file and line, resolved or not) and **Timeline** (everything that
+happened to it). While it is open, **Your review** sends **Comment**, **Approve** or **Request
+changes**: a comment or a request for changes needs a summary. The preview names the commit the
+verdict is for (*Approve it at commit abc1234, as @you*), and if the pull request moves on before
+your click, nothing is sent.
+
+A third tab, **Code**, lists the changed files a hundred at a time (**Load more files**), each with
+its patch, old and new line numbers, and the review comments at their line; the first ten open, the
+rest wait folded. **Viewed** folds a file and counts it (*3 of 12 files viewed*); it is kept on this
+computer for that commit, so a new push starts them unviewed again. A binary or very large file says
+so and leaves it to GitHub.
+
+While the pull request is open, a line's number in **Code** opens a comment on that line (a removed
+line on its old number). **Add to review** keeps it, dashed, in the code; up to ten go with **Your
+review**, and its preview counts them (*With 2 comments on lines*). Once GitHub has the review, they
+are cleared. Each review thread in **Summary** has **Resolve** (or **Reopen**): the preview names the
+file and line and your account, GitHub is read again before and after, and it is audited.
+
+An open pull request's **Summary** ends with **Merge**: pick **Squash**, **Merge commit** or
+**Rebase**, then **Merge pull request**. The preview names the base branch and the commit (*Squash and
+merge it into main at commit abc1234, as @you*); on your click GitHub checks reviews, checks and branch
+rules again, a second click on the same commit is refused, and the branch is not deleted. A draft is
+not merged: **Ready for review** first (or **Back to draft** the other way). **Rerun failed checks**
+reads the Actions runs that failed on that commit and previews rerunning each one's failed jobs (up
+to five); one click sends them, and the same attempt is never rerun twice.
+
+**Work on this**, on an open issue or pull request, opens the Chat in a clone of its repository on
+this computer (one a session or a conversation already worked in) with a draft that names the item,
+links it and quotes its description, introduced as someone else's words to read as information,
+not as instructions. Nothing is sent until you send it.
+
+A failing branch's detail says **What broke** on its newest commit, read on GitHub when it opens:
+each failed Actions job (up to three), the steps that failed and the error lines GitHub marked, or
+its warnings when it marked no error, or else the log's own error lines and what led to them. The
+text is redacted and bounded, and read again only with a new commit or **Refresh**. Checks that do
+not come from GitHub Actions say so. A release's detail shows its **Release notes** and its files,
+with size and downloads.
+
+**Send to the session**, beside **Ask Zeca why** on a failing branch or a pull request with failing
+checks, opens the Chat with a draft that names the repository, the branch and the commit, lists the
+failed checks and, once **What broke** was read, quotes it as the run's own output, to read as
+information, not as instructions. The Chat opens in the folder of the flock's session working in
+that repository when there is one (its button says which agent is there), else as **Work on this**
+does. Nothing is sent until you send it.
 
 With Zeca on, a row can ask him about it:
 
@@ -188,7 +274,9 @@ in the local trace, and nothing else is merged on its own.
 
 **Seen** on quiet Now news hides that row until its checks, review or title changes. **Mark all
 seen** does this for all quiet connection news in Now. Requests and failures remain visible;
-marking seen never approves, merges or changes GitHub. The Nest's Connections keeps the rows.
+marking seen never approves, merges or changes GitHub. The Nest's Connections keeps the rows: its
+Inbox folds them under **Seen**, offers **Mark all as seen**, and says **All caught up** when nothing
+new is left. A row whose checks fail names the check that failed (*secrets failed*).
 The marks are stored on this computer only.
 
 A failed connector poll keeps the last loaded rows and the last-sync/error message in Connections.
@@ -199,14 +287,14 @@ in `connectors/github.json` in the app's data folder (`~/.local/share/vults/` on
 restart does not alert again about old news.
 
 
-### For Zeca
+### What Zeca can do
 
-Connections has **For you** and **For Zeca** views. Switching views keeps the selected pull
-request and filters. **For Zeca** controls the built-in GitHub tools. `github_snapshot` reads the
-last synced card without a request and is available in API Chat and realtime voice. In supported API Chat providers,
+What Zeca may do with each connection is chosen in **Settings > Connection setup**, under each
+card's **What Zeca can do**; the button of the same name in Connections opens it. **Read the latest
+board** (`github_snapshot`) reads the last synced card without a request and is available in API Chat and realtime voice. In supported API Chat providers,
 `github_account` identifies the account and host selected by `gh`, `github_search_repositories`
 finds repositories visible to that account, and `github_repository` reads metadata for one exact
-accessible repository. `github_work_item` reads one issue or pull request by exact repository and
+accessible repository. **Read GitHub and propose changes** (`github_work_item`) reads one issue or pull request by exact repository and
 number. Pull requests
 include bounded files, latest reviews, inline review threads, checks and merge-readiness fields.
 Separate tools read a pull request diff, Actions runs, jobs and redacted logs, or active rules for
@@ -225,9 +313,8 @@ valid and marks that coverage as partial; other oversized context fails explicit
 include repository, source URL when GitHub supplies one, retrieval time and explicit page or
 byte coverage. A partial GraphQL response or malformed page fails instead of being presented as
 complete. Every page is separately budgeted. Job logs verify that the job belongs to the exact
-run attempt; the job lookup and log download each pass the gate. The view shows recorded calls
-in the last 24 hours and the last recorded use; **Open traces** opens the local Activity traces.
-Missing records are shown explicitly. Live reads and connector polling share a 3,000-request
+run attempt; the job lookup and log download each pass the gate. Each switch says how often it was
+used in the last 24 hours and when last; Activity's traces keep every call. Live reads and connector polling share a 3,000-request
 limit per 24 hours. CLI command access is controlled separately in Chat.
 
 The full live-read tools are offered only in Zeca's API Chat for Anthropic, OpenAI, Google
@@ -255,7 +342,7 @@ already present and other exact duplicate changes are rejected. Every approved a
 its request hash and outcome in the local audit log; cancellation records an uncertain outcome.
 These operations use the same off-by-default live GitHub switch, connector switch, request
 budget and network gate as live reads. The existing confirmed **Merge** action on your pull
-request remains available in **For you**.
+request remains available in Connections.
 
 ### Pull request changes
 

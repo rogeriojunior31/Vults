@@ -25,9 +25,11 @@ mod gate;
 mod handoff;
 mod history;
 mod installer;
+mod issue_acts;
 mod journal;
 mod lock;
 mod log;
+mod machines;
 mod mcp;
 mod media;
 mod meeting_assets;
@@ -47,6 +49,7 @@ mod questions;
 pub mod realtime;
 mod recall;
 mod records;
+mod resets;
 mod roosts;
 mod runtime;
 mod session_presence;
@@ -57,10 +60,12 @@ mod sleep;
 mod specialist_github;
 mod specialist_snapshots;
 mod spend;
+mod titles;
 mod traces;
 mod tray;
 pub mod update;
 mod usage;
+mod usage_scan;
 mod voice;
 pub mod voice_commands;
 mod web_tools;
@@ -69,6 +74,7 @@ mod widget;
 mod windows_drop;
 #[cfg(windows)]
 mod windows_terminals;
+mod worktree;
 mod writer;
 
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -83,14 +89,19 @@ pub const WIDGET: &str = "widget";
 pub(crate) const SETTINGS: &str = "settings";
 /// The Nest's webview: built with its window when opened, gone when it closes (ADR 0006, D6).
 pub const NEST: &str = "nest";
-/// The Nest's window, holding the Nest's webview and Settings' (one shown at a time). A label of
-/// its own, apart from both webviews'.
+/// The Nest's window, holding the Nest's webview. A label of its own, apart from the webview's.
 pub const NEST_WINDOW: &str = "nest-window";
+/// Settings' window: a dialog over the Nest (owned by it, transient for it on Linux), so the Nest
+/// stays where it was under it. Its own webview, still the only one that writes configs and keys.
+pub const SETTINGS_WINDOW: &str = "settings-window";
+/// The first-run setup's window and webview: a trusted page like Settings', which connects an
+/// agent (its diff shown, then a click) and tests the microphone in its steps.
+pub const SETUP: &str = "setup";
 
-/// Only Settings' webview writes an agent's config or a key: another webview's call is refused,
-/// whatever its page does.
+/// Only Settings' webview (and the setup's, its first-run steps) writes an agent's config or a
+/// key: another webview's call is refused, whatever its page does.
 pub(crate) fn settings_page<R: tauri::Runtime>(window: &tauri::Webview<R>) -> Result<(), String> {
-    if window.label() == SETTINGS {
+    if window.label() == SETTINGS || window.label() == SETUP {
         Ok(())
     } else {
         Err("only Settings can do this".into())
@@ -198,6 +209,7 @@ pub fn run() {
             questions::text_question_depart,
             runtime::step_diff,
             runtime::workspace_diff,
+            runtime::open_local_server,
             runtime::decide,
             runtime::layout,
             runtime::surface_keyboard,
@@ -209,6 +221,10 @@ pub fn run() {
             chat::chat_pick_folder,
             chat::chat_check_folder,
             chat::chat_recent_folders,
+            chat::chat_skills,
+            doctor::diagnostic_report,
+            doctor::open_logs,
+            doctor::space_used,
             chat::chat_reset,
             chat::chat_switch_engine,
             chat::chat_sign_in,
@@ -230,6 +246,12 @@ pub fn run() {
             chat::specialist_chat_stop,
             chat::specialist_chat_decide,
             roosts::roosts,
+            roosts::chat_workspace,
+            roosts::chat_worktrees,
+            worktree::chat_worktree_plan,
+            worktree::chat_worktree_add,
+            worktree::chat_worktree_remove,
+            roosts::chat_folder_for,
             doctor::agents_doctor,
             doctor::dictation::dictation_doctor,
             doctor::dictation::microphone::dictation_mic_start,
@@ -240,6 +262,7 @@ pub fn run() {
             chat::chat_current,
             chat::chat_draft,
             chat::chat_draft_set,
+            chat::chat_take_queued,
             chat::chat_prepare_zeca,
             nest_connections_place,
             nest_connections_place_set,
@@ -251,10 +274,34 @@ pub fn run() {
             chat::chat_open,
             chat::chat_rename,
             chat::chat_delete,
+            chat::chat_mark,
+            chat::chat_projects,
+            chat::chat_project_mark,
+            chat::chat_search,
+            chat::chat_fork,
+            chat::chat_continue,
+            titles::chat_retitle,
+            usage_scan::usage_local,
+            settings::set_chat_titles,
+            settings::set_usage_keep,
+            settings::settings_defaults,
+            settings::set_price_override,
             chat::chat_pick,
             chat::set_chat_pick,
             chat::chat_decide,
             chat::chat_stop,
+            chat::chat_running,
+            chat::chat_steer,
+            chat::chat_folder_diff,
+            chat::chat_branch_diff,
+            settings::chat_project_instructions,
+            settings::set_chat_project_instructions,
+            settings::chat_project_actions,
+            settings::chat_project_actions_file,
+            settings::set_chat_project_actions,
+            settings::chat_project_action_run,
+            chat::chat_commit,
+            chat::chat_push,
             chat::api_key_status,
             chat::chat_engines,
             chat::api_key_set,
@@ -281,6 +328,8 @@ pub fn run() {
             runtime::projects_list,
             runtime::project_set,
             open::editor_found,
+            open::editors_found,
+            open::open_in,
             runtime::decide_always,
             runtime::decide_plan,
             runtime::revise_plan,
@@ -316,6 +365,20 @@ pub fn run() {
             connectors::gitea_connection,
             connectors::set_gitea_connection,
             connectors::connectors_refresh,
+            connectors::github_item_detail,
+            connectors::github_branch_failure,
+            connectors::github_latest_release,
+            connectors::github_issues,
+            connectors::github_issue_open,
+            connectors::github_repo_labels,
+            connectors::github_pr_files,
+            connectors::github_branch_state,
+            issue_acts::github_issue_propose,
+            issue_acts::github_issue_confirm,
+            issue_acts::github_issue_cancel,
+            issue_acts::github_pr_propose,
+            issue_acts::github_thread_propose,
+            issue_acts::github_rerun_propose,
             connectors::github_calendar,
             settings::app_settings,
             settings::set_sounds,
@@ -334,6 +397,7 @@ pub fn run() {
             settings::set_now_playing,
             settings::set_codex_usage,
             settings::set_claude_usage,
+            settings::set_claude_resets,
             settings::set_price_updates,
             pricing::model_price_status,
             pricing::refresh_model_prices,
@@ -349,6 +413,8 @@ pub fn run() {
             #[cfg(feature = "update-notice")]
             update::check_update_now,
             settings::set_native_chat,
+            settings::set_chat_fallback,
+            settings::set_chat_engine,
             settings::set_dictation_insert,
             settings::set_dictation_caption,
             settings::set_dictation_sound,
@@ -420,13 +486,23 @@ pub fn run() {
             voice::voice_status,
             voice::voice_download,
             voice::voice_select,
+            voice::voice_remove,
             voice::voice_language_set,
             voice::voice_off,
             voice::voice_start,
             voice::voice_stop,
+            voice::voice_test,
             voice::voice_cancel,
             usage::usage,
+            usage::open_plan_page,
+            usage::usage_read_now,
+            resets::plan_use_reset,
             open_settings_window,
+            open_setup,
+            close_setup,
+            settings::set_setup_done,
+            close_settings,
+            settings_is_open,
             open_nest_window,
             set_size,
             nest_is_full,
@@ -538,6 +614,10 @@ pub fn run() {
             handle.manage(meeting_assets::AssetsState::default());
             handle.manage(usage::UsageState::default());
             init_surface(&handle, ISLAND);
+            // A new install opens the setup once; finished or skipped, it waits in Settings.
+            if settings::setup_due(&handle) {
+                show_setup(&handle);
+            }
             #[cfg(windows)]
             windows_drop::install(&handle);
             #[cfg(any(target_os = "linux", windows))]
@@ -587,7 +667,7 @@ pub fn run() {
             installer::ensure_hook_exe(&handle);
             #[cfg(target_os = "linux")]
             settings::move_legacy_autostart(&handle);
-            handle.manage(chat::ChatState::new());
+            handle.manage(chat::ChatHost::new());
             handle.manage(chat::SpecialistChatState::default());
             chat::clean_inbox();
             tray::start(&handle)?;
@@ -605,7 +685,9 @@ pub fn run() {
             pricing::start(&handle);
             update::start(&handle);
             usage::start(&handle);
+            resets::start(&handle);
             journal::start(handle.clone());
+            usage_scan::start(handle.clone());
             sleep::start(handle.clone());
             Ok(())
         })
@@ -942,6 +1024,7 @@ mod tests {
             "dictation-statistics"
         );
         for tab in [
+            "plans",
             "dictation-history",
             "dictation-commands",
             "dictation-dictionary",
@@ -1321,6 +1404,54 @@ fn open_settings_window(app: AppHandle, section: Option<String>) {
     open_settings(&app, section.as_deref());
 }
 
+/// Settings' "Run the setup again", and the first start of a new install.
+#[tauri::command]
+fn open_setup(app: AppHandle) {
+    show_setup(&app);
+}
+
+pub(crate) fn show_setup(app: &AppHandle) {
+    #[cfg(windows)]
+    {
+        let app = app.clone();
+        // WebView2 creation deadlocks inside synchronous commands and the setup hook.
+        tauri::async_runtime::spawn_blocking(move || build_setup(&app));
+    }
+    #[cfg(not(windows))]
+    build_setup(app);
+}
+
+/// The setup's own close (its last step, Skip, Escape and the close mark).
+#[tauri::command]
+fn close_setup(app: AppHandle) {
+    if let Some(window) = app.get_webview_window(SETUP) {
+        let _ = window.destroy();
+    }
+}
+
+fn build_setup(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window(SETUP) {
+        let _ = window.show();
+        let _ = window.set_focus();
+        return;
+    }
+    away(app);
+    let built = tauri::WebviewWindowBuilder::new(app, SETUP, WebviewUrl::App("setup.html".into()))
+        .title(format!("{} setup", vults_brand::NAME))
+        .inner_size(900.0, 640.0)
+        .min_inner_size(720.0, 540.0)
+        .decorations(false)
+        .transparent(true)
+        .center()
+        .build();
+    match built {
+        Ok(window) => {
+            let _ = window.set_focus();
+        }
+        Err(e) => tracing::warn!("the setup's window could not be built: {e}"),
+    }
+}
+
 /// The user went to another of the app's windows (Settings). By the panel the open island folds,
 /// or it would cover that window's corner; the island decides (a waiting card keeps it open).
 /// Settings' page says so itself on a click too: a window that already has the focus gets no
@@ -1512,6 +1643,7 @@ fn valid_nest_tab(tab: &str) -> bool {
             | "projects"
             | "history"
             | "cost"
+            | "plans"
             | "traces"
             | "audit"
     )
@@ -1622,21 +1754,16 @@ fn show_nest_window(app: &AppHandle, nest: Option<&str>, section: Option<&str>, 
                 Some(h) => format!("{file}#{h}"),
                 None => file.to_string(),
             };
-            // Both fill the window; on Linux they share its box, and the hidden one takes no room.
-            for (label, url) in [
-                (NEST, page("nest.html", nest)),
-                (SETTINGS, page("settings.html", section)),
-            ] {
-                let builder = WebviewBuilder::new(label, WebviewUrl::App(url.into())).transparent(true);
-                // On Linux the window's box sizes its children; auto-resize would pin each to a
-                // size request and grow the window, the hidden one showing under the other.
-                #[cfg(not(target_os = "linux"))]
-                let builder = builder.auto_resize();
-                if let Err(e) = window.add_child(builder, LogicalPosition::new(0.0, 0.0), size) {
-                    tracing::warn!(label, "a webview of the Nest's window could not be built: {e}");
-                    let _ = window.close();
-                    return;
-                }
+            let builder =
+                WebviewBuilder::new(NEST, WebviewUrl::App(page("nest.html", nest).into())).transparent(true);
+            // On Linux the window's box sizes its child; auto-resize would pin it to a size
+            // request and grow the window.
+            #[cfg(not(target_os = "linux"))]
+            let builder = builder.auto_resize();
+            if let Err(e) = window.add_child(builder, LogicalPosition::new(0.0, 0.0), size) {
+                tracing::warn!("the Nest's webview could not be built: {e}");
+                let _ = window.close();
+                return;
             }
             // The switch shows what the window is, once the compositor says so: full screen is
             // settled after the request (on Wayland, a configure later), and the user may leave it
@@ -1683,6 +1810,7 @@ fn show_nest_window(app: &AppHandle, nest: Option<&str>, section: Option<&str>, 
                             let _ = app2.emit("nest-full", w.is_fullscreen().unwrap_or(false));
                             // Minimized, the Nest is out of sight: the island comes back (ADR 0006).
                             if minimized {
+                                close_settings_dialog(&app2, false);
                                 #[cfg(any(target_os = "linux", windows))]
                                 questions::depart(&app2, NEST);
                                 meetings::cancel(&app2);
@@ -1693,6 +1821,11 @@ fn show_nest_window(app: &AppHandle, nest: Option<&str>, section: Option<&str>, 
                     }
                     tauri::WindowEvent::Focused(focused) => nest_holds(&app2, Some(*focused), None),
                     tauri::WindowEvent::Destroyed => {
+                        // Settings is a dialog of the Nest's: it goes with it (Linux keeps a
+                        // transient window otherwise).
+                        if let Some(dialog) = app2.get_window(SETTINGS_WINDOW) {
+                            let _ = dialog.destroy();
+                        }
                         #[cfg(any(target_os = "linux", windows))]
                         questions::depart(&app2, NEST);
                         meetings::cancel(&app2);
@@ -1717,29 +1850,142 @@ fn show_nest_window(app: &AppHandle, nest: Option<&str>, section: Option<&str>, 
         use tauri::Emitter;
         let _ = app.emit_to(ISLAND, "nest-open", true);
     }
-    let (shown, hidden) = if nest.is_some() {
-        (NEST, SETTINGS)
-    } else {
-        (SETTINGS, NEST)
-    };
-    if let Some(section) = section.filter(|_| nest.is_none()) {
-        use tauri::Emitter;
-        let _ = app.emit_to(SETTINGS, "settings-section", section);
-    }
     let _ = window.unminimize();
     let _ = window.show();
     let _ = window.set_focus();
-    if hidden == SETTINGS {
-        doctor::dictation::stop_mic(app);
-    }
-    if let Some(w) = app.get_webview(hidden) {
-        set_shown(&w, false);
-    }
-    if let Some(w) = app.get_webview(shown) {
+    if let Some(w) = app.get_webview(NEST) {
         set_shown(&w, true);
         let _ = w.set_focus();
     }
-    nest_holds(app, None, Some(nest.is_some()));
+    nest_holds(app, None, Some(true));
+    // Settings opens over the Nest; a Nest tab asked for closes it.
+    if nest.is_none() {
+        show_settings_dialog(app, &window, section);
+    } else {
+        close_settings_dialog(app, false);
+    }
+}
+
+/// Settings' size over a Nest of `nest` (logical pixels): most of it, within readable bounds.
+fn settings_dialog_size(nest: tauri::LogicalSize<f64>) -> tauri::LogicalSize<f64> {
+    let fit = |outer: f64, low: f64, high: f64| (outer * 0.9).clamp(low.min(outer), high.min(outer));
+    tauri::LogicalSize::new(fit(nest.width, 640.0, 1120.0), fit(nest.height, 480.0, 860.0))
+}
+
+/// Shows Settings over the Nest's window, at `section` when given, and dims the Nest under it.
+fn show_settings_dialog(app: &AppHandle, nest: &tauri::Window, section: Option<&str>) {
+    use tauri::{Emitter, WebviewBuilder, window::WindowBuilder};
+    let scale = nest.scale_factor().unwrap_or(1.0);
+    let outer = nest
+        .outer_size()
+        .map(|s| s.to_logical::<f64>(scale))
+        .unwrap_or(tauri::LogicalSize::new(NEST_DEFAULT.0, NEST_DEFAULT.1));
+    let size = settings_dialog_size(outer);
+    // Centered over the Nest (Wayland's compositor places a transient window itself).
+    let place = nest.outer_position().ok().map(|p| {
+        let p = p.to_logical::<f64>(scale);
+        tauri::LogicalPosition::new(
+            p.x + (outer.width - size.width) / 2.0,
+            p.y + (outer.height - size.height) / 2.0,
+        )
+    });
+    let dialog = match app.get_window(SETTINGS_WINDOW) {
+        Some(w) => {
+            if let Some(section) = section {
+                let _ = app.emit_to(SETTINGS, "settings-section", section);
+            }
+            let _ = w.set_size(size);
+            if let Some(p) = place {
+                let _ = w.set_position(p);
+            }
+            w
+        }
+        None => {
+            let builder = WindowBuilder::new(app, SETTINGS_WINDOW)
+                .title(format!("{} settings", vults_brand::NAME))
+                .inner_size(size.width, size.height)
+                .min_inner_size(560.0, 420.0)
+                .decorations(false)
+                .transparent(true)
+                .skip_taskbar(true)
+                .visible(false);
+            let builder = match place {
+                Some(p) => builder.position(p.x, p.y),
+                None => builder.center(),
+            };
+            let built = builder.parent(nest).and_then(|b| b.build());
+            let window = match built {
+                Ok(w) => w,
+                Err(e) => {
+                    tracing::warn!("the Settings window could not be built: {e}");
+                    return;
+                }
+            };
+            let url = match section.filter(|s| !s.is_empty()) {
+                Some(s) => format!("settings.html#{s}"),
+                None => "settings.html".to_string(),
+            };
+            let builder = WebviewBuilder::new(SETTINGS, WebviewUrl::App(url.into())).transparent(true);
+            #[cfg(not(target_os = "linux"))]
+            let builder = builder.auto_resize();
+            if let Err(e) = window.add_child(builder, tauri::LogicalPosition::new(0.0, 0.0), size) {
+                tracing::warn!("Settings' webview could not be built: {e}");
+                let _ = window.close();
+                return;
+            }
+            let events = app.clone();
+            window.on_window_event(move |e| {
+                if let tauri::WindowEvent::Destroyed = e {
+                    settings_dialog_gone(&events);
+                }
+            });
+            window
+        }
+    };
+    let _ = dialog.show();
+    let _ = dialog.set_focus();
+    if let Some(w) = app.get_webview(SETTINGS) {
+        let _ = w.set_focus();
+    }
+    let _ = app.emit_to(NEST, "settings-modal", true);
+}
+
+/// The Nest is the Nest again: no dim, the microphone test stopped.
+fn settings_dialog_gone(app: &AppHandle) {
+    use tauri::Emitter;
+    doctor::dictation::stop_mic(app);
+    let _ = app.emit_to(NEST, "settings-modal", false);
+}
+
+/// Hides Settings (kept, so it reopens at once) and gives the Nest back its focus when `focus`.
+fn close_settings_dialog(app: &AppHandle, focus: bool) {
+    let Some(dialog) = app.get_window(SETTINGS_WINDOW) else {
+        return;
+    };
+    if !dialog.is_visible().unwrap_or(false) {
+        return;
+    }
+    let _ = dialog.hide();
+    settings_dialog_gone(app);
+    if focus && let Some(nest) = app.get_window(NEST_WINDOW) {
+        let _ = nest.set_focus();
+        if let Some(w) = app.get_webview(NEST) {
+            let _ = w.set_focus();
+        }
+    }
+}
+
+/// Whether Settings is open over the Nest: a Nest page that loads after it opened asks.
+#[tauri::command]
+fn settings_is_open(app: AppHandle) -> bool {
+    app.get_window(SETTINGS_WINDOW)
+        .is_some_and(|w| w.is_visible().unwrap_or(false))
+}
+
+/// Settings' close button and Esc, and a click on the Nest's dim: back to the Nest as it was.
+#[tauri::command]
+fn close_settings(app: AppHandle) {
+    close_settings_dialog(&app, true);
 }
 
 /// Whether the Nest's window has the focus, and whether it shows the Nest's webview (not
@@ -1811,7 +2057,7 @@ impl ConnectionsPlace {
             || self
                 .tab
                 .as_deref()
-                .is_some_and(|t| !matches!(t, "inbox" | "prs" | "runs" | "rels"))
+                .is_some_and(|t| !matches!(t, "repos" | "inbox" | "prs" | "runs" | "rels" | "issues"))
         {
             return Err("Invalid connection navigation state.".into());
         }
@@ -1986,6 +2232,9 @@ fn finish_island_return<R: tauri::Runtime>(
 pub(crate) fn size_to(app: &AppHandle, size: &str, tab: Option<&str>) {
     match size {
         "mini" | "quick" => {
+            if let Some(dialog) = app.get_window(SETTINGS_WINDOW) {
+                let _ = dialog.destroy();
+            }
             if let Some(nest) = app.get_window(NEST_WINDOW) {
                 if let Ok(mut pending) = NEST_RETURN.lock() {
                     *pending = Some((size.into(), tab.map(str::to_owned)));
@@ -2005,8 +2254,8 @@ pub(crate) fn size_to(app: &AppHandle, size: &str, tab: Option<&str>) {
     }
 }
 
-/// Opens Settings, at `section` when given (a page id of `ui/src/surfaces/settings/main.ts`): the
-/// Nest's window, showing Settings' webview (ADR 0006).
+/// Opens Settings, at `section` when given (a page id of `ui/src/surfaces/settings/main.ts`): a
+/// dialog over the Nest's window, which opens first if it was closed.
 pub(crate) fn open_settings(app: &AppHandle, section: Option<&str>) {
     // A page id is a plain word: nothing else reaches the URL or the event.
     let section = section.filter(|s| !s.is_empty() && s.chars().all(|c| c.is_ascii_lowercase()));

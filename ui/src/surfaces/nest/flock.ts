@@ -44,6 +44,8 @@ export interface FlockActions {
   hush: (s: SessionView, hush: Hush) => void;
   /** The session's folder, in the editor or the file manager. */
   openFolder: (s: SessionView) => void;
+  /** Opens a local server its output named (B2), in the system browser. */
+  openServer?: (url: string) => void;
   /** Mute, pin or hide the session's project, or undo it (kept by folder). */
   projectPref: (s: SessionView, pref: ProjectPref, on: boolean) => void;
   /** Settings, at the agents' hooks: the empty flock's next step. */
@@ -523,7 +525,7 @@ export function createFlock(on: FlockActions & FlockAsk): {
     const current = workspaceRead!;
     const refresh = fid(el("button", { class: "outline", text: current.pending ? t("Loading the changes…") : t("Refresh changes"), onclick: () => { readWorkspace(s); draw(); } }), "act:workspace-refresh");
     refresh.disabled = current.pending;
-    const focus = fid(el("button", { class: "outline", text: focusDiff ? t("Back to the card") : t("Focus diff ↗"), onclick: () => {
+    const focus = fid(el("button", { class: "outline", text: focusDiff ? t("Back to the card") : t("Focus diff"), onclick: () => {
       if (!view || key(frontOf(view) ?? s) !== key(s) || waits(s) || view.approval || !current.data?.files.length) return;
       focusDiff = !focusDiff; draw();
     } }), "act:workspace-focus");
@@ -681,7 +683,7 @@ export function createFlock(on: FlockActions & FlockAsk): {
     const steps = tickerSteps(s);
     if (!steps.length || s.status !== "working") return null;
     const row = (step: (typeof steps)[number], now: boolean) => {
-      const p = el("p", { class: `card-tick${now ? " now" : ""}` }, el("span", { text: `${now ? "›" : "✓"} ${step.text}` }));
+      const p = el("p", { class: `card-tick${now ? " now" : ""}` }, icon(now ? "chevron" : "check", 12, 2), el("span", { text: step.text }));
       const d = step.diff;
       if (d) p.append(fid(el("button", { class: "diffbtn", text: `+${d.added} −${d.removed}`, onclick: () => showChange(s, d.step) }), `act:tick-diff:${d.step}`));
       return p;
@@ -920,7 +922,16 @@ export function createFlock(on: FlockActions & FlockAsk): {
         el("span", { class: "card-verb card-state", text: stateText(s) }),
         // Working: its subagents, steps so far and cost at API prices, as the prototype's head says.
         s.status === "working" && s.subagents > 0
-          ? el("span", { class: "card-verb", text: s.subagents === 1 ? t("+1 subagent") : t("+{n} subagents", { n: s.subagents }) })
+          ? (() => {
+              const chip = el("span", { class: "card-verb", text: s.subagents === 1 ? t("+1 subagent") : t("+{n} subagents", { n: s.subagents }) });
+              // What each one does now, on hover and for screen readers.
+              const doing = s.delegates ?? [];
+              if (doing.length) {
+                chip.title = doing.join(" · ");
+                chip.setAttribute("aria-label", `${chip.textContent}: ${doing.join(", ")}`);
+              }
+              return chip;
+            })()
           : null,
         s.status === "working" && s.step_count > 0
           ? el("span", { class: "card-verb", text: s.step_count === 1 ? t("1 step") : t("{n} steps", { n: s.step_count }) })
@@ -933,6 +944,16 @@ export function createFlock(on: FlockActions & FlockAsk): {
       ),
       question ? null : words ? el("p", { class: "card-words", text: words }) : null,
       ticker,
+      // Local servers its output named: each opens in the browser, the latest first.
+      s.servers?.length && on.openServer ? el("div", { class: "card-servers" },
+        el("span", { class: "card-servers-label", text: s.servers.length === 1 ? t("Local server") : t("Local servers") }),
+        ...s.servers.map((url, i) => {
+          const b = fid(el("button", { class: "outline card-server", onclick: () => on.openServer?.(url) },
+            el("span", { class: "card-server-url", text: url.replace(/^https?:\/\//, "") }), icon("openOut", 13, 2)), `act:server:${i}`);
+          b.title = t("Open {url} in the browser", { url });
+          b.setAttribute("aria-label", b.title);
+          return b;
+        })) : null,
       silenceOf(s),
       laneOwns ? el("p", { class: "rule-scope lane-pointer", text: t("Answer it in Waiting for you, beside this card.") }) : null,
       permission ? el("div", { class: `decision-block${laneOwns ? " lane-owned" : ""}` }, ...decision(s, permission, "act")) : null,
@@ -1014,7 +1035,7 @@ export function createFlock(on: FlockActions & FlockAsk): {
     const focusButton = fid(
       el("button", {
         class: "outline",
-        text: focusDiff ? t("Back to the card") : t("Focus diff ↗"),
+        text: focusDiff ? t("Back to the card") : t("Focus diff"),
         onclick: () => {
           const front = view && frontOf(view);
           if (!front || key(front) !== key(s) || waits(front) || view?.approval || shownDiff?.diff === null) return;
@@ -1066,8 +1087,10 @@ export function createFlock(on: FlockActions & FlockAsk): {
         // Its mark: what it changed, else the latest while the session is still at it (working, or
         // waiting on a card), else done.
         const busy = s.status === "working" || s.status === "approval" || s.status === "question";
-        const mark = step.diff ? `+${step.diff.added}` : step.n === latest && busy ? "→" : "✓";
-        return el("div", { class: "activity-row" }, time, el("div", {}, el("strong", { text: step.text })), el("span", { text: mark }));
+        // Its change, else whether it still runs or is done, as an icon with words for a reader.
+        const mark = step.diff ? el("span", { text: `+${step.diff.added}` })
+          : (() => { const running = step.n === latest && busy; const m = icon(running ? "chevron" : "check", 13, 2); m.setAttribute("role", "img"); m.setAttribute("aria-label", running ? t("Running") : t("Done")); return m; })();
+        return el("div", { class: "activity-row" }, time, el("div", {}, el("strong", { text: step.text })), mark);
       });
   };
 

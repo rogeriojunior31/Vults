@@ -5,8 +5,8 @@
 //! (checked under `unshare -n`); that is an observation of today's versions, not a guarantee.
 //!
 //! The `PATH` is the app's own, the one the chat runs its engines by: an agent a desktop launch
-//! can't see (a shell rc's PATH) shows as not installed though its hooks still work; on Windows
-//! the usual per-user CLI folders join it first (`paths::widen_cli_path`).
+//! can't see (a shell rc's PATH) shows as not installed though its hooks still work; the usual
+//! per-user CLI folders, mise's shims among them, join it first (`paths::widen_cli_path`).
 
 pub(crate) mod dictation;
 
@@ -41,6 +41,8 @@ pub struct Row {
     pub path: Option<String>,
     /// What `--version` printed, first line.
     pub version: Option<String>,
+    /// The command that updates its CLI, to copy: mise's when mise installed it.
+    pub update: Option<String>,
     /// `ok`, `outdated`, `missing`, `untrusted` (Codex won't run them), `error` (a config could
     /// not be read) or `broken` (this app's hook program is missing).
     pub hooks: &'static str,
@@ -160,6 +162,40 @@ fn hooks(id: &str) -> &'static str {
     "ok"
 }
 
+/// The command that updates an agent's CLI where it was found: a CLI that mise installed (its
+/// shim or its install folder) is upgraded by mise, under the tool name mise keeps it as.
+fn update_for(id: &str, command: &str, exe: Option<&Path>) -> Option<String> {
+    let exe = exe?;
+    let parts: Vec<_> = exe
+        .components()
+        .map(|c| c.as_os_str().to_string_lossy().to_lowercase())
+        .collect();
+    let Some(at) = parts.iter().position(|p| p == "mise") else {
+        return vults_agents::registry::update_command(id).map(String::from);
+    };
+    // `…/mise/installs/<tool>/<version>/…` names the tool; a shim (`…/mise/shims/<command>`)
+    // does not, so the install folder that matches the command or the agent's name does.
+    if parts.get(at + 1).is_some_and(|p| p == "installs")
+        && let Some(tool) = parts.get(at + 2)
+    {
+        return Some(format!("mise upgrade {tool}"));
+    }
+    let root: PathBuf = exe.components().take(at + 1).collect();
+    let installs = root.join("installs");
+    let tool = [
+        command.to_string(),
+        id.to_string(),
+        format!("{command}-cli"),
+        format!("{id}-cli"),
+    ]
+    .into_iter()
+    .find(|name| installs.join(name).is_dir());
+    Some(match tool {
+        Some(tool) => format!("mise upgrade {tool}"),
+        None => "mise upgrade".to_string(),
+    })
+}
+
 /// A version-specific capability must never be promised from a different installed version.
 fn installed_caps(id: &str, mut caps: Caps, version: Option<&str>) -> Caps {
     if id == "opencode" {
@@ -191,6 +227,7 @@ fn rows() -> Vec<Row> {
                         command: e.command,
                         caps: installed_caps(e.id, caps, version.as_deref()),
                         path: exe.as_deref().map(crate::paths::shown),
+                        update: update_for(e.id, e.command, exe.as_deref()),
                         version,
                         hooks: hooks(e.id),
                     }
@@ -233,8 +270,175 @@ pub async fn agents_doctor(fresh: bool) -> Vec<Row> {
     .unwrap_or_default()
 }
 
+/// A plain-text report to paste where you ask for help (t3code's diagnostics): the version, the
+/// system and desktop, and each agent's version and hooks state. No paths, names, prompts or
+/// settings; it goes to the clipboard only, never anywhere by itself.
+#[tauri::command]
+pub async fn diagnostic_report(window: tauri::Webview) -> Result<String, String> {
+    crate::settings_page(&window)?;
+    let env = |k: &str| {
+        std::env::var(k)
+            .ok()
+            .filter(|v| !v.trim().is_empty())
+            .unwrap_or_else(|| "-".into())
+    };
+    let mut lines = vec![
+        format!("Vults {}", env!("CARGO_PKG_VERSION")),
+        format!("System: {} {}", std::env::consts::OS, std::env::consts::ARCH),
+    ];
+    if cfg!(target_os = "linux") {
+        lines.push(format!(
+            "Desktop: {} ({})",
+            env("XDG_CURRENT_DESKTOP"),
+            env("XDG_SESSION_TYPE")
+        ));
+    }
+    lines.push("Agents:".into());
+    for row in agents_doctor(false).await {
+        let version = row.version.as_deref().unwrap_or("not found");
+        lines.push(format!(
+            "- {}: {}, hooks {}",
+            row.name,
+            version.lines().next().unwrap_or(version),
+            row.hooks
+        ));
+    }
+    Ok(lines.join("\n") + "\n")
+}
+
+/// What the app keeps on this computer, in bytes: read from the disk on a click or when the page
+/// opens, never on a timer.
+#[derive(Debug, Default, serde::Serialize, PartialEq, Eq)]
+pub struct SpaceUsed {
+    #[serde(rename = "voiceModels")]
+    voice_models: u64,
+    meetings: u64,
+    database: u64,
+    logs: u64,
+}
+
+/// Every file under `dir` (symbolic links not followed), 0 when it is missing.
+fn size_of(dir: &std::path::Path) -> u64 {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return std::fs::symlink_metadata(dir)
+            .map(|m| if m.is_file() { m.len() } else { 0 })
+            .unwrap_or(0);
+    };
+    entries
+        .flatten()
+        .map(|entry| match entry.file_type() {
+            Ok(kind) if kind.is_dir() => size_of(&entry.path()),
+            Ok(kind) if kind.is_file() => entry.metadata().map(|m| m.len()).unwrap_or(0),
+            _ => 0,
+        })
+        .sum()
+}
+
+fn space_used_in(data: &std::path::Path, voice: &std::path::Path, logs: &std::path::Path) -> SpaceUsed {
+    let meeting_models = size_of(&voice.join("meetings"));
+    SpaceUsed {
+        voice_models: size_of(voice).saturating_sub(meeting_models),
+        meetings: meeting_models + size_of(&data.join("meeting-audio")),
+        // The database with its write-ahead log and shared memory beside it.
+        database: ["", "-wal", "-shm"]
+            .iter()
+            .map(|end| size_of(&data.join(format!("{}{end}", vults_store::FILE))))
+            .sum(),
+        logs: size_of(logs),
+    }
+}
+
+#[tauri::command]
+pub async fn space_used(window: tauri::Webview) -> Result<SpaceUsed, String> {
+    crate::settings_page(&window)?;
+    tauri::async_runtime::spawn_blocking(|| {
+        space_used_in(
+            &crate::paths::data_dir(),
+            &crate::voice::models_dir(),
+            &crate::log::dir(),
+        )
+    })
+    .await
+    .map_err(|_| "Could not measure the space used.".to_string())
+}
+
+/// Opens the folder of the app's logs, which hold what happened, never what it was about.
+#[tauri::command]
+pub fn open_logs(app: tauri::AppHandle, window: tauri::Webview) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    crate::settings_page(&window)?;
+    let dir = crate::log::dir();
+    let _ = std::fs::create_dir_all(&dir);
+    app.opener()
+        .open_path(dir.to_string_lossy(), None::<&str>)
+        .map_err(|e| e.to_string())
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_cli_from_mise_is_upgraded_by_mise() {
+        let root = std::env::temp_dir().join(format!("vults-mise-{}", std::process::id()));
+        let mise = root.join("mise");
+        std::fs::create_dir_all(mise.join("installs").join("antigravity-cli")).unwrap();
+        std::fs::create_dir_all(mise.join("shims")).unwrap();
+        let shim = |name: &str| mise.join("shims").join(name);
+        assert_eq!(
+            update_for("antigravity", "agy", Some(&shim("agy.exe"))).as_deref(),
+            Some("mise upgrade antigravity-cli")
+        );
+        let installed = mise
+            .join("installs")
+            .join("codex")
+            .join("0.172.0")
+            .join("codex.exe");
+        assert_eq!(
+            update_for("codex", "codex", Some(&installed)).as_deref(),
+            Some("mise upgrade codex")
+        );
+        assert_eq!(
+            update_for("claude", "claude", Some(&shim("claude.exe"))).as_deref(),
+            Some("mise upgrade")
+        );
+        let npm = root.join("npm").join("codex.cmd");
+        assert_eq!(
+            update_for("codex", "codex", Some(&npm)).as_deref(),
+            Some("npm install -g @openai/codex@latest")
+        );
+        assert_eq!(
+            update_for("hermes", "hermes", Some(&root.join("hermes.exe"))),
+            None
+        );
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn space_used_counts_each_kind_once() {
+        let root = std::env::temp_dir().join(format!("vults-space-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let voice = root.join("voice");
+        std::fs::create_dir_all(voice.join("meetings")).unwrap();
+        std::fs::create_dir_all(root.join("meeting-audio")).unwrap();
+        std::fs::create_dir_all(root.join("logs")).unwrap();
+        std::fs::write(voice.join("ggml-small.bin"), [0u8; 100]).unwrap();
+        std::fs::write(voice.join("meetings").join("diarize.onnx"), [0u8; 30]).unwrap();
+        std::fs::write(root.join("meeting-audio").join("a.wav"), [0u8; 5]).unwrap();
+        std::fs::write(root.join(vults_store::FILE), [0u8; 40]).unwrap();
+        std::fs::write(root.join(format!("{}-wal", vults_store::FILE)), [0u8; 2]).unwrap();
+        std::fs::write(root.join("logs").join("vults.log"), [0u8; 7]).unwrap();
+        let used = space_used_in(&root, &voice, &root.join("logs"));
+        assert_eq!(
+            used,
+            SpaceUsed {
+                voice_models: 100,
+                meetings: 35,
+                database: 42,
+                logs: 7
+            }
+        );
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
     use super::*;
 
     #[test]

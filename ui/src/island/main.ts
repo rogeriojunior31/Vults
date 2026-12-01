@@ -76,16 +76,19 @@ const island = createIsland(document.getElementById("island")!, {
     draft: Bridge.chatDraft,
     current: Bridge.chatCurrent,
     saveDraft: Bridge.chatDraftSet,
+    takeQueued: (generation) => Bridge.chatTakeQueued(generation),
     prepareZeca: Bridge.chatPrepareZeca,
     send: (text, files, folder, mentions, generation) => Bridge.chatSend(text, files, folder, mentions, generation),
     decide: (id, answer) => void Bridge.chatDecide(id, answer),
     stop: () => void Bridge.chatStop(),
+    steer: (text: string, generation?: number) => Bridge.chatSteer(text, generation ?? 0),
     reset: (provider, generation) => Bridge.chatReset(provider, generation),
     models: (provider) => Bridge.chatModels(provider),
     conversations: () => Bridge.chatConversations(),
     open: (id, generation) => Bridge.chatOpen(id, generation),
     rename: (id, title) => Bridge.chatRename(id, title),
     remove: (id) => Bridge.chatDelete(id),
+    mark: (id, pinned, archived) => Bridge.chatMark(id, pinned, archived),
     openNest: () => void changeView(() => Bridge.openNest("chat")),
     openFlock: () => void changeView(() => Bridge.openNest("flock")),
     pickFiles: (title) => Bridge.chatPickFiles(title),
@@ -98,6 +101,7 @@ const island = createIsland(document.getElementById("island")!, {
     openSettings: () => void Bridge.openSettings("chat"),
     setNative: (on) => Bridge.setNativeChat(on),
     switchEngine: (provider, generation) => Bridge.chatSwitchEngine(provider, generation),
+    continueNew: (generation) => Bridge.chatContinue(generation),
     signIn: (provider) => Bridge.chatSignIn(provider),
     paths: (folder, query) => Bridge.chatPaths(folder, query),
     paste: (name, bytes) => Bridge.chatPaste(name, bytes),
@@ -105,6 +109,9 @@ const island = createIsland(document.getElementById("island")!, {
     pickFolder: (title) => Bridge.chatPickFolder(title),
     checkFolder: (path) => Bridge.chatCheckFolder(path),
     recentFolders: () => Bridge.chatRecentFolders(),
+    worktreePlan: (folder) => Bridge.chatWorktreePlan(folder),
+    worktreeAdd: (folder, path, branch) => Bridge.chatWorktreeAdd(folder, path, branch),
+    skills: (folder) => Bridge.chatSkills(folder),
     engines: () => Bridge.chatEngines(),
     voice: {
       start: (tap, generation) => Bridge.voiceStart(tap, generation),
@@ -218,6 +225,7 @@ void settings.then((s) => {
   island.setVisitors(s.visitors);
   island.setZeca(s.zeca);
   island.chat.setNative(s.nativeChat);
+  island.chat.setFallback(s.chatFallback ?? null);
   island.chat.setAccess(s.chatAccess);
   island.setLookSetting(s.zecaLook);
   island.render(island.last());
@@ -246,6 +254,7 @@ Bridge.onSettings((s) => {
   if (s.flock !== undefined) island.settingsChanged({ flock: s.flock });
   if (s.zeca !== undefined) island.setZeca(s.zeca);
   if (s.nativeChat !== undefined) island.chat.setNative(s.nativeChat);
+  if (s.chatFallback !== undefined) island.chat.setFallback(s.chatFallback);
   if (s.chatAccess !== undefined) island.chat.setAccess(s.chatAccess);
   if (s.zecaLook !== undefined) island.setLookSetting(s.zecaLook);
   island.render(island.last());

@@ -15,20 +15,33 @@ use std::sync::Arc;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use tokio::sync::{Semaphore, mpsc};
 use tokio::time::timeout;
-use vults_protocol::{self as protocol, Answer, Decision, DecodeError, Event, Reply, limits};
+use vults_protocol::{self as protocol, Answer, Decision, DecodeError, Event, MachineId, Reply, limits};
 
+pub mod bridge;
+
+/// What a hook sent. `machine` is where its agent runs, as the listener that accepted the
+/// connection says: a hook's message never names its machine, so none can claim another's.
 #[derive(Debug)]
 pub enum Incoming {
     /// Fire and forget.
-    Event(Event),
+    Event { machine: MachineId, event: Event },
     /// The hook is waiting: answer through `reply`. `received` is when its line was read, the
     /// moment its wait of [`limits::SERVER_DECISION_TIMEOUT`] started counting here: a card's offer
     /// is timed from it, not from when the app got round to the event.
     Request {
+        machine: MachineId,
         event: Event,
         reply: ReplyHandle,
         received: std::time::Instant,
     },
+}
+
+impl Incoming {
+    pub fn machine(&self) -> &MachineId {
+        match self {
+            Self::Event { machine, .. } | Self::Request { machine, .. } => machine,
+        }
+    }
 }
 
 /// How the app answers a waiting hook. Cheap to clone; extra answers are ignored.
@@ -284,7 +297,8 @@ async fn serve_unix(
         if !vults_peer::peer_is_same_user(&stream) {
             continue;
         }
-        spawn_connection(stream, &incoming, &slots);
+        // This user's socket on this computer.
+        spawn_connection(stream, MachineId::local(), &incoming, &slots);
     }
 }
 
@@ -360,11 +374,12 @@ async fn serve_pipe(name: String, incoming: mpsc::Sender<Incoming>, slots: Arc<S
         if !vults_peer::pipe_client_is_same_user(&connected) {
             continue;
         }
-        spawn_connection(connected, &incoming, &slots);
+        // This user's pipe on this computer.
+        spawn_connection(connected, MachineId::local(), &incoming, &slots);
     }
 }
 
-fn spawn_connection<S>(conn: S, incoming: &mpsc::Sender<Incoming>, slots: &Arc<Semaphore>)
+fn spawn_connection<S>(conn: S, machine: MachineId, incoming: &mpsc::Sender<Incoming>, slots: &Arc<Semaphore>)
 where
     S: AsyncRead + AsyncWrite + Unpin + Send + 'static,
 {
@@ -374,12 +389,16 @@ where
     };
     let incoming = incoming.clone();
     tokio::spawn(async move {
-        handle(conn, incoming).await;
+        handle(conn, machine, incoming).await;
         drop(permit);
     });
 }
 
-async fn handle<S: AsyncRead + AsyncWrite + Unpin>(mut conn: S, incoming: mpsc::Sender<Incoming>) {
+async fn handle<S: AsyncRead + AsyncWrite + Unpin>(
+    mut conn: S,
+    machine: MachineId,
+    incoming: mpsc::Sender<Incoming>,
+) {
     let Ok(Some(line)) = timeout(limits::READ_TIMEOUT, read_line(&mut conn)).await else {
         return;
     };
@@ -398,7 +417,7 @@ async fn handle<S: AsyncRead + AsyncWrite + Unpin>(mut conn: S, incoming: mpsc::
     };
 
     if !event.wants_reply {
-        let _ = incoming.send(Incoming::Event(event)).await;
+        let _ = incoming.send(Incoming::Event { machine, event }).await;
         return;
     }
 
@@ -406,6 +425,7 @@ async fn handle<S: AsyncRead + AsyncWrite + Unpin>(mut conn: S, incoming: mpsc::
     let (tx, mut rx) = mpsc::channel(4);
     if incoming
         .send(Incoming::Request {
+            machine,
             event,
             reply: ReplyHandle(tx),
             received,
@@ -483,7 +503,7 @@ async fn wait_for_decision<S: AsyncWrite + Unpin>(
 }
 
 /// One line without its newline, or `None` past [`protocol::MAX_MESSAGE`] or on EOF without one.
-async fn read_line<S: AsyncRead + Unpin>(conn: &mut S) -> Option<Vec<u8>> {
+pub async fn read_line<S: AsyncRead + Unpin>(conn: &mut S) -> Option<Vec<u8>> {
     let mut buf = Vec::new();
     let mut chunk = [0u8; 4096];
     // Only the bytes not looked at yet: rescanning from the start is quadratic on a big message.
@@ -551,6 +571,28 @@ mod tests {
             tokio::time::sleep(std::time::Duration::from_millis(10)).await;
         }
         (path, rx)
+    }
+
+    #[tokio::test]
+    async fn what_the_socket_hears_is_from_this_computer() {
+        let (path, mut rx) = start("machine").await;
+        let mut asking = UnixStream::connect(&path).await.unwrap();
+        asking
+            .write_all(&request_line("PermissionRequest"))
+            .await
+            .unwrap();
+        let asked = rx.recv().await.unwrap();
+        assert!(matches!(asked, Incoming::Request { .. }));
+        assert_eq!(asked.machine(), &MachineId::local());
+        let mut telling = UnixStream::connect(&path).await.unwrap();
+        // The same message, not waited on.
+        let line = String::from_utf8(request_line("PostToolUse"))
+            .unwrap()
+            .replace(r#""wants_reply":true"#, r#""wants_reply":false"#);
+        telling.write_all(line.as_bytes()).await.unwrap();
+        let told = rx.recv().await.unwrap();
+        assert!(matches!(told, Incoming::Event { .. }));
+        assert_eq!(told.machine(), &MachineId::local());
     }
 
     #[tokio::test]
@@ -704,6 +746,33 @@ mod tests {
 mod decision_tests {
     #![allow(clippy::unwrap_used)]
     use super::*;
+
+    /// A connection is of the machine its listener says, whatever its message holds: an event
+    /// and a waited request both carry it.
+    #[tokio::test]
+    async fn a_connection_carries_the_machine_its_listener_gave_it() {
+        // A payload that names a machine names nothing.
+        let line = |wants_reply: bool| {
+            format!(
+                r#"{{"kind":"event","v":{},"id":"r","agent":"claude","event":"PermissionRequest","wants_reply":{wants_reply},"payload":{{"machine":"wsl:Other"}}}}"#,
+                protocol::VERSION
+            ) + "\n"
+        };
+        let distro = MachineId::wsl("Ubuntu").unwrap();
+        for machine in [MachineId::local(), distro] {
+            for wants_reply in [false, true] {
+                let (mut hook, conn) = tokio::io::duplex(4096);
+                let (tx, mut rx) = mpsc::channel(4);
+                let served = tokio::spawn(handle(conn, machine.clone(), tx));
+                hook.write_all(line(wants_reply).as_bytes()).await.unwrap();
+                let got = rx.recv().await.unwrap();
+                assert_eq!(got.machine(), &machine);
+                assert_eq!(matches!(got, Incoming::Request { .. }), wants_reply);
+                drop((got, hook));
+                served.await.unwrap();
+            }
+        }
+    }
 
     /// Each answer a click can give reaches the hook, past the card's acknowledgement.
     #[test]

@@ -98,100 +98,106 @@ pub fn agent_dirs() -> vults_agents::Dirs {
     })
 }
 
-/// Started from the Start menu, the app has the PATH Explorer got at sign-in: a CLI that only a
-/// shell profile adds (`mise activate`), or one installed since, is missing, and the chat said
-/// Claude was not installed. The PATH Windows saved since (winget, `setx`) and the usual per-user
-/// CLI folders that exist go at the end, so the user's own PATH still wins. Every lookup and every
-/// child the app starts then sees them; a CLI installed while the app runs needs a restart.
+/// Started from a shortcut, the tray or the Start menu, the app has the PATH the desktop session
+/// got at sign-in: a CLI that only a shell profile adds (`mise activate`, `~/.local/bin` from
+/// `.bashrc`), or one installed since, is missing, and the chat said Claude was not installed.
+/// The usual per-user CLI folders that exist ([`cli_dirs`]) go at the end, so the user's own PATH
+/// still wins. Every lookup and every child the app starts then sees them; a CLI installed while
+/// the app runs needs a restart. Hook command lines name the relay by its full path and never
+/// depend on this.
 ///
 /// # Safety
 /// Call first thing in `main`, before any other thread exists.
-#[cfg(windows)]
+#[cfg(any(windows, unix))]
 pub unsafe fn widen_cli_path() {
     let var = |name: &str| {
         std::env::var_os(name)
             .filter(|v| !v.is_empty())
             .map(PathBuf::from)
     };
-    let profile = var("USERPROFILE");
-    let local = var("LOCALAPPDATA");
-    let dirs = [
-        // Claude Code's own installer.
-        profile.as_ref().map(|p| p.join(".local").join("bin")),
-        var("APPDATA").map(|p| p.join("npm")),
-        local.as_ref().map(|p| p.join("pnpm")),
-        profile.as_ref().map(|p| p.join(".bun").join("bin")),
-        var("MISE_DATA_DIR")
-            .or_else(|| local.as_ref().map(|p| p.join("mise")))
-            .map(|p| p.join("shims")),
-        var("SCOOP")
-            .or_else(|| profile.as_ref().map(|p| p.join("scoop")))
-            .map(|p| p.join("shims")),
-    ];
-    // winget's links for CLIs it installs per user (`glab`, `gh` from some sources).
-    let winget = local
-        .as_ref()
-        .map(|p| p.join("Microsoft").join("WinGet").join("Links"));
-    let found = vults_platform::windows_environment::saved_path()
-        .into_iter()
-        .chain(dirs.into_iter().flatten())
-        .chain(winget)
-        .filter(|d| d.is_dir());
+    // The PATH Windows saved since the session started (winget, `setx`).
+    #[cfg(windows)]
+    let saved = vults_platform::windows_environment::saved_path();
+    #[cfg(not(windows))]
+    let saved = Vec::<PathBuf>::new();
+    let found = saved.into_iter().chain(cli_dirs(var)).filter(|d| d.is_dir());
     if let Some(path) = with_cli_dirs(std::env::var_os("PATH"), found) {
         // SAFETY: the caller runs this before any other thread exists.
         unsafe { std::env::set_var("PATH", path) };
     }
 }
 
-/// Started from the desktop, the app has the session's PATH: a CLI that only a shell profile adds
-/// (`mise activate`, `~/.local/bin` from `.bashrc`) is missing. mise's shims and the usual per-user
-/// CLI folders that exist go at the end, so the user's own PATH still wins.
-///
-/// # Safety
-/// Call first thing in `main`, before any other thread exists.
-#[cfg(unix)]
-pub unsafe fn widen_cli_path() {
-    let var = |name: &str| {
-        std::env::var_os(name)
-            .filter(|v| !v.is_empty())
-            .map(PathBuf::from)
-    };
-    let Some(home) = var("HOME") else { return };
-    let data = var("XDG_DATA_HOME").unwrap_or_else(|| home.join(".local").join("share"));
-    let extra = [
-        home.join(".local").join("bin"),
-        var("MISE_DATA_DIR")
-            .unwrap_or_else(|| data.join("mise"))
-            .join("shims"),
-        home.join(".bun").join("bin"),
-        home.join(".cargo").join("bin"),
-        home.join(".npm-global").join("bin"),
-    ];
-    let mut dirs: Vec<PathBuf> = std::env::var_os("PATH")
-        .map(|p| std::env::split_paths(&p).collect())
-        .unwrap_or_default();
-    let before = dirs.len();
-    for dir in extra.into_iter().filter(|d| d.is_dir()) {
-        if !dirs.contains(&dir) {
-            dirs.push(dir);
+/// mise's shims: `$MISE_DATA_DIR/shims`, else under mise's data folder (`%LOCALAPPDATA%\mise`,
+/// `$XDG_DATA_HOME/mise` or `~/.local/share/mise`). Only `mise activate` in a shell profile puts
+/// them on the PATH, so a desktop launch never saw what mise installed (agy, opencode, codex…).
+/// A shim runs `mise` itself from the PATH: scoop's, winget's, cargo's or `~/.local/bin`'s.
+fn mise_shims(var: &impl Fn(&str) -> Option<PathBuf>) -> Option<PathBuf> {
+    let data = var("MISE_DATA_DIR").filter(|p| p.is_absolute()).or_else(|| {
+        if cfg!(windows) {
+            var("LOCALAPPDATA").map(|p| p.join("mise"))
+        } else {
+            var("XDG_DATA_HOME")
+                .filter(|p| p.is_absolute())
+                .or_else(|| var("HOME").map(|h| h.join(".local").join("share")))
+                .map(|p| p.join("mise"))
         }
-    }
-    if dirs.len() > before
-        && let Ok(path) = std::env::join_paths(dirs)
-    {
-        // SAFETY: the caller runs this before any other thread exists.
-        unsafe { std::env::set_var("PATH", path) };
-    }
+    })?;
+    Some(data.join("shims"))
 }
 
-/// `path` with each of `extra` it lacks appended; none when nothing changes.
-#[cfg(windows)]
+/// The per-user folders CLIs install into, read from the environment through `var`; the caller
+/// keeps those that exist.
+fn cli_dirs(var: impl Fn(&str) -> Option<PathBuf>) -> Vec<PathBuf> {
+    let mise = mise_shims(&var);
+    let dirs = if cfg!(windows) {
+        let profile = var("USERPROFILE");
+        let local = var("LOCALAPPDATA");
+        vec![
+            // Claude Code's own installer.
+            profile.as_ref().map(|p| p.join(".local").join("bin")),
+            var("APPDATA").map(|p| p.join("npm")),
+            local.as_ref().map(|p| p.join("pnpm")),
+            profile.as_ref().map(|p| p.join(".bun").join("bin")),
+            mise,
+            var("SCOOP")
+                .or_else(|| profile.as_ref().map(|p| p.join("scoop")))
+                .map(|p| p.join("shims")),
+            profile.as_ref().map(|p| p.join(".cargo").join("bin")),
+            // winget's links for CLIs it installs per user (`glab`, `gh` from some sources).
+            local.map(|p| p.join("Microsoft").join("WinGet").join("Links")),
+        ]
+    } else {
+        let home = var("HOME");
+        let under = |parts: &[&str]| {
+            home.as_ref()
+                .map(|h| parts.iter().fold(h.clone(), |p, s| p.join(s)))
+        };
+        vec![
+            under(&[".local", "bin"]),
+            mise,
+            under(&[".bun", "bin"]),
+            under(&[".cargo", "bin"]),
+            under(&[".npm-global", "bin"]),
+        ]
+    };
+    dirs.into_iter().flatten().collect()
+}
+
+/// `path` with each of `extra` it lacks appended, never removing or reordering what it has; none
+/// when nothing changes.
 fn with_cli_dirs(
     path: Option<std::ffi::OsString>,
     extra: impl IntoIterator<Item = PathBuf>,
 ) -> Option<std::ffi::OsString> {
-    // Windows paths ignore case and a trailing separator.
-    let key = |p: &std::path::Path| p.to_string_lossy().trim_end_matches(['\\', '/']).to_lowercase();
+    let key = |p: &std::path::Path| {
+        let text = p.to_string_lossy();
+        // Windows paths ignore case; both ignore a trailing separator.
+        if cfg!(windows) {
+            text.trim_end_matches(['\\', '/']).to_lowercase()
+        } else {
+            text.trim_end_matches('/').to_string()
+        }
+    };
     let mut dirs: Vec<PathBuf> = path
         .as_deref()
         .map(|p| std::env::split_paths(p).collect())
@@ -205,49 +211,6 @@ fn with_cli_dirs(
     (dirs.len() > before)
         .then(|| std::env::join_paths(dirs).ok())
         .flatten()
-}
-
-#[cfg(all(test, windows))]
-mod cli_path_tests {
-    use super::*;
-
-    #[test]
-    fn a_canonical_drive_path_loses_its_verbatim_prefix() {
-        assert_eq!(
-            simplified(r"\\?\C:\Users\me".into()),
-            PathBuf::from(r"C:\Users\me")
-        );
-        assert_eq!(
-            simplified(r"\\?\UNC\srv\share".into()),
-            PathBuf::from(r"\\?\UNC\srv\share")
-        );
-        assert_eq!(simplified(r"C:\x".into()), PathBuf::from(r"C:\x"));
-    }
-
-    #[test]
-    fn missing_cli_folders_join_the_end_once_and_the_users_path_wins() {
-        let path = Some(r"C:\Windows;C:\Users\me\AppData\Roaming\npm\".into());
-        let widened = with_cli_dirs(
-            path,
-            [
-                PathBuf::from(r"c:\users\me\appdata\roaming\NPM"),
-                PathBuf::from(r"C:\Users\me\AppData\Local\mise\shims"),
-            ],
-        )
-        .unwrap();
-        assert_eq!(
-            widened,
-            r"C:\Windows;C:\Users\me\AppData\Roaming\npm\;C:\Users\me\AppData\Local\mise\shims"
-        );
-        assert_eq!(
-            with_cli_dirs(Some(r"C:\Windows".into()), [PathBuf::from(r"C:\Windows\")]),
-            None
-        );
-        assert_eq!(
-            with_cli_dirs(None, [PathBuf::from(r"C:\tools")]).unwrap(),
-            r"C:\tools"
-        );
-    }
 }
 
 /// Asks the login shell now, so Settings never waits on it, and hands what it sets to the agents
@@ -508,5 +471,128 @@ mod tests {
         assert!(!move_dir(&base, "old", "new"), "the new folder wins");
         assert!(base.join("old").exists());
         std::fs::remove_dir_all(&base).unwrap();
+    }
+}
+
+#[cfg(test)]
+mod cli_path_tests {
+    use super::*;
+    use std::collections::HashMap;
+
+    fn env(pairs: &[(&str, &str)]) -> impl Fn(&str) -> Option<PathBuf> + use<> {
+        let map: HashMap<String, PathBuf> = pairs
+            .iter()
+            .map(|(k, v)| (k.to_string(), PathBuf::from(v)))
+            .collect();
+        move |name| map.get(name).cloned()
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_canonical_drive_path_loses_its_verbatim_prefix() {
+        assert_eq!(
+            simplified(r"\\?\C:\Users\me".into()),
+            PathBuf::from(r"C:\Users\me")
+        );
+        assert_eq!(
+            simplified(r"\\?\UNC\srv\share".into()),
+            PathBuf::from(r"\\?\UNC\srv\share")
+        );
+        assert_eq!(simplified(r"C:\x".into()), PathBuf::from(r"C:\x"));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn mise_shims_come_from_its_data_folder_and_mise_data_dir_wins() {
+        let local = env(&[("LOCALAPPDATA", r"C:\Users\me\AppData\Local")]);
+        assert_eq!(
+            mise_shims(&local),
+            Some(PathBuf::from(r"C:\Users\me\AppData\Local\mise\shims"))
+        );
+        let moved = env(&[
+            ("LOCALAPPDATA", r"C:\Users\me\AppData\Local"),
+            ("MISE_DATA_DIR", r"D:\mise"),
+        ]);
+        assert_eq!(mise_shims(&moved), Some(PathBuf::from(r"D:\mise\shims")));
+        let dirs = cli_dirs(env(&[
+            ("USERPROFILE", r"C:\Users\me"),
+            ("LOCALAPPDATA", r"C:\Users\me\AppData\Local"),
+        ]));
+        assert!(dirs.contains(&PathBuf::from(r"C:\Users\me\AppData\Local\mise\shims")));
+        // A shim runs `mise`, which scoop keeps in its own shims.
+        assert!(dirs.contains(&PathBuf::from(r"C:\Users\me\scoop\shims")));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn mise_shims_follow_mise_data_dir_then_xdg_data_home_then_home() {
+        assert_eq!(
+            mise_shims(&env(&[("HOME", "/home/me")])),
+            Some(PathBuf::from("/home/me/.local/share/mise/shims"))
+        );
+        assert_eq!(
+            mise_shims(&env(&[("HOME", "/home/me"), ("XDG_DATA_HOME", "/data")])),
+            Some(PathBuf::from("/data/mise/shims"))
+        );
+        // A relative XDG_DATA_HOME is ignored, as the spec says.
+        assert_eq!(
+            mise_shims(&env(&[("HOME", "/home/me"), ("XDG_DATA_HOME", "rel")])),
+            Some(PathBuf::from("/home/me/.local/share/mise/shims"))
+        );
+        assert_eq!(
+            mise_shims(&env(&[("HOME", "/home/me"), ("MISE_DATA_DIR", "/opt/mise")])),
+            Some(PathBuf::from("/opt/mise/shims"))
+        );
+        assert!(
+            cli_dirs(env(&[("HOME", "/home/me")]))
+                .contains(&PathBuf::from("/home/me/.local/share/mise/shims"))
+        );
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn missing_cli_folders_join_the_end_once_and_the_users_path_wins() {
+        let path = Some(r"C:\Windows;C:\Users\me\AppData\Roaming\npm\".into());
+        let widened = with_cli_dirs(
+            path,
+            [
+                PathBuf::from(r"c:\users\me\appdata\roaming\NPM"),
+                PathBuf::from(r"C:\Users\me\AppData\Local\mise\shims"),
+            ],
+        )
+        .unwrap();
+        assert_eq!(
+            widened,
+            r"C:\Windows;C:\Users\me\AppData\Roaming\npm\;C:\Users\me\AppData\Local\mise\shims"
+        );
+        assert_eq!(
+            with_cli_dirs(Some(r"C:\Windows".into()), [PathBuf::from(r"C:\Windows\")]),
+            None
+        );
+        assert_eq!(
+            with_cli_dirs(None, [PathBuf::from(r"C:\tools")]).unwrap(),
+            r"C:\tools"
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn missing_cli_folders_join_the_end_once_and_the_users_path_wins() {
+        let widened = with_cli_dirs(
+            Some("/usr/bin:/home/me/.local/bin/".into()),
+            [
+                PathBuf::from("/home/me/.local/bin"),
+                PathBuf::from("/home/me/.local/share/mise/shims"),
+            ],
+        )
+        .unwrap();
+        assert_eq!(
+            widened,
+            "/usr/bin:/home/me/.local/bin/:/home/me/.local/share/mise/shims"
+        );
+        assert_eq!(
+            with_cli_dirs(Some("/usr/bin".into()), [PathBuf::from("/usr/bin")]),
+            None
+        );
     }
 }

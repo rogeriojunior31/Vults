@@ -101,6 +101,8 @@ pub struct Audit {
     pub target: String,
     /// The consent of the policy that answered (`vults_store::ConsentId`); none for anyone else.
     pub consent: Option<i64>,
+    /// Where the answered call runs, or the config was written.
+    pub machine: crate::MachineId,
 }
 
 impl Audit {
@@ -122,7 +124,14 @@ impl Audit {
             tool: tool.to_owned(),
             target,
             consent: None,
+            machine: crate::MachineId::local(),
         }
+    }
+
+    /// On that machine; without it, this computer.
+    pub fn on(mut self, machine: &crate::MachineId) -> Self {
+        self.machine = machine.clone();
+        self
     }
 
     /// Answered by the policy that rests on this consent.

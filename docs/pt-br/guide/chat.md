@@ -1,5 +1,5 @@
 # Conversando com o Zeca
-<!-- source: cffffea8d29f -->
+<!-- source: f90f654fb49e -->
 
 Os painéis laterais redimensionáveis seguem o ponteiro que iniciou o arraste, ignoram toques adicionais e encerram o arraste quando a janela perde o foco. O cancelamento preserva a largura atual e mantém os rascunhos. Quando o espaço limita um painel, o arraste e o redimensionamento pelo teclado partem da largura visível; reduzir apenas o espaço disponível não sobrescreve a largura salva. Os controles de redimensionar e recolher usam a mesma cor de foco de teclado que o restante do tema selecionado.
 
@@ -47,8 +47,15 @@ enche o medidor ao lado de **Send**) e **Vults harness** (a API, *Ready* com uma
 com **Engines in Settings ›** embaixo. **New** (**+** na ilha) começa uma conversa nova; a anterior fica na lista (veja
 [Conversas](#conversations)). Escolher outro motor num chat vazio começa com ele; numa conversa já
 em andamento, o outro motor assume: as linhas ficam, uma nota diz quem continua, e o primeiro turno
-dele começa com o que já foi dito (a sua primeira mensagem e as linhas mais recentes, no máximo
-cerca de 12.000 tokens). **Esc** primeiro fecha um seletor aberto e depois fecha o chat; a conversa continua lá quando você volta.
+dele começa com o que já foi dito (a sua primeira mensagem e as linhas mais recentes, em resumo as
+ferramentas que cada turno usou e por que uma falhou, até um oitavo do contexto do modelo dele). O
+motor que sai guarda a própria sessão: voltar para ele a retoma, e ele recebe só o que foi dito
+desde que saiu; sem nada dito nesse meio-tempo, ele só continua e nenhuma nota aparece. Quando a passagem deixa linhas antigas de fora, o Claude Code, o Codex e os outros motores de agente (OpenCode, Qwen Code e os demais) podem lê-las com a
+ferramenta `conversation_read` do Zeca: só leitura, só desta conversa, uma página de até 50 linhas
+por vez, com segredos ocultados (o motor pergunta antes da chamada, como para qualquer
+ferramenta). Num chat do Codex, uma ferramenta de qualquer servidor MCP agora também pergunta com um
+card; o seu sim vale para aquela chamada, e uma aprovação duradoura é sempre uma regra *Always* que
+você cria no Vults. **Esc** primeiro fecha um seletor aberto e depois fecha o chat; a conversa continua lá quando você volta.
 Só um seletor fica aberto por vez. **↑/↓** no botão abre a lista e foca uma opção;
 **↑/↓**, **Home** e **End** percorrem as opções sem aplicá-las. **Enter** ou um clique escolhe;
 **Esc** devolve o foco ao botão. Clicar fora fecha a lista. O carregamento dos modelos mantém
@@ -102,9 +109,32 @@ conversas anteriores trabalharam e que ainda existem), um campo para digitar ou 
 uma pasta (`~/` é a sua pasta pessoal; uma que não existe avisa), **Escolher uma pasta…** (o seletor
 do sistema) e *An empty folder*. Uma única pasta arrastada para um chat que ainda não começou vira o
 lugar onde ele trabalha; depois que começou, uma pasta arrastada vai para o rascunho pelo caminho. No
-**By project** do Nest, *Conversar aqui* ao lado de um repositório ou worktree abre o chat ali (uma
+**Por projeto** do Nest, *Conversar aqui* ao lado de um repositório ou worktree abre o chat ali (uma
 conversa nova, se a atual já começou). Uma pasta que não existe mais na hora de enviar para a
 mensagem com um aviso, em vez de trabalhar em outro lugar.
+
+<a id="a-worktree-per-conversation"></a>
+### Uma worktree por conversa
+
+Num repositório git, o menu da pasta também oferece **Em uma nova worktree…**. Antes, ele diz o que
+vai fazer: a pasta nova, ao lado da do repositório e com o nome dele (`vults-k3x9qa` ao lado de
+`vults`), e a branch nova (`vults/k3x9qa`), a partir da branch em uso agora. Nada é escrito até você
+clicar em **Criar worktree**; aí o git cria a worktree (`git worktree add`, sem perguntas e com um
+limite de tempo) e a conversa trabalha nela, ou uma conversa nova, se a atual já começou. A lista do
+chip da branch oferece o mesmo em **Nova worktree…**.
+
+Dois agentes escrevendo na mesma cópia do repositório ao mesmo tempo desfazem o trabalho um do
+outro. Quando você envia numa pasta onde o turno de outra conversa ainda está rodando, na mesma
+cópia, a mensagem não vai: ela volta para o campo de mensagem, e um aviso diz por quê, com
+**Continuar em uma nova worktree**. Leituras e conversas em outras pastas ou outras worktrees nunca
+ficam esperando.
+
+Ao excluir uma conversa cuja pasta é uma worktree que o Vults criou para ela, a confirmação oferece
+remover essa worktree também (desmarcado). O Vults só a remove quando não há nada sem commit nela,
+ela não tem arquivos ignorados (um `.env`, saída de build: o git os apagaria junto), nenhum turno
+roda ali e nenhuma outra conversa salva trabalha nela ou abaixo dela (senão ele avisa e a mantém), e
+a branch continua com o que foi commitado nela. O Vults registra as worktrees que criou, então uma worktree sua, ou uma em que outra conversa
+ainda trabalha, nunca é oferecida.
 
 ![O Chat na ilha em Quick: a saudação do Zeca, o campo de mensagem e os seletores de modelo, pasta e acesso](../../assets/island-chat.png)
 
@@ -112,11 +142,15 @@ mensagem com um aviso, em vez de trabalhar em outro lugar.
 
 ## Modelo e esforço
 
-Ao lado da pasta (na ilha, no botão abaixo do rascunho), *Default model ▾* escolhe o modelo e o quanto ele pensa, para o Claude e para o
+Abaixo do rascunho, no rodapé do campo de mensagem (no Quick e na Sala, ao lado da pasta e do acesso), *Default model ▾* escolhe o modelo e o quanto ele pensa, para o Claude e para o
 Codex. O Claude oferece Opus, Sonnet e Haiku (os nomes do Claude Code para o mais recente de cada
 um); o Codex lista os modelos que o seu próprio `codex` oferece, perguntados na primeira vez que você
 abre o seletor com o Codex. O esforço vai de **Low** a **Max**, só com os que o modelo escolhido
-aceita. **Default** deixa cada um para a CLI, como as suas configurações definem.
+aceita. **Default** deixa cada um para a CLI, como as suas configurações definem. A estrela ao lado
+de um modelo o mantém no topo da lista, em todas as janelas (guardada neste computador). O seletor tem
+dois painéis: os motores à esquerda, cada um com um ponto dizendo como está, e os modelos do motor
+escolhido à direita (com busca quando são muitos), com o esforço numa linha embaixo. Olhar os modelos
+de outro motor não muda nada; escolher um deles troca para ele.
 
 No Quick e no Nest, um anel e a porcentagem ao lado do modelo mostram a janela ativa mais
 cheia do plano da CLI selecionada. **0%** é um zero informado; janelas ausentes ou expiradas
@@ -184,10 +218,76 @@ enviar, começar ou abrir outra conversa, ou sair do Vults.
 
 A seta no topo do chat da ilha abre o [Nest](nest.md), a janela do próprio Vults. A aba **Chat**
 dele é a mesma conversa, larga, com respostas em Markdown completo; os cards dela são respondidos
-ali também. O **Painel lateral** ao lado tem três abas: **Memory** mostra o que o Zeca lembra;
-**Changes** lista cada arquivo que o agente mudou nesta conversa, com as linhas adicionadas e
-removidas e os seus diffs; **Files** acha arquivos e pastas na pasta da conversa. Em Changes e
-Files um clique põe o caminho no rascunho, como o **@** faz.
+ali também. O **Painel lateral** ao lado tem quatro abas: **Memória** mostra o que o Zeca lembra;
+**Mudanças** lista cada arquivo que o agente mudou nesta conversa, com as linhas adicionadas e
+removidas e os seus diffs, ou, em **Não commitadas**, o que o git tem de não commitado na pasta da
+conversa, arquivos novos incluídos, lido de novo a cada turno (ali, com uma mensagem, **Commitar
+tudo** pergunta mais uma vez sobre os arquivos recém-lidos e então commita todos; os hooks do próprio
+repositório rodam, e uma pasta que mudou nesse meio-tempo não é commitada; cada commit e cada push fica no log de
+auditoria com o resultado. Quando a lista deixa algo
+de fora (um arquivo binário, um arquivo grande demais para mostrar, ou mais do que ela consegue
+listar), Commitar tudo espera e diz para commitar num terminal, então nada entra sem ser visto.
+Depois de um commit, o aviso diz para enviá-lo pelo botão do GitHub quando o repositório está no
+GitHub), ou, em **Branch**, o que a branch commitou desde que saiu da base (`origin/HEAD`, senão
+`main` ou `master`), com quantos commits à frente; **Arquivos** acha arquivos e pastas na pasta da conversa; **Projeto** guarda as suas
+instruções para o Zeca naquela pasta (até 4.000 caracteres), que ele lê em toda conversa ali como
+palavras suas, a partir da próxima. Uma worktree compartilha as instruções e as ações do projeto do
+seu repositório: elas ficam guardadas para a cópia principal, que a aba nomeia. Em Mudanças e
+Arquivos um clique põe o caminho no rascunho, como o **@** faz. No diff de uma mudança, clique numa
+linha (Shift+clique em outra para um intervalo) e **Perguntar sobre estas linhas** põe o arquivo, os
+números das linhas e essas linhas no rascunho. Selecione um texto numa resposta do Zeca e **Citar**
+o põe no rascunho como citação.
+
+Quando a pasta da conversa está num repositório git, uma linha discreta ao lado do título o nomeia:
+o repositório (com a marca do GitHub quando o remote é no GitHub) e um chip com a branch, marcado
+**worktree** quando a pasta é uma worktree ligada. O chip lista as worktrees do repositório, cada uma
+com a sua branch e quantos arquivos não estão commitados nela, e **Conversar aqui** leva uma conversa
+nova para aquela worktree; **Nova worktree…** cria uma para uma conversa nova, como acima. Ele as lê
+do git neste computador, sem rodar os filtros nem os hooks do repositório, e o Quick não mostra a
+linha.
+
+**Abrir no** na mesma linha abre a pasta da conversa num editor encontrado neste computador (VS Code,
+VS Code Insiders, VSCodium, Cursor, Windsurf, Zed, Sublime Text ou uma IDE da JetBrains, cada um pelo
+seu comando no PATH) ou no gerenciador de arquivos. O último que você usou vira o padrão do botão. Em
+Mudanças, no painel lateral, **Abrir no** abre um arquivo mudado na primeira linha que o seu diff toca.
+O editor é iniciado com o caminho como único argumento; nenhum shell o vê.
+
+As **ações do projeto**, abaixo das instruções na aba Projeto do painel lateral, guardam até 12
+comandos que você roda sempre naquela pasta, como os testes ou o servidor de desenvolvimento: cada
+uma tem um nome (até 40 caracteres), o comando (uma linha, até 1.000 caracteres) e um ícone. Salvar
+não roda nada. **Executar…** mostra antes o comando e a pasta; só **Executar em um terminal** abre um
+terminal na pasta, que roda o comando pelo shell e fica aberto para você ler a saída. O Vults nunca
+roda uma ação escondida e não lê nada da saída. Na linha ao lado do título, uma pasta com ações
+mostra as três primeiras como botões e o resto em **+N mais**, também fora de um repositório git;
+cada uma abre a mesma confirmação.
+
+Um repositório pode propor ações em `.vults/actions.json`, na raiz dele:
+
+```json
+{ "actions": [{ "name": "Test", "command": "npm test", "icon": "flask" }] }
+```
+
+O Vults só lê esse arquivo. A aba Projeto então mostra **This repository proposes actions** com um
+diff em relação às suas: cada ação nova com o comando inteiro, e cada uma cujo comando mudaria,
+antes e depois. Nada é salvo nem executado até você clicar em **Accept**, que adiciona as novas e
+atualiza as alteradas, deixando as suas outras ações como estão; **Not now** esconde aquela proposta
+até o arquivo propor outra coisa. Depois que um pull muda um comando, ele é proposto de novo: uma
+ação aceita nunca muda sozinha. Um arquivo que não é válido não propõe nada.
+
+Com o conector do GitHub ligado, o botão do GitHub no fim da linha mostra a pull request aberta da
+branch com um ponto para os checks (verde passando, vermelho falhando, amarelo rodando) e a abre. Sem
+uma, **Criar pull request** a rascunha a partir da conversa: o título da conversa ou da branch, os
+arquivos que ela mudou como descrição, a branch padrão do repositório como base, em rascunho.
+**Prévia** lê o GitHub e mostra o que será aberto, onde e com qual conta; ela só é criada quando você
+clica em **Criar pull request** ali. Uma branch que ainda não está no GitHub oferece **Enviar para o
+GitHub**: ele pergunta mais uma vez, então envia aquela branch para o `origin` e a define como
+upstream, com as credenciais do próprio git (sem elas, falha em vez de perguntar), contando nas
+requisições diárias da conexão GitHub; depois o pull request pode ser criado. Commits posteriores
+que ainda não estão no GitHub (*2 commits ainda não estão no GitHub*) são oferecidos do mesmo jeito,
+ao lado do pull request quando há um aberto, para que ele os receba também.
+
+Num Nest com menos de 600 px de largura, a linha mantém o chip da branch como ícone (com o nome lido
+em voz alta), o botão do GitHub e os ícones das ações do projeto; uma ou duas ações mantêm os nomes.
 
 O Chat vazio no Nest centraliza o retrato original do Zeca em 3x acima de **Perguntar ao Zeca**
 e de uma lista vertical de sugestões. Quando chegam mensagens, a mesma cena usa um poleiro
@@ -228,19 +328,60 @@ Toda conversa é salva neste computador enquanto acontece, e o botão de lista n
 todas, a usada por último primeiro, com o motor e a pasta de cada uma. Clique numa para continuar de
 onde parou, mesmo depois de reiniciar: ela mantém o motor, a pasta, o modelo e o esforço, e a CLI dela
 retoma a própria sessão (a sessão do Claude Code, a thread do Codex; o chat por API reenvia o que foi
-dito, com cada arquivo mandado guardado só como um rótulo: um arquivo de texto pelo nome, um documento pelo título, uma imagem como "uma imagem", nunca pelo conteúdo). O lápis renomeia; o xis apaga depois de um segundo clique, com tudo o que foi dito nela. **Copy as Markdown**, no topo, copia a conversa aberta: o título, depois cada mensagem sob quem a disse, as respostas como foram escritas.
+dito, com cada arquivo mandado guardado só como um rótulo: um arquivo de texto pelo nome, um documento pelo título, uma imagem como "uma imagem", nunca pelo conteúdo). O lápis renomeia; o xis apaga depois de um segundo clique, com tudo o que foi dito nela. **Copiar como Markdown**, no topo, copia a conversa aberta: o título, depois cada mensagem sob quem a disse, as respostas como foram escritas.
 Se a CLI não tem mais essa sessão (o histórico dela foi limpo, ou a conversa veio de outro
 computador), o turno começa uma sessão nova que continua a partir do que foi dito, em vez de falhar.
+Se o motor dela não está mais aqui (a CLI foi removida, ou é um motor do Labs que foi desligado),
+reabri-la passa a conversa para o motor escolhido para conversas novas, ou então para o Claude ou o
+Codex, do mesmo jeito que a troca de motor, e uma nota diz qual motor continua.
+
+Na lista do Ninho cada conversa tem um menu (**⋯**): **Fixar** a mantém no topo, em *Fixadas*, e
+além das 200 guardadas; **Renomear**; **Arquivar** a guarda em *Arquivadas*, no fim da lista, onde
+**Desarquivar** a traz de volta; **Excluir…** pergunta antes, com *Manter* como resposta padrão. O
+Quick lista as fixadas primeiro e deixa as arquivadas de fora.
+
+A busca do Ninho olha títulos, pastas e motores de uma vez e, a partir de duas letras, também o que
+foi dito em todas as conversas, lido do banco local: uma conversa achada pelas palavras mostra a linha
+em volta do trecho.
+
+**Continuar daqui numa nova**, embaixo de uma resposta do Zeca numa conversa salva, começa outra
+(com o título *↳* e o mesmo título) com o mesmo motor, pasta e modelo e as mensagens até aquela
+resposta; o primeiro turno dela parte do que foi dito, como na troca de motor. A original continua
+como estava.
+
+**Continuar em uma nova conversa**, no menu **Conversas** do Quick ao lado de **Copiar como
+Markdown**, e no menu **⋯** da conversa atual nas Recentes do Nest, é para uma
+conversa que ficou longa: uma nova abre na mesma pasta com o mesmo motor e modelo, e a primeira
+linha dela leva de volta à antiga pelo título. Nada é enviado até você enviar: a sua primeira
+mensagem leva então o que foi dito na conversa antiga, em resumo e até um oitavo do contexto do
+modelo, como na troca de motor. A antiga continua como estava.
+
+Uma conversa recebe como título a primeira mensagem. Com **Configurações → Chat e voz → Nomear
+conversas com um modelo** ligado (desligado até você ligar), uma conversa no Claude Code ganha um
+nome depois da primeira resposta, dado pelo menor modelo do Claude, que lê essa primeira mensagem e a
+resposta; **Gerar título de novo** no menu dela pede outro. Só conversas no Claude Code são nomeadas
+assim, então as palavras delas não vão para nenhum lugar novo; cada pedido passa pelo portão de rede
+(40 por dia).
 
 O que é salvo é o que o chat mostra: suas mensagens e os nomes dos arquivos que você mandou, as
 respostas do Zeca, erros e paradas; nunca a resposta a um card (o log de auditoria guarda essas) e
 nunca uma regra *Always in this chat*, então uma conversa aberta de novo pergunta como uma nova
 perguntaria. As 200 mais recentes ficam guardadas, no mesmo `vults.sqlite` local do histórico de
 atividade; **Settings → History and budget → Clear history** apaga todas. Uma conversa cuja pasta sumiu não pode
-ser aberta de novo.
+ser aberta de novo. Recentes as lista **Por dia** ou **Por projeto**: cada pasta encabeça as suas
+conversas, as cinco mais recentes primeiro, com **+** ao lado do nome para uma conversa nova ali. O título de um
+projeto também tem um alfinete, que mantém o projeto no topo, e um arquivar, que o tira da lista e o
+põe em *archived projects* no fim, de onde **Bring back** o traz de volta. Nenhum dos dois mexe nas
+conversas dele, e uma busca continua achando-as.
+
+Enquanto o Zeca responde, você pode abrir outra conversa ou começar uma nova: a resposta dele continua
+por trás, com *Replying…* ao lado dela em Recentes, e reabrir a conversa mostra a resposta enquanto
+ela vem, com o card que ela estiver esperando. Uma conversa com mensagens na fila para depois da
+resposta, e a de um especialista, esperam a resposta terminar.
 
 Sair do Vults pela bandeja enquanto um turno roda, no chat do Zeca ou de um especialista, pergunta antes:
-sair interrompe o turno e a resposta pela metade se perde.
+sair interrompe o turno; o que ele disse até aqui fica na conversa, marcado como interrompido, e uma
+mensagem continua dali.
 
 <a id="what-zeca-knows"></a>
 <a id="memory"></a>
@@ -263,12 +404,17 @@ Com a memória ligada, o que o Zeca lembra e o que ele recupera também entram: 
 - **Enter** envia, **Shift+Enter** começa uma nova linha. Enquanto uma resposta chega, **Enter** põe
   a mensagem numa fila acima do rascunho (**×** tira da fila); quando o turno termina bem, a fila
   sai, em ordem, um turno para cada uma. Depois de **Stop** ou de um erro nada sai sozinho: as
-  palavras da fila voltam para o rascunho. **↑** com o campo vazio traz
+  palavras da fila voltam para o rascunho. A fila fica guardada com o rascunho: fechar o Quick ou a
+  Sala e voltar, ou abrir a outra, ainda a mostra, e cada mensagem da fila sai uma vez. Com o Claude,
+  **Send now** numa mensagem da fila a põe na resposta em andamento: o Claude lê antes do próximo
+  passo e responde ali, com a sua mensagem aparecendo onde ele a leu. **↑** com o campo vazio traz
   de volta a sua última mensagem, e cada **↑** seguinte uma anterior; **↓** volta para frente, até
   um rascunho vazio depois da mais nova. A sua última mensagem também oferece **Edit and send
   again** enquanto nenhum turno roda, e toda mensagem sua pode ser copiada. **/** no começo do rascunho
   lista os comandos do chat: `/remember`, `/forget`, `/continue` e `/new`, que começa uma conversa
-  nova na hora.
+  nova na hora. Com o Claude Code e **Your Claude Code and Codex setup** ligado, também lista as suas
+  skills (`~/.claude/skills` e o `.claude/skills` da pasta, lidos localmente) pelo nome e descrição;
+  escolher uma põe `/nome` no rascunho.
 - Quando o agente te pergunta algo (`AskUserQuestion` do Claude Code), o card mostra cada pergunta
   com as opções: um clique em cada volta como a sua resposta, ou escreva a sua e aperte **Enter**.
   O acesso total nunca responde uma pergunta por você. Enquanto um card de permissão espera,
@@ -276,6 +422,10 @@ Com a memória ligada, o que o Zeca lembra e o que ele recupera também entram: 
   Codex e os agentes ACP recebem um não simples).
 - Enquanto o Zeca responde, o botão de enviar vira **Stop**: ele encerra o turno ali, e tudo o que o
   turno estava esperando vira um não.
+- Com o Claude, um subagente ou comando que o turno começa em segundo plano continua rodando depois
+  da resposta: o turno fica aberto, *Waiting on a subagent…*, cada um como uma linha da atividade com os
+  próprios passos dentro, e o que o Claude diz quando eles terminam chega como continuação da mesma resposta. **Stop** encerra
+  eles também.
 - A resposta chega à medida que é escrita. Role para cima para ler e ela fica onde você está, com um
   botão *↓ new text* para voltar ao fim.
 - Cada mensagem mostra quando foi dita ao lado das suas ações: a hora se foi hoje, o dia antes
@@ -314,7 +464,8 @@ com o Zeca desligado.
 
 Ligue uma vez em **Ditado > Voz**: baixe um modelo (*Base* tem 60 MB e é rápido; *Small*
 e *Large v3 Turbo* entendem melhor sotaques e nomes). Um microfone aparece ao lado de Enviar, à direita do rascunho,
-tanto no Nest quanto na ilha.
+tanto no Nest quanto na ilha. **Test** num modelo instalado grava quatro segundos e mostra o que ele
+ouviu, na memória: nada é salvo.
 
 - Clique no microfone e fale. Ele para sozinho depois de cerca de 1,5 s de silêncio após as suas
   palavras, ou quando você clica de novo; as palavras caem no campo de entrada para você ler e
@@ -458,6 +609,18 @@ rascunho; isso não envia a mensagem.
 O chat roda o comando `claude` ou `codex` em que você já fez login, então ele usa a sua própria
 assinatura e o Vults nunca lê suas credenciais. Os dois transmitem a resposta à medida que ela é
 escrita: o Claude por `claude -p`, o Codex por um único `codex app-server` de longa duração.
+
+**Settings → Chat & voice → Conversations** reúne com o que uma conversa nova começa. *New
+conversations start with* escolhe o motor que *New conversation* usa (Claude Code, Codex ou o seu
+provedor de API), ou o último usado; para Claude Code e Codex, *Its model* escolhe o modelo, a mesma
+escolha que o seletor de modelos do chat salva. *Who answers Zeca's cards* também fica ali.
+
+**Settings → Chat & voice → When a plan is at its limit** escolhe o motor com que uma conversa nova
+começa enquanto o plano do Claude Code ou do Codex está esgotado (a janela de 5 horas ou semanal em
+100% até uma reinicialização ainda à frente): Claude Code, Codex ou o seu provedor de API, se estiver
+pronto e não estiver no próprio limite. O chat diz por quê (*Claude Code está no limite até 18:00,
+então esta conversa começa com Codex.*). Uma conversa já em andamento nunca troca sozinha; a cota
+semanal própria de um modelo não conta.
 
 <a id="your-setup"></a>
 

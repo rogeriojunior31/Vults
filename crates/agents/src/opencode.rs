@@ -159,9 +159,34 @@ function relay(directory) {{
   const open = new Map(); // permissions nobody answered yet, by id: how to stop their relay
   const payloadOf = (event, sessionID, extra) =>
     JSON.stringify({{ hook_event_name: event, session_id: sessionID, cwd: directory, ...extra }});
+  // A subagent is a child session (its parentID): its events are its parent's, named by it, so
+  // the island shows one bird delegating instead of a second bird.
+  const parents = new Map();
+  const ended = new Set();
+  const child = (id, parent) => {{
+    if (!id || !parent || id === parent) return;
+    if (parents.size > 256) parents.clear();
+    parents.set(id, parent);
+  }};
   const send = (event, sessionID, extra = {{}}) => {{
     try {{
       if (!sessionID) return;
+      const parent = parents.get(sessionID);
+      if (parent) {{
+        const as = {{ SessionStart: "SubagentStart", Stop: "SubagentStop", StopFailure: "SubagentStop", SessionEnd: "SubagentStop" }}[event];
+        // Its own prompt is the parent's call, not a new turn of the parent.
+        if (event === "UserPromptSubmit") return;
+        if (as === "SubagentStop") {{
+          if (ended.has(sessionID)) return;
+          ended.add(sessionID);
+          if (ended.size > 256) ended.clear();
+        }}
+        if (as === "SubagentStart") ended.delete(sessionID);
+        const name = as ?? event;
+        const payload = payloadOf(name, parent, {{ ...extra, agent_id: sessionID }});
+        queue = queue.then(() => run(name, payload));
+        return;
+      }}
       const payload = payloadOf(event, sessionID, extra);
       queue = queue.then(() => run(event, payload));
     }} catch {{}}
@@ -191,12 +216,12 @@ function relay(directory) {{
     for (const stop of open.values()) stop?.();
     open.clear();
   }};
-  return {{ tools, payloadOf, send, waitFor, answered, stopAll }};
+  return {{ tools, payloadOf, send, child, waitFor, answered, stopAll }};
 }}
 
 // OpenCode 1 calls `server` with its v1 SDK client and takes the hooks it returns.
 async function server({{ client, directory }}) {{
-  const {{ tools, payloadOf, send, waitFor, answered }} = relay(directory);
+  const {{ tools, payloadOf, send, child, waitFor, answered }} = relay(directory);
   const permission = (p) => {{
     if (!p.id || !p.sessionID) return;
     const m = p.metadata ?? {{}};
@@ -232,7 +257,7 @@ async function server({{ client, directory }}) {{
       try {{
         const p = event.properties ?? {{}};
         switch (event.type) {{
-          case "session.created": send("SessionStart", p.info?.id ?? p.sessionID); break;
+          case "session.created": child(p.info?.id ?? p.sessionID, p.info?.parentID ?? p.parentID); send("SessionStart", p.info?.id ?? p.sessionID); break;
           case "session.deleted": send("SessionEnd", p.info?.id ?? p.sessionID); break;
           case "session.idle": send("Stop", p.sessionID); break;
           case "session.error": send("StopFailure", p.sessionID, {{ error: p.error?.data?.message ?? p.error?.name }}); break;
@@ -273,7 +298,7 @@ async function server({{ client, directory }}) {{
 // registered on its domain. Its questions are forms, which a plugin has no call to answer: the
 // island shows them as a question, answered in OpenCode.
 async function setup(ctx) {{
-  const {{ payloadOf, send, waitFor, answered, stopAll }} = relay(ctx.location?.directory);
+  const {{ payloadOf, send, child, waitFor, answered, stopAll }} = relay(ctx.location?.directory);
   // A running call's tool and input, by call id: its permission names neither.
   const calls = new Map();
   // Each place OpenCode serves runs its own setup over one event bus: an event is handled once.
@@ -316,7 +341,7 @@ async function setup(ctx) {{
         const d = e.data ?? {{}};
         const where = e.location?.directory ? {{ cwd: e.location.directory }} : {{}};
         switch (e.type) {{
-          case "session.created": send("SessionStart", d.sessionID, where); break;
+          case "session.created": child(d.sessionID, d.parentID ?? d.info?.parentID); send("SessionStart", d.sessionID, where); break;
           case "session.deleted": send("SessionEnd", d.sessionID, where); break;
           case "session.execution.succeeded": send("Stop", d.sessionID, where); break;
           // A new prompt taking over the turn is not its end.
@@ -488,6 +513,34 @@ mod recorded {
     }
 
     /// An edit's permission names the file (`metadata.filepath`, turned into `file_path`).
+    /// A child session's events, as the plugin sends them: the parent's session, the child as
+    /// its subagent.
+    #[test]
+    fn a_child_sessions_events_are_its_parents_subagent() {
+        let start = crate::parse(&event(
+            "SubagentStart",
+            r#"{"session_id":"main","agent_id":"kid"}"#,
+        ))
+        .unwrap();
+        assert_eq!(
+            (start.session.session_id.as_str(), start.agent_id.as_deref()),
+            ("main", Some("kid"))
+        );
+        assert_eq!(start.event, AgentEvent::SubagentStarted);
+        let step = crate::parse(&event(
+            "PreToolUse",
+            r#"{"session_id":"main","agent_id":"kid","tool_name":"read","tool_input":{"file_path":"/w/a.ts"}}"#,
+        ))
+        .unwrap();
+        assert_eq!(step.agent_id.as_deref(), Some("kid"));
+        let stop = crate::parse(&event(
+            "SubagentStop",
+            r#"{"session_id":"main","agent_id":"kid"}"#,
+        ))
+        .unwrap();
+        assert_eq!(stop.event, AgentEvent::SubagentStopped);
+    }
+
     #[test]
     fn an_edit_permission_names_its_file() {
         let u = crate::parse(&event(

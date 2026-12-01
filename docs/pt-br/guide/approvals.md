@@ -1,5 +1,5 @@
 # Aprovando pela ilha
-<!-- source: 93ceed8f8a9a -->
+<!-- source: 6b82f57c90da -->
 
 Quando o Claude Code, o Codex, o OpenCode, o Qwen Code ou o Copilot CLI pede permissão para uma chamada de
 ferramenta, a ilha abre num card que mostra exatamente o que **Allow** autoriza (o
@@ -140,10 +140,11 @@ ask tool WebFetch
 
 ## O que foi respondido
 
-**Settings → Approvals** abre no log de auditoria; as regras e políticas que respondem sem card vêm
-depois, cada uma atrás de uma linha que abre (**Always allowed**, **Policies**), e um aviso no topo
-diz quando o chat do Zeca tem acesso total ou segue suas políticas. O log fica agrupado por dia, do mais
-novo para o mais antigo. Ele guarda três coisas, e os números no topo contam cada uma e filtram a
+**Settings → Approvals** abre no que responde sem card: **Always allowed** e **Policies**, cada uma
+atrás de uma linha que abre (aberta quando tem algo), sob um aviso que diz quando o chat do Zeca tem
+acesso total ou segue suas políticas. Abaixo vêm as cinco respostas mais recentes, por dia, e o caminho
+para todas. O log completo fica em **Activity → Audit**, agrupado por dia, do mais novo para o mais
+antigo. Ele guarda três coisas, e os números no topo contam cada uma e filtram a
 lista para ela: **Answers** (a resposta de cada card: ✓ permitido, ✗ negado, ou uma pergunta
 respondida), **Back to the terminal** (um card enviado para lá ou que ninguém respondeu a tempo) e
 **Setup changes** (hooks instalados ou removidos, uma mudança de fora na configuração de um agente).
@@ -152,7 +153,6 @@ Always, uma política, o acesso total do chat, ou o próprio Vults), o agente e 
 recorded** mostra o texto guardado quando ele foi encurtado, como um lançador do PowerShell em volta
 do comando.
 
-![Settings, Approvals: a auditoria das respostas com seus filtros, um pedido que ninguém respondeu a tempo e, abaixo, as regras Always allowed e as Policies](../../assets/settings-approvals.png)
 
 <a id="more-than-one-at-a-time"></a>
 

@@ -59,7 +59,13 @@ fn record(
     outcome: &str,
     receipt: bool,
 ) -> Audit {
-    Audit::new(Actor::System,Act::ExternalWrite,subject,action.repository(),action.tool_name(),&json!({"controlKey":key,"receipt":receipt,"outcome":outcome,"account":preview["source"]["account"],"host":preview["source"]["host"],"runId":action.run_id(),"attempt":action.attempt(),"headSha":action.head_sha(),"requestHash":hash,"scope":preview["scope"]["kind"],"jobId":if let ActionsControl::RerunJob{job_id,..}=action{Some(*job_id)}else{None},"accountId":preview["binding"]["identity"]["id"],"repositoryId":preview["binding"]["repositoryId"]}).to_string())
+    // The Nest's click acts as the person ("you"); Zeca's tool as the system on their card.
+    let actor = if subject == "you" {
+        Actor::Human
+    } else {
+        Actor::System
+    };
+    Audit::new(actor,Act::ExternalWrite,subject,action.repository(),action.tool_name(),&json!({"controlKey":key,"receipt":receipt,"outcome":outcome,"account":preview["source"]["account"],"host":preview["source"]["host"],"runId":action.run_id(),"attempt":action.attempt(),"headSha":action.head_sha(),"requestHash":hash,"scope":preview["scope"]["kind"],"jobId":if let ActionsControl::RerunJob{job_id,..}=action{Some(*job_id)}else{None},"accountId":preview["binding"]["identity"]["id"],"repositoryId":preview["binding"]["repositoryId"]}).to_string())
 }
 struct Receipt<'a> {
     subject: String,
@@ -93,14 +99,31 @@ pub(super) fn prepare(
             return Err("Turn on GitHub tools for Zeca and the GitHub connector first.".into());
         }
         let gate = GithubToolGate::new(app.clone());
-        let preview = vults_connectors::github::prepare_actions_control(&gate, &action)
+        let preview = prepare_gated(&gate, &action, app.subject()).await?;
+        if !app.github_work_item_allowed() {
+            return Err("GitHub tools were disabled while the Actions proposal was being prepared.".into());
+        }
+        Ok(preview)
+    })
+}
+
+/// Reads GitHub for an Actions control and checks no earlier one for that attempt is pending.
+/// Shared by Zeca's tool and the Nest's click (`subject` "you").
+pub(crate) async fn prepare_gated(
+    gate: &dyn vults_connectors::Gate,
+    action: &ActionsControl,
+    subject: &str,
+) -> Result<Value, String> {
+    {
+        let action = action.clone();
+        let preview = vults_connectors::github::prepare_actions_control(gate, &action)
             .await
             .map_err(|error| error.to_string())?;
         let key = control_key(&action, &preview)?;
         // This preview is a fresh read: the attempt is still the latest and in the state the
         // control needs, so an old uncertain control did not take effect (store's reconcile).
         let line = record(
-            app.subject(),
+            subject,
             &action,
             &preview,
             &action.request_hash(),
@@ -125,11 +148,8 @@ pub(super) fn prepare(
         if !free {
             return Err("A control for this exact run attempt is already reserved, accepted or uncertain. Inspect the latest run on GitHub; do not submit it again. An uncertain one can be proposed again 15 minutes after it, if GitHub still shows the same attempt.".into());
         }
-        if !app.github_work_item_allowed() {
-            return Err("GitHub tools were disabled while the Actions proposal was being prepared.".into());
-        }
         Ok(preview)
-    })
+    }
 }
 
 pub(super) fn execute(
@@ -139,10 +159,39 @@ pub(super) fn execute(
     hash: String,
 ) -> BoxFuture<'static, Result<Value, String>> {
     Box::pin(async move {
+        if !app.github_work_item_allowed() {
+            // Not sent, and said so in the audit log, as the receipt says it otherwise.
+            if let Ok(key) = control_key(&action, &preview) {
+                crate::audit::keep(record(
+                    app.subject(),
+                    &action,
+                    &preview,
+                    &hash,
+                    &key,
+                    "not_sent",
+                    false,
+                ));
+            }
+            return Err("Turn on GitHub tools for Zeca and the GitHub connector first.".into());
+        }
+        let subject = app.subject().to_owned();
+        execute_gated(&GithubToolGate::new(app), action, preview, hash, &subject).await
+    })
+}
+
+/// Sends a previewed Actions control: a durable reservation first, its receipt in the audit log.
+pub(crate) async fn execute_gated(
+    gate: &dyn vults_connectors::Gate,
+    action: ActionsControl,
+    preview: Value,
+    hash: String,
+    subject: &str,
+) -> Result<Value, String> {
+    {
         let key = control_key(&action, &preview)?;
         let reserved = Arc::new(AtomicBool::new(false));
         let mut receipt = Receipt {
-            subject: app.subject().into(),
+            subject: subject.into(),
             action: &action,
             preview: &preview,
             hash: &hash,
@@ -150,13 +199,8 @@ pub(super) fn execute(
             reserved: reserved.clone(),
             outcome: "cancelled_or_uncertain".into(),
         };
-        if !app.github_work_item_allowed() {
-            receipt.outcome = "not_sent".into();
-            return Err("Turn on GitHub tools for Zeca and the GitHub connector first.".into());
-        }
-        let reservation = record(app.subject(), &action, &preview, &hash, &key, "reserved", true);
-        let gate = GithubToolGate::new(app);
-        let result=vults_connectors::github::execute_actions_control(&gate,&action,&preview,&hash,move||async move{
+        let reservation = record(subject, &action, &preview, &hash, &key, "reserved", true);
+        let result=vults_connectors::github::execute_actions_control(gate,&action,&preview,&hash,move||async move{
             let won=tauri::async_runtime::spawn_blocking(move||{
                 let won=vults_store::Store::open(&crate::history::dir()).and_then(|mut store|store.reserve_github_control(crate::history::unix_now(),&reservation)).map_err(|error|error.to_string())?;
                 if won{reserved.store(true,Ordering::SeqCst);}Ok::<_,String>(won)
@@ -170,7 +214,7 @@ pub(super) fn execute(
             Err(_) => "uncertain".into(),
         };
         result
-    })
+    }
 }
 
 #[derive(Debug)]

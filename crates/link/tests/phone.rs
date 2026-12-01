@@ -65,6 +65,7 @@ impl Desk {
     fn agent(&mut self, cwd: &str, event: AgentEvent, secs: f64) -> Vec<Effect> {
         let now = self.start + Duration::from_secs_f64(secs);
         let update = AgentUpdate {
+            machine: vults_core::MachineId::local(),
             session: session(),
             cwd: Some(cwd.into()),
             terminal: Terminal::default(),

@@ -199,12 +199,11 @@ const usage = createUsage(async () => ({
   roosts: [], budget: 2, subscription: true,
 }));
 usage.refresh(); await tick();
-assert.deepEqual(figures(usage.element), ["$4.00", "300", "2"]);
+assert.deepEqual(figures(usage.element), ["$4.00", "300"], "plan windows live in Activity > Plans, not in Cost");
 assert.ok(usage.element.textContent.includes("your plan does not charge it"));
-assert.equal(count(usage.element, "usage-fill warning"), 1);
-assert.equal(count(usage.element, "usage-fill critical"), 1);
+assert.equal(count(usage.element, "usage-fill warning") + count(usage.element, "usage-fill critical"), 0, "Cost draws no plan window");
 assert.equal(count(usage.element, "usage-fill over"), 1);
-console.log("check-record-search: loaded totals, filtered group counts, full audited command/consent, trace hierarchy, missing tokens, usage totals and warning thresholds");
+console.log("check-record-search: loaded totals, filtered group counts, full audited command/consent, trace hierarchy, missing tokens, usage totals and the day over budget");
 
 const weekBundle = await build({ configFile: false, root, logLevel: "silent", build: {
   write: false, minify: false, lib: { entry: `${root}src/surfaces/nest/week-view.ts`, formats: ["es"] },

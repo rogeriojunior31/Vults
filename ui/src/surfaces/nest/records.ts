@@ -1,5 +1,5 @@
-// The Nest's records: History (each finished turn, counts only), Usage (the plans'
-// windows and what the agents cost), Traces (Zeca's own turns and tools) and Audit (who answered each
+// The Nest's records: History (each finished turn, counts only), Usage (what the agents
+// cost), Traces (Zeca's own turns and tools) and Audit (who answered each
 // card, and how). Each only reads what this computer keeps; nothing here changes the records.
 import type {
   AuditRow,
@@ -12,7 +12,7 @@ import { NAME_BY_ID } from "../../agents";
 import { el } from "../../dom";
 import { locale, t, tk } from "../../i18n";
 import { duration } from "../settings/activity";
-import { money, pace, paceLabel, tokens, usageLabel, usageLevel, usageWindowLabel } from "../../cost";
+import { money, tokens } from "../../cost";
 import { viewState } from "./view-state";
 import { day } from "../../day";
 import { icon } from "../../island/icons";
@@ -166,15 +166,24 @@ export function readableTarget(stored: string): string {
   return launcher ? launcher[1] + launcher[3] : text;
 }
 
+/** Tools that ask rather than act, named as a person reads them. */
+const READABLE_TOOL: Record<string, string> = {
+  AskUserQuestion: tk("A question for you"),
+  ExitPlanMode: tk("A plan to approve"),
+};
+
 function auditLine(r: AuditRow): HTMLElement {
   const act = r.act in ACT ? t(ACT[r.act]) : r.act;
   const kind = markOf(r.act);
   // The stored target already names its tool (as the card showed it); only a bare one gets it put in front.
-  const stored = r.tool && !r.target.startsWith(`${r.tool} · `) ? [r.tool, r.target].filter(Boolean).join(" · ") : r.target;
-  const shown = readableTarget(stored);
+  // A target that is the tool's own name (a question) is shown once, not as "Tool · Tool".
+  const stored = r.tool && r.target !== r.tool && !r.target.startsWith(`${r.tool} · `) ? [r.tool, r.target].filter(Boolean).join(" · ") : r.target || r.tool;
+  // An agent's own tool names read as what they did; the identifier stays in the tooltip.
+  const shown = READABLE_TOOL[stored] ? t(READABLE_TOOL[stored]) : readableTarget(stored);
   // A record without a command still leads with a line, so the row never starts blank.
+  // A tool named in words (a question) reads as words; only a command keeps the monospace.
   const command = shown.trim()
-    ? el("code", { class: "record-target", text: shown })
+    ? el(shown !== stored && READABLE_TOOL[stored] ? "span" : "code", { class: "record-target", text: shown })
     : el("span", { class: "record-target empty", text: t("No command recorded") });
   command.title = stored;
   const mark = el("span", { class: `audit-mark ${kind}` }, kind === "allowed" ? icon("check", 13, 2.4) : kind === "denied" ? icon("close", 13, 2.4) : null);
@@ -186,7 +195,7 @@ function auditLine(r: AuditRow): HTMLElement {
       el("div", { class: "record-context" },
         span(act, `record-status ${kind === "allowed" ? "passing" : kind === "denied" ? "failing" : ""}`),
         // The day is the group's; who decided leads the row's own line.
-        span([r.actor in ACTOR ? t(ACTOR[r.actor]) : r.actor, agentName(r.agent), r.project].filter(Boolean).join(" · "), "record-meta"),
+        span([r.actor in ACTOR ? t(ACTOR[r.actor]) : r.actor, agentName(r.agent), r.project ? t("in {project}", { project: r.project }) : ""].filter(Boolean).join(" · "), "record-meta"),
         r.consent !== null ? span(t("Policy accepted as #{id}", { id: r.consent }), "record-meta") : null,
       ),
       shown !== stored
@@ -227,23 +236,9 @@ function traceLine(r: TraceRow): HTMLElement {
   );
 }
 
+/** Cost's records: the last two weeks against the budget, and by project. The plans' windows live
+ *  in Activity > Plans. */
 function usageBody(u: UsageView): HTMLElement[] {
-  const plans = u.windows.length
-    ? u.windows.map((w) =>
-        line([
-          span(agentName(w.agent), "record-who"),
-          span(usageWindowLabel(w), "record-what"),
-          bar(w.used_percent, usageLevel(w.used_percent)),
-          span(`${w.used_percent}%`, "record-meta"),
-          span(usageLabel(w.used_percent), `usage-status ${usageLevel(w.used_percent)}`),
-          ...(pace(w) ? [span(paceLabel(pace(w)!), `usage-pace ${pace(w)}`)] : []),
-        ]),
-      )
-    : [
-        viewState("empty", t("No plan usage yet"), t(
-            "No plan has told its usage yet: Claude Code's comes with its status line, Codex's with its meter in Settings.",
-          )),
-      ];
   const top = Math.max(...u.days.map((d) => d.usd), u.budget ?? 0, 0.01);
   const days = u.days.length
     ? u.days.map((d) =>
@@ -293,11 +288,6 @@ function usageBody(u: UsageView): HTMLElement[] {
     summary(
       [money(u.days.reduce((n, day) => n + day.usd, 0)), t("Recorded cost · last two weeks")],
       [u.days.reduce((n, day) => n + day.tokens, 0) || !u.days.some((day) => day.usd > 0) ? tokens(u.days.reduce((n, day) => n + day.tokens, 0)) : t("Unknown"), t("Tokens · last two weeks")],
-      [String(u.windows.length), t("Plan windows")],
-    ),
-    el("section", { class: "usage-section" },
-      el("h4", { class: "records-head", text: t("Your plans") }),
-      ...plans,
     ),
     el("section", { class: "usage-section" },
       el("h4", {
@@ -526,15 +516,18 @@ export function createAudit(load: () => Promise<AuditRow[]>, query?: RecordsBack
 
 /** Activity's Audit, now a pointer: the log lives in Settings > Approvals, beside the rules and
  *  policies whose answers it records. It still says how much the log holds, and the last answer. */
-export function createAuditPointer(load: () => Promise<AuditRow[]>, rules?: () => void) {
+/** The last few answers, newest first, with the way to the whole log: what Settings › Approvals
+ *  shows under its rules, so the page leads with what it configures. */
+export function createRecentAnswers(load: () => Promise<AuditRow[]>, count: number, openAll: () => void) {
   return tab("audit", load, (rows) => {
-    const last = rows.reduce<AuditRow | null>((a, r) => (!a || r.at > a.at ? r : a), null);
+    const latest = [...rows].sort((a, b) => b.at - a.at).slice(0, count);
     return [
-      heading(t("Audit"), t("The log of every answer is in Settings › Approvals, beside the rules and policies whose answers it records.")),
-      el("section", { class: "audit-pointer" },
-        el("p", { text: rows.length === 1 ? t("1 answer kept") : t("{n} answers kept", { n: rows.length }) }),
-        last ? el("p", { class: "record-meta", text: t("Last: {when}", { when: when(last.at * 1000) }) }) : null,
-        rules ? el("button", { class: "btn primary", text: t("Open in Approvals"), onclick: rules }) : null),
+      ...(latest.length
+        // Grouped by day as the whole log is: a time alone can't tell today from yesterday.
+        ? [el("section", { class: "recent-answers" }, ...groupedRows(latest, auditLine, "", r => day(r.at * 1000)))]
+        : [viewState("empty", t("No answer yet."), t("Each card's answer shows here once one is given."))]),
+      el("button", { class: "btn", text: rows.length > count ? t("See all {n} answers in Activity", { n: rows.length }) : t("Open the log in Activity"), onclick: openAll }),
     ];
   });
 }
+

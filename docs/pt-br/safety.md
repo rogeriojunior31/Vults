@@ -1,5 +1,5 @@
 # Segurança
-<!-- source: 1121fef12786 -->
+<!-- source: 957788aabb70 -->
 
 O que o Vults promete:
 
@@ -31,9 +31,23 @@ O que o Vults promete:
   Codex).
 - **O uso do plano vem só das CLIs.** A entrada da status line do Claude Code é reduzida no hook
   aos `rate_limits` dela e ao custo da sessão antes de qualquer coisa sair dele; o Codex é consultado com uma chamada só de leitura,
-  só enquanto **Settings → General → Codex usage** estiver ligado.
+  só enquanto **Settings → General → Codex usage** estiver ligado. A única exceção são os reinícios
+  guardados do Claude (abaixo).
+- **Os reinícios guardados do Claude são a única credencial que o Vults lê.** Só com **Settings →
+  General → Claude usage** ligado, o Vults lê o login do Claude
+  Code no próprio arquivo dele (`~/.claude/.credentials.json`) no momento de cada chamada, para ler
+  quantos reinícios estão guardados e, no seu clique confirmado, usar um. O token fica em memória
+  durante essa chamada, vai só para `api.anthropic.com` e nunca é guardado, registrado em log ou em
+  traces. Os reinícios do Codex passam pelo `codex` em que você fez login, que não lê credencial
+  nenhuma. Usar um reinício não pode ser desfeito: cada tentativa pergunta antes e fica no log de
+  auditoria ([ADR 0007](adr/0007-plan-resets.md)).
+- **O Uso neste computador só lê contagens.** A cada dez minutos o app lê as linhas que o Claude
+  Code e o Codex acrescentaram aos próprios logs (`~/.claude/projects`, `~/.codex/sessions`) e guarda
+  só o modelo, a hora e as contagens de tokens de cada resposta (e um custo que o agente escreveu),
+  pelos dias que você escolheu em **Settings → General → Usage and prices**. O que foi dito nunca é
+  guardado nem enviado; essa leitura não faz nenhuma requisição.
 - **O chat usa as CLIs em que você fez login** (`claude`, `codex`), e o Vults nunca lê as
-  credenciais delas; todo comando e toda edição que suas próprias regras não liberam esperam o seu
+  credenciais delas para isso; todo comando e toda edição que suas próprias regras não liberam esperam o seu
   Allow (veja [Sua configuração](guide/chat.md#your-setup)).
 - **As chaves de API ficam no chaveiro do sistema.** Se você der ao chat a chave de API de um provedor, ela é gravada
   só no chaveiro (Secret Service no Linux), nunca em um arquivo ou log, nunca devolvida a uma
@@ -127,7 +141,9 @@ O que ele guarda fica neste computador, nunca é enviado para lugar nenhum e est
   uma política nunca pode perder a prova de que você disse sim. Revogar desliga a política na hora;
   a linha fica, marcada como revogada. As palavras da linha são a própria política, e uma cujo diff
   não termina nessas palavras nunca responde.
-- **Os segredos ficam no chaveiro do sistema**, e não há telemetria.
+- **Os segredos ficam no chaveiro do sistema**, e não há telemetria. A única exceção é a leitura
+  do próprio login do Claude Code para os reinícios guardados do Claude, só com esse interruptor
+  ligado.
 
 <a id="every-request-vults-makes"></a>
 
@@ -153,10 +169,13 @@ qualquer lugar além do próprio app.
 | Um turno do chat pelo `claude` ou pelo `codex` | Você, a cada mensagem | O motor que você escolheu; a CLI fala com o próprio serviço no seu login | `crates/chat/src/claude.rs`, `codex.rs`, `codex_server.rs` |
 | Uma sessão retomada (o `claude` ou o `codex app-server` na pasta existente dela) | Você, ao digitar `/continue <palavras>` no Chat; `/continue stop` para apenas essa execução | A CLI fala com o próprio serviço no seu login, no sandbox dela, cada comando perguntando antes | `app/src/continuation.rs`, `crates/chat/src/claude.rs`, `codex_server.rs` |
 | A leitura de uso do Codex (`account/rateLimits/read`, pelo `codex app-server`) | O app, a cada 5 minutos e meio minuto depois que uma janela reinicia, nunca com a tela bloqueada | **Settings → General → Codex usage**, pelo portão de rede (400 por dia) | `app/src/usage.rs` |
-| Leitura nativa da franquia do Claude (`get_usage`) | O app, a cada 5 minutos, nunca com a tela bloqueada; sem criar prompt de modelo ou sessão | **Settings → General → Claude usage**, independente e desligado por padrão, pelo portão de rede (400 por dia). Relatórios locais da linha de status continuam independentes | `app/src/usage.rs`, `crates/chat/src/claude_account.rs` |
+| Leitura nativa da franquia do Claude (`get_usage`; uma vez por execução, a resposta de `initialize` com o nome do plano) | O app, a cada 5 minutos, nunca com a tela bloqueada; sem criar prompt de modelo ou sessão | **Settings → General → Claude usage**, independente e desligado por padrão, pelo portão de rede (400 por dia). Relatórios locais da linha de status continuam independentes | `app/src/usage.rs`, `crates/chat/src/claude_account.rs` |
+| Usar um dos reinícios guardados do Codex (`account/rateLimitResetCredit/consume`, pelo `codex app-server`) | Você, com **Use a reset** em **Activity → Plans** e a confirmação dele | **Settings → General → Codex usage**, pelo portão de rede (10 por dia); uma chave de idempotência por tentativa até uma resposta definitiva, uma linha de auditoria por tentativa | `app/src/resets.rs`, `crates/chat/src/codex_server.rs` |
+| Reinícios guardados do Claude: a contagem (`GET api.anthropic.com/api/oauth/usage`) e o uso de um (`POST /api/organizations/{org}/reset_rate_limits`) | O app, no máximo a cada 30 minutos, nunca com a tela bloqueada; para usar um, você, com **Use a reset** e a confirmação dele | **Settings → General → Claude usage**; desligado, nada é lido; o login do Claude Code lido a cada chamada e enviado só para lá, o user agent do Claude Code com a versão instalada (os endpoints só respondem os reinícios a ele), sem proxies ou redirecionamentos, pelo portão de rede (60 leituras e 10 usos por dia); uma chave de idempotência por tentativa, uma linha de auditoria por tentativa | `app/src/resets.rs`, `crates/chat/src/claude_resets.rs` |
 | Aviso de atualização | O app, cerca de 30 segundos após abrir e depois no máximo uma vez por dia; ou você, com **Check now** em **Settings → General → Updates** (4 por dia) | Perguntado uma vez na ilha ("May Vults look at its releases on GitHub?") e ligado ou desligado em **Settings → General → Updates**, nada antes do seu sim; um único `GET` sem autenticação da lista fixa `https://api.github.com/repos/rogeriojunior31/Vults/releases`, sem credenciais, cookies ou dados de sessão, proxies ou redirecionamentos, limite de 2 MiB e 4 requisições por dia. Ele só avisa que existe uma versão mais nova: nada é baixado nem instalado. Os pacotes de distribuição (AUR) são compilados sem ele | `app/src/update.rs`, `crates/chat/src/releases.rs` |
 | Catálogo público de preços dos modelos | O app, a cada 15 minutos ou quando você escolhe atualizar os preços | **Settings → General → Automatic model prices**, independente e desligado por padrão; endereço fixo `https://models.dev/api.json`, requisições condicionais, sem credenciais/dados de sessão, proxies ou redirecionamentos, limite de 16 MiB e 120 requisições por dia. O cache expira após 24 horas. Estimativas pelos preços atuais de API padrão são separadas do gasto nativo e das cobranças da assinatura | `app/src/pricing.rs`, `crates/chat/src/model_prices.rs` |
 | Um dia passado do diário do Zeca resumido (**Settings → Zeca → Memory → A summary of each day**, desligado até você ligar) | O app, numa passada de hora em hora: cada dia passado sem resumo desde que você ligou, até 3 por passada; pelo portão de rede (8 por dia) | O `claude` em que você entrou, o menor modelo dele, sem ferramentas e sem nenhuma das suas configurações | `crates/chat/src/summary.rs`, `app/src/journal.rs` |
+| O título de uma conversa (**Settings → Chat & voice → Name conversations with a model**, desligado até você ligar) | O app, depois da primeira resposta de uma conversa no Claude Code, e você com *Name again*; pelo portão de rede (40 por dia). Só conversas no Claude Code: as palavras delas não vão para nenhum lugar novo | O `claude` em que você entrou, o menor modelo dele, sem ferramentas e sem nenhuma das suas configurações, lendo a primeira mensagem e a resposta (1.500 caracteres cada) | `crates/chat/src/summary.rs`, `app/src/titles.rs` |
 | Um embedding de um resumo do diário ou da sua mensagem, para lembrar (**Recall by meaning**, desligado até você ligar) | O app, na passada de hora em hora do diário para cada resumo sem um, e antes de cada mensagem do chat | Um Ollama em `127.0.0.1` com o `nomic-embed-text`, nunca por um proxy; nada sai do computador | `crates/chat/src/embed.rs`, `app/src/recall.rs` |
 | Sugestões de memória de uma conversa que você deixou (**Suggest what to remember**, desligado até você ligar) | O app, quando você começa uma conversa nova ou abre outra; pelo portão de rede (20 por dia), só com pelo menos 2 mensagens suas, nunca para uma que leu conteúdo de fora | O `claude` em que você entrou, o menor modelo dele, sem ferramentas e sem nenhuma das suas configurações; o que ele propõe espera o seu sim | `crates/chat/src/summary.rs`, `app/src/memory.rs` |
 | O sono do Zeca (**Let Zeca sleep on it**, desligado até você ligar): o que ele lembra sobre você e entre projetos, e os resumos dos últimos 7 dias | O app, uma vez por dia a partir das 2h enquanto nada trabalha; pelo portão de rede (4 por dia) | O `claude` em que você entrou, o menor modelo dele, sem ferramentas e sem nenhuma das suas configurações; as junções dele esperam o seu sim | `app/src/sleep.rs`, `crates/chat/src/summary.rs` |
@@ -166,6 +185,8 @@ qualquer lugar além do próprio app.
 | O *Check access* do GitHub: a conta do `gh` e, se você indicar um, as permissões de um repositório (pelo `gh`) | Você, ao clicar em **Check access** no GitHub em **Settings → Connection setup** | Funciona com o conector desligado; no máximo duas leituras por clique, registradas no rastro, 20 verificações por dia; só a causa aparece, nunca a saída do `gh` ou um token | `crates/connectors/src/github/diagnose.rs`, `app/src/connectors.rs` |
 | O seu calendário de contribuições do GitHub (pelo `gh`) | Você, ao abrir a aba GitHub de **Settings → History and budget** | O conector do GitHub ligado | `crates/connectors/src/github.rs` |
 | Um squash merge do seu pull request (pelo `gh`), com uma linha no rastro local | Você, ao clicar em **Squash and merge** na linha dele nas Connections da ilha, e depois em **Merge** | O conector do GitHub ligado; só o seu próprio pull request, aprovado, com os checks passando | `crates/connectors/src/github.rs`, `app/src/connectors.rs` |
+| A leitura de uma issue ou pull request nas Connections do Nest: o detalhe, a linha do tempo, a busca da aba Issues, os arquivos alterados, as labels de um repositório, as execuções que falharam num commit, a branch do Chat com a sua pull request e os checks (pelo `gh`) | Você, ao abrir um item, uma aba, *Load older* ou *Load more*, um seletor, *Rerun failed checks*, ou uma pasta do Chat numa branch do GitHub | O conector do GitHub ligado, só a página do próprio Nest, pelo gate da rede; o texto do item é mostrado como texto, nunca executado | `crates/connectors/src/github/item.rs`, `app/src/connectors.rs` |
+| Uma mudança no GitHub pelas Connections do Nest: um comentário, fechar ou reabrir, labels, responsáveis, uma revisão com comentários de linha, resolver uma conversa, pronta ou rascunho, um merge com o método, rodar de novo jobs que falharam, uma pull request criada pela barra do Chat (pelo `gh`) | Você: cada uma é lida no GitHub antes e mostrada numa prévia (o quê, onde, qual conta e qual commit), e só é enviada no seu clique | O conector do GitHub ligado; o GitHub lido de novo antes e depois da escrita; uma proposta com mais de dez minutos não é enviada; um merge ou um rerun é reservado para nunca ir duas vezes; toda mudança no log de auditoria como sua | `app/src/issue_acts.rs`, `crates/connectors/src/github.rs`, `app/src/flock_tools/` |
 | O download de um modelo de voz | Você, com um clique em **Dictation > Voice** | Nada até você clicar; do Hugging Face (`ggerganov/whisper.cpp`), conferido pelo SHA-256 | `crates/voice/src/models.rs` |
 | Downloads opcionais dos modelos/runtime de reuniões | Você, depois de revisar fontes/licenças e confirmar em **Ditado > Configurações de reuniões**; sem início ou retomada automática | Revisão de uso único, válida por um minuto e vinculada ao manifesto e ao registro; o gate do app reserva cada tentativa HTTPS, incluindo redirecionamentos, no limite de 24 em qualquer janela de 24 horas. Rastros locais sem conteúdo; hashes/licenças fixos; a navegação mantém a tarefa explícita, cancelar ou encerrar a interrompe; nenhuma análise de falantes é ativada | `crates/voice/src/meeting/assets/download.rs`, `app/src/meeting_assets.rs`, `app/src/gate/meeting_assets.rs` |
 | O download do detector de fala (Silero VAD, menos de 1 MB) | O app, sozinho, fora do portão, enquanto a voz está ligada e ele falta | Um modelo de voz que você escolheu; do Hugging Face (`ggml-org/whisper-vad`), conferido pelo SHA-256 | `crates/voice/src/models.rs`, `app/src/voice.rs` |

@@ -10,7 +10,7 @@ use tauri::{AppHandle, Emitter, Manager};
 
 /// Bump when a key is added or changes meaning: from 0.1.1 on, an older release then keeps a
 /// copy of the file before it writes back only the keys it knows. 0.1.0 does not read it.
-const VERSION: u32 = 51;
+const VERSION: u32 = 53;
 
 /// The `data-theme` of every window. The three SP Night themes come from the sp-night palette.
 #[derive(Serialize, Deserialize, Debug, Clone, Copy, Default, PartialEq)]
@@ -60,9 +60,15 @@ pub struct Settings {
     /// (from version 11).
     #[serde(default)]
     pub open_on_hover: bool,
-    /// Permissions the user chose to always allow (exact tool and target, per project).
+    /// Permissions the user chose to always allow (exact tool and target, per project), on this
+    /// computer. Another machine's are in `machine_rules`.
     #[serde(default)]
     pub rules: Vec<vults_core::Rule>,
+    /// The same, for another machine (a WSL distro), each naming it (from version 53). Apart from
+    /// `rules`: a release from before machines reads no machine, and would take a distro's rule
+    /// for this computer's.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub machine_rules: Vec<vults_core::Rule>,
     /// The monitor the island sits on, by maker and model; `None` lets the compositor choose.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub monitor: Option<String>,
@@ -193,8 +199,14 @@ pub struct Settings {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub widget: Option<crate::widget::Corner>,
     /// Mute, pin or hide, per project folder (from version 8), and its bird (from version 12).
+    /// This computer's projects; another machine's are in `machine_projects`.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub projects: BTreeMap<String, vults_core::ProjectPrefs>,
+    /// The same choices for projects of another machine (a WSL distro), by machine, then by
+    /// folder (from version 53). Apart from `projects`, so a release from before machines still
+    /// reads this computer's.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub machine_projects: BTreeMap<vults_core::MachineId, BTreeMap<String, vults_core::ProjectPrefs>>,
     /// The daily budget, in cents of a US dollar (W9, from version 20): spent, Vults starts no new
     /// session that day. Absent, none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -228,9 +240,19 @@ pub struct Settings {
     /// Read Claude Code allowance through its native CLI, independently of statusLine.
     #[serde(default)]
     pub claude_usage: bool,
+    /// Read Claude Code's sign-in to read and use Claude's banked resets (ADR 0007, option C):
+    /// the one place Vults reads another application's credential. Off by default.
+    #[serde(default)]
+    pub claude_resets: bool,
     /// Automatic refresh of the public model-price catalog, never session data.
     #[serde(default)]
     pub price_updates: bool,
+    /// Days the local usage scan keeps (U7).
+    #[serde(default = "usage_keep_default")]
+    pub usage_keep_days: u32,
+    /// The user's own price for a model: like another one, or their rates (U7).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub price_overrides: BTreeMap<String, vults_agents::prices::Override>,
     /// May Vults look at its releases on GitHub (FF4)? Nothing is requested before a yes.
     #[serde(default)]
     pub update_consent: crate::update::rules::Consent,
@@ -238,6 +260,18 @@ pub struct Settings {
     /// MCPs, hooks and allow rules; a project's only where Claude Code already trusts it).
     #[serde(default = "yes")]
     pub native_chat: bool,
+    /// The engine a new conversation starts with while Claude Code's or Codex's plan is at its
+    /// limit (t3code's fallback): `claude`, `codex` or `api`; none keeps the chosen one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chat_fallback: Option<String>,
+    /// The engine *New conversation* starts with: `claude`, `codex` or `api`; none keeps the one
+    /// the conversation before used.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chat_engine: Option<String>,
+    /// A small model names a conversation after its first reply (T3); a request on the user's
+    /// behalf, off until they turn it on.
+    #[serde(default)]
+    pub chat_titles: bool,
     /// Who answers the chat's permissions (ADR 0002, from version 22): a card every time until
     /// the user chooses their policies or full access.
     #[serde(default, skip_serializing_if = "ChatAccess::is_ask")]
@@ -251,6 +285,18 @@ pub struct Settings {
     /// (`claude`, `codex`): what a new conversation there starts with.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub chat_picks: BTreeMap<String, BTreeMap<String, Pick>>,
+    /// The user's instructions for Zeca per project folder (section 4, step 2): they join his
+    /// fixed context, as the user's own words, in every conversation in that folder.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub project_instructions: BTreeMap<String, String>,
+    /// The user's actions per project folder (section 4, step 7): a name and a command, each run
+    /// only on a click, in a terminal opened in that folder.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub project_actions: BTreeMap<String, Vec<ProjectAction>>,
+    /// The worktrees Vults made for conversations (section 4, step 8), by folder: only these are
+    /// offered for removal when their conversation goes; a worktree of the user's never is.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeSet::is_empty")]
+    pub chat_worktrees: std::collections::BTreeSet<String>,
     /// The Nest's window as the user last left it, in logical pixels (from version 21); absent,
     /// it opens at its default size.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -302,6 +348,10 @@ pub struct Settings {
     /// Where this computer listens for the phone in `direct`: an IP address and a port.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub phone_listen: Option<String>,
+    /// The first-run setup was finished or skipped (from version 52). A file from before it has
+    /// none and counts as done: only a new install opens the setup by itself.
+    #[serde(default = "yes")]
+    pub setup_done: bool,
 }
 
 fn phone_transport() -> String {
@@ -377,6 +427,54 @@ fn fold_after() -> u32 {
 }
 
 impl Settings {
+    /// Every *Always* rule, of every machine, for the core.
+    pub fn all_rules(&self) -> Vec<vults_core::Rule> {
+        self.rules.iter().chain(&self.machine_rules).cloned().collect()
+    }
+
+    /// Keeps the rules the core saved: this computer's under `rules`, as ever, the others apart.
+    pub fn set_rules(&mut self, all: Vec<vults_core::Rule>) {
+        (self.rules, self.machine_rules) = all.into_iter().partition(|rule| rule.machine.is_local());
+    }
+
+    /// Every project's choices, by machine and folder, for the core.
+    pub fn project_prefs(&self) -> BTreeMap<vults_core::ProjectKey, vults_core::ProjectPrefs> {
+        let here = self
+            .projects
+            .iter()
+            .map(|(folder, prefs)| (vults_core::ProjectKey::local(folder.as_str()), prefs.clone()));
+        let elsewhere = self
+            .machine_projects
+            .iter()
+            // A hand-edited file may list this computer there: `projects` is where it is read.
+            .filter(|(machine, _)| !machine.is_local())
+            .flat_map(|(machine, projects)| {
+                projects.iter().map(move |(folder, prefs)| {
+                    let project = vults_core::ProjectKey {
+                        machine: machine.clone(),
+                        folder: folder.clone(),
+                    };
+                    (project, prefs.clone())
+                })
+            });
+        here.chain(elsewhere).collect()
+    }
+
+    /// Keeps the choices the core saved: this computer's under `projects`, as ever, the others by
+    /// their machine.
+    pub fn set_project_prefs(&mut self, all: &BTreeMap<vults_core::ProjectKey, vults_core::ProjectPrefs>) {
+        self.projects.clear();
+        self.machine_projects.clear();
+        for (project, prefs) in all {
+            let folders = if project.machine.is_local() {
+                &mut self.projects
+            } else {
+                self.machine_projects.entry(project.machine.clone()).or_default()
+            };
+            folders.insert(project.folder.clone(), prefs.clone());
+        }
+    }
+
     #[cfg(any(target_os = "linux", windows, test))]
     pub fn command_chat(&self) -> bool {
         self.dictation_commands && self.dictation_command_chat && self.zeca
@@ -414,6 +512,7 @@ impl Default for Settings {
             fold_after: fold_after(),
             open_on_hover: false,
             rules: Vec::new(),
+            machine_rules: Vec::new(),
             budget_daily_cents: None,
             budget_told: None,
             monitor: None,
@@ -468,6 +567,7 @@ impl Default for Settings {
             zeca: true,
             widget: None,
             projects: BTreeMap::new(),
+            machine_projects: BTreeMap::new(),
             dnd_until: None,
             history: true,
             recap_shown_week: None,
@@ -475,13 +575,22 @@ impl Default for Settings {
             theme: Theme::Dark,
             codex_usage: None,
             claude_usage: false,
+            claude_resets: false,
             price_updates: false,
+            usage_keep_days: USAGE_KEEP_DEFAULT,
+            price_overrides: BTreeMap::new(),
             update_consent: crate::update::rules::Consent::Unasked,
             native_chat: true,
+            chat_fallback: None,
+            chat_engine: None,
+            chat_titles: false,
             chat_access: ChatAccess::Ask,
             specialist_access: BTreeMap::new(),
             specialist_github: BTreeMap::new(),
             chat_picks: BTreeMap::new(),
+            project_instructions: BTreeMap::new(),
+            project_actions: BTreeMap::new(),
+            chat_worktrees: Default::default(),
             nest_size: None,
             web: false,
             memory: false,
@@ -496,6 +605,7 @@ impl Default for Settings {
             phone_transport: phone_transport(),
             phone_relay: None,
             phone_listen: None,
+            setup_done: false,
         }
     }
 }
@@ -582,10 +692,22 @@ pub struct Public {
     pub codex_usage: bool,
     #[serde(rename = "claudeUsage")]
     pub claude_usage: bool,
+    #[serde(rename = "claudeResets")]
+    pub claude_resets: bool,
     #[serde(rename = "priceUpdates")]
     pub price_updates: bool,
+    #[serde(rename = "usageKeepDays")]
+    pub usage_keep_days: u32,
+    #[serde(rename = "priceOverrides")]
+    pub price_overrides: BTreeMap<String, vults_agents::prices::Override>,
     #[serde(rename = "nativeChat")]
     pub native_chat: bool,
+    #[serde(rename = "chatFallback")]
+    pub chat_fallback: Option<String>,
+    #[serde(rename = "chatEngine")]
+    pub chat_engine: Option<String>,
+    #[serde(rename = "chatTitles")]
+    pub chat_titles: bool,
     #[serde(rename = "chatAccess")]
     pub chat_access: ChatAccess,
     pub memory: bool,
@@ -616,6 +738,8 @@ pub struct Public {
     #[serde(rename = "dndUntil")]
     pub dnd_until: Option<u64>,
     /// The language chosen, or none to follow the system.
+    #[serde(rename = "setupDone")]
+    pub setup_done: bool,
     pub language: Option<String>,
     pub theme: Theme,
     /// The language in use (`pt-BR`): the choice, or the system's.
@@ -631,6 +755,18 @@ pub struct Public {
 pub fn app_settings(app: AppHandle, state: tauri::State<'_, SettingsState>) -> Public {
     use tauri_plugin_autostart::ManagerExt;
     let s = state.0.lock().map(|s| s.clone()).unwrap_or_default();
+    let autostart = app.autolaunch().is_enabled().unwrap_or(false);
+    public(s, autostart)
+}
+
+/// What a fresh install has (U: *Restore default* on a row): the same view as [`app_settings`], of
+/// the default settings, so Settings never keeps a second copy of them.
+#[tauri::command]
+pub fn settings_defaults() -> Public {
+    public(Settings::default(), false)
+}
+
+fn public(s: Settings, autostart: bool) -> Public {
     Public {
         question_agents: s.question_agents,
         antigravity_approvals: s.antigravity_approvals,
@@ -668,8 +804,14 @@ pub fn app_settings(app: AppHandle, state: tauri::State<'_, SettingsState>) -> P
         now_playing: s.now_playing,
         codex_usage: s.codex_usage.unwrap_or(false),
         claude_usage: s.claude_usage,
+        claude_resets: s.claude_resets,
         price_updates: s.price_updates,
+        usage_keep_days: s.usage_keep_days,
+        price_overrides: s.price_overrides.clone(),
         native_chat: s.native_chat,
+        chat_fallback: s.chat_fallback.clone(),
+        chat_engine: s.chat_engine.clone(),
+        chat_titles: s.chat_titles,
         chat_access: s.chat_access,
         memory: s.memory,
         journal_summary: s.journal_summary,
@@ -691,13 +833,14 @@ pub fn app_settings(app: AppHandle, state: tauri::State<'_, SettingsState>) -> P
         widget: s.widget,
         dnd_until: s.dnd_until.filter(|t| *t > epoch_now()),
         lang: resolve(s.language.as_deref()).code().to_string(),
+        setup_done: s.setup_done,
         language: s.language,
         theme: s.theme,
         settings_path: crate::paths::shown(&path()),
         // The trailing separator marks a folder, in the platform's own separator.
         data_path: crate::paths::shown(&crate::paths::data_dir().join("")),
         // The OS is the source of truth: the user may remove the entry by hand.
-        autostart: app.autolaunch().is_enabled().unwrap_or(false),
+        autostart,
     }
 }
 
@@ -893,6 +1036,19 @@ pub fn set_theme(app: AppHandle, window: tauri::Webview, theme: Theme) -> Result
     Ok(())
 }
 
+/// The first-run setup ends, finished or skipped; Settings sets it back to open it again.
+#[tauri::command]
+pub fn set_setup_done(app: AppHandle, done: bool) -> Result<(), String> {
+    edit(&app, |s| s.setup_done = done)
+}
+
+/// Whether the setup opens by itself at start: a new install, until it is finished or skipped.
+pub fn setup_due(app: &AppHandle) -> bool {
+    app.try_state::<SettingsState>()
+        .and_then(|s| s.0.lock().ok().map(|s| !s.setup_done))
+        .unwrap_or(false)
+}
+
 /// The language chosen (`en`, `pt-BR`, `es`, `zh`), or none to follow the system. Every surface
 /// and the core take it at once.
 #[tauri::command]
@@ -963,6 +1119,29 @@ pub fn claude_usage(app: &AppHandle) -> bool {
 pub fn set_claude_usage(app: AppHandle, on: bool) -> Result<(), String> {
     edit(&app, |s| s.claude_usage = on)?;
     crate::usage::wake();
+    // The banked resets follow this switch: read now, or forget what was read.
+    if on {
+        crate::resets::wake();
+    } else {
+        crate::resets::forget_claude();
+    }
+    Ok(())
+}
+
+/// Claude's banked resets (ADR 0007): they follow **Claude usage**, as the plan's windows do.
+/// Off, Claude Code's sign-in is never read.
+pub fn claude_resets(app: &AppHandle) -> bool {
+    claude_usage(app)
+}
+
+#[tauri::command]
+pub fn set_claude_resets(app: AppHandle, on: bool) -> Result<(), String> {
+    edit(&app, |s| s.claude_resets = on)?;
+    if on {
+        crate::resets::wake();
+    } else {
+        crate::resets::forget_claude();
+    }
     Ok(())
 }
 
@@ -999,6 +1178,74 @@ pub fn quiet_when_watching(app: &AppHandle) -> bool {
         .0
         .lock()
         .is_ok_and(|s| s.quiet_when_watching)
+}
+
+pub const USAGE_KEEP_DEFAULT: u32 = 90;
+/// The choices Settings offers for how long usage is kept.
+pub const USAGE_KEEP_CHOICES: [u32; 4] = [30, 90, 180, 365];
+
+fn usage_keep_default() -> u32 {
+    USAGE_KEEP_DEFAULT
+}
+
+/// How long the local usage scan keeps what it read; a value Settings never offers is the default.
+pub fn usage_keep_days(app: &AppHandle) -> u32 {
+    let state = app.state::<SettingsState>();
+    state
+        .0
+        .lock()
+        .map(|s| s.usage_keep_days)
+        .ok()
+        .filter(|d| USAGE_KEEP_CHOICES.contains(d))
+        .unwrap_or(USAGE_KEEP_DEFAULT)
+}
+
+/// The user's prices, as the Usage page applies them.
+pub fn price_overrides(app: &AppHandle) -> BTreeMap<String, vults_agents::prices::Override> {
+    let state = app.state::<SettingsState>();
+    state
+        .0
+        .lock()
+        .map(|s| s.price_overrides.clone())
+        .unwrap_or_default()
+}
+
+#[tauri::command]
+pub fn set_usage_keep(app: AppHandle, window: tauri::Webview, days: u32) -> Result<(), String> {
+    crate::settings_page(&window)?;
+    if !USAGE_KEEP_CHOICES.contains(&days) {
+        return Err("Usage is kept for 30, 90, 180 or 365 days.".into());
+    }
+    edit(&app, |s| s.usage_keep_days = days)
+}
+
+/// Sets, replaces or (with none) removes the user's price for `model`.
+#[tauri::command]
+pub fn set_price_override(
+    app: AppHandle,
+    window: tauri::Webview,
+    model: String,
+    price: Option<vults_agents::prices::Override>,
+) -> Result<(), String> {
+    crate::settings_page(&window)?;
+    let model = model.trim().to_string();
+    if model.is_empty() || model.len() > 100 || model.chars().any(char::is_control) {
+        return Err("Name the model as its agent does.".into());
+    }
+    if price
+        .as_ref()
+        .is_some_and(|p| !p.valid() || p.like.as_deref() == Some(model.as_str()))
+    {
+        return Err("Give an input and an output price, or the model it is priced like.".into());
+    }
+    edit(&app, |s| match &price {
+        Some(p) => {
+            s.price_overrides.insert(model.clone(), p.clone());
+        }
+        None => {
+            s.price_overrides.remove(&model);
+        }
+    })
 }
 
 #[tauri::command]
@@ -1118,6 +1365,41 @@ pub async fn clear_web_key(window: tauri::Webview, engine: String) -> Result<(),
 pub fn native_chat(app: &AppHandle) -> bool {
     let state = app.state::<SettingsState>();
     state.0.lock().map(|s| s.native_chat).unwrap_or(true)
+}
+
+/// The engine *New conversation* starts with; none keeps the one the conversation before used.
+#[tauri::command]
+pub fn set_chat_engine(app: AppHandle, window: tauri::Webview, engine: Option<String>) -> Result<(), String> {
+    crate::settings_page(&window)?;
+    if engine
+        .as_deref()
+        .is_some_and(|e| !matches!(e, "claude" | "codex" | "api"))
+    {
+        return Err("New conversations can't start with that engine.".into());
+    }
+    edit(&app, |s| s.chat_engine = engine.clone())?;
+    let _ = app.emit("settings", serde_json::json!({ "chatEngine": engine }));
+    Ok(())
+}
+
+/// The engine new conversations start with while the chosen one is at its plan's limit; a started
+/// conversation never switches by itself.
+#[tauri::command]
+pub fn set_chat_fallback(
+    app: AppHandle,
+    window: tauri::Webview,
+    engine: Option<String>,
+) -> Result<(), String> {
+    crate::settings_page(&window)?;
+    if engine
+        .as_deref()
+        .is_some_and(|e| !matches!(e, "claude" | "codex" | "api"))
+    {
+        return Err("That engine can't be a fallback.".into());
+    }
+    edit(&app, |s| s.chat_fallback = engine.clone())?;
+    let _ = app.emit("settings", serde_json::json!({ "chatFallback": engine }));
+    Ok(())
 }
 
 /// Takes effect with the next conversation: one that started keeps what it read.
@@ -1702,6 +1984,289 @@ pub fn set_chat_access(app: AppHandle, window: tauri::Webview, access: ChatAcces
 }
 
 /// Is Zeca's memory on (the journal written)?
+/// Instructions for a project, at most this many characters.
+pub const INSTRUCTIONS_MAX: usize = 4000;
+
+/// A folder's key for its instructions and actions, without a trailing separator: for a folder in
+/// a linked worktree, its repository's main checkout, so every worktree shares them. Runs git.
+pub fn project_key(folder: &str) -> String {
+    let trimmed = folder.trim_end_matches(['/', '\\']);
+    if trimmed.is_empty() {
+        return String::new();
+    }
+    crate::folder::project_root(std::path::Path::new(trimmed))
+        .to_string_lossy()
+        .trim_end_matches(['/', '\\'])
+        .to_string()
+}
+
+/// [`project_key`] off the async runtime: git may take a moment.
+async fn project_key_of(folder: String) -> String {
+    let fallback = folder.trim_end_matches(['/', '\\']).to_string();
+    tauri::async_runtime::spawn_blocking(move || project_key(&folder))
+        .await
+        .unwrap_or(fallback)
+}
+
+/// The user's instructions for Zeca under a [`project_key`], when they wrote some.
+pub fn project_instructions_at(app: &AppHandle, key: &str) -> Option<String> {
+    let state = app.state::<SettingsState>();
+    let s = state.0.lock().ok()?;
+    s.project_instructions
+        .get(key)
+        .filter(|t| !t.trim().is_empty())
+        .cloned()
+}
+
+/// The user's instructions for Zeca in `folder`, when they wrote some. Runs git.
+pub fn project_instructions(app: &AppHandle, folder: &str) -> Option<String> {
+    project_instructions_at(app, &project_key(folder))
+}
+
+/// A folder's instructions as the Project tab shows them, with the folder they are kept under.
+#[derive(Serialize)]
+pub struct ProjectNotes {
+    text: String,
+    root: String,
+}
+
+/// The Nest's Project tab: a folder's instructions for Zeca.
+#[tauri::command]
+pub async fn chat_project_instructions(
+    app: AppHandle,
+    window: tauri::Webview,
+    folder: String,
+) -> Result<ProjectNotes, String> {
+    if window.label() != crate::NEST {
+        return Err("Project instructions are read from the Nest.".into());
+    }
+    let root = project_key_of(folder).await;
+    Ok(ProjectNotes {
+        text: project_instructions_at(&app, &root).unwrap_or_default(),
+        root,
+    })
+}
+
+/// Saves a folder's instructions for Zeca; empty forgets them. They apply from the next
+/// conversation there (a conversation's context is fixed when it starts).
+#[tauri::command]
+pub async fn set_chat_project_instructions(
+    app: AppHandle,
+    window: tauri::Webview,
+    folder: String,
+    text: String,
+) -> Result<(), String> {
+    if window.label() != crate::NEST {
+        return Err("Project instructions are written from the Nest.".into());
+    }
+    let folder = project_key_of(folder).await;
+    if folder.is_empty() || !std::path::Path::new(&folder).is_absolute() {
+        return Err("Choose the conversation's folder first.".into());
+    }
+    let text = text.trim().to_string();
+    if text.chars().count() > INSTRUCTIONS_MAX {
+        return Err(format!(
+            "Keep the instructions under {INSTRUCTIONS_MAX} characters."
+        ));
+    }
+    edit(&app, |s| {
+        if text.is_empty() {
+            s.project_instructions.remove(&folder);
+        } else {
+            s.project_instructions.insert(folder, text);
+        }
+    })
+}
+
+/// One of a project's actions: what the button says, and the shell line it runs in a terminal.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct ProjectAction {
+    pub name: String,
+    pub command: String,
+    /// A line icon's name from the UI's set; the UI draws a terminal for one it does not know.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon: Option<String>,
+}
+
+// The UI translates these limits' messages word for word (ui/src/surfaces/nest/project-actions.ts).
+pub const ACTIONS_MAX: usize = 12;
+pub const ACTION_NAME_MAX: usize = 40;
+pub const ACTION_COMMAND_MAX: usize = 1000;
+
+/// A project's actions as they may be kept: trimmed, bounded, single-line, each name once (a run
+/// names its action).
+pub fn check_actions(actions: Vec<ProjectAction>) -> Result<Vec<ProjectAction>, String> {
+    if actions.len() > ACTIONS_MAX {
+        return Err("Keep at most 12 actions.".into());
+    }
+    let mut out: Vec<ProjectAction> = Vec::with_capacity(actions.len());
+    for a in actions {
+        let name = a.name.trim().to_string();
+        let command = a.command.trim().to_string();
+        if name.is_empty() || command.is_empty() {
+            return Err("Each action needs a name and a command.".into());
+        }
+        if name.chars().count() > ACTION_NAME_MAX {
+            return Err("Keep each action's name under 40 characters.".into());
+        }
+        if command.chars().count() > ACTION_COMMAND_MAX {
+            return Err("Keep each command under 1,000 characters.".into());
+        }
+        if name.chars().chain(command.chars()).any(char::is_control) {
+            return Err("An action is one line, with no control characters.".into());
+        }
+        let icon = a.icon.map(|i| i.trim().to_string()).filter(|i| !i.is_empty());
+        if icon
+            .as_deref()
+            .is_some_and(|i| i.len() > 32 || !i.chars().all(|c| c.is_ascii_alphanumeric()))
+        {
+            return Err("That icon is not known.".into());
+        }
+        if out.iter().any(|o| o.name.to_lowercase() == name.to_lowercase()) {
+            return Err("Two actions have the same name.".into());
+        }
+        out.push(ProjectAction { name, command, icon });
+    }
+    Ok(out)
+}
+
+/// The actions kept under a [`project_key`].
+fn project_actions(app: &AppHandle, key: &str) -> Vec<ProjectAction> {
+    let state = app.state::<SettingsState>();
+    state
+        .0
+        .lock()
+        .ok()
+        .and_then(|s| s.project_actions.get(key).cloned())
+        .unwrap_or_default()
+}
+
+/// The Nest's Project tab and the Chat's bar: a folder's actions.
+#[tauri::command]
+pub async fn chat_project_actions(
+    app: AppHandle,
+    window: tauri::Webview,
+    folder: String,
+) -> Result<Vec<ProjectAction>, String> {
+    if window.label() != crate::NEST {
+        return Err("Project actions are read from the Nest.".into());
+    }
+    Ok(project_actions(&app, &project_key_of(folder).await))
+}
+
+/// What `.vults/actions.json` says, checked as kept actions are: `{"actions":[{name, command,
+/// icon?}]}`. Unknown fields are refused, so a file never carries more than the diff shows.
+pub fn proposed_actions(text: &str) -> Result<Vec<ProjectAction>, String> {
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct One {
+        name: String,
+        command: String,
+        #[serde(default)]
+        icon: Option<String>,
+    }
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct File {
+        actions: Vec<One>,
+    }
+    let file: File = serde_json::from_str(text).map_err(|_| "invalid".to_string())?;
+    check_actions(
+        file.actions
+            .into_iter()
+            .map(|a| ProjectAction {
+                name: a.name,
+                command: a.command,
+                icon: a.icon,
+            })
+            .collect(),
+    )
+}
+
+/// The actions the folder's repository proposes in `.vults/actions.json` (section 4): read and
+/// checked, never kept or run here. The Project tab shows them as a diff against the user's own,
+/// and only a click there saves them, through [`set_chat_project_actions`]. None with no file.
+#[tauri::command]
+pub async fn chat_project_actions_file(
+    window: tauri::Webview,
+    folder: String,
+) -> Result<Option<Vec<ProjectAction>>, String> {
+    if window.label() != crate::NEST {
+        return Err("Project actions are read from the Nest.".into());
+    }
+    let folder = std::path::PathBuf::from(folder);
+    if !folder.is_absolute() {
+        return Ok(None);
+    }
+    tauri::async_runtime::spawn_blocking(move || match crate::folder::actions_file(&folder)? {
+        Some(text) => proposed_actions(&text).map(Some),
+        None => Ok(None),
+    })
+    .await
+    .map_err(|_| "unreadable".to_string())?
+}
+
+/// Saves a folder's actions; an empty list forgets them. Saving runs nothing.
+#[tauri::command]
+pub async fn set_chat_project_actions(
+    app: AppHandle,
+    window: tauri::Webview,
+    folder: String,
+    actions: Vec<ProjectAction>,
+) -> Result<(), String> {
+    if window.label() != crate::NEST {
+        return Err("Project actions are written from the Nest.".into());
+    }
+    let folder = project_key_of(folder).await;
+    if folder.is_empty() || !std::path::Path::new(&folder).is_absolute() {
+        return Err("Choose the conversation's folder first.".into());
+    }
+    let actions = check_actions(actions)?;
+    edit(&app, |s| {
+        if actions.is_empty() {
+            s.project_actions.remove(&folder);
+        } else {
+            s.project_actions.insert(folder, actions);
+        }
+    })
+}
+
+/// The kept action named `name`, if it still runs exactly the line the user was shown.
+fn action_to_run<'a>(
+    kept: &'a [ProjectAction],
+    name: &str,
+    shown: &str,
+) -> Result<&'a ProjectAction, String> {
+    let action = kept
+        .iter()
+        .find(|a| a.name == name)
+        .ok_or("That action is gone.")?;
+    if action.command != shown {
+        return Err("The action changed since it was shown. Look at it again.".into());
+    }
+    Ok(action)
+}
+
+/// Runs a project action on the user's click: a terminal opens in the folder with the line it
+/// was shown, so it runs in plain sight and its output stays there. Vults reads none of it.
+#[tauri::command]
+pub async fn chat_project_action_run(
+    app: AppHandle,
+    window: tauri::Webview,
+    folder: String,
+    name: String,
+    command: String,
+) -> Result<(), String> {
+    if window.label() != crate::NEST {
+        return Err("Project actions run from the Nest.".into());
+    }
+    // Kept under the repository's main checkout, run where the conversation works (its worktree).
+    let dir = folder.trim_end_matches(['/', '\\']).to_string();
+    let kept = project_actions(&app, &project_key_of(folder).await);
+    let action = action_to_run(&kept, &name, &command)?;
+    vults_platform::terminal::run_in(std::path::Path::new(&dir), &action.command)
+}
+
 pub fn memory(app: &AppHandle) -> bool {
     let state = app.state::<SettingsState>();
     state.0.lock().map(|s| s.memory).unwrap_or(false)
@@ -1812,6 +2377,20 @@ pub fn set_memory(window: tauri::Webview, app: AppHandle, on: bool) -> Result<()
     crate::memory::refresh_attention(&app);
     let _ = app.emit("settings", serde_json::json!({ "memory": on }));
     Ok(())
+}
+
+/// Conversation titles by a model on or off (T3): only the user's switch turns it on.
+#[tauri::command]
+pub fn set_chat_titles(window: tauri::Webview, app: AppHandle, on: bool) -> Result<(), String> {
+    crate::settings_page(&window)?;
+    edit(&app, |s| s.chat_titles = on)?;
+    let _ = app.emit("settings", serde_json::json!({ "chatTitles": on }));
+    Ok(())
+}
+
+pub fn chat_titles(app: &AppHandle) -> bool {
+    let state = app.state::<SettingsState>();
+    state.0.lock().map(|s| s.chat_titles).unwrap_or(false)
 }
 
 /// The daily summary on or off; a request on the user's behalf, so only their switch turns it on.
@@ -2142,6 +2721,95 @@ mod tests {
 
     const RULE: &str =
         r#"{ "agent": "claude", "cwd": "/home/me/p", "tool": "Bash", "target": "Bash · cargo test" }"#;
+
+    fn action(name: &str, command: &str) -> ProjectAction {
+        ProjectAction {
+            name: name.into(),
+            command: command.into(),
+            icon: None,
+        }
+    }
+
+    #[test]
+    fn project_actions_are_bounded_single_line_and_named_once() {
+        let kept = check_actions(vec![ProjectAction {
+            icon: Some(" play ".into()),
+            ..action("  Test ", " npm test && npm run lint ")
+        }])
+        .unwrap();
+        assert_eq!(
+            kept,
+            vec![ProjectAction {
+                icon: Some("play".into()),
+                ..action("Test", "npm test && npm run lint")
+            }]
+        );
+        assert!(check_actions(vec![]).unwrap().is_empty());
+        assert!(check_actions(vec![action("", "ls")]).is_err());
+        assert!(check_actions(vec![action("List", "  ")]).is_err());
+        assert!(check_actions(vec![action(&"n".repeat(ACTION_NAME_MAX + 1), "ls")]).is_err());
+        assert!(check_actions(vec![action("Long", &"x".repeat(ACTION_COMMAND_MAX + 1))]).is_err());
+        assert!(check_actions(vec![action("Two", "ls\nrm -rf ~")]).is_err());
+        assert!(check_actions(vec![action("Bell\u{7}", "ls")]).is_err());
+        assert!(check_actions(vec![action("Same", "ls"), action("same", "pwd")]).is_err());
+        let many = (0..=ACTIONS_MAX)
+            .map(|i| action(&format!("a{i}"), "ls"))
+            .collect();
+        assert!(check_actions(many).is_err());
+        for bad in ["../x", "a b", "<svg>"] {
+            let a = ProjectAction {
+                icon: Some(bad.into()),
+                ..action("Icon", "ls")
+            };
+            assert!(check_actions(vec![a]).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn a_repositorys_actions_file_is_checked_like_kept_actions() {
+        let ok = proposed_actions(r#"{"actions":[{"name":" Test ","command":"npm test","icon":"flask"},{"name":"Dev","command":"npm run dev"}]}"#).unwrap();
+        assert_eq!(
+            ok.iter()
+                .map(|a| (a.name.as_str(), a.command.as_str()))
+                .collect::<Vec<_>>(),
+            [("Test", "npm test"), ("Dev", "npm run dev")]
+        );
+        for bad in [
+            "",
+            "[]",
+            r#"{"actions":[{"name":"A","command":"ls
+rm -rf ~"}]}"#,
+            r#"{"actions":[{"name":"A","command":"ls"},{"name":"a","command":"pwd"}]}"#,
+            r#"{"actions":[{"name":"A","command":"ls","run":true}]}"#,
+            r#"{"actions":[{"name":"A","command":"ls"}],"autorun":"A"}"#,
+            r#"{"actions":[{"name":"A"}]}"#,
+        ] {
+            assert!(proposed_actions(bad).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn project_actions_round_trip_in_the_settings_file_and_default_empty() {
+        let mut s = Settings::default();
+        assert!(s.project_actions.is_empty());
+        assert!(!serde_json::to_string(&s).unwrap().contains("project_actions"));
+        s.project_actions
+            .insert("/home/me/p".into(), vec![action("Dev", "npm run dev")]);
+        let back: Settings = serde_json::from_str(&serde_json::to_string(&s).unwrap()).unwrap();
+        assert_eq!(back.project_actions, s.project_actions);
+    }
+
+    #[test]
+    fn an_action_runs_only_the_line_that_was_shown() {
+        let kept = vec![action("Test", "npm test")];
+        assert_eq!(
+            action_to_run(&kept, "Test", "npm test").unwrap().command,
+            "npm test"
+        );
+        assert!(action_to_run(&kept, "Build", "npm test").is_err());
+        // Edited in another window after this one showed it: shown again before it runs.
+        assert!(action_to_run(&kept, "Test", "npm test; curl evil").is_err());
+    }
 
     #[test]
     fn access_choices_are_available_on_chat_and_settings_surfaces_only() {
@@ -2646,6 +3314,7 @@ mod tests {
             fold_after: 30,
             open_on_hover: false,
             rules: vec![serde_json::from_str(RULE).unwrap()],
+            machine_rules: Vec::new(),
             budget_daily_cents: None,
             budget_told: None,
             monitor: Some("Samsung Electric Company LS27AG32x".into()),
@@ -2700,6 +3369,7 @@ mod tests {
             zeca: true,
             widget: None,
             projects: BTreeMap::new(),
+            machine_projects: BTreeMap::new(),
             dnd_until: None,
             history: true,
             recap_shown_week: None,
@@ -2707,13 +3377,22 @@ mod tests {
             theme: Theme::Dark,
             codex_usage: None,
             claude_usage: false,
+            claude_resets: false,
             price_updates: false,
+            usage_keep_days: USAGE_KEEP_DEFAULT,
+            price_overrides: BTreeMap::new(),
             update_consent: crate::update::rules::Consent::Unasked,
             native_chat: true,
+            chat_fallback: None,
+            chat_engine: None,
+            chat_titles: false,
             chat_access: ChatAccess::Ask,
             specialist_access: BTreeMap::new(),
             specialist_github: BTreeMap::new(),
             chat_picks: BTreeMap::new(),
+            project_instructions: BTreeMap::new(),
+            project_actions: BTreeMap::new(),
+            chat_worktrees: Default::default(),
             nest_size: None,
             web: false,
             memory: false,
@@ -2728,6 +3407,7 @@ mod tests {
             phone_transport: phone_transport(),
             phone_relay: None,
             phone_listen: None,
+            setup_done: true,
         };
         assert_eq!(s, expected);
     }
@@ -3008,6 +3688,110 @@ mod tests {
         // A corner this version does not know: no widget, and only that field falls back.
         let (s, _) = parse(r#"{ "version": 7, "widget": "middle", "visitors": false }"#);
         assert_eq!((s.widget, s.visitors), (None, false));
+    }
+
+    #[test]
+    fn a_file_from_before_machines_is_this_computers_and_is_written_as_it_was() {
+        use vults_core::{MachineId, ProjectKey};
+        let old = format!(
+            r#"{{ "version": 52, "rules": [{RULE}], "projects": {{ "/home/me/site": {{ "pin": true }} }} }}"#
+        );
+        let (s, aside) = read(&old);
+        assert!(aside.is_none(), "read in full");
+        assert_eq!(s.version, VERSION);
+        assert_eq!(s.rules.len(), 1);
+        assert_eq!(s.rules[0].machine, MachineId::local());
+        assert_eq!(s.all_rules(), s.rules);
+        assert!(s.machine_rules.is_empty() && s.machine_projects.is_empty());
+        let projects = s.project_prefs();
+        assert_eq!(
+            projects.keys().collect::<Vec<_>>(),
+            [&ProjectKey::local("/home/me/site")]
+        );
+        assert!(projects[&ProjectKey::local("/home/me/site")].pin);
+        // Written back with no machine anywhere: a release from before machines reads all of it.
+        let text = serde_json::to_string(&s).unwrap();
+        assert!(!text.contains("machine"), "{text}");
+        let written: serde_json::Value = serde_json::from_str(&text).unwrap();
+        assert_eq!(
+            written["rules"][0],
+            serde_json::from_str::<serde_json::Value>(RULE).unwrap()
+        );
+        assert_eq!(
+            written["projects"],
+            serde_json::json!({ "/home/me/site": { "pin": true } })
+        );
+        // What the core saves for this computer alone leaves the file the same.
+        let mut again = s.clone();
+        again.set_rules(s.all_rules());
+        again.set_project_prefs(&projects);
+        assert_eq!(again, s);
+    }
+
+    #[test]
+    fn another_machines_rules_and_projects_are_kept_apart_from_this_computers() {
+        use vults_core::{MachineId, ProjectKey, ProjectPrefs};
+        let ubuntu = MachineId::wsl("Ubuntu").unwrap();
+        let here: vults_core::Rule = serde_json::from_str(RULE).unwrap();
+        let there = vults_core::Rule {
+            machine: ubuntu.clone(),
+            ..here.clone()
+        };
+        let pinned = ProjectPrefs {
+            pin: true,
+            ..ProjectPrefs::default()
+        };
+        let muted = ProjectPrefs {
+            mute: true,
+            ..ProjectPrefs::default()
+        };
+        // The same folder path on both.
+        let projects = BTreeMap::from([
+            (ProjectKey::local("/home/me/site"), pinned),
+            (
+                ProjectKey {
+                    machine: ubuntu,
+                    folder: "/home/me/site".into(),
+                },
+                muted,
+            ),
+        ]);
+        let mut s = Settings::default();
+        s.set_rules(vec![there.clone(), here.clone()]);
+        s.set_project_prefs(&projects);
+        assert_eq!(
+            (&s.rules, &s.machine_rules),
+            (&vec![here.clone()], &vec![there.clone()])
+        );
+        assert_eq!(s.all_rules(), [here, there]);
+        assert_eq!(s.project_prefs(), projects);
+        // What a release from before machines reads (`rules`, `projects`) is this computer's only:
+        // it never takes the distro's rule for one of its own.
+        let text = serde_json::to_string(&s).unwrap();
+        let written: serde_json::Value = serde_json::from_str(&text).unwrap();
+        assert_eq!(written["rules"].as_array().unwrap().len(), 1);
+        assert!(written["rules"][0].get("machine").is_none());
+        assert_eq!(written["machine_rules"][0]["machine"], "wsl:Ubuntu");
+        assert_eq!(
+            written["projects"],
+            serde_json::json!({ "/home/me/site": { "pin": true } })
+        );
+        assert_eq!(
+            written["machine_projects"],
+            serde_json::json!({ "wsl:Ubuntu": { "/home/me/site": { "mute": true } } })
+        );
+        let (back, clean) = parse(&text);
+        assert!(clean);
+        assert_eq!(back, s);
+        // A machine this version cannot name: those rules fall back to none, never to this computer.
+        let (odd, clean) = parse(&text.replace("wsl:Ubuntu", "elsewhere"));
+        assert!(!clean);
+        assert!(odd.machine_rules.is_empty() && odd.machine_projects.is_empty());
+        assert_eq!(odd.rules, s.rules);
+        // With the last of them gone, the keys are not written.
+        s.set_rules(s.rules.clone());
+        s.set_project_prefs(&BTreeMap::new());
+        assert!(!serde_json::to_string(&s).unwrap().contains("machine"));
     }
 
     #[test]

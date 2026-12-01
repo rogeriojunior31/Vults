@@ -248,6 +248,9 @@ pub enum Event {
         id: String,
         diff: String,
     },
+    /// Words the user sent while the turn ran reached the agent (X7): the reply so far ends here,
+    /// and what the agent says next answers both.
+    Steered(String),
     /// The turn is over: the last event of every turn that started.
     TurnEnd(EndReason),
 }
@@ -305,6 +308,11 @@ pub trait Interrupter: Send + Sync {
     /// Safe to call while a turn runs, and when none does; the driver stays usable, and the next
     /// turn resumes the same conversation. The turn ends with [`EndReason::Interrupted`].
     fn interrupt(&self) -> BoxFuture<'_, Result<(), String>>;
+    /// More words for the turn running now, which the agent reads before its next step (X7).
+    /// False when this agent can't take them mid-turn, or no turn runs: they wait for the next.
+    fn steer(&self, _text: String) -> bool {
+        false
+    }
 }
 
 /// An agent the app runs. A driver keeps what lets the next turn go on (a session id, a live

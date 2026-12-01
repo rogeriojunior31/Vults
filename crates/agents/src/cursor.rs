@@ -156,6 +156,7 @@ fn edited(e: &Event) -> Option<AgentUpdate> {
     let edits = n.payload.get("edits")?;
     let diff = crate::diff::from_input("MultiEdit", &json!({ "file_path": path, "edits": edits }))?;
     Some(AgentUpdate {
+        machine: vults_core::MachineId::local(),
         session: SessionKey {
             agent: AgentKind::Other,
             session_id: format!("{NAME}/{}", n.payload.get("session_id")?.as_str()?),

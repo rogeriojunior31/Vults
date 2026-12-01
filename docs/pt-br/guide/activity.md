@@ -1,5 +1,5 @@
 # Atividade
-<!-- source: 2dd5bc3daf35 -->
+<!-- source: a498c99c5002 -->
 
 Week compara os números com a semana anterior do calendário, mostra os turnos registrados por
 agente e identifica os meses e dias da semana na grade anual. Uma base de comparação ausente ou
@@ -22,14 +22,16 @@ O Nest organiza Atividade em seis telas, com o mesmo estilo de navegação e res
   aplicativos mais usados. Semana também mostra as palavras ditadas na semana do calendário
   selecionada, independentemente do histórico dos agentes.
 - **By project**: tempo por repositório, worktrees, sessões, pull requests e memória do projeto.
-- **History**: turnos concluídos agrupados por projeto, com resultado, agente, contagens e duração.
-- **Cost**: orçamento de hoje, janelas dos planos, custo e tokens das últimas duas semanas e custo por projeto.
-- **Traces**: turnos do chat do Zeca e suas chamadas de ferramentas, com estado, tempo e contagens de tokens disponíveis.
+- **Cost**: orçamento de hoje, uso neste computador, custo e tokens das últimas duas semanas e custo por projeto.
+- **Plans**: as janelas de cada plano, quando reiniciam, o ritmo e os reinícios guardados ([Planos](#plans)).
+- **Registro**: os registros, um de cada vez pelo seletor. **Agentes**: turnos concluídos agrupados
+  por projeto, com resultado, agente, contagens e duração. **Zeca**: os turnos do chat dele e suas
+  chamadas de ferramentas, com estado, tempo e contagens de tokens disponíveis. **Respostas e
+  alterações**: a resposta de cada card e quem a deu, e cada commit, push e mudança de instalação, com filtros e busca
+  ([O que foi respondido](approvals.md#what-was-answered)). **Settings → Approvals** guarda as regras e
+  políticas que respondem sem card, e as cinco respostas mais recentes.
 
-O log da resposta de cada card não fica aqui: ele está em **Settings → Approvals**, junto das regras
-e políticas cujas respostas ele registra ([O que foi respondido](approvals.md#what-was-answered)).
-
-O Histórico, como o log de auditoria em Aprovações, mostra os 200 registros mais recentes. Seus resumos descrevem os registros
+O Histórico, como a Auditoria, mostra os 200 registros mais recentes. Seus resumos descrevem os registros
 carregados naquela tela, e a busca filtra a lista sem alterar esses totais. Os títulos dos grupos
 mostram a quantidade de registros encontrados. Navegar, buscar e redimensionar não modificam o histórico guardado.
 
@@ -60,7 +62,7 @@ A migração 24 inicia os totais diários independentes por aplicativo. Os totai
 período são preservados; o detalhamento semanal/mensal sem essas medições antigas é indicado como
 parcial. Nenhuma transcrição, sessão ou título de janela é acrescentado a esses agregados. Os tempos
 por etapa ainda seguem a retenção das transcrições e aparecem em
-[Ditado > Diagnóstico](dictation.md#diagnostics). Os totais de uso e os contadores
+[Configurações > Sobre > Diagnóstico do ditado](dictation.md#diagnostics). Os totais de uso e os contadores
 somente na memória da execução têm durações independentes. **Configurações do ditado** abre essa página. Room/Full mantêm o período de estatísticas.
 
 ![Estatísticas de ditado com uso sintético no app nativo](../../assets/dictation-statistics.png)
@@ -71,9 +73,38 @@ Exemplo de validação nativa com totais sintéticos; esses números não são o
 
 ## Custo e um orçamento diário
 
-**Activity → Cost** mostra o gasto registrado de hoje, as janelas dos planos e os custos por dia
-e projeto. Custos de assinatura aparecem a preços de API; não são uma cobrança adicional do plano.
+**Activity → Cost** mostra o gasto registrado de hoje e os custos por dia e projeto; as janelas dos
+planos ficam em [Planos](#plans). Custos de assinatura aparecem a preços de API; não são uma cobrança adicional do plano.
 Medições ausentes continuam desconhecidas. O histórico de gastos existente continua legível.
+
+**Uso neste computador**, no topo, é o que o Claude Code, o Codex, o OpenCode e o Antigravity usaram
+aqui, lido a cada dez minutos dos próprios logs (`~/.claude/projects`, `~/.codex/sessions`) e bancos
+de dados deles (o `opencode.db` do OpenCode em `~/.local/share/opencode`, um por conversa do
+Antigravity em `~/.gemini/antigravity-cli/conversations`, abertos só para leitura), incluindo sessões
+que o Vults não acompanhou. Os modelos do OpenCode aparecem como `<provedor>/<modelo>` e têm o preço
+desse provedor; os modelos Gemini do Antigravity, o do Google. Só as contagens de tokens são
+guardadas (90 dias); o que foi dito fica nos arquivos dos agentes e nada sai do computador. Escolha **Custo** ou **Tokens** e 24 horas (por hora)
+ou 7, 30 ou 90 dias (por dia): o total, um gráfico, a parte de cada provedor, blocos com os tokens
+processados, a entrada do cache e a nova, a saída e o que o cache economizou, e uma tabela por
+modelo com uma barra para a parte de cada modelo. Em **Custo** o gráfico empilha a coluna de cada provedor na
+cor dele, então uma coluna é o total do período; em **Tokens** cada provedor é uma faixa suave
+empilhada sobre as outras, então a borda de cima é o total; a escala tem passos redondos, e apontar para uma
+coluna, ou focar o gráfico e usar as setas (Home e End para as pontas), lê aquela hora ou dia com o
+valor exato de cada provedor presente nela e o total; um leitor de tela ouve a coluna que o teclado
+escolhe. Passar o mouse no nome de um provedor destaca a parte dele
+em todas as colunas. Dias mais antigos que **Keep usage for** aparecem hachurados e são lidos como
+*não guardado*: desconhecido, não zero. Em Custo, tokens sem preço são um toco hachurado e a
+leitura diz quantos são. Trocar o período mantém o gráfico anterior, esmaecido, até o novo ser lido.
+Uma tabela com os mesmos números fica disponível para leitores de tela. Os custos são preços de API para os mesmos tokens, por tipo (incluindo a escrita
+de cache de uma hora), a partir dos preços de modelos em **Settings → General → Usage and prices** (automáticos, ou os seus ali); um custo
+que um agente informou vale mais. Um modelo sem preço aparece como *sem preço* e nunca conta como
+grátis; sem nenhum preço, os números mostram tokens.
+
+Em **Settings → General → Usage and prices**, **Keep usage for** define por quanto tempo essas
+contagens ficam (30, 90, 180 ou 365 dias), e **Your prices** dá preço a um modelo que o catálogo não
+conhece, ou um preço diferente: comparado a outro modelo do catálogo (um apelido), ou pelos seus dólares
+por milhão de tokens de entrada e de saída (e, se quiser, de leitura e escrita de cache). O seu preço
+vale mais que o do catálogo, e as suas tarifas funcionam com os preços automáticos desligados.
 
 **Configurar orçamento** abre **Settings → History and budget**, o único lugar para editar o orçamento diário.
 Digite dólares, de $0,01 a $10.000, ou deixe vazio para não ter orçamento. Salvar desabilita os
@@ -81,6 +112,52 @@ controles até a escrita terminar; uma falha mantém seu rascunho para outra ten
 Em 80% o Vults avisa; quando acaba, avisa novamente e não inicia sessões novas até amanhã,
 incluindo `/continue`. Nunca para uma sessão em andamento nem bloqueia um agente que você iniciou.
 O Chat do Zeca, os resumos e o sono têm limites próprios e não entram neste orçamento.
+
+<a id="plans"></a>
+
+## Planos
+
+**Activity → Plans** mostra cada plano que o Vults consegue ler, um cartão por provedor com a marca
+dele: o do Claude Code (com **Settings → General → Claude usage** ligado, ou pela linha de status
+de uma sessão) e o do Codex (com **Settings → General → Codex usage** ligado). O Vults pergunta às
+próprias CLIs, pelo portão de rede; para as janelas, nunca lê um login (os reinícios guardados do
+Claude, abaixo, são a única exceção). Cada cartão diz o nome do plano (Pro, Max,
+Plus…) quando a CLI informa, e quão recentes são os números: *Lido há 2 min*, *Da linha de status*,
+ou *Desatualizado* quando a última leitura falhou ou tem mais de meia hora. As barras de um cartão
+desatualizado ficam apagadas e deixam de fora o ritmo e a projeção, que uma leitura antiga não dá.
+**Read again** pergunta às duas CLIs agora (ainda atrás dos seus interruptores e do portão). Os
+horários e o ritmo andam a cada minuto enquanto a aba está aberta, sem nova leitura.
+
+Cada janela (5 horas, uma semana, a semana própria de um modelo, um teto mensal de gasto ou de
+créditos) mostra quanto foi usado, o horário exato do reinício no seu idioma (*Reinicia qui 14:00 ·
+em 2 d 3 h*) e o ritmo: *Acima do ritmo*, *No ritmo* ou *Abaixo do ritmo*, comparado a um gasto
+constante ao longo da janela. Na barra, um traço marca onde um gasto constante estaria agora e uma
+faixa hachurada para onde a janela vai neste ritmo; quando isso chega a 100% antes do reinício, o
+cartão diz quando acaba. A partir de 70% a janela diz *Atenção*, a partir de 90% *Perto do limite*.
+Uma janela que passou do reinício mostra *—* até a próxima leitura, nunca o número antigo nem zero.
+O cartão de um plano desligado diz como ligá-lo; um login com chave de API diz que não tem limites
+de plano. Acima dos cartões, uma linha diz qual janela está mais perto do limite quando ela está em
+70% ou mais, ou acaba antes do reinício neste ritmo.
+
+**Reinícios guardados.** Um reinício zera uma vez os limites atuais de um plano. O Codex informa
+quantos o seu plano guardou junto com a leitura de uso. O Claude Code não os informa, então a
+contagem do Claude é lida com **Settings → General → Claude usage** ligado: aí o Vults lê o login do Claude Code no próprio arquivo dele
+(`~/.claude/.credentials.json`) a cada chamada e o envia só para a Anthropic, sem nunca guardar nem
+registrar em log ([Segurança](../safety.md)). A contagem é lida quando o interruptor liga, em **Read again**, e no máximo a cada 30 minutos depois.
+
+Enquanto há um reinício guardado, o cartão oferece **Use a reset**. O Claude guarda tipos separados,
+e oferece cada um por si, como o Claude Code faz: um reinício **completo** (as 5 horas e a semana),
+um **semanal**, um **de 5 horas** e um **do Fable**, que devolve o que o Fable usou da semana sem
+reiniciar a semana inteira. Ele pergunta antes: a
+confirmação diz que gasta um reinício e não pode ser desfeita, e começa em **Cancel**. O reinício do
+Codex passa pelo `codex` em que você fez login; o do Claude vai para a Anthropic com o login do
+Claude Code. Cada tentativa passa pelo portão de rede (10 por dia para cada um), fica no log de
+auditoria com o resultado e é seguida de uma nova leitura do plano. O cartão então diz, numa frase,
+o que aconteceu: os limites foram zerados, não havia nada a reiniciar, não sobrou reinício, ele já
+tinha sido usado, ou o provedor não confirmou ou não respondeu. Uma tentativa sem resposta clara
+mantém a chave, então tentar de novo nunca gasta um segundo reinício. **Open usage page** continua
+abrindo a página do próprio provedor no seu navegador (claude.ai, ou as configurações de uso do
+ChatGPT); no Claude Code, `/usage` também os mostra ([ADR 0007](../adr/0007-plan-resets.md)).
 
 <a id="what-a-turn-is"></a>
 

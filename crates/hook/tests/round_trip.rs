@@ -145,8 +145,10 @@ mod windows_pipe {
             .await
             .unwrap()
             .unwrap();
+        // The listener says where its hooks run, never the hook: this pipe is this computer's.
+        assert_eq!(event.machine(), &vults_protocol::MachineId::local());
         assert!(
-            matches!(event, Incoming::Event(event) if event.event == "PostToolUse" && event.payload["session_id"] == "isolated")
+            matches!(event, Incoming::Event { event, .. } if event.event == "PostToolUse" && event.payload["session_id"] == "isolated")
         );
         server.abort();
     }
@@ -169,6 +171,7 @@ mod windows_pipe {
                 .await
                 .unwrap()
                 .unwrap();
+            assert_eq!(incoming.machine(), &vults_protocol::MachineId::local());
             let Incoming::Request { reply, .. } = incoming else {
                 panic!("expected a permission request")
             };
@@ -317,7 +320,7 @@ mod with_server {
         .unwrap();
         assert!(out.stdout.is_empty());
 
-        let Some(Incoming::Event(event)) = rx.recv().await else {
+        let Some(Incoming::Event { event, .. }) = rx.recv().await else {
             panic!("expected an event")
         };
         assert_eq!(event.agent, AgentKind::Codex);
@@ -382,7 +385,7 @@ mod with_server {
                 &[(vults_protocol::ZECA_ENV, "1")],
             )
         });
-        let Some(Incoming::Event(event)) = rx.recv().await else {
+        let Some(Incoming::Event { event, .. }) = rx.recv().await else {
             panic!("expected an event nobody answers")
         };
         assert!(event.zeca && !event.wants_reply);

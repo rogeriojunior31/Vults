@@ -48,7 +48,13 @@ API, *Ready* with a key or a local model), with **Engines in Settings ›** unde
 [Conversations](#conversations)). Picking another engine in an empty chat starts with it; in a
 conversation already going, the other engine takes it over: the lines stay, a note says who goes
 on, and its first turn starts with what was said so far (your first message and the latest lines,
-about 12,000 tokens at most). **Esc**
+in short the tools each turn used and why one failed, up to an eighth of its model's context). The
+engine that leaves keeps its own session: switching back resumes it, and it hears only what was
+said since it left; with nothing said since, it simply goes on and no note is shown. When the handoff leaves earlier lines out, Claude Code, Codex and the other agent engines (OpenCode, Qwen Code and the rest) can read them with Zeca's
+`conversation_read` tool: read-only, this conversation only, a page of up to 50 lines at a time,
+with secrets redacted (the engine asks you before the call, as for any tool). In a Codex chat a
+tool of any MCP server now asks with a card too; your yes is for that one call, and a lasting
+approval is only ever an *Always* rule you make in Vults. **Esc**
 first dismisses an open selector, then closes the chat; the conversation is still there when you come back.
 Only one selector opens at a time. **↑/↓** on its trigger opens it and focuses a choice;
 **↑/↓**, **Home** and **End** move between choices without applying them. **Enter** or a click
@@ -104,15 +110,40 @@ here* beside a repository or worktree opens the chat there (a new conversation, 
 already started). A folder that no longer exists when you send stops the message with a note
 instead of working somewhere else.
 
+### A worktree per conversation
+
+In a git repository the folder menu also offers **In a new worktree…**. It first says what it will
+do: the new folder, beside the repository's and named after it (`vults-k3x9qa` beside `vults`),
+and its new branch (`vults/k3x9qa`), started from the branch checked out now. Nothing is written
+until you click **Create worktree**; then git makes the worktree (`git worktree add`, with no
+prompt and a time limit) and the conversation works there, or a new one does if the current one
+already started. The branch chip's list offers the same as **New worktree…**.
+
+Two agents writing one checkout at once undo each other's work. When you send in a folder where
+another conversation's turn is still running, in the same checkout, the message is not sent: it goes
+back to the composer, and a note says why with **Continue in a new worktree**. Reading, and
+conversations in other folders or other worktrees, are never held back.
+
+Deleting a conversation whose folder is a worktree Vults made for it offers, in the confirmation,
+to remove that worktree too (unticked). Vults removes it only when nothing in it is uncommitted,
+it holds no ignored files (a `.env`, build output: git would delete them with it), no turn runs
+there and no other saved conversation works in it or below it (otherwise it says so and keeps it),
+and its branch stays with what was committed on it. Vults records the worktrees it made, so a worktree of your own, or one another conversation
+still works in, is never offered.
+
 ![Chat on the island in Quick: Zeca's greeting, the composer, and the model, folder and access pickers](../assets/island-chat.png)
 
 ## Model and effort
 
-Beside the folder (on the island, in the control below the draft), *Default model ▾* picks the model and how hard it thinks, for Claude and for
+Under the draft, in the composer's footer (in Quick and the Room alike, beside the folder and access), *Default model ▾* picks the model and how hard it thinks, for Claude and for
 Codex. Claude offers Opus, Sonnet and Haiku (Claude Code's names for the latest of each); Codex
 lists the models your own `codex` offers, asked the first time you open the picker with Codex.
 The effort goes from **Low** to **Max**, with only the ones the chosen model takes. **Default**
-leaves either to the CLI, as your own settings set it.
+leaves either to the CLI, as your own settings set it. The star beside a model keeps it at the top
+of the list, in every window (kept on this computer). The picker has two panes: the engines on the
+left, each with a dot for how it stands, and the chosen engine's models on the right (searchable when
+there are many), with its effort in one row underneath. Looking at another engine's models changes
+nothing; picking one of them switches to it.
 
 In Quick and the Nest, a ring and percentage beside the model show the selected CLI's
 fullest active plan window. **0%** is a reported zero; missing or expired windows show no
@@ -168,10 +199,75 @@ reference's readable text; reselect it if you bring that text back into a new dr
 
 The arrow at the top of the island's chat opens the [Nest](nest.md), Vults' own window. Its
 **Chat** tab is the same conversation, wide, with replies in full Markdown; its cards are answered
-there too. The **Side panel** beside it has three tabs: **Memory** shows what Zeca remembers;
+there too. The **Side panel** beside it has four tabs: **Memory** shows what Zeca remembers;
 **Changes** lists each file the agent changed in this conversation, with its lines added and
-removed and its diffs; **Files** finds files and folders in the conversation's folder. In
-Changes and Files a click puts the path in the draft, as **@** does.
+removed and its diffs, or, under **Uncommitted**, what git has uncommitted in the conversation's
+folder, new files included, read again after each turn (there, with a message, **Commit all**
+asks once more over the files just read, then commits them all; the repository's own hooks run,
+and a folder that changed meanwhile is not committed; each commit and each push is written in the
+audit log with how it went. When the list leaves something out (a binary
+file, a file too large to show, or more than it can list), Commit all waits and says to commit from
+a terminal, so nothing goes in unseen. After a commit, the note says to push it from the GitHub
+button when the repository is on GitHub), or, under **Branch**, what the branch committed since it
+left its base (`origin/HEAD`, else `main` or `master`), with how many commits ahead; **Files** finds files and folders in the conversation's folder; **Project** holds
+your instructions for Zeca in that folder (up to 4,000 characters), which he reads in every
+conversation there as your own words, from the next one on. A worktree shares its repository's
+instructions and project actions: they are kept for the main checkout, which the tab names. In
+Changes and Files a click puts the path in the draft, as **@** does. In a change's diff, click a line
+(Shift+click another for a range) and **Ask about these lines** puts the file, the line numbers
+and those lines in the draft. Select text in one of Zeca's replies and **Quote** puts it in the
+draft as a quote.
+
+When the conversation's folder is in a git repository, one quiet line beside the title names it:
+the repository (with GitHub's mark when its remote is on GitHub) and a chip with the branch, marked
+**worktree** when the folder is a linked worktree. The chip lists the repository's worktrees, each
+with its branch and how many files are not committed in it, and **Chat here** moves a new
+conversation to that worktree; **New worktree…** makes one for a new conversation, as above. It
+reads them from git on this computer, without running the repository's filters or hooks, and Quick
+does not show the line.
+
+**Open in** on the same line opens the conversation's folder in an editor found on this computer
+(VS Code, VS Code Insiders, VSCodium, Cursor, Windsurf, Zed, Sublime Text or a JetBrains IDE, each
+by its command on the PATH) or in the file manager. The last one you used becomes the button's
+default. In the side panel's Changes, **Open in** opens a changed file at the first line its diff
+touches. The editor is started with the path as its only argument; no shell sees it.
+
+**Project actions**, under the instructions in the side panel's Project tab, keep up to 12 commands
+you run often in that folder, such as the tests or the dev server: each has a name (up to 40
+characters), the command (one line, up to 1,000 characters) and an icon. Saving them runs nothing.
+**Run…** first shows the command and the folder; only **Run in a terminal** opens a terminal in the
+folder, which runs the command through the shell and stays open so you read its output. Vults never
+runs an action hidden and reads none of its output. On the line beside the title, a folder with
+actions shows the first three as buttons and the rest under **+N more**, outside a git repository
+too; each opens the same confirmation.
+
+A repository can propose actions in `.vults/actions.json` at its top:
+
+```json
+{ "actions": [{ "name": "Test", "command": "npm test", "icon": "flask" }] }
+```
+
+Vults only reads that file. The Project tab then shows **This repository proposes actions** with a
+diff against your own: each new action with its whole command, and each one whose command would
+change, before and after. Nothing is saved or run until you click **Accept**, which adds the new
+ones and updates the changed ones, leaving your other actions as they are; **Not now** hides that
+proposal until the file proposes something else. After a pull changes a command, it is proposed
+again: an accepted action never changes on its own. A file that is not valid proposes nothing.
+
+With the GitHub connector on, the GitHub button at the end of the line shows the branch's open pull
+request with a dot for its checks (green passing, red failing, yellow running) and opens it.
+Without one, **Create pull request** drafts it from the conversation: the title from the
+conversation or the branch, the files it changed as the description, the repository's default
+branch as the base, as a draft. **Preview** reads GitHub and shows what will be opened, where and
+as which account; it is created only when you click **Create pull request** there. A branch that
+is not on GitHub yet offers **Push to GitHub**: it asks once more, then pushes that branch to
+`origin` and sets it as upstream, with git's own credentials (none, and it fails instead of asking),
+through the GitHub connector's daily requests; then the pull request can be created. Later commits
+that are not on GitHub yet (*2 commits not on GitHub yet*) are offered the same way, beside the pull
+request when one is open, so it gets them too.
+
+In a Nest narrower than 600 px the line keeps the branch chip as its icon (its name read aloud), the
+GitHub button and the project actions' icons; one or two actions keep their names.
 
 An empty Nest Chat centres Zeca's original 3x portrait above **Ask Zeca** and a vertical list
 of suggestions. Once messages arrive, the same scene uses a smaller 2x perch above the
@@ -214,16 +310,56 @@ resumes its own session (Claude Code's session, Codex's thread; the API chat rep
 said, with each file sent kept only as a label: a text file by its name, a document by its title, an image as "an image", never the contents). The pencil renames one; the cross deletes it after a second click, with what was said in it. **Copy as Markdown**, at the top, copies the open conversation: its title, then each message under who said it, replies as written.
 If the CLI no longer has that session (its history was cleared, or the conversation came from
 another computer), the turn starts a fresh session that goes on from what was said, instead of
-failing.
+failing. If its engine is no longer here (its CLI was removed, or it is a Labs engine turned off),
+reopening it hands it over to the engine chosen for new conversations, or else to Claude or Codex,
+the same way as switching engines, and a note says which engine continues.
+
+In the Nest's list each conversation has a menu (**⋯**): **Pin** keeps it at the top, under
+*Pinned conversations*, and past the 200 kept; **Rename**; **Archive** puts it away under
+*Archived* at the end of the list, where **Unarchive** brings it back; **Delete…** asks first, with
+*Keep* as the default answer. Quick lists the pinned ones first and leaves the archived ones out.
+
+The Nest's search looks through titles, folders and engines at once, and from two letters on also
+through what was said in every conversation, read from the local database: a conversation found by
+its words shows the line around the match.
+
+**Fork from here**, under one of Zeca's replies in a saved conversation, starts a new one
+(titled *↳* and the same title) with the same engine, folder and model and the messages up to that
+reply; its first turn starts from what was said, as an engine switch does. The original stays as it
+was.
+
+**Continue in a new conversation**, in Quick's **Conversations** menu beside **Copy as Markdown**,
+and in the **⋯** menu of the current conversation in the Nest's Recent, is for a
+conversation that grew long: a new one opens in the same folder with the same engine and model,
+and its first line links back to the old one by title. Nothing is sent until you send: your first
+message then carries what was said in the old conversation, in short and up to an eighth of the
+model's context, as an engine switch does. The old one stays as it was.
+
+A conversation is titled with its first message. With **Settings → Chat & voice → Name conversations
+with a model** on (off until you turn it on), a Claude Code conversation is named after its first
+reply by Claude's smallest model, which reads that first message and reply, and **Name again** in its
+menu asks again. Only Claude Code conversations are named this way, so their words go nowhere new;
+each request goes through the network gate (40 a day).
 
 What is saved is what the chat shows: your messages and the names of the files you sent, Zeca's
 replies, errors and stops; never a card's answer (the audit log keeps those) and never an
 *Always in this chat* rule, so a conversation opened again asks as a new one would. The newest 200
 are kept, in the same local `vults.sqlite` as the activity history; **Settings → History and budget →
-Clear history** removes them all. A conversation whose folder is gone can't be opened again.
+Clear history** removes them all. A conversation whose folder is gone can't be opened again. Recent
+lists them **By day** or **By project**: each folder heads its conversations, the five latest first,
+with **+** beside its name for a new conversation there. A project's heading also has a pin, which
+keeps the project at the top, and an archive, which takes it out of the list and under *archived
+projects* at the end, where **Bring back** returns it. Neither touches its conversations, and a
+search still finds them.
+
+While Zeca replies you can open another conversation or start a new one: his reply goes on behind
+it, *Replying…* beside it in Recent, and opening it again shows the reply as it goes, with any card
+it waits on. A conversation with messages queued for after its reply, and a specialist's, wait for
+the reply to end.
 
 Quitting Vults from the tray while a turn runs, in Zeca's chat or a specialist's, asks first: quitting
-stops the turn and its unfinished reply is lost.
+stops the turn; what it said so far is kept in the conversation, marked as stopped, and a message
+carries on from there.
 
 <a id="memory"></a>
 
@@ -242,16 +378,24 @@ With the memory on, what Zeca remembers and recalls joins as well: see [Zeca's m
 - **Enter** sends, **Shift+Enter** starts a new line. While a reply comes, **Enter** queues the
   message above the draft (**×** takes it out); when the turn ends well the queue goes, in order,
   one turn each. After **Stop** or an error nothing goes on its own: the queued words come back into
-  the draft. **↑** in an empty composer brings back your last message, and each **↑** after it an
+  the draft. The queue is kept with the draft: closing Quick or the Room and coming back, or opening
+  the other, still shows it, and each queued message goes once. With Claude, **Send now** on a queued
+  message puts it into the reply running now: Claude reads it before its next step and answers it
+  there, your message showing where it did. **↑** in an empty composer brings back your last message, and each **↑** after it an
   earlier one; **↓** comes forward again, past the newest to an empty draft. Your last message also
   offers **Edit and send again** while no turn runs, and every message of yours can be copied. **/** at the start of the draft lists the chat's commands:
-  `/remember`, `/forget`, `/continue` and `/new`, which starts a new conversation at once.
+  `/remember`, `/forget`, `/continue` and `/new`, which starts a new conversation at once. With Claude
+  Code and **Your Claude Code and Codex setup** on, it also lists your skills (`~/.claude/skills` and the
+  folder's `.claude/skills`, read locally) by name and description; picking one puts `/name` in the draft.
 - When the agent asks you something (Claude Code's `AskUserQuestion`), its card shows each question
   with its options: a click on each goes back as your answer, or type your own and press **Enter**.
   Full access never answers a question for you. While a permission card waits, typing and **Enter**
   answers it too: a no with your words, which Claude Code reads (Codex and ACP agents get a plain no).
 - While Zeca answers, the send button becomes **Stop**: it ends the turn there, and anything the turn
   was waiting on is a no.
+- With Claude, a subagent or command the turn starts in the background keeps running after the
+  reply: the turn stays open, *Waiting on a subagent…*, each one a row of its activity with its own steps inside,
+  and what Claude says once they end comes as more of the same reply. **Stop** ends them too.
 - The reply streams in as it is written. Scroll up to read and it stays where you are, with a
   *↓ new text* button to jump back to the end.
 - Each message shows when it was said beside its actions: the time today, the day before that,
@@ -286,6 +430,8 @@ available with Zeca off.
 
 Turn it on once in **Dictation > Voice**: download a model (*Base* is 60 MB and quick; *Small*
 and *Large v3 Turbo* understand accents and names better). A mic appears beside Send, to the right of the draft, both in the Nest and on the island.
+**Test** on an installed model records four seconds and shows what it heard, in memory: nothing
+is saved.
 
 - Click the mic and speak. It stops by itself after about 1.5 s of quiet after your words, or when
   you click again; the words land in the input for you to read and fix, then **Enter** sends them.
@@ -412,6 +558,17 @@ paperclip instead. Dropping a file attaches it to the draft; it does not send th
 The chat runs the `claude` or `codex` command you already logged into, so it uses your own
 subscription and Vults never reads your credentials. Both stream the reply as it is written:
 Claude through `claude -p`, Codex through one long-lived `codex app-server`.
+
+**Settings → Chat & voice → Conversations** holds what a new conversation starts with. *New
+conversations start with* picks the engine *New conversation* uses (Claude Code, Codex or your API
+provider), or the last one used; for Claude Code and Codex, *Its model* picks its model, the same
+choice the chat's model picker saves. *Who answers Zeca's cards* is there too.
+
+**Settings → Chat & voice → When a plan is at its limit** picks the engine a new conversation starts
+with while Claude Code's or Codex's plan is spent (its 5-hour or weekly window at 100% until a reset
+still ahead): Claude Code, Codex or your API provider, if it is ready and not at its own limit. The
+chat says why (*Claude Code is at its limit until 18:00, so this conversation starts with Codex.*).
+A conversation already going never switches by itself; a model's own weekly row does not count.
 
 ### Your setup
 

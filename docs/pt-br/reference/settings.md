@@ -1,7 +1,32 @@
 # Configurações e arquivos
-<!-- source: c75ede449cdb -->
+<!-- source: c735009d1720 -->
 
-**Ditado > Diagnóstico** oferece um teste explícito de microfone de seis segundos,
+**Search settings**, no topo da barra lateral das Configurações, acha uma linha ou uma página pelo
+começo de qualquer palavra do título ou das palavras que as pessoas usam para ela ("github",
+"acesso total", "whisper"), em inglês ou no idioma do app. Também acha cada agente, provedor de API e
+espécie pelo nome, e as listas Sempre permitido e Políticas. As setas percorrem os resultados, e
+Enter ou um clique abre a página naquela linha com o controle em foco (num grupo de opções, a
+escolhida). Escape limpa.
+
+Uma linha cujo valor difere do de uma instalação nova mostra um botão **Restore default** (↺) ao
+lado do controle, com o padrão na dica; ele muda o controle como um clique mudaria, então a linha
+salva e confirma como sempre.
+
+No Windows, os **Keyboard shortcuts** são aplicados juntos: uma tecla alterada diz "ainda não
+aplicado" na sua linha, a página mantém à vista uma barra com **Apply shortcuts** e **Discard
+changes**, e a barra lateral marca a página até um dos dois ser clicado. **Record** preenche uma
+linha com as teclas que você aperta (teclas que o Vults já usa executam a ação delas, então essas
+são escolhidas nas listas), e duas ações nas mesmas teclas avisam nas duas linhas enquanto Apply
+espera. Enquanto o chat do Zeca tem acesso total, a barra lateral marca Chat & voice e Approvals.
+
+Um **Keep dictation history** ou **Keep usage for** mais curto apaga dados antigos, então pergunta
+antes, com Cancel em foco, como **Erase dictation history** faz.
+
+**Settings → About → Help** abre a pasta de logs (o que aconteceu, nunca sobre o que era) e copia um
+relatório para pedir ajuda: a versão, o sistema e o desktop, e a versão e o estado dos hooks de cada
+agente, sem caminhos, nomes nem configurações. Ele só vai para a área de transferência.
+
+**Configurações > Sobre > Diagnóstico do ditado** oferece um teste explícito de microfone de seis segundos,
 somente na memória, estado atual do áudio/desktop/modelos, contadores desde o início do app e tempos
 retidos por etapa. Não acrescenta configuração persistente nem pede permissão ao desktop. Veja
 [Diagnóstico](../guide/dictation.md#diagnostics).
@@ -71,7 +96,8 @@ e por Clear history, e `output_language` opcional no histórico. Apenas limpeza 
 o idioma de saída; falha mantém o estilo local e o idioma falado sem alteração.
 
 `$XDG_CONFIG_HOME` e `$XDG_DATA_HOME` substituem `~/.config` e `~/.local/share` quando estão definidas.
-**Settings → About** mostra a versão do app e os caminhos reais.
+**Settings → About** mostra a versão do app e os caminhos reais, e *Space used*: quanto os modelos de voz,
+as reuniões, o banco de dados e os logs ocupam no disco, lido quando a página abre ou em *Measure again*.
 
 As teclas globais de ditado aparecem em **Settings > Keyboard shortcuts > Dictation**, quando o ditado tiver um modelo de voz.
 **Ctrl+Alt+V** sempre inicia o ditado independente; nunca abre o Chat. O botão de microfone do
@@ -187,6 +213,7 @@ para destinos compatíveis, comportamento da área de transferência e limites d
 | `phone_listen` | ausente | Em `direct`, o endereço deste computador na sua rede local ou tailnet e uma porta (`100.64.0.2:8787`) |
 | `chat_picks` | ausente | O modelo e o esforço do chat por pasta (`""` para a pasta vazia dele), depois por motor: `{ "/home/me/site": { "claude": { "model": "sonnet", "effort": "high" } } }`. `model` é um nome que a CLI aceita (`opus`, `gpt-6.1-sol`), `effort` um de `low`, `medium`, `high`, `xhigh`, `max`; qualquer um ausente é o padrão da CLI. Definido pelo seletor do chat; uma conversa nova naquela pasta começa com ele |
 | `native_chat` | `true` | O `claude` e o `codex` do chat leem a sua própria configuração: seu `CLAUDE.md`, skills, servidores MCP, hooks e regras de permissão; as configurações de um projeto só numa pasta em que você já confiou no Claude Code. Os cards ainda perguntam o que suas regras não liberam. Desligado, o Claude não lê nada disso e o Codex deixa de fora os seus hooks (ele sempre lê o próprio `config.toml`). Vale a partir da próxima conversa |
+| `chat_fallback` | nenhum | O motor com que uma conversa nova começa enquanto o plano do Claude Code ou do Codex está no limite: `claude`, `codex` ou `api`; nenhum mantém o escolhido. Uma conversa iniciada nunca troca. Definido em **Settings → Chat & voice** |
 | `chat_access` | `"ask"` | Quem responde os cards do Zeca: `ask` (um card toda vez), `policies` (as políticas que você aceitou respondem o que cobrem) ou `full` (tudo roda sem card, menos comandos destrutivos e o que uma política nega ou manda perguntar; os cards voltam depois que uma conversa lê algo de fora). Muda em **Settings → Chat & voice**; um valor que ele não consegue ler pergunta. Vale na hora |
 | `memory` | `false` | A memória e o diário do Zeca; desligada, nada dela chega a um modelo ([A memória do Zeca](../guide/memory.md)) (a partir da versão 18) |
 | `journal_summary` | `false` | Com `memory` ligada, **A summary of each day** do diário, pelo menor modelo do Claude Code ([A memória do Zeca](../guide/memory.md)) (a partir da versão 18) |
@@ -213,6 +240,7 @@ para destinos compatíveis, comportamento da área de transferência e limites d
 | `recap_shown_week` | ausente | A segunda-feira da última semana cujo card de resumo você leu na ilha, para que ele venha uma vez só (a partir da versão 14) |
 | `theme` | `"dark"` | **Settings → Appearance → Theme**, compartilhado por todas as janelas: `dark`, o neutro `light`, ou os temas SP Night `sp-night-paulista` (Noite Paulista), `sp-night-garoa` (Garoa) e `sp-night-jaragua` (Pico do Jaraguá). Um valor desconhecido usa Dark, e `black`, o nome dele antes da versão 45, é lido como `dark` (a partir da versão 23) |
 | `language` | ausente | O idioma do app: `en`, `pt-BR`, `es` ou `zh` (chinês simplificado), definido em **Settings → General**. Ausente segue o sistema (`LC_ALL`, `LC_MESSAGES` ou `LANG`; o locale do usuário no Windows), e um idioma que o Vults não fala vira inglês (a partir da versão 15) |
+| `setup_done` | `true` | O setup inicial foi concluído ou pulado. Uma instalação nova começa sem o arquivo, então o setup abre uma vez; **Settings → General → Run the setup again** abre de novo (a partir da versão 52) |
 | `notifications` | `true` | Notificações do desktop, só em *Panel* (no topo da tela a ilha já mostra tudo): uma sessão terminou, falhou ou ficou quieta, e um card esperando, na hora. A única ação delas abre a ilha |
 | `visitors` | `true` | De vez em quando, enquanto há sessões abertas, um urubu de fora do bando cruza o céu uma vez, sem nunca pousar |
 | `api_provider` | `"anthropic"` | O provedor do chat por API: `anthropic`, `openai`, `google`, `openrouter`, `groq`, `deepseek`, `mistral`, `xai`, `ollama`, `lmstudio` |

@@ -21,7 +21,7 @@
 //! since the core reads no disk (a repository may bring one in, through an allowed `git pull`).
 
 use serde::Serialize;
-use vults_protocol::AgentKind;
+use vults_protocol::{AgentKind, MachineId};
 
 use crate::Ask;
 use crate::fspath;
@@ -87,7 +87,11 @@ pub struct Line {
 /// One policy, parsed.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Policy {
-    /// The folder it holds in (and below); none holds everywhere.
+    /// The machine it answers on, and no other: a policy for this computer says nothing of a WSL
+    /// distro, the same folder there included. [`parse`] reads none: the app says where the
+    /// policy was accepted for ([`Policy::on`]).
+    pub machine: MachineId,
+    /// The folder it holds in (and below); none holds everywhere on its machine.
     pub project: Option<String>,
     /// The agents it answers for; empty is every built-in agent.
     pub agents: Vec<AgentKind>,
@@ -152,9 +156,19 @@ pub enum Verdict {
 /// Longest policy text read: a policy is a few lines a person wrote.
 pub const MAX_TEXT: usize = 16 * 1024;
 
-/// Reads a policy. `home` expands a `project ~/…`.
+impl Policy {
+    /// The same policy, for that machine.
+    pub fn on(mut self, machine: MachineId) -> Self {
+        self.machine = machine;
+        self
+    }
+}
+
+/// Reads a policy, for this computer until [`Policy::on`] says another machine. `home` expands a
+/// `project ~/…`: the home folder on the policy's machine.
 pub fn parse(text: &str, home: Option<&str>) -> Result<Policy, ParseError> {
     let mut policy = Policy {
+        machine: MachineId::local(),
         project: None,
         agents: Vec::new(),
         lines: Vec::new(),
@@ -316,7 +330,7 @@ pub fn decide(policies: &[Active], call: &Call) -> Verdict {
     let mine: Vec<&Active> = policies
         .iter()
         .filter(|a| a.policy.agents.is_empty() || a.policy.agents.contains(&call.agent))
-        .filter(|a| in_scope(a, scope.as_deref()))
+        .filter(|a| in_scope(a, call.machine, scope.as_deref()))
         .collect();
     if mine.is_empty() || call.agent == AgentKind::Other {
         return Verdict::Ask;
@@ -448,7 +462,7 @@ pub fn why_ask(policies: &[Active], call: &Call) -> Option<AskWhy> {
     policies
         .iter()
         .filter(|a| a.policy.agents.is_empty() || a.policy.agents.contains(&call.agent))
-        .filter(|a| in_scope(a, scope.as_deref()))
+        .filter(|a| in_scope(a, call.machine, scope.as_deref()))
         .flat_map(|a| a.policy.lines.iter())
         .filter(|l| l.verb == Verb::Ask)
         .any(|l| {
@@ -462,6 +476,8 @@ pub fn why_ask(policies: &[Active], call: &Call) -> Option<AskWhy> {
 /// One card, as [`decide`] reads it.
 #[derive(Debug)]
 pub struct Call<'a> {
+    /// Where the call would run.
+    pub machine: &'a MachineId,
     pub agent: AgentKind,
     /// The folder the session first showed up in: what policies hold in, and what an allow reaches.
     pub root: Option<&'a str>,
@@ -595,15 +611,16 @@ fn runs_hooks(command: &str) -> bool {
     words.next() == Some("git") && words.any(|w| GIT_HOOKED.contains(&w))
 }
 
-/// Does a policy hold where the session is? One for a project holds inside it, and also when the
-/// folder can't be read (`scope` none): its denies and asks then still hold, and an allow needs
-/// the folder anyway.
-fn in_scope(active: &Active, scope: Option<&str>) -> bool {
-    active
-        .policy
-        .project
-        .as_deref()
-        .is_none_or(|project| scope.is_none_or(|scope| fspath::inside(scope, project)))
+/// Does a policy hold where the session is? Only on its own machine. There, one for a project
+/// holds inside it, and also when the folder can't be read (`scope` none): its denies and asks
+/// then still hold, and an allow needs the folder anyway.
+fn in_scope(active: &Active, machine: &MachineId, scope: Option<&str>) -> bool {
+    active.policy.machine == *machine
+        && active
+            .policy
+            .project
+            .as_deref()
+            .is_none_or(|project| scope.is_none_or(|scope| fspath::inside(scope, project)))
 }
 
 #[cfg(test)]
@@ -612,6 +629,7 @@ mod tests {
 
     const HOME: &str = "/home/u";
     const SITE: &str = "/home/u/site";
+    static LOCAL: MachineId = MachineId::local();
 
     fn active(text: &str) -> Vec<Active> {
         vec![Active {
@@ -633,6 +651,7 @@ mod tests {
 
     fn call<'a>(tool: &'a str, target: &'a str, ask: &'a Ask) -> Call<'a> {
         Call {
+            machine: &LOCAL,
             agent: AgentKind::Claude,
             root: Some(SITE),
             cwd: Some(SITE),
@@ -672,6 +691,7 @@ mod tests {
         let on = |p: &[Active], root: Option<&str>, tool: &str, value: &str| {
             let target = format!("{tool} · {value}");
             let call = Call {
+                machine: &LOCAL,
                 agent: AgentKind::Claude,
                 root,
                 cwd: root,

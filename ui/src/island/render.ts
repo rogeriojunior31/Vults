@@ -1030,11 +1030,11 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
     // Ctrl+K waits for a card or a connector's card to be read: so does the button.
     if (cardWaits || boardOpen) search.disabled = true;
     const nestTab = view === "settings" || view === "now" ? "flock" : view;
-    // Size and sounds in one menu: Mini folds, as the fold button did; Room and Full take what the
-    // island shows to the Nest (from the gear's view, Room is Settings itself in the Nest).
+    // Size and sounds in one menu: Mini folds, as the fold button did; Room and Full always open the
+    // Nest, at what the island shows (the gear's view goes to the Flock: its own link opens Settings).
     const sizes = sizeMenu(
       "quick",
-      (s) => (s === "mini" ? foldNow() : view === "settings" && s === "room" ? actions.openSettings(quickPage === "general" ? undefined : quickPage) : actions.setSize?.(s, nestTab)),
+      (s) => (s === "mini" ? foldNow() : actions.setSize?.(s, nestTab)),
       { off: fsm.pinned && !held ? ["mini"] : [], sound: { on: soundOn, set: (on) => actions.setSounds(on) }, fullClass: "island-fullscreen" },
     );
     const mark = el("img", { class: "app-mark" });
@@ -1687,7 +1687,7 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
     strip.hidden = !wanting.length;
     const tags = wanting.map((s) => {
       const failed = s.status === "failed" || s.attention === "failed";
-      const b = el("button", { class: `need-tag${failed ? " failed" : ""}`, onclick: () => toSession(s) }, el("i", { text: failed ? "×" : "!" }), el("span", { text: s.project || agentName(s) }));
+      const b = el("button", { class: `need-tag${failed ? " failed" : ""}`, onclick: () => toSession(s) }, icon(failed ? "close" : "warning", 12, 2.2), el("span", { text: s.project || agentName(s) }));
       b.title = [s.project || agentName(s), s.title, statusText(s)].filter(Boolean).join(" · ");
       return el("span", { class: "need-chip" }, b,
         s.request ? skipButton(s.request, skipCard, t("Skip {project} for now", { project: s.project || agentName(s) })) : null);
@@ -1749,8 +1749,10 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
       return;
     }
     const r = focusScene.canvas.getBoundingClientRect();
-    const x = e.clientX - r.left;
-    const y = e.clientY - r.top;
+    // Quick shrinks the perch with a transform once the chat has messages: back to its own scale.
+    const scale = r.width / (focusScene.canvas.offsetWidth || r.width);
+    const x = (e.clientX - r.left) / scale;
+    const y = (e.clientY - r.top) / scale;
     const over = x >= box.x && x <= box.x + box.w && y >= box.y && y <= box.y + box.h;
     // His head is at the front (right) of his body: past its middle to the left, he looks back.
     focusScene.lookAt(over ? "front" : x < box.x + box.w * 0.4 ? "left" : "right");

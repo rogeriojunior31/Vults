@@ -12,6 +12,7 @@ fn session(state: &mut State, id: &str, cwd: &str, now: Instant) {
     core::reduce(
         state,
         Input::Agent(AgentUpdate {
+            machine: vults_core::MachineId::local(),
             session: key(id),
             cwd: Some(cwd.into()),
             terminal: Terminal::default(),
@@ -80,7 +81,7 @@ fn navigation_and_project_preferences_use_only_existing_intents() {
         say(&mut commands, &mut state, "unhide api", now).feedback,
         Feedback::Done
     );
-    assert!(!state.projects["/work/api"].hide);
+    assert!(!state.projects[&vults_core::ProjectKey::local("/work/api")].hide);
 }
 
 #[test]
@@ -97,7 +98,7 @@ fn an_ambiguous_later_clause_has_no_partial_effect_and_reply_resumes_once() {
     assert!(state.focus.is_none());
     let answer = say(&mut commands, &mut state, "api", now + Duration::from_secs(90));
     assert_eq!(answer.feedback, Feedback::Done);
-    assert!(state.projects["/work/web"].mute);
+    assert!(state.projects[&vults_core::ProjectKey::local("/work/web")].mute);
     assert_eq!(state.focus, Some(key("a")));
     no_answers(&answer.effects);
     assert_eq!(
@@ -147,7 +148,7 @@ fn repeat_and_undo_have_an_inclusive_clock_and_restore_actual_previous_values() 
         Feedback::Done
     );
     assert!(
-        state.projects["/work/api"].mute,
+        state.projects[&vults_core::ProjectKey::local("/work/api")].mute,
         "Undo of a no-op must not invert the preference"
     );
     assert_eq!(
@@ -165,7 +166,7 @@ fn repeat_and_undo_have_an_inclusive_clock_and_restore_actual_previous_values() 
         .feedback,
         Feedback::Done
     );
-    assert!(state.projects["/work/web"].pin);
+    assert!(state.projects[&vults_core::ProjectKey::local("/work/web")].pin);
     assert_eq!(
         say(
             &mut commands,
@@ -202,7 +203,11 @@ fn undo_does_not_overwrite_intervening_edits_or_follow_a_changed_folder() {
         if moved {
             state.sessions.get_mut(&key("a")).expect("Session").cwd = Some("/elsewhere/api".into());
         } else {
-            state.projects.get_mut("/work/api").expect("Preference").mute = false;
+            state
+                .projects
+                .get_mut(&vults_core::ProjectKey::local("/work/api"))
+                .expect("Preference")
+                .mute = false;
         }
         let report = say(&mut commands, &mut state, "undo", now + Duration::from_secs(1));
         assert_eq!(report.feedback, Feedback::CannotUndo);
@@ -307,6 +312,7 @@ fn all_transcripts_leave_waiting_cards_unanswered_and_unknown_batches_untouched(
     core::reduce(
         &mut state,
         Input::Agent(AgentUpdate {
+            machine: vults_core::MachineId::local(),
             session: key("a"),
             cwd: None,
             terminal: Terminal::default(),
@@ -325,6 +331,7 @@ fn all_transcripts_leave_waiting_cards_unanswered_and_unknown_batches_untouched(
     core::reduce(
         &mut state,
         Input::Agent(AgentUpdate {
+            machine: vults_core::MachineId::local(),
             session: key("b"),
             cwd: None,
             terminal: Terminal::default(),

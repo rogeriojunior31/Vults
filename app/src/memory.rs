@@ -9,7 +9,7 @@ use std::sync::Arc;
 
 use serde::Serialize;
 use serde_json::{Value, json};
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Emitter};
 use vults_agents::driver::BoxFuture;
 use vults_chat::tools::Tool;
 use vults_store::proposals::{New, Proposal};
@@ -170,7 +170,7 @@ pub async fn memory_command(
     if verb != "/remember" && verb != "/forget" {
         return Ok(None);
     }
-    let state = app.state::<crate::chat::ChatState>();
+    let state = crate::chat::front(&app);
     let _recipient = state.companion_command(generation, folder.as_deref())?;
     if !crate::settings::memory(&app) {
         return Ok(Some(said(

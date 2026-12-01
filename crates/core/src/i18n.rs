@@ -446,25 +446,25 @@ pub fn quit_mid_turn(lang: Lang) -> (&'static str, &'static str, &'static str, &
     match lang {
         Lang::En => (
             "A chat turn is still running",
-            "Quitting now stops it, and its unfinished reply is lost.",
+            "Quitting now stops it. What it said so far is kept, marked as stopped.",
             "Quit",
             "Keep working",
         ),
         Lang::PtBr => (
             "Um turno do chat ainda está rodando",
-            "Sair agora o interrompe, e a resposta pela metade se perde.",
+            "Sair agora o interrompe. O que ele disse até aqui fica salvo, marcado como interrompido.",
             "Sair",
             "Continuar",
         ),
         Lang::Es => (
             "Un turno del chat sigue en marcha",
-            "Salir ahora lo detiene, y su respuesta a medias se pierde.",
+            "Salir ahora lo detiene. Lo dicho hasta aquí se guarda, marcado como detenido.",
             "Salir",
             "Seguir",
         ),
         Lang::Zh => (
             "聊天回合仍在运行",
-            "现在退出会中断它，未完成的回复会丢失。",
+            "现在退出会中断它。已说的内容会保留，并标记为已停止。",
             "退出",
             "继续",
         ),

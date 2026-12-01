@@ -16,7 +16,7 @@ const ui = fileURLToPath(new URL("../ui/", import.meta.url));
 const MOCK = `
 const settings = { questionAgents: false, antigravityApprovals: false, labs: {}, theme: document.documentElement.dataset.theme || "dark",
   history: true, sounds: true, volume: 50, autostart: true, foldAfter: 15, openOnHover: false, monitor: null, nowPlaying: false,
-  codexUsage: true, claudeUsage: true, priceUpdates: false, nativeChat: true, dictationKeep: "30", dictationSound: true,
+  codexUsage: true, claudeUsage: true, priceUpdates: false, nativeChat: true, chatFallback: null, dictationKeep: "30", dictationSound: true,
   dictationCommands: true, dictationCommandMedia: false, dictationCommandApps: false, dictationCommandOutput: false,
   dictationCleanup: false, meetingSummary: false, dictationStyle: "auto", dictationWriteIn: null, dictationSessionsEnglish: false,
   dictationCommandChat: true, dictationMusic: "lower", dictationCancelByVoice: true, dictationSpokenCode: true,

@@ -46,8 +46,10 @@ class Element {
   get isConnected() { return this === document.body || !!this.parentElement?.isConnected; }
   getAttribute(name) { return this.attributes[name] ?? null; }
   hasAttribute(name) { return name in this.attributes; }
+  removeAttribute(name) { delete this.attributes[name]; }
   closest(selector) { return this.matches(selector) ? this : this.parentElement?.closest(selector) ?? null; }
   addEventListener(name, fn) { (this.listeners[name] ??= []).push(fn); }
+  dispatchEvent(event) { this.fire(event.type); return true; }
   fire(name, event = {}) { for (const fn of this.listeners[name] ?? []) fn({ target: this, preventDefault() {}, stopPropagation() {}, ...event }); }
   focus() { document.activeElement = this; }
   setSelectionRange(start, end) { this.selectionStart = start; this.selectionEnd = end; }
@@ -90,6 +92,8 @@ globalThis.settingsTestBridge = new Proxy({}, { get: (_obj, name) => {
     if (globalThis.failReads?.has(name)) throw new Error("simulated failure");
     switch (name) {
       case "appSettings": return initialSettings;
+      // A fresh install's values; "sounds" differs from the test's, so its row offers Restore default.
+      case "settingsDefaults": return { sounds: true, dictationCaption: true };
       case "windowsShortcuts": return globalThis.settingsTestWindowsBindings ?? null;
       case "questionInstallStatus": return [];
       case "dictationMicrophones": return new Promise((resolve, reject) => microphoneReads.push({ resolve, reject }));
@@ -123,6 +127,8 @@ globalThis.settingsTestBridge = new Proxy({}, { get: (_obj, name) => {
       case "phoneSettings": return { on: false, transport: "relay", relay: null, devices: [] };
       case "activity": return { history: true };
       case "openNest": routes.push(args[0]); return;
+      case "closeSettings": routes.push("closed"); return;
+      case "diagnosticReport": return "Vults 0.0.0\nSystem: linux x86_64\n";
       default:
         if (/^(set|installApply|installPreview|apiKey|phonePair|clear|ruleRemove)/.test(name)) writes.push([name, ...args]);
         return {};
@@ -173,7 +179,7 @@ const page = () => root.querySelector("main.page");
 const nav = label => root.querySelectorAll("button.nav").find(n => n.textContent === label);
 const go = async label => {
   if (label === "Dictation") events.onSettingsSection("dictation");
-  else { if (!nav(label)) globalThis.settingsHeadActions.gear(); nav(label).fire("click"); }
+  else { if (!nav(label)) events.onSettingsSection("general"); await tick(); nav(label).fire("click"); }
   await tick();
 };
 const dictationPage = async id => {
@@ -218,7 +224,7 @@ await go("History and budget");
 assert.equal(page().querySelector(".week"), null);
 assert.equal(page().querySelector(".activity-grid"), null, "Settings does not duplicate the weekly dashboard");
 assert.ok(page().textContent.includes("Keep a history"));
-button("Open Activity").fire("click"); await tick();
+button("Open Activity in the Nest").fire("click"); await tick();
 assert.deepEqual(routes, ["week"]);
 button("Clear history…").fire("click");
 assert.ok(page().textContent.includes("This can't be undone."));
@@ -240,7 +246,20 @@ assert.deepEqual(writes, []);
 console.log("check-settings-ui: every page, single headings, disclosed diagnostics/shortcuts, retained scroll/focus/draft, Activity routing and explicit history confirmation");
 
 await go("Sound and notifications");
-const soundsRow = () => page().querySelectorAll(".row").find(n => n.querySelector(".row-title")?.textContent === "Sounds");
+const soundsRow = () => page().querySelectorAll(".row").find(n => n.querySelector(".row-title")?.textContent === "Play sounds");
+{
+  await go("Sound and notifications");
+  const input = soundsRow().querySelector("input");
+  const reset = soundsRow().querySelector(".reset-default");
+  assert.equal(input.checked, false, "the test starts with sounds off");
+  assert.ok(reset && !reset.hidden, "A row whose value differs from a fresh install's offers Restore default");
+  assert.equal(reset.getAttribute("aria-label"), "Restore the default of Play sounds");
+  const before = writes.length;
+  reset.fire("click"); await tick();
+  assert.deepEqual(writes.slice(before)[0], ["setSounds", true], "Restore default saves through the row's own control");
+  assert.ok(reset.hidden, "and goes away once the value is the default");
+  writes.length = before;
+}
 const soundsControl = () => soundsRow().querySelector("input");
 holdSettings = true;
 const oldSound = soundsControl().checked;
@@ -498,7 +517,17 @@ console.log("check-settings-ui: lazy microphone inventory, loading/error/stale/e
 await dictationPage("privacy");
 const retentionControl = () => rowNamed("Keep dictation history").querySelector("select");
 assert.equal(retentionControl().dataset.savedValue, "2");
-retentionControl().value = "0"; retentionControl().fire("change"); await tick();
+{
+  // A shorter retention erases, so it asks first: Cancel keeps everything, as the erase button does.
+  const before = writes.length;
+  retentionControl().value = "0"; retentionControl().fire("change"); await tick();
+  assert.equal(writes.length, before, "A shorter retention erases nothing before it is confirmed");
+  assert.equal(retentionControl().value, "2", "and the choice stays as saved while it asks");
+  button("Cancel").fire("click"); await tick();
+  assert.equal(writes.length, before, "Cancel erases nothing");
+  retentionControl().value = "0"; retentionControl().fire("change"); await tick();
+  button("Erase and stop keeping").fire("click"); await tick();
+}
 assert.deepEqual(writes.at(-1), ["setDictationKeep", "0"]);
 assert.equal(retentionControl().disabled, true);
 events.onSettings({ volume: 80 });
@@ -507,6 +536,7 @@ pendingSettings.at(-1).reject(new Error("Erasure failed")); await tick();
 assert.equal(retentionControl().value, "2");
 assert.equal(retentionControl().disabled, false);
 retentionControl().value = "1"; retentionControl().fire("change"); await tick();
+button("Erase older text").fire("click"); await tick();
 events.onSettings({ dictationKeep: "7" });
 pendingSettings.at(-1).resolve(); await tick();
 assert.equal(retentionControl().value, "1");
@@ -589,20 +619,20 @@ assert.equal(document.activeElement.dataset.setting, "Cancel dictation erasure",
 button("Erase").fire("click");
 rowNamed("Keep dictation history").querySelector("select").focus();
 pendingErases[1].resolve(); await tick();
-assert.equal(document.activeElement.dataset.setting, "Keep dictation history", "A completed deletion does not steal a newer focus");
+assert.equal(document.activeElement.dataset.setting, "Keep dictation history:0", "A completed deletion does not steal a newer focus");
 assert.ok(page().textContent.includes("Dictation history erased. Usage totals stay."));
 assert.equal(confirmation(), undefined);
-globalThis.settingsHeadActions.tab("dictation"); await tick();
-assert.equal(routes.at(-1), "dictation", "The Dictation tab returns to its work webview");
+// Settings is a dialog over the Nest: its close button returns to the Nest as it was.
+root.parentElement.querySelectorAll("button").find(b => b.className === "dialog-close").fire("click"); await tick();
+assert.equal(routes.at(-1), "closed", "The dialog's close button returns to the Nest");
 await go("Chat & voice");
 assert.equal(rowNamed("Language you speak"),undefined,"Chat links to the shared voice editor instead of duplicating it");
 button("Dictation settings").fire("click"); assert.equal(page().querySelector("h1").textContent, "Dictation");
-assert.equal(globalThis.settingsSelectedTab,"settings");
 assert.ok(root.querySelector(".settings-page-picker"), "Global Settings navigation stays available");
 await go("Keyboard shortcuts");
 assert.equal(rowNamed("Keep dictation history"), undefined, "General links to the single settings owner");
 assert.ok(root.querySelectorAll("button.nav").some(n=>n.textContent==="Dictation"),"Dictation settings are discoverable in the global Settings sidebar");
-await go("Dictation"); assert.equal(globalThis.settingsSelectedTab,"settings");
+await go("Dictation");
 await dictationPage("commands");
 assert.equal(writes.filter(write => write[0] === "dictationClear").length, 2);
 console.log("check-settings-ui: dedicated Dictation navigation/keys, shared model link, late-settings race, explicit portal retry and erase confirmation/failure/retry without duplicate writes");
@@ -656,10 +686,9 @@ console.log("check-settings-ui: voice command opt-in, late bootstrap, pending re
 
 events.onSettingsSection("dictationstyles"); await tick();
 assert.equal(page().querySelector("h1").textContent, "Styles");
-assert.equal(globalThis.settingsSelectedTab, "dictation", "Styles belongs to the Dictation work area");
 const navigation = root.querySelector(".dictation-nav");
 const navItems = () => navigation.querySelectorAll("[data-dictation-page]");
-assert.deepEqual(navItems().map(n => n.dataset.dictationPage), ["history", "commands", "conversation", "meetings", "dictionary", "snippets", "dictationstyles", "dictationdiagnostics"]);
+assert.deepEqual(navItems().map(n => n.dataset.dictationPage), ["history", "commands", "conversation", "meetings", "dictionary", "snippets", "dictationstyles"]);
 assert.equal(root.querySelector(".sidebar"), null, "A tool does not gain a second navigation");
 assert.ok(!navItems().some(n => n.dataset.dictationPage === "statistics"));
 const navGroup = navigation.querySelector(".dictation-groups");
@@ -668,26 +697,30 @@ assert.equal(document.activeElement, navItems().at(-1));
 navGroup.fire("keydown", { key: "ArrowDown", preventDefault() {} });
 assert.equal(document.activeElement, navItems()[0]);
 const picker = root.querySelector(".dictation-page-picker");
-picker.value = "dictationdiagnostics"; picker.onchange(); await tick();
-assert.equal(page().querySelector("h1").textContent, "Diagnostics", "The compact picker opens Diagnostics in Dictation");
-assert.equal(diagnosticReads, 1);
+picker.value = "dictationstyles"; picker.onchange(); await tick();
+assert.equal(page().querySelector("h1").textContent, "Styles", "The compact picker opens Styles in Dictation");
+// Diagnostics live in About alone, never in Dictation.
+await go("About");
+assert.ok(page().textContent.includes("Dictation diagnostics"), "About holds dictation's diagnostics");
+const readsOnAbout = diagnosticReads;
+assert.ok(readsOnAbout >= 1, "Opening About reads the diagnostics");
 button("Test microphone").fire("click"); await tick();
 await dictationPage("privacy");
 micStartReady(42); await tick();
 assert.deepEqual(stoppedMics, [42], "Leaving Diagnostics cancels a late microphone start");
 assert.equal(page().querySelector("h1").textContent, "Dictation");
-assert.equal(globalThis.settingsSelectedTab, "settings");
 assert.equal(root.querySelector(".dictation-nav"), null, "Preferences have no nested page navigation");
 assert.equal(root.querySelector(".settings-section-picker"), null);
 assert.ok(root.querySelector(".sidebar"));
 for (const id of ["voice", "keys", "paste", "privacy", "words", "commands", "conversation", "meetings", "agents"])
   assert.ok(page().querySelectorAll("[data-dictation-section]").some(n => n.dataset.dictationSection === id), `${id} exists on the same preference page`);
-assert.ok(!page().textContent.includes("Microphone test"));
+assert.ok(!page().textContent.includes("Stage timings"), "Preferences show the microphone test, never the diagnostics report");
+assert.ok(page().querySelectorAll("button").some(b => b.textContent === "Test microphone"), "Voice offers the microphone test under its picker");
 page().scrollTop = 245;
 const retentionFocus = rowNamed("Keep dictation history").querySelector("select"); retentionFocus.focus();
 events.onSettings({ volume: 72 }); await tick();
 assert.equal(page().scrollTop, 245, "A preference refresh retains reading position");
-assert.equal(document.activeElement.dataset.setting, "Keep dictation history");
+assert.equal(document.activeElement.dataset.setting, "Keep dictation history:0");
 await go("General"); nav("Dictation").fire("click"); await tick();
 assert.equal(page().querySelector("h1").textContent, "Dictation", "The global Settings destination always opens preferences");
 console.log("check-settings-ui: one preference page, eight work destinations, Styles/Diagnostics ownership, compact picker, keyboard movement, retained focus/scroll and late microphone cancellation");
@@ -937,3 +970,81 @@ assert.ok(removalButtons().every(b => b.disabled), "Both buttons wait for the re
 finishRemoval(); await tick(); await tick();
 assert.deepEqual(removalButtons().map(b => b.textContent), ["Remove"]);
 console.log('check-settings-ui: a removal asks first, cancels by button or Escape and runs once');
+
+// Settings search: the index holds every row each page draws, and a result opens its row.
+{
+  const { readFileSync, writeFileSync } = await import("node:fs");
+  const indexPath = fileURLToPath(new URL("../ui/src/surfaces/settings/search-index.gen.ts", import.meta.url));
+  const rows = [];
+  const catalog = readFileSync(fileURLToPath(new URL("../ui/src/i18n/pt-BR.ts", import.meta.url)), "utf8");
+  // Ids that only name a group or a control (dictation-group-voice, theme:dark) are not titles.
+  const id = title => /^[a-z0-9]+(-[a-z0-9]+)+$/.test(title) || /^[a-z]+:/.test(title) || /:\d+$/.test(title);
+  const sectionOf = node => {
+    for (let n = node; n; n = n.parentElement) if (n.dataset?.dictationSection) return `dictation${n.dataset.dictationSection}`;
+    return null;
+  };
+  const collect = place => {
+    for (const node of page().querySelectorAll("[data-setting]")) {
+      const title = node.dataset.setting;
+      // Only a translated sentence is a title: what the mock data names (a provider) is not.
+      if (!title || id(title) || !catalog.includes(JSON.stringify(title) + ":")) continue;
+      const where = place.startsWith("dictation") ? sectionOf(node) ?? place : place;
+      if (rows.some(r => r.title === title && (r.place === where || (where.startsWith("dictation") && r.place.startsWith("dictation"))))) continue;
+      rows.push({ place: where, title });
+    }
+  };
+  const labels = root.querySelectorAll("button.nav").map(n => n.textContent).filter(l => l !== "Dictation");
+  for (const label of labels) { await go(label); collect(location.hash.replace(/^#/, "")); }
+  for (const id of ["voice", "conversation", "keys", "commands", "words", "styles", "meetings", "agents", "paste", "privacy"]) {
+    await dictationPage(id); collect(`dictation${id}`);
+  }
+  const text = `// Generated by \`VULTS_REGEN=1 node scripts/check-settings-ui.mjs\`; do not edit.\nexport const SETTINGS_INDEX: { place: string; title: string }[] = [\n${rows.map(r => `  { place: ${JSON.stringify(r.place)}, title: ${JSON.stringify(r.title)} },`).join("\n")}\n];\n`;
+  if (process.env.VULTS_REGEN) writeFileSync(indexPath, text);
+  const index = readFileSync(indexPath, "utf8");
+  const missing = rows.filter(r => !index.includes(JSON.stringify(r.title)));
+  assert.deepEqual(missing, [], "Every row is in the search index: run VULTS_REGEN=1 node scripts/check-settings-ui.mjs");
+  await go("General");
+  const field = root.querySelector("input.settings-search");
+  assert.ok(field, "Settings has a search field");
+  field.value = "awake"; field.fire("input"); await tick();
+  const result = root.querySelectorAll(".settings-result").find(b => b.textContent.startsWith("Keep the computer awake"));
+  assert.ok(result, "A word finds its row, with its page");
+  assert.equal(field.getAttribute("role"), "combobox", "The field drives a listbox");
+  assert.equal(root.querySelector("[role=\"listbox\"]")?.id, "settings-results");
+  const titles = () => root.querySelectorAll(".settings-result").map(b => b.textContent);
+  // A page is found by its own words, in English or the user's language, even with no row named so.
+  field.value = "github"; field.fire("input"); await tick();
+  assert.ok(titles().some(x => x.startsWith("Connection setup")), "\"github\" finds the connections page");
+  field.value = "full access"; field.fire("input"); await tick();
+  assert.ok(titles().some(x => x.startsWith("Approvals")), "\"full access\" finds Approvals");
+  // A word matches only where a word starts: "tem" is not the end of "system".
+  field.value = "stem"; field.fire("input"); await tick();
+  assert.ok(!titles().some(x => /system/i.test(x)), "the middle of a word is not a match");
+  // The arrow keys move the mark, Enter opens the marked one.
+  field.value = "budget"; field.fire("input"); await tick(); await tick();
+  const first = titles()[1];
+  field.fire("keydown", { key: "ArrowDown" });
+  assert.equal(root.querySelectorAll(".settings-result")[1].getAttribute("aria-selected"), "true", "ArrowDown marks the next result");
+  assert.ok(first);
+  field.value = "zzqx"; field.fire("input"); await tick();
+  assert.ok(root.textContent.includes("No setting matches."));
+  field.value = "budget"; field.fire("input"); await tick();
+  root.querySelectorAll(".settings-result")[0].fire("click"); await tick();
+  assert.equal(location.hash, "activity", "A result opens its page");
+  assert.equal(field.value, "", "and the field clears");
+  console.log(`check-settings-ui: settings search over ${rows.length} rows; a result opens its page and row`);
+}
+
+// About: a report for help goes to the clipboard, and says so.
+{
+  let copied = null;
+  Object.defineProperty(globalThis.navigator, "clipboard", { value: { writeText: async text => { copied = text; } }, configurable: true });
+  await go("About");
+  const copy = page().querySelectorAll("button").find(b => b.textContent === "Copy report");
+  assert.ok(copy, "About offers a report for help");
+  copy.fire("click"); await tick(); await tick(); await tick();
+  assert.equal(copied, "Vults 0.0.0\nSystem: linux x86_64\n", "the report reaches the clipboard as written");
+  assert.ok(page().textContent.includes("Report copied."), "and the page says so");
+  assert.ok(page().querySelectorAll("button").some(b => b.textContent === "Open folder"), "the logs folder opens from About");
+  console.log("check-settings-ui: About copies a report for help and opens the logs folder");
+}

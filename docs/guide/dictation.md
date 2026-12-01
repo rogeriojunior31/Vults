@@ -10,7 +10,9 @@ is [Meetings](meetings.md).
 ## First dictation
 
 1. Open **Settings > Dictation > Voice** and install a speech model. *Small* is a good start; on a
-   computer with a GPU (Vulkan), *Turbo* is faster and more accurate.
+   computer with a GPU (Vulkan), *Turbo* is faster and more accurate. A model you no longer use can
+   be removed there to free its space (**Remove**, then confirm); the one in use stays. Under the
+   microphone, **Test microphone** runs the six-second level test of Diagnostics.
 2. Accept the desktop's request for the global shortcuts. **Settings > Keyboard shortcuts > Dictation**
    shows the keys actually bound, once dictation has a voice model.
 3. Click in the app where you want the text, **hold Ctrl+Alt+V**, speak, and release.
@@ -122,7 +124,7 @@ Word counts and time saved are in [Activity > Dictation](activity.md#dictation-s
 
 ## Diagnostics
 
-**Dictation > Diagnostics** checks the setup without recording: the microphone and its format,
+**Settings > About > Dictation diagnostics** (the one place for diagnostics) checks the setup without recording: the microphone and its format,
 the shortcuts, the keyboard grant on Wayland, the GPU and the speech detector.
 
 **Test microphone** records six seconds: two quiet, four speaking. It reports the background noise,

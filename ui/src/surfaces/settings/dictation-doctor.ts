@@ -1,7 +1,7 @@
 import type { DictationDiagnostics, DictationMicTest } from "../../bridge";
 import { el } from "../../dom";
 import { t, tk } from "../../i18n";
-import { button } from "./pieces";
+import { button, disclosure } from "./pieces";
 
 type Backend = {
   report(): Promise<DictationDiagnostics>;
@@ -19,9 +19,10 @@ const VERDICTS = { ok: tk("Input level looks usable."), "no-signal": tk("No usab
   noisy: tk("High background level. Try a quieter space or lower input volume."),
   clipping: tk("The input is clipping. Lower your microphone volume.") };
 
-/** Kept across Settings repaints. Meter polling never replaces the focused action. */
-export function createDictationDoctor(api: Backend) {
-  const element = el("section", { class: "dictation-diagnostics" });
+/** Kept across Settings repaints. Meter polling never replaces the focused action. `micOnly` is the
+ *  microphone test alone, under the microphone picker in Voice. */
+export function createDictationDoctor(api: Backend, micOnly = false) {
+  const element = el("section", { class: `dictation-diagnostics${micOnly ? " mic-only" : ""}` });
   const reportBody = el("div", { class: "diagnostic-report" });
   let countersExpanded = false, timingsExpanded = false;
   let reportRefresh: HTMLButtonElement;
@@ -114,13 +115,14 @@ export function createDictationDoctor(api: Backend) {
         fact(`${t("Recording shortcut")} · ${s.session === "Windows" ? t("Windows global shortcuts") : t("GlobalShortcuts portal")}`, state(s.shortcuts)), fact(`${t("Text delivery")} · ${s.session === "Windows" ? t("Windows text fields") : t("RemoteDesktop keyboard access")}`, state(s.keyboard)),
         fact(`${t("Text delivery")} · ${s.session === "Windows" ? t("Windows foreground tracking") : t("KWin focus script")}`, state(s.kwin)), fact(t("GPU transcription"), yes(s.gpu)), fact(`${t("Speech detection")} · ${t("Local VAD model")}`, yes(s.vad))),
         el("p", { class: "hint", text: t("Checks never ask for permissions. GPU readiness does not measure speed.") }));
-      const counters = el("details", { class: "diagnostic-counters" }, el("summary", { text: t("Counters since app start") }), el("dl", { class: "diagnostic-facts" },
+      const counters = disclosure(t("Counters since app start"), el("dl", { class: "diagnostic-facts" },
         fact(t("Repetitive runs cut"), String(report.counters.loops)), fact(t("Base retries"), String(report.counters.retries)), fact(t("Copied outcomes"), String(report.counters.copied))),
         el("p", { class: "hint", text: t("Counts final dictations only, not Preview or Chat. Resets when Vults exits.") }));
       counters.dataset.setting = "diagnostic-counters"; counters.open = countersExpanded;
       counters.addEventListener("toggle", () => { countersExpanded = counters.open; });
-      const timings = el("details", { class: "diagnostic-timing-card" }, el("summary", { text: t("Stage timings") }),
+      const timings = disclosure(t("Stage timings"),
         el("p", { class: "hint", text: t("Your last 50 dictations. Erasing a text erases its timings.") }));
+      const timingsBody = timings.querySelector<HTMLElement>(".disclosure-body")!;
       if (report.timings) {
         const table = el("table", { class: "diagnostic-timings" }, el("caption", { text: t("Measured durations in milliseconds") }),
           el("thead", {}, el("tr", {}, ...[t("Stage"), t("Samples"), "p50", "p95"].map(text => { const th = el("th", { text }); th.scope = "col"; return th; }))),
@@ -129,8 +131,8 @@ export function createDictationDoctor(api: Backend) {
             return el("tr", {}, th, ...[String(d.count), number(d.p50_ms), number(d.p95_ms)].map(text => el("td", { text })));
           })));
         const scroll = el("div", { class: "diagnostic-table-scroll" }, table); scroll.tabIndex = 0;
-        scroll.setAttribute("role", "region"); scroll.setAttribute("aria-label", t("Stage timings")); timings.append(scroll);
-      } else timings.append(el("p", { class: "note error", text: t("Could not read timing history. Refresh diagnostics to try again.") }));
+        scroll.setAttribute("role", "region"); scroll.setAttribute("aria-label", t("Stage timings")); timingsBody.append(scroll);
+      } else timingsBody.append(el("p", { class: "note error", text: t("Could not read timing history. Refresh diagnostics to try again.") }));
       timings.dataset.setting = "diagnostic-timings";
       timings.open = timingsExpanded;
       timings.addEventListener("toggle", () => { timingsExpanded = timings.open; });
@@ -139,7 +141,7 @@ export function createDictationDoctor(api: Backend) {
     reportBody.replaceChildren(...children);
   }
   async function load() {
-    if (loading || !visible) return;
+    if (micOnly || loading || !visible) return;
     const origin = document.activeElement;
     const focused = reportBody.contains(origin);
     const epoch = ++reportEpoch; loading = true; failed = false; drawReport();
@@ -148,7 +150,9 @@ export function createDictationDoctor(api: Backend) {
     finally { if (epoch === reportEpoch) { loading = false; drawReport(); if (visible && focused && (document.activeElement === origin || document.activeElement === document.body)) reportRefresh.focus({ preventScroll: true }); } }
   }
   function relabel() {
-    drawMic(); drawReport();
+    drawMic();
+    if (micOnly) { element.replaceChildren(micBody); return; }
+    drawReport();
     element.replaceChildren(micBody, reportBody);
   }
   relabel();

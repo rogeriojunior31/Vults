@@ -101,8 +101,8 @@ export function createCleanupSettings(api: CleanupBackend, providerSettings: () 
       : message === "refresh" ? t("The style was saved, but the app list could not refresh. Reload to check.") : failed ? t("Could not read clean-up settings. Reload to try again.") : loading ? t("Reading clean-up settings…") : "" });
     notice.hidden = !notice.textContent || (on && messageScope !== "settings"); notice.setAttribute("role", error || failed ? "alert" : "status");
     const reload = button(t("Reload clean-up settings"), () => void refresh()); reload.dataset.styleControl = "reload"; (reload as HTMLButtonElement).disabled = loading || saving;
-    const destination = provider ? t("Text and spelling/style context go to {provider} ({model}). No audio is sent.", { provider: provider.label, model: provider.model }) : t("Choose an API provider in Chat & voice before enabling clean-up.");
-    const providerLink = button(t("Chat & voice"), providerSettings); providerLink.dataset.styleControl = "provider";
+    const destination = provider ? t("Text and spelling/style context go to {provider} ({model}). No audio is sent.", { provider: provider.label, model: provider.model }) : t("Choose an API provider in Agents before enabling clean-up.");
+    const providerLink = button(t("Agents"), providerSettings); providerLink.dataset.styleControl = "provider";
     const processing = el("details", { class: "cleanup-processing" }, el("summary", { text: t("Processing and costs") }),
       el("p", { class: "hint", text: t("Off by default. Up to 2,000 requests per 24 hours; your provider may charge. If it fails, your local text stays.") }),
       el("p", { class: "hint", text: provider?.local ? t("The selected provider uses a local endpoint on this computer.") : t("With a cloud provider, dictated text leaves this computer when clean-up is enabled.") }));
@@ -111,7 +111,7 @@ export function createCleanupSettings(api: CleanupBackend, providerSettings: () 
     element.replaceChildren(el("section", { class: "card rows cleanup-activation" },
       row(t("Clean up with a model"), t("Apply your chosen writing style after local transcription."), toggle),
       el("div", { class: "cleanup-provider" }, el("p", { class: "note", text: destination }), providerLink),
-      ...(!available || providerFailed ? [el("p", { class: "note error", text: providerFailed ? t("Could not read the selected provider. Reload to try again.") : t("Save an API key or choose a local provider in Chat & voice.") })] : []),
+      ...(!available || providerFailed ? [el("p", { class: "note error", text: providerFailed ? t("Could not read the selected provider. Reload to try again.") : t("Save an API key or choose a local provider in Agents.") })] : []),
       processing, notice, ...(!loading && (failed || providerFailed || appsFailed || message === "failed" || message === "budget" || message === "refresh") ? [reload] : [])),
     );
     if (!on) {

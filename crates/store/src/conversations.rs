@@ -9,6 +9,11 @@ use rusqlite::{OptionalExtension, params};
 use crate::{Error, Store, profiles::Snapshot};
 
 /// A pinned profile is never rewritten, including before a first reply.
+/// Migration 34 (T2): a conversation kept at the top of the list, or put away out of it. Pruning
+/// past [`KEEP`] never takes a pinned one.
+pub(crate) const PIN_ARCHIVE: &str = "ALTER TABLE conversations ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE conversations ADD COLUMN archived INTEGER NOT NULL DEFAULT 0;";
+
 pub(crate) const PROFILE: &str = "ALTER TABLE conversations ADD COLUMN profile TEXT;
 CREATE TRIGGER conversation_profile_fixed BEFORE UPDATE OF profile ON conversations
 WHEN OLD.profile IS NOT NEW.profile BEGIN SELECT RAISE(ABORT, 'Conversation profile is immutable.'); END;";
@@ -20,6 +25,27 @@ pub(crate) const OUTSIDE: &str = "ALTER TABLE conversations ADD COLUMN outside T
 /// Migration 8: the frozen context a conversation began with (M2), so its system prompt is the
 /// same bytes after a restart. Shipped: never edit it.
 pub(crate) const FROZEN: &str = "ALTER TABLE conversations ADD COLUMN frozen TEXT;";
+
+/// Each engine's own session in a conversation it left (handoff v2): switching back resumes it,
+/// and only what was said since `covered` (that many of its lines) is handed over.
+pub(crate) const ENGINE_SESSIONS: &str = "
+    CREATE TABLE conversation_engines (
+        conversation INTEGER NOT NULL,
+        engine TEXT NOT NULL,
+        session TEXT,
+        history TEXT,
+        covered INTEGER NOT NULL,
+        PRIMARY KEY (conversation, engine)
+    );";
+
+/// What an engine had when it left a conversation.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EngineSession {
+    pub session: Option<String>,
+    pub history: Option<String>,
+    /// How many of the conversation's lines it had seen.
+    pub covered: usize,
+}
 
 /// Conversations kept; a new one past this drops the one left alone longest.
 pub const KEEP: i64 = 200;
@@ -97,6 +123,44 @@ pub struct Conversation {
     /// Unix milliseconds.
     pub created_ms: i64,
     pub updated_ms: i64,
+    /// Kept at the top of the list (T2).
+    pub pinned: bool,
+    /// Put away: listed only under Archived (T2).
+    pub archived: bool,
+}
+
+/// A conversation found by its words (T5), with a line around the match.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Hit {
+    pub id: ConversationId,
+    pub excerpt: String,
+}
+
+/// About 50 characters either side of the first match of `query` in `text`, on one line, with an
+/// ellipsis where it was cut. Counted in characters, so no multi-byte letter is split.
+fn excerpt(text: &str, query: &str) -> String {
+    let flat: Vec<char> = text
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .chars()
+        .collect();
+    let lower: Vec<char> = flat.iter().map(|c| c.to_ascii_lowercase()).collect();
+    let needle: Vec<char> = query.chars().map(|c| c.to_ascii_lowercase()).collect();
+    let at = lower
+        .windows(needle.len().max(1))
+        .position(|w| w == needle.as_slice())
+        .unwrap_or(0);
+    let from = at.saturating_sub(50);
+    let to = (at + needle.len() + 50).min(flat.len());
+    let mut out: String = flat[from..to].iter().collect();
+    if from > 0 {
+        out.insert(0, '…');
+    }
+    if to < flat.len() {
+        out.push('…');
+    }
+    out
 }
 
 /// One line of a conversation: `you`, `zeca`, `error` or `stopped`.
@@ -107,6 +171,17 @@ pub struct Message {
     /// Names of the files sent with it.
     pub files: Vec<String>,
     pub ms: i64,
+}
+
+/// The most lines [`Store::conversation_page`] gives at once.
+pub const PAGE: usize = 50;
+
+/// A page of what was said: how many lines there are, and these, each with its number.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Page {
+    pub total: usize,
+    /// `(number, who, text)`, `who` being `you` or `zeca`.
+    pub lines: Vec<(usize, String, String)>,
 }
 
 fn title(text: &str) -> String {
@@ -144,10 +219,12 @@ fn conversation(r: &rusqlite::Row<'_>) -> rusqlite::Result<Conversation> {
                 })
             })
             .transpose()?,
+        pinned: r.get(14)?,
+        archived: r.get(15)?,
     })
 }
 
-const COLUMNS: &str = "id, engine, folder, title, session, model, effort, settings, history, created_ms, updated_ms, outside, frozen, profile";
+const COLUMNS: &str = "id, engine, folder, title, session, model, effort, settings, history, created_ms, updated_ms, outside, frozen, profile, pinned, archived";
 
 impl Store {
     /// Starts a conversation; its title is the first line of `new.title`, cut. Past [`KEEP`], the
@@ -176,12 +253,17 @@ impl Store {
         let id = tx.last_insert_rowid();
         tx.execute(
             "DELETE FROM chat_messages WHERE conversation IN (
-                SELECT id FROM conversations ORDER BY updated_ms DESC, id DESC LIMIT -1 OFFSET ?1)",
+                SELECT id FROM conversations WHERE pinned = 0 ORDER BY updated_ms DESC, id DESC LIMIT -1 OFFSET ?1)",
+            [KEEP],
+        )?;
+        tx.execute(
+            "DELETE FROM conversation_engines WHERE conversation IN (
+                SELECT id FROM conversations WHERE pinned = 0 ORDER BY updated_ms DESC, id DESC LIMIT -1 OFFSET ?1)",
             [KEEP],
         )?;
         tx.execute(
             "DELETE FROM conversations WHERE id IN (
-                SELECT id FROM conversations ORDER BY updated_ms DESC, id DESC LIMIT -1 OFFSET ?1)",
+                SELECT id FROM conversations WHERE pinned = 0 ORDER BY updated_ms DESC, id DESC LIMIT -1 OFFSET ?1)",
             [KEEP],
         )?;
         tx.commit()?;
@@ -279,6 +361,43 @@ impl Store {
             .optional()?)
     }
 
+    /// Zeca's conversations whose words hold `query` (T5), newest hit first, each once with a short
+    /// excerpt around its newest match. Case is ignored for ASCII letters, as SQLite's LIKE does.
+    pub fn conversation_search(&self, query: &str, limit: u32) -> Result<Vec<Hit>, Error> {
+        let query = query.trim();
+        if query.chars().count() < 2 {
+            return Ok(Vec::new());
+        }
+        let pattern = format!(
+            "%{}%",
+            query
+                .replace('\\', "\\\\")
+                .replace('%', "\\%")
+                .replace('_', "\\_")
+        );
+        let mut stmt = self.conn.prepare(
+            "SELECT m.conversation, m.text FROM chat_messages m JOIN conversations c ON c.id = m.conversation
+             WHERE c.profile IS NULL AND m.who IN ('you', 'zeca') AND m.text LIKE ?1 ESCAPE '\\'
+             ORDER BY m.id DESC LIMIT 2000",
+        )?;
+        let rows = stmt.query_map([pattern], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?)))?;
+        let mut hits: Vec<Hit> = Vec::new();
+        for row in rows {
+            let (id, text) = row?;
+            if hits.iter().any(|h| h.id.0 == id) {
+                continue;
+            }
+            hits.push(Hit {
+                id: ConversationId(id),
+                excerpt: excerpt(&text, query),
+            });
+            if hits.len() as u32 >= limit {
+                break;
+            }
+        }
+        Ok(hits)
+    }
+
     /// What was said, in order.
     pub fn conversation_messages(&self, id: ConversationId) -> Result<Vec<Message>, Error> {
         let mut stmt = self
@@ -296,6 +415,41 @@ impl Store {
         Ok(rows.collect::<Result<_, _>>()?)
     }
 
+    /// What the user and Zeca said in one conversation, `count` lines from the `from`-th (1 is the
+    /// oldest), with how many there are: the agent's `conversation_read` (handoff v2). Errors,
+    /// notes and tool lines stay out; at most [`PAGE`] lines a call.
+    pub fn conversation_page(&self, id: ConversationId, from: usize, count: usize) -> Result<Page, Error> {
+        let said = "conversation = ?1 AND who IN ('you', 'zeca') AND trim(text) <> ''";
+        let total: i64 = self.conn.query_row(
+            &format!("SELECT count(*) FROM chat_messages WHERE {said}"),
+            [id.0],
+            |r| r.get(0),
+        )?;
+        let from = from.max(1);
+        let count = count.clamp(1, PAGE);
+        let mut stmt = self.conn.prepare(&format!(
+            "SELECT who, text FROM chat_messages WHERE {said} ORDER BY id LIMIT ?2 OFFSET ?3"
+        ))?;
+        let rows = stmt.query_map(
+            params![
+                id.0,
+                i64::try_from(count).unwrap_or(0),
+                i64::try_from(from - 1).unwrap_or(i64::MAX)
+            ],
+            |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)),
+        )?;
+        let lines = rows
+            .collect::<Result<Vec<_>, _>>()?
+            .into_iter()
+            .enumerate()
+            .map(|(i, (who, text))| (from + i, who, text))
+            .collect();
+        Ok(Page {
+            total: usize::try_from(total).unwrap_or(0),
+            lines,
+        })
+    }
+
     pub fn conversation_rename(&mut self, id: ConversationId, to: &str) -> Result<(), Error> {
         let to = title(to);
         if !to.is_empty() {
@@ -307,10 +461,80 @@ impl Store {
         Ok(())
     }
 
+    /// Pins or unpins it, archives or brings it back (T2). Neither touches when it was last used.
+    pub fn conversation_mark(
+        &mut self,
+        id: ConversationId,
+        pinned: Option<bool>,
+        archived: Option<bool>,
+    ) -> Result<(), Error> {
+        if let Some(p) = pinned {
+            self.conn.execute(
+                "UPDATE conversations SET pinned = ?2 WHERE id = ?1",
+                params![id.0, p],
+            )?;
+        }
+        if let Some(a) = archived {
+            // An archived conversation is out of the list: it is not pinned there either.
+            self.conn.execute(
+                "UPDATE conversations SET archived = ?2, pinned = CASE WHEN ?2 THEN 0 ELSE pinned END WHERE id = ?1",
+                params![id.0, a],
+            )?;
+        }
+        Ok(())
+    }
+
+    /// Keeps what `engine` had as it leaves the conversation (handoff v2).
+    pub fn engine_session_keep(
+        &mut self,
+        id: ConversationId,
+        engine: &str,
+        kept: &EngineSession,
+    ) -> Result<(), Error> {
+        if kept.session.is_none() && kept.history.is_none() {
+            return Ok(());
+        }
+        self.conn.execute(
+            "INSERT OR REPLACE INTO conversation_engines (conversation, engine, session, history, covered)
+             VALUES (?1, ?2, ?3, ?4, ?5)",
+            params![
+                id.0,
+                engine,
+                kept.session,
+                kept.history,
+                i64::try_from(kept.covered).unwrap_or(i64::MAX)
+            ],
+        )?;
+        Ok(())
+    }
+
+    /// What `engine` had when it left, taken out: it is the conversation's engine again.
+    pub fn engine_session_take(
+        &mut self,
+        id: ConversationId,
+        engine: &str,
+    ) -> Result<Option<EngineSession>, Error> {
+        let tx = self.conn.transaction()?;
+        let found = tx
+            .query_row(
+                "SELECT session, history, covered FROM conversation_engines WHERE conversation = ?1 AND engine = ?2",
+                params![id.0, engine],
+                |r| Ok(EngineSession { session: r.get(0)?, history: r.get(1)?, covered: usize::try_from(r.get::<_, i64>(2)?).unwrap_or(0) }),
+            )
+            .optional()?;
+        tx.execute(
+            "DELETE FROM conversation_engines WHERE conversation = ?1 AND engine = ?2",
+            params![id.0, engine],
+        )?;
+        tx.commit()?;
+        Ok(found)
+    }
+
     /// Deletes it and what was said in it, then compacts, so nothing of it lingers in the file.
     pub fn conversation_delete(&mut self, id: ConversationId) -> Result<(), Error> {
         let tx = self.conn.transaction()?;
         tx.execute("DELETE FROM chat_messages WHERE conversation = ?1", [id.0])?;
+        tx.execute("DELETE FROM conversation_engines WHERE conversation = ?1", [id.0])?;
         tx.execute("DELETE FROM conversations WHERE id = ?1", [id.0])?;
         tx.commit()?;
         self.compact()
@@ -482,6 +706,60 @@ mod tests {
         assert!(s.conversation(oldest).unwrap().is_none());
         assert!(s.conversation_messages(oldest).unwrap().is_empty());
         assert_eq!(s.conversations(u32::MAX).unwrap().len() as i64, KEEP);
+    }
+
+    #[test]
+    fn search_finds_words_said_once_per_conversation_with_an_excerpt() {
+        let mut s = store("conv-search");
+        let a = s.conversation_new(&new("a"), 0).unwrap();
+        s.conversation_say(a, "you", "How do I fix the Updater channel?", &[], 1)
+            .unwrap();
+        s.conversation_say(a, "zeca", "The updater reads its channel from Settings.", &[], 2)
+            .unwrap();
+        let b = s.conversation_new(&new("b"), 3).unwrap();
+        s.conversation_say(b, "you", "100% sure_thing", &[], 4).unwrap();
+        s.conversation_say(b, "error", "updater failed", &[], 5).unwrap();
+        let hits = s.conversation_search("updater", 10).unwrap();
+        assert_eq!(hits.len(), 1, "one conversation, once; errors are not searched");
+        assert_eq!(hits[0].id, a);
+        assert!(hits[0].excerpt.contains("updater reads"), "{}", hits[0].excerpt);
+        // LIKE's own wildcards are taken as plain characters.
+        assert_eq!(s.conversation_search("0%", 10).unwrap()[0].id, b);
+        assert!(
+            s.conversation_search("sur_", 10).unwrap().is_empty(),
+            "_ is not a wildcard"
+        );
+        assert_eq!(s.conversation_search("e_th", 10).unwrap()[0].id, b);
+        assert!(
+            s.conversation_search("x", 10).unwrap().is_empty(),
+            "one letter is not a search"
+        );
+        let long = format!("{} needle {}", "a ".repeat(80), "b ".repeat(80));
+        let e = excerpt(&long, "needle");
+        assert!(e.starts_with('…') && e.ends_with('…') && e.contains("needle"));
+        assert!(e.chars().count() < 120);
+        assert_eq!(excerpt("caf\u{e9} caf\u{e9}", "zz"), "caf\u{e9} caf\u{e9}");
+    }
+
+    #[test]
+    fn a_pinned_conversation_outlives_the_cap_and_archiving_unpins_it() {
+        let mut s = store("conv-pin");
+        let kept = s.conversation_new(&new("kept"), 0).unwrap();
+        s.conversation_mark(kept, Some(true), None).unwrap();
+        for i in 1..=KEEP {
+            s.conversation_new(&new("n"), i).unwrap();
+        }
+        let c = s
+            .conversation(kept)
+            .unwrap()
+            .expect("a pinned one is never pruned");
+        assert!(c.pinned && !c.archived);
+        assert_eq!(c.updated_ms, 0, "marking does not count as using it");
+        s.conversation_mark(kept, None, Some(true)).unwrap();
+        let c = s.conversation(kept).unwrap().unwrap();
+        assert!(c.archived && !c.pinned);
+        s.conversation_mark(kept, None, Some(false)).unwrap();
+        assert!(!s.conversation(kept).unwrap().unwrap().archived);
     }
     #[test]
     fn a_conversation_keeps_its_exact_profile_after_edits_restart_and_reopen() {
@@ -677,5 +955,115 @@ mod tests {
         assert!(legacy.profile.is_none());
         assert_eq!(legacy.frozen.as_deref(), Some("original frozen context"));
         assert_eq!(legacy.session.as_deref(), Some("legacy-session"));
+    }
+}
+
+#[cfg(test)]
+mod engine_session_tests {
+    #![allow(clippy::unwrap_used)]
+    use super::EngineSession;
+
+    #[test]
+    fn an_engine_keeps_its_session_once_and_it_goes_with_the_conversation() {
+        let dir = std::env::temp_dir().join(format!("vults-engines-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut s = crate::Store::open(&dir).unwrap();
+        let id = s
+            .conversation_new(
+                &super::New {
+                    engine: "claude".into(),
+                    folder: String::new(),
+                    title: "T".into(),
+                    model: None,
+                    effort: None,
+                    settings: "isolated".into(),
+                    frozen: None,
+                    profile: None,
+                },
+                1,
+            )
+            .unwrap();
+        let kept = EngineSession {
+            session: Some("s-1".into()),
+            history: None,
+            covered: 4,
+        };
+        s.engine_session_keep(id, "claude", &kept).unwrap();
+        // Nothing to keep is not kept.
+        s.engine_session_keep(
+            id,
+            "codex",
+            &EngineSession {
+                session: None,
+                history: None,
+                covered: 2,
+            },
+        )
+        .unwrap();
+        assert_eq!(s.engine_session_take(id, "codex").unwrap(), None);
+        assert_eq!(s.engine_session_take(id, "claude").unwrap(), Some(kept.clone()));
+        assert_eq!(s.engine_session_take(id, "claude").unwrap(), None, "taken once");
+        s.engine_session_keep(id, "claude", &kept).unwrap();
+        s.conversation_delete(id).unwrap();
+        assert_eq!(
+            s.engine_session_take(id, "claude").unwrap(),
+            None,
+            "deleted with its conversation"
+        );
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn a_page_holds_only_what_was_said_in_that_conversation() {
+        let dir = std::env::temp_dir().join(format!("vults-page-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut s = crate::Store::open(&dir).unwrap();
+        let new = super::New {
+            engine: "claude".into(),
+            title: "T".into(),
+            settings: "user".into(),
+            ..super::New::default()
+        };
+        let id = s.conversation_new(&new, 1).unwrap();
+        let other = s.conversation_new(&new, 1).unwrap();
+        s.conversation_say(other, "you", "not this one", &[], 1).unwrap();
+        for i in 0..60 {
+            s.conversation_say(
+                id,
+                if i % 2 == 0 { "you" } else { "zeca" },
+                &format!("line {i}"),
+                &[],
+                2,
+            )
+            .unwrap();
+        }
+        s.conversation_say(id, "activity", "{}", &[], 3).unwrap();
+        s.conversation_say(id, "error", "failed", &[], 3).unwrap();
+        s.conversation_say(id, "zeca", "  ", &[], 3).unwrap();
+        let page = s.conversation_page(id, 1, 3).unwrap();
+        assert_eq!(page.total, 60, "notes, tools, errors and blanks are not lines");
+        assert_eq!(
+            page.lines,
+            vec![
+                (1, "you".into(), "line 0".into()),
+                (2, "zeca".into(), "line 1".into()),
+                (3, "you".into(), "line 2".into())
+            ]
+        );
+        let last = s.conversation_page(id, 59, 10).unwrap();
+        assert_eq!(last.lines.len(), 2);
+        assert_eq!(last.lines[1], (60, "zeca".into(), "line 59".into()));
+        assert_eq!(
+            s.conversation_page(id, 0, 1000).unwrap().lines.len(),
+            super::PAGE,
+            "capped"
+        );
+        assert!(s.conversation_page(id, 61, 5).unwrap().lines.is_empty());
+        let theirs = s.conversation_page(other, 1, 50).unwrap();
+        assert_eq!(theirs.total, 1);
+        assert_eq!(theirs.lines[0].2, "not this one");
+        std::fs::remove_dir_all(&dir).ok();
     }
 }

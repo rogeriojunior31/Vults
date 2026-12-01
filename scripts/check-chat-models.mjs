@@ -96,12 +96,57 @@ await tick();
 assert.equal(calls, 3);
 assert.ok(panel.element.textContent.includes("Sonnet"));
 assert.ok(!panel.element.textContent.includes("did not list its models"));
+// A star keeps a model first, in every window: kept on this computer.
+{
+  const store = new Map();
+  globalThis.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) };
+  const star = nodes(panel.element).find(n => n.className.split(" ").includes("model-star"));
+  assert.ok(star, "each listed model has a star");
+  assert.equal(star.attributes["aria-label"], "Add Sonnet to favorites");
+  star.listeners.click();
+  assert.deepEqual(JSON.parse(store.get("vults.chat.favorite-models")), ["claude:sonnet"], "the star is saved by engine and model");
+  const starred = nodes(panel.element).find(n => n.className.split(" ").includes("model-star"));
+  assert.equal(starred.attributes["aria-pressed"], "true");
+  starred.listeners.click();
+  assert.deepEqual(JSON.parse(store.get("vults.chat.favorite-models")), [], "and taken back");
+}
 panel.relabel();
 await tick();
 assert.equal(calls, 3, "A successful read is reused");
 assert.equal(input.value, "Keep this draft");
 assert.equal(sends, 0);
 console.log("check-chat-models: ok (failed read settles, repaint without retry, explicit retry, recovery, draft retained, no send)");
+// A long catalog shows six models and *More models*; "provider/Name" labels group under their provider.
+{
+  const list = ["opencode/Beam Free", "opencode/Big Pickle", "opencode/Flint", "openrouter/Aion 3.5", "openrouter/Aion Mini", "openrouter/Kimi", "openrouter/Qwen", "openrouter/Mistral"]
+    .map((label, i) => ({ id: `m${i}`, label, efforts: [] }));
+  const grouped = new ChatPanel({ models: async () => list, pick: async () => ({}) }, () => {});
+  await tick();
+  const open = nodes(grouped.element).find(node => node.className.split(" ").includes("model"));
+  open.listeners.click();
+  await tick();
+  const text = () => nodes(grouped.element).filter(n => n.className?.includes?.("model-item-name")).map(n => n.textContent);
+  const heads = () => nodes(grouped.element).filter(n => n.className?.includes?.("picker-group")).map(n => n.textContent);
+  assert.deepEqual(text().slice(1), ["Beam Free", "Big Pickle", "Flint", "Aion 3.5", "Aion Mini", "Kimi"], "six models, named without their provider");
+  assert.deepEqual(heads(), ["opencode", "openrouter"], "each provider heads its models");
+  const more = nodes(grouped.element).find(n => n.className?.includes?.("picker-more"));
+  assert.ok(more.textContent.includes("More models (2)"));
+  more.listeners.click();
+  assert.equal(text().length, 9, "More models shows the rest");
+}
+console.log("check-chat-models: a long catalog stays short and groups by provider");
+// A model hidden in Settings → Agents stays out of the picker.
+{
+  const store = new Map([["vults.chat.hidden-models", JSON.stringify(["claude:haiku"])]]);
+  globalThis.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) };
+  const hiding = new ChatPanel({ models: async () => [{ id: "opus", label: "Opus", efforts: [] }, { id: "haiku", label: "Haiku", efforts: [] }], pick: async () => ({}) }, () => {});
+  await tick();
+  nodes(hiding.element).find(node => node.className.split(" ").includes("model")).listeners.click();
+  await tick();
+  const names = nodes(hiding.element).filter(n => n.className?.includes?.("model-item-name")).map(n => n.textContent);
+  assert.ok(names.includes("Opus") && !names.includes("Haiku"), "a hidden model is not offered");
+}
+console.log("check-chat-models: a model hidden in Settings stays out of the picker");
 
 const kept = { text: "Saved before opening", files: ["/work/note.txt"], folder: "/work", provider: "codex" };
 const conversation = { provider: "codex", label: "Codex", folder: "/work", started: true,
@@ -259,6 +304,7 @@ try {
       now += 100;
       repaint.fn();
       assert.equal(log.scrollTop, 800, `${event}: a queued repaint cannot steal the viewport during the cooldown`);
+      assert.ok(!jump.className.split(" ").includes("on"), `${event}: at the end, no "new text" button while scrolling`);
       now += 51;
       panel.receive({ kind: "tool", tool: "Read" });
       assert.equal(log.scrollTop, 1000, `${event}: follow resumes at the end after the cooldown`);
@@ -268,6 +314,7 @@ try {
       now += 1000;
       panel.receive({ kind: "tool", tool: "Read" });
       assert.equal(log.scrollTop, 600, "Reading older content stays unpinned after the cooldown");
+      assert.ok(jump.className.split(" ").includes("on"), "Reading above, the button says there is more below");
       jump.listeners.click();
       assert.equal(log.scrollTop, 1000, "The explicit jump always returns to the latest content");
       panel.receive({ kind: "text", text: "Next reply" });
@@ -337,15 +384,17 @@ for (const surface of ["island", "nest"]) {
   assert.ok(draft.includes("project"));
   assert.equal(document.activeElement, input);
   assert.equal(sends, 0, "A suggestion only prepares the editable draft");
-  input.parentElement.children[0].listeners.click();
+  const foot = all.find(node => node.className === "composer-foot");
+  foot.children[0].listeners.click();
   assert.deepEqual(picked, ["Attach a file"]);
   chat.attach(["/inbox/123-project.plan.md", "/work/.gitignore", "/work/README", "/work/design.review.png"]);
   const files = nodes(composer).find(node => node.className === "chips");
   assert.equal(input.parentElement.className, "composer-row");
   assert.equal(files.parentElement, composer, "File cards belong to the same draft surface");
   assert.equal(files.attributes["aria-label"], "Attachments");
-  assert.equal(tools.parentElement, input.parentElement, "Microphone and Send share the draft row");
-  assert.equal(input.parentElement.children[0].attributes["aria-label"], "Attach a file", "The left attachment action retains its explicit accessible name");
+  assert.equal(tools.parentElement, foot, "Microphone and Send sit in the composer's footer, under the draft");
+  assert.equal(foot.parentElement, composer, "The footer belongs to the same rounded composer");
+  assert.equal(foot.children[0].attributes["aria-label"], "Attach a file", "The attachment action leads the footer with its explicit accessible name");
   assert.deepEqual(files.children.map(file => file.querySelector("small").textContent), ["MD", "File", "File", "PNG"]);
   assert.ok(files.children[0].textContent.includes("project.plan.md"), "Inbox timestamps stay out of the visible name");
   files.children[1].querySelector("button").listeners.click();
@@ -362,7 +411,7 @@ for (const surface of ["island", "nest"]) {
   await tick();
   const greetings = () => nodes(chat.element).filter(node => node.className === "chat-greeting" && !node.parentElement.hidden);
   const engine = nodes(chat.element).find(node => node.className === "model-box engine-box");
-  assert.equal(engine.parentElement.className, surface === "island" ? "chat-foot" : "chat-head", "Only Quick moves its executor beside the draft; Room keeps its existing header");
+  assert.equal(engine.parentElement.className, "composer-foot", "What runs sits under the draft, in Quick and the Room alike");
   assert.equal(greetings().length, 1, "The recipient is introduced once");
   assert.equal(greetings()[0].parentElement.parentElement.className, surface === "island" ? "chat-head" : "hint", "Quick introduces the empty conversation beside its companion; Room keeps its empty state");
   assert.equal(chat.element.classList.contains("has-messages"), false, "An empty chat has no message-state marker");
@@ -388,27 +437,27 @@ console.log("check-chat-models: both surfaces keep the greeting in the empty sta
   await tick();
   chat.element.isConnected = true;
   chat.element.clientHeight = 300;
-  chat.element.querySelector(".chat-foot").offsetHeight = 40;
+  chat.element.querySelector(".composer").offsetHeight = 40;
   const log = chat.element.querySelector(".log");
   let contentHeight = 80;
   Object.defineProperty(log, "scrollHeight", { get: () => log.style.height === "auto" ? contentHeight : Math.max(contentHeight, 200) });
   chat.fitContents();
-  assert.equal(chat.element.style["--chat-content-height"], "0px", "An empty Quick never reserves a transcript viewport");
+  assert.equal(chat.element.style["--chat-content-height"], "200px", "Quick opens with room to read, even empty");
   chat.load({ ...conversation, lines: [{ who: "zeca", text: "Short reply" }] });
   log.scrollTop = 11; log.listeners.wheel();
   chat.fitContents();
-  assert.equal(chat.element.style["--chat-content-height"], "80px", "Short content is measured independently of its previous viewport height");
+  assert.equal(chat.element.style["--chat-content-height"], "200px", "Short content keeps the resting height");
   assert.equal(log.scrollTop, 11, "Sizing respects a manual reading position");
   assert.equal(chat.element.style["--chat-menu-height"], "244px", "The menu is limited by the current surface, not the maximum overlay size");
   const trigger = nodes(chat.element).find(node => node.classList.contains("model"));
   trigger.click(); await tick(); chat.fitContents();
-  assert.equal(chat.element.style["--chat-content-height"], "80px", "Opening and loading model choices does not enlarge the chat");
+  assert.equal(chat.element.style["--chat-content-height"], "330px", "A footer menu gets room to show itself above the composer");
   trigger.click(); chat.fitContents();
-  assert.equal(chat.element.style["--chat-content-height"], "80px", "Closing the selector does not shrink the transcript");
+  assert.equal(chat.element.style["--chat-content-height"], "200px", "Closing it returns to the resting height");
   contentHeight = 4000; chat.fitContents();
   assert.equal(chat.element.style["--chat-content-height"], "4000px", "Long replies retain their intrinsic size for the bounded flex viewport");
   chat.load({ ...conversation, started: false, lines: [] }); chat.fitContents();
-  assert.equal(chat.element.style["--chat-content-height"], "0px", "A new empty conversation releases the previous transcript height");
+  assert.equal(chat.element.style["--chat-content-height"], "200px", "A new empty conversation returns to the resting height");
   const room = new ChatPanel({ models: async () => [], pick: async () => ({}) }, () => {}, { window: "nest" });
   room.element.isConnected = true; room.fitContents();
   assert.equal(room.element.style["--chat-content-height"], undefined, "Quick sizing never changes Room");
@@ -807,7 +856,7 @@ for (const surface of ['island','nest']) {
     suggestions[0].focus();chat.setOffers({...offers,suggestions:[]});assert.equal(document.activeElement,input,'A removed offer returns focus to the editor');
     suggestions[0].click();assert.equal(input.value,before,'Detached offers are inert');
   }
-  chat.load({...conversation,lines:[{who:'you',text:'Question',files:[]},{who:'zeca',text:'Older reply'},{who:'you',text:'Next question',files:[]},{who:'zeca',text:'Latest reply'}]});
+  chat.load({...conversation,lines:[{who:'you',text:'Question',files:[]},{who:'zeca',text:'Older reply'},{who:'you',text:'Next question',files:[]},{who:'zeca',text:'Latest reply on site: the build failed with an error.\n```\nlog\n```'}]});
   const log=chat.element.querySelector('.log'), replies=chat.element.querySelectorAll('.zeca'), reply=replies.at(-1);
   const group=reply.querySelector('.reply-chips');assert.ok(group);assert.equal(replies[0].querySelector('.reply-chips'),null);
   assert.equal(group.children.length,3);assert.equal(group.attributes['aria-label'],'Continue the conversation');
@@ -828,7 +877,7 @@ console.log('check-chat-models: core greetings/offers, exact draft references, s
 
 // The real Nest entry routes this new action through the same save/error guard as size changes.
 roomChat.setEnabled(true);
-roomChat.load({...conversation,lines:[{who:'zeca',text:'Ready to review'}]});
+roomChat.load({...conversation,lines:[{who:'zeca',text:'wired is ready to review'}]});
 voiceEvents.onView({sessions:[{agent:'claude',id:'entry',project:'wired',cwd:'/wired'}],chat:{greeting:'Good morning',caption:'Current flock',suggestions:[],followups:['flock']}});
 assert.equal(roomChat.element.querySelectorAll('.reply-chip').length,1,'The actual Nest entry supplies core offers');
 roomInput.value='Keep this draft';roomInput.listeners.input();await tick();
@@ -1274,4 +1323,28 @@ console.log("check-chat-models: New/Open single flight, save/reset failure reten
  finishDraft({text:"Old snapshot",files:[],folder:null,provider:"claude",generation:21});await tick();await tick();
  assert.equal(resets,0);assert.equal(startup.input.value,"An external source during startup");assert.equal(startup.generation,22);
  startup.toggle(false);
+}
+
+// The picker shows the browsed engine's own models, never the current engine's.
+{
+  const lists = { claude: [{ id: "opus", label: "Opus 5.5", efforts: [] }], codex: [{ id: "gpt-6", label: "GPT-6", efforts: [] }] };
+  const panel = new ChatPanel({ models: async p => lists[p] ?? [], pick: async () => ({}), keyboard() {} }, () => {}, { window: "nest" });
+  await tick();
+  panel.toggle?.(true);
+  nodes(panel.element).find(n => n.classList.contains("model")).click(); await tick(); await tick();
+  const names = () => nodes(panel.element).filter(n => n.className === "model-item-name").map(n => n.textContent);
+  assert.ok(names().includes("Opus 5.5"));
+  nodes(panel.element).find(n => n.dataset?.choice === "engine:codex").click(); await tick(); await tick();
+  assert.ok(names().includes("GPT-6") && !names().includes("Opus 5.5"), "Browsing Codex lists Codex's models");
+  console.log("check-chat-models: the picker lists the browsed engine's own models");
+}
+
+// Reply chips only when they fit: a short plain reply offers none.
+{
+  const chat = new ChatPanel({ models: async () => [], pick: async () => ({}), keyboard() {}, openFlock() {} }, () => {}, { window: "island" });
+  await tick();
+  chat.setOffers({ greeting: "Hi", caption: "", suggestions: [], followups: ["explain", "next", "flock"] });
+  chat.load({ ...conversation, lines: [{ who: "you", text: "Hi", files: [] }, { who: "zeca", text: "Hello! How can I help?" }] });
+  assert.equal(chat.element.querySelector(".reply-chips")?.children.length ?? 0, 0, "A short plain reply offers no follow-ups");
+  console.log("check-chat-models: follow-up chips only when they fit the reply");
 }

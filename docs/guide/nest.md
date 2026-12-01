@@ -45,8 +45,8 @@ from Activity or Connections to Quick opens Now.
 
 Closing with the desktop's close command (such as **Alt+F4**) also waits for the
 Chat draft, navigation and record searches to save. If saving or closing fails,
-the window stays open with an alert; try closing again. This also saves the Nest's
-state when Settings is visible in the shared window. Closing does not answer a
+the window stays open with an alert; try closing again. Settings, open over it, closes
+with it. Closing does not answer a
 waiting permission or stop a run.
 
 The presentation menu and **Back to the island** wait for the Chat's initial draft to
@@ -63,14 +63,15 @@ When there is room, the header counts the flock (*4 sessions*; who needs you is 
 (a click ends it), the search (the palette, as **Ctrl+K**) and the presentation menu: it names the
 size in use and holds the four sizes, each with what it is, and **Sounds**. The same header holds five tabs in this order: **Flock**, **Chat**, **Dictation**,
 **Connections** and **Activity**. They show their icons, the number that needs you on **Flock** and the connectors' rows on **Connections**, and
-**Settings** at the right, which shows Settings in this same window, under the same tabs; a tab
-brings the Nest back. Over every tab but **Flock**, a tag for each session that needs you (or
+**Settings** at the right, which opens Settings as a dialog over the Nest: the Nest dims and stays
+as it was under it, and the close button, **Esc** or a click on the dimmed Nest brings you back to
+it (**Alt+1** to **5** go to a tab). Over every tab but **Flock**, a tag for each session that needs you (or
 failed); a click opens **Flock** with it in front (a card that waits comes first there), where you
-answer it. Settings stays a page of its own there: it is the only one that changes an
+answer it. Settings stays a page of its own, in its own window: it is the only one that changes an
 agent's config, a key, a policy or a phone, and it never shows an agent's text. The menu keeps
 the tab you are on: **Room** is the window, **Full** the whole screen (**Esc** goes
 back to Room), **Quick** closes the Nest and opens the island, **Mini** closes it and leaves the
-pill. **Alt+1** to **Alt+5** pick a tab in that order (hidden Chat is skipped). At the bottom, **Zeca on** / **Zeca off**
+pill. **Alt+1** to **Alt+5** pick a tab in that order (hidden Chat is skipped); **Ctrl+N** opens Chat with a new conversation. At the bottom, **Zeca on** / **Zeca off**
 switches him (as **Settings → Zeca → Zeca** does), the pencil (**Zeca's look**) opens his page in
 Settings, **Open terminal** brings up the terminal of the session in front, and **Back to the
 island** brings the island up.
@@ -81,7 +82,8 @@ restores the previous choice; it never reports success for an unsuccessful write
 
 **Ctrl+K**, in the Nest or the open island (when it has the keyboard: opened with Ctrl+Alt+Space, or
 in its chat), opens the palette: type to jump to a session, to start
-`/continue` or `/remember` in the chat (with Zeca on), or to open a tab. It
+`/continue` or `/remember` in the chat (with Zeca on), or to open a tab. In the Nest it also finds
+your saved conversations, **New conversation** (with Zeca on) and every Settings page. It
 never answers a card: a session that waits for you only leads to its card.
 
 Settings uses one page heading and groups related controls consistently. General's
@@ -154,7 +156,9 @@ lines: its name and state, then its agent, step number, and the running time and
 agent reports (left out when it reports none). Select a bird or row (or use **↑ ↓**) to put that session in front. Hover for the complete
 project, branch, agent and state. A right click, the menu key or **Shift+F10** opens the existing
 quick actions: terminal, folder, Activity, last diff, focus, mute, pin and hide. A waiting card
-keeps its own session in front.
+keeps its own session in front. When a session's command output names a local server
+(`http://localhost:5173`, `127.0.0.1:8000`), its card lists it under **Local server** with a button
+that opens it in the browser; the three latest stay, and only this computer's addresses open.
 
 ![The Nest's Flock: five sessions on the wire, the session list with its filters, and the selected session's cost, context, recent steps and changed files](../assets/nest-flock.png)
 
@@ -325,15 +329,15 @@ What this computer keeps, read only here:
   branches, its sessions (a click puts one in front on **Flock**), your pull requests and checks (from the GitHub card; a pull request or the default
   branch's checks open on GitHub), what Zeca remembers of the project and what its agents cost
   ([Zeca's memory](memory.md#project-memory)). **Preferences ↗** opens **Settings → Projects**.
-- **History**: each finished turn of your agents, counts only. Search the loaded
+- **Log → Agents**: each finished turn of your agents, counts only. Search the loaded
   records by project, agent or status; **Clear filters** restores the list.
 - **Cost**: what the agents cost today and the **daily budget** set in **Settings → History and budget**,
   your plans' usage windows and what the agents cost over the last two weeks, against that budget,
   and by roost. **Budget settings** opens the budget editor
   ([Cost and a daily budget](activity.md#cost-and-a-daily-budget)).
-- **Traces**: Zeca's own work, each chat turn with its model, tokens and cost, and under it each
+- **Log → Zeca**: Zeca's own work, each chat turn with its model, tokens and cost, and under it each
   tool card with how long it waited for an answer; kept 30 days.
-- **Audit**: search the loaded records by project, agent, answer, tool or command.
+- **Log → Answers and changes**: search the loaded records by project, agent, answer, tool or command.
   **Clear filters** restores the list. Who answered each card and how (you, your phone, an Always rule or a policy you
   accepted); kept 90 days and never changed.
 

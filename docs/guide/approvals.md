@@ -123,9 +123,10 @@ ask tool WebFetch
 
 ## What was answered
 
-**Settings → Approvals** opens on the audit log, grouped by day, newest first; the rules and policies
-that answer without a card follow it, each behind one line that opens (**Always allowed**,
-**Policies**), and a warning on top says when Zeca's chat has full access or follows your policies. It
+**Settings → Approvals** opens on what answers without a card: **Always allowed** and **Policies**,
+each behind one line that opens (open when it holds something), under a warning that says when Zeca's
+chat has full access or follows your policies. Below them are the last five answers, by day, and the
+way to all of them. The whole log is **Activity → Audit**, grouped by day, newest first. It
 keeps three things, and the figures on top count each and filter the list to it: **Answers** (every
 card's answer: ✓ allowed, ✗ denied, or a question answered), **Back to the terminal** (a card sent
 there or nobody answered in time) and **Setup changes** (hooks installed or removed, an outside
@@ -134,7 +135,6 @@ change to an agent's config). Each row leads with the command as it was asked, t
 the project; **As recorded** shows the stored text when it was shortened, such as a PowerShell
 launcher around the command.
 
-![Settings, Approvals: the audit of answers with its filters, a request nobody answered in time, and the Always allowed rules and Policies below](../assets/settings-approvals.png)
 
 ## More than one at a time
 

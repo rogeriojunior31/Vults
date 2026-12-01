@@ -250,7 +250,7 @@ Below, the island's whole width (about 500 px on screen, the presentation menu's
 
 | Session | Card |
 |---|---|
-| Working | Its project, the agent, steps so far, running subagents and, for Claude Code, *≈$1.37*: what its tokens would cost at API prices (a subscription is not charged it), then the step just done and the current one |
+| Working | Its project, the agent, steps so far, running subagents (with what each one does now, under the steps) and, for Claude Code, *≈$1.37*: what its tokens would cost at API prices (a subscription is not charged it), then the step just done and the current one |
 | Idle | *Waiting for the next prompt*, and the last step |
 | Needs permission | The exact command, file or URL, with **Deny** and **Allow** ([Approvals](approvals.md)) |
 | Has a question | For a question the island can't answer (Qwen Code, OpenCode 2): the question, and **Open terminal**. Claude Code's and OpenCode 1's questions get a [card](approvals.md#questions) |
@@ -259,6 +259,11 @@ Below, the island's whole width (about 500 px on screen, the presentation menu's
 
 A step reads like *Editing main.rs*, *Running cargo build* or, for an MCP tool, *Calling github ·
 list_prs*.
+
+A session whose agent stops while its subagents still work (Claude Code's background agents, for
+one) stays *Working*, delegating, and finishes with the agent's last reply when the last subagent
+ends; after 30 minutes with no event at all it finishes anyway. OpenCode's subagents, child
+sessions, are counted on their parent rather than shown as birds of their own.
 
 A finished edit shows the lines it added and removed (*Editing main.rs* **+4 −2**). Click them to see
 the diff in place of the card, with line numbers when the agent sends them (Claude Code does;
@@ -293,7 +298,8 @@ The chat's usage hint and **Nest → Records** also say each window's pace: *Ahe
 than 5 points of it are used beyond the share of time gone, *Under pace* when 5 below, else *On pace*.
 Tokens read as 950, 1.25K, 12.5K or 1.2M. Beside the 5-hour and weekly windows, Records lists what
 the same answers also carry: a model's own weekly allowance (*Opus, weekly*), Claude's *Monthly spend*
-when extra usage is on, a Free or Go plan's monthly Codex window and Codex's *Monthly credit limit*.
+when extra usage is on, a Free or Go plan's monthly Codex window and Codex's *Monthly credit limit*. When Codex has banked
+resets of its limit, Records says how many are left and when the next expires; Vults only shows them.
 
 - **Codex**: with **Settings → General → Codex usage** on, asked every 5 minutes, read-only, never
   while the screen is locked. It reaches OpenAI through your codex, so it is off on a new install.

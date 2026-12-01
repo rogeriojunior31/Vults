@@ -13,6 +13,7 @@ class Element {
   addEventListener(name, fn) { this.listeners[name] = fn; }
   setAttribute(name, value) { this.attributes[name] = value; }
   contains(node) { return all(this).includes(node); }
+  querySelector(selector) { const cls = selector.replace(/^\./, ""); return all(this).slice(1).find(n => n.className.split(" ").includes(cls)) ?? null; }
   focus() { document.activeElement = this; }
   click() { if (!this.disabled) this.listeners.click?.(); }
 }
@@ -43,11 +44,11 @@ assert.ok(text().includes("Could not read diagnostics")); assert.ok(!text().incl
 named("Refresh diagnostics").focus(); named("Refresh diagnostics").click(); reports[1].resolve(report); await tick();
 assert.equal(document.activeElement.dataset.setting,"diagnostic-refresh","Explicit refresh restores its keyboard target");
 const reportView = nodes().find(node => node.className === "diagnostic-report");
-const timingIndex = reportView.children.findIndex(node => node.className.includes("diagnostic-timing-card"));
+const timingIndex = reportView.children.findIndex(node => node.dataset.setting === "diagnostic-timings");
 const systemIndex = reportView.children.findIndex(node => node.className.includes("diagnostic-system"));
 assert.ok(systemIndex >= 0 && systemIndex < timingIndex,"The input and system overview precedes detailed stage timings");
 assert.equal(reportView.children[timingIndex].tag,"details","Detailed timings use progressive disclosure");
-const counters = nodes().find(node => node.className === "diagnostic-counters");
+const counters = nodes().find(node => node.dataset.setting === "diagnostic-counters");
 assert.equal(counters.open,false,"Technical counters start folded");
 counters.open=true; counters.listeners.toggle();
 assert.ok(text().includes("48000 Hz") && text().includes("500") && text().includes("Unknown"));
@@ -55,7 +56,7 @@ assert.ok(text().includes("<script>inert mic</script>")); assert.ok(!nodes().som
 assert.equal(nodes().filter(n=>n.tag==="table").length,1);
 named("Refresh diagnostics").click(); reports[2].reject(Error("failed")); await tick();
 assert.ok(text().includes("last readings may be out of date") && text().includes("48000 Hz"));
-assert.equal(nodes().find(node => node.className === "diagnostic-counters").open,true,"Refresh retains the counters disclosure");
+assert.equal(nodes().find(node => node.dataset.setting === "diagnostic-counters").open,true,"Refresh retains the counters disclosure");
 named("Test microphone").click(); assert.equal(starts.length,1); assert.equal(named("Test microphone").disabled,true);
 starts[0].resolve(1); await tick();
 const stop = named("Stop test"); stop.focus();

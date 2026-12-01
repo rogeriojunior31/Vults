@@ -1,6 +1,8 @@
-//! A new terminal window running one fixed command, for a step only the user can take there (an
-//! agent's sign-in). The command is the app's own words, never text the user or an agent typed.
+//! A new terminal window running one command, for a step only the user can take there: an
+//! agent's sign-in (the app's own words), or a project action the user wrote and clicked, run in
+//! plain sight in its folder and never hidden inside Vults.
 
+use std::path::Path;
 use std::process::{Command, Stdio};
 
 /// Opens a terminal running `command` (its program and arguments) and leaves it to the user.
@@ -12,7 +14,26 @@ pub fn run(command: &[&str]) -> Result<(), String> {
     {
         return Err("Nothing to run.".into());
     }
-    for mut candidate in candidates(command) {
+    spawn_first(candidates(command), None)
+}
+
+/// Opens a terminal in `dir` running `line` through the shell, as the user wrote it (a project
+/// action). The terminal stays open afterwards, so its output can be read.
+pub fn run_in(dir: &Path, line: &str) -> Result<(), String> {
+    if line.trim().is_empty() || line.chars().any(char::is_control) {
+        return Err("Nothing to run.".into());
+    }
+    if !dir.is_absolute() || dir.to_string_lossy().chars().any(char::is_control) || !dir.is_dir() {
+        return Err("The project folder is not there.".into());
+    }
+    spawn_first(candidates_in(dir, line), Some(dir))
+}
+
+fn spawn_first(candidates: Vec<Command>, dir: Option<&Path>) -> Result<(), String> {
+    for mut candidate in candidates {
+        if let Some(dir) = dir {
+            candidate.current_dir(dir);
+        }
         let started = candidate
             .stdin(Stdio::null())
             .stdout(Stdio::null())
@@ -37,6 +58,30 @@ fn candidates(command: &[&str]) -> Vec<Command> {
     cmd.args(["/c", "start", "", "cmd", "/k"]).args(command);
     cmd.creation_flags(0x0800_0000);
     vec![wt, cmd]
+}
+
+#[cfg(windows)]
+fn candidates_in(_dir: &Path, line: &str) -> Vec<Command> {
+    use std::os::windows::process::CommandExt;
+    // A console of its own (CREATE_NEW_CONSOLE) running `cmd /k` on the line as written: no outer
+    // `cmd /c start` re-reads its `&` or `|`, and Windows Terminal's `;` splitting is avoided.
+    let mut cmd = Command::new("cmd.exe");
+    cmd.raw_arg("/k").raw_arg(line);
+    cmd.creation_flags(0x0000_0010);
+    vec![cmd]
+}
+
+/// The shell script a project action runs in: the folder again (some terminals start the child
+/// from their own server), the line shown, the line, then the user's shell so the window stays.
+#[cfg(target_os = "linux")]
+const ACTION_SCRIPT: &str =
+    r#"cd -- "$2" || exit 1; printf '$ %s\n\n' "$1"; eval "$1"; exec "${SHELL:-/bin/sh}" -i"#;
+
+#[cfg(target_os = "linux")]
+fn candidates_in(dir: &Path, line: &str) -> Vec<Command> {
+    let dir = dir.to_string_lossy();
+    // The line and the folder are the script's arguments, never spliced into its text.
+    candidates(&["sh", "-c", ACTION_SCRIPT, "vults-action", line, &*dir])
 }
 
 #[cfg(target_os = "linux")]
@@ -78,6 +123,11 @@ fn candidates(_command: &[&str]) -> Vec<Command> {
     Vec::new()
 }
 
+#[cfg(not(any(windows, target_os = "linux")))]
+fn candidates_in(_dir: &Path, _line: &str) -> Vec<Command> {
+    Vec::new()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -95,6 +145,27 @@ mod tests {
                 args.ends_with(&["claude".into(), "auth".into(), "login".into()]),
                 "{args:?}"
             );
+        }
+    }
+
+    #[test]
+    fn an_action_needs_a_plain_line_and_a_real_folder() {
+        let here = std::env::temp_dir();
+        assert!(run_in(&here, "  ").is_err());
+        assert!(run_in(&here, "npm test\nrm -rf /").is_err());
+        assert!(run_in(&here, "npm\ttest").is_err());
+        assert!(run_in(Path::new("relative"), "npm test").is_err());
+        assert!(run_in(&here.join("vults-no-such-folder-here"), "npm test").is_err());
+    }
+
+    #[test]
+    fn an_action_line_is_one_argument_never_spliced() {
+        let line = "npm test && echo \"done\"; ls $HOME";
+        let built = candidates_in(&std::env::temp_dir(), line);
+        assert!(!built.is_empty());
+        for c in &built {
+            let args: Vec<String> = c.get_args().map(|a| a.to_string_lossy().into_owned()).collect();
+            assert!(args.iter().any(|a| a == line), "{args:?}");
         }
     }
 }

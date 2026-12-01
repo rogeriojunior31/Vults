@@ -20,6 +20,9 @@ use crate::{Turn, Usage, file_dirs, full, prompt, target};
 const INTERRUPT_GRACE: Duration = Duration::from_secs(4);
 /// How long the process may take to exit once its stdin is closed.
 const EXIT_GRACE: Duration = Duration::from_secs(2);
+/// Once the last background task ended after the turn's result, how long Claude Code may take to
+/// start the turn it begins on its own (to report it) before the process is closed.
+const WAKE_GRACE: Duration = Duration::from_secs(30);
 
 /// What one stdout line means.
 #[derive(Debug, PartialEq)]
@@ -35,6 +38,29 @@ pub(crate) enum Line {
     },
     /// Tools that began (`tool_use` in an assistant message) or ended (`tool_result`).
     Tools(Vec<Event>),
+    /// Work that may outlive the turn began: a subagent (`local_agent`) or a background command.
+    TaskStarted {
+        id: String,
+        agent: bool,
+        /// Run in the background: the tool call that launched it returned at once, so the task
+        /// shows as its own row. A foreground one is already its tool call's row.
+        background: bool,
+        label: String,
+        /// The tool call that launched it: its steps (`parent_tool_use_id`) gather under it.
+        call: Option<String>,
+    },
+    /// Its progress, in the task's words.
+    TaskProgress {
+        id: String,
+        text: String,
+    },
+    /// It ended (`task_notification`).
+    TaskEnded {
+        id: String,
+        ok: bool,
+    },
+    /// A message of the user's read back (`--replay-user-messages`), by the id it was sent with.
+    Replayed(String),
     Done(Option<Reported>),
     /// The turn ended early (`error_during_execution`): what an interrupt brings.
     Stopped(Option<Reported>),
@@ -67,6 +93,9 @@ fn command_with(
         "--verbose",
     ])
     .arg("--include-partial-messages")
+    // Each message the user sent comes back once Claude Code read it: words sent mid-turn (X7)
+    // are known to have reached it, or still to come.
+    .arg("--replay-user-messages")
     .args(["--permission-prompt-tool", "stdio"]);
     // Flag settings beat the user's: one `--settings` with all of ours.
     let mut flags = serde_json::Map::new();
@@ -168,6 +197,32 @@ fn detail(tool: &str, input: &Value) -> Option<String> {
     }
 }
 
+/// A subagent's step, its id under the call that launched it (`sub:<call>:<id>`): the chat shows it
+/// inside that call's row.
+fn nested(parent: &str, event: Event) -> Event {
+    let under = |id: String| format!("sub:{parent}:{id}");
+    match event {
+        Event::ToolStart {
+            id,
+            tool,
+            target,
+            detail,
+        } => Event::ToolStart {
+            id: under(id),
+            tool,
+            target,
+            detail,
+        },
+        Event::ToolEnd { id, ok } => Event::ToolEnd { id: under(id), ok },
+        Event::ToolOutput { id, output } => Event::ToolOutput {
+            id: under(id),
+            output,
+        },
+        Event::ToolDiff { id, diff } => Event::ToolDiff { id: under(id), diff },
+        other => other,
+    }
+}
+
 pub(crate) fn parse(raw: &str) -> Line {
     let Ok(v) = serde_json::from_str::<Value>(raw) else {
         return Line::Other;
@@ -176,6 +231,39 @@ pub(crate) fn parse(raw: &str) -> Line {
         Some("system") if v["subtype"] == "init" => v["session_id"]
             .as_str()
             .map_or(Line::Other, |s| Line::Session(s.to_string())),
+        Some("system") if v["subtype"] == "task_started" => match v["task_id"].as_str() {
+            Some(id) => Line::TaskStarted {
+                id: id.to_string(),
+                agent: v["task_type"] == "local_agent",
+                background: v["is_backgrounded"] == true,
+                label: v["description"].as_str().unwrap_or_default().to_string(),
+                call: v["tool_use_id"].as_str().map(str::to_string),
+            },
+            None => Line::Other,
+        },
+        Some("system") if v["subtype"] == "task_progress" => match v["task_id"].as_str() {
+            Some(id) => Line::TaskProgress {
+                id: id.to_string(),
+                text: ["description", "summary", "last_tool_name"]
+                    .iter()
+                    .find_map(|k| v[*k].as_str().filter(|t| !t.trim().is_empty()))
+                    .unwrap_or_default()
+                    .to_string(),
+            },
+            None => Line::Other,
+        },
+        Some("system") if v["subtype"] == "task_notification" => match v["task_id"].as_str() {
+            Some(id) => Line::TaskEnded {
+                id: id.to_string(),
+                ok: v["status"] == "completed",
+            },
+            None => Line::Other,
+        },
+        // A subagent's own words are its work, not Zeca's reply: its steps still show.
+        Some("stream_event") if v["parent_tool_use_id"].is_string() => Line::Other,
+        Some("user") if v["isReplay"] == true => v["uuid"]
+            .as_str()
+            .map_or(Line::Other, |u| Line::Replayed(u.to_string())),
         Some("stream_event") => {
             let delta = &v["event"]["delta"];
             if v["event"]["type"] == "content_block_delta" && delta["type"] == "thinking_delta" {
@@ -267,6 +355,15 @@ pub(crate) fn parse(raw: &str) -> Line {
                     _ => vec![],
                 }
             }
+            // A subagent's steps: under the call that launched it, and its todo list is its own.
+            let events: Vec<Event> = match v["parent_tool_use_id"].as_str() {
+                Some(parent) => events
+                    .into_iter()
+                    .filter(|e| !matches!(e, Event::Plan(_)))
+                    .map(|e| nested(parent, e))
+                    .collect(),
+                None => events,
+            };
             if events.is_empty() {
                 Line::Other
             } else {
@@ -497,6 +594,22 @@ async fn run(
     let mut lines = BufReader::new(child.stdout.take().ok_or("no stdout")?).lines();
     // Once Stop was pressed and the interrupt sent: Claude Code has this long to end the turn.
     let mut deadline: Option<tokio::time::Instant> = None;
+    // Work the turn started that runs on its own (background subagents and commands), by task id:
+    // it lives in this process, so the process stays until it ends.
+    // Each with its own row's id, for background ones (`task:<the call that launched it>`).
+    let mut tasks = std::collections::HashMap::<String, Option<String>>::new();
+    // The turn's result came while tasks still ran: their end brings a turn Claude Code starts on
+    // its own, read as more of this reply.
+    let mut waiting = false;
+    // After the last task ended, how long that turn may take to start.
+    let mut wake: Option<tokio::time::Instant> = None;
+    // That turn's first words open a paragraph of their own.
+    let mut woke = false;
+    // Words sent mid-turn (X7) not read back yet: a result before they are is not the end, their
+    // own turn comes after it.
+    let mut unread = std::collections::HashMap::<String, String>::new();
+    let mut sent = 0u32;
+    stop.take_steers(true);
     let end = loop {
         let next = tokio::select! {
             biased;
@@ -507,6 +620,19 @@ async fn run(
                 continue;
             }
             () = sleep_until(deadline) => break EndReason::Interrupted,
+            () = sleep_until(wake), if deadline.is_none() => break EndReason::Done,
+            text = stop.next_steer(), if deadline.is_none() => {
+                sent += 1;
+                let id = format!("00000000-0000-4000-8000-{sent:012}");
+                let message = json!({ "type": "user", "uuid": id, "priority": "next",
+                    "message": { "role": "user", "content": text } });
+                if write(&mut stdin, &message).await.is_ok() {
+                    unread.insert(id, text);
+                    // A reply that had ended waits for this one's turn.
+                    wake = None;
+                }
+                continue;
+            }
             line = lines.next_line() => line,
         };
         let Ok(Some(raw)) = next else {
@@ -519,13 +645,70 @@ async fn run(
         if let Some(context) = context(&raw) {
             sink.event(context).await;
         }
-        match parse(&raw) {
+        let line = parse(&raw);
+        // Anything after the last task ended is the turn Claude Code began to report it.
+        if wake.is_some() && !matches!(line, Line::Other) {
+            wake = None;
+        }
+        match line {
             Line::Session(s) => {
                 *id = Some(s.clone());
                 sink.event(Event::Session(s)).await;
             }
-            Line::Text(t) => sink.event(Event::Text(t)).await,
+            Line::Text(t) => {
+                if waiting && !woke {
+                    woke = true;
+                    sink.event(Event::Text("\n\n".into())).await;
+                }
+                sink.event(Event::Text(t)).await;
+            }
             Line::Reasoning(t) => sink.event(Event::Reasoning(t)).await,
+            Line::TaskStarted {
+                id,
+                agent,
+                background,
+                label,
+                call,
+            } => {
+                let row = background.then(|| format!("task:{}", call.as_deref().unwrap_or(&id)));
+                tasks.insert(id.clone(), row.clone());
+                if let Some(row) = row {
+                    let tool = if agent { "Agent" } else { "Background" };
+                    sink.event(Event::ToolStart {
+                        id: row,
+                        tool: tool.to_string(),
+                        target: target(tool, &label),
+                        detail: label,
+                    })
+                    .await;
+                }
+            }
+            Line::TaskProgress { id, text } => {
+                if let Some(Some(row)) = tasks.get(&id)
+                    && !text.is_empty()
+                {
+                    sink.event(Event::ToolOutput {
+                        id: row.clone(),
+                        output: text,
+                    })
+                    .await;
+                }
+            }
+            // Read now: what Claude says from here answers it, so the reply so far ends here.
+            Line::Replayed(id) => {
+                if let Some(text) = unread.remove(&id) {
+                    woke = true;
+                    sink.event(Event::Steered(text)).await;
+                }
+            }
+            Line::TaskEnded { id, ok } => {
+                if let Some(Some(row)) = tasks.remove(&id) {
+                    sink.event(Event::ToolEnd { id: row, ok }).await;
+                }
+                if waiting && tasks.is_empty() && deadline.is_none() {
+                    wake = Some(tokio::time::Instant::now() + WAKE_GRACE);
+                }
+            }
             Line::Tools(events) => {
                 for e in events {
                     sink.event(e).await;
@@ -584,6 +767,13 @@ async fn run(
                     *seen = Some(r.total);
                     sink.event(Event::Usage(usage)).await;
                 }
+                // Its subagents still run in this process: closing it would end them. Words sent
+                // mid-turn and not read yet get a turn of their own after this one.
+                if (!tasks.is_empty() || !unread.is_empty()) && deadline.is_none() {
+                    waiting = true;
+                    woke = false;
+                    continue;
+                }
                 break if deadline.is_some() {
                     EndReason::Interrupted
                 } else {
@@ -593,6 +783,7 @@ async fn run(
             Line::Other => {}
         }
     };
+    stop.take_steers(false);
     // Closing stdin ends the process; one that won't is ended.
     drop(stdin);
     if tokio::time::timeout(EXIT_GRACE, child.wait()).await.is_err() {
@@ -718,6 +909,70 @@ mod tests {
                 r#"{"type":"stream_event","event":{"type":"content_block_delta","delta":{"type":"thinking_delta","thinking":"Inspect the files."}}}"#
             ),
             Line::Reasoning("Inspect the files.".into())
+        );
+    }
+
+    /// Work that outlives the turn: a background subagent's start, progress and end, as Claude
+    /// Code reports them; a subagent's own words are not the reply.
+    #[test]
+    fn task_lines_and_a_subagents_words() {
+        assert_eq!(
+            parse(
+                r#"{"type":"system","subtype":"task_started","task_id":"t9","task_type":"local_agent","description":"scan the repo","is_backgrounded":true}"#
+            ),
+            Line::TaskStarted {
+                id: "t9".into(),
+                agent: true,
+                background: true,
+                label: "scan the repo".into(),
+                call: None
+            }
+        );
+        assert_eq!(
+            parse(
+                r#"{"type":"system","subtype":"task_started","task_id":"b1","task_type":"local_bash","description":"npm run dev"}"#
+            ),
+            Line::TaskStarted {
+                id: "b1".into(),
+                agent: false,
+                background: false,
+                label: "npm run dev".into(),
+                call: None
+            }
+        );
+        assert_eq!(
+            parse(
+                r#"{"type":"system","subtype":"task_progress","task_id":"t9","description":"reading src"}"#
+            ),
+            Line::TaskProgress {
+                id: "t9".into(),
+                text: "reading src".into()
+            }
+        );
+        assert_eq!(
+            parse(r#"{"type":"system","subtype":"task_notification","task_id":"t9","status":"failed"}"#),
+            Line::TaskEnded {
+                id: "t9".into(),
+                ok: false
+            }
+        );
+        assert_eq!(
+            parse(
+                r#"{"type":"stream_event","parent_tool_use_id":"a1","event":{"type":"content_block_delta","delta":{"type":"text_delta","text":"sub says"}}}"#
+            ),
+            Line::Other
+        );
+        // A subagent's steps: under the call that launched it.
+        assert_eq!(
+            parse(
+                r#"{"type":"assistant","parent_tool_use_id":"a1","message":{"content":[{"type":"tool_use","id":"r1","name":"Read","input":{"file_path":"/w/a.rs"}}]}}"#
+            ),
+            Line::Tools(vec![Event::ToolStart {
+                id: "sub:a1:r1".into(),
+                tool: "Read".into(),
+                target: "Read · /w/a.rs".into(),
+                detail: "/w/a.rs".into()
+            }])
         );
     }
 

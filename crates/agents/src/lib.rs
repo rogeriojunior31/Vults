@@ -21,7 +21,11 @@ mod other;
 pub mod prices;
 mod qwen;
 pub mod registry;
+pub mod resets;
+pub mod servers;
 pub mod usage;
+pub mod usage_db;
+pub mod usage_scan;
 
 use std::path::{Path, PathBuf};
 
@@ -49,7 +53,8 @@ pub use qwen::Qwen;
 
 pub trait Agent: Send + Sync {
     fn kind(&self) -> AgentKind;
-    /// Normalizes a hook event; `None` for events the app ignores.
+    /// Normalizes a hook event; `None` for events the app ignores. The update's machine is left
+    /// `local`: a message never says where its agent runs, the app sets what its listener said.
     fn parse(&self, event: &Event) -> Option<AgentUpdate>;
     /// The file the installer edits: in the agent's own folder, which its variable may move.
     fn config_file(&self, dirs: &Dirs) -> PathBuf;

@@ -26,6 +26,17 @@ case " $* " in
     exit 0 ;;
 esac
 case $(cat "$PWD/mode") in
+  background)
+    echo '{"type":"assistant","message":{"content":[{"type":"tool_use","id":"a1","name":"Agent","input":{"description":"scan","run_in_background":true}}]}}'
+    echo '{"type":"system","subtype":"task_started","task_id":"bg1","task_type":"local_agent","description":"scan the repo","tool_use_id":"a1","is_backgrounded":true}'
+    echo '{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"a1","content":"Async agent launched successfully."}]}}'
+    echo '{"type":"result","subtype":"success","is_error":false,"result":"started"}'
+    sleep 1
+    echo '{"type":"system","subtype":"task_notification","task_id":"bg1","status":"completed"}'
+    echo '{"type":"system","subtype":"init","session_id":"sess-1"}'
+    echo '{"type":"stream_event","event":{"type":"content_block_delta","delta":{"type":"text_delta","text":"found 3 files"}}}'
+    echo '{"type":"result","subtype":"success","is_error":false,"result":"found"}'
+    while IFS= read -r -t 5 _line; do :; done ;;
   card)
     echo '{"type":"control_request","request_id":"r1","request":{"subtype":"can_use_tool","tool_name":"Bash","input":{"command":"rm -rf build"}}}'
     while IFS= read -r -t 20 line; do
@@ -69,6 +80,8 @@ while IFS= read -r -t 20 line; do
       echo '{"method":"turn/completed","params":{"threadId":"th1","turn":{"id":"u1","status":"interrupted","error":null}}}' ;;
     *'"method":"turn/start"'*)
       echo '{"id":5,"result":{"turn":{"id":"u2"}}}'
+      echo '{"method":"item/agentMessage/delta","params":{"threadId":"child","delta":"child words"}}'
+      echo '{"method":"turn/completed","params":{"threadId":"child","turn":{"id":"c1","status":"completed","error":null}}}'
       echo '{"method":"item/agentMessage/delta","params":{"delta":"again"}}'
       echo '{"method":"turn/completed","params":{"threadId":"th1","turn":{"id":"u2","status":"completed","error":null}}}' ;;
   esac
@@ -156,6 +169,8 @@ async fn resumes(driver: &mut Box<dyn AgentDriver>) {
         "{events:?}"
     );
     assert!(events.contains(&Event::Text("again".into())));
+    // A subagent's thread neither speaks for the conversation nor ends its turn.
+    assert!(!events.contains(&Event::Text("child words".into())), "{events:?}");
 }
 
 #[tokio::test]
@@ -253,6 +268,50 @@ async fn interrupting_a_turn_ends_it_and_the_next_turn_resumes() {
     }
     assert_eq!(driver.session(), Some("sess-1"));
     resumes(&mut driver).await;
+
+    // Claude, a background subagent: the turn's result comes while it runs, so the process stays;
+    // its end and Claude's own report on it are this reply's.
+    let work = folder(&root, "background", "background");
+    let mut driver = drivers::for_cli(Provider::Claude, Spec::in_dir(work.clone())).unwrap();
+    let sink = Record::default();
+    assert_eq!(driver.send(&input("look around"), &sink).await, Ok(()));
+    let events = sink.events();
+    assert!(
+        events
+            .iter()
+            .any(|e| matches!(e, Event::ToolStart { id, tool, .. } if id == "task:a1" && tool == "Agent")),
+        "{events:?}"
+    );
+    assert!(events.contains(&Event::ToolEnd {
+        id: "task:a1".into(),
+        ok: true
+    }));
+    let after = events
+        .iter()
+        .position(|e| {
+            *e == Event::ToolEnd {
+                id: "task:a1".into(),
+                ok: true,
+            }
+        })
+        .unwrap();
+    assert_eq!(
+        &events[after..]
+            .iter()
+            .filter(|e| matches!(e, Event::Text(_)))
+            .collect::<Vec<_>>(),
+        &[
+            &Event::Text(
+                "
+
+"
+                .into()
+            ),
+            &Event::Text("found 3 files".into())
+        ],
+        "{events:?}"
+    );
+    assert_eq!(events.last(), Some(&Event::TurnEnd(EndReason::Done)));
 
     // Codex: Stop before the turn has an id waits for it, then turn/interrupt; the server stays up.
     let work = folder(&root, "codex", "");

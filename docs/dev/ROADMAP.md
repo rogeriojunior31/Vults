@@ -20,7 +20,8 @@ Read them there when a task below names a step from them.
 - Released: **0.1.9** (tagged 2026-11-27; its draft release waits for the R3 smoke and the owner's Publish). Everything merged since is under *Unreleased* in the changelog.
 - Next release: **0.1.10**, from current `main`.
 - Current focus, set by the owner on 2026-11-28: **what t3code does well, first** (the section below,
-  planned in [t3-parity.md](t3-parity.md)); then Windows functional validation and the rest. Further
+  planned in [t3-parity.md](t3-parity.md)); E0 (work that outlives the turn) comes next; then Windows
+  functional validation and the rest. Further
   connector work (GitLab/Gitea CP3 onwards, Notion) waits.
 
 ## t3code first
@@ -32,37 +33,47 @@ running app). Done before this list: Labs (1), Chat folders (2), Settings pages,
 Agents page and shorter copy (3).
 
 **A. Quick wins** (no dependency outside their section)
-- [ ] T1 · New-conversation engine and model in Settings · P1 · S
-- [ ] X3 · Palette over conversations, Settings pages and themes; Settings search · P1 · S-M
-- [ ] X4 · Fallback model when an engine is at its limit (new conversations only) · P1 · S
-- [ ] X10b · Save a cut turn's partial reply and offer *Continue* (asking before quitting is done) · P2 · S
-- [ ] U2 · Codex's reset credits (count left, next expiry) from the same read · P1 · S
-- [ ] X12, X13, X14, X15 · Skills in `/`; pace on quotas; favorite models; Nest hotkeys · P2 · S
-- [ ] X8, X9 · Remove a voice model and space used; logs folder and a copied report · P2 · S
-- [ ] Section 3, Providers 4-5 and Voice 3-4 · Models detail; version advisory; microphone test; *Test model* · P2 · S-M
+- [x] T1 · New-conversation engine and model in Settings · P1 · S
+- [x] X8b · One *Space used* line: models, meeting assets, the database, logs · P3 · S
+- [x] Section 3, Providers 4-5 and Voice 4 · Models detail; version advisory; *Test model* · P2 · S-M
+
+**A2. Settings over the work, not instead of it**
+- [x] Settings as a modal over the main tabs (Flock, Chat, Dictation, Connections, Activity), as t3code opens its settings: the page under it stays where it was (draft, scroll, selection), Esc or the close button returns to it, and a deep link (`dictationvoice`, `about`…) opens the modal on that section. The Settings window and the Nest's Settings route become this modal; search, sidebar and pages are reused · P1 · M
 
 **B. Connections: read, review and approve** (section 12)
-- [ ] C1, C2 · UI reads for an item; the detail pane (header, labels, body, timeline, linked PRs); moves the pane to `ui/src/pane.ts` · P1 · M
-- [ ] C3 · The Issues tab: involves me, state, sort, search, labels, grouped by repository · P1 · M
-- [ ] C4, C5 · Comment, close or reopen, labels, assignees, each a prepared-write card (built here) · P1 · S-M
-- [ ] C6, C7 · PR Summary and Timeline; review with Comment, Approve or Request changes · P1 · M
-- [ ] C8, C9, C10, C11 · Code tab with threads; inline comments and Resolve; viewed files; merge method and rerun · P2 · L
-- [ ] C12 · Docs and checks for each slice, in the slice's PR · P1 · M
+- [x] C1, C2 · UI reads for an item; the detail pane (header, labels, body, timeline, linked PRs); moves the pane to `ui/src/pane.ts` · P1 · M
+- [x] C3 · The Issues tab: involves me, state, sort, search, labels, grouped by repository · P1 · M
+- [x] C4, C5 · Comment, close or reopen, labels, assignees, each a prepared-write card (built here) · P1 · S-M
+- [x] C6, C7 · PR Summary and Timeline; review with Comment, Approve or Request changes · P1 · M
+- [x] C8, C9, C10, C11 · Code tab with threads; inline comments and Resolve; viewed files; merge method and rerun · P2 · L
+- [x] C12 · Docs and checks for each slice, in the slice's PR · P1 · M
 
 **C. The chat as a workspace** (sections 9, 7, 10)
-- [ ] W1, W2 · The workspace bar: repo, branch chip, worktree list with *Chat here* · P1 · S-M
-- [ ] W3 + X2 · *Open in* the editors found on this computer (the editors table) · P1 · M
-- [ ] W4, W5 · Create PR from the chat (prepared-write card); Open PR or issue, checks dot · P1 · M · Needs: C4
-- [ ] T2 · Pin, archive (list and Unarchive), confirm delete · P1 · M · Needs: C2
-- [ ] X5, X6 · Ask about lines in Changes, quote a reply; *Work on this* from an issue or PR · P2 · M · Needs: C2
-- [ ] T3, T4, T5 · Titles by a model; fork from a reply; search every conversation · P2 · M
-- [ ] W6 · Docs and checks for the bar · P1 · S
+- [x] W1, W2 · The workspace bar: repo, branch chip, worktree list with *Chat here* · P1 · S-M
+- [x] W3 + X2 · *Open in* the editors found on this computer (the editors table) · P1 · M
+- [x] W4, W5 · Create PR from the chat (prepared-write card); Open PR, checks dot (*Open issue* waits for an issue linked to the conversation) · P1 · M · Needs: C4
+- [x] T2 · Pin, archive (list and Unarchive), confirm delete (always asks; no setting to turn it off) · P1 · M · Needs: C2
+- [x] X5, X6 · Ask about lines in Changes, quote a reply; *Work on this* from an issue or PR · P2 · M · Needs: C2
+- [x] T3, T4, T5 · Titles by a model (Claude Code conversations; live naming not yet run against the model); fork from a reply; search every conversation · P2 · M
+- [x] W6 · Docs and checks for the bar · P1 · S
 
 **D. Usage like t3code's** (section 11)
-- [ ] U4 · Local usage scan of Claude's and Codex's transcripts, per hour, model and token kind (replaces most of W9b) · P1 · L
-- [ ] U5 · Cost math: 1-hour cache writes, tiers, split by kind, savings, each figure's source · P1 · M
-- [ ] U6 · The Usage page: Cost, Tokens, Limits; 24 h to 90 days; the SVG chart; tiles; table; limits with resets and pace · P1 · L · Needs: U4, U5, C2
-- [ ] U7, U8 · Retention, price overrides and aliases; docs and checks · P2 · M
+- [x] U4 · Local usage scan of Claude's and Codex's transcripts, per hour, model and token kind (replaces most of W9b) · P1 · L
+- [x] U5 · Cost math: 1-hour cache writes, split by kind, savings, each figure's source (context tiers are not guessed from an hour's total: base rate) · P1 · M
+- [x] U6 · The Usage page: Cost, Tokens, Limits; 24 h to 90 days; the SVG chart; tiles; table; limits with resets and pace · P1 · L · Needs: U4, U5, C2
+- [x] U7, U8 · Retention, price overrides and aliases; docs and checks · P2 · M
+- [x] U11 · Activity → Plans: a card per plan (mark, name, windows, exact resets, pace, projection, freshness, stale figures without pace, a minute's tick, unknown said), Codex's banked resets and the provider's own page; the usage chart stacked with a real scale, hover and keyboard readouts, not-kept days, share bars and a table for screen readers · P1 · L · Needs: U6
+- [x] U10 · The scan reads OpenCode's database (a `time_updated` watermark) and Antigravity's conversations (protobuf metadata, re-read when changed); each priced by its vendor · P2 · M · Needs: U4
+
+**E0. Work that outlives the turn** (section 14; next, set by the owner on 2026-11-29: subagents
+end as *finished* on the island and die in the chat)
+- [x] R1, R2 + R8 (hooks) · Held, not finished: a Stop with subagents running keeps the session *Delegating*; every agent's subagents counted (Copilot, Hermes `agent_id`; OpenCode child sessions; start from the subagent tool where there is no start event) · P0 · M
+- [x] R4 · Claude's chat process outlives the turn: background subagents keep running (one activity row each, *Waiting on a subagent…*); Claude's own turn after them continues the reply; Stop ends all · P0 · L
+- [x] R6 · A subagent's own steps folded under its row (Claude's `parent_tool_use_id`) · P1 · M
+- [x] R5 · Codex and ACP: a subagent's thread or session no longer ends the turn or speaks in the reply; Codex's spawned agents show as *Agent* rows · P1 · M
+- [x] R3 · The island and the Nest show each subagent and what it does · P1 · M
+- [x] R7 · Conversations run side by side: opening another leaves the running one going (Zeca's chat; a specialist's still waits) · P1 · L
+- [ ] R8 · Engine fixtures (Claude background subagent after the root result, Codex child thread, OpenCode child session) and the guide · P1 · M
 
 **E. Scheduled tasks** (section 5: the vultures that fly in, work and leave)
 - [ ] S1-S4 · Design and rule 2, the Lab, the store, the gate feature `ROUTINES` · P1 · M
@@ -72,20 +83,36 @@ Agents page and shorter copy (3).
 - [ ] S10-S12 · Specialists, Scheduled tasks (editor with the vulture), the *Scheduled* mark, docs · P1 · L · Needs: C2
 
 **F. Deeper work**
-- [ ] Section 4 · Code: projects with their context, handoff v2, git-backed Changes, a worktree per conversation · P2 · L
-- [ ] X7, X11 · Steer a running turn; Zeca hands a task to a specialist (Labs) · P2 · M
-- [ ] B1-B2 · Open links in; a session's local server with *Open* · P2 · S-M
+- [x] Section 4 steps 1 and 3 · The project record (store migration 38, by machine and root) with pin and archive on a project's heading in Recent's *By project* · P2 · M
+- [x] Section 4 step 7 · Project actions: a name, a command and an icon per folder in the Project tab, quick buttons in the Chat's bar (a menu past three); each runs only on a click, after its command is shown, in a terminal opened in the folder · P2 · M
+- [x] Section 4 step 8 · A worktree per conversation: *In a new worktree…* (and *New worktree…* in the branch chip) shows the folder and `vults/` branch, then `git worktree add` on a click; a send into a checkout another turn works in waits with *Continue in a new worktree*; delete offers removing a worktree Vults made, only when clean · P2 · L
+- [x] Section 4 step 6 · git-backed Changes: *Uncommitted* and *Branch* (against its base) beside *This conversation* · P2 · S
+- [x] Section 4 step 7 · Project actions proposed by a repository's `.vults/actions.json`: a diff in the Project tab, kept only on Accept, proposed again when a command changes · P2 · S
+- [x] Section 4 step 9 · Push from the forge bar, after a confirmation, through the GitHub gate; commit and push audited (commit from Changes and Create pull request were already there) · P2 · S
+- [x] Section 4 step 5 · The handoff on reopening: a conversation whose engine is no longer here (CLI removed, Labs engine off) goes on with the engine for new conversations, or Claude or Codex, through the same handover as a switch; *Continue in a new conversation* in the Conversations menu, linking back by title, its first turn carrying the old one's handoff · P2 · S
+- [x] Section 4 step 4 · Handoff v2: each engine keeps its session in a conversation it leaves and hears only what was said since on its return; tool outcomes in short; the budget from the target model's context; Claude Code reads the lines left out with Zeca's read-only `conversation_read` (its MCP server is told the conversation's id by the app, a page of 50 lines, redacted) · P2 · M
+- [x] Section 4 step 2 · Project instructions: the side panel's Project tab, joined to Zeca's fixed context as the user's words (the project record of step 1 stays per folder in Settings) · P2 · S
+- [x] Section 4 step 7 · Commit from Changes: message, confirmation over a fresh read, mark-checked (push and PR stay with the forge bar) · P2 · S
+- [x] Section 4 step 3 · Recent by project: a group per folder, *+* for a new conversation there (by folder; the project record of step 1 later) · P2 · S
+- [x] Section 4 review fixes · Commit from Changes refuses a diff that left files out; the handoff quotes text so it cannot close itself or speak as the user; continued and forked conversations keep the outside taint; a reopened conversation keeps its project instructions with the memory off; a worktree is not removed with ignored files or another conversation in it; worktrees share their repository's instructions and actions, and Recent groups them under it; Push offered for commits ahead, beside an open pull request; *Continue in a new conversation* in the Nest's Recent; the Project tab cannot erase unread instructions; a compact workspace bar under 600 px; quick actions named for screen readers · P2 · M
+- [ ] Section 4 · Code: the project record's remaining fields (title, default engine, model and effort; instructions, actions and the per-folder picks folded in from `settings.json`); one live turn each for Codex and an ACP engine to confirm `conversation_read` through Zeca's MCP server (every CLI engine gets it now; Codex's approval form is from its schema, not yet from a real call) · P2 · L
+- [x] X7 · Steer a running turn: *Send now* on a queued message, Claude only (stream-json `priority: next`, read back by `--replay-user-messages`) · P2 · M
+- [ ] X11 · Zeca hands a task to a specialist (Labs) · P2 · M
+- [x] B2 · A session's local servers on its card, *Open* in the system browser (a Vults preview window waits for B3) · P2 · M
+- [ ] B1 · Open links in the system browser or a Vults window (needs B3's window) · P2 · S
 - [ ] B3, T7 · Preview window; resume after a usage limit (Lab) · P3 · L
 
 **G. Icons across the whole app** (section 13, after A to F so each surface is redrawn once)
-- [ ] I1 · Inventory and a check against new hand-drawn icons and glyphs · P1 · S
-- [ ] I2, I3, I4 · The island, the Nest, the widget, the dictation overlay and Settings leftovers in Lucide and marks · P1 · M
-- [ ] I5, I6, I7 · Tray icons per state, the app icon at every size, DESIGN.md and screenshots · P2 · M
+- [x] I1 · Inventory and a check against new hand-drawn icons and glyphs (`scripts/check-icons.mjs`, its floor in `icons-baseline.json`) · P1 · S
+- [x] I2, I3, I4 · The island, the Nest, the widget, the dictation overlay and Settings leftovers in Lucide and marks (no glyph icon left; the drop border and the usage chart stay drawn) · P1 · M
+- [x] I7 · DESIGN.md's icon rule with its sizes and the check · P2 · S
+- [ ] I5, I6 · Tray icons per state, the app icon at every size (needs the owner's look first: today both are Zeca in pixel art); doc screenshots where icons changed · P2 · M
 
 **H. Environments** (section 6): other machines over SSH, after F · P3 · L
 
-**To decide first (ADR):** U9, Claude's reset credits and *Redeem* (they need the CLI's token and a
-direct call to Anthropic); B4, agent access to a preview browser.
+**To decide first (ADR):** U9, using a plan's banked resets from inside Vults: proposed in
+[ADR 0007](../adr/0007-plan-resets.md) (Codex through its CLI next; Claude's would need the CLI's
+token sent to Anthropic, so it waits); B4, agent access to a preview browser.
 
 ## Now (after t3code first)
 
@@ -138,6 +165,28 @@ Implemented and tested; each closes only with a check in the running app, record
 - [ ] WIN-7 · Platform capabilities audit: playback, app launch, files/URLs, notifications; unsupported paths named · P1 · M
 - [ ] WIN-8 · Installer with source identity, update/restart, settings and models kept, Unicode paths · P1 · M
 - [ ] WIN-9 · Still Linux-only: meeting recording, voice conversation, MCP agent questions, specialist GitHub tools, typing into terminals, terminal tabs/panes for *Open terminal* · P2 · L
+
+## WSL
+
+Agents inside a WSL2 distro, through a bridge in the distro: the map is [wsl.md](wsl.md) (decision,
+protocol, the feature matrix, phases, test plan, open questions). **Done rule, set by the owner on
+2026-11-30: WSL support ships only when every row of its matrix is validated on a fresh distro with
+real accounts; no subset is called WSL support.** Until WSL-13 everything stays behind the Lab `wsl`.
+
+- [ ] WSL-0 · Spike on a fresh distro: the socket path, `wsl.exe` stdio and its round trip, keeping a distro up, the cross-build; the answers written into wsl.md (the owner's decisions are in its section 6 since 2026-11-30) · P1 · S
+- [x] WSL-1 · The machine, first-class: `MachineId` on sessions, rules, policies, project prefs, the view, `Incoming`, the store (migration 37) and `settings.json`; everything is `local`, nothing behaves differently (phase 1) · P1 · L · Needs: WSL-0
+- [ ] WSL-2 · The bridge `vults-wsl`: hook relay with ack-then-decide unchanged, hello and versions, same-user socket; the supervisor per distro with its states; Linux binaries built in CI and bundled in the Windows installer (phase 1). Groundwork built 2026-11-30, tested over in-memory streams and type-checked for Linux, never run in a distro ([what it built](wsl.md#what-wsl-2s-groundwork-built)): the frames and their versions, the relay, the socket on every path the hook may try, the app's end into `Incoming`, the supervisor's states, the two Linux binaries built static in CI. Open: its first run on the spike's distro (round trip under the 800 ms acknowledgement, which socket paths bind, what stops the bridge when the app is killed: wsl.md Q1, Q2, Q14), and the two binaries in the Windows installer with their hashes · P1 · L · Needs: WSL-1, WSL-0 for what is open
+- [ ] WSL-3 · Settings → Machines: distros found, enable on a click, copy and update of the two binaries, every state readable, the Lab `wsl` (phase 1) · P1 · M · Needs: WSL-2
+- [ ] WSL-4 · Hooks installed in the distro for every agent (diff, dated backup, click, Codex trust read only), CLI detection with the login shell's PATH, doctor and Agents rows per machine (phase 1) · P1 · M · Needs: WSL-2
+- [ ] WSL-5 · The flock for distro sessions: the machine in the session key and the UI's commands, cards, questions, plans, *Always* rules and policies by machine (a distro policy's consent subject), the audit, presence and jump by machine, machine labels in four languages; phase 1's exit test · P1 · M · Needs: WSL-3, WSL-4
+- [ ] WSL-6 · `crates/workspace` out of `app/src/folder.rs`, run by the bridge: repo and diff on a card, Changes, commit, push, worktrees, the workspace bar, `@`, the folder picker (phase 2) · P1 · L · Needs: WSL-5
+- [ ] WSL-7 · Path translation both ways, *Open in* and *Open folder* for a distro folder; phase 2's exit test · P1 · M · Needs: WSL-6
+- [ ] WSL-8 · The chat CLIs through the bridge: the `Launcher`, Claude Code, Codex and ACP drivers, engines, models and sign-in per machine, attachments copied into the distro, project actions (phase 3) · P1 · L · Needs: WSL-7
+- [ ] WSL-9 · Zeca's MCP server, the specialists' tools and `/continue` for a distro; phase 3's exit test · P1 · L · Needs: WSL-8
+- [ ] WSL-10 · Usage scan, live metrics, Plans and banked resets read where each account lives (phase 4) · P1 · L · Needs: WSL-9
+- [ ] WSL-11 · The rest of the matrix: local servers, jump and focus, the phone's card binding, Connections' `gh`, memory roosts, dictation words, the question MCP, diagnostics (phase 4) · P1 · L · Needs: WSL-9
+- [ ] WSL-12 · Docs in both languages: a WSL guide, the bridge in the protocol reference, Settings and files, safety, the layers table and `check-layers.sh`, `CLAUDE.md` · P1 · M · Needs: WSL-11
+- [ ] WSL-13 · Acceptance: every matrix row walked on a fresh distro with real accounts (wsl.md section 5), recorded; then the Lab graduates · P1 · M · Needs: WSL-10, WSL-11, WSL-12
 
 ## Island and Flock
 

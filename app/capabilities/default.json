@@ -1,11 +1,13 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "What the island, the corner widget and the Nest's window (its Nest and Settings webviews) may call; the Nest's frame moves its window from its header and resizes it from its edges",
+  "description": "What the island, the corner widget and the Nest's window (the Nest's webview), Settings' dialog window and the first-run setup may call; the Nest's frame moves its window from its header and resizes it from its edges",
   "windows": [
     "island",
     "widget",
-    "nest-window"
+    "nest-window",
+    "settings-window",
+    "setup"
   ],
   "webviews": [
     "nest",

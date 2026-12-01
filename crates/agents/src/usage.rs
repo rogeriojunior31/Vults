@@ -99,6 +99,48 @@ pub fn codex(result: &Value, now: i64) -> Vec<Window> {
     windows
 }
 
+/// Banked resets of a plan's limit (Codex's `rateLimitResetCredits`): how many are left and when
+/// the next one expires. Spent only on a click (`resets`, docs/adr/0007-plan-resets.md).
+#[derive(Serialize, Clone, Debug, PartialEq, Eq)]
+pub struct Credits {
+    pub agent: AgentKind,
+    pub left: u32,
+    /// Epoch seconds.
+    pub next_expiry: Option<i64>,
+    /// Claude: the banked resets by what they clear, each used on its own (Codex has one kind).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub options: Vec<CreditOption>,
+}
+
+/// One kind of banked reset: `full` (the 5 hours and the week), `weekly`, `session` (the 5
+/// hours) or `fable` (gives back what Fable used of the week), how many, and the first expiry.
+#[derive(Serialize, Clone, Debug, PartialEq, Eq)]
+pub struct CreditOption {
+    pub kind: &'static str,
+    pub left: u32,
+    pub expiry: Option<i64>,
+}
+
+/// From the same `account/rateLimits/read` result: none when the plan has no reset credits.
+pub fn codex_credits(result: &Value, now: i64) -> Option<Credits> {
+    let summary = &result["rateLimitResetCredits"];
+    let left = u32::try_from(summary["availableCount"].as_u64()?).ok()?;
+    let next_expiry = summary["credits"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|c| c["status"] == "available")
+        .filter_map(|c| c["expiresAt"].as_i64())
+        .filter(|t| *t > now && *t <= now + MAX_RESET_AHEAD)
+        .min();
+    Some(Credits {
+        agent: AgentKind::Codex,
+        left,
+        next_expiry,
+        options: Vec::new(),
+    })
+}
+
 /// The session's cost so far, in US dollars, from Claude Code's statusLine input: what its tokens
 /// would cost at API prices, which a subscription does not charge.
 pub fn claude_cost(payload: &Value) -> Option<f64> {
@@ -175,6 +217,72 @@ pub fn claude_account(payload: &Value, now: i64) -> Vec<Window> {
         windows.extend(scoped(window(AgentKind::Claude, MONTH, used, None, now), SPEND));
     }
     windows
+}
+
+/// A plan's name as its card shows it: Claude's `subscriptionType` (`claude_max_subscription`,
+/// `pro`) or Codex's `planType` (`plus`, `pro`), as a short product word. A product name, so never
+/// translated; anything odd (long, or not plain letters and digits) shows no name rather than junk.
+pub fn plan_name(raw: &str) -> Option<String> {
+    let squashed: String = raw
+        .chars()
+        .filter(|c| !matches!(c, ' ' | '_' | '-'))
+        .collect::<String>()
+        .to_ascii_lowercase();
+    let known = match squashed.as_str() {
+        "" => return None,
+        "claudemaxsubscription" | "claudemax5xsubscription" | "max" | "maxplan" | "max5" => "Max",
+        "claudemax20xsubscription" | "max20" => "Max 20x",
+        "claudeprosubscription" | "pro" => "Pro",
+        "claudeteamsubscription" | "team" => "Team",
+        "claudeenterprisesubscription" | "enterprise" => "Enterprise",
+        "claudefreesubscription" | "free" => "Free",
+        "plus" => "Plus",
+        "prolite" => "Pro Lite",
+        "go" => "Go",
+        "business" => "Business",
+        "edu" => "Edu",
+        _ => "",
+    };
+    if !known.is_empty() {
+        return Some(known.into());
+    }
+    if raw.len() > 32
+        || !raw
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, ' ' | '_' | '-'))
+    {
+        return None;
+    }
+    let words: Vec<String> = raw
+        .split(['_', '-', ' '])
+        .filter(|w| !w.is_empty())
+        .map(|w| {
+            let mut c = w.chars();
+            c.next()
+                .map(|f| f.to_ascii_uppercase().to_string() + &c.as_str().to_ascii_lowercase())
+                .unwrap_or_default()
+        })
+        .collect();
+    (!words.is_empty()).then(|| words.join(" "))
+}
+
+/// The plan Codex's `account/rateLimits/read` names, where it names one.
+pub fn codex_plan(result: &Value) -> Option<String> {
+    let limits = result
+        .get("rateLimitsByLimitId")
+        .and_then(|all| all.get("codex"))
+        .unwrap_or(&result["rateLimits"]);
+    limits["planType"].as_str().and_then(plan_name)
+}
+
+/// The plan Claude Code's own `initialize` answer names for the signed-in account; none for an API
+/// key or a CLI that does not say.
+pub fn claude_plan(init: &Value) -> Option<String> {
+    let account = &init["account"];
+    account["subscriptionType"]
+        .as_str()
+        .or_else(|| account["subscription_type"].as_str())
+        .and_then(plan_name)
 }
 
 /// How much of the monthly spend cap is used, when extra usage is on and has a cap.
@@ -402,6 +510,54 @@ mod tests {
         assert!(
             codex(&paid, NOW).is_empty(),
             "a paid plan's slot without a length is not guessed"
+        );
+    }
+
+    #[test]
+    fn codex_reset_credits_count_and_next_expiry() {
+        let read = json!({ "rateLimitResetCredits": { "availableCount": 2, "credits": [
+            { "status": "available", "expiresAt": NOW + 900 },
+            { "status": "used", "expiresAt": NOW + 10 },
+            { "status": "available", "expiresAt": NOW + 300 },
+        ] } });
+        assert_eq!(
+            codex_credits(&read, NOW),
+            Some(Credits {
+                agent: AgentKind::Codex,
+                left: 2,
+                next_expiry: Some(NOW + 300),
+                options: Vec::new(),
+            })
+        );
+        assert_eq!(codex_credits(&json!({}), NOW), None, "no summary, no row");
+    }
+
+    #[test]
+    fn plan_names_are_short_product_words_or_nothing() {
+        assert_eq!(plan_name("claude_max_subscription").as_deref(), Some("Max"));
+        assert_eq!(
+            plan_name("claude_max_20x_subscription").as_deref(),
+            Some("Max 20x")
+        );
+        assert_eq!(plan_name("pro").as_deref(), Some("Pro"));
+        assert_eq!(plan_name("prolite").as_deref(), Some("Pro Lite"));
+        assert_eq!(
+            plan_name("self_serve_business").as_deref(),
+            Some("Self Serve Business")
+        );
+        assert_eq!(plan_name(""), None);
+        assert_eq!(plan_name("<script>"), None, "not plain words: no name");
+        assert_eq!(plan_name(&"x".repeat(40)), None);
+        let read: Value =
+            serde_json::from_str(include_str!("../tests/fixtures/codex-rate-limits.json")).unwrap();
+        assert_eq!(codex_plan(&read["result"]).as_deref(), Some("Pro Lite"));
+        assert_eq!(
+            claude_plan(&json!({ "account": { "subscriptionType": "pro" } })).as_deref(),
+            Some("Pro")
+        );
+        assert_eq!(
+            claude_plan(&json!({ "account": { "apiKeySource": "user" } })),
+            None
         );
     }
 }

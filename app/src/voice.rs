@@ -182,6 +182,31 @@ pub async fn voice_download(app: AppHandle, id: String) -> Result<(), String> {
     Ok(())
 }
 
+/// Removes a downloaded model to free its space; the one in use stays (choose another first), and
+/// one downloading can't be removed. Downloading it again is a click.
+#[tauri::command]
+pub fn voice_remove(app: AppHandle, window: tauri::Webview, id: String) -> Result<(), String> {
+    crate::settings_page(&window)?;
+    let model = vults_voice::model(&id).ok_or_else(|| format!("unknown voice model {id}"))?;
+    if settings::voice_model(&app).as_deref() == Some(id.as_str()) {
+        return Err("This model is in use. Choose another first.".into());
+    }
+    let downloading = app
+        .state::<VoiceState>()
+        .downloading
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .contains(&id);
+    if downloading {
+        return Err("This model is still downloading.".into());
+    }
+    match std::fs::remove_file(vults_voice::model_path(&models_dir(), model)) {
+        Ok(()) => Ok(()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(e) => Err(e.to_string()),
+    }
+}
+
 #[tauri::command]
 pub fn voice_select(app: AppHandle, id: String) -> Result<(), String> {
     settings::edit(&app, |s| s.voice_model = Some(id))?;
@@ -239,8 +264,7 @@ pub fn voice_start(
     if !crate::runtime::card_host(&window) {
         return Err("Chat voice belongs to the island or Nest.".into());
     }
-    app.state::<crate::chat::ChatState>()
-        .check_companion(generation)?;
+    crate::chat::front(&app).check_companion(generation)?;
     #[cfg(any(target_os = "linux", windows))]
     if crate::questions::active(&app) {
         return Err("Use the physical dictation key to edit the question before sending.".into());
@@ -265,7 +289,8 @@ pub fn voice_start(
                 vad,
                 ended: Box::new(move || {
                     if events
-                        .state::<crate::chat::ChatState>()
+                        .state::<crate::chat::ChatHost>()
+                        .front()
                         .check_companion(generation)
                         .is_ok()
                     {
@@ -289,7 +314,8 @@ pub fn voice_start(
     let mut recorder = Recorder::start_guarded(
         move |level| {
             if levels
-                .state::<crate::chat::ChatState>()
+                .state::<crate::chat::ChatHost>()
+                .front()
                 .check_companion(generation)
                 .is_ok()
             {
@@ -306,8 +332,7 @@ pub fn voice_start(
             return Err("The recording was cancelled.".into());
         }
 
-        app.state::<crate::chat::ChatState>()
-            .check_companion(generation)?;
+        crate::chat::front(&app).check_companion(generation)?;
         // The text so far, dimmed, while the user speaks (on a GPU only); the final text replaces it.
         if let Some(id) = preview_model {
             let (loader, events) = (app.clone(), app.clone());
@@ -316,7 +341,8 @@ pub fn voice_start(
                 preview_language,
                 move |text| {
                     if events
-                        .state::<crate::chat::ChatState>()
+                        .state::<crate::chat::ChatHost>()
+                        .front()
                         .check_companion(generation)
                         .is_ok()
                     {
@@ -342,6 +368,32 @@ pub fn voice_start(
     }
 }
 
+/// How long Settings' *Test* records.
+const TEST_SECONDS: u64 = 4;
+
+/// Settings' *Test* on an installed model: a few seconds from the microphone, transcribed in memory
+/// with that model and the chosen language, the text returned. Nothing is saved.
+#[tauri::command]
+pub async fn voice_test(app: AppHandle, window: tauri::Webview, id: String) -> Result<String, String> {
+    crate::settings_page(&window)?;
+    // The microphone test and any recording going would hold the microphone.
+    crate::doctor::dictation::stop_mic(&app);
+    cancel(&app);
+    let language = language(&app);
+    let vad = vults_voice::vad_path(&models_dir());
+    let worker = app.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        // Loaded first, so the seconds recorded are all the user's.
+        let transcriber = transcriber(&worker, &id)?;
+        let recorder = Recorder::start_guarded(|_| {}, None, || true)?;
+        std::thread::sleep(std::time::Duration::from_secs(TEST_SECONDS));
+        let pcm = recorder.finish()?;
+        transcriber.transcribe(&pcm, language.as_deref(), vad.as_deref())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 /// Stops recording and returns what was said.
 #[tauri::command]
 pub async fn voice_stop(app: AppHandle, window: tauri::Webview) -> Result<String, String> {
@@ -349,8 +401,7 @@ pub async fn voice_stop(app: AppHandle, window: tauri::Webview) -> Result<String
     let Some((generation, recorder)) = recorder else {
         return Ok(String::new());
     };
-    app.state::<crate::chat::ChatState>()
-        .check_companion(generation)?;
+    crate::chat::front(&app).check_companion(generation)?;
     let id = settings::voice_model(&app).ok_or("No voice model is chosen.")?;
     let language = language(&app);
     let vad = vults_voice::vad_path(&models_dir());
@@ -363,8 +414,7 @@ pub async fn voice_stop(app: AppHandle, window: tauri::Webview) -> Result<String
     })
     .await
     .map_err(|e| e.to_string())??;
-    app.state::<crate::chat::ChatState>()
-        .check_companion(generation)?;
+    crate::chat::front(&app).check_companion(generation)?;
     Ok(text)
 }
 

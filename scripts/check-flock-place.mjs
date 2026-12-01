@@ -134,14 +134,14 @@ const edits = { ...session, status: "working", attention: "info", card: false, s
   touched: [{ path: "gen.rs", added: 0, removed: 0, edits: 0, step: null, file: null, outside: true }, { path: "app.rs", added: 3, removed: 0, edits: 2, step: 2, file: 0 }] };
 guarded.update({ ...view, approval: null, sessions: [edits] }); await tick();
 guarded.element.querySelector("#nest-detail-diff").listeners.click();
-const expand = button(guarded, "Focus diff ↗");
+const expand = button(guarded, "Focus diff");
 assert.equal(expand.disabled, false);
 expand.listeners.click();
 const body = nodes(guarded.element).find(node => node.className === "app-body");
 assert.equal(body.classList.contains("details-focus"), true);
 guarded.update({ ...view, sessions: [{ ...edits, status: "approval", attention: "needs-you", card: true }] });
 assert.equal(body.classList.contains("details-focus"), false, "An arriving request must bring its card back");
-assert.equal(button(guarded, "Focus diff ↗").disabled, true);
+assert.equal(button(guarded, "Focus diff").disabled, true);
 expand.listeners.click();
 assert.equal(body.classList.contains("details-focus"), false, "A stale expand control must not hide a new request");
 const card = nodes(guarded.element).find(node => node.className === "focus-block");
@@ -164,7 +164,7 @@ assert.deepEqual(destructiveDecisions, [], "The Allow key never allows a destruc
 assert.equal(destructive.shortcut(false), true);
 assert.deepEqual(destructiveDecisions, [["permission", "deny"]], "Deny still answers a destructive request from the keyboard");
 guarded.update({ ...view, approval: null, sessions: [{ ...edits, status: "question", attention: "needs-you" }] });
-assert.equal(button(guarded, "Focus diff ↗").disabled, true, "A question waiting in its terminal also keeps the card visible");
+assert.equal(button(guarded, "Focus diff").disabled, true, "A question waiting in its terminal also keeps the card visible");
 kept = { query: "", onlyNeeds: false, detail: "diff", change: null };
 const diffReads = [];
 const diffBackend = { ...backend, diff: async (s, step) => { diffReads.push([s.id, step]); return keptDiff; } };
@@ -175,7 +175,7 @@ const pickedStep = part => pick(part).children.find(option => option.selected)?.
 const expanded = part => nodes(part.element).find(node => node.className === "app-body").classList.contains("details-focus");
 const chosen = await mountDiff();
 pick(chosen).value = "1"; pick(chosen).listeners.change();
-button(chosen, "Focus diff ↗").listeners.click();
+button(chosen, "Focus diff").listeners.click();
 await chosen.flush();
 assert.deepEqual(kept.change, { owner: "claude:one", step: 1, focused: true });
 const choice = { ...kept, change: { ...kept.change } };
@@ -200,7 +200,7 @@ kept = choice;
 const waiting = await mountDiff({ ...view, sessions: [{ ...edits, status: "approval", card: true }] });
 assert.equal(pickedStep(waiting), "1");
 assert.equal(expanded(waiting), false, "Restoring a change must not hide a pending permission");
-assert.equal(button(waiting, "Focus diff ↗").disabled, true);
+assert.equal(button(waiting, "Focus diff").disabled, true);
 await waiting.flush();
 assert.equal(kept.change.focused, false);
 let older;
@@ -216,7 +216,7 @@ kept = choice;
 const unavailableDiff = createFlock({ ...diffBackend, diff: async () => null });
 unavailableDiff.update(normal); await tick();
 assert.equal(expanded(unavailableDiff), false, "A missing diff body must keep the session card available");
-assert.equal(button(unavailableDiff, "Focus diff ↗").disabled, true);
+assert.equal(button(unavailableDiff, "Focus diff").disabled, true);
 console.log("check-flock-place: ok (filters/detail, ordered saves, recreation, clear/focus, late read, retry, Zeca off, diff selection/expansion, changed owner/expired step/missing body, card visibility, shortcut guards, no restoration actions)");
 
 let stageWidth = 960, reduced = true;
@@ -539,4 +539,23 @@ console.log('check-flock-place: metric provenance, separate read ages and cumula
   late.update({ ...view, approval: null, front: { agent: "claude", id: "two" }, sessions: [session, { ...two, status: "working", attention: "quiet", card: false, returned: null }], waiting: [], ended: [] }); await tick();
   assert.equal(nodes(late.element).filter(node => node.className === "returned-request" || node.className === "expired-note").length, 0, "The session moving on ends it");
   console.log("check-flock-place: shared deadline always shown, a noted expiry, the session asking in its terminal and its card keeping the request");
+}
+
+// B2: a session's local servers sit on its card, the latest first; Open goes to the browser.
+{
+  const opened = [];
+  const servers = createFlock({ ...backend, loadPlace: async () => null, openServer: (url) => opened.push(url) });
+  servers.update({ ...view, approval: null, sessions: [{ ...session, status: "working", attention: "info", card: false, servers: ["http://localhost:5173", "http://127.0.0.1:8000"] }] });
+  await tick();
+  const row = nodes(servers.element).find((n) => n.className === "card-servers");
+  assert.ok(row, "the card lists its local servers");
+  assert.ok(row.textContent.includes("Local servers") && row.textContent.includes("localhost:5173"));
+  const first = nodes(row).find((n) => n.tag === "button");
+  assert.equal(first.attributes?.["aria-label"] ?? first.title, "Open http://localhost:5173 in the browser");
+  first.listeners.click();
+  assert.deepEqual(opened, ["http://localhost:5173"]);
+  servers.update({ ...view, approval: null, sessions: [{ ...session, status: "working", attention: "info", card: false, servers: [] }] });
+  await tick();
+  assert.ok(!nodes(servers.element).some((n) => n.className === "card-servers"), "none, no row");
+  console.log("check-flock-place: a session's local servers on its card, each opening in the browser");
 }

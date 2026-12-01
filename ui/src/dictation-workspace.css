@@ -186,7 +186,8 @@
 .dictation-area .dictation-settings-link { border: 0; border-top: 1px solid var(--border); border-radius: 0; background: transparent; color: var(--fg-dim); }
 
 .dictation-area .dictation-heading h2, #settings.dictation-workspace h1 { font-size: 20px; line-height: 1.4; }
-#settings .dictation-preference-group > h3 { margin: 8px 0 0; color: var(--fg-dim); font: 600 var(--text-m)/1.5 var(--font); }
+/* A subsection reads as a heading under its group's title, never fainter than the rows below it. */
+#settings .dictation-preference-group > h3 { margin: 16px 0 0; color: var(--fg); font: 600 var(--text-m)/1.5 var(--font); }
 #settings .dictation-preference-group[data-dictation-section="voice"] > h3:first-of-type { display: none; }
 .words-workbench { display: grid; gap: 20px; margin-block: 20px; }
 .dictation-area .words-workbench > .words-section { margin: 0; }

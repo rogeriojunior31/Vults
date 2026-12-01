@@ -67,6 +67,10 @@ impl Agent for Copilot {
                 out.insert(key.into(), v.clone());
             }
         }
+        // A subagent's events name it: its steps and edits stay its own, not the main agent's.
+        if let Some(id) = text("agentId").or_else(|| text("agent_id")) {
+            out.insert("agent_id".into(), json!(id));
+        }
         // A permission for a file sends the change as a unified diff, not its text.
         let diff = e
             .payload
@@ -335,6 +339,32 @@ mod tests {
                 if t.starts_with("Edit") && (d.added(), d.removed()) == (1, 1))));
         assert!(updates.iter().any(|u| matches!(&u.event,
             AgentEvent::ToolFinished { failed: true, target: Some(t), .. } if t == "Bash · false")));
+    }
+
+    /// A subagent's step stays its own: Copilot's `agentId` reaches the island as the subagent.
+    #[test]
+    fn a_subagents_step_keeps_its_agent_id() {
+        let e = Event {
+            v: vults_protocol::VERSION,
+            id: "r8".into(),
+            agent: AgentKind::Copilot,
+            agent_name: None,
+            wants_reply: false,
+            zeca: false,
+            event: "PreToolUse".into(),
+            terminal: Terminal::default(),
+            payload: json!({ "sessionId": "s", "agentId": "explore-1", "cwd": "/w",
+                             "toolName": "view", "toolArgs": { "path": "/w/a.rs" } }),
+        };
+        let u = Copilot.parse(&e).unwrap();
+        assert_eq!(u.agent_id.as_deref(), Some("explore-1"));
+        let main = Copilot
+            .parse(&Event {
+                payload: json!({ "sessionId": "s", "cwd": "/w", "toolName": "view" }),
+                ..e
+            })
+            .unwrap();
+        assert_eq!(main.agent_id, None);
     }
 
     #[test]

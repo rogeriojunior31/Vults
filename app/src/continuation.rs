@@ -230,6 +230,7 @@ async fn withdraw(app: &AppHandle, agent: AgentKind, session: &Mutex<Option<Stri
 
 fn ended(agent: AgentKind, session: &str, failure: Option<&str>) -> vults_core::AgentUpdate {
     vults_core::AgentUpdate {
+        machine: vults_core::MachineId::local(),
         session: vults_core::SessionKey {
             agent,
             session_id: session.into(),

@@ -1,6 +1,30 @@
 # Settings and files
 
-**Dictation > Diagnostics** provides an explicit six-second, memory-only microphone test,
+**Search settings**, at the top of the Settings sidebar, finds a row or a page by the start of any
+word of its title or of the words people use for it ("github", "full access", "whisper"), in
+English or the app's language. It also finds each agent, API provider and species by name, and the
+Always and Policies lists. The arrow keys move through the results, and Enter or a click opens the
+page at that row with its control focused (in a group of choices, the one chosen). Escape clears it.
+
+A row whose value differs from a fresh install's shows a **Restore default** button (↺) beside its
+control, with the default in its tooltip; it changes the control as a click would, so the row saves
+and confirms as usual.
+
+On Windows, **Keyboard shortcuts** apply together: a changed key says "not applied yet" on its row,
+the page keeps a bar with **Apply shortcuts** and **Discard changes** in view, and the sidebar marks
+the page until one of them is clicked. **Record** fills a row from the keys you press (keys Vults
+already uses run their action instead, so those are picked from the lists), and two actions on the
+same keys both say so while Apply waits. While Zeca's chat has full access, the sidebar marks Chat &
+voice and Approvals.
+
+A shorter **Keep dictation history** or **Keep usage for** erases older data, so it asks first, with
+Cancel focused, as **Erase dictation history** does.
+
+**Settings → About → Help** opens the logs folder (what happened, never what it was about) and copies a
+report for help: the version, the system and desktop, and each agent's version and hooks state, with
+no paths, names or settings. It only goes to the clipboard.
+
+**Settings > About > Dictation diagnostics** provides an explicit six-second, memory-only microphone test,
 current audio/desktop/model status, counters since app start and retained stage timings. It adds no
 persistent setting and requests no desktop grant. See [Diagnostics](../guide/dictation.md#diagnostics).
 
@@ -64,7 +88,8 @@ and nullable retained `output_language`. Only a successful clean-up sets output 
 keeps the local processing style and the spoken language unchanged.
 
 `$XDG_CONFIG_HOME` and `$XDG_DATA_HOME` replace `~/.config` and `~/.local/share` when they are set.
-**Settings → About** shows the app's version and the real paths.
+**Settings → About** shows the app's version and the real paths, and *Space used*: what voice models,
+meetings, the database and the logs take on the disk, read when the page opens or on *Measure again*.
 
 The global dictation keys are shown in **Settings > Keyboard shortcuts > Dictation**, once dictation has a voice model.
 **Ctrl+Alt+V** always starts independent dictation; it never opens Chat. The Chat microphone
@@ -176,6 +201,7 @@ for supported destinations, clipboard behavior and privacy limits.
 | `phone_listen` | absent | In `direct`, this computer's address on your LAN or tailnet and a port (`100.64.0.2:8787`) |
 | `chat_picks` | absent | The chat's model and effort per folder (`""` for its own empty folder), then per engine: `{ "/home/me/site": { "claude": { "model": "sonnet", "effort": "high" } } }`. `model` is a name the CLI takes (`opus`, `gpt-6.1-sol`), `effort` one of `low`, `medium`, `high`, `xhigh`, `max`; either absent is the CLI's default. Set from the chat's picker; a new conversation in that folder starts with it |
 | `native_chat` | `true` | The chat's `claude` and `codex` read your own setup: your `CLAUDE.md`, skills, MCP servers, hooks and allow rules; a project's settings only in a folder you already trusted in Claude Code. Cards still ask whatever your rules don't allow. Off, Claude reads none of it and Codex leaves out your hooks (it always reads its own `config.toml`). Applies to the next conversation |
+| `chat_fallback` | none | The engine a new conversation starts with while Claude Code's or Codex's plan is at its limit: `claude`, `codex` or `api`; none keeps the chosen one. A started conversation never switches. Set in **Settings → Chat & voice** |
 | `chat_access` | `"ask"` | Who answers Zeca's cards: `ask` (a card each time), `policies` (your accepted policies answer what they cover) or `full` (everything runs with no card, but destructive commands and what a policy denies or asks first; cards come back once a conversation reads from outside). Changed in **Settings → Chat & voice**; a value it can't read asks. Holds at once |
 | `memory` | `false` | Zeca's memory and journal; off, nothing of it reaches a model ([Zeca's memory](../guide/memory.md)) (from version 18) |
 | `journal_summary` | `false` | With `memory` on, **A summary of each day** of the journal, by Claude Code's smallest model ([Zeca's memory](../guide/memory.md)) (from version 18) |
@@ -202,6 +228,7 @@ for supported destinations, clipboard behavior and privacy limits.
 | `recap_shown_week` | absent | The Monday of the last week whose recap card you read on the island, so it comes once (from version 14) |
 | `theme` | `"dark"` | **Settings → Appearance → Theme**, shared by every window: `dark`, the neutral `light`, or SP Night's `sp-night-paulista` (Noite Paulista), `sp-night-garoa` (Garoa) and `sp-night-jaragua` (Pico do Jaraguá). An unknown value uses Dark, and `black`, its name before version 45, reads as `dark` (from version 23) | <!-- check-english:allow -->
 | `language` | absent | The app's language: `en`, `pt-BR`, `es` or `zh` (Simplified Chinese), set in **Settings → General**. Absent follows the system (`LC_ALL`, `LC_MESSAGES` or `LANG`; the user's locale on Windows), and a language Vults does not speak is English (from version 15) |
+| `setup_done` | `true` | The first-run setup was finished or skipped. A new install starts without the file, so the setup opens once; **Settings → General → Run the setup again** opens it again (from version 52) |
 | `notifications` | `true` | Desktop notifications, only in *Panel* (at the top of the screen the island shows it all): a session finished, failed or gone quiet, and a card waiting, at once. Their only action opens the island |
 | `visitors` | `true` | Now and then, while sessions are open, a vulture from outside the flock crosses the sky once, never landing |
 | `api_provider` | `"anthropic"` | The API chat's provider: `anthropic`, `openai`, `google`, `openrouter`, `groq`, `deepseek`, `mistral`, `xai`, `ollama`, `lmstudio` |

@@ -1,0 +1,158 @@
+/* Activity > Cost's Usage on this computer (usage-page.ts) and Activity > Plans (plans.ts). */
+
+/* Series colors: each provider's identity token. Light steps Antigravity's violet away from
+   OpenCode's magenta, which read alike there (checked with the palette validator). */
+.usage-page, .plans {
+  --usage-claude: var(--agent-claude);
+  --usage-codex: var(--agent-codex);
+  --usage-opencode: var(--agent-opencode);
+  --usage-antigravity: var(--agent-other);
+  --hatch: repeating-linear-gradient(135deg, color-mix(in srgb, var(--fg-muted) 38%, transparent) 0 1.5px, transparent 1.5px 6px);
+}
+[data-theme="light"] :is(.usage-page, .plans) { --usage-antigravity: #6a4fc8; }
+
+.usage-page { display: grid; gap: 14px; min-width: 0; margin: 8px 0 24px; padding: 16px; border: 1px solid var(--chrome-line); border-radius: var(--radius-card); background: var(--panel); }
+.usage-page.loading > :not(.activity-heading) { opacity: .5; }
+.usage-page .activity-heading { margin: 0; }
+.usage-controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.usage-seg { display: inline-flex; padding: 2px; border: 1px solid var(--chrome-line); border-radius: 8px; }
+.usage-seg-item { min-height: 28px; padding: 4px 10px; border: none; border-radius: 6px; background: transparent; color: var(--fg-dim); font: inherit; font-size: 12px; cursor: pointer; }
+.usage-seg-item.on { background: var(--mark-fill); color: var(--bg); }
+.usage-seg-item:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.usage-total { display: grid; gap: 4px; }
+.usage-total > strong { font-size: 20px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.usage-total p, .usage-partial { margin: 0; color: var(--fg-dim); font-size: 12px; }
+
+/* The chart: a 48 px gutter for the scale, the plot, and the dates under it. */
+.uc { display: grid; gap: 6px; min-width: 0; margin: 0; }
+.uc-frame { display: grid; grid-template-columns: 48px minmax(0, 1fr); height: 180px; }
+.uc-y { position: relative; margin-right: 8px; }
+.uc-y span { position: absolute; right: 0; transform: translateY(50%); color: var(--fg-muted); font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.uc-plot { position: relative; min-width: 0; border-radius: 4px; outline: none; }
+.uc-plot:focus-visible { box-shadow: 0 0 0 2px var(--focus); }
+.uc-grid span { position: absolute; left: 0; right: 0; height: 1px; background: var(--chrome-line); }
+.uc-grid span.base { background: var(--border-hover, var(--control-border)); }
+.uc-cols { position: absolute; inset: 0; display: flex; gap: 2px; }
+.uc-cols.dense { gap: 1px; }
+.uc-col { position: relative; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; border-radius: 3px; }
+.uc-col.on { background: color-mix(in srgb, var(--fg) 7%, transparent); }
+.uc-col.unknown { background: var(--hatch); opacity: .6; }
+.uc-stack { display: flex; flex-direction: column-reverse; gap: 2px; width: min(24px, 72%); min-height: 0; overflow: hidden; border-radius: 4px 4px 0 0; }
+.uc-cols.dense .uc-stack { gap: 1px; width: 100%; border-radius: 2px 2px 0 0; }
+.uc-seg { flex: 1 1 0; min-height: 0; }
+.uc-seg.dim { opacity: .25; }
+.uc-unpriced { width: min(24px, 72%); height: 4px; background: var(--hatch); box-shadow: inset 0 0 0 1px var(--fg-muted); border-radius: 2px 2px 0 0; }
+.uc-x { position: relative; height: 16px; margin-left: 48px; }
+.uc-x span { position: absolute; transform: translateX(-50%); color: var(--fg-muted); font-size: 11px; white-space: nowrap; }
+.uc-x span.first { transform: none; }
+.uc-x span.last { transform: translateX(-100%); }
+/* The readout: values lead, names follow; placed beside the column in px, inside the plot. */
+.uc-readout { position: absolute; top: 4px; z-index: 2; display: grid; align-content: start; gap: 4px; min-width: 150px; max-width: min(240px, 80%); max-height: calc(100% - 8px); overflow: hidden; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--float); box-shadow: 0 6px 18px rgba(0, 0, 0, .28); pointer-events: none; font-size: 12px; }
+.uc-readout[hidden] { display: none; }
+.uc-when { margin: 0 0 2px; color: var(--fg-dim); font-size: 11.5px; }
+.uc-row { display: grid; grid-template-columns: 10px 12px auto 1fr; align-items: center; gap: 6px; }
+.uc-row strong { color: var(--fg); font-variant-numeric: tabular-nums; }
+.uc-row span:last-child { color: var(--fg-dim); }
+.uc-row.total { grid-template-columns: auto 1fr; padding-top: 4px; border-top: 1px solid var(--border); }
+.uc-key { width: 10px; height: 2px; border-radius: 1px; }
+.uc-note { margin: 0; color: var(--fg-dim); font-size: 11.5px; }
+
+/* Shares of the period by provider: the bar is a picture, the legend carries the figures. */
+.uc-shares { display: grid; gap: 8px; }
+.uc-share { display: flex; gap: 2px; height: 8px; overflow: hidden; border-radius: 999px; background: var(--raised); }
+.uc-share span { min-width: 2px; }
+.uc-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0; padding: 0; list-style: none; }
+.uc-legend-item { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--fg-dim); }
+.uc-legend-item strong { color: var(--fg); font-variant-numeric: tabular-nums; }
+.uc-legend-share { color: var(--fg-muted); font-variant-numeric: tabular-nums; }
+.uc-swatch { width: 8px; height: 8px; border-radius: 2px; }
+
+.usage-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
+.usage-tile { display: grid; gap: 2px; padding: 10px 12px; border: 1px solid var(--chrome-line); border-radius: 8px; }
+.usage-tile span { color: var(--fg-dim); font-size: 11.5px; }
+.usage-tile strong { font-size: 15px; font-variant-numeric: tabular-nums; }
+.usage-table-wrap { min-width: 0; overflow-x: auto; }
+.usage-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.usage-table th { padding: 6px 8px; color: var(--fg-dim); font-weight: 500; text-align: left; border-bottom: 1px solid var(--chrome-line); }
+.usage-table td { padding: 6px 8px; border-bottom: 1px solid var(--chrome-line); font-variant-numeric: tabular-nums; }
+.usage-model { display: flex; align-items: center; gap: 6px; overflow-wrap: anywhere; }
+.usage-model-bar { display: block; min-width: 2px; height: 2px; margin-top: 4px; border-radius: 1px; }
+.usage-source.unpriced { color: var(--fg-dim); }
+.usage-source.reported { color: var(--fg); }
+
+@media (max-width: 560px) {
+  .usage-page { padding: 12px; }
+  .uc-frame { grid-template-columns: 40px minmax(0, 1fr); height: 150px; }
+  .uc-x { margin-left: 40px; }
+  .usage-table th:nth-child(2), .usage-table td:nth-child(2) { display: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .uc-col, .uc-seg, .usage-page > * { transition: background-color var(--motion-fast) var(--ease-out), opacity var(--motion-fast) var(--ease-out); }
+}
+
+/* Plans: one card per provider. */
+.plans { display: grid; gap: 14px; min-width: 0; }
+.plans .activity-heading { margin: 0; }
+.plans .activity-heading .btn { flex: none; }
+.plan-callout { display: flex; align-items: center; gap: 8px; margin: 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--panel); font-size: 12.5px; }
+.plan-callout .usage-status { display: inline-flex; }
+.plan-callout.warning { border-color: color-mix(in srgb, var(--warn) 45%, var(--border)); }
+.plan-callout.critical { border-color: color-mix(in srgb, var(--error) 50%, var(--border)); }
+.plan-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 12px; }
+.plan-card { display: grid; align-content: start; gap: 12px; min-width: 0; padding: 14px; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--panel); }
+.plan-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.plan-title { display: inline-flex; align-items: center; gap: 8px; margin-right: auto; }
+.plan-title h3 { margin: 0; font-size: 15px; font-weight: 600; }
+.plan-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border: 1px solid var(--border); border-radius: 999px; color: var(--fg-dim); font-size: 11.5px; }
+.plan-chip.plan-name { color: var(--fg); font-weight: 500; }
+.plan-chip.unknown { color: var(--fg-muted); font-weight: 400; }
+.plan-chip.stale { border-color: color-mix(in srgb, var(--warn) 45%, var(--border)); color: var(--warn); }
+.plan-windows { display: grid; gap: 14px; }
+.plan-windows > .view-state { border: 0; padding: 4px 0; background: transparent; }
+.plan-window { display: grid; gap: 6px; }
+.plan-window-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.plan-window-label { color: var(--fg-dim); font-size: 12.5px; }
+.plan-figure { margin-left: auto; font-size: 20px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.plan-window-head .usage-status { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; }
+.plan-bar { position: relative; height: 8px; border-radius: 999px; background: var(--raised); }
+.plan-bar.unknown { background: var(--hatch), var(--raised); }
+.plan-fill { position: absolute; inset: 0 auto 0 0; border-radius: 999px; background: var(--mark-fill); }
+.plan-fill.warning { background: var(--warn); }
+.plan-fill.critical { background: var(--error); }
+/* Figures from an old read: dimmed, and drawn without pace or projection. */
+.plan-window.stale .plan-fill { opacity: .5; }
+.plan-window.stale .plan-figure { color: var(--fg-dim); }
+/* Where it is heading at this pace: a hatch from the fill to the projected use at the reset. */
+.plan-ghost { position: absolute; top: 0; bottom: 0; border-radius: 0 999px 999px 0; background: var(--hatch); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fg-muted) 40%, transparent); }
+/* Where an even spend would be: a tick with a gap in the card's color so it reads on any fill. */
+.plan-tick { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--fg); box-shadow: 0 0 0 2px var(--panel); }
+.plan-window-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; color: var(--fg-dim); font-size: 11.5px; }
+.plan-reset, .plan-note.runs-out { display: inline-flex; align-items: center; gap: 4px; }
+.plan-reset { color: var(--fg); }
+.plan-note.runs-out { color: var(--warn); }
+.plan-resets { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+.plan-banked { display: flex; align-items: center; gap: 6px; font-size: 12.5px; }
+.plan-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+/* Spending a reset: its confirm and what came of it take the row's whole width. */
+.plan-confirm, .plan-said { flex-basis: 100%; margin: 0; font-size: 12.5px; line-height: 1.45; }
+.plan-confirm { display: grid; gap: 8px; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--warn); }
+.plan-confirm p { margin: 0; }
+.plan-said.ok { color: var(--ok); }
+.plan-said.warning { color: var(--warn); }
+.plan-others { margin: 0; color: var(--fg-dim); font-size: 12px; line-height: 1.45; }
+
+/* Tokens: smooth stacked bands under empty columns; the hovered bucket gets a guide line. */
+.uc-areas { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.uc-area { transition: opacity var(--motion-fast) var(--ease-out); }
+.uc-area.dim { opacity: .2; }
+.uc-line { fill: none; stroke-width: 1.75; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.uc-cols.area .uc-col.on { background: transparent; }
+.uc-cols.area .uc-col.on::after { content: ""; position: absolute; top: 0; bottom: 0; left: 50%; width: 1px; background: var(--fg-muted); }
+.uc-cols.area .uc-col.unknown { opacity: .45; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .uc-stack { transform-origin: bottom; animation: uc-rise 460ms var(--ease-out) both; }
+  .uc-areas { animation: uc-reveal 800ms var(--ease-out) both; }
+}
+@keyframes uc-rise { from { transform: scaleY(0); } }
+@keyframes uc-reveal { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }

@@ -8,6 +8,11 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+pub mod bridge;
+mod machine;
+
+pub use machine::{MachineId, NotAMachine};
+
 pub const VERSION: u32 = 9;
 
 /// Set to `1` on the chat's own CLI process (Zeca's): the hook marks its events ([`Event::zeca`]).

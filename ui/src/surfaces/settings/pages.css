@@ -6,9 +6,13 @@ button {
 }
 /* Keyboard focus: one solid ring for every control, in the accent. A mouse click shows nothing. */
 button:focus-visible,
+summary:focus-visible,
+input[type="checkbox"]:focus-visible,
 .toggle:focus-visible,
 .slider:focus-visible,
-.field:focus-visible {
+.field:focus-visible,
+.policy-editor:focus-visible,
+.settings-page-picker:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
@@ -233,6 +237,7 @@ code {
 
 .actions {
   display: flex;
+  align-items: center;
   justify-content: flex-end;
   gap: 8px;
 }
@@ -376,6 +381,11 @@ code {
 }
 .select {
   width: 240px;
+}
+@media (max-width: 650px) {
+  .select {
+    width: 100%;
+  }
 }
 .select option,
 .select optgroup,
@@ -842,6 +852,7 @@ code {
    (the tokens are scoped to the picture by its data-theme). The chosen tile carries the mark. */
 .theme-row { display: grid; gap: 4px 0; }
 .theme-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 8px; }
+@container (max-width: 460px) { .theme-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .theme-family { grid-column: 1 / -1; margin: 6px 2px -2px; color: var(--fg-dim); font: 600 var(--text-s)/1.3 var(--font); }
 .theme-tile { display: flex; flex-direction: column; gap: 8px; padding: 6px; border: 1px solid var(--border); border-radius: 10px; background: transparent; color: var(--fg-dim); text-align: left; cursor: pointer; transition: border-color 140ms ease-out, background-color 140ms ease-out; }
 .theme-tile:hover { border-color: var(--border-hover); background: color-mix(in srgb, var(--raised) 40%, transparent); }
@@ -880,7 +891,7 @@ code {
 @media (prefers-reduced-motion: reduce) { .provider-item { transition: none; } }
 
 /* Keyboard shortcuts: Dictation's keys in their own named parts. */
-.shortcut-subtitle { margin: 12px 0 8px; color: var(--fg-dim); font: 600 var(--text-m)/1.3 var(--font); }
+.shortcut-subtitle { margin: 16px 0 8px; color: var(--fg); font: 600 var(--text-m)/1.3 var(--font); }
 
 /* Every disclosure in Settings opens with a drawn chevron, never the browser's triangle. */
 .page details > summary { list-style: none; cursor: pointer; }
@@ -946,3 +957,70 @@ code {
 .agent-engine { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
 .agent-engine .engine-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 4px 0; }
 .agent-list { max-height: 560px; overflow-y: auto; }
+
+/* Settings search (t3code's): one field above the pages; its results in their place. */
+.settings-search { width: 100%; margin: 0 0 10px; padding: 7px 10px; border: 1px solid var(--control-border); border-radius: 8px; background: var(--input); color: var(--fg); font: inherit; font-size: 13px; }
+.settings-search:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.settings-results { display: flex; flex-direction: column; gap: 2px; }
+.settings-result { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; height: auto; padding: 6px 10px; text-align: left; }
+.settings-result-title { color: var(--fg); }
+.settings-result-page { color: var(--fg-muted); font-size: 11px; }
+.settings-results-empty { padding: 6px 10px; color: var(--fg-muted); font-size: 12px; }
+.row.found { position: relative; animation: settings-found 2.4s ease-out; }
+/* What search found keeps a mark until the focus leaves it: the flash alone was easy to miss. */
+.row.found::before { content: ""; position: absolute; left: -12px; top: 10px; bottom: 10px; width: 3px; border-radius: 999px; background: var(--focus); }
+@keyframes settings-found { from { background: color-mix(in srgb, var(--accent, var(--fg)) 14%, transparent); } to { background: transparent; } }
+@media (prefers-reduced-motion: reduce) { .row.found { animation: none; } }
+
+/* The microphone test under the picker in Voice: part of its card, not a card of its own. */
+.rows .diagnostic-microphone { margin: 4px 0 0; padding: 10px 0 0; border: 0; border-top: 1px solid var(--border); border-radius: 0; background: transparent; box-shadow: none; }
+/* Search results: a listbox the arrow keys move through; a page result reads as one. */
+.settings-result { cursor: pointer; border-radius: 6px; }
+.settings-result[aria-selected="true"] { background: var(--raised); }
+.settings-result.is-page .settings-result-title { font-weight: 600; }
+.settings-narrow-search { display: none; }
+@media (max-width: 650px) {
+  .settings-narrow-search { display: grid; gap: 4px; flex: none; margin: 8px 14px 0; }
+  .settings-narrow-search .settings-search { margin: 0; }
+  .settings-narrow-search .settings-results { max-height: 50vh; overflow: auto; padding: 4px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel); }
+}
+.access-warning { align-items: center; margin: 0 0 12px; } .access-warning > span { flex: 1; } .access-warning > .btn { flex: none; }
+.recent-answers { display: grid; gap: 2px; margin: 0 0 10px; }
+/* Paths, keys and addresses keep the monospace stack; a choice or an amount is ordinary text. */
+select.field, input.field[type="number"], input.field[inputmode="decimal"] { font-family: var(--font); }
+/* A note that covers a whole card reads as its footnote, not as a stray line after a row. */
+#settings .card.rows > .hint { max-width: none; margin: 0; padding: 12px 0 14px; border-top: 1px solid var(--border); color: var(--fg-dim); font-size: 12px; }
+/* The Windows editor's note opens its card with the same inset as a row; its Apply closes the page. */
+#settings .card.rows .windows-shortcuts > .hint { max-width: none; margin: 0; padding: 14px 0 4px; color: var(--fg-dim); font-size: 12px; }
+#settings .windows-shortcuts-footer { display: grid; gap: 8px; margin: 16px 0 0; }
+/* Restore default: an icon left of the control it resets, only while the value differs. */
+.row-end { display: flex; align-items: center; gap: 8px; flex: none; max-width: 60%; }
+/* The cap moves to the wrapper: 60% of a wrapper sized by its content collapsed the select ("9."). */
+.row-end > .dropdown { max-width: 100%; min-width: 0; }
+#settings .reset-default { display: inline-grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 1px solid transparent; border-radius: 6px; background: none; color: var(--fg-dim); cursor: pointer; }
+#settings .reset-default:hover { color: var(--fg); border-color: var(--border); background: color-mix(in srgb, var(--fg) 6%, transparent); }
+#settings .reset-default:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+#settings .reset-default[hidden] { display: none; }
+/* A choice that erases asks under itself, at the row's right edge. */
+.guarded-choice { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; min-width: 0; }
+.guarded-choice > .dropdown { max-width: 100%; }
+.inline-confirm { display: grid; gap: 8px; max-width: 320px; }
+.inline-confirm[hidden] { display: none; }
+.inline-confirm .note { margin: 0; text-align: left; }
+.inline-confirm .actions { justify-content: flex-end; }
+/* Flock: the chosen pool's birds, still, on one wire line. */
+.flock-birds { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 12px 8px; margin: 0; padding: 0; list-style: none; }
+.flock-bird { display: grid; justify-items: center; gap: 4px; text-align: center; }
+.flock-bird canvas { image-rendering: pixelated; }
+.flock-bird .species-name { font-size: var(--text-s); color: var(--fg); line-height: 1.3; }
+
+/* Connection setup: what Zeca may do with this connection, under its card's own settings. */
+.connector-zeca { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+.connector-zeca-head { margin: 0 0 4px; font-size: var(--text-s); font-weight: 600; color: var(--fg-dim); }
+
+/* Policies: starter rule chips inside the collapsible syntax guide. */
+.policy-help { margin-bottom: 4px; }
+.policy-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.policy-chip { min-height: 28px; padding: 3px 9px; border: 1px solid var(--border); font: 500 11px/1.3 var(--mono); }
+.zeca-inactive { opacity: 0.62; transition: opacity var(--motion-fast) var(--ease-out); }
+.zeca-inactive:hover, .zeca-inactive:focus-within { opacity: 0.92; }

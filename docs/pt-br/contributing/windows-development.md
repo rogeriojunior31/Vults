@@ -1,5 +1,5 @@
 # Desenvolvimento no Windows
-<!-- source: ff604efcc3c5 -->
+<!-- source: 03b386b39ab8 -->
 
 Compile e rode o Vults a partir de um checkout no Windows. O Linux tem a configuração própria em
 [Primeiros passos](../getting-started.md#install).
@@ -43,3 +43,11 @@ compilação e verifica o executável empacotado normalmente e com a descoberta 
 A verificação (`vults.exe --voice-backend-check`) termina antes de abrir perfis, janelas ou microfones.
 O instalador verificado é copiado para `target/release/bundle/nsis`, inclusive quando o cache está
 em outra unidade. O CI de releases usa o mesmo comando e registra o relatório de verificação.
+
+As páginas do instalador são do próprio Vults. Depois que o Tauri escreve o script NSIS,
+`scripts/brand-installer.mjs` troca as páginas padrão de boas-vindas, pasta, conclusão e desinstalação
+pelas de `app/installer/`: uma janela sem moldura cuja arte `scripts/installer-art.mjs` desenha a partir
+do sprite do Zeca, com texto ao vivo em inglês, português do Brasil, espanhol ou chinês simplificado.
+Em seguida compila o script de novo com o NSIS do Tauri. Uma atualização do Tauri que mova uma página
+trocada faz o build falhar. O Vults instala para o usuário atual, sem pedir direitos de administrador;
+`/S` e `/P` continuam instalando em modo silencioso e passivo.

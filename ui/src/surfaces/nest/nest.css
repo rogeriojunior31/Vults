@@ -8,6 +8,7 @@
 @import "./activity.css";
 @import "./view-state.css";
 @import "./records.css";
+@import "./usage.css";
 
 /* The chat panel's own ground: its code blocks and cards are drawn against it. */
 /* The window is transparent: the page draws the prototype's frame, rounded, with its border. */
@@ -188,16 +189,9 @@ body.dictation-caption-open #nest { padding-bottom: var(--dictation-caption-spac
 }
 /* One history entry point opens either the sidebar or the narrow view. */
 .chat-titlebar .history-box { display: none; }
-/* Narrow, the pickers take a line of their own under the title. */
+/* The pickers live in the composer's footer now: narrow, the head keeps to the title's line. */
 @media (max-width: 760px) {
-  .chat-titlebar {
-    flex-wrap: wrap;
-  }
-  .chat-titlebar .chat-head {
-    order: 3;
-    flex: 1 0 100%;
-    justify-content: flex-start;
-  }
+  .chat-titlebar .chat-head { flex-wrap: nowrap; }
 }
 @media (min-width: 900px) {
   .nest-chat.no-recent .nest-recent { display: none; }
@@ -252,8 +246,7 @@ body.dictation-caption-open #nest { padding-bottom: var(--dictation-caption-spac
   background: var(--panel);
 }
 .nest-connections > .activity-heading { margin-bottom: 0; }
-.nest-connections > .nest-subs { max-width: 100%; margin: 0; }
-.nest-cost .btn, .nest-connections :is(button.outline, button.primary) {
+:is(.nest-cost, .plans) .btn, .nest-connections :is(button.outline, button.primary) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -269,41 +262,17 @@ body.dictation-caption-open #nest { padding-bottom: var(--dictation-caption-spac
   white-space: normal;
   transition: background-color var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out);
 }
-.nest-cost .btn:hover:not(:disabled), .nest-connections .outline:hover:not(:disabled) { background: var(--border-hover); }
+:is(.nest-cost, .plans) .btn:hover:not(:disabled), .nest-connections .outline:hover:not(:disabled) { background: var(--border-hover); }
 .nest-connections button.primary { background: var(--accent); color: var(--on-accent); font-weight: 600; }
 .nest-connections button.primary:hover:not(:disabled) { background: var(--fg-bright); }
-.nest-cost .btn:disabled, .nest-connections :is(button.outline, button.primary):disabled { opacity: 0.5; cursor: default; }
-.conn-repo { box-sizing: border-box; }
+:is(.nest-cost, .plans) .btn:disabled, .nest-connections :is(button.outline, button.primary):disabled { opacity: 0.5; cursor: default; }
 .conn-repo:focus-visible { border-color: var(--focus-border); box-shadow: var(--focus-shadow); outline: none; }
 
-/* Connections (the prototype's): connector chips, the chosen one's head and tabs, its rows by
-   group beside the one picked. */
+/* Connections in three panes (the approved sketch): the rail, the rows by group, the one picked. */
 .nest-connections {
   display: flex;
   flex-direction: column;
   gap: 12px;
-}
-.conn-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.conn-chip {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 32px;
-  padding: 0 12px;
-  border: 1px solid var(--border);
-  border-radius: 7px;
-  background: var(--float);
-  font-size: 12px;
-  color: var(--fg-dim);
-}
-.conn-chip.on {
-  border-color: var(--border-hover);
-  background: var(--raised);
-  color: var(--fg);
 }
 .conn-count {
   padding: 1px 6px;
@@ -313,9 +282,9 @@ body.dictation-caption-open #nest { padding-bottom: var(--dictation-caption-spac
 }
 .conn-head {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
-  gap: 14px;
+  gap: 12px 16px;
 }
 .conn-status {
   margin: 6px 0 0;
@@ -344,14 +313,10 @@ body.dictation-caption-open #nest { padding-bottom: var(--dictation-caption-spac
   display: grid;
   gap: 16px;
 }
-@media (min-width: 900px) {
-  .conn-body {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 0.85fr);
-    align-items: stretch;
-  }
-}
 .conn-list {
   min-width: 0;
+  /* A row never widens the list: long titles wrap, so no sideways scrollbar under it. */
+  overflow-x: hidden;
 }
 .conn-list .records-head:first-child {
   margin-top: 0;
@@ -362,6 +327,7 @@ body.dictation-caption-open #nest { padding-bottom: var(--dictation-caption-spac
   gap: 12px;
   width: 100%;
   padding: 12px;
+  margin-bottom: 4px;
   border: 0;
   border-radius: var(--radius-control);
   text-align: left;
@@ -369,51 +335,50 @@ body.dictation-caption-open #nest { padding-bottom: var(--dictation-caption-spac
 .conn-row:hover {
   background: var(--float);
 }
+/* The picked row: a surface, and the theme's selection mark as its line (DESIGN.md: never a fill). */
 .conn-row.on {
   background: var(--raised);
   box-shadow: inset 2px 0 var(--mark);
 }
-.conn-row svg,
-.conn-detail-head svg {
+/* The kind icon takes the row's state; a brand mark only names (DESIGN.md), so it keeps its own. */
+.conn-row > svg,
+.conn-detail-head > svg:not(.brand-mark) {
   flex: none;
   color: var(--fg-dim);
 }
-.conn-row.good svg,
-.conn-detail.good .conn-detail-head svg {
-  color: var(--ok);
-}
-.conn-row.bad svg,
-.conn-detail.bad .conn-detail-head svg {
-  color: var(--error-text);
-}
-.conn-row.running svg,
-.conn-detail.running .conn-detail-head svg {
-  color: var(--warn);
-}
+.conn-row.good > svg { color: var(--ok); }
+.conn-row.bad > svg { color: var(--error-text); }
+.conn-row.running > svg { color: var(--warn); }
 .conn-row-words {
   display: grid;
   flex: 1;
   gap: 3px;
   min-width: 0;
 }
+/* A long title takes two lines at most; the row's title attribute keeps all of it. */
 .conn-row-words strong {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   overflow: hidden;
-  font-size: 13px;
+  font-size: var(--text-m);
   font-weight: 500;
-  text-overflow: ellipsis;
-  white-space: normal;
+  line-height: 1.5;
   overflow-wrap: anywhere;
 }
 .conn-row-words small {
-  font: 13px var(--font);
+  font: var(--text-s)/1.6 var(--font);
   color: var(--fg-dim);
+  overflow-wrap: anywhere;
 }
+/* State words and counts read in the interface's face, with even digits; monospace is for code. */
 .conn-tag {
   flex: none;
-  padding: 2px 7px;
-  border-radius: 4px;
+  padding: 1px 6px;
+  border-radius: 6px;
   background: var(--raised);
-  font: 12px/1.5 var(--mono);
+  font: 500 var(--text-s)/1.5 var(--font);
+  font-variant-numeric: tabular-nums;
   color: var(--fg-dim);
 }
 .conn-tag.approved,
@@ -447,6 +412,8 @@ body.dictation-caption-open #nest { padding-bottom: var(--dictation-caption-spac
   padding: 20px;
   overflow-wrap: anywhere;
 }
+/* A wide window gives the detail room, not longer lines. */
+.conn-detail > * { max-width: 920px; }
 .conn-technical {
   margin-top: 20px;
   border-top: 1px solid var(--border);
@@ -466,29 +433,25 @@ body.dictation-caption-open #nest { padding-bottom: var(--dictation-caption-spac
   color: var(--fg-dim);
 }
 .conn-check-summary { font-variant-numeric: tabular-nums; }
-.conn-row-words small { overflow-wrap: anywhere; line-height: 1.6; }
-.conn-row-words strong { line-height: 1.5; }
-.conn-detail-head { flex-wrap: wrap; }
-.conn-detail-head .conn-tag { margin-left: auto; }
 .conn-technical .conn-cmd { border: none; }
 .conn-technical .conn-cmd code { white-space: pre-wrap; overflow-wrap: anywhere; }
 .conn-cmd button { min-width: 32px; min-height: 32px; }
+/* The detail leads as the sketch: where it lives, the title, its state and facts, then actions. */
 .conn-detail-head {
   display: flex;
   align-items: center;
   gap: 8px;
-  font: 12px var(--mono);
+  min-width: 0;
+  font: var(--text-s)/1.5 var(--font);
   color: var(--fg-dim);
 }
-.conn-detail h3 {
-  margin: 12px 0 16px;
-  font-size: 14px;
-  font-weight: 600;
-}
+.conn-detail-head > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nest-connections .conn-detail > h3 { margin: 8px 0; font-size: var(--text-xl); font-weight: 600; line-height: 1.4; letter-spacing: -.01em; }
+.conn-back { margin-bottom: 12px; }
 /* The frame stays available while the list and selected item scroll independently. */
 .nest-pane.nest-connections-pane { display: flex; overflow: hidden; }
 .nest-connections { flex: 1; min-height: 0; min-width: 0; overflow-y: auto; scrollbar-width: thin; }
-.conn-head, .conn-tabs, .conn-toolbar, .conn-chips { flex: none; }
+.conn-head, .conn-toolbar { flex: none; }
 .conn-status.pending::before { background: var(--fg-muted); }
 .conn-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .conn-search-box { display: flex; align-items: center; gap: 8px; flex: 1 1 220px; min-width: 0; padding: 0 10px; border: 1px solid var(--control-border); border-radius: var(--radius-control); background: var(--input); color: var(--fg-dim); }
@@ -502,15 +465,16 @@ body.dictation-caption-open #nest { padding-bottom: var(--dictation-caption-spac
 .conn-body:not(:has(> .conn-detail)) { grid-template-columns: minmax(0, 1fr); }
 .conn-list, .conn-detail { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 .conn-list { padding: 2px; }
-.conn-list .records-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding-inline: 12px; }
-.conn-list .records-head .conn-count { background: transparent; }
-.conn-row { margin-bottom: 4px; transition: background-color var(--motion-fast) var(--ease-out), box-shadow var(--motion-fast) var(--ease-out); }
-.conn-row > svg { margin-top: 3px; }
+/* Group labels sit below the list's title: small and muted, no rule under them. */
+.conn-list .records-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 12px 4px; border-bottom: 0; font: 500 var(--text-s)/1.5 var(--font); color: var(--fg-muted); }
+.conn-list .records-head .conn-count { background: transparent; color: var(--fg-muted); }
+.conn-list > .panel-tools strong { font: 600 var(--text-l)/1.4 var(--font); color: var(--fg); }
+.conn-row { transition: background-color var(--motion-fast) var(--ease-out), box-shadow var(--motion-fast) var(--ease-out); }
+.conn-row > svg { margin-top: 4px; }
 .conn-row-meta { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; }
 .conn-seen { font-size: var(--text-s); color: var(--fg-dim); }
-.conn-context { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-bottom: 16px; font: 12px/1.6 var(--mono); font-variant-numeric: tabular-nums; color: var(--fg-dim); }
-.conn-check-list { margin-top: 20px; border-top: 1px solid var(--border); }
-.conn-check-list > summary { display: flex; align-items: center; gap: 12px; min-height: 40px; cursor: pointer; color: var(--fg); font-size: 12px; }
+.conn-context { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-bottom: 16px; font: 12px/1.6 var(--mono); font-variant-numeric: tabular-nums; color: var(--fg-dim); }
+.conn-check-list > summary { display: flex; align-items: center; gap: 12px; min-height: 40px; cursor: pointer; color: var(--fg-dim); font-size: var(--text-s); }
 .conn-check-list > summary::after { content: "+"; margin-left: auto; color: var(--fg-dim); }
 .conn-check-list[open] > summary::after { content: "−"; }
 .conn-check-list .conn-check-summary { margin: 0; color: var(--fg-dim); }
@@ -518,19 +482,19 @@ body.dictation-caption-open #nest { padding-bottom: var(--dictation-caption-spac
 .conn-check-list .conn-check { align-items: baseline; padding-block: 4px; line-height: 1.5; }
 .conn-check-list .conn-check span:first-of-type { white-space: normal; overflow-wrap: anywhere; }
 .conn-waiting, .nest-connections .nest-add { padding: 20px; }
-.conn-waiting h3 { margin: 0 0 8px; font-size: 14px; font-weight: 600; }
+.conn-waiting h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: var(--text-m); font-weight: 600; }
 .conn-waiting p { color: var(--fg-dim); font-size: 12px; line-height: 1.6; }
 .nest-connections :is(.conn-detail, .conn-list):focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+/* Inside a scrolling list or strip an outer ring would be clipped: it is drawn inside. */
+.nest-connections :is(.conn-row, .conn-views .nest-sub):focus-visible { outline-offset: -2px; }
 @media (max-width: 760px) {
-  .conn-head { flex-direction: row; flex-wrap: wrap; }
-  .conn-actions { width: auto; }
-  .conn-toolbar .conn-repo { flex: 1 1 150px; }
+  .conn-head { flex-wrap: wrap; }
+  .conn-toolbar .conn-repo { flex: 1 1 150px; min-width: 0; max-width: 100%; }
   .conn-toolbar .conn-results { margin-left: auto; }
 }
 @media (max-height: 480px) {
   .nest-connections { gap: 6px; }
-  .nest-connections .conn-head { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
-  .nest-connections .conn-actions { width: auto; }
+  .nest-connections .conn-head { flex-wrap: wrap; gap: 6px 12px; }
   .nest-connections .conn-head h2 { font-size: var(--text-l); }
   .nest-connections .conn-status { margin-top: 2px; }
 }
@@ -1851,6 +1815,24 @@ button.touched-row:hover,
 }
 .nest-recent-row:hover { background: var(--float); }
 .nest-recent-row.current { background: var(--raised); }
+/* By project (section 4): a folder's name heads its conversations, with a new one beside it. */
+.nest-recent-grouping { display: flex; gap: 2px; margin: 0 0 8px; }
+.nest-recent-grouping button { flex: 1; }
+.nest-recent-project { display: flex; align-items: center; gap: 6px; }
+.nest-recent-project > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nest-recent-project-new { display: inline-grid; place-items: center; width: 22px; height: 22px; border: 0; border-radius: 6px; background: transparent; color: var(--fg-dim); cursor: pointer; }
+.nest-recent-project-new:hover { background: var(--raised); color: var(--fg); }
+.nest-recent-project-new:focus-visible { outline: 2px solid var(--focus, var(--accent)); }
+.nest-recent-project-more { margin: 2px 0 8px 8px; padding: 2px 6px; border: 0; background: transparent; color: var(--fg-dim); font-size: 11px; cursor: pointer; text-align: left; }
+.nest-recent-project-more:hover { color: var(--fg); }
+/* A project's pin and archive: quiet until the row is pointed at or focused; a pinned one stays lit. */
+.nest-recent-project-act.on { color: var(--accent); }
+.nest-recent-project > .nest-recent-project-act:not(.on) { opacity: 0; }
+.nest-recent-project:hover > .nest-recent-project-act, .nest-recent-project:focus-within > .nest-recent-project-act { opacity: 1; }
+@media (hover: none) { .nest-recent-project > .nest-recent-project-act:not(.on) { opacity: 1; } }
+.nest-recent-archived-projects { display: block; margin-top: 10px; }
+/* A conversation still replying behind the one shown. */
+.nest-recent-running { margin-left: 6px; font-size: 11px; font-weight: 500; color: var(--fg-dim); }
 .nest-recent-row.current .nest-recent-title { font-weight: 600; }
 .nest-recent-title { grid-column: 1 / -1; color: var(--fg); }
 .nest-recent-title, .nest-recent-meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -2016,7 +1998,7 @@ button.touched-row:hover,
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  margin-top: 14px;
+  margin: 16px 0 8px;
 }
 .conn-acts .primary {
   margin-top: 0;
@@ -2036,7 +2018,7 @@ button.touched-row:hover,
   flex: 1 1 220px;
 }
 .conn-refused {
-  margin-top: 10px;
+  margin-top: 12px;
   font-size: 12px;
   color: var(--error-text);
 }
@@ -2052,10 +2034,10 @@ button.touched-row:hover,
    the checks one by one, a bar while they run, and the command to copy. */
 .conn-tabs .nest-sub b {
   margin-left: 6px;
-  padding: 1px 6px;
-  border-radius: 8px;
-  background: var(--raised);
-  font: 11px var(--mono);
+  padding: 0 6px;
+  border-radius: 6px;
+  font: 500 var(--text-s)/1.5 var(--font);
+  font-variant-numeric: tabular-nums;
   color: var(--fg-dim);
 }
 .conn-tabs .nest-sub b.hot {
@@ -2085,7 +2067,7 @@ button.touched-row:hover,
 }
 .conn-checks {
   display: grid;
-  gap: 7px;
+  gap: 8px;
   margin-top: 4px;
   padding-top: 12px;
   border-top: 1px solid var(--border);
@@ -2128,7 +2110,7 @@ button.touched-row:hover,
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-top: 14px;
+  margin-top: 12px;
   padding: 6px 8px;
   border: 1px solid var(--border);
   border-radius: 6px;
@@ -2390,13 +2372,6 @@ button.touched-row:hover,
   .nest-recent-search { max-width: none; }
 }
 @media (max-width: 760px) {
-  .conn-head { flex-direction: column; gap: 12px; }
-  .conn-actions { width: 100%; }
-  .conn-repo { flex: 1; min-width: 0; max-width: 100%; }
-  .conn-row { flex-wrap: wrap; gap: 8px; }
-  .conn-row-words { flex-basis: calc(100% - 28px); }
-  .conn-row > .conn-tag { margin-left: 24px; font-size: var(--text-s); }
-  .conn-row-words strong { white-space: normal; overflow-wrap: anywhere; }
   .chat-titlebar .chat-head { min-width: 0; }
   .nest-chat .chat-head > .engine-box { flex: 0 1 auto; min-width: 0; max-width: calc(100% - 80px); }
   .nest-chat .engine-box .place.model { max-width: 100%; }
@@ -2407,7 +2382,7 @@ button.touched-row:hover,
   .nest-recent-back { min-height: 28px; }
 }
 
-:where(.nest-cost, .nest-connections, .nest-recent) :is(button, input, select, summary):focus-visible {
+:where(.nest-cost, .plans, .nest-connections, .nest-recent) :is(button, input, select, summary):focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
@@ -2968,33 +2943,9 @@ button.touched-row:hover,
 .conn-check-bar > i.waiting { background: var(--fg-dim); }
 .conn-check-bar > i.skipped { background: transparent; box-shadow: inset 0 0 0 1px var(--fg-muted); }
 .conn-check-bar > small { flex: none; color: var(--fg-dim); font: 12px/1 var(--font); }
-@media (max-width: 600px) {
-  .conn-row > .conn-row-side { flex-direction: row; align-items: center; flex-wrap: wrap; max-width: 100%; margin-left: 24px; }
-}
 
 /* Both connector audiences retain the same workspace and action owners. */
-.conn-faces { margin-bottom: 16px; }
-.conn-zeca-tool { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 0; border-bottom: 1px solid var(--border); }
-.conn-tool-copy { min-width: 0; }
-.conn-tool-title { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.conn-tool-title code { font: 12px var(--mono); overflow-wrap: anywhere; }
-.conn-tool-copy p, .conn-tool-intro, .conn-tool-footer p { margin: 8px 0; color: var(--fg-dim); font-size: 12px; line-height: 1.6; }
-.conn-tool-copy small { color: var(--fg-muted); font-size: var(--text-s); }
-.conn-tool-actions { flex: none; }
-.conn-tool-feedback { flex-basis: 100%; margin: 0; font-size: 12px; }
-.conn-tool-feedback:empty { display: none; }
-.conn-tool-feedback.error { color: var(--error-text); }
-.conn-zeca-tool:has(.conn-tool-feedback) { flex-wrap: wrap; }
-.conn-zeca-tool:has(.conn-tool-feedback) .conn-tool-copy { flex: 1; }
-.conn-tool-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding-top: 16px; }
-.conn-tool-footer p { flex: 1 1 240px; }
 
-.conn-tool-actions .toggle { appearance: none; position: relative; display: block; width: 38px; height: 22px; margin: 0; border: 1px solid var(--control-border); border-radius: 999px; background: var(--raised); cursor: pointer; }
-.conn-tool-actions .toggle::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--fg-muted); transition: transform var(--motion-fast) var(--ease-out); }
-.conn-tool-actions .toggle:checked { background: var(--accent); }
-.conn-tool-actions .toggle:checked::after { transform: translateX(16px); background: var(--on-accent); }
-.conn-tool-actions .toggle:disabled { opacity: .5; cursor: default; }
-.conn-tool-actions .toggle:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
 
 /* The development proposal reuses the Nest theme, profile scene and Chat renderer. */
 .agent-preview { max-width: 1160px; margin: 0 auto; min-width: 0; color: var(--fg); }
@@ -3201,6 +3152,15 @@ button.touched-row:hover,
 .workspace-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding-top: 8px; }
 .workspace-body > [hidden] { display: none; }
 .workspace-empty { margin: 8px 4px; color: var(--fg-dim); font: var(--text-s)/1.5 var(--font); }
+/* Where Changes reads from: this conversation's reports, or git's uncommitted work. */
+.workspace-sources { display: flex; gap: 2px; margin: 0 0 8px; }
+.workspace-sources button { flex: 1; }
+.workspace-commit { display: grid; gap: 6px; margin: 8px 0 0; padding: 8px; border: 1px solid var(--border); border-radius: var(--radius-card); }
+.workspace-commit-message { width: 100%; box-sizing: border-box; resize: vertical; font: inherit; }
+.workspace-commit-row { display: flex; align-items: center; justify-content: flex-end; gap: 6px; flex-wrap: wrap; }
+.workspace-commit-row .workspace-hint { flex: 1 1 12ch; }
+.workspace-commit-note { margin: 0; color: var(--fg-dim); font-size: 12px; }
+.workspace-commit-note:empty { display: none; }
 .workspace-change { margin: 0 0 6px; border: 1px solid var(--border); border-radius: var(--radius-card); }
 .workspace-change > summary { display: flex; align-items: center; gap: 8px; padding: 6px 8px; cursor: pointer; }
 .workspace-path { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 12px/1.4 var(--mono); direction: rtl; text-align: left; }
@@ -3214,3 +3174,510 @@ button.touched-row:hover,
 .workspace-file span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .workspace-file svg { flex: none; color: var(--fg-dim); }
 .roost-tree .roost-chat { margin-left: auto; flex: none; }
+
+/* Settings open over the Nest: its window dims, matching the frame's corners. */
+.settings-scrim { position: fixed; inset: 0; z-index: 1000; border-radius: 13px; background: color-mix(in srgb, #000 45%, transparent); }
+.settings-scrim[hidden] { display: none; }
+body:has(#nest.full) .settings-scrim { border-radius: 0; }
+@media (prefers-reduced-motion: no-preference) { .settings-scrim:not([hidden]) { animation: scrim-in 160ms ease-out; } }
+@keyframes scrim-in { from { opacity: 0; } }
+
+/* The detail pane's reading of a GitHub issue or pull request (C2). */
+.item-detail { display: grid; gap: 12px; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border); }
+.item-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; }
+.item-state { display: inline-flex; align-items: center; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; border: 1px solid currentColor; }
+.item-state.open { color: var(--ok); }
+.item-state.closed { color: var(--fg-dim); }
+.item-state.merged { color: var(--info, var(--accent)); }
+.item-state.draft { color: var(--fg-dim); border-style: dashed; }
+.item-state.small { padding: 0 6px; font-size: 11px; font-weight: 500; }
+.item-labels { display: flex; flex-wrap: wrap; gap: 6px; }
+/* GitHub's label color, tinted so its name stays readable on any theme. */
+.item-label { --label: var(--fg-dim); padding: 1px 8px; border-radius: 999px; font-size: 11.5px; color: color-mix(in srgb, var(--label) 55%, var(--fg)); background: color-mix(in srgb, var(--label) 18%, transparent); border: 1px solid color-mix(in srgb, var(--label) 45%, transparent); }
+.item-assignees { margin: 0; font-size: 12px; }
+.item-body { font-size: 13px; line-height: 1.55; overflow-wrap: anywhere; }
+.item-body > :first-child { margin-top: 0; }
+.item-body > :last-child { margin-bottom: 0; }
+.item-body pre { overflow-x: auto; }
+.item-body img { max-width: 100%; }
+.item-reactions { display: flex; flex-wrap: wrap; gap: 6px; }
+.item-reaction { padding: 1px 8px; border-radius: 999px; background: var(--raised); font-size: 12px; }
+.item-linked h4, .item-timeline h4 { margin: 0 0 6px; font-size: 12px; font-weight: 600; color: var(--fg-dim); }
+.item-linked ul { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: 12.5px; }
+.item-linked li { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.item-linked li > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.item-older { justify-self: start; margin-bottom: 8px; }
+.item-events { display: grid; gap: 10px; margin: 0; padding: 0 0 0 12px; list-style: none; border-left: 1px solid var(--line); }
+.item-event { display: grid; gap: 4px; font-size: 12.5px; color: var(--fg-dim); }
+.item-event.speech { color: var(--fg); }
+.item-event-head { display: flex; justify-content: space-between; gap: 8px; }
+.item-event-head time { flex: none; font-size: 11.5px; }
+.item-event.speech .item-body { padding: 8px 10px; border-radius: 8px; background: var(--raised); font-size: 12.5px; }
+.item-event .item-label { justify-self: start; }
+.item-commit { margin: 0; font-family: var(--mono, ui-monospace, monospace); font-size: 11.5px; }
+.item-loading, .item-failed { margin: 4px 0 0; }
+/* The Issues tab's filters: state as a segmented group, then involvement, sort, label and search. */
+.conn-issue-toolbar { flex-wrap: wrap; gap: 8px; }
+.conn-issue-states { display: inline-flex; gap: 2px; padding: 2px; border-radius: 8px; background: var(--raised); }
+.conn-issue-states .nest-sub { min-height: 26px; padding: 0 10px; }
+.conn-issue-toolbar .conn-search-box { flex: 1 1 220px; }
+.conn-row .item-labels { margin-top: 4px; }
+.conn-more { justify-self: center; margin: 8px auto; display: block; }
+.conn-list > .conn-results { text-align: center; font-size: 12px; margin: 4px 0 12px; }
+.item-body .task-item { list-style: none; margin-left: -1.1em; }
+.item-body .task { margin-right: 6px; color: var(--fg-dim); }
+.item-body .task.done { color: var(--ok); }
+/* An issue's actions (C4, C5): a comment box and buttons; a change shows its preview first. */
+.issue-actions { display: grid; gap: 8px; padding-top: 12px; border-top: 1px solid var(--line); }
+.issue-actions h4 { margin: 0; font-size: 12px; font-weight: 600; color: var(--fg-dim); }
+.issue-compose { display: grid; gap: 8px; }
+.issue-comment { width: 100%; box-sizing: border-box; resize: vertical; min-height: 64px; padding: 8px 10px; border: 1px solid var(--control-border); border-radius: var(--radius-control); background: var(--input); color: var(--fg); font: inherit; }
+.issue-comment::placeholder { color: var(--fg-muted); }
+.issue-comment:focus { outline: none; border-color: var(--focus-border); }
+.issue-comment:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.issue-more > summary { cursor: pointer; min-height: 28px; display: flex; align-items: center; font-size: var(--text-s); color: var(--fg-dim); }
+.issue-more[open] > .conn-acts { margin-top: 6px; }
+.issue-editor { display: grid; gap: 8px; padding: 10px; border-radius: 8px; background: var(--raised); }
+.issue-label-picks { display: flex; flex-wrap: wrap; gap: 4px 12px; max-height: 180px; overflow-y: auto; }
+.issue-actions-hint { margin: 0; font-size: var(--text-s); }
+/* The Inbox's seen rows fold under one line; Mark all as seen ends the list. */
+.conn-seen-fold { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 32px; margin-top: 8px; padding: 4px 12px; border: 0; border-radius: var(--radius-control); background: transparent; color: var(--fg-dim); font-size: var(--text-s); text-align: left; cursor: pointer; }
+.conn-seen-fold:hover { background: var(--float); color: var(--fg); }
+.conn-seen-all { display: block; margin: 8px 12px; min-height: 28px; font-size: var(--text-s); }
+.conn-list .view-state + .conn-seen-fold { margin-top: 16px; }
+/* Issues: the less used filters fold beside the state and the search. */
+.conn-filters { position: relative; flex: none; }
+.conn-filters > summary { display: flex; align-items: center; min-height: 32px; padding: 0 12px; border: 1px solid var(--control-border); border-radius: var(--radius-control); color: var(--fg-dim); font-size: var(--text-s); cursor: pointer; list-style: none; }
+.conn-filters > summary::-webkit-details-marker { display: none; }
+.conn-filters[open] > summary { color: var(--fg); background: var(--raised); }
+.conn-filter-body { position: absolute; z-index: 5; right: 0; top: calc(100% + 6px); display: grid; gap: 8px; min-width: 220px; padding: 10px; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--float); box-shadow: 0 8px 24px rgb(0 0 0 / .35); }
+.conn-filter-body .conn-repo { width: 100%; }
+.item-section-head { margin: 0 0 8px; font-size: 12px; font-weight: 600; color: var(--fg-dim); }
+.issue-preview { display: grid; gap: 8px; padding: 12px; border-radius: 10px; border: 1px solid var(--warn, var(--line)); background: color-mix(in srgb, var(--warn, #f59e0b) 8%, transparent); }
+.issue-preview-title { margin: 0; font-weight: 600; }
+.issue-preview ul { margin: 0; padding-left: 18px; }
+.issue-preview-quote { margin: 0; padding: 8px 10px; border-left: 2px solid var(--line); white-space: pre-wrap; overflow-wrap: anywhere; color: var(--fg-dim); max-height: 160px; overflow-y: auto; }
+/* A pull request's tabs and review threads (C6), and its verdict (C7). */
+.item-tabs, .item-verdicts { display: inline-flex; gap: 2px; padding: 2px; border-radius: 8px; background: var(--raised); justify-self: start; }
+.item-tabs .nest-sub, .item-verdicts .nest-sub { min-height: 26px; padding: 0 10px; }
+.item-threads h4 { margin: 0 0 6px; font-size: 12px; font-weight: 600; color: var(--fg-dim); }
+.item-thread { display: grid; gap: 6px; }
+.item-thread.resolved { opacity: .65; }
+.item-thread-where { font-size: 11.5px; overflow-wrap: anywhere; }
+.item-thread-comment { display: grid; gap: 4px; font-size: 12px; }
+.item-thread-comment .item-body { padding: 8px 10px; border-radius: 8px; background: var(--raised); font-size: 12.5px; }
+
+/* Connections' header: one row, the title and its sync line, then the page's actions. */
+.conn-head-main { display: flex; flex: 1 1 auto; align-items: center; flex-wrap: wrap; gap: 8px 16px; min-width: 0; }
+.conn-head-main h2 { margin: 0; }
+.conn-head .conn-actions { align-items: center; }
+.conn-count { font-family: var(--font); font-variant-numeric: tabular-nums; }
+.conn-row.issue.closed > svg { color: var(--fg-dim); }
+/* An item's own writing: headings that read as headings, and a measure the eye can follow. */
+.item-body { max-width: 75ch; }
+.item-body :is(h1, h2, h3) { margin: 1.1em 0 .4em; font-size: 15px; font-weight: 600; line-height: 1.35; }
+.item-body :is(h4, h5, h6) { margin: 1em 0 .35em; font-size: 13.5px; font-weight: 600; }
+.item-body p { margin: 0 0 .7em; }
+.item-body ul, .item-body ol { margin: 0 0 .7em; padding-left: 1.3em; }
+.item-body code { font-size: .92em; }
+/* Specific enough to win over the tab's earlier rules (pages.css, island headings). */
+.nest-connections .conn-row.issue { grid-template-columns: 15px minmax(0, 1fr) auto; }
+.item-detail .item-body :is(h1, h2, h3, h4):not(.item-section-head) { margin: 1.1em 0 .4em; font-size: 15px; font-weight: 600; line-height: 1.35; color: var(--fg); }
+.item-detail .item-body :is(h5, h6) { margin: 1em 0 .35em; font-size: 13.5px; font-weight: 600; line-height: 1.4; color: var(--fg); }
+.item-detail .item-body > :first-child { margin-top: 0; }
+.nest-connections .conn-row.issue.good > svg { color: var(--ok); }
+/* A task's wrapped line stays beside its box. */
+.item-detail .item-body li.task-item { position: relative; margin-left: -1.1em; padding-left: 1.5em; }
+.item-detail .item-body li.task-item > .task { position: absolute; left: 0; margin-right: 0; }
+/* A pull request's Code tab (C8): one file per fold, its patch with old and new numbers. */
+.item-code { display: grid; gap: 8px; }
+.code-progress { margin: 0; font-size: 12px; font-variant-numeric: tabular-nums; }
+.code-file { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.code-file.viewed { opacity: .7; }
+.code-file-head { display: flex; align-items: center; gap: 8px; padding: 6px 10px; background: var(--raised); cursor: pointer; font-size: 12.5px; }
+.code-path { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--mono); font-size: 12px; }
+.code-status { flex: none; font-size: 11px; color: var(--fg-dim); }
+.code-status.added { color: var(--ok); }
+.code-status.removed { color: var(--error-text); }
+.code-counts { flex: none; display: inline-flex; gap: 6px; font-variant-numeric: tabular-nums; font-size: 12px; }
+.code-counts .add { color: var(--ok); }
+.code-counts .del { color: var(--error-text); }
+.code-viewed { flex: none; display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--fg-dim); }
+.code-lines { overflow-x: auto; font-family: var(--mono); font-size: 12px; line-height: 1.55; }
+.code-line { display: grid; grid-template-columns: 4ch 4ch 2ch minmax(0, 1fr); white-space: pre; min-width: max-content; }
+.code-line .code-n { padding-right: 8px; text-align: right; color: var(--fg-dim); opacity: .7; user-select: none; font-variant-numeric: tabular-nums; }
+.code-line .code-mark { color: var(--fg-dim); user-select: none; }
+.code-line.add { background: color-mix(in srgb, var(--ok) 12%, transparent); }
+.code-line.del { background: color-mix(in srgb, var(--error-text) 12%, transparent); }
+.code-line.hunk { background: var(--raised); color: var(--fg-dim); }
+.code-thread { margin: 4px 8px 6px 10ch; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); font-family: var(--font); white-space: normal; display: grid; gap: 6px; }
+.code-thread.resolved { opacity: .6; }
+.code-thread-comment p { margin: 2px 0 0; font-size: 12.5px; overflow-wrap: anywhere; }
+.code-omitted { margin: 0; padding: 10px; font-size: 12.5px; }
+/* A line number that opens a comment on its line (C9); drafts wait in the code until the review. */
+.code-line .code-n-act { border: 0; background: none; padding: 0 8px 0 0; font: inherit; color: inherit; cursor: pointer; text-align: right; }
+.code-line .code-n-act:hover, .code-line .code-n-act:focus-visible { color: var(--accent); opacity: 1; text-decoration: underline; }
+.code-thread.draft { border-style: dashed; }
+
+/* The chat's workspace bar (W1, W2): the title, then one quiet line with the repository and branch. */
+.chat-title-group { display: flex; flex: 1; align-items: center; gap: 12px; min-width: 0; }
+.chat-title-group .chat-title { flex: 0 1 auto; }
+.workspace-bar { position: relative; display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--fg-dim); font-size: 12px; }
+.workspace-bar[hidden] { display: none; }
+.workspace-repo { display: inline-flex; align-items: center; gap: 6px; min-width: 0; white-space: nowrap; }
+.workspace-repo > span { overflow: hidden; text-overflow: ellipsis; }
+.workspace-sep { opacity: .5; }
+.workspace-branch {
+  display: inline-flex; align-items: center; gap: 5px; min-width: 0; max-width: 260px;
+  padding: 3px 8px; border: 1px solid var(--chrome-line); border-radius: 999px;
+  background: transparent; color: var(--fg); font: inherit; cursor: pointer;
+}
+.workspace-branch:hover, .workspace-branch.on { background: var(--hover, rgba(255,255,255,.06)); }
+.workspace-branch-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.workspace-wt { padding: 0 6px; border-radius: 999px; background: rgba(255,255,255,.08); color: var(--fg-dim); font-size: 11px; }
+.workspace-pop {
+  position: absolute; top: calc(100% + 6px); left: 0; z-index: 30; width: 380px; max-height: 360px; overflow: auto;
+  padding: 8px; border: 1px solid var(--chrome-line); border-radius: 10px;
+  background: var(--panel, #1b1d27); box-shadow: 0 12px 32px rgba(0,0,0,.4); color: var(--fg);
+}
+.workspace-pop-head { margin: 2px 6px 8px; color: var(--fg-dim); font-size: 11.5px; }
+.workspace-new { margin: 8px 6px 2px; justify-self: start; }
+.workspace-tree { display: grid; grid-template-columns: 16px minmax(0,1fr) auto; align-items: center; gap: 8px; padding: 8px 6px; border-radius: 8px; }
+.workspace-tree.on { background: rgba(255,255,255,.05); }
+.workspace-tree svg { color: var(--fg-dim); }
+.workspace-tree-text { display: grid; min-width: 0; }
+.workspace-tree-text strong { overflow: hidden; font-size: 12.5px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.workspace-tree-text span { overflow: hidden; color: var(--fg-dim); font-size: 11.5px; text-overflow: ellipsis; white-space: nowrap; }
+.workspace-here { color: var(--fg-dim); font-size: 11.5px; }
+/* A narrow title bar keeps the branch; the repository's name comes back when there is room. */
+@media (max-width: 980px) { .workspace-repo > span, .workspace-sep { display: none; } }
+/* Narrow: a compact bar, the branch chip as its icon and the GitHub button, so push and pull requests stay reachable. */
+@media (max-width: 600px) {
+  .workspace-bar { gap: 4px; }
+  .workspace-repo, .workspace-sep, .workspace-branch-name, .workspace-wt, .open-in-main > span { display: none; }
+  .workspace-action > span { display: none; }
+  .workspace-pop, .forge-pop { width: min(380px, calc(100vw - 32px)); }
+}
+/* A project's actions as quick buttons; each opens a confirmation that shows its command. */
+.workspace-actions-bar { position: relative; display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
+.workspace-actions-bar[hidden] { display: none; }
+.workspace-action {
+  display: inline-flex; align-items: center; gap: 5px; max-width: 140px; padding: 3px 8px;
+  border: 1px solid var(--chrome-line); border-radius: 999px; background: transparent; color: var(--fg); font: inherit; cursor: pointer;
+}
+.workspace-action > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.workspace-action:hover, .workspace-action.on { background: var(--hover, rgba(255,255,255,.06)); }
+.workspace-action-said { overflow: hidden; color: var(--fg-dim); font-size: 11.5px; text-overflow: ellipsis; white-space: nowrap; }
+.workspace-actions-bar .workspace-pop { left: auto; right: 0; }
+@media (max-width: 980px) { .workspace-actions-bar:not(.few) .workspace-action:not(.workspace-action-more) > span { display: none; } }
+/* Open in (W3): a split button, the default editor and a caret for the others. */
+.open-in { position: relative; display: inline-flex; align-items: center; margin-left: 4px; }
+.open-in-main, .open-in-caret {
+  display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 8px;
+  border: 1px solid var(--chrome-line); background: transparent; color: var(--fg); font: inherit; cursor: pointer;
+}
+.open-in-main { border-radius: 999px 0 0 999px; white-space: nowrap; }
+.open-in-caret { padding: 0 6px; border-left: none; border-radius: 0 999px 999px 0; }
+.open-in-main:hover, .open-in-caret:hover, .open-in-caret[aria-expanded="true"] { background: var(--hover, rgba(255,255,255,.06)); }
+.open-in-menu {
+  position: absolute; top: calc(100% + 6px); left: 0; z-index: 30; display: grid; min-width: 200px; padding: 4px;
+  border: 1px solid var(--chrome-line); border-radius: 10px; background: var(--panel); box-shadow: 0 12px 32px rgba(0,0,0,.4);
+}
+.open-in-item { display: flex; align-items: center; gap: 8px; padding: 7px 8px; border: none; border-radius: 6px; background: transparent; color: var(--fg); font: inherit; font-size: 12.5px; text-align: left; cursor: pointer; }
+.open-in-item:hover, .open-in-item.on { background: rgba(255,255,255,.06); }
+.open-in-note { position: absolute; top: calc(100% + 6px); left: 0; margin: 0; padding: 6px 8px; border-radius: 8px; background: var(--panel); color: var(--danger, #f87171); font-size: 11.5px; white-space: nowrap; }
+.open-in-note[hidden] { display: none; }
+.workspace-open { display: inline-flex; align-items: center; gap: 8px; }
+.workspace-open-note { color: var(--danger, #f87171); font-size: 11.5px; }
+@media (max-width: 1180px) { .open-in-main > span { display: none; } }
+/* GitHub for the chat's branch (W4, W5): its pull request with the checks dot, or Create. */
+.forge { position: relative; display: inline-flex; margin-left: 4px; }
+.forge[hidden] { display: none; }
+.forge-toggle {
+  display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 8px;
+  border: 1px solid var(--chrome-line); border-radius: 999px; background: transparent; color: var(--fg); font: inherit; cursor: pointer;
+}
+.forge-toggle:hover, .forge-toggle.on { background: var(--hover, rgba(255,255,255,.06)); }
+.forge-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--fg-dim); }
+.forge-dot.passing { background: #3fb950; }
+.forge-dot.failing { background: #f85149; }
+.forge-dot.pending { background: #d29922; }
+.forge-pop {
+  position: absolute; top: calc(100% + 6px); right: 0; z-index: 30; display: grid; gap: 8px; width: 400px; padding: 10px;
+  border: 1px solid var(--chrome-line); border-radius: 10px; background: var(--panel); box-shadow: 0 12px 32px rgba(0,0,0,.4); color: var(--fg);
+}
+.forge-pop h4 { margin: 0; font-size: 13px; font-weight: 600; }
+.forge-pop p { margin: 0; font-size: 12.5px; line-height: 1.45; }
+.forge-item { display: grid; grid-template-columns: 16px minmax(0,1fr) auto; align-items: center; gap: 8px; padding: 8px; border: none; border-radius: 8px; background: transparent; color: var(--fg); font: inherit; text-align: left; cursor: pointer; }
+.forge-item:hover { background: rgba(255,255,255,.06); }
+.forge-item-text { display: grid; min-width: 0; }
+.forge-item-text strong { font-size: 12.5px; font-weight: 600; }
+.forge-item-text span { overflow: hidden; color: var(--fg-dim); font-size: 11.5px; text-overflow: ellipsis; white-space: nowrap; }
+.forge-field { display: grid; gap: 4px; font-size: 11.5px; color: var(--fg-dim); }
+.forge-field .field {
+  width: 100%; box-sizing: border-box; padding: 6px 8px; border: 1px solid var(--control-border); border-radius: var(--radius-control);
+  background: var(--input); color: var(--fg); font: inherit; font-size: 12.5px;
+}
+.forge-field textarea.field { resize: vertical; min-height: 96px; }
+.forge-field .field:focus { outline: none; border-color: var(--focus-border); box-shadow: var(--focus-shadow); }
+.forge-check { display: flex; align-items: center; gap: 6px; font-size: 12.5px; }
+.forge-acts { display: flex; gap: 8px; }
+.forge-error { color: var(--danger, #f87171); }
+.forge-preview-title { font-weight: 600; overflow-wrap: anywhere; }
+/* Each conversation's menu (T2): pin, rename, archive, delete after asking. */
+.nest-recent-item { position: relative; display: grid; flex: none; min-width: 0; }
+.nest-recent-item .nest-recent-row { min-width: 0; }
+/* Room for the menu button at the title's end only; the meta line keeps the full width. */
+.nest-recent-item .nest-recent-title { padding-right: 20px; }
+.nest-recent-more {
+  position: absolute; top: 6px; right: 4px; width: 22px; height: 22px; padding: 0; border: none; border-radius: 6px;
+  background: transparent; color: var(--fg-dim); font-size: 15px; line-height: 1; cursor: pointer; opacity: 0;
+}
+.nest-recent-item:hover .nest-recent-more, .nest-recent-more:focus-visible, .nest-recent-more.on { opacity: 1; }
+.nest-recent-more:hover, .nest-recent-more.on { background: var(--raised); color: var(--fg); }
+.nest-recent-menu {
+  position: relative; z-index: 2; display: grid; min-width: 0; margin: 2px 0 6px; padding: 4px;
+  border: 1px solid var(--chrome-line); border-radius: 8px; background: var(--panel); box-shadow: 0 8px 24px rgba(0,0,0,.35);
+}
+.nest-recent-menu-item { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: none; border-radius: 6px; background: transparent; color: var(--fg); font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
+.nest-recent-menu-item:hover { background: var(--float); }
+.nest-recent-menu-item.danger { color: var(--danger, #f87171); }
+.nest-recent-title svg { margin-right: 5px; vertical-align: -1px; color: var(--fg-dim); }
+.nest-recent-item.archived .nest-recent-title { color: var(--fg-dim); }
+.nest-recent-rename { min-width: 0; margin: 4px 0; padding: 6px 8px; border: 1px solid var(--focus-border); border-radius: var(--radius-control); background: var(--input); color: var(--fg); font: inherit; font-size: 12px; }
+.nest-recent-confirm { display: grid; gap: 8px; flex: none; min-width: 0; margin: 2px 0; padding: 10px; box-sizing: border-box; border: 1px solid var(--chrome-line); border-radius: 8px; background: var(--raised); }
+.nest-recent-confirm p { margin: 0; font-size: 12px; line-height: 1.45; color: var(--fg); }
+.nest-recent-confirm-acts { display: flex; flex-wrap: wrap; gap: 6px; }
+.nest-recent-confirm-acts .btn { padding: 4px 12px; font-size: 12px; }
+.nest-recent-archived-toggle { display: flex; align-items: center; gap: 6px; flex: none; margin: 12px 6px 4px; padding: 6px 4px; border: none; background: transparent; color: var(--fg-muted); font: inherit; font-size: var(--text-s); cursor: pointer; }
+.nest-recent-archived-toggle:hover { color: var(--fg); }
+.nest-recent-error { flex: none; margin: 4px 10px; color: var(--danger, #f87171); font-size: 12px; }
+.nest-recent-note { flex: none; margin: 4px 10px; color: var(--fg-dim); font-size: 12px; overflow-wrap: anywhere; }
+.nest-recent-worktree { display: flex; align-items: flex-start; gap: 6px; font-size: 12px; line-height: 1.45; color: var(--fg); overflow-wrap: anywhere; }
+.nest-recent-worktree input { margin: 2px 0 0; flex: none; }
+.nest-recent-confirm .btn.danger { background: var(--danger, #f87171); border-color: transparent; color: #fff; }
+/* Ask about lines (X5): lines picked in a change's diff, and what to do with them. */
+.workspace-change .d-line:not(.d-hunk) { cursor: pointer; }
+.workspace-change .d-line:not(.d-hunk):hover { box-shadow: inset 2px 0 0 var(--fg-dim); }
+.workspace-change .d-line.picked { background: rgba(120, 160, 255, .16); box-shadow: inset 2px 0 0 var(--focus-border, #7aa2ff); }
+.workspace-ask { font-family: var(--font); display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0 4px; }
+.workspace-ask .btn { padding: 4px 10px; font-size: 12px; }
+.workspace-hint { color: var(--fg-dim); font-size: 11.5px; }
+.item-meta .item-work { margin-left: auto; }
+.nest-recent-excerpt { grid-column: 1 / -1; overflow: hidden; color: var(--fg-dim); font-size: 11.5px; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; }
+/* A board row's reading on GitHub: what broke on a failing branch, a release's notes and files. */
+.row-reading { display: grid; gap: 8px; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border); }
+.row-reading .item-section-head { margin: 0; }
+.fail-job { display: grid; gap: 6px; padding: 10px 12px; border-radius: var(--radius-control); background: var(--float); }
+.fail-job-name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin: 0; font-size: var(--text-m); }
+.fail-job-name .muted { font-size: var(--text-s); }
+.fail-steps { margin: 0; font-size: var(--text-s); color: var(--fg-dim); }
+.fail-errors { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.fail-message { margin: 0; padding: 6px 8px; border-radius: 6px; background: var(--input); color: var(--error-text); font: var(--text-s)/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.fail-where { display: block; margin-top: 2px; color: var(--fg-muted); font: var(--text-s) var(--mono); overflow-wrap: anywhere; }
+.release-files ul { display: grid; gap: 4px; margin: 6px 0 0; padding: 0; list-style: none; }
+.release-files li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; font-size: var(--text-s); }
+.release-file { font-family: var(--mono); overflow-wrap: anywhere; }
+
+/* Connections in three panes: the rail (each connection with its mark, account and sync; the
+   chosen one's views and repositories, with the flock perched where it works), then the list and
+   the detail. Below 900 px the rail becomes a strip of connections and a row of views. */
+.nest-connections .conn-shell { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: 264px minmax(0, 1fr); gap: 16px; }
+.conn-main { display: flex; flex-direction: column; gap: 12px; min-width: 0; min-height: 0; }
+.conn-rail { display: flex; flex-direction: column; gap: 2px; min-height: 0; overflow-x: hidden; overflow-y: auto; scrollbar-width: thin; padding: 8px; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--float); }
+.conn-rail-head { display: flex; align-items: center; gap: 12px; width: 100%; min-width: 0; min-height: 48px; padding: 8px; border: 0; border-radius: var(--radius-control); background: transparent; color: var(--fg); text-align: left; font: inherit; }
+button.conn-rail-head { cursor: pointer; }
+/* Hover is quieter than chosen; the chosen connection sits on the panel, its chosen view above it. */
+button.conn-rail-head:hover:not(.on), .conn-repo-pick:hover:not(.on) { background: color-mix(in srgb, var(--raised) 55%, transparent); }
+.conn-rail-head.on { background: var(--panel); }
+.conn-rail-head:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+/* An off connection reads quieter through its color, not opacity: its words keep 4.5:1. */
+.conn-rail-head.off strong { color: var(--fg-dim); font-weight: 500; }
+.conn-ring { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--panel); box-shadow: inset 0 0 0 2px var(--fg-muted); }
+.conn-ring.ok { box-shadow: inset 0 0 0 2px var(--ok); }
+.conn-ring.stale, .conn-ring.limit { box-shadow: inset 0 0 0 2px var(--warn); }
+/* Waiting for the first check is not trouble: muted, like the header's sync dot. */
+.conn-ring.pending { box-shadow: inset 0 0 0 2px var(--fg-muted); }
+.conn-ring.bad { box-shadow: inset 0 0 0 2px var(--error-text); }
+.conn-ring.off { box-shadow: inset 0 0 0 2px var(--control-border); }
+.conn-rail-words { display: grid; min-width: 0; flex: 1; }
+.conn-rail-words strong { overflow: hidden; font-size: var(--text-m); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.conn-rail-words small { color: var(--fg-dim); font-size: var(--text-s); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The ring's state in words beside the account, in the ring's own color. */
+.conn-rail-account + .conn-rail-state::before { content: " · "; color: var(--fg-dim); }
+.conn-ring.bad + .conn-rail-words .conn-rail-state { color: var(--error-text); }
+.conn-ring:is(.stale, .limit) + .conn-rail-words .conn-rail-state { color: var(--warn); }
+.conn-rail-count { flex: none; min-width: 20px; padding: 0 6px; border-radius: 999px; background: color-mix(in srgb, var(--error-text) 18%, transparent); color: var(--error-text); font: 600 var(--text-s)/20px var(--font); text-align: center; font-variant-numeric: tabular-nums; }
+.conn-rail-on { flex: none; min-height: 28px; font-size: var(--text-s); }
+.conn-sr { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* All connections: the marks of those that are on, two by two in one ring. */
+.conn-ring-all { grid-template-columns: repeat(2, 12px); grid-auto-rows: 12px; gap: 1px; place-content: center; box-shadow: inset 0 0 0 2px var(--border); }
+.conn-ring-all > * { width: 12px; height: 12px; }
+/* What hangs from the chosen connection (its views, repositories, or All's note) lines up under
+   its ring's center: 8 px of padding plus half the 32 px ring, less the 1 px line. */
+.conn-rail-note { margin: 0 0 8px 23px; padding: 2px 0 2px 12px; border-left: 1px solid var(--border); color: var(--fg-dim); font-size: var(--text-s); }
+.nest-connections .conn-views { display: grid; gap: 2px; margin: 4px 0 8px 23px; padding-left: 12px; border-left: 1px solid var(--border); background: none; }
+.nest-connections .conn-views .nest-sub { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 30px; padding: 0 8px; border-radius: 6px; font-size: var(--text-m); text-align: left; }
+.nest-connections .conn-views .nest-sub.on { background: var(--raised); color: var(--fg); box-shadow: none; }
+.conn-rail-sub { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 28px; margin: 6px 0 2px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; color: var(--fg-muted); font: 500 var(--text-s)/1.4 var(--font); text-align: left; cursor: pointer; }
+.conn-rail-sub:hover { color: var(--fg); background: var(--raised); }
+.conn-rail-sub:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.conn-rail-sub-count { margin-left: auto; font-variant-numeric: tabular-nums; }
+/* The chosen connection's head says it opens and closes its views. */
+.conn-rail-chevron { flex: none; display: grid; place-items: center; color: var(--fg-dim); }
+/* Fold: a slim rail of marks; every connection still one click away. */
+.conn-rail-fold { align-self: flex-end; display: grid; place-items: center; width: 28px; height: 28px; margin: -2px -2px 2px 0; border: 0; border-radius: 6px; background: transparent; color: var(--fg-dim); cursor: pointer; }
+.conn-rail-fold:hover { background: var(--raised); color: var(--fg); }
+.conn-rail-fold:focus-visible, .conn-rail-add:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.nest-connections .conn-shell.rail-folded { grid-template-columns: 56px minmax(0, 1fr); }
+.conn-rail.folded { padding: 6px 4px; align-items: center; }
+.conn-rail.folded .conn-rail-fold { align-self: center; margin: 0 0 4px; }
+.conn-rail.folded .conn-rail-head { justify-content: center; width: 44px; padding: 6px 0; }
+.conn-rail.folded :is(.conn-rail-words, .conn-rail-count, .conn-rail-chevron, .conn-rail-note, .conn-rail-add > span) { display: none; }
+/* One quiet line to Settings, at the rail's end. */
+.conn-rail-add { display: flex; align-items: center; gap: 8px; margin-top: auto; min-height: 32px; padding: 0 10px; border: 1px dashed var(--control-border); border-radius: var(--radius-control); background: transparent; color: var(--fg-dim); font: var(--text-s) var(--font); cursor: pointer; }
+.conn-rail-add:hover { color: var(--fg); border-color: var(--fg-muted); }
+.conn-rail.folded .conn-rail-add { justify-content: center; width: 36px; padding: 0; }
+.conn-repos { display: grid; gap: 2px; margin: 0 0 8px 23px; padding-left: 12px; border-left: 1px solid var(--border); }
+.conn-repo-item { display: grid; min-width: 0; }
+.conn-repo-pick { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; min-height: 28px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; color: var(--fg-dim); font: var(--text-m) var(--font); text-align: left; cursor: pointer; }
+.conn-repo-pick:hover { color: var(--fg); }
+.conn-repo-pick.on { background: var(--raised); color: var(--fg); box-shadow: inset 2px 0 var(--mark); }
+.conn-repo-pick:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.conn-repo-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.conn-ci { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--fg-muted); }
+.conn-ci.failing { background: var(--error-text); }
+.conn-ci.passing { background: var(--ok); }
+.conn-ci.running { background: var(--warn); }
+.conn-ci.none { background: transparent; box-shadow: inset 0 0 0 1px var(--fg-muted); }
+/* A session working on this repository: the flock's own mark, perched under it. */
+.conn-perch { display: flex; align-items: center; gap: 6px; min-width: 0; margin: 0 0 2px 23px; color: var(--fg-dim); font-size: var(--text-s); }
+.conn-perch > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.conn-perch svg { flex: none; color: var(--fg); }
+.conn-perch.more { padding-left: 19px; }
+/* The list's title names its view; its count sits beside it, the fold button at the end. */
+.conn-list > .panel-tools .conn-count { margin-right: auto; margin-left: 8px; background: transparent; color: var(--fg-dim); }
+/* The repository filter lives in the rail; the select stays for the narrow strip. */
+@media (min-width: 900px) { .conn-shell .conn-toolbar .conn-repo { display: none; } }
+/* Every section of a detail opens with one head: small, muted, uppercase, as in the sketch. */
+.conn-detail :is(.item-section-head, .conn-check-list > summary > span:first-child, .item-linked h4, .item-timeline h4, .item-threads h4, .issue-actions h4) { font: 500 var(--text-s)/1.5 var(--font); color: var(--fg-muted); text-transform: uppercase; letter-spacing: .04em; }
+/* Rows are a grid: the kind, the words, then the time, state and checks; under All connections
+   the connection's mark leads. */
+.nest-connections .conn-row { display: grid; grid-template-columns: 15px minmax(0, 1fr) auto; align-items: start; }
+.nest-connections .conn-row.marked { grid-template-columns: 20px 15px minmax(0, 1fr) auto; }
+.conn-row-time { color: var(--fg-muted); font: var(--text-s)/1.5 var(--font); font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (max-width: 760px) {
+  /* The time, state and checks go under the words instead of squeezing them. */
+  .nest-connections .conn-row { grid-template-columns: 15px minmax(0, 1fr); row-gap: 6px; }
+  .nest-connections .conn-row.marked { grid-template-columns: 20px 15px minmax(0, 1fr); }
+  /* The last column: the words' own, or an issue row's end. */
+  .nest-connections .conn-row > .conn-row-side { grid-column: -2; flex-direction: row; flex-wrap: wrap; align-items: center; justify-self: start; max-width: 100%; }
+}
+@media (max-width: 899px) {
+  .nest-connections .conn-shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 12px; }
+  /* The rail becomes a strip: the connections first, then the chosen one's views in one row. */
+  .conn-rail { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px; padding: 4px; overflow: visible; }
+  .conn-rail-add { margin-top: 0; }
+  .conn-rail-add > span { display: none; }
+  .conn-rail-head { width: auto; flex: 0 1 auto; min-height: 40px; padding: 4px 8px; gap: 8px; }
+  .conn-rail-head .conn-ring:not(.conn-ring-all) { width: 28px; height: 28px; }
+  /* The account steps aside; a state that is not plain synced stays in words. */
+  .conn-rail-account { display: none; }
+  .conn-rail-account + .conn-rail-state::before { content: none; }
+  .nest-connections .conn-views { order: 1; display: flex; flex-basis: 100%; min-width: 0; margin: 0; padding: 2px 0 0; border: 0; border-top: 1px solid var(--border); overflow-x: auto; overscroll-behavior-x: contain; scroll-padding-inline: 4px; scrollbar-width: none; }
+  .nest-connections .conn-views::-webkit-scrollbar { display: none; }
+  .nest-connections .conn-views .nest-sub { width: auto; flex: none; font-size: var(--text-s); }
+  .conn-repos, .conn-rail-note { display: none; }
+  /* A row's detail is its own view: the strip and the search step aside until Back. */
+  .conn-shell.detail-open { grid-template-rows: minmax(0, 1fr); }
+  .conn-shell.detail-open > .conn-rail, .conn-shell.detail-open .conn-toolbar, .conn-shell.detail-open .conn-waiting { display: none; }
+  .conn-body.detail-open > .conn-detail { min-height: 0; }
+}
+@media (max-width: 899px) and (max-height: 480px) {
+  .conn-rail-head { min-height: 32px; padding: 2px 6px; }
+  .conn-rail-head .conn-ring:not(.conn-ring-all) { width: 24px; height: 24px; }
+  .conn-rail-head .conn-ring > svg { width: 16px; height: 16px; }
+  .nest-connections .conn-views .nest-sub { min-height: 28px; }
+}
+/* Repositories: every one of the connection's repositories at a glance, the failing first. A card
+   leads to that repository's items. */
+.conn-repo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; align-content: start; flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: thin; padding: 2px; }
+.conn-repo-card { display: grid; gap: 8px; align-content: start; min-width: 0; padding: 14px 16px; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--float); color: var(--fg); font: inherit; text-align: left; cursor: pointer; transition: border-color var(--motion-fast) var(--ease-out), background-color var(--motion-fast) var(--ease-out); }
+.conn-repo-card:hover { background: var(--raised); border-color: var(--control-border); }
+.conn-repo-card:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.conn-repo-card.failing { border-color: color-mix(in srgb, var(--error-text) 45%, var(--border)); }
+.conn-repo-card.on { box-shadow: inset 0 0 0 1px var(--mark); }
+.conn-repo-card-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.conn-repo-card-head > svg { flex: none; }
+.conn-repo-card-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-l); }
+.conn-repo-owner { color: var(--fg-muted); font-weight: 400; }
+.conn-repo-card-name strong { font-weight: 600; }
+.conn-repo-card-ci { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: var(--text-s); color: var(--fg-dim); }
+.conn-repo-card-ci.failing { color: var(--error-text); }
+.conn-repo-card-ci-words { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.conn-repo-card-ci .conn-check-bar { margin-left: auto; flex: none; }
+.conn-repo-card-commit { color: var(--fg-dim); font-size: var(--text-s); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.conn-repo-card-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; font-size: var(--text-s); color: var(--fg-dim); }
+.conn-repo-fact { display: inline-flex; align-items: center; gap: 5px; font-variant-numeric: tabular-nums; }
+.conn-repo-fact.muted { margin-left: auto; color: var(--fg-muted); }
+.conn-repo-card .conn-perch { margin: 0; }
+/* The way back from one repository: All repositories leads the filter, and a chip beside the
+   search names the filter and clears it. */
+.conn-ci.all { background: transparent; box-shadow: inset 0 0 0 1.5px var(--fg-dim); border-radius: 2px; }
+.conn-filter-chip { display: inline-flex; align-items: center; gap: 6px; flex: none; min-height: 30px; padding: 0 10px; border: 1px solid var(--control-border); border-radius: 999px; background: var(--raised); color: var(--fg); font: var(--text-s) var(--font); cursor: pointer; }
+.conn-filter-chip:hover { border-color: var(--fg-muted); }
+.conn-filter-chip:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.conn-filter-chip svg { color: var(--fg-dim); }
+/* A view's icon beside its name; muted until it is the one shown. */
+.conn-view-word { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.conn-view-word > svg { flex: none; color: var(--fg-muted); }
+.conn-views .nest-sub.on .conn-view-word > svg, .conn-views .nest-sub:hover .conn-view-word > svg { color: var(--fg); }
+/* A session's local servers on its card, each a button to the browser. */
+.card-servers { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 4px 0; }
+.card-servers-label { color: var(--fg-muted); font-size: var(--text-s); }
+.card-server { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 0 10px; font: var(--text-s) var(--mono); }
+/* Project: the folder's instructions for Zeca, a plain editor with its count and Save. */
+.workspace-project { display: grid; gap: 8px; align-content: start; }
+.workspace-notes-head { margin: 0; font-size: var(--text-m); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.workspace-notes { width: 100%; box-sizing: border-box; min-height: 140px; resize: vertical; padding: 8px 10px; border: 1px solid var(--control-border); border-radius: var(--radius-control); background: var(--input); color: var(--fg); font: var(--text-m)/1.5 var(--font); }
+.workspace-notes::placeholder { color: var(--fg-muted); }
+.workspace-notes:focus { outline: none; border-color: var(--focus-border); }
+.workspace-notes:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.workspace-notes-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.workspace-notes-count { color: var(--fg-muted); font-size: var(--text-s); font-variant-numeric: tabular-nums; }
+.workspace-notes-note { margin: 0; color: var(--fg-dim); font-size: var(--text-s); }
+.workspace-notes-note:empty { display: none; }
+.project-actions { display: grid; gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--chrome-line); }
+.project-actions:empty { display: none; }
+.project-actions > .btn { justify-self: start; }
+.action-item { display: grid; gap: 6px; }
+.action-row { display: grid; grid-template-columns: 16px minmax(0,1fr) auto auto auto; align-items: center; gap: 6px; }
+.action-row > svg { color: var(--fg-dim); }
+.action-text { display: grid; min-width: 0; }
+.action-text strong { overflow: hidden; font-size: var(--text-m); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.action-text code { overflow: hidden; color: var(--fg-dim); font: var(--text-s)/1.4 var(--mono); text-overflow: ellipsis; white-space: nowrap; }
+.action-form { display: grid; gap: 6px; padding: 8px; border: 1px solid var(--chrome-line); border-radius: var(--radius-control); }
+.action-form input { box-sizing: border-box; width: 100%; padding: 6px 8px; border: 1px solid var(--control-border); border-radius: var(--radius-control); background: var(--input); color: var(--fg); font: var(--text-m)/1.4 var(--font); }
+.action-form input.action-command { font-family: var(--mono); }
+.action-form input:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.action-icons { display: flex; flex-wrap: wrap; gap: 2px; }
+.action-form-row, .action-run-row { display: flex; gap: 6px; }
+.action-problem, .action-run-note { margin: 0; color: var(--fg-dim); font-size: var(--text-s); }
+.action-problem:empty, .action-run-note:empty { display: none; }
+/* A repository's proposed actions: a diff to accept, never a control that runs. The whole command
+   shows, wrapped: accepting what is cut off would be accepting unseen. */
+.action-proposal { display: grid; gap: 6px; padding: 8px; border: 1px solid var(--chrome-line); border-radius: var(--radius-control); background: var(--panel); }
+.action-proposal > p { margin: 0; }
+.action-diffs { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.action-diff { display: grid; gap: 2px; min-width: 0; }
+.action-diff strong { font-size: var(--text-m); font-weight: 600; }
+.action-diff code { font: var(--text-s)/1.4 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.action-diff code.d-add::before { content: "+ "; }
+.action-diff code.d-del::before { content: "− "; }
+.action-run { display: grid; gap: 6px; padding: 6px; }
+.action-run-head { margin: 0; font-size: var(--text-s); color: var(--fg-dim); }
+.action-run-line { margin: 0; padding: 6px 8px; max-height: 120px; overflow: auto; border-radius: var(--radius-control); background: var(--input); color: var(--fg); font: var(--text-s)/1.45 var(--mono); white-space: pre-wrap; word-break: break-all; }
+
+/* Log: which record it shows, under the Activity strip. */
+.nest-activity > .records-switch { align-self: flex-start; margin: 12px 24px 0; }
+.nest-activity > .records-switch[hidden] { display: none; }

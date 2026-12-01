@@ -1,5 +1,5 @@
 # Ditado
-<!-- source: 5572042b8520 -->
+<!-- source: d292816acc69 -->
 
 Fale e suas palavras viram texto no aplicativo que você estava usando. Tudo roda neste computador:
 o modelo de fala é local, o áudio fica na memória e nada é enviado com Enter. O ditado funciona com
@@ -13,7 +13,9 @@ fica em [Reuniões](meetings.md).
 ## Primeiro ditado
 
 1. Abra **Configurações > Ditado > Voz** e instale um modelo de fala. *Small* é um bom começo; num
-   computador com GPU (Vulkan), *Turbo* é mais rápido e mais preciso.
+   computador com GPU (Vulkan), *Turbo* é mais rápido e mais preciso. Um modelo que você não usa mais
+   pode ser removido ali para liberar espaço (**Remove**, depois confirme); o que está em uso fica.
+   Abaixo do microfone, **Test microphone** roda o teste de nível de seis segundos do Diagnóstico.
 2. Aceite o pedido do desktop para os atalhos globais. **Configurações > Atalhos de teclado >
    Ditado** mostra as teclas realmente vinculadas, quando o ditado tiver um modelo de voz.
 3. Clique no aplicativo onde quer o texto, **segure Ctrl+Alt+V**, fale e solte.
@@ -143,7 +145,7 @@ sua área de transferência. Contagem de palavras e tempo economizado ficam em
 
 ## Diagnóstico
 
-**Ditado > Diagnóstico** confere a configuração sem gravar: o microfone e o formato dele, os atalhos,
+**Configurações > Sobre > Diagnóstico do ditado** (o único lugar dos diagnósticos) confere a configuração sem gravar: o microfone e o formato dele, os atalhos,
 o acesso ao teclado no Wayland, a GPU e o detector de fala.
 
 **Testar microfone** grava seis segundos: dois em silêncio, quatro falando. Ele mostra o ruído de

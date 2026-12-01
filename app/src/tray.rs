@@ -111,7 +111,10 @@ fn quit(app: &AppHandle) {
         .buttons(MessageDialogButtons::OkCancelCustom(leave.into(), stay.into()))
         .show(move |quit| {
             if quit {
-                app.exit(0);
+                tauri::async_runtime::spawn(async move {
+                    crate::chat::keep_cut_turns(&app).await;
+                    app.exit(0);
+                });
             }
         });
 }

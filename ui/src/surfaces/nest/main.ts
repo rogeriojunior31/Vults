@@ -27,10 +27,12 @@ const nest = createNest(
       draft: Bridge.chatDraft,
       current: Bridge.chatCurrent,
       saveDraft: Bridge.chatDraftSet,
+    takeQueued: (generation) => Bridge.chatTakeQueued(generation),
       prepareZeca: Bridge.chatPrepareZeca,
       send: (text, files, folder, mentions, generation) => Bridge.chatSend(text, files, folder, mentions, generation),
       decide: (id, answer) => void Bridge.chatDecide(id, answer),
       stop: () => void Bridge.chatStop(),
+      steer: (text: string, generation?: number) => Bridge.chatSteer(text, generation ?? 0),
       reset: (provider, generation) => Bridge.chatReset(provider, generation),
       keyboard: () => {},
       models: (provider) => Bridge.chatModels(provider),
@@ -41,12 +43,15 @@ const nest = createNest(
       open: (id, generation) => Bridge.chatOpen(id, generation),
       rename: (id, title) => Bridge.chatRename(id, title),
       remove: (id) => Bridge.chatDelete(id),
+      mark: (id, pinned, archived) => Bridge.chatMark(id, pinned, archived),
       memory: (text, folder, generation) => Bridge.memoryCommand(text, folder, generation),
       handoff: (text, folder, generation) => Bridge.continueCommand(text, folder, generation),
       setAccess: (access) => Bridge.setChatAccess(access),
       openSettings: () => void Bridge.openSettings("chat"),
     setNative: (on) => Bridge.setNativeChat(on),
     switchEngine: (provider, generation) => Bridge.chatSwitchEngine(provider, generation),
+    fork: (keep, generation) => Bridge.chatFork(keep, generation),
+    continueNew: (generation) => Bridge.chatContinue(generation),
     signIn: (provider) => Bridge.chatSignIn(provider),
     paths: (folder, query) => Bridge.chatPaths(folder, query),
     paste: (name, bytes) => Bridge.chatPaste(name, bytes),
@@ -54,6 +59,9 @@ const nest = createNest(
     pickFolder: (title) => Bridge.chatPickFolder(title),
     checkFolder: (path) => Bridge.chatCheckFolder(path),
     recentFolders: () => Bridge.chatRecentFolders(),
+    worktreePlan: (folder) => Bridge.chatWorktreePlan(folder),
+    worktreeAdd: (folder, path, branch) => Bridge.chatWorktreeAdd(folder, path, branch),
+    skills: (folder) => Bridge.chatSkills(folder),
       engines: () => Bridge.chatEngines(),
       openFlock: () => void changeSize(async () => nest.open("flock")),
       pickFiles: (title) => Bridge.chatPickFiles(title),
@@ -62,6 +70,32 @@ const nest = createNest(
         stop: () => Bridge.voiceStop(),
         cancel: () => void Bridge.voiceCancel(),
       },
+    },
+    workspace: { read: Bridge.chatWorkspace, worktrees: Bridge.chatWorktrees },
+    openIn: { found: Bridge.editorsFound, open: Bridge.openIn },
+    folderFor: Bridge.chatFolderFor,
+    searchChats: Bridge.chatSearch,
+    removeWorktree: Bridge.chatWorktreeRemove,
+    chatProjects: {
+      read: Bridge.chatProjects,
+      mark: (root, change) => Bridge.chatProjectMark(root, change.pinned ?? null, change.archived ?? null),
+    },
+    folderDiff: { read: Bridge.chatFolderDiff, commit: Bridge.chatCommit, branch: Bridge.chatBranchDiff },
+    projectNotes: { read: Bridge.chatProjectInstructions, write: Bridge.setChatProjectInstructions },
+    projectActions: { read: Bridge.chatProjectActions, write: Bridge.setChatProjectActions, run: Bridge.chatProjectActionRun, proposed: Bridge.chatProjectActionsFile },
+    retitle: Bridge.chatRetitle,
+    usageLocal: Bridge.usageLocal,
+    openPlanPage: Bridge.openPlanPage,
+    usageReadNow: Bridge.usageReadNow,
+    useReset: Bridge.planUseReset,
+    forge: {
+      branch: Bridge.githubBranchState,
+      propose: (act) => Bridge.githubPrPropose(act),
+      confirm: Bridge.githubIssueConfirm,
+      cancel: Bridge.githubIssueCancel,
+      open: Bridge.githubIssueOpen,
+      connections: () => nest.open("connections"),
+      push: (folder, branch) => Bridge.chatPush(folder, branch),
     },
     roosts: {
       query: Bridge.projectQuery,
@@ -157,13 +191,11 @@ const nest = createNest(
       usage: () => Bridge.usage(),
       hush: (s, hush) => void Bridge.sessionHush(s.agent, s.id, hush),
       openFolder: (s) => void Bridge.sessionOpenFolder(s.agent, s.id),
+      openServer: (url) => void Bridge.openLocalServer(url).catch((e) => console.warn("open server", e)),
       projectPref: (s, pref, on) => void Bridge.sessionProjectPref(s.agent, s.id, pref, on),
     },
     connections: {
-      zecaTools: Bridge.connectorZecaTools,
-      setSnapshot: Bridge.setConnectorZecaSnapshot,
-      setCachedSnapshot: Bridge.setConnectorSnapshot,
-      setWorkItem: Bridge.setConnectorZecaWorkItem,
+      zecaSettings: () => void Bridge.openSettings("connectors"),
       loadPlace: Bridge.connectionsPlace,
       savePlace: Bridge.connectionsPlaceSet,
       open: (connector, item) => void Bridge.boardOpen(connector, item),
@@ -171,6 +203,21 @@ const nest = createNest(
       refresh: () => Bridge.connectorsRefresh(),
       settings: () => void Bridge.openSettings("connectors"),
       merge: (connector, item) => Bridge.boardMerge(connector, item),
+      itemDetail: (repository, number, before) => Bridge.githubItemDetail(repository, number, before),
+      issues: (q, after) => Bridge.githubIssues(q, after),
+      openIssue: (repository, number) => void Bridge.githubIssueOpen(repository, number),
+      prFiles: (repository, number, page) => Bridge.githubPrFiles(repository, number, page),
+      rowReads: { failure: Bridge.githubBranchFailure, release: Bridge.githubLatestRelease },
+      issueActs: {
+        propose: act => Bridge.githubIssuePropose(act),
+        confirm: id => Bridge.githubIssueConfirm(id),
+        cancel: id => Bridge.githubIssueCancel(id),
+        labels: repository => Bridge.githubRepoLabels(repository),
+        review: act => Bridge.githubPrPropose(act),
+        pr: act => Bridge.githubPrPropose(act),
+        rerun: (repository, headSha) => Bridge.githubRerunPropose(repository, headSha),
+        thread: (id, resolve) => Bridge.githubThreadPropose(id, resolve),
+      },
       onMerged: (cb) => Bridge.onRowMerged(cb),
     },
     settings: (section) => void Bridge.openSettings(section),
@@ -226,6 +273,8 @@ void restoreNavigation(Bridge.onNestTab, Bridge.nestTabReady, tab => {
   nest.open(import.meta.env.DEV && import.meta.env.VITE_AGENTS_PREVIEW === "1" ? "flock-profiles" : tab);
 }, () => navigationRevision, asked);
 Bridge.onMemory(() => nest.memoryChanged());
+Bridge.onChatTitled(() => nest.chatTitled());
+Bridge.onChatBehind(() => nest.chatBehind());
 Bridge.onDictationHistory(erased => nest.dictationChanged(erased));
 Bridge.onMeetingArchiveErased(() => nest.meetingsErased());
 Bridge.onUsage((windows) => { nest.chat.setUsage(windows); nest.usageChanged(); });
@@ -275,6 +324,7 @@ void Bridge.appSettings().then((s) => {
   nest.setSound(s.sounds);
   nest.setSpecies(s.zecaSpecies);
   nest.chat.setNative(s.nativeChat);
+  nest.chat.setFallback(s.chatFallback ?? null);
   nest.chat.setAccess(s.chatAccess);
   // Asked for the Chat before Zeca was known to be on.
   // Not if the user went elsewhere meanwhile.
@@ -298,6 +348,7 @@ Bridge.onSettings((s) => {
   if (s.zecaSpecies !== undefined) nest.setSpecies(s.zecaSpecies);
   if (s.api !== undefined) nest.chat.setApi(s.api);
   if (s.nativeChat !== undefined) nest.chat.setNative(s.nativeChat);
+  if (s.chatFallback !== undefined) nest.chat.setFallback(s.chatFallback);
   if (s.chatAccess !== undefined) nest.chat.setAccess(s.chatAccess);
   if (s.voice !== undefined) nest.chat.setVoiceReady(s.voice);
 });
@@ -307,3 +358,20 @@ window.setInterval(() => setMolt(moltSeason(new Date())), 3_600_000);
 
 // The idle flock keeps a vulture's day by the local clock (dawn, day, dusk, night).
 followClock();
+
+// Settings is a dialog over the Nest: the Nest dims and waits under it, as it was, and a click on
+// the dim closes Settings.
+{
+  const scrim = document.createElement("div");
+  scrim.className = "settings-scrim";
+  scrim.hidden = true;
+  scrim.addEventListener("click", () => void Bridge.closeSettings());
+  document.body.append(scrim);
+  const dim = (open: boolean) => {
+    scrim.hidden = !open;
+    document.getElementById("nest")?.toggleAttribute("inert", open);
+  };
+  Bridge.onSettingsModal(dim);
+  // Opened with Settings already over it (the Nest's window was built for Settings).
+  void Bridge.settingsIsOpen().then(dim, () => {});
+}

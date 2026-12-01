@@ -1,5 +1,5 @@
 # O Nest
-<!-- source: 0cb7d9ff08f3 -->
+<!-- source: ea7728c5715f -->
 
 O Nest é a janela do próprio Vults, para quando a ilha fica pequena: o bando inteiro, o
 chat, o que aconteceu e as suas conexões. Abra pelo ícone da bandeja (**Nest…**) ou pela
@@ -44,7 +44,7 @@ Abrir uma tela específica tem prioridade. Com Zeca desligado, uma aba Chat salv
 Fechar pelo comando do desktop (como **Alt+F4**) também espera o salvamento do
 rascunho do Chat, da navegação e das buscas nos registros. Se salvar ou fechar
 falhar, a janela continua aberta com um aviso; tente fechar de novo. Isso também
-salva o estado do Nest quando as Configurações estão visíveis na janela compartilhada.
+As Configurações, abertas sobre ele, fecham junto.
 Fechar não responde uma permissão pendente nem interrompe uma execução.
 
 O menu de apresentação e **Back to the island** esperam a restauração inicial do
@@ -61,14 +61,15 @@ Quando há espaço, o cabeçalho conta o bando (*4 sessions*; quem precisa de vo
 dura (um clique o encerra), a busca (a paleta, como **Ctrl+K**) e o menu de apresentação: ele mostra
 o tamanho em uso e traz os quatro tamanhos, cada um com o que é, e **Sounds**. O mesmo cabeçalho traz cinco abas nesta ordem: **Bando**, **Chat**, **Ditado**,
 **Conexões** e **Atividade**. Elas mostram seus ícones, o número que precisa de você em **Flock** e as linhas dos conectores em **Connections**, e
-**Settings** à direita, que mostra as Configurações nesta mesma janela, sob as mesmas abas; uma aba
-traz o Nest de volta. Sobre todas as abas menos **Flock**, uma etiqueta para cada sessão que precisa
+**Settings** à direita, que abre as Configurações como um diálogo sobre o Nest: o Nest escurece e
+fica como estava por baixo, e o botão de fechar, **Esc** ou um clique no Nest escurecido traz você de
+volta a ele (**Alt+1** a **5** vão para uma aba). Sobre todas as abas menos **Flock**, uma etiqueta para cada sessão que precisa
 de você (ou que falhou); um clique abre **Flock** com ela na frente (um card que espera vem
-primeiro ali), onde você o responde. As Configurações continuam uma página própria ali: são a única que muda a
+primeiro ali), onde você o responde. As Configurações continuam uma página própria, na janela delas: são a única que muda a
 config de um agente, uma chave, uma política ou um celular, e nunca mostram texto de agente. O
 menu mantém a aba em que você está: **Room** é a janela, **Full** a tela toda
 (**Esc** volta para Room), **Quick** fecha o Nest e abre a ilha, **Mini** o fecha e deixa a pílula.
-**Alt+1** a **Alt+5** escolhem uma aba nessa ordem (Chat oculto é ignorado). Embaixo, **Zeca on** / **Zeca off** liga e
+**Alt+1** a **Alt+5** escolhem uma aba nessa ordem (Chat oculto é ignorado); **Ctrl+N** abre o Chat com uma conversa nova. Embaixo, **Zeca on** / **Zeca off** liga e
 desliga o Zeca (como **Settings → Zeca → Zeca**), o lápis (**Zeca's look**) abre a página dele nas
 Configurações, **Open terminal** traz o terminal da sessão da frente e **Back to the island** traz a
 ilha.
@@ -80,7 +81,8 @@ restaura a escolha anterior; uma gravação malsucedida nunca aparece como concl
 **Ctrl+K**, no Nest ou na ilha aberta (quando ela tem o teclado: aberta com Ctrl+Alt+Space, ou no
 chat dela), abre a paleta: digite para pular para uma sessão, para
 começar `/continue` ou `/remember` no chat (com o Zeca ligado), ou para abrir uma
-aba. Ela nunca responde um card: uma sessão que espera por você só leva até o card dela.
+aba. No Nest ela também acha as suas conversas salvas, **New conversation** (com o Zeca ligado) e
+cada página das Configurações. Ela nunca responde um card: uma sessão que espera por você só leva até o card dela.
 
 As Configurações usam um título por página e agrupam os controles relacionados de
 forma consistente. A referência de atalhos em Geral e o diagnóstico de capacidades
@@ -107,7 +109,9 @@ contexto que o agente informa (omitidos quando ele não informa). Selecione uma 
 sessão para a frente. Passe o mouse para ver projeto, branch, agente e estado completos. O clique
 direito, a tecla de menu ou **Shift+F10** abre as ações rápidas existentes: terminal, pasta,
 Activity, último diff, foco, silenciar, fixar e esconder. Um card aguardando mantém a própria
-sessão na frente.
+sessão na frente. Quando a saída de um comando da sessão cita um servidor local
+(`http://localhost:5173`, `127.0.0.1:8000`), o card dela o lista em **Local server** com um botão
+que o abre no navegador; ficam os três mais recentes, e só endereços deste computador abrem.
 
 ![O Flock do Nest: cinco sessões no fio, a lista de sessões com seus filtros e o custo, o contexto, os passos recentes e os arquivos alterados da sessão escolhida](../../assets/nest-flock.png)
 
@@ -289,15 +293,15 @@ O que este computador guarda, só lido aqui:
   checks do branch padrão abrem no GitHub), o que o Zeca lembra do projeto e quanto custaram os
   agentes dele ([A memória do Zeca](memory.md#project-memory)). **Preferences ↗** abre **Settings →
   Projects**.
-- **History**: cada turno terminado dos seus agentes, só contagens. Busque nos registros
+- **Registro → Agentes**: cada turno terminado dos seus agentes, só contagens. Busque nos registros
   carregados por projeto, agente ou estado; **Limpar filtros** restaura a lista.
 - **Cost**: quanto os agentes custaram hoje e o **orçamento diário** definido em
   **Settings → History and budget**, as janelas de uso dos seus planos e o custo das últimas duas semanas,
   frente a esse orçamento, e por roost. **Configurar orçamento** abre o editor do orçamento
   ([Custo e orçamento diário](activity.md#cost-and-a-daily-budget)).
-- **Traces**: o trabalho do próprio Zeca, cada turno do chat com o modelo, os tokens e o custo, e
+- **Registro → Zeca**: o trabalho do próprio Zeca, cada turno do chat com o modelo, os tokens e o custo, e
   abaixo dele cada card de ferramenta com quanto tempo esperou por uma resposta; guardado por 30 dias.
-- **Audit**: busque nos registros carregados por projeto, agente, resposta, ferramenta ou comando.
+- **Registro → Respostas e alterações**: busque nos registros carregados por projeto, agente, resposta, ferramenta ou comando.
   **Limpar filtros** restaura a lista. Quem respondeu cada card e como (você, o seu telefone, uma regra Always ou uma política
   que você aceitou); guardado por 90 dias e nunca alterado.
 

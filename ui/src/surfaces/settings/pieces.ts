@@ -1,6 +1,7 @@
 // Small controls shared by the settings pages.
 import { el } from "../../dom";
 import { t } from "../../i18n";
+import { icon } from "../../island/icons";
 
 let rowNumber = 0;
 const standaloneFeedback = new WeakMap<HTMLElement, HTMLElement>();
@@ -65,11 +66,60 @@ export function saveSetting(control: HTMLElement, write: () => Promise<void>, ro
   });
 }
 
+/** *Restore default* for a row whose control was marked with its default (`withDefault`): shown
+ *  only while the value differs, and it sets the control as a person would, so the control's own
+ *  save, feedback and rollback run. */
+function resetDefault(control: HTMLElement, title: string): HTMLElement | null {
+  const target = control.matches("input, select") ? control as HTMLInputElement | HTMLSelectElement
+    : control.querySelector<HTMLInputElement | HTMLSelectElement>("[data-default], [data-default-index]");
+  if (!target || (target.dataset.default === undefined && target.dataset.defaultIndex === undefined)) return null;
+  const checkbox = (target as HTMLInputElement).type === "checkbox";
+  const isDefault = () => checkbox
+    ? String((target as HTMLInputElement).checked) === target.dataset.default
+    : target.value === target.dataset.defaultIndex;
+  // Beside the control it changes, an icon with its default as the tooltip: under the words it
+  // made every changed row taller and read as a link away.
+  const b = el("button", { class: "icon-button reset-default", onclick: () => {
+    if (checkbox) (target as HTMLInputElement).checked = target.dataset.default === "true";
+    else target.value = target.dataset.defaultIndex!;
+    target.dispatchEvent(new Event("change"));
+    b.hidden = isDefault();
+    target.focus();
+  } });
+  b.append(icon("retry", 13, 2));
+  b.setAttribute("aria-label", t("Restore the default of {title}", { title }));
+  const value = checkbox ? (target.dataset.default === "true" ? t("On") : t("Off"))
+    : (target as HTMLSelectElement).options?.[Number(target.dataset.defaultIndex)]?.text ?? "";
+  b.title = value ? t("Restore default: {value}", { value }) : t("Restore default");
+  b.hidden = isDefault();
+  target.addEventListener("change", () => { b.hidden = isDefault(); });
+  return b;
+}
+
+/** A fresh install's settings, as the app reports them (`settings_defaults`). */
+let defaults: Record<string, unknown> = {};
+let pendingDefault: { value: unknown } | null = null;
+export function setDefaults(next: Record<string, unknown>): void { defaults = next; }
+/** `value`, marking the control built next with `key`'s default, so its row can offer *Restore
+ *  default*. Used as the control's first argument: `toggle(withDefault("sounds", sounds), …)`. */
+export function withDefault<T>(key: string, value: T): T {
+  pendingDefault = key in defaults ? { value: defaults[key] } : null;
+  return value;
+}
+/** The default the control being built was marked with, once. */
+export function takeDefault(): { value: unknown } | null {
+  const taken = pendingDefault;
+  pendingDefault = null;
+  return taken;
+}
+
 export function toggle(on: boolean, change: (on: boolean) => Promise<void>): HTMLInputElement {
+  const fallback = takeDefault();
   const input = document.createElement("input");
   input.type = "checkbox";
   input.className = "toggle";
   input.checked = on;
+  if (typeof fallback?.value === "boolean") input.dataset.default = String(fallback.value);
   input.addEventListener("change", () => {
     if (input.getAttribute("aria-busy") === "true") return;
     const next = input.checked;
@@ -102,9 +152,11 @@ export function row(title: string, about: string, control: HTMLElement, more?: s
   titleElement.id = titleId;
   const description = el("div", { class: "row-about", text: about });
   description.id = `${titleId}-about`;
-  if (!control.matches("input, select, textarea, button")) control.setAttribute("role", "group");
-  control.setAttribute("aria-labelledby", titleId);
-  control.setAttribute("aria-describedby", description.id);
+  const isControl = control.matches("input, select, textarea, button");
+  const isStatic = control.matches("code, .badge, .keycaps");
+  if (!isControl && !isStatic && !control.hasAttribute("role")) control.setAttribute("role", "group");
+  if (!control.hasAttribute("aria-label") && !control.hasAttribute("aria-labelledby")) control.setAttribute("aria-labelledby", titleId);
+  if (!isStatic) control.setAttribute("aria-describedby", description.id);
   control.dataset.setting = title;
   fields(control).forEach((field, i) => {
     if (field !== control) field.dataset.setting = `${title}:${i}`;
@@ -119,7 +171,11 @@ export function row(title: string, about: string, control: HTMLElement, more?: s
     if (state.pending) state.views.push(view);
     showOperation(view, state);
   }
-  const details = more ? el("details", { class: "row-more" }, el("summary", { text: t("More") }), el("p", { text: more })) : null;
+  const summary = el("summary", { text: t("More") });
+  // Thirty "More" read alike to a screen reader: each names its row.
+  summary.setAttribute("aria-label", t("More about {title}", { title }));
+  const details = more ? el("details", { class: "row-more" }, summary, el("p", { text: more })) : null;
+  const reset = resetDefault(control, title);
   if (details) details.dataset.setting = title;
   return el(
     "div",
@@ -132,7 +188,7 @@ export function row(title: string, about: string, control: HTMLElement, more?: s
       details,
       feedback,
     ),
-    control,
+    reset ? el("div", { class: "row-end" }, reset, control) : control,
   );
 }
 

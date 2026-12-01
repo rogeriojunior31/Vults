@@ -482,3 +482,185 @@ mod tool_tests {
         }
     }
 }
+
+/// The GitHub connector is on: the Nest reads its items only then (C1).
+fn github_on(app: &AppHandle) -> bool {
+    app.state::<settings::SettingsState>()
+        .0
+        .lock()
+        .is_ok_and(|s| s.connectors.get("github").copied().unwrap_or(false))
+}
+
+/// The Nest's detail pane (C1): one issue or pull request, its timeline a page at a time (`before`
+/// is the page's cursor, from *Load older*). A read on the user's click, through the gate, only with
+/// the GitHub connector on; the text is untrusted and drawn as DOM.
+#[tauri::command]
+pub async fn github_item_detail(
+    app: AppHandle,
+    window: tauri::Webview,
+    repository: String,
+    number: u32,
+    before: Option<String>,
+) -> Result<serde_json::Value, String> {
+    if window.label() != crate::NEST {
+        return Err("The item's detail belongs to the Nest.".into());
+    }
+    if !github_on(&app) {
+        return Err("Turn on the GitHub connector first (Settings → Connections).".into());
+    }
+    let request = crate::gate::connector_request(&app, "github")
+        .ok_or("The GitHub connector is off or its daily request limit is spent.")?;
+    let result = vults_connectors::github::item_detail(&repository, number, before.as_deref()).await;
+    request.finish(result.is_ok());
+    result.map_err(|e| e.to_string())
+}
+
+/// The Issues tab (C3): a page of the issues the person takes part in, searched on GitHub when the tab
+/// opens or a filter changes. Same rules as the detail: the Nest only, the connector on, the gate.
+#[tauri::command]
+pub async fn github_issues(
+    app: AppHandle,
+    window: tauri::Webview,
+    involvement: vults_connectors::github::Involvement,
+    state: vults_connectors::github::IssueState,
+    sort: vults_connectors::github::IssueSort,
+    words: String,
+    after: Option<String>,
+) -> Result<serde_json::Value, String> {
+    if window.label() != crate::NEST {
+        return Err("The issues list belongs to the Nest.".into());
+    }
+    if !github_on(&app) {
+        return Err("Turn on the GitHub connector first (Settings → Connections).".into());
+    }
+    let request = crate::gate::connector_request(&app, "github")
+        .ok_or("The GitHub connector is off or its daily request limit is spent.")?;
+    let result = vults_connectors::github::issues(involvement, state, sort, &words, after.as_deref()).await;
+    request.finish(result.is_ok());
+    result.map_err(|e| e.to_string())
+}
+
+/// An issue's *Open in GitHub* from the Issues tab: its page, built from the repository and number.
+#[tauri::command]
+pub fn github_issue_open(
+    app: AppHandle,
+    window: tauri::Webview,
+    repository: String,
+    number: u32,
+) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    if window.label() != crate::NEST {
+        return Err("Issues open from the Nest.".into());
+    }
+    let url =
+        vults_connectors::github::issue_url(&repository, number).ok_or("That is not a GitHub issue.")?;
+    app.opener()
+        .open_url(url, None::<&str>)
+        .map_err(|e| e.to_string())
+}
+
+/// The detail's label picker (C5): the repository's labels, read when the picker opens.
+#[tauri::command]
+pub async fn github_repo_labels(
+    app: AppHandle,
+    window: tauri::Webview,
+    repository: String,
+) -> Result<serde_json::Value, String> {
+    if window.label() != crate::NEST {
+        return Err("Labels are read for the Nest.".into());
+    }
+    if !github_on(&app) {
+        return Err("Turn on the GitHub connector first (Settings → Connections).".into());
+    }
+    let request = crate::gate::connector_request(&app, "github")
+        .ok_or("The GitHub connector is off or its daily request limit is spent.")?;
+    let result = vults_connectors::github::repo_labels(&repository).await;
+    request.finish(result.is_ok());
+    result.map_err(|e| e.to_string())
+}
+
+/// The chat's workspace bar (W4, W5): the default branch, whether the branch is on GitHub, and its
+/// open pull request with its checks.
+#[tauri::command]
+pub async fn github_branch_state(
+    app: AppHandle,
+    window: tauri::Webview,
+    repository: String,
+    branch: String,
+) -> Result<serde_json::Value, String> {
+    if window.label() != crate::NEST {
+        return Err("A branch is read for the Nest.".into());
+    }
+    if !github_on(&app) {
+        return Err("Turn on the GitHub connector first (Settings → Connections).".into());
+    }
+    let request = crate::gate::connector_request(&app, "github")
+        .ok_or("The GitHub connector is off or its daily request limit is spent.")?;
+    let result = vults_connectors::github::branch_state(&repository, &branch).await;
+    request.finish(result.is_ok());
+    result.map_err(|e| e.to_string())
+}
+
+/// A failing branch's detail: what broke on its newest commit (failed jobs, steps, GitHub's error
+/// lines). The Nest only, the connector on, one gate request for the read.
+#[tauri::command]
+pub async fn github_branch_failure(
+    app: AppHandle,
+    window: tauri::Webview,
+    repository: String,
+    branch: String,
+) -> Result<serde_json::Value, String> {
+    if window.label() != crate::NEST {
+        return Err("A branch's failure is read for the Nest.".into());
+    }
+    if !github_on(&app) {
+        return Err("Turn on the GitHub connector first (Settings → Connections).".into());
+    }
+    let request = crate::gate::connector_request(&app, "github")
+        .ok_or("The GitHub connector is off or its daily request limit is spent.")?;
+    let result = vults_connectors::github::branch_failure(&repository, &branch).await;
+    request.finish(result.is_ok());
+    result.map_err(|e| e.to_string())
+}
+
+/// A release row's detail: the repository's newest release, its notes and files.
+#[tauri::command]
+pub async fn github_latest_release(
+    app: AppHandle,
+    window: tauri::Webview,
+    repository: String,
+) -> Result<serde_json::Value, String> {
+    if window.label() != crate::NEST {
+        return Err("A release is read for the Nest.".into());
+    }
+    if !github_on(&app) {
+        return Err("Turn on the GitHub connector first (Settings → Connections).".into());
+    }
+    let request = crate::gate::connector_request(&app, "github")
+        .ok_or("The GitHub connector is off or its daily request limit is spent.")?;
+    let result = vults_connectors::github::latest_release(&repository).await;
+    request.finish(result.is_ok());
+    result.map_err(|e| e.to_string())
+}
+
+/// A pull request's Code tab (C8): a page of its changed files with their patches, on the click.
+#[tauri::command]
+pub async fn github_pr_files(
+    app: AppHandle,
+    window: tauri::Webview,
+    repository: String,
+    number: u32,
+    page: u32,
+) -> Result<serde_json::Value, String> {
+    if window.label() != crate::NEST {
+        return Err("A pull request's files are read for the Nest.".into());
+    }
+    if !github_on(&app) {
+        return Err("Turn on the GitHub connector first (Settings → Connections).".into());
+    }
+    let request = crate::gate::connector_request(&app, "github")
+        .ok_or("The GitHub connector is off or its daily request limit is spent.")?;
+    let result = vults_connectors::github::pull_request_files(&repository, number, page).await;
+    request.finish(result.is_ok());
+    result.map_err(|e| e.to_string())
+}

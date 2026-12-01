@@ -1,5 +1,5 @@
 # A ilha
-<!-- source: 41195836d108 -->
+<!-- source: 490c0ad2a5f9 -->
 
 A ilha fica pendurada na borda de cima da tela. No KDE Plasma, Hyprland, Sway e outros compositores
 com layer-shell, ela fica acima de todas as janelas, como um painel; no GNOME, é uma janela comum
@@ -277,7 +277,7 @@ Embaixo, na largura toda da ilha (cerca de 500 px na tela, o **Quick** do menu d
 
 | Sessão | Card |
 |---|---|
-| Trabalhando | O projeto, o agente, os passos até agora, os subagentes rodando e, para o Claude Code, *≈$1.37*: quanto os tokens dela custariam a preços de API (uma assinatura não é cobrada disso), depois o passo que acabou e o atual |
+| Trabalhando | O projeto, o agente, os passos até agora, os subagentes rodando (com o que cada um faz agora, embaixo dos passos) e, para o Claude Code, *≈$1.37*: quanto os tokens dela custariam a preços de API (uma assinatura não é cobrada disso), depois o passo que acabou e o atual |
 | Ociosa | *Waiting for the next prompt*, e o último passo |
 | Precisa de permissão | O comando, arquivo ou URL exato, com **Deny** e **Allow** ([Aprovações](approvals.md)) |
 | Tem uma pergunta | Para uma pergunta que a ilha não consegue responder (Qwen Code, OpenCode 2): a pergunta, e **Open terminal**. As perguntas do Claude Code e do OpenCode 1 ganham um [card](approvals.md#questions) |
@@ -286,6 +286,12 @@ Embaixo, na largura toda da ilha (cerca de 500 px na tela, o **Quick** do menu d
 
 Um passo se lê como *Editing main.rs*, *Running cargo build* ou, para uma ferramenta MCP, *Calling
 github · list_prs*.
+
+Uma sessão cujo agente para enquanto os subagentes ainda trabalham (os agentes em segundo plano do
+Claude Code, por exemplo) continua *Trabalhando*, delegando, e conclui com a última resposta do
+agente quando o último subagente termina; depois de 30 minutos sem nenhum evento, ela conclui de
+qualquer jeito. Os subagentes do OpenCode, sessões filhas, são contados na sessão-mãe em vez de
+aparecerem como pássaros próprios.
 
 Uma edição concluída mostra as linhas que acrescentou e removeu (*Editing main.rs* **+4 −2**). Clique
 nelas para ver o diff no lugar do card, com números de linha quando o agente os manda (o Claude Code
@@ -326,7 +332,8 @@ ritmo* quando mais de 5 pontos dela foram usados além da parte do tempo que pas
 quando 5 abaixo, senão *No ritmo*. Tokens aparecem como 950, 1.25K, 12.5K ou 1.2M. Ao lado das janelas de 5 horas e semanal, Records
 lista o que as mesmas respostas também trazem: a cota semanal própria de um modelo (*Opus, semanal*),
 o *Gasto mensal* do Claude quando o uso extra está ligado, a janela mensal do Codex num plano Free ou
-Go e o *Limite mensal de créditos* do Codex.
+Go e o *Limite mensal de créditos* do Codex. Quando o Codex tem redefinições de limite guardadas,
+Records diz quantas restam e quando a próxima expira; o Vults só as mostra.
 
 - **Codex**: com **Settings → General → Codex usage** ligado, consultado a cada 5 minutos, só
   leitura, nunca com a tela bloqueada. Chega à OpenAI pelo seu codex, então fica desligado numa
