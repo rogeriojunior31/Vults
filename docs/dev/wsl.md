@@ -3,9 +3,12 @@
 Vults on Windows must see, monitor and chat with agents that run inside a WSL2 distro. This page is
 the map: the decision, the protocol sketch, every feature and what it needs, the phases and the
 test plan. The tasks are in the [roadmap](ROADMAP.md#wsl). Built so far: WSL-1, the machine as a
-type with everything `local` ([what it built](#what-wsl-1-built)), and the groundwork of WSL-2, the
-bridge and both ends of its stream, proven by tests and never run in a distro
-([what it built](#what-wsl-2s-groundwork-built)); nothing reaches a distro yet.
+type ([what it built](#what-wsl-1-built)); the bridge and both ends of its stream
+([WSL-2's groundwork](#what-wsl-2s-groundwork-built)); and the slice that ends with a distro's
+session on the flock: finding the distros, the Lab, Settings → Machines, the copy of the two
+programs, the supervisor running real bridges, and the machine in a session's key
+([what it built](#what-this-slice-built)). A distro's hooks reach the app once an agent's
+configuration in the distro names `vults-hook`: writing that entry is WSL-4, not built.
 
 **Done rule (owner, 2026-11-30):** WSL support ships only when every row of the
 [matrix](#3-feature-matrix) is validated on a fresh distro with real accounts. No subset is called
@@ -127,12 +130,10 @@ nothing answers differently. Where it differs from the rows of section 3, this i
   bridge's relayed connections enter in WSL-2. `core::AgentUpdate` carries it: a driver in
   `crates/agents` leaves `local` and the runtime sets the listener's (`app/src/runtime.rs`,
   `parse`).
-- **A5, in part.** `Session`, `Pending` and `SessionView` hold the machine. **`SessionKey` does
-  not yet**: the UI's commands, `SessionRef`, the ledger's binding and the phone's card all name a
-  session by agent and id. Until the key holds it (WSL-5), a session id heard from another machine
-  than the one that first reported it is dropped whole in the reducer: it moves no session and no
-  rule answers it. Metrics and status-line events are still matched by agent and id alone. The
-  handoff list (`core::handoff`) has no machine yet (B19).
+- **A5, in part.** `Session`, `Pending` and `SessionView` hold the machine. `SessionKey` did not
+  at first, and a session id heard from another machine was dropped whole in the reducer; the
+  key holds it since [this slice](#what-this-slice-built), and that guard is gone. The handoff
+  list (`core::handoff`) has no machine yet (B19): a distro's ended session is not put in it.
 - **B4.** `Rule.machine`; a match needs the same machine, and *Always* saves the card's. In
   `settings.json` this computer's rules stay under `rules`, written as before, and another
   machine's go under `machine_rules`. Not one list with a machine on each (what K4 proposed): a
@@ -167,8 +168,8 @@ nothing answers differently. Where it differs from the rows of section 3, this i
 - **Left as they are:** every `cfg!(windows)` site of point 1 above (the hook command form, CLI
   lookup, the prompt file, Codex's isolated environment, Claude's trust keys, the terminal launcher,
   the refusal to continue a Claude Code session), and the pid readers of point 3 (jump, presence,
-  focus). No session of another machine exists before WSL-2; the pid readers must check the
-  session's machine in WSL-5, before one is shown.
+  focus). The pid readers check the session's machine since
+  [this slice](#what-this-slice-built).
 
 ### What WSL-2's groundwork built
 
@@ -254,7 +255,7 @@ is what stands.
   reached before the machine fails.
 - **The process** (`app/src/machines/bridge.rs`): the `wsl.exe` arguments, tested, and `run`, which
   starts it by its full path under `System32`, logs its stderr, and reports hello, end and
-  failures to the supervisor. **Nothing calls `run` and it has never run.**
+  failures to the supervisor. Nothing called it then; [this slice](#what-this-slice-built) does.
 - **CI.** The `rust` job tests the bridge on Linux, its socket and a test that starts the built
   binary and sends a request through a real socket (`crates/wsl/tests/process.rs`). A new
   `linux-bridge` job builds `vults-hook` and `vults-wsl` static for `x86_64` and `aarch64` musl
@@ -277,6 +278,100 @@ resources beside `vults-hook.exe` (`app/tauri.bundle.windows.json`), in the list
 `scripts/bundle-windows.mjs` verifies, their SHA-256 compiled into the app, and how a developer's
 `npm run tauri dev` gets them (Q4). **Not built:** the two write queues with hook frames first
 (only hook frames exist), and the bridge ending its children (it has none yet).
+
+### What this slice built
+
+The rest of WSL-2 but the installer, WSL-3, and the core of WSL-5, on 2026-11-30. Proven by
+tests, two of them on the real test distro (Arch, WSL2, systemd); **not yet walked in the running
+app**, and no agent's configuration in a distro names the hook yet (WSL-4), so no real session
+has perched. Where it differs from sections 2 and 3, this is what stands.
+
+- **Finding WSL** (`crates/platform/src/wsl.rs`). `installed` reads the registered services
+  (`WSLService`, `LxssManager`). `distros` runs `wsl.exe --list --verbose` (8 s), decodes UTF-16
+  by its mark or its zero bytes, and reads it strictly: a header of three columns, then name,
+  state and a version of 1 or 2 per line, split where two or more spaces stand, so a name with a
+  space stays whole; anything else is refused whole. **The state's word is in the system's
+  language** (this page did not say so): only the English words are read, and
+  `wsl.exe --list --running --quiet`, a list of names in no language, settles which run.
+- **A9.** The Lab `wsl` (`crates/core/src/labs.rs`), off. With it off nothing is wanted, so no
+  `wsl.exe` is started, not even to list.
+- **K4.** `settings.json` at version 54: `machines`, the distros turned on, by name. An older
+  file loads unchanged with none.
+- **A7, the copy** (`app/src/machines/install.rs`). The pair lives in `~/.vults/bin/` (not
+  `~/.local/share/vults/bin/`, as section 2 first said), mode 755. Each step is one
+  `wsl.exe --distribution <d> --cd ~ --exec /bin/sh -c <script>` with the file on standard
+  input. Measured: `--exec` hands an argument with spaces to the distro as one argument, so a
+  script goes as an argument as long as it holds no quote and no backslash, which the code
+  refuses; every path is named from the home folder `--cd ~` starts in. (Not the script on
+  standard input of `sh -s`, as the pitfalls proposed: the file needs that input, and a shell
+  that reads its script in blocks would eat the file's start.) The steps: a probe (home,
+  `uname -m`, the sums of the two files); each file written to `<name>.new` under `umask 077`
+  and its `sha256sum` compared in the distro with the one the app computed before sending; then
+  `chmod 755`, the hook and then the bridge renamed into place, and the sums compared again. A
+  failure before the rename leaves what was there.
+- **Where the app finds its pair.** `<resources>/linux/<arch>/` in a build (nothing puts it
+  there yet: the installer's part). In development the variable `VULTS_LINUX_BINARIES` names a
+  folder: the one holding the two files, or the one holding CI's artifact folders
+  (`linux-bridge-<target>/`). A file must be a 64-bit ELF of the distro's processor, and match a
+  `SHA256SUMS` beside it when there is one. The sums compiled into the app are still the
+  installer's part.
+- **A6, the supervisor running** (`app/src/machines/host.rs`, `page.rs`). One task owns a
+  supervisor per machine turned on, executes its actions and keeps the backoffs' times. A start
+  first probes the distro (which boots it), reports `Missing` when the pair is not there, else
+  runs `bridge::run`; the bridge's `Incoming` enter the runtime's own queue, as the pipe's do.
+  New in the state machine: `Input::Missing` (a start found the pair gone: *not installed*, and
+  nothing is copied without a click), and the build: **a hello of another build than the app's
+  own version is a mismatch too**, copied over once with no click, also when the protocols
+  match. After that one copy a matching protocol is accepted whatever its build, so a
+  development folder of another version never loops. `wsl.exe` is started with no window at
+  below-normal priority, not idle: every hook line crosses that process. `ForgetSessions` is
+  `core::Input::MachineGone`: each session of the machine ends as its `SessionEnded` would, its
+  cards released. Turning a machine off, the Lab off, and the app's exit all close the bridge's
+  input and wait up to 2 s for `wsl.exe` to leave before ending it.
+- **K1, Settings → Machines** (`ui/src/surfaces/settings/machines.ts`), shown only with the Lab
+  on. This computer, then each distro: its state as a sentence, *Turn on* with what is copied
+  and where said beside it, *Turn off*, *Retry* on a failure, WSL1 refused with the command that
+  converts it, a distro that no longer exists listed while something is saved for it, and
+  *Forget this machine*. The first copy is the click that turns a distro on; a start that later
+  finds the pair gone waits for a new click. A pair of another version that is still there after
+  its copy reads as failed at *version*, though its sessions may arrive.
+- **K10, in part.** *Forget this machine* removes its *Always* rules and project choices from
+  `settings.json` and from the running core. No policy can belong to a distro yet (B5's consent
+  subject is open), so there is none to remove.
+- **A5, whole.** `SessionKey { agent, session_id, machine }`; absent on the wire is this
+  computer, and this computer's is written as before. `AgentUpdate` lost its own machine field:
+  the key's is the one. `SessionRef`, `ApprovalView` and `EndedView` carry it, and
+  `SessionView` and `ApprovalView` a `machine_name` for people. Every command of the UI that
+  names a session sends its machine (`ui/src/session-key.ts` is the one place a key is made: a
+  local key is still `agent:id`). Metrics and status-line events are matched by the listener's
+  machine.
+- **B2.** A card's binding names its machine when it is not this computer; this computer's
+  bytes are unchanged, so no phone needs a new version. The phone's card does not show the
+  machine yet (J1).
+- **B9, B16, B17, and what reads a folder.** A distro's session is never a candidate of the
+  presence watcher, the Windows terminal routes or the focus match, and `metrics::readable` is
+  false for it. Its jump, *Open folder*, *Open file*, repository, folder looks and workspace
+  diff do nothing until the bridge carries them (WSL-6, WSL-7, WSL-11); the UI disables them.
+  Nothing retires a distro's session whose agent died without a `SessionEnd` but its bridge
+  going away (`proc.alive` is B9's other half).
+- **F5, F7, held back.** A distro's Claude Code status line feeds its session's card, but not
+  the header's plan windows nor the day's spend: its account may be another one (WSL-10).
+- **B1.** The island's card, the permission card and the Nest's flock rows name the distro,
+  with "Runs in the WSL distro {name}." in four languages. A bird itself carries it in its
+  label only.
+
+Measured on the test distro by the ignored test of `app/src/machines/bridge.rs`: the pair
+(721 664 and 680 672 bytes) copied and checked in about 0.5 s, both files at mode 755; hello
+120 ms after the start; a real `vults-hook --agent claude PermissionRequest` heard as
+`wsl:archlinux` and answered with Claude Code's allow; a `SessionStart` heard with the hook
+printing nothing; `run` over 7 ms after its stop, no `vults-wsl` process and no socket left; a
+hook with no bridge silent.
+
+**Left:** the hook entries in the distro's agent configurations (WSL-4), without which no real
+session arrives; the pair in the Windows installer with its sums (`app/tauri.bundle.windows.json`
+is untouched); the walk in the running app; a distro's policies; an audit line for the copy; the
+machine on Settings' rule and project rows (K2) and on the Audit page (B8); the gate's budgets
+per machine (Q11).
 
 ## 2. Protocol sketch: app and bridge
 
@@ -352,10 +447,11 @@ Rules of the stream:
 ### Install and update in the distro
 
 1. Settings lists the distros found. Enabling one shows what will be written
-   (`~/.local/share/vults/bin/vults-wsl` and `vults-hook`, nothing else) and waits for a click.
-2. The copy runs `wsl.exe -d <distro> --exec sh -c '…'` with the file on stdin (works with
-   `[automount] enabled=false`), into a temporary name, checked against the SHA-256, `chmod 755`,
-   then renamed into place. A running hook keeps its old inode.
+   (`~/.vults/bin/vults-wsl` and `vults-hook`, nothing else) and waits for a click.
+2. The copy runs `wsl.exe -d <distro> --cd ~ --exec /bin/sh -c <script>` with the file on stdin
+   (works with `[automount] enabled=false`), into a temporary name, checked against the SHA-256,
+   `chmod 755`, then renamed into place. A running hook keeps its old inode. The script holds no
+   quote ([built](#what-this-slice-built)).
 3. Hooks in each agent's config are a separate step per agent, each with its diff, its dated backup
    and its click (rule 3), through `config.preview` and `config.apply`. Third-party hooks are
    preserved; Codex's `trusted_hash` is only read (`crates/agents/src/codex.rs:128-185`).
@@ -372,7 +468,7 @@ Values to start from; the reference implementation's are in brackets.
 | Event | Behaviour |
 |---|---|
 | WSL not installed | Detected from the registry services `WSLService` or `LxssManager`, not from `wsl.exe` existing (it is also an install stub). The Machines section says so and offers nothing |
-| Listing | `wsl.exe --list --verbose`, 8 s. Output is UTF-16LE on most builds: decode by BOM or NUL count, split columns on two or more spaces, a leading `*` is the default. WSL1 distros are listed and cannot be enabled |
+| Listing | `wsl.exe --list --verbose`, 8 s. Output is UTF-16LE on most builds: decode by BOM or NUL count, split columns on two or more spaces, a leading `*` is the default. The state's word is translated by Windows: which distros run is read from `--list --running --quiet`. WSL1 distros are listed and cannot be enabled |
 | Distro stopped | An enabled distro is started with Vults and held up (Q3, decided); the machine reads *Starting*, then *Stopped* with the reason when the start fails or times out |
 | Cold start | Spawn, then wait for `hello`: 30 s the first time (the VM boots), 10 s after |
 | No `hello`, or the stream ends | *Reconnecting*: backoff from 500 ms to 10 s. After 5 failures, *Failed* with the step that failed (start, hello, version, copy) and a **Retry** button |
