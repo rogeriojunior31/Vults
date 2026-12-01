@@ -1068,6 +1068,91 @@ mod tests {
                 json!({ "paths": { "claude": "/usr/bin/claude" }, "login": true }),
             ),
             (
+                ops::REPO_OF,
+                json!({ "cwd": "/home/ana/proj" }),
+                json!({ "repo": { "root": "/home/ana/proj", "common": "/home/ana/proj/.git", "origin": null, "branch": "main" }, "linked": false, "ahead": null }),
+            ),
+            (
+                ops::REPO_LOOK,
+                json!({ "cwd": "/home/ana/proj" }),
+                json!({ "look": 7 }),
+            ),
+            (
+                ops::REPO_CHANGED,
+                json!({ "before": 7, "after": 8 }),
+                json!({ "files": ["/home/ana/proj/a.rs"], "cut": false }),
+            ),
+            (
+                ops::REPO_DIFF,
+                json!({ "cwd": "/home/ana/proj" }),
+                json!({ "diff": { "files": [], "cut": false }, "mark": "00ff" }),
+            ),
+            (
+                ops::REPO_BRANCH,
+                json!({ "cwd": "/home/ana/proj" }),
+                json!({ "base": "origin/main", "ahead": 2, "diff": { "files": [], "cut": false } }),
+            ),
+            (
+                ops::REPO_CHANGES,
+                json!({ "cwd": "/home/ana/proj" }),
+                json!({ "count": 3 }),
+            ),
+            (
+                ops::REPO_COMMIT,
+                json!({ "cwd": "/home/ana/proj", "message": "fix", "mark": "00ff" }),
+                json!({ "done": { "id": "abc1234" } }),
+            ),
+            (
+                ops::REPO_PUSH,
+                json!({ "cwd": "/home/ana/proj", "branch": "main" }),
+                json!({ "refused": "The folder is on another branch now: look again before pushing." }),
+            ),
+            (
+                ops::REPO_WORKTREES,
+                json!({ "cwd": "/home/ana/proj" }),
+                json!([{ "path": "/home/ana/proj", "branch": "main", "current": true, "changes": 0 }]),
+            ),
+            (
+                ops::REPO_WORKTREE_PLAN,
+                json!({ "cwd": "/home/ana/proj" }),
+                json!({ "done": { "path": "/home/ana/proj-k3x9qa", "branch": "vults/k3x9qa", "base": "main" } }),
+            ),
+            (
+                ops::REPO_WORKTREE_ADD,
+                json!({ "cwd": "/home/ana/proj", "path": "/home/ana/proj-k3x9qa", "branch": "vults/k3x9qa" }),
+                json!({ "done": {} }),
+            ),
+            (
+                ops::REPO_WORKTREE_REMOVE,
+                json!({ "path": "/home/ana/proj-k3x9qa" }),
+                json!({ "done": {} }),
+            ),
+            (
+                ops::REPO_PROJECT,
+                json!({ "cwd": "/home/ana/proj-k3x9qa/src" }),
+                json!({ "root": "/home/ana/proj/src" }),
+            ),
+            (
+                ops::REPO_ACTIONS,
+                json!({ "cwd": "/home/ana/proj" }),
+                json!({ "done": null }),
+            ),
+            (
+                ops::FILES_SEARCH,
+                json!({ "folder": "/home/ana/proj", "query": "main" }),
+                json!([{ "path": "src/main.rs", "dir": false }]),
+            ),
+            (
+                ops::FILES_STAT,
+                json!({ "path": "/home/ana/proj" }),
+                json!({ "kind": "dir", "real": "/home/ana/proj" }),
+            ),
+            (
+                ops::PATH_TRANSLATE,
+                json!({ "to": "windows", "paths": ["/mnt/c/proj", "/home/ana"] }),
+                json!({ "paths": ["C:\\proj", "\\\\wsl.localhost\\Ubuntu\\home\\ana"] }),
+            ),
+            (
                 ops::PROC_ALIVE,
                 json!({ "pids": [842, 900] }),
                 json!({ "births": { "842": 5120, "900": null } }),

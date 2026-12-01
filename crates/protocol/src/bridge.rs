@@ -27,7 +27,9 @@ pub mod ops;
 /// The bridge protocol this build speaks. Not the hook's [`crate::VERSION`]. 2 brought the first
 /// request kinds ([`ops`]); a bridge of protocol 1 relays hooks and answers every request
 /// [`ERR_UNSUPPORTED`].
-pub const VERSION: u32 = 3;
+/// 3 added `proc.alive`; 4 the kinds for a folder's git, files and paths. The number is how the
+/// app tells a bridge left in a distro to replace, so a new set of kinds takes a new number.
+pub const VERSION: u32 = 4;
 /// The oldest bridge protocol this build still speaks.
 pub const MIN_VERSION: u32 = 1;
 
