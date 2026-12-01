@@ -2369,6 +2369,10 @@ pub fn set_lab(window: tauri::Webview, app: AppHandle, id: String, on: bool) -> 
         labs = s.labs.clone();
     })?;
     let _ = app.emit("settings", serde_json::json!({ "labs": labs }));
+    // Off, every distro's bridge stops at once; on, the ones turned on start.
+    if id == vults_core::labs::Lab::Wsl.id() {
+        crate::machines::page::lab_changed(&app);
+    }
     Ok(())
 }
 

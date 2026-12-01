@@ -2,12 +2,13 @@
 //! enabled distro is in, and what the app does when it changes.
 //!
 //! Pure: [`Supervisor::step`] takes what happened and the time, and returns what to do. It starts
-//! no process and reads no clock, so every path is a test. Nothing drives it yet: Settings →
-//! Machines and the Lab `wsl` (WSL-3) will, one supervisor per enabled distro, with
-//! [`bridge::run`] as the process behind [`Action::Spawn`].
+//! no process and reads no clock, so every path is a test. [`host`] drives one supervisor per
+//! distro turned on in Settings → Machines while the Lab `wsl` is on, with [`bridge::run`] as the
+//! process behind [`Action::Spawn`] and [`install`] as the copy behind [`Action::Install`].
 
-// Nothing calls this module before WSL-3 turns a distro on.
-#![allow(dead_code)]
+// Only a Windows build starts a bridge. Elsewhere all of it compiles and is tested, and nothing
+// calls the parts that run `wsl.exe`.
+#![cfg_attr(not(windows), allow(dead_code))]
 
 use std::time::{Duration, Instant};
 
@@ -15,6 +16,9 @@ use vults_ipc::bridge::{End, NoHello};
 use vults_protocol::bridge::{Agreement, Hello};
 
 pub mod bridge;
+pub mod host;
+pub mod install;
+pub mod page;
 
 /// Wait for the first hello after a distro is turned on: its virtual machine may have to boot.
 pub const COLD_HELLO: Duration = Duration::from_secs(30);
@@ -108,6 +112,9 @@ pub enum Input {
     Enable {
         installed: bool,
     },
+    /// The start found the distro without the bridge or the hook (it was created again, or
+    /// never held them): nothing runs until the copy the user clicks for.
+    Missing,
     /// The app's bridge and hook were copied into the distro ([`Action::Install`], or the first
     /// copy the user clicked for).
     Installed,
@@ -160,6 +167,9 @@ pub struct Supervisor {
     answered: bool,
     /// The app already replaced the distro's binaries for the mismatch it is in.
     updated: bool,
+    /// The build of the pair the app carries: a bridge that reports another is replaced, also
+    /// when it speaks the same protocol. None: only the protocols are compared.
+    build: Option<String>,
 }
 
 impl Default for Supervisor {
@@ -169,6 +179,7 @@ impl Default for Supervisor {
             failures: 0,
             answered: false,
             updated: false,
+            build: None,
         }
     }
 }
@@ -181,6 +192,14 @@ pub fn backoff(failures: u32) -> Duration {
 }
 
 impl Supervisor {
+    /// A supervisor whose distro should run the pair of this build.
+    pub fn expecting(build: &str) -> Self {
+        Self {
+            build: Some(build.to_owned()),
+            ..Self::default()
+        }
+    }
+
     pub fn state(&self) -> &State {
         &self.state
     }
@@ -222,6 +241,10 @@ impl Supervisor {
                     self.state = State::NotInstalled;
                     Vec::new()
                 }
+            }
+            (Input::Missing, State::Starting { .. }) => {
+                self.state = State::NotInstalled;
+                Vec::new()
             }
             (Input::Installed, State::NotInstalled) => self.start(),
             (Input::Installed, State::VersionMismatch { .. }) => {
@@ -312,8 +335,15 @@ impl Supervisor {
             return actions;
         }
         let versions = Versions::of(hello);
-        if matches!(agreement, Agreement::Full { .. }) && hello.hook_matches() {
-            self.updated = false;
+        let same_build = self.build.as_deref().is_none_or(|build| build == hello.build);
+        let fits = matches!(agreement, Agreement::Full { .. }) && hello.hook_matches();
+        // The same protocols from another build, once the app's own pair was copied over it: the
+        // pair the app carries is what it is (a development folder of another version). It
+        // works, and copying again would loop.
+        if fits && (same_build || self.updated) {
+            if same_build {
+                self.updated = false;
+            }
             self.state = State::Connected {
                 since: now,
                 versions,
@@ -323,8 +353,8 @@ impl Supervisor {
             };
             return Vec::new();
         }
-        // Another bridge protocol, or the same with a hook of another: the two binaries are
-        // replaced together. Its hooks are relayed meanwhile.
+        // Another bridge protocol, the same with a hook of another, or another build: the two
+        // binaries are replaced together. Its hooks are relayed meanwhile.
         self.state = State::VersionMismatch {
             versions,
             relaying: true,
@@ -451,6 +481,78 @@ mod tests {
                 sockets: vec!["/run/user/1000/vults.sock".into()],
             }
         );
+    }
+
+    #[test]
+    fn a_start_that_finds_the_binaries_gone_waits_for_the_copy() {
+        // Turned on in an earlier run; the distro was created again since.
+        let (mut s, now) = started();
+        assert!(s.step(Input::Missing, now).is_empty());
+        assert_eq!(s.state(), &State::NotInstalled);
+        // Nothing runs by itself: no retry, no copy without the click.
+        assert!(s.step(Input::Tick, now + BACKOFF_MAX).is_empty());
+        assert_eq!(s.step(Input::Installed, now), spawn(COLD_HELLO));
+        // Only a start can find them missing.
+        s.step(full(), now);
+        assert!(s.step(Input::Missing, now).is_empty());
+        assert!(matches!(s.state(), State::Connected { .. }));
+    }
+
+    #[test]
+    fn a_bridge_of_another_build_is_replaced_once_with_no_click_and_then_left_alone() {
+        let now = Instant::now();
+        let mut s = Supervisor::expecting("0.2.0");
+        s.step(Input::Enable { installed: true }, now);
+        // The same protocols, an older build: relayed, and replaced.
+        assert_eq!(s.step(full(), now), [Action::Install]);
+        assert_eq!(
+            s.state(),
+            &State::VersionMismatch {
+                versions: Versions {
+                    bridge: wire::VERSION,
+                    hook: vults_protocol::VERSION,
+                    build: "0.1.9".into()
+                },
+                relaying: true
+            }
+        );
+        // Copied: the old bridge goes with its sessions, the new one starts.
+        assert_eq!(
+            s.step(Input::Installed, now),
+            [
+                Action::Kill,
+                Action::ForgetSessions,
+                Action::Spawn {
+                    hello_wait: WARM_HELLO
+                }
+            ]
+        );
+        // The app's build answers: connected, and a later mismatch would be replaced again.
+        let mut new = hello();
+        new.build = "0.2.0".into();
+        let new = Input::Hello {
+            hello: new,
+            agreement: Agreement::Full { speak: wire::VERSION },
+        };
+        assert!(s.step(new, now).is_empty());
+        assert!(matches!(s.state(), State::Connected { .. }));
+
+        // A pair the app carries that is itself of another build (a development folder): after
+        // the one copy the same build answers again. It works, so it runs; never a loop.
+        let mut s = Supervisor::expecting("0.2.0");
+        s.step(Input::Enable { installed: true }, now);
+        assert_eq!(s.step(full(), now), [Action::Install]);
+        s.step(Input::Installed, now);
+        assert!(s.step(full(), now).is_empty());
+        assert!(
+            matches!(s.state(), State::Connected { versions, .. } if versions.build == "0.1.9"),
+            "{:?}",
+            s.state()
+        );
+        // With no build to expect, only the protocols count.
+        let (mut s, now) = started();
+        assert!(s.step(full(), now).is_empty());
+        assert!(matches!(s.state(), State::Connected { .. }));
     }
 
     #[test]

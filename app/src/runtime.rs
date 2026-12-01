@@ -114,6 +114,10 @@ enum Msg {
         reply: std::sync::mpsc::SyncSender<core::DictationSafety>,
     },
     Rules(Vec<core::Rule>),
+    /// Every project's choices, after *Forget this machine* removed one machine's.
+    Projects(std::collections::BTreeMap<core::ProjectKey, core::ProjectPrefs>),
+    /// A machine's bridge went away: its sessions and their cards go with it (`machines`).
+    MachineGone(vults_core::MachineId),
     Policies(Vec<core::policies::Active>),
     Flock(core::flock::Flock),
     Outfit(core::looks::Outfit),
@@ -300,6 +304,8 @@ pub fn start(app: AppHandle) {
     crate::memory::refresh_attention(&app);
 
     let (hooks_tx, mut hooks_rx) = mpsc::channel(64);
+    // A WSL distro's hooks arrive on the same queue as the pipe's, each from its bridge.
+    crate::machines::page::start(&app, hooks_tx.clone());
     tauri::async_runtime::spawn(async move {
         match Endpoint::for_current_user() {
             Ok(endpoint) => {
@@ -1014,6 +1020,11 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
             }
             Msg::Phone(_) => None,
             Msg::Rules(rules) => Some(Input::SetRules(rules)),
+            Msg::Projects(projects) => Some(Input::SetProjects(projects)),
+            Msg::MachineGone(machine) => {
+                tracing::info!(%machine, "machine gone: its sessions retire");
+                Some(Input::MachineGone(machine))
+            }
             Msg::Policies(list) => Some(Input::SetPolicies(list)),
             Msg::Flock(flock) => Some(Input::SetFlock(flock)),
             Msg::Outfit(outfit) => Some(Input::SetOutfit(outfit)),
@@ -1917,6 +1928,30 @@ fn read_watched(app: &AppHandle, state: &core::State, tx: &mpsc::Sender<Msg>) {
     }
     #[cfg(not(any(target_os = "linux", windows)))]
     let _ = (app, state, tx);
+}
+
+/// A machine's hooks can no longer be heard (its bridge ended, or it was turned off): the core
+/// retires its sessions as processes that are gone, and ends their waiting cards.
+pub(crate) fn machine_gone(app: &AppHandle, machine: vults_core::MachineId) {
+    let Some(inbox) = app.try_state::<Inbox>() else {
+        return;
+    };
+    let inbox = inbox.0.clone();
+    tauri::async_runtime::spawn(async move {
+        let _ = inbox.send(Msg::MachineGone(machine)).await;
+    });
+}
+
+/// *Forget this machine* changed the saved rules and project choices: the core takes them.
+pub(crate) async fn machine_forgotten(
+    app: &AppHandle,
+    rules: Vec<core::Rule>,
+    projects: std::collections::BTreeMap<core::ProjectKey, core::ProjectPrefs>,
+) {
+    if let Some(inbox) = app.try_state::<Inbox>() {
+        let _ = inbox.0.send(Msg::Rules(rules)).await;
+        let _ = inbox.0.send(Msg::Projects(projects)).await;
+    }
 }
 
 /// Keeps the running turns before the app quits; waits a moment at most, never holding the exit.
