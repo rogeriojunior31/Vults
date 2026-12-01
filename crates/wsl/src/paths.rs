@@ -11,6 +11,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
+use vults_protocol::network_path;
+
 use crate::login;
 
 /// Runs `wslpath` with these arguments; its output, or none when it failed.
@@ -54,17 +56,6 @@ fn names(path: &str) -> Option<Vec<&str>> {
 fn windows_names(rest: &str) -> Option<Vec<&str>> {
     let names: Vec<&str> = rest.split(['\\', '/']).filter(|n| !n.is_empty()).collect();
     (!names.iter().any(|n| *n == "." || *n == ".." || odd(n))).then_some(names)
-}
-
-/// `\\wsl.localhost\<distro>\rest` or `\\wsl$\<distro>\rest`: the distro and the rest.
-pub fn network_path(path: &str) -> Option<(&str, &str)> {
-    let rest = path.strip_prefix(r"\\").or_else(|| path.strip_prefix("//"))?;
-    let (host, rest) = rest.split_once(['\\', '/'])?;
-    if !host.eq_ignore_ascii_case("wsl.localhost") && !host.eq_ignore_ascii_case("wsl$") {
-        return None;
-    }
-    let (distro, rest) = rest.split_once(['\\', '/']).unwrap_or((rest, ""));
-    (!distro.is_empty()).then_some((distro, rest))
 }
 
 impl Translator {
