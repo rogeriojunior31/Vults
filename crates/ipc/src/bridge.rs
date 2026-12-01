@@ -503,6 +503,63 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn an_answer_goes_back_through_the_bridge_of_the_machine_that_asked() {
+        // Two distros, each behind its own stream, feeding one queue as the app's runtime has.
+        let (tx, mut rx) = mpsc::channel(8);
+        let mut fakes = Vec::new();
+        for name in ["Ubuntu", "Debian"] {
+            let (mut fake, (from, to)) = stream();
+            fake.send(Frame::Hello(Box::new(hello()))).await;
+            let bridge = connect(from, to, SOON).await.unwrap();
+            assert!(matches!(fake.hear().await, Frame::Welcome(_)));
+            let machine = MachineId::wsl(name).unwrap();
+            tokio::spawn(bridge.serve_with(machine, tx.clone(), calm()));
+            fakes.push(fake);
+        }
+        // The same connection number and the same request id on both: nothing in a frame tells
+        // them apart, only the stream each came on.
+        let mut replies = std::collections::HashMap::new();
+        for fake in &mut fakes {
+            fake.send(Frame::HookOpen { conn: 7 }).await;
+            fake.send(Frame::HookLine {
+                conn: 7,
+                data: event_line("same", true),
+            })
+            .await;
+            let Some(Incoming::Request { machine, reply, .. }) = timeout(SOON, rx.recv()).await.unwrap()
+            else {
+                panic!("a request")
+            };
+            assert!(reply.ack());
+            replies.insert(machine, reply);
+        }
+        for fake in &mut fakes {
+            assert!(matches!(fake.reply(7).await, Reply::Waiting { .. }));
+        }
+        // Debian's card is answered: its hook hears it, and Ubuntu's stream stays silent.
+        replies[&MachineId::wsl("Debian").unwrap()].decide(Decision::Deny);
+        assert!(matches!(
+            fakes[1].reply(7).await,
+            Reply::Decision {
+                decision: Decision::Deny,
+                ..
+            }
+        ));
+        assert_eq!(fakes[1].hear().await, Frame::HookClose { conn: 7 });
+        let quiet = timeout(Duration::from_millis(200), fakes[0].hear()).await;
+        assert!(quiet.is_err(), "the other machine's hook heard {quiet:?}");
+        // Then Ubuntu's, with its own answer.
+        replies[&MachineId::wsl("Ubuntu").unwrap()].decide(Decision::Allow);
+        assert!(matches!(
+            fakes[0].reply(7).await,
+            Reply::Decision {
+                decision: Decision::Allow,
+                ..
+            }
+        ));
+    }
+
+    #[tokio::test]
     async fn whatever_comes_before_the_hello_is_skipped() {
         let (mut fake, (from, to)) = stream();
         fake.say(b"Welcome to Ubuntu 24.04 LTS\r\n\r\n").await;
