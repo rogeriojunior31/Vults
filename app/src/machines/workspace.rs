@@ -134,6 +134,18 @@ pub fn named(lab: bool, on: &[MachineId], machine: Option<&MachineId>, folder: &
     }
 }
 
+/// Whether the Lab `wsl` is on. Off where the settings are not there at all (a test's bare app):
+/// every folder is then this computer's, as before machines.
+fn lab_on(app: &AppHandle) -> bool {
+    app.try_state::<crate::settings::SettingsState>()
+        .is_some_and(|state| {
+            state
+                .0
+                .lock()
+                .is_ok_and(|s| vults_core::labs::on(&s.labs, Lab::Wsl))
+        })
+}
+
 /// The machines turned on, as the supervisor has them.
 fn machines_on(app: &AppHandle) -> Vec<MachineId> {
     app.try_state::<super::page::Machines>()
@@ -144,8 +156,7 @@ fn machines_on(app: &AppHandle) -> Vec<MachineId> {
 /// Where `folder` is: this computer, or a distro (see the module's words). Fails with a sentence
 /// when it is a distro's and the distro cannot be asked.
 pub async fn place(app: &AppHandle, machine: Option<&MachineId>, folder: &str) -> Result<Place, String> {
-    let lab = crate::settings::lab(app, Lab::Wsl);
-    match named(lab, &machines_on(app), machine, folder) {
+    match named(lab_on(app), &machines_on(app), machine, folder) {
         Named::Local => Ok(Place::Local(PathBuf::from(folder))),
         Named::Distro(machine) => {
             if !ops::is_distro_path(folder) {
@@ -245,7 +256,7 @@ async fn write<T: DeserializeOwned>(
 async fn here<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> Result<T, String> {
     tauri::async_runtime::spawn_blocking(work)
         .await
-        .map_err(|_| "The folder could not be read.".to_string())
+        .map_err(|_| "The repository could not be read.".to_string())
 }
 
 fn cwd(d: &Distro) -> ops::Folder {
@@ -622,8 +633,7 @@ pub fn roost_key(repo: &vults_workspace::Repo, machine: &MachineId, windows: Opt
 /// Whether `folder` is a distro's, before anything is asked: where this computer's own `git`
 /// must not be run.
 pub fn in_a_distro(app: &AppHandle, machine: Option<&MachineId>, folder: &str) -> bool {
-    let lab = crate::settings::lab(app, Lab::Wsl);
-    named(lab, &machines_on(app), machine, folder) != Named::Local
+    named(lab_on(app), &machines_on(app), machine, folder) != Named::Local
 }
 
 /// The working tree `folder` is in, as one text to compare: two folders of one checkout give
