@@ -496,6 +496,7 @@ async fn a_real_distro_answers_the_rest_of_the_matrix_with_fixtures_only() {
     let home_dir = Path::new(&home);
     let t = Instant::now();
     let ran = super::gh::run_on(
+        super::gh::GH,
         launcher.as_ref(),
         home_dir,
         &gh(&["api", "graphql", "-f", "query={ viewer { login } }"]),
@@ -517,6 +518,7 @@ async fn a_real_distro_answers_the_rest_of_the_matrix_with_fixtures_only() {
     );
     assert!(out.contains(&format!("prompt:1 color:1 cwd:{home}")), "{out}");
     let ran = super::gh::run_on(
+        super::gh::GH,
         launcher.as_ref(),
         home_dir,
         &gh(&["input", "--input", "-"]),
@@ -526,16 +528,31 @@ async fn a_real_distro_answers_the_rest_of_the_matrix_with_fixtures_only() {
     .await
     .unwrap();
     assert!(String::from_utf8_lossy(&ran.stdout).contains(r#"stdin:{"title":"x"}"#));
-    let failed = super::gh::run_on(launcher.as_ref(), home_dir, &gh(&["fail"]), None, 64 * 1024)
-        .await
-        .unwrap();
+    let failed = super::gh::run_on(
+        super::gh::GH,
+        launcher.as_ref(),
+        home_dir,
+        &gh(&["fail"]),
+        None,
+        64 * 1024,
+    )
+    .await
+    .unwrap();
     assert!(!failed.success);
     assert!(String::from_utf8_lossy(&failed.stderr).contains("gh auth login"));
-    let long = super::gh::run_on(launcher.as_ref(), home_dir, &gh(&["long"]), None, 1024)
-        .await
-        .unwrap();
+    let long = super::gh::run_on(
+        super::gh::GH,
+        launcher.as_ref(),
+        home_dir,
+        &gh(&["long"]),
+        None,
+        1024,
+    )
+    .await
+    .unwrap();
     assert!(long.cut && long.stdout.len() == 1024, "cut at the limit");
     let missing = super::gh::run_on(
+        super::gh::GH,
         launcher.as_ref(),
         home_dir,
         &tokio::process::Command::new("gh-that-is-not-there"),

@@ -1,5 +1,5 @@
 # Agentes no WSL
-<!-- source: 4e1ee0bbf5af -->
+<!-- source: 4eac3a850cce -->
 
 No Windows, o Vults também mostra os agentes que rodam dentro de uma distro do WSL 2: as sessões
 deles pousam na ilha com o nome da distro, os cards deles são respondidos pelo Windows, e o chat
@@ -107,7 +107,13 @@ Code, Codex ou outro motor de lá, com o login de lá e os modelos dele. A barra
 - Cards, *Always in this chat*, as suas políticas ou o acesso total funcionam como neste computador,
   pela pasta da distro, e cada resposta é auditada com a máquina.
 - As ferramentas do Zeca (ler partes anteriores da conversa, o bando, a memória) chegam ao Claude
-  Code, ao Codex e aos motores ACP de uma distro pela ponte.
+  Code, ao Codex e aos motores ACP de uma distro pela ponte. O próprio Claude Code do chat lá
+  também pode fazer uma pergunta de texto para você, como no Windows; a sua resposta é texto e
+  nunca responde a um card.
+- A lista `/` oferece as skills do Claude Code da distro: as suas em `~/.claude/skills` da distro e
+  as da pasta em `.claude/skills`.
+- Com os títulos por modelo ligados, uma conversa é nomeada pelo Claude Code da distro, o mesmo com
+  quem ela conversa.
 - Uma ação de projeto roda num terminal da distro, depois de você ver o comando dela.
 - `/continue` escolhe entre as sessões daquela distro e continua uma delas lá.
 
@@ -125,6 +131,10 @@ uma janela WSL (o editor pode pedir para instalar a extensão WSL dele); os outr
 gerenciador de arquivos a abrem pelo caminho de rede. Um push precisa de uma credencial que o git
 consiga usar sem perguntar, como um credential helper. Uma chave atrás de um `ssh-agent` que você
 inicia num terminal não é vista, e o git diz por que o push falhou.
+
+Na página **Roosts** do Nest, um repositório da distro cujo `CLAUDE.md` não importa o `AGENTS.md`
+dele oferece compartilhá-lo, como um repositório do Windows: você vê o diff, e só o seu clique o
+escreve, dentro da distro, com um backup datado em `~/.vults/backups` da distro.
 
 <a id="usage-and-plans"></a>
 
@@ -158,6 +168,9 @@ deste computador. Uma máquina por vez. O portão de rede, os limites dele e o t
 nos dois casos, e nenhum token é lido em nenhum dos lados. Quando a distro escolhida não está
 conectada, as Conexões dizem isso em vez de usar o `gh` deste computador, que pode ter outro login.
 
+**GitLab CLI for Connections** faz o mesmo para o `glab` do GitLab, escolhido separado do `gh`: o
+seu login do GitLab pode estar em outro lugar que o do GitHub.
+
 <a id="local-servers"></a>
 
 ## Servidores locais
@@ -174,15 +187,10 @@ testa pelo Windows antes; quando o WSL não a encaminha, o cartão diz isso numa
 - Trazer para a frente o terminal de uma sessão da distro. Encontre a janela você mesmo; a pasta
   dela continua abrindo pelo cartão. Um fim nunca fica em silêncio por você estar olhando para esse
   terminal.
-- Agentes fazendo perguntas de texto pelo servidor de perguntas do Vults (as perguntas do próprio
-  agente continuam chegando à ilha como cards).
 - Especialistas: numa pasta da distro, eles rodam com a CLI deste computador pelo caminho de rede.
 - Uma configuração limpa do Codex: numa distro, o Codex lê a sua própria configuração de lá.
 - O custo do OpenCode e do Antigravity, lido dos bancos de dados deles; o contexto e o custo das
   sessões do OpenCode e do Hermes Agent (os cartões delas mostram o que os hooks informam).
-- O `glab` do GitLab numa distro: ele sempre roda neste computador.
-- As skills de uma distro na lista `/` do chat, compartilhar o arquivo de instruções de um roost de
-  uma distro, e títulos de conversa pelo motor da distro.
 - Um repositório grande num disco do Windows montado (`/mnt/c`) é lento de ler pela distro, e uma
   leitura pode falhar por demorar demais.
 

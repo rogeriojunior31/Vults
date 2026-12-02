@@ -25,6 +25,8 @@ pub mod gh;
 pub mod host;
 pub mod install;
 pub mod page;
+#[cfg(all(test, windows))]
+mod protocol12_real;
 #[cfg(any(target_os = "linux", windows))]
 pub mod questions;
 #[cfg(all(test, windows))]
@@ -33,6 +35,7 @@ pub mod relay;
 #[cfg(all(test, windows))]
 mod rest_real;
 pub mod servers;
+pub mod share;
 pub mod usage;
 #[cfg(all(test, windows))]
 mod usage_db_real;

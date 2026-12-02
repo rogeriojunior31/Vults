@@ -89,7 +89,8 @@ pub async fn serve(machine: MachineId, words: Words, mut relayed: mpsc::Receiver
     while let Some(Relayed { token, stream, asker }) = relayed.recv().await {
         // An agent's question-only server: no word of the app's, but who asks as the distro's
         // bridge read it (docs/dev/wsl.md, C14). Served by the app's own question code.
-        if let Some(asker) = asker {
+        let questions_only = token == vults_protocol::bridge::QUESTIONS_WORD;
+        if let Some(asker) = asker.filter(|_| questions_only) {
             #[cfg(any(target_os = "linux", windows))]
             crate::questions::transport::serve_distro(machine.clone(), asker, stream);
             #[cfg(not(any(target_os = "linux", windows)))]
@@ -101,6 +102,13 @@ pub async fn serve(machine: MachineId, words: Words, mut relayed: mpsc::Receiver
             tracing::warn!(%machine, "a relayed connection named no word of this app's: dropped");
             continue;
         };
+        // The chat's own CLI, read by the bridge as its child (`relay.chat`): Zeca's server with
+        // the chat's question tools, as this computer's CLI has them.
+        #[cfg(any(target_os = "linux", windows))]
+        if let Some(asker) = asker {
+            crate::questions::transport::serve_chat_distro(served, asker, stream);
+            continue;
+        }
         tokio::spawn(session(stream, served, crate::mcp::relayed));
     }
 }

@@ -21,6 +21,9 @@ pub(crate) struct Distro {
     pub machine: vults_core::MachineId,
     pub relay: Process,
     pub client: Process,
+    /// The client is the chat's own CLI: the bridge read it as a process it started for this
+    /// app (`relay.chat`), under the word this app gave that conversation.
+    pub chat: bool,
     pub standing: std::sync::Arc<std::sync::atomic::AtomicBool>,
 }
 
@@ -37,12 +40,13 @@ impl Proof {
             Self::Distro(distro) => distro.client,
         }
     }
-    /// The chat's own CLI, started by this app. Never a distro's: an agent there always asks as
-    /// an external one, behind the user's consent.
+    /// The chat's own CLI, started by this app: here, its child; in a distro, a child of the
+    /// distro's bridge under the word this app gave its conversation. Any other agent of a
+    /// distro asks as an external one, behind the user's consent.
     pub(crate) fn launched_by(&self, app_pid: u32) -> bool {
         match self {
             Self::Local(proof) => proof.launched_by(app_pid),
-            Self::Distro(_) => false,
+            Self::Distro(distro) => distro.chat && self.is_current(),
         }
     }
     pub(crate) fn is_current(&self) -> bool {

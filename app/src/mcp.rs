@@ -357,7 +357,7 @@ fn question_tools(enabled: bool) -> Vec<Value> {
 }
 /// External setup never exposes the chat's flock, journal or memory operations.
 #[cfg(any(target_os = "linux", windows))]
-fn question_answer(msg: &Value, enabled: bool) -> Option<Value> {
+pub(crate) fn question_answer(msg: &Value, enabled: bool) -> Option<Value> {
     if let Some(batch) = msg.as_array() {
         let replies: Vec<_> = batch.iter().filter_map(|m| question_answer(m, enabled)).collect();
         return (!replies.is_empty()).then(|| Value::from(replies));
@@ -518,18 +518,38 @@ fn read_conversation(store: &vults_store::Store, id: i64, args: &Value) -> Resul
 
 /// The answer to one JSON-RPC message, or to a batch of them; none for a notification or a
 /// client's response. This process is the server: its conversation is in its own arguments.
-fn answer(msg: &Value, folder: &Path) -> Option<Value> {
+pub(crate) fn answer(msg: &Value, folder: &Path) -> Option<Value> {
     answer_for(msg, folder, conversation(), &offered_tools)
 }
 
 /// The same answer, given by the app itself for a server that runs where the app cannot be
 /// started: a chat's CLI inside a WSL distro, whose MCP server is the bridge's relay
 /// (`machines::relay`). `folder` and `conversation` are the ones the app gave that relay its
-/// word for, never anything the relay said. The question tools are not offered: what proves
-/// who asks is a process of this computer.
+/// word for, never anything the relay said. The question tools are not offered here: only
+/// [`relayed_asking`] offers them, for a CLI its bridge found to be its own child.
 pub(crate) fn relayed(msg: &Value, folder: &Path, conversation: Option<i64>) -> Option<Value> {
     answer_for(msg, folder, conversation, &|| {
         tools(memory_on(), conversation.is_some())
+    })
+}
+
+/// [`relayed`], for the chat's own CLI in a distro (docs/dev/wsl.md, C14): its bridge read that
+/// the CLI is a process it started for the app, as this computer's server reads that its CLI is
+/// the app's child. The question tools are listed while `questions` is true; their calls never
+/// reach here (the server's loop hands them to the app's question runtime).
+#[cfg(any(target_os = "linux", windows))]
+pub(crate) fn relayed_asking(
+    msg: &Value,
+    folder: &Path,
+    conversation: Option<i64>,
+    questions: bool,
+) -> Option<Value> {
+    answer_for(msg, folder, conversation, &|| {
+        let mut offered = tools(memory_on(), conversation.is_some());
+        if let Some(offered) = offered.as_array_mut() {
+            offered.extend(question_tools(questions));
+        }
+        offered
     })
 }
 

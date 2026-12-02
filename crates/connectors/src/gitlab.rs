@@ -106,6 +106,16 @@ impl Connector for GitLab {
 async fn poll() -> Result<Snapshot, Error> {
     let mut command = Command::new("glab");
     configure(&mut command);
+    // On the machine the user chose for it (docs/dev/wsl.md, G2): the same arguments, variables
+    // and query, with the same limits; what it printed is read here as this computer's would be.
+    let input = serde_json::to_vec(&json!({"query":QUERY})).map_err(|_| Error::Other(FAILED.into()))?;
+    if let Some(ran) = crate::elsewhere::run(&command, Some(&input), MAX_BYTES).await {
+        let ran = ran?;
+        if ran.cut {
+            return Err(Error::Partial(INVALID.into()));
+        }
+        return answer(ran.success, &ran.stdout, &ran.stderr);
+    }
     let result = tokio::time::timeout(Duration::from_secs(30), read(&mut command))
         .await
         .map_err(|_| Error::Other("GitLab did not respond in time.".into()))??;

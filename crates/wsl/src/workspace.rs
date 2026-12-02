@@ -121,6 +121,59 @@ impl Workspace {
         }
     }
 
+    /// A roost's shared instructions file (docs/dev/wsl.md, D13), for the repository the folder
+    /// is in: the same code the app runs for its own. A write goes only to the file a preview
+    /// named, over the bytes its fingerprint came from, with its backup in `~/.vults/backups`.
+    fn share(&self, op: ops::Op, asked: Value) -> Result<Value, &'static str> {
+        use vults_workspace::share;
+        if op == ops::ROOST_SHARE_APPLY {
+            let asked: ops::ShareApply = args(asked)?;
+            let file = self.folder(&asked.file)?;
+            let roots: Vec<PathBuf> =
+                vults_workspace::repo::repo_within(self.folder(&asked.cwd)?, &self.home)
+                    .map(|repo| repo.root)
+                    .into_iter()
+                    .collect();
+            let backups = self.home.join(".vults").join("backups");
+            let applied = share::apply(
+                &roots,
+                file,
+                &asked.fingerprint,
+                &backups,
+                std::time::SystemTime::now(),
+            )
+            .map(|backup| ops::Applied {
+                path: file.display().to_string(),
+                backup: backup.map(|b| b.display().to_string()),
+            });
+            match &applied {
+                Ok(_) => eprintln!("vults-wsl: {} now reads its AGENTS.md", file.display()),
+                Err(why) => eprintln!("vults-wsl: {} not written: {why}", file.display()),
+            }
+            return ok(&ops::Outcome::of(applied));
+        }
+        let asked: ops::Folder = args(asked)?;
+        let roots: Vec<PathBuf> = vults_workspace::repo::repo_within(self.folder(&asked.cwd)?, &self.home)
+            .map(|repo| repo.root)
+            .into_iter()
+            .collect();
+        if op == ops::ROOST_SHARE {
+            return ok(&ops::Sharing {
+                agents: roots
+                    .first()
+                    .map(|root| share::sharing(root))
+                    .unwrap_or_default()
+                    .into(),
+            });
+        }
+        let preview = share::preview(&roots).map(|(file, p)| ops::SharePreview {
+            file: file.display().to_string(),
+            diff: p.diff,
+            fingerprint: p.fingerprint,
+        });
+        ok(&ops::Outcome::of(preview))
+    }
+
     /// With the distro's `wslpath` run by `run`, and its mounts read by `mounts`.
     pub fn with_paths(
         mut self,
@@ -157,6 +210,10 @@ impl Workspace {
             ops::FILES_STAT,
             ops::PATH_TRANSLATE,
             ops::FILES_WORDS,
+            ops::SKILLS_LIST,
+            ops::ROOST_SHARE,
+            ops::ROOST_SHARE_PREVIEW,
+            ops::ROOST_SHARE_APPLY,
         ];
         if known.contains(&op) {
             Ok(self.answered(op, asked))
@@ -168,6 +225,22 @@ impl Workspace {
     fn answered(&self, op: ops::Op, asked: Value) -> Result<Value, &'static str> {
         // A diff is trimmed to what one frame holds, and its mark is of what is sent.
         let budget = Some(wire::ANSWER_BYTES);
+        if op == ops::SKILLS_LIST {
+            let asked: ops::Folder = args(asked)?;
+            let dirs = vults_agents::skills::dirs(&self.home, Some(self.folder(&asked.cwd)?));
+            let skills = vults_agents::skills::read(&dirs)
+                .into_iter()
+                .take(ops::MAX_SKILLS)
+                .map(|s| ops::Skill {
+                    name: s.name,
+                    about: s.about,
+                })
+                .collect();
+            return ok(&ops::Skills { skills });
+        }
+        if op == ops::ROOST_SHARE || op == ops::ROOST_SHARE_PREVIEW || op == ops::ROOST_SHARE_APPLY {
+            return self.share(op, asked);
+        }
         if op == ops::FILES_WORDS {
             let asked: ops::Folder = args(asked)?;
             let repo = vults_workspace::repo::repo_within(self.folder(&asked.cwd)?, &self.home);
@@ -371,6 +444,92 @@ mod tests {
 
     fn at(path: &Path) -> String {
         path.display().to_string()
+    }
+
+    #[test]
+    fn a_folders_skills_and_its_shared_instructions_file_are_read_and_written_here() {
+        let f = fixture("share");
+        let skill = |dir: PathBuf, name: &str| {
+            std::fs::create_dir_all(dir.join(name)).unwrap();
+            std::fs::write(
+                dir.join(name).join("SKILL.md"),
+                format!("---\nname: {name}\ndescription: The {name} skill\n---\nbody\n"),
+            )
+            .unwrap();
+        };
+        skill(f.root.join("home/.claude/skills"), "review");
+        skill(f.repo.join(".claude/skills"), "deploy");
+        let cwd = json!({ "cwd": at(&f.repo) });
+        let skills: ops::Skills = serde_json::from_value(asked(&f, ops::SKILLS_LIST, cwd.clone())).unwrap();
+        let names: Vec<_> = skills.skills.iter().map(|s| s.name.as_str()).collect();
+        assert_eq!(names, ["deploy", "review"], "the home's and the folder's");
+        assert_eq!(skills.skills[1].about, "The review skill");
+
+        let sharing = |f: &Fixture| -> String {
+            serde_json::from_value::<ops::Sharing>(asked(f, ops::ROOST_SHARE, cwd.clone()))
+                .unwrap()
+                .agents
+        };
+        assert_eq!(sharing(&f), "", "no AGENTS.md");
+        std::fs::write(f.repo.join("AGENTS.md"), "- Run the tests.\n").unwrap();
+        assert_eq!(sharing(&f), "offer");
+        let seen: ops::SharePreview = done(asked(&f, ops::ROOST_SHARE_PREVIEW, cwd.clone()));
+        assert_eq!(seen.file, at(&f.repo.join("CLAUDE.md")));
+        assert!(seen.diff.contains("+@AGENTS.md"), "{}", seen.diff);
+        let apply = |file: &str, fingerprint: &str| json!({ "cwd": at(&f.repo), "file": file, "fingerprint": fingerprint });
+        // Another file than the one Claude Code reads, or a fingerprint never shown: refused.
+        let other = at(&f.repo.join("README.md"));
+        assert_eq!(
+            refused(asked(
+                &f,
+                ops::ROOST_SHARE_APPLY,
+                apply(&other, &seen.fingerprint)
+            )),
+            vults_workspace::share::LOOK_AGAIN
+        );
+        assert!(!refused(asked(&f, ops::ROOST_SHARE_APPLY, apply(&seen.file, "00ff"))).is_empty());
+        assert_eq!(
+            std::fs::read_to_string(f.repo.join("README.md")).unwrap(),
+            "one\n"
+        );
+        let done_: ops::Applied = done(asked(
+            &f,
+            ops::ROOST_SHARE_APPLY,
+            apply(&seen.file, &seen.fingerprint),
+        ));
+        assert_eq!(done_.backup, None, "a new file has nothing to back up");
+        assert_eq!(
+            std::fs::read_to_string(f.repo.join("CLAUDE.md")).unwrap(),
+            "@AGENTS.md\n"
+        );
+        assert_eq!(sharing(&f), "shared");
+        // A file that was there is backed up in the distro's own folder, never in the repository.
+        std::fs::write(f.repo.join("CLAUDE.md"), "# Rules\n").unwrap();
+        let seen: ops::SharePreview = done(asked(&f, ops::ROOST_SHARE_PREVIEW, cwd.clone()));
+        let done_: ops::Applied = done(asked(
+            &f,
+            ops::ROOST_SHARE_APPLY,
+            apply(&seen.file, &seen.fingerprint),
+        ));
+        let backup = PathBuf::from(done_.backup.expect("backed up"));
+        assert!(
+            backup.starts_with(f.root.join("home/.vults/backups")),
+            "{}",
+            backup.display()
+        );
+        assert_eq!(std::fs::read_to_string(&backup).unwrap(), "# Rules\n");
+        // Outside a repository: nothing to share, nothing written.
+        let outside = json!({ "cwd": at(&f.root.join("home")) });
+        assert_eq!(
+            serde_json::from_value::<ops::Sharing>(asked(&f, ops::ROOST_SHARE, outside.clone()))
+                .unwrap()
+                .agents,
+            ""
+        );
+        assert_eq!(
+            refused(asked(&f, ops::ROOST_SHARE_PREVIEW, outside)),
+            vults_workspace::share::NOTHING_TO_SHARE
+        );
     }
 
     #[test]

@@ -191,7 +191,7 @@ alone. With no bridge running the hook finds no socket and prints nothing.
 The bridge speaks first:
 
 ```json
-{ "t": "hello", "magic": "vults-bridge", "bridge": 7, "min": 1, "hook": 9, "build": "0.1.0",
+{ "t": "hello", "magic": "vults-bridge", "bridge": 12, "min": 1, "hook": 9, "build": "0.1.0",
   "uid": 1000, "user": "me", "home": "/home/me", "distro": "Ubuntu", "kernel": "6.6.87.2-microsoft-standard-WSL2",
   "arch": "x86_64", "sockets": ["/run/user/1000/vults.sock", "/tmp/vults-1000/vults.sock"],
   "busy": [], "relay": "/run/user/1000/vults-relay.sock" }
@@ -203,11 +203,11 @@ and `relay` the socket of the [relay](#the-relay). `distro` is what the distro c
 never trusted. The app answers:
 
 ```json
-{ "t": "welcome", "magic": "vults-bridge", "speak": 7, "app": "0.1.0" }
+{ "t": "welcome", "magic": "vults-bridge", "speak": 12, "app": "0.1.0" }
 ```
 
 `speak` is the protocol both use from then on. No hook connection is accepted before the welcome,
-and a bridge with no welcome within 10 s exits. The bridge protocol is **7**, and the oldest still
+and a bridge with no welcome within 10 s exits. The bridge protocol is **12**, and the oldest still
 spoken is **1**:
 
 | The bridge's hello | The app |
@@ -232,6 +232,7 @@ frame types, which an older side drops unread, and request kinds, each with its 
 | | `proc.started {ch, pid}`, `proc.out {ch, fd, data}`, `proc.exit {ch, code \| signal \| err}` | bridge to app | It runs; what it wrote on `fd` 1 or 2; its end, after all its output. `err` when nothing started: `not_found`, `limit`, `args`, `cwd`, `failed` |
 | | `proc.ack {ch, n}` | both ways | `n` more bytes were taken. Each side sends only what the other acknowledged, 256 KiB at most per process; a piece of data is 32 KiB at most |
 | Relay (since 5) | `relay.open {ch, token}`, `relay.data {ch, data}`, `relay.close {ch}` | `open` from the bridge, the rest both ways | A process of the distro that talks to the app ([below](#the-relay)) |
+| | `relay.ask {ch, asker}` (since 9), `relay.chat {ch, token, asker}` (since 12) | bridge to app, in place of `relay.open` | A question-only connection of an agent, and a connection under the app's word whose client is a process the bridge started (the chat's own CLI). `asker` is the relay process and the client above it, as the bridge read them; the bridge reads them again while it lasts and closes it when they no longer stand |
 
 Each side writes on two queues: the hook relay and the heartbeat first, requests, processes and
 relays after. A hook frame waits behind one other frame at most, so a large diff or a chatty
@@ -254,9 +255,14 @@ absolute path of the distro. Every kind is at version 1:
 | The chat | `own.put`, `own.clear` (the app's own files in `~/.vults/`: attachments, a piece at a time), `chat.mcp`, `chat.servers` (a conversation's MCP config) | 5; `chat.servers` 7 |
 | Usage | `usage.logs`, `usage.read` (token counts from Claude Code's and Codex's logs, never their text), `metrics.prices`, `metrics.read`, `account.claude` (Claude Code's sign-in, only with **Claude usage** on, for one call) | 6 |
 | Local servers | `net.listens` (which ports take a connection on the distro's loopback; nothing is sent) | 7 |
+| Agents' databases | `usage.dbs`, `usage.db` (token counts from OpenCode's and Antigravity's SQLite databases) | 8 |
+| Questions | `questions.status`, `questions.preview`, `questions.apply` (the question-only MCP entry in an agent's config, with the fingerprint of the preview the user saw) | 9 |
+| Sessions | `session.name` (a session's name written to its agent), `agy.card` (whether an Antigravity command goes on a card) | 10; `agy.card` 11 |
+| The chat and roosts | `skills.list` (the Claude Code skills of the distro's home and of a folder: names and descriptions), `roost.share`, `roost.share.preview`, `roost.share.apply` (a repository's `CLAUDE.md` importing its `AGENTS.md`, written with the fingerprint of the preview the user saw, its backup in `~/.vults/backups`) | 12 |
 
-Only `config.apply` writes an agent's configuration, and only `repo.commit`, `repo.push` and the
-worktree kinds write in a repository: each is sent after the user's click.
+Only `config.apply` and `questions.apply` write an agent's configuration, and only `repo.commit`,
+`repo.push`, the worktree kinds and `roost.share.apply` write in a repository: each is sent after
+the user's click.
 
 ### The relay
 
@@ -264,7 +270,10 @@ worktree kinds write in a repository: each is sent after the user's click.
 server. It reads the relay socket and a word from the MCP config the bridge wrote (a file nobody
 else may write, in a private folder), connects, says the word and carries its standard streams as
 `relay.*` frames. The app answers the JSON-RPC lines itself, for the conversation it gave that word
-to; a word it did not give out for that distro is dropped.
+to; a word it did not give out for that distro is dropped. When the bridge reads that the process
+above the relay is one it started (the chat's own CLI) it opens the connection as `relay.chat`, and
+the app offers that CLI the chat's question tools too, as it does for its own child on Windows; a
+reply is text and never answers a permission.
 
 ### Bridge limits
 

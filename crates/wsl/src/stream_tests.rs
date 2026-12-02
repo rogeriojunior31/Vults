@@ -774,6 +774,7 @@ fn asking(standing: &Arc<std::sync::atomic::AtomicBool>) -> crate::Asking {
                 started: 40,
             },
         },
+        launched: false,
         current: Box::new(move || standing.load(Ordering::Acquire)),
     }
 }
@@ -849,4 +850,36 @@ async fn a_question_connection_with_no_proof_or_a_gone_chain_never_reaches_the_a
             .is_err(),
         "nothing else came"
     );
+}
+
+#[tokio::test]
+async fn the_chats_own_cli_reaches_the_app_with_its_word_and_its_asker_and_ends_with_its_chain() {
+    let mut j = joined(Config::default()).await;
+    let standing = Arc::new(std::sync::atomic::AtomicBool::new(true));
+    let mut launched = asking(&standing);
+    launched.launched = true;
+    let (mut relay, bridge_end) = tokio::io::duplex(64 * 1024);
+    j.relays.send((bridge_end, Some(launched))).await.unwrap();
+    relay.write_all(b"abc123\n").await.unwrap();
+    let Relayed {
+        token,
+        mut stream,
+        asker,
+    } = timeout(SOON, j.relayed.recv()).await.unwrap().unwrap();
+    assert_eq!(token, "abc123", "the app's word, kept");
+    let asker = asker.expect("the chain the bridge read");
+    assert_eq!((asker.relay.pid, asker.client.pid), (900, 812));
+    // The CLI left: closed within the bridge's next look, as a question-only one is.
+    let gone = Instant::now();
+    standing.store(false, Ordering::Release);
+    assert!(all(&mut stream).await.is_empty());
+    assert!(gone.elapsed() < crate::relay::RECHECK * 4, "{:?}", gone.elapsed());
+    // A launched client whose chain is already gone goes up as a plain word, never as the chat's.
+    let mut stale = asking(&standing);
+    stale.launched = true;
+    let (mut relay, bridge_end) = tokio::io::duplex(64 * 1024);
+    j.relays.send((bridge_end, Some(stale))).await.unwrap();
+    relay.write_all(b"abc124\n").await.unwrap();
+    let Relayed { token, asker, .. } = timeout(SOON, j.relayed.recv()).await.unwrap().unwrap();
+    assert_eq!((token.as_str(), asker), ("abc124", None));
 }

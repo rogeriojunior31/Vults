@@ -417,6 +417,41 @@ pub fn servers_of(done: ops::McpServers) -> Vec<vults_agents::driver::McpServer>
         .collect()
 }
 
+/// The Claude Code skills a conversation in `folder` (a folder of a distro, as this computer
+/// names it) can run there: the distro user's own and the folder's, read by its bridge
+/// (docs/dev/wsl.md, D14). Names and descriptions only. An error is the sentence for a distro
+/// that cannot be asked now.
+pub async fn skills(app: &AppHandle, folder: &str) -> Result<Vec<vults_agents::skills::Skill>, String> {
+    let Place::Distro(distro) = workspace::place(app, None, folder).await? else {
+        return Ok(Vec::new());
+    };
+    let requests = reach(app, &distro.machine).map_err(|why| workspace::sentence(why).to_string())?;
+    let asked = ops::Folder { cwd: distro.path };
+    let found: ops::Skills = call(&requests, ops::SKILLS_LIST, &asked, super::agents::CALL_TIMEOUT)
+        .await
+        .map_err(|why| workspace::sentence(why).to_string())?;
+    Ok(skills_of(found))
+}
+
+/// What a bridge answered, held to what this computer's own read keeps: a name the CLI takes,
+/// the first of a name, a bounded description, at most as many.
+pub fn skills_of(found: ops::Skills) -> Vec<vults_agents::skills::Skill> {
+    use vults_agents::skills::{MAX_ABOUT, MAX_SKILLS, Skill, is_name};
+    let mut kept: Vec<Skill> = Vec::new();
+    for skill in found.skills {
+        if !is_name(&skill.name) || kept.iter().any(|k| k.name == skill.name) {
+            continue;
+        }
+        kept.push(Skill {
+            name: skill.name,
+            about: skill.about.chars().take(MAX_ABOUT).collect(),
+        });
+    }
+    kept.sort_by(|a, b| a.name.cmp(&b.name));
+    kept.truncate(MAX_SKILLS);
+    kept
+}
+
 /// A conversation is deleted: its files in the distro go with it, when the distro can be asked
 /// now, and its relay word in any case. Best effort: a distro that is off keeps them.
 pub async fn forget(app: &AppHandle, folder: &str, conversation: i64) {
@@ -526,6 +561,27 @@ pub async fn engines(app: &AppHandle, machine: &MachineId) -> Result<Vec<String>
 #[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_distros_skills_are_held_to_what_this_computers_read_keeps() {
+        let skill = |name: &str, about: &str| ops::Skill {
+            name: name.into(),
+            about: about.into(),
+        };
+        let kept = skills_of(ops::Skills {
+            skills: vec![
+                skill("review", "The distro's"),
+                skill("deploy", &"d".repeat(500)),
+                skill("review", "a second of a name"),
+                skill("Bad Name", "a name the CLI could not take"),
+                skill("../x", "nor a path"),
+            ],
+        });
+        let names: Vec<_> = kept.iter().map(|s| s.name.as_str()).collect();
+        assert_eq!(names, ["deploy", "review"]);
+        assert_eq!(kept[1].about, "The distro's");
+        assert_eq!(kept[0].about.chars().count(), vults_agents::skills::MAX_ABOUT);
+    }
 
     #[test]
     fn a_drivers_command_becomes_a_start_with_its_parts_whole_and_nothing_of_this_computer() {

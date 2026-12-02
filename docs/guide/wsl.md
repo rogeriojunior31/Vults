@@ -91,7 +91,12 @@ git and the chat's agents run there.*
 - Cards, *Always in this chat*, your policies or full access work as on this computer, by the
   distro's folder, and each answer is audited with the machine.
 - Zeca's tools (reading earlier parts of the conversation, the flock, memory) reach a distro's
-  Claude Code, Codex and the ACP engines through the bridge.
+  Claude Code, Codex and the ACP engines through the bridge. The chat's own Claude Code there can
+  also ask you a text question, as it can on Windows; your reply is text and never answers a card.
+- The `/` list offers the distro's Claude Code skills: yours in the distro's `~/.claude/skills` and
+  the folder's `.claude/skills`.
+- With titles by a model on, a conversation is named by the distro's Claude Code, the one it talks
+  to.
 - A project action runs in a terminal of the distro, after you saw its command.
 - `/continue` picks among that distro's sessions and continues one there.
 
@@ -107,6 +112,10 @@ window (the editor may ask to install its WSL extension); other editors and the 
 it by its network path. A push needs a credential git can use without a prompt, such as a
 credential helper. A key behind an `ssh-agent` you start in a terminal is not seen, and git says
 why the push failed.
+
+On the Nest's **Roosts** page, a distro repository whose `AGENTS.md` its `CLAUDE.md` does not import
+offers to share it, as a repository on Windows does: you see the diff, and only your click writes
+it, inside the distro, with a dated backup in the distro's `~/.vults/backups`.
 
 ## Usage and plans
 
@@ -136,6 +145,9 @@ computer's. One machine at a time. The network gate, its limits and its trace ar
 way, and no token is read on either side. When the chosen distro is not connected, Connections say
 so instead of using this computer's `gh`, which may be another login.
 
+**GitLab CLI for Connections** does the same for GitLab's `glab`, chosen apart from `gh`: your
+GitLab login may live in another place than your GitHub one.
+
 ## Local servers
 
 A local server a distro session started (`npm run dev`) opens from its card when Windows can reach
@@ -147,15 +159,10 @@ first; when WSL does not forward it, the card says so in a sentence. Only this c
 
 - Bringing a distro session's terminal forward. Find its window yourself; its folder still opens
   from the card. A finish is never quiet because you are looking at that terminal.
-- Agents asking you text questions through Vults' question server (an agent's own questions still
-  reach the island as cards).
 - Specialists: in a distro folder, they run with this computer's CLI on the network path.
 - A clean Codex setup: in a distro, Codex reads your own setup there.
 - Cost of OpenCode and Antigravity, read from their databases; context and cost of OpenCode and
   Hermes Agent sessions (their cards show what their hooks report).
-- GitLab's `glab` from a distro: it always runs on this computer.
-- Skills of a distro in the chat's `/` list, sharing a roost's instructions file for a distro, and
-  conversation titles by the distro's engine.
 - A large repository on a mounted Windows drive (`/mnt/c`) is slow to read from the distro, and a
   read can fail by taking too long.
 

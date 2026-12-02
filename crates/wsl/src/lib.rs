@@ -61,6 +61,10 @@ pub enum Accepted<C> {
 /// bridge's own executable) and, past system shells, the agent above it.
 pub struct Asking {
     pub asker: bridge::Asker,
+    /// The client is a direct child of this bridge (past system shells): a process the app
+    /// started here, the chat's own CLI. Read once, when it connected; [`Asking::current`] keeps
+    /// it true, since a reparented or replaced process breaks the chain.
+    pub launched: bool,
     /// Whether that chain still stands: each process alive, the same start time, the same file,
     /// the same parent. Read again for as long as the connection lasts.
     pub current: Box<dyn Fn() -> bool + Send + Sync>,
@@ -70,6 +74,7 @@ impl std::fmt::Debug for Asking {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("Asking")
             .field("asker", &self.asker)
+            .field("launched", &self.launched)
             .finish_non_exhaustive()
     }
 }

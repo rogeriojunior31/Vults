@@ -26,6 +26,7 @@ pub mod registry;
 pub mod rename;
 pub mod resets;
 pub mod servers;
+pub mod skills;
 pub mod usage;
 #[cfg(feature = "sqlite")]
 pub mod usage_db;

@@ -109,6 +109,11 @@ pub struct Settings {
     /// computer's `gh` again.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub connector_machine: Option<vults_core::MachineId>,
+    /// Settings → Machines: the WSL distro whose `glab` and login Connections use, chosen apart
+    /// from `gh`'s (docs/dev/wsl.md, G2). Absent: this computer's. Read as `connector_machine`
+    /// is; a version from before it drops it, which is this computer's `glab` again.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gitlab_machine: Option<vults_core::MachineId>,
     /// Explicit permission to paste into validated native X11 editors. Off by default.
     #[serde(default)]
     pub dictation_insert: bool,
@@ -468,6 +473,9 @@ impl Settings {
         if self.connector_machine.as_ref() == Some(machine) {
             self.connector_machine = None;
         }
+        if self.gitlab_machine.as_ref() == Some(machine) {
+            self.gitlab_machine = None;
+        }
     }
 
     /// Keeps the rules the core saved: this computer's under `rules`, as ever, the others apart.
@@ -564,6 +572,7 @@ impl Default for Settings {
             labs: BTreeMap::new(),
             machines: std::collections::BTreeSet::new(),
             connector_machine: None,
+            gitlab_machine: None,
             dictation_insert: false,
             dictation_caption: true,
             dictation_sound: true,
@@ -3403,6 +3412,7 @@ rm -rf ~"}]}"#,
             labs: BTreeMap::new(),
             machines: std::collections::BTreeSet::new(),
             connector_machine: None,
+            gitlab_machine: None,
             dictation_insert: false,
             dictation_caption: true,
             dictation_sound: true,

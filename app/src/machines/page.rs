@@ -143,6 +143,8 @@ pub struct Row {
     /// Connections use this distro's `gh` and its login (the user's choice; it takes effect
     /// while the distro is on).
     pub gh: bool,
+    /// The same for GitLab's `glab` (G2), chosen apart.
+    pub glab: bool,
 }
 
 #[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]
@@ -173,6 +175,8 @@ pub struct Saved {
     pub policies: BTreeMap<MachineId, usize>,
     /// The distro whose `gh` Connections use; none for this computer's.
     pub gh: Option<MachineId>,
+    /// The distro whose `glab` Connections use; none for this computer's.
+    pub glab: Option<MachineId>,
 }
 
 impl Saved {
@@ -184,6 +188,7 @@ impl Saved {
         Self {
             policies: BTreeMap::new(),
             gh: settings.connector_machine.clone(),
+            glab: settings.gitlab_machine.clone(),
             enabled: settings.machines.clone(),
             rules,
             projects: settings
@@ -230,6 +235,7 @@ pub fn view(
             projects: count(&saved.projects, &machine),
             policies: count(&saved.policies, &machine),
             gh: saved.gh.as_ref() == Some(&machine),
+            glab: saved.glab.as_ref() == Some(&machine),
             machine,
         });
     }
@@ -258,6 +264,7 @@ pub fn view(
                 projects: count(&saved.projects, machine),
                 policies: count(&saved.policies, machine),
                 gh: saved.gh.as_ref() == Some(machine),
+                glab: saved.glab.as_ref() == Some(machine),
             });
         }
     }
@@ -486,6 +493,29 @@ pub async fn machine_gh(
         }
     })?;
     tracing::info!(%machine, on, "the machine of Connections' gh chosen");
+    shown(&app)
+}
+
+/// Which `glab` Connections use (docs/dev/wsl.md, G2), as [`machine_gh`] chooses `gh`'s.
+#[tauri::command]
+pub async fn machine_glab(
+    window: tauri::Webview,
+    app: AppHandle,
+    machine: MachineId,
+    on: bool,
+) -> Result<View, String> {
+    crate::settings_page(&window)?;
+    if machine.is_local() {
+        return Err("This computer's GitLab CLI is used whenever no distro's is chosen.".into());
+    }
+    crate::settings::edit(&app, |s| {
+        if on {
+            s.gitlab_machine = Some(machine.clone());
+        } else if s.gitlab_machine.as_ref() == Some(&machine) {
+            s.gitlab_machine = None;
+        }
+    })?;
+    tracing::info!(%machine, on, "the machine of Connections' glab chosen");
     shown(&app)
 }
 
@@ -769,6 +799,7 @@ mod tests {
             projects: BTreeMap::from([(ubuntu.clone(), 1)]),
             policies: BTreeMap::from([(ubuntu.clone(), 3)]),
             gh: Some(ubuntu.clone()),
+            glab: Some(ubuntu.clone()),
         };
         let statuses = BTreeMap::from([
             (ubuntu.clone(), status(State::Starting { attempt: 1 })),
@@ -806,8 +837,16 @@ mod tests {
         assert!(page.distros[0].default && !page.distros[2].default);
         // The policies that stand for a machine are counted with what Forget removes, and the
         // distro whose `gh` Connections use says so on its own row and no other.
-        let of: Vec<_> = page.distros.iter().map(|r| (r.policies, r.gh)).collect();
-        assert_eq!(of, [(3, true), (0, false), (0, false), (0, false)]);
+        let of: Vec<_> = page.distros.iter().map(|r| (r.policies, r.gh, r.glab)).collect();
+        assert_eq!(
+            of,
+            [
+                (3, true, true),
+                (0, false, false),
+                (0, false, false),
+                (0, false, false)
+            ]
+        );
         assert_eq!(
             serde_json::to_value(&page.distros[0]).unwrap()["machine"],
             "wsl:Ubuntu"

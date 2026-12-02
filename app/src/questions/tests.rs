@@ -50,15 +50,21 @@ fn question_process_fixture() {
     let (input, output) = (std::io::stdin(), std::io::stdout());
     let (tx, rx) = std::sync::mpsc::sync_channel(16);
     std::thread::spawn(move || crate::mcp::stdio::read(std::io::BufReader::new(input), tx));
+    let external = std::env::var("VULTS_QUESTION_TEST_EXTERNAL").is_ok_and(|value| value == "yes");
     crate::mcp::stdio::serve(
         rx,
         output,
-        std::path::Path::new("/"),
         Some(transport::local(
             std::env::var_os("VULTS_QUESTION_TEST_SOCKET").unwrap().into(),
         )),
         || true,
-        std::env::var("VULTS_QUESTION_TEST_EXTERNAL").is_ok_and(|value| value == "yes"),
+        |msg, enabled| {
+            if external {
+                crate::mcp::question_answer(msg, enabled)
+            } else {
+                crate::mcp::answer(msg, std::path::Path::new("/"))
+            }
+        },
     );
     std::process::exit(0);
 }
@@ -770,6 +776,33 @@ struct Relayed {
     rx: mpsc::Receiver<super::Command>,
 }
 impl Relayed {
+    /// The chat's own CLI in a distro, under its conversation's word (`relay.chat`).
+    fn chat() -> Self {
+        let (cli, app) = tokio::io::duplex(64 * 1024);
+        let (tx, rx) = mpsc::channel(16);
+        let asker = vults_protocol::bridge::Asker {
+            relay: vults_protocol::bridge::Process {
+                pid: 901,
+                started: 42,
+            },
+            client: vults_protocol::bridge::Process {
+                pid: 813,
+                started: 40,
+            },
+        };
+        let served = crate::machines::relay::Served {
+            machine: vults_core::MachineId::wsl("Ubuntu").unwrap(),
+            conversation: None,
+            folder: std::path::PathBuf::from(r"\\wsl.localhost\Ubuntu\home\ana\site"),
+        };
+        transport::serve_chat_relayed(served, asker, app, tx);
+        let (from, to) = tokio::io::split(cli);
+        Self {
+            to,
+            from: tokio::io::AsyncBufReadExt::lines(tokio::io::BufReader::new(from)),
+            rx,
+        }
+    }
     fn new(consent: bool) -> Self {
         let (agent, app) = tokio::io::duplex(64 * 1024);
         let (tx, rx) = mpsc::channel(16);
@@ -934,4 +967,77 @@ async fn a_distro_question_ends_with_its_chain_and_is_never_offered_without_cons
             .await
             .is_err()
     );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_chats_own_cli_in_a_distro_asks_as_the_chat_and_its_reply_is_only_text() {
+    let mut cli = Relayed::chat();
+    cli.send(json!({"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}))
+        .await;
+    assert_eq!(cli.read().await["result"]["serverInfo"]["name"], "vults-zeca");
+    cli.send(json!({"jsonrpc":"2.0","method":"notifications/initialized"}))
+        .await;
+    cli.send(json!({"jsonrpc":"2.0","id":1,"method":"tools/list"}))
+        .await;
+    let names: Vec<String> = cli.read().await["result"]["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|t| t["name"].as_str().unwrap().to_string())
+        .collect();
+    // Zeca's own tools and the chat's questions, as this computer's CLI is offered them.
+    assert!(names.iter().any(|n| n == "flock_list"), "{names:?}");
+    assert!(
+        names.ends_with(&["ask_user".to_string(), "vults_dictate".to_string()]),
+        "{names:?}"
+    );
+    // The outside agents' consent is off: the chat's own CLI asks all the same.
+    let mut hub = Questions::default();
+    cli.send(json!({"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"ask_user","arguments":{"question":"Which branch?"}}}))
+        .await;
+    let open = cli.next().await;
+    let super::Command::Open { proof, .. } = &open else {
+        panic!("a question opens")
+    };
+    assert!(proof.launched_by(std::process::id()), "the chat's own CLI");
+    assert_eq!(proof.machine(), vults_core::MachineId::wsl("Ubuntu").as_ref());
+    assert_eq!(proof.client().pid, 813);
+    let proof = proof.clone();
+    hub.handle(open, crate::ISLAND, false, true);
+    let offer = hub
+        .view
+        .offer
+        .clone()
+        .expect("offered with the outside consent off");
+    assert_eq!(offer.distro.as_deref(), Some("Ubuntu"));
+    let (work, sent) = Fixture::action(&mut hub, &offer.token, "send", "main");
+    let (connection, _) = work.unwrap();
+    hub.handle(
+        super::Command::Audited(connection, true),
+        crate::ISLAND,
+        false,
+        true,
+    );
+    let answer = cli.read().await;
+    assert_eq!(answer["id"], 2);
+    // Rule 2: the reply is a tool's text result, never a decision of any card.
+    assert_eq!(answer["result"]["content"][0]["type"], "text");
+    assert_eq!(answer["result"]["content"][0]["text"], "main");
+    loop {
+        let command = cli.next().await;
+        let delivered = matches!(command, super::Command::Delivered(_, true));
+        hub.handle(command, crate::ISLAND, false, true);
+        if delivered {
+            break;
+        }
+    }
+    assert_eq!(sent.await.unwrap(), Ok(()));
+    // When the bridge closes the connection (the CLI left), it is no longer the chat's.
+    let Relayed { to, from, .. } = cli;
+    drop((to, from));
+    let deadline = Instant::now() + Duration::from_secs(2);
+    while proof.launched_by(std::process::id()) && Instant::now() < deadline {
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    assert!(!proof.launched_by(std::process::id()));
 }

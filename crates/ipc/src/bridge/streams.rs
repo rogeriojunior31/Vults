@@ -308,8 +308,10 @@ pub struct Relayed {
     pub token: String,
     /// Its bytes, both ways. Dropping it closes the connection in the distro.
     pub stream: DuplexStream,
-    /// For a question-only connection ([`Frame::RelayAsk`]): who asks, as the bridge read it.
-    /// Its stream ends when the bridge no longer finds that chain.
+    /// Who asks, as the bridge read it: for a question-only connection ([`Frame::RelayAsk`],
+    /// `token` is then [`bridge::QUESTIONS_WORD`]), or for the chat's own CLI under one of the
+    /// app's words ([`Frame::RelayChat`]). Its stream ends when the bridge no longer finds that
+    /// chain.
     pub asker: Option<bridge::Asker>,
 }
 
@@ -421,6 +423,7 @@ impl Streams {
             }
             Frame::RelayOpen { ch, token } => self.open_relay(ch, token, None),
             Frame::RelayAsk { ch, asker } => self.open_relay(ch, bridge::QUESTIONS_WORD.into(), Some(asker)),
+            Frame::RelayChat { ch, token, asker } => self.open_relay(ch, token, Some(asker)),
             Frame::RelayData { ch, data } => {
                 // A connection that floods loses itself, as a hook's does.
                 if self

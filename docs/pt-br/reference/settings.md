@@ -1,5 +1,5 @@
 # Configurações e arquivos
-<!-- source: a6def5419055 -->
+<!-- source: d0938ea0dd13 -->
 
 **Search settings**, no topo da barra lateral das Configurações, acha uma linha ou uma página pelo
 começo de qualquer palavra do título ou das palavras que as pessoas usam para ela ("github",
@@ -255,6 +255,7 @@ para destinos compatíveis, comportamento da área de transferência e limites d
 | `machine_rules` | ausente | As mesmas regras para uma distro do WSL, cada uma dizendo a sua `machine` (`wsl:<distro>`), para que uma versão mais antiga nunca tome uma delas por uma deste computador (a partir da versão 53) |
 | `machines` | ausente | **Settings → Machines**: as distros do WSL ligadas, como `wsl:<distro>`. O Vults inicia cada uma junto com o app enquanto o Lab *Agents in WSL* está ligado (a partir da versão 54) |
 | `connector_machine` | ausente | A distro do WSL cujo `gh` e login as Conexões usam (`wsl:<distro>`), definida por **GitHub CLI for Connections** no cartão dela; ausente é o `gh` deste computador |
+| `gitlab_machine` | ausente | A distro do WSL cujo `glab` e login as Conexões usam (`wsl:<distro>`), definida por **GitLab CLI for Connections** no cartão dela, separada da do `gh`; ausente é o `glab` deste computador |
 | `zeca_species` | `"atratus"` | A espécie do Zeca, pelo id (`atratus` é o urubu-de-cabeça-preta; os ids estão em `ui/src/character/flock/species.ts`); um desconhecido desenha o urubu-de-cabeça-preta |
 | `zeca_look` | `"auto"` | O que o Zeca usa: `auto` (o visual do calendário: `witch-hat` de 1º de outubro a 1º de novembro, `santa-hat` de 1º a 26 de dezembro, `party-hat` de 31 de dezembro a 2 de janeiro, `bunny-ears` da Sexta-feira Santa à segunda-feira depois da Páscoa), `none`, ou um desses ou um visual do ano todo (`sunglasses`, `west-coast`, `fitted-cap`, `mountain-hat`, `headband`, `dreads`, `front-knot`, `durag`, `crown`, `bucket-hat`, `clock-chain`, `headphones`, `shutter-shades`, `chrome-chain`, `eye-patch`). Um desconhecido vira `auto` |
 | `flock` | `"brazil"` | De onde vêm as aves das outras sessões: `brazil` (os urubus do Brasil), `americas` (com os dois condores) ou `world` (todos os urubus). Cada projeto sorteia a espécie dele daqui, a mesma a cada início; mudar isto sorteia todos os projetos de novo. O urubu-rei vem pelo papel de qualquer jeito |

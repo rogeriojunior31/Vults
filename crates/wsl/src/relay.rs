@@ -38,6 +38,10 @@ pub(crate) const RECHECK: Duration = Duration::from_millis(250);
 /// A connection that says [`bridge::QUESTIONS_WORD`] is a question-only one: it reaches the app
 /// only with the chain `asking` read when it connected, still standing, and is closed as soon as
 /// that chain no longer does. Without one it is closed and the app hears nothing of it.
+///
+/// A connection under one of the app's words whose client `asking` found to be this bridge's own
+/// child is opened as the chat's ([`Frame::RelayChat`]) and watched the same way; any other goes
+/// up as a plain [`Frame::RelayOpen`], as before.
 pub(crate) async fn carry<C>(
     ch: u64,
     mut conn: C,
@@ -65,6 +69,18 @@ where
             .await
             .is_err()
         {
+            return ch;
+        }
+        Some(asking)
+    } else if let Some(asking) = asking.filter(|asking| asking.launched && (asking.current)()) {
+        // The chat's own CLI, started here by the app: said, so the app may offer it the
+        // questions it offers its own child, and watched as a question-only one is.
+        let opened = Frame::RelayChat {
+            ch,
+            token,
+            asker: asking.asker,
+        };
+        if out.send(opened).await.is_err() {
             return ch;
         }
         Some(asking)
