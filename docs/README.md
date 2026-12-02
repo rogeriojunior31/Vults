@@ -27,6 +27,7 @@ listens to your voice. He is optional: turn him off and the flock works without 
 - [Activity](guide/activity.md): your week, costs and records
 - [Other agents](guide/other-agents.md): what each agent can do, and adding your own tool
 - [The phone](guide/phone.md): answer cards from Android
+- [Agents in WSL](guide/wsl.md): on Windows, the agents inside a WSL distro (a Lab)
 
 ## Settings and privacy
 

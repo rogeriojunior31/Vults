@@ -1,5 +1,5 @@
 # Primeiros passos
-<!-- source: fdcce6117ccb -->
+<!-- source: 7b2616d2d08f -->
 
 <a id="install"></a>
 
@@ -156,3 +156,4 @@ as notificações. O que os seus agentes dizem fica nas palavras deles.
 - [A memória do Zeca](guide/memory.md)
 - [Conectores](guide/connectors.md)
 - [O telefone](guide/phone.md)
+- [Agentes no WSL](guide/wsl.md): no Windows, agentes dentro de uma distro do WSL

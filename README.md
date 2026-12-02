@@ -188,7 +188,7 @@ cleanup and translation styles are optional and use the provider you pick.
 ## Documentation
 
 - **Start:** [Getting started](docs/getting-started.md) · [Agent support](docs/guide/other-agents.md)
-- **Guides:** [Island](docs/guide/island.md) · [Nest](docs/guide/nest.md) · [Approvals](docs/guide/approvals.md) · [Chat](docs/guide/chat.md) · [Memory](docs/guide/memory.md) · [Dictation](docs/guide/dictation.md) · [Voice](docs/guide/voice.md) · [Meetings](docs/guide/meetings.md) · [Connections](docs/guide/connectors.md) · [Activity](docs/guide/activity.md) · [Phone](docs/guide/phone.md)
+- **Guides:** [Island](docs/guide/island.md) · [Nest](docs/guide/nest.md) · [Approvals](docs/guide/approvals.md) · [Chat](docs/guide/chat.md) · [Memory](docs/guide/memory.md) · [Dictation](docs/guide/dictation.md) · [Voice](docs/guide/voice.md) · [Meetings](docs/guide/meetings.md) · [Connections](docs/guide/connectors.md) · [Activity](docs/guide/activity.md) · [Phone](docs/guide/phone.md) · [WSL](docs/guide/wsl.md)
 - **Reference:** [Settings and files](docs/reference/settings.md) · [Safety](docs/safety.md)
 - **Development:** [Architecture](docs/contributing/architecture.md) · [Roadmap](docs/dev/ROADMAP.md) · [Changelog](CHANGELOG.md)
 
