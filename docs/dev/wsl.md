@@ -125,8 +125,8 @@ Found while mapping; each is a matrix row or an open question.
    Q4. *Settled in WSL-4 for the installer:* SQLite is the default feature `sqlite` of `agents`
    (`metrics`, `usage_db`), and the bridge depends on `agents` without it, so it stays pure Rust.
    *WSL-10:* `metrics` no longer needs the feature for the agents that keep their numbers in
-   files, and the bridge reads those; the database reads (F4, and B10 for OpenCode and Hermes)
-   are still not placed.
+   files, and the bridge reads those. *Protocol 8:* the bridge links `agents` with SQLite, and
+   the database reads (F4, and B10 for OpenCode and Hermes) run there (WSL-10, F4).
 8. **The stashed SSH work** (`stash@{0}`, *wip: ssh remote sessions*) folds the host into strings
    (`host:/path`, `host/session-id`) and lets the hook name its host. The owner asked for a
    first-class machine, and the listener must assign it. The stash is a reference, not the base.
@@ -421,7 +421,7 @@ and 3, this is what stands.
   building, and `cargo tree` for that target lists no `-sys` crate and no `cc`). Every other
   dependent keeps the default. The bridge grew from 721 664 to 1 685 648 bytes (`core` brings
   `url` and its tables). Where F4's and B10's database reads run is open again: linking SQLite
-  into the bridge would undo this.
+  into the bridge would undo this. *Protocol 8 did, measured first: see WSL-10, F4.*
 - **Protocol 2** (`crates/protocol/src/bridge.rs`, `bridge/ops.rs`). The bridge protocol is 2, the
   oldest spoken still 1. Protocol 1 had no request kind, so the number is how the app tells a
   bridge to replace: with a bridge of protocol 1 the two agree on the hook relay alone, the app
@@ -919,21 +919,51 @@ left this computer.** Where it differs from sections 2 and 3, this is what stand
   machines, by its own id. Cost adds the machines up: an hour of one model on two machines is two
   rows of the answer, each naming its machine. A pass spends at most 90 s on one distro and
   shares the pass's 256 MiB; a distro that is off or not connected is not started for it.
-- **F4, not built, and why.** OpenCode's database and Antigravity's conversations are SQLite.
-  The bridge links none (Q4, as settled in WSL-4), and copying a conversation database to
-  Windows would move what was said out of the distro, which the scan promises never to do. Open,
-  with the two ways there are: SQLite in the bridge (a C toolchain per target in CI), or the file
-  carried in pieces and opened in the app's memory only (`sqlite3_deserialize`), never written
-  to a disk here.
+- **F4, the databases: SQLite in the bridge (protocol 8).** OpenCode's database and
+  Antigravity's conversations are SQLite. Of the two ways there were, the bridge now links
+  `vults-agents` with its default feature `sqlite` (bundled SQLite, C) and opens them read-only
+  where they are, with the readers this computer's pass uses (`vults_agents::usage_db`). The
+  other way, the file carried in pieces and opened in the app's memory (`sqlite3_deserialize`),
+  was not taken: it would move every conversation, what was said in it included, into the
+  app's memory on Windows, and the scan promises only numbers cross. Measured before choosing:
+  the release bridge for `x86_64-unknown-linux-musl` grew from 2 273 360 to 3 508 280 bytes
+  (+1.2 MB, SQLite at `-Os`; the hook is unchanged, it links no `agents`), is still a
+  `static-pie` with no interpreter, and `scripts/check-linux-bridge.sh` passes on it in the test
+  distro. CI's two `linux-bridge` jobs (`ci.yml`, `release.yml`) install `musl-tools` and set
+  `CC_<target>=musl-gcc`: `cc` would otherwise look for `x86_64-linux-musl-gcc` or
+  `aarch64-linux-musl-gcc`, and the ARM runner builds natively with `musl-gcc` (not run here:
+  the first CI run of this change proves it). A Windows developer builds the bridge with `zig cc`
+  for the C (no other toolchain): `CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER=rust-lld`,
+  `CRATE_CC_NO_DEFAULTS=1` (cc's `--target=x86_64-unknown-linux-musl` is a triple zig refuses),
+  `CC_x86_64_unknown_linux_musl="zig cc -target x86_64-linux-musl"`,
+  `AR_x86_64_unknown_linux_musl="zig ar"` and
+  `CFLAGS_x86_64_unknown_linux_musl="-fPIC -Os -ffunction-sections -fdata-sections"`. No feature
+  keeps a bridge without SQLite: both targets have a C compiler. Two kinds, each at version 1:
+
+  | Kind | Takes | Gives |
+  |---|---|---|
+  | `usage.dbs` | `{after}` | `{dbs: [{kind, path, modified}], more}`: OpenCode's database (when there) and each Antigravity conversation, with when each last changed (its write-ahead log counted), 400 a page. Opens none |
+  | `usage.db` | `{kind, path, since, skip}` | `{records, next, more}`: the replies since the mark as token counts, at most 1 000 a call. OpenCode's mark is its watermark (the last reply's update time read); a conversation's is its modification time, and one of more than 1 000 replies comes in pages (`skip`), the old mark kept until the last is in |
+
+  Only OpenCode's own file or a `.db` right inside Antigravity's folder of conversations is
+  opened (links resolved: one out of the folder is neither listed nor read, nor a database asked
+  for under the other agent's name). The app's pass (`usage_scan::scan_distro_dbs`) keeps the
+  marks in the store under the distro's machine and the same keys as this computer's
+  (`opencode:<path>`, `antigravity:<path>`); a conversation whose time did not move costs no
+  read; OpenCode is read on from its watermark until it stops moving. It shares the 90 s a
+  pass spends on one distro.
 - **B10, live metrics.** A distro's Claude Code, Antigravity, Cursor and Hermes sessions already
   had theirs: they come in the hook's own payloads. The reads of logs moved: the `metrics` module
   of `vults-agents` builds without SQLite, and the bridge runs its `Reader` for Codex, Qwen Code,
   Copilot CLI, Kimi Code and Factory Droid, with its own cache (an unchanged log is only looked
   at). Without Codex's index the log is found by its name (`rollout-<time>-<session>.jsonl`). The
   estimated cost is priced in the bridge with the app's own catalog, sent once per catalog
-  (`metrics.prices`). **OpenCode and Hermes are not read in a distro** (their numbers are in a
-  database): their card shows what their hook reports, and context and cost stay unknown. On
-  the runtime's tick the distro sessions are asked apart from this computer's, so a slow bridge
+  (`metrics.prices`). *Protocol 8:* OpenCode and Hermes are read there too, from their
+  databases (the bridge links SQLite, F4), with no new kind: `readable_there` now names the
+  same agents as `readable`, and `metrics.read` answers them by the same `Reader`: OpenCode's
+  cost, model, tokens, response time and context; Hermes's cost, model and tokens (its context
+  still comes in its hook's payload). A build with SQLite whose Codex index lacks a session now
+  also finds its log by name, so the bridge lost nothing of WSL-10's. On the runtime's tick the distro sessions are asked apart from this computer's, so a slow bridge
   (4 s at most) never holds the local read.
 - **F5, Plans.** A plan is its account's, and an account lives where its CLI is signed in.
   `app/src/usage_machines.rs` reads, for each connected distro: Codex's windows, plan and banked
@@ -997,7 +1027,9 @@ cannot run as a copied program (they read this repository's files, or start Node
 **Known and open:** the walk in the running app; a real account on either side (the Codex and
 Claude reads through a real CLI in a distro, a banked reset read and used: none was tried, the
 test distro has no Codex and no real Claude Code turn or account read was made); F4 and the
-metrics of OpenCode and Hermes in a distro, said above; F2's column (a journal line's row still
+metrics of OpenCode and Hermes against a real agent's database (only made-up ones were read,
+in the shapes the readers' own tests use) and the first CI build of the bridge with `musl-gcc`
+on both runners (the `aarch64` one was not built here); F2's column (a journal line's row still
 holds `local`: the week and its days do count a distro's turns, which are kept like any other)
 and F8 (*Clear history* removes whole rows, a distro's among them; not checked by a test); the
 recap and the digest still name a project by its folder's name alone; a conversation of the chat
@@ -1205,7 +1237,8 @@ Calls (`op`). Built: `config.status`, `config.preview`, `config.apply` and `whic
 other names than this table first gave them (`repo.*`, `files.search`, `files.stat`,
 `path.translate`: [the table of what was built](#what-wsl-6-and-wsl-7-built)); the Sessions
 and Usage groups as `proc.alive`, `metrics.prices`, `metrics.read`, `usage.logs`, `usage.read` and
-`account.claude` ([WSL-10's table](#what-wsl-10-built)); and of the Environment group, `version`
+`account.claude` ([WSL-10's table](#what-wsl-10-built)), with `usage.dbs` and `usage.db` for the
+agents' databases (protocol 8, the same entry); and of the Environment group, `version`
 as `cli.versions` and what a report needs of `env.login` as `machine.diag`
 ([protocol 7](#what-wsl-11-built)). `transcript.tail`, `fs.list` and `fs.read` are still a
 sketch.
@@ -1300,7 +1333,8 @@ Values to start from; the reference implementation's are in brackets.
   before any copy: the first probe is `uname -m` through `wsl.exe --exec`.
 - CI: a `linux-bridge` job builds `vults-hook` and `vults-wsl` for both targets and uploads them
   (built, in `ci.yml`, on every PR: `x86_64` on `ubuntu-latest`, `aarch64` on an ARM runner, so no
-  cross linker is kept); the Windows release job downloads them before `npm run bundle:windows`
+  cross linker is kept; since protocol 8 each installs `musl-tools` for the bridge's bundled
+  SQLite, see WSL-10, F4); the Windows release job downloads them before `npm run bundle:windows`
   (`.github/workflows/release.yml`; not built). The bridge's tests run on Linux in the `rust` job.
   The pipe pair that stands in for `wsl.exe` is in the tests of `crates/ipc` and `crates/wsl`,
   which run on Windows too; the supervisor needs none, being pure.
@@ -1308,7 +1342,8 @@ Values to start from; the reference implementation's are in brackets.
   (`app/tauri.bundle.windows.json:7`), are added to the list `scripts/bundle-windows.mjs` verifies,
   and their SHA-256 is compiled into the app.
 - `scripts/check-hook-start.sh` runs on the musl hook in that job (cold start is rule 1's budget).
-- A developer's Windows build: how `npm run tauri dev` gets the two Linux binaries is Q4.
+- A developer's Windows build: how `npm run tauri dev` gets the two Linux binaries is Q4. The
+  bridge's C (SQLite) builds there with `zig cc` (WSL-10, F4 names the variables).
 
 ### Pitfalls the reference implementation already met
 
@@ -1380,7 +1415,7 @@ unknown. *Validated by* is what the owner sees on the fresh distro.
 | B7 | Path matching: Windows paths fold case, Unix paths do not | `crates/core/src/fspath.rs:8-97` | No code change. `/mnt/c/…` is case-insensitive on disk but matched exactly: a different spelling asks instead of matching (safe side). Say so in the docs | App | 1 | S | Low | A rule on `/mnt/c/Proj` does not answer `/mnt/c/proj`; the card appears |
 | B8 | The audit log, append-only | `crates/store/src/audit.rs:14-37`; `crates/core/src/audit.rs:91-103` | A machine column; the Audit page shows it | App | 1 | S | Medium | Every answer given to a distro session is a row naming the distro |
 | B9 | A session whose process is gone is retired | `app/src/session_presence.rs:13-73`; `app/src/runtime.rs:453` | `proc.alive` in the bridge; a distro pid is never probed on Windows | Both | 1 | M | Medium | Kill the agent in the distro: its bird leaves. A Windows process with the same pid changes nothing |
-| B10 | Live metrics and the status line (context, cost, plan windows) | `crates/hook/src/chain.rs:23-55`; `crates/agents/src/metrics.rs:154-161`, `730-870`; `app/src/runtime.rs:580-584` | The status-line relay already runs in the hook; file and database reads move to `metrics.read` | Bridge | 4 | M | Medium | Context and cost on a distro session's card for each agent that has them locally |
+| B10 | Live metrics and the status line (context, cost, plan windows) | `crates/hook/src/chain.rs:23-55`; `crates/agents/src/metrics.rs:154-161`, `730-870`; `app/src/runtime.rs:580-584` | The status-line relay already runs in the hook; file and database reads move to `metrics.read`. [Built](#what-wsl-10-built): the files in protocol 6, OpenCode's and Hermes's databases with SQLite in the bridge (protocol 8) | Bridge | 4 | M | Medium | Context and cost on a distro session's card for each agent that has them locally |
 | B11 | Session titles and transcript excerpts | `crates/hook/src/main.rs:206-238`; `app/src/session_transcript.rs:18-107` (hard-codes `~/.claude`, `~/.codex`) | `transcript.tail` in the bridge, honouring `CLAUDE_CONFIG_DIR` and `CODEX_HOME` | Bridge | 3 | S | Low | A `/rename` in the distro renames the row; a handoff quotes the distro session |
 | B12 | Repository and branch on a card | `app/src/roosts.rs:86-163`; `app/src/runtime.rs:242-285` | `repo.of` in the bridge | Bridge | 2 | S | Low | The card of a distro session shows its repo and branch, and follows a checkout |
 | B13 | Files a turn touched; step and workspace diff on a card | `app/src/runtime.rs:197-239`, `1083-1131`; `app/src/folder.rs:178-243`, `303-499` | `ws.look`, `ws.changed`, `ws.diff` in the bridge | Bridge | 2 | M | Medium | An edit in the distro shows its diff on the card |
@@ -1470,7 +1505,7 @@ hook of another tool in the same file is still there.**
 | F1 | History of turns; By project | `crates/store/src/lib.rs:84-111`; `crates/core/src/turns.rs:53-56`; `app/src/records.rs:50-105` | A machine column on `turns`; By project separates namesakes | App | 4 | S | Low | Turns of a distro session are listed under its project and distro |
 | F2 | Week, recap, digest, the journal and its recall | `crates/store/src/journal.rs:22-32`; `crates/store/src/recall.rs:18-51` | A machine column on `journal` | App | 4 | S | Low | The week counts distro work |
 | F3 | Cost: the local usage scan of Claude's and Codex's transcripts | `app/src/usage_scan.rs:44-100`, `158-267`; `crates/agents/src/usage_scan.rs:205-235`; `crates/store/src/usage.rs:10-26` | `usage.scan` runs in the bridge from the watermarks the app keeps; `usage_logs` is keyed by machine and path; `usage_hours` gains the machine | Both | 4 | M | Medium | Tokens spent in the distro appear in Cost, once, and not again after a restart |
-| F4 | The scan of OpenCode's database and Antigravity's conversations | `app/src/usage_scan.rs:104-155`; `crates/agents/src/usage_db.rs:21`, `109` | Read in the bridge (SQLite there, Q4) | Bridge | 4 | M | Medium | OpenCode turns run in the distro are priced |
+| F4 | The scan of OpenCode's database and Antigravity's conversations | `app/src/usage_scan.rs:104-155`; `crates/agents/src/usage_db.rs:21`, `109` | Read in the bridge (SQLite there, Q4). [Built](#what-wsl-10-built) as `usage.dbs` and `usage.db` (protocol 8): the bridge links bundled SQLite; only numbers cross | Bridge | 4 | M | Medium | OpenCode turns run in the distro are priced |
 | F5 | Plans: Codex's and Claude's windows, resets, pace | `app/src/usage.rs:218-354`; `crates/chat/src/claude_account.rs:11-55`; `crates/chat/src/codex_server.rs:446-451` | The CLI of each machine is asked through the launcher; a card per account, naming its machine when two differ; the gate's switches stay one per feature | Both | 4 | M | Medium | Signed in to different Claude accounts on Windows and in the distro: two cards, each with its own numbers |
 | F6 | Banked resets: read and use | `app/src/resets.rs:68-135`; `crates/chat/src/claude_resets.rs:28-192`; `crates/chat/src/lib.rs:220` | The sign-in files are read where Claude Code lives (`account.files`); the request still leaves from the app through the gate. The token crosses the stream in memory and is never stored (ADR 0007 gains this) | Both | 4 | M | High (rule 4) | Each kind of banked reset of the distro's account is read; one is used with its confirmation |
 | F7 | Spend and budget by day and roost | `crates/store/src/spend.rs:12-22`; `app/src/spend.rs` | Follows D3's roost key | App | 4 | S | Low | A distro chat turn's cost counts once in today's spend |
@@ -1716,7 +1751,10 @@ Technical, answered by phase 0 (results above):
   database reads (F4, B10) are the part of this question still open. *WSL-10:* the reads of
   files (the usage logs, the metrics of five agents) run in the bridge by the shared code; what
   is in a database (F4, and the metrics of OpenCode and Hermes) is the part left, and a copy on
-  Windows is not taken as the answer for a database that holds conversations.
+  Windows is not taken as the answer for a database that holds conversations. *Answered by
+  protocol 8: yes, whole.* The bridge links `agents` with SQLite (+1.2 MB, still static), CI's
+  `linux-bridge` jobs install `musl-tools`, and a Windows developer builds its C with `zig cc`
+  and links with `rust-lld` (WSL-10, F4).
 - **Q8. Localhost forwarding:** does *Open* reach a distro's server in NAT and in mirrored mode? If
   not, whether an address by the distro's IP may pass `local_origin` (`app/src/runtime.rs:2326`).
   *Measured (WSL-11) on the test distro's default networking:* it does. Mirrored mode and
