@@ -27,6 +27,11 @@ fn main() {
             None => std::env::var_os(name),
         }));
     }
+    // Run by an agent as its question-only MCP server (docs/dev/wsl.md, C14): the same relay,
+    // to the socket of the bridge running now, with no word of the app's.
+    if std::env::args().nth(1).as_deref() == Some(vults_wsl::relay::QUESTIONS_ARG) {
+        std::process::exit(vults_wsl::relay::run_questions(&vults_wsl::unix::hook_sockets()));
+    }
     let runtime = match tokio::runtime::Builder::new_multi_thread()
         .worker_threads(2)
         .enable_all()

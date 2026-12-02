@@ -25,14 +25,26 @@ pub const TOKEN_ENV: &str = "VULTS_RELAY_TOKEN";
 /// The relay socket's file, beside the hook's.
 pub const SOCKET_NAME: &str = "vults-relay.sock";
 
+/// The argument that runs this binary as an agent's question-only MCP server (docs/dev/wsl.md,
+/// C14): the relay, opened with [`bridge::QUESTIONS_WORD`] on the socket it finds itself.
+pub const QUESTIONS_ARG: &str = vults_agents::questions::ARG;
+
+/// How often the chain of a question-only connection is read again.
+pub(crate) const RECHECK: Duration = Duration::from_millis(250);
+
 /// One connection to the relay socket: its first line is its word, then its bytes go up as they
 /// come and the app's come down, until either side is done. Returns its number.
+///
+/// A connection that says [`bridge::QUESTIONS_WORD`] is a question-only one: it reaches the app
+/// only with the chain `asking` read when it connected, still standing, and is closed as soon as
+/// that chain no longer does. Without one it is closed and the app hears nothing of it.
 pub(crate) async fn carry<C>(
     ch: u64,
     mut conn: C,
     mut from_app: mpsc::Receiver<Vec<u8>>,
     out: mpsc::Sender<Frame>,
     read_timeout: Duration,
+    asking: Option<crate::Asking>,
 ) -> u64
 where
     C: AsyncRead + AsyncWrite + Unpin,
@@ -40,14 +52,35 @@ where
     let Ok(Some((token, rest))) = timeout(read_timeout, first_line(&mut conn)).await else {
         return ch;
     };
-    if out.send(Frame::RelayOpen { ch, token }).await.is_err() {
-        return ch;
-    }
+    let asking = if token == bridge::QUESTIONS_WORD {
+        let Some(asking) = asking.filter(|asking| (asking.current)()) else {
+            eprintln!("vults-wsl: a question connection whose asker could not be read: closed");
+            return ch;
+        };
+        if out
+            .send(Frame::RelayAsk {
+                ch,
+                asker: asking.asker,
+            })
+            .await
+            .is_err()
+        {
+            return ch;
+        }
+        Some(asking)
+    } else {
+        if out.send(Frame::RelayOpen { ch, token }).await.is_err() {
+            return ch;
+        }
+        None
+    };
     if !rest.is_empty() && out.send(Frame::RelayData { ch, data: rest }).await.is_err() {
         return ch;
     }
     let (mut from_conn, mut to_conn) = tokio::io::split(conn);
     let mut chunk = vec![0u8; bridge::PROC_CHUNK];
+    let mut recheck = tokio::time::interval(RECHECK);
+    recheck.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     let ours = loop {
         tokio::select! {
             // In the order they came: what the app sent before its close is still written.
@@ -63,6 +96,13 @@ where
                 let Ok(n @ 1..) = read else { break true };
                 if out.send(Frame::RelayData { ch, data: chunk[..n].to_vec() }).await.is_err() {
                     return ch;
+                }
+            }
+            _ = recheck.tick(), if asking.is_some() => {
+                // The agent left, or its pid is another process's now: whoever asks next is not
+                // who the app was told about.
+                if asking.as_ref().is_some_and(|asking| !(asking.current)()) {
+                    break true;
                 }
             }
         }
@@ -130,7 +170,6 @@ pub fn named(config: &std::path::Path, server: &str) -> Option<[(&'static str, s
 /// CLI's to read as MCP.
 #[cfg(unix)]
 pub fn run(env: impl Fn(&str) -> Option<std::ffi::OsString>) -> i32 {
-    use std::io::Write;
     use std::os::unix::net::UnixStream;
     use std::path::PathBuf;
 
@@ -151,11 +190,18 @@ pub fn run(env: impl Fn(&str) -> Option<std::ffi::OsString>) -> i32 {
         eprintln!("vults-wsl: the relay socket is not in a private folder");
         return 3;
     }
-    let Ok(mut up) = UnixStream::connect(&socket) else {
+    let Ok(up) = UnixStream::connect(&socket) else {
         // The app is not running, or the bridge is an older one: the CLI goes on without.
         eprintln!("vults-wsl: the app is not reachable");
         return 3;
     };
+    carry_stdio(up, &token)
+}
+
+/// This process's standard streams over a connection to the relay socket, after its word.
+#[cfg(unix)]
+fn carry_stdio(mut up: std::os::unix::net::UnixStream, token: &str) -> i32 {
+    use std::io::Write;
     if up.write_all(format!("{token}\n").as_bytes()).is_err() {
         return 3;
     }
@@ -173,6 +219,27 @@ pub fn run(env: impl Fn(&str) -> Option<std::ffi::OsString>) -> i32 {
     let _ = copy(&mut std::io::stdin().lock(), &mut up);
     let _ = up.shutdown(std::net::Shutdown::Both);
     0
+}
+
+/// `vults-wsl --questions-mcp`, as an agent's own config names it: the relay, to the socket of
+/// the bridge running now, opened with the questions word. The agent's config is written once
+/// and the socket's folder depends on the environment, so the socket is looked for where the
+/// bridge binds it, beside each of the hook's `sockets` in that order: the first one in a private
+/// folder that takes the connection.
+#[cfg(unix)]
+pub fn run_questions(sockets: &[std::path::PathBuf]) -> i32 {
+    let up = sockets
+        .iter()
+        .map(|hook| hook.with_file_name(SOCKET_NAME))
+        .filter(|path| path.parent().is_some_and(vults_peer::is_private_dir))
+        .find_map(|path| std::os::unix::net::UnixStream::connect(path).ok());
+    let Some(up) = up else {
+        // The app is not running, or the distro is not turned on in it: the agent goes on
+        // without the server.
+        eprintln!("vults-wsl: the app is not reachable");
+        return 3;
+    };
+    carry_stdio(up, bridge::QUESTIONS_WORD)
 }
 
 /// Everything read, written at once: a message must not wait in a buffer for the next one.

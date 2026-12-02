@@ -52,8 +52,26 @@ pub enum Accepted<C> {
     /// A hook, on the socket the agents' hooks look for.
     Hook(C),
     /// A process of this user that talks to the app (`vults-wsl --mcp-relay`), on the relay
-    /// socket.
-    Relay(C),
+    /// socket, with what the kernel and `/proc` said of who it is when it connected: the proof a
+    /// question-only connection needs (docs/dev/wsl.md, C14), none when it could not be read.
+    Relay(C, Option<Asking>),
+}
+
+/// Who opened a relayed connection, as this bridge read it: the connecting process (this
+/// bridge's own executable) and, past system shells, the agent above it.
+pub struct Asking {
+    pub asker: bridge::Asker,
+    /// Whether that chain still stands: each process alive, the same start time, the same file,
+    /// the same parent. Read again for as long as the connection lasts.
+    pub current: Box<dyn Fn() -> bool + Send + Sync>,
+}
+
+impl std::fmt::Debug for Asking {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Asking")
+            .field("asker", &self.asker)
+            .finish_non_exhaustive()
+    }
 }
 
 /// The relay's limits. [`Config::default`] is what runs in a distro: the hook server's own limits,
@@ -316,7 +334,7 @@ where
                         continue;
                     }
                     Some(Accepted::Hook(hook)) => hook,
-                    Some(Accepted::Relay(conn)) => {
+                    Some(Accepted::Relay(conn, asking)) => {
                         if relays.len() < bridge::MAX_RELAYS {
                             let ch = next_relay;
                             next_relay += 1;
@@ -328,6 +346,7 @@ where
                                 from_app,
                                 answers.clone(),
                                 config.read_timeout,
+                                asking,
                             ));
                         }
                         continue;
