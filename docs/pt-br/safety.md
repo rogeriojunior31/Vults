@@ -1,5 +1,5 @@
 # Segurança
-<!-- source: 957788aabb70 -->
+<!-- source: e45ddcdc9089 -->
 
 O que o Vults promete:
 
@@ -38,7 +38,11 @@ O que o Vults promete:
   Code no próprio arquivo dele (`~/.claude/.credentials.json`) no momento de cada chamada, para ler
   quantos reinícios estão guardados e, no seu clique confirmado, usar um. O token fica em memória
   durante essa chamada, vai só para `api.anthropic.com` e nunca é guardado, registrado em log ou em
-  traces. Os reinícios do Codex passam pelo `codex` em que você fez login, que não lê credencial
+  traces. Com uma distro do WSL ligada (o Lab *Agents in WSL*), o mesmo interruptor cobre o Claude
+  Code conectado dentro dela: o programa do próprio Vults na distro lê esse login do arquivo do
+  Claude Code de lá no momento de uma chamada e o entrega ao app em memória, pelo canal privado
+  entre os dois; ele também não é gravado, registrado em log nem guardado na distro, e a requisição
+  continua saindo do app. Os reinícios do Codex passam pelo `codex` em que você fez login, que não lê credencial
   nenhuma. Usar um reinício não pode ser desfeito: cada tentativa pergunta antes e fica no log de
   auditoria ([ADR 0007](adr/0007-plan-resets.md)).
 - **O Uso neste computador só lê contagens.** A cada dez minutos o app lê as linhas que o Claude

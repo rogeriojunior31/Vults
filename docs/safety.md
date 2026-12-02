@@ -34,7 +34,11 @@ What Vults promises:
   Claude usage** on, Vults reads Claude Code's sign-in from its own
   file (`~/.claude/.credentials.json`) at the moment of each call, to read how many resets are
   banked and, on your confirmed click, use one. The token stays in memory for that call, goes only
-  to `api.anthropic.com`, and is never stored, logged or traced. Codex's resets go through the
+  to `api.anthropic.com`, and is never stored, logged or traced. With a WSL distro turned on (the
+  Lab *Agents in WSL*), the same switch covers the Claude Code signed in inside it: Vults' own
+  program in the distro reads that sign-in from Claude Code's file there at the moment of a call
+  and hands it to the app in memory, over the private stream between the two; it is not written,
+  logged or kept in the distro either, and the request still leaves from the app. Codex's resets go through the
   `codex` you logged into, which reads no credential. Using a reset cannot be undone: each attempt
   asks first and is kept in the audit log ([ADR 0007](adr/0007-plan-resets.md)).
 - **Usage on this computer only reads counts.** Every ten minutes the app reads the lines Claude
