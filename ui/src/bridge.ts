@@ -38,13 +38,15 @@ export interface TextQuestionView {
   seq: number;
   surface: string;
   phase: string;
-  offer: { token: string; question: string; draft: string; clientPid: number; seconds: number; dictation?: { id: number; phase: string; text: string | null } | null } | null;
+  offer: { token: string; question: string; draft: string; clientPid: number; distro?: string | null; seconds: number; dictation?: { id: number; phase: string; text: string | null } | null } | null;
 }
 export interface QuestionInstallStatus {
   agent: "claude" | "codex";
   path: string;
   installed: boolean;
   error: string | null;
+  /** The WSL distro whose agent this is; absent for this computer's. */
+  machine?: string;
 }
 export interface FlockPlace {
   query: string;
@@ -705,8 +707,8 @@ export const Bridge = {
   revisePlan: (request: string, feedback: string) => invoke<void>("revise_plan", { request, feedback }),
   setQuestionAgents: (on: boolean) => invoke<void>("question_agents_set", { on }),
   questionInstallStatus: () => invoke<QuestionInstallStatus[]>("question_install_status"),
-  questionInstallPreview: (agent: string, install: boolean) => invoke<InstallPreview>("question_install_preview", { agent, install }),
-  questionInstallApply: (agent: string, install: boolean, fingerprint: string) => invoke<string | null>("question_install_apply", { agent, install, fingerprint }),
+  questionInstallPreview: (agent: string, install: boolean, machine?: string) => invoke<InstallPreview>("question_install_preview", { agent, install, machine: machine ?? null }),
+  questionInstallApply: (agent: string, install: boolean, fingerprint: string, machine?: string) => invoke<string | null>("question_install_apply", { agent, install, fingerprint, machine: machine ?? null }),
   textQuestionStatus: (token: string | null) => invoke<TextQuestionView>("text_question_status", { token }),
   textQuestionAction: (token: string, action: QuestionAction, text: string, capture: number | null = null) => invoke<void>("text_question_action", { token, action, text, capture }),
   textQuestionDepart: () => invoke<TextQuestionView>("text_question_depart"),
