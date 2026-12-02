@@ -1223,6 +1223,31 @@ mod tests {
                 json!({ "key": "c7", "servers": [{ "name": "vults-zeca", "token": "abc" }] }),
                 json!({ "path": "/home/ana/.vults/chat/c7/mcp.json", "size": 180 }),
             ),
+            (
+                ops::USAGE_LOGS,
+                json!({ "after": null }),
+                json!({ "logs": [{ "kind": "claude", "path": "/home/ana/.claude/projects/p/s.jsonl", "size": 717 }], "more": false }),
+            ),
+            (
+                ops::USAGE_READ,
+                json!({ "kind": "codex", "path": "/home/ana/.codex/sessions/2026/12/01/rollout-a.jsonl", "offset": 0, "state": "" }),
+                json!({ "records": [{ "at_ms": 1, "model": "gpt-6.2", "input": 1500, "cache_read": 500, "output": 100 }], "next": 383, "state": "{}" }),
+            ),
+            (
+                ops::METRICS_PRICES,
+                json!({ "catalog": { "checked_at": 1, "etag": null, "models": {} } }),
+                json!({}),
+            ),
+            (
+                ops::METRICS_READ,
+                json!({ "sessions": [{ "agent": "codex", "id": "t1" }] }),
+                json!({ "reports": [{ "context_tokens": 2100 }, null], "prices": 1 }),
+            ),
+            (
+                ops::ACCOUNT_CLAUDE,
+                json!({ "organization": false }),
+                json!({ "token": null, "organization": null, "unreadable": false }),
+            ),
         ];
         assert_eq!(cases.len(), ops::ALL.len(), "every kind has its round trip");
         let mut numbers = Vec::new();

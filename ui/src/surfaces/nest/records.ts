@@ -452,7 +452,12 @@ export function createHistory(load: () => Promise<HistoryView>, query?: RecordsB
         [String(h.turns.filter(turn => turn.failed).length), t("Failed turns")],
       ),
       ...(h.turns.length
-        ? groupedRows(h.turns, turnLine, query)
+        // A distro's project is its own group, named with its distro: never mixed with a
+        // project of the same name on this computer.
+        ? groupedRows(h.turns, turnLine, query, r => {
+            const project = r.project || t("No project");
+            return r.machineName ? t("{project} · WSL distro {name}", { project, name: r.machineName }) : project;
+          })
         : [
             viewState("empty", h.on ? t("No finished turn is kept yet.") : t("History is off"), h.on ? t("Finished agent turns will appear here.") : undefined),
           ]),

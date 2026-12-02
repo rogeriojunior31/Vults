@@ -55,6 +55,10 @@ pub struct Turn {
     pub added: u32,
     pub removed: u32,
     pub failed: bool,
+    /// The WSL distro its agent ran in; none for this computer. Namesake projects on two
+    /// machines are listed apart (docs/dev/wsl.md, F1).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub machine_name: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
@@ -86,6 +90,7 @@ pub async fn nest_history(app: AppHandle, window: tauri::Webview) -> Result<Hist
                 added: e.added,
                 removed: e.removed,
                 failed: e.failed,
+                machine_name: e.machine.distro().map(str::to_owned),
             })
             .collect(),
     })

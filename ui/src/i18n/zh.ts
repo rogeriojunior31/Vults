@@ -3562,4 +3562,5 @@ export default {
   "Plans in the WSL distro {name}": "WSL 发行版 {name} 中的套餐",
   "The accounts signed in inside this distro, asked of the CLIs installed there. With Claude usage on, Vults reads the sign-in of this distro's Claude Code for its banked resets, sent only to Anthropic. Each machine has its own daily limit of reads.": "在此发行版中登录的账户，由安装在那里的 CLI 读取。开启 Claude 用量后，Vults 会读取此发行版中 Claude Code 的登录信息以获取其已存重置，仅发送给 Anthropic。每台机器都有自己的每日读取上限。",
   "This spends a reset of the account signed in inside the WSL distro {name}.": "这会消耗在 WSL 发行版 {name} 中登录的账户的一次重置。",
+  "{project} · WSL distro {name}": "{project} · WSL 发行版 {name}",
 } satisfies Record<string, string>;

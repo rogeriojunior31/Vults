@@ -338,6 +338,9 @@ export type TurnRow = {
   added: number;
   removed: number;
   failed: boolean;
+  /** The WSL distro its agent ran in; absent for this computer. A project of the same name on
+   *  two machines is two groups. */
+  machineName?: string;
 };
 export type HistoryView = { on: boolean; turns: TurnRow[] };
 export type AuditRow = {

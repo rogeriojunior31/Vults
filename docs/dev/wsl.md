@@ -884,7 +884,7 @@ phase 3's exit test.
 ### What WSL-10 built
 
 Usage, live metrics, Plans and banked resets of the accounts and logs that live inside a distro,
-on 2026-12-02: rows F3, F5, F6 and F7, B10 for the agents that keep their numbers in files, and
+on 2026-12-02: rows F1, F3, F5, F6 and F7, B10 for the agents that keep their numbers in files, and
 the owner's Q11. Proven by tests, one group of them on the real test distro through the real
 bridge with a throwaway home (made-up transcripts, a made-up sign-in, a shell script standing in
 for Claude Code); **not yet walked in the running app, no real account was read, and no request
@@ -961,6 +961,11 @@ left this computer.** Where it differs from sections 2 and 3, this is what stand
   Lab on, that the two switches also cover the distros. A key first asked after the app started
   is seeded once from its own spans, so a restart gives a distro no fresh budget, and a
   distro's banked resets are not read again within 5 minutes of the last read, restarts included.
+- **F1, the history of turns.** A finished turn carries its session's machine
+  (`core::turns::Turn`, `recap::Entry`), written to the `turns` column migration 37 made and read
+  back; a line of the old history file has none and is this computer's. Activity lists a
+  distro's turns under *{project} · WSL distro {name}*, so a project of the same name on this
+  computer is another group.
 - **F7, spend.** A distro session's cost (its status line, or its log through `metrics.read`)
   joins the day's spend once, under the roost its repository has there (D3) and a name of its
   own in the ledger (`claude@wsl:<distro>:<session>`), so a session with the same id on both
@@ -986,9 +991,10 @@ end and the protocol ran inside the distro as static test programs.
 **Known and open:** the walk in the running app; a real account on either side (the Codex and
 Claude reads through a real CLI in a distro, a banked reset read and used: none was tried, the
 test distro has no Codex and no real Claude Code turn or account read was made); F4 and the
-metrics of OpenCode and Hermes in a distro, said above; F1, F2 and F8 (the machine written on a
-turn's and a journal line's row, By project telling namesakes apart, *Clear history* for those
-rows): the columns exist since migration 37 and still hold `local`; a conversation of the chat
+metrics of OpenCode and Hermes in a distro, said above; F2's column (a journal line's row still
+holds `local`: the week and its days do count a distro's turns, which are kept like any other)
+and F8 (*Clear history* removes whole rows, a distro's among them; not checked by a test); the
+recap and the digest still name a project by its folder's name alone; a conversation of the chat
 in a distro folder is counted by the scan like any session there, and its turn's own cost keeps
 going to this computer's ledger entry (the conversation has no machine, see WSL-8); Cost has no
 filter by machine; two distros signed in to one account show its plan twice.

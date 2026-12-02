@@ -246,6 +246,7 @@ mod tests {
             answered: 0,
             questions: 0,
             failed: true,
+            machine: vults_core::MachineId::local(),
         };
         assert_eq!(
             turn_text(&t),

@@ -3562,4 +3562,5 @@ export default {
   "Plans in the WSL distro {name}": "Planos na distro do WSL {name}",
   "The accounts signed in inside this distro, asked of the CLIs installed there. With Claude usage on, Vults reads the sign-in of this distro's Claude Code for its banked resets, sent only to Anthropic. Each machine has its own daily limit of reads.": "As contas conectadas dentro desta distro, perguntadas às CLIs instaladas lá. Com o Uso do Claude ligado, o Vults lê o login do Claude Code desta distro para os reinícios guardados, enviado só para a Anthropic. Cada máquina tem o seu próprio limite diário de leituras.",
   "This spends a reset of the account signed in inside the WSL distro {name}.": "Isso gasta um reinício da conta conectada dentro da distro do WSL {name}.",
+  "{project} · WSL distro {name}": "{project} · distro do WSL {name}",
 } satisfies Record<string, string>;
