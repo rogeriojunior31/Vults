@@ -1531,6 +1531,32 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
                         Err(e) => tracing::warn!(count, error = %e, "always-allow rules not saved"),
                     }
                 }
+                Effect::NameAgentSession { session, name } => {
+                    let app = app.clone();
+                    tauri::async_runtime::spawn(async move {
+                        let written = if session.machine.is_local() {
+                            let id = session.session_id.clone();
+                            tauri::async_runtime::spawn_blocking(move || {
+                                vults_agents::rename::claude_rename(&crate::paths::agent_dirs(), &id, &name)
+                                    .map(|_| ())
+                                    .map_err(|e| format!("{e:?}"))
+                            })
+                            .await
+                            .unwrap_or_else(|_| Err("stopped".into()))
+                        } else {
+                            name_in_distro(&app, &session, name).await
+                        };
+                        match written {
+                            Ok(()) => {
+                                tracing::info!(machine = %session.machine, "session name written to Claude Code")
+                            }
+                            // Vults keeps the name either way; only the agent's copy is missing.
+                            Err(why) => {
+                                tracing::warn!(machine = %session.machine, why, "session name not written to Claude Code")
+                            }
+                        }
+                    });
+                }
                 Effect::SaveSessionNames(names) => {
                     let count = names.len();
                     match crate::settings::edit(&app, |s| s.session_names = names) {
@@ -3264,4 +3290,30 @@ mod tests {
         let chat = parse(&event(true), &vults_protocol::MachineId::local());
         assert!(matches!(chat, Some(Input::Chat(_))) && !is_card(&chat));
     }
+}
+
+/// A Claude Code session's name, written by its distro's bridge ([`ops::SESSION_NAME`]).
+#[cfg(any(target_os = "linux", windows))]
+async fn name_in_distro(app: &AppHandle, session: &core::SessionKey, name: String) -> Result<(), String> {
+    use vults_protocol::bridge::ops;
+    let requests = crate::machines::agents::reach(app, &session.machine).map_err(|e| format!("{e:?}"))?;
+    let asked = ops::SessionName {
+        agent: "claude".into(),
+        session: session.session_id.clone(),
+        name,
+    };
+    crate::machines::agents::call::<ops::Nothing>(
+        &requests,
+        ops::SESSION_NAME,
+        &asked,
+        crate::machines::agents::CALL_TIMEOUT,
+    )
+    .await
+    .map(|_| ())
+    .map_err(|e| format!("{e:?}"))
+}
+
+#[cfg(not(any(target_os = "linux", windows)))]
+async fn name_in_distro(_: &AppHandle, _: &core::SessionKey, _: String) -> Result<(), String> {
+    Err("no distro here".into())
 }

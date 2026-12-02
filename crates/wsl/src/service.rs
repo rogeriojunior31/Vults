@@ -533,6 +533,17 @@ impl Service for Distro {
             })
         } else if op == ops::QUESTIONS_STATUS || op == ops::QUESTIONS_PREVIEW || op == ops::QUESTIONS_APPLY {
             self.questions(op, asked)
+        } else if op == ops::SESSION_NAME {
+            let asked: ops::SessionName = args(asked)?;
+            if asked.agent != "claude" {
+                return Err(bridge::ERR_ARGS);
+            }
+            let (dirs, _) = self.agents_place();
+            match vults_agents::rename::claude_rename(&dirs, &asked.session, &asked.name) {
+                Ok(_) => ok(&ops::Nothing {}),
+                Err(vults_agents::rename::Unwritten::Args) => Err(bridge::ERR_ARGS),
+                Err(_) => Err(bridge::ERR_FAILED),
+            }
         } else if op == ops::NET_LISTENS {
             let asked: ops::Ports = args(asked)?;
             if asked.ports.len() > ops::MAX_PORTS {

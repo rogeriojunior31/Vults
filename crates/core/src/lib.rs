@@ -890,6 +890,12 @@ pub enum Effect {
     SaveProjects(BTreeMap<ProjectKey, ProjectPrefs>),
     /// The user named a session, or gave its name back: write the names to the settings.
     SaveSessionNames(Vec<(SessionKey, String)>),
+    /// The user named a session of an agent that keeps a name of its own (Claude Code): write it
+    /// where the agent keeps it, on the session's machine, so the agent shows and keeps it too.
+    NameAgentSession {
+        session: SessionKey,
+        name: String,
+    },
     /// A turn ended: the app keeps it in the local history (counts only, docs/guide/activity.md).
     Turn(turns::Turn),
     /// A turn started (`end` false) or ended in a session's folder: the app looks at what is
@@ -1567,11 +1573,17 @@ fn apply(state: &mut State, input: Input, now: Instant) -> Vec<Effect> {
             s.named = Some(name.clone()).filter(|n| !n.is_empty());
             state.session_names.retain(|(key, _)| *key != session);
             if !name.is_empty() {
-                state.session_names.push((session, name));
+                state.session_names.push((session.clone(), name.clone()));
             }
             let over = state.session_names.len().saturating_sub(SESSION_NAMES);
             state.session_names.drain(..over);
-            vec![Effect::SaveSessionNames(state.session_names.clone())]
+            let mut effects = vec![Effect::SaveSessionNames(state.session_names.clone())];
+            // Claude Code keeps a name of its own (`/rename`): it gets the same. Giving the name
+            // back to the agent writes nothing there.
+            if session.agent == AgentKind::Claude && !name.is_empty() {
+                effects.push(Effect::NameAgentSession { session, name });
+            }
+            effects
         }
         Input::User(Intent::SetProjectBird { session, species }) => {
             let Some(project) = state.sessions.get(&session).and_then(project_of) else {

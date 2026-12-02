@@ -23,6 +23,7 @@ pub mod prices;
 pub mod questions;
 mod qwen;
 pub mod registry;
+pub mod rename;
 pub mod resets;
 pub mod servers;
 pub mod usage;

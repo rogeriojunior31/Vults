@@ -1298,6 +1298,11 @@ mod tests {
                 json!({ "agent": "codex", "install": true, "fingerprint": "00ff" }),
                 json!({ "done": { "path": "/home/ana/.codex/config.toml", "backup": null } }),
             ),
+            (
+                ops::SESSION_NAME,
+                json!({ "agent": "claude", "session": "3fe4437c-1619-442d-af79-01d889263629", "name": "Login fix" }),
+                json!({}),
+            ),
         ];
         assert_eq!(cases.len(), ops::ALL.len(), "every kind has its round trip");
         let mut numbers = Vec::new();

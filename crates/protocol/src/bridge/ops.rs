@@ -295,9 +295,24 @@ pub const QUESTIONS_APPLY: Op = Op {
     name: "questions.apply",
     v: 1,
 };
+/// A session's name, written where its agent keeps it (`vults_agents::rename`): Claude Code's own
+/// rename line in its transcript there. Takes [`SessionName`], gives [`Nothing`].
+pub const SESSION_NAME: Op = Op {
+    name: "session.name",
+    v: 1,
+};
+
+/// [`SESSION_NAME`]: whose session, and its name.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct SessionName {
+    /// Only `claude` today.
+    pub agent: String,
+    pub session: String,
+    pub name: String,
+}
 
 /// Every kind this build has.
-pub const ALL: [Op; 40] = [
+pub const ALL: [Op; 41] = [
     CONFIG_STATUS,
     CONFIG_PREVIEW,
     CONFIG_APPLY,
@@ -338,6 +353,7 @@ pub const ALL: [Op; 40] = [
     QUESTIONS_STATUS,
     QUESTIONS_PREVIEW,
     QUESTIONS_APPLY,
+    SESSION_NAME,
 ];
 
 /// What a [`QUESTIONS_STATUS`] read: the config file, as the distro names it, and whether the
@@ -1046,6 +1062,7 @@ mod tests {
                 ("questions.status", 1),
                 ("questions.preview", 1),
                 ("questions.apply", 1),
+                ("session.name", 1),
             ]
         );
         let unique: std::collections::BTreeSet<_> = ALL.iter().map(|op| op.name).collect();

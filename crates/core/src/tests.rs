@@ -6292,9 +6292,14 @@ fn a_session_named_before_a_restart_comes_back_with_its_name() {
         }),
         now,
     );
-    let [Effect::SaveSessionNames(saved)] = &effects[..] else {
-        panic!("the names are saved: {effects:?}");
+    let [
+        Effect::SaveSessionNames(saved),
+        Effect::NameAgentSession { session, name },
+    ] = &effects[..]
+    else {
+        panic!("the names are saved, and Claude Code is given it: {effects:?}");
     };
+    assert_eq!((session, name.as_str()), (&key("s1"), "Login fix"));
     assert_eq!(saved, &vec![(key("s1"), "Login fix".to_string())]);
     // The app starts again with what it saved; the agent's next event brings the session back.
     let mut after = State {
