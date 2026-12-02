@@ -172,7 +172,7 @@ mod tests {
         assert_eq!(words.served(&ubuntu, &first), Some(served("Ubuntu", Some(7))));
         // Another distro saying the same word is nobody.
         assert_eq!(words.served(&MachineId::wsl("Debian").unwrap(), &first), None);
-        assert_eq!(words.served(&ubuntu, "0123456789abcdef0123456789abcdef"), None);
+        assert_eq!(words.served(&ubuntu, &"ab".repeat(16)), None);
         // A new word for the same conversation replaces the old one; other conversations keep theirs.
         let other = words.give(served("Ubuntu", Some(8))).unwrap();
         let second = words.give(served("Ubuntu", Some(7))).unwrap();
@@ -238,7 +238,7 @@ mod tests {
         let (mut stranger, app) = tokio::io::duplex(1024);
         connections
             .send(Relayed {
-                token: "0123456789abcdef0123456789abcdef".into(),
+                token: "ab".repeat(16),
                 stream: app,
             })
             .await

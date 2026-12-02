@@ -543,7 +543,6 @@ async fn a_real_distro_runs_processes_copies_attachments_relays_mcp_and_chats() 
         "the MCP relay: initialize answered by the app in {first:?} (start included), tools/list in {:?}: {names:?}",
         t.elapsed()
     );
-    drop(ask);
     drop(to_relay);
     assert_eq!(relay.wait().await, Exit::Code(0));
 

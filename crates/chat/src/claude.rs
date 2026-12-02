@@ -76,7 +76,7 @@ pub(crate) fn command(spec: &Spec, turn: &Turn, session: Option<&str>) -> Comman
 
 /// `prompt`: the file holding the instructions, where they can't be an argument (see
 /// [`crate::PromptFile`]); none puts them on the command line.
-#[cfg(test)]
+#[cfg(all(test, windows))]
 fn command_with(
     spec: &Spec,
     turn: &Turn,
