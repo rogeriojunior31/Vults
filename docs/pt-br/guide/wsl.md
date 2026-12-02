@@ -1,5 +1,5 @@
 # Agentes no WSL
-<!-- source: a0d89f4cbd5e -->
+<!-- source: c3deb8a565d8 -->
 
 No Windows, o Vults também mostra os agentes que rodam dentro de uma distro do WSL 2: as sessões
 deles pousam na ilha com o nome da distro, os cards deles são respondidos pelo Windows, e o chat
@@ -182,8 +182,10 @@ testa pelo Windows antes; quando o WSL não a encaminha, o cartão diz isso numa
 - As skills de uma distro na lista `/` do chat, compartilhar o arquivo de instruções de um roost de
   uma distro, e títulos de conversa pelo motor da distro.
 - Um repositório grande num disco do Windows montado (`/mnt/c`) é lento de ler pela distro, e uma
-  leitura pode falhar por demorar demais. Um checkout lá com finais de linha do Windows mostra todos
-  os arquivos no diff de Uncommitted.
+  leitura pode falhar por demorar demais.
+- A opção de aprovações do Antigravity (Ajustes → Agentes → Antigravity) põe os comandos dele num
+  card só para o Antigravity deste computador; numa distro, o Antigravity pergunta no próprio
+  terminal.
 
 <a id="troubleshooting"></a>
 
