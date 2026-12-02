@@ -114,6 +114,52 @@ pub(crate) fn refresh(app: &AppHandle, repo: &crate::roosts::Repo) {
     }
 }
 
+/// [`refresh`], for the repository of a WSL distro session's folder (docs/dev/wsl.md, I2): the
+/// words are read in the distro by its bridge, by the same code, and only the names come back.
+/// A distro that cannot be asked leaves what was kept.
+pub(crate) async fn refresh_distro(app: &AppHandle, machine: &vults_core::MachineId, cwd: &str) {
+    use vults_protocol::bridge::ops;
+    let enabled = app
+        .try_state::<crate::settings::SettingsState>()
+        .is_some_and(|s| s.0.lock().is_ok_and(|s| s.dictation_project_vocabulary));
+    if !enabled {
+        return;
+    }
+    let Ok(requests) = crate::machines::agents::reach(app, machine) else {
+        return;
+    };
+    let asked = ops::Folder { cwd: cwd.to_owned() };
+    let read: Result<ops::Words, _> = crate::machines::agents::call(
+        &requests,
+        ops::FILES_WORDS,
+        &asked,
+        crate::machines::agents::CALL_TIMEOUT,
+    )
+    .await;
+    if let (Ok(read), Some(cache)) = (read, app.try_state::<Cache>())
+        && let Some(entry) = distro_entry(read)
+    {
+        cache.insert(entry);
+    }
+}
+
+/// What a distro said of a repository, as the cache keeps it: by the root the distro names, so a
+/// terminal or an editor whose title names the folder gets its words. None outside a repository.
+fn distro_entry(read: vults_protocol::bridge::ops::Words) -> Option<Entry> {
+    let root = read.root.filter(|root| root.starts_with('/'))?;
+    Some(Entry {
+        roost: read.name,
+        root: PathBuf::from(root),
+        // The bridge bounds them too: a bridge is not trusted to.
+        words: read
+            .words
+            .into_iter()
+            .filter(|word| word.len() <= 128 && !word.chars().any(char::is_control))
+            .take(vults_workspace::words::WORDS)
+            .collect(),
+    })
+}
+
 #[cfg(test)]
 #[path = "project/tests.rs"]
 mod tests;

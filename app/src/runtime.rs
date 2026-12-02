@@ -326,6 +326,9 @@ fn read_repo(
                     })
                     .await;
             }
+            // The project's names for dictation, read there by the bridge (I2).
+            #[cfg(any(target_os = "linux", windows))]
+            crate::dictation::project::refresh_distro(&app, &key.machine, &cwd).await;
             // A distro that did not answer leaves the card's repository as it was: only the
             // reading is over, so the next event asks again.
             let read = match workspace::session_repo(&app, &key.machine, &cwd).await {
@@ -2641,11 +2644,21 @@ fn local_origin(url: &str) -> bool {
 }
 
 /// *Open* on a session's local server (B2): in the system browser, from the Nest only.
+/// `machine` is the session's when it runs in a WSL distro: the server is then tried from this
+/// computer first, and a code says why it does not open (`machines::servers`).
 #[tauri::command]
-pub fn open_local_server(app: AppHandle, window: tauri::Webview, url: String) -> Result<(), String> {
+pub async fn open_local_server(
+    app: AppHandle,
+    window: tauri::Webview,
+    url: String,
+    machine: Option<vults_core::MachineId>,
+) -> Result<(), String> {
     use tauri_plugin_opener::OpenerExt;
     if window.label() != crate::NEST || !local_origin(&url) {
         return Err("Only a local server's address opens here.".into());
+    }
+    if let Some(machine) = machine.filter(|machine| !machine.is_local()) {
+        crate::machines::servers::check(&app, &machine, &url).await?;
     }
     app.opener()
         .open_url(url, None::<&str>)
