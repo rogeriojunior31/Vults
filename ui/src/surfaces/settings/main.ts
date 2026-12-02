@@ -1422,6 +1422,15 @@ function githubMachineNote(): HTMLElement | null {
     button(t("Machines"), () => choosePage("machines")));
 }
 
+/** The same for GitLab's CLI, chosen apart (docs/dev/wsl.md, G2). */
+function gitlabMachineNote(): HTMLElement | null {
+  const distro = pageShown("machines", labs) ? machinesOn().find((m) => m.glab) : undefined;
+  if (!distro) return null;
+  return el("div", { class: "row" },
+    el("p", { class: "note", text: t("Uses the GitLab CLI (glab) of the WSL distro {name}, with its own login, while that distro is connected. Change it in Settings → Machines.", { name: distro.name }) }),
+    button(t("Machines"), () => choosePage("machines")));
+}
+
 function connectorsPage(): HTMLElement[] {
   return [
     el("h1", { text: t("Connection setup") }),
@@ -1465,6 +1474,7 @@ function connectorsPage(): HTMLElement[] {
         c.id === "gitea" ? gitea.element : null,
         c.id === "github" ? githubCheck.element : null,
         c.id === "github" ? githubMachineNote() : null,
+        c.id === "gitlab" ? gitlabMachineNote() : null,
         zecaToolRows(c.id),
         c.id === "gitea" && st?.account && st.host ? el("p", { class: "note", text: t("Last successful Gitea account: {account} on {host}.", { account: st.account, host: st.host }) }) : null,
         c.id === "github" && st?.account && st.host ? el("p", { class: "note", text: t("Last successful GitHub CLI account: {account} on {host}.", { account: st.account, host: st.host }) }) : null,

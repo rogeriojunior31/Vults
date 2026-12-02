@@ -150,6 +150,10 @@ globalThis.settingsTestBridge = new Proxy({}, { get: (_obj, name) => {
         machineCalls.push([name, ...args]);
         machinesView = { ...machinesView, distros: machinesView.distros.map(d => ({ ...d, gh: d.machine === args[0] ? args[1] : args[1] ? false : d.gh })) };
         return machinesView;
+      case "machineGlab":
+        machineCalls.push([name, ...args]);
+        machinesView = { ...machinesView, distros: machinesView.distros.map(d => ({ ...d, glab: d.machine === args[0] ? args[1] : args[1] ? false : d.glab })) };
+        return machinesView;
       case "projectSet": writes.push([name, ...args]); return;
       case "connectorsStatus": return [{ id: "github", enabled: false, lastOk: null, error: null, watching: 0, overBudget: false, account: "maintainer", host: "github.com" }, { id: "gitlab", enabled: false, lastOk: null, error: null, watching: 0, overBudget: false, account: "reviewer", host: "gitlab.com" }];
       case "projectPrefs": return {};
@@ -1171,6 +1175,23 @@ console.log('check-settings-ui: a removal asks first, cancels by button or Escap
   await go("Connection setup"); await tick(); await tick();
   assert.ok(!page().textContent.includes("Uses the GitHub CLI (gh) of the WSL distro"), "With this computer's gh the connection says nothing new");
   await go("Machines"); await tick();
+
+  // GitLab's glab is chosen apart, the same way (G2): its own switch, its own note.
+  const glabOf = name => card(name).querySelectorAll("input").find(i => i.getAttribute("aria-label") === `Use the GitLab CLI of ${name} for Connections`);
+  assert.ok(glabOf("Arch") && glabOf("Booting"), "A distro that is on offers its GitLab CLI");
+  for (const none of ["Ubuntu", "Legacy", "Gone"]) assert.equal(glabOf(none), undefined, `${none} offers no GitLab CLI`);
+  assert.ok(card("Arch").textContent.includes("Connections use this computer's GitLab CLI (glab)."));
+  machineCalls.length = 0;
+  glabOf("Arch").checked = true; glabOf("Arch").fire("change"); await tick(); await tick();
+  assert.deepEqual(machineCalls, [["machineGlab", "wsl:Arch", true]], "The GitLab choice names the distro, and only it");
+  assert.equal(ghOf("Arch").checked, false, "gh's choice is untouched");
+  assert.ok(card("Arch").textContent.includes("Connections use the GitLab CLI (glab) installed in this distro, with its own login, while the distro is connected."));
+  await go("Connection setup"); await tick(); await tick();
+  assert.ok(page().textContent.includes("Uses the GitLab CLI (glab) of the WSL distro Arch, with its own login, while that distro is connected. Change it in Settings → Machines."));
+  assert.ok(!page().textContent.includes("Uses the GitHub CLI (gh) of the WSL distro"), "GitHub's connection says nothing of it");
+  await go("Machines"); await tick();
+  glabOf("Arch").checked = false; glabOf("Arch").fire("change"); await tick(); await tick();
+  assert.deepEqual(machineCalls.at(-1), ["machineGlab", "wsl:Arch", false]);
 
   // The page follows the app: an event repaints the states without a read.
   machineCalls.length = 0;

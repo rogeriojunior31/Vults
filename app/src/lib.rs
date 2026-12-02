@@ -457,6 +457,7 @@ pub fn run() {
             machines::agents::machine_agents,
             machines::doctor::machine_doctor,
             machines::page::machine_gh,
+            machines::page::machine_glab,
             memory::memory_command,
             memory::memory_view,
             memory::memory_decide,

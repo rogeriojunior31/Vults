@@ -1,7 +1,8 @@
-//! Connections' `gh` in a WSL distro (docs/dev/wsl.md, G1): the user chooses on Settings →
-//! Machines whether Connections use this computer's `gh` and its login or a distro's. When a
-//! distro is chosen, every `gh` a connector would start here is started there instead, by that
-//! distro's bridge, with the same arguments; the app reads what it printed and nothing else.
+//! Connections' `gh` and `glab` in a WSL distro (docs/dev/wsl.md, G1, G2): the user chooses on
+//! Settings → Machines, for each CLI apart, whether Connections use this computer's and its login
+//! or a distro's. When a distro is chosen, every such CLI a connector would start here is started
+//! there instead, by that distro's bridge, with the same arguments; the app reads what it printed
+//! and nothing else.
 //!
 //! No token is seen on either side: `gh` keeps its login where it runs. The network gate is
 //! asked before each request exactly as for this computer's `gh` (the connectors call it before
@@ -32,17 +33,58 @@ pub const NOT_CONNECTED: &str = "The WSL distro chosen for the GitHub CLI is not
 pub const NOT_INSTALLED: &str = "The GitHub CLI (gh) isn't installed in the WSL distro chosen for it. Install it there, or use this computer's GitHub CLI in Settings → Machines.";
 /// `gh` there did not finish in time.
 pub const TOO_SLOW: &str = "GitHub took too long to answer";
+/// The distro chosen for `glab` is on and cannot be asked right now.
+pub const GLAB_NOT_CONNECTED: &str = "The WSL distro chosen for the GitLab CLI is not connected right now. Check it in Settings → Machines, or use this computer's GitLab CLI there.";
+/// The distro chosen for `glab` has none.
+pub const GLAB_NOT_INSTALLED: &str = "The GitLab CLI (glab) isn't installed in the WSL distro chosen for it. Install it there, or use this computer's GitLab CLI in Settings → Machines.";
+/// `glab` there did not finish in time: GitLab's own sentence for it on this computer.
+pub const GLAB_TOO_SLOW: &str = "GitLab did not respond in time.";
 
 /// Every sentence of this module the user may read, for the test that keeps the UI's catalogs
 /// whole.
 #[cfg(test)]
-pub const SENTENCES: [&str; 3] = [NOT_CONNECTED, NOT_INSTALLED, TOO_SLOW];
+pub const SENTENCES: [&str; 6] = [
+    NOT_CONNECTED,
+    NOT_INSTALLED,
+    TOO_SLOW,
+    GLAB_NOT_CONNECTED,
+    GLAB_NOT_INSTALLED,
+    GLAB_TOO_SLOW,
+];
 
-/// The machine Connections' `gh` runs on: the distro the user chose while it is turned on and
-/// the Lab is, else this computer. A choice left for a distro that was turned off does nothing
-/// until it is on again.
-pub fn chosen(settings: &crate::settings::Settings) -> Option<MachineId> {
-    let machine = settings.connector_machine.as_ref()?;
+/// A connector CLI that may run in a distro, with what is said when it cannot.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Cli {
+    pub program: &'static str,
+    pub not_connected: &'static str,
+    pub not_installed: &'static str,
+    pub too_slow: &'static str,
+}
+
+/// GitHub's CLI (G1).
+pub const GH: Cli = Cli {
+    program: "gh",
+    not_connected: NOT_CONNECTED,
+    not_installed: NOT_INSTALLED,
+    too_slow: TOO_SLOW,
+};
+/// GitLab's CLI (G2).
+pub const GLAB: Cli = Cli {
+    program: "glab",
+    not_connected: GLAB_NOT_CONNECTED,
+    not_installed: GLAB_NOT_INSTALLED,
+    too_slow: GLAB_TOO_SLOW,
+};
+
+/// The machine Connections' `cli` runs on: the distro the user chose for it while that distro is
+/// turned on and the Lab is, else this computer. A choice left for a distro that was turned off
+/// does nothing until it is on again.
+pub fn chosen_for(settings: &crate::settings::Settings, cli: Cli) -> Option<MachineId> {
+    let machine = if cli == GLAB {
+        settings.gitlab_machine.as_ref()?
+    } else {
+        settings.connector_machine.as_ref()?
+    };
     settings.machines_on().contains(machine).then(|| machine.clone())
 }
 
@@ -70,6 +112,7 @@ async fn bounded(
 /// and the variables it sets, `input` on its standard input, at most `limit` bytes kept of what
 /// it prints.
 pub async fn run_on(
+    cli: Cli,
     launcher: &dyn Launcher,
     home: &Path,
     command: &tokio::process::Command,
@@ -99,7 +142,7 @@ pub async fn run_on(
             .start(&mut there, pipes)
             .await
             .map_err(|e| match e.kind() {
-                std::io::ErrorKind::NotFound => Error::Unavailable(NOT_INSTALLED.into()),
+                std::io::ErrorKind::NotFound => Error::Unavailable(cli.not_installed.into()),
                 _ => Error::Unavailable(e.to_string()),
             })?;
         let unreadable = |_| Error::Other("can't read gh output".into());
@@ -140,7 +183,7 @@ pub async fn run_on(
     };
     tokio::time::timeout(WAIT, ran)
         .await
-        .map_err(|_| Error::Other(TOO_SLOW.into()))?
+        .map_err(|_| Error::Other(cli.too_slow.into()))?
 }
 
 /// The app's runner for the connectors' CLIs.
@@ -154,20 +197,19 @@ impl Runner for Chosen {
         limit: usize,
     ) -> vults_connectors::elsewhere::Answer<'a> {
         Box::pin(async move {
-            // Only `gh`: GitLab's CLI keeps running on this computer (docs/dev/wsl.md, G2).
-            if command.as_std().get_program() != "gh" {
-                return None;
-            }
+            // Only the CLIs the user can choose a machine for; anything else runs here.
+            let program = command.as_std().get_program();
+            let cli = [GH, GLAB].into_iter().find(|cli| program == cli.program)?;
             let app = &self.0;
             let machine = {
                 let settings = app.try_state::<crate::settings::SettingsState>()?;
                 let settings = settings.0.lock().ok()?;
-                chosen(&settings)?
+                chosen_for(&settings, cli)?
             };
-            // Chosen and on, but not connected: said, never answered by this computer's `gh`
+            // Chosen and on, but not connected: said, never answered by this computer's CLI
             // in its place (another login, another account).
             if reach(app, &machine).is_err() {
-                return Some(Err(Error::Unavailable(NOT_CONNECTED.into())));
+                return Some(Err(Error::Unavailable(cli.not_connected.into())));
             }
             let home = app.try_state::<super::page::Machines>().and_then(|machines| {
                 match machines.statuses().get(&machine).map(|s| s.state.clone()) {
@@ -176,10 +218,10 @@ impl Runner for Chosen {
                 }
             });
             let Some(home) = home else {
-                return Some(Err(Error::Unavailable(NOT_CONNECTED.into())));
+                return Some(Err(Error::Unavailable(cli.not_connected.into())));
             };
             let launcher = DistroLauncher::new(app, machine);
-            Some(run_on(&launcher, Path::new(&home), command, input, limit).await)
+            Some(run_on(cli, &launcher, Path::new(&home), command, input, limit).await)
         })
     }
 }
@@ -199,16 +241,31 @@ mod tests {
     fn a_distros_gh_is_used_only_while_that_distro_is_on_and_the_lab_is() {
         let arch = MachineId::wsl("Arch").unwrap();
         let mut settings = crate::settings::Settings::default();
-        assert_eq!(chosen(&settings), None, "this computer's, with nothing chosen");
+        assert_eq!(
+            chosen_for(&settings, GH),
+            None,
+            "this computer's, with nothing chosen"
+        );
         settings.connector_machine = Some(arch.clone());
-        assert_eq!(chosen(&settings), None, "chosen, but the distro is not turned on");
+        assert_eq!(
+            chosen_for(&settings, GH),
+            None,
+            "chosen, but the distro is not turned on"
+        );
         settings.machines.insert(arch.clone());
-        assert_eq!(chosen(&settings), None, "and the Lab is off");
+        assert_eq!(chosen_for(&settings, GH), None, "and the Lab is off");
         settings.labs.insert(Lab::Wsl.id().into(), true);
-        assert_eq!(chosen(&settings), Some(arch.clone()));
+        assert_eq!(chosen_for(&settings, GH), Some(arch.clone()));
         // A choice of another distro than the ones turned on is this computer's again.
         settings.connector_machine = MachineId::wsl("Gone");
-        assert_eq!(chosen(&settings), None);
+        assert_eq!(chosen_for(&settings, GH), None);
+        // `glab`'s choice is its own: `gh`'s says nothing of it, and the other way round.
+        assert_eq!(chosen_for(&settings, GLAB), None);
+        settings.gitlab_machine = Some(arch.clone());
+        assert_eq!(chosen_for(&settings, GLAB), Some(arch.clone()));
+        assert_eq!(chosen_for(&settings, GH), None);
+        settings.forget_machine(&arch);
+        assert_eq!(chosen_for(&settings, GLAB), None, "forgotten with its machine");
     }
 
     #[test]

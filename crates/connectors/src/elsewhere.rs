@@ -1,5 +1,5 @@
 //! Running a connector's CLI on another machine (docs/dev/wsl.md, G1 and G2): the user chooses
-//! whether Connections use this computer's `gh` and its login, or a WSL distro's. This crate
+//! whether Connections use this computer's `gh` (and `glab`) and its login, or a WSL distro's. This crate
 //! knows no machine: the app gives it a [`Runner`], asked before each start, which either runs
 //! the command where the user chose and gives back what it wrote, or says to run it here.
 //!
@@ -60,18 +60,19 @@ pub(crate) mod tests {
     /// What a runner was asked: the arguments, the input, the limit.
     pub(crate) type Asked = (Vec<String>, Option<Vec<u8>>, usize);
 
-    /// Answers every `gh` with one canned answer and keeps what it was asked; anything else
-    /// runs here.
+    /// Answers every `program` with one canned answer and keeps what it was asked; anything
+    /// else runs here.
     pub(crate) struct Canned {
         pub answer: Ran,
         pub asked: Mutex<Vec<Asked>>,
+        pub program: &'static str,
     }
 
     impl Runner for Canned {
         fn run<'a>(&'a self, command: &'a Command, input: Option<&'a [u8]>, limit: usize) -> Answer<'a> {
             Box::pin(async move {
                 let command = command.as_std();
-                if command.get_program() != "gh" {
+                if command.get_program() != self.program {
                     return None;
                 }
                 let args = command
@@ -99,6 +100,7 @@ pub(crate) mod tests {
                 cut: false,
             },
             asked: Mutex::new(Vec::new()),
+            program: "gh",
         });
         set_runner(Some(canned.clone()));
         // What that machine's `gh` says is read as this computer's would be: not signed in.
@@ -114,6 +116,52 @@ pub(crate) mod tests {
             assert!(args[3].starts_with("query="));
             assert!(input.is_none());
         }
+    }
+
+    #[tokio::test]
+    async fn gitlabs_board_is_asked_of_the_machine_the_user_chose_with_its_query_on_its_input() {
+        use crate::Connector;
+        let _turn = TURN.lock().await;
+        let canned = Arc::new(Canned {
+            answer: Ran {
+                success: false,
+                stdout: Vec::new(),
+                stderr: b"glab: 401 Unauthorized, run glab auth login".to_vec(),
+                cut: false,
+            },
+            asked: Mutex::new(Vec::new()),
+            program: "glab",
+        });
+        set_runner(Some(canned.clone()));
+        let board = crate::gitlab::GitLab.poll().await;
+        set_runner(None);
+        // That machine's `glab` saying it is not signed in reads as this computer's would.
+        assert!(matches!(board, Err(Error::Auth(_))), "{board:?}");
+        let (args, input, limit) = {
+            let asked = canned.asked.lock().unwrap();
+            assert_eq!(asked.len(), 1, "it ran there once, and nothing ran here");
+            asked[0].clone()
+        };
+        assert_eq!(args[..2], ["api", "graphql"]);
+        assert!(args.iter().any(|a| a == "--input"));
+        let query: serde_json::Value = serde_json::from_slice(input.as_deref().unwrap()).unwrap();
+        assert!(query["query"].as_str().unwrap().contains("currentUser"));
+        assert_eq!(limit, 1024 * 1024);
+        // An answer cut at the limit is never read as a whole one.
+        let cut = Arc::new(Canned {
+            answer: Ran {
+                success: true,
+                stdout: b"{".to_vec(),
+                stderr: Vec::new(),
+                cut: true,
+            },
+            asked: Mutex::new(Vec::new()),
+            program: "glab",
+        });
+        set_runner(Some(cut));
+        let board = crate::gitlab::GitLab.poll().await;
+        set_runner(None);
+        assert!(matches!(board, Err(Error::Partial(_))), "{board:?}");
     }
 
     #[tokio::test]

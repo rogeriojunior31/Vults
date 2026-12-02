@@ -146,9 +146,19 @@ function distroCard(m: MachineRow): HTMLElement {
         toggle(m.gh, on => Bridge.machineGh(m.machine, on).then(next => { view = next; rerender(); })))
     : null;
   gh?.querySelector("input")?.setAttribute("aria-label", t("Use the GitHub CLI of {name} for Connections", { name: m.name }));
+  // GitLab's `glab` the same way, chosen apart: its login may be in another place than gh's.
+  const glab = m.enabled && kind !== "wsl1" && kind !== "missing"
+    ? row(t("GitLab CLI for Connections"),
+        m.glab
+          ? t("Connections use the GitLab CLI (glab) installed in this distro, with its own login, while the distro is connected. Turn this off to use this computer's.")
+          : t("Connections use this computer's GitLab CLI (glab). Turn this on to use the one installed in this distro instead, with its own login."),
+        toggle(m.glab, on => Bridge.machineGlab(m.machine, on).then(next => { view = next; rerender(); })))
+    : null;
+  glab?.querySelector("input")?.setAttribute("aria-label", t("Use the GitLab CLI of {name} for Connections", { name: m.name }));
   const card = el("section", { class: "card rows" },
     main,
     gh,
+    glab,
     // Said before the first click: what the click copies, and where (the consent it gives).
     !m.enabled && kind !== "wsl1" && kind !== "missing"
       ? el("div", { class: "row" }, el("p", { class: "note", text: t("Turning this on copies two programs, vults-wsl and vults-hook, to ~/.vults/bin inside the distro. Nothing else in the distro is changed, and no agent's configuration is touched. Later updates of those two programs happen without a new click.") }))

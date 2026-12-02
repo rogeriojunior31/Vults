@@ -519,6 +519,8 @@ export interface MachineRow {
   policies: number;
   /** Connections use this distro's `gh` and its login. */
   gh: boolean;
+  /** Connections use this distro's `glab` and its login. */
+  glab: boolean;
 }
 export interface MachinesView {
   /** `unsupported`: not Windows; `failed`: the distros could not be listed. */
@@ -983,6 +985,8 @@ export const Bridge = {
   machineForget: (machine: string) => invoke<MachinesView>("machine_forget", { machine }),
   /** Connections use this distro's `gh` and login (`on`), or this computer's again. */
   machineGh: (machine: string, on: boolean) => invoke<MachinesView>("machine_gh", { machine, on }),
+  /** Connections use this distro's `glab` and login (`on`), or this computer's again. */
+  machineGlab: (machine: string, on: boolean) => invoke<MachinesView>("machine_glab", { machine, on }),
   /** The agents' doctor for a distro: each CLI there, its version and its hooks. */
   machineDoctor: (machine: string, fresh: boolean) => invoke<AgentRow[]>("machine_doctor", { machine, fresh }),
   /** The agent CLIs a connected distro has, by its login shell's PATH; `fresh` asks the shell again. */
