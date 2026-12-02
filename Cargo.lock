@@ -7549,6 +7549,7 @@ version = "0.1.9"
 dependencies = [
  "serde",
  "serde_json",
+ "toml_edit 0.25.15+spec-1.1.0",
  "vults-agent-config",
  "vults-core",
 ]

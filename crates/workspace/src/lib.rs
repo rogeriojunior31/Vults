@@ -15,6 +15,7 @@ pub mod git;
 pub mod paths;
 pub mod repo;
 pub mod wire;
+pub mod words;
 
 pub use git::*;
 pub use repo::Repo;

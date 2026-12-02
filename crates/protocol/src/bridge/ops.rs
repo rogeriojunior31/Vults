@@ -181,8 +181,44 @@ pub const CHAT_MCP: Op = Op {
     v: 1,
 };
 
+// --- The rest of the matrix (docs/dev/wsl.md, WSL-11): protocol 7 ------------------------------
+
+/// What each CLI says its version is. Takes [`Names`], gives [`Versions`]. The one kind that
+/// runs a program the app did not start for a chat: `<file> --version`, each found as [`WHICH`]
+/// finds it, side by side, a few seconds at most each, with nothing on its standard input.
+pub const CLI_VERSIONS: Op = Op {
+    name: "cli.versions",
+    v: 1,
+};
+/// What a diagnostic report says of the distro: the folders of the login shell's `PATH` (no
+/// other variable's value) and git's version. Takes [`Nothing`], gives [`Diag`].
+pub const MACHINE_DIAG: Op = Op {
+    name: "machine.diag",
+    v: 1,
+};
+/// Which of these ports something in the distro listens on, on its own loopback. Takes
+/// [`Ports`], gives [`Listening`]. A connection is opened and closed at once: nothing is sent.
+pub const NET_LISTENS: Op = Op {
+    name: "net.listens",
+    v: 1,
+};
+/// [`CHAT_MCP`], for a CLI that is told its MCP servers one by one (Codex, the ACP agents): the
+/// same file is written, and each server comes back as the command that runs its relay from
+/// that file, so the word is on no command line. Takes [`McpConfig`], gives [`McpServers`].
+pub const CHAT_SERVERS: Op = Op {
+    name: "chat.servers",
+    v: 1,
+};
+/// The words a folder's repository suggests for dictation: its name and branch, the names in
+/// its manifests, its modules and its root's file names (`vults_workspace::words`). Takes
+/// [`Folder`], gives [`Words`]. Reads only; no file's body leaves the distro.
+pub const FILES_WORDS: Op = Op {
+    name: "files.words",
+    v: 1,
+};
+
 /// Every kind this build has.
-pub const ALL: [Op; 25] = [
+pub const ALL: [Op; 30] = [
     CONFIG_STATUS,
     CONFIG_PREVIEW,
     CONFIG_APPLY,
@@ -208,7 +244,90 @@ pub const ALL: [Op; 25] = [
     OWN_PUT,
     OWN_CLEAR,
     CHAT_MCP,
+    CLI_VERSIONS,
+    MACHINE_DIAG,
+    NET_LISTENS,
+    CHAT_SERVERS,
+    FILES_WORDS,
 ];
+
+/// [`CLI_VERSIONS`]: command names, each a bare file name ([`is_command_name`]), at most
+/// [`MAX_NAMES`].
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
+pub struct Names {
+    pub names: Vec<String>,
+}
+
+/// Longest version line kept.
+pub const MAX_VERSION: usize = 80;
+
+/// What a [`CLI_VERSIONS`] heard: the first line each CLI printed. A name not here is not on
+/// the `PATH`, failed, or took too long.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
+pub struct Versions {
+    #[serde(default)]
+    pub versions: BTreeMap<String, String>,
+}
+
+/// What a [`MACHINE_DIAG`] read.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
+pub struct Diag {
+    /// Whether the login shell gave its `PATH`.
+    #[serde(default)]
+    pub login: bool,
+    /// The folders commands are looked for in, in order, without the Windows host's.
+    #[serde(default)]
+    pub path: Vec<String>,
+    /// What `git --version` printed; none with no git.
+    #[serde(default)]
+    pub git: Option<String>,
+}
+
+/// Most ports one [`Ports`] may ask about.
+pub const MAX_PORTS: usize = 16;
+
+/// [`NET_LISTENS`].
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
+pub struct Ports {
+    pub ports: Vec<u16>,
+}
+
+/// What a [`NET_LISTENS`] found: the ports of those asked that took a connection.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
+pub struct Listening {
+    #[serde(default)]
+    pub open: Vec<u16>,
+}
+
+/// What a [`CHAT_SERVERS`] wrote and how each server is started.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct McpServers {
+    /// The config file, as the distro names it.
+    pub path: String,
+    pub servers: Vec<McpCommand>,
+}
+
+/// One relayed MCP server as a command of the distro: the bridge's own file and the arguments
+/// that name the config and the server in it. No word and no variable.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct McpCommand {
+    pub name: String,
+    pub command: String,
+    pub args: Vec<String>,
+}
+
+/// What a [`FILES_WORDS`] read: no root outside a repository.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
+pub struct Words {
+    /// The repository's root, as the distro names it.
+    #[serde(default)]
+    pub root: Option<String>,
+    /// What the Nest calls the repository.
+    #[serde(default)]
+    pub name: String,
+    #[serde(default)]
+    pub words: Vec<String>,
+}
 
 /// The most bytes of one [`Put`], before base64: a request of 44 KiB, as a chunk of a process's
 /// stream is. Not more: measured on a distro, a frame over 64 KiB written to `wsl.exe` took a
@@ -594,6 +713,11 @@ mod tests {
                 ("own.put", 1),
                 ("own.clear", 1),
                 ("chat.mcp", 1),
+                ("cli.versions", 1),
+                ("machine.diag", 1),
+                ("net.listens", 1),
+                ("chat.servers", 1),
+                ("files.words", 1),
             ]
         );
         let unique: std::collections::BTreeSet<_> = ALL.iter().map(|op| op.name).collect();

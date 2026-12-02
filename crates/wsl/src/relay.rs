@@ -95,6 +95,35 @@ async fn first_line<C: AsyncRead + Unpin>(conn: &mut C) -> Option<(String, Vec<u
     }
 }
 
+/// What `vults-wsl --mcp-relay <config> <server>` runs with: the socket and the word the bridge
+/// wrote for `server` in the MCP config at `config` (`OwnFiles::mcp`), as the variables the
+/// plain form reads from its environment. For a CLI that is given a command and arguments and no
+/// variables (Codex's `-c` overrides would put a variable on its command line). None for a file
+/// that is not such a config, is not this user's alone, or does not name the server.
+#[cfg(unix)]
+pub fn named(config: &std::path::Path, server: &str) -> Option<[(&'static str, std::ffi::OsString); 2]> {
+    use std::io::Read;
+    use std::os::unix::fs::MetadataExt;
+    // The bridge writes it with mode 600 in a folder of mode 700: a file anybody else can
+    // write, or a link, is not that file.
+    let meta = std::fs::symlink_metadata(config).ok()?;
+    if !meta.is_file() || meta.mode() & 0o022 != 0 || !config.parent().is_some_and(vults_peer::is_private_dir) {
+        return None;
+    }
+    let mut text = String::new();
+    std::fs::File::open(config)
+        .ok()?
+        .take(64 * 1024)
+        .read_to_string(&mut text)
+        .ok()?;
+    let config: serde_json::Value = serde_json::from_str(&text).ok()?;
+    let env = &config["mcpServers"][server]["env"];
+    Some([
+        (SOCKET_ENV, env[SOCKET_ENV].as_str()?.into()),
+        (TOKEN_ENV, env[TOKEN_ENV].as_str()?.into()),
+    ])
+}
+
 /// `vults-wsl --mcp-relay`: this process's standard streams, joined to the bridge's relay
 /// socket. Returns the exit code. It prints nothing of its own on standard output, which is the
 /// CLI's to read as MCP.

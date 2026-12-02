@@ -30,8 +30,10 @@ pub mod ops;
 /// 3 added `proc.alive`; 4 the kinds for a folder's git, files and paths; 5 the processes the app
 /// starts in the distro (`proc.*`), the relay of a distro process's lines to the app (`relay.*`)
 /// and the kinds for the app's own files there. The number is how the app tells a bridge left in
-/// a distro to replace, so a new set of kinds takes a new number.
-pub const VERSION: u32 = 5;
+/// a distro to replace, so a new set of kinds takes a new number. 6 is the usage and metrics reads;
+/// 7 the small reads of the rest of the matrix (`cli.versions`, `machine.diag`, `net.listens`,
+/// `chat.servers`, `files.words`).
+pub const VERSION: u32 = 7;
 /// The oldest bridge protocol this build still speaks.
 pub const MIN_VERSION: u32 = 1;
 
