@@ -211,6 +211,9 @@ pub struct Settings {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub widget: Option<crate::widget::Corner>,
     /// Mute, pin or hide, per project folder (from version 8), and its bird (from version 12).
+    /// The user's own names for sessions, the latest last (`core::State::session_names`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub session_names: Vec<(vults_core::SessionKey, String)>,
     /// This computer's projects; another machine's are in `machine_projects`.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub projects: BTreeMap<String, vults_core::ProjectPrefs>,
@@ -603,6 +606,7 @@ impl Default for Settings {
             keep_awake: true,
             zeca: true,
             widget: None,
+            session_names: Vec::new(),
             projects: BTreeMap::new(),
             machine_projects: BTreeMap::new(),
             dnd_until: None,
@@ -3441,6 +3445,7 @@ rm -rf ~"}]}"#,
             keep_awake: true,
             zeca: true,
             widget: None,
+            session_names: Vec::new(),
             projects: BTreeMap::new(),
             machine_projects: BTreeMap::new(),
             dnd_until: None,

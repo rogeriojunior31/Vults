@@ -6276,6 +6276,57 @@ fn the_users_name_for_a_session_stays_whatever_the_agent_calls_it() {
     // Empty gives the name back to the agent.
     reduce(&mut s, rename("s1", "  "), now);
     assert_eq!(session_view(&s, "s1").named, None);
+    assert!(s.session_names.is_empty());
+}
+
+#[test]
+fn a_session_named_before_a_restart_comes_back_with_its_name() {
+    let now = Instant::now();
+    let mut before = State::default();
+    reduce(&mut before, agent("s1", AgentEvent::SessionStarted), now);
+    let effects = reduce(
+        &mut before,
+        Input::User(Intent::Rename {
+            session: key("s1"),
+            name: "Login fix".into(),
+        }),
+        now,
+    );
+    let [Effect::SaveSessionNames(saved)] = &effects[..] else {
+        panic!("the names are saved: {effects:?}");
+    };
+    assert_eq!(saved, &vec![(key("s1"), "Login fix".to_string())]);
+    // The app starts again with what it saved; the agent's next event brings the session back.
+    let mut after = State {
+        session_names: saved.clone(),
+        ..State::default()
+    };
+    reduce(&mut after, agent("s1", AgentEvent::PromptSubmitted), now);
+    assert_eq!(session_view(&after, "s1").named.as_deref(), Some("Login fix"));
+    reduce(&mut after, agent("s2", AgentEvent::SessionStarted), now);
+    assert_eq!(
+        session_view(&after, "s2").named,
+        None,
+        "another session is not named by it"
+    );
+    // The oldest names go first.
+    for n in 0..SESSION_NAMES + 5 {
+        let id = format!("n{n}");
+        reduce(&mut after, agent(&id, AgentEvent::SessionStarted), now);
+        reduce(
+            &mut after,
+            Input::User(Intent::Rename {
+                session: key(&id),
+                name: "x".into(),
+            }),
+            now,
+        );
+    }
+    assert_eq!(after.session_names.len(), SESSION_NAMES);
+    assert_eq!(
+        after.session_names.last().unwrap().0,
+        key(&format!("n{}", SESSION_NAMES + 4))
+    );
 }
 
 #[test]

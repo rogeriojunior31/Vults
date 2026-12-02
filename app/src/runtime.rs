@@ -489,6 +489,7 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
         state.outfit = s.zeca_look;
         state.presence = s.presence;
         state.projects = s.project_prefs();
+        state.session_names = s.session_names.clone();
         state.dnd_until = crate::settings::dnd_instant(s.dnd_until);
         state.lang = crate::settings::resolve(s.language.as_deref());
     }
@@ -1527,6 +1528,14 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
                         Ok(()) => tracing::info!(count, "always-allow rules saved"),
                         // The rule still applies until the app quits; only the file is behind.
                         Err(e) => tracing::warn!(count, error = %e, "always-allow rules not saved"),
+                    }
+                }
+                Effect::SaveSessionNames(names) => {
+                    let count = names.len();
+                    match crate::settings::edit(&app, |s| s.session_names = names) {
+                        Ok(()) => tracing::info!(count, "session names saved"),
+                        // The name holds until the app quits; only the file is behind.
+                        Err(e) => tracing::warn!(count, error = %e, "session names not saved"),
                     }
                 }
                 Effect::SaveProjects(projects) => {
