@@ -25,6 +25,8 @@ pub mod gh;
 pub mod host;
 pub mod install;
 pub mod page;
+#[cfg(all(test, windows))]
+mod protocol12_real;
 #[cfg(any(target_os = "linux", windows))]
 pub mod questions;
 #[cfg(all(test, windows))]
@@ -42,8 +44,6 @@ mod usage_real;
 pub mod workspace;
 #[cfg(all(test, windows))]
 mod workspace_real;
-#[cfg(all(test, windows))]
-mod protocol12_real;
 
 /// Wait for the first hello after a distro is turned on: its virtual machine may have to boot.
 pub const COLD_HELLO: Duration = Duration::from_secs(30);
