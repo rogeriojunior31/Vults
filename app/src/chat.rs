@@ -4825,71 +4825,27 @@ pub async fn chat_pick_folder(
 }
 
 /// A Claude Code skill the `/` menu offers: its name, and what its own description says.
-#[derive(serde::Serialize, Debug, PartialEq, Eq)]
-pub struct Skill {
-    name: String,
-    about: String,
-}
+pub use vults_agents::skills::Skill;
 
 /// The skills a Claude Code conversation started with your setup can run (t3code's *skills in the
-/// slash menu*): `~/.claude/skills/*/SKILL.md`, then the folder's own `.claude/skills`. Local reads
-/// only, each file bounded; a name the CLI could not take is left out.
+/// slash menu*): `~/.claude/skills/*/SKILL.md`, then the folder's own `.claude/skills`. Reads
+/// only, each file bounded; a name the CLI could not take is left out. For a folder in a WSL
+/// distro, the distro's own, read there by its bridge (docs/dev/wsl.md, D14): its CLI runs there.
 #[tauri::command]
-pub async fn chat_skills(folder: Option<String>) -> Result<Vec<Skill>, String> {
-    let mut dirs = vec![paths::home().join(".claude").join("skills")];
-    if let Some(folder) = folder.as_deref().and_then(|f| checked_folder(f).ok()) {
-        dirs.push(Path::new(&folder).join(".claude").join("skills"));
+pub async fn chat_skills(app: AppHandle, folder: Option<String>) -> Result<Vec<Skill>, String> {
+    if let Some(spelled) = folder.as_deref()
+        && crate::machines::workspace::in_a_distro(&app, None, spelled)
+    {
+        return crate::machines::chat::skills(&app, spelled).await;
     }
-    tauri::async_runtime::spawn_blocking(move || skills_in(&dirs))
+    let folder = folder
+        .as_deref()
+        .and_then(|f| checked_folder(f).ok())
+        .map(PathBuf::from);
+    let dirs = vults_agents::skills::dirs(&paths::home(), folder.as_deref());
+    tauri::async_runtime::spawn_blocking(move || vults_agents::skills::read(&dirs))
         .await
         .map_err(|e| e.to_string())
-}
-
-fn skills_in(dirs: &[PathBuf]) -> Vec<Skill> {
-    use std::io::Read;
-    let mut found: Vec<Skill> = Vec::new();
-    for dir in dirs {
-        let Ok(entries) = std::fs::read_dir(dir) else {
-            continue;
-        };
-        for entry in entries.flatten().take(500) {
-            let mut text = String::new();
-            let Ok(file) = std::fs::File::open(entry.path().join("SKILL.md")) else {
-                continue;
-            };
-            if file.take(16 * 1024).read_to_string(&mut text).is_err() {
-                continue;
-            }
-            let field = |key: &str| {
-                text.lines()
-                    .skip(1)
-                    .take_while(|l| l.trim() != "---")
-                    .find_map(|l| {
-                        l.strip_prefix(key)?
-                            .strip_prefix(':')
-                            .map(|v| v.trim().trim_matches('"').to_string())
-                    })
-            };
-            let name = field("name").unwrap_or_else(|| entry.file_name().to_string_lossy().into_owned());
-            let fine = !name.is_empty()
-                && name.len() <= 64
-                && name
-                    .chars()
-                    .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, '-' | '_' | ':'));
-            if !text.starts_with("---") || !fine || found.iter().any(|s| s.name == name) {
-                continue;
-            }
-            let about: String = field("description")
-                .unwrap_or_default()
-                .chars()
-                .take(120)
-                .collect();
-            found.push(Skill { name, about });
-        }
-    }
-    found.sort_by(|a, b| a.name.cmp(&b.name));
-    found.truncate(200);
-    found
 }
 
 /// The folders the chat last worked in, newest first, those still there. A folder inside a WSL
@@ -6521,42 +6477,5 @@ mod tests {
         );
         drop(store);
         std::fs::remove_dir_all(dir).unwrap();
-    }
-}
-
-#[cfg(test)]
-mod skill_tests {
-    #![allow(clippy::unwrap_used)]
-    use super::*;
-
-    #[test]
-    fn skills_are_read_from_their_frontmatter() {
-        let root = std::env::temp_dir().join(format!("vults-skills-{}", std::process::id()));
-        let write = |dir: &str, text: &str| {
-            std::fs::create_dir_all(root.join(dir)).unwrap();
-            std::fs::write(root.join(dir).join("SKILL.md"), text).unwrap();
-        };
-        write(
-            "review",
-            "---\nname: review\ndescription: \"Review the change\"\n---\nBody",
-        );
-        write("Bad Name", "---\nname: Bad Name\n---\n");
-        write("plain", "no frontmatter");
-        write("tdd", "---\ndescription: Test first\n---\n");
-        let got = skills_in(&[root.clone(), root.join("missing")]);
-        std::fs::remove_dir_all(&root).unwrap();
-        assert_eq!(
-            got,
-            vec![
-                Skill {
-                    name: "review".into(),
-                    about: "Review the change".into()
-                },
-                Skill {
-                    name: "tdd".into(),
-                    about: "Test first".into()
-                },
-            ]
-        );
     }
 }
