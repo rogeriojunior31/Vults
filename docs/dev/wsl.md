@@ -1478,7 +1478,7 @@ read**; **not walked in the running app**.
   Each turn its tool service is bound on this computer as before and published through the
   launcher (`Launcher::tool_service`): the app gives the turn a word of its own
   (`relay::Words::give_tools`), has the bridge write a config naming the relay as
-  `vults-specialist` in a folder of that turn (`chat.servers`, key `t<word>`), and hands Claude
+  `vults-specialist` in a folder of that turn (`chat.servers`, named by the word's hash), and hands Claude
   Code the file and Codex the server's command. The app answers that word's lines with the code
   the CLI's MCP child runs on this computer (`vults_chat::specialist_mcp_answer`, the turn's own
   service), never Zeca's server or a question tool, whoever the client is; each write still asks

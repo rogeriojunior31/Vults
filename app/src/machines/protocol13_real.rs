@@ -328,7 +328,6 @@ async fn a_real_distro_runs_a_clean_codex_and_a_specialist_with_a_sign_in_in_mem
     };
     let expected = format!("{:x}", sha2::Sha256::digest(token.as_bytes()));
     let proof = || {
-        let sh = sh.clone();
         let root = root.clone();
         async move {
             sh(

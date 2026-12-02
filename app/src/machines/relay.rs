@@ -135,6 +135,7 @@ pub async fn serve(machine: MachineId, words: Words, mut relayed: mpsc::Receiver
         }
         // A specialist turn's tools: its own service answers, by the code its MCP child runs on
         // this computer, and never Zeca's server or a question tool, whoever the client is.
+        #[cfg(any(target_os = "linux", windows))]
         if let Some(tools) = words.tools(&machine, &token) {
             tokio::spawn(specialist(stream, tools.service));
             continue;
@@ -177,6 +178,7 @@ async fn session<S>(
 
 /// A specialist turn's MCP client in a distro: each line answered by its turn's service, as
 /// the CLI's MCP child does on this computer. A line that is no request gets no answer.
+#[cfg(any(target_os = "linux", windows))]
 async fn specialist<S>(stream: S, service: PathBuf)
 where
     S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin,
@@ -290,6 +292,7 @@ mod tests {
 
     /// A relayed specialist connection whose turn has ended (its service is gone) still answers:
     /// `initialize` by the specialist's own server, and an empty list of tools.
+    #[cfg(any(target_os = "linux", windows))]
     #[tokio::test]
     async fn a_specialists_lines_are_answered_by_its_own_server() {
         let (mut cli, app) = tokio::io::duplex(64 * 1024);

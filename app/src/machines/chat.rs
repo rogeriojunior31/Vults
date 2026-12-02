@@ -120,7 +120,7 @@ impl DistroLauncher {
     }
 
     /// [`Self::with`], with the bridge's requests and the relay's words a test holds.
-    #[cfg(test)]
+    #[cfg(all(test, windows))]
     pub(super) fn asking(
         mut self,
         requests: vults_ipc::bridge::Requests,
@@ -297,8 +297,13 @@ impl Launcher for DistroLauncher {
                     service: service.to_path_buf(),
                 })
                 .ok_or(TOOLS_NOT_PREPARED)?;
-            // A folder of this turn's own: two specialists' turns never share a config.
-            let key = format!("t{}", &token[..16]);
+            // A folder of this turn's own: two specialists' turns never share a config. Named by a
+            // hash, so no part of the word is in a path.
+            let key = {
+                use sha2::Digest as _;
+                let hash = format!("{:x}", sha2::Sha256::digest(token.as_bytes()));
+                format!("t{}", &hash[..16])
+            };
             let kept = ToolsKept {
                 words,
                 token: token.clone(),
