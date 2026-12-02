@@ -15,7 +15,7 @@ use tokio::net::{UnixListener, UnixStream};
 use tokio::sync::mpsc;
 use vults_protocol::bridge::{self, Hello};
 
-use crate::Listener;
+use crate::{Accepted, Listener};
 
 /// The runtime folder WSLg gives a distro's user, where `XDG_RUNTIME_DIR` points on some setups.
 const WSLG_RUNTIME_DIR: &str = "/mnt/wslg/runtime-dir";
@@ -32,6 +32,8 @@ struct Bound {
 #[derive(Debug)]
 pub struct Sockets {
     accepted: mpsc::Receiver<UnixStream>,
+    /// The relay socket's connections; none when it could not be bound.
+    relayed: Option<mpsc::Receiver<UnixStream>>,
 }
 
 /// What [`listen`] bound and what it left alone.
@@ -39,13 +41,21 @@ pub struct Sockets {
 pub struct Paths {
     bound: Vec<Bound>,
     busy: Vec<PathBuf>,
+    /// The relay socket, beside the first hook socket bound.
+    relay: Option<Bound>,
 }
 
 impl Listener for Sockets {
     type Conn = UnixStream;
 
-    async fn accept(&mut self) -> Option<UnixStream> {
-        self.accepted.recv().await
+    async fn accept(&mut self) -> Option<Accepted<UnixStream>> {
+        let Some(relayed) = &mut self.relayed else {
+            return self.accepted.recv().await.map(Accepted::Hook);
+        };
+        tokio::select! {
+            hook = self.accepted.recv() => hook.map(Accepted::Hook),
+            Some(relay) = relayed.recv() => Some(Accepted::Relay(relay)),
+        }
     }
 }
 
@@ -60,9 +70,14 @@ impl Paths {
         self.busy.iter().map(|p| p.display().to_string()).collect()
     }
 
+    /// The relay socket: where `vults-wsl --mcp-relay` connects.
+    pub fn relay(&self) -> Option<PathBuf> {
+        self.relay.as_ref().map(|bound| bound.path.clone())
+    }
+
     /// Removes the sockets bound, unless the file at a path is no longer the one bound there.
     pub fn remove(&self) {
-        for bound in &self.bound {
+        for bound in self.bound.iter().chain(&self.relay) {
             if std::fs::metadata(&bound.path).is_ok_and(|m| m.dev() == bound.dev && m.ino() == bound.ino) {
                 let _ = std::fs::remove_file(&bound.path);
             }
@@ -138,7 +153,21 @@ fn listen_on(in_runtime: &[PathBuf], in_tmp: &[PathBuf]) -> (Sockets, Paths) {
             Err(Busy::No) => {}
         }
     }
-    (Sockets { accepted }, paths)
+    // The relay socket, in the folder of the first hook socket: the same private folder, the
+    // same same-user check on each connection.
+    let mut relayed = None;
+    if let Some(path) = paths
+        .bound
+        .first()
+        .map(|first| first.path.with_file_name(crate::relay::SOCKET_NAME))
+        && let Ok((listener, bound)) = bind(&path)
+    {
+        let (accepting, accepted) = mpsc::channel(bridge::MAX_RELAYS);
+        tokio::spawn(accept(listener, accepting));
+        paths.relay = Some(bound);
+        relayed = Some(accepted);
+    }
+    (Sockets { accepted, relayed }, paths)
 }
 
 enum Busy {
@@ -196,7 +225,7 @@ const LOGIN_LIMIT: Duration = Duration::from_secs(5);
 
 /// What answers the app's requests in this distro: the home the agents see, the hook beside this
 /// bridge, and the user's login shell.
-pub fn service() -> crate::service::Distro {
+pub fn service(paths: &Paths) -> crate::service::Distro {
     let env = |name: &str| std::env::var_os(name).filter(|v| !v.is_empty());
     let passwd = std::fs::read_to_string("/etc/passwd").unwrap_or_default();
     let uid = vults_peer::current_uid();
@@ -225,7 +254,16 @@ pub fn service() -> crate::service::Distro {
     if let Some(git) = crate::login::find("git", &own) {
         vults_workspace::git::use_program(git);
     }
-    crate::service::Distro::new(
+    let bridge_exe = std::env::current_exe().ok();
+    // A debug bridge under test keeps the app's own files where it is told, never in the home
+    // of the user it runs as.
+    #[cfg(debug_assertions)]
+    let own = std::env::var_os("VULTS_WSL_TEST_OWN_DIR")
+        .map(PathBuf::from)
+        .filter(|dir| dir.is_absolute());
+    #[cfg(not(debug_assertions))]
+    let own: Option<PathBuf> = None;
+    let mut distro = crate::service::Distro::new(
         home,
         hook_exe,
         move || crate::login::read(&shell, &[], LOGIN_LIMIT),
@@ -233,6 +271,14 @@ pub fn service() -> crate::service::Distro {
     )
     .with_mounts(mounts)
     .with_wslpath(crate::paths::wslpath)
+    .with_environ(|| std::env::vars_os().collect());
+    if let Some(own) = own {
+        distro = distro.with_own(own);
+    }
+    if let (Some(exe), Some(socket)) = (bridge_exe, paths.relay()) {
+        distro = distro.with_relay(exe, socket);
+    }
+    distro
 }
 
 /// The hello of this process: its versions, who it runs as, and the sockets it bound.
@@ -264,6 +310,7 @@ pub fn hello(paths: &Paths) -> Hello {
         arch: std::env::consts::ARCH.into(),
         sockets: paths.bound(),
         busy: paths.busy(),
+        relay: paths.relay().map(|path| path.display().to_string()),
     }
 }
 
@@ -292,10 +339,15 @@ mod tests {
         assert_eq!(mode, 0o600);
         let (accepting, accepted) = mpsc::channel(4);
         tokio::spawn(accept(listener, accepting));
-        let mut sockets = Sockets { accepted };
+        let mut sockets = Sockets {
+            accepted,
+            relayed: None,
+        };
         let mut hook = UnixStream::connect(&path).await.unwrap();
         hook.write_all(b"hi\n").await.unwrap();
-        let mut conn = Listener::accept(&mut sockets).await.unwrap();
+        let Some(Accepted::Hook(mut conn)) = Listener::accept(&mut sockets).await else {
+            panic!("a hook")
+        };
         let mut got = [0u8; 3];
         conn.read_exact(&mut got).await.unwrap();
         assert_eq!(&got, b"hi\n");
@@ -304,7 +356,7 @@ mod tests {
         assert!(path.exists());
         let paths = Paths {
             bound: vec![bound],
-            busy: Vec::new(),
+            ..Paths::default()
         };
         assert_eq!(paths.bound(), [path.display().to_string()]);
         paths.remove();
@@ -322,7 +374,7 @@ mod tests {
         std::fs::write(&path, b"").unwrap();
         let paths = Paths {
             bound: vec![bound],
-            busy: Vec::new(),
+            ..Paths::default()
         };
         paths.remove();
         assert!(path.exists());

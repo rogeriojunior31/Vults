@@ -54,9 +54,6 @@ pub fn sentence(why: Unreachable) -> &'static str {
     }
 }
 
-/// What waits for the chat in a distro (WSL-8): said, never tried from this computer.
-pub const NOT_YET_ACTIONS: &str = "A project action cannot run in a WSL distro's folder yet.";
-
 /// A path that has no form on the other side.
 const NO_FORM: &str = "That folder cannot be reached inside its WSL distro.";
 

@@ -2031,11 +2031,16 @@ pub async fn rule_remove(app: AppHandle, index: usize, inbox: tauri::State<'_, I
 /// its own channel (a continued Codex session): the same path as a hook's request, so the same card,
 /// rules, policies, phone and audit; its answer comes back here. No answer in a hook's time is a
 /// decline.
-pub async fn ask_human(app: &AppHandle, event: vults_protocol::Event) -> vults_ipc::Local {
+pub async fn ask_human(
+    app: &AppHandle,
+    machine: vults_protocol::MachineId,
+    event: vults_protocol::Event,
+) -> vults_ipc::Local {
     let (reply, answer) = vults_ipc::ReplyHandle::local();
     let request = Msg::Hook(Incoming::Request {
-        // The app runs these agents itself, on this computer.
-        machine: vults_protocol::MachineId::local(),
+        // The app runs these agents itself: `machine` is where it started this one, this
+        // computer or a WSL distro through its bridge. Never a name an agent gave.
+        machine,
         event,
         reply,
         received: std::time::Instant::now(),

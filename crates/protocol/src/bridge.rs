@@ -27,9 +27,11 @@ pub mod ops;
 /// The bridge protocol this build speaks. Not the hook's [`crate::VERSION`]. 2 brought the first
 /// request kinds ([`ops`]); a bridge of protocol 1 relays hooks and answers every request
 /// [`ERR_UNSUPPORTED`].
-/// 3 added `proc.alive`; 4 the kinds for a folder's git, files and paths. The number is how the
-/// app tells a bridge left in a distro to replace, so a new set of kinds takes a new number.
-pub const VERSION: u32 = 4;
+/// 3 added `proc.alive`; 4 the kinds for a folder's git, files and paths; 5 the processes the app
+/// starts in the distro (`proc.*`), the relay of a distro process's lines to the app (`relay.*`)
+/// and the kinds for the app's own files there. The number is how the app tells a bridge left in
+/// a distro to replace, so a new set of kinds takes a new number.
+pub const VERSION: u32 = 5;
 /// The oldest bridge protocol this build still speaks.
 pub const MIN_VERSION: u32 = 1;
 
@@ -63,6 +65,38 @@ pub const ERR_FAILED: &str = "failed";
 pub const MAX_REQUESTS: usize = 8;
 /// App: time for the answer to a short request. The request fails alone; the stream stays.
 pub const CALL_TIMEOUT: Duration = Duration::from_secs(10);
+
+/// Processes a bridge runs at once for the app; one more is refused ([`EXIT_LIMIT`]).
+pub const MAX_PROCESSES: usize = 16;
+/// The most bytes of one [`Frame::ProcOut`], [`Frame::ProcIn`] or [`Frame::RelayData`]: a frame
+/// of 44 KiB at most, so a hook frame waits behind no more than that.
+pub const PROC_CHUNK: usize = 32 * 1024;
+/// Bytes of a process's output the bridge may send before the app says it read them
+/// ([`Frame::ProcAck`]), and of its input the app may send before the bridge says it wrote them.
+/// With the window used up the sender waits, so a process that prints without end is held at its
+/// own pipe and fills nobody's memory.
+pub const PROC_WINDOW: usize = 256 * 1024;
+/// After [`Frame::ProcStop`], how long the process group has to end on SIGTERM before SIGKILL.
+pub const STOP_GRACE: Duration = Duration::from_secs(3);
+/// The longest `argv` and environment of one start, in bytes: more than Linux takes for one
+/// argument (128 KiB), and a start of nothing but control characters, each six bytes on the
+/// wire, still fits a frame.
+pub const MAX_START: usize = 192 * 1024;
+/// Relayed connections of distro processes to the app at once ([`Frame::RelayOpen`]).
+pub const MAX_RELAYS: usize = 16;
+/// The longest word a relayed connection names itself with.
+pub const MAX_TOKEN: usize = 128;
+
+/// [`Frame::ProcExit`]'s `err`: the program is nowhere on the login shell's `PATH`.
+pub const EXIT_NOT_FOUND: &str = "not_found";
+/// [`MAX_PROCESSES`] already run.
+pub const EXIT_LIMIT: &str = "limit";
+/// The start itself is not one: no program, a folder that is not an absolute path, too large.
+pub const EXIT_ARGS: &str = "args";
+/// The working folder is not there.
+pub const EXIT_CWD: &str = "cwd";
+/// The system refused to start it.
+pub const EXIT_FAILED: &str = "failed";
 
 /// How long both sides wait in silence before the other is taken for gone.
 pub const fn silence() -> Duration {
@@ -131,9 +165,108 @@ pub enum Frame {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         err: Option<String>,
     },
+    /// app → bridge: start a program in the distro, with its standard streams as `ch`'s. The
+    /// app gives the numbers and never reuses one on a stream. `argv` is the program and its
+    /// arguments, each whole (no shell reads them); a bare name is looked for on the login
+    /// shell's `PATH`. `env` is added to, and `unset` taken from, what the login shell gives.
+    /// Answered [`Frame::ProcStarted`], or [`Frame::ProcExit`] with `err` when nothing started.
+    #[serde(rename = "proc.start")]
+    ProcStart(ProcStart),
+    /// bridge → app: it runs, as this process of the distro.
+    #[serde(rename = "proc.started")]
+    ProcStarted { ch: u64, pid: u32 },
+    /// app → bridge: bytes for its standard input, at most [`PROC_CHUNK`].
+    #[serde(rename = "proc.in")]
+    ProcIn {
+        ch: u64,
+        #[serde(with = "base64")]
+        data: Vec<u8>,
+    },
+    /// app → bridge: its standard input ends here.
+    #[serde(rename = "proc.eof")]
+    ProcEof { ch: u64 },
+    /// bridge → app: bytes it wrote, `fd` 1 for standard output and 2 for standard error, in the
+    /// order it wrote them on each, at most [`PROC_CHUNK`].
+    #[serde(rename = "proc.out")]
+    ProcOut {
+        ch: u64,
+        fd: u8,
+        #[serde(with = "base64")]
+        data: Vec<u8>,
+    },
+    /// Either way: `n` more bytes of `ch` were taken (read by the app, written to the process by
+    /// the bridge), so the other side may send as many more ([`PROC_WINDOW`]).
+    #[serde(rename = "proc.ack")]
+    ProcAck { ch: u64, n: u64 },
+    /// app → bridge: end it. Its process group gets SIGTERM, then SIGKILL after [`STOP_GRACE`].
+    #[serde(rename = "proc.stop")]
+    ProcStop { ch: u64 },
+    /// bridge → app, last for `ch`, after all its output: how it ended (`code`, or the `signal`
+    /// that ended it), or why it never started (`err`, one of the `EXIT_*` codes).
+    #[serde(rename = "proc.exit")]
+    ProcExit {
+        ch: u64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        code: Option<i32>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        signal: Option<i32>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        err: Option<String>,
+    },
+    /// bridge → app: a process of the distro's user connected to the bridge's relay socket and
+    /// named itself `token`. The bridge gives the numbers. The app closes one it does not know.
+    #[serde(rename = "relay.open")]
+    RelayOpen { ch: u64, token: String },
+    /// Either way: bytes of that connection, untouched, at most [`PROC_CHUNK`].
+    #[serde(rename = "relay.data")]
+    RelayData {
+        ch: u64,
+        #[serde(with = "base64")]
+        data: Vec<u8>,
+    },
+    /// Either way: that connection is over.
+    #[serde(rename = "relay.close")]
+    RelayClose { ch: u64 },
     /// A type from a later version: dropped.
     #[serde(other)]
     Unknown,
+}
+
+/// What [`Frame::ProcStart`] carries.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
+pub struct ProcStart {
+    pub ch: u64,
+    pub argv: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub env: Vec<(String, String)>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unset: Vec<String>,
+    /// An absolute path of the distro.
+    pub cwd: String,
+    /// Whether it gets a standard input to read (else none: it reads the end at once).
+    #[serde(default)]
+    pub stdin: bool,
+    /// Whether what it writes on standard error is sent (else dropped in the distro).
+    #[serde(default)]
+    pub stderr: bool,
+}
+
+impl ProcStart {
+    /// Whether a bridge may start this at all: a program, an absolute folder, names and values
+    /// an environment can hold, within [`MAX_START`].
+    pub fn is_valid(&self) -> bool {
+        let text = |s: &str| !s.contains('\0');
+        let name = |s: &str| !s.is_empty() && text(s) && !s.contains('=');
+        let size: usize = self.argv.iter().map(|a| a.len() + 1).sum::<usize>()
+            + self.env.iter().map(|(k, v)| k.len() + v.len() + 2).sum::<usize>();
+        self.argv.first().is_some_and(|program| !program.is_empty())
+            && self.argv.iter().all(|a| text(a))
+            && self.env.iter().all(|(k, v)| name(k) && text(v))
+            && self.unset.iter().all(|k| name(k))
+            && ops::is_distro_path(&self.cwd)
+            && text(&self.cwd)
+            && size <= MAX_START
+    }
 }
 
 /// What the bridge says about itself and the distro. Facts for the app to show and to act on;
@@ -169,6 +302,10 @@ pub struct Hello {
     /// Candidates another server already answers on: left alone.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub busy: Vec<String>,
+    /// The socket a process of the distro connects to for a relayed connection
+    /// ([`Frame::RelayOpen`]); none from a bridge that has none (before protocol 5).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub relay: Option<String>,
 }
 
 /// The app's answer to a hello it can work with.
@@ -260,17 +397,23 @@ pub fn accepts(welcome: &Welcome) -> bool {
 /// is not is written as a JSON `\u` escape, so no byte above 127 crosses the stream.
 pub fn encode(frame: &Frame) -> Option<Vec<u8>> {
     let json = serde_json::to_string(frame).ok()?;
-    let mut line = String::with_capacity(json.len() + 1);
-    for c in json.chars() {
-        if c.is_ascii() {
-            line.push(c);
-        } else {
-            // Outside a string JSON holds ASCII alone, so this is always inside one.
-            for unit in c.encode_utf16(&mut [0; 2]) {
-                line.push_str(&format!("\\u{unit:04x}"));
+    let mut line = if json.is_ascii() {
+        // Most frames: base64 and plain names. Nothing to escape.
+        json
+    } else {
+        let mut line = String::with_capacity(json.len() + 16);
+        for c in json.chars() {
+            if c.is_ascii() {
+                line.push(c);
+            } else {
+                // Outside a string JSON holds ASCII alone, so this is always inside one.
+                for unit in c.encode_utf16(&mut [0; 2]) {
+                    line.push_str(&format!("\\u{unit:04x}"));
+                }
             }
         }
-    }
+        line
+    };
     line.push('\n');
     (line.len() <= MAX_LINE).then(|| line.into_bytes())
 }
@@ -376,12 +519,12 @@ pub fn socket_candidates(runtime_dirs: &[PathBuf], tmp_dirs: &[PathBuf], uid: u3
 }
 
 /// Bytes as standard base64 with padding, the one form bytes take in a frame.
-mod base64 {
+pub mod base64 {
     use serde::{Deserialize, Deserializer, Serializer, de::Error};
 
     const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
-    pub(super) fn to_text(bytes: &[u8]) -> String {
+    pub fn to_text(bytes: &[u8]) -> String {
         let mut out = String::with_capacity(super::base64_len(bytes.len()));
         for chunk in bytes.chunks(3) {
             let b = [chunk[0], *chunk.get(1).unwrap_or(&0), *chunk.get(2).unwrap_or(&0)];
@@ -395,13 +538,31 @@ mod base64 {
         out
     }
 
+    /// No digit of the alphabet.
+    const NONE: u8 = 0xff;
+    /// Each byte's value as a base64 digit, or [`NONE`].
+    const VALUES: [u8; 256] = {
+        let mut values = [NONE; 256];
+        let mut i = 0;
+        while i < 64 {
+            values[ALPHABET[i] as usize] = i as u8;
+            i += 1;
+        }
+        values
+    };
+
     /// Strict: the padded form [`to_text`] writes and nothing else.
-    pub(super) fn from_text(text: &str) -> Option<Vec<u8>> {
+    pub fn from_text(text: &str) -> Option<Vec<u8>> {
         let text = text.as_bytes();
         if !text.len().is_multiple_of(4) {
             return None;
         }
-        let value = |c: u8| ALPHABET.iter().position(|a| *a == c).map(|v| v as u32);
+        // By a table: megabytes cross as base64 (a process's output, a file's pieces), and a
+        // search of the alphabet per character was most of the time they took.
+        let value = |c: u8| match VALUES[c as usize] {
+            NONE => None,
+            v => Some(u32::from(v)),
+        };
         let mut out = Vec::with_capacity(text.len() / 4 * 3);
         let last = text.len() / 4;
         for (i, quad) in text.chunks(4).enumerate() {
@@ -429,11 +590,11 @@ mod base64 {
         Some(out)
     }
 
-    pub(super) fn serialize<S: Serializer>(bytes: &[u8], serializer: S) -> Result<S::Ok, S::Error> {
+    pub fn serialize<S: Serializer>(bytes: &[u8], serializer: S) -> Result<S::Ok, S::Error> {
         serializer.serialize_str(&to_text(bytes))
     }
 
-    pub(super) fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Vec<u8>, D::Error> {
+    pub fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Vec<u8>, D::Error> {
         let text = String::deserialize(deserializer)?;
         from_text(&text).ok_or_else(|| D::Error::custom("not base64"))
     }
@@ -460,6 +621,7 @@ mod tests {
             arch: "x86_64".into(),
             sockets: vec!["/run/user/1000/vults.sock".into()],
             busy: Vec::new(),
+            relay: Some("/run/user/1000/vults-relay.sock".into()),
         }
     }
 
@@ -499,6 +661,49 @@ mod tests {
                 ok: None,
                 err: Some(ERR_UNSUPPORTED.into()),
             },
+            Frame::ProcStart(ProcStart {
+                ch: 1,
+                argv: vec!["claude".into(), "-p".into(), "two words\nand a line".into()],
+                env: vec![("VULTS_ZECA".into(), "1".into())],
+                unset: vec!["DISPLAY".into()],
+                cwd: "/home/ana/site".into(),
+                stdin: true,
+                stderr: true,
+            }),
+            Frame::ProcStarted { ch: 1, pid: 4242 },
+            Frame::ProcIn {
+                ch: 1,
+                data: b"{}\n".to_vec(),
+            },
+            Frame::ProcEof { ch: 1 },
+            Frame::ProcOut {
+                ch: 1,
+                fd: 2,
+                data: vec![0, 255, 10],
+            },
+            Frame::ProcAck { ch: 1, n: 3 },
+            Frame::ProcStop { ch: 1 },
+            Frame::ProcExit {
+                ch: 1,
+                code: Some(0),
+                signal: None,
+                err: None,
+            },
+            Frame::ProcExit {
+                ch: 2,
+                code: None,
+                signal: None,
+                err: Some(EXIT_NOT_FOUND.into()),
+            },
+            Frame::RelayOpen {
+                ch: 9,
+                token: "abc".into(),
+            },
+            Frame::RelayData {
+                ch: 9,
+                data: b"{\"jsonrpc\":\"2.0\"}\n".to_vec(),
+            },
+            Frame::RelayClose { ch: 9 },
         ]
     }
 
@@ -554,6 +759,43 @@ mod tests {
         assert_eq!(hello["bridge"], VERSION);
         assert_eq!(hello["hook"], crate::VERSION);
         assert!(hello.get("busy").is_none());
+        assert_eq!(
+            wire(&Frame::ProcStart(ProcStart {
+                ch: 3,
+                argv: vec!["cat".into()],
+                cwd: "/tmp".into(),
+                ..ProcStart::default()
+            })),
+            json!({ "t": "proc.start", "ch": 3, "argv": ["cat"], "cwd": "/tmp", "stdin": false, "stderr": false })
+        );
+        assert_eq!(
+            wire(&Frame::ProcOut {
+                ch: 3,
+                fd: 1,
+                data: b"hi".to_vec()
+            }),
+            json!({ "t": "proc.out", "ch": 3, "fd": 1, "data": "aGk=" })
+        );
+        assert_eq!(
+            wire(&Frame::ProcExit {
+                ch: 3,
+                code: None,
+                signal: Some(15),
+                err: None
+            }),
+            json!({ "t": "proc.exit", "ch": 3, "signal": 15 })
+        );
+        assert_eq!(
+            wire(&Frame::ProcAck { ch: 3, n: 2 }),
+            json!({ "t": "proc.ack", "ch": 3, "n": 2 })
+        );
+        assert_eq!(
+            wire(&Frame::RelayOpen {
+                ch: 4,
+                token: "t".into()
+            }),
+            json!({ "t": "relay.open", "ch": 4, "token": "t" })
+        );
         let welcome = wire(&Frame::Welcome(Welcome {
             magic: MAGIC.into(),
             speak: 1,
@@ -584,7 +826,7 @@ mod tests {
     fn a_later_version_is_read_as_far_as_it_is_known() {
         // A type this version does not have.
         assert_eq!(
-            decode(br#"{"t":"proc.out","ch":1,"data":"aGk="}"#),
+            decode(br#"{"t":"watch.event","ch":1,"data":"aGk="}"#),
             Some(Frame::Unknown)
         );
         // A hello with fields this version does not have, and without the optional ones.
@@ -738,6 +980,56 @@ mod tests {
             magic: "other".into(),
             ..welcome(VERSION)
         }));
+    }
+
+    #[test]
+    fn a_start_names_a_program_and_a_folder_of_the_distro() {
+        let start = |argv: &[&str], cwd: &str| ProcStart {
+            ch: 1,
+            argv: argv.iter().map(|a| a.to_string()).collect(),
+            cwd: cwd.into(),
+            ..ProcStart::default()
+        };
+        assert!(start(&["claude", "-p", ""], "/home/ana").is_valid());
+        assert!(!start(&[], "/home/ana").is_valid());
+        assert!(!start(&[""], "/home/ana").is_valid());
+        assert!(!start(&["claude"], "site").is_valid());
+        assert!(!start(&["claude"], r"C:\site").is_valid());
+        assert!(!start(&["a\0b"], "/w").is_valid());
+        let env = |k: &str, v: &str| ProcStart {
+            env: vec![(k.into(), v.into())],
+            ..start(&["x"], "/w")
+        };
+        assert!(env("A", "b=c").is_valid());
+        assert!(!env("", "b").is_valid());
+        assert!(!env("A=B", "c").is_valid());
+        assert!(!env("A", "b\0").is_valid());
+        let big = ProcStart {
+            argv: vec!["x".into(), "y".repeat(MAX_START)],
+            ..start(&["x"], "/w")
+        };
+        assert!(!big.is_valid());
+        // The largest start still fits a frame, and so does the largest chunk of output.
+        let largest = ProcStart {
+            argv: vec!["x".into(), "\u{1f985}".repeat(MAX_START / 4 - 8)],
+            ..start(&["x"], "/w")
+        };
+        assert!(largest.is_valid());
+        assert!(encode(&Frame::ProcStart(largest)).is_some());
+        // And the one that grows the most on the wire: control characters.
+        let worst = ProcStart {
+            argv: vec!["x".into(), "\u{1}".repeat(MAX_START - 8)],
+            ..start(&["x"], "/w")
+        };
+        assert!(worst.is_valid());
+        assert!(encode(&Frame::ProcStart(worst)).is_some());
+        let chunk = encode(&Frame::ProcOut {
+            ch: u64::MAX,
+            fd: 2,
+            data: vec![0xff; PROC_CHUNK],
+        })
+        .unwrap();
+        assert!(chunk.len() <= 44 * 1024);
     }
 
     #[test]

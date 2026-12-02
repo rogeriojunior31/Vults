@@ -10,7 +10,9 @@ programs, the supervisor running real bridges, and the machine in a session's ke
 ([what it built](#what-this-slice-built)); and the hooks of a distro's agents, installed, updated
 and removed from Settings → Machines through the bridge
 ([what WSL-4 built](#what-wsl-4-built)); and git, files and paths of a distro's folder, run in
-the distro by the bridge ([what WSL-6 and WSL-7 built](#what-wsl-6-and-wsl-7-built)). A distro's
+the distro by the bridge ([what WSL-6 and WSL-7 built](#what-wsl-6-and-wsl-7-built)); and the
+chat in a distro's folder, its CLI started there by the bridge, with Zeca's tools relayed to it
+([what WSL-8 and WSL-9 built](#what-wsl-8-and-wsl-9-built)). A distro's
 hooks reach the app once an agent's configuration in the distro names `vults-hook`: the first
 real install is the owner's click.
 
@@ -73,7 +75,7 @@ Rejected:
 | The app's end of the stream (built) | `crates/ipc`, the `bridge` module | Core | Feeds relayed connections to the handler the socket and the pipe use; `Requests` sends a `req` and awaits its `res` |
 | Install status, preview, apply (built, WSL-4) | `crates/agents`, the `install` module | Core | Moved out of `app/src/installer.rs`, by `Place` (the agents' folders, the hook). The app runs it for `local`, the bridge in the distro: one implementation |
 | Git and working-tree reads (built, WSL-6) | `crates/workspace` (`vults-workspace`), moved out of `app/src/folder.rs`, `app/src/chat_paths.rs` and the `.git` reader of `app/src/roosts.rs` | Core | The app runs it for `local`, the bridge runs it in the distro: one implementation. Pure Rust, on `core` (the diff types) and `agent-config` (the text diff) |
-| Spawning a CLI on a machine | a `Launcher` trait in `crates/chat`, implemented in `app` | Connect | Same shape as `Approver` (`crates/chat/src/lib.rs:759`): Connect asks, `app` wires |
+| Spawning a CLI on a machine (built, WSL-8) | a `Launcher` trait in `crates/chat` (`launch.rs`: `Local` there), a distro's in `app/src/machines/chat.rs` | Connect | Same shape as `Approver` (`crates/chat/src/lib.rs:759`): Connect asks, `app` wires |
 | The supervisor (one `wsl.exe` per distro, backoff, states; built: its state machine, driven by nothing yet) | `app/src/machines.rs`, `app/src/machines/` | Experience | Owns the stream; hands it to `ipc`'s `bridge` module |
 | Finding WSL and its distros (registry, `wsl.exe --list`) | `crates/platform` (Windows) | Experience | No Tauri |
 
@@ -89,7 +91,8 @@ Found while mapping; each is a matrix row or an open question.
    and the refusal to continue a Claude Code session (`app/src/continuation.rs:341-346`). A Windows
    build cannot write a POSIX hook entry today. Running `agents` and `agent-config` inside the
    bridge fixes the config side for free; the chat side needs the OS as a runtime value of the
-   machine.
+   machine. *Done for the chat in WSL-8* (`Launcher::os`): [each site, changed or
+   left](#what-wsl-8-and-wsl-9-built).
 2. **The hook and its server must compute the same socket path**
    (`crates/protocol/src/lib.rs:244-250`: `$XDG_RUNTIME_DIR/vults.sock`, else
    `/tmp/vults-<uid>/vults.sock`). A bridge started by `wsl.exe` (no login shell) may not
@@ -107,7 +110,8 @@ Found while mapping; each is a matrix row or an open question.
    (`app/src/mcp.rs:102-138`), and that child opens the Windows store and data files
    (`app/src/mcp.rs:58-67`, `390-471`). A CLI in the distro cannot spawn it without interop. The
    bridge needs a second entry (a stdio relay to its own socket). Same for the specialists' tools
-   (`crates/chat/src/mcp_tools.rs:41-100`) and the question MCP.
+   (`crates/chat/src/mcp_tools.rs:41-100`) and the question MCP. *Built for Zeca's server in
+   WSL-9* (`vults-wsl --mcp-relay`); the specialists' tools and the question MCP are not relayed.
 6. **`agent-config` does its own IO on a path** (`crates/agent-config/src/lib.rs:133-160`): atomic
    rename, hard-link detection and private modes are `cfg(unix)` code. Over `\\wsl.localhost` from
    Windows those guarantees are lost, so it must run in the bridge.
@@ -121,7 +125,8 @@ Found while mapping; each is a matrix row or an open question.
    first-class machine, and the listener must assign it. The stash is a reference, not the base.
 9. **Attachments are Windows paths** handed to the CLI (`app/src/chat.rs:4755-4876`,
    `--add-dir <inbox>` at `crates/chat/src/claude.rs:160-162`, Codex `localImage` at
-   `crates/chat/src/codex_server.rs:563-566`). They must be copied into the distro.
+   `crates/chat/src/codex_server.rs:563-566`). They must be copied into the distro. *Built in
+   WSL-8*: copied, a piece at a time, into the conversation's own folder there.
 
 ### What WSL-1 built
 
@@ -707,6 +712,168 @@ first run of the test above did that, found each one answered on by the owner's 
 bound none. The test now refuses a bridge that is not a debug build, by looking for the
 variable's name in the file, before it starts anything.
 
+### What WSL-8 and WSL-9 built
+
+The chat in a distro's folder, on 2026-12-01: rows E1, E2, E5, E6, E9, E10 and E12, with the
+parts of E3, E4, E11 and E13 said below; E7 and E8 hold by construction (words sent mid-turn and
+Stop are lines on the CLI's standard input, and the process is the bridge's to keep) and were
+not exercised on the distro. Proven by tests, one group of them on the real test distro
+through the real bridge, four real turns of Claude Code among them; **not yet walked in the
+running app**, and no terminal window was opened. Where it differs from sections 2 and 3, this is
+what stands.
+
+- **Protocol 5** (`crates/protocol/src/bridge.rs`). New frame types, which an older peer drops,
+  and so a new number: a bridge of protocol 4 is replaced by the app before anything is started.
+  Section 2's sketch named these `proc.spawn` and `proc.kill`, with no credit and no relay:
+
+  | Frame | Way | Carries |
+  |---|---|---|
+  | `proc.start {ch, argv, env, unset, cwd, stdin, stderr}` | app to bridge | A program to start. `argv` is an array, each argument whole: no shell reads it. A bare name is looked for as `which` looks. `env` is added to, `unset` taken from, the bridge's own environment with the login shell's kept variables on top. `cwd` is an absolute path of the distro |
+  | `proc.started {ch, pid}` | bridge to app | It runs |
+  | `proc.in {ch, data}`, `proc.eof {ch}` | app to bridge | Bytes for its standard input (base64, 32 KiB at most), and its end |
+  | `proc.out {ch, fd, data}` | bridge to app | What it wrote, `fd` 1 or 2, in order on each, 32 KiB at most |
+  | `proc.ack {ch, n}` | both ways | `n` more bytes were taken: read by the app, or written to the process by the bridge |
+  | `proc.stop {ch}` | app to bridge | SIGTERM to its process group, SIGKILL after 3 s |
+  | `proc.exit {ch, code or signal or err}` | bridge to app | Last, after all its output. `err` when nothing started: `not_found`, `limit`, `args`, `cwd`, `failed` |
+  | `relay.open {ch, token}`, `relay.data {ch, data}`, `relay.close {ch}` | `open` from the bridge, the rest both ways | A process of the distro connected to the bridge's relay socket and named itself |
+
+  The hello gains `relay` (the relay socket's path). Three request kinds, each at version 1:
+  `own.put` (a piece of one of the app's own files in the distro, appended at an offset),
+  `own.clear` (a conversation's folder of them, removed) and `chat.mcp` (the MCP config of one
+  conversation, written by the bridge, which knows its own file and socket). 25 kinds in all.
+- **Credit, and what a hook waits behind.** Each direction sends only what the other said it took,
+  256 KiB at most per process: with the window used up the bridge stops reading the process's
+  pipe, so a process that prints without end waits there and fills nobody's memory. A frame of a
+  stream is 44 KiB at most and travels on the queue the requests use, so a hook frame or a
+  heartbeat waits behind one such frame at most. Tested with both ends in memory: with sixteen
+  windows of output nobody reads, a hook's request was acknowledged in under 500 ms and a ping
+  answered in under 500 ms (the tests' bounds, inside the acknowledgement's 800 ms; one frame is
+  the real one), and no more than one window had been sent. An app that says it
+  took more than was sent opens no more than a window; one that sends more input than it was
+  given room for has its process stopped.
+- **Processes in the bridge** (`crates/wsl/src/procs.rs`). Sixteen at once; one more is
+  `err: "limit"`. Each is a session of its own (`setsid`: a process group, no terminal) and dies
+  with the bridge even when the bridge is killed (`PR_SET_PDEATHSIG`). When a process exits, what
+  is left of its group is killed, as a CLI's job is on Windows, and what it wrote is still sent
+  before its `proc.exit`. When the stream ends (the app quit, was killed, or went silent) every
+  process is killed with its group before the bridge exits. Nothing is started but by a
+  `proc.start`; the bridge's log says the program's file and the folder, never an argument.
+- **The launcher** (`crates/chat/src/launch.rs`). A driver builds the command its CLI takes and
+  hands it to a `Launcher`: `Local` spawns it as before (the job on Windows, the parent-death
+  signal on Linux); the app's `DistroLauncher` turns it into a `proc.start` by the program's
+  bare name, with only the variables the command itself set. Claude Code, Codex's app server,
+  Codex's exec fallback, ACP, the text client, the models list and the sign-in read all go
+  through it. `Chat` keeps its folder as this computer names it (`\\wsl.localhost\...`: what is
+  shown, keyed and read by) and gives its driver the folder as the distro names it; the app says
+  which machine before each turn, from where the folder is, so a conversation reopened while its
+  distro was off goes on there once it is back. **This page was wrong here twice:** D5 and E11
+  give the conversation a machine and a Linux folder of its own; as built it has neither, and
+  the two keys for one distro folder said under WSL-6 remain.
+- **What followed the build and now follows the machine** (point 1 above), site by site:
+
+  | Site | Now |
+  |---|---|
+  | `crates/chat/src/process.rs`: the CLI found as `.exe`, `.cmd` or `.bat` on the `PATH` | Changed: `Launcher::command`. `Local` does exactly this; a distro gets the bare name, found there by the login shell's `PATH` |
+  | `crates/chat/src/lib.rs`: Claude Code's instructions in a prompt file on Windows | Changed: by `Launcher::os`, and only for a CLI of this computer. A distro gets them on the command line, as Linux does. The type is no longer Windows-only code |
+  | `crates/chat/src/summary.rs`: the same prompt file for the text client | Changed the same way (`question_on`); every caller still asks this computer's |
+  | `crates/chat/src/codex.rs`: `codex exec` takes its prompt on standard input on Windows | Changed: by `Launcher::os` |
+  | `app/src/continuation.rs`: no `/continue` of Claude Code on Windows (no sandbox) | Changed: by the session's machine. A distro's is a Linux Claude Code and is continued in its sandbox |
+  | `crates/chat/src/codex_isolation.rs`: the Windows variables of an isolated Codex home | Left: that home is given the sign-in from this computer's own `auth.json`, in memory. A distro's Codex has none of it here, so a clean Codex or a specialist's is refused for a distro launch before anything starts, and a distro runs Codex with the user's own home there |
+  | `crates/agents/src/claude.rs`: how a trusted folder is keyed in Claude Code's state file | Left: it reads this computer's `~/.claude.json`. A distro's is never read, so a conversation there loads the user's own settings at most, never a project's |
+  | `crates/chat/src/mcp_tools.rs`: the specialists' tools over a socket or a named pipe | Left: a specialist's CLI runs on this computer only (`drivers::resumed_on` gives none elsewhere) |
+  | `crates/chat/src/consult_codex.rs`, `claude_resets.rs`, the usage reads | Left: they ask this computer's accounts (WSL-10) |
+  | `crates/platform/src/terminal.rs` | Left as it is; a distro's terminal is a new entry beside it (`run_in_distro`) |
+
+- **Attachments: copied, not read through the mount** (`app/src/machines/chat.rs`, `attach`).
+  What the user attached stays in this computer's inbox; before the turn each file is copied
+  into `~/.vults/inbox/c<conversation>/` in the distro (mode 600, in a folder of mode 700) and
+  the CLI is given that path. Decided for one behaviour everywhere: it works with `[automount]`
+  off or a drive that is not mounted, and what the CLI is allowed to read (`--add-dir`) is a
+  folder of that conversation, not this computer's whole inbox seen through a mount. Measured
+  against the mount on the test distro: 1 MiB copied in 41 ms and 10 MiB in about 0.4 s, against
+  12 ms and 57 ms for the distro to read the same files through `/mnt/c`. So the mount is
+  faster, and the copy costs under a second for the 20 MB a turn may carry. A copy that fails
+  sends nothing. The folder goes with the conversation (`own.clear` when it is deleted, if its
+  distro can be asked then; a distro that is off keeps it).
+- **A frame over 64 KiB is slow from the app's side.** The first copy used pieces of 256 KiB
+  and took 0.42 s per mebibyte. Measured: any request whose frame was over about 64 KiB took a
+  flat 100 ms to be answered, whatever it asked, while ten mebibytes in 44 KiB frames crossed
+  in 150 ms each way. Pieces are 32 KiB now. Not separated: which side of `wsl.exe` waits, and
+  whether a large answer (a diff) pays it too.
+- **Engines, models and sign-in per machine** (`chat_engines`, `chat_models`, `chat_sign_in`
+  take the conversation's folder). For a folder in a distro the engine menu lists the CLIs the
+  distro's login shell finds (`which`), Claude Code's and Codex's own word on their sign-in
+  (`auth status`, run there; no file of theirs is looked for), and each one's models as its own
+  CLI lists them there. The notices name the distro. *Sign in* opens a terminal of the distro.
+- **Permissions** are unchanged in kind: a distro CLI's request is a line of its standard
+  output, read by the same driver and answered through the same `Approver`. What the user chose
+  for the chat (their policies, or full access) is asked with the conversation's machine and the
+  folder as the distro names it, and each answer's audit line carries the machine. The chat's
+  own CLI never shows up on the flock: with a clean environment it reads no hook at all, and
+  with the user's own setup the marker `VULTS_ZECA=1` crosses in the start's environment, so the
+  distro's hook reports the event as Zeca's (checked with the real hook through the real
+  bridge).
+- **Zeca's MCP server, relayed** (WSL-9; `crates/wsl/src/relay.rs`, `app/src/machines/relay.rs`).
+  The MCP config written in the distro names the bridge itself as `vults-wsl --mcp-relay`, with
+  the relay socket and a word in its environment block (never on a command line). That process
+  has no logic: it checks the socket is in a private folder, connects, says the word, and
+  carries its standard streams. The bridge hands the bytes to the app, and the app answers each
+  JSON-RPC line with the code the server itself runs (`mcp::relayed`), for the conversation and
+  folder it kept with the word: nothing the relay says is believed about whom it serves, and a
+  word the app did not give out for that distro is dropped. The word lives while the app runs,
+  so the config is written again before every turn, at the same path. **Only for Claude Code.**
+  Codex and the ACP engines are given their MCP servers another way (read from the config file
+  on this computer, without its environment): in a distro they get none of Zeca's tools yet.
+  The question tools are not offered through the relay (what proves who asks is a process of
+  this computer), and the specialists' tools are not relayed.
+- **`/continue`** for a conversation in a distro's folder continues a session of that distro:
+  the folder is translated, only that machine's sessions are candidates, its process is asked
+  of the bridge (`proc.alive`), its CLI starts through the distro launcher, and its cards and
+  its end carry the machine.
+- **Project actions and sign-in, in a terminal of the distro** (`machines::chat::run_in_terminal`,
+  `vults_platform::terminal::run_in_distro`). The line the user was shown is written into a
+  small script in the distro (`~/.vults/chat/terminal/`), with the folder and the line as
+  quoted values, and a console window runs `wsl.exe --distribution <distro> --cd ~ --exec
+  /bin/sh <script>`: the line is never on a command line, which `wsl.exe` and `cmd` both
+  rewrite. The script runs the line through the user's login shell, as their own terminal there
+  would (so a tool mise or nvm installed is found), then that shell again so the window stays.
+  **Not exercised:** no window was opened on the test computer; the script's text and the
+  arguments are tested.
+
+Measured by the ignored test `machines::chat_real::a_real_distro...`, with a debug bridge and hook
+copied to `/tmp/vults-wsl8-<pid>/bin`, its sockets and the app's own files under the same
+folder, and the distro user's own home (so the login shell is the real one and Claude Code
+signs in with its own files, which the test never opens). The bridge was built with
+optimisation and debug assertions, since only a debug build takes the test's folders: hello in
+110 to 145 ms; the first start 2.6 to 3.4 s (it asks the login shell, fish with the owner's own
+configuration), every later one 1 to 3 ms; `/bin/cat` fed, read and exited; a shell writing on
+both streams and exiting 3; a shell and the `sleep` it started stopped in 1 ms, both gone;
+ten mebibytes out of a process in 150 ms and into one in 150 to 170 ms; `which` 2 to 6 ms once
+the login shell had answered; a bare `sh` started by the launcher in the folder asked, with
+`VULTS_ZECA=1` and nothing of the bridge's test variables; the real hook under `VULTS_ZECA=1`
+relayed as the distro's and marked as Zeca's; attachments as said above, each checked by its
+SHA-256 and mode; the relay binary started from the config the bridge wrote, `initialize`
+answered by the app in 3 ms and `tools/list` in 2 ms; and with the app gone, `wsl.exe` ended in
+140 to 155 ms with nothing of the bridge's left. Then Claude Code 2.1.332, through `Chat` and
+the launcher, model `haiku`, clean environment, four turns in all: a one-word reply (first word
+after 8.4 s, done in 9.2 s); `echo`, which Claude Code runs without asking, so no card crossed
+(9.9 s); `mkdir`, asked as a Bash card, allowed, the folder made in the distro (9.4 s); and a
+file written after its Write card (8.1 s), read back from the distro. The Linux unit tests of
+the bridge, the app's end and the protocol (145 tests) ran inside the distro as static test
+programs, four of them with real processes through the built bridge.
+
+**Known and open:** the walk in the running app; a Codex and an ACP turn in a distro (the test
+distro has neither CLI: their drivers are tested through a launcher that starts nothing);
+Zeca's tools for those engines; a clean Codex and specialists in a distro folder (a specialist
+conversation there still runs this computer's CLI against the network path, as before); the
+question MCP; skills of a distro (D14); titles and the text client still ask this computer's
+Claude Code (E11); the first start after the bridge connects waits for the login shell, which
+runs what the user's startup files run (on the test distro, one more `ssh-agent` per bridge);
+Claude Code's own transcripts of a distro conversation are in the distro's `~/.claude`, as for
+any session there; a conversation started before this slice in a distro folder has a session
+only this computer's CLI knows, so its next turn starts a new one there from what was said;
+phase 3's exit test.
+
 ## 2. Protocol sketch: app and bridge
 
 ### Framing
@@ -731,8 +898,9 @@ built ([their fields](#what-wsl-2s-groundwork-built)); the rest is still a sketc
 | Liveness | `ping`, `pong` | Every 5 s, from the app; three missed mean a dead bridge, and to the bridge a dead app |
 | Hook relay | `hook.open {conn}`, `hook.line {conn, data}`, `hook.reply {conn, data}`, `hook.close {conn}` | The hook's own lines, untouched. The app feeds each `conn` to the existing connection handler (`crates/ipc/src/lib.rs:367`), so ack-then-decide, its timeouts and `Reply::Unsupported` are the same code |
 | Calls | `req {id, op, v, args}`, `res {id, ok}` or `res {id, err}` | Short request and answer: see the table below. Each kind has its own version `v`. An `err` carries a code, never a sentence: the app writes the sentence in four languages |
-| Processes | `proc.spawn {ch, argv, cwd, env}`, `proc.in`, `proc.out {ch, fd, data}`, `proc.eof`, `proc.exit {ch, code}`, `proc.kill {ch}` | A child in the distro with piped stdio: the chat CLIs (stream-json, the Codex app server, ACP), `gh` if chosen. Each child is its own process group |
-| Files in | `put.open`, `put.data`, `put.close {sha256}` | Attachments into the distro's inbox; the binaries on update |
+| Processes (built, protocol 5, [as these frames](#what-wsl-8-and-wsl-9-built)) | `proc.start {ch, argv, env, unset, cwd, stdin, stderr}`, `proc.started`, `proc.in`, `proc.eof`, `proc.out {ch, fd, data}`, `proc.ack {ch, n}`, `proc.stop {ch}`, `proc.exit {ch, code, signal, err}` | A child in the distro with piped stdio: the chat CLIs (stream-json, the Codex app server, ACP), `gh` if chosen. Each child is its own process group |
+| Relay (built, protocol 5) | `relay.open {ch, token}`, `relay.data`, `relay.close` | A process of the distro that talks to the app: Zeca's MCP server for a CLI there |
+| Files in | `put.open`, `put.data`, `put.close {sha256}` | Attachments into the distro's inbox; the binaries on update. Not built as frames: attachments are pieces of an `own.put` request, each answered; the binaries are copied by `wsl.exe` before the bridge runs |
 | Watching | `watch.start`, `watch.event`, `watch.stop` | Reserved. Not built until a feature needs it |
 
 Calls (`op`). Built: `config.status`, `config.preview`, `config.apply` and `which`
@@ -757,7 +925,7 @@ Rules of the stream:
   delays a card's acknowledgement (`ACK_TIMEOUT` 800 ms, the hook's `WAITING_TIMEOUT` 2 s). The
   two queues are built, with the first requests (WSL-4, not WSL-6 as this page first said):
   hook frames and the heartbeat on one, requests and answers on the other. The credit per
-  stream is not: nothing larger than one line crosses yet.
+  stream came with the processes (WSL-8): a window of 256 KiB per process, each way.
 - The bridge enforces the hook server's limits itself: `MAX_CONNECTIONS` 32, `READ_TIMEOUT` 5 s,
   `MAX_MESSAGE`, the private folder and `SO_PEERCRED`.
 - **The app never trusts a machine named inside a frame.** The supervisor that owns the stream
@@ -776,7 +944,8 @@ Rules of the stream:
 - Same `bridge` number: go. Different, older or newer: the app copies its own pair over them
   (below) and restarts the bridge. For requests there is one dialect per app version: with a
   bridge of another number the app sends none. The number was 2 with the first request kinds
-  (WSL-4) and is 3 since the kinds for git, files and paths (WSL-6): a new set of kinds takes a
+  (WSL-4), 3 and 4 with process liveness and the kinds for git, files and paths (WSL-6), and is
+  5 since the processes and the relay (WSL-8): a new set of kinds or frames takes a
   new number, so a bridge that lacks them is replaced by the app itself instead of answering
   `unsupported` until the next release. 1 is still spoken, for the hook relay of a bridge not
   replaced yet.
@@ -870,6 +1039,9 @@ From reading t3code's WSL code (ideas only, no code taken):
   on the Windows side must become a folder of that distro's machine, not a UNC folder of `local`.
 - Decide "am I in WSL" from `/proc/sys/kernel/osrelease` containing `microsoft`; `WSL_DISTRO_NAME`
   is missing under systemd units.
+- *Met while building, not in the reference:* a frame over about 64 KiB written to `wsl.exe`'s
+  standard input took a flat 100 ms to be answered; frames of 44 KiB cross at about 70 MiB a
+  second. Keep what the app sends in pieces under that.
 - Localhost forwarding from Windows to the distro is not reliable on every host (NAT mode, a port
   taken on Windows). Matters for row B15 only: the bridge itself opens no port.
 

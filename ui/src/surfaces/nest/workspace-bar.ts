@@ -121,7 +121,7 @@ export function createWorkspaceBar(backend: WorkspaceBarBackend, opts: {
     repo.title = shown.root;
     // Where its git runs: the distro's name, as a session's card shows it.
     const distro = shown.distro ? el("span", { class: "machine workspace-distro", text: shown.distro }) : null;
-    if (distro) distro.title = t("This folder is in the WSL distro {name}: its git runs there.", { name: shown.distro! });
+    if (distro) distro.title = t("This folder is in the WSL distro {name}: its git and the chat's agents run there.", { name: shown.distro! });
     const chip = el("button", { class: `workspace-branch${open ? " on" : ""}`, onclick: () => {
       open = !open;
       if (open) loadList(); else paint();

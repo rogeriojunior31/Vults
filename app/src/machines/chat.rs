@@ -1,0 +1,633 @@
+//! The chat in a WSL distro (docs/dev/wsl.md, section E): a conversation whose folder is inside
+//! a distro runs its CLI there, started by that distro's bridge, instead of running this
+//! computer's CLI against the folder's network path.
+//!
+//! Three things make that work, all here:
+//! * [`DistroLauncher`], what `vults-chat` starts the CLI with: the command the driver built
+//!   becomes a `proc.start` for the bridge, by the program's bare name (the distro finds it on
+//!   its login shell's `PATH`), with the folder as the distro names it;
+//! * the app's own files in the distro ([`attach`], [`mcp_config`], [`forget`]): what the user
+//!   attached is copied into `~/.vults/inbox/<conversation>/` there, and the MCP config naming
+//!   the bridge's relay is written in `~/.vults/chat/<conversation>/`;
+//! * what a distro has ([`engines`]): which CLIs, asked of its bridge.
+//!
+//! Nothing here answers a permission: a distro CLI's cards cross the stream as its standard
+//! output and reach the same `Approver` as this computer's.
+
+use std::future::Future;
+use std::path::{Path, PathBuf};
+use std::pin::Pin;
+use std::sync::Arc;
+use std::time::Duration;
+
+use tauri::{AppHandle, Manager};
+use vults_chat::launch::{Exit, Launcher, Os, Pipes, Process, Running, Stdin, Stdout};
+use vults_core::MachineId;
+use vults_ipc::bridge::{Child, Processes, Start, StartError};
+use vults_protocol::bridge::ops;
+
+use super::agents::{Unreachable, call, reach};
+use super::workspace::{self, Place};
+
+/// Time for the bridge to say a process runs: the first start in a distro asks its login shell,
+/// which has five seconds of its own.
+const START_WAIT: Duration = Duration::from_secs(30);
+/// One piece of a file.
+const PUT_WAIT: Duration = Duration::from_secs(30);
+
+/// The distro runs as many of the app's processes as its bridge takes.
+pub const TOO_MANY: &str = "This WSL distro already runs as many chat processes as Vults starts there at once. Stop one, then try again.";
+/// The conversation's folder is not in the distro (deleted, renamed).
+pub const NO_FOLDER: &str = "This conversation's folder is no longer there in its WSL distro.";
+/// An attachment did not reach the distro.
+pub const NOT_COPIED: &str =
+    "A file could not be copied into the WSL distro, so nothing was sent. Try again.";
+/// A turn's CLI ended because its distro did.
+pub const DISTRO_GONE: &str = "The WSL distro stopped while this turn was running.";
+/// The script a terminal of the distro runs could not be written there.
+pub const NOT_PREPARED: &str = "The command could not be prepared in the WSL distro. Try again.";
+
+/// Every sentence of this module the user may read, for the test that keeps the UI's catalogs
+/// whole.
+#[cfg(test)]
+pub const SENTENCES: [&str; 5] = [TOO_MANY, NO_FOLDER, NOT_COPIED, DISTRO_GONE, NOT_PREPARED];
+
+type Reach = Arc<dyn Fn() -> Result<Processes, Unreachable> + Send + Sync>;
+
+/// Starts a chat's CLIs in one distro. It holds no handle of a bridge: each start asks for the
+/// one being served then, so a conversation outlives its distro's bridge being started again.
+#[derive(Clone)]
+pub struct DistroLauncher {
+    machine: MachineId,
+    reach: Reach,
+}
+
+impl std::fmt::Debug for DistroLauncher {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("DistroLauncher")
+            .field("machine", &self.machine)
+            .finish_non_exhaustive()
+    }
+}
+
+impl DistroLauncher {
+    pub fn new(app: &AppHandle, machine: MachineId) -> Self {
+        let (app, of) = (app.clone(), machine.clone());
+        Self {
+            machine,
+            reach: Arc::new(move || processes(&app, &of)),
+        }
+    }
+
+    #[cfg(test)]
+    pub(super) fn with(
+        machine: MachineId,
+        reach: impl Fn() -> Result<Processes, Unreachable> + Send + Sync + 'static,
+    ) -> Self {
+        Self {
+            machine,
+            reach: Arc::new(reach),
+        }
+    }
+}
+
+/// The handle to start processes in `machine` with, when it may be asked now.
+fn processes(app: &AppHandle, machine: &MachineId) -> Result<Processes, Unreachable> {
+    // The same checks as a request's: the Lab on, the bridge connected in this app's protocol.
+    reach(app, machine)?;
+    app.try_state::<super::page::Machines>()
+        .and_then(|machines| machines.bridges().processes(machine))
+        .ok_or(Unreachable::NotConnected)
+}
+
+/// What the bridge is asked to start for `command`: its program by the name the driver gave,
+/// each argument whole, the variables the command sets or removes and nothing else of this
+/// computer's environment, and its folder, which must already be a path of the distro.
+pub fn start_of(command: &tokio::process::Command, pipes: Pipes) -> Result<Start, String> {
+    let command = command.as_std();
+    let text = |part: &std::ffi::OsStr| {
+        part.to_str()
+            .map(str::to_owned)
+            .ok_or_else(|| "A part of the command is not text.".to_string())
+    };
+    let mut argv = vec![text(command.get_program())?];
+    for arg in command.get_args() {
+        argv.push(text(arg)?);
+    }
+    let (mut env, mut unset) = (Vec::new(), Vec::new());
+    for (name, value) in command.get_envs() {
+        match value {
+            Some(value) => env.push((text(name)?, text(value)?)),
+            None => unset.push(text(name)?),
+        }
+    }
+    let cwd = command
+        .get_current_dir()
+        .map(|dir| text(dir.as_os_str()))
+        .transpose()?
+        .filter(|dir| ops::is_distro_path(dir))
+        .ok_or_else(|| NO_FOLDER.to_string())?;
+    Ok(Start {
+        argv,
+        env,
+        unset,
+        cwd,
+        stdin: pipes.stdin,
+        stderr: pipes.stderr,
+    })
+}
+
+impl Launcher for DistroLauncher {
+    fn os(&self) -> Os {
+        Os::Linux
+    }
+
+    fn is_local(&self) -> bool {
+        false
+    }
+
+    fn command(&self, program: &str) -> tokio::process::Command {
+        // The bare name: the bridge looks for it on the distro's login shell's `PATH`. None of
+        // this computer's environment goes with it.
+        tokio::process::Command::new(program)
+    }
+
+    fn start<'a>(
+        &'a self,
+        command: &'a mut tokio::process::Command,
+        pipes: Pipes,
+    ) -> Pin<Box<dyn Future<Output = std::io::Result<Running>> + Send + 'a>> {
+        Box::pin(async move {
+            let start = start_of(command, pipes).map_err(std::io::Error::other)?;
+            let processes = (self.reach)().map_err(|why| std::io::Error::other(workspace::sentence(why)))?;
+            let mut child = processes.start(start, START_WAIT).await.map_err(start_error)?;
+            let stdin = child.stdin.take().map(Stdin::new);
+            let stdout = child.stdout.take().map(Stdout::new);
+            let stderr = child.stderr.take().map(Stdout::new);
+            tracing::info!(machine = %self.machine, pid = child.pid(), "chat CLI started in the distro");
+            Ok(Running::new(Box::new(InDistro(child)), stdin, stdout, stderr))
+        })
+    }
+}
+
+/// Why a start gave no process, as the driver reads it: `NotFound` is "the CLI isn't installed"
+/// in its own words; anything else carries its sentence.
+fn start_error(why: StartError) -> std::io::Error {
+    let said = |sentence: &str| std::io::Error::other(sentence.to_string());
+    match why {
+        StartError::NotFound => std::io::ErrorKind::NotFound.into(),
+        StartError::Gone => said(workspace::sentence(Unreachable::Gone)),
+        StartError::Outdated => said(workspace::sentence(Unreachable::Outdated)),
+        StartError::TimedOut => said(workspace::sentence(Unreachable::TimedOut)),
+        StartError::Limit => said(TOO_MANY),
+        StartError::Cwd => said(NO_FOLDER),
+        StartError::Failed(_) => said(workspace::sentence(Unreachable::Failed)),
+    }
+}
+
+/// A CLI running in a distro. Dropping it stops it there, with what it started.
+struct InDistro(Child);
+
+impl Process for InDistro {
+    fn id(&self) -> Option<u32> {
+        // Its number is the distro's: no process of this computer.
+        None
+    }
+
+    fn wait(&mut self) -> Pin<Box<dyn Future<Output = std::io::Result<Exit>> + Send + '_>> {
+        Box::pin(async move {
+            match self.0.wait().await {
+                vults_ipc::bridge::Exit::Code(code) => Ok(Exit { code: Some(code) }),
+                vults_ipc::bridge::Exit::Signal(_) => Ok(Exit { code: None }),
+                vults_ipc::bridge::Exit::Gone => Err(std::io::Error::other(DISTRO_GONE)),
+            }
+        })
+    }
+
+    fn start_kill(&mut self) {
+        self.0.stop();
+    }
+}
+
+/// Where a conversation's CLI runs, from its folder as this computer names it: the launcher of
+/// the folder's distro and the folder as that distro names it, or none for a folder of this
+/// computer (and for every folder with the Lab off). An error is the sentence for a distro that
+/// cannot be asked now: the turn then does not run, rather than run this computer's CLI against
+/// the distro's files.
+pub async fn machine_of(app: &AppHandle, folder: &Path) -> Result<Option<(MachineId, String)>, String> {
+    let Some(spelled) = folder.to_str() else {
+        return Ok(None);
+    };
+    if !workspace::in_a_distro(app, None, spelled) {
+        return Ok(None);
+    }
+    match workspace::place(app, None, spelled).await? {
+        Place::Local(_) => Ok(None),
+        Place::Distro(distro) => Ok(Some((distro.machine, distro.path))),
+    }
+}
+
+/// [`machine_of`], as what a conversation is given.
+pub fn launch(app: &AppHandle, machine: &MachineId, dir: &str) -> (Arc<dyn Launcher>, PathBuf) {
+    (
+        Arc::new(DistroLauncher::new(app, machine.clone())),
+        PathBuf::from(dir),
+    )
+}
+
+/// The folder of a conversation's own files in a distro: by its saved id, or one shared name
+/// for a conversation that is not saved (cleared before each use).
+pub fn key(conversation: Option<i64>) -> String {
+    match conversation {
+        Some(id) => format!("c{id}"),
+        None => "unsaved".into(),
+    }
+}
+
+/// A name a file may have in the distro: the one it has here, without what a path would read.
+fn file_name(path: &Path) -> String {
+    let name: String = path
+        .file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_default()
+        .chars()
+        .map(|c| {
+            if c == '/' || c == '\\' || c.is_control() {
+                '_'
+            } else {
+                c
+            }
+        })
+        .collect();
+    let mut name: String = name.chars().take(200).collect();
+    if name.is_empty() || name == "." || name == ".." {
+        name = "file".into();
+    }
+    name
+}
+
+/// Copies `files` (this computer's inbox copies) into the conversation's inbox in the distro, a
+/// piece at a time, and gives each one's path there, in order. A copy that fails fails the
+/// whole: a turn never goes with half of what the user attached.
+pub async fn attach(
+    app: &AppHandle,
+    machine: &MachineId,
+    key: &str,
+    files: &[PathBuf],
+) -> Result<Vec<PathBuf>, String> {
+    if files.is_empty() {
+        return Ok(Vec::new());
+    }
+    let requests = reach(app, machine).map_err(|why| workspace::sentence(why).to_string())?;
+    copy(&requests, key, files).await
+}
+
+/// [`attach`], with the bridge's handle in hand.
+pub async fn copy(
+    requests: &vults_ipc::bridge::Requests,
+    key: &str,
+    files: &[PathBuf],
+) -> Result<Vec<PathBuf>, String> {
+    use tokio::io::AsyncReadExt;
+    let mut there = Vec::new();
+    let mut names: Vec<String> = Vec::new();
+    for (index, file) in files.iter().enumerate() {
+        // Two attachments of one name stay two files.
+        let mut name = file_name(file);
+        if names.contains(&name) {
+            name = format!("{index}-{name}");
+        }
+        names.push(name.clone());
+        let mut from = tokio::fs::File::open(file)
+            .await
+            .map_err(|_| NOT_COPIED.to_string())?;
+        let mut at = 0u64;
+        let mut piece = vec![0u8; ops::MAX_PUT];
+        let mut path = None;
+        loop {
+            // A whole piece when the file has one: a short read is not the end.
+            let mut filled = 0;
+            while filled < piece.len() {
+                match from.read(&mut piece[filled..]).await {
+                    Ok(0) => break,
+                    Ok(n) => filled += n,
+                    Err(_) => return Err(NOT_COPIED.into()),
+                }
+            }
+            // The first piece is sent even when empty: an empty file is still a file.
+            if filled == 0 && at > 0 {
+                break;
+            }
+            let put = ops::Put {
+                area: ops::Area::Inbox,
+                key: key.to_string(),
+                name: name.clone(),
+                at,
+                data: vults_protocol::bridge::base64::to_text(&piece[..filled]),
+            };
+            let done: ops::PutDone = call(requests, ops::OWN_PUT, &put, PUT_WAIT)
+                .await
+                .map_err(|_| NOT_COPIED.to_string())?;
+            at += filled as u64;
+            if done.size != at {
+                return Err(NOT_COPIED.into());
+            }
+            path = Some(done.path);
+            if filled < piece.len() {
+                break;
+            }
+        }
+        there.push(PathBuf::from(path.ok_or(NOT_COPIED)?));
+    }
+    Ok(there)
+}
+
+/// The MCP config a conversation's Claude Code reads in the distro: Zeca's server, as the
+/// bridge's relay under a word the app keeps with the conversation. None when the distro has no
+/// relay (an older bridge) or could not write it: the conversation then runs without Zeca's own
+/// tools, as it does on this computer when that file cannot be written.
+pub async fn mcp_config(
+    app: &AppHandle,
+    machine: &MachineId,
+    conversation: Option<i64>,
+    folder: &Path,
+) -> Option<PathBuf> {
+    let requests = reach(app, machine).ok()?;
+    let machines = app.try_state::<super::page::Machines>()?;
+    let token = machines.bridges().words().give(super::relay::Served {
+        machine: machine.clone(),
+        conversation,
+        folder: folder.to_path_buf(),
+    })?;
+    let asked = ops::McpConfig {
+        key: key(conversation),
+        servers: vec![ops::McpServer {
+            name: crate::mcp::NAME.into(),
+            token,
+        }],
+    };
+    let done: ops::PutDone = call(&requests, ops::CHAT_MCP, &asked, super::agents::CALL_TIMEOUT)
+        .await
+        .ok()?;
+    Some(PathBuf::from(done.path))
+}
+
+/// A conversation is deleted: its files in the distro go with it, when the distro can be asked
+/// now, and its relay word in any case. Best effort: a distro that is off keeps them.
+pub async fn forget(app: &AppHandle, folder: &str, conversation: i64) {
+    if let Some(machines) = app.try_state::<super::page::Machines>() {
+        machines.bridges().words().forget(conversation);
+    }
+    let Ok(Some((machine, _))) = machine_of(app, Path::new(folder)).await else {
+        return;
+    };
+    let Ok(requests) = reach(app, &machine) else {
+        return;
+    };
+    for area in [ops::Area::Inbox, ops::Area::Chat] {
+        let own = ops::Own {
+            area,
+            key: key(Some(conversation)),
+        };
+        let _: Result<ops::Nothing, _> =
+            call(&requests, ops::OWN_CLEAR, &own, super::agents::CALL_TIMEOUT).await;
+    }
+}
+
+/// Clears the shared folder of a conversation that is not saved, before its attachments go in.
+pub async fn clear_unsaved(app: &AppHandle, machine: &MachineId) {
+    let Ok(requests) = reach(app, machine) else {
+        return;
+    };
+    let own = ops::Own {
+        area: ops::Area::Inbox,
+        key: key(None),
+    };
+    let _: Result<ops::Nothing, _> = call(&requests, ops::OWN_CLEAR, &own, super::agents::CALL_TIMEOUT).await;
+}
+
+/// The shell script a terminal of the distro runs for `line`: in `dir` (the distro's own path;
+/// none for the user's home), the line shown, then the line run by the user's login shell, as
+/// their own terminal there would run it (so a tool mise or nvm installed is found), and that
+/// shell again so the window stays. The line and the folder are quoted values in the file,
+/// never part of a command line. None for a line or a folder a script could not hold whole.
+pub fn terminal_script(dir: Option<&str>, line: &str) -> Option<String> {
+    let plain = |s: &str| !s.trim().is_empty() && !s.chars().any(char::is_control);
+    if !plain(line) || dir.is_some_and(|dir| !plain(dir) || !dir.starts_with('/')) {
+        return None;
+    }
+    // In single quotes nothing is read; a single quote itself is closed, escaped and reopened.
+    let quoted = |s: &str| format!("'{}'", s.replace('\'', "'\\''"));
+    let mut script = String::from("#!/bin/sh\n");
+    if let Some(dir) = dir {
+        script.push_str(&format!("cd -- {} || exit 1\n", quoted(dir)));
+    }
+    script.push_str(&format!("line={}\n", quoted(line)));
+    script.push_str("printf '$ %s\\n\\n' \"$line\"\n");
+    script.push_str("shell=\"${SHELL:-/bin/sh}\"\n");
+    // Two commands for the login shell, a line each: sh, bash, zsh and fish read that alike.
+    script.push_str("exec \"$shell\" -l -i -c \"$line\nexec \\\"$shell\\\" -i\"\n");
+    Some(script)
+}
+
+/// Opens a terminal of `machine`'s distro running `line` in `dir` (the distro's own path; none
+/// for the user's home there). Only for a line the user was shown and clicked: a project action
+/// they wrote, or an engine's own sign-in.
+pub async fn run_in_terminal(
+    app: &AppHandle,
+    machine: &MachineId,
+    dir: Option<&str>,
+    line: &str,
+) -> Result<(), String> {
+    use std::hash::{Hash, Hasher};
+    let distro = machine.distro().ok_or("Nothing to run.")?;
+    let script = terminal_script(dir, line).ok_or("Nothing to run.")?;
+    let requests = reach(app, machine).map_err(|why| workspace::sentence(why).to_string())?;
+    // One file per script: the same action again writes the same file, and two terminals never
+    // share one that changes under them.
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    script.hash(&mut hasher);
+    let put = ops::Put {
+        area: ops::Area::Chat,
+        key: "terminal".into(),
+        name: format!("run-{:016x}.sh", hasher.finish()),
+        at: 0,
+        data: vults_protocol::bridge::base64::to_text(script.as_bytes()),
+    };
+    let done: ops::PutDone = call(&requests, ops::OWN_PUT, &put, PUT_WAIT)
+        .await
+        .map_err(|_| NOT_PREPARED.to_string())?;
+    vults_platform::terminal::run_in_distro(distro, &done.path)
+}
+
+/// The CLIs of the chat's engines a distro has, by the command each is found by: `claude`,
+/// `codex`, and each ACP agent's program. Asked with the login shell's `PATH`.
+pub async fn engines(app: &AppHandle, machine: &MachineId) -> Result<Vec<String>, String> {
+    let requests = reach(app, machine).map_err(|why| workspace::sentence(why).to_string())?;
+    let mut names = vec!["claude".to_string(), "codex".to_string()];
+    for agent in vults_chat::acp::agents() {
+        if !names.iter().any(|name| name == agent.program) {
+            names.push(agent.program.to_string());
+        }
+    }
+    let asked = ops::Which { names, fresh: false };
+    let found: ops::Found = call(&requests, ops::WHICH, &asked, super::agents::CALL_TIMEOUT)
+        .await
+        .map_err(|why| workspace::sentence(why).to_string())?;
+    Ok(found.paths.into_keys().collect())
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_drivers_command_becomes_a_start_with_its_parts_whole_and_nothing_of_this_computer() {
+        let launcher = DistroLauncher::with(MachineId::wsl("Ubuntu").unwrap(), || {
+            Err(Unreachable::NotConnected)
+        });
+        assert_eq!(launcher.os(), Os::Linux);
+        assert!(!launcher.is_local());
+        let mut command = launcher.command("claude");
+        command
+            .args([
+                "-p",
+                "--append-system-prompt",
+                "two words\nand a line; $(not run)",
+            ])
+            .env("VULTS_ZECA", "1")
+            .env_remove("DISPLAY")
+            .current_dir("/home/ana/my site");
+        let start = start_of(&command, Pipes::IN_ERR).unwrap();
+        assert_eq!(
+            start,
+            Start {
+                // The bare name: no `.cmd`, no path of this computer.
+                argv: vec![
+                    "claude".into(),
+                    "-p".into(),
+                    "--append-system-prompt".into(),
+                    "two words\nand a line; $(not run)".into()
+                ],
+                env: vec![("VULTS_ZECA".into(), "1".into())],
+                unset: vec!["DISPLAY".into()],
+                cwd: "/home/ana/my site".into(),
+                stdin: true,
+                stderr: true,
+            }
+        );
+        assert!(!start_of(&command, Pipes::NONE).unwrap().stdin);
+        // A folder that is not the distro's own path is never sent: not this computer's, not the
+        // network path, not a missing one.
+        for dir in [r"C:\Users\ana\site", r"\\wsl.localhost\Ubuntu\home\ana", "site"] {
+            let mut command = launcher.command("claude");
+            command.current_dir(dir);
+            assert_eq!(start_of(&command, Pipes::IN).unwrap_err(), NO_FOLDER, "{dir}");
+        }
+        assert_eq!(
+            start_of(&launcher.command("claude"), Pipes::IN).unwrap_err(),
+            NO_FOLDER
+        );
+    }
+
+    #[tokio::test]
+    async fn a_distro_that_cannot_be_asked_fails_the_start_with_its_sentence() {
+        for (why, sentence) in [
+            (Unreachable::LabOff, workspace::sentence(Unreachable::LabOff)),
+            (
+                Unreachable::NotConnected,
+                workspace::sentence(Unreachable::NotConnected),
+            ),
+            (Unreachable::Outdated, workspace::sentence(Unreachable::Outdated)),
+        ] {
+            let launcher = DistroLauncher::with(MachineId::wsl("Ubuntu").unwrap(), move || Err(why));
+            let mut command = launcher.command("claude");
+            command.current_dir("/home/ana");
+            let error = launcher.start(&mut command, Pipes::IN).await.unwrap_err();
+            assert_eq!(error.to_string(), sentence);
+        }
+    }
+
+    #[test]
+    fn why_nothing_started_is_the_drivers_not_installed_or_a_sentence() {
+        assert_eq!(
+            start_error(StartError::NotFound).kind(),
+            std::io::ErrorKind::NotFound
+        );
+        for (why, sentence) in [
+            (StartError::Limit, TOO_MANY),
+            (StartError::Cwd, NO_FOLDER),
+            (StartError::Gone, workspace::sentence(Unreachable::Gone)),
+            (StartError::TimedOut, workspace::sentence(Unreachable::TimedOut)),
+            (StartError::Outdated, workspace::sentence(Unreachable::Outdated)),
+            (
+                StartError::Failed("x".into()),
+                workspace::sentence(Unreachable::Failed),
+            ),
+        ] {
+            let error = start_error(why);
+            assert_ne!(error.kind(), std::io::ErrorKind::NotFound);
+            assert_eq!(error.to_string(), sentence);
+        }
+    }
+
+    #[test]
+    fn a_conversations_files_have_a_folder_of_their_own_and_names_that_are_no_path() {
+        assert_eq!(key(Some(7)), "c7");
+        assert_eq!(key(None), "unsaved");
+        assert!(ops::is_own_key(&key(Some(i64::MAX))) && ops::is_own_key(&key(None)));
+        for (path, name) in [
+            ("/tmp/inbox/17-shot one.png", "17-shot one.png"),
+            ("/tmp/inbox/notes.txt", "notes.txt"),
+        ] {
+            assert_eq!(file_name(Path::new(path)), name);
+        }
+        assert_eq!(file_name(Path::new("")), "file");
+        let long = file_name(Path::new(&"n".repeat(400)));
+        assert!(ops::is_file_name(&long) && long.len() == 200);
+    }
+
+    #[test]
+    fn a_terminals_script_holds_the_line_and_the_folder_as_values_nothing_reads() {
+        let script = terminal_script(Some("/home/ana/my site"), "npm test -- --watch").unwrap();
+        assert_eq!(
+            script,
+            "#!/bin/sh\ncd -- '/home/ana/my site' || exit 1\nline='npm test -- --watch'\nprintf '$ %s\\n\\n' \"$line\"\nshell=\"${SHELL:-/bin/sh}\"\nexec \"$shell\" -l -i -c \"$line\nexec \\\"$shell\\\" -i\"\n"
+        );
+        // Whatever the line or the folder holds stays inside its quotes.
+        let odd = terminal_script(Some("/home/o'brien/$(x)"), "echo 'a b'; echo \"$HOME\" `id`").unwrap();
+        assert!(
+            odd.contains("cd -- '/home/o'\\''brien/$(x)' || exit 1\n"),
+            "{odd}"
+        );
+        assert!(
+            odd.contains("line='echo '\\''a b'\\''; echo \"$HOME\" `id`'\n"),
+            "{odd}"
+        );
+        // No folder: the user's home, as the terminal starts there.
+        let home = terminal_script(None, "claude auth login").unwrap();
+        assert!(!home.contains("cd --") && home.contains("line='claude auth login'\n"));
+        for (dir, line) in [
+            (Some("/home/ana"), ""),
+            (Some("/home/ana"), "  "),
+            (Some("/home/ana"), "a\nb"),
+            (Some("site"), "ls"),
+            (Some(r"C:\site"), "ls"),
+            (Some("/home/a\nb"), "ls"),
+        ] {
+            assert_eq!(terminal_script(dir, line), None, "{dir:?} {line:?}");
+        }
+    }
+
+    #[test]
+    fn every_sentence_is_in_the_uis_catalogs() {
+        let table = include_str!("../../../ui/src/machine-errors.ts");
+        for sentence in SENTENCES {
+            assert!(
+                table.contains(sentence),
+                "missing in machine-errors.ts: {sentence}"
+            );
+        }
+    }
+}

@@ -29,6 +29,13 @@ use crate::workspace::Workspace;
 /// shell; `Err` is one of the protocol's codes.
 pub trait Service: Send + Sync + 'static {
     fn answer(&self, op: &str, v: u32, args: Value) -> Result<Value, &'static str>;
+
+    /// Everything a start needs that may take time (the login shell's environment, where the
+    /// program is), done off the relay's task; what comes back starts the process. `Err` is one
+    /// of the protocol's `EXIT_*` codes. A service that starts nothing refuses every one.
+    fn prepare(&self, _start: bridge::ProcStart) -> Result<crate::procs::Spawn, &'static str> {
+        Err(bridge::EXIT_FAILED)
+    }
 }
 
 /// A bridge with no request kind: every one is unsupported, as with protocol 1.
@@ -67,6 +74,13 @@ pub struct Distro {
     writing: Mutex<()>,
     /// Git and files of the distro's folders, and the paths between the two sides.
     workspace: Workspace,
+    /// The app's own files here: attachments and a chat's MCP config.
+    files: crate::own::OwnFiles,
+    /// This bridge's own file and its relay socket, for the MCP config a chat's CLI is given;
+    /// none while the bridge has no relay socket.
+    relay: Option<(PathBuf, PathBuf)>,
+    /// This process's whole environment: what a process started for the app begins with.
+    environ: fn() -> Vec<(OsString, OsString)>,
 }
 
 impl std::fmt::Debug for Distro {
@@ -89,6 +103,9 @@ impl Distro {
     ) -> Self {
         Self {
             workspace: Workspace::new(home.clone()),
+            files: crate::own::OwnFiles::new(home.join(".vults")),
+            relay: None,
+            environ: Vec::new,
             home,
             hook_exe,
             ask: Box::new(ask),
@@ -109,6 +126,24 @@ impl Distro {
     /// are the ones [`Self::with_mounts`] reads, so it comes after it.
     pub fn with_wslpath(mut self, run: impl Fn(&[&str]) -> Option<String> + Send + Sync + 'static) -> Self {
         self.workspace = Workspace::new(self.home.clone()).with_paths(run, self.mounts);
+        self
+    }
+
+    /// With the app's own files kept under `root` instead of `~/.vults`.
+    pub fn with_own(mut self, root: PathBuf) -> Self {
+        self.files = crate::own::OwnFiles::new(root);
+        self
+    }
+
+    /// With the relay a chat's MCP config names: this bridge's file and its relay socket.
+    pub fn with_relay(mut self, bridge_exe: PathBuf, socket: PathBuf) -> Self {
+        self.relay = Some((bridge_exe, socket));
+        self
+    }
+
+    /// With the environment a started process begins with, read by `environ`.
+    pub fn with_environ(mut self, environ: fn() -> Vec<(OsString, OsString)>) -> Self {
+        self.environ = environ;
         self
     }
 
@@ -151,18 +186,76 @@ impl Distro {
         }
     }
 
-    fn which(&self, asked: &ops::Which) -> ops::Found {
-        let login = self.login(asked.fresh);
-        let path = self.var(&login, "PATH").unwrap_or_default();
+    /// Where a command of this distro is looked for: the login shell's `PATH`, then the usual
+    /// per-user folders.
+    fn search(&self, login: &Login) -> Vec<PathBuf> {
+        let path = self.var(login, "PATH").unwrap_or_default();
         let mut dirs = login::folders(&path);
-        let usual = login::usual_folders(&self.home, |name| self.var(&login, name).map(PathBuf::from));
+        let usual = login::usual_folders(&self.home, |name| self.var(login, name).map(PathBuf::from));
         for dir in usual {
             if !dirs.contains(&dir) {
                 dirs.push(dir);
             }
         }
         // WSL appends the Windows PATH: nothing there is an agent of this distro.
-        let dirs = login::outside(dirs, &login::host_mounts(&(self.mounts)()));
+        login::outside(dirs, &login::host_mounts(&(self.mounts)()))
+    }
+
+    /// What a start runs and with which environment: the program by its file, found as `which`
+    /// finds it, and this process's environment with the login shell's on top, then the app's
+    /// additions. So a CLI that mise or nvm installed is found, and runs with the `PATH` the
+    /// user's terminal gives it.
+    pub fn plan(&self, start: &bridge::ProcStart) -> Result<Plan, &'static str> {
+        if !start.is_valid() {
+            return Err(bridge::EXIT_ARGS);
+        }
+        let login = self.login(false);
+        let name = &start.argv[0];
+        let program = if name.contains('/') {
+            let file = PathBuf::from(name);
+            if !file.is_absolute() {
+                return Err(bridge::EXIT_ARGS);
+            }
+            login::runnable(&file).then_some(file)
+        } else {
+            login::find(name, &self.search(&login))
+        }
+        .ok_or(bridge::EXIT_NOT_FOUND)?;
+        let cwd = PathBuf::from(&start.cwd);
+        if !cwd.is_dir() {
+            return Err(bridge::EXIT_CWD);
+        }
+        let mut env: Vec<(OsString, OsString)> = (self.environ)()
+            .into_iter()
+            // What tells a debug bridge where to listen is its own, not a CLI's.
+            .filter(|(name, _)| !name.to_string_lossy().starts_with("VULTS_WSL_TEST_"))
+            .collect();
+        let mut set = |name: OsString, value: OsString| {
+            env.retain(|(known, _)| *known != name);
+            env.push((name, value));
+        };
+        if let Some(login) = &login {
+            for (name, value) in login.iter() {
+                set(name.into(), value.clone());
+            }
+        }
+        for (name, value) in &start.env {
+            set(name.into(), value.into());
+        }
+        env.retain(|(name, _)| !start.unset.iter().any(|gone| name == gone.as_str()));
+        Ok(Plan {
+            program,
+            args: start.argv[1..].to_vec(),
+            env,
+            cwd,
+            stdin: start.stdin,
+            stderr: start.stderr,
+        })
+    }
+
+    fn which(&self, asked: &ops::Which) -> ops::Found {
+        let login = self.login(asked.fresh);
+        let dirs = self.search(&login);
         let paths = asked
             .names
             .iter()
@@ -173,6 +266,17 @@ impl Distro {
             login: login.is_some(),
         }
     }
+}
+
+/// A start, worked out: every part of it as the system takes it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Plan {
+    pub program: PathBuf,
+    pub args: Vec<String>,
+    pub env: Vec<(OsString, OsString)>,
+    pub cwd: PathBuf,
+    pub stdin: bool,
+    pub stderr: bool,
 }
 
 fn args<T: DeserializeOwned>(args: Value) -> Result<T, &'static str> {
@@ -284,9 +388,42 @@ impl Service for Distro {
                 .filter_map(|pid| birth(pid).map(|born| (pid, born)))
                 .collect();
             ok(&ops::Births { births })
+        } else if op == ops::OWN_PUT {
+            let asked: ops::Put = args(asked)?;
+            ok(&self.files.put(&asked)?)
+        } else if op == ops::OWN_CLEAR {
+            let asked: ops::Own = args(asked)?;
+            self.files.clear(&asked)?;
+            ok(&ops::Nothing {})
+        } else if op == ops::CHAT_MCP {
+            let asked: ops::McpConfig = args(asked)?;
+            // A bridge with no relay socket has nothing to name: the app then gives no tools.
+            let (exe, socket) = self.relay.as_ref().ok_or(bridge::ERR_FAILED)?;
+            ok(&self.files.mcp(&asked, exe, socket)?)
         } else {
             Err(bridge::ERR_UNSUPPORTED)
         }
+    }
+
+    #[cfg(unix)]
+    fn prepare(&self, start: bridge::ProcStart) -> Result<crate::procs::Spawn, &'static str> {
+        let plan = self.plan(&start)?;
+        // The bridge's own log: what was started and where, never an argument or a variable.
+        eprintln!(
+            "vults-wsl: starting {} in {}",
+            plan.program.display(),
+            plan.cwd.display()
+        );
+        Ok(Box::new(move || {
+            crate::procs::spawn(
+                &plan.program,
+                &plan.args,
+                &plan.env,
+                &plan.cwd,
+                plan.stdin,
+                plan.stderr,
+            )
+        }))
     }
 }
 

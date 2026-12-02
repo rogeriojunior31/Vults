@@ -1,8 +1,6 @@
 //! `codex exec --json`, the fallback when `codex app-server` is unavailable: one `agent_message`
 //! per reply, no stream, and read-only, because nothing in exec mode can ask the user.
 
-use std::process::Stdio;
-
 use serde_json::Value;
 use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::process::Command;
@@ -10,6 +8,7 @@ use tokio::process::Command;
 use vults_agents::driver::{EndReason, Event, Settings, Sink, Spec};
 
 use crate::drivers::Stop;
+use crate::launch::{Launcher, Os, Pipes};
 use crate::{Turn, Usage, is_image, prompt};
 
 #[derive(Debug, PartialEq)]
@@ -24,13 +23,14 @@ pub(crate) enum Line {
 /// One turn through `codex exec`, updating `session` with the thread id. Stop ends the process:
 /// exec has no way to interrupt a turn and go on.
 pub(crate) async fn turn(
+    launcher: &dyn Launcher,
     spec: &Spec,
     session: &mut Option<String>,
     turn: &Turn,
     sink: &dyn Sink,
     stop: &Stop,
 ) -> Result<(), String> {
-    let result = run(spec, session, turn, sink, stop).await;
+    let result = run(launcher, spec, session, turn, sink, stop).await;
     let end = match &result {
         Ok(end) => end.clone(),
         Err(e) => EndReason::Failed(e.clone()),
@@ -40,28 +40,28 @@ pub(crate) async fn turn(
 }
 
 async fn run(
+    launcher: &dyn Launcher,
     spec: &Spec,
     session: &mut Option<String>,
     turn: &Turn,
     sink: &dyn Sink,
     stop: &Stop,
 ) -> Result<EndReason, String> {
-    let mut cmd = command(spec, turn, session.as_deref());
-    let mut child = crate::spawn_owned(
-        crate::dies_with_app(&mut cmd)
-            .current_dir(&spec.dir)
-            .stdin(if cfg!(windows) {
-                Stdio::piped()
-            } else {
-                Stdio::null()
-            })
-            .stdout(Stdio::piped())
-            .stderr(Stdio::null()),
-    )
-    .map_err(|e| match e.kind() {
-        std::io::ErrorKind::NotFound => "The Codex CLI isn't installed.".to_string(),
-        _ => format!("Can't start Codex: {e}"),
-    })?;
+    let mut cmd = command_on(launcher, spec, turn, session.as_deref());
+    cmd.current_dir(&spec.dir);
+    // Only where the prompt goes in on standard input (see `command_on`).
+    let pipes = if prompt_on_stdin(launcher) {
+        Pipes::IN
+    } else {
+        Pipes::NONE
+    };
+    let mut child = launcher
+        .start(&mut cmd, pipes)
+        .await
+        .map_err(|e| match e.kind() {
+            std::io::ErrorKind::NotFound => "The Codex CLI isn't installed.".to_string(),
+            _ => format!("Can't start Codex: {e}"),
+        })?;
     if let Some(mut stdin) = child.stdin.take() {
         use tokio::io::AsyncWriteExt;
         let text = first_prompt(spec, turn, session.as_deref());
@@ -105,10 +105,25 @@ async fn run(
     }
 }
 
+/// The command on this computer.
+#[cfg(test)]
 pub(crate) fn command(spec: &Spec, turn: &Turn, session: Option<&str>) -> Command {
-    let mut cmd = crate::process::command("codex");
-    // The folders the user's terminal gives it (`CODEX_HOME`…), when the app was started without.
-    cmd.envs(vults_agents::shell_env());
+    command_on(&crate::launch::Local, spec, turn, session)
+}
+
+/// Whether the prompt is written to the CLI's standard input rather than given as an argument:
+/// where the CLI is a Windows program. By the machine it runs on, not this build's.
+fn prompt_on_stdin(launcher: &dyn Launcher) -> bool {
+    launcher.os() == Os::Windows
+}
+
+pub(crate) fn command_on(
+    launcher: &dyn Launcher,
+    spec: &Spec,
+    turn: &Turn,
+    session: Option<&str>,
+) -> Command {
+    let mut cmd = launcher.command("codex");
     cmd.arg("exec");
     if let Some(id) = session {
         cmd.args(["resume", id]);
@@ -135,7 +150,7 @@ pub(crate) fn command(spec: &Spec, turn: &Turn, session: Option<&str>) -> Comman
     // the app-server would get (persona and frozen context, M2).
     // On Windows the prompt goes on stdin (`-`): a `codex.cmd` from npm takes no argument with a
     // line break, and a command line holds 32 767 characters.
-    if cfg!(windows) {
+    if prompt_on_stdin(launcher) {
         cmd.args(["--", "-"]);
     } else {
         cmd.arg("--").arg(first_prompt(spec, turn, session));

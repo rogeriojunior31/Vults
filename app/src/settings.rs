@@ -2311,13 +2311,16 @@ pub async fn chat_project_action_run(
     }
     // Kept under the repository's main checkout, run where the conversation works (its worktree).
     let dir = folder.trim_end_matches(['/', '\\']).to_string();
-    // A terminal of this computer cannot run a line in a distro's folder: that comes with the
-    // chat in a distro (docs/dev/wsl.md, E10).
-    if crate::machines::workspace::in_a_distro(&app, None, &dir) {
-        return Err(crate::machines::workspace::NOT_YET_ACTIONS.into());
-    }
     let kept = project_actions(&app, &project_key_of(&app, folder).await);
     let action = action_to_run(&kept, &name, &command)?;
+    // A folder inside a WSL distro: a terminal of that distro, in the folder as the distro
+    // names it, on the same click after the same line was shown (docs/dev/wsl.md, E10). A
+    // terminal of this computer would run the line on Windows.
+    if let Some((machine, there)) =
+        crate::machines::chat::machine_of(&app, std::path::Path::new(&dir)).await?
+    {
+        return crate::machines::chat::run_in_terminal(&app, &machine, Some(&there), &action.command).await;
+    }
     vults_platform::terminal::run_in(std::path::Path::new(&dir), &action.command)
 }
 

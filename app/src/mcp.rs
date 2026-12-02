@@ -386,8 +386,9 @@ fn memory_on() -> bool {
     crate::settings::peek().memory
 }
 
-/// One tool call's answer, as text, or an error for the model.
-fn call(name: &str, args: &Value, folder: &Path) -> Result<Value, String> {
+/// One tool call's answer, as text, or an error for the model. `conversation` is the one the
+/// server was started for.
+fn call(name: &str, args: &Value, folder: &Path, conversation: Option<i64>) -> Result<Value, String> {
     let memory = || -> Result<(), String> {
         if memory_on() {
             Ok(())
@@ -447,7 +448,7 @@ fn call(name: &str, args: &Value, folder: &Path) -> Result<Value, String> {
             Ok(json!({ "day": day, "summary": summary, "lines": lines, "untrusted": true }))
         }
         "conversation_read" => {
-            let id = conversation().ok_or("This conversation is not saved, so there is nothing to read.")?;
+            let id = conversation.ok_or("This conversation is not saved, so there is nothing to read.")?;
             // Never migrating: the app owns the schema, and this may be a newer binary.
             let store =
                 vults_store::Store::open_current(&crate::history::dir()).map_err(|e| e.to_string())?;
@@ -511,10 +512,33 @@ fn read_conversation(store: &vults_store::Store, id: i64, args: &Value) -> Resul
 }
 
 /// The answer to one JSON-RPC message, or to a batch of them; none for a notification or a
-/// client's response.
+/// client's response. This process is the server: its conversation is in its own arguments.
 fn answer(msg: &Value, folder: &Path) -> Option<Value> {
+    answer_for(msg, folder, conversation(), &offered_tools)
+}
+
+/// The same answer, given by the app itself for a server that runs where the app cannot be
+/// started: a chat's CLI inside a WSL distro, whose MCP server is the bridge's relay
+/// (`machines::relay`). `folder` and `conversation` are the ones the app gave that relay its
+/// word for, never anything the relay said. The question tools are not offered: what proves
+/// who asks is a process of this computer.
+pub(crate) fn relayed(msg: &Value, folder: &Path, conversation: Option<i64>) -> Option<Value> {
+    answer_for(msg, folder, conversation, &|| {
+        tools(memory_on(), conversation.is_some())
+    })
+}
+
+fn answer_for(
+    msg: &Value,
+    folder: &Path,
+    conversation: Option<i64>,
+    offered: &dyn Fn() -> Value,
+) -> Option<Value> {
     if let Some(batch) = msg.as_array() {
-        let replies: Vec<Value> = batch.iter().filter_map(|m| answer(m, folder)).collect();
+        let replies: Vec<Value> = batch
+            .iter()
+            .filter_map(|m| answer_for(m, folder, conversation, offered))
+            .collect();
         return (!replies.is_empty()).then(|| Value::from(replies));
     }
     let id = msg.get("id")?.clone();
@@ -531,11 +555,11 @@ fn answer(msg: &Value, folder: &Path) -> Option<Value> {
             })
         }
         "ping" => json!({}),
-        "tools/list" => json!({ "tools": offered_tools() }),
+        "tools/list" => json!({ "tools": offered() }),
         "tools/call" => {
             let name = msg["params"]["name"].as_str().unwrap_or_default();
             let args = msg["params"]["arguments"].clone();
-            match call(name, &args, folder) {
+            match call(name, &args, folder, conversation) {
                 Ok(v) => json!({ "content": [{ "type": "text", "text": v.to_string() }], "isError": false }),
                 Err(e) => json!({ "content": [{ "type": "text", "text": e }], "isError": true }),
             }

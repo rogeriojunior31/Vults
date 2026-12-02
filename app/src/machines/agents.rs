@@ -140,6 +140,17 @@ pub async fn births(
     told
 }
 
+/// Whether one process of a distro still runs: yes, no (gone, or the bridge never knew it), or
+/// none when the bridge could not say (not connected, older, silent, another user's process).
+pub async fn alive(app: &AppHandle, machine: &MachineId, pid: u32) -> Option<bool> {
+    let requests = reach(app, machine).ok()?;
+    let asked = ops::Pids { pids: vec![pid] };
+    let answer: ops::Births = call(&requests, ops::PROC_ALIVE, &asked, Duration::from_secs(5))
+        .await
+        .ok()?;
+    answer.births.get(&pid).map(Option::is_some)
+}
+
 /// A kind of the installer's: its result, or the refusal as the command's error (the bridge's
 /// failure as its code, the installer's own refusal in its words).
 pub async fn installer<T: DeserializeOwned>(

@@ -191,7 +191,8 @@ export type ChatPick = { model?: string | null; effort?: string | null };
 export type ProjectAction = { name: string; command: string; icon?: string | null };
 /** Each CLI engine of the chat: off the PATH, there, or there and signed in. */
 export type EngineState = "missing" | "installed" | "signed-in";
-export type ChatEngines = { claude: EngineState; codex: EngineState; acp?: { id: `acp:${string}`; title: string }[] };
+/** `distro`: the WSL distro these are the engines of (a conversation in a folder inside it runs its CLIs there); absent for this computer's. */
+export type ChatEngines = { claude: EngineState; codex: EngineState; acp?: { id: `acp:${string}`; title: string }[]; distro?: string | null };
 
 /** The API chat as the island sees it: usable now, and through whom. */
 export interface ApiStatus {
@@ -1013,7 +1014,8 @@ export const Bridge = {
   },
   /** Whether the API chat can be used now; keys themselves never come back. */
   apiKeyStatus: () => invoke<ApiStatus>("api_key_status"),
-  chatEngines: () => invoke<ChatEngines>("chat_engines"),
+  /** The engines of the machine `folder` is on: this computer's, or those of the WSL distro the folder is inside. */
+  chatEngines: (folder?: string | null) => invoke<ChatEngines>("chat_engines", { folder: folder ?? null }),
   apiKeySet: (provider: string, key: string) => invoke<void>("api_key_set", { provider, key }),
   apiKeyClear: (provider: string) => invoke<void>("api_key_clear", { provider }),
   apiProviders: () => invoke<{ selected: string; providers: ApiProvider[] }>("api_providers"),
@@ -1053,7 +1055,7 @@ export const Bridge = {
   chatWorktreeAdd: (folder: string, path: string, branch: string) => invoke<string>("chat_worktree_add", { folder, path, branch }),
   /** Removes a worktree Vults made, only while nothing in it is uncommitted. */
   chatWorktreeRemove: (path: string) => invoke<void>("chat_worktree_remove", { path }),
-  chatSignIn: (provider: ChatProvider) => invoke<void>("chat_sign_in", { provider }),
+  chatSignIn: (provider: ChatProvider, folder?: string | null) => invoke<void>("chat_sign_in", { provider, folder: folder ?? null }),
   chatSwitchEngine: (provider: ChatProvider, generation?: number) => invoke<OpenedConversation>("chat_switch_engine", { provider, generation }),
   chatFork: (keep: number, generation?: number) => invoke<OpenedConversation>("chat_fork", { keep, generation }),
   /** *Continue in a new conversation*: a new one whose first turn carries what was said in this one. */
@@ -1171,7 +1173,7 @@ export const Bridge = {
   chatProjects: () => invoke<{ root: string; pinned: boolean; archived: boolean }[]>("chat_projects"),
   chatProjectMark: (root: string, pinned: boolean | null, archived: boolean | null) => invoke<void>("chat_project_mark", { root, pinned, archived }),
   chatMark: (id: number, pinned: boolean | null, archived: boolean | null) => invoke<void>("chat_mark", { id, pinned, archived }),
-  chatModels: (provider: ChatProvider) => invoke<ModelChoice[]>("chat_models", { provider }),
+  chatModels: (provider: ChatProvider, folder?: string | null) => invoke<ModelChoice[]>("chat_models", { provider, folder: folder ?? null }),
   chatPick: (folder: string | null) => invoke<Record<string, ChatPick>>("chat_pick", { folder }),
   setChatPick: (folder: string | null, provider: ChatProvider, pick: ChatPick) =>
     invoke<void>("set_chat_pick", { folder, provider, model: pick.model ?? null, effort: pick.effort ?? null }),

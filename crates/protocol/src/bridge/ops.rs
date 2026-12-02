@@ -155,8 +155,34 @@ pub const PROC_ALIVE: Op = Op {
     v: 1,
 };
 
+// --- The app's own files in the distro (docs/dev/wsl.md, E9 and E12) ---------------------------
+//
+// What a chat's CLI must find beside it: the files the user attached, and the MCP config that
+// names the bridge's relay. All under the app's own folder there (`~/.vults/`), one folder per
+// conversation, private to the user. No agent's file is ever written by these.
+
+/// A piece of a file of the app's own, appended at `at`. Takes [`Put`], gives [`PutDone`]. The
+/// first piece (`at` 0) replaces a file of that name; a piece that does not start where the
+/// file ends is [`super::ERR_ARGS`].
+pub const OWN_PUT: Op = Op {
+    name: "own.put",
+    v: 1,
+};
+/// Removes a conversation's folder of the app's own files. Takes [`Own`], gives nothing.
+pub const OWN_CLEAR: Op = Op {
+    name: "own.clear",
+    v: 1,
+};
+/// Writes the MCP config a chat's CLI reads for one conversation: each server is the bridge's
+/// own relay ([`super::Frame::RelayOpen`]) under the word the app gave it. Takes [`McpConfig`],
+/// gives [`PutDone`].
+pub const CHAT_MCP: Op = Op {
+    name: "chat.mcp",
+    v: 1,
+};
+
 /// Every kind this build has.
-pub const ALL: [Op; 22] = [
+pub const ALL: [Op; 25] = [
     CONFIG_STATUS,
     CONFIG_PREVIEW,
     CONFIG_APPLY,
@@ -179,7 +205,106 @@ pub const ALL: [Op; 22] = [
     FILES_STAT,
     PATH_TRANSLATE,
     PROC_ALIVE,
+    OWN_PUT,
+    OWN_CLEAR,
+    CHAT_MCP,
 ];
+
+/// The most bytes of one [`Put`], before base64: a request of 44 KiB, as a chunk of a process's
+/// stream is. Not more: measured on a distro, a frame over 64 KiB written to `wsl.exe` took a
+/// flat 100 ms to arrive, whatever it asked, so pieces of 256 KiB copied a file at 2.5 MiB a
+/// second.
+pub const MAX_PUT: usize = 32 * 1024;
+/// The largest file [`OWN_PUT`] builds, as the app's own inbox takes.
+pub const MAX_OWN_FILE: u64 = 64 * 1024 * 1024;
+
+/// Which of the app's own folders in the distro.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum Area {
+    /// `~/.vults/inbox/<key>/`: what the user attached to a conversation.
+    Inbox,
+    /// `~/.vults/chat/<key>/`: what the app itself gives a conversation's CLI.
+    Chat,
+}
+
+impl Area {
+    pub fn folder(self) -> &'static str {
+        match self {
+            Self::Inbox => "inbox",
+            Self::Chat => "chat",
+        }
+    }
+}
+
+/// One conversation's folder in an [`Area`].
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct Own {
+    pub area: Area,
+    /// [`is_own_key`].
+    pub key: String,
+}
+
+/// One piece of a file ([`OWN_PUT`]).
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct Put {
+    pub area: Area,
+    pub key: String,
+    /// [`is_file_name`].
+    pub name: String,
+    /// Where this piece starts in the file.
+    pub at: u64,
+    /// The piece, in base64 ([`super::base64`]), at most [`MAX_PUT`] bytes.
+    pub data: String,
+}
+
+/// Where the file is, as the distro names it, and how long it is now.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct PutDone {
+    pub path: String,
+    pub size: u64,
+}
+
+/// The servers of one conversation's MCP config ([`CHAT_MCP`]).
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct McpConfig {
+    pub key: String,
+    pub servers: Vec<McpServer>,
+}
+
+/// One relayed MCP server: its name in the CLI, and the word its relay names itself with.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct McpServer {
+    /// [`is_own_key`].
+    pub name: String,
+    /// [`is_token`].
+    pub token: String,
+}
+
+/// Whether `key` may name a folder or a server: letters, digits, `-` and `_`, at most 64.
+pub fn is_own_key(key: &str) -> bool {
+    !key.is_empty()
+        && key.len() <= 64
+        && key
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_'))
+}
+
+/// Whether `name` may name a file there: one path component, no control character, at most 255
+/// bytes.
+pub fn is_file_name(name: &str) -> bool {
+    !name.is_empty()
+        && name.len() <= 255
+        && name != "."
+        && name != ".."
+        && !name.chars().any(|c| c == '/' || c == '\\' || c.is_control())
+}
+
+/// Whether `token` may name a relayed connection: letters and digits, at most
+/// [`super::MAX_TOKEN`].
+pub fn is_token(token: &str) -> bool {
+    !token.is_empty() && token.len() <= super::MAX_TOKEN && token.chars().all(|c| c.is_ascii_alphanumeric())
+}
 
 /// Most process ids one [`Pids`] may ask about.
 pub const MAX_PIDS: usize = 256;
@@ -466,10 +591,60 @@ mod tests {
                 ("files.stat", 1),
                 ("path.translate", 1),
                 ("proc.alive", 1),
+                ("own.put", 1),
+                ("own.clear", 1),
+                ("chat.mcp", 1),
             ]
         );
         let unique: std::collections::BTreeSet<_> = ALL.iter().map(|op| op.name).collect();
         assert_eq!(unique.len(), ALL.len(), "no two kinds share a name");
+    }
+
+    #[test]
+    fn the_apps_own_files_are_named_by_words_that_are_no_path() {
+        for key in ["c7", "conversation-12", "a_b", &"k".repeat(64)] {
+            assert!(is_own_key(key), "{key}");
+        }
+        for key in ["", ".", "..", "a/b", "a b", "a.b", &"k".repeat(65)] {
+            assert!(!is_own_key(key), "{key}");
+        }
+        for name in ["notes.txt", "a b.png", ".env", "caf\u{e9}.md"] {
+            assert!(is_file_name(name), "{name}");
+        }
+        for name in ["", ".", "..", "a/b", "a\\b", "a\nb", &"n".repeat(256)] {
+            assert!(!is_file_name(name), "{name:?}");
+        }
+        assert!(is_token("abc123XYZ"));
+        for token in ["", "a b", "a-b", "a/b", &"t".repeat(crate::bridge::MAX_TOKEN + 1)] {
+            assert!(!is_token(token), "{token}");
+        }
+        assert_eq!(
+            serde_json::to_value(Put {
+                area: Area::Inbox,
+                key: "c7".into(),
+                name: "notes.txt".into(),
+                at: 0,
+                data: "aGk=".into(),
+            })
+            .unwrap(),
+            json!({ "area": "inbox", "key": "c7", "name": "notes.txt", "at": 0, "data": "aGk=" })
+        );
+        assert_eq!(Area::Chat.folder(), "chat");
+        // The largest piece is a request that fits a frame.
+        let piece = Put {
+            area: Area::Inbox,
+            key: "k".repeat(64),
+            name: "n".repeat(255),
+            at: MAX_OWN_FILE,
+            data: crate::bridge::base64::to_text(&vec![0xff; MAX_PUT]),
+        };
+        let frame = crate::bridge::Frame::Req {
+            id: u64::MAX,
+            op: OWN_PUT.name.into(),
+            v: OWN_PUT.v,
+            args: serde_json::to_value(piece).unwrap(),
+        };
+        assert!(crate::bridge::encode(&frame).is_some());
     }
 
     #[test]

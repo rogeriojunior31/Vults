@@ -7,13 +7,12 @@
 //! every later card.
 
 use std::path::Path;
-use std::process::Stdio;
 use std::sync::Arc;
 use std::time::Duration;
 
+use crate::launch::{Launcher, Pipes, Running, Stdin, Stdout};
 use serde_json::{Value, json};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader, Lines};
-use tokio::process::{ChildStdin, ChildStdout};
 use vults_agents::driver::{
     AgentDriver, Ask, BoxFuture, EndReason, Event, Input, Interrupter, Sink, Spec, Usage,
 };
@@ -28,8 +27,10 @@ pub struct Agent {
     pub name: &'static str,
     /// What the Nest calls it.
     pub title: &'static str,
-    program: &'static str,
-    args: &'static [&'static str],
+    /// The command a machine finds it by, and what it is started with: read by whoever asks
+    /// another machine which agents it has.
+    pub program: &'static str,
+    pub(crate) args: &'static [&'static str],
     /// Added to its process alone, never written to its config.
     env: &'static [(&'static str, &'static str)],
     /// Its session's mode, set once the session starts.
@@ -583,9 +584,9 @@ struct Conn {
     /// Its process group (the agent and the commands it started), ended with it. Unix only.
     #[cfg_attr(not(unix), allow(dead_code))]
     group: Option<u32>,
-    _child: crate::OwnedChild,
-    stdin: ChildStdin,
-    lines: Lines<BufReader<ChildStdout>>,
+    _child: Running,
+    stdin: Stdin,
+    lines: Lines<BufReader<Stdout>>,
     next_id: u64,
     /// The agent can resume a session (`loadSession`).
     load: bool,
@@ -604,7 +605,7 @@ struct Conn {
 }
 
 /// Keeps the last line an agent wrote on stderr (read to the end: a full pipe would stall it).
-fn tail_stderr(stderr: tokio::process::ChildStderr) -> Arc<std::sync::Mutex<String>> {
+fn tail_stderr(stderr: Stdout) -> Arc<std::sync::Mutex<String>> {
     let said = Arc::new(std::sync::Mutex::new(String::new()));
     let kept = said.clone();
     tokio::spawn(async move {
@@ -642,10 +643,8 @@ impl Drop for Conn {
 }
 
 impl Conn {
-    async fn spawn(agent: &Agent, spec: &Spec) -> Result<Self, String> {
-        let mut cmd = crate::process::command(agent.program);
-        // The folders and PATH the user's terminal gives it, when the app was started without.
-        cmd.envs(vults_agents::shell_env());
+    async fn spawn(launcher: &dyn Launcher, agent: &Agent, spec: &Spec) -> Result<Self, String> {
+        let mut cmd = launcher.command(agent.program);
         cmd.args(agent.args);
         cmd.envs(agent.env.iter().copied());
         cmd.envs(spec.env.iter().map(|(k, v)| (k, v)));
@@ -654,21 +653,20 @@ impl Conn {
         // Every ACP process is Vults' own (the chat, or the model list read in acp-models): its
         // hooks report Zeca's work, never a session in the flock.
         cmd.env(vults_protocol::ZECA_ENV, "1");
-        crate::dies_with_app(&mut cmd)
-            .current_dir(&spec.dir)
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            // Read to the end in the background, its last line kept for the error.
-            .stderr(Stdio::piped())
-            .kill_on_drop(true);
+        cmd.current_dir(&spec.dir);
         // Its own process group: a command it left running goes with it.
         #[cfg(unix)]
         cmd.process_group(0);
-        // Its own job on Windows, for the same reason.
-        let mut child = crate::spawn_owned(&mut cmd).map_err(|e| match e.kind() {
-            std::io::ErrorKind::NotFound => format!("{} isn't installed.", agent.title),
-            _ => format!("Can't start {}: {e}", agent.title),
-        })?;
+        // Its own job on Windows, for the same reason; in a distro, the bridge's own group.
+        // Its standard error is read to the end in the background, its last line kept for the
+        // error.
+        let mut child = launcher
+            .start(&mut cmd, Pipes::IN_ERR)
+            .await
+            .map_err(|e| match e.kind() {
+                std::io::ErrorKind::NotFound => format!("{} isn't installed.", agent.title),
+                _ => format!("Can't start {}: {e}", agent.title),
+            })?;
         let stdin = child.stdin.take().ok_or("no stdin")?;
         let stdout = child.stdout.take().ok_or("no stdout")?;
         let said = child.stderr.take().map(tail_stderr).unwrap_or_default();
@@ -840,8 +838,17 @@ fn mcp_servers(spec: &Spec) -> Value {
 /// The models an agent offers, `(id, name)`, as a session it opens in `dir` lists them; that
 /// session is closed when the agent can, and its process goes with the call.
 pub async fn models(key: &str, dir: &Path) -> Result<Vec<(String, String)>, String> {
+    models_on(&crate::launch::Local, key, dir).await
+}
+
+/// [`models`], asked of the agent on `launcher`'s machine; `dir` is a folder there.
+pub async fn models_on(
+    launcher: &dyn Launcher,
+    key: &str,
+    dir: &Path,
+) -> Result<Vec<(String, String)>, String> {
     let agent = agent(key).ok_or("not an ACP agent")?;
-    let mut conn = Conn::spawn(agent, &Spec::in_dir(dir.to_path_buf())).await?;
+    let mut conn = Conn::spawn(launcher, agent, &Spec::in_dir(dir.to_path_buf())).await?;
     let params = json!({ "cwd": dir.to_string_lossy(), "mcpServers": [] });
     let mut made = conn.call("session/new", params.clone()).await;
     if made.as_ref().is_err_and(|e| wants_sign_in(e)) && conn.sign_in().await {
@@ -896,6 +903,8 @@ fn model_list(made: &Value) -> Vec<(String, String)> {
 #[derive(Debug)]
 pub struct AcpDriver {
     agent: &'static Agent,
+    /// Where its process runs.
+    launcher: Arc<dyn Launcher>,
     spec: Spec,
     session: Option<String>,
     conn: Option<Conn>,
@@ -913,8 +922,19 @@ pub struct AcpDriver {
 
 impl AcpDriver {
     pub fn new(agent: &'static Agent, spec: Spec, session: Option<String>) -> Self {
+        Self::on(crate::launch::local(), agent, spec, session)
+    }
+
+    /// A driver whose agent runs on `launcher`'s machine; `spec`'s paths are that machine's.
+    pub fn on(
+        launcher: Arc<dyn Launcher>,
+        agent: &'static Agent,
+        spec: Spec,
+        session: Option<String>,
+    ) -> Self {
         Self {
             agent,
+            launcher,
             spec,
             primed: session.is_some(),
             session,
@@ -931,7 +951,7 @@ impl AcpDriver {
         if self.conn.is_some() {
             return Ok(());
         }
-        let mut conn = Conn::spawn(self.agent, &self.spec).await?;
+        let mut conn = Conn::spawn(self.launcher.as_ref(), self.agent, &self.spec).await?;
         let cwd = self.spec.dir.to_string_lossy().into_owned();
         // An agent that can't resume a session starts a new one, its brief sent again. One that
         // resumes without replaying is asked that way: a load replays every tool call again.
@@ -1392,7 +1412,9 @@ mod tests {
             mode: None,
         };
         let spec = Spec::in_dir(std::env::temp_dir());
-        let error = Conn::spawn(&agent, &spec).await.unwrap_err();
+        let error = Conn::spawn(&crate::launch::Local, &agent, &spec)
+            .await
+            .unwrap_err();
         assert!(error.contains("unsupported ACP protocol version"));
     }
 
@@ -1405,10 +1427,13 @@ mod tests {
         for name in ["opencode", "qwen"] {
             let agent = agents().iter().find(|a| a.name == name).unwrap();
             let spec = Spec::in_dir(dir.clone());
-            let conn = tokio::time::timeout(Duration::from_secs(20), Conn::spawn(agent, &spec))
-                .await
-                .expect("Installed ACP initialization timed out")
-                .expect("Installed ACP initialization failed");
+            let conn = tokio::time::timeout(
+                Duration::from_secs(20),
+                Conn::spawn(&crate::launch::Local, agent, &spec),
+            )
+            .await
+            .expect("Installed ACP initialization timed out")
+            .expect("Installed ACP initialization failed");
             eprintln!("{}: ACP initialize accepted, no model turn", agent.title);
             drop(conn);
         }

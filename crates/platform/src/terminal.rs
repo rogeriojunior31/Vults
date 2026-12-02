@@ -29,6 +29,65 @@ pub fn run_in(dir: &Path, line: &str) -> Result<(), String> {
     spawn_first(candidates_in(dir, line), Some(dir))
 }
 
+/// What starts a terminal of the WSL distro `distro` running the shell script at `script` (a
+/// file of the distro): the program and its arguments, for `wsl.exe` at `wsl`.
+///
+/// The script is the only thing run, by its path: the line a user wrote is inside that file,
+/// never on a command line (`wsl.exe` re-reads quotes, and so does `cmd`). `--exec` starts
+/// `/bin/sh` with no shell between, and `--cd ~` keeps this computer's folder out of the
+/// distro. The window is the console host's, opened by `start` so the distro's shell gets that
+/// console to read and write; a name `cmd` would read as more than a name goes to `wsl.exe`
+/// directly instead, in a console of its own.
+pub fn distro_command(wsl: &Path, distro: &str, script: &str) -> Option<(String, Vec<String>)> {
+    let plain = |s: &str| !s.is_empty() && !s.chars().any(char::is_control);
+    if !plain(distro) || !plain(script) || !script.starts_with('/') {
+        return None;
+    }
+    let wsl = wsl.to_str()?.to_string();
+    let run = ["--distribution", distro, "--cd", "~", "--exec", "/bin/sh", script].map(String::from);
+    let for_cmd = |s: &str| !s.contains(['&', '|', '<', '>', '^', '%', '"', '!', '(', ')']);
+    if for_cmd(&wsl) && for_cmd(distro) && for_cmd(script) {
+        // `start`'s first quoted argument is the window's title: empty.
+        let mut args = vec!["/c".to_string(), "start".into(), String::new(), wsl];
+        args.extend(run);
+        Some(("cmd.exe".into(), args))
+    } else {
+        Some((wsl, run.to_vec()))
+    }
+}
+
+/// Opens a terminal of the WSL distro `distro` running the script at `script` there, and leaves
+/// it to the user.
+pub fn run_in_distro(distro: &str, script: &str) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const NO_TERMINAL: &str = "No terminal could be opened. Run the command in your own terminal.";
+        let wsl = crate::wsl::exe().ok_or(NO_TERMINAL)?;
+        let (program, args) = distro_command(&wsl, distro, script).ok_or("Nothing to run.")?;
+        let through_start = program == "cmd.exe";
+        let mut command = Command::new(program);
+        command.args(args);
+        if through_start {
+            // No window for the `cmd` that only runs `start`.
+            command
+                .creation_flags(0x0800_0000)
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null());
+        } else {
+            // A console of its own, whose handles the distro's shell reads and writes.
+            command.creation_flags(0x0000_0010);
+        }
+        command.spawn().map(|_| ()).map_err(|_| NO_TERMINAL.to_string())
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (distro, script);
+        Err("WSL distros exist only on Windows.".into())
+    }
+}
+
 fn spawn_first(candidates: Vec<Command>, dir: Option<&Path>) -> Result<(), String> {
     for mut candidate in candidates {
         if let Some(dir) = dir {
@@ -131,6 +190,45 @@ fn candidates_in(_dir: &Path, _line: &str) -> Vec<Command> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_distros_terminal_runs_one_script_by_its_path_and_nothing_a_user_wrote() {
+        let wsl = Path::new(r"C:\Windows\System32\wsl.exe");
+        let (program, args) =
+            distro_command(wsl, "Ubuntu 24.04", "/home/ana/.vults/chat/terminal/run-1f.sh").unwrap();
+        assert_eq!(program, "cmd.exe");
+        assert_eq!(
+            args,
+            [
+                "/c",
+                "start",
+                "",
+                r"C:\Windows\System32\wsl.exe",
+                "--distribution",
+                "Ubuntu 24.04",
+                "--cd",
+                "~",
+                "--exec",
+                "/bin/sh",
+                "/home/ana/.vults/chat/terminal/run-1f.sh"
+            ]
+        );
+        // A name `cmd` would read as more than a name never passes through it.
+        let (program, args) = distro_command(wsl, "a&b", "/home/ana/run.sh").unwrap();
+        assert_eq!(program, r"C:\Windows\System32\wsl.exe");
+        assert_eq!(args[..2], ["--distribution", "a&b"]);
+        let (program, _) = distro_command(wsl, "Ubuntu", "/home/a%b/run.sh").unwrap();
+        assert_eq!(program, r"C:\Windows\System32\wsl.exe");
+        for (distro, script) in [
+            ("", "/home/ana/run.sh"),
+            ("Ubuntu", ""),
+            ("Ubuntu", "run.sh"),
+            ("Ubuntu", "/home/ana/run\n.sh"),
+            ("Ubu\rntu", "/home/ana/run.sh"),
+        ] {
+            assert_eq!(distro_command(wsl, distro, script), None, "{distro:?} {script:?}");
+        }
+    }
 
     #[test]
     fn only_a_plain_fixed_command_runs() {

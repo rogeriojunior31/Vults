@@ -36,6 +36,7 @@ pub mod consult_codex;
 pub mod drivers;
 pub mod embed;
 pub mod filter;
+pub mod launch;
 pub mod meeting_summary;
 #[cfg(test)]
 mod mock;
@@ -148,15 +149,23 @@ pub(crate) fn spawn_owned(cmd: &mut tokio::process::Command) -> std::io::Result<
 #[cfg(all(test, windows))]
 mod owned_child_tests;
 
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod launch_tests;
+
 /// A system prompt in a file of its own, for as long as its CLI runs. On Windows it can't go on the
 /// command line: a `claude.cmd` from npm takes no argument with a line break (std refuses to spawn
 /// it), and Zeca's memory outgrows the 32 767 characters a command line holds. The file is in the
-/// user's own temp folder and goes with this value.
-#[cfg(windows)]
-pub(crate) struct PromptFile(pub(crate) std::path::PathBuf);
+/// user's own temp folder and goes with this value. Written only for a CLI that is a Windows
+/// program of this computer ([`launch::Launcher::os`]): one in a WSL distro takes its
+/// instructions on the command line, as on Linux.
+pub(crate) struct PromptFile(std::path::PathBuf);
 
-#[cfg(windows)]
 impl PromptFile {
+    pub(crate) fn path(&self) -> &Path {
+        &self.0
+    }
+
     pub(crate) fn write(text: &str) -> Result<Self, String> {
         use std::io::Write;
         use std::sync::atomic::{AtomicU64, Ordering};
@@ -176,7 +185,6 @@ impl PromptFile {
     }
 }
 
-#[cfg(windows)]
 impl Drop for PromptFile {
     fn drop(&mut self) {
         let _ = std::fs::remove_file(&self.0);
@@ -245,7 +253,7 @@ pub async fn claude_usage(dir: &Path) -> Result<Vec<vults_agents::usage::Window>
 /// The plan's name from Claude Code's own `initialize` answer (what its account says it is on);
 /// no prompt, no model turn, no credential read by Vults.
 pub async fn claude_plan(dir: &Path) -> Option<String> {
-    let init = tokio::time::timeout(USAGE_TIMEOUT, claude_account::initialize(dir))
+    let init = tokio::time::timeout(USAGE_TIMEOUT, claude_account::initialize(&launch::Local, dir))
         .await
         .ok()?
         .ok()?;
@@ -306,7 +314,16 @@ pub struct ModelChoice {
 /// The models an ACP agent offers, as a session it opens in `dir` lists them (no effort of ours:
 /// an agent names its own, Antigravity's `(High)` in its model).
 pub async fn acp_models(key: &str, dir: &std::path::Path) -> Result<Vec<ModelChoice>, String> {
-    Ok(acp::models(key, dir)
+    acp_models_on(&launch::Local, key, dir).await
+}
+
+/// [`acp_models`], asked of the agent on `launcher`'s machine; `dir` is a folder there.
+pub async fn acp_models_on(
+    launcher: &dyn launch::Launcher,
+    key: &str,
+    dir: &std::path::Path,
+) -> Result<Vec<ModelChoice>, String> {
+    Ok(acp::models_on(launcher, key, dir)
         .await?
         .into_iter()
         .map(|(id, label)| ModelChoice {
@@ -321,7 +338,13 @@ pub async fn acp_models(key: &str, dir: &std::path::Path) -> Result<Vec<ModelCho
 /// them): every one `--model` takes, by its name, with the efforts it lists. The aliases when the
 /// CLI does not answer.
 pub async fn claude_models_live(dir: &Path) -> Vec<ModelChoice> {
-    let read = tokio::time::timeout(USAGE_TIMEOUT, claude_account::initialize(dir)).await;
+    claude_models_live_on(&launch::Local, dir).await
+}
+
+/// [`claude_models_live`], asked of the Claude Code on `launcher`'s machine; `dir` is a folder
+/// there.
+pub async fn claude_models_live_on(launcher: &dyn launch::Launcher, dir: &Path) -> Vec<ModelChoice> {
+    let read = tokio::time::timeout(USAGE_TIMEOUT, claude_account::initialize(launcher, dir)).await;
     let listed = read
         .ok()
         .and_then(Result::ok)
@@ -390,7 +413,15 @@ pub fn claude_models() -> Vec<ModelChoice> {
 
 /// The models the user's Codex offers (its `model/list`), the hidden ones left out.
 pub async fn codex_models(dir: &Path) -> Result<Vec<ModelChoice>, String> {
-    let list = tokio::time::timeout(USAGE_TIMEOUT, codex_server::AppServer::models(dir))
+    codex_models_on(&launch::Local, dir).await
+}
+
+/// [`codex_models`], asked of the Codex on `launcher`'s machine; `dir` is a folder there.
+pub async fn codex_models_on(
+    launcher: &dyn launch::Launcher,
+    dir: &Path,
+) -> Result<Vec<ModelChoice>, String> {
+    let list = tokio::time::timeout(USAGE_TIMEOUT, codex_server::AppServer::models(launcher, dir))
         .await
         .map_err(|_| "Codex did not answer".to_string())??;
     Ok(codex_choices(&list))
@@ -546,6 +577,12 @@ impl Provider {
 /// CLI itself so a keychain login or an API key counts too; none when it can't say in time. Only
 /// `loggedIn` is read: nothing about the account is kept.
 pub async fn signed_in(provider: Provider) -> Option<bool> {
+    signed_in_on(&launch::Local, provider, Path::new(".")).await
+}
+
+/// [`signed_in`], asked of the CLI on `launcher`'s machine, started in `dir` (a folder there;
+/// on this computer, wherever the app stands).
+pub async fn signed_in_on(launcher: &dyn launch::Launcher, provider: Provider, dir: &Path) -> Option<bool> {
     let args: &[&str] = match provider {
         Provider::Claude => &["auth", "status"],
         Provider::Codex => &["login", "status"],
@@ -556,23 +593,36 @@ pub async fn signed_in(provider: Provider) -> Option<bool> {
     } else {
         "codex"
     };
-    let mut cmd = process::command(program);
-    cmd.envs(vults_agents::shell_env())
-        .args(args)
-        .stdin(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
-        .kill_on_drop(true);
-    let out = tokio::time::timeout(std::time::Duration::from_secs(8), cmd.output())
+    let mut cmd = launcher.command(program);
+    cmd.args(args);
+    if !launcher.is_local() {
+        cmd.current_dir(dir);
+    }
+    let said = async {
+        use tokio::io::AsyncReadExt;
+        let mut child = launcher.start(&mut cmd, launch::Pipes::NONE).await.ok()?;
+        let mut out = Vec::new();
+        // An answer is a line or a small JSON object: no more of it is read.
+        child
+            .stdout
+            .take()?
+            .take(64 * 1024)
+            .read_to_end(&mut out)
+            .await
+            .ok()?;
+        let exit = child.wait().await.ok()?;
+        Some((exit.success(), out))
+    };
+    let (success, out) = tokio::time::timeout(std::time::Duration::from_secs(8), said)
         .await
-        .ok()?
-        .ok()?;
-    let text = String::from_utf8_lossy(&out.stdout);
+        .ok()??;
+    let text = String::from_utf8_lossy(&out);
     match provider {
         Provider::Claude => serde_json::from_str::<serde_json::Value>(&text)
             .ok()?
             .get("loggedIn")?
             .as_bool(),
-        _ => Some(out.status.success() && text.contains("Logged in")),
+        _ => Some(success && text.contains("Logged in")),
     }
 }
 
@@ -1358,6 +1408,11 @@ pub struct Chat {
     handoff: Option<String>,
     /// What was said so far, kept for a resumed session its CLI lost: a fresh one starts with it.
     fallback: Option<String>,
+    /// Where its CLI runs: this computer, or the machine its folder is on.
+    launcher: Arc<dyn launch::Launcher>,
+    /// Its folder as that machine names it, when that is not this computer (`spec.dir` stays
+    /// the name this computer has for it: what the app shows, keys and reads by).
+    launch_dir: Option<PathBuf>,
 }
 
 /// A CLI that can't find the session it was asked to resume (cleared history, another machine).
@@ -1393,7 +1448,73 @@ impl Chat {
             tools: Vec::new(),
             handoff: None,
             fallback: None,
+            launcher: launch::local(),
+            launch_dir: None,
         }
+    }
+
+    /// Where this conversation's CLI runs: `launcher`'s machine, in `dir` as that machine names
+    /// the conversation's folder; none for this computer. The app says it before each turn,
+    /// from where the folder is, so a conversation follows its folder's machine: one reopened
+    /// while its distro was off goes on there once the distro is back. From then on every path
+    /// the CLI is given (attachments, an MCP config, more folders) must be one of that
+    /// machine's: the app translates or copies before it hands them over.
+    pub fn set_machine(&mut self, machine: Option<(Arc<dyn launch::Launcher>, PathBuf)>) -> bool {
+        // A specialist's CLI is this computer's (see `drivers::resumed_on`).
+        if self.is_specialist() && machine.is_some() {
+            return false;
+        }
+        let (launcher, dir) = match machine {
+            Some((launcher, dir)) => (launcher, Some(dir)),
+            None => (launch::local(), None),
+        };
+        let moved = self.launch_dir != dir || self.launcher.is_local() != launcher.is_local();
+        self.launcher = launcher;
+        self.launch_dir = dir;
+        if moved {
+            // A driver starts its CLI where it was made for: a new one, going on with the same
+            // session when there is one (a session only its own machine's CLI has: elsewhere it
+            // is lost, and the turn starts a new one from what was said).
+            let session = self.session();
+            self.driver = session.and_then(|session| self.make_driver(Some(session)));
+        }
+        true
+    }
+
+    /// The MCP config at another place, any time: for a CLI on another machine, whose config
+    /// the app writes again before each turn. What it offers stays the app's to keep the same.
+    pub fn replace_mcp_config(&mut self, config: Option<PathBuf>) {
+        if self.is_specialist() || self.spec.mcp_config == config {
+            return;
+        }
+        self.spec.mcp_config = config.clone();
+        if let Some(driver) = self.driver.as_mut() {
+            // A driver that takes none keeps what it has: it then offers no tool of Zeca's.
+            let _ = driver.set_tool_service(config);
+        }
+    }
+
+    /// Whether its CLI runs on another machine than this computer.
+    pub fn is_remote(&self) -> bool {
+        !self.launcher.is_local()
+    }
+
+    /// The launcher its CLI starts with.
+    pub fn launcher(&self) -> Arc<dyn launch::Launcher> {
+        self.launcher.clone()
+    }
+
+    /// What a driver is made with: the spec, its folder as the CLI's machine names it.
+    fn driver_spec(&self) -> Spec {
+        let mut spec = self.spec.clone();
+        if let Some(dir) = &self.launch_dir {
+            spec.dir = dir.clone();
+        }
+        spec
+    }
+
+    fn make_driver(&self, session: Option<String>) -> Option<Box<dyn AgentDriver>> {
+        drivers::resumed_on(self.launcher.clone(), self.provider, self.driver_spec(), session)
     }
 
     /// Claude Code with a pinned specialist brief. The app must resolve its conversation snapshot
@@ -1484,6 +1605,17 @@ impl Chat {
     /// model and effort.
     pub fn resume(
         provider: Provider,
+        spec: Spec,
+        session: Option<String>,
+        history: Option<&str>,
+        api: Option<(&'static providers::Provider, String)>,
+    ) -> Self {
+        Self::resume_on(None, provider, spec, session, history, api)
+    }
+
+    fn resume_on(
+        machine: Option<(Arc<dyn launch::Launcher>, PathBuf)>,
+        provider: Provider,
         mut spec: Spec,
         session: Option<String>,
         history: Option<&str>,
@@ -1507,8 +1639,12 @@ impl Chat {
             env: chat.spec.env.clone(),
             ..spec
         };
+        if let Some((launcher, dir)) = machine.filter(|_| !specialist) {
+            chat.launcher = launcher;
+            chat.launch_dir = Some(dir);
+        }
         if session.is_some() {
-            chat.driver = drivers::resumed(provider, chat.spec.clone(), session);
+            chat.driver = chat.make_driver(session);
         }
         chat.history = history
             .filter(|_| own_history)
@@ -1720,7 +1856,7 @@ impl Chat {
             Provider::Claude | Provider::Codex | Provider::Acp(_)
         ) && self.driver.is_none()
         {
-            self.driver = drivers::for_cli(self.provider, self.spec.clone());
+            self.driver = self.make_driver(None);
         }
         self.driver.as_ref().map(|d| d.interrupter())
     }
@@ -1825,7 +1961,11 @@ impl Chat {
         approver: &dyn Approver,
         stopped: &std::sync::atomic::AtomicBool,
     ) -> Result<(), String> {
-        std::fs::create_dir_all(&self.spec.dir).map_err(|e| format!("Can't prepare the chat folder: {e}"))?;
+        // On another machine the folder is that machine's, and the app checked it is there.
+        if self.launcher.is_local() {
+            std::fs::create_dir_all(&self.spec.dir)
+                .map_err(|e| format!("Can't prepare the chat folder: {e}"))?;
+        }
         match self.provider {
             Provider::Claude | Provider::Codex | Provider::Acp(_) => {
                 let specialist = self.is_specialist();

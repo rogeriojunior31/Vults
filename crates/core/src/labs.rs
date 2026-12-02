@@ -61,7 +61,7 @@ pub const LABS: &[Entry] = &[
         lab: Lab::Wsl,
         id: "wsl",
         name: "Agents in WSL",
-        about: "Show the sessions of agents that run inside a WSL distro, and answer their cards. Each distro is turned on in Settings, under Machines. It is still being built: sessions and cards arrive, but git, files and the chat do not reach a distro yet.",
+        about: "Show the sessions of agents that run inside a WSL distro, answer their cards, and chat in a distro's folder with the agents installed there. Each distro is turned on in Settings, under Machines. It is still being built: usage, plans and a few other things do not reach a distro yet.",
         restart: false,
         requires: None,
     },

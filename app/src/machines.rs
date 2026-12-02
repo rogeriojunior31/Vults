@@ -17,9 +17,13 @@ use vults_protocol::bridge::{Agreement, Hello};
 
 pub mod agents;
 pub mod bridge;
+pub mod chat;
+#[cfg(all(test, windows))]
+mod chat_real;
 pub mod host;
 pub mod install;
 pub mod page;
+pub mod relay;
 pub mod workspace;
 #[cfg(all(test, windows))]
 mod workspace_real;

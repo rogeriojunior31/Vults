@@ -36,7 +36,7 @@ case "$hello" in
     exit 1
     ;;
 esac
-if [ -e "$work/run/vults.sock" ]; then
+if [ -e "$work/run/vults.sock" ] || [ -e "$work/run/vults-relay.sock" ]; then
   echo "check-linux-bridge: the bridge left its socket behind"
   exit 1
 fi

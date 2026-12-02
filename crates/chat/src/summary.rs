@@ -3,12 +3,13 @@
 //! enforced. Each app caller admits requests through its own network gate (ADR 0004).
 
 use std::path::Path;
-use std::process::Stdio;
 use std::time::Duration;
 
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::process::Command;
 use tokio::sync::watch;
+
+use crate::launch::{Launcher, Os, Pipes};
 
 /// Claude Code's name for its smallest model.
 pub const MODEL: &str = "haiku";
@@ -36,9 +37,13 @@ pub fn on_path(program: &str) -> bool {
 }
 
 /// `prompt`: the file holding `system`, where it can't be an argument (see [`crate::PromptFile`]).
+#[cfg(test)]
 fn command(system: &str, dir: &Path, prompt: Option<&Path>) -> Command {
-    let mut cmd = crate::process::command("claude");
-    cmd.envs(vults_agents::shell_env());
+    command_on(&crate::launch::Local, system, dir, prompt)
+}
+
+fn command_on(launcher: &dyn Launcher, system: &str, dir: &Path, prompt: Option<&Path>) -> Command {
+    let mut cmd = launcher.command("claude");
     cmd.args(["-p", "--output-format", "text", "--model", MODEL])
         // No offered built-in/MCP tools or saved session; managed policy remains enforced.
         .args(["--tools", ""])
@@ -52,15 +57,11 @@ fn command(system: &str, dir: &Path, prompt: Option<&Path>) -> Command {
         .env("CLAUDE_CODE_DISABLE_FILE_MENTIONS", "1")
         .env("CLAUDE_CODE_DISABLE_CLAUDE_MDS", "1")
         .env("CLAUDE_CODE_DISABLE_AUTO_MEMORY", "1")
-        .current_dir(dir)
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null());
+        .current_dir(dir);
     match prompt {
         Some(file) => cmd.arg("--system-prompt-file").arg(file),
         None => cmd.args(["--system-prompt", system]),
     };
-    crate::dies_with_app(&mut cmd);
     cmd
 }
 
@@ -77,27 +78,34 @@ pub async fn question(
     dir: &Path,
     cancel: &mut watch::Receiver<bool>,
 ) -> Result<String, String> {
+    question_on(&crate::launch::Local, system, text, dir, cancel).await
+}
+
+/// [`question`], asked of the Claude Code on `launcher`'s machine; `dir` is a folder there.
+pub async fn question_on(
+    launcher: &dyn Launcher,
+    system: &str,
+    text: &str,
+    dir: &Path,
+    cancel: &mut watch::Receiver<bool>,
+) -> Result<String, String> {
     // Older clients silently ignore the switches that stop @file expansion and memory loading.
-    let mut version = crate::process::command("claude");
-    version
-        .envs(vults_agents::shell_env())
-        .arg("--version")
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null());
-    crate::dies_with_app(&mut version);
-    if !supported(&run(version, "", cancel).await?) {
+    let mut version = launcher.command("claude");
+    version.arg("--version").current_dir(dir);
+    if !supported(&run(launcher, version, "", cancel).await?) {
         return Err(
             "Tool-free text questions require Claude Code 2.1.299 or later in the 2.1 series.".into(),
         );
     }
-    #[cfg(windows)]
-    let file = crate::PromptFile::write(system)?;
-    #[cfg(windows)]
-    let prompt = Some(file.0.as_path());
-    #[cfg(not(windows))]
-    let prompt = None;
-    run(command(system, dir, prompt), text, cancel).await
+    // A file only where the CLI is a Windows program of this computer; by the machine it runs
+    // on, not this build's.
+    let file = if launcher.os() == Os::Windows && launcher.is_local() {
+        Some(crate::PromptFile::write(system)?)
+    } else {
+        None
+    };
+    let prompt = file.as_ref().map(|file| file.path());
+    run(launcher, command_on(launcher, system, dir, prompt), text, cancel).await
 }
 fn supported(version: &str) -> bool {
     let Some(version) = version.split_whitespace().next() else {
@@ -108,6 +116,23 @@ fn supported(version: &str) -> bool {
 }
 
 pub(crate) async fn run(
+    launcher: &dyn Launcher,
+    mut cmd: Command,
+    text: &str,
+    cancel: &mut watch::Receiver<bool>,
+) -> Result<String, String> {
+    if *cancel.borrow() || cancel.has_changed().is_err() {
+        return Err("Text consultation cancelled.".into());
+    }
+    let child = launcher
+        .start(&mut cmd, Pipes::IN)
+        .await
+        .map_err(|e| format!("Can't start text client: {e}"))?;
+    run_child(child, text, cancel).await
+}
+/// A command of this computer with the standard streams its caller set on it (Codex's
+/// consultations, which prepare their own isolated process).
+pub(crate) async fn run_local(
     mut cmd: Command,
     text: &str,
     cancel: &mut watch::Receiver<bool>,
@@ -116,10 +141,10 @@ pub(crate) async fn run(
         return Err("Text consultation cancelled.".into());
     }
     let child = crate::spawn_owned(&mut cmd).map_err(|e| format!("Can't start text client: {e}"))?;
-    run_child(child, text, cancel).await
+    run_child(crate::launch::Running::local(child), text, cancel).await
 }
 async fn run_child(
-    mut child: crate::OwnedChild,
+    mut child: crate::launch::Running,
     text: &str,
     cancel: &mut watch::Receiver<bool>,
 ) -> Result<String, String> {
@@ -210,12 +235,14 @@ mod tests {
     #[tokio::test]
     async fn cancellation_and_timeout_reap_the_tool_free_child_before_returning() {
         for timed_out in [false, true] {
+            use std::process::Stdio;
             let mut cmd = Command::new("/bin/sleep");
             cmd.arg("600")
                 .stdin(Stdio::piped())
                 .stdout(Stdio::piped())
                 .stderr(Stdio::null());
             let child = crate::spawn_owned(crate::dies_with_app(&mut cmd)).unwrap();
+            let child = crate::launch::Running::local(child);
             let pid = child.id().unwrap();
             let (stop, mut cancel) = watch::channel(false);
             let worker = tokio::spawn(async move { run_child(child, "", &mut cancel).await });
@@ -238,12 +265,18 @@ mod tests {
     #[cfg(target_os = "linux")]
     #[tokio::test]
     async fn a_runaway_answer_is_bounded_and_never_accepted() {
+        use std::process::Stdio;
         let mut cmd = Command::new("/usr/bin/head");
         cmd.args(["-c", "65536", "/dev/zero"])
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null());
         let (_stop, mut cancel) = watch::channel(false);
-        assert!(run(cmd, "", &mut cancel).await.unwrap_err().contains("too long"));
+        assert!(
+            run_local(cmd, "", &mut cancel)
+                .await
+                .unwrap_err()
+                .contains("too long")
+        );
     }
 }

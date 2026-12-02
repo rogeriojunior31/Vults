@@ -1348,3 +1348,49 @@ console.log("check-chat-models: New/Open single flight, save/reset failure reten
   assert.equal(chat.element.querySelector(".reply-chips")?.children.length ?? 0, 0, "A short plain reply offers no follow-ups");
   console.log("check-chat-models: follow-up chips only when they fit the reply");
 }
+
+// A conversation in a WSL distro's folder runs the distro's CLIs: its engines, their models and
+// a sign-in are asked for by that folder, and what was read for this computer is dropped.
+{
+  const DISTRO = "\\\\wsl.localhost\\archlinux\\home\\ana\\site";
+  const asked = { engines: [], models: [], signIn: [] };
+  const panel = new ChatPanel({
+    models: async (provider, folder) => {
+      asked.models.push([provider, folder ?? null]);
+      return [{ id: folder ? "there" : "here", label: folder ? "Distro Model" : "Local Model", efforts: [] }];
+    },
+    engines: async folder => {
+      asked.engines.push(folder ?? null);
+      return folder
+        ? { claude: "installed", codex: "missing", acp: [], distro: "archlinux" }
+        : { claude: "signed-in", codex: "signed-in", acp: [] };
+    },
+    signIn: async (provider, folder) => { asked.signIn.push([provider, folder ?? null]); throw new Error("no terminal"); },
+    pick: async () => ({}), keyboard() {},
+  }, () => {}, { window: "nest" });
+  await tick();
+  panel.toggle?.(true); await tick(); await tick();
+  assert.deepEqual(asked.engines, [null], "this computer's engines for the chat's own folder");
+  const names = () => nodes(panel.element).filter(n => n.className === "model-item-name").map(n => n.textContent);
+  const picker = () => nodes(panel.element).find(n => n.classList.contains("model"));
+  picker().click(); await tick(); await tick();
+  assert.ok(names().includes("Local Model"));
+  picker().click(); await tick();
+  assert.ok(panel.workIn(DISTRO), "the conversation moves into the distro's folder");
+  await tick(); await tick();
+  assert.equal(asked.engines.at(-1), DISTRO, "the distro's engines are asked for by its folder");
+  const notice = "Claude Code is installed in the WSL distro archlinux but not signed in. Sign in once, in a terminal of that distro, and Zeca can use it.";
+  assert.ok(panel.element.textContent.includes(notice), "the notice names the distro");
+  assert.ok(!panel.element.textContent.includes("in its own terminal"), "and no longer this computer");
+  picker().click(); await tick(); await tick();
+  assert.deepEqual(asked.models.at(-1), ["claude", DISTRO], "the distro's models are asked for by its folder");
+  assert.ok(names().includes("Distro Model") && !names().includes("Local Model"), "what this computer listed is dropped");
+  picker().click(); await tick();
+  // The sign-in opens in the distro; when no terminal opens, the note says where to run it.
+  const signIn = nodes(panel.element).find(n => n.tag === "button" && n.textContent === "Sign in");
+  assert.ok(signIn, "an installed engine offers its sign-in");
+  signIn.click(); await tick(); await tick();
+  assert.deepEqual(asked.signIn, [["claude", DISTRO]]);
+  assert.ok(panel.element.textContent.includes("Could not open a terminal. Run claude auth login in a terminal of the WSL distro archlinux."));
+  console.log("check-chat-models: a distro folder's engines, models and sign-in are asked of the distro");
+}

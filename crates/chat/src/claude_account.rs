@@ -2,15 +2,17 @@
 //! Experimental CLI versions can refuse it; statusLine remains an independent source.
 
 use serde_json::{Value, json};
-use std::{path::Path, process::Stdio};
+use std::path::Path;
 use tokio::{
     io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader},
     process::Command,
 };
 
-fn command() -> Command {
-    let mut cmd = crate::process::command("claude");
-    cmd.envs(vults_agents::shell_env()).args([
+use crate::launch::{Launcher, Local, Pipes};
+
+fn command(launcher: &dyn Launcher) -> Command {
+    let mut cmd = launcher.command("claude");
+    cmd.args([
         "--print",
         "--input-format",
         "stream-json",
@@ -27,16 +29,18 @@ fn command() -> Command {
 }
 
 pub(crate) async fn read(dir: &Path) -> Result<Value, String> {
-    let mut cmd = command();
-    read_command(crate::dies_with_app(&mut cmd).current_dir(dir)).await
+    let mut cmd = command(&Local);
+    read_command(cmd.current_dir(dir)).await
 }
 
 /// The CLI's own `initialize` answer: its models (what `--model` takes, with their names and
-/// efforts) and commands. No user message, tool or model turn.
-pub(crate) async fn initialize(dir: &Path) -> Result<Value, String> {
-    let mut cmd = command();
+/// efforts) and commands. No user message, tool or model turn. Asked of the Claude Code on
+/// `launcher`'s machine; `dir` is a folder there.
+pub(crate) async fn initialize(launcher: &dyn Launcher, dir: &Path) -> Result<Value, String> {
+    let mut cmd = command(launcher);
     request(
-        crate::dies_with_app(&mut cmd).current_dir(dir),
+        launcher,
+        cmd.current_dir(dir),
         "vults-initialize",
         json!({"subtype":"initialize"}),
     )
@@ -45,6 +49,7 @@ pub(crate) async fn initialize(dir: &Path) -> Result<Value, String> {
 
 async fn read_command(cmd: &mut Command) -> Result<Value, String> {
     request(
+        &Local,
         cmd,
         "vults-account-usage",
         json!({"subtype":"get_usage","skip_behaviors":true}),
@@ -52,14 +57,8 @@ async fn read_command(cmd: &mut Command) -> Result<Value, String> {
     .await
 }
 
-async fn request(cmd: &mut Command, id: &str, body: Value) -> Result<Value, String> {
-    let mut child = crate::spawn_owned(
-        cmd.stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::null())
-            .kill_on_drop(true),
-    )
-    .map_err(|e| e.to_string())?;
+async fn request(launcher: &dyn Launcher, cmd: &mut Command, id: &str, body: Value) -> Result<Value, String> {
+    let mut child = launcher.start(cmd, Pipes::IN).await.map_err(|e| e.to_string())?;
     let mut stdin = child.stdin.take().ok_or("Claude usage: no stdin")?;
     let stdout = child.stdout.take().ok_or("Claude usage: no stdout")?;
     let request = json!({"type":"control_request","request_id":id,"request":body});
@@ -114,7 +113,7 @@ cat > /dev/null"#]).env("VULTS_USAGE_REQUEST",&path);
             json!({"type":"control_request","request_id":"vults-account-usage","request":{"subtype":"get_usage","skip_behaviors":true}})
         );
         std::fs::remove_file(path).unwrap();
-        let cmd = command();
+        let cmd = command(&Local);
         let args: Vec<_> = cmd
             .as_std()
             .get_args()

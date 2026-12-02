@@ -21,3 +21,6 @@ c7863fb8fe27e1e94ee2a799baf6db96bf52eb80:ui/src/surfaces/settings/main.ts:generi
 009e7e691a7eae030c57fb8d9f4d1115dfc291d4:app/src/mcp.rs:github-pat:806
 009e7e691a7eae030c57fb8d9f4d1115dfc291d4:crates/connectors/src/github.rs:github-pat:4657
 009e7e691a7eae030c57fb8d9f4d1115dfc291d4:scripts/installer-art.mjs:generic-api-key:128
+
+# A test word in a relay test of #454 (later replaced by a repeated pair): never a secret.
+513324e76f2b940ce2183af9efeebd4d9f964ae4:app/src/machines/relay.rs:generic-api-key:241

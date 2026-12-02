@@ -1,6 +1,7 @@
-// Why a folder inside a WSL distro could not be read or written: the app's own sentences
-// (`app/src/machines/workspace.rs`, where a test checks each one is here), kept in the catalogs so
-// they are shown in the user's language.
+// Why a folder inside a WSL distro could not be read or written, or a chat's turn there could not
+// run: the app's own sentences (`app/src/machines/workspace.rs` and `app/src/machines/chat.rs`,
+// where tests check each one is here), kept in the catalogs so they are shown in the user's
+// language.
 import { t, tk } from "./i18n";
 
 const SENTENCES: readonly string[] = [
@@ -13,7 +14,11 @@ const SENTENCES: readonly string[] = [
   tk("The WSL distro answered something Vults could not read."),
   tk("That folder cannot be reached inside its WSL distro."),
   tk("This file is in a WSL distro and has no path Windows can open."),
-  tk("A project action cannot run in a WSL distro's folder yet."),
+  tk("This WSL distro already runs as many chat processes as Vults starts there at once. Stop one, then try again."),
+  tk("This conversation's folder is no longer there in its WSL distro."),
+  tk("A file could not be copied into the WSL distro, so nothing was sent. Try again."),
+  tk("The WSL distro stopped while this turn was running."),
+  tk("The command could not be prepared in the WSL distro. Try again."),
 ];
 
 const raw = (error: unknown): string => (error instanceof Error ? error.message : String(error)).trim();
