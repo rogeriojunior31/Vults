@@ -338,6 +338,9 @@ export type TurnRow = {
   added: number;
   removed: number;
   failed: boolean;
+  /** The WSL distro its agent ran in; absent for this computer. A project of the same name on
+   *  two machines is two groups. */
+  machineName?: string;
 };
 export type HistoryView = { on: boolean; turns: TurnRow[] };
 export type AuditRow = {
@@ -379,6 +382,15 @@ export type UsageView = {
   credits?: { agent: string; left: number; next_expiry: number | null; options?: { kind: string; left: number; expiry: number | null }[] }[];
   /** Each readable plan (Claude's, Codex's): its switch, name and how fresh its figures are. */
   plans?: PlanSource[];
+  /** The same three lists for the accounts signed in inside each connected WSL distro: a plan is
+   *  its account's, read where that account lives. `machine` is what a command takes. */
+  machines?: {
+    machine: string;
+    name: string;
+    windows: UsageView["windows"];
+    credits?: UsageView["credits"];
+    plans?: PlanSource[];
+  }[];
   days: { day: string; usd: number; tokens: number }[];
   roosts: { name: string; today: number; total: number }[];
   budget: number | null;
@@ -1162,7 +1174,8 @@ export const Bridge = {
   /** Plans' *Read again*: both plan reads now, each still behind its switch and the gate. */
   usageReadNow: () => invoke<void>("usage_read_now"),
   /** Plans' *Use a reset*, after its confirm: spends one banked reset; answers the outcome's name. */
-  planUseReset: (agent: "claude" | "codex", kind?: string) => invoke<string>("plan_use_reset", { agent, kind: kind ?? null }),
+  planUseReset: (agent: "claude" | "codex", kind?: string, machine?: string) =>
+    invoke<string>("plan_use_reset", { agent, kind: kind ?? null, machine: machine ?? null }),
   chatRetitle: (id: number) => invoke<string>("chat_retitle", { id }),
   setUsageKeep: (days: number) => invoke<void>("set_usage_keep", { days }),
   setPriceOverride: (model: string, price: { like?: string; input?: number; output?: number; cacheRead?: number; cacheWrite?: number } | null) =>

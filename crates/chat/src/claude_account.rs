@@ -8,7 +8,7 @@ use tokio::{
     process::Command,
 };
 
-use crate::launch::{Launcher, Local, Pipes};
+use crate::launch::{Launcher, Pipes};
 
 fn command(launcher: &dyn Launcher) -> Command {
     let mut cmd = launcher.command("claude");
@@ -28,9 +28,10 @@ fn command(launcher: &dyn Launcher) -> Command {
     cmd
 }
 
-pub(crate) async fn read(dir: &Path) -> Result<Value, String> {
-    let mut cmd = command(&Local);
-    read_command(cmd.current_dir(dir)).await
+/// Asked of the Claude Code on `launcher`'s machine; `dir` is a folder there.
+pub(crate) async fn read(launcher: &dyn Launcher, dir: &Path) -> Result<Value, String> {
+    let mut cmd = command(launcher);
+    read_command(launcher, cmd.current_dir(dir)).await
 }
 
 /// The CLI's own `initialize` answer: its models (what `--model` takes, with their names and
@@ -47,9 +48,9 @@ pub(crate) async fn initialize(launcher: &dyn Launcher, dir: &Path) -> Result<Va
     .await
 }
 
-async fn read_command(cmd: &mut Command) -> Result<Value, String> {
+async fn read_command(launcher: &dyn Launcher, cmd: &mut Command) -> Result<Value, String> {
     request(
-        &Local,
+        launcher,
         cmd,
         "vults-account-usage",
         json!({"subtype":"get_usage","skip_behaviors":true}),
@@ -94,6 +95,8 @@ async fn request(launcher: &dyn Launcher, cmd: &mut Command, id: &str, body: Val
 mod tests {
     #[cfg(unix)]
     use super::*;
+    #[cfg(unix)]
+    use crate::launch::Local;
 
     #[cfg(unix)]
     #[tokio::test]
@@ -105,7 +108,7 @@ printf '%s\n' "$line" > "$VULTS_USAGE_REQUEST"
 printf '%s\n' '{"type":"control_response","response":{"request_id":"another-reader","subtype":"success","response":{"wrong":true}}}'
 printf '%s\n' '{"type":"control_response","response":{"request_id":"vults-account-usage","subtype":"success","response":{"rate_limits_available":true,"rate_limits":{"seven_day":{"utilization":12}}}}}'
 cat > /dev/null"#]).env("VULTS_USAGE_REQUEST",&path);
-        let response = read_command(&mut cmd).await.unwrap();
+        let response = read_command(&Local, &mut cmd).await.unwrap();
         assert_eq!(response["rate_limits"]["seven_day"]["utilization"], 12);
         let request: Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
         assert_eq!(

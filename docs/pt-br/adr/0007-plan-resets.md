@@ -1,5 +1,5 @@
 # 0007. Usar os reinícios guardados de um plano
-<!-- source: bf5b6603cc5e -->
+<!-- source: af9e5c8c0619 -->
 
 **Status:** Aceito (B e C), 2026-11-30. O dono escolheu usar os reinícios a partir do cartão para
 os dois provedores, dentro dos limites abaixo; A continua ao lado deles, e D não é mais esperada.
@@ -76,7 +76,7 @@ Ler ou gastar esses reinícios significa:
 
 É a primeira vez que o Vults lê a credencial de outro aplicativo, então a regra 4 do `CLAUDE.md` a
 nomeia como a única exceção. Os limites, como foram construídos (`crates/chat/src/claude_resets.rs`,
-`app/src/resets.rs`): o interruptor **Settings → General → Claude usage** (antes um interruptor
+`app/src/resets.rs`; os arquivos são lidos por `vults_agents::resets::claude_sign_in`): o interruptor **Settings → General → Claude usage** (antes um interruptor
 próprio, desligado por padrão; unido ao Claude usage em 2026-11-30 a pedido do dono), cujas palavras
 dizem que o Vults lê o login do Claude Code, e desligado nada é lido; o token lido só
 no momento de uma chamada, mantido em memória dentro dessa chamada, enviado só para
@@ -87,6 +87,43 @@ instalada (`claude --version`), porque os endpoints só respondem os reinícios 
 muda de forma; só Linux e Windows (num Mac o login fica no Keychain, que o Vults não abre). A
 Anthropic pode mudar esses endpoints a qualquer momento, sem aviso; o cartão então diz que a
 contagem não é informada e não oferece reinício.
+
+<a id="the-account-of-a-wsl-distro-2026-12-02-with-wsl-10"></a>
+
+### A conta de uma distro do WSL (2026-12-02, com a WSL-10)
+
+Um plano é da sua conta, e uma conta mora onde a CLI dela está conectada. Com o Lab `wsl` ligado
+e uma distro ligada em **Settings → Machines**, a aba Plans mostra as contas dessa distro sob o
+nome dela, e B e C valem para elas com os mesmos limites e um caminho a mais
+([wsl.md, seção F](../../dev/wsl.md#what-wsl-10-built)):
+
+- **B, Codex.** O `codex` perguntado, e mandado gastar um reinício, é o instalado e conectado
+  dentro da distro, iniciado lá pela ponte. O Vults continua sem ler nenhuma credencial.
+- **C, Claude.** O login é o do Claude Code da distro. O app pede esse login à ponte
+  (`account.claude`) no momento de uma chamada, só com **Claude usage** ligado; a ponte o lê do
+  próprio arquivo do Claude Code na distro (`~/.claude/.credentials.json`, ou
+  `$CLAUDE_CONFIG_DIR` como o shell de login de lá define) com o mesmo leitor estrito que o app
+  roda para este computador, e responde uma vez. O token atravessa o canal privado da ponte (a
+  entrada e a saída padrão do `wsl.exe` que o app iniciou, nunca um socket ou um arquivo) em
+  memória, fica com o app dentro daquela única chamada e vai só para api.anthropic.com no
+  cabeçalho `Authorization`. A ponte não guarda nada dele: não o grava em nenhum arquivo, não o
+  imprime em nenhuma linha de log e não o põe em nenhum erro (um arquivo ilegível é respondido
+  como *ilegível*, sem nada do conteúdo). O app confere o formato de novo antes de ele chegar a um
+  cabeçalho. O id da organização só é lido para usar um reinício, nunca para ler a contagem.
+- **A requisição continua saindo do app**, pelo seu único portão de rede: a ponte não abre
+  nenhuma conexão e não inclui TLS. O user agent leva a versão do Claude Code da distro
+  (`claude --version`, rodado lá).
+- **Um orçamento e um trace por máquina** (decisão do dono, wsl.md Q11): as chaves do portão para
+  `codex-usage`, `claude-usage`, `codex-reset`, `claude-resets-read` e `claude-reset` nomeiam a
+  distro (`claude-reset@wsl:<distro>`), cada uma com o orçamento da própria funcionalidade, então
+  as leituras de uma distro nunca gastam o deste computador. Os interruptores continuam um por
+  funcionalidade: **Codex usage** e **Claude usage** cobrem todas as máquinas, e Settings diz isso
+  quando o Lab está ligado.
+- **A chave da tentativa, a confirmação e a linha de auditoria** são por conta: a chave fica
+  guardada sob o provedor e a máquina, a confirmação nomeia a distro cuja conta paga, e a linha de
+  auditoria nomeia a máquina.
+- Uma distro desligada, não conectada, ou atrás do Lab desligado nunca é perguntada, e o que foi
+  lido das contas dela é descartado.
 
 <a id="d-wait-for-a-cli-path"></a>
 
@@ -109,7 +146,9 @@ Construir B e C dentro dos limites acima, e manter A em todo cartão.
 - A aba Plans agora pode gastar valor da conta: só num clique confirmado, pelo portão, auditado, e
   nunca duas vezes para uma tentativa.
 - O caminho do Codex não lê credencial. O do Claude lê o login do Claude Code, só com o seu
-  interruptor ligado; a regra 4 do `CLAUDE.md` e a [Segurança](../safety.md) dizem isso.
+  interruptor ligado: o deste computador, e o do Claude Code de uma distro do WSL que o usuário
+  ligou, lido lá pela ponte para a chamada. A regra 4 do `CLAUDE.md` e a
+  [Segurança](../safety.md) dizem isso.
 - Nenhum dos caminhos foi exercitado contra uma conta real quando foi construído: as duas respostas
   vêm das formas publicadas pelos provedores, e qualquer outra forma não gasta nada novo e mantém a
   chave.

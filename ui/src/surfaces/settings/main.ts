@@ -1636,7 +1636,11 @@ function generalPage(): HTMLElement[] {
     el("section", { class: "card rows" },
       row(
         t("Codex usage"),
-        t("Shows your Codex plan's usage. Asks codex every 5 minutes, which reaches OpenAI. Off, nothing is asked."),
+        // With WSL distros on, the switch also covers the accounts signed in there: said here,
+        // where it is turned on.
+        labOn(labs, "wsl")
+          ? t("Shows your Codex plan's usage. Asks codex every 5 minutes, which reaches OpenAI; the codex of each WSL distro you turned on is asked too, for the account signed in there. Off, nothing is asked.")
+          : t("Shows your Codex plan's usage. Asks codex every 5 minutes, which reaches OpenAI. Off, nothing is asked."),
         toggle(withDefault("codexUsage", codexUsage), async (on) => {
           await Bridge.setCodexUsage(on);
           codexUsage = on;
@@ -1644,7 +1648,9 @@ function generalPage(): HTMLElement[] {
       ),
       row(
         t("Claude usage"),
-        t("Reads your Claude plan's usage via Claude Code every 5 minutes, and its banked resets with Claude Code's sign-in, sent only to Anthropic; no prompt sent, nothing spent without your click. Session reports work when off."),
+        labOn(labs, "wsl")
+          ? t("Reads your Claude plan's usage via Claude Code every 5 minutes, and its banked resets with Claude Code's sign-in, sent only to Anthropic; no prompt sent, nothing spent without your click. The same is read for the Claude Code of each WSL distro you turned on, with the sign-in of that distro's Claude Code. Session reports work when off.")
+          : t("Reads your Claude plan's usage via Claude Code every 5 minutes, and its banked resets with Claude Code's sign-in, sent only to Anthropic; no prompt sent, nothing spent without your click. Session reports work when off."),
         toggle(withDefault("claudeUsage", claudeUsage), async (on) => {
           await Bridge.setClaudeUsage(on);
           claudeUsage = on;

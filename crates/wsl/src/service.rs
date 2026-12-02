@@ -81,6 +81,8 @@ pub struct Distro {
     relay: Option<(PathBuf, PathBuf)>,
     /// This process's whole environment: what a process started for the app begins with.
     environ: fn() -> Vec<(OsString, OsString)>,
+    /// Usage, live metrics and the account of the distro's agents.
+    usage: crate::usage::Usage,
 }
 
 impl std::fmt::Debug for Distro {
@@ -106,6 +108,7 @@ impl Distro {
             files: crate::own::OwnFiles::new(home.join(".vults")),
             relay: None,
             environ: Vec::new,
+            usage: crate::usage::Usage::default(),
             home,
             hook_exe,
             ask: Box::new(ask),
@@ -184,6 +187,21 @@ impl Distro {
             config_home,
             hook_exe: self.hook_exe.clone(),
         }
+    }
+
+    /// The agents' folders and where they keep their data (`XDG_DATA_HOME`), for the usage and
+    /// metrics reads.
+    fn agents_place(&self) -> (vults_agents::Dirs, PathBuf) {
+        let login = self.login(false);
+        let data_home = self
+            .var(&login, "XDG_DATA_HOME")
+            .map(PathBuf::from)
+            .filter(|p| p.is_absolute())
+            .unwrap_or_else(|| self.home.join(".local").join("share"));
+        (
+            vults_agents::Dirs::new(&self.home, |name| self.var(&login, name)),
+            data_home,
+        )
     }
 
     /// Where a command of this distro is looked for: the login shell's `PATH`, then the usual
@@ -335,6 +353,10 @@ impl Service for Distro {
             .find(|known| known.name == op && known.v == v)
             .ok_or(bridge::ERR_UNSUPPORTED)?;
         let asked = match self.workspace.answer(op, asked) {
+            Ok(answer) => return answer,
+            Err(not_its_kind) => not_its_kind,
+        };
+        let asked = match self.usage.answer(&|| self.agents_place(), op, asked) {
             Ok(answer) => return answer,
             Err(not_its_kind) => not_its_kind,
         };

@@ -4756,6 +4756,7 @@ fn a_turn_counts_what_its_prompt_set_going() {
             answered: 1,
             questions: 1,
             failed: false,
+            machine: MachineId::local(),
         }]
     );
     // Stopping again, with no new prompt, is no turn.

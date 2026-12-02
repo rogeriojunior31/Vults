@@ -1,15 +1,18 @@
-//! Claude's banked resets (docs/adr/0007-plan-resets.md, option C): the one place Vults reads
+//! Claude's banked resets (docs/adr/0007-plan-resets.md, option C): the one place Vults uses
 //! another application's credential. Claude Code's OAuth access token is read from its own file at
-//! the moment of each call, lives only inside that call, and goes only to api.anthropic.com in the
-//! `Authorization` header: never stored, logged, traced, or put in an error. Only behind its own
-//! default-off switch and the app's network gate (`app/src/resets.rs`). Linux and Windows only: on
-//! a Mac the sign-in is in the Keychain, which Vults does not open.
+//! the moment of each call (`vults_agents::resets::claude_sign_in`: by the app for this computer,
+//! by a distro's bridge for the Claude Code there), lives only inside that call, and goes only to
+//! api.anthropic.com in the `Authorization` header: never stored, logged, traced, or put in an
+//! error. Only behind its own default-off switch and the app's network gate (`app/src/resets.rs`).
+//! Linux and Windows only: on a Mac the sign-in is in the Keychain, which Vults does not open.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::time::Duration;
 
 use serde_json::Value;
-use vults_agents::resets::{self, ClaudeResets, ResetOutcome};
+use vults_agents::resets::{self, ClaudeResets, ResetOutcome, SignIn};
+
+use crate::launch::{Launcher, Pipes};
 
 const API: &str = "https://api.anthropic.com";
 /// The beta header Claude's OAuth endpoints expect.
@@ -20,54 +23,6 @@ const READ_TIMEOUT: Duration = Duration::from_secs(10);
 const CLAIM_TIMEOUT: Duration = Duration::from_secs(25);
 /// Both answers are a few hundred bytes.
 const MAX_BODY: usize = 256 * 1024;
-/// Claude Code's own files; `.claude.json` holds its project history and can grow.
-const MAX_FILE: u64 = 64 * 1024 * 1024;
-
-/// Where Claude Code keeps its sign-in (`.credentials.json`) and its account (`.claude.json`).
-#[derive(Clone, Debug)]
-pub struct ClaudeFiles {
-    pub credentials: PathBuf,
-    pub account: PathBuf,
-}
-
-fn json(path: &Path) -> Result<Option<Value>, ()> {
-    match std::fs::metadata(path) {
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
-        Err(_) => return Err(()),
-        Ok(m) if m.len() > MAX_FILE => return Err(()),
-        Ok(_) => {}
-    }
-    let text = std::fs::read_to_string(path).map_err(|_| ())?;
-    serde_json::from_str(&text).map(Some).map_err(|_| ())
-}
-
-/// The access token, or none when signed out. Err: the file could not be read.
-fn token(files: &ClaudeFiles) -> Result<Option<String>, ()> {
-    if cfg!(target_os = "macos") {
-        return Ok(None);
-    }
-    Ok(json(&files.credentials)?
-        .and_then(|v| {
-            v["claudeAiOauth"]["accessToken"]
-                .as_str()
-                .map(str::trim)
-                .map(str::to_owned)
-        })
-        .filter(|t| !t.is_empty() && t.len() <= 8192 && t.bytes().all(|b| b.is_ascii_graphic())))
-}
-
-fn organization(files: &ClaudeFiles) -> Result<Option<String>, ()> {
-    Ok(json(&files.account)?
-        .and_then(|v| {
-            v["oauthAccount"]["organizationUuid"]
-                .as_str()
-                .map(str::trim)
-                .map(str::to_owned)
-        })
-        .filter(|id| {
-            (1..=64).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
-        }))
-}
 
 fn client(timeout: Duration, version: &str) -> Result<reqwest::Client, ()> {
     reqwest::Client::builder()
@@ -79,28 +34,45 @@ fn client(timeout: Duration, version: &str) -> Result<reqwest::Client, ()> {
         .map_err(|_| ())
 }
 
-/// The installed Claude Code's version (`claude --version`), asked once per run: the endpoints
-/// answer the banked-reset block to Claude Code's own client.
-async fn cli_version() -> Result<String, String> {
+/// The version of the Claude Code installed on `launcher`'s machine (`claude --version`): the
+/// endpoints answer the banked-reset block to Claude Code's own client. This computer's is asked
+/// once per run; a distro's each time (a short process there, and it may be updated behind the
+/// app). `dir` is a folder of that machine to start it in.
+pub async fn version(launcher: &dyn Launcher, dir: &Path) -> Result<String, String> {
     static KNOWN: std::sync::OnceLock<String> = std::sync::OnceLock::new();
-    if let Some(v) = KNOWN.get() {
+    if launcher.is_local()
+        && let Some(v) = KNOWN.get()
+    {
         return Ok(v.clone());
     }
-    let mut cmd = crate::process::command("claude");
-    cmd.envs(vults_agents::shell_env())
-        .arg("--version")
-        .stdin(std::process::Stdio::null())
-        .stdout(std::process::Stdio::piped())
-        .stderr(std::process::Stdio::null())
-        .kill_on_drop(true);
-    crate::dies_with_app(&mut cmd);
-    let out = tokio::time::timeout(Duration::from_secs(15), cmd.output())
+    let mut cmd = launcher.command("claude");
+    cmd.arg("--version");
+    if launcher.is_local() {
+        cmd.envs(vults_agents::shell_env());
+    } else {
+        cmd.current_dir(dir);
+    }
+    let said = async {
+        use tokio::io::AsyncReadExt;
+        let mut child = launcher
+            .start(&mut cmd, Pipes::NONE)
+            .await
+            .map_err(|_| "Claude Code is not installed or not on PATH")?;
+        let mut out = Vec::new();
+        if let Some(stdout) = child.stdout.take() {
+            let _ = stdout.take(4096).read_to_end(&mut out).await;
+        }
+        let _ = child.wait().await;
+        Ok::<_, String>(out)
+    };
+    let out = tokio::time::timeout(Duration::from_secs(15), said)
         .await
-        .map_err(|_| "claude --version did not answer")?
-        .map_err(|_| "Claude Code is not installed or not on PATH")?;
+        .map_err(|_| "claude --version did not answer")??;
     let version =
-        parse_version(&String::from_utf8_lossy(&out.stdout)).ok_or("claude --version answered no version")?;
-    let _ = KNOWN.set(version.clone());
+        parse_version(&String::from_utf8_lossy(&out)).ok_or("claude --version answered no version")?;
+    if launcher.is_local() {
+        let _ = KNOWN.set(version.clone());
+    }
     Ok(version)
 }
 
@@ -136,14 +108,15 @@ async fn body(mut response: reqwest::Response) -> Option<Value> {
     serde_json::from_slice(&bytes).ok()
 }
 
-/// Claude's banked resets (`GET /api/oauth/usage?cedar_ember=1&skip_spend=1`). Ok(None): signed
-/// out, or the account has none to offer. Err: no answer of the known shape.
-pub async fn read(files: &ClaudeFiles, now: i64) -> Result<Option<ClaudeResets>, String> {
-    let Some(token) = token(files).map_err(|_| "Could not read Claude Code's sign-in.")? else {
+/// Claude's banked resets (`GET /api/oauth/usage?cedar_ember=1&skip_spend=1`), asked as the
+/// Claude Code of `version` with the sign-in just read. Ok(None): signed out, or the account has
+/// none to offer. Err: no answer of the known shape. A token of another shape (a distro's bridge
+/// sent it) is signed out: it never reaches a header.
+pub async fn read(version: &str, sign_in: SignIn, now: i64) -> Result<Option<ClaudeResets>, String> {
+    let Some(token) = sign_in.token.filter(|t| resets::token_ok(t)) else {
         return Ok(None);
     };
-    let version = cli_version().await?;
-    let client = client(READ_TIMEOUT, &version).map_err(|_| "Claude is unavailable.")?;
+    let client = client(READ_TIMEOUT, version).map_err(|_| "Claude is unavailable.")?;
     let request = signed(
         client.get(format!("{API}/api/oauth/usage?cedar_ember=1&skip_spend=1")),
         &token,
@@ -187,19 +160,24 @@ pub async fn read(files: &ClaudeFiles, now: i64) -> Result<Option<ClaudeResets>,
     }
 }
 
+/// Whether a redeem with these ids would be sent at all: checked before the sign-in is read.
+pub fn redeemable(grant: &str, request_id: &str) -> bool {
+    resets::grant_id_ok(grant) && resets::request_id_ok(request_id)
+}
+
 /// Uses Claude's `grant` (`POST /api/organizations/{org}/reset_rate_limits`). `request_id` is the
 /// attempt's idempotency key: the same one on every retry until a settled outcome.
-pub async fn redeem(files: &ClaudeFiles, grant: &str, request_id: &str) -> ResetOutcome {
-    if !resets::grant_id_ok(grant) || !resets::request_id_ok(request_id) {
+pub async fn redeem(version: &str, sign_in: SignIn, grant: &str, request_id: &str) -> ResetOutcome {
+    if !redeemable(grant, request_id) {
         return ResetOutcome::NoCredit;
     }
-    let (Ok(Some(token)), Ok(Some(org))) = (token(files), organization(files)) else {
+    let (Some(token), Some(org)) = (
+        sign_in.token.filter(|t| resets::token_ok(t)),
+        sign_in.organization.filter(|id| resets::organization_ok(id)),
+    ) else {
         return ResetOutcome::SignedOut;
     };
-    let Ok(version) = cli_version().await else {
-        return ResetOutcome::Failed;
-    };
-    let Ok(client) = client(CLAIM_TIMEOUT, &version) else {
+    let Ok(client) = client(CLAIM_TIMEOUT, version) else {
         return ResetOutcome::Failed;
     };
     let request = signed(
@@ -229,53 +207,55 @@ pub async fn redeem(files: &ClaudeFiles, grant: &str, request_id: &str) -> Reset
 mod tests {
     use super::*;
 
-    static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
-
-    fn files(credentials: &str, account: &str) -> (PathBuf, ClaudeFiles) {
-        let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        let dir = std::env::temp_dir().join(format!("vults-claude-resets-{}-{n}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        std::fs::write(dir.join(".credentials.json"), credentials).unwrap();
-        std::fs::write(dir.join(".claude.json"), account).unwrap();
-        let f = ClaudeFiles {
-            credentials: dir.join(".credentials.json"),
-            account: dir.join(".claude.json"),
-        };
-        (dir, f)
-    }
-
     #[test]
-    #[cfg(not(target_os = "macos"))]
-    fn the_sign_in_and_organisation_are_read_strictly() {
-        let (dir, f) = files(
-            r#"{"claudeAiOauth":{"accessToken":" oauth-token "}}"#,
-            r#"{"oauthAccount":{"organizationUuid":"0b6f6c1e-1d2a-4c3b-9a8f-123456789abc"}}"#,
-        );
-        assert_eq!(token(&f).unwrap().as_deref(), Some("oauth-token"));
-        assert_eq!(
-            organization(&f).unwrap().as_deref(),
-            Some("0b6f6c1e-1d2a-4c3b-9a8f-123456789abc")
-        );
-        // A path in place of an id, or a token with a line break, is not used.
-        std::fs::write(&f.account, r#"{"oauthAccount":{"organizationUuid":"../x"}}"#).unwrap();
-        assert_eq!(organization(&f).unwrap(), None);
-        std::fs::write(&f.credentials, "{\"claudeAiOauth\":{\"accessToken\":\"a\\nb\"}}").unwrap();
-        assert_eq!(token(&f).unwrap(), None);
-        std::fs::write(&f.credentials, "not json").unwrap();
-        assert!(token(&f).is_err());
-        std::fs::remove_file(&f.credentials).unwrap();
-        assert_eq!(token(&f).unwrap(), None, "signed out");
-        let _ = std::fs::remove_dir_all(dir);
+    fn a_version_is_three_numbers() {
+        assert_eq!(parse_version("2.1.299 (Claude Code)").as_deref(), Some("2.1.299"));
+        assert_eq!(parse_version("claude 2.1"), None);
+        assert_eq!(parse_version(""), None);
     }
 
     #[tokio::test]
-    async fn malformed_ids_send_nothing() {
-        let (dir, f) = files("{}", "{}");
-        assert_eq!(redeem(&f, "Bad Grant", "r-1").await, ResetOutcome::NoCredit);
-        assert_eq!(redeem(&f, "grant_a", "has space").await, ResetOutcome::NoCredit);
-        // Signed out: answered before any request.
-        assert_eq!(redeem(&f, "grant_a", "r-1").await, ResetOutcome::SignedOut);
-        assert_eq!(read(&f, 0).await, Ok(None));
-        let _ = std::fs::remove_dir_all(dir);
+    async fn malformed_ids_and_a_missing_sign_in_send_nothing() {
+        let signed_in = || SignIn {
+            token: Some("oauth-token".into()),
+            organization: Some("org-1".into()),
+        };
+        assert_eq!(
+            redeem("2.1.0", signed_in(), "Bad Grant", "r-1").await,
+            ResetOutcome::NoCredit
+        );
+        assert_eq!(
+            redeem("2.1.0", signed_in(), "grant_a", "has space").await,
+            ResetOutcome::NoCredit
+        );
+        // Signed out, or no organisation: answered before any request.
+        assert_eq!(
+            redeem("2.1.0", SignIn::default(), "grant_a", "r-1").await,
+            ResetOutcome::SignedOut
+        );
+        let no_org = SignIn {
+            organization: None,
+            ..signed_in()
+        };
+        assert_eq!(
+            redeem("2.1.0", no_org, "grant_a", "r-1").await,
+            ResetOutcome::SignedOut
+        );
+        assert_eq!(read("2.1.0", SignIn::default(), 0).await, Ok(None));
+        // What a distro's bridge sends is checked again here: a token that could split a header,
+        // or an organisation that is a path, is signed out and reaches no request.
+        let split = SignIn {
+            token: Some("a\r\nX-Other: b".into()),
+            organization: None,
+        };
+        assert_eq!(read("2.1.0", split, 0).await, Ok(None));
+        let path = SignIn {
+            organization: Some("../x".into()),
+            ..signed_in()
+        };
+        assert_eq!(
+            redeem("2.1.0", path, "grant_a", "r-1").await,
+            ResetOutcome::SignedOut
+        );
     }
 }

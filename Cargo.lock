@@ -7562,6 +7562,7 @@ dependencies = [
  "serde_json",
  "tokio",
  "vults-agents",
+ "vults-core",
  "vults-ipc",
  "vults-peer",
  "vults-protocol",

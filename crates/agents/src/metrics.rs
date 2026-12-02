@@ -2,6 +2,8 @@
 //! sessions nor infer activity/permissions from a transcript. No credentials or message text leave.
 
 mod other;
+#[cfg(test)]
+mod there_tests;
 use crate::prices::{Catalog, Tokens};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs::File;
@@ -10,13 +12,16 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::SystemTime;
 
+#[cfg(feature = "sqlite")]
 use rusqlite::{Connection, OpenFlags, OptionalExtension};
 use serde_json::Value;
 use vults_core::SessionKey;
 use vults_core::metrics::{CostSource, MetricInfo, TimeKind};
 use vults_protocol::AgentKind;
 
-#[derive(Clone, Debug, Default, PartialEq)]
+/// Numbers only, so it also crosses from a distro's bridge to the app as JSON.
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
 pub struct Snapshot {
     /// Explicit durable lifecycle state, never inferred from a quiet transcript.
     pub session_closed: bool,
@@ -146,6 +151,18 @@ pub fn readable(key: &SessionKey) -> bool {
                 .any(|prefix| key.session_id.starts_with(prefix)))
 }
 
+/// Whether a session of another machine has numbers its bridge can read there: the agents that
+/// keep them in files. One that keeps them in a database (OpenCode, Hermes) is not read in a
+/// distro: the bridge links no SQLite (docs/dev/wsl.md, B10).
+pub fn readable_there(key: &SessionKey) -> bool {
+    !key.machine.is_local()
+        && (matches!(key.agent, AgentKind::Codex | AgentKind::Qwen | AgentKind::Copilot)
+            || key.agent == AgentKind::Other
+                && ["kimi/", "droid/"]
+                    .iter()
+                    .any(|prefix| key.session_id.starts_with(prefix)))
+}
+
 pub fn is_hermes(key: &SessionKey) -> bool {
     key.agent == AgentKind::Other
         && key
@@ -154,6 +171,7 @@ pub fn is_hermes(key: &SessionKey) -> bool {
             .is_some_and(|id| !id.is_empty())
 }
 
+#[cfg(feature = "sqlite")]
 pub(crate) fn database(path: &Path) -> Option<Connection> {
     let db = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY).ok()?;
     db.busy_timeout(std::time::Duration::from_millis(50)).ok()?;
@@ -161,6 +179,7 @@ pub(crate) fn database(path: &Path) -> Option<Connection> {
 }
 
 /// Codex versions its index's filename. Select the newest schema without hard-coding `state_5`.
+#[cfg(feature = "sqlite")]
 fn codex_index(home: &Path) -> Option<PathBuf> {
     std::fs::read_dir(home)
         .ok()?
@@ -739,16 +758,23 @@ impl Reader {
         self.logs.retain(|key, _| sessions.contains(key));
         self.qwen_ledgers.retain(|(key, _), _| sessions.contains(key));
         let codex_home = crate::codex_home(dirs);
+        // A build without SQLite (the bridge in a distro) finds a Codex log by its name and
+        // reads no agent that keeps its numbers in a database (OpenCode, Hermes).
+        #[cfg(not(feature = "sqlite"))]
+        let _ = data_home;
+        #[cfg(feature = "sqlite")]
         let codex = sessions
             .iter()
             .any(|s| s.agent == AgentKind::Codex)
             .then(|| database(&codex_index(&codex_home)?))
             .flatten();
+        #[cfg(feature = "sqlite")]
         let opencode = sessions
             .iter()
             .any(|s| s.agent == AgentKind::OpenCode)
             .then(|| database(&data_home.join("opencode/opencode.db")))
             .flatten();
+        #[cfg(feature = "sqlite")]
         let hermes = sessions
             .iter()
             .any(is_hermes)
@@ -771,10 +797,14 @@ impl Reader {
                 }
                 AgentKind::Codex | AgentKind::Qwen => {
                     let canonical = if key.agent == AgentKind::Codex {
-                        let path: String = codex.as_ref()?.query_row(
+                        #[cfg(feature = "sqlite")]
+                        let path = PathBuf::from(codex.as_ref()?.query_row::<String, _, _>(
                             "SELECT rollout_path FROM threads WHERE id = ?1", [&key.session_id], |row| row.get(0),
-                        ).ok()?;
-                        let canonical = PathBuf::from(path).canonicalize().ok()?;
+                        ).ok()?);
+                        #[cfg(not(feature = "sqlite"))]
+                        let path = self.logs.get(key).map(|cache| cache.path.clone()).filter(|path| path.is_file())
+                            .or_else(|| codex_rollout(&codex_home, &key.session_id))?;
+                        let canonical = path.canonicalize().ok()?;
                         let home = codex_home.canonicalize().ok()?;
                         if !canonical.starts_with(home.join("sessions")) && !canonical.starts_with(home.join("archived_sessions")) { return None; }
                         canonical
@@ -822,6 +852,7 @@ impl Reader {
                     }
                     report
                 }
+                #[cfg(feature = "sqlite")]
                 AgentKind::Other if is_hermes(key) => {
                     let row = hermes.as_ref()?.query_row(
                         "SELECT actual_cost_usd, estimated_cost_usd, cost_status FROM sessions WHERE id = ?1",
@@ -839,6 +870,7 @@ impl Reader {
                     let session_closed=hermes.as_ref()?.query_row("SELECT ended_at FROM sessions WHERE id=?1",[key.session_id.strip_prefix("hermes/")?],|row|row.get::<_,Option<f64>>(0)).ok().flatten().is_some_and(|t|t.is_finite() && t>0.0);
                     Snapshot { session_closed, cost_usd: cost, info, ..Snapshot::default() }
                 }
+                #[cfg(feature = "sqlite")]
                 AgentKind::OpenCode => {
                     let db = opencode.as_ref()?;
                     let cost = db.query_row::<f64, _, _>(
@@ -874,6 +906,7 @@ impl Reader {
 
 /// Union of completed model-response intervals. Excludes gaps/tools and overlapping responses.
 /// This is response time, not a claim about the agent's full wall-clock running time.
+#[cfg(feature = "sqlite")]
 fn opencode_elapsed(db: &Connection, session: &str) -> Option<u64> {
     let mut query = db.prepare("SELECT json_extract(data, '$.time.created'), json_extract(data, '$.time.completed')
         FROM message WHERE session_id = ?1 AND json_extract(data, '$.role') = 'assistant'
@@ -898,6 +931,7 @@ fn opencode_elapsed(db: &Connection, session: &str) -> Option<u64> {
     total
 }
 
+#[cfg(feature = "sqlite")]
 fn opencode_tokens(message: &Value) -> Option<u64> {
     let tokens = &message["tokens"];
     if let Some(total) = tokens["total"].as_u64() {
@@ -913,6 +947,7 @@ fn opencode_tokens(message: &Value) -> Option<u64> {
         .checked_add(tokens["cache"]["write"].as_u64().unwrap_or(0))
 }
 
+#[cfg(feature = "sqlite")]
 fn hermes_info(db: &Connection, id: &str) -> MetricInfo {
     db.query_row("SELECT model, billing_provider, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens FROM sessions WHERE id=?1",[id],|row| {
         let number=|index| -> rusqlite::Result<Option<u64>> { Ok(row.get::<_,Option<i64>>(index)?.and_then(|n| n.try_into().ok())) };
@@ -923,6 +958,7 @@ fn hermes_info(db: &Connection, id: &str) -> MetricInfo {
     }).unwrap_or_default()
 }
 
+#[cfg(feature = "sqlite")]
 fn opencode_info(db: &Connection, id: &str, message: Option<&Value>) -> MetricInfo {
     let mut info = MetricInfo {
         time_kind: Some(TimeKind::ModelResponse),
@@ -969,6 +1005,27 @@ fn qwen_ledger_paths(dirs: &crate::Dirs) -> Option<Vec<PathBuf>> {
         .collect();
     paths.sort();
     (!paths.is_empty()).then_some(paths)
+}
+
+/// A Codex session's log by its name (`rollout-<time>-<session id>.jsonl`, in a folder per day),
+/// for a build that cannot read Codex's index. Reads file names only; the caller still checks
+/// that what it found is inside Codex's own folders.
+#[cfg(any(not(feature = "sqlite"), test))]
+fn codex_rollout(home: &Path, id: &str) -> Option<PathBuf> {
+    if !(8..=128).contains(&id.len()) || !id.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'-') {
+        return None;
+    }
+    let end = format!("-{id}.jsonl");
+    ["sessions", "archived_sessions"].iter().find_map(|folder| {
+        crate::usage_scan::logs(&home.join(folder), 4)
+            .into_iter()
+            .rev()
+            .find(|path| {
+                path.file_name()
+                    .and_then(|name| name.to_str())
+                    .is_some_and(|name| name.starts_with("rollout-") && name.ends_with(&end))
+            })
+    })
 }
 
 /// Qwen's current JSONL layout names each chat by its session id. Discovery reads filenames,
@@ -1020,7 +1077,7 @@ fn codex_snapshot(record: &Value) -> Option<Snapshot> {
     })
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "sqlite"))]
 mod tests {
     use super::*;
 

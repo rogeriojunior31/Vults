@@ -3559,4 +3559,10 @@ export default {
   "A clean Codex runs on this computer only.": "干净的 Codex 只能在这台电脑上运行。",
   "Name this session": "为此会话命名",
   "Leave it empty to use the agent's name.": "留空则使用代理给出的名称。",
+  "Shows your Codex plan's usage. Asks codex every 5 minutes, which reaches OpenAI; the codex of each WSL distro you turned on is asked too, for the account signed in there. Off, nothing is asked.": "显示你的 Codex 套餐用量。每 5 分钟询问一次 codex，请求会到达 OpenAI；你开启的每个 WSL 发行版中的 codex 也会被询问，读取在那里登录的账户。关闭后不会询问。",
+  "Reads your Claude plan's usage via Claude Code every 5 minutes, and its banked resets with Claude Code's sign-in, sent only to Anthropic; no prompt sent, nothing spent without your click. The same is read for the Claude Code of each WSL distro you turned on, with the sign-in of that distro's Claude Code. Session reports work when off.": "每 5 分钟通过 Claude Code 读取你的 Claude 套餐用量，并使用 Claude Code 的登录信息读取已存重置（仅发送给 Anthropic）；不发送任何提示词，未经你点击不会消耗任何东西。你开启的每个 WSL 发行版中的 Claude Code 也会被同样读取，使用该发行版中 Claude Code 的登录信息。关闭后会话报告仍可使用。",
+  "Plans in the WSL distro {name}": "WSL 发行版 {name} 中的套餐",
+  "The accounts signed in inside this distro, asked of the CLIs installed there. With Claude usage on, Vults reads the sign-in of this distro's Claude Code for its banked resets, sent only to Anthropic. Each machine has its own daily limit of reads.": "在此发行版中登录的账户，由安装在那里的 CLI 读取。开启 Claude 用量后，Vults 会读取此发行版中 Claude Code 的登录信息以获取其已存重置，仅发送给 Anthropic。每台机器都有自己的每日读取上限。",
+  "This spends a reset of the account signed in inside the WSL distro {name}.": "这会消耗在 WSL 发行版 {name} 中登录的账户的一次重置。",
+  "{project} · WSL distro {name}": "{project} · WSL 发行版 {name}",
 } satisfies Record<string, string>;

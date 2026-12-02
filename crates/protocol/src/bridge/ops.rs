@@ -181,8 +181,48 @@ pub const CHAT_MCP: Op = Op {
     v: 1,
 };
 
+// --- Usage, metrics and the account of the distro's agents (docs/dev/wsl.md, section F) --------
+//
+// Read where the files are, by the code the app runs for its own computer (`vults_agents`).
+// Only numbers cross: token counts, costs, a model's name. What was said stays in the agents'
+// own files. The one exception is [`ACCOUNT_CLAUDE`], and only for the call it is asked for.
+
+/// The usage logs of the distro's agents (Claude Code's transcripts, Codex's sessions) with
+/// their sizes, in order, a page at a time. Takes [`UsageFrom`], gives [`UsageLogs`]. Reads no
+/// file: the app compares each size with where it left that log.
+pub const USAGE_LOGS: Op = Op {
+    name: "usage.logs",
+    v: 1,
+};
+/// The replies a log gained after an offset, as token counts. Takes [`UsageAt`], gives
+/// [`UsageStep`]. Only a file [`USAGE_LOGS`] would list is read.
+pub const USAGE_READ: Op = Op {
+    name: "usage.read",
+    v: 1,
+};
+/// The price catalog the distro's live metrics are estimated with, kept in the bridge's memory.
+/// Takes [`Prices`], gives nothing.
+pub const METRICS_PRICES: Op = Op {
+    name: "metrics.prices",
+    v: 1,
+};
+/// What the logs of running sessions say of their context, time and cost. Takes [`MetricsOf`],
+/// gives [`MetricsRead`].
+pub const METRICS_READ: Op = Op {
+    name: "metrics.read",
+    v: 1,
+};
+/// Claude Code's own sign-in in the distro, for one call to Anthropic that the app makes
+/// through its network gate (docs/adr/0007-plan-resets.md). Takes [`ClaudeAsk`], gives
+/// [`ClaudeSignIn`]. Read from Claude Code's file at that moment; the bridge keeps, logs and
+/// writes none of it. The app asks only with the user's **Claude usage** switch on.
+pub const ACCOUNT_CLAUDE: Op = Op {
+    name: "account.claude",
+    v: 1,
+};
+
 /// Every kind this build has.
-pub const ALL: [Op; 25] = [
+pub const ALL: [Op; 30] = [
     CONFIG_STATUS,
     CONFIG_PREVIEW,
     CONFIG_APPLY,
@@ -208,7 +248,168 @@ pub const ALL: [Op; 25] = [
     OWN_PUT,
     OWN_CLEAR,
     CHAT_MCP,
+    USAGE_LOGS,
+    USAGE_READ,
+    METRICS_PRICES,
+    METRICS_READ,
+    ACCOUNT_CLAUDE,
 ];
+
+/// Most logs one [`UsageLogs`] names, most replies one [`UsageStep`] holds, and the longest
+/// model name or reply key kept of one (a longer one is cut: a frame must hold the answer).
+pub const MAX_USAGE_LOGS: usize = 400;
+pub const MAX_USAGE_RECORDS: usize = 1000;
+pub const MAX_USAGE_TEXT: usize = 160;
+/// Longest state a log carries between two reads.
+pub const MAX_USAGE_STATE: usize = 4096;
+/// Most sessions one [`MetricsOf`] asks about, and the longest id of one.
+pub const MAX_METRICS_SESSIONS: usize = 64;
+pub const MAX_SESSION_ID: usize = 256;
+
+/// Whose log a file is.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum LogKind {
+    Claude,
+    Codex,
+}
+
+/// [`USAGE_LOGS`]: the page after this path; none for the first.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
+pub struct UsageFrom {
+    #[serde(default)]
+    pub after: Option<String>,
+}
+
+/// One log: its path in the distro and its size now.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct UsageLog {
+    pub kind: LogKind,
+    pub path: String,
+    pub size: u64,
+}
+
+/// What a [`USAGE_LOGS`] found, in the order of their paths.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
+pub struct UsageLogs {
+    #[serde(default)]
+    pub logs: Vec<UsageLog>,
+    /// There are logs after the last one here.
+    #[serde(default)]
+    pub more: bool,
+}
+
+/// [`USAGE_READ`]: a log, and where the app left it.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct UsageAt {
+    pub kind: LogKind,
+    pub path: String,
+    pub offset: u64,
+    /// What the last [`UsageStep`] of this log gave back; empty at its start.
+    #[serde(default)]
+    pub state: String,
+}
+
+/// One reply's usage: numbers and the model's name, nothing of what was said.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+pub struct UsageRecord {
+    pub at_ms: i64,
+    pub model: String,
+    /// What makes the reply unique across files, where the log has it.
+    #[serde(default)]
+    pub key: Option<String>,
+    #[serde(default)]
+    pub input: u64,
+    #[serde(default)]
+    pub cache_read: u64,
+    #[serde(default)]
+    pub cache_write_5m: u64,
+    #[serde(default)]
+    pub cache_write_1h: u64,
+    #[serde(default)]
+    pub output: u64,
+    #[serde(default)]
+    pub reasoning: u64,
+    /// A cost the agent wrote itself, in US dollars.
+    #[serde(default)]
+    pub cost: Option<f64>,
+}
+
+/// What a [`USAGE_READ`] read: at most [`MAX_USAGE_RECORDS`] replies, and where the next read
+/// starts. `next` equal to the offset asked means nothing new.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+pub struct UsageStep {
+    #[serde(default)]
+    pub records: Vec<UsageRecord>,
+    pub next: u64,
+    #[serde(default)]
+    pub state: String,
+}
+
+/// [`METRICS_PRICES`]: the catalog (`vults_agents::prices::Catalog` as JSON), or null for none.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+pub struct Prices {
+    #[serde(default)]
+    pub catalog: serde_json::Value,
+}
+
+/// One running session, as the distro's hook named it.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct MetricsSession {
+    /// The agent's wire name (`codex`, `qwen`, `copilot`, `other`).
+    pub agent: String,
+    pub id: String,
+}
+
+/// [`METRICS_READ`].
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
+pub struct MetricsOf {
+    pub sessions: Vec<MetricsSession>,
+}
+
+/// What a [`METRICS_READ`] read, one per session asked, in order: its numbers
+/// (`vults_agents::metrics::Snapshot` as JSON), or null when its log could not be read.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+pub struct MetricsRead {
+    #[serde(default)]
+    pub reports: Vec<serde_json::Value>,
+    /// When the catalog the bridge holds was checked (its `checked_at`); none when it holds
+    /// none, so the app sends its own.
+    #[serde(default)]
+    pub prices: Option<i64>,
+}
+
+/// [`ACCOUNT_CLAUDE`]: whether the call needs the organisation too (only using a reset does).
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ClaudeAsk {
+    #[serde(default)]
+    pub organization: bool,
+}
+
+/// Claude Code's sign-in as its own files hold it. Never printed: its `Debug` says only what
+/// is there.
+#[derive(Serialize, Deserialize, Clone, Default, PartialEq, Eq)]
+pub struct ClaudeSignIn {
+    /// The access token; none when signed out.
+    #[serde(default)]
+    pub token: Option<String>,
+    /// The organisation's id; none when not asked for or not there.
+    #[serde(default)]
+    pub organization: Option<String>,
+    /// A file was there and could not be read: not the same as signed out.
+    #[serde(default)]
+    pub unreadable: bool,
+}
+
+impl std::fmt::Debug for ClaudeSignIn {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ClaudeSignIn")
+            .field("token", &self.token.as_ref().map(|_| "<kept out>"))
+            .field("organization", &self.organization.as_ref().map(|_| "<kept out>"))
+            .field("unreadable", &self.unreadable)
+            .finish()
+    }
+}
 
 /// The most bytes of one [`Put`], before base64: a request of 44 KiB, as a chunk of a process's
 /// stream is. Not more: measured on a distro, a frame over 64 KiB written to `wsl.exe` took a
@@ -594,6 +795,11 @@ mod tests {
                 ("own.put", 1),
                 ("own.clear", 1),
                 ("chat.mcp", 1),
+                ("usage.logs", 1),
+                ("usage.read", 1),
+                ("metrics.prices", 1),
+                ("metrics.read", 1),
+                ("account.claude", 1),
             ]
         );
         let unique: std::collections::BTreeSet<_> = ALL.iter().map(|op| op.name).collect();
@@ -676,6 +882,59 @@ mod tests {
             serde_json::to_value(Outcome::<Nothing>::Refused("stale".into())).unwrap(),
             json!({ "refused": "stale" })
         );
+    }
+
+    #[test]
+    fn a_sign_in_is_never_printed_and_a_full_page_of_usage_fits_a_frame() {
+        let sign_in = ClaudeSignIn {
+            token: Some("oauth-token".into()),
+            organization: Some("org-id".into()),
+            unreadable: false,
+        };
+        let printed = format!("{sign_in:?}");
+        assert!(
+            !printed.contains("oauth-token") && !printed.contains("org-id"),
+            "{printed}"
+        );
+        let back: ClaudeSignIn = serde_json::from_value(json!({})).unwrap();
+        assert_eq!(back, ClaudeSignIn::default(), "signed out");
+
+        let record = UsageRecord {
+            at_ms: i64::MAX,
+            model: "m".repeat(MAX_USAGE_TEXT),
+            key: Some("k".repeat(MAX_USAGE_TEXT)),
+            input: u64::MAX,
+            cache_read: u64::MAX,
+            cache_write_5m: u64::MAX,
+            cache_write_1h: u64::MAX,
+            output: u64::MAX,
+            reasoning: u64::MAX,
+            cost: Some(123_456.789_012_345),
+        };
+        let step = UsageStep {
+            records: vec![record; MAX_USAGE_RECORDS],
+            next: u64::MAX,
+            state: "s".repeat(MAX_USAGE_STATE),
+        };
+        let res = |ok| crate::bridge::Frame::Res {
+            id: u64::MAX,
+            ok: Some(ok),
+            err: None,
+        };
+        assert!(crate::bridge::encode(&res(serde_json::to_value(step).unwrap())).is_some());
+        let logs = UsageLogs {
+            logs: vec![
+                UsageLog {
+                    kind: LogKind::Codex,
+                    path: "p".repeat(1024),
+                    size: u64::MAX,
+                };
+                MAX_USAGE_LOGS
+            ],
+            more: true,
+        };
+        assert!(crate::bridge::encode(&res(serde_json::to_value(logs).unwrap())).is_some());
+        assert_eq!(serde_json::to_value(LogKind::Claude).unwrap(), json!("claude"));
     }
 
     #[test]

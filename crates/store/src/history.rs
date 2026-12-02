@@ -33,7 +33,7 @@ impl Store {
     pub fn turns(&self) -> Result<Vec<Entry>, Error> {
         let mut stmt = self.conn.prepare(
             "SELECT v, end_unix, day, secs, agent, project, steps, commands, files, added, removed,
-                    allowed, denied, answered, questions, failed
+                    allowed, denied, answered, questions, failed, machine
              FROM turns ORDER BY end_unix, id",
         )?;
         let rows = stmt.query_map([], entry)?;
@@ -211,8 +211,8 @@ fn modified(path: &Path) -> i64 {
 fn insert_turn(tx: &Transaction, e: &Entry) -> Result<(), Error> {
     tx.execute(
         "INSERT INTO turns (v, end_unix, day, secs, agent, project, steps, commands, files, added,
-                            removed, allowed, denied, answered, questions, failed)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)",
+                            removed, allowed, denied, answered, questions, failed, machine)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17)",
         params![
             e.v,
             e.end,
@@ -230,6 +230,7 @@ fn insert_turn(tx: &Transaction, e: &Entry) -> Result<(), Error> {
             e.answered,
             e.questions,
             e.failed,
+            e.machine.to_string(),
         ],
     )?;
     Ok(())
@@ -266,6 +267,8 @@ fn entry(r: &Row) -> rusqlite::Result<Option<Entry>> {
         answered: r.get(13)?,
         questions: r.get(14)?,
         failed: r.get(15)?,
+        // A row this build cannot name is kept as this computer's, never dropped.
+        machine: r.get::<_, String>(16)?.parse().unwrap_or_default(),
     }))
 }
 
@@ -315,6 +318,7 @@ mod tests {
             answered: 0,
             questions: 0,
             failed: false,
+            machine: vults_core::MachineId::local(),
         }
     }
 
@@ -331,6 +335,43 @@ mod tests {
         s.append_turn(&b).unwrap();
         assert_eq!(s.turns().unwrap(), vec![a, b]);
         assert_eq!(s.days().unwrap()["2026-10-09"], DayTotal { turns: 2, secs: 90 });
+    }
+
+    #[test]
+    fn a_distro_s_turn_is_kept_with_its_machine_and_a_line_from_before_is_this_computers() {
+        let mut s = Store::open(&temp("h-machine")).unwrap();
+        let distro = vults_core::MachineId::wsl("Ubuntu").unwrap();
+        let there = Entry::new(
+            &Turn {
+                machine: distro.clone(),
+                ..turn(60)
+            },
+            NOON,
+            0,
+        );
+        let here = Entry::new(&turn(30), NOON + 60, 0);
+        s.append_turn(&there).unwrap();
+        s.append_turn(&here).unwrap();
+        let read = s.turns().unwrap();
+        // The same project name on two machines: two rows that say where each ran.
+        assert_eq!(
+            read.iter()
+                .map(|e| (e.project.as_str(), e.machine.to_string()))
+                .collect::<Vec<_>>(),
+            [("site", "wsl:Ubuntu".to_string()), ("site", "local".to_string())]
+        );
+        // Both count in their day: the week is the work done, wherever it ran.
+        assert_eq!(s.days().unwrap()["2026-10-09"], DayTotal { turns: 2, secs: 90 });
+        // A line of the old history file has no machine: this computer's, and written as before.
+        let old: Entry = serde_json::from_value(serde_json::json!({
+            "v": 1, "end": NOON, "day": "2026-10-09", "secs": 5, "agent": "claude", "project": "site",
+            "steps": 1, "commands": 0, "files": 0, "added": 0, "removed": 0, "allowed": 0,
+            "denied": 0, "answered": 0, "questions": 0, "failed": false
+        }))
+        .unwrap();
+        assert!(old.machine.is_local());
+        assert!(serde_json::to_value(&old).unwrap().get("machine").is_none());
+        assert_eq!(serde_json::to_value(&there).unwrap()["machine"], "wsl:Ubuntu");
     }
 
     #[test]

@@ -55,6 +55,10 @@ pub struct Turn {
     pub added: u32,
     pub removed: u32,
     pub failed: bool,
+    /// The WSL distro its agent ran in; none for this computer. Namesake projects on two
+    /// machines are listed apart (docs/dev/wsl.md, F1).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub machine_name: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
@@ -86,6 +90,7 @@ pub async fn nest_history(app: AppHandle, window: tauri::Webview) -> Result<Hist
                 added: e.added,
                 removed: e.removed,
                 failed: e.failed,
+                machine_name: e.machine.distro().map(str::to_owned),
             })
             .collect(),
     })
@@ -226,6 +231,9 @@ pub struct Usage {
     pub credits: Vec<vults_agents::usage::Credits>,
     /// Each readable plan's switch, name and freshness, for the Plans tab.
     pub plans: Vec<crate::usage::PlanSource>,
+    /// The same three lists for the accounts of each connected WSL distro; empty with none.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub machines: Vec<crate::usage::MachinePlans>,
     /// The last days with spend, oldest first.
     pub days: Vec<DaySpend>,
     pub roosts: Vec<RoostSpend>,
@@ -269,6 +277,7 @@ pub async fn nest_usage(app: AppHandle, window: tauri::Webview) -> Result<Usage,
         windows,
         credits: crate::usage::credits(),
         plans: crate::usage::plans(&app),
+        machines: crate::usage::machines(&app),
         // The note sits under the two weeks: only their spend says it.
         subscription: days.iter().any(|(_, d)| d.subscription),
         days: days

@@ -36,6 +36,9 @@ pub struct Entry {
     pub answered: u32,
     pub questions: u32,
     pub failed: bool,
+    /// Where its agent ran; absent (a line from before machines) is this computer.
+    #[serde(default, skip_serializing_if = "crate::MachineId::is_local")]
+    pub machine: crate::MachineId,
 }
 
 impl Entry {
@@ -59,6 +62,7 @@ impl Entry {
             answered: turn.answered,
             questions: turn.questions,
             failed: turn.failed,
+            machine: turn.machine.clone(),
         }
     }
 }
@@ -353,6 +357,7 @@ mod tests {
             answered: 0,
             questions: 0,
             failed: false,
+            machine: crate::MachineId::local(),
         }
     }
 

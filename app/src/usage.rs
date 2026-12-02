@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 
 use tauri::{AppHandle, Emitter, Manager};
 use vults_agents::usage::{Credits, Window};
-use vults_protocol::AgentKind;
+use vults_protocol::{AgentKind, MachineId};
 
 use crate::paths;
 
@@ -21,14 +21,22 @@ const EVERY: Duration = Duration::from_secs(5 * 60);
 /// A failed read (no Codex, logged out) waits twice as long each time, up to this.
 const MAX_WAIT: Duration = Duration::from_secs(60 * 60);
 
+/// A plan is an account's, and an account lives where its CLI is signed in: this computer, or a
+/// WSL distro (docs/dev/wsl.md, F5). Each machine's is read there and kept apart.
+type Account = (MachineId, AgentKind);
+
+fn here() -> MachineId {
+    MachineId::local()
+}
+
 #[derive(Debug, Default)]
-pub struct UsageState(Mutex<BTreeMap<AgentKind, Vec<Window>>>);
+pub struct UsageState(Mutex<BTreeMap<Account, Vec<Window>>>);
 
 /// Claude's plan name is asked for once a run: it changes only with a new sign-in.
 static CLAUDE_PLAN_ASKED: AtomicBool = AtomicBool::new(false);
 
-/// Codex's banked resets from its last read; cleared when its meter goes off.
-static CREDITS: Mutex<Option<Credits>> = Mutex::new(None);
+/// Codex's banked resets from each machine's last read; cleared when its meter goes off.
+static CREDITS: Mutex<BTreeMap<MachineId, Credits>> = Mutex::new(BTreeMap::new());
 
 /// How a plan's figures were last read, for the Plans tab: kept apart from the windows, so a failed
 /// read never clears a meter, and the card can still say its figures are stale.
@@ -61,26 +69,74 @@ impl Seen {
     }
 }
 
-static SEEN: Mutex<BTreeMap<AgentKind, Seen>> = Mutex::new(BTreeMap::new());
+static SEEN: Mutex<BTreeMap<Account, Seen>> = Mutex::new(BTreeMap::new());
 
-/// The account read (`account`) or a session's statusLine (`statusline`) answered.
+/// The account read (`account`) or a session's statusLine (`statusline`) answered, for this
+/// computer's account.
 pub fn note_read(agent: AgentKind, via: &'static str, plan: Option<String>, unsupported: bool) {
+    note_read_on(&here(), agent, via, plan, unsupported);
+}
+
+/// [`note_read`], for the account on `machine`.
+pub fn note_read_on(
+    machine: &MachineId,
+    agent: AgentKind,
+    via: &'static str,
+    plan: Option<String>,
+    unsupported: bool,
+) {
     let mut seen = SEEN.lock().unwrap_or_else(|e| e.into_inner());
-    seen.entry(agent)
+    seen.entry((machine.clone(), agent))
         .or_default()
         .read(via, plan, unsupported, epoch_now());
 }
 
-fn note_failed(agent: AgentKind, unsupported: bool) {
+pub(crate) fn note_failed_on(machine: &MachineId, agent: AgentKind, unsupported: bool) {
     let mut seen = SEEN.lock().unwrap_or_else(|e| e.into_inner());
-    seen.entry(agent).or_default().failed(unsupported, epoch_now());
+    seen.entry((machine.clone(), agent))
+        .or_default()
+        .failed(unsupported, epoch_now());
+}
+
+fn note_failed(agent: AgentKind, unsupported: bool) {
+    note_failed_on(&here(), agent, unsupported);
+}
+
+pub(crate) fn known_plan_on(machine: &MachineId, agent: AgentKind) -> bool {
+    SEEN.lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .get(&(machine.clone(), agent))
+        .is_some_and(|s| s.plan.is_some())
 }
 
 fn known_plan(agent: AgentKind) -> bool {
+    known_plan_on(&here(), agent)
+}
+
+/// A machine's Codex banked resets as last read; none clears them.
+pub(crate) fn set_credits_on(machine: &MachineId, credits: Option<Credits>) {
+    let mut all = CREDITS.lock().unwrap_or_else(|e| e.into_inner());
+    match credits {
+        Some(credits) => all.insert(machine.clone(), credits),
+        None => all.remove(machine),
+    };
+}
+
+/// A machine is no longer asked (turned off, its Lab off): what was read of its accounts goes.
+pub(crate) fn forget_machine(app: &AppHandle, machine: &MachineId) {
+    if machine.is_local() {
+        return;
+    }
     SEEN.lock()
         .unwrap_or_else(|e| e.into_inner())
-        .get(&agent)
-        .is_some_and(|s| s.plan.is_some())
+        .retain(|(m, _), _| m != machine);
+    set_credits_on(machine, None);
+    let state = app.state::<UsageState>();
+    state
+        .0
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .retain(|(m, _), _| m != machine);
 }
 
 /// One plan's card in the Plans tab: its switch, its name and how fresh its figures are. Unknown
@@ -102,6 +158,51 @@ pub struct PlanSource {
 
 /// The plans Vults can read, Claude's and Codex's, each with what is known of its last read.
 pub fn plans(app: &AppHandle) -> Vec<PlanSource> {
+    plans_on(app, &here())
+}
+
+/// One machine's accounts on the Plans tab: the same three lists the tab draws for this
+/// computer, under the distro's name.
+#[derive(serde::Serialize, Clone, Debug, PartialEq)]
+pub struct MachinePlans {
+    /// The machine as a command takes it (`wsl:<distro>`).
+    pub machine: MachineId,
+    /// The distro's name, as people read it.
+    pub name: String,
+    pub windows: Vec<Window>,
+    pub credits: Vec<Credits>,
+    pub plans: Vec<PlanSource>,
+}
+
+/// Each connected distro's plans, for the Plans tab under this computer's. A distro that is
+/// off or not connected has no card: nothing is known of its accounts, and nothing is asked.
+pub fn machines(app: &AppHandle) -> Vec<MachinePlans> {
+    crate::machines::usage::connected(app)
+        .into_iter()
+        .filter_map(|distro| {
+            let name = distro.machine.distro()?.to_owned();
+            let state = app.state::<UsageState>();
+            let windows = state
+                .0
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .iter()
+                .filter(|((machine, _), _)| *machine == distro.machine)
+                .flat_map(|(_, windows)| windows.clone())
+                .collect();
+            Some(MachinePlans {
+                name,
+                windows,
+                credits: credits_on(&distro.machine),
+                plans: plans_on(app, &distro.machine),
+                machine: distro.machine,
+            })
+        })
+        .collect()
+}
+
+/// [`plans`], of the accounts on `machine`. The switches are one per feature, for every machine.
+pub fn plans_on(app: &AppHandle, machine: &MachineId) -> Vec<PlanSource> {
     let seen = SEEN.lock().unwrap_or_else(|e| e.into_inner());
     let codex = crate::settings::codex_usage(app);
     [
@@ -114,7 +215,7 @@ pub fn plans(app: &AppHandle) -> Vec<PlanSource> {
     ]
     .into_iter()
     .map(|(agent, on, resets)| {
-        let s = seen.get(&agent).cloned().unwrap_or_default();
+        let s = seen.get(&(machine.clone(), agent)).cloned().unwrap_or_default();
         PlanSource {
             agent,
             on,
@@ -132,14 +233,32 @@ pub fn plans(app: &AppHandle) -> Vec<PlanSource> {
 /// The banked resets last read (Codex's with its usage, Claude's with its own switch), for the
 /// Plans tab.
 pub fn credits() -> Vec<Credits> {
-    let codex = CREDITS.lock().unwrap_or_else(|e| e.into_inner()).clone();
-    codex.into_iter().chain(crate::resets::claude_credits()).collect()
+    credits_on(&here())
+}
+
+/// [`credits`], of the accounts on `machine`.
+pub fn credits_on(machine: &MachineId) -> Vec<Credits> {
+    let codex = CREDITS
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .get(machine)
+        .cloned();
+    codex
+        .into_iter()
+        .chain(crate::resets::claude_credits_on(machine))
+        .collect()
 }
 
 impl UsageState {
+    /// This computer's windows: what the island's meters and the day's spend go by. A distro's
+    /// account may be another one; its windows are on the Plans tab under its name.
     fn all(&self) -> Vec<Window> {
-        let by_agent = self.0.lock().unwrap_or_else(|e| e.into_inner());
-        by_agent.values().flatten().cloned().collect()
+        let by_account = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        by_account
+            .iter()
+            .filter(|((machine, _), _)| machine.is_local())
+            .flat_map(|(_, windows)| windows.clone())
+            .collect()
     }
 }
 
@@ -153,17 +272,25 @@ pub fn epoch_now() -> i64 {
 /// An agent's latest windows; none clears them (the switch went off). Every surface hears only of
 /// a change: Claude Code runs its statusLine on every redraw.
 pub fn set(app: &AppHandle, agent: AgentKind, windows: Vec<Window>) {
+    set_on(app, &here(), agent, windows);
+}
+
+/// [`set`], for the account on `machine`. Only this computer's windows are sent to the island.
+pub fn set_on(app: &AppHandle, machine: &MachineId, agent: AgentKind, windows: Vec<Window>) {
     let state = app.state::<UsageState>();
     {
-        let mut by_agent = state.0.lock().unwrap_or_else(|e| e.into_inner());
-        let old = by_agent.get(&agent).map(Vec::as_slice).unwrap_or_default();
+        let account = (machine.clone(), agent);
+        let mut by_account = state.0.lock().unwrap_or_else(|e| e.into_inner());
+        let old = by_account.get(&account).map(Vec::as_slice).unwrap_or_default();
         let windows = merge(old, windows, epoch_now());
-        if by_agent.get(&agent) == Some(&windows) {
+        if by_account.get(&account) == Some(&windows) {
             return;
         }
-        by_agent.insert(agent, windows);
+        by_account.insert(account, windows);
     }
-    let _ = app.emit("usage", state.all());
+    if machine.is_local() {
+        let _ = app.emit("usage", state.all());
+    }
 }
 
 /// Claude has two sources (the account read and each session's statusLine) and either may carry
@@ -213,10 +340,12 @@ static CLAUDE_WAKE: tokio::sync::Notify = tokio::sync::Notify::const_new();
 pub fn wake() {
     WAKE.notify_one();
     CLAUDE_WAKE.notify_one();
+    crate::usage_machines::wake();
 }
 
 pub fn start(app: &AppHandle) {
     start_claude(app);
+    crate::usage_machines::start(app);
     let app = app.clone();
     let gate = crate::gate::shared(&app);
     tauri::async_runtime::spawn(async move {
@@ -229,7 +358,7 @@ pub fn start(app: &AppHandle) {
                 Err(_) => note_failed(AgentKind::Codex, false),
             }
             let read = read?;
-            *CREDITS.lock().unwrap_or_else(|e| e.into_inner()) = read.credits;
+            set_credits_on(&here(), read.credits);
             Ok(read.windows)
         };
         let a = app.clone();
@@ -238,7 +367,7 @@ pub fn start(app: &AppHandle) {
             if crate::settings::codex_usage(&a) {
                 set(&a, AgentKind::Codex, w);
             } else {
-                *CREDITS.lock().unwrap_or_else(|e| e.into_inner()) = None;
+                set_credits_on(&here(), None);
             }
         };
         run(&*gate, crate::gate::USAGE, || locked(&app), read, keep, &WAKE).await;
@@ -365,7 +494,7 @@ pub fn quota(app: &AppHandle, agent: AgentKind) -> Option<u8> {
     let by_agent = state.0.lock().unwrap_or_else(|e| e.into_inner());
     let now = epoch_now();
     by_agent
-        .get(&agent)?
+        .get(&(here(), agent))?
         .iter()
         .filter(|w| w.resets_at.is_none_or(|r| r > now))
         .filter(|w| w.scope.as_deref() != Some(vults_agents::usage::SPEND))

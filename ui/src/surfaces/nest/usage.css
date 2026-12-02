@@ -140,6 +140,9 @@
 .plan-said.ok { color: var(--ok); }
 .plan-said.warning { color: var(--warn); }
 .plan-others { margin: 0; color: var(--fg-dim); font-size: 12px; line-height: 1.45; }
+/* The accounts of a WSL distro: their own cards under the distro's name. */
+.plan-machine { display: grid; gap: 8px; }
+.plan-machine h3 { margin: 0; font-size: 13px; font-weight: 600; }
 
 /* Tokens: smooth stacked bands under empty columns; the hovered bucket gets a guide line. */
 .uc-areas { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
