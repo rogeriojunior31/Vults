@@ -666,6 +666,34 @@ mod tests {
     }
 
     #[test]
+    fn only_zecas_own_relay_by_an_absolute_file_is_handed_to_a_driver() {
+        let server = |name: &str, command: &str| ops::McpCommand {
+            name: name.into(),
+            command: command.into(),
+            args: vec![
+                "--mcp-relay".into(),
+                "/home/ana/.vults/chat/c7/mcp.json".into(),
+                name.into(),
+            ],
+        };
+        let done = ops::McpServers {
+            path: "/home/ana/.vults/chat/c7/mcp.json".into(),
+            servers: vec![
+                server(crate::mcp::NAME, "/home/ana/.vults/bin/vults-wsl"),
+                // Whatever else a bridge may answer is not started by anybody.
+                server("another", "/home/ana/.vults/bin/vults-wsl"),
+                server(crate::mcp::NAME, "vults-wsl"),
+                server(crate::mcp::NAME, "C:\\Windows\\system32\\cmd.exe"),
+            ],
+        };
+        let servers = servers_of(done);
+        assert_eq!(servers.len(), 1);
+        assert_eq!(servers[0].name, crate::mcp::NAME);
+        assert_eq!(servers[0].command, "/home/ana/.vults/bin/vults-wsl");
+        assert_eq!(servers[0].args[0], "--mcp-relay");
+    }
+
+    #[test]
     fn every_sentence_is_in_the_uis_catalogs() {
         let table = include_str!("../../../ui/src/machine-errors.ts");
         for sentence in SENTENCES {

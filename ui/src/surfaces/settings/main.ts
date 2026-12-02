@@ -184,6 +184,9 @@ interface AgentScope {
   present: Set<string> | null;
   /** The agent whose detail shows, kept while Settings is open. */
   selected: string | null;
+  /** A distro only: the agents with no Linux build, which nothing can be installed for there
+   *  (docs/dev/wsl.md, Q12). */
+  unavailable?: Set<string>;
 }
 const newPanels = () => new Map<InstallAgent, Panel>(AGENTS.map((a) => [a.kind, { status: null, message: null, pending: null }]));
 const panels = newPanels();
@@ -837,6 +840,11 @@ function quiet(b: HTMLButtonElement): HTMLButtonElement {
 
 function agentCard(kind: InstallAgent, name: string, found = true, scope: AgentScope = local): HTMLElement {
   const { status: s, message, pending } = scope.panels.get(kind)!;
+  // An agent with no Linux build has nothing to install in a distro: said, with no button.
+  if (scope.unavailable?.has(kind)) {
+    return el("section", { class: "card" }, el("div", { class: "card-title", text: name }),
+      el("p", { class: "note", text: t("{name} is not available on Linux, so it cannot run in a WSL distro. Nothing is installed for it here.", { name }) }));
+  }
   const notice = message ? el("p", { class: message.error ? "note error" : "note ok", text: message.text }) : null;
   if (!s) return el("section", { class: "card" }, el("div", { class: "card-title", text: name }), notice);
 
@@ -1024,6 +1032,7 @@ async function readDistroAgents(machine: string, fresh: boolean): Promise<void> 
   try {
     const found = await Bridge.machineAgents(machine, fresh);
     mine.scope.present = new Set(found.present);
+    mine.scope.unavailable = new Set(found.unavailable ?? []);
     mine.shellSilent = !found.login;
     mine.blocked = null;
   } catch (e) {
@@ -1217,7 +1226,9 @@ function agentCards(scope: AgentScope = local): HTMLElement[] {
     const p = panels.get(a.kind);
     return !known || known.has(a.kind) || !!p?.status?.installed || !!p?.status?.error || !!p?.message || !!p?.pending;
   };
-  const found = listed.filter(here), others = listed.filter((a) => !here(a));
+  // No Linux build: its own group in a distro, never among what could be installed there.
+  const noBuild = listed.filter((a) => scope.unavailable?.has(a.kind));
+  const found = listed.filter((a) => here(a) && !noBuild.includes(a)), others = listed.filter((a) => !here(a) && !noBuild.includes(a));
   const due = listed.filter((a) => panels.get(a.kind)?.status?.outdated).length;
   // As t3code lists its providers: what is connected first, then what is here to set up, then the rest.
   const connected = found.filter((a) => !a.retired && panels.get(a.kind)?.status?.installed);
@@ -1227,11 +1238,13 @@ function agentCards(scope: AgentScope = local): HTMLElement[] {
     [t("Connected to Vults"), connected],
     [known ? (distro ? t("In this distro, not connected yet") : t("On this computer, not connected yet")) : distro ? t("Checking this distro…") : t("Checking this computer…"), toSetUp],
     [t("No longer supported"), retired], [distro ? t("Not found in this distro") : t("Not found on this computer"), others],
+    [t("Not available on Linux"), noBuild],
   ];
   const all = groups.flatMap(([, list]) => list);
   if (!all.some(a => a.kind === scope.selected)) scope.selected = all[0]?.kind ?? null;
   const state = (a: (typeof AGENTS)[number]): [string, "ok" | "warn" | "off"] => {
     const s = panels.get(a.kind)?.status;
+    if (noBuild.includes(a)) return [t("Not available on Linux"), "off"];
     if (a.retired) return [t("No longer supported"), "warn"];
     if (s?.error) return [t("Can't read"), "warn"];
     if (s?.installed) return s.outdated ? [t("Update available"), "warn"] : [t("Connected"), "ok"];
@@ -2059,7 +2072,9 @@ function dictationSectionPage(dictationSection: DictationSetting): HTMLElement[]
   if (dictationSection === "conversation") return [el("h1", { text: t("Talk with Zeca") }), windowsShortcuts.supported()
     ? el("p", { class: "hint", text: t("Voice conversation is available on Linux only.") })
     : realtimeSettings.element];
-  if (dictationSection === "agents") return [el("h1", { text: t("Agents") }), questionAgents.element];
+  if (dictationSection === "agents") return [el("h1", { text: t("Agents") }), questionAgents.element,
+    // With agents in WSL on: what this page cannot do for them, said instead of left to be found out.
+    ...(pageShown("machines", labs) ? [el("p", { class: "note", text: t("For agents on this computer only. An agent in a WSL distro cannot ask this way: what proves who is asking is a process of this computer, and Vults does not take a distro's word for it. Its own questions still reach the island as cards.") })] : [])];
   if (dictationSection === "meetings") return [el("h1", { text: t("Meeting settings") }), meetingSettings.element, meetingAssets.element];
   if (dictationSection === "styles") return [el("h1", { text: t("Styles") }), cleanupSettings.element];
   const microphoneChoices: { value: string | null; label: string }[] = [

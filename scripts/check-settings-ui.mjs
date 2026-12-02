@@ -86,7 +86,7 @@ const distroAnswer = (name, args) => {
   agentCalls.push([name, ...args]);
   if (distroAgents.fail[name]) throw new Error(distroAgents.fail[name]);
   switch (name) {
-    case "machineAgents": return { present: distroAgents.present, login: distroAgents.login };
+    case "machineAgents": return { present: distroAgents.present, login: distroAgents.login, unavailable: distroAgents.unavailable ?? [] };
     case "machineDoctor": return [doctorRow("claude", "Claude Code", "~/.local/bin/claude", "2.1.332 (Claude Code)", "missing"), doctorRow("codex", "Codex", null, null, "missing")];
     case "installStatus": return distroStatus(args[0]);
     case "installPreview": return { diff: `--- /home/dev/.${args[0]}/settings.json\n+ '/home/dev/.vults/bin/vults-hook' --agent ${args[0]} Stop`, fingerprint: "f00d" };
@@ -1332,6 +1332,19 @@ console.log('check-settings-ui: a removal asks first, cancels by button or Escap
   distroAgents.login = true;
   act("Arch", "Check again").fire("click"); await settle();
   assert.ok(!agents("Arch").textContent.includes("login shell did not answer"));
+
+  // An agent with no Linux build is said as such for a distro, with nothing to install.
+  distroAgents.unavailable = ["droid"];
+  act("Arch", "Check again").fire("click"); await settle();
+  assert.ok(groups("Arch").includes("Not available on Linux"), "Its own group, apart from what is only not found");
+  assert.ok(item("Arch", "Factory Droid").textContent.includes("Not available on Linux"));
+  item("Arch", "Factory Droid").fire("click"); await settle();
+  const noBuild = agents("Arch").querySelector(".agent-detail");
+  assert.ok(noBuild.textContent.includes("Factory Droid is not available on Linux, so it cannot run in a WSL distro. Nothing is installed for it here."));
+  assert.equal(noBuild.querySelectorAll("button").length, 0, "and no button offers to install it");
+  distroAgents.unavailable = [];
+  act("Arch", "Check again").fire("click"); await settle();
+  assert.ok(!groups("Arch").includes("Not available on Linux"));
 
   // The connection drops: its agents leave with it, and a new connection reads them again.
   agentCalls.length = 0;

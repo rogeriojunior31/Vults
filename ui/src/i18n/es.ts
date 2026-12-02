@@ -3580,4 +3580,7 @@ export default {
   "The WSL distro {name}": "La distro de WSL {name}",
   "Where this policy holds": "Dónde rige esta política",
   "It answers only for agents in that distro. A folder is written as the distro names it, and ~ is the home folder there.": "Responde solo para agentes en esa distro. Una carpeta se escribe como la nombra la distro, y ~ es la carpeta personal de allí.",
+  "{name} is not available on Linux, so it cannot run in a WSL distro. Nothing is installed for it here.": "{name} no está disponible en Linux, así que no puede ejecutarse en una distro de WSL. Aquí no se instala nada para él.",
+  "Not available on Linux": "No disponible en Linux",
+  "For agents on this computer only. An agent in a WSL distro cannot ask this way: what proves who is asking is a process of this computer, and Vults does not take a distro's word for it. Its own questions still reach the island as cards.": "Solo para agentes en este equipo. Un agente en una distro de WSL no puede preguntar de esta forma: lo que prueba quién pregunta es un proceso de este equipo, y Vults no acepta la palabra de una distro sobre eso. Sus propias preguntas siguen llegando a la isla como tarjetas.",
 } satisfies Record<string, string>;

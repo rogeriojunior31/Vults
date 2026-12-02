@@ -970,7 +970,8 @@ export const Bridge = {
   /** The agents' doctor for a distro: each CLI there, its version and its hooks. */
   machineDoctor: (machine: string, fresh: boolean) => invoke<AgentRow[]>("machine_doctor", { machine, fresh }),
   /** The agent CLIs a connected distro has, by its login shell's PATH; `fresh` asks the shell again. */
-  machineAgents: (machine: string, fresh: boolean) => invoke<{ present: string[]; login: boolean }>("machine_agents", { machine, fresh }),
+  /** `unavailable`: the agents with no Linux build, which a distro can never have. */
+  machineAgents: (machine: string, fresh: boolean) => invoke<{ present: string[]; login: boolean; unavailable?: string[] }>("machine_agents", { machine, fresh }),
   onMachines(cb: (view: MachinesView) => void): void {
     void listen<MachinesView>("machines", (e) => cb(e.payload));
   },

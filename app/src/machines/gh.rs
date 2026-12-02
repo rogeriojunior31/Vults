@@ -7,9 +7,7 @@
 //! asked before each request exactly as for this computer's `gh` (the connectors call it before
 //! they reach this), and the choice is read at each call, so a click takes effect at once.
 
-use std::future::Future;
 use std::path::Path;
-use std::pin::Pin;
 use std::time::Duration;
 
 use tauri::{AppHandle, Manager};
@@ -154,7 +152,7 @@ impl Runner for Chosen {
         command: &'a tokio::process::Command,
         input: Option<&'a [u8]>,
         limit: usize,
-    ) -> Pin<Box<dyn Future<Output = Option<Result<Ran, Error>>> + Send + 'a>> {
+    ) -> vults_connectors::elsewhere::Answer<'a> {
         Box::pin(async move {
             // Only `gh`: GitLab's CLI keeps running on this computer (docs/dev/wsl.md, G2).
             if command.as_std().get_program() != "gh" {

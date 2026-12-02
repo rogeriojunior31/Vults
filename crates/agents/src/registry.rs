@@ -102,6 +102,16 @@ pub fn update_command(id: &str) -> Option<&'static str> {
     })
 }
 
+/// The agents whose CLI has no Linux build, by id: in a WSL distro each is listed as *not
+/// available on Linux*, with nothing to install (docs/dev/wsl.md, Q12). Empty today: every
+/// agent below ships for Linux. Add an id here only with its vendor's page noted beside it.
+pub const NO_LINUX_BUILD: [&str; 0] = [];
+
+/// Whether the agent's CLI exists for Linux.
+pub fn on_linux(id: &str) -> bool {
+    !NO_LINUX_BUILD.contains(&id)
+}
+
 /// Every agent, in the order Settings lists them.
 pub static ALL: [Entry; 11] = [
     Entry {

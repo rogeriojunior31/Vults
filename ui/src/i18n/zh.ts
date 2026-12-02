@@ -3580,4 +3580,7 @@ export default {
   "The WSL distro {name}": "WSL 发行版 {name}",
   "Where this policy holds": "此策略的生效位置",
   "It answers only for agents in that distro. A folder is written as the distro names it, and ~ is the home folder there.": "它只对该发行版中的智能体生效。文件夹按发行版中的写法填写，~ 表示那里的主目录。",
+  "{name} is not available on Linux, so it cannot run in a WSL distro. Nothing is installed for it here.": "{name} 没有 Linux 版本，因此无法在 WSL 发行版中运行。这里不会为它安装任何内容。",
+  "Not available on Linux": "没有 Linux 版本",
+  "For agents on this computer only. An agent in a WSL distro cannot ask this way: what proves who is asking is a process of this computer, and Vults does not take a distro's word for it. Its own questions still reach the island as cards.": "仅适用于这台电脑上的智能体。WSL 发行版中的智能体不能用这种方式提问：证明提问者身份的是这台电脑上的进程，Vults 不会采信发行版自己的说法。它自己的提问仍会以卡片形式出现在岛上。",
 } satisfies Record<string, string>;

@@ -24,17 +24,15 @@ pub struct Ran {
     pub cut: bool,
 }
 
+/// What a [`Runner`] gives: what the CLI wrote there, or none to run it here.
+pub type Answer<'a> = Pin<Box<dyn Future<Output = Option<Result<Ran, Error>>> + Send + 'a>>;
+
 /// Where a connector's CLI runs when it is not this computer.
 pub trait Runner: Send + Sync {
     /// Runs `command` (its program by name, its arguments, the variables it sets) with `input`
     /// on its standard input, keeping at most `limit` bytes of what it prints. `None`: it runs
     /// on this computer, as ever.
-    fn run<'a>(
-        &'a self,
-        command: &'a Command,
-        input: Option<&'a [u8]>,
-        limit: usize,
-    ) -> Pin<Box<dyn Future<Output = Option<Result<Ran, Error>>> + Send + 'a>>;
+    fn run<'a>(&'a self, command: &'a Command, input: Option<&'a [u8]>, limit: usize) -> Answer<'a>;
 }
 
 static RUNNER: RwLock<Option<Arc<dyn Runner>>> = RwLock::new(None);
@@ -59,20 +57,18 @@ pub(crate) mod tests {
     /// The runner is one for the process: tests that set it take turns.
     pub(crate) static TURN: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
+    /// What a runner was asked: the arguments, the input, the limit.
+    pub(crate) type Asked = (Vec<String>, Option<Vec<u8>>, usize);
+
     /// Answers every `gh` with one canned answer and keeps what it was asked; anything else
     /// runs here.
     pub(crate) struct Canned {
         pub answer: Ran,
-        pub asked: Mutex<Vec<(Vec<String>, Option<Vec<u8>>, usize)>>,
+        pub asked: Mutex<Vec<Asked>>,
     }
 
     impl Runner for Canned {
-        fn run<'a>(
-            &'a self,
-            command: &'a Command,
-            input: Option<&'a [u8]>,
-            limit: usize,
-        ) -> Pin<Box<dyn Future<Output = Option<Result<Ran, Error>>> + Send + 'a>> {
+        fn run<'a>(&'a self, command: &'a Command, input: Option<&'a [u8]>, limit: usize) -> Answer<'a> {
             Box::pin(async move {
                 let command = command.as_std();
                 if command.get_program() != "gh" {
