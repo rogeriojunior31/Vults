@@ -991,8 +991,20 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
                     }
                     Some(report.input(session))
                 } else {
-                    titled = vults_agents::claude_title(&event);
+                    titled = vults_agents::claude_title(&event, &machine);
                     let parsed = parse(&event, &machine);
+                    // An agent that names no session: what was first asked names it.
+                    if titled.is_none()
+                        && let Some(Input::Agent(u)) = &parsed
+                        && matches!(u.event, core::AgentEvent::PromptSubmitted)
+                        && state.sessions.get(&u.session).is_none_or(|s| s.title.is_none())
+                        && let Some(title) = vults_agents::prompt_title(&event.payload)
+                    {
+                        titled = Some(Input::SessionTitled {
+                            session: u.session.clone(),
+                            title,
+                        });
+                    }
                     if let Some(Input::Agent(u)) = &parsed
                         && matches!(u.event, core::AgentEvent::ToolFinished { .. })
                     {

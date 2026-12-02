@@ -2869,8 +2869,19 @@ fn is_absolute(path: &str) -> bool {
 }
 
 fn project_name(cwd: &str) -> Option<String> {
-    let name = cwd.trim_end_matches(['/', '\\']).rsplit(['/', '\\']).next()?;
-    (!name.is_empty()).then(|| name.to_string())
+    let path = cwd.trim_end_matches(['/', '\\']);
+    let name = path.rsplit(['/', '\\']).next()?;
+    if name.is_empty() {
+        return None;
+    }
+    // A user's own folder says who, not what: `~`, as a shell names it.
+    let parent = &path[..path.len() - name.len()];
+    let windows_home = parent.len() == 9
+        && parent
+            .get(1..)
+            .is_some_and(|p| p.eq_ignore_ascii_case(r":\Users\"));
+    let home = path == "/root" || matches!(parent, "/home/" | "/Users/") || windows_home;
+    Some(if home { "~".to_string() } else { name.to_string() })
 }
 
 #[cfg(test)]

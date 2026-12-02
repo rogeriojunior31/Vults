@@ -67,6 +67,8 @@ const waits = (s: SessionView) => s.status === "approval" || s.status === "quest
 export { needsYou };
 
 /** What the search reads: the project, its roost and branch, the agent and what it is doing now. */
+/** What a session is called where there is room: what it is about, else its folder, else its agent. */
+const named = (s: SessionView): string => s.title || s.project || agentName(s);
 const said = (s: SessionView) => [s.project, s.title, s.roost, s.branch, agentName(s), statusText(s), s.step].filter(Boolean).join(" ").toLowerCase();
 
 const AGENT_COLOR: Record<AgentKind, string> = {
@@ -674,8 +676,8 @@ export function createFlock(on: FlockActions & FlockAsk): {
           : s.context_percent == null ? contextUsed(s) : t("Context used: {percent}%", { percent: Math.round(s.context_percent) })]
         .filter(Boolean).join(" · ");
     b.append(
-      el("div", { class: "roost-label" }, el("strong", { text: s.project || agentName(s) }), machineChip(s), el("span", { class: `roost-sub ${tone(s)}`, text: stateText(s) }), marker(needsYou(s))),
-      el("div", { class: "roost-agent", text: done }),
+      el("div", { class: "roost-label" }, el("strong", { text: named(s) }), machineChip(s), el("span", { class: `roost-sub ${tone(s)}`, text: stateText(s) }), marker(needsYou(s))),
+      el("div", { class: "roost-agent", text: s.title && s.project ? `${s.project} · ${done}` : done }),
     );
     const meter = contextMeter(s);
     if (meter) b.append(meter);
@@ -928,7 +930,7 @@ export function createFlock(on: FlockActions & FlockAsk): {
     return el(
       "div",
       { class: `app-card ${tone(s)}` },
-      el("h3", { class: "card-name", text: s.project || agentName(s) }),
+      el("h3", { class: "card-name", text: named(s) }),
       el(
         "div",
         { class: "app-card-head" },

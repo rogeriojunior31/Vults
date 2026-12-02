@@ -42,7 +42,9 @@ pub use antigravity::{
     permission as antigravity_permission,
 };
 pub use antigravity_rules::{AgyRules, Verdict as AgyVerdict};
-pub use claude::{Claude, state_file as claude_state_file, title as claude_title, trusts as claude_trusts};
+pub use claude::{
+    Claude, prompt_title, state_file as claude_state_file, title as claude_title, trusts as claude_trusts,
+};
 pub use codex::{Codex, Trust as CodexTrust, trust as codex_trust};
 pub use copilot::Copilot;
 pub use cursor::Cursor;

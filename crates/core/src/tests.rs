@@ -1523,6 +1523,18 @@ fn project_names() {
     assert_eq!(project_name("/home/me/app/").as_deref(), Some("app"));
     assert_eq!(project_name(r"C:\work\site").as_deref(), Some("site"));
     assert_eq!(project_name("/"), None);
+    for home in [
+        "/home/me",
+        "/home/me/",
+        "/root",
+        "/Users/me",
+        r"C:\Users\me",
+        r"c:\users\me\",
+    ] {
+        assert_eq!(project_name(home).as_deref(), Some("~"), "{home}");
+    }
+    assert_eq!(project_name("/srv/home/me").as_deref(), Some("me"));
+    assert_eq!(project_name(r"C:\Users\me\site").as_deref(), Some("site"));
 }
 
 #[test]
