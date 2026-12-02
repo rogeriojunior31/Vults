@@ -21,6 +21,7 @@ pub mod chat;
 #[cfg(all(test, windows))]
 mod chat_real;
 pub mod doctor;
+pub mod gh;
 pub mod host;
 pub mod install;
 pub mod page;
