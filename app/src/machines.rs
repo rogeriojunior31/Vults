@@ -27,6 +27,8 @@ pub mod install;
 pub mod page;
 #[cfg(all(test, windows))]
 mod protocol12_real;
+#[cfg(all(test, windows))]
+mod protocol13_real;
 #[cfg(any(target_os = "linux", windows))]
 pub mod questions;
 #[cfg(all(test, windows))]

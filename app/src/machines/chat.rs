@@ -21,7 +21,10 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use tauri::{AppHandle, Manager};
-use vults_chat::launch::{Exit, Launcher, Os, Pipes, Process, Running, Stdin, Stdout};
+use vults_agents::codex_runtime::Unfit;
+use vults_chat::launch::{
+    Exit, Home, HomeAsk, HomeError, Launcher, Os, Pipes, Process, Published, Running, Stdin, Stdout,
+};
 use vults_core::MachineId;
 use vults_ipc::bridge::{Child, Processes, Start, StartError};
 use vults_protocol::bridge::ops;
@@ -46,13 +49,25 @@ pub const NOT_COPIED: &str =
 pub const DISTRO_GONE: &str = "The WSL distro stopped while this turn was running.";
 /// The script a terminal of the distro runs could not be written there.
 pub const NOT_PREPARED: &str = "The command could not be prepared in the WSL distro. Try again.";
+/// A specialist's tools could not be offered to its CLI in the distro.
+pub const TOOLS_NOT_PREPARED: &str =
+    "The specialist's tools could not be prepared in the WSL distro, so nothing was sent. Try again.";
 
 /// Every sentence of this module the user may read, for the test that keeps the UI's catalogs
 /// whole.
 #[cfg(test)]
-pub const SENTENCES: [&str; 5] = [TOO_MANY, NO_FOLDER, NOT_COPIED, DISTRO_GONE, NOT_PREPARED];
+pub const SENTENCES: [&str; 6] = [
+    TOO_MANY,
+    NO_FOLDER,
+    NOT_COPIED,
+    DISTRO_GONE,
+    NOT_PREPARED,
+    TOOLS_NOT_PREPARED,
+];
 
 type Reach = Arc<dyn Fn() -> Result<Processes, Unreachable> + Send + Sync>;
+type Ask = Arc<dyn Fn() -> Result<vults_ipc::bridge::Requests, Unreachable> + Send + Sync>;
+type Kept = Arc<dyn Fn() -> Option<super::relay::Words> + Send + Sync>;
 
 /// Starts a chat's CLIs in one distro. It holds no handle of a bridge: each start asks for the
 /// one being served then, so a conversation outlives its distro's bridge being started again.
@@ -60,6 +75,10 @@ type Reach = Arc<dyn Fn() -> Result<Processes, Unreachable> + Send + Sync>;
 pub struct DistroLauncher {
     machine: MachineId,
     reach: Reach,
+    /// The bridge's requests, for a clean Codex's home and a specialist's tools there.
+    ask: Ask,
+    /// The relay's words, for a specialist's tools.
+    words: Kept,
 }
 
 impl std::fmt::Debug for DistroLauncher {
@@ -73,9 +92,17 @@ impl std::fmt::Debug for DistroLauncher {
 impl DistroLauncher {
     pub fn new(app: &AppHandle, machine: MachineId) -> Self {
         let (app, of) = (app.clone(), machine.clone());
+        let (asking, at) = (app.clone(), machine.clone());
+        let words = app.clone();
         Self {
             machine,
             reach: Arc::new(move || processes(&app, &of)),
+            ask: Arc::new(move || reach(&asking, &at)),
+            words: Arc::new(move || {
+                words
+                    .try_state::<super::page::Machines>()
+                    .map(|machines| machines.bridges().words().clone())
+            }),
         }
     }
 
@@ -87,8 +114,62 @@ impl DistroLauncher {
         Self {
             machine,
             reach: Arc::new(reach),
+            ask: Arc::new(|| Err(Unreachable::NotConnected)),
+            words: Arc::new(|| None),
         }
     }
+
+    /// [`Self::with`], with the bridge's requests and the relay's words a test holds.
+    #[cfg(test)]
+    pub(super) fn asking(
+        mut self,
+        requests: vults_ipc::bridge::Requests,
+        words: super::relay::Words,
+    ) -> Self {
+        self.ask = Arc::new(move || Ok(requests.clone()));
+        self.words = Arc::new(move || Some(words.clone()));
+        self
+    }
+}
+
+/// A specialist's tools of one turn in the distro: the relay's word and the folder of its config
+/// there, both gone with the turn.
+struct ToolsKept {
+    words: super::relay::Words,
+    token: String,
+    requests: vults_ipc::bridge::Requests,
+    key: String,
+}
+
+impl Drop for ToolsKept {
+    fn drop(&mut self) {
+        self.words.take(&self.token);
+        let (requests, key) = (self.requests.clone(), std::mem::take(&mut self.key));
+        if let Ok(runtime) = tokio::runtime::Handle::try_current() {
+            runtime.spawn(async move {
+                let own = ops::Own {
+                    area: ops::Area::Chat,
+                    key,
+                };
+                let _: Result<ops::Nothing, _> =
+                    call(&requests, ops::OWN_CLEAR, &own, super::agents::CALL_TIMEOUT).await;
+            });
+        }
+    }
+}
+
+/// What a bridge answered for a clean Codex's home, held to the place the app asked for: the
+/// app's own folder for that scope and account, with its `home` inside.
+pub fn home_of(asked: &ops::CodexHome, at: ops::CodexHomeAt) -> Option<vults_chat::launch::Home> {
+    let tail = format!("/codex/{}/accounts/{}", asked.scope, asked.account);
+    let fits = ops::is_distro_path(&at.root)
+        && at.root.ends_with(&tail)
+        && at.home == format!("{}/home", at.root)
+        && !at.root.split('/').any(|part| part == "..");
+    fits.then(|| vults_chat::launch::Home {
+        root: PathBuf::from(at.root),
+        home: PathBuf::from(at.home),
+    })
 }
 
 /// The handle to start processes in `machine` with, when it may be asked now.
@@ -134,6 +215,8 @@ pub fn start_of(command: &tokio::process::Command, pipes: Pipes) -> Result<Start
         cwd,
         stdin: pipes.stdin,
         stderr: pipes.stderr,
+        // The command's `env_clear` cannot be read back from it: the driver says so in `pipes`.
+        clean: pipes.clean,
     })
 }
 
@@ -168,6 +251,99 @@ impl Launcher for DistroLauncher {
             Ok(Running::new(Box::new(InDistro(child)), stdin, stdout, stderr))
         })
     }
+
+    /// Made by the bridge under the app's own folder in the distro (`codex.home`); the sign-in
+    /// is no part of it: the driver hands it to the CLI on its input.
+    fn codex_home<'a>(
+        &'a self,
+        ask: HomeAsk,
+    ) -> Pin<Box<dyn Future<Output = Result<Home, HomeError>> + Send + 'a>> {
+        Box::pin(async move {
+            let said = |why: Unreachable| HomeError::Said(workspace::sentence(why).to_string());
+            let requests = (self.ask)().map_err(said)?;
+            let asked = ops::CodexHome {
+                scope: ask.scope,
+                account: ask.account,
+                thread: ask.thread,
+                own: ask.own,
+            };
+            let answer: ops::Outcome<ops::CodexHomeAt> =
+                call(&requests, ops::CODEX_HOME, &asked, super::agents::CALL_TIMEOUT)
+                    .await
+                    .map_err(said)?;
+            match answer.into_result() {
+                Ok(at) => home_of(&asked, at).ok_or(HomeError::Unfit(Unfit::Failed)),
+                Err(word) if word == ops::HOME_EXTERNAL => Err(HomeError::Unfit(Unfit::External)),
+                Err(word) if word == ops::HOME_LOST => Err(HomeError::Unfit(Unfit::Lost)),
+                Err(_) => Err(HomeError::Unfit(Unfit::Failed)),
+            }
+        })
+    }
+
+    /// The specialist's tools through the bridge's relay (docs/dev/wsl.md, E13): a word of this
+    /// turn's, kept with the service it reaches, and an MCP config in the distro that names the
+    /// relay under that word. Both go when the turn ends.
+    fn tool_service<'a>(
+        &'a self,
+        service: &'a Path,
+        _config: &'a Path,
+    ) -> Pin<Box<dyn Future<Output = Result<Published, String>> + Send + 'a>> {
+        Box::pin(async move {
+            let requests = (self.ask)().map_err(|why| workspace::sentence(why).to_string())?;
+            let words = (self.words)().ok_or(TOOLS_NOT_PREPARED)?;
+            let token = words
+                .give_tools(super::relay::Tools {
+                    machine: self.machine.clone(),
+                    service: service.to_path_buf(),
+                })
+                .ok_or(TOOLS_NOT_PREPARED)?;
+            // A folder of this turn's own: two specialists' turns never share a config.
+            let key = format!("t{}", &token[..16]);
+            let kept = ToolsKept {
+                words,
+                token: token.clone(),
+                requests: requests.clone(),
+                key: key.clone(),
+            };
+            let asked = ops::McpConfig {
+                key,
+                servers: vec![ops::McpServer {
+                    name: SPECIALIST.into(),
+                    token,
+                }],
+            };
+            let done: ops::McpServers =
+                call(&requests, ops::CHAT_SERVERS, &asked, super::agents::CALL_TIMEOUT)
+                    .await
+                    .map_err(|_| TOOLS_NOT_PREPARED.to_string())?;
+            let servers = specialist_servers(done.servers);
+            if servers.is_empty() || !ops::is_distro_path(&done.path) {
+                return Err(TOOLS_NOT_PREPARED.into());
+            }
+            Ok(Published::new(
+                PathBuf::from(done.path),
+                servers,
+                Some(Box::new(kept)),
+            ))
+        })
+    }
+}
+
+/// The specialist's server, as its CLI is told it.
+const SPECIALIST: &str = "vults-specialist";
+
+/// What a bridge answered, held to the specialist's own server run by an absolute file of the
+/// distro, as for Zeca's ([`servers_of`]).
+fn specialist_servers(servers: Vec<ops::McpCommand>) -> Vec<vults_agents::driver::McpServer> {
+    servers
+        .into_iter()
+        .filter(|server| server.name == SPECIALIST && ops::is_distro_path(&server.command))
+        .map(|server| vults_agents::driver::McpServer {
+            name: server.name,
+            command: server.command,
+            args: server.args,
+        })
+        .collect()
 }
 
 /// Why a start gave no process, as the driver reads it: `NotFound` is "the CLI isn't installed"
@@ -616,9 +792,12 @@ mod tests {
                 cwd: "/home/ana/my site".into(),
                 stdin: true,
                 stderr: true,
+                clean: false,
             }
         );
         assert!(!start_of(&command, Pipes::NONE).unwrap().stdin);
+        // A clean start says so to the bridge: nothing of the distro's variables but its PATH.
+        assert!(start_of(&command, Pipes::IN_CLEAN).unwrap().clean);
         // A folder that is not the distro's own path is never sent: not this computer's, not the
         // network path, not a missing one.
         for dir in [r"C:\Users\ana\site", r"\\wsl.localhost\Ubuntu\home\ana", "site"] {
@@ -747,6 +926,88 @@ mod tests {
         assert_eq!(servers[0].name, crate::mcp::NAME);
         assert_eq!(servers[0].command, "/home/ana/.vults/bin/vults-wsl");
         assert_eq!(servers[0].args[0], "--mcp-relay");
+    }
+
+    #[test]
+    fn a_clean_codex_home_is_held_to_the_place_the_app_asked_for() {
+        let asked = ops::CodexHome {
+            scope: "s0011aabb".into(),
+            account: "a1".into(),
+            thread: None,
+            own: false,
+        };
+        let at = |root: &str, home: &str| ops::CodexHomeAt {
+            root: root.into(),
+            home: home.into(),
+        };
+        let root = "/home/ana/.vults/codex/s0011aabb/accounts/a1";
+        let home = home_of(&asked, at(root, &format!("{root}/home"))).unwrap();
+        assert_eq!(home.root, PathBuf::from(root));
+        assert_eq!(home.home, PathBuf::from(format!("{root}/home")));
+        for (root, home) in [
+            // Another account's, another place, a home elsewhere, a way out, this computer's.
+            (
+                "/home/ana/.vults/codex/s0011aabb/accounts/a2",
+                "/home/ana/.vults/codex/s0011aabb/accounts/a2/home",
+            ),
+            ("/home/ana/.codex", "/home/ana/.codex/home"),
+            (root, "/home/ana"),
+            (
+                "/home/ana/../../codex/s0011aabb/accounts/a1",
+                "/home/ana/../../codex/s0011aabb/accounts/a1/home",
+            ),
+            (
+                r"C:\codex\s0011aabb\accounts\a1",
+                r"C:\codex\s0011aabb\accounts\a1\home",
+            ),
+        ] {
+            assert_eq!(home_of(&asked, at(root, home)), None, "{root}");
+        }
+    }
+
+    #[test]
+    fn only_the_specialists_own_relay_by_an_absolute_file_is_handed_to_its_cli() {
+        let server = |name: &str, command: &str| ops::McpCommand {
+            name: name.into(),
+            command: command.into(),
+            args: vec![
+                "--mcp-relay".into(),
+                "/home/ana/.vults/chat/t1/mcp.json".into(),
+                name.into(),
+            ],
+        };
+        let kept = specialist_servers(vec![
+            server(SPECIALIST, "/home/ana/.vults/bin/vults-wsl"),
+            server(crate::mcp::NAME, "/home/ana/.vults/bin/vults-wsl"),
+            server(SPECIALIST, "vults-wsl"),
+        ]);
+        assert_eq!(kept.len(), 1);
+        assert_eq!(kept[0].name, SPECIALIST);
+        assert_eq!(kept[0].command, "/home/ana/.vults/bin/vults-wsl");
+    }
+
+    #[tokio::test]
+    async fn a_distro_that_cannot_be_asked_gives_no_home_and_no_tools() {
+        let launcher = DistroLauncher::with(MachineId::wsl("Ubuntu").unwrap(), || {
+            Err(Unreachable::NotConnected)
+        });
+        let ask = HomeAsk {
+            scope: "s1".into(),
+            account: "a1".into(),
+            thread: None,
+            own: false,
+        };
+        assert_eq!(
+            launcher.codex_home(ask).await,
+            Err(HomeError::Said(
+                workspace::sentence(Unreachable::NotConnected).to_string()
+            ))
+        );
+        let refused = launcher
+            .tool_service(Path::new("/run/tools.sock"), Path::new("/run/tools.json"))
+            .await
+            .unwrap_err();
+        assert_eq!(refused, workspace::sentence(Unreachable::NotConnected));
     }
 
     #[test]

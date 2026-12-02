@@ -1317,9 +1317,9 @@ async fn send(
     // A folder inside a WSL distro: the conversation's CLI runs there, started by the distro's
     // bridge (docs/dev/wsl.md, E1). Asked every turn, so the conversation follows where its
     // folder is; a distro that cannot be asked now fails the turn with its sentence, rather
-    // than run this computer's CLI against the distro's files. An API engine runs in the app,
-    // and a specialist's CLI on this computer.
-    let distro = if companion && chat.provider() != Provider::ClaudeApi {
+    // than run this computer's CLI against the distro's files. An API engine runs in the app. A
+    // specialist's CLI runs there too, its tools relayed and a Codex's home made there (E13).
+    let distro = if chat.provider() != Provider::ClaudeApi {
         crate::machines::chat::machine_of(&app, chat.folder()).await?
     } else {
         None
@@ -1332,7 +1332,7 @@ async fn send(
     let machine = distro
         .as_ref()
         .map_or_else(vults_core::MachineId::local, |(machine, _)| machine.clone());
-    if companion {
+    if companion || chat.provider() != Provider::ClaudeApi {
         chat.set_machine(
             distro
                 .as_ref()
@@ -1425,11 +1425,9 @@ async fn send(
         };
         chat.set_settings(settings);
         // A clean Codex gets a home of its own; with the user's environment, theirs. In a
-        // distro it runs with the user's own home there: a clean one is given the sign-in from
-        // this computer's files, which a distro's Codex has none of.
-        let clean_codex = distro.is_none()
-            && chat.provider() == Provider::Codex
-            && settings == vults_chat::Settings::Isolated;
+        // distro that home is made there, and this computer's sign-in is handed to the distro's
+        // Codex in memory at each start (docs/dev/wsl.md, E3).
+        let clean_codex = chat.provider() == Provider::Codex && settings == vults_chat::Settings::Isolated;
         chat.set_state_dir(clean_codex.then(|| paths::data_dir().join("chat").join("codex")));
         // His memory as it is now, fixed for the whole conversation (M2).
         let folder = chat.folder().to_path_buf();
@@ -1484,8 +1482,9 @@ async fn send(
         }
     };
     // Zeca's own tools for Claude Code (M7), told which conversation they serve, so
-    // `conversation_read` reads this one and no other.
-    match &distro {
+    // `conversation_read` reads this one and no other. Never a specialist's: its tools are its
+    // own, given each turn.
+    match distro.as_ref().filter(|_| companion) {
         // In a distro Zeca's server is the bridge's relay, under a word the app keeps with the
         // conversation (docs/dev/wsl.md, E12). Written again every turn: the word lives only
         // while the app runs, and the file's place in the distro stays the same.

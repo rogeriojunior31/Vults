@@ -136,6 +136,7 @@ pub async fn run_on(
     let pipes = Pipes {
         stdin: input.is_some(),
         stderr: true,
+        clean: false,
     };
     let ran = async {
         let mut child = launcher
