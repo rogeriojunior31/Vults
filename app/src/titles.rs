@@ -1,6 +1,7 @@
 //! Conversation titles by a small model (T3). After a conversation's first reply, or on *Name
 //! again*, Claude Code's smallest model reads its first message and reply and names it. Only a
-//! conversation that already talks to Claude Code is named: its words go nowhere new. Each call is
+//! conversation that already talks to Claude Code is named, by the Claude Code it talks to (a WSL
+//! distro's for a folder there): its words go nowhere new. Each call is
 //! a request on the user's behalf, through the gate's `chat-titles` switch, budget and trace.
 
 use tauri::{AppHandle, Emitter};
@@ -39,14 +40,17 @@ pub async fn name(app: &AppHandle, id: ConversationId) -> Result<String, String>
     if !crate::settings::chat_titles(app) {
         return Err("Titles by a model are off.".into());
     }
-    if !vults_chat::summary::installed() {
-        return Err("Claude Code is not installed.".into());
-    }
     let (c, lines) =
         crate::chat::store(move |s| Ok((s.conversation(id)?, s.conversation_messages(id)?))).await?;
     let c = c.ok_or("That conversation is gone.")?;
     if c.profile.is_some() || c.engine != "claude" {
         return Err("Only Claude Code conversations are named by a model.".into());
+    }
+    // A conversation in a WSL distro's folder talks to the distro's Claude Code: its title is
+    // asked of that one, in the folder as the distro names it (docs/dev/wsl.md, E11).
+    let distro = crate::machines::chat::machine_of(app, std::path::Path::new(&c.folder)).await?;
+    if distro.is_none() && !vults_chat::summary::installed() {
+        return Err("Claude Code is not installed.".into());
     }
     let first = |who: &str| {
         lines
@@ -64,10 +68,20 @@ pub async fn name(app: &AppHandle, id: ConversationId) -> Result<String, String>
     if !gate.allow(crate::gate::TITLES) {
         return Err("Titles by a model are off, or today's limit is spent.".into());
     }
-    let dir = crate::paths::chat_dir();
-    let _ = std::fs::create_dir_all(&dir);
     let started = std::time::Instant::now();
-    let answer = vults_chat::summary::summarize(SYSTEM, &text, &dir).await;
+    let answer = match distro {
+        Some((machine, dir)) => {
+            let launcher = crate::machines::chat::DistroLauncher::new(app, machine);
+            let (_stop, mut cancel) = tokio::sync::watch::channel(false);
+            let dir = std::path::PathBuf::from(dir);
+            vults_chat::summary::question_on(&launcher, SYSTEM, &text, &dir, &mut cancel).await
+        }
+        None => {
+            let dir = crate::paths::chat_dir();
+            let _ = std::fs::create_dir_all(&dir);
+            vults_chat::summary::summarize(SYSTEM, &text, &dir).await
+        }
+    };
     gate.done(crate::gate::TITLES, answer.is_ok(), started.elapsed());
     let title = clean(&answer?).ok_or("The model gave no title.")?;
     let saved = title.clone();
