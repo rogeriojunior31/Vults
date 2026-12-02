@@ -4,6 +4,11 @@
 
 #[cfg(unix)]
 fn main() {
+    // Run by a chat's CLI as its MCP server: a process that only carries bytes to the bridge
+    // already running (src/relay.rs). No runtime, no socket of its own.
+    if std::env::args().nth(1).as_deref() == Some(vults_wsl::relay::ARG) {
+        std::process::exit(vults_wsl::relay::run(|name| std::env::var_os(name)));
+    }
     let runtime = match tokio::runtime::Builder::new_multi_thread()
         .worker_threads(2)
         .enable_all()
@@ -24,7 +29,7 @@ fn main() {
         );
         // The login shell is asked at the first request, not here: a bridge nobody asks anything
         // of starts no shell.
-        let service = std::sync::Arc::new(vults_wsl::unix::service());
+        let service = std::sync::Arc::new(vults_wsl::unix::service(&paths));
         let stop = vults_wsl::run(
             tokio::io::stdin(),
             tokio::io::stdout(),

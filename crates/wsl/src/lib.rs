@@ -24,7 +24,10 @@ use vults_protocol::bridge::{self, Frame, Hello};
 use vults_protocol::limits;
 
 pub mod login;
+pub mod own;
 pub mod paths;
+pub mod procs;
+pub mod relay;
 pub mod service;
 #[cfg(unix)]
 pub mod unix;
@@ -36,9 +39,19 @@ pub use service::Service;
 pub trait Listener: Send {
     type Conn: AsyncRead + AsyncWrite + Unpin + Send + 'static;
 
-    /// The next hook's connection, already checked to be this user's; none when no more will
-    /// come. Must be safe to drop mid-wait.
-    fn accept(&mut self) -> impl Future<Output = Option<Self::Conn>> + Send;
+    /// The next connection, already checked to be this user's; none when no more will come.
+    /// Must be safe to drop mid-wait.
+    fn accept(&mut self) -> impl Future<Output = Option<Accepted<Self::Conn>>> + Send;
+}
+
+/// A connection to one of the bridge's sockets.
+#[derive(Debug)]
+pub enum Accepted<C> {
+    /// A hook, on the socket the agents' hooks look for.
+    Hook(C),
+    /// A process of this user that talks to the app (`vults-wsl --mcp-relay`), on the relay
+    /// socket.
+    Relay(C),
 }
 
 /// The relay's limits. [`Config::default`] is what runs in a distro: the hook server's own limits,
@@ -55,6 +68,10 @@ pub struct Config {
     pub connection_life: Duration,
     /// Simultaneous hook connections; one more is dropped at once.
     pub max_connections: usize,
+    /// Processes run for the app at once; one more is refused.
+    pub max_processes: usize,
+    /// After the app asked for a process's end, how long it has before it is killed.
+    pub stop_grace: Duration,
 }
 
 impl Default for Config {
@@ -65,6 +82,8 @@ impl Default for Config {
             read_timeout: limits::READ_TIMEOUT,
             connection_life: limits::DECISION_BUDGET + Duration::from_secs(5),
             max_connections: limits::MAX_CONNECTIONS,
+            max_processes: bridge::MAX_PROCESSES,
+            stop_grace: bridge::STOP_GRACE,
         }
     }
 }
@@ -140,7 +159,23 @@ where
     };
     let stop = match stop {
         Some(stop) => stop,
-        None => relay(&mut frames, &out, &answers, &mut listener, service, config).await,
+        None => {
+            let mut running = JoinSet::new();
+            let stop = relay(
+                &mut frames,
+                &out,
+                &answers,
+                &mut listener,
+                service,
+                config,
+                &mut running,
+            )
+            .await;
+            // Every process started for the app ends here, each with its whole group, before
+            // this returns: the caller exits right after, and nothing may outlive it.
+            running.shutdown().await;
+            stop
+        }
     };
     drop(answers);
     // What is already queued (the hello, a last close) is written if the app still reads; an
@@ -159,6 +194,7 @@ async fn relay<R, L>(
     listener: &mut L,
     service: Arc<dyn Service>,
     config: Config,
+    running: &mut JoinSet<Option<u64>>,
 ) -> Stop
 where
     R: AsyncRead + Unpin,
@@ -173,6 +209,14 @@ where
     let mut hooks = JoinSet::new();
     let mut next_conn = 1u64;
     let mut listening = true;
+    // The processes started for the app, by the channel the app numbered each with. Their tasks
+    // are the caller's (`running`): it ends them, and so each one's whole group, when this
+    // returns.
+    let mut procs: HashMap<u64, procs::Handle> = HashMap::new();
+    // The connections to the relay socket, by the number given here.
+    let mut relays: HashMap<u64, mpsc::Sender<Vec<u8>>> = HashMap::new();
+    let mut relaying = JoinSet::new();
+    let mut next_relay = 1u64;
     let mut heard = Instant::now();
     loop {
         tokio::select! {
@@ -203,13 +247,89 @@ where
                     Frame::Req { id, op, v, args } => {
                         requests.spawn(answer(service.clone(), answers.clone(), id, op, v, args));
                     }
+                    // A number already in use is the app's mistake: the one running keeps it.
+                    Frame::ProcStart(start) if procs.contains_key(&start.ch) => {}
+                    Frame::ProcStart(start) => {
+                        let ch = start.ch;
+                        let refusal = if !start.is_valid() {
+                            Some(bridge::EXIT_ARGS)
+                        } else if procs.len() >= config.max_processes {
+                            Some(bridge::EXIT_LIMIT)
+                        } else {
+                            None
+                        };
+                        match refusal {
+                            // Queued behind what waits, never dropped: the app waits for it.
+                            Some(code) => {
+                                let answers = answers.clone();
+                                running.spawn(async move {
+                                    let _ = answers.send(procs::refused(ch, code)).await;
+                                    None
+                                });
+                            }
+                            None => {
+                                let (handle, task) =
+                                    procs::start(start, service.clone(), answers.clone(), config.stop_grace);
+                                procs.insert(ch, handle);
+                                running.spawn(async move { Some(task.await) });
+                            }
+                        }
+                    }
+                    Frame::ProcIn { ch, data } => {
+                        if let Some(proc) = procs.get(&ch) {
+                            proc.input(data);
+                        }
+                    }
+                    Frame::ProcEof { ch } => {
+                        if let Some(proc) = procs.get(&ch) {
+                            proc.eof();
+                        }
+                    }
+                    Frame::ProcAck { ch, n } => {
+                        if let Some(proc) = procs.get(&ch) {
+                            proc.ack(n);
+                        }
+                    }
+                    Frame::ProcStop { ch } => {
+                        if let Some(proc) = procs.get(&ch) {
+                            proc.stop();
+                        }
+                    }
+                    Frame::RelayData { ch, data } => {
+                        // One that the app floods loses its connection, as a hook's does.
+                        if relays.get(&ch).is_some_and(|chunks| chunks.try_send(data).is_err()) {
+                            relays.remove(&ch);
+                        }
+                    }
+                    Frame::RelayClose { ch } => {
+                        relays.remove(&ch);
+                    }
                     _ => {}
                 }
             }
             accepted = listener.accept(), if listening => {
-                let Some(hook) = accepted else {
-                    listening = false;
-                    continue;
+                let hook = match accepted {
+                    None => {
+                        listening = false;
+                        continue;
+                    }
+                    Some(Accepted::Hook(hook)) => hook,
+                    Some(Accepted::Relay(conn)) => {
+                        if relays.len() < bridge::MAX_RELAYS {
+                            let ch = next_relay;
+                            next_relay += 1;
+                            let (chunks, from_app) = mpsc::channel(64);
+                            relays.insert(ch, chunks);
+                            relaying.spawn(relay::carry(
+                                ch,
+                                conn,
+                                from_app,
+                                answers.clone(),
+                                config.read_timeout,
+                            ));
+                        }
+                        continue;
+                    }
                 };
                 // Over the limit the connection is dropped: the hook gives up, the agent carries on.
                 if conns.len() >= config.max_connections {
@@ -227,6 +347,16 @@ where
                 }
             }
             Some(_) = requests.join_next(), if !requests.is_empty() => {}
+            Some(ended) = running.join_next(), if !running.is_empty() => {
+                if let Ok(Some(ch)) = ended {
+                    procs.remove(&ch);
+                }
+            }
+            Some(ended) = relaying.join_next(), if !relaying.is_empty() => {
+                if let Ok(ch) = ended {
+                    relays.remove(&ch);
+                }
+            }
             () = tokio::time::sleep_until(heard + config.silence) => return Stop::AppSilent,
             () = out.closed() => return Stop::OutputClosed,
         }
@@ -360,6 +490,10 @@ pub fn shell_of(passwd: &str, uid: u32) -> Option<String> {
 
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
+mod stream_tests;
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
     use tokio::io::DuplexStream;
@@ -372,8 +506,8 @@ mod tests {
     impl Listener for mpsc::Receiver<DuplexStream> {
         type Conn = DuplexStream;
 
-        async fn accept(&mut self) -> Option<DuplexStream> {
-            self.recv().await
+        async fn accept(&mut self) -> Option<Accepted<DuplexStream>> {
+            self.recv().await.map(Accepted::Hook)
         }
     }
 

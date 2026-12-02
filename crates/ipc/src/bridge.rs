@@ -19,6 +19,10 @@ use vults_protocol::{self as protocol, MachineId, limits};
 
 use crate::Incoming;
 
+mod streams;
+
+pub use streams::{Child, Exit, Processes, Relayed, Start, StartError};
+
 /// How much of what came before the hello is kept, to say why a start failed.
 const SAID_MAX: usize = 2048;
 
@@ -151,6 +155,12 @@ pub struct Bridge<R, W> {
     agreement: Agreement,
     requests: Requests,
     calls: mpsc::Receiver<Call>,
+    processes: Processes,
+    ctl: mpsc::Receiver<streams::Ctl>,
+    /// The queue of everything that is not a hook frame: requests, and the streams' frames.
+    rest: mpsc::Receiver<Frame>,
+    /// Who takes the connections relayed from the distro, once somebody asked for them.
+    relayed: Option<mpsc::Sender<Relayed>>,
 }
 
 /// One request on its way to [`Bridge::serve`], which numbers it and sends it.
@@ -308,6 +318,11 @@ where
     match timeout(wait, written).await {
         Ok(Ok(())) => {
             let (calls_in, calls) = mpsc::channel(bridge::MAX_REQUESTS);
+            let full = matches!(agreement, Agreement::Full { .. });
+            // Requests never wait on this queue (a full one is a bridge that reads nothing), so
+            // it has room for them beside a stream's frames, which do wait.
+            let (rest_in, rest) = mpsc::channel(REST_QUEUE);
+            let (ctl_in, ctl) = mpsc::channel(bridge::MAX_PROCESSES);
             Ok(Bridge {
                 frames,
                 to: to_bridge,
@@ -316,9 +331,18 @@ where
                 requests: Requests {
                     calls: calls_in,
                     slots: Arc::new(Semaphore::new(bridge::MAX_REQUESTS)),
-                    full: matches!(agreement, Agreement::Full { .. }),
+                    full,
                 },
                 calls,
+                processes: Processes {
+                    ctl: ctl_in,
+                    rest: rest_in,
+                    next: Arc::new(std::sync::atomic::AtomicU64::new(1)),
+                    full,
+                },
+                ctl,
+                rest,
+                relayed: None,
             })
         }
         _ => Err(ConnectError::Write),
@@ -333,6 +357,10 @@ fn no_hello(why: NoHello, said: &[u8]) -> ConnectError {
         said: String::from_utf8_lossy(&text).trim().to_string(),
     }
 }
+
+/// Frames that are not a hook's waiting to be written: the requests in flight, and as many again
+/// of the streams' frames.
+const REST_QUEUE: usize = bridge::MAX_REQUESTS * 8;
 
 /// How often to ping and how long a silence ends the stream.
 #[derive(Clone, Copy, Debug)]
@@ -361,6 +389,23 @@ where
         self.requests.clone()
     }
 
+    /// The handle to start processes in this bridge's distro with while it is served.
+    pub fn processes(&self) -> Processes {
+        self.processes.clone()
+    }
+
+    /// The connections processes of the distro open to the app through the bridge's relay
+    /// socket, from now on. Until this is asked for, and for a second caller, each such
+    /// connection is closed at once: none.
+    pub fn relayed(&mut self) -> Option<mpsc::Receiver<Relayed>> {
+        if self.relayed.is_some() {
+            return None;
+        }
+        let (accepting, accepted) = mpsc::channel(bridge::MAX_RELAYS);
+        self.relayed = Some(accepting);
+        Some(accepted)
+    }
+
     /// Relays the distro's hooks into `incoming` as `machine`'s until the stream ends, goes
     /// silent, or the app stops listening.
     pub async fn serve(self, machine: MachineId, incoming: mpsc::Sender<Incoming>) -> End {
@@ -378,9 +423,13 @@ where
         timing: Timing,
     ) -> End {
         let (out, frames_out) = mpsc::channel(256);
-        // The requests' own queue: the writer takes a hook frame before any of these.
-        let (asking, requests_out) = mpsc::channel(bridge::MAX_REQUESTS * 2);
-        let writer = tokio::spawn(write_frames(self.to, frames_out, requests_out));
+        // The requests' and streams' own queue: the writer takes a hook frame before any of these.
+        let asking = self.processes.rest.clone();
+        let writer = tokio::spawn(write_frames(self.to, frames_out, self.rest));
+        let mut streams = streams::Streams::new(asking.clone(), self.relayed.take());
+        let mut ctl = self.ctl;
+        // Kept, so the queue stays open while this serves even if the app holds no handle yet.
+        let _processes = self.processes;
         // Who waits for the answer to each request sent. One nobody waits for any more (it
         // timed out) is forgotten at the next request.
         let mut waiting: HashMap<u64, oneshot::Sender<Result<Value, String>>> = HashMap::new();
@@ -405,6 +454,7 @@ where
                         Read::Frame(frame) => frame,
                     };
                     heard = Instant::now();
+                    let Some(frame) = streams.frame(frame) else { continue };
                     match frame {
                         Frame::HookOpen { conn } if conns.contains_key(&conn) => {}
                         Frame::HookOpen { conn } if conns.len() >= limits::MAX_CONNECTIONS => {
@@ -464,6 +514,8 @@ where
                         }
                     }
                 }
+                Some(opened) = ctl.recv() => streams.ctl(opened),
+                relay = streams.finished() => streams.forget_relay(relay),
                 _ = ping.tick() => {
                     pings += 1;
                     let _ = out.try_send(Frame::Ping { n: pings });
@@ -481,6 +533,9 @@ where
         // And every request still waiting hears the bridge is gone, as will any sent from now.
         drop(waiting);
         drop(calls);
+        // And every process and relayed connection of this stream: their readers see the end.
+        drop(streams);
+        drop(ctl);
         writer.abort();
         end
     }
@@ -1156,6 +1211,17 @@ mod tests {
                 ops::PROC_ALIVE,
                 json!({ "pids": [842, 900] }),
                 json!({ "births": { "842": 5120, "900": null } }),
+            ),
+            (
+                ops::OWN_PUT,
+                json!({ "area": "inbox", "key": "c7", "name": "notes.txt", "at": 0, "data": "aGk=" }),
+                json!({ "path": "/home/ana/.vults/inbox/c7/notes.txt", "size": 2 }),
+            ),
+            (ops::OWN_CLEAR, json!({ "area": "inbox", "key": "c7" }), json!({})),
+            (
+                ops::CHAT_MCP,
+                json!({ "key": "c7", "servers": [{ "name": "vults-zeca", "token": "abc" }] }),
+                json!({ "path": "/home/ana/.vults/chat/c7/mcp.json", "size": 180 }),
             ),
         ];
         assert_eq!(cases.len(), ops::ALL.len(), "every kind has its round trip");
