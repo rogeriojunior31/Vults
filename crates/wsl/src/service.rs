@@ -50,7 +50,9 @@ impl Service for NoService {
 
 /// The login shell's answer is kept this long: its startup files rarely change while the app
 /// runs, and a request must not wait for a shell each time. A `which` may ask for a fresh one.
-const KEEP: Duration = Duration::from_secs(600);
+/// Not less: each login shell runs the user's startup files, and some start a program of their
+/// own each time (an `ssh-agent`), which a shell asked every few minutes piles up in the distro.
+const KEEP: Duration = Duration::from_secs(12 * 60 * 60);
 
 /// What the login shell said, or that it said nothing.
 type Login = Option<Arc<HashMap<String, OsString>>>;
