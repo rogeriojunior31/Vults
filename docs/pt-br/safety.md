@@ -1,5 +1,5 @@
 # Segurança
-<!-- source: 5de799b0fc78 -->
+<!-- source: e1e00121ac91 -->
 
 O que o Vults promete:
 
@@ -19,6 +19,18 @@ O que o Vults promete:
   a escolha ou as palavras que você deu no card dela.
 - **Só a sua conta de usuário fala com ele.** O socket fica na sua pasta de runtime privada, com modo
   `0600`, e os dois lados verificam se o outro processo roda como você (no Windows, pelo SID).
+- **Uma distro do WSL não abre nenhuma entrada.** Com o Lab *Agents in WSL* ligado, uma distro que
+  você liga recebe dois programas do Vults em `~/.vults/bin`, copiados depois do seu clique e
+  atualizados depois disso sem clique ([Agentes no WSL](guide/wsl.md)). A ponte só escuta em
+  sockets do seu usuário Linux, com as mesmas verificações, e só conversa com o app pela entrada e
+  pela saída do `wsl.exe` que o app iniciou: sem porta, sem rede. Ela nunca decide: toda resposta é
+  dada no Windows, e as regras *Always* e as políticas só valem na máquina para a qual foram
+  criadas. Ela só escreve a configuração de um agente para o diff em que você clicou, só faz commit
+  e push no seu clique, e só inicia um programa quando o app pede: a CLI do chat para a sua
+  mensagem, o `--version` de cada CLI para as Configurações, as leituras de uso que você ligou. O
+  que atravessa o canal são as próprias linhas dos hooks, os resultados de git e de arquivos que o
+  app mostra, os fluxos do chat e, dos logs, contagens de tokens, nunca o que foi dito. O login do
+  Claude Code de uma distro só o atravessa para os reinícios guardados do Claude (abaixo).
 - **Olhar a pasta de uma sessão só a lê.** Para ver os arquivos que os comandos de uma sessão
   escreveram, no início e no fim de cada turno o app lista o repositório da pasta dela com
   `git ls-files` e ele mesmo compara o tamanho e a data de modificação de cada arquivo. O git não lê
@@ -49,7 +61,8 @@ O que o Vults promete:
   Code e o Codex acrescentaram aos próprios logs (`~/.claude/projects`, `~/.codex/sessions`) e guarda
   só o modelo, a hora e as contagens de tokens de cada resposta (e um custo que o agente escreveu),
   pelos dias que você escolheu em **Settings → General → Usage and prices**. O que foi dito nunca é
-  guardado nem enviado; essa leitura não faz nenhuma requisição.
+  guardado nem enviado; essa leitura não faz nenhuma requisição. Numa distro do WSL que você ligou,
+  a ponte lê os mesmos logs dentro da distro e só entrega ao app esses números.
 - **O chat usa as CLIs em que você fez login** (`claude`, `codex`), e o Vults nunca lê as
   credenciais delas para isso; todo comando e toda edição que suas próprias regras não liberam esperam o seu
   Allow (veja [Sua configuração](guide/chat.md#your-setup)).
@@ -172,8 +185,8 @@ qualquer lugar além do próprio app.
 | A lista de modelos do Codex | Você, abrindo o seletor de modelo do chat com o Codex (uma vez por execução) | O `codex` em que você fez login, pelo `model/list` do `codex app-server` | `crates/chat/src/codex_server.rs` |
 | Um turno do chat pelo `claude` ou pelo `codex` | Você, a cada mensagem | O motor que você escolheu; a CLI fala com o próprio serviço no seu login | `crates/chat/src/claude.rs`, `codex.rs`, `codex_server.rs` |
 | Uma sessão retomada (o `claude` ou o `codex app-server` na pasta existente dela) | Você, ao digitar `/continue <palavras>` no Chat; `/continue stop` para apenas essa execução | A CLI fala com o próprio serviço no seu login, no sandbox dela, cada comando perguntando antes | `app/src/continuation.rs`, `crates/chat/src/claude.rs`, `codex_server.rs` |
-| A leitura de uso do Codex (`account/rateLimits/read`, pelo `codex app-server`) | O app, a cada 5 minutos e meio minuto depois que uma janela reinicia, nunca com a tela bloqueada | **Settings → General → Codex usage**, pelo portão de rede (400 por dia) | `app/src/usage.rs` |
-| Leitura nativa da franquia do Claude (`get_usage`; uma vez por execução, a resposta de `initialize` com o nome do plano) | O app, a cada 5 minutos, nunca com a tela bloqueada; sem criar prompt de modelo ou sessão | **Settings → General → Claude usage**, independente e desligado por padrão, pelo portão de rede (400 por dia). Relatórios locais da linha de status continuam independentes | `app/src/usage.rs`, `crates/chat/src/claude_account.rs` |
+| A leitura de uso do Codex (`account/rateLimits/read`, pelo `codex app-server`) | O app, a cada 5 minutos e meio minuto depois que uma janela reinicia, nunca com a tela bloqueada | **Settings → General → Codex usage**, pelo portão de rede (400 por dia). Com o Lab *Agents in WSL* ligado, o `codex` de cada distro que você ligou é consultado do mesmo jeito lá, para a conta com login lá, com os próprios 400 | `app/src/usage.rs`, `app/src/usage_machines.rs` |
+| Leitura nativa da franquia do Claude (`get_usage`; uma vez por execução, a resposta de `initialize` com o nome do plano) | O app, a cada 5 minutos, nunca com a tela bloqueada; sem criar prompt de modelo ou sessão | **Settings → General → Claude usage**, independente e desligado por padrão, pelo portão de rede (400 por dia). Relatórios locais da linha de status continuam independentes. Com o Lab *Agents in WSL* ligado, o Claude Code de cada distro que você ligou é consultado do mesmo jeito lá, com os próprios 400; os reinícios guardados dele também, cada máquina com os próprios limites | `app/src/usage.rs`, `app/src/usage_machines.rs`, `crates/chat/src/claude_account.rs` |
 | Usar um dos reinícios guardados do Codex (`account/rateLimitResetCredit/consume`, pelo `codex app-server`) | Você, com **Use a reset** em **Activity → Plans** e a confirmação dele | **Settings → General → Codex usage**, pelo portão de rede (10 por dia); uma chave de idempotência por tentativa até uma resposta definitiva, uma linha de auditoria por tentativa | `app/src/resets.rs`, `crates/chat/src/codex_server.rs` |
 | Reinícios guardados do Claude: a contagem (`GET api.anthropic.com/api/oauth/usage`) e o uso de um (`POST /api/organizations/{org}/reset_rate_limits`) | O app, no máximo a cada 30 minutos, nunca com a tela bloqueada; para usar um, você, com **Use a reset** e a confirmação dele | **Settings → General → Claude usage**; desligado, nada é lido; o login do Claude Code lido a cada chamada e enviado só para lá, o user agent do Claude Code com a versão instalada (os endpoints só respondem os reinícios a ele), sem proxies ou redirecionamentos, pelo portão de rede (60 leituras e 10 usos por dia); uma chave de idempotência por tentativa, uma linha de auditoria por tentativa | `app/src/resets.rs`, `crates/chat/src/claude_resets.rs` |
 | Aviso de atualização | O app, cerca de 30 segundos após abrir e depois no máximo uma vez por dia; ou você, com **Check now** em **Settings → General → Updates** (4 por dia) | Perguntado uma vez na ilha ("May Vults look at its releases on GitHub?") e ligado ou desligado em **Settings → General → Updates**, nada antes do seu sim; um único `GET` sem autenticação da lista fixa `https://api.github.com/repos/rogeriojunior31/Vults/releases`, sem credenciais, cookies ou dados de sessão, proxies ou redirecionamentos, limite de 2 MiB e 4 requisições por dia. Ele só avisa que existe uma versão mais nova: nada é baixado nem instalado. Os pacotes de distribuição (AUR) são compilados sem ele | `app/src/update.rs`, `crates/chat/src/releases.rs` |

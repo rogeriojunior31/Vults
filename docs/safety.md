@@ -18,6 +18,18 @@ What Vults promises:
   its card.
 - **Only your user account can talk to it.** The socket lives in your private runtime folder with mode
   `0600`, and both ends check the other process runs as you (on Windows, by SID).
+- **A WSL distro adds no way in.** With the Lab *Agents in WSL* on, a distro you turn on gets two
+  programs of Vults in `~/.vults/bin`, copied after your click and updated after that without one
+  ([Agents in WSL](guide/wsl.md)). The bridge listens only on sockets of your Linux user, with the
+  same checks, and talks to the app only over the input and output of the `wsl.exe` the app
+  started: no port, no network. It never decides: every answer is made on Windows, and *Always*
+  rules and policies hold only on the machine they were made for. It writes an agent's
+  configuration only for the diff you clicked, commits and pushes only on your click, and starts a
+  program only when the app asks: the chat's CLI for your message, each CLI's `--version` for
+  Settings, the usage reads you switched on. What crosses the stream is the hooks'
+  own lines, the git and file results the app shows, the chat's streams and, from the logs, token
+  counts, never what was said. The sign-in of a distro's Claude Code crosses it only for Claude's
+  banked resets (below).
 - **Looking at a session's folder only reads it.** To see the files a session's commands wrote,
   at each turn's start and end the app lists its folder's repository with `git ls-files` and
   compares each file's size and modification time itself. Git reads no file's content and writes
@@ -45,7 +57,8 @@ What Vults promises:
   Code and Codex added to their own logs (`~/.claude/projects`, `~/.codex/sessions`) and keeps only
   each reply's model, time and token counts (and a cost the agent wrote), for the days you chose in
   **Settings → General → Usage and prices**. What was said is never stored or sent; the scan makes
-  no request.
+  no request. For a WSL distro you turned on, the bridge reads the same logs inside the distro and
+  hands the app only those numbers.
 - **The chat uses the CLIs you logged into** (`claude`, `codex`), and Vults never reads their
   credentials for it; every command and edit your own rules don't allow waits for your Allow (see
   [Your setup](guide/chat.md#your-setup)).
@@ -157,8 +170,8 @@ anywhere but the app.
 | Codex's list of models | You, opening the chat's model picker with Codex (once per run) | The `codex` you logged into, through `codex app-server`'s `model/list` | `crates/chat/src/codex_server.rs` |
 | A chat turn through `claude` or `codex` | You, with each message | The engine you chose; the CLI talks to its own service on your login | `crates/chat/src/claude.rs`, `codex.rs`, `codex_server.rs` |
 | A continued session (`claude` or `codex app-server` in its existing folder) | You, typing `/continue <words>` in Chat; `/continue stop` stops only that execution | The CLI talks to its own service on your login, in its sandbox, each command asking first | `app/src/continuation.rs`, `crates/chat/src/claude.rs`, `codex_server.rs` |
-| The Codex usage read (`account/rateLimits/read`, through `codex app-server`) | The app, every 5 minutes and half a minute after a window resets, never while the screen is locked | **Settings → General → Codex usage**, through the network gate (400 a day) | `app/src/usage.rs` |
-| Claude's native allowance read (`get_usage`; once a run, its `initialize` answer for the plan's name) | The app, every 5 minutes, never while locked; no model prompt or session is created | Independent **Settings → General → Claude usage**, off by default, through the network gate (400 a day). Local status line reports remain independent | `app/src/usage.rs`, `crates/chat/src/claude_account.rs` |
+| The Codex usage read (`account/rateLimits/read`, through `codex app-server`) | The app, every 5 minutes and half a minute after a window resets, never while the screen is locked | **Settings → General → Codex usage**, through the network gate (400 a day). With the Lab *Agents in WSL* on, the `codex` of each distro you turned on is asked the same way there, for the account signed in there, with its own 400 | `app/src/usage.rs`, `app/src/usage_machines.rs` |
+| Claude's native allowance read (`get_usage`; once a run, its `initialize` answer for the plan's name) | The app, every 5 minutes, never while locked; no model prompt or session is created | Independent **Settings → General → Claude usage**, off by default, through the network gate (400 a day). Local status line reports remain independent. With the Lab *Agents in WSL* on, the Claude Code of each distro you turned on is asked the same way there, with its own 400; its banked resets too, each machine with its own limits | `app/src/usage.rs`, `app/src/usage_machines.rs`, `crates/chat/src/claude_account.rs` |
 | Using one of Codex's banked resets (`account/rateLimitResetCredit/consume`, through `codex app-server`) | You, with **Use a reset** in **Activity → Plans** and its confirm | **Settings → General → Codex usage**, through the network gate (10 a day); one idempotency key per attempt until a settled answer, one audit row per attempt | `app/src/resets.rs`, `crates/chat/src/codex_server.rs` |
 | Claude's banked resets: the count (`GET api.anthropic.com/api/oauth/usage`) and using one (`POST /api/organizations/{org}/reset_rate_limits`) | The app, every 30 minutes at most, never while locked; using one, you, with **Use a reset** and its confirm | **Settings → General → Claude usage**; off, nothing is read; Claude Code's sign-in read for each call and sent only there, Claude Code's user agent with the installed version (the endpoints answer the banked resets to it), no proxy/redirects, through the network gate (60 reads and 10 uses a day); one idempotency key per attempt, one audit row per attempt | `app/src/resets.rs`, `crates/chat/src/claude_resets.rs` |
 | Update notice | The app, about 30 seconds after launch and then at most once a day; or you, with **Check now** in **Settings → General → Updates** (4 a day) | Asked once in the island ("May Vults look at its releases on GitHub?") and switched in **Settings → General → Updates**, nothing before you say yes; one unauthenticated `GET` of the fixed `https://api.github.com/repos/rogeriojunior31/Vults/releases` list, no credentials, cookies or session data, no proxy/redirects, 2 MiB limit and 4 requests/day. It only tells you a newer version exists: nothing is downloaded or installed. Distro packages (AUR) are built without it | `app/src/update.rs`, `crates/chat/src/releases.rs` |

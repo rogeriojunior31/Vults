@@ -57,6 +57,7 @@ vults/
 │   ├── hook/             # vults-hook: the relay every agent runs (std + serde_json only: it starts on every agent event)
 │   ├── ipc/              # async server: limits, ack-then-decide, Incoming / ReplyHandle (no Tauri)
 │   ├── peer/             # same-user checks for the socket / pipe (SO_PEERCRED, SIDs)
+│   ├── wsl/              # vults-wsl: the bridge in a WSL distro, over wsl.exe's stdio: relays hooks, runs installs, git and the chat's CLIs there; never decides (Lab wsl)
 │   ├── agents/           # per agent: event names, tool -> Activity, install entries (Claude, Codex, Antigravity, OpenCode, Qwen, Copilot, Cursor, Droid, Kimi); the AgentDriver trait
 │   ├── agent-config/     # safe edits of agent configs: strict read, diff, fingerprint, dated backup, atomic write
 │   ├── workspace/        # git and files of a folder, where it is: looks, diffs, commit, push, worktrees, the @ search; the app runs it here, the WSL bridge in a distro

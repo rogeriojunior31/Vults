@@ -134,3 +134,4 @@ tray and the notifications. What your agents say stays in their own words.
 - [Zeca's memory](guide/memory.md)
 - [Connectors](guide/connectors.md)
 - [The phone](guide/phone.md)
+- [Agents in WSL](guide/wsl.md): on Windows, agents inside a WSL distro

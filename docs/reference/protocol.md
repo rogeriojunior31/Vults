@@ -157,3 +157,123 @@ own input, keyed by each question's text (checked against Claude Code 2.1.286):
 
 When the number of answers does not match the questions, the hook prints nothing and Claude Code
 asks in its terminal.
+
+## The WSL bridge
+
+On Windows, with the Lab *Agents in WSL* on, an agent inside a WSL distro runs the Linux
+`vults-hook`, unchanged. It reaches `vults-wsl`, a bridge the app starts in that distro, on the
+Linux socket above. The bridge relays each connection to the app over its own standard input and
+output: the app starts it with `wsl.exe --distribution <distro> --cd ~ --exec <home>/.vults/bin/vults-wsl`
+and keeps one stream per distro. The hook protocol inside the relay is the one above; this section
+is the stream around it. See [Agents in WSL](../guide/wsl.md).
+
+The bridge listens on every path the hook may compute in the distro: `$XDG_RUNTIME_DIR/vults.sock`,
+`/run/user/<uid>/vults.sock`, `/mnt/wslg/runtime-dir/vults.sock` and the fallback
+`vults-<uid>/vults.sock` under `$TMPDIR` and under `/tmp`, each with the Linux rules above
+(private folder, socket `0600`, `SO_PEERCRED`). A path another server already answers on is left
+alone. With no bridge running the hook finds no socket and prints nothing.
+
+### Framing
+
+- One JSON object per line, in ASCII alone: a character above 127 is written as a `\u` escape, and
+  bytes (a hook's line, a process's output, a file) travel in base64. A trailing `\r` is dropped.
+- Every frame has `t`, its type. Requests carry `id`; processes and relayed connections carry `ch`.
+- A line is at most about 1.33 MiB: a 1 MiB hook message in base64 and the frame around it. A
+  longer line, or a line that is not a frame, is dropped whole, never an error.
+- What `wsl.exe` prints before the hello (a banner, a warning) is skipped, up to 64 KiB. After
+  it, the bridge writes only frames to its standard output; its log goes to standard error, which
+  the app keeps in its own log.
+- The app never takes a machine from a frame: everything read from a stream is stamped with the
+  distro that stream was started for.
+
+### Hello and versions
+
+The bridge speaks first:
+
+```json
+{ "t": "hello", "magic": "vults-bridge", "bridge": 7, "min": 1, "hook": 9, "build": "0.1.0",
+  "uid": 1000, "user": "me", "home": "/home/me", "distro": "Ubuntu", "kernel": "6.6.87.2-microsoft-standard-WSL2",
+  "arch": "x86_64", "sockets": ["/run/user/1000/vults.sock", "/tmp/vults-1000/vults.sock"],
+  "busy": [], "relay": "/run/user/1000/vults-relay.sock" }
+```
+
+`bridge` is its protocol and `min` the oldest it still speaks; `hook` is the hook protocol of the
+`vults-hook` beside it; `sockets` the paths it listens on, `busy` those another server answers on,
+and `relay` the socket of the [relay](#the-relay). `distro` is what the distro calls itself: shown,
+never trusted. The app answers:
+
+```json
+{ "t": "welcome", "magic": "vults-bridge", "speak": 7, "app": "0.1.0" }
+```
+
+`speak` is the protocol both use from then on. No hook connection is accepted before the welcome,
+and a bridge with no welcome within 10 s exits. The bridge protocol is **7**, and the oldest still
+spoken is **1**:
+
+| The bridge's hello | The app |
+|---|---|
+| The app's protocol, a matching hook and build, at least one socket | Welcomes it: everything runs |
+| Another protocol both still speak | Welcomes it in the lower one, relays hooks and sends no request; copies its own pair of programs over the distro's once, with no click, then starts the bridge again |
+| No protocol in common | Closes the stream, copies its pair over, starts again |
+| Another build, or another hook protocol | Copies its pair over once. A hook of another protocol is answered `unsupported`, as a local one is |
+
+The hello, the welcome, the heartbeat and the hook relay never change shape. A newer protocol adds
+frame types, which an older side drops unread, and request kinds, each with its own version.
+
+### Frames
+
+| Family | Frames | Way | Use |
+|---|---|---|---|
+| Handshake | `hello`, then `welcome` | bridge first | Above |
+| Heartbeat | `ping {n}`, `pong {n}` | app, and back | Every 5 s. Any frame counts as a sign of life; after 15 s of silence each side takes the other for gone, and the bridge stops with its processes |
+| Hook relay | `hook.open {conn}`, `hook.line {conn, data}`, `hook.reply {conn, data}`, `hook.close {conn}` | `open` and `line` from the bridge, `reply` from the app, `close` either way | A hook connected (numbered, never reused), its one line, each line back to it, the end. The lines are the hook's own, untouched, in base64. The app feeds each connection to the same handler as a local hook, so the acknowledgement, the timeouts and `unsupported` are the same |
+| Requests | `req {id, op, v, args}`, `res {id, ok}` or `res {id, err}` | app, and back | A short call of kind `op` in its version `v` (below) |
+| Processes (since 5) | `proc.start {ch, argv, env, unset, cwd, stdin, stderr}`, `proc.in {ch, data}`, `proc.eof {ch}`, `proc.stop {ch}` | app to bridge | A program to run in the distro: `argv` whole, never read by a shell; `env` and `unset` change the bridge's environment with the login shell's kept variables; `cwd` an absolute path of the distro. `proc.stop` sends `SIGTERM` to its process group, `SIGKILL` 3 s later |
+| | `proc.started {ch, pid}`, `proc.out {ch, fd, data}`, `proc.exit {ch, code \| signal \| err}` | bridge to app | It runs; what it wrote on `fd` 1 or 2; its end, after all its output. `err` when nothing started: `not_found`, `limit`, `args`, `cwd`, `failed` |
+| | `proc.ack {ch, n}` | both ways | `n` more bytes were taken. Each side sends only what the other acknowledged, 256 KiB at most per process; a piece of data is 32 KiB at most |
+| Relay (since 5) | `relay.open {ch, token}`, `relay.data {ch, data}`, `relay.close {ch}` | `open` from the bridge, the rest both ways | A process of the distro that talks to the app ([below](#the-relay)) |
+
+Each side writes on two queues: the hook relay and the heartbeat first, requests, processes and
+relays after. A hook frame waits behind one other frame at most, so a large diff or a chatty
+process never delays a card's acknowledgement.
+
+### Requests
+
+`res` carries `ok` with the answer, or `err` with a code: `unsupported` (a kind or a version this
+bridge lacks; a bridge of protocol 1 answers it to everything), `args`, `busy` (eight requests are
+answered at once), `too_large` (the answer fits no frame) or `failed`. An `err` never carries a
+sentence: the app writes it in its four languages. What a kind refuses by its own rules is not an
+`err`: `ok` holds `{"done": …}` or `{"refused": "…"}`. A folder or a path in the arguments is an
+absolute path of the distro. Every kind is at version 1:
+
+| Group | Kinds | Since |
+|---|---|---|
+| Agents | `config.status`, `config.preview`, `config.apply` (the installer, with the fingerprint of the preview the user saw), `which` (each command found on the login shell's `PATH`), `cli.versions`, `machine.diag` | 2; the last two 7 |
+| Processes | `proc.alive` (which pids still run, with their start times) | 3 |
+| Git and files | `repo.of`, `repo.look`, `repo.changed`, `repo.diff`, `repo.branch`, `repo.changes`, `repo.commit`, `repo.push`, `repo.worktrees`, `repo.worktree.plan`, `repo.worktree.add`, `repo.worktree.remove`, `repo.project`, `repo.actions`, `files.search`, `files.stat`, `path.translate` (by the distro's own `wslpath`), `files.words` | 4; `files.words` 7 |
+| The chat | `own.put`, `own.clear` (the app's own files in `~/.vults/`: attachments, a piece at a time), `chat.mcp`, `chat.servers` (a conversation's MCP config) | 5; `chat.servers` 7 |
+| Usage | `usage.logs`, `usage.read` (token counts from Claude Code's and Codex's logs, never their text), `metrics.prices`, `metrics.read`, `account.claude` (Claude Code's sign-in, only with **Claude usage** on, for one call) | 6 |
+| Local servers | `net.listens` (which ports take a connection on the distro's loopback; nothing is sent) | 7 |
+
+Only `config.apply` writes an agent's configuration, and only `repo.commit`, `repo.push` and the
+worktree kinds write in a repository: each is sent after the user's click.
+
+### The relay
+
+`vults-wsl --mcp-relay <config> <server>` is the command a CLI in the distro is given for Zeca's MCP
+server. It reads the relay socket and a word from the MCP config the bridge wrote (a file nobody
+else may write, in a private folder), connects, says the word and carries its standard streams as
+`relay.*` frames. The app answers the JSON-RPC lines itself, for the conversation it gave that word
+to; a word it did not give out for that distro is dropped.
+
+### Bridge limits
+
+| Limit | Value |
+|---|---|
+| Hook connections at once | 32 |
+| Reading a hook's line | 5 s |
+| A hook connection's life | 115 s |
+| Requests answered at once | 8 |
+| Processes at once | 16 |
+| Waiting for the welcome | 10 s |
+| Heartbeat | every 5 s; gone after 15 s of silence |
