@@ -8,6 +8,89 @@ use vults_protocol::AgentKind;
 
 use crate::usage::{CreditOption, Credits, reset_seconds};
 
+/// Claude Code's own files; `.claude.json` holds its project history and can grow.
+const MAX_SIGN_IN_FILE: u64 = 64 * 1024 * 1024;
+
+/// Claude Code's sign-in, read from its own files for one call to Anthropic (ADR 0007, option
+/// C). Lives only inside that call: never stored, never logged, never part of an error. Its
+/// `Debug` prints neither value.
+#[derive(Clone, Default, PartialEq, Eq)]
+pub struct SignIn {
+    /// The OAuth access token; none when signed out.
+    pub token: Option<String>,
+    /// The organisation's id; none when not asked for or not there.
+    pub organization: Option<String>,
+}
+
+impl std::fmt::Debug for SignIn {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("SignIn")
+            .field("token", &self.token.is_some())
+            .field("organization", &self.organization.is_some())
+            .finish()
+    }
+}
+
+/// A file was there and could not be read as Claude Code writes it. Says nothing of its content.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Unreadable;
+
+fn sign_in_json(path: &std::path::Path) -> Result<Option<Value>, Unreadable> {
+    match std::fs::metadata(path) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(_) => return Err(Unreadable),
+        Ok(m) if m.len() > MAX_SIGN_IN_FILE => return Err(Unreadable),
+        Ok(_) => {}
+    }
+    let text = std::fs::read_to_string(path).map_err(|_| Unreadable)?;
+    serde_json::from_str(&text).map(Some).map_err(|_| Unreadable)
+}
+
+/// Whether `token` has the shape of an access token: printable ASCII, of a sane length. Checked
+/// where it is read and again where it arrives from a distro's bridge.
+pub fn token_ok(token: &str) -> bool {
+    !token.is_empty() && token.len() <= 8192 && token.bytes().all(|b| b.is_ascii_graphic())
+}
+
+/// Whether `id` has the shape of an organisation's id: it becomes part of a request's path.
+pub fn organization_ok(id: &str) -> bool {
+    (1..=64).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+}
+
+/// Reads Claude Code's sign-in where `dirs` says its files are: this computer's for the app, a
+/// distro's for its bridge. The organisation only when `organization` asks (using a reset
+/// needs it; reading the count does not). A Mac keeps the sign-in in the Keychain, which is
+/// never opened: signed out.
+pub fn claude_sign_in(dirs: &crate::Dirs, organization: bool) -> Result<SignIn, Unreadable> {
+    if cfg!(target_os = "macos") {
+        return Ok(SignIn::default());
+    }
+    let credentials = dirs
+        .agent("CLAUDE_CONFIG_DIR", ".claude")
+        .join(".credentials.json");
+    let token = sign_in_json(&credentials)?
+        .and_then(|v| {
+            v["claudeAiOauth"]["accessToken"]
+                .as_str()
+                .map(str::trim)
+                .map(str::to_owned)
+        })
+        .filter(|t| token_ok(t));
+    let organization = if organization && token.is_some() {
+        sign_in_json(&crate::claude_state_file(dirs))?
+            .and_then(|v| {
+                v["oauthAccount"]["organizationUuid"]
+                    .as_str()
+                    .map(str::trim)
+                    .map(str::to_owned)
+            })
+            .filter(|id| organization_ok(id))
+    } else {
+        None
+    };
+    Ok(SignIn { token, organization })
+}
+
 /// How one attempt to use a reset ended. Only [`ResetOutcome::Unconfirmed`] and
 /// [`ResetOutcome::Failed`] are unsettled: the next attempt reuses their idempotency key, so a
 /// retry can never spend a second reset.
@@ -249,6 +332,67 @@ mod tests {
 
     /// 2026-09-22T12:00:00Z.
     const NOW: i64 = 1_790_078_400;
+
+    #[test]
+    #[cfg(not(target_os = "macos"))]
+    #[allow(clippy::unwrap_used)]
+    fn the_sign_in_and_organisation_are_read_strictly_and_never_printed() {
+        let home = std::env::temp_dir().join(format!("vults-sign-in-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&home);
+        std::fs::create_dir_all(home.join(".claude")).unwrap();
+        let credentials = home.join(".claude").join(".credentials.json");
+        let account = home.join(".claude.json");
+        let dirs = crate::Dirs::home_only(&home);
+        assert_eq!(claude_sign_in(&dirs, true), Ok(SignIn::default()), "signed out");
+        std::fs::write(
+            &credentials,
+            r#"{"claudeAiOauth":{"accessToken":" oauth-token "}}"#,
+        )
+        .unwrap();
+        std::fs::write(
+            &account,
+            r#"{"oauthAccount":{"organizationUuid":"0b6f6c1e-1d2a-4c3b-9a8f-123456789abc"}}"#,
+        )
+        .unwrap();
+        let read = claude_sign_in(&dirs, true).unwrap();
+        assert_eq!(read.token.as_deref(), Some("oauth-token"));
+        assert_eq!(
+            read.organization.as_deref(),
+            Some("0b6f6c1e-1d2a-4c3b-9a8f-123456789abc")
+        );
+        let printed = format!("{read:?}");
+        assert!(
+            !printed.contains("oauth-token") && !printed.contains("0b6f"),
+            "{printed}"
+        );
+        // Reading the count never opens the account file.
+        std::fs::write(&account, "not json").unwrap();
+        assert_eq!(claude_sign_in(&dirs, false).unwrap().organization, None);
+        assert_eq!(claude_sign_in(&dirs, true), Err(Unreadable));
+        // A path in place of an id, or a token with a line break, is not used.
+        std::fs::write(&account, r#"{"oauthAccount":{"organizationUuid":"../x"}}"#).unwrap();
+        assert_eq!(claude_sign_in(&dirs, true).unwrap().organization, None);
+        std::fs::write(&credentials, "{\"claudeAiOauth\":{\"accessToken\":\"a\\nb\"}}").unwrap();
+        assert_eq!(claude_sign_in(&dirs, true).unwrap(), SignIn::default());
+        std::fs::write(&credentials, "not json").unwrap();
+        assert_eq!(claude_sign_in(&dirs, false), Err(Unreadable));
+        // Claude Code's own folder variable moves both files.
+        let moved = home.join("elsewhere");
+        std::fs::create_dir_all(&moved).unwrap();
+        std::fs::write(
+            moved.join(".credentials.json"),
+            r#"{"claudeAiOauth":{"accessToken":"other"}}"#,
+        )
+        .unwrap();
+        let dirs = crate::Dirs::new(&home, |name| {
+            (name == "CLAUDE_CONFIG_DIR").then(|| moved.clone().into_os_string())
+        });
+        assert_eq!(
+            claude_sign_in(&dirs, true).unwrap().token.as_deref(),
+            Some("other")
+        );
+        let _ = std::fs::remove_dir_all(&home);
+    }
 
     fn grant(extra: Value) -> Value {
         let mut g = json!({ "id": "grant_a", "resets_left": 1, "usable_now": true });

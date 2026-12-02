@@ -231,6 +231,95 @@ pub fn new_lines(path: &Path, offset: u64) -> std::io::Result<(Vec<String>, u64)
     Ok((lines, from + end as u64 + 1))
 }
 
+/// Whose log a file is: how its lines are read.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Kind {
+    Claude,
+    Codex,
+}
+
+/// The logs of one machine's agents: Claude Code's transcripts and Codex's sessions, where
+/// `dirs` says their folders are. The app reads this computer's; the bridge a distro's.
+pub fn machine_logs(dirs: &crate::Dirs) -> Vec<(Kind, PathBuf)> {
+    let (claude, codex) = roots(dirs);
+    let mut out: Vec<(Kind, PathBuf)> = logs(&claude, 3).into_iter().map(|p| (Kind::Claude, p)).collect();
+    out.extend(logs(&codex, 4).into_iter().map(|p| (Kind::Codex, p)));
+    out
+}
+
+/// Where the two agents keep their logs.
+pub fn roots(dirs: &crate::Dirs) -> (PathBuf, PathBuf) {
+    (
+        dirs.agent("CLAUDE_CONFIG_DIR", ".claude").join("projects"),
+        crate::codex_home(dirs).join("sessions"),
+    )
+}
+
+/// What one [`step`] read.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Step {
+    pub records: Vec<Record>,
+    /// Where the next step starts. The same as the offset asked: nothing new.
+    pub next: u64,
+    /// What a Codex log carries between steps ([`CodexState`], as JSON); empty for Claude's.
+    pub state: String,
+}
+
+/// Reads a log from `offset`: at most one [`CHUNK`] and `most` replies, whichever ends first.
+/// The one reader of a log, for this computer and for a distro: only the usage fields leave it.
+pub fn step(kind: Kind, path: &Path, offset: u64, state: &str, most: usize) -> std::io::Result<Step> {
+    let mut file = std::fs::File::open(path)?;
+    let len = file.metadata()?.len();
+    // A file shorter than before was replaced: read from its start, its old state is no good.
+    let (from, state) = if len < offset { (0, "") } else { (offset, state) };
+    let unread = |next| Step {
+        records: Vec::new(),
+        next,
+        state: state.to_owned(),
+    };
+    if len == from {
+        return Ok(unread(from));
+    }
+    file.seek(SeekFrom::Start(from))?;
+    let mut buf = Vec::new();
+    file.take(CHUNK).read_to_end(&mut buf)?;
+    let Some(end) = buf.iter().rposition(|b| *b == b'\n') else {
+        // One line longer than a chunk is no usage line: skipped whole.
+        return Ok(unread(if buf.len() as u64 == CHUNK {
+            from + CHUNK
+        } else {
+            from
+        }));
+    };
+    let mut codex: CodexState = serde_json::from_str(state).unwrap_or_default();
+    let mut records = Vec::new();
+    let mut read = 0;
+    for line in buf[..=end].split_inclusive(|b| *b == b'\n') {
+        if records.len() >= most {
+            break;
+        }
+        read += line.len();
+        let line = String::from_utf8_lossy(line);
+        let line = line.trim();
+        if line.is_empty() {
+            continue;
+        }
+        records.extend(match kind {
+            Kind::Claude => claude_line(line),
+            Kind::Codex => codex_line(line, &mut codex),
+        });
+    }
+    Ok(Step {
+        records,
+        next: from + read as u64,
+        state: match kind {
+            Kind::Claude => String::new(),
+            Kind::Codex => serde_json::to_string(&codex).unwrap_or_default(),
+        },
+    })
+}
+
 /// The `.jsonl` files under `root`, at most `depth` folders down, never through a link.
 pub fn logs(root: &Path, depth: usize) -> Vec<PathBuf> {
     let mut out = Vec::new();
@@ -318,6 +407,57 @@ mod tests {
         );
         let reset = codex_line(&tc(100, 0, 1), &mut s).unwrap();
         assert_eq!(reset.tokens.input, 100, "a total that went back starts over");
+    }
+
+    fn reply(id: &str) -> String {
+        format!(
+            r#"{{"type":"assistant","timestamp":"2026-11-26T18:24:36Z","requestId":"r","message":{{"id":"{id}","model":"m","usage":{{"input_tokens":3,"output_tokens":1}}}}}}"#
+        )
+    }
+
+    #[test]
+    fn a_step_stops_at_its_count_and_goes_on_from_there() {
+        let dir = std::env::temp_dir().join(format!("vults-usage-step-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let f = dir.join("a.jsonl");
+        let text = format!(
+            "{}\nnot json\n\n{}\n{}\n{}",
+            reply("a"),
+            reply("b"),
+            reply("c"),
+            reply("d")
+        );
+        std::fs::write(&f, &text).unwrap();
+        let first = step(Kind::Claude, &f, 0, "", 2).unwrap();
+        assert_eq!(first.records.len(), 2);
+        assert_eq!(first.records[1].key.as_deref(), Some("claude:b:r"));
+        let second = step(Kind::Claude, &f, first.next, &first.state, 2).unwrap();
+        assert_eq!(second.records.len(), 1, "the last line has no end yet");
+        let whole = text.len() - reply("d").len();
+        assert_eq!(second.next, whole as u64);
+        let third = step(Kind::Claude, &f, second.next, "", 2).unwrap();
+        assert_eq!((third.records.len(), third.next), (0, second.next), "nothing new");
+        // Replaced by a shorter file: from its start, the kept state dropped.
+        std::fs::write(&f, format!("{}\n", reply("z"))).unwrap();
+        let again = step(Kind::Claude, &f, second.next, "", 9).unwrap();
+        assert_eq!(again.records[0].key.as_deref(), Some("claude:z:r"));
+
+        // Codex: the running total is carried from one step to the next.
+        let tc = |input: u64| {
+            format!(
+                r#"{{"timestamp":"2026-11-18T16:33:34.553Z","type":"event_msg","payload":{{"type":"token_count","info":{{"total_token_usage":{{"input_tokens":{input},"output_tokens":1}}}}}}}}"#
+            )
+        };
+        let c = dir.join("c.jsonl");
+        std::fs::write(&c, format!("{}\n{}\n", tc(10), tc(25))).unwrap();
+        let one = step(Kind::Codex, &c, 0, "", 1).unwrap();
+        assert_eq!(one.records[0].tokens.input, 10);
+        let two = step(Kind::Codex, &c, one.next, &one.state, 5).unwrap();
+        assert_eq!(two.records[0].tokens.input, 15, "what the total grew by");
+        std::fs::write(&c, format!("{}\n", tc(4))).unwrap();
+        let fresh = step(Kind::Codex, &c, two.next, &two.state, 5).unwrap();
+        assert_eq!(fresh.records[0].tokens.input, 4, "a replaced log starts over");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

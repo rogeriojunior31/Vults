@@ -16,7 +16,6 @@ mod gemini;
 mod hermes;
 pub mod install;
 mod kimi;
-#[cfg(feature = "sqlite")]
 pub mod metrics;
 mod opencode;
 mod other;
