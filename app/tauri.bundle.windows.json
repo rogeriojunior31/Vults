@@ -6,7 +6,13 @@
     "resources": {
       "../target/release/vults-hook.exe": "vults-hook.exe",
       "../target/windows-vulkan/runtime/vulkan-1.dll": "vulkan-1.dll",
-      "../target/windows-vulkan/runtime/VulkanRT-License.txt": "licenses/VulkanRT-License.txt"
+      "../target/windows-vulkan/runtime/VulkanRT-License.txt": "licenses/VulkanRT-License.txt",
+      "../target/linux-bridge/x86_64/vults-wsl": "linux/x86_64/vults-wsl",
+      "../target/linux-bridge/x86_64/vults-hook": "linux/x86_64/vults-hook",
+      "../target/linux-bridge/x86_64/SHA256SUMS": "linux/x86_64/SHA256SUMS",
+      "../target/linux-bridge/aarch64/vults-wsl": "linux/aarch64/vults-wsl",
+      "../target/linux-bridge/aarch64/vults-hook": "linux/aarch64/vults-hook",
+      "../target/linux-bridge/aarch64/SHA256SUMS": "linux/aarch64/SHA256SUMS"
     },
     "windows": {
       "nsis": {

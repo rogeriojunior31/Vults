@@ -322,8 +322,8 @@ has perched. Where it differs from sections 2 and 3, this is what stands.
   and its `sha256sum` compared in the distro with the one the app computed before sending; then
   `chmod 755`, the hook and then the bridge renamed into place, and the sums compared again. A
   failure before the rename leaves what was there.
-- **Where the app finds its pair.** `<resources>/linux/<arch>/` in a build (nothing puts it
-  there yet: the installer's part). In development the variable `VULTS_LINUX_BINARIES` names a
+- **Where the app finds its pair.** `<resources>/linux/<arch>/` in a build (the Windows
+  installer puts both processors' pairs there, each with its `SHA256SUMS`). In development the variable `VULTS_LINUX_BINARIES` names a
   folder: the one holding the two files, or the one holding CI's artifact folders
   (`linux-bridge-<target>/`). A file must be a 64-bit ELF of the distro's processor, and match a
   `SHA256SUMS` beside it when there is one. The sums compiled into the app are still the

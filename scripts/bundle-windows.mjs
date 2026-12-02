@@ -6,6 +6,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { verifyInstaller } from './verify-windows-installer.mjs';
 import { brandInstaller } from './brand-installer.mjs';
+import { stageLinuxBridge } from './stage-linux-bridge.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
@@ -32,6 +33,8 @@ for (const hash of await readdir(whisperBuilds).catch(() => [])) {
     await rm(join(whisperBuilds, hash), { recursive: true, force: true });
   }
 }
+// What a WSL distro gets from this app: staged before the build, checked in the installer after.
+const linuxPair = await stageLinuxBridge(root);
 const result = spawnSync(process.execPath, [join(root, 'node_modules/@tauri-apps/cli/tauri.js'), 'build', '--config', 'app/tauri.bundle.windows.json', ...args], { cwd: root, stdio: 'inherit', windowsHide: true });
 if (result.error) throw result.error;
 if (result.status !== 0) process.exit(result.status ?? 1);
@@ -47,11 +50,11 @@ const artifacts = [];
 for (const name of installers) {
   const from = join(source, name), to = join(destination, name);
   await brandInstaller(release, from);
-  const verified = await verifyInstaller(from, [binary, stagedHook, join(root, 'target/windows-vulkan/runtime/vulkan-1.dll'), join(root, 'target/windows-vulkan/runtime/VulkanRT-License.txt')], join(root, 'target/windows-vulkan'));
+  const verified = await verifyInstaller(from, [binary, stagedHook, join(root, 'target/windows-vulkan/runtime/vulkan-1.dll'), join(root, 'target/windows-vulkan/runtime/VulkanRT-License.txt'), ...linuxPair], join(root, 'target/windows-vulkan'));
   if (from.toLowerCase() !== to.toLowerCase()) await copyFile(from, to);
   const bytes = await readFile(to);
   artifacts.push({ path: to, sha256: createHash('sha256').update(bytes).digest('hex'), ...verified });
 }
-const report = { voiceFeature: 'voice-vulkan', vulkanImport: true, binary, hook, artifacts };
+const report = { voiceFeature: 'voice-vulkan', vulkanImport: true, binary, hook, linuxPair: linuxPair.map(file => file.under), artifacts };
 await writeFile(join(root, 'target/windows-vulkan/bundle-report.json'), JSON.stringify(report, null, 2));
 console.log(JSON.stringify(report, null, 2));

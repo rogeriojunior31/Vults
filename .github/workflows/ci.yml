@@ -109,7 +109,7 @@ jobs:
 
   # The two Linux binaries a WSL distro gets from the Windows app (docs/dev/wsl.md): the bridge
   # and the hook, static, so a distro's own libc does not matter. Built and kept as an artifact
-  # on every run; not in the Windows installer yet (wsl.md, "What WSL-2's groundwork built").
+  # on every run; release.yml builds its own pair for the Windows installer.
   # Their tests run in the `rust` job on Linux, the bridge's socket and process tests included.
   linux-bridge:
     strategy:
