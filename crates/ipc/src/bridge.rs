@@ -1223,6 +1223,121 @@ mod tests {
                 json!({ "key": "c7", "servers": [{ "name": "vults-zeca", "token": "abc" }] }),
                 json!({ "path": "/home/ana/.vults/chat/c7/mcp.json", "size": 180 }),
             ),
+            (
+                ops::USAGE_LOGS,
+                json!({ "after": null }),
+                json!({ "logs": [{ "kind": "claude", "path": "/home/ana/.claude/projects/p/s.jsonl", "size": 717 }], "more": false }),
+            ),
+            (
+                ops::USAGE_READ,
+                json!({ "kind": "codex", "path": "/home/ana/.codex/sessions/2026/12/01/rollout-a.jsonl", "offset": 0, "state": "" }),
+                json!({ "records": [{ "at_ms": 1, "model": "gpt-6.2", "input": 1500, "cache_read": 500, "output": 100 }], "next": 383, "state": "{}" }),
+            ),
+            (
+                ops::METRICS_PRICES,
+                json!({ "catalog": { "checked_at": 1, "etag": null, "models": {} } }),
+                json!({}),
+            ),
+            (
+                ops::METRICS_READ,
+                json!({ "sessions": [{ "agent": "codex", "id": "t1" }] }),
+                json!({ "reports": [{ "context_tokens": 2100 }, null], "prices": 1 }),
+            ),
+            (
+                ops::ACCOUNT_CLAUDE,
+                json!({ "organization": false }),
+                json!({ "token": null, "organization": null, "unreadable": false }),
+            ),
+            (
+                ops::CLI_VERSIONS,
+                json!({ "names": ["claude", "codex"] }),
+                json!({ "versions": { "claude": "2.1.332 (Claude Code)" } }),
+            ),
+            (
+                ops::MACHINE_DIAG,
+                json!({}),
+                json!({ "login": true, "path": ["/usr/bin"], "git": "git version 2.52.0" }),
+            ),
+            (
+                ops::NET_LISTENS,
+                json!({ "ports": [5173, 8080] }),
+                json!({ "open": [5173] }),
+            ),
+            (
+                ops::CHAT_SERVERS,
+                json!({ "key": "c7", "servers": [{ "name": "vults-zeca", "token": "abc" }] }),
+                json!({ "path": "/home/ana/.vults/chat/c7/mcp.json", "servers": [{ "name": "vults-zeca", "command": "/home/ana/.vults/bin/vults-wsl", "args": ["--mcp-relay", "/home/ana/.vults/chat/c7/mcp.json", "vults-zeca"] }] }),
+            ),
+            (
+                ops::FILES_WORDS,
+                json!({ "cwd": "/home/ana/proj" }),
+                json!({ "root": "/home/ana/proj", "name": "proj", "words": ["proj", "main"] }),
+            ),
+            (
+                ops::USAGE_DBS,
+                json!({ "after": null }),
+                json!({ "dbs": [{ "kind": "opencode", "path": "/home/ana/.local/share/opencode/opencode.db", "modified": 1 }], "more": false }),
+            ),
+            (
+                ops::USAGE_DB,
+                json!({ "kind": "antigravity", "path": "/home/ana/.gemini/antigravity-cli/conversations/c.db", "since": 0, "skip": 0 }),
+                json!({ "records": [{ "at_ms": 1, "model": "gemini-4-neon", "key": "antigravity:r1", "input": 100, "output": 20 }], "next": 5, "more": false }),
+            ),
+            (
+                ops::QUESTIONS_STATUS,
+                json!({ "agent": "claude" }),
+                json!({ "done": { "path": "/home/ana/.claude.json", "installed": false } }),
+            ),
+            (
+                ops::QUESTIONS_PREVIEW,
+                json!({ "agent": "codex", "install": true }),
+                json!({ "done": { "diff": "+ vults-questions", "fingerprint": "00ff" } }),
+            ),
+            (
+                ops::QUESTIONS_APPLY,
+                json!({ "agent": "codex", "install": true, "fingerprint": "00ff" }),
+                json!({ "done": { "path": "/home/ana/.codex/config.toml", "backup": null } }),
+            ),
+            (
+                ops::SESSION_NAME,
+                json!({ "agent": "claude", "session": "3fe4437c-1619-442d-af79-01d889263629", "name": "Login fix" }),
+                json!({}),
+            ),
+            (
+                ops::AGY_CARD,
+                json!({ "command": "git push", "cwd": "/home/ana/site" }),
+                json!({ "card": true }),
+            ),
+            (
+                ops::SKILLS_LIST,
+                json!({ "cwd": "/home/ana/site" }),
+                json!({ "skills": [{ "name": "review", "about": "Reviews a change" }] }),
+            ),
+            (
+                ops::ROOST_SHARE,
+                json!({ "cwd": "/home/ana/site" }),
+                json!({ "agents": "offer" }),
+            ),
+            (
+                ops::ROOST_SHARE_PREVIEW,
+                json!({ "cwd": "/home/ana/site" }),
+                json!({ "done": { "file": "/home/ana/site/CLAUDE.md", "diff": "+@AGENTS.md", "fingerprint": "00ff" } }),
+            ),
+            (
+                ops::ROOST_SHARE_APPLY,
+                json!({ "cwd": "/home/ana/site", "file": "/home/ana/site/CLAUDE.md", "fingerprint": "00ff" }),
+                json!({ "done": { "path": "/home/ana/site/CLAUDE.md", "backup": "/home/ana/.vults/backups/site-0011aabb/CLAUDE.md.2026-12-02" } }),
+            ),
+            (
+                ops::CODEX_HOME,
+                json!({ "scope": "s0011aabb", "account": "a1", "thread": "t-1", "own": true }),
+                json!({ "done": { "root": "/home/ana/.vults/codex/s0011aabb/accounts/a1", "home": "/home/ana/.vults/codex/s0011aabb/accounts/a1/home" } }),
+            ),
+            (
+                ops::ACCOUNT_MARKS,
+                json!({}),
+                json!({ "claude": "ab", "codex": null }),
+            ),
         ];
         assert_eq!(cases.len(), ops::ALL.len(), "every kind has its round trip");
         let mut numbers = Vec::new();

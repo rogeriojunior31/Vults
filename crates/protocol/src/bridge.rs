@@ -29,9 +29,18 @@ pub mod ops;
 /// [`ERR_UNSUPPORTED`].
 /// 3 added `proc.alive`; 4 the kinds for a folder's git, files and paths; 5 the processes the app
 /// starts in the distro (`proc.*`), the relay of a distro process's lines to the app (`relay.*`)
-/// and the kinds for the app's own files there. The number is how the app tells a bridge left in
-/// a distro to replace, so a new set of kinds takes a new number.
-pub const VERSION: u32 = 5;
+/// and the kinds for the app's own files there; 6 the kinds for usage, live metrics and the
+/// account of the distro's agents; 7 the small reads of the rest of the matrix (`cli.versions`,
+/// `machine.diag`, `net.listens`, `chat.servers`, `files.words`); 8 the usage in the agents'
+/// SQLite databases (`usage.dbs`, `usage.db`); 9 the question-only MCP of an agent in the distro
+/// (`relay.ask`, `questions.*`); 10 a session's name written to its agent (`session.name`); 11
+/// whether an Antigravity command goes on a card (`agy.card`); 12 the chat's own CLI told apart
+/// on the relay (`relay.chat`), a distro's skills (`skills.list`) and a roost's shared
+/// instructions file there (`roost.share.*`); 13 a process started with nothing inherited
+/// (`proc.start`'s `clean`) and a clean Codex's own home in the distro (`codex.home`); 14 the
+/// marks of the accounts signed in there (`account.marks`). The number is how the app tells a
+/// bridge left in a distro to replace, so a new set of kinds takes a new number.
+pub const VERSION: u32 = 14;
 /// The oldest bridge protocol this build still speaks.
 pub const MIN_VERSION: u32 = 1;
 
@@ -86,6 +95,10 @@ pub const MAX_START: usize = 192 * 1024;
 pub const MAX_RELAYS: usize = 16;
 /// The longest word a relayed connection names itself with.
 pub const MAX_TOKEN: usize = 128;
+/// The word `vults-wsl --questions-mcp` opens its relayed connection with: not a secret, since
+/// what proves who asks is the process chain the bridge reads ([`Frame::RelayAsk`]), as on the
+/// app's own computer. Never one the app gives out (those are 32 hexadecimal digits).
+pub const QUESTIONS_WORD: &str = "questions";
 
 /// [`Frame::ProcExit`]'s `err`: the program is nowhere on the login shell's `PATH`.
 pub const EXIT_NOT_FOUND: &str = "not_found";
@@ -227,9 +240,42 @@ pub enum Frame {
     /// Either way: that connection is over.
     #[serde(rename = "relay.close")]
     RelayClose { ch: u64 },
+    /// bridge → app (protocol 9): a process of the distro opened a question-only MCP connection
+    /// ([`QUESTIONS_WORD`]), in place of [`Frame::RelayOpen`]. `asker` is what the bridge read of
+    /// it from the kernel and `/proc`: the connecting process is the bridge's own executable, and
+    /// above it, past system shells, the agent that started it. The bridge reads the chain again
+    /// while the connection lasts and closes it ([`Frame::RelayClose`]) as soon as one of those
+    /// processes is gone or another. The rest of the connection is `relay.data` and
+    /// `relay.close`, as for any relayed one.
+    #[serde(rename = "relay.ask")]
+    RelayAsk { ch: u64, asker: Asker },
+    /// bridge → app (protocol 12): a connection named with one of the app's words, as
+    /// [`Frame::RelayOpen`], whose client (past system shells) is a direct child of this bridge:
+    /// a process the app started here (`proc.start`), the chat's own CLI. `asker` is the chain
+    /// as read; the bridge reads it again while the connection lasts and closes it when it no
+    /// longer stands. The app may then offer that CLI the chat's question tools, as it does for
+    /// its own child on its computer.
+    #[serde(rename = "relay.chat")]
+    RelayChat { ch: u64, token: String, asker: Asker },
     /// A type from a later version: dropped.
     #[serde(other)]
     Unknown,
+}
+
+/// One process of the distro, by its pid and its start time (in clock ticks since boot, the
+/// 22nd field of `/proc/<pid>/stat`): a pid given to another process later has another.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Process {
+    pub pid: u32,
+    pub started: u64,
+}
+
+/// Who asks through a [`Frame::RelayAsk`]: the relay process that connected, and the agent above
+/// it.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Asker {
+    pub relay: Process,
+    pub client: Process,
 }
 
 /// What [`Frame::ProcStart`] carries.
@@ -249,6 +295,10 @@ pub struct ProcStart {
     /// Whether what it writes on standard error is sent (else dropped in the distro).
     #[serde(default)]
     pub stderr: bool,
+    /// Whether it starts with only `env`, beside the `PATH` the bridge finds programs by: none
+    /// of the bridge's or the login shell's other variables (protocol 13; a clean Codex).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub clean: bool,
 }
 
 impl ProcStart {
@@ -669,6 +719,19 @@ mod tests {
                 cwd: "/home/ana/site".into(),
                 stdin: true,
                 stderr: true,
+                clean: false,
+            }),
+            Frame::ProcStart(ProcStart {
+                ch: 2,
+                argv: vec!["codex".into(), "app-server".into()],
+                env: vec![(
+                    "CODEX_HOME".into(),
+                    "/home/ana/.vults/codex/s1/accounts/a1".into(),
+                )],
+                cwd: "/home/ana/site".into(),
+                stdin: true,
+                clean: true,
+                ..ProcStart::default()
             }),
             Frame::ProcStarted { ch: 1, pid: 4242 },
             Frame::ProcIn {
@@ -796,6 +859,47 @@ mod tests {
             }),
             json!({ "t": "relay.open", "ch": 4, "token": "t" })
         );
+        let ask = Frame::RelayAsk {
+            ch: 5,
+            asker: Asker {
+                relay: Process {
+                    pid: 900,
+                    started: 41,
+                },
+                client: Process {
+                    pid: 812,
+                    started: 40,
+                },
+            },
+        };
+        assert_eq!(
+            wire(&ask),
+            json!({ "t": "relay.ask", "ch": 5, "asker": {
+                "relay": { "pid": 900, "started": 41 }, "client": { "pid": 812, "started": 40 } } })
+        );
+        assert_eq!(decode(&encode(&ask).unwrap()[..]).unwrap(), ask);
+        let chat = Frame::RelayChat {
+            ch: 6,
+            token: "t".into(),
+            asker: Asker {
+                relay: Process {
+                    pid: 901,
+                    started: 42,
+                },
+                client: Process {
+                    pid: 813,
+                    started: 40,
+                },
+            },
+        };
+        assert_eq!(
+            wire(&chat),
+            json!({ "t": "relay.chat", "ch": 6, "token": "t", "asker": {
+                "relay": { "pid": 901, "started": 42 }, "client": { "pid": 813, "started": 40 } } })
+        );
+        assert_eq!(decode(&encode(&chat).unwrap()[..]).unwrap(), chat);
+        assert!(ops::is_token(QUESTIONS_WORD));
+        assert_ne!(QUESTIONS_WORD.len(), 32, "never a word the app gives out");
         let welcome = wire(&Frame::Welcome(Welcome {
             magic: MAGIC.into(),
             speak: 1,

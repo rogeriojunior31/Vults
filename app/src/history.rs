@@ -127,6 +127,7 @@ mod tests {
             answered: 0,
             questions: 0,
             failed: false,
+            machine: vults_core::MachineId::local(),
         }
     }
 

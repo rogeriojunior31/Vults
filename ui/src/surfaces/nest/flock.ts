@@ -10,7 +10,7 @@ import { AGENTS } from "../../agents.gen";
 import { assignSpecies } from "../../island/flock";
 import { BIRD_W, NEST_HABITAT_SCENE, NEST_HABITAT_WIRE, Scene } from "../../island/scene";
 import { tickerSteps } from "../../island/ticker";
-import { approvalFolder, approvalRuleFolder, isPlan, shortPath, agentName, badgeOf, lastDiff, needsYou, questionBody, laterButton, statusText } from "../../island/views";
+import { approvalFolder, approvalRuleFolder, isPlan, shortPath, agentName, sessionName, badgeOf, lastDiff, needsYou, questionBody, laterButton, statusText } from "../../island/views";
 import { allowsByKey, clickOnly, refuseAllowKey } from "../../island/allow-key";
 import { icon } from "../../island/icons";
 import { usageLabel, usageLevel } from "../../cost";
@@ -46,10 +46,13 @@ export interface FlockActions {
   hush: (s: SessionView, hush: Hush) => void;
   /** The session's folder, in the editor or the file manager. */
   openFolder: (s: SessionView) => void;
-  /** Opens a local server its output named (B2), in the system browser. */
-  openServer?: (url: string) => void;
+  /** Opens a local server its output named (B2), in the system browser. Gives the sentence to
+   *  show when it did not open (a server inside a WSL distro that Windows cannot reach). */
+  openServer?: (url: string, s: SessionView) => Promise<string | null> | void;
   /** Mute, pin or hide the session's project, or undo it (kept by folder). */
   projectPref: (s: SessionView, pref: ProjectPref, on: boolean) => void;
+  /** The user's own name for a session; empty gives the name back to the agent. */
+  rename?: (s: SessionView, name: string) => void;
   /** Settings, at the agents' hooks: the empty flock's next step. */
   setup?: () => void;
 }
@@ -67,6 +70,8 @@ const waits = (s: SessionView) => s.status === "approval" || s.status === "quest
 export { needsYou };
 
 /** What the search reads: the project, its roost and branch, the agent and what it is doing now. */
+/** What a session is called where there is room: what it is about, else its folder, else its agent. */
+const named = (s: SessionView): string => s.named || s.title || sessionName(s);
 const said = (s: SessionView) => [s.project, s.title, s.roost, s.branch, agentName(s), statusText(s), s.step].filter(Boolean).join(" ").toLowerCase();
 
 const AGENT_COLOR: Record<AgentKind, string> = {
@@ -82,6 +87,34 @@ const colorOf = (agent: AgentKind) => AGENT_COLOR[agent] ?? AGENT_COLOR.other;
 const PLAN_NAME: Partial<Record<AgentKind, string>> = { claude: "Claude", codex: "Codex" };
 
 /** What the session has cost at API prices, once it is a cent or more (the island's chip). */
+/** A session's local servers, each a button that opens it in the browser. One that does not
+ *  open says why under the buttons: a server inside a WSL distro is reached from Windows only
+ *  while WSL forwards its port, and the click finds that out before the browser would. */
+function serversOf(s: SessionView, open: NonNullable<FlockActions["openServer"]>): HTMLElement {
+  const why = el("p", { class: "note card-servers-note" });
+  why.setAttribute("role", "status");
+  why.hidden = true;
+  const distro = machineLabel(s);
+  return el("div", { class: "card-servers" },
+    el("span", { class: "card-servers-label", text: s.servers.length === 1 ? t("Local server") : t("Local servers") }),
+    ...s.servers.map((url, i) => {
+      const b = fid(el("button", { class: "outline card-server", onclick: () => {
+        why.hidden = true;
+        void Promise.resolve(open(url, s)).then((said) => {
+          why.textContent = said ?? "";
+          why.hidden = !said;
+        });
+      } },
+        el("span", { class: "card-server-url", text: url.replace(/^https?:\/\//, "") }), icon("openOut", 13, 2)), `act:server:${i}`);
+      b.title = distro
+        ? t("Open {url} in the browser. It runs in the WSL distro {name}: it opens when Windows can reach it at localhost.", { url, name: distro })
+        : t("Open {url} in the browser", { url });
+      b.setAttribute("aria-label", b.title);
+      return b;
+    }),
+    why);
+}
+
 function costChip(s: SessionView): HTMLElement | null {
   if (s.cost_usd == null || s.cost_usd < 0.01) return null;
   const span = el("span", { class: "card-verb cost", text: `≈$${s.cost_usd < 100 ? s.cost_usd.toFixed(2) : Math.round(s.cost_usd)}` });
@@ -359,12 +392,45 @@ export function createFlock(on: FlockActions & FlockAsk): {
    *  so found again by its id). */
   const closeMenu = (back = true) => {
     if (menu.hidden) return;
+    renaming = false;
     const wasIn = menu.contains(document.activeElement);
     menu.hidden = true;
     menu.replaceChildren();
     if (back && wasIn && opener) element.querySelector<HTMLElement>(`[data-fid="${CSS.escape(opener)}"]`)?.focus();
   };
   let opener: string | null = null;
+  /** The menu holds a name being typed: a new view must not close it under the user. */
+  let renaming = false;
+  /** The menu becomes a field for the session's name: Enter saves, Escape leaves it as it was. */
+  const renameIn = (s: SessionView) => {
+    renaming = true;
+    const field = document.createElement("input");
+    field.type = "text";
+    field.className = "menu-rename";
+    field.maxLength = 60;
+    field.value = s.named ?? "";
+    field.placeholder = s.title || sessionName({ ...s, named: null });
+    field.setAttribute("aria-label", t("Name this session"));
+    const save = () => {
+      const name = field.value;
+      closeMenu();
+      on.rename?.(s, name);
+    };
+    field.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); save(); }
+      // The arrows move in the text here, not between items.
+      else if (e.key !== "Escape") e.stopPropagation();
+    });
+    const done = el("button", { class: "menu-item", text: t("Save"), onclick: save });
+    menu.replaceChildren(
+      el("div", { class: "nest-menu-head", text: t("Name this session") }),
+      field,
+      el("p", { class: "menu-hint", text: t("Leave it empty to use the agent's name.") }),
+      done,
+    );
+    field.focus();
+    field.select();
+  };
   const openMenu = (s: SessionView, at: HTMLElement, x: number, y: number) => {
     opener = at.dataset.fid ?? null;
     const item = (text: string, go: () => void) => {
@@ -385,8 +451,9 @@ export function createFlock(on: FlockActions & FlockAsk): {
     const waiting = view?.approval ?? null;
     const canFront = !waiting || askedBy(waiting, s);
     menu.replaceChildren(
-      el("div", { class: "nest-menu-head", text: s.project || agentName(s) }),
+      el("div", { class: "nest-menu-head", text: sessionName(s) }),
       ...[
+        on.rename ? Object.assign(el("button", { class: "menu-item", text: t("Rename"), onclick: () => renameIn(s) }), { role: "menuitem" }) : null,
         s.raise === true ? item(t("Open terminal"), () => on.jump(s)) : null,
         // A distro's folder opens too: its bridge says how this computer names it.
         s.cwd ? item(t("Open folder"), () => on.openFolder(s)) : null,
@@ -435,6 +502,9 @@ export function createFlock(on: FlockActions & FlockAsk): {
   });
   // Tabbing out of it closes it, as a click elsewhere does.
   menu.addEventListener("focusout", (e) => {
+    // Rename replaces the menu's buttons with its field, and a removed button loses the focus:
+    // that is not the user leaving. A click outside still closes it (pointerdown).
+    if (renaming) return;
     if (!menu.contains(e.relatedTarget as Node | null)) closeMenu(false);
   });
   menu.addEventListener("keydown", (e) => {
@@ -598,13 +668,13 @@ export function createFlock(on: FlockActions & FlockAsk): {
         const ask = (v.waiting ?? []).find(w => askedBy(w, s)) ?? (v.approval && askedBy(v.approval, s) ? v.approval : null);
         const destructive = ask?.why === "destructive" && !ask.questions.length;
         const returned = !!s.returned;
-        const label = [s.project || agentName(s), agentName(s), machineLabel(s), stateText(s), destructive ? t("Destructive: no policy ever allows it") : null].filter(Boolean).join(" · ");
+        const label = [sessionName(s), agentName(s), machineLabel(s), stateText(s), destructive ? t("Destructive: no policy ever allows it") : null].filter(Boolean).join(" · ");
         const b = fid(el("button", { class: `habitat-bird${front && key(front) === slot.key ? " front" : ""}`, onclick: () => on.focus(s) }), `bird:${slot.key}`);
         menuOn(b, s);
         b.style.left = `${slot.x - 4}px`;
         b.style.width = `${slot.width + 8}px`;
         b.title = label;
-        b.append(el("span", { class: "bird-name", text: s.project || agentName(s) }));
+        b.append(el("span", { class: "bird-name", text: sessionName(s) }));
         b.setAttribute("aria-label", label);
         b.setAttribute("aria-pressed", String(!!front && key(front) === slot.key));
         const kind = badgeOf(s);
@@ -662,7 +732,7 @@ export function createFlock(on: FlockActions & FlockAsk): {
     menuOn(b, s);
     b.style.setProperty("--bird-color", colorOf(s.agent));
     b.setAttribute("aria-pressed", String(front));
-    b.title = [s.project || agentName(s), s.title, s.branch, agentName(s), machineSentence(s), stateText(s)].filter(Boolean).join(" · ");
+    b.title = [sessionName(s), s.title, s.branch, agentName(s), machineSentence(s), stateText(s)].filter(Boolean).join(" · ");
     // Two lines: the name and its state, then what it has done. What the agent did not report is
     // left out, not printed as "Not reported".
     const done = s.step_count === 0 && s.elapsed_ms == null && s.context_percent == null && s.context_tokens == null
@@ -674,8 +744,8 @@ export function createFlock(on: FlockActions & FlockAsk): {
           : s.context_percent == null ? contextUsed(s) : t("Context used: {percent}%", { percent: Math.round(s.context_percent) })]
         .filter(Boolean).join(" · ");
     b.append(
-      el("div", { class: "roost-label" }, el("strong", { text: s.project || agentName(s) }), machineChip(s), el("span", { class: `roost-sub ${tone(s)}`, text: stateText(s) }), marker(needsYou(s))),
-      el("div", { class: "roost-agent", text: done }),
+      el("div", { class: "roost-label" }, el("strong", { text: named(s) }), machineChip(s), el("span", { class: `roost-sub ${tone(s)}`, text: stateText(s) }), marker(needsYou(s))),
+      el("div", { class: "roost-agent", text: (s.named || s.title) && s.project ? `${s.project} · ${done}` : done }),
     );
     const meter = contextMeter(s);
     if (meter) b.append(meter);
@@ -928,7 +998,7 @@ export function createFlock(on: FlockActions & FlockAsk): {
     return el(
       "div",
       { class: `app-card ${tone(s)}` },
-      el("h3", { class: "card-name", text: s.project || agentName(s) }),
+      el("h3", { class: "card-name", text: named(s) }),
       el(
         "div",
         { class: "app-card-head" },
@@ -961,15 +1031,7 @@ export function createFlock(on: FlockActions & FlockAsk): {
       question ? null : words ? el("p", { class: "card-words", text: words }) : null,
       ticker,
       // Local servers its output named: each opens in the browser, the latest first.
-      s.servers?.length && on.openServer ? el("div", { class: "card-servers" },
-        el("span", { class: "card-servers-label", text: s.servers.length === 1 ? t("Local server") : t("Local servers") }),
-        ...s.servers.map((url, i) => {
-          const b = fid(el("button", { class: "outline card-server", onclick: () => on.openServer?.(url) },
-            el("span", { class: "card-server-url", text: url.replace(/^https?:\/\//, "") }), icon("openOut", 13, 2)), `act:server:${i}`);
-          b.title = t("Open {url} in the browser", { url });
-          b.setAttribute("aria-label", b.title);
-          return b;
-        })) : null,
+      s.servers?.length && on.openServer ? serversOf(s, on.openServer) : null,
       silenceOf(s),
       laneOwns ? el("p", { class: "rule-scope lane-pointer", text: t("Answer it in Waiting for you, beside this card.") }) : null,
       permission ? el("div", { class: `decision-block${laneOwns ? " lane-owned" : ""}` }, ...decision(s, permission, "act")) : null,
@@ -1438,7 +1500,7 @@ export function createFlock(on: FlockActions & FlockAsk): {
       const k = returnedKey(session);
       return el("div", { class: "expired-note" },
         icon("warning", 13, 2),
-        el("span", { text: t("No answer in time: {project} asks in its terminal now.", { project: session.project || agentName(session) }) }),
+        el("span", { text: t("No answer in time: {project} asks in its terminal now.", { project: sessionName(session) }) }),
         session.raise === true ? fid(el("button", { class: "outline", text: t("Open terminal"), onclick: () => on.jump(session) }), `expired:open:${key(session)}`) : null,
         fid(el("button", { class: "ghost expired-dismiss", onclick: () => { dismissed.add(k); draw(); } }, icon("close", 12, 2)), `expired:close:${key(session)}`));
     }));
@@ -1552,8 +1614,9 @@ export function createFlock(on: FlockActions & FlockAsk): {
       return true;
     },
     update: (v) => {
-      // What the menu offers was read from the view before: a new one closes it.
-      closeMenu();
+      // What the menu offers was read from the view before: a new one closes it, but never
+      // under a name being typed.
+      if (!renaming) closeMenu();
       if (view?.approval?.request !== v.approval?.request) {
         sent = null;
         if (v.approval) { choosing = false; selected.scrollTop = 0; }

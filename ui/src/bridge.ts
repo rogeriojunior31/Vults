@@ -38,13 +38,15 @@ export interface TextQuestionView {
   seq: number;
   surface: string;
   phase: string;
-  offer: { token: string; question: string; draft: string; clientPid: number; seconds: number; dictation?: { id: number; phase: string; text: string | null } | null } | null;
+  offer: { token: string; question: string; draft: string; clientPid: number; distro?: string | null; seconds: number; dictation?: { id: number; phase: string; text: string | null } | null } | null;
 }
 export interface QuestionInstallStatus {
   agent: "claude" | "codex";
   path: string;
   installed: boolean;
   error: string | null;
+  /** The WSL distro whose agent this is; absent for this computer's. */
+  machine?: string;
 }
 export interface FlockPlace {
   query: string;
@@ -249,6 +251,17 @@ export interface Rule {
   cwd: string;
   tool: string;
   target: string;
+  /** The machine it answers on when that is not this computer (`wsl:<distro>`). */
+  machine?: string;
+}
+
+/** A project of another machine, as Settings → Projects lists it. */
+export interface MachineProject {
+  machine: string;
+  /** The distro's name. */
+  name: string;
+  cwd: string;
+  prefs: ProjectPrefs;
 }
 
 /** CLI execution engines, from the agents' registry. */
@@ -262,6 +275,8 @@ export interface PolicyRow {
   text: string;
   /** Unix seconds. */
   at: number;
+  /** The WSL distro it holds in, by its name; null for this computer. */
+  machine: string | null;
 }
 
 export interface PolicyError {
@@ -311,9 +326,10 @@ export type RoostView = {
   key: string;
   name: string;
   github: string | null;
-  trees: { path: string; branch: string | null }[];
+  /** `machine`: the WSL distro the folder is in, by its name; null on this computer. */
+  trees: { path: string; branch: string | null; machine: string | null }[];
   /** `kind` and `id` say which session, to put it in front. */
-  sessions: { agent: string; status: SessionView["status"]; step: string | null; kind: AgentKind; id: string }[];
+  sessions: { agent: string; status: SessionView["status"]; step: string | null; kind: AgentKind; id: string; machine: string | null }[];
   /** `item` and `link` are the GitHub card's row: `boardOpen("github", item)` opens it. */
   prs: { name: string; title: string; checks: RowView["checks"]; review: RowView["review"]; item: string; link: boolean }[];
   checks: RowView["checks"];
@@ -338,6 +354,9 @@ export type TurnRow = {
   added: number;
   removed: number;
   failed: boolean;
+  /** The WSL distro its agent ran in; absent for this computer. A project of the same name on
+   *  two machines is two groups. */
+  machineName?: string;
 };
 export type HistoryView = { on: boolean; turns: TurnRow[] };
 export type AuditRow = {
@@ -349,6 +368,8 @@ export type AuditRow = {
   tool: string;
   target: string;
   consent: number | null;
+  /** The WSL distro the answer was given to, by its name; null for this computer. */
+  machine: string | null;
 };
 export type TraceRow = {
   startMs: number;
@@ -360,6 +381,8 @@ export type TraceRow = {
   input: number | null;
   output: number | null;
   costUsd: number | null;
+  /** The WSL distro a chat turn's CLI ran in, by its name; null for this computer. */
+  machine?: string | null;
 };
 /** How a plan's figures were last read. Epoch seconds; none is unknown, never zero. */
 export type PlanSource = {
@@ -379,6 +402,15 @@ export type UsageView = {
   credits?: { agent: string; left: number; next_expiry: number | null; options?: { kind: string; left: number; expiry: number | null }[] }[];
   /** Each readable plan (Claude's, Codex's): its switch, name and how fresh its figures are. */
   plans?: PlanSource[];
+  /** The same three lists for the accounts signed in inside each connected WSL distro: a plan is
+   *  its account's, read where that account lives. `machine` is what a command takes. */
+  machines?: {
+    machine: string;
+    name: string;
+    windows: UsageView["windows"];
+    credits?: UsageView["credits"];
+    plans?: PlanSource[];
+  }[];
   days: { day: string; usd: number; tokens: number }[];
   roosts: { name: string; today: number; total: number }[];
   budget: number | null;
@@ -483,9 +515,14 @@ export interface MachineRow {
   running: boolean;
   enabled: boolean;
   state: MachineState;
-  /** Always rules and project choices saved for this machine. */
+  /** Always rules, project choices and policies saved for this machine. */
   rules: number;
   projects: number;
+  policies: number;
+  /** Connections use this distro's `gh` and its login. */
+  gh: boolean;
+  /** Connections use this distro's `glab` and its login. */
+  glab: boolean;
 }
 export interface MachinesView {
   /** `unsupported`: not Windows; `failed`: the distros could not be listed. */
@@ -674,8 +711,8 @@ export const Bridge = {
   revisePlan: (request: string, feedback: string) => invoke<void>("revise_plan", { request, feedback }),
   setQuestionAgents: (on: boolean) => invoke<void>("question_agents_set", { on }),
   questionInstallStatus: () => invoke<QuestionInstallStatus[]>("question_install_status"),
-  questionInstallPreview: (agent: string, install: boolean) => invoke<InstallPreview>("question_install_preview", { agent, install }),
-  questionInstallApply: (agent: string, install: boolean, fingerprint: string) => invoke<string | null>("question_install_apply", { agent, install, fingerprint }),
+  questionInstallPreview: (agent: string, install: boolean, machine?: string) => invoke<InstallPreview>("question_install_preview", { agent, install, machine: machine ?? null }),
+  questionInstallApply: (agent: string, install: boolean, fingerprint: string, machine?: string) => invoke<string | null>("question_install_apply", { agent, install, fingerprint, machine: machine ?? null }),
   textQuestionStatus: (token: string | null) => invoke<TextQuestionView>("text_question_status", { token }),
   textQuestionAction: (token: string, action: QuestionAction, text: string, capture: number | null = null) => invoke<void>("text_question_action", { token, action, text, capture }),
   textQuestionDepart: () => invoke<TextQuestionView>("text_question_depart"),
@@ -687,9 +724,9 @@ export const Bridge = {
   rulesList: () => invoke<Rule[]>("rules_list"),
   policiesList: () => invoke<PolicyRow[]>("policies_list"),
   /** `replaces`: the policy being edited, revoked too when the text moves it to another folder. */
-  policyPreview: (text: string, replaces: number | null) => invoke<PolicyPreview>("policy_preview", { text, replaces }),
+  policyPreview: (text: string, replaces: number | null, machine: string | null = null) => invoke<PolicyPreview>("policy_preview", { text, replaces, machine }),
   /** The click: `shown` is the diff the user saw, refused if it is no longer the one. */
-  policyAccept: (text: string, shown: string, replaces: number | null) => invoke<void>("policy_accept", { text, shown, replaces }),
+  policyAccept: (text: string, shown: string, replaces: number | null, machine: string | null = null) => invoke<void>("policy_accept", { text, shown, replaces, machine }),
   policyRevoke: (consent: number) => invoke<void>("policy_revoke", { consent }),
   ruleRemove: (index: number) => invoke<void>("rule_remove", { index }),
   // Every command that names a session sends its machine too: an id alone may be another machine's.
@@ -700,6 +737,8 @@ export const Bridge = {
   sessionOpenFolder: (s: SessionId) => invoke<void>("session_open_folder", sessionRef(s)),
   sessionOpenFile: (s: SessionId, step: number, file: number) => invoke<void>("session_open_file", { ...sessionRef(s), step, file }),
   /** A quick action: mute, pin or hide the session's project (its folder), or undo it. */
+  /** The user's own name for a session; empty gives the name back to the agent. */
+  sessionRename: (s: SessionId, name: string) => invoke<void>("session_rename", { ...sessionRef(s), name }),
   sessionProjectPref: (s: SessionId, pref: ProjectPref, on: boolean) => invoke<void>("session_project_pref", { ...sessionRef(s), pref, on }),
   sessionProjectBird: (s: SessionId, species: string | null) => invoke<void>("session_project_bird", { ...sessionRef(s), species }),
   /** The answer to a quiet bird: it changes only its flag, never the agent. */
@@ -707,13 +746,17 @@ export const Bridge = {
   /** Every project with a choice on, by folder. */
   projectsList: () => invoke<Record<string, ProjectPrefs>>("projects_list"),
   /** One project's choices from Settings; all off forgets it. */
-  projectSet: (cwd: string, prefs: ProjectPrefs) => invoke<void>("project_set", { cwd, prefs: { mute: !!prefs.mute, pin: !!prefs.pin, hide: !!prefs.hide, species: prefs.species ?? null } }),
+  projectSet: (cwd: string, prefs: ProjectPrefs, machine: string | null = null) => invoke<void>("project_set", { cwd, machine, prefs: { mute: !!prefs.mute, pin: !!prefs.pin, hide: !!prefs.hide, species: prefs.species ?? null } }),
+  /** The project choices kept for other machines (a WSL distro's own folders). */
+  machineProjectsList: () => invoke<MachineProject[]>("machine_projects_list"),
   /** Whether `code` is on the PATH, for the quick actions' words. */
   editorFound: () => invoke<boolean>("editor_found"),
   stepDiff: (s: SessionId, step: number) => invoke<Diff | null>("step_diff", { ...sessionRef(s), step }),
   workspaceDiff: (s: SessionId) => invoke<Diff>("workspace_diff", sessionRef(s)),
   /** Opens a session's local server (`http://localhost:5173`) in the system browser. */
-  openLocalServer: (url: string) => invoke<void>("open_local_server", { url }),
+  /** `machine` is the session's when it runs in a WSL distro: the server is tried from this
+   *  computer first, and a failure is a code (`server:not_forwarded`, `server:stopped`, `server:unknown`). */
+  openLocalServer: (url: string, machine: string | null = null) => invoke<void>("open_local_server", { url, machine }),
   /** What is uncommitted in a conversation's folder, from git (null outside a repository). */
   /** A project folder's instructions for Zeca, empty when none. */
   chatProjectInstructions: (folder: string) => invoke<{ text: string; root: string }>("chat_project_instructions", { folder }),
@@ -942,8 +985,15 @@ export const Bridge = {
   machineRetry: (machine: string) => invoke<MachinesView>("machine_retry", { machine }),
   /** Removes that machine's Always rules, policies and project choices; the distro is untouched. */
   machineForget: (machine: string) => invoke<MachinesView>("machine_forget", { machine }),
+  /** Connections use this distro's `gh` and login (`on`), or this computer's again. */
+  machineGh: (machine: string, on: boolean) => invoke<MachinesView>("machine_gh", { machine, on }),
+  /** Connections use this distro's `glab` and login (`on`), or this computer's again. */
+  machineGlab: (machine: string, on: boolean) => invoke<MachinesView>("machine_glab", { machine, on }),
+  /** The agents' doctor for a distro: each CLI there, its version and its hooks. */
+  machineDoctor: (machine: string, fresh: boolean) => invoke<AgentRow[]>("machine_doctor", { machine, fresh }),
   /** The agent CLIs a connected distro has, by its login shell's PATH; `fresh` asks the shell again. */
-  machineAgents: (machine: string, fresh: boolean) => invoke<{ present: string[]; login: boolean }>("machine_agents", { machine, fresh }),
+  /** `unavailable`: the agents with no Linux build, which a distro can never have. */
+  machineAgents: (machine: string, fresh: boolean) => invoke<{ present: string[]; login: boolean; unavailable?: string[] }>("machine_agents", { machine, fresh }),
   onMachines(cb: (view: MachinesView) => void): void {
     void listen<MachinesView>("machines", (e) => cb(e.payload));
   },
@@ -1160,7 +1210,8 @@ export const Bridge = {
   /** Plans' *Read again*: both plan reads now, each still behind its switch and the gate. */
   usageReadNow: () => invoke<void>("usage_read_now"),
   /** Plans' *Use a reset*, after its confirm: spends one banked reset; answers the outcome's name. */
-  planUseReset: (agent: "claude" | "codex", kind?: string) => invoke<string>("plan_use_reset", { agent, kind: kind ?? null }),
+  planUseReset: (agent: "claude" | "codex", kind?: string, machine?: string) =>
+    invoke<string>("plan_use_reset", { agent, kind: kind ?? null, machine: machine ?? null }),
   chatRetitle: (id: number) => invoke<string>("chat_retitle", { id }),
   setUsageKeep: (days: number) => invoke<void>("set_usage_keep", { days }),
   setPriceOverride: (model: string, price: { like?: string; input?: number; output?: number; cacheRead?: number; cacheWrite?: number } | null) =>

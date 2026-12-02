@@ -130,6 +130,7 @@ fn recall_hit_at_3() {
                 project: f(2),
                 text: f(3),
                 outside: false,
+                machine: vults_core::MachineId::local(),
             })
             .unwrap();
     };

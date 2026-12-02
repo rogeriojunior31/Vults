@@ -16,6 +16,11 @@ use crate::flock_tools::Source;
 pub use vults_workspace::repo::Repo;
 #[cfg(test)]
 use vults_workspace::repo::{host_path, repo_within};
+#[cfg(all(test, unix))]
+use vults_workspace::share::editable;
+use vults_workspace::share::sharing;
+#[cfg(test)]
+use vults_workspace::share::{claude_md, with_import};
 
 /// A roost's memory, named from its repository.
 pub trait RoostMemory {
@@ -26,13 +31,19 @@ pub trait RoostMemory {
 
 impl RoostMemory for Repo {
     fn memory(&self) -> Option<File> {
-        let key = self.key();
-        let hash = key.bytes().fold(0x811c_9dc5_u32, |h, b| {
-            (h ^ u32::from(b)).wrapping_mul(0x0100_0193)
-        });
-        let name: String = self.name().chars().take(40).collect();
-        File::roost(&format!("{name} {hash:08x}")).ok()
+        memory_file(&self.key(), &self.name())
     }
+}
+
+/// The memory file of the roost with that key and name, wherever its repository was read: on
+/// this computer from its `.git`, or in a WSL distro by its bridge (docs/dev/wsl.md, H1). One
+/// GitHub repository cloned on both sides has one key, so one memory.
+pub fn memory_file(key: &str, name: &str) -> Option<File> {
+    let hash = key.bytes().fold(0x811c_9dc5_u32, |h, b| {
+        (h ^ u32::from(b)).wrapping_mul(0x0100_0193)
+    });
+    let name: String = name.chars().take(40).collect();
+    File::roost(&format!("{name} {hash:08x}")).ok()
 }
 
 /// The repository `dir` is in on this computer, walking up to its `.git`, never as far as the
@@ -82,6 +93,8 @@ pub struct Cost {
 pub struct Tree {
     pub path: String,
     pub branch: Option<String>,
+    /// The WSL distro the folder is in, by its name; none on this computer.
+    pub machine: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
@@ -93,6 +106,8 @@ pub struct RoostSession {
     /// Which session, to put it in front from the row (`session_focus`): its agent's kind and id.
     pub kind: String,
     pub id: String,
+    /// Its machine when it is not this computer (`wsl:<distro>`), as the commands take it.
+    pub machine: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
@@ -106,6 +121,16 @@ pub struct Pr {
     pub item: String,
     /// The row opens something when clicked.
     pub link: bool,
+}
+
+/// What one session says of its roost, wherever its repository was read.
+struct Found {
+    key: String,
+    name: String,
+    github: Option<String>,
+    memory: Option<File>,
+    agents: &'static str,
+    tree: Tree,
 }
 
 /// The roosts of the view's sessions, each session's repository found by `repo` (the file system,
@@ -122,38 +147,78 @@ pub fn group(
         let Some(cwd) = s["cwd"].as_str() else {
             continue;
         };
-        let Some(r) = repo(Path::new(cwd)) else {
-            continue;
+        // A session in a WSL distro: its `.git` is not this computer's to read. Its bridge read
+        // it, and the view carries the roost's key and name (docs/dev/wsl.md, D3).
+        let distro = s["machine"]
+            .as_str()
+            .and_then(|m| m.parse::<vults_core::MachineId>().ok())
+            .filter(|m| !m.is_local());
+        let found = match &distro {
+            Some(machine) => {
+                let (Some(key), Some(name)) = (s["roost_key"].as_str(), s["roost"].as_str()) else {
+                    continue;
+                };
+                Found {
+                    key: key.to_owned(),
+                    name: name.to_owned(),
+                    github: key.strip_prefix("github:").map(str::to_owned),
+                    memory: memory_file(key, name),
+                    // Asked of the distro's bridge afterwards (D13): reading it takes a call.
+                    agents: "",
+                    tree: Tree {
+                        path: cwd.to_owned(),
+                        branch: text(&s["branch"]),
+                        machine: machine.distro().map(str::to_owned),
+                    },
+                }
+            }
+            None => {
+                let Some(r) = repo(Path::new(cwd)) else {
+                    continue;
+                };
+                Found {
+                    key: r.key(),
+                    name: r.name(),
+                    github: r.github(),
+                    memory: r.memory(),
+                    agents: sharing(&r.root),
+                    tree: Tree {
+                        path: crate::paths::shown(&r.root),
+                        branch: r.branch.clone(),
+                        machine: None,
+                    },
+                }
+            }
         };
-        let key = r.key();
-        let at = match roosts.iter().position(|x| x.key == key) {
+        let at = match roosts.iter().position(|x| x.key == found.key) {
             Some(i) => i,
             None => {
                 roosts.push(Roost {
-                    key: key.clone(),
-                    name: r.name(),
-                    github: r.github(),
+                    key: found.key.clone(),
+                    name: found.name,
+                    github: found.github,
                     trees: Vec::new(),
                     sessions: Vec::new(),
                     prs: Vec::new(),
                     checks: None,
                     checks_item: None,
-                    memory: r.memory().map(|f| memory(&f)).unwrap_or_default(),
-                    agents: sharing(&r.root).into(),
+                    memory: found.memory.map(|f| memory(&f)).unwrap_or_default(),
+                    agents: found.agents.into(),
                     cost: None,
                 });
                 roosts.len() - 1
             }
         };
         let roost = &mut roosts[at];
-        let path = crate::paths::shown(&r.root);
-        if !roost.trees.iter().any(|t| t.path == path) {
-            roost.trees.push(Tree {
-                path,
-                branch: r.branch.clone(),
-            });
+        if !roost
+            .trees
+            .iter()
+            .any(|t| t.path == found.tree.path && t.machine == found.tree.machine)
+        {
+            roost.trees.push(found.tree);
         }
         roost.sessions.push(RoostSession {
+            machine: distro.as_ref().map(ToString::to_string),
             agent: text(&s["agent_name"])
                 .or_else(|| text(&s["agent"]))
                 .unwrap_or_default(),
@@ -203,136 +268,27 @@ pub fn group(
     roosts
 }
 
-/// The two `CLAUDE.md` Claude Code reads in `root`, with the import each needs: the top one imports
-/// `AGENTS.md` beside it, `.claude/CLAUDE.md` the one a folder up.
-fn claude_files(root: &Path) -> [(PathBuf, &'static str); 2] {
-    [
-        (root.join("CLAUDE.md"), "AGENTS.md"),
-        (root.join(".claude").join("CLAUDE.md"), "../AGENTS.md"),
-    ]
-}
-
-/// The one to edit: the top one, unless only `.claude/CLAUDE.md` exists.
-fn claude_md(root: &Path) -> (PathBuf, &'static str) {
-    let [top, inner] = claude_files(root);
-    if !top.0.exists() && inner.0.exists() {
-        inner
-    } else {
-        top
-    }
-}
-
-/// Most of a `CLAUDE.md` read or edited: past this it is not one a person wrote by hand.
-const MAX_CLAUDE_MD: u64 = 1024 * 1024;
-
-/// A `CLAUDE.md` Vults may read and edit, whole: missing (empty), or a regular file of a sane size
-/// that is not a link out of the repository, not a hard link, and not reached through a linked
-/// folder. A FIFO planted there must not hang the app; a link must not make the diff name one file
-/// and the write change another.
-fn editable(path: &Path, root: &Path) -> Result<String, String> {
-    let refuse = || Err(format!("{} is not a file Vults edits", path.display()));
-    let meta = match std::fs::symlink_metadata(path) {
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-            // A new file: its folder must be the repository's own, not a link elsewhere.
-            let dir = path.parent().unwrap_or(root);
-            if dir.exists() && !inside(dir, root) {
-                return refuse();
-            }
-            return Ok(String::new());
-        }
-        Err(e) => return Err(e.to_string()),
-        Ok(m) => m,
-    };
-    #[cfg(unix)]
-    let hard_linked = {
-        use std::os::unix::fs::MetadataExt;
-        meta.nlink() > 1
-    };
-    #[cfg(not(unix))]
-    let hard_linked = false;
-    if !meta.is_file() || meta.len() > MAX_CLAUDE_MD || hard_linked || !inside(path, root) {
-        return refuse();
-    }
-    std::fs::read_to_string(path).map_err(|e| e.to_string())
-}
-
-/// Does `path`, every link followed, stay under `root`?
-fn inside(path: &Path, root: &Path) -> bool {
-    match (std::fs::canonicalize(path), std::fs::canonicalize(root)) {
-        (Ok(p), Ok(r)) => p.starts_with(r),
-        _ => false,
-    }
-}
-
-/// Does this `CLAUDE.md` import `target` (`@AGENTS.md`, or `@./AGENTS.md`, anywhere in a line, as
-/// Claude Code reads it), outside a fenced code block, where it reads no import?
-fn imports(text: &str, target: &str) -> bool {
-    let wanted = [format!("@{target}"), format!("@./{target}")];
-    let mut fenced = false;
-    for line in text.trim_start_matches('\u{feff}').lines() {
-        if line.trim_start().starts_with("```") {
-            fenced = !fenced;
-            continue;
-        }
-        if !fenced
-            && line.split_whitespace().any(|w| {
-                wanted
-                    .iter()
-                    .any(|x| w.trim_end_matches(['.', ',', ';', ')']) == x)
-            })
-        {
-            return true;
-        }
-    }
-    false
-}
-
-/// Where the repository at `root` stands: `shared`, `offer` or empty (see [`Roost::agents`]).
-fn sharing(root: &Path) -> &'static str {
-    if !root.join("AGENTS.md").is_file() {
-        return "";
-    }
-    // Claude Code reads both files: either one importing is enough.
-    let shared = claude_files(root)
-        .iter()
-        .any(|(path, target)| editable(path, root).is_ok_and(|t| imports(&t, target)));
-    if shared { "shared" } else { "offer" }
-}
-
-/// `text` with the import of `target` added at its end, after a blank line, in the file's own line
-/// ends; the line alone for a new file.
-fn with_import(text: &str, target: &str) -> String {
-    let line = format!("@{target}");
-    if text.trim().is_empty() {
-        return format!("{line}\n");
-    }
-    let nl = if text.contains("\r\n") { "\r\n" } else { "\n" };
-    let mut out = text.trim_end_matches(['\n', '\r']).to_string();
-    out.push_str(nl);
-    out.push_str(nl);
-    out.push_str(&line);
-    out.push_str(nl);
-    out
-}
-
-/// The repository roots of the roost `key` among the sessions on the island now: what a window
-/// names a roost by, never a path it could make up. Worktrees of one repository share a key.
-fn roots_of(app: &AppHandle, key: &str) -> Result<Vec<PathBuf>, String> {
-    let view = app.view().ok_or("The flock is not known yet.")?;
+/// The repository roots of the roost `key` among the sessions on the island now, on this
+/// computer: what a window names a roost by, never a path it could make up. Worktrees of one
+/// repository share a key. A distro's session is never read here.
+fn roots_of(view: &Value, key: &str) -> Vec<PathBuf> {
     let mut roots: Vec<PathBuf> = view["sessions"]
         .as_array()
         .into_iter()
         .flatten()
+        .filter(|s| {
+            s["machine"]
+                .as_str()
+                .and_then(|m| m.parse::<vults_core::MachineId>().ok())
+                .is_none_or(|m| m.is_local())
+        })
         .filter_map(|s| s["cwd"].as_str())
         .filter_map(|cwd| repo_of(Path::new(cwd)))
         .filter(|r| r.key() == key)
         .map(|r| r.root)
         .collect();
     roots.dedup();
-    if roots.is_empty() {
-        return Err("That roost has no session now.".into());
-    }
-    Ok(roots)
+    roots
 }
 
 /// What sharing `AGENTS.md` with Claude Code would change in a roost: the file (as shown, and as it
@@ -346,8 +302,28 @@ pub struct SharePreview {
     pub fingerprint: String,
 }
 
+/// The folders of the roost `key`'s sessions in WSL distros, each with its distro: what the
+/// distro's bridge reads the repository from (docs/dev/wsl.md, D13).
+fn distro_folders(view: &Value, key: &str) -> Vec<(vults_core::MachineId, String)> {
+    let mut folders: Vec<(vults_core::MachineId, String)> = Vec::new();
+    for s in view["sessions"].as_array().into_iter().flatten() {
+        let machine = s["machine"]
+            .as_str()
+            .and_then(|m| m.parse::<vults_core::MachineId>().ok())
+            .filter(|m| !m.is_local());
+        let (Some(machine), Some(cwd)) = (machine, s["cwd"].as_str()) else {
+            continue;
+        };
+        if s["roost_key"].as_str() == Some(key) && !folders.iter().any(|(m, c)| *m == machine && c == cwd) {
+            folders.push((machine, cwd.to_owned()));
+        }
+    }
+    folders
+}
+
 /// The change, for the Nest to show before any write: for the first of the roost's worktrees with
-/// an `AGENTS.md` its `CLAUDE.md` does not import.
+/// an `AGENTS.md` its `CLAUDE.md` does not import, on this computer, then in a WSL distro (read
+/// there by its bridge, its file named with its machine for the write to name it again).
 #[tauri::command]
 pub async fn roost_share_preview(
     app: AppHandle,
@@ -357,30 +333,46 @@ pub async fn roost_share_preview(
     if window.label() != crate::NEST {
         return Err("only the Nest can do this".into());
     }
-    let roots = roots_of(&app, &key)?;
-    tauri::async_runtime::spawn_blocking(move || {
-        let root = roots
-            .into_iter()
-            .find(|r| sharing(r) == "offer")
-            .ok_or("Claude Code already reads this project's AGENTS.md.")?;
-        let (path, target) = claude_md(&root);
-        editable(&path, &root)?;
-        let p = vults_agent_config::text::preview(&path, |t| with_import(t, target))
-            .map_err(|e| e.to_string())?;
-        Ok(SharePreview {
-            path: crate::paths::shown(&path),
-            file: path.to_string_lossy().into_owned(),
-            diff: p.diff,
-            fingerprint: p.fingerprint,
-        })
-    })
-    .await
-    .map_err(|e| e.to_string())?
+    let view = app.view().ok_or("The flock is not known yet.")?;
+    let roots = roots_of(&view, &key);
+    let distros = distro_folders(&view, &key);
+    if roots.is_empty() && distros.is_empty() {
+        return Err("That roost has no session now.".into());
+    }
+    let local = tauri::async_runtime::spawn_blocking(move || vults_workspace::share::preview(&roots))
+        .await
+        .map_err(|e| e.to_string())?;
+    let mut refused = match local {
+        Ok((path, p)) => {
+            return Ok(SharePreview {
+                path: crate::paths::shown(&path),
+                file: path.to_string_lossy().into_owned(),
+                diff: p.diff,
+                fingerprint: p.fingerprint,
+            });
+        }
+        Err(why) => why,
+    };
+    for (machine, cwd) in distros {
+        match crate::machines::share::preview(&app, &machine, &cwd).await {
+            Ok(p) => {
+                return Ok(SharePreview {
+                    path: p.file.clone(),
+                    file: crate::machines::share::file_of(&machine, &p.file),
+                    diff: p.diff,
+                    fingerprint: p.fingerprint,
+                });
+            }
+            Err(why) => refused = why,
+        }
+    }
+    Err(refused)
 }
 
 /// The change the user saw, written (rule 3): only to the very file previewed, if it is still the
 /// one Claude Code reads in one of the roost's worktrees, only over the very bytes the diff came
-/// from, after a dated backup in the app's folder, never in the repository.
+/// from, after a dated backup in the app's folder (in a distro, in its `~/.vults/backups`), never
+/// in the repository.
 #[tauri::command]
 pub async fn roost_share_apply(
     app: AppHandle,
@@ -392,35 +384,42 @@ pub async fn roost_share_apply(
     if window.label() != crate::NEST {
         return Err("only the Nest can do this".into());
     }
-    let roots = roots_of(&app, &key)?;
+    let view = app.view().ok_or("The flock is not known yet.")?;
+    if let Some((machine, path)) = crate::machines::share::parse(&file) {
+        // Each of the roost's folders in that distro: its bridge refuses a file that is not the
+        // one Claude Code reads in that folder's repository.
+        let mut refused = vults_workspace::share::LOOK_AGAIN.to_string();
+        for (on, cwd) in distro_folders(&view, &key) {
+            if on != machine {
+                continue;
+            }
+            match crate::machines::share::apply(&app, &machine, &cwd, &path, &fingerprint).await {
+                Ok(done) => {
+                    tracing::info!(
+                        %machine,
+                        backup = done.backup.is_some(),
+                        "a distro project's CLAUDE.md now reads its AGENTS.md"
+                    );
+                    return Ok(());
+                }
+                Err(why) if why == vults_workspace::share::LOOK_AGAIN => {}
+                Err(why) => refused = why,
+            }
+        }
+        return Err(refused);
+    }
+    let roots = roots_of(&view, &key);
+    if roots.is_empty() {
+        return Err("That roost has no session now.".into());
+    }
     tauri::async_runtime::spawn_blocking(move || {
-        let file = PathBuf::from(file);
-        let (root, target) = roots
-            .iter()
-            .find_map(|r| {
-                let (path, target) = claude_md(r);
-                (path == file).then(|| (r.clone(), target))
-            })
-            .ok_or("That file is no longer the one Claude Code reads here: look again.")?;
-        editable(&file, &root)?;
-        let backups = crate::paths::data_dir().join("backups");
-        // The folder's name and a few hex digits of its path: two `site` repositories never mix.
-        let hash = root.to_string_lossy().bytes().fold(0x811c_9dc5_u32, |h, b| {
-            (h ^ u32::from(b)).wrapping_mul(0x0100_0193)
-        });
-        let name = root
-            .file_name()
-            .map(|n| n.to_string_lossy().into_owned())
-            .unwrap_or_else(|| "project".into());
-        let backup = vults_agent_config::text::apply(
-            &file,
+        let backup = vults_workspace::share::apply(
+            &roots,
+            Path::new(&file),
             &fingerprint,
-            |t| with_import(t, target),
-            &backups,
-            &format!("{name}-{hash:08x}"),
+            &crate::paths::data_dir().join("backups"),
             std::time::SystemTime::now(),
-        )
-        .map_err(|e| e.to_string())?;
+        )?;
         tracing::info!(
             backup = backup.is_some(),
             "a project's CLAUDE.md now reads its AGENTS.md"
@@ -446,7 +445,7 @@ pub async fn roosts(app: AppHandle) -> Vec<Roost> {
         return Vec::new();
     };
     let on = crate::settings::memory(&app);
-    tauri::async_runtime::spawn_blocking(move || {
+    let mut roosts = tauri::async_runtime::spawn_blocking(move || {
         // With the memory off, none of it is shown: off means off.
         let memory = on.then(|| memory_at(&crate::paths::memory_dir())).flatten();
         let mut roosts = group(&view, repo_of, |f| {
@@ -467,7 +466,21 @@ pub async fn roosts(app: AppHandle) -> Vec<Roost> {
         roosts
     })
     .await
-    .unwrap_or_default()
+    .unwrap_or_default();
+    // A distro's repository: its bridge reads whether Claude Code reads its AGENTS.md (D13),
+    // when this computer's trees of the roost said nothing.
+    for roost in &mut roosts {
+        for tree in &roost.trees {
+            if !roost.agents.is_empty() {
+                break;
+            }
+            let Some(machine) = tree.machine.as_deref().and_then(vults_core::MachineId::wsl) else {
+                continue;
+            };
+            roost.agents = crate::machines::share::sharing(&app, &machine, &tree.path).await;
+        }
+    }
+    roosts
 }
 
 /// The chat's workspace bar (W1): the repository its folder is in, the branch, and whether the
@@ -822,6 +835,75 @@ mod tests {
         let site = &roosts[1];
         assert_eq!(site.sessions[0].step.as_deref(), Some("TOKEN=[redacted] make"));
         assert!(site.prs.is_empty() && site.checks.is_none());
+    }
+
+    #[test]
+    fn a_distro_session_perches_in_the_roost_its_bridge_read() {
+        let key = "github:rogeriojunior31/vults";
+        let view = json!({
+            "sessions": [
+                { "agent": "claude", "id": "s1", "status": "working", "cwd": "/w/vults" },
+                { "agent": "claude", "id": "s2", "status": "idle", "cwd": "/home/ana/vults", "machine": "wsl:Arch",
+                  "roost_key": key, "roost": "rogeriojunior31/Vults", "branch": "feat/wsl" },
+                { "agent": "codex", "id": "s3", "status": "idle", "cwd": "/home/ana/notes", "machine": "wsl:Arch",
+                  "roost_key": "local:wsl:Arch:/home/ana/notes/.git", "roost": "notes", "branch": "main" },
+                // Outside a repository in the distro: no roost, as on this computer.
+                { "agent": "codex", "id": "s4", "status": "idle", "cwd": "/tmp/x", "machine": "wsl:Arch" },
+            ],
+            "boards": [{ "connector": "github", "rows": [
+                { "item": "pr:rogeriojunior31/Vults#9", "name": "Vults#9", "title": "WSL", "checks": null, "review": null, "link": true },
+            ]}],
+        });
+        // This computer's reader knows its own folder only: a distro's path is never given to it.
+        let repo = |p: &Path| -> Option<Repo> {
+            assert_eq!(p, Path::new("/w/vults"), "a distro's folder is not read here");
+            Some(Repo {
+                root: "/w/vults".into(),
+                common: "/w/vults/.git".into(),
+                origin: Some(("github.com".to_string(), "rogeriojunior31/Vults".to_string())),
+                branch: Some("main".to_string()),
+            })
+        };
+        let shared = memory_file(key, "rogeriojunior31/Vults").unwrap();
+        assert_eq!(
+            repo(Path::new("/w/vults")).unwrap().memory().unwrap(),
+            shared,
+            "one repository cloned on both sides has one memory"
+        );
+        let memory = |f: &File| {
+            if *f == shared {
+                vec!["One memory.".to_string()]
+            } else {
+                Vec::new()
+            }
+        };
+        let roosts = group(&view, repo, memory);
+        assert_eq!(roosts.len(), 2);
+        let both = &roosts[0];
+        assert_eq!(both.key, key);
+        assert_eq!(both.memory, ["One memory."]);
+        assert_eq!(
+            both.sessions.len(),
+            2,
+            "the Windows clone's session and the distro's"
+        );
+        assert_eq!(both.sessions[0].machine, None);
+        assert_eq!(both.sessions[1].machine.as_deref(), Some("wsl:Arch"));
+        let trees: Vec<_> = both
+            .trees
+            .iter()
+            .map(|t| (t.path.as_str(), t.branch.as_deref(), t.machine.as_deref()))
+            .collect();
+        assert_eq!(trees[1], ("/home/ana/vults", Some("feat/wsl"), Some("Arch")));
+        assert_eq!(
+            both.prs.len(),
+            1,
+            "its pull requests are the repository's, on either side"
+        );
+        let notes = &roosts[1];
+        assert_eq!((notes.name.as_str(), notes.github.as_deref()), ("notes", None));
+        assert_eq!(notes.agents, "", "its instructions file is not read from here");
+        assert_eq!(notes.sessions[0].machine.as_deref(), Some("wsl:Arch"));
     }
 
     #[test]

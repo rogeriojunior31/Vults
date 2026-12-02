@@ -1,5 +1,5 @@
 # Protocolo do hook
-<!-- source: d64e4dac619e -->
+<!-- source: fb287441529c -->
 
 O `vults-hook` e o app trocam um objeto JSON por linha através de um socket local.
 
@@ -168,3 +168,153 @@ própria entrada, associadas ao texto de cada pergunta (verificado com o Claude 
 
 Quando o número de respostas não bate com o de perguntas, o hook não imprime nada e o Claude Code
 pergunta no terminal dele.
+
+<a id="the-wsl-bridge"></a>
+
+## A ponte do WSL
+
+No Windows, com o Lab *Agents in WSL* ligado, um agente dentro de uma distro do WSL roda o
+`vults-hook` de Linux, sem mudança. Ele chega ao `vults-wsl`, uma ponte que o app inicia naquela
+distro, pelo socket de Linux acima. A ponte repassa cada conexão ao app pela própria entrada e saída
+padrão: o app a inicia com `wsl.exe --distribution <distro> --cd ~ --exec <home>/.vults/bin/vults-wsl`
+e mantém um canal por distro. O protocolo do hook dentro do repasse é o de cima; esta seção é o
+canal em volta dele. Veja [Agentes no WSL](../guide/wsl.md).
+
+A ponte escuta em todo caminho que o hook pode calcular na distro: `$XDG_RUNTIME_DIR/vults.sock`,
+`/run/user/<uid>/vults.sock`, `/mnt/wslg/runtime-dir/vults.sock` e a alternativa
+`vults-<uid>/vults.sock` sob `$TMPDIR` e sob `/tmp`, cada um com as regras de Linux acima (pasta
+privada, socket `0600`, `SO_PEERCRED`). Um caminho em que outro servidor já responde fica como está.
+Sem ponte rodando, o hook não encontra socket e não imprime nada.
+
+<a id="framing"></a>
+
+### Enquadramento
+
+- Um objeto JSON por linha, só em ASCII: um caractere acima de 127 é escrito como um escape `\u`, e
+  bytes (a linha de um hook, a saída de um processo, um arquivo) viajam em base64. Um `\r` no fim é
+  descartado.
+- Todo quadro tem `t`, o tipo dele. Pedidos levam `id`; processos e conexões repassadas levam `ch`.
+- Uma linha tem no máximo cerca de 1,33 MiB: uma mensagem de hook de 1 MiB em base64 e o quadro em
+  volta dela. Uma linha mais longa, ou uma linha que não é um quadro, é descartada inteira, nunca
+  um erro.
+- O que o `wsl.exe` imprime antes do hello (um banner, um aviso) é pulado, até 64 KiB. Depois dele,
+  a ponte só escreve quadros na saída padrão; o log dela vai para a saída de erro, que o app guarda
+  no próprio log.
+- O app nunca tira uma máquina de um quadro: tudo o que é lido de um canal é marcado com a distro
+  para a qual aquele canal foi iniciado.
+
+<a id="hello-and-versions"></a>
+
+### Hello e versões
+
+A ponte fala primeiro:
+
+```json
+{ "t": "hello", "magic": "vults-bridge", "bridge": 13, "min": 1, "hook": 9, "build": "0.1.0",
+  "uid": 1000, "user": "me", "home": "/home/me", "distro": "Ubuntu", "kernel": "6.6.87.2-microsoft-standard-WSL2",
+  "arch": "x86_64", "sockets": ["/run/user/1000/vults.sock", "/tmp/vults-1000/vults.sock"],
+  "busy": [], "relay": "/run/user/1000/vults-relay.sock" }
+```
+
+`bridge` é o protocolo dela e `min` o mais antigo que ela ainda fala; `hook` é o protocolo do hook
+do `vults-hook` ao lado dela; `sockets` os caminhos em que ela escuta, `busy` aqueles em que outro
+servidor responde, e `relay` o socket do [repasse](#the-relay). `distro` é como a distro chama a si
+mesma: mostrado, nunca confiado. O app responde:
+
+```json
+{ "t": "welcome", "magic": "vults-bridge", "speak": 13, "app": "0.1.0" }
+```
+
+`speak` é o protocolo que os dois usam dali em diante. Nenhuma conexão de hook é aceita antes do
+welcome, e uma ponte sem welcome em 10 s sai. O protocolo da ponte é o **13**, e o mais antigo ainda
+falado é o **1**:
+
+| O hello da ponte | O app |
+|---|---|
+| O protocolo do app, um hook e um build que batem, pelo menos um socket | Dá as boas-vindas: tudo roda |
+| Outro protocolo que os dois ainda falam | Dá as boas-vindas no menor, repassa hooks e não manda pedido; copia uma vez o próprio par de programas por cima do da distro, sem clique, e então inicia a ponte de novo |
+| Nenhum protocolo em comum | Fecha o canal, copia o par dele por cima, inicia de novo |
+| Outro build, ou outro protocolo de hook | Copia o par dele por cima uma vez. Um hook de outro protocolo recebe `unsupported`, como um local |
+
+O hello, o welcome, o heartbeat e o repasse de hooks nunca mudam de forma. Um protocolo mais novo
+acrescenta tipos de quadro, que um lado mais antigo descarta sem ler, e tipos de pedido, cada um com
+a própria versão.
+
+<a id="frames"></a>
+
+### Quadros
+
+| Família | Quadros | Sentido | Uso |
+|---|---|---|---|
+| Handshake | `hello`, depois `welcome` | a ponte primeiro | Acima |
+| Heartbeat | `ping {n}`, `pong {n}` | o app, e a volta | A cada 5 s. Qualquer quadro conta como sinal de vida; depois de 15 s de silêncio cada lado dá o outro por perdido, e a ponte para junto com os processos dela |
+| Repasse de hooks | `hook.open {conn}`, `hook.line {conn, data}`, `hook.reply {conn, data}`, `hook.close {conn}` | `open` e `line` da ponte, `reply` do app, `close` dos dois lados | Um hook se conectou (numerado, nunca reutilizado), a única linha dele, cada linha de volta para ele, o fim. As linhas são as do próprio hook, intactas, em base64. O app passa cada conexão ao mesmo tratador de um hook local, então a confirmação, os prazos e o `unsupported` são os mesmos |
+| Pedidos | `req {id, op, v, args}`, `res {id, ok}` ou `res {id, err}` | o app, e a volta | Uma chamada curta do tipo `op` na versão `v` (abaixo) |
+| Processos (desde o 5) | `proc.start {ch, argv, env, unset, cwd, stdin, stderr}`, `proc.in {ch, data}`, `proc.eof {ch}`, `proc.stop {ch}` | do app para a ponte | Um programa para rodar na distro: `argv` inteiro, nunca lido por um shell; `env` e `unset` mudam o ambiente da ponte com as variáveis guardadas do shell de login; `cwd` um caminho absoluto da distro. `proc.stop` manda `SIGTERM` ao grupo de processos dele, `SIGKILL` 3 s depois. Com `clean: true` (desde o 13) ele recebe só o `env` e o `PATH` do shell de login, nada mais de nenhum dos dois ambientes (um Codex limpo) |
+| | `proc.started {ch, pid}`, `proc.out {ch, fd, data}`, `proc.exit {ch, code \| signal \| err}` | da ponte para o app | Ele roda; o que ele escreveu no `fd` 1 ou 2; o fim dele, depois de toda a saída. `err` quando nada iniciou: `not_found`, `limit`, `args`, `cwd`, `failed` |
+| | `proc.ack {ch, n}` | nos dois sentidos | Mais `n` bytes foram consumidos. Cada lado só manda o que o outro confirmou, 256 KiB no máximo por processo; um pedaço de dados tem no máximo 32 KiB |
+| Repasse (desde o 5) | `relay.open {ch, token}`, `relay.data {ch, data}`, `relay.close {ch}` | `open` da ponte, o resto nos dois sentidos | Um processo da distro que conversa com o app ([abaixo](#the-relay)) |
+| | `relay.ask {ch, asker}` (desde o 9), `relay.chat {ch, token, asker}` (desde o 12) | da ponte para o app, no lugar de `relay.open` | Uma conexão só de perguntas de um agente, e uma conexão com a palavra do app cujo cliente é um processo que a ponte iniciou (a própria CLI do chat). `asker` é o processo do repasse e o cliente acima dele, como a ponte os leu; a ponte os lê de novo enquanto ela dura e a fecha quando deixam de valer |
+
+Cada lado escreve em duas filas: o repasse de hooks e o heartbeat primeiro, pedidos, processos e
+repasses depois. Um quadro de hook espera atrás de no máximo um outro quadro, então um diff grande
+ou um processo falante nunca atrasa a confirmação de um card.
+
+<a id="requests"></a>
+
+### Pedidos
+
+`res` leva `ok` com a resposta, ou `err` com um código: `unsupported` (um tipo ou uma versão que
+essa ponte não tem; uma ponte do protocolo 1 responde isso a tudo), `args`, `busy` (oito pedidos são
+respondidos ao mesmo tempo), `too_large` (a resposta não cabe em nenhum quadro) ou `failed`. Um
+`err` nunca leva uma frase: o app a escreve nas quatro línguas dele. O que um tipo recusa pelas
+próprias regras não é um `err`: `ok` leva `{"done": …}` ou `{"refused": "…"}`. Uma pasta ou um
+caminho nos argumentos é um caminho absoluto da distro. Todo tipo está na versão 1:
+
+| Grupo | Tipos | Desde |
+|---|---|---|
+| Agentes | `config.status`, `config.preview`, `config.apply` (o instalador, com o fingerprint da prévia que o usuário viu), `which` (cada comando encontrado no `PATH` do shell de login), `cli.versions`, `machine.diag` | 2; os dois últimos 7 |
+| Processos | `proc.alive` (quais pids ainda rodam, com os horários de início) | 3 |
+| Git e arquivos | `repo.of`, `repo.look`, `repo.changed`, `repo.diff`, `repo.branch`, `repo.changes`, `repo.commit`, `repo.push`, `repo.worktrees`, `repo.worktree.plan`, `repo.worktree.add`, `repo.worktree.remove`, `repo.project`, `repo.actions`, `files.search`, `files.stat`, `path.translate` (pelo próprio `wslpath` da distro), `files.words` | 4; `files.words` 7 |
+| O chat | `own.put`, `own.clear` (os arquivos do próprio app em `~/.vults/`: anexos, um pedaço por vez), `chat.mcp`, `chat.servers` (a configuração de MCP de uma conversa) | 5; `chat.servers` 7 |
+| Uso | `usage.logs`, `usage.read` (contagens de tokens dos logs do Claude Code e do Codex, nunca o texto deles), `metrics.prices`, `metrics.read`, `account.claude` (o login do Claude Code, só com **Claude usage** ligado, para uma chamada) | 6 |
+| Servidores locais | `net.listens` (quais portas aceitam conexão no loopback da distro; nada é enviado) | 7 |
+| Bancos dos agentes | `usage.dbs`, `usage.db` (contagens de tokens dos bancos SQLite do OpenCode e do Antigravity) | 8 |
+| Perguntas | `questions.status`, `questions.preview`, `questions.apply` (a entrada do MCP só de perguntas na configuração de um agente, com a impressão digital da prévia que o usuário viu) | 9 |
+| Sessões | `session.name` (o nome de uma sessão escrito no agente dela), `agy.card` (se um comando do Antigravity vai para um cartão) | 10; `agy.card` 11 |
+| O chat e os poleiros | `skills.list` (as skills do Claude Code da home da distro e de uma pasta: nomes e descrições), `roost.share`, `roost.share.preview`, `roost.share.apply` (o `CLAUDE.md` de um repositório importando o `AGENTS.md` dele, escrito com a impressão digital da prévia que o usuário viu, com o backup em `~/.vults/backups`) | 12 |
+| Codex limpo | `codex.home` (a pasta própria de um Codex limpo em `~/.vults/codex/<scope>/accounts/<account>`, privada, recusada quando tem uma configuração, hooks ou regras; com uma thread conferida ou registrada como dela). Ela não guarda login nenhum: o app o entrega à CLI pela entrada padrão, em memória | 13 |
+
+Só o `config.apply` e o `questions.apply` escrevem a configuração de um agente, e só o
+`repo.commit`, o `repo.push`, os tipos de worktree e o `roost.share.apply` escrevem num
+repositório: cada um é mandado depois do clique do usuário.
+
+<a id="the-relay"></a>
+
+### O repasse
+
+`vults-wsl --mcp-relay <config> <server>` é o comando que uma CLI na distro recebe para o servidor
+MCP do Zeca. Ele lê o socket do repasse e uma palavra da configuração de MCP que a ponte escreveu
+(um arquivo que mais ninguém pode escrever, numa pasta privada), conecta, diz a palavra e leva as
+entradas e saídas padrão dele como quadros `relay.*`. O próprio app responde às linhas JSON-RPC,
+para a conversa a que deu aquela palavra; uma palavra que ele não deu para aquela distro é
+descartada. Quando a ponte lê que o processo acima do repasse é um que ela iniciou (a própria CLI
+do chat), ela abre a conexão como `relay.chat`, e o app oferece também a essa CLI as ferramentas de
+pergunta do chat, como faz com o próprio filho no Windows; uma resposta é texto e nunca responde a
+uma permissão. O turno de um especialista ganha uma palavra própria, com o nome `vults-specialist`
+numa configuração daquele turno: o app responde às linhas dele com as ferramentas do especialista
+naquele turno, cada escrita atrás de um card, e esquece a palavra quando o turno acaba.
+
+<a id="bridge-limits"></a>
+
+### Limites da ponte
+
+| Limite | Valor |
+|---|---|
+| Conexões de hook ao mesmo tempo | 32 |
+| Leitura da linha de um hook | 5 s |
+| Vida de uma conexão de hook | 115 s |
+| Pedidos respondidos ao mesmo tempo | 8 |
+| Processos ao mesmo tempo | 16 |
+| Espera pelo welcome | 10 s |
+| Heartbeat | a cada 5 s; perdido depois de 15 s de silêncio |

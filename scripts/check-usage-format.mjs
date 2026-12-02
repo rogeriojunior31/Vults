@@ -234,6 +234,40 @@ usage.refresh();
 asked[3].reject("disk unavailable");
 await tick();
 assert.ok(text(page).includes("Could not read the usage.") && text(page).includes("may be out of date"), "a failed read keeps the last view and says so");
+assert.ok(!button("All machines"), "with this computer's usage alone there is no filter by machine");
+
+// A WSL distro's usage: a filter by machine, each choice adding up only its own rows.
+{
+  const asked = [];
+  const usage = createUsagePage((from, to, scan) => new Promise(resolve => asked.push({ resolve })));
+  const page = usage.element;
+  const button = label => all(page).find(n => n.tag === "button" && n.textContent === label);
+  usage.refresh();
+  const week = buckets("7d", Date.now());
+  const there = (row, machine) => ({ ...row, machine });
+  asked[0].resolve({ keptFromMs: 0, hours: [
+    hourRow(week[6], "claude", "claude-opus", 100),
+    there(hourRow(week[6], "claude", "claude-opus", 100), "local"),
+    there(hourRow(week[6], "codex", "gpt-6", 30), "wsl:Ubuntu"),
+  ] });
+  await tick();
+  button("Cost").click();
+  const total = () => page.querySelector(".usage-total").querySelector("strong").textContent;
+  assert.equal(total(), "$2.25", "every machine adds up at first");
+  const group = all(page).find(n => n.getAttribute("aria-label") === "Machine");
+  assert.ok(group, "the filter is a labelled group");
+  assert.deepEqual(group.children.map(n => n.textContent), ["All machines", "This computer", "Ubuntu"]);
+  assert.equal(button("Ubuntu").getAttribute("aria-label"), "The WSL distro Ubuntu", "a distro's choice says what it is");
+  assert.equal(button("All machines").getAttribute("aria-pressed"), "true");
+  button("Ubuntu").click();
+  assert.equal(total(), "$0.75", "a distro's choice counts only its rows");
+  assert.equal(button("Ubuntu").getAttribute("aria-pressed"), "true");
+  assert.ok(!text(page).includes("claude-opus"), "this computer's models leave the table");
+  button("This computer").click();
+  assert.equal(total(), "$1.50", "a row with no machine is this computer's");
+  assert.ok(!text(page).includes("gpt-6"));
+  assert.equal(asked.length, 1, "the filter reads nothing again");
+}
 
 // Activity > Plans: a card per provider with its mark, plan, windows and reset control.
 const { createPlans, windowRow, resetWhen, until } = await bundle("surfaces/nest/plans.ts");
@@ -387,4 +421,4 @@ for (const outcome of ["nothing-to-reset", "no-credit", "already-redeemed", "sig
 }
 assert.ok(resetSaid("unconfirmed", "Codex").text.includes("never a second reset"), "an unsettled attempt says a retry spends no second reset");
 
-console.log("check-usage-format: tokens as 950, 1.25K, 12.5K, 1M (never 1000K), 3B; pace and projection; scoped windows named; usage buckets by hour and local day; a nice scale, Cost in columns and Tokens in smooth bands that never overshoot, hover and keyboard readouts, range switch, empty, not-kept and failed states; Plans cards with marks, windows, resets, pace, stale figures without pace, a callout only near the limit, a minute's tick, the hand-off to the provider's page, and a banked reset used through a confirm that starts on Cancel, one button per kind of Claude's resets");
+console.log("check-usage-format: tokens as 950, 1.25K, 12.5K, 1M (never 1000K), 3B; pace and projection; scoped windows named; usage buckets by hour and local day; a nice scale, Cost in columns and Tokens in smooth bands that never overshoot, hover and keyboard readouts, range switch, empty, not-kept and failed states, a filter by machine only once a WSL distro has usage; Plans cards with marks, windows, resets, pace, stale figures without pace, a callout only near the limit, a minute's tick, the hand-off to the provider's page, and a banked reset used through a confirm that starts on Cancel, one button per kind of Claude's resets");

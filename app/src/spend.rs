@@ -139,6 +139,18 @@ struct Seen {
     cwd: Option<String>,
     plan: &'static str,
     total: f64,
+    /// A session of another machine: where it runs, and its roost as the runtime already read
+    /// it there (its folder is not one this computer can look at).
+    there: Option<(vults_protocol::MachineId, String)>,
+}
+
+/// The ledger's name for a session's running total. A distro's names its machine: its session
+/// may carry the id of one on this computer, and the two totals are never one.
+fn source_of(agent: AgentKind, id: &str, machine: Option<&vults_protocol::MachineId>) -> String {
+    match machine {
+        Some(machine) => format!("{}@{machine}:{id}", agent.name()),
+        None => format!("{}:{id}", agent.name()),
+    }
 }
 
 /// One thread writes the statusLine totals, in the order they came: two redraws written the other
@@ -155,17 +167,60 @@ pub fn watched(
     plan: &'static str,
     total: f64,
 ) {
+    send(
+        app,
+        Seen {
+            agent,
+            id,
+            cwd,
+            plan,
+            total,
+            there: None,
+        },
+    );
+}
+
+/// [`watched`], for a session of a WSL distro: counted once in the day's spend, under the roost
+/// its repository has there (docs/dev/wsl.md, F7). The plan is unknown: its account may not be
+/// this computer's.
+pub fn watched_there(
+    app: &AppHandle,
+    machine: &vults_protocol::MachineId,
+    agent: AgentKind,
+    id: String,
+    roost: String,
+    total: f64,
+) {
+    send(
+        app,
+        Seen {
+            agent,
+            id,
+            cwd: None,
+            plan: "",
+            total,
+            there: Some((machine.clone(), roost)),
+        },
+    );
+}
+
+fn send(app: &AppHandle, seen: Seen) {
     let tx = WATCHED.get_or_init(|| {
         let (tx, rx) = std::sync::mpsc::channel::<Seen>();
         let app = app.clone();
         std::thread::spawn(move || {
             for seen in rx {
-                let roost = seen
-                    .cwd
-                    .and_then(|c| crate::roosts::repo_of(std::path::Path::new(&c)))
-                    .map(|r| r.key())
-                    .unwrap_or_default();
-                let source = format!("{}:{}", seen.agent.name(), seen.id);
+                let (machine, roost) = match seen.there {
+                    Some((machine, roost)) => (Some(machine), roost),
+                    None => (
+                        None,
+                        seen.cwd
+                            .and_then(|c| crate::roosts::repo_of(std::path::Path::new(&c)))
+                            .map(|r| r.key())
+                            .unwrap_or_default(),
+                    ),
+                };
+                let source = source_of(seen.agent, &seen.id, machine.as_ref());
                 if grow(&source, &roost, seen.plan, seen.total) > 0.0 {
                     check(&app);
                 }
@@ -173,13 +228,7 @@ pub fn watched(
         });
         tx
     });
-    let _ = tx.send(Seen {
-        agent,
-        id,
-        cwd,
-        plan,
-        total,
-    });
+    let _ = tx.send(seen);
 }
 
 /// The step of today's budget already told (from the settings, so a restart does not tell it

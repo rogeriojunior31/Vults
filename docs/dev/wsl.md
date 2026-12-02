@@ -12,7 +12,14 @@ and removed from Settings → Machines through the bridge
 ([what WSL-4 built](#what-wsl-4-built)); and git, files and paths of a distro's folder, run in
 the distro by the bridge ([what WSL-6 and WSL-7 built](#what-wsl-6-and-wsl-7-built)); and the
 chat in a distro's folder, its CLI started there by the bridge, with Zeca's tools relayed to it
-([what WSL-8 and WSL-9 built](#what-wsl-8-and-wsl-9-built)). A distro's
+([what WSL-8 and WSL-9 built](#what-wsl-8-and-wsl-9-built)); the usage, live metrics, plans
+and banked resets of the accounts signed in there, each machine with its own budget at the
+network gate ([what WSL-10 built](#what-wsl-10-built)); and the rest of the matrix: the doctor
+and Settings per machine, a distro's policies, Connections' `gh`, local servers, roosts and
+dictation's words ([what WSL-11 built](#what-wsl-11-built), with what was judged not to build);
+and the question tools of the chat's own CLI there, a distro's skills, titles by its Claude
+Code, a roost's shared instructions file and Connections' `glab`
+([what protocol 12 built](#what-protocol-12-built)). A distro's
 hooks reach the app once an agent's configuration in the distro names `vults-hook`: the first
 real install is the owner's click.
 
@@ -111,7 +118,8 @@ Found while mapping; each is a matrix row or an open question.
    (`app/src/mcp.rs:58-67`, `390-471`). A CLI in the distro cannot spawn it without interop. The
    bridge needs a second entry (a stdio relay to its own socket). Same for the specialists' tools
    (`crates/chat/src/mcp_tools.rs:41-100`) and the question MCP. *Built for Zeca's server in
-   WSL-9* (`vults-wsl --mcp-relay`); the specialists' tools and the question MCP are not relayed.
+   WSL-9* (`vults-wsl --mcp-relay`); the question MCP [after WSL-11](#c14-and-b16-b17-after-wsl-11),
+   and the specialists' tools [with protocol 13](#what-protocol-13-built).
 6. **`agent-config` does its own IO on a path** (`crates/agent-config/src/lib.rs:133-160`): atomic
    rename, hard-link detection and private modes are `cfg(unix)` code. Over `\\wsl.localhost` from
    Windows those guarantees are lost, so it must run in the bridge.
@@ -119,7 +127,9 @@ Found while mapping; each is a matrix row or an open question.
    bridge links `agents`, cross-compiling it from Windows needs a C toolchain for the target. See
    Q4. *Settled in WSL-4 for the installer:* SQLite is the default feature `sqlite` of `agents`
    (`metrics`, `usage_db`), and the bridge depends on `agents` without it, so it stays pure Rust.
-   The database reads of F4 and B10 are still to place (WSL-10).
+   *WSL-10:* `metrics` no longer needs the feature for the agents that keep their numbers in
+   files, and the bridge reads those. *Protocol 8:* the bridge links `agents` with SQLite, and
+   the database reads (F4, and B10 for OpenCode and Hermes) run there (WSL-10, F4).
 8. **The stashed SSH work** (`stash@{0}`, *wip: ssh remote sessions*) folds the host into strings
    (`host:/path`, `host/session-id`) and lets the hook name its host. The owner asked for a
    first-class machine, and the listener must assign it. The stash is a reference, not the base.
@@ -176,7 +186,8 @@ nothing answers differently. Where it differs from the rows of section 3, this i
 - **Not built: Q11.** The gate's budgets are still one per feature. Its features are fixed names
   that also key the switches, the budget table, the trace attributes and the durable admissions
   (`store::requests`), so a machine in the key is not a small change; it belongs with WSL-10, where
-  a second machine's usage read first exists.
+  a second machine's usage read first exists. ([Built there](#what-wsl-10-built), for the five
+  features that have an account on a machine.)
 - **Left as they are:** every `cfg!(windows)` site of point 1 above (the hook command form, CLI
   lookup, the prompt file, Codex's isolated environment, Claude's trust keys, the terminal launcher,
   the refusal to continue a Claude Code session), and the pid readers of point 3 (jump, presence,
@@ -284,11 +295,11 @@ whether the closed input arrives when the app is killed, or the watchdog is what
 **Left for WSL-3:** the Lab `wsl` and Settings → Machines, which drive the supervisor and call
 `run`; finding WSL and its distros; the first copy and the updates of the two binaries, with the
 home folder the absolute path needs; the core intent behind "retire this machine's sessions"
-(with WSL-5); every sentence of the states in four languages. **Left for the installer:** the
-`linux-bridge` build as a job the Windows release job needs, its two files per arch as Tauri
-resources beside `vults-hook.exe` (`app/tauri.bundle.windows.json`), in the list
-`scripts/bundle-windows.mjs` verifies, their SHA-256 compiled into the app, and how a developer's
-`npm run tauri dev` gets them (Q4). **Not built:** the two write queues with hook frames first
+(with WSL-5); every sentence of the states in four languages. **The installer** (built
+2026-12-02): release.yml's own `linux-bridge` job, which the Windows build needs; both arches' pairs
+as Tauri resources under `linux/<arch>/` with their `SHA256SUMS`, staged by
+`scripts/stage-linux-bridge.mjs` and checked in the payload by `scripts/bundle-windows.mjs`. A
+developer's `npm run tauri dev` gets them through `VULTS_LINUX_BINARIES` (Q4). **Not built:** the two write queues with hook frames first
 (only hook frames exist; built with the first requests, in [WSL-4](#what-wsl-4-built)), and the
 bridge ending its children (it has none yet).
 
@@ -322,8 +333,8 @@ has perched. Where it differs from sections 2 and 3, this is what stands.
   and its `sha256sum` compared in the distro with the one the app computed before sending; then
   `chmod 755`, the hook and then the bridge renamed into place, and the sums compared again. A
   failure before the rename leaves what was there.
-- **Where the app finds its pair.** `<resources>/linux/<arch>/` in a build (nothing puts it
-  there yet: the installer's part). In development the variable `VULTS_LINUX_BINARIES` names a
+- **Where the app finds its pair.** `<resources>/linux/<arch>/` in a build (the Windows
+  installer puts both processors' pairs there, each with its `SHA256SUMS`). In development the variable `VULTS_LINUX_BINARIES` names a
   folder: the one holding the two files, or the one holding CI's artifact folders
   (`linux-bridge-<target>/`). A file must be a 64-bit ELF of the distro's processor, and match a
   `SHA256SUMS` beside it when there is one. The sums compiled into the app are still the
@@ -349,8 +360,9 @@ has perched. Where it differs from sections 2 and 3, this is what stands.
   finds the pair gone waits for a new click. A pair of another version that is still there after
   its copy reads as failed at *version*, though its sessions may arrive.
 - **K10, in part.** *Forget this machine* removes its *Always* rules and project choices from
-  `settings.json` and from the running core. No policy can belong to a distro yet (B5's consent
-  subject is open), so there is none to remove.
+  `settings.json` and from the running core. No policy could belong to a distro then (B5's
+  consent subject was open), so there was none to remove, though the page's sentence named
+  policies; both are [settled since](#what-wsl-11-built).
 - **A5, whole.** `SessionKey { agent, session_id, machine }`; absent on the wire is this
   computer, and this computer's is written as before. `AgentUpdate` lost its own machine field:
   the key's is the one. `SessionRef`, `ApprovalView` and `EndedView` carry it, and
@@ -370,6 +382,8 @@ has perched. Where it differs from sections 2 and 3, this is what stands.
   ([built since](#process-liveness-in-a-distro)); before it, only its bridge going away did.
 - **F5, F7, held back.** A distro's Claude Code status line feeds its session's card, but not
   the header's plan windows nor the day's spend: its account may be another one (WSL-10).
+  ([Since](#what-wsl-10-built): its windows are kept under its machine for the Plans tab, and
+  its cost joins the day's spend; the header's meters stay this computer's.)
 - **B1.** The island's card, the permission card and the Nest's flock rows name the distro,
   with "Runs in the WSL distro {name}." in four languages. A bird itself carries it in its
   label only.
@@ -410,7 +424,7 @@ and 3, this is what stands.
   building, and `cargo tree` for that target lists no `-sys` crate and no `cc`). Every other
   dependent keeps the default. The bridge grew from 721 664 to 1 685 648 bytes (`core` brings
   `url` and its tables). Where F4's and B10's database reads run is open again: linking SQLite
-  into the bridge would undo this.
+  into the bridge would undo this. *Protocol 8 did, measured first: see WSL-10, F4.*
 - **Protocol 2** (`crates/protocol/src/bridge.rs`, `bridge/ops.rs`). The bridge protocol is 2, the
   oldest spoken still 1. Protocol 1 had no request kind, so the number is how the app tells a
   bridge to replace: with a bridge of protocol 1 the two agree on the hook relay alone, the app
@@ -487,7 +501,8 @@ and 3, this is what stands.
   what was found). So the groups, the states, **Install hooks…**, **Update hooks…**, **Remove
   hooks…**, the diff, *Write the file* and the backup's path are the same code. What differs: the
   words say *this distro*, there is no engine row (the chat runs on this computer until WSL-8),
-  and Antigravity's approvals switch is this computer's only (B22 is not built). An agent with no
+  and Antigravity's approvals switch reaches a distro's agy since protocol 11 (B22: `agy.card`
+  reads its hooks file and rules there; no answer is no card). An agent with no
   CLI in the distro is under *Not found in this distro* (Q12) and can still be installed, as on
   this computer.
 
@@ -778,10 +793,10 @@ what stands.
   | `crates/chat/src/summary.rs`: the same prompt file for the text client | Changed the same way (`question_on`); every caller still asks this computer's |
   | `crates/chat/src/codex.rs`: `codex exec` takes its prompt on standard input on Windows | Changed: by `Launcher::os` |
   | `app/src/continuation.rs`: no `/continue` of Claude Code on Windows (no sandbox) | Changed: by the session's machine. A distro's is a Linux Claude Code and is continued in its sandbox |
-  | `crates/chat/src/codex_isolation.rs`: the Windows variables of an isolated Codex home | Left: that home is given the sign-in from this computer's own `auth.json`, in memory. A distro's Codex has none of it here, so a clean Codex or a specialist's is refused for a distro launch before anything starts, and a distro runs Codex with the user's own home there |
+  | `crates/chat/src/codex_isolation.rs`: the Windows variables of an isolated Codex home | Left then: a clean Codex or a specialist's was refused for a distro launch. [Since protocol 13](#what-protocol-13-built) its home is made in the distro and this computer's sign-in is handed to the distro's Codex in memory |
   | `crates/agents/src/claude.rs`: how a trusted folder is keyed in Claude Code's state file | Left: it reads this computer's `~/.claude.json`. A distro's is never read, so a conversation there loads the user's own settings at most, never a project's |
-  | `crates/chat/src/mcp_tools.rs`: the specialists' tools over a socket or a named pipe | Left: a specialist's CLI runs on this computer only (`drivers::resumed_on` gives none elsewhere) |
-  | `crates/chat/src/consult_codex.rs`, `claude_resets.rs`, the usage reads | Left: they ask this computer's accounts (WSL-10) |
+  | `crates/chat/src/mcp_tools.rs`: the specialists' tools over a socket or a named pipe | Left then: a specialist's CLI ran on this computer only. [Since protocol 13](#what-protocol-13-built) a distro's reaches them through the relay |
+  | `crates/chat/src/consult_codex.rs`, `claude_resets.rs`, the usage reads | Left then: they asked this computer's accounts. Since [WSL-10](#what-wsl-10-built) the usage reads and the banked resets take a launcher and are asked per machine; `consult_codex.rs` is still this computer's |
   | `crates/platform/src/terminal.rs` | Left as it is; a distro's terminal is a new entry beside it (`run_in_distro`) |
 
 - **Attachments: copied, not read through the mount** (`app/src/machines/chat.rs`, `attach`).
@@ -825,7 +840,8 @@ what stands.
   Codex and the ACP engines are given their MCP servers another way (read from the config file
   on this computer, without its environment): in a distro they get none of Zeca's tools yet.
   The question tools are not offered through the relay (what proves who asks is a process of
-  this computer), and the specialists' tools are not relayed.
+  this computer), and the specialists' tools are not relayed ([relayed since protocol
+  13](#what-protocol-13-built)).
 - **`/continue`** for a conversation in a distro's folder continues a session of that distro:
   the folder is translated, only that machine's sessions are candidates, its process is asked
   of the bridge (`proc.alive`), its CLI starts through the distro launcher, and its cards and
@@ -864,15 +880,639 @@ programs, four of them with real processes through the built bridge.
 
 **Known and open:** the walk in the running app; a Codex and an ACP turn in a distro (the test
 distro has neither CLI: their drivers are tested through a launcher that starts nothing);
-Zeca's tools for those engines; a clean Codex and specialists in a distro folder (a specialist
-conversation there still runs this computer's CLI against the network path, as before); the
-question MCP; skills of a distro (D14); titles and the text client still ask this computer's
+Zeca's tools for those engines; a clean Codex and specialists in a distro folder ([built with
+protocol 13](#what-protocol-13-built)); the question MCP; skills of a distro (D14); titles and the text client still ask this computer's
 Claude Code (E11); the first start after the bridge connects waits for the login shell, which
 runs what the user's startup files run (on the test distro, one more `ssh-agent` per bridge);
 Claude Code's own transcripts of a distro conversation are in the distro's `~/.claude`, as for
 any session there; a conversation started before this slice in a distro folder has a session
 only this computer's CLI knows, so its next turn starts a new one there from what was said;
 phase 3's exit test.
+
+### What WSL-10 built
+
+Usage, live metrics, Plans and banked resets of the accounts and logs that live inside a distro,
+on 2026-12-02: rows F1, F3, F5, F6 and F7, B10 for the agents that keep their numbers in files, and
+the owner's Q11. Proven by tests, one group of them on the real test distro through the real
+bridge with a throwaway home (made-up transcripts, a made-up sign-in, a shell script standing in
+for Claude Code); **not yet walked in the running app, no real account was read, and no request
+left this computer.** Where it differs from sections 2 and 3, this is what stands.
+
+- **Protocol 6** (`crates/protocol/src/bridge/ops.rs`). Five request kinds, each at version 1; 30
+  in all. Section 2's sketch named these `usage.scan {watermarks}`, `metrics.read` and
+  `account.files`; as built:
+
+  | Kind | Takes | Gives |
+  |---|---|---|
+  | `usage.logs` | `{after}` | `{logs: [{kind, path, size}], more}`: Claude Code's transcripts and Codex's session logs with their sizes, in the order of their paths, 400 a page. Reads no file |
+  | `usage.read` | `{kind, path, offset, state}` | `{records, next, state}`: the replies a log gained after the offset, as token counts (at most 1 000 a call), where the next read starts, and what a Codex log carries between reads (its model and last running total) |
+  | `metrics.prices` | `{catalog}` | Nothing. The price catalog the bridge estimates a session's cost with, kept in its memory |
+  | `metrics.read` | `{sessions: [{agent, id}]}` | `{reports, prices}`: one report per session (context, time, cost, tokens: `vults_agents::metrics::Snapshot` as JSON) or null when its log could not be read, and when the catalog the bridge holds was checked |
+  | `account.claude` | `{organization}` | `{token, organization, unreadable}`: Claude Code's own sign-in, for the one call the app is about to make (below) |
+
+- **F3, the scan: one reader, and the watermarks stay in the app.** `vults_agents::usage_scan::step`
+  reads a log from an offset (a chunk of 8 MiB and a count of replies at most) for both sides:
+  the app's pass for this computer, `usage.read` for a distro. **This is where the page was
+  wrong:** no list of watermarks is sent. A history is thousands of files, and that list would
+  not fit a frame; the app asks for a page of logs with their sizes, compares each size with the
+  offset its store kept for that machine and path, and asks only for a log whose size moved. A
+  log that did not grow costs no read and no request. Only a `.jsonl` file inside the agents' own
+  folders of logs is read (links resolved: a link out of them is refused), and an answer holds
+  numbers and a model's name, never a line of what was said. `usage_logs` and `usage_hours` are
+  written with the machine (their keys since migration 37); a reply is still counted once across
+  machines, by its own id. Cost adds the machines up: an hour of one model on two machines is two
+  rows of the answer, each naming its machine. A pass spends at most 90 s on one distro and
+  shares the pass's 256 MiB; a distro that is off or not connected is not started for it.
+- **F4, the databases: SQLite in the bridge (protocol 8).** OpenCode's database and
+  Antigravity's conversations are SQLite. Of the two ways there were, the bridge now links
+  `vults-agents` with its default feature `sqlite` (bundled SQLite, C) and opens them read-only
+  where they are, with the readers this computer's pass uses (`vults_agents::usage_db`). The
+  other way, the file carried in pieces and opened in the app's memory (`sqlite3_deserialize`),
+  was not taken: it would move every conversation, what was said in it included, into the
+  app's memory on Windows, and the scan promises only numbers cross. Measured before choosing:
+  the release bridge for `x86_64-unknown-linux-musl` grew from 2 273 360 to 3 508 280 bytes
+  with SQLite alone (+1.2 MB at `-Os`; 3 546 552 with the two new kinds; the hook is unchanged, it links no `agents`), is still a
+  `static-pie` with no interpreter, and `scripts/check-linux-bridge.sh` passes on it in the test
+  distro. CI's two `linux-bridge` jobs (`ci.yml`, `release.yml`) install `musl-tools` and set
+  `CC_<target>=musl-gcc`: `cc` would otherwise look for `x86_64-linux-musl-gcc` or
+  `aarch64-linux-musl-gcc`, and the ARM runner builds natively with `musl-gcc` (not run here:
+  the first CI run of this change proves it). A Windows developer builds the bridge with `zig cc`
+  for the C (no other toolchain): `CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER=rust-lld`,
+  `CRATE_CC_NO_DEFAULTS=1` (cc's `--target=x86_64-unknown-linux-musl` is a triple zig refuses),
+  `CC_x86_64_unknown_linux_musl="zig cc -target x86_64-linux-musl"`,
+  `AR_x86_64_unknown_linux_musl="zig ar"` and
+  `CFLAGS_x86_64_unknown_linux_musl="-fPIC -Os -ffunction-sections -fdata-sections"`. No feature
+  keeps a bridge without SQLite: both targets have a C compiler. Two kinds, each at version 1:
+
+  | Kind | Takes | Gives |
+  |---|---|---|
+  | `usage.dbs` | `{after}` | `{dbs: [{kind, path, modified}], more}`: OpenCode's database (when there) and each Antigravity conversation, with when each last changed (its write-ahead log counted), 400 a page. Opens none |
+  | `usage.db` | `{kind, path, since, skip}` | `{records, next, more}`: the replies since the mark as token counts, at most 1 000 a call. OpenCode's mark is its watermark (the last reply's update time read); a conversation's is its modification time, and one of more than 1 000 replies comes in pages (`skip`), the old mark kept until the last is in |
+
+  Only OpenCode's own file or a `.db` right inside Antigravity's folder of conversations is
+  opened (links resolved: one out of the folder is neither listed nor read, nor a database asked
+  for under the other agent's name). The app's pass (`usage_scan::scan_distro_dbs`) keeps the
+  marks in the store under the distro's machine and the same keys as this computer's
+  (`opencode:<path>`, `antigravity:<path>`); a conversation whose time did not move costs no
+  read; OpenCode is read on from its watermark until it stops moving. It shares the 90 s a
+  pass spends on one distro.
+- **B10, live metrics.** A distro's Claude Code, Antigravity, Cursor and Hermes sessions already
+  had theirs: they come in the hook's own payloads. The reads of logs moved: the `metrics` module
+  of `vults-agents` builds without SQLite, and the bridge runs its `Reader` for Codex, Qwen Code,
+  Copilot CLI, Kimi Code and Factory Droid, with its own cache (an unchanged log is only looked
+  at). Without Codex's index the log is found by its name (`rollout-<time>-<session>.jsonl`). The
+  estimated cost is priced in the bridge with the app's own catalog, sent once per catalog
+  (`metrics.prices`). *Protocol 8:* OpenCode and Hermes are read there too, from their
+  databases (the bridge links SQLite, F4), with no new kind: `readable_there` now names the
+  same agents as `readable`, and `metrics.read` answers them by the same `Reader`: OpenCode's
+  cost, model, tokens, response time and context; Hermes's cost, model and tokens (its context
+  still comes in its hook's payload). A build with SQLite whose Codex index lacks a session now
+  also finds its log by name, so the bridge lost nothing of WSL-10's. On the runtime's tick the distro sessions are asked apart from this computer's, so a slow bridge
+  (4 s at most) never holds the local read.
+- **F5, Plans.** A plan is its account's, and an account lives where its CLI is signed in.
+  `app/src/usage_machines.rs` reads, for each connected distro: Codex's windows, plan and banked
+  resets (`codex app-server` there), Claude's windows (Claude Code's own `get_usage` control
+  request there) and its plan name, each through the launcher of WSL-8, every 5 minutes, never
+  with the screen locked. A distro's Claude Code status line feeds the same figures. They are
+  kept by machine: the island's meters and `spend::plan` go on reading this computer's only, and
+  the Plans tab shows a distro's two cards under *Plans in the WSL distro {name}*. **Decided
+  where the page was silent:** the page said *a card per account, naming its machine when two
+  differ*. Built since (protocol 14, `account.marks`, the owner's ask): each side hashes one id
+  (Claude Code's `oauthAccount.accountUuid`, Codex's `tokens.account_id`) with
+  `vults_agents::accounts::marks`; an agent whose mark matches this computer's is neither read
+  in the distro nor shown there, only on this computer's card. A distro that cannot say is read
+  as before.
+- **F6, banked resets.** Codex: `account/rateLimitResetCredit/consume` through the distro's own
+  `codex`; no credential is read. Claude: `vults_agents::resets::claude_sign_in` (the strict
+  reader that was in `vults-chat`, one implementation) runs in the bridge for `account.claude`,
+  and the request leaves from the app through the gate with the version of the distro's Claude
+  Code. The sign-in is read only when asked, only with **Claude usage** on, crosses the stream
+  once, and is kept, logged and written nowhere in the distro or here; the bridge's and the
+  app's types for it print no value. Reading the count never opens the account file (the
+  organisation is asked only to use a reset). The attempt's key, the confirm (it names the
+  distro whose account pays) and the audit line are per machine. [ADR 0007](../adr/0007-plan-resets.md)
+  says it in full, and `CLAUDE.md` rule 4 now names a distro's Claude Code: **for the owner to
+  confirm.**
+- **Q11, the gate.** The keys of `codex-usage`, `claude-usage`, `codex-reset`,
+  `claude-resets-read` and `claude-reset` gain the machine (`claude-reset@wsl:<distro>`; this
+  computer's are unchanged, so its budget and traces from before still count). Each machine has
+  the feature's whole budget and its own request spans (`vults.machine`). No other feature takes
+  a machine: a made-up key has a budget of zero. The switches stay one per feature, and a
+  distro's key opens only while that distro is turned on with its Lab; Settings says, with the
+  Lab on, that the two switches also cover the distros. A key first asked after the app started
+  is seeded once from its own spans, so a restart gives a distro no fresh budget, and a
+  distro's banked resets are not read again within 5 minutes of the last read, restarts included.
+- **F1, the history of turns.** A finished turn carries its session's machine
+  (`core::turns::Turn`, `recap::Entry`), written to the `turns` column migration 37 made and read
+  back; a line of the old history file has none and is this computer's. Activity lists a
+  distro's turns under *{project} · WSL distro {name}*, so a project of the same name on this
+  computer is another group.
+- **F7, spend.** A distro session's cost (its status line, or its log through `metrics.read`)
+  joins the day's spend once, under the roost its repository has there (D3) and a name of its
+  own in the ledger (`claude@wsl:<distro>:<session>`), so a session with the same id on both
+  sides is two totals.
+
+Measured by the ignored test `machines::usage_real::a_real_distro…`, with a debug bridge copied
+to `/tmp/vults-wsl10-<pid>/bin` and `HOME` under the same folder: hello in 135 to 140 ms (protocol
+6); `usage.logs` 40 to 110 ms the first time (it asks the login shell for the agents' folders),
+two logs found; the app's own pass into a store of the test 7 ms, a transcript's reply written
+twice counted once and Codex's total as what it grew by, all under `wsl:archlinux`; the pass
+again with the store opened anew 1 ms and nothing added; one more reply appended in the distro,
+only it added (6 ms); `usage.read` of the sign-in file, of `.claude.json`, of a path climbing out
+of the folder and of `/etc/passwd` refused; `metrics.read` 1.2 ms, the Codex session's context
+(2 100 tokens, 1.05 %) and model from its log found by name, a session with no log null;
+`claude --version` there 4 to 10 ms and the plan's two windows 5 ms, through the distro launcher
+(the stand-in script, found on the login `PATH`); `account.claude` 0.7 ms, the made-up sign-in
+back, no organisation unless asked, a broken file answered as unreadable and a missing one as
+signed out; the bridge's whole log held neither the sign-in nor a word of the transcript; and
+`wsl.exe` ended in 8 ms with nothing left. The test stops before the request to Anthropic. The
+Linux unit tests of the bridge (75, and 4 that start the built binary), the app's end (33), the
+protocol (38), the workspace (23), `agent-config` (52) and the agents as the bridge builds them,
+without SQLite (158), ran inside the distro as static test programs; three more of the agents'
+cannot run as a copied program (they read this repository's files, or start Node and Python).
+
+Protocol 8 measured by the ignored test `machines::usage_db_real::a_real_distro…`, with a debug
+bridge (built on Windows with `zig cc`) copied to `/tmp/vults-db-<pid>/bin` and `HOME` under the
+same folder, OpenCode's database, an Antigravity conversation and Hermes's state made up on
+Windows and copied in, each holding a sentence that must not come back: hello in 112 ms
+(protocol 8); `usage.dbs` 27 ms, the conversation and OpenCode's database listed and a linked
+database out of the folder not; `usage.db` 2 ms for OpenCode and 1.5 ms for the conversation,
+numbers only; OpenCode's database asked as Antigravity's or Hermes's as OpenCode's, the link,
+the file out of the folder, a path climbing out of it and `/etc/passwd` refused; the app's pass
+(`scan_distro_dbs`) into a store of the test 34 ms, OpenCode's reply and the conversation's two
+counted under `wsl:archlinux`; again 3 ms and nothing added (the conversation not asked);
+OpenCode's database grown by one reply, only it added (31 ms); `metrics.read` 4 ms, OpenCode's
+session with its cost (0.125), model, tokens, response time and context (11 951), Hermes's with
+its cost (0.25), model and tokens; the bridge's log held nothing said. Inside the distro as
+static test programs: the bridge 81 and 4 that start it, the app's end 33, the protocol 38, the
+workspace 26, `agent-config` 52, and the agents as the bridge now builds them, with SQLite, 174
+(the same three as above cannot run copied). The release bridge for `x86_64` passes
+`scripts/check-linux-bridge.sh` in the distro.
+
+**Known and open:** the walk in the running app; a real account on either side (the Codex and
+Claude reads through a real CLI in a distro, a banked reset read and used: none was tried, the
+test distro has no Codex and no real Claude Code turn or account read was made); F4 and the
+metrics of OpenCode and Hermes against a real agent's database (only made-up ones were read,
+in the shapes the readers' own tests use) and the first CI build of the bridge with `musl-gcc`
+on both runners (the `aarch64` one was not built here); two distros signed in to one account
+show its plan twice. A conversation of the chat in a distro folder is still counted by the scan
+like any session there (the chat's own Claude Code writes its log in the distro).
+
+*Closed on 2026-12-02, proven by tests, no app walked:* **F2**, a journal line is written with
+its machine (`vults_store::journal::Entry::machine`, migration 37's column) and read back; a
+row from before is this computer's (`journal::tests::a_distro_s_line_keeps_its_machine`). The
+turn's, the card's and the chat's lines each carry theirs: a chat line takes the machine its
+folder is on that turn. **F8**, *Clear history* leaves no row of a distro in the turns, the
+conversations, the journal, the memory's proposals, the dictations or the traces, and the audit
+keeps only its own `audit-cleared` line; usage totals stay, as this computer's do
+(`tests::clear_history_leaves_no_distro_row_behind`). **The recap and the day's summary** name a
+distro's project *{project} · WSL distro {name}* (`core::i18n::project_on`, the UI's sentence
+with its three translations), so a namesake here is another project in the week's list, its
+headline and the model's reading of a day; Zeca's `journal_day` tool names it the same way. The
+"While you were away" digest names no project, so nothing changed there. **Cost** has a filter
+(*All machines*, *This computer*, each distro) shown only once a distro has rows, checked by
+`scripts/check-usage-format.mjs`. **A chat turn's cost:** the chat adds nothing to the day's
+spend ledger; its cost is kept on the turn's trace span, which now carries `vults.machine` (as
+the gate's request spans, Q11) when the turn ran in a distro, the machine derived from the
+folder each turn (WSL-8), and **Activity → Traces** names the distro.
+
+### What WSL-11 built
+
+The rest of the matrix, and what the earlier entries had left open, on 2026-12-02: rows B15,
+C12, C13, D3 (the Roosts page), G1, H1, I2 (the words), J1, K2, K7 and K10, the consent subject
+of B5 and the Audit page of B8, with Zeca's tools for every engine of E12. Proven by tests, one
+group of them on the real test distro through the real bridge, with fixtures only (no real CLI
+was started there and no account was touched); **not walked in the running app**. Four things
+were judged not to build, each with its reason below and a sentence in the UI where a control
+would have been. Where it differs from sections 2 and 3, this is what stands.
+
+- **Protocol 7** (`crates/protocol/src/bridge/ops.rs`; 6 is WSL-10's). Five request kinds, each
+  at version 1, and no new frame type. The reads run off the relay's task, as every request:
+
+  | Kind | Takes | Gives |
+  |---|---|---|
+  | `cli.versions` | `{names}`, bare command names, 64 at most | `{versions}`: the first line each CLI printed for `--version`. A name that is not there is not on the `PATH`, failed, or took over 3 s |
+  | `machine.diag` | `{}` | `{login, path, git, kernel, arch}`: whether the login shell answered, the folders commands are looked for in (no folder of the Windows host, no other variable), `git --version`, the kernel's release |
+  | `net.listens` | `{ports}`, 16 at most | `{open}`: the ports of those asked that take a connection on the distro's own loopback (IPv4 or IPv6). Nothing is sent on it |
+  | `chat.servers` | `{key, servers: [{name, token}]}`, as `chat.mcp` | `{path, servers: [{name, command, args}]}`: the same file written, and each server as the command that runs its relay from that file |
+  | `files.words` | `{cwd}` | `{root, name, words}`: the names a repository suggests for dictation; no root outside one |
+
+  `cli.versions` is the one kind that starts a program the app did not ask for by name as a
+  process of a chat: each file found as `which` finds it, run with `--version` alone, nothing
+  on its standard input, in a session of its own that is ended whole at the limit. They answer
+  side by side, so the slowest sets the wait. `env.login` and `version` of section 2 are these
+  two (`machine.diag`, `cli.versions`), under other names and shapes.
+- **The relay from a file** (`crates/wsl/src/relay.rs`, `named`). `vults-wsl --mcp-relay <config>
+  <server>` reads the relay socket and the word from the MCP config the bridge wrote for that
+  conversation, instead of from its environment. It takes the file only when it is a plain file
+  nobody else may write, in a folder private to the user, and names that server. So a CLI that
+  is given a command and arguments and no variables gets Zeca's server with the word on no
+  command line: Codex's `-c mcp_servers.<name>.command` and `.args`, and an ACP agent's
+  `mcpServers` entry.
+- **E12, Zeca's tools for Codex and the ACP engines.** A driver read the MCP config file on this
+  computer (`codex_server::zeca_servers`), which a path of the distro is not. `Spec` gains
+  `mcp_servers`: the servers the file names, handed over by the app when the file is on
+  another machine (`Chat::replace_mcp_servers`, `machines::chat::mcp_servers`). The app keeps
+  only a server of Zeca's own name run by an absolute file of the distro, whatever a bridge
+  answers. **Not exercised with a real Codex or ACP agent** (the test distro has neither): the
+  bridge's answer, the relay started from it with no variable, and the app answering
+  `initialize` and `tools/list` through it were run on the distro; the drivers' arguments are
+  tested here.
+- **C12, K7, the doctor and the report per machine** (`app/src/machines/doctor.rs`).
+  `machine_doctor` gives the rows Settings → Agents shows for this computer, for a distro:
+  `which`, `cli.versions`, then `config.status` per agent; a status that could not be read is
+  `error`, never a guess. The page shows them under the distro's agents (*What each agent can
+  do in {name}*). `diagnostic_report` gains a section per distro turned on: its state, the
+  bridge's and the hook's protocol and the build, the kernel, git's version, the folders
+  commands are looked for in with the home written as `~`, and each agent's version and hooks.
+  A machine that cannot be asked is still named with its state.
+- **C13, K2, Settings names the machine.** *Agents* lists this computer's agents, then each
+  distro turned on (its agents when connected, a sentence and the way to Machines when not).
+  *Approvals* lists every machine's *Always* rules (`rules_list` gives them all, and
+  `rule_remove` counts in that list); a distro's says *Answers only in the WSL distro {name}*.
+  *Projects* lists the choices kept for a distro's own folders under this computer's
+  (`machine_projects_list`; `project_set` takes the machine). The Audit rows name the distro
+  (`AuditLine.machine`).
+- **B5, a distro's policy.** The consent's subject is the label of the diff the user accepts.
+  For this computer it is what it always was (the folder, or `everywhere`), so every consent
+  given before machines still stands; for a distro it is `wsl:<distro>:<folder>` or
+  `wsl:<distro>:everywhere` (`app/src/policies.rs`, `subject_on`, `machine_of`: a distro's name
+  holds no `/` and a folder starts with one, so the two parts cannot be confused). The policy
+  editor asks where the policy holds once a distro is on, and the diff shown names the machine.
+  `~` is the distro's home, which the app learns when the distro's bridge says hello: a policy
+  that needs it does not answer before that, and neither can a session of that distro arrive
+  before it. A consent filed under a distro's subject whose text names another folder never
+  answers, as on this computer.
+- **K10, *Forget this machine*.** It now revokes the machine's policies too, and gives
+  Connections back to this computer's `gh` when they used the distro's; the page counts the
+  policies with the rules and the project choices. **This page was wrong:** it said Forget
+  removed policies while no policy could belong to a distro and nothing removed any.
+- **G1, Connections' `gh` per machine** (`crates/connectors/src/elsewhere.rs`,
+  `app/src/machines/gh.rs`). Q5 as the owner decided it, placed on Settings → Machines: a
+  distro that is on has *GitHub CLI for Connections*, one machine at a time, saved as
+  `connector_machine` in `settings.json` (absent: this computer's; no version step, since a
+  version that does not know the field falls back to this computer's `gh`). The connectors
+  know no machine: every `gh` they would start is offered to a runner the app installs, which
+  runs it in the chosen distro through the launcher the chat uses, with the same arguments,
+  its input, `GH_PROMPT_DISABLED=1`, 30 s, and the limits each read already had. No token is
+  seen on either side, and the network gate is asked exactly as before (the connectors call
+  it before they reach the runner). A distro that is chosen and on but not connected is said
+  (`NOT_CONNECTED`), never answered by this computer's `gh` in its place: that would be
+  another login. A distro that is turned off, or the Lab off, is this computer's `gh` again.
+  The connection's card says whose `gh` it uses. **G2 is not built:** GitLab's `glab` keeps
+  running on this computer (its one call sets its own environment and timeout; the runner
+  declines it), and Gitea is HTTP. ([Built with protocol 12](#what-protocol-12-built).)
+- **B15, a distro session's local servers** (`app/src/machines/servers.rs`). `open_local_server`
+  takes the session's machine. For a distro the app asks the distro whether the port listens
+  (`net.listens`), then tries the port itself, and opens the browser only when this computer
+  reached it. Otherwise the card says which it is, in a sentence: the server runs in the distro
+  and Windows cannot reach it at `localhost`; nothing listens there any more; or the distro
+  could not be asked. **Q8, measured** on the test distro (WSL's default networking): a server
+  on the distro's `127.0.0.1` was reached from Windows at `localhost`, the first connection
+  taking 0.5 to 1.0 s; and for about 2 s after the server stopped, Windows still took a
+  connection on that port though nothing was behind it (WSL's own forwarder). So a connection
+  from here alone proves nothing, and the distro's answer wins. An address by the distro's IP
+  is not built: only this computer's loopback ever opens, whatever an agent's output names.
+- **D3, H1, roosts.** The Nest's Roosts page puts a distro's session in the roost its bridge
+  read (`roosts::group` takes the key, the name and the branch from the view), so one GitHub
+  repository cloned on both sides is one roost with the sessions of both, its pull requests
+  and its one memory (`roosts::memory_file`: the memory's file is named from the key and the
+  name, wherever the repository was read). A distro's tree says its distro and has no *Chat
+  here* (that takes a folder as this computer names it). The shared instructions file is not
+  read for a distro's tree (D13).
+- **I2, dictation's words.** The extractor moved to `vults_workspace::words` with its tests;
+  the bridge runs it in the distro (`files.words`) when a distro session's repository is read,
+  and only names come back, bounded again on this side. They are kept by the root the distro
+  names, so a terminal or an editor whose title names the folder gets them. The target of a
+  dictation still follows the focused window's session, which a distro's never is (B17).
+- **J1, the phone's card.** `Card.machine` is the distro's name, absent for this computer, whose
+  card is then the bytes it always was: no link version step, and a phone that does not know
+  the field ignores it. What the phone signs already named the machine (B2). **There is no
+  Android app in the tree** to show it; the relay's example phone prints it.
+- **Q12, an agent with no Linux build.** `machine_agents` gives `unavailable`, the registry's
+  agents with no Linux build (`vults_agents::registry::NO_LINUX_BUILD`); the page lists them
+  under *Not available on Linux*, with a sentence and no button. **The list is empty:** every
+  agent the registry has today ships for Linux, so the group never shows until one does not.
+
+**Not built, and why:**
+
+- **B16, B17, jump and focus.** A distro session's terminal is a window of Windows (Windows
+  Terminal, VS Code) whose process tree ends in `wsl.exe`, and the session's pid is a Linux
+  one. Telling which window is which needs either the distro named on a `wsl.exe` command
+  line (read from another process's memory) or a variable only some terminals pass (Q13,
+  still not measured from a real tab). Nothing here can be exercised without bringing windows
+  forward on the owner's desktop, and a wrong window raised is worse than none. So the island
+  has no *Open terminal* for a distro session: a sentence says its window is the user's to
+  find and its folder opens from here. A distro session still counts as not watched. Looked at
+  again, read only, [after WSL-11](#c14-and-b16-b17-after-wsl-11): still not built, with what
+  was measured.
+- **C14, the question MCP.** Judged not to build here, as said in this bullet until then:
+  what proves who asks is the asking process's chain on this computer
+  (`vults_peer::Requester`), and the bridge's `SO_PEERCRED` was taken to prove a user, not an
+  agent. **That was wrong:** it gives the peer's pid too, and the bridge reads `/proc` in its
+  distro as the app reads it here. [Built after WSL-11](#c14-and-b16-b17-after-wsl-11).
+- **E13, specialists in a distro folder.** A specialist's CLI is isolated and given its tools
+  over a socket or a pipe of this computer; for Codex its isolated home is given this
+  computer's sign-in in memory. Running it in a distro means either carrying that sign-in
+  into the distro or reading the distro's, which rule 4 does not let this entry decide. The
+  owner decided on 2026-12-02 (carry it, at the moment of use): [built with protocol
+  13](#what-protocol-13-built).
+- **E3, a clean Codex in a distro.** The same sign-in: a clean Codex has a home of its own
+  that holds no login, and is handed this computer's. Built with protocol 13, as E13.
+
+Measured by the ignored test `machines::rest_real::a_real_distro…`, with a debug bridge copied
+to `/tmp/vults-wsl11-<pid>/bin`, a home, a socket folder and the app's own files under the same
+folder, and fixtures for `claude` and `gh` in that home (the real ones were never started):
+hello in 170 to 200 ms; `cli.versions` 66 to 100 ms the first time (the login shell asked) and
+11 to 13 ms after, with the fixture's line and git's, and nothing for a CLI that is not there;
+`machine.diag` 9 to 10 ms (17 folders, none of the Windows host); the doctor's row for the
+fixture with its path as `~/.local/bin/claude`, its version and hooks *missing*; `net.listens`
+7 to 16 ms, a `python3 -m http.server` on `127.0.0.1` seen open, reached from Windows in 0.5
+to 1.0 s, and still answered by Windows for about 2.2 s after it stopped; `chat.servers` 5 ms,
+the relay started from its file with no variable and the app answering `initialize` and
+`tools/list` in 24 ms, a wrong server's name or a missing file refused with exit 2;
+`files.words` 2 ms; the fixture `gh` run in 14 ms with each argument whole, its input, its
+failure in its own words, an answer cut at the limit, and a CLI that is not there said as
+such; and with the app gone, neither the bridge nor the server left running.
+
+**Known and open:** the walk in the running app (every page above, in light and dark, at
+480 × 360); a real `gh` signed in inside a distro; a real Codex and ACP turn with Zeca's tools;
+the Android app's card; jump and focus (above); the two keys for one distro folder with no
+remote (a conversation's network path against a session's Linux path) still give two roosts
+and two memories for such a repository; D13; D14 (both [built with protocol 12](#what-protocol-12-built)).
+
+### C14 and B16, B17 after WSL-11
+
+On 2026-12-02, the two items WSL-11 judged not to build, looked at again. C14 is built; B16 and
+B17 are not, and what was found is below. Proven by tests, one of them on the real test distro
+through the real bridge with a throwaway home and a stand-in agent (no real agent was started
+there: **no real Claude Code turn**); **not walked in the running app**, and no window was
+opened, raised or focused.
+
+- **Protocol 9** (`crates/protocol/src/bridge.rs`, `ops.rs`; 8 is another slice's). One frame
+  type and three request kinds, each at version 1; 38 kinds in all:
+
+  | Frame or kind | Way, takes | Gives |
+  |---|---|---|
+  | `relay.ask {ch, asker: {relay, client}}` | bridge to app, in place of `relay.open` | A question-only connection opened with the word `questions`; `relay` and `client` are `{pid, started}` as the bridge read them. The rest is `relay.data` and `relay.close` |
+  | `questions.status` | `{agent}` | `{path, installed}`, or the refusal |
+  | `questions.preview` | `{agent, install}` | `{diff, fingerprint}`, or the refusal |
+  | `questions.apply` | `{agent, install, fingerprint}` | `{path, backup}`, or the refusal (the file changed since the diff) |
+
+- **C14, the proof, made in the distro.** An agent there runs `vults-wsl --questions-mcp` as
+  its MCP server. That process is the relay of WSL-9 with no word of the app's: it finds the
+  relay socket beside the hook sockets the bridge binds (`unix::hook_sockets`, the same list),
+  says `questions`, and carries its standard streams. When the bridge accepts a connection on
+  the relay socket it reads, at once, `vults_peer::Requester::socket` on it, the very proof the
+  app makes on Linux: the kernel's `SO_PEERCRED` for the user and the pid, that pid's file the
+  bridge's own (device and inode), and above it, past system shells only, the agent, each with
+  its start time. A `questions` connection with no such proof, or one whose chain no longer
+  stands, is closed and never reaches the app. While it lasts the bridge reads the chain again
+  every 250 ms and closes the connection as soon as a process of it is gone or another (a pid
+  given again, a relay reparented when its agent died). The words of the app's own relays
+  (32 hexadecimal digits) are never `questions`, and their connections are relayed as before.
+- **The app decides, as for a local agent.** `relay::serve` hands a `relay.ask` connection to
+  `questions::transport::serve_distro`: the server's own code (`mcp::stdio::serve`,
+  question-only) runs in the app on a thread, and each question goes through the same in-memory
+  connection a local relay opens (`connection_run`), with a `Proof::Distro` (the machine, the
+  two processes, and a flag that turns false for good when the bridge closes the connection) in
+  place of the local `Requester`. So everything else is unchanged: the user's *Agents may ask*
+  consent (a distro's agent is always an external client, never the chat's own CLI), the lock,
+  the surface lease, the deadline, the human's separate Send, the audit before delivery and the
+  acknowledgement after it. The audit lines carry the machine; the island's card says *Requested
+  by process {pid} in the WSL distro {name}*. Rule 2 is untouched: the reply is text and never
+  answers a permission.
+- **The install, by the bridge.** The edit of the agent's config moved from the app to
+  `vults_agents::questions` (one implementation: strict read, diff, fingerprint, dated backup,
+  atomic write, a foreign `vults-questions` entry never replaced). The bridge runs it with its
+  own file as the server; the app sends `questions.apply` only with the fingerprint of the diff
+  the user saw. Settings → Dictation → Agents lists each connected distro's Claude Code and
+  Codex under this computer's (*Claude Code in the WSL distro {name}*), with the same review and
+  *Write the file*.
+- **Measured** by the ignored test `machines::questions_real::a_real_distro…`, with a debug
+  bridge copied to `/tmp/vults-q-<pid>/bin` and a home, a socket folder and the app's own files
+  under the same folder: hello in 139 ms; `questions.status` 30 ms the first time (the login
+  shell asked) and 1 ms after; `questions.preview` 1 ms; `questions.apply` 4 ms, a dated backup
+  beside the `.claude.json` that was there and the agent's own keys kept, none for a Codex
+  config that was not; a fingerprint never shown refused. The stand-in agent was `setsid -f -w`
+  under a shell under `timeout`: the bridge named `setsid` as the client and the relay as its
+  own file, both start times equal to what `proc.alive` reads; `relay.ask` 170 to 190 ms after
+  the start; the question reached the app's runtime in 1.4 to 1.7 ms; a reply sent and
+  acknowledged by the relay in 24 to 28 ms, each audit line under `wsl:archlinux`; the agent
+  killed with its relay left running, and the question unavailable 303 ms later (only the
+  bridge's look at the chain could end it); `python3` saying `questions` on the relay socket
+  closed and never heard by the app; removal leaving the agent's own keys; with the app gone,
+  nothing of the test's left running.
+- **Not done for C14:** the question tools of the chat's own CLI in a distro (its Zeca relay
+  still offers none: a word of the app's proves the conversation, and the chat's local question
+  tools rest on the CLI being this app's child), [built with protocol 12](#what-protocol-12-built) by the
+  bridge reading that the CLI is its own child; a real Claude Code or Codex asking through it.
+
+**B16, B17: not built, and what was found (Q13).** Read only, from the process lists of both
+sides; no terminal tab was opened, so nothing below was seen from a real Windows Terminal tab.
+
+- **`WSLENV`.** Windows Terminal gives its children `WSLENV=WT_SESSION:WT_PROFILE_ID:`: this
+  computer's own agent session, started from a Windows Terminal tab, carries exactly that, and
+  `WT_PROFILE_ID` crossed into the distro with it. `WT_SESSION` itself was not in that
+  environment (something between the tab and the agent removed it), so it was not seen
+  crossing; set by hand with `WSLENV=WT_SESSION`, it did. So a distro session started from a
+  Windows Terminal tab very likely has the tab's `WT_SESSION` in its environment, which the
+  bridge could read from `/proc/<pid>/environ` (that one variable, none other).
+- **Why `WT_SESSION` is not enough.** On Windows the same value is only in the environment
+  block of the tab's `wsl.exe` (another process's memory: no process list or command line has
+  it), and Windows Terminal runs every window in one process: a `wsl.exe` leads to that process,
+  then to its windows by title, as this computer's jump does today, and never to a tab. Built,
+  it would raise a window only when Windows Terminal has one window, or one whose title names
+  the folder.
+- **The distro's side of each `wsl.exe`.** Each console gets one `SessionLeader` process under
+  the distro's `/init`, then a `Relay(<pid>)`, then the program: three `wsl.exe` started from
+  one console within 340 ms shared one leader; the app's bridge, in its own hidden console, has
+  its own; a later `wsl.exe` from the first console, once the others had ended, got a new one.
+  So the leader is per console while one of its `wsl.exe` runs (each Windows Terminal tab has a
+  console of its own: inferred, not seen), not per `wsl.exe`. A session under `tmux` or a
+  service has no leader above it at all.
+- **Times.** `/proc/stat`'s `btime` is in whole seconds, so a leader's start time maps to
+  Windows' clock only by calibration against a known pair (the bridge's leader and the
+  `wsl.exe` the app started): measured twice, 6 minutes apart, the estimate fell 57 and 65 ms
+  before the real `wsl.exe`'s creation, so on a warm distro it holds to about 10 ms. It does
+  not hold when the two latencies differ: a bridge started while the distro booted carries
+  seconds of it, and Windows Terminal restoring several WSL tabs starts their `wsl.exe` within
+  a few hundred milliseconds of each other (three started here 223 and 115 ms apart, each
+  `wsl.exe` spawning a second one 17 to 22 ms later). A wrong unique match would raise a wrong
+  window.
+
+So no mapping was found that is both certain and testable without the owner's windows: the UI
+keeps its sentence, and a distro session still counts as not watched. What would settle it:
+reading `WT_SESSION` from a real tab's distro session and from its `wsl.exe`'s environment
+block, on a test computer whose windows may be raised.
+
+### What protocol 12 built
+
+On 2026-12-02, what C14 and WSL-11 had left open, in this order: the question tools of the chat's
+own CLI in a distro, D14, E11, D13 and G2. Proven by unit tests on both sides, and by the ignored
+test `machines::protocol12_real::a_real_distro…` on the real test distro through a debug bridge copied
+to `/tmp/vults-c-<pid>/bin`, with a home, a socket folder and the app's own files under the same
+folder and fixtures for `claude`, `glab` and the chat's CLI (a `python3` script): **no real CLI was
+started there and no real Claude Code turn was spent**; **not walked in the running app**.
+
+- **Protocol 12** (`crates/protocol/src/bridge.rs`, `ops.rs`). One frame type and four request
+  kinds, each at version 1; 46 kinds in all:
+
+  | Frame or kind | Way, takes | Gives |
+  |---|---|---|
+  | `relay.chat {ch, token, asker}` | bridge to app, in place of `relay.open` | A connection under one of the app's words whose client, past system shells, is a direct child of the bridge (a process the app started with `proc.start`), with the chain as read. The bridge reads it again every 250 ms and closes the connection when it no longer stands, as for `relay.ask` |
+  | `skills.list` | `{cwd}` | `{skills: [{name, about}]}`: the Claude Code skills of the distro's home and of the folder (`vults_agents::skills`), names and descriptions only |
+  | `roost.share` | `{cwd}` | `{agents}`: `shared`, `offer` or empty for the repository the folder is in |
+  | `roost.share.preview` | `{cwd}` | `{file, diff, fingerprint}` for the import of its `AGENTS.md` into its `CLAUDE.md`, or the refusal |
+  | `roost.share.apply` | `{cwd, file, fingerprint}` | `{path, backup}`, or the refusal: another file than the one Claude Code reads there, or bytes that changed since the preview |
+
+- **The chat's own CLI asks, as on this computer.** On Windows the chat's CLI gets the question
+  tools because the requester's chain shows it is the app's child (`Requester::launched_by`). In
+  a distro the same proof is read by the bridge: on every relayed connection it reads
+  `Requester::socket` (already done for `questions`) and whether the client's parent is the
+  bridge itself. Only the processes the app starts are the bridge's children, so with the
+  conversation's word that client is the conversation's CLI. The app serves such a connection
+  with Zeca's server and the question tools (`mcp::relayed_asking`, the server's own loop on a
+  thread, `questions::transport::serve_chat_distro`), each question with a `Proof::Distro` whose
+  `chat` is true: `Proof::launched_by` is then true while the bridge keeps the connection, so the
+  question is the chat's, not behind *Agents may ask*. Everything else is the same code: the
+  lock, the lease, the deadline, the human's separate Send, the audit (with the machine) before
+  delivery. Rule 2 holds: the reply is the text of a tool result and never answers a permission.
+  A client under a shell that stays (`sh -c "…; true"`), or a process that only read the word
+  from the config file, is not the bridge's child: its connection goes up as `relay.open`, with
+  Zeca's tools and no question tool, and its `ask_user` never reaches the app (measured). The
+  same holds as on Windows for the model's own Bash: a relay a CLI's shell tool starts has that
+  CLI above it, past the shell. **Codex** in a distro is a Node launcher that starts its native
+  binary, so its client's parent is the launcher, not the bridge: it gets Zeca's tools and no
+  question tool, as Codex on Linux does today (not measured with a real Codex: the test distro
+  has none).
+- **D14, skills.** The reader moved to `vults_agents::skills` (one implementation, its tests
+  there); `chat_skills` asks the bridge for a folder in a distro (`machines::chat::skills`) and
+  keeps only what its own read would (`skills_of`: a name the CLI takes, the first of a name, a
+  bounded description, 200 at most). A `SKILL.md` that is not a plain file is skipped before it
+  is opened (a FIFO would have hung the read here too).
+- **E11, titles.** `titles::name` asks `machines::chat::machine_of` for the conversation's folder
+  and, for a distro's, runs `summary::question_on` with the `DistroLauncher` in the folder as the
+  distro names it: the same tool-free client, the same gate (`chat-titles`). A distro that cannot
+  be asked fails before the gate, so it spends nothing. Only Claude Code conversations are named,
+  as before.
+- **D13, a roost's shared instructions file.** What the Nest calls *sharing `AGENTS.md`*: a
+  repository with an `AGENTS.md` its `CLAUDE.md` does not import is offered the import, shown as
+  a diff, written on a click (rule 3). The code moved to `vults_workspace::share`; the bridge runs
+  it for the repository a distro folder is in, its backup in the distro's `~/.vults/backups`
+  (never in the repository). The Roosts page asks `roost.share` for a distro's tree when this
+  computer's trees of the roost said nothing; the preview tries this computer's trees, then each
+  distro folder of the roost, and names a distro's file `wsl:<distro>:<path>` for the apply to
+  name it again (`machines::share::file_of`, `parse`: the first `:/`, since a distro's name holds
+  no `/`). The apply sends only the fingerprint the preview gave and only to a folder of that
+  roost on that distro; the bridge refuses a file that is not the one Claude Code reads there.
+- **G2, `glab` per machine.** `glab` is used as `gh` is: one call, its arguments, its variables
+  (one removed), its query on standard input, a limit. `gitlab::poll` offers it to the runner
+  first (`elsewhere::run`), and the app's runner takes `glab` with its own choice,
+  `gitlab_machine` in `settings.json` (absent: this computer's; a version that does not know it
+  drops it), set by *GitLab CLI for Connections* on a distro's card, apart from `gh`'s: one login
+  may be on Windows and the other in a distro. Its sentences are GitLab's (`GLAB_NOT_CONNECTED`,
+  `GLAB_NOT_INSTALLED`, and *GitLab did not respond in time.*); *Forget this machine* clears it;
+  the GitLab connection says whose `glab` it uses.
+
+Measured by `machines::protocol12_real` (protocol 12, debug bridge with optimisation): hello in 150 to
+160 ms; `skills.list` 1.1 to 1.3 ms, the home's and the folder's, no body; `roost.share` 0.9 ms,
+its preview 1.0 ms, a wrong file and a stale fingerprint refused, the apply 5.3 to 5.5 ms with its
+backup under the home's `.vults/backups` and the file `# Kestrel` then `@AGENTS.md`; a title by the
+fixture `claude` through the launcher in 170 to 230 ms, run with `--model haiku`, no tools, no
+settings, in the repository's own path; `glab` in 5.6 ms with each argument whole, its variable,
+its input, and one that is not there said in GitLab's words; the stand-in CLI started by the
+bridge listed Zeca's five tools and `ask_user`, `vults_dictate`, its question reached the app's
+question runtime 80 to 90 ms after the start with `launched_by` true, the reply `main` came back
+as a tool's text and the delivery was acknowledged; the same stand-in under a shell that stays
+had no question tool and its `ask_user` was refused without reaching the app; with the app gone,
+nothing of the test's left running and its folder removed.
+
+**Not built, and why:** nothing of the five. **Known and open:** the walk in the running app (the
+Roosts page's offer for a distro roost, the `/` list, the Machines card's second switch, in light
+and dark at 480 × 360); a real Claude Code turn asking through the relay (a real CLI's MCP client
+was not exercised, only the stand-in's lines); a real `glab` signed in inside a distro; Codex's
+question tools in a distro (above).
+
+### What protocol 13 built
+
+On 2026-12-02, the last open chat items, E3 and E13, after the owner's decision: *carry this
+computer's Codex sign-in into the distro only at the moment of use.* Proven by unit tests on both
+sides, and by the ignored test `machines::protocol13_real::a_real_distro…` on the real test distro
+through a debug bridge copied to `/tmp/vults-k-<pid>/bin`, with a home, a socket folder and the
+app's own files under the same folder, a `python3` stand-in for `codex` in that home and a made-up
+`auth.json` in a throwaway folder of this computer: **no real CLI was started, no real sign-in was
+read**; **not walked in the running app**.
+
+- **Protocol 13** (`crates/protocol/src/bridge.rs`, `ops.rs`). One field and one request kind;
+  47 kinds in all:
+
+  | Field or kind | Takes | Gives |
+  |---|---|---|
+  | `proc.start`'s `clean` | `true` | The process gets the variables the app set and the login shell's `PATH` only: nothing else of the bridge's or the login shell's environment. Sent only when true, so a frame without it reads as before |
+  | `codex.home` | `{scope, account, thread?, own}`, each a word | `{root, home}`: `~/.vults/codex/<scope>/accounts/<account>` and its `home`, made private (700, every level the bridge makes), or the refusal `external` (a `config.toml`, `hooks.json` or `rules` there), `lost` (the thread is not one it recorded) or `failed` |
+
+  `scope` is a hash of the folder this computer keeps the same home in (Zeca's clean chat, each
+  specialist), so the same place here is the same place there; `account` is the hash of the
+  login's account and user (`codex_isolation::identity`), never the login. The home logic is one
+  implementation, `vults_agents::codex_runtime` (`prepare`, `own_thread`), run by the app for
+  this computer's homes and by the bridge for a distro's.
+- **E3, a clean Codex in a distro** (`codex_server::AppServer::start`). As on this computer, at
+  each start the app reads this computer's Codex login (`auth.json`, or Codex's keyring entry)
+  with the existing `credentials()`, keeps only the access token and the account id, and asks
+  the launcher for the home (`Launcher::codex_home`; the `DistroLauncher` sends `codex.home` and
+  holds the answer to a path under the app's folder for that scope and account). The distro's
+  Codex is started clean (`Pipes::IN_CLEAN`, `codex_isolation::prepare_there`: `HOME`,
+  `CODEX_HOME`, `XDG_*` into that home, `--strict-config` and the same `-c` options, among them
+  `cli_auth_credentials_store="ephemeral"`), its config read and held to the clean one
+  (`qualify`), then handed the login with `account/login/start` on its standard input, and its
+  config read again. The new thread is recorded in the home; a thread to resume must be one it
+  recorded. A clean Codex in a distro never falls back to `codex exec` (which would read the
+  user's own home there), and a sign-in is never handed to a Codex that is not in a home of the
+  app's. Renewal stays as on this computer: when Codex asks, this computer's Codex refreshes its
+  own login and the new access token is handed over the same way.
+- **The sign-in's path.** It is read on Windows, crosses the bridge's stream once per start inside
+  a `proc.in` frame, and lives in the distro only in the CLI's memory: it is never in a frame the
+  bridge logs, a file, a variable or an argument. The bridge's log names only the program and the
+  folder of a start.
+- **E13, specialists in a distro folder.** A specialist's conversation now follows its folder's
+  machine like Zeca's (`Chat::set_machine`, `resume_on` and `drivers::resumed_on` take it): the
+  distro's Claude Code (with no settings and `--strict-mcp-config`) or a clean Codex as above.
+  Each turn its tool service is bound on this computer as before and published through the
+  launcher (`Launcher::tool_service`): the app gives the turn a word of its own
+  (`relay::Words::give_tools`), has the bridge write a config naming the relay as
+  `vults-specialist` in a folder of that turn (`chat.servers`, named by the word's hash), and hands Claude
+  Code the file and Codex the server's command. The app answers that word's lines with the code
+  the CLI's MCP child runs on this computer (`vults_chat::specialist_mcp_answer`, the turn's own
+  service), never Zeca's server or a question tool, whoever the client is; each write still asks
+  through the turn's `Approver`. When the turn ends the word is forgotten and the folder removed.
+  Rule 2 is unchanged.
+- **UI.** The empty specialist chat no longer says it runs this computer's CLI on the network
+  path; the clean setup's explanation in a distro folder says Codex gets a home of its own in the
+  distro and this computer's Codex login only in memory. One new sentence: a specialist's tools
+  that could not be prepared in the distro.
+- **Found on the way:** a clean Codex on this computer offered Zeca's server and then refused its
+  own runtime for holding a server other than the specialist's (`qualify`); it now accepts the
+  servers the app itself gave.
+
+Measured by `machines::protocol13_real` (debug bridge): hello in 116 to 137 ms; a clean Codex's
+whole turn through the bridge in 75 to 78 ms, the stand-in started with exactly `CODEX_HOME`,
+`HOME`, `PATH`, `XDG_CONFIG_HOME` and `XDG_DATA_HOME` (read from `/proc/self/environ`; the bridge
+had a made-up `OPENAI_API_KEY` of its own), `--strict-config`, in the repository's own path, one
+`account/login/start` whose access token hashed to the made-up one's SHA-256 and whose keys were
+`accessToken`, `chatgptAccountId` and `type`; the home `700` at each level with only
+`threads/t-1` in it; a specialist's Codex turn in 58 ms, its home apart, its relay answering
+`initialize` as `vults-specialist`, listing the one tool and running it after one card, and its
+config's folder gone after the turn; then `grep` over the whole test folder found neither the
+access token, the refresh token nor the API key, the bridge's log (4 lines) held none of them nor
+the account id, and with the app gone nothing of the test's was left running.
+
+**Known and open:** the walk in the running app (a specialist and a clean Codex in a distro
+folder, the setup explanation, in light and dark at 480 × 360); a real Codex signed in on Windows
+handing its login to a real Codex in a distro (the stand-in proves the frame and the absence of
+files, not Codex's own handling of `ephemeral`, which the local ignored test
+`installed_cli_ignores_external_and_untrusted_project_configuration` checks on this computer); a
+specialist's Claude Code in a distro was run by the unit tests' launcher only.
 
 ## 2. Protocol sketch: app and bridge
 
@@ -882,7 +1522,7 @@ One JSON object per line over the bridge's stdin and stdout, as the hook protoco
 (`crates/protocol/src/lib.rs:1-2`). A line is at most `MAX_LINE` (about 1.33 MiB: a hook message
 of `MAX_MESSAGE`, 1 MiB, in base64, and the frame around it; not `MAX_MESSAGE` itself as this
 page first said, which a relayed hook line of that size could not fit). Bytes that are not
-text (a hook's line, file contents, images) travel base64; large ones in chunks of 64 KiB. JSON
+text (a hook's line, file contents, images) travel base64; large ones in chunks of 32 KiB (WSL-8: a frame over 64 KiB is slow). JSON
 lines survive whatever `wsl.exe` does to line endings; a trailing `\r` is dropped. Whether the
 pipe is 8-bit clean is *not verified* (Q2), and the framing does not depend on it: a frame is
 written in ASCII alone, anything above 127 as a `\u` escape. What the process prints before the
@@ -906,8 +1546,13 @@ built ([their fields](#what-wsl-2s-groundwork-built)); the rest is still a sketc
 Calls (`op`). Built: `config.status`, `config.preview`, `config.apply` and `which`
 ([their arguments and answers](#what-wsl-4-built)), and the Paths and Workspace groups under
 other names than this table first gave them (`repo.*`, `files.search`, `files.stat`,
-`path.translate`: [the table of what was built](#what-wsl-6-and-wsl-7-built)); the rest is still
-a sketch.
+`path.translate`: [the table of what was built](#what-wsl-6-and-wsl-7-built)); the Sessions
+and Usage groups as `proc.alive`, `metrics.prices`, `metrics.read`, `usage.logs`, `usage.read` and
+`account.claude` ([WSL-10's table](#what-wsl-10-built)), with `usage.dbs` and `usage.db` for the
+agents' databases (protocol 8, the same entry); and of the Environment group, `version`
+as `cli.versions` and what a report needs of `env.login` as `machine.diag`
+([protocol 7](#what-wsl-11-built)). `transcript.tail`, `fs.list` and `fs.read` are still a
+sketch.
 
 | Group | Ops | Replaces |
 |---|---|---|
@@ -916,7 +1561,7 @@ a sketch.
 | Agent configs | `config.status`, `config.preview`, `config.apply {fingerprint}` | `app/src/installer.rs:221-407` |
 | Workspace | `repo.of`, `ws.look`, `ws.changed`, `ws.diff`, `ws.branch_diff`, `ws.commit`, `ws.push`, `ws.worktrees`, `ws.worktree_plan`, `ws.worktree_add`, `ws.worktree_remove` | `app/src/folder.rs`, `app/src/roosts.rs:86-163` |
 | Sessions | `proc.alive {pid, birth}`, `metrics.read`, `transcript.tail` | `app/src/session_presence.rs`, `crates/agents/src/metrics.rs:730-870`, `app/src/session_transcript.rs` |
-| Usage | `usage.scan {watermarks}`, `account.files` | `app/src/usage_scan.rs`, `app/src/resets.rs:85-93` |
+| Usage | `usage.scan {watermarks}`, `account.files` | `app/src/usage_scan.rs`, `app/src/resets.rs:85-93`. As built: `usage.logs` and `usage.read` (the watermarks stay in the app's store), and `account.claude` (the two values of the sign-in, never a file) |
 
 Rules of the stream:
 
@@ -945,7 +1590,11 @@ Rules of the stream:
   (below) and restarts the bridge. For requests there is one dialect per app version: with a
   bridge of another number the app sends none. The number was 2 with the first request kinds
   (WSL-4), 3 and 4 with process liveness and the kinds for git, files and paths (WSL-6), and is
-  5 since the processes and the relay (WSL-8): a new set of kinds or frames takes a
+  5 since the processes and the relay (WSL-8), 6 with the usage reads (WSL-10), 7 with the
+  small reads of the rest of the matrix (WSL-11), 9 with the question-only MCP of a
+  distro's agent ([C14](#c14-and-b16-b17-after-wsl-11)), 10 and 11 with a session's name and
+  Antigravity's cards, and 12 with `relay.chat`, skills and a roost's shared file
+  ([protocol 12](#what-protocol-12-built)): a new set of kinds or frames takes a
   new number, so a bridge that lacks them is replaced by the app itself instead of answering
   `unsupported` until the next release. 1 is still spoken, for the hook relay of a bridge not
   replaced yet.
@@ -972,8 +1621,10 @@ Rules of the stream:
 4. An update of the two binaries after an app update happens at connect, without a new click: the
    Windows hook is already replaced that way at start (`app/src/installer.rs:423-527`). The paths
    in the agents' configs do not change, so no config is rewritten. See Q6.
-5. Disabling a distro stops its bridge. Removing it offers to remove the hooks (each a diff and a
-   click) and then deletes the two binaries. Hooks left behind exit 0 in silence (rule 1).
+5. Disabling a distro stops its bridge. *Forget this machine* forgets it on this side only (its
+   rules, policies and projects); the hooks and `~/.vults` in the distro stay until removed by
+   hand (the guide says how: Remove hooks, then delete `~/.vults`). Hooks left behind exit 0 in
+   silence (rule 1).
 
 ### Distro stopped, cold start, timeouts
 
@@ -998,15 +1649,18 @@ Values to start from; the reference implementation's are in brackets.
   before any copy: the first probe is `uname -m` through `wsl.exe --exec`.
 - CI: a `linux-bridge` job builds `vults-hook` and `vults-wsl` for both targets and uploads them
   (built, in `ci.yml`, on every PR: `x86_64` on `ubuntu-latest`, `aarch64` on an ARM runner, so no
-  cross linker is kept); the Windows release job downloads them before `npm run bundle:windows`
-  (`.github/workflows/release.yml`; not built). The bridge's tests run on Linux in the `rust` job.
+  cross linker is kept; since protocol 8 each installs `musl-tools` for the bridge's bundled
+  SQLite, see WSL-10, F4); the Windows release job downloads them before `npm run bundle:windows`
+  (`.github/workflows/release.yml`; it builds its own pair from the tagged commit, built
+  2026-12-02). The bridge's tests run on Linux in the `rust` job.
   The pipe pair that stands in for `wsl.exe` is in the tests of `crates/ipc` and `crates/wsl`,
   which run on Windows too; the supervisor needs none, being pure.
-- Installer: both files per arch become Tauri resources beside `vults-hook.exe`
-  (`app/tauri.bundle.windows.json:7`), are added to the list `scripts/bundle-windows.mjs` verifies,
-  and their SHA-256 is compiled into the app.
+- Installer: both files per arch are Tauri resources under `linux/<arch>/` with a `SHA256SUMS`
+  the app checks before a copy (`app/tauri.bundle.windows.json`), staged by
+  `scripts/stage-linux-bridge.mjs` and found in the payload by `scripts/bundle-windows.mjs`.
 - `scripts/check-hook-start.sh` runs on the musl hook in that job (cold start is rule 1's budget).
-- A developer's Windows build: how `npm run tauri dev` gets the two Linux binaries is Q4.
+- A developer's Windows build: how `npm run tauri dev` gets the two Linux binaries is Q4. The
+  bridge's C (SQLite) builds there with `zig cc` (WSL-10, F4 names the variables).
 
 ### Pitfalls the reference implementation already met
 
@@ -1078,14 +1732,14 @@ unknown. *Validated by* is what the owner sees on the fresh distro.
 | B7 | Path matching: Windows paths fold case, Unix paths do not | `crates/core/src/fspath.rs:8-97` | No code change. `/mnt/c/…` is case-insensitive on disk but matched exactly: a different spelling asks instead of matching (safe side). Say so in the docs | App | 1 | S | Low | A rule on `/mnt/c/Proj` does not answer `/mnt/c/proj`; the card appears |
 | B8 | The audit log, append-only | `crates/store/src/audit.rs:14-37`; `crates/core/src/audit.rs:91-103` | A machine column; the Audit page shows it | App | 1 | S | Medium | Every answer given to a distro session is a row naming the distro |
 | B9 | A session whose process is gone is retired | `app/src/session_presence.rs:13-73`; `app/src/runtime.rs:453` | `proc.alive` in the bridge; a distro pid is never probed on Windows | Both | 1 | M | Medium | Kill the agent in the distro: its bird leaves. A Windows process with the same pid changes nothing |
-| B10 | Live metrics and the status line (context, cost, plan windows) | `crates/hook/src/chain.rs:23-55`; `crates/agents/src/metrics.rs:154-161`, `730-870`; `app/src/runtime.rs:580-584` | The status-line relay already runs in the hook; file and database reads move to `metrics.read` | Bridge | 4 | M | Medium | Context and cost on a distro session's card for each agent that has them locally |
+| B10 | Live metrics and the status line (context, cost, plan windows) | `crates/hook/src/chain.rs:23-55`; `crates/agents/src/metrics.rs:154-161`, `730-870`; `app/src/runtime.rs:580-584` | The status-line relay already runs in the hook; file and database reads move to `metrics.read`. [Built](#what-wsl-10-built): the files in protocol 6, OpenCode's and Hermes's databases with SQLite in the bridge (protocol 8) | Bridge | 4 | M | Medium | Context and cost on a distro session's card for each agent that has them locally |
 | B11 | Session titles and transcript excerpts | `crates/hook/src/main.rs:206-238`; `app/src/session_transcript.rs:18-107` (hard-codes `~/.claude`, `~/.codex`) | `transcript.tail` in the bridge, honouring `CLAUDE_CONFIG_DIR` and `CODEX_HOME` | Bridge | 3 | S | Low | A `/rename` in the distro renames the row; a handoff quotes the distro session |
 | B12 | Repository and branch on a card | `app/src/roosts.rs:86-163`; `app/src/runtime.rs:242-285` | `repo.of` in the bridge | Bridge | 2 | S | Low | The card of a distro session shows its repo and branch, and follows a checkout |
 | B13 | Files a turn touched; step and workspace diff on a card | `app/src/runtime.rs:197-239`, `1083-1131`; `app/src/folder.rs:178-243`, `303-499` | `ws.look`, `ws.changed`, `ws.diff` in the bridge | Bridge | 2 | M | Medium | An edit in the distro shows its diff on the card |
 | B14 | Subagent rows and *Delegating* | hook payloads only | None | App | 1 | S | Low | A Claude Code subagent in the distro shows its row and holds the session |
 | B15 | A session's local servers, *Open* in the system browser | `crates/agents/src/servers.rs:14-114`; `app/src/runtime.rs:2326-2353` | Detection is text, unchanged. Opening relies on WSL's localhost forwarding; if it fails, the sentence says so. An address by the distro's IP is Q8 | App | 4 | S | Medium | `npm run dev` in the distro: *Open* shows the page in the Windows browser |
-| B16 | Jump to the session's terminal | `crates/platform/src/windows/jump.rs:21-316`; `app/src/windows_terminals.rs:27-104`; `app/src/runtime.rs:1339-1342` | A distro session has no Windows pid. Find its window from `WT_SESSION`, VS Code's variables and the window title, or say it cannot. *Not verified* which of these arrive in a distro | App | 4 | M | High | From a card, the right Windows Terminal tab or VS Code window comes forward; with two candidates, none is guessed |
-| B17 | Quiet when watching that terminal; dictation's target | `crates/platform/src/windows/focus.rs:126-135`; `crates/core/src/lib.rs:1077` | Match by B16's anchor; until it exists a distro session counts as not watched | App | 4 | S | Medium | A finish while looking at the distro's terminal makes no sound |
+| B16 | Jump to the session's terminal | `crates/platform/src/windows/jump.rs:21-316`; `app/src/windows_terminals.rs:27-104`; `app/src/runtime.rs:1339-1342` | A distro session has no Windows pid. Find its window from `WT_SESSION`, VS Code's variables and the window title, or say it cannot. [Not built](#c14-and-b16-b17-after-wsl-11): Windows Terminal names `WT_SESSION` in `WSLENV`, but on Windows that value is only in the `wsl.exe`'s memory and leads to a window, never a tab; the start times of a distro's session leader and of `wsl.exe` match only to the latencies' difference | App | 4 | M | High | From a card, the right Windows Terminal tab or VS Code window comes forward; with two candidates, none is guessed |
+| B17 | Quiet when watching that terminal; dictation's target | `crates/platform/src/windows/focus.rs:126-135`; `crates/core/src/lib.rs:1077` | Match by B16's anchor; until it exists a distro session counts as not watched ([still so](#c14-and-b16-b17-after-wsl-11)) | App | 4 | S | Medium | A finish while looking at the distro's terminal makes no sound |
 | B18 | Open the folder or a file of a session | `app/src/open.rs:42-110`; `app/src/runtime.rs:1371-1397` | `path.to_windows`, then the editor's own WSL form or the UNC path (row D12) | Both | 2 | M | Medium | *Open folder* on a distro session opens it in the editor or Explorer |
 | B19 | `/continue` a session that ended | `app/src/continuation.rs:253`, `315-452`; `app/src/handoff.rs:23-63` | Liveness and trust read through the bridge; the Windows-only refusal becomes per machine (Linux has Claude Code's sandbox; its packages in the distro are *not verified*) | Both | 3 | M | High | `/continue` on a Codex and a Claude Code session of the distro; Stop ends it |
 | B20 | Project prefs: mute, pin, hide, the bird, the species | `crates/core/src/lib.rs:1048-1102`; `app/src/settings.rs:197` | Keyed by machine and folder | App | 1 | S | Low | Muting a distro project does not mute its Windows namesake |
@@ -1116,7 +1770,7 @@ hook of another tool in the same file is still there.**
 | C11 | Gemini CLI, remove-only; any other tool by `--agent <name>` | `crates/agents/src/gemini.rs:41-65`; `crates/agents/src/other.rs:19` | Runs in the bridge | Bridge | 1 | S | Low | Leftover Gemini hooks are offered for removal; a tool sending `--agent my-tool` perches |
 | C12 | Finding each CLI and its version; the doctor's rows | `app/src/doctor.rs:52-275`; `app/src/paths.rs:112-214`, `238-323` (login shell only on Unix builds) | `env.login`, `which`, `version` in the bridge; doctor rows per machine | Both | 1 | M | Medium | A `claude` installed with mise or nvm in the distro is found; a slow or noisy shell rc does not break it |
 | C13 | Setup and Settings → Agents (*Agents on this computer*) | `ui/src/surfaces/setup/main.ts`; `ui/src/surfaces/settings/main.ts:734-1150` | The same cards per machine | App | 1 | M | Low | The Agents page shows Windows and the distro, each with its own state |
-| C14 | The question-only MCP for Claude Code and Codex (Linux only today) | `app/src/questions.rs`, `app/src/questions/transport.rs:35-139`; `crates/peer/src/requester.rs:102-205` | The bridge's MCP relay (row E12) carries it; the requester's proof comes from the bridge's `SO_PEERCRED` | Both | 4 | M | High | An agent in the distro asks a text question, answered from the island after its consent |
+| C14 | The question-only MCP for Claude Code and Codex (Linux and Windows; this row first said Linux only). Judged not to build in WSL-11, then [built](#c14-and-b16-b17-after-wsl-11) | `app/src/questions.rs`, `app/src/questions/transport.rs:35-139`; `crates/peer/src/requester.rs:102-205` | The bridge's MCP relay (row E12) carries it; the requester's proof comes from the bridge's `SO_PEERCRED` and its `/proc`. As built: `vults-wsl --questions-mcp`, `relay.ask` with the chain the bridge read and reads again, `questions.*` for the install; the chat's own CLI asks through `relay.chat` ([protocol 12](#what-protocol-12-built)) | Both | 4 | M | High | An agent in the distro asks a text question, answered from the island after its consent |
 
 ### D. Git and files
 
@@ -1134,8 +1788,8 @@ hook of another tool in the same file is still there.**
 | D10 | Push from the forge bar, after a confirmation, through the GitHub gate | `app/src/chat.rs:4234-4275`; `app/src/folder.rs:103-113` | `ws.push` with the distro's credentials; no prompt can appear (`GIT_TERMINAL_PROMPT=0`), so a missing credential is a sentence | Bridge | 2 | S | Medium | A push from a distro conversation reaches GitHub; without a credential it says what is missing |
 | D11 | The workspace bar: repo, branch chip, worktree list, ahead count | `app/src/roosts.rs:670-783` | Through D3 and D7 | Both | 2 | S | Low | The bar of a distro conversation is complete and names the distro |
 | D12 | *Open in* the editors found on this computer | `app/src/open.rs:12-39`, `135-311` | Editors are still Windows programs. Per editor: its WSL form where it has one (VS Code family: *not verified* here), else the UNC path from `path.to_windows`; an editor with neither is not offered | App | 2 | M | Medium | *Open in* VS Code opens the distro folder as a WSL window; Explorer opens the UNC folder |
-| D13 | Sharing a roost's instructions file (preview, apply) | `app/src/roosts.rs:413-441`, `533-566` | Read and write through the bridge, same diff and click | Both | 2 | S | Medium | The preview shows the distro file's diff; apply writes it there |
-| D14 | Skills of the user and of the folder | `app/src/chat.rs:4535-4590` | `fs.list` in the distro's home and folder | Bridge | 3 | S | Low | `/` in a distro conversation lists the distro's skills |
+| D13 | Sharing a roost's instructions file (preview, apply). [Built with protocol 12](#what-protocol-12-built) | `app/src/roosts.rs:413-441`, `533-566` | Read and write through the bridge, same diff and click. As built: `roost.share`, `roost.share.preview`, `roost.share.apply`, the code in `vults_workspace::share` | Both | 2 | S | Medium | The preview shows the distro file's diff; apply writes it there |
+| D14 | Skills of the user and of the folder. [Built with protocol 12](#what-protocol-12-built) | `app/src/chat.rs:4535-4590` | `fs.list` in the distro's home and folder. As built: `skills.list`, the reader in `vults_agents::skills` | Bridge | 3 | S | Low | `/` in a distro conversation lists the distro's skills |
 | D15 | File watching | none exists | None. The frame is reserved | — | — | — | — | Not applicable |
 | D16 | Path translation | none exists | `path.to_windows` and `path.to_linux` (`wslpath` in the distro), UNC parsing in the app; a drive that is not mounted is a sentence | Both | 2 | S | Medium | With `[automount] enabled=false`, nothing breaks: only dropping a Windows folder says it cannot |
 
@@ -1145,7 +1799,7 @@ hook of another tool in the same file is still there.**
 |---|---|---|---|---|---|---|---|---|
 | E1 | Starting a CLI and owning its process tree | `crates/chat/src/process.rs:7-40`; `crates/chat/src/lib.rs:81-147` | A `Launcher` the drivers spawn through; for a distro, `proc.spawn` with the login PATH, a process group, killed when the stream ends | Both | 3 | L | High | Stop ends the CLI and its children in the distro; quitting Vults leaves none (`ps` in the distro) |
 | E2 | Claude Code driver: stream-json, settings, `--add-dir`, `--mcp-config`, the prompt file | `crates/chat/src/claude.rs:78-169`, `551-802`; `crates/chat/src/lib.rs:155-189` | OS-dependent choices read the machine; file arguments are distro paths | Both | 3 | M | High | A full turn with a tool call, a card and a reply in a distro folder |
-| E3 | Codex: the app server, the exec fallback, the isolated home for specialists | `crates/chat/src/codex_server.rs:382-536`, `854-872`; `crates/chat/src/codex.rs:108-145`; `crates/chat/src/codex_isolation.rs:9-260` | The state folder lives in the distro; `auth.json` is read there; the Windows environment list does not apply | Both | 3 | L | High | A Codex turn, a resume, and a specialist's isolated turn in the distro |
+| E3 | Codex: the app server, the exec fallback, the isolated home for specialists | `crates/chat/src/codex_server.rs:382-536`, `854-872`; `crates/chat/src/codex.rs:108-145`; `crates/chat/src/codex_isolation.rs:9-260` | The state folder lives in the distro; `auth.json` is read there; the Windows environment list does not apply. As built ([protocol 13](#what-protocol-13-built)): the home is made in the distro (`codex.home`), and this computer's sign-in, not the distro's, is handed to the distro's Codex in memory, as the owner decided | Both | 3 | L | High | A Codex turn, a resume, and a specialist's isolated turn in the distro |
 | E4 | ACP engines (Antigravity, OpenCode, Qwen, Copilot, Kimi…) | `crates/chat/src/acp.rs:40-82`, `645-716`, `918-950` | Spawned through the launcher; `installed` asks the bridge | Both | 3 | M | Medium | One live turn per ACP engine installed in the distro |
 | E5 | Engines, models and sign-in state; *Sign in* opens a terminal | `app/src/chat.rs:1766-1811`, `4050-4105`, `4280-4290`; `crates/chat/src/lib.rs:308-576`; `crates/platform/src/terminal.rs:9-72` | Per machine; the sign-in terminal is a Windows terminal running `wsl.exe -d <distro>` with the command from a script file, never an argument | Both | 3 | M | Medium | The engine menu of a distro conversation lists the distro's CLIs and their models; *Sign in* signs in there |
 | E6 | Chat permissions through the Approver; Settings' choice for Zeca's cards (policies or full access) | `crates/chat/src/lib.rs:759-773`; `app/src/chat.rs:374-437` | Logic unchanged; policies and rules by machine; every answer audited with it | App | 3 | S | High (rule 2) | A write in a distro conversation asks; with full access it runs and is audited; a policy's deny still denies |
@@ -1153,9 +1807,9 @@ hook of another tool in the same file is still there.**
 | E8 | A turn's process outliving it (background subagents) | `crates/chat/src/claude.rs:551-802` | The child lives in the bridge; if the stream ends the turn ends with a sentence | Both | 3 | S | Medium | A background subagent finishes after the reply; `wsl --terminate` ends the turn cleanly |
 | E9 | Attachments: dropped files and folders, paste, the file dialog, images | `app/src/chat.rs:4455-4468`, `4611-4876`; `app/src/windows_drop.rs:64-88`; `crates/chat/src/lib.rs:1980-2017` | Files are copied into an inbox in the distro (`put.*`), named by their distro path. A dropped folder goes by path: translated when it is a mounted drive or a UNC of that distro, else a sentence | Both | 3 | M | Medium | Drop a Windows file and an image: the agent reads both. Drop a distro folder from Explorer: it goes by its Linux path |
 | E10 | Project instructions and actions | `app/src/settings.rs:279-283`, `1930-2154`; `crates/platform/src/terminal.rs:21-72` | Keyed by machine and project; an action opens a Windows terminal in the distro's folder and runs there | Both | 3 | M | Medium | An action of a distro project runs in the distro after its command is shown |
-| E11 | Conversations: folder, session, reopen, engine switch and handoff, continue in a new one, fork, search, pin, archive, titles | `crates/store/src/conversations.rs:14-71`; `app/src/chat.rs:1291-1304`, `3404`, `3568`; `app/src/titles.rs` | A machine on the conversation; a folder check asks its machine; the default folder exists per machine; titles are named by the conversation's own engine | Both | 3 | M | Medium | Reopen a distro conversation after a restart and after the distro stopped; switch Claude Code to Codex inside it |
+| E11 | Conversations: folder, session, reopen, engine switch and handoff, continue in a new one, fork, search, pin, archive, titles | `crates/store/src/conversations.rs:14-71`; `app/src/chat.rs:1291-1304`, `3404`, `3568`; `app/src/titles.rs` | A machine on the conversation; a folder check asks its machine; the default folder exists per machine; titles are named by the conversation's own engine (titles [built with protocol 12](#what-protocol-12-built): the distro's Claude Code, through the launcher) | Both | 3 | M | Medium | Reopen a distro conversation after a restart and after the distro stopped; switch Claude Code to Codex inside it |
 | E12 | Zeca's MCP server for Claude Code (`conversation_read`, the flock, memory) | `app/src/mcp.rs:58-67`, `102-138`, `214-245`, `390-471`; `app/src/mcp/stdio.rs:66-77` | The MCP config names `vults-wsl --mcp zeca`: a stdio relay to the bridge's socket, and the app answers the calls in its own process | Both | 3 | L | High | In a distro conversation Claude Code reads an older part of the conversation and a roost's memory |
-| E13 | Specialists: profiles, their tools relay, their GitHub grants | `crates/chat/src/mcp_tools.rs:15-100`, `201-259`; `app/src/profiles.rs`; `app/src/chat.rs:2719-2815` | The same relay with the specialist's name; grants unchanged | Both | 3 | M | High | A specialist's turn in a distro folder uses one of its tools, each act a card |
+| E13 | Specialists: profiles, their tools relay, their GitHub grants | `crates/chat/src/mcp_tools.rs:15-100`, `201-259`; `app/src/profiles.rs`; `app/src/chat.rs:2719-2815` | The same relay with the specialist's name; grants unchanged. [Built with protocol 13](#what-protocol-13-built): a word per turn, `vults-specialist` | Both | 3 | M | High | A specialist's turn in a distro folder uses one of its tools, each act a card |
 | E14 | Mentions, the frozen context, memory for a roost | `app/src/mentions.rs:10-76`; `app/src/context.rs:18-51`; `app/src/memory.rs:122` | A mention's project carries its machine; the roost comes from D3 | App | 3 | S | Low | `@project` of a distro session resolves to it |
 | E15 | A shared checkout: a send waits when another turn works there | `app/src/chat.rs:672-687`, `1363-1377` | The comparison includes the machine | App | 3 | S | Low | Two conversations in one distro folder: the second offers a new worktree |
 | E16 | Engine and model per folder; the engine for new conversations | `app/src/settings.rs:275` | Keyed by machine and folder | App | 3 | S | Low | A pick in a distro folder does not change the Windows one |
@@ -1168,7 +1822,7 @@ hook of another tool in the same file is still there.**
 | F1 | History of turns; By project | `crates/store/src/lib.rs:84-111`; `crates/core/src/turns.rs:53-56`; `app/src/records.rs:50-105` | A machine column on `turns`; By project separates namesakes | App | 4 | S | Low | Turns of a distro session are listed under its project and distro |
 | F2 | Week, recap, digest, the journal and its recall | `crates/store/src/journal.rs:22-32`; `crates/store/src/recall.rs:18-51` | A machine column on `journal` | App | 4 | S | Low | The week counts distro work |
 | F3 | Cost: the local usage scan of Claude's and Codex's transcripts | `app/src/usage_scan.rs:44-100`, `158-267`; `crates/agents/src/usage_scan.rs:205-235`; `crates/store/src/usage.rs:10-26` | `usage.scan` runs in the bridge from the watermarks the app keeps; `usage_logs` is keyed by machine and path; `usage_hours` gains the machine | Both | 4 | M | Medium | Tokens spent in the distro appear in Cost, once, and not again after a restart |
-| F4 | The scan of OpenCode's database and Antigravity's conversations | `app/src/usage_scan.rs:104-155`; `crates/agents/src/usage_db.rs:21`, `109` | Read in the bridge (SQLite there, Q4) | Bridge | 4 | M | Medium | OpenCode turns run in the distro are priced |
+| F4 | The scan of OpenCode's database and Antigravity's conversations | `app/src/usage_scan.rs:104-155`; `crates/agents/src/usage_db.rs:21`, `109` | Read in the bridge (SQLite there, Q4). [Built](#what-wsl-10-built) as `usage.dbs` and `usage.db` (protocol 8): the bridge links bundled SQLite; only numbers cross | Bridge | 4 | M | Medium | OpenCode turns run in the distro are priced |
 | F5 | Plans: Codex's and Claude's windows, resets, pace | `app/src/usage.rs:218-354`; `crates/chat/src/claude_account.rs:11-55`; `crates/chat/src/codex_server.rs:446-451` | The CLI of each machine is asked through the launcher; a card per account, naming its machine when two differ; the gate's switches stay one per feature | Both | 4 | M | Medium | Signed in to different Claude accounts on Windows and in the distro: two cards, each with its own numbers |
 | F6 | Banked resets: read and use | `app/src/resets.rs:68-135`; `crates/chat/src/claude_resets.rs:28-192`; `crates/chat/src/lib.rs:220` | The sign-in files are read where Claude Code lives (`account.files`); the request still leaves from the app through the gate. The token crosses the stream in memory and is never stored (ADR 0007 gains this) | Both | 4 | M | High (rule 4) | Each kind of banked reset of the distro's account is read; one is used with its confirmation |
 | F7 | Spend and budget by day and roost | `crates/store/src/spend.rs:12-22`; `app/src/spend.rs` | Follows D3's roost key | App | 4 | S | Low | A distro chat turn's cost counts once in today's spend |
@@ -1179,7 +1833,7 @@ hook of another tool in the same file is still there.**
 | # | Feature, today | Assumes the local machine | Change | Runs | Ph | Size | Risk | Validated by |
 |---|---|---|---|---|---|---|---|---|
 | G1 | GitHub through `gh` and its login | `crates/connectors/src/github.rs:41-47`, `885`, `1118` | The user chooses which machine's `gh` and login a connector uses (Q5, decided), in its setup. If only the distro has `gh`, the connector runs it there through the launcher | Both | 4 | M | Medium | The GitHub row works with the Windows `gh` chosen, then with the distro's chosen, each showing its own login |
-| G2 | GitLab (`glab`), Gitea (token in the keyring) | `crates/connectors/src/gitlab.rs:107`; `crates/connectors/src/gitea.rs` | Same rule as G1; Gitea is HTTP, unchanged | Both | 4 | S | Low | Not regressed |
+| G2 | GitLab (`glab`), Gitea (token in the keyring). `glab` [built with protocol 12](#what-protocol-12-built), its machine chosen apart from `gh`'s | `crates/connectors/src/gitlab.rs:107`; `crates/connectors/src/gitea.rs` | Same rule as G1; Gitea is HTTP, unchanged | Both | 4 | S | Low | Not regressed |
 | G3 | *Work on this*, perched sessions on an item, Create PR, checks | `ui/src/surfaces/nest/connections.ts:135-346`; `app/src/issue_acts.rs`; `ui/src/surfaces/nest/workspace-forge.ts` | A session's folder carries its machine; a pull request from a distro branch uses the connector's account after D10's push | App | 4 | S | Medium | *Work on this* into a distro folder; Create PR from a distro conversation |
 
 ### H. Zeca
@@ -1358,7 +2012,9 @@ Decided by the owner on 2026-11-30 (each replaces what the map proposed where it
 - **Q10. Root as the distro's default user is supported** as any user.
 - **Q11. The usage and reset gates have one budget per machine.** (The map proposed one per
   feature.) The gate's feature key gains the machine, so a distro's reads never spend Windows'
-  budget, and each machine has its own trace.
+  budget, and each machine has its own trace. *Built in WSL-10* for the features whose account
+  lives on a machine (a plan's usage read, its banked resets, using one); every other feature
+  stays one key, and the switches one per feature.
 - **Q12. An agent with no Linux build closes its rows as *not available on Linux*,** with its
   vendor's page noted; the done rule allows exactly that and nothing else.
 
@@ -1386,7 +2042,9 @@ before `wsl.exe` sees it (`MSYS_NO_PATHCONV=1` stops it): a trap for scripts onl
 `wsl.exe` directly.
 
 Not measured: a cold start (the distro was not stopped, since the owner works in it), ARM, a distro
-without systemd, `[automount] enabled=false`, and **Q8** (localhost forwarding).
+without systemd, and `[automount] enabled=false`. **Q8** (localhost forwarding) was measured
+later, with WSL-11: Windows reached a distro's server at `localhost`, in 0.5 to 1.0 s for a
+first connection ([what WSL-11 built](#what-wsl-11-built)).
 
 Technical, answered by phase 0 (results above):
 
@@ -1407,10 +2065,22 @@ Technical, answered by phase 0 (results above):
   often for. Proposed: yes. *As built (WSL-4), neither whole:* the bridge links `agents` for the
   installer and stays pure Rust, SQLite being a feature it builds without. So the installs have
   one implementation and a Windows developer builds the bridge with `rust-lld` alone; the
-  database reads (F4, B10) are the part of this question still open.
+  database reads (F4, B10) are the part of this question still open. *WSL-10:* the reads of
+  files (the usage logs, the metrics of five agents) run in the bridge by the shared code; what
+  is in a database (F4, and the metrics of OpenCode and Hermes) is the part left, and a copy on
+  Windows is not taken as the answer for a database that holds conversations. *Answered by
+  protocol 8: yes, whole.* The bridge links `agents` with SQLite (+1.2 MB, still static), CI's
+  `linux-bridge` jobs install `musl-tools`, and a Windows developer builds its C with `zig cc`
+  and links with `rust-lld` (WSL-10, F4).
 - **Q8. Localhost forwarding:** does *Open* reach a distro's server in NAT and in mirrored mode? If
   not, whether an address by the distro's IP may pass `local_origin` (`app/src/runtime.rs:2326`).
+  *Measured (WSL-11) on the test distro's default networking:* it does. Mirrored mode and
+  `localhostForwarding=false` were not tried; *Open* finds out at each click and says so, and
+  no address but this computer's loopback is opened.
 - **Q13. Which terminal variables reach a distro** (`WT_SESSION`, VS Code's), for B16.
+  *Partly answered* ([after WSL-11](#c14-and-b16-b17-after-wsl-11)): Windows Terminal puts
+  `WT_SESSION:WT_PROFILE_ID:` in its children's `WSLENV`, and `WT_PROFILE_ID` was seen crossing;
+  `WT_SESSION` from a real tab and VS Code's variables were not seen.
 - **Q14. `wsl.exe` when the app is killed:** does the bridge always see stdin close, or does it
   also need a parent-death signal? *Not measured. Built to hold either way:* the bridge stops on
   the closed input and also after 15 s without the app's pings. The spike says which one fires,

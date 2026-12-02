@@ -22,14 +22,14 @@ pub const ARG: &str = "--zeca-mcp";
 /// The server's name in the MCP config: Claude Code shows its tools as `mcp__vults-zeca__<tool>`.
 pub const NAME: &str = "vults-zeca";
 #[cfg(any(target_os = "linux", windows))]
-pub const QUESTIONS_ARG: &str = "--questions-mcp";
+pub const QUESTIONS_ARG: &str = vults_agents::questions::ARG;
 #[cfg(any(target_os = "linux", windows))]
-pub const QUESTIONS_NAME: &str = "vults-questions";
+pub const QUESTIONS_NAME: &str = vults_agents::questions::NAME;
 /// The protocol versions this server speaks, newest first: a client asking for another gets the
 /// newest.
 const PROTOCOLS: &[&str] = &["2025-06-18", "2025-03-26", "2024-11-05"];
 /// The longest message read: a line past it is skipped, never held in memory.
-const MAX_LINE: u64 = 1024 * 1024;
+pub(crate) const MAX_LINE: u64 = 1024 * 1024;
 const NOT_RUNNING: &str = "The flock is not known now: the Vults app is not running.";
 /// Passages `recall` gives.
 const RECALL: usize = 6;
@@ -357,7 +357,7 @@ fn question_tools(enabled: bool) -> Vec<Value> {
 }
 /// External setup never exposes the chat's flock, journal or memory operations.
 #[cfg(any(target_os = "linux", windows))]
-fn question_answer(msg: &Value, enabled: bool) -> Option<Value> {
+pub(crate) fn question_answer(msg: &Value, enabled: bool) -> Option<Value> {
     if let Some(batch) = msg.as_array() {
         let replies: Vec<_> = batch.iter().filter_map(|m| question_answer(m, enabled)).collect();
         return (!replies.is_empty()).then(|| Value::from(replies));
@@ -443,7 +443,12 @@ fn call(name: &str, args: &Value, folder: &Path, conversation: Option<i64>) -> R
                 .map_err(|e| e.to_string())?
                 .into_iter()
                 .filter(|e| !e.outside)
-                .map(|e| json!({ "kind": e.kind, "agent": e.agent, "project": e.project, "text": e.text }))
+                .map(|e| {
+                    // A distro's project is named apart from a namesake on this computer.
+                    let project =
+                        vults_core::i18n::project_on(vults_core::i18n::Lang::En, &e.project, &e.machine);
+                    json!({ "kind": e.kind, "agent": e.agent, "project": project, "text": e.text })
+                })
                 .collect();
             Ok(json!({ "day": day, "summary": summary, "lines": lines, "untrusted": true }))
         }
@@ -513,18 +518,38 @@ fn read_conversation(store: &vults_store::Store, id: i64, args: &Value) -> Resul
 
 /// The answer to one JSON-RPC message, or to a batch of them; none for a notification or a
 /// client's response. This process is the server: its conversation is in its own arguments.
-fn answer(msg: &Value, folder: &Path) -> Option<Value> {
+pub(crate) fn answer(msg: &Value, folder: &Path) -> Option<Value> {
     answer_for(msg, folder, conversation(), &offered_tools)
 }
 
 /// The same answer, given by the app itself for a server that runs where the app cannot be
 /// started: a chat's CLI inside a WSL distro, whose MCP server is the bridge's relay
 /// (`machines::relay`). `folder` and `conversation` are the ones the app gave that relay its
-/// word for, never anything the relay said. The question tools are not offered: what proves
-/// who asks is a process of this computer.
+/// word for, never anything the relay said. The question tools are not offered here: only
+/// [`relayed_asking`] offers them, for a CLI its bridge found to be its own child.
 pub(crate) fn relayed(msg: &Value, folder: &Path, conversation: Option<i64>) -> Option<Value> {
     answer_for(msg, folder, conversation, &|| {
         tools(memory_on(), conversation.is_some())
+    })
+}
+
+/// [`relayed`], for the chat's own CLI in a distro (docs/dev/wsl.md, C14): its bridge read that
+/// the CLI is a process it started for the app, as this computer's server reads that its CLI is
+/// the app's child. The question tools are listed while `questions` is true; their calls never
+/// reach here (the server's loop hands them to the app's question runtime).
+#[cfg(any(target_os = "linux", windows))]
+pub(crate) fn relayed_asking(
+    msg: &Value,
+    folder: &Path,
+    conversation: Option<i64>,
+    questions: bool,
+) -> Option<Value> {
+    answer_for(msg, folder, conversation, &|| {
+        let mut offered = tools(memory_on(), conversation.is_some());
+        if let Some(offered) = offered.as_array_mut() {
+            offered.extend(question_tools(questions));
+        }
+        offered
     })
 }
 

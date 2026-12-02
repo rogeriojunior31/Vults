@@ -44,6 +44,9 @@ pub struct Turn {
     pub start_ms: i64,
     pub provider: &'static str,
     pub model: Option<String>,
+    /// Where its CLI ran: a conversation in a WSL distro's folder runs the distro's, and its cost
+    /// is that machine's.
+    pub machine: vults_core::MachineId,
 }
 
 impl Turn {
@@ -54,7 +57,14 @@ impl Turn {
             start_ms: now_ms(),
             provider,
             model,
+            machine: vults_core::MachineId::local(),
         }
+    }
+
+    /// Run on `machine`; without it, this computer.
+    pub fn on(mut self, machine: &vults_core::MachineId) -> Self {
+        self.machine = machine.clone();
+        self
     }
 
     /// Writes the turn's span; `status` is `ok`, `error` or `stopped`.
@@ -98,6 +108,11 @@ fn chat_span(turn: &Turn, usage: Option<&Usage>, status: &str, end_ms: i64) -> S
         if let Some(cost) = u.cost_usd {
             attrs.insert("vults.cost_usd".into(), json!(cost));
         }
+    }
+    // As the gate's request spans (Q11): another machine's turn says whose; this computer's says
+    // nothing, as before.
+    if !turn.machine.is_local() {
+        attrs.insert("vults.machine".into(), json!(turn.machine.to_string()));
     }
     Span {
         trace: turn.trace.clone(),
@@ -155,6 +170,7 @@ mod tests {
             start_ms: 1000,
             provider: "claude-code",
             model: None,
+            machine: vults_core::MachineId::local(),
         };
         let usage = Usage {
             model: Some("claude-sonnet-5-5".into()),
@@ -174,6 +190,26 @@ mod tests {
         assert_eq!(s.attrs["gen_ai.usage.cache_read.input_tokens"], 9000);
         assert_eq!(s.attrs["vults.cost_usd"], 0.0123);
         assert_eq!((s.start_ms, s.end_ms), (1000, 2500));
+        assert!(s.attrs.get("vults.machine").is_none(), "this computer's turn");
+    }
+
+    /// A turn in a WSL distro's folder ran the distro's CLI: its cost is kept as that machine's.
+    #[test]
+    fn a_distro_turn_s_cost_is_kept_under_its_machine() {
+        let ubuntu = vults_core::MachineId::wsl("Ubuntu").unwrap();
+        let turn = Turn::start("claude-code", None).on(&ubuntu);
+        let usage = Usage {
+            model: Some("m".into()),
+            input: 1,
+            output: 2,
+            cache_read: 0,
+            cache_write: 0,
+            cost_usd: Some(0.5),
+            session_cost_usd: None,
+        };
+        let s = chat_span(&turn, Some(&usage), "ok", turn.start_ms + 1);
+        assert_eq!(s.attrs["vults.machine"], "wsl:Ubuntu");
+        assert_eq!(s.attrs["vults.cost_usd"], 0.5);
     }
 
     #[test]

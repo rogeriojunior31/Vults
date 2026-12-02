@@ -196,6 +196,8 @@ function auditLine(r: AuditRow): HTMLElement {
         span(act, `record-status ${kind === "allowed" ? "passing" : kind === "denied" ? "failing" : ""}`),
         // The day is the group's; who decided leads the row's own line.
         span([r.actor in ACTOR ? t(ACTOR[r.actor]) : r.actor, agentName(r.agent), r.project ? t("in {project}", { project: r.project }) : ""].filter(Boolean).join(" · "), "record-meta"),
+        // An answer given to a session in a WSL distro names the distro (docs/dev/wsl.md, B8).
+        r.machine ? span(t("In the WSL distro {name}", { name: r.machine }), "record-meta") : null,
         r.consent !== null ? span(t("Policy accepted as #{id}", { id: r.consent }), "record-meta") : null,
       ),
       shown !== stored
@@ -228,6 +230,8 @@ function traceLine(r: TraceRow): HTMLElement {
           span(r.kind === "execute_tool" ? t("Tool call") : t("Chat turn"), "record-meta"),
           used ? span(used, "record-meta") : null,
           r.costUsd !== null ? span(money(r.costUsd), "record-meta") : null,
+          // A turn in a distro's folder ran the distro's CLI: its cost is that machine's.
+          r.machine ? span(t("In the WSL distro {name}", { name: r.machine }), "record-meta") : null,
         ),
       ),
       el("div", { class: "record-aside" }, span(took(r.ms), "record-duration"), span(when(r.startMs), "record-when")),
@@ -452,7 +456,12 @@ export function createHistory(load: () => Promise<HistoryView>, query?: RecordsB
         [String(h.turns.filter(turn => turn.failed).length), t("Failed turns")],
       ),
       ...(h.turns.length
-        ? groupedRows(h.turns, turnLine, query)
+        // A distro's project is its own group, named with its distro: never mixed with a
+        // project of the same name on this computer.
+        ? groupedRows(h.turns, turnLine, query, r => {
+            const project = r.project || t("No project");
+            return r.machineName ? t("{project} · WSL distro {name}", { project, name: r.machineName }) : project;
+          })
         : [
             viewState("empty", h.on ? t("No finished turn is kept yet.") : t("History is off"), h.on ? t("Finished agent turns will appear here.") : undefined),
           ]),

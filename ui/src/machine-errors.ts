@@ -19,9 +19,26 @@ const SENTENCES: readonly string[] = [
   tk("A file could not be copied into the WSL distro, so nothing was sent. Try again."),
   tk("The WSL distro stopped while this turn was running."),
   tk("The command could not be prepared in the WSL distro. Try again."),
+  tk("The specialist's tools could not be prepared in the WSL distro, so nothing was sent. Try again."),
 ];
 
 const raw = (error: unknown): string => (error instanceof Error ? error.message : String(error)).trim();
+
+/** Why a session's local server did not open, as the app's code says it (`machines/servers.rs`).
+ *  `name` is the session's WSL distro; a failure with none is the browser's. */
+export function serverFailure(error: unknown, name: string | null): string {
+  if (name !== null) {
+    switch (raw(error)) {
+      case "server:not_forwarded":
+        return t("This server runs inside the WSL distro {name}, and Windows cannot reach it at localhost. WSL forwards a distro's localhost only in some network setups, and never while Windows itself uses that port. Open it in a browser inside the distro, or check WSL's localhost forwarding.", { name });
+      case "server:stopped":
+        return t("Nothing answers at that address in the WSL distro {name} any more: the server has stopped.", { name });
+      case "server:unknown":
+        return t("Nothing answers at that address on this computer, and the WSL distro {name} could not be asked whether the server still runs.", { name });
+    }
+  }
+  return t("The browser could not be opened.");
+}
 
 /** The distro's sentence in the user's language, when `error` is one of them; else null. */
 export function distroFailure(error: unknown): string | null {

@@ -67,6 +67,7 @@ jobs:
           node scripts/check-windows-packaging.mjs
           node scripts/check-windows-drop.mjs
           node scripts/check-card-arming.mjs
+          node scripts/check-session-rename.mjs
           node scripts/check-chat-queue.mjs
           node scripts/check-chat-paths.mjs
           node scripts/check-chat-asks.mjs
@@ -109,7 +110,7 @@ jobs:
 
   # The two Linux binaries a WSL distro gets from the Windows app (docs/dev/wsl.md): the bridge
   # and the hook, static, so a distro's own libc does not matter. Built and kept as an artifact
-  # on every run; not in the Windows installer yet (wsl.md, "What WSL-2's groundwork built").
+  # on every run; release.yml builds its own pair for the Windows installer.
   # Their tests run in the `rust` job on Linux, the bridge's socket and process tests included.
   linux-bridge:
     strategy:
@@ -131,8 +132,15 @@ jobs:
           key: ${{ matrix.target }}
       - name: target
         run: rustup target add ${{ matrix.target }}
+      # The bridge links bundled SQLite (C) to read the agents' databases where they are
+      # (docs/dev/wsl.md, F4): musl-gcc builds it for the runner's own processor.
+      - name: musl C compiler
+        run: sudo apt-get update && sudo apt-get install -y musl-tools
       - name: build
         run: cargo build --release --target ${{ matrix.target }} -p vults-hook -p vults-wsl
+        env:
+          CC_x86_64_unknown_linux_musl: musl-gcc
+          CC_aarch64_unknown_linux_musl: musl-gcc
       - name: static, and the bridge says hello
         run: scripts/check-linux-bridge.sh target/${{ matrix.target }}/release
       # Rule 1's budget holds for the hook a distro's agents run too.

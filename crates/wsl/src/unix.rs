@@ -32,8 +32,8 @@ struct Bound {
 #[derive(Debug)]
 pub struct Sockets {
     accepted: mpsc::Receiver<UnixStream>,
-    /// The relay socket's connections; none when it could not be bound.
-    relayed: Option<mpsc::Receiver<UnixStream>>,
+    /// The relay socket's connections, each with who opened it; none when it could not be bound.
+    relayed: Option<mpsc::Receiver<(UnixStream, Option<crate::Asking>)>>,
 }
 
 /// What [`listen`] bound and what it left alone.
@@ -54,7 +54,7 @@ impl Listener for Sockets {
         };
         tokio::select! {
             hook = self.accepted.recv() => hook.map(Accepted::Hook),
-            Some(relay) = relayed.recv() => Some(Accepted::Relay(relay)),
+            Some((relay, asking)) = relayed.recv() => Some(Accepted::Relay(relay, asking)),
         }
     }
 }
@@ -112,6 +112,40 @@ fn candidates(uid: u32) -> (Vec<PathBuf>, Vec<PathBuf>) {
     )
 }
 
+/// Every hook socket a bridge of this user may have bound, in the order it binds them: the relay
+/// socket is beside the first one bound (`vults-wsl --questions-mcp` looks there).
+pub fn hook_sockets() -> Vec<PathBuf> {
+    let (mut all, in_tmp) = candidates(vults_peer::current_uid());
+    all.extend(in_tmp);
+    all
+}
+
+/// What the kernel and `/proc` say of the process at the other end of a relay connection: the
+/// bridge's own executable, and the agent above it past system shells (`vults_peer`'s proof, the
+/// one the app makes on its own computer), and whether that agent is this bridge's own child.
+/// None when any of it cannot be read.
+#[cfg(target_os = "linux")]
+fn asking(stream: &UnixStream) -> Option<crate::Asking> {
+    let proof = vults_peer::requester::Requester::socket(stream)?;
+    let process = |p: vults_peer::requester::Process| bridge::Process {
+        pid: p.pid,
+        started: p.started,
+    };
+    Some(crate::Asking {
+        asker: bridge::Asker {
+            relay: process(proof.relay()),
+            client: process(proof.client()),
+        },
+        launched: proof.launched_by(std::process::id()),
+        current: Box::new(move || proof.is_current()),
+    })
+}
+
+#[cfg(not(target_os = "linux"))]
+fn asking(_stream: &UnixStream) -> Option<crate::Asking> {
+    None
+}
+
 /// Binds every candidate that can be bound and starts accepting on each. Inside a runtime.
 pub fn listen() -> (Sockets, Paths) {
     let (in_runtime, in_tmp) = candidates(vults_peer::current_uid());
@@ -147,7 +181,7 @@ fn listen_on(in_runtime: &[PathBuf], in_tmp: &[PathBuf]) -> (Sockets, Paths) {
         match bind(path) {
             Ok((listener, bound)) => {
                 paths.bound.push(bound);
-                tokio::spawn(accept(listener, accepting.clone()));
+                tokio::spawn(accept(listener, accepting.clone(), |stream| stream));
             }
             Err(Busy::Yes) => paths.busy.push(path.clone()),
             Err(Busy::No) => {}
@@ -163,7 +197,11 @@ fn listen_on(in_runtime: &[PathBuf], in_tmp: &[PathBuf]) -> (Sockets, Paths) {
         && let Ok((listener, bound)) = bind(&path)
     {
         let (accepting, accepted) = mpsc::channel(bridge::MAX_RELAYS);
-        tokio::spawn(accept(listener, accepting));
+        // Read at once, while the process that connected is surely the one there.
+        tokio::spawn(accept(listener, accepting, |stream| {
+            let asking = asking(&stream);
+            (stream, asking)
+        }));
         paths.relay = Some(bound);
         relayed = Some(accepted);
     }
@@ -200,7 +238,11 @@ fn bind(path: &Path) -> Result<(UnixListener, Bound), Busy> {
     }
 }
 
-async fn accept(listener: UnixListener, accepting: mpsc::Sender<UnixStream>) {
+async fn accept<T: Send + 'static>(
+    listener: UnixListener,
+    accepting: mpsc::Sender<T>,
+    taken: impl Fn(UnixStream) -> T + Send + 'static,
+) {
     loop {
         let accepted = tokio::select! {
             accepted = listener.accept() => accepted,
@@ -215,7 +257,7 @@ async fn accept(listener: UnixListener, accepting: mpsc::Sender<UnixStream>) {
             continue;
         }
         // A full queue is the connection limit reached: dropped, the hook gives up.
-        let _ = accepting.try_send(stream);
+        let _ = accepting.try_send(taken(stream));
     }
 }
 
@@ -338,7 +380,7 @@ mod tests {
         let mode = std::fs::metadata(&path).unwrap().permissions().mode() & 0o777;
         assert_eq!(mode, 0o600);
         let (accepting, accepted) = mpsc::channel(4);
-        tokio::spawn(accept(listener, accepting));
+        tokio::spawn(accept(listener, accepting, |stream| stream));
         let mut sockets = Sockets {
             accepted,
             relayed: None,

@@ -21,6 +21,14 @@ export const agentName = (s: SessionView): string => s.agent_name
   ? (Object.hasOwn(NAME_BY_ID, s.agent_name) ? NAME_BY_ID[s.agent_name] : s.agent_name)
   : s.agent === "other" ? t("Agent") : AGENT_NAME[s.agent];
 
+/**
+ * What a session is called where a short name fits: the user's own name for it, else its
+ * repository's name (so a worktree's folder never names it), else its folder, else its agent.
+ */
+export const sessionName = (s: SessionView): string =>
+  // A GitHub roost is `owner/repo`: the repository's own name is what fits under a bird.
+  s.named || s.roost?.split("/").pop() || s.project || agentName(s);
+
 /** A status in a few words, for the pill's label and the habitat's names. */
 const STATUS_TEXT: Record<SessionView["status"], string> = {
   idle: tk("Waiting for work"),
@@ -162,7 +170,9 @@ function machineChip(s: SessionView): HTMLElement | null {
 
 /** Why bringing a terminal forward is off for a distro's session: its terminal is a window this
  *  computer cannot tell from another yet. Its folder and files do open. */
-export const notInDistro = (): string => t("Not available yet for a session in a WSL distro.");
+/** Why a distro session has no *Open terminal*: its terminal is a window of Windows that Vults
+ *  has no sure way to tell from another (docs/dev/wsl.md, B16), and none is guessed. */
+export const notInDistro = (): string => t("Vults cannot bring the terminal of a session in a WSL distro forward: find its window yourself. Its folder opens from here.");
 
 function who(
   s: SessionView,
@@ -173,7 +183,7 @@ function who(
     "div",
     { class: "who" },
     el("span", { class: `dot ${s.agent}` }),
-    el("span", { class: "name", text: s.project || agentName(s) }),
+    el("span", { class: "name", text: sessionName(s) }),
     // The agent's own name for the session tells two in one folder apart; it gives way first.
     s.title ? Object.assign(el("span", { class: "title", text: s.title }), { title: s.title }) : null,
     // Quick's session view names the agent under the project; the other cards keep the dot.
@@ -211,19 +221,16 @@ function jumpButton(
   s: SessionView,
   actions: CardActions,
   kind: "primary" | "secondary" = "secondary",
-) {
-  const b = button(
+): HTMLElement {
+  // Nothing here can raise the window of a distro's terminal, so no button pretends to: the
+  // card says so in a sentence, where the button would be.
+  if (!isLocal(s.machine)) return el("p", { class: "hint", text: notInDistro() });
+  return button(
     openIn(s),
     kind,
     () => actions.jump(s.agent, s.id, s.machine),
     icon("openOut", 12),
   );
-  // Nothing here can raise a window inside a distro: the button stays, off, and says why.
-  if (!isLocal(s.machine)) {
-    b.disabled = true;
-    b.title = notInDistro();
-  }
-  return b;
 }
 
 /**
@@ -809,7 +816,7 @@ export function settledCard(s: SessionView, how: Settled, target: string, perch:
         how === "allow" || how === "answered" ? icon("check", 13, 2.6) : how === "deny" ? icon("close", 13, 2.6) : null,
         el("span", { text: t(look.label) }),
       ),
-      el("div", { class: "who" }, el("span", { class: `dot ${s.agent}` }), el("span", { class: "name", text: s.project || agentName(s) })),
+      el("div", { class: "who" }, el("span", { class: `dot ${s.agent}` }), el("span", { class: "name", text: sessionName(s) })),
       el("pre", { class: "code dim", text: target }),
     ),
   );
@@ -880,6 +887,10 @@ export interface MenuActions {
   projectPref(s: SessionView, pref: ProjectPref, on: boolean): void;
   /** The project's bird, picked from every species. */
   bird(s: SessionView): void;
+  /** The user's own name for the session; empty gives the name back to the agent. */
+  rename?(s: SessionView, name: string): void;
+  /** A name is being typed: the card must not be rebuilt under it. */
+  renaming?(on: boolean): void;
   close(): void;
 }
 
@@ -917,10 +928,8 @@ export function menuCard(
   // A distro's terminal is out of reach: it stays in the menu, off. Its folder and files open
   // through the distro's bridge.
   const local = isLocal(s.machine);
-  items.push(
-    !local
-      ? item("openOut", t("Open terminal"), null, notInDistro())
-      : s.raise
+  if (local) items.push(
+    s.raise
       ? item("openOut", openIn(s), () => actions.jump(s))
       : item("openOut", t("Open terminal"), null, "This desktop does not let the app bring a terminal's window forward"),
   );
@@ -948,8 +957,38 @@ export function menuCard(
   }
   const close = el("button", { class: "icon-btn", onclick: () => actions.close() }, icon("close", 12));
   close.title = t("Close (Esc)");
-  const body: HTMLElement[] = [el("div", { class: "card-head" }, who(s, null), close), el("div", { class: "menu-items" }, ...items)];
-  if (!local) body.push(el("div", { class: "hint", text: machineSentence(s)! }));
+  const list = el("div", { class: "menu-items" }, ...items);
+  // Rename turns the menu into a field for the name, in place: Enter saves, Escape closes.
+  if (actions.rename) {
+    const rename = actions.rename;
+    const start = () => {
+      actions.renaming?.(true);
+      const field = document.createElement("input");
+      field.type = "text";
+      field.className = "menu-rename";
+      field.maxLength = 60;
+      field.value = s.named ?? "";
+      field.placeholder = s.title || sessionName({ ...s, named: null });
+      field.setAttribute("aria-label", t("Name this session"));
+      const save = () => { actions.renaming?.(false); rename(s, field.value); };
+      field.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); save(); }
+      });
+      list.replaceWith(el("div", { class: "menu-rename-box" },
+        field,
+        el("div", { class: "hint", text: t("Leave it empty to use the agent's name.") }),
+        el("button", { class: "menu-item", onclick: save }, icon("check", 13), el("span", { text: t("Save") }))));
+      field.focus();
+      field.select();
+      // The island is given the keys a moment later (`renaming` asks for them): the field takes
+      // them back when the window does.
+      window.addEventListener("focus", () => { if (field.isConnected) field.focus(); }, { once: true });
+    };
+    items.unshift(item("pencil", t("Rename"), start));
+    list.replaceChildren(...items);
+  }
+  const body: HTMLElement[] = [el("div", { class: "card-head" }, who(s, null), close), list];
+  if (!local) body.push(el("div", { class: "hint", text: `${machineSentence(s)!} ${notInDistro()}` }));
   else if (!s.raise)
     body.push(el("div", { class: "hint", text: s.cwd ? t("This desktop can't bring a terminal forward: open its folder instead.") : t("This desktop can't bring a terminal forward.") }));
   return el("section", { class: "card focus menu-view" }, perch, el("div", { class: "focus-body" }, ...body));

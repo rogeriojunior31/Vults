@@ -1,4 +1,4 @@
-<!-- source: 4b2b641924f0 -->
+<!-- source: ca8503db6bd3 -->
 <div align="center">
 
 <img src="docs/assets/zeca.png" width="128" height="128" alt="Zeca, um urubu-preto em 8 bits" />
@@ -217,7 +217,7 @@ modelo e os estilos de tradução são opcionais e usam o provedor que você esc
 
 
 - **Começo:** [Primeiros passos](docs/pt-br/getting-started.md) · [Agentes suportados](docs/pt-br/guide/other-agents.md)
-- **Guias:** [Ilha](docs/pt-br/guide/island.md) · [Nest](docs/pt-br/guide/nest.md) · [Aprovações](docs/pt-br/guide/approvals.md) · [Chat](docs/pt-br/guide/chat.md) · [Memória](docs/pt-br/guide/memory.md) · [Ditado](docs/pt-br/guide/dictation.md) · [Voz](docs/pt-br/guide/voice.md) · [Reuniões](docs/pt-br/guide/meetings.md) · [Conexões](docs/pt-br/guide/connectors.md) · [Atividade](docs/pt-br/guide/activity.md) · [Celular](docs/pt-br/guide/phone.md)
+- **Guias:** [Ilha](docs/pt-br/guide/island.md) · [Nest](docs/pt-br/guide/nest.md) · [Aprovações](docs/pt-br/guide/approvals.md) · [Chat](docs/pt-br/guide/chat.md) · [Memória](docs/pt-br/guide/memory.md) · [Ditado](docs/pt-br/guide/dictation.md) · [Voz](docs/pt-br/guide/voice.md) · [Reuniões](docs/pt-br/guide/meetings.md) · [Conexões](docs/pt-br/guide/connectors.md) · [Atividade](docs/pt-br/guide/activity.md) · [Celular](docs/pt-br/guide/phone.md) · [WSL](docs/pt-br/guide/wsl.md)
 - **Referência:** [Configurações e arquivos](docs/pt-br/reference/settings.md) · [Segurança](docs/pt-br/safety.md)
 - **Desenvolvimento:** [Arquitetura](docs/contributing/architecture.md) · [Roadmap](docs/dev/ROADMAP.md) · [Changelog](CHANGELOG.md)
 

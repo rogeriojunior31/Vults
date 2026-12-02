@@ -23,6 +23,8 @@ on:
       - "Cargo.lock"
       - "package.json"
       - "scripts/bundle-windows*"
+      - "scripts/stage-linux-bridge.mjs"
+      - "scripts/check-linux-bridge.sh"
       - "scripts/prepare-windows-vulkan.mjs"
       - "scripts/verify-windows-installer.mjs"
       - "scripts/windows-build-*.cmd"
@@ -44,8 +46,47 @@ jobs:
           TAG: ${{ github.event_name == 'push' && github.ref_name || '' }}
         run: scripts/check-version.sh "$TAG"
 
-  build:
+  # The two Linux programs the Windows installer carries for a WSL distro (docs/dev/wsl.md): the
+  # bridge and the hook, static, for each processor. Built from this same commit, so the pair an
+  # installer copies into a distro is always its own version's.
+  linux-bridge:
     needs: version
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: x86_64-unknown-linux-musl
+            os: ubuntu-latest
+          - target: aarch64-unknown-linux-musl
+            os: ubuntu-24.04-arm
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: release-${{ matrix.target }}
+      - run: rustup target add ${{ matrix.target }}
+      # The bridge links bundled SQLite (C) to read the agents' databases where they are
+      # (docs/dev/wsl.md, F4): musl-gcc builds it for the runner's own processor.
+      - run: sudo apt-get update && sudo apt-get install -y musl-tools
+      - run: cargo build --release --target ${{ matrix.target }} -p vults-hook -p vults-wsl
+        env:
+          CC_x86_64_unknown_linux_musl: musl-gcc
+          CC_aarch64_unknown_linux_musl: musl-gcc
+      - name: static, and the bridge says hello
+        run: scripts/check-linux-bridge.sh target/${{ matrix.target }}/release
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux-bridge-${{ matrix.target }}
+          path: |
+            target/${{ matrix.target }}/release/vults-hook
+            target/${{ matrix.target }}/release/vults-wsl
+          retention-days: 3
+
+  build:
+    needs: [version, linux-bridge]
     strategy:
       fail-fast: false
       matrix:
@@ -101,7 +142,16 @@ jobs:
         with:
           key: ${{ matrix.name }}
       - run: npm ci
+      # One folder per target, as the artifacts are named: where the bundle script looks.
+      - name: The Linux pair for WSL distros
+        if: runner.os == 'Windows'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: linux-bridge-*
+          path: ${{ runner.temp }}/linux-pair
       - name: Build the packages
+        env:
+          VULTS_LINUX_BINARIES: ${{ runner.os == 'Windows' && format('{0}/linux-pair', runner.temp) || '' }}
         run: npm run ${{ matrix.script }} -- --bundles ${{ matrix.bundles }}
       - name: Collect them
         shell: bash

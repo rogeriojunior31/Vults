@@ -57,6 +57,7 @@ vults/
 │   ├── hook/             # vults-hook: the relay every agent runs (std + serde_json only: it starts on every agent event)
 │   ├── ipc/              # async server: limits, ack-then-decide, Incoming / ReplyHandle (no Tauri)
 │   ├── peer/             # same-user checks for the socket / pipe (SO_PEERCRED, SIDs)
+│   ├── wsl/              # vults-wsl: the bridge in a WSL distro, over wsl.exe's stdio: relays hooks, runs installs, git and the chat's CLIs there; never decides (Lab wsl)
 │   ├── agents/           # per agent: event names, tool -> Activity, install entries (Claude, Codex, Antigravity, OpenCode, Qwen, Copilot, Cursor, Droid, Kimi); the AgentDriver trait
 │   ├── agent-config/     # safe edits of agent configs: strict read, diff, fingerprint, dated backup, atomic write
 │   ├── workspace/        # git and files of a folder, where it is: looks, diffs, commit, push, worktrees, the @ search; the app runs it here, the WSL bridge in a distro
@@ -131,8 +132,10 @@ application.
 3. Never write an agent's config without a dated backup, a diff the user saw, and a click.
    Preserve third-party hooks. Never write Codex's `trusted_hash`.
 4. Secrets only in the OS keyring. The one exception: with **Claude usage** on, Vults
-   reads Claude Code's own sign-in from its file at the moment of each call to read and use banked
-   resets, holds it only in memory and sends it only to Anthropic (ADR 0007). No telemetry. The app makes a request on its own only when the
+   reads Claude Code's own sign-in (this computer's, or a turned-on WSL distro's, read there by the bridge) from its file at the moment of each call to read and use banked
+   resets, holds it only in memory and sends it only to Anthropic (ADR 0007). Codex's sign-in on
+   this computer is likewise only read at a clean Codex's start and handed in memory to it, the
+   distro's own Codex for a clean conversation in a WSL folder. No telemetry. The app makes a request on its own only when the
    user turned that feature on: the update check (not built yet; at most daily) and each request
    on the user's behalf (connectors, web tools the model calls, Zeca's sleep, routines, the phone's
    relay and push), with its own switch, budget and local trace, through one network gate in `app`
@@ -151,6 +154,7 @@ node scripts/check-project-search.mjs  # retained project search, no browser ser
 node scripts/check-surface-continuity.mjs  # Nest/Quick handoff, drafts, owners and card visibility
 node scripts/check-windows-drop.mjs  # Explorer attachment lifecycle and native transport failures
 node scripts/check-card-arming.mjs  # a permission card ignores clicks in its first 600 ms
+node scripts/check-session-rename.mjs  # Rename on the island takes the keyboard, Enter sends the name
 node scripts/check-chat-queue.mjs  # messages written mid-turn queue, go after it, return on Stop
 node scripts/check-chat-paths.mjs  # @ lists the folder's files and folders; a dropped folder goes in by path
 node scripts/check-chat-asks.mjs  # an agent's question gets options; typing while a card waits answers it

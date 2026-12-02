@@ -29,7 +29,13 @@ fn today() -> String {
     crate::history::today().iso()
 }
 
-fn add(app: &AppHandle, kind: &str, agent: &str, project: &str, text: String, outside: bool) {
+fn add(
+    app: &AppHandle,
+    kind: &str,
+    (agent, project, machine): (&str, &str, &core::MachineId),
+    text: String,
+    outside: bool,
+) {
     if !crate::settings::memory(app) {
         return;
     }
@@ -41,6 +47,7 @@ fn add(app: &AppHandle, kind: &str, agent: &str, project: &str, text: String, ou
         project: project.into(),
         text,
         outside,
+        machine: machine.clone(),
     };
     tauri::async_runtime::spawn_blocking(move || {
         let kept = vults_store::Store::open(&crate::history::dir()).and_then(|mut s| s.journal_add(&entry));
@@ -52,7 +59,13 @@ fn add(app: &AppHandle, kind: &str, agent: &str, project: &str, text: String, ou
 
 /// An agent's turn, in numbers.
 pub fn turn(app: &AppHandle, t: &core::turns::Turn) {
-    add(app, "turn", t.agent.name(), &t.project, turn_text(t), false);
+    add(
+        app,
+        "turn",
+        (t.agent.name(), &t.project, &t.machine),
+        turn_text(t),
+        false,
+    );
 }
 
 fn turn_text(t: &core::turns::Turn) -> String {
@@ -80,12 +93,19 @@ fn turn_text(t: &core::turns::Turn) -> String {
 /// A card answered: who, how, on what (the audit line, already redacted and cut).
 pub fn decision(app: &AppHandle, a: &core::audit::Audit) {
     let text = format!("{} {} {}: {}", a.actor.name(), a.act.name(), a.tool, a.target);
-    add(app, "decision", &a.agent, &a.project, text, false);
+    add(app, "decision", (&a.agent, &a.project, &a.machine), text, false);
 }
 
-/// A line of Zeca's chat (`you` or `zeca`), in the conversation's folder; `outside` when the
-/// conversation had read outside content by then (Z8).
-pub fn chat(app: &AppHandle, who: &str, folder: &std::path::Path, text: &str, outside: bool) {
+/// A line of Zeca's chat (`you` or `zeca`), in the conversation's folder on `machine` (a WSL
+/// distro when the folder is in one); `outside` when the conversation had read outside content by
+/// then (Z8).
+pub fn chat(
+    app: &AppHandle,
+    who: &str,
+    (folder, machine): (&std::path::Path, &core::MachineId),
+    text: &str,
+    outside: bool,
+) {
     // The chat's own empty folder is no project.
     let project = if folder == crate::paths::chat_dir() {
         String::new()
@@ -95,7 +115,13 @@ pub fn chat(app: &AppHandle, who: &str, folder: &std::path::Path, text: &str, ou
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or_default()
     };
-    add(app, "chat", "zeca", &project, format!("{who}: {text}"), outside);
+    add(
+        app,
+        "chat",
+        ("zeca", &project, machine),
+        format!("{who}: {text}"),
+        outside,
+    );
 }
 
 /// The text a day's summary reads: one line per event, cut at [`MAX_DAY`].
@@ -104,7 +130,9 @@ fn day_text(day: &str, entries: &[Entry]) -> String {
     // What a conversation said after reading outside content is not the user's day to sum up.
     for e in entries.iter().filter(|e| !e.outside) {
         let time = local_time(e.ms);
-        let line = format!("{time} [{}] {} {}: {}\n", e.kind, e.agent, e.project, e.text);
+        // The model reads English; a distro's project is named apart from a namesake here.
+        let project = core::i18n::project_on(core::i18n::Lang::En, &e.project, &e.machine);
+        let line = format!("{time} [{}] {} {project}: {}\n", e.kind, e.agent, e.text);
         if out.chars().count() + line.chars().count() > MAX_DAY {
             out.push_str("(the rest of the day was cut)\n");
             break;
@@ -246,6 +274,7 @@ mod tests {
             answered: 0,
             questions: 0,
             failed: true,
+            machine: vults_core::MachineId::local(),
         };
         assert_eq!(
             turn_text(&t),
@@ -263,10 +292,22 @@ mod tests {
             project: "vults".into(),
             text: text.into(),
             outside: false,
+            machine: vults_core::MachineId::local(),
         };
         let small = day_text("2026-10-11", &[e("you: one"), e("zeca: two")]);
         assert!(small.starts_with("Journal of 2026-10-11:\n"));
         assert!(small.find("you: one").unwrap() < small.find("zeca: two").unwrap());
+        // A distro's namesake is another project in what the model reads.
+        let there = Entry {
+            machine: vults_core::MachineId::wsl("Ubuntu").unwrap(),
+            ..e("you: three")
+        };
+        let both = day_text("2026-10-11", &[e("you: one"), there]);
+        assert!(both.contains("zeca vults: you: one"), "{both}");
+        assert!(
+            both.contains("zeca vults · WSL distro Ubuntu: you: three"),
+            "{both}"
+        );
         let big: Vec<Entry> = (0..400).map(|_| e(&"x".repeat(200))).collect();
         let cut = day_text("2026-10-11", &big);
         assert!(cut.chars().count() <= MAX_DAY + 40);

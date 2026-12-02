@@ -11,6 +11,7 @@ import { failure } from "../../errors";
 import { el } from "../../dom";
 import { locale, t, tk } from "../../i18n";
 import { button, confirmed, diff } from "./pieces";
+import { machinesOn } from "./machines";
 
 const ERRORS: Record<PolicyError["kind"], string> = {
   "unknown-word": tk("Line {line}: start it with allow, deny, ask, project or agents."),
@@ -45,6 +46,39 @@ let editing: number | null = null;
 /** The review of `draft` the Accept click would take. */
 let review: { text: string; preview: PolicyPreview } | null = null;
 let message: { text: string; error: boolean } | null = null;
+/** Where the policy being written holds: null for this computer, else a WSL distro's machine
+ *  (`wsl:<name>`). A policy answers on one machine only (docs/dev/wsl.md, B5). */
+let where: string | null = null;
+
+/** The choice of machine, shown only while a distro is turned on: with none, every policy is
+ *  this computer's and nothing is asked. */
+function whereChoice(render: () => void): HTMLElement | null {
+  const distros = machinesOn();
+  if (!distros.length && where === null) return null;
+  const box = el("select", { class: "field dropdown" });
+  const options: [string | null, string][] = [[null, t("This computer")], ...distros.map((m): [string | null, string] => [m.machine, t("The WSL distro {name}", { name: m.name })])];
+  // A policy being edited for a distro that is off now still shows where it holds.
+  if (where !== null && !options.some(([machine]) => machine === where)) options.push([where, t("The WSL distro {name}", { name: where.replace(/^wsl:/, "") })]);
+  for (const [machine, label] of options) {
+    const option = el("option", { text: label });
+    option.value = machine ?? "";
+    option.selected = machine === where;
+    box.append(option);
+  }
+  box.setAttribute("aria-label", t("Where this policy holds"));
+  // An edited policy stays on its machine: moving one is revoking it and writing another.
+  box.disabled = editing !== null;
+  box.addEventListener("change", () => {
+    where = box.value || null;
+    // The review was of the other machine's policies: a new one is needed.
+    review = null;
+    render();
+  });
+  return el("label", { class: "policy-where" },
+    el("span", { text: t("Where this policy holds") }),
+    box,
+    where !== null ? el("span", { class: "note", text: t("It answers only for agents in that distro. A folder is written as the distro names it, and ~ is the home folder there.") }) : null);
+}
 
 export async function refreshPolicies(render: () => void): Promise<void> {
   try {
@@ -120,6 +154,7 @@ function editor(render: () => void): HTMLElement {
     "section",
     { class: "card policy-edit" },
     help,
+    whereChoice(render),
     area,
     preview?.error
       ? el("p", {
@@ -147,7 +182,7 @@ function editor(render: () => void): HTMLElement {
       { class: "actions" },
       button(t("Review"), () => {
         const text = draft ?? "";
-        void Bridge.policyPreview(text, editing).then(
+        void Bridge.policyPreview(text, editing, where).then(
           (p) => {
             review = { text, preview: p };
             message = null;
@@ -163,10 +198,11 @@ function editor(render: () => void): HTMLElement {
         ? button(
             t("Accept"),
             () => {
-              void Bridge.policyAccept(reviewed, preview.diff, editing).then(
+              void Bridge.policyAccept(reviewed, preview.diff, editing, where).then(
                 () => {
                   draft = null;
                   editing = null;
+                  where = null;
                   review = null;
                   message = {
                     text: t("Policy accepted. It answers from now on."),
@@ -186,6 +222,7 @@ function editor(render: () => void): HTMLElement {
       button(t("Cancel"), () => {
         draft = null;
         editing = null;
+        where = null;
         review = null;
         render();
       }),
@@ -209,10 +246,12 @@ function policyCard(p: PolicyRow, render: () => void): HTMLElement {
           class: "row-about",
           text: t("Accepted on {date}", { date: when }),
         }),
+        p.machine ? el("div", { class: "row-about", text: t("Answers only in the WSL distro {name}.", { name: p.machine }) }) : null,
       ),
       button(t("Edit"), () => {
         draft = p.text;
         editing = p.consent;
+        where = p.machine ? `wsl:${p.machine}` : null;
         review = null;
         render();
       }),
@@ -275,6 +314,7 @@ export function policiesSection(render: () => void, titled = true): HTMLElement[
           button(t("New policy"), () => {
             draft = template();
             editing = null;
+            where = null;
             review = null;
             render();
           }),

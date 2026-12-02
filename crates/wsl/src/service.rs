@@ -50,7 +50,9 @@ impl Service for NoService {
 
 /// The login shell's answer is kept this long: its startup files rarely change while the app
 /// runs, and a request must not wait for a shell each time. A `which` may ask for a fresh one.
-const KEEP: Duration = Duration::from_secs(600);
+/// Not less: each login shell runs the user's startup files, and some start a program of their
+/// own each time (an `ssh-agent`), which a shell asked every few minutes piles up in the distro.
+const KEEP: Duration = Duration::from_secs(12 * 60 * 60);
 
 /// What the login shell said, or that it said nothing.
 type Login = Option<Arc<HashMap<String, OsString>>>;
@@ -81,6 +83,8 @@ pub struct Distro {
     relay: Option<(PathBuf, PathBuf)>,
     /// This process's whole environment: what a process started for the app begins with.
     environ: fn() -> Vec<(OsString, OsString)>,
+    /// Usage, live metrics and the account of the distro's agents.
+    usage: crate::usage::Usage,
 }
 
 impl std::fmt::Debug for Distro {
@@ -106,6 +110,7 @@ impl Distro {
             files: crate::own::OwnFiles::new(home.join(".vults")),
             relay: None,
             environ: Vec::new,
+            usage: crate::usage::Usage::default(),
             home,
             hook_exe,
             ask: Box::new(ask),
@@ -186,6 +191,21 @@ impl Distro {
         }
     }
 
+    /// The agents' folders and where they keep their data (`XDG_DATA_HOME`), for the usage and
+    /// metrics reads.
+    fn agents_place(&self) -> (vults_agents::Dirs, PathBuf) {
+        let login = self.login(false);
+        let data_home = self
+            .var(&login, "XDG_DATA_HOME")
+            .map(PathBuf::from)
+            .filter(|p| p.is_absolute())
+            .unwrap_or_else(|| self.home.join(".local").join("share"));
+        (
+            vults_agents::Dirs::new(&self.home, |name| self.var(&login, name)),
+            data_home,
+        )
+    }
+
     /// Where a command of this distro is looked for: the login shell's `PATH`, then the usual
     /// per-user folders.
     fn search(&self, login: &Login) -> Vec<PathBuf> {
@@ -199,6 +219,24 @@ impl Distro {
         }
         // WSL appends the Windows PATH: nothing there is an agent of this distro.
         login::outside(dirs, &login::host_mounts(&(self.mounts)()))
+    }
+
+    /// What a program of this distro starts with: this process's environment with the login
+    /// shell's on top.
+    fn environment(&self, login: &Login) -> Vec<(OsString, OsString)> {
+        let mut env: Vec<(OsString, OsString)> = (self.environ)()
+            .into_iter()
+            // What tells a debug bridge where to listen is its own, not a CLI's.
+            .filter(|(name, _)| !name.to_string_lossy().starts_with("VULTS_WSL_TEST_"))
+            .collect();
+        if let Some(login) = login {
+            for (name, value) in login.iter() {
+                let name = OsString::from(name);
+                env.retain(|(known, _)| *known != name);
+                env.push((name, value.clone()));
+            }
+        }
+        env
     }
 
     /// What a start runs and with which environment: the program by its file, found as `which`
@@ -225,20 +263,18 @@ impl Distro {
         if !cwd.is_dir() {
             return Err(bridge::EXIT_CWD);
         }
-        let mut env: Vec<(OsString, OsString)> = (self.environ)()
-            .into_iter()
-            // What tells a debug bridge where to listen is its own, not a CLI's.
-            .filter(|(name, _)| !name.to_string_lossy().starts_with("VULTS_WSL_TEST_"))
-            .collect();
+        let mut env = if start.clean {
+            // Nothing inherited (a clean Codex): only the `PATH` the program was found by, so
+            // what it starts in turn (a Node launcher) is found the same way.
+            let path = self.var(&login, "PATH").unwrap_or_default();
+            vec![(OsString::from("PATH"), path)]
+        } else {
+            self.environment(&login)
+        };
         let mut set = |name: OsString, value: OsString| {
             env.retain(|(known, _)| *known != name);
             env.push((name, value));
         };
-        if let Some(login) = &login {
-            for (name, value) in login.iter() {
-                set(name.into(), value.clone());
-            }
-        }
         for (name, value) in &start.env {
             set(name.into(), value.into());
         }
@@ -251,6 +287,65 @@ impl Distro {
             stdin: start.stdin,
             stderr: start.stderr,
         })
+    }
+
+    /// The question-only MCP entry in an agent's config (docs/dev/wsl.md, C14): the server it
+    /// names is this bridge's own file, run as `--questions-mcp`. A bridge with no relay socket
+    /// has nothing to relay it with, and answers [`bridge::ERR_FAILED`].
+    fn questions(&self, op: ops::Op, asked: Value) -> Result<Value, &'static str> {
+        use vults_agents::questions as entry;
+        let (program, _) = self.relay.as_ref().ok_or(bridge::ERR_FAILED)?;
+        let dirs = self.place().dirs;
+        if op == ops::QUESTIONS_STATUS {
+            let asked: ops::Agent = args(asked)?;
+            let read = entry::target(&asked.agent, &dirs).and_then(|path| {
+                Ok(ops::QuestionsEntry {
+                    installed: entry::installed(&asked.agent, &path, program)?,
+                    path: shown(&path),
+                })
+            });
+            return ok(&ops::Outcome::of(read));
+        }
+        if op == ops::QUESTIONS_PREVIEW {
+            let asked: ops::Change = args(asked)?;
+            let preview = entry::target(&asked.agent, &dirs)
+                .and_then(|path| entry::preview(&asked.agent, &path, program, asked.install))
+                .map(|preview| ops::Diff {
+                    diff: preview.diff,
+                    fingerprint: preview.fingerprint,
+                });
+            return ok(&ops::Outcome::of(preview));
+        }
+        let asked: ops::Apply = args(asked)?;
+        let _one = self.writing.lock().unwrap_or_else(|e| e.into_inner());
+        let applied = entry::target(&asked.agent, &dirs).and_then(|path| {
+            // The diff the user saw is the one whose fingerprint came back; the file is read
+            // again and must still give exactly it.
+            let seen = entry::preview(&asked.agent, &path, program, asked.install)?;
+            if seen.fingerprint != asked.fingerprint {
+                return Err("The configuration changed. Review a new diff.".to_string());
+            }
+            let backup = entry::apply(
+                &asked.agent,
+                &path,
+                program,
+                asked.install,
+                &seen,
+                SystemTime::now(),
+            )?;
+            Ok(ops::Applied {
+                path: shown(&path),
+                backup: backup.as_deref().map(shown),
+            })
+        });
+        match &applied {
+            Ok(applied) => eprintln!(
+                "vults-wsl: {} question entry written: {}",
+                asked.agent, applied.path
+            ),
+            Err(why) => eprintln!("vults-wsl: {} question entry not written: {why}", asked.agent),
+        }
+        ok(&ops::Outcome::of(applied))
     }
 
     fn which(&self, asked: &ops::Which) -> ops::Found {
@@ -338,6 +433,10 @@ impl Service for Distro {
             Ok(answer) => return answer,
             Err(not_its_kind) => not_its_kind,
         };
+        let asked = match self.usage.answer(&|| self.agents_place(), op, asked) {
+            Ok(answer) => return answer,
+            Err(not_its_kind) => not_its_kind,
+        };
         if op == ops::CONFIG_STATUS {
             let asked: ops::Agent = args(asked)?;
             ok(&ops::Outcome::of(install::status(&self.place(), &asked.agent)))
@@ -400,6 +499,86 @@ impl Service for Distro {
             // A bridge with no relay socket has nothing to name: the app then gives no tools.
             let (exe, socket) = self.relay.as_ref().ok_or(bridge::ERR_FAILED)?;
             ok(&self.files.mcp(&asked, exe, socket)?)
+        } else if op == ops::CODEX_HOME {
+            let asked: ops::CodexHome = args(asked)?;
+            if !asked.is_valid() {
+                return Err(bridge::ERR_ARGS);
+            }
+            ok(&ops::Outcome::of(self.files.codex_home(&asked)))
+        } else if op == ops::CHAT_SERVERS {
+            let asked: ops::McpConfig = args(asked)?;
+            let (exe, socket) = self.relay.as_ref().ok_or(bridge::ERR_FAILED)?;
+            ok(&self.files.servers(&asked, exe, socket)?)
+        } else if op == ops::CLI_VERSIONS {
+            let asked: ops::Names = args(asked)?;
+            if asked.names.len() > ops::MAX_NAMES || !asked.names.iter().all(|n| ops::is_command_name(n)) {
+                return Err(bridge::ERR_ARGS);
+            }
+            let login = self.login(false);
+            let dirs = self.search(&login);
+            let found = asked
+                .names
+                .into_iter()
+                .filter_map(|name| Some((login::find(&name, &dirs)?, name)))
+                .map(|(file, name)| (name, file))
+                .collect();
+            ok(&ops::Versions {
+                versions: crate::extra::versions(
+                    found,
+                    &self.environment(&login),
+                    crate::extra::VERSION_LIMIT,
+                ),
+            })
+        } else if op == ops::MACHINE_DIAG {
+            let _: ops::Nothing = args(asked)?;
+            let login = self.login(false);
+            let dirs = self.search(&login);
+            let git = login::find("git", &dirs).and_then(|git| {
+                crate::extra::version(&git, &self.environment(&login), crate::extra::VERSION_LIMIT)
+            });
+            ok(&ops::Diag {
+                login: login.is_some(),
+                path: dirs.iter().map(|dir| shown(dir)).collect(),
+                git,
+                kernel: std::fs::read_to_string("/proc/sys/kernel/osrelease")
+                    .unwrap_or_default()
+                    .trim()
+                    .to_string(),
+                arch: std::env::consts::ARCH.to_string(),
+            })
+        } else if op == ops::QUESTIONS_STATUS || op == ops::QUESTIONS_PREVIEW || op == ops::QUESTIONS_APPLY {
+            self.questions(op, asked)
+        } else if op == ops::ACCOUNT_MARKS {
+            let _: ops::Nothing = args(asked)?;
+            let (dirs, _) = self.agents_place();
+            ok(&vults_agents::accounts::marks(&dirs))
+        } else if op == ops::AGY_CARD {
+            let asked: ops::AgyCard = args(asked)?;
+            if asked.command.len() > vults_protocol::MAX_FIELD_LEN || asked.cwd.len() > 4096 {
+                return Err(bridge::ERR_ARGS);
+            }
+            ok(&ops::Card {
+                card: vults_agents::agy_card(&self.home, &asked.command, &asked.cwd),
+            })
+        } else if op == ops::SESSION_NAME {
+            let asked: ops::SessionName = args(asked)?;
+            if asked.agent != "claude" {
+                return Err(bridge::ERR_ARGS);
+            }
+            let (dirs, _) = self.agents_place();
+            match vults_agents::rename::claude_rename(&dirs, &asked.session, &asked.name) {
+                Ok(_) => ok(&ops::Nothing {}),
+                Err(vults_agents::rename::Unwritten::Args) => Err(bridge::ERR_ARGS),
+                Err(_) => Err(bridge::ERR_FAILED),
+            }
+        } else if op == ops::NET_LISTENS {
+            let asked: ops::Ports = args(asked)?;
+            if asked.ports.len() > ops::MAX_PORTS {
+                return Err(bridge::ERR_ARGS);
+            }
+            ok(&ops::Listening {
+                open: crate::extra::listening(&asked.ports, crate::extra::CONNECT_LIMIT),
+            })
         } else {
             Err(bridge::ERR_UNSUPPORTED)
         }
@@ -493,6 +672,138 @@ mod tests {
     fn refused(answer: Result<Value, &'static str>) -> String {
         let outcome: ops::Outcome<Value> = serde_json::from_value(answer.unwrap()).unwrap();
         outcome.into_result().unwrap_err()
+    }
+
+    /// A clean start (protocol 13) takes nothing of the bridge's or the login shell's variables
+    /// but the `PATH` it was found by; a plain one takes them all, as before.
+    #[cfg(unix)]
+    #[test]
+    fn a_clean_start_inherits_nothing_but_the_path() {
+        use std::os::unix::fs::PermissionsExt;
+        let mut home = home("clean");
+        fn environ() -> Vec<(OsString, OsString)> {
+            vec![
+                ("OPENAI_API_KEY".into(), "made-up".into()),
+                ("CODEX_HOME".into(), "/home/ana/.codex".into()),
+            ]
+        }
+        home.distro = std::mem::replace(
+            &mut home.distro,
+            Distro::new(PathBuf::new(), PathBuf::new(), || None, |_| None),
+        )
+        .with_environ(environ);
+        let tools = home.root.join("tools");
+        std::fs::create_dir_all(&tools).unwrap();
+        std::fs::write(tools.join("codex"), b"#!/bin/sh\n").unwrap();
+        std::fs::set_permissions(tools.join("codex"), std::fs::Permissions::from_mode(0o755)).unwrap();
+        let start = |clean: bool| bridge::ProcStart {
+            ch: 1,
+            argv: vec!["codex".into(), "app-server".into()],
+            env: vec![(
+                "CODEX_HOME".into(),
+                "/home/ana/.vults/codex/s1/accounts/a1".into(),
+            )],
+            cwd: home.root.display().to_string(),
+            clean,
+            ..bridge::ProcStart::default()
+        };
+        let names = |plan: &Plan| -> Vec<(String, String)> {
+            plan.env
+                .iter()
+                .map(|(k, v)| (k.to_string_lossy().into_owned(), v.to_string_lossy().into_owned()))
+                .collect()
+        };
+        let clean = home.distro.plan(&start(true)).unwrap();
+        assert_eq!(clean.program, tools.join("codex"));
+        assert_eq!(
+            names(&clean),
+            [
+                ("PATH".to_string(), tools.display().to_string()),
+                (
+                    "CODEX_HOME".to_string(),
+                    "/home/ana/.vults/codex/s1/accounts/a1".to_string()
+                ),
+            ]
+        );
+        let plain = names(&home.distro.plan(&start(false)).unwrap());
+        assert!(plain.iter().any(|(k, _)| k == "OPENAI_API_KEY"), "{plain:?}");
+    }
+
+    #[test]
+    fn a_clean_codex_home_is_the_apps_own_private_and_never_a_path() {
+        let home = home("codex-home");
+        let ask = |thread: Option<&str>, own: bool| json!({ "scope": "s0011aabb", "account": "a1", "thread": thread, "own": own });
+        let at: ops::CodexHomeAt = done(home.distro.answer(ops::CODEX_HOME.name, 1, ask(None, false)));
+        let root = home
+            .root
+            .join(".vults")
+            .join("codex")
+            .join("s0011aabb")
+            .join("accounts")
+            .join("a1");
+        assert_eq!(Path::new(&at.root), root);
+        assert_eq!(Path::new(&at.home), root.join("home"));
+        assert!(root.join("home").is_dir());
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            for dir in [
+                root.join("home"),
+                root.clone(),
+                home.root.join(".vults").join("codex"),
+            ] {
+                let mode = std::fs::metadata(&dir).unwrap().permissions().mode() & 0o777;
+                assert_eq!(mode, 0o700, "{}", dir.display());
+            }
+        }
+        // A thread it never opened is lost; recorded, it is its own.
+        let lost = refused(
+            home.distro
+                .answer(ops::CODEX_HOME.name, 1, ask(Some("t-1"), false)),
+        );
+        assert_eq!(lost, ops::HOME_LOST);
+        let _: ops::CodexHomeAt = done(
+            home.distro
+                .answer(ops::CODEX_HOME.name, 1, ask(Some("t-1"), true)),
+        );
+        let _: ops::CodexHomeAt = done(
+            home.distro
+                .answer(ops::CODEX_HOME.name, 1, ask(Some("t-1"), false)),
+        );
+        // Nothing of a sign-in is there: the record and the empty home only.
+        let mut found = Vec::new();
+        let mut stack = vec![root.clone()];
+        while let Some(dir) = stack.pop() {
+            for entry in std::fs::read_dir(&dir).unwrap() {
+                let path = entry.unwrap().path();
+                if path.is_dir() {
+                    stack.push(path);
+                } else {
+                    found.push(path);
+                }
+            }
+        }
+        assert_eq!(found, [root.join("threads").join("t-1")]);
+        // A thread that would be a path is nobody's.
+        let path = refused(
+            home.distro
+                .answer(ops::CODEX_HOME.name, 1, ask(Some("../t"), true)),
+        );
+        assert_eq!(path, ops::HOME_LOST);
+        // A config somebody put there is never read by a clean Codex: the home is refused.
+        std::fs::write(root.join("config.toml"), "model = \"x\"\n").unwrap();
+        let external = refused(home.distro.answer(ops::CODEX_HOME.name, 1, ask(None, false)));
+        assert_eq!(external, ops::HOME_EXTERNAL);
+        for bad in [
+            json!({ "scope": "../x", "account": "a1" }),
+            json!({ "scope": "s1", "account": "a/b" }),
+            json!({ "scope": "s1" }),
+        ] {
+            assert_eq!(
+                home.distro.answer(ops::CODEX_HOME.name, 1, bad),
+                Err(bridge::ERR_ARGS)
+            );
+        }
     }
 
     const THEIRS: &str = r#"{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"/opt/other/notify"}]}]},"statusLine":{"type":"command","command":"~/bin/my-line.sh"}}"#;
@@ -690,6 +1001,94 @@ mod tests {
         let place = distro.place();
         assert_eq!(place.config_home, root.join(".config"));
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn the_small_reads_of_protocol_seven() {
+        let home = home("seven");
+        let tools = home.root.join("tools");
+        std::fs::create_dir_all(&tools).unwrap();
+        let ask = |op: ops::Op, args: Value| home.distro.answer(op.name, op.v, args);
+
+        // The diagnostic names the folders commands are looked for in, and no variable.
+        let diag: ops::Diag = serde_json::from_value(ask(ops::MACHINE_DIAG, json!({})).unwrap()).unwrap();
+        assert!(diag.login);
+        assert_eq!(Path::new(&diag.path[0]), tools);
+        assert_eq!(diag.git, None, "no git in these folders");
+
+        // A port: only one something listens on.
+        let server = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        let port = server.local_addr().unwrap().port();
+        let open: ops::Listening =
+            serde_json::from_value(ask(ops::NET_LISTENS, json!({ "ports": [port] })).unwrap()).unwrap();
+        assert_eq!(open.open, [port]);
+        let many: Vec<u16> = (1..=ops::MAX_PORTS as u16 + 1).collect();
+        assert_eq!(
+            ask(ops::NET_LISTENS, json!({ "ports": many })),
+            Err(bridge::ERR_ARGS)
+        );
+
+        // Versions: a name that is no bare command is refused whole; one not found says nothing.
+        assert_eq!(
+            ask(ops::CLI_VERSIONS, json!({ "names": ["/bin/sh"] })),
+            Err(bridge::ERR_ARGS)
+        );
+        let none: ops::Versions =
+            serde_json::from_value(ask(ops::CLI_VERSIONS, json!({ "names": ["claude"] })).unwrap()).unwrap();
+        assert!(none.versions.is_empty());
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let claude = tools.join("claude");
+            std::fs::write(&claude, "#!/bin/sh\necho \"9.9.9 (fixture $1)\"\n").unwrap();
+            std::fs::set_permissions(&claude, std::fs::Permissions::from_mode(0o755)).unwrap();
+            let said: ops::Versions = serde_json::from_value(
+                ask(ops::CLI_VERSIONS, json!({ "names": ["claude", "codex"] })).unwrap(),
+            )
+            .unwrap();
+            assert_eq!(
+                said.versions.into_iter().collect::<Vec<_>>(),
+                [("claude".to_string(), "9.9.9 (fixture --version)".to_string())]
+            );
+        }
+
+        // The servers of a chat: with no relay socket there is nothing to name.
+        let config = json!({ "key": "c7", "servers": [{ "name": "vults-zeca", "token": "abc123" }] });
+        assert_eq!(ask(ops::CHAT_SERVERS, config.clone()), Err(bridge::ERR_FAILED));
+        let exe = home.root.join("bin").join("vults-wsl");
+        let socket = home.root.join("run").join("vults-relay.sock");
+        let with_relay = Distro::new(home.root.clone(), home.root.join("vults-hook"), || None, |_| None)
+            .with_own(home.root.join("own"))
+            .with_relay(exe.clone(), socket);
+        let servers: ops::McpServers =
+            serde_json::from_value(with_relay.answer(ops::CHAT_SERVERS.name, 1, config).unwrap()).unwrap();
+        let file = home.root.join("own").join("chat").join("c7").join("mcp.json");
+        assert_eq!(Path::new(&servers.path), file);
+        assert_eq!(servers.servers.len(), 1);
+        let server = &servers.servers[0];
+        assert_eq!(server.name, "vults-zeca");
+        assert_eq!(Path::new(&server.command), exe);
+        assert_eq!(server.args[0], crate::relay::ARG);
+        assert_eq!(Path::new(&server.args[1]), file);
+        assert_eq!(server.args[2], "vults-zeca");
+        assert!(
+            !server.args.iter().any(|arg| arg.contains("abc123")),
+            "the word is in the file, on no command line"
+        );
+        assert!(std::fs::read_to_string(&file).unwrap().contains("abc123"));
+        // And the relay reads its socket and its word back from that file.
+        #[cfg(unix)]
+        {
+            let named = crate::relay::named(&file, "vults-zeca").unwrap();
+            assert_eq!(named[1], (crate::relay::TOKEN_ENV, "abc123".into()));
+            assert!(crate::relay::named(&file, "another").is_none());
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o666)).unwrap();
+            assert!(
+                crate::relay::named(&file, "vults-zeca").is_none(),
+                "a file others may write is not the bridge's"
+            );
+        }
     }
 
     #[test]

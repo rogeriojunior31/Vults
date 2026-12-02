@@ -724,10 +724,11 @@ fn quiet_index(intent: &Intent) -> Option<usize> {
         Intent::MergeRow { .. } => Some(15),
         Intent::Skip { .. } => Some(16),
         Intent::Review { .. } => Some(17),
+        Intent::Rename { .. } => Some(18),
     }
 }
 
-const QUIET_INTENTS: usize = 18;
+const QUIET_INTENTS: usize = 19;
 
 /// Every quiet intent, aimed at the waiting permission, the waiting question, and things gone.
 fn quiet_intents() -> Vec<Intent> {
@@ -770,6 +771,12 @@ fn quiet_intents() -> Vec<Intent> {
                     on,
                 });
             }
+        }
+        for name in ["The login fix", ""] {
+            intents.push(Intent::Rename {
+                session: key(session),
+                name: name.into(),
+            });
         }
         for species in [Some("vultur"), Some("papa"), None] {
             intents.push(Intent::SetProjectBird {
@@ -1523,6 +1530,18 @@ fn project_names() {
     assert_eq!(project_name("/home/me/app/").as_deref(), Some("app"));
     assert_eq!(project_name(r"C:\work\site").as_deref(), Some("site"));
     assert_eq!(project_name("/"), None);
+    for home in [
+        "/home/me",
+        "/home/me/",
+        "/root",
+        "/Users/me",
+        r"C:\Users\me",
+        r"c:\users\me\",
+    ] {
+        assert_eq!(project_name(home).as_deref(), Some("~"), "{home}");
+    }
+    assert_eq!(project_name("/srv/home/me").as_deref(), Some("me"));
+    assert_eq!(project_name(r"C:\Users\me\site").as_deref(), Some("site"));
 }
 
 #[test]
@@ -4737,6 +4756,7 @@ fn a_turn_counts_what_its_prompt_set_going() {
             answered: 1,
             questions: 1,
             failed: false,
+            machine: MachineId::local(),
         }]
     );
     // Stopping again, with no new prompt, is no turn.
@@ -6193,6 +6213,125 @@ fn a_new_turn_or_a_gone_session_forgets_the_watched_terminal() {
     // A session the flock does not know is never watched.
     visible(&mut s, Input::Watched(Some(key("ghost"))), now);
     assert_eq!(s.watched, None);
+}
+
+#[test]
+fn a_subagent_working_in_another_folder_does_not_move_its_session() {
+    let mut s = State::default();
+    let now = Instant::now();
+    reduce(&mut s, agent("s1", AgentEvent::SessionStarted), now);
+    let elsewhere = |sub: Option<&str>| {
+        let Input::Agent(mut update) = agent("s1", AgentEvent::PromptSubmitted) else {
+            unreachable!()
+        };
+        update.cwd = Some("/home/me/vults/.claude/worktrees/agent-1".into());
+        update.agent_id = sub.map(str::to_string);
+        Input::Agent(update)
+    };
+    reduce(&mut s, elsewhere(Some("sub-1")), now);
+    let view = session_view(&s, "s1");
+    assert_eq!(
+        (view.project.as_str(), view.cwd.as_deref()),
+        ("vults", Some("/home/me/vults"))
+    );
+    // The main agent moving is the session moving.
+    reduce(&mut s, elsewhere(None), now);
+    assert_eq!(session_view(&s, "s1").project, "agent-1");
+}
+
+#[test]
+fn the_users_name_for_a_session_stays_whatever_the_agent_calls_it() {
+    let mut s = State::default();
+    let now = Instant::now();
+    let rename = |id: &str, name: &str| {
+        Input::User(Intent::Rename {
+            session: key(id),
+            name: name.into(),
+        })
+    };
+    // A name never makes a bird.
+    reduce(&mut s, rename("s1", "Mine"), now);
+    assert!(s.sessions.is_empty());
+    reduce(&mut s, agent("s1", AgentEvent::SessionStarted), now);
+    reduce(&mut s, rename("s1", "  The   login\nfix "), now);
+    assert_eq!(session_view(&s, "s1").named.as_deref(), Some("The login fix"));
+    reduce(
+        &mut s,
+        Input::SessionTitled {
+            session: key("s1"),
+            title: "Billing".into(),
+        },
+        now,
+    );
+    let view = session_view(&s, "s1");
+    assert_eq!(
+        (view.named.as_deref(), view.title.as_deref()),
+        (Some("The login fix"), Some("Billing"))
+    );
+    reduce(&mut s, rename("s1", &"x".repeat(200)), now);
+    assert_eq!(
+        session_view(&s, "s1").named.unwrap().chars().count(),
+        SESSION_NAME
+    );
+    // Empty gives the name back to the agent.
+    reduce(&mut s, rename("s1", "  "), now);
+    assert_eq!(session_view(&s, "s1").named, None);
+    assert!(s.session_names.is_empty());
+}
+
+#[test]
+fn a_session_named_before_a_restart_comes_back_with_its_name() {
+    let now = Instant::now();
+    let mut before = State::default();
+    reduce(&mut before, agent("s1", AgentEvent::SessionStarted), now);
+    let effects = reduce(
+        &mut before,
+        Input::User(Intent::Rename {
+            session: key("s1"),
+            name: "Login fix".into(),
+        }),
+        now,
+    );
+    let [
+        Effect::SaveSessionNames(saved),
+        Effect::NameAgentSession { session, name },
+    ] = &effects[..]
+    else {
+        panic!("the names are saved, and Claude Code is given it: {effects:?}");
+    };
+    assert_eq!((session, name.as_str()), (&key("s1"), "Login fix"));
+    assert_eq!(saved, &vec![(key("s1"), "Login fix".to_string())]);
+    // The app starts again with what it saved; the agent's next event brings the session back.
+    let mut after = State {
+        session_names: saved.clone(),
+        ..State::default()
+    };
+    reduce(&mut after, agent("s1", AgentEvent::PromptSubmitted), now);
+    assert_eq!(session_view(&after, "s1").named.as_deref(), Some("Login fix"));
+    reduce(&mut after, agent("s2", AgentEvent::SessionStarted), now);
+    assert_eq!(
+        session_view(&after, "s2").named,
+        None,
+        "another session is not named by it"
+    );
+    // The oldest names go first.
+    for n in 0..SESSION_NAMES + 5 {
+        let id = format!("n{n}");
+        reduce(&mut after, agent(&id, AgentEvent::SessionStarted), now);
+        reduce(
+            &mut after,
+            Input::User(Intent::Rename {
+                session: key(&id),
+                name: "x".into(),
+            }),
+            now,
+        );
+    }
+    assert_eq!(after.session_names.len(), SESSION_NAMES);
+    assert_eq!(
+        after.session_names.last().unwrap().0,
+        key(&format!("n{}", SESSION_NAMES + 4))
+    );
 }
 
 #[test]

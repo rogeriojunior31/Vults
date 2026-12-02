@@ -12,6 +12,37 @@ use std::path::Path;
 
 use serde_json::{Map, Value};
 
+/// agy stops waiting for its hook after the hook's timeout; a card needs this many seconds of it,
+/// and the hook answers by 110 s (`limits::DECISION_BUDGET`). Hooks written before had 5 s.
+pub const CARD_HOOK_TIMEOUT: u64 = 120;
+
+/// Whether agy's shell `command`, run for a session in `cwd` by the agy whose home is `home`, is
+/// one to put on a card: our hook waits long enough there, and agy has no rule of its own for it.
+/// The app asks it for this computer, the WSL bridge for a distro's agy.
+pub fn card(home: &Path, command: &str, cwd: &str) -> bool {
+    hook_timeout(home).is_some_and(|t| t >= CARD_HOOK_TIMEOUT)
+        && AgyRules::load(home, cwd).verdict(command) == Verdict::Unknown
+}
+
+/// The timeout, in seconds, of our `PreToolUse` hook in agy's hooks file; None when it is not there.
+pub fn hook_timeout(home: &Path) -> Option<u64> {
+    let path = home.join(".gemini").join("config").join("hooks.json");
+    if !std::fs::metadata(&path).is_ok_and(|m| m.is_file()) {
+        return None;
+    }
+    let bytes = std::fs::read(path).ok()?;
+    let bytes = bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(&bytes);
+    let root: Value = serde_json::from_slice(bytes).ok()?;
+    root.get(vults_brand::SLUG)?
+        .get("PreToolUse")?
+        .as_array()?
+        .iter()
+        .filter_map(|group| group.get("hooks")?.as_array())
+        .flatten()
+        .filter_map(|hook| hook.get("timeout")?.as_u64())
+        .min()
+}
+
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct AgyRules {
     /// The text inside each `command(...)` rule.

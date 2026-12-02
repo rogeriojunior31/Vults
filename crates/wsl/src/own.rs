@@ -127,6 +127,68 @@ impl OwnFiles {
             size: text.len() as u64,
         })
     }
+
+    /// [`Self::mcp`], for a CLI that is told its servers one by one: the same file, and each
+    /// server as the command that runs its relay from that file ([`relay::named`]). So the word
+    /// stays in a file only the user reads, and is on no command line.
+    pub fn servers(
+        &self,
+        config: &ops::McpConfig,
+        bridge_exe: &Path,
+        socket: &Path,
+    ) -> Result<ops::McpServers, &'static str> {
+        let written = self.mcp(config, bridge_exe, socket)?;
+        let servers = config
+            .servers
+            .iter()
+            .map(|server| ops::McpCommand {
+                name: server.name.clone(),
+                command: bridge_exe.display().to_string(),
+                args: vec![relay::ARG.into(), written.path.clone(), server.name.clone()],
+            })
+            .collect();
+        Ok(ops::McpServers {
+            path: written.path,
+            servers,
+        })
+    }
+}
+
+impl OwnFiles {
+    /// A clean Codex's own home (docs/dev/wsl.md, E3): `codex/<scope>/accounts/<account>` under
+    /// the app's folder, made private, refused when it holds another config, and with the thread
+    /// asked about checked, or recorded first, as its own. The refusal is one of the protocol's
+    /// words. Nothing of a sign-in is ever written here: the CLI takes it on its input.
+    pub fn codex_home(&self, asked: &ops::CodexHome) -> Result<ops::CodexHomeAt, String> {
+        use vults_agents::codex_runtime::{self as runtime, Unfit};
+        let word = |why: Unfit| {
+            match why {
+                Unfit::External => ops::HOME_EXTERNAL,
+                Unfit::Lost => ops::HOME_LOST,
+                Unfit::Failed => ops::HOME_FAILED,
+            }
+            .to_string()
+        };
+        if !asked.is_valid() {
+            return Err(ops::HOME_FAILED.into());
+        }
+        // The levels above the home are the app's own too: private as they are made.
+        let codex = self.root.join("codex");
+        let mut builder = std::fs::DirBuilder::new();
+        builder.recursive(true);
+        #[cfg(unix)]
+        std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
+        builder.create(&codex).map_err(|_| ops::HOME_FAILED.to_string())?;
+        let root = codex.join(&asked.scope).join("accounts").join(&asked.account);
+        let home = runtime::prepare(&root).map_err(word)?;
+        if let Some(thread) = &asked.thread {
+            runtime::own_thread(&root, thread, asked.own).map_err(word)?;
+        }
+        Ok(ops::CodexHomeAt {
+            root: root.display().to_string(),
+            home: home.display().to_string(),
+        })
+    }
 }
 
 /// A new file only the user reads.

@@ -36,6 +36,9 @@ pub struct Start {
     pub stdin: bool,
     /// Whether its standard error is read here (else dropped in the distro).
     pub stderr: bool,
+    /// Whether it starts with `env` only, beside the `PATH` it is found by: nothing of the
+    /// bridge's or the login shell's other variables.
+    pub clean: bool,
 }
 
 /// Why nothing started.
@@ -134,6 +137,7 @@ impl Processes {
             cwd: start.cwd,
             stdin,
             stderr: wants_stderr,
+            clean: start.clean,
         };
         if !frame.is_valid() || bridge::encode(&Frame::ProcStart(frame.clone())).is_none() {
             return Err(StartError::Failed(bridge::EXIT_ARGS.into()));
@@ -308,6 +312,11 @@ pub struct Relayed {
     pub token: String,
     /// Its bytes, both ways. Dropping it closes the connection in the distro.
     pub stream: DuplexStream,
+    /// Who asks, as the bridge read it: for a question-only connection ([`Frame::RelayAsk`],
+    /// `token` is then [`bridge::QUESTIONS_WORD`]), or for the chat's own CLI under one of the
+    /// app's words ([`Frame::RelayChat`]). Its stream ends when the bridge no longer finds that
+    /// chain.
+    pub asker: Option<bridge::Asker>,
 }
 
 /// The serving task's side of the processes and relayed connections of one stream.
@@ -416,33 +425,9 @@ impl Streams {
                 // is already queued.
                 proc.credit.close();
             }
-            Frame::RelayOpen { ch, token } => {
-                let taken = self.relays.len() < bridge::MAX_RELAYS
-                    && !self.relays.contains_key(&ch)
-                    && self.accepting.as_ref().is_some_and(|accepting| {
-                        let (ours, theirs) = tokio::io::duplex(PIPE);
-                        let relayed = Relayed {
-                            token,
-                            stream: theirs,
-                        };
-                        if accepting.try_send(relayed).is_err() {
-                            return false;
-                        }
-                        let (chunks, from_bridge) = mpsc::channel(64);
-                        self.relays.insert(ch, chunks);
-                        tokio::spawn(relay(
-                            ch,
-                            ours,
-                            from_bridge,
-                            self.rest.clone(),
-                            self.finished.clone(),
-                        ));
-                        true
-                    });
-                if !taken {
-                    let _ = self.rest.try_send(Frame::RelayClose { ch });
-                }
-            }
+            Frame::RelayOpen { ch, token } => self.open_relay(ch, token, None),
+            Frame::RelayAsk { ch, asker } => self.open_relay(ch, bridge::QUESTIONS_WORD.into(), Some(asker)),
+            Frame::RelayChat { ch, token, asker } => self.open_relay(ch, token, Some(asker)),
             Frame::RelayData { ch, data } => {
                 // A connection that floods loses itself, as a hook's does.
                 if self
@@ -460,6 +445,35 @@ impl Streams {
             other => return Some(other),
         }
         None
+    }
+
+    fn open_relay(&mut self, ch: u64, token: String, asker: Option<bridge::Asker>) {
+        let taken = self.relays.len() < bridge::MAX_RELAYS
+            && !self.relays.contains_key(&ch)
+            && self.accepting.as_ref().is_some_and(|accepting| {
+                let (ours, theirs) = tokio::io::duplex(PIPE);
+                let relayed = Relayed {
+                    token,
+                    stream: theirs,
+                    asker,
+                };
+                if accepting.try_send(relayed).is_err() {
+                    return false;
+                }
+                let (chunks, from_bridge) = mpsc::channel(64);
+                self.relays.insert(ch, chunks);
+                tokio::spawn(relay(
+                    ch,
+                    ours,
+                    from_bridge,
+                    self.rest.clone(),
+                    self.finished.clone(),
+                ));
+                true
+            });
+        if !taken {
+            let _ = self.rest.try_send(Frame::RelayClose { ch });
+        }
     }
 
     fn end(&mut self, ch: u64, exit: Exit) {

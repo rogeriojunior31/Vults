@@ -1,11 +1,13 @@
 //! What differs between agents: event names, tool names, where their config lives and what
 //! the installer adds to it. Everything else in the app is agent-agnostic.
 
+pub mod accounts;
 mod antigravity;
 mod antigravity_rules;
 pub mod caps;
 mod claude;
 mod codex;
+pub mod codex_runtime;
 mod copilot;
 mod cursor;
 mod diff;
@@ -16,15 +18,17 @@ mod gemini;
 mod hermes;
 pub mod install;
 mod kimi;
-#[cfg(feature = "sqlite")]
 pub mod metrics;
 mod opencode;
 mod other;
 pub mod prices;
+pub mod questions;
 mod qwen;
 pub mod registry;
+pub mod rename;
 pub mod resets;
 pub mod servers;
+pub mod skills;
 pub mod usage;
 #[cfg(feature = "sqlite")]
 pub mod usage_db;
@@ -41,8 +45,10 @@ pub use antigravity::{
     Antigravity, command as antigravity_command, metrics_files as antigravity_metrics_files,
     permission as antigravity_permission,
 };
-pub use antigravity_rules::{AgyRules, Verdict as AgyVerdict};
-pub use claude::{Claude, state_file as claude_state_file, title as claude_title, trusts as claude_trusts};
+pub use antigravity_rules::{AgyRules, Verdict as AgyVerdict, card as agy_card};
+pub use claude::{
+    Claude, prompt_title, state_file as claude_state_file, title as claude_title, trusts as claude_trusts,
+};
 pub use codex::{Codex, Trust as CodexTrust, trust as codex_trust};
 pub use copilot::Copilot;
 pub use cursor::Cursor;

@@ -4,7 +4,7 @@
 import { el } from "./dom";
 import { t } from "./i18n";
 import type { SessionView } from "./view.gen";
-import { agentName } from "./island/views";
+import { sessionName } from "./island/views";
 import { PAGES, pageShown } from "./surfaces/settings/pages";
 
 export interface PaletteItem {
@@ -43,7 +43,7 @@ const waits = (s: SessionView) => s.status === "approval" || s.status === "quest
 /** Everything the palette offers, sessions first. */
 export function paletteItems(c: PaletteContext): PaletteItem[] {
   const sessions = c.sessions.map((s) => ({
-    label: s.project || agentName(s),
+    label: sessionName(s),
     hint: waits(s) ? t("Review its card") : [s.branch, s.step].filter(Boolean).join(" · ") || t("Put this session in front"),
     run: () => (waits(s) ? c.review(s) : c.focus(s)),
   }));

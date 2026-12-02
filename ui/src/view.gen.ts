@@ -110,6 +110,10 @@ agent_name?: string | null, project: string,
  */
 title?: string | null,
 /**
+ * The user's own name for the session, shown before every other.
+ */
+named?: string | null,
+/**
  * The project folder, where the chat works when this session is in front.
  */
 cwd: string | null, status: Status,

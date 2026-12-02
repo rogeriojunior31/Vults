@@ -1,5 +1,5 @@
 # Configurações e arquivos
-<!-- source: c735009d1720 -->
+<!-- source: d7a4ef2c2aa7 -->
 
 **Search settings**, no topo da barra lateral das Configurações, acha uma linha ou uma página pelo
 começo de qualquer palavra do título ou das palavras que as pessoas usam para ela ("github",
@@ -75,6 +75,33 @@ Os mesmos arquivos, em outras pastas:
 
 O app em si fica em `%LOCALAPPDATA%\Programs\Vults\` (instalado só para você) ou em
 `%ProgramFiles%\Vults\` (para todos).
+
+<a id="in-a-wsl-distro"></a>
+
+## Numa distro do WSL
+
+Com o Lab *Agents in WSL* ligado, **Settings → Machines** lista este computador e cada distro do
+WSL que o Vults encontrou; ligar uma distro copia dois programas para ela, e o Vults passa a
+iniciá-la junto com o app ([Agentes no WSL](../guide/wsl.md)). O que o Vults guarda dentro de uma
+distro que você ligou, tudo na pasta pessoal do seu usuário Linux e privado a ele:
+
+| Caminho | O quê |
+|---|---|
+| `~/.vults/bin/vults-wsl` | A ponte que o Vults inicia na distro, que repassa os hooks e roda lá o git e as CLIs do chat. Copiada no seu primeiro **Turn on**, substituída depois de uma atualização do Vults sem um novo clique |
+| `~/.vults/bin/vults-hook` | O repassador de hooks que os agentes da distro rodam, copiado junto com a ponte |
+| `~/.vults/bin/statusline-previous.json` | O seu próprio `statusLine` do Claude Code na distro, guardado quando os hooks entraram lá |
+| `~/.vults/inbox/` | Cópias do que você anexou a uma conversa numa pasta da distro, uma pasta por conversa (modo `700`, arquivos `600`), removidas junto com a conversa quando a distro pode ser alcançada nesse momento |
+| `~/.vults/chat/` | A configuração de MCP de cada uma dessas conversas (o servidor do Zeca, pelo `vults-wsl --mcp-relay`), a de um turno de especialista enquanto ele roda, e `terminal/`: os pequenos scripts que uma ação de projeto ou **Sign in** roda num terminal da distro |
+| `~/.vults/codex/` | As pastas de um Codex limpo e do Codex de cada especialista lá, uma por login (modo `700`): nenhuma configuração e nenhum login, só o registro das threads que cada uma abriu |
+| `$XDG_RUNTIME_DIR/vults.sock`, `/run/user/<uid>/vults.sock`, `/tmp/vults-<uid>/vults.sock` | Os sockets com que o hook conversa, onde quer que o shell do agente procure (modo `0600`, só para o seu usuário), removidos quando a ponte para. Também `/mnt/wslg/runtime-dir/` e `$TMPDIR/vults-<uid>/` quando a ponte os vê |
+| `vults-relay.sock`, ao lado do primeiro desses sockets | Onde o `vults-wsl --mcp-relay` alcança a ponte |
+
+As configurações dos próprios agentes na distro são editadas como no Linux
+([abaixo](#agent-configs-vults-edits)), cada uma com o seu diff, o seu backup datado ao lado do
+arquivo e o seu clique, pelo cartão da distro em **Settings → Machines**. Todo o resto (o banco de
+dados, os logs, as suas configurações e o log da ponte) fica no Windows. Desinstalar o Vults no
+Windows não alcança uma distro: remova primeiro os hooks de cada agente, depois apague `~/.vults`
+lá.
 
 O dicionário, as regras de substituição e os trechos mantidos pelo usuário para o ditado usam
 `vults.sqlite` (esquema 22). São preferências, separadas das transcrições gravadas: o prazo,
@@ -226,6 +253,10 @@ para destinos compatíveis, comportamento da área de transferência e limites d
 | `monitor` | ausente | A tela em que a ilha fica, como fabricante e modelo (`"Samsung Electric Company LS27AG32x"`); ausente deixa o desktop escolher. Duas telas idênticas têm o mesmo nome, e a primeira vence |
 | `nest_size` | ausente | A janela do Nest como você a deixou por último, `[largura, altura]` em pixels lógicos; ausente, ela abre no tamanho padrão (a partir da versão 21) |
 | `rules` | `[]` | Regras de permitir sempre: `{ "agent", "cwd", "tool", "target" }`, cada uma comparada exatamente |
+| `machine_rules` | ausente | As mesmas regras para uma distro do WSL, cada uma dizendo a sua `machine` (`wsl:<distro>`), para que uma versão mais antiga nunca tome uma delas por uma deste computador (a partir da versão 53) |
+| `machines` | ausente | **Settings → Machines**: as distros do WSL ligadas, como `wsl:<distro>`. O Vults inicia cada uma junto com o app enquanto o Lab *Agents in WSL* está ligado (a partir da versão 54) |
+| `connector_machine` | ausente | A distro do WSL cujo `gh` e login as Conexões usam (`wsl:<distro>`), definida por **GitHub CLI for Connections** no cartão dela; ausente é o `gh` deste computador |
+| `gitlab_machine` | ausente | A distro do WSL cujo `glab` e login as Conexões usam (`wsl:<distro>`), definida por **GitLab CLI for Connections** no cartão dela, separada da do `gh`; ausente é o `glab` deste computador |
 | `zeca_species` | `"atratus"` | A espécie do Zeca, pelo id (`atratus` é o urubu-de-cabeça-preta; os ids estão em `ui/src/character/flock/species.ts`); um desconhecido desenha o urubu-de-cabeça-preta |
 | `zeca_look` | `"auto"` | O que o Zeca usa: `auto` (o visual do calendário: `witch-hat` de 1º de outubro a 1º de novembro, `santa-hat` de 1º a 26 de dezembro, `party-hat` de 31 de dezembro a 2 de janeiro, `bunny-ears` da Sexta-feira Santa à segunda-feira depois da Páscoa), `none`, ou um desses ou um visual do ano todo (`sunglasses`, `west-coast`, `fitted-cap`, `mountain-hat`, `headband`, `dreads`, `front-knot`, `durag`, `crown`, `bucket-hat`, `clock-chain`, `headphones`, `shutter-shades`, `chrome-chain`, `eye-patch`). Um desconhecido vira `auto` |
 | `flock` | `"brazil"` | De onde vêm as aves das outras sessões: `brazil` (os urubus do Brasil), `americas` (com os dois condores) ou `world` (todos os urubus). Cada projeto sorteia a espécie dele daqui, a mesma a cada início; mudar isto sorteia todos os projetos de novo. O urubu-rei vem pelo papel de qualquer jeito |
@@ -233,6 +264,7 @@ para destinos compatíveis, comportamento da área de transferência e limites d
 | `zeca` | `true` | O Zeca, o companheiro: desligado, sem Chat ou microfone do Chat, e a bandeja fica sem *Chat…*; o ditado local independente, o bando, os cards, as notificações e os conectores continuam funcionando |
 | `widget` | ausente | O canto do widget de canto: `top-left`, `top-right`, `bottom-left` ou `bottom-right`; ausente (o padrão) para nenhum widget. Um valor desconhecido é nenhum widget |
 | `projects` | ausente | Escolhas por pasta de projeto, definidas pelas ações rápidas de uma sessão ou em **Settings → Projects**: `{ "/home/me/site": { "pin": true }, "/home/me/x": { "mute": true, "hide": true } }`. `mute`: sem sons nem notificações das suas sessões em repouso (um card mantém os dois); `pin`: as suas sessões primeiro; `hide`: as suas sessões fora da ilha, da bandeja e do widget, exceto enquanto uma delas tem um card esperando; `species`: a ave das suas sessões, um id de espécie do renderer (`"vultur"`), qualquer uma menos a do urubu-rei (`"papa"`), ignorada como uma desconhecida (a partir da versão 12). Só as escolhas ligadas são escritas, e um projeto sem nenhuma é removido (a partir da versão 8) |
+| `machine_projects` | ausente | As mesmas escolhas para as pastas próprias de uma distro do WSL, por máquina (`wsl:<distro>`), depois por pasta como a distro a chama (a partir da versão 53). Uma pasta da distro num disco do Windows (`/mnt/c/...`) fica em `projects`, como a pasta do Windows dela |
 | `budget_daily_cents` | ausente | O orçamento diário, em centavos de dólar (`500` é $5,00), definido em **Settings → History and budget**: em 80% uma notificação, e quando acaba outra, e o Vults não inicia nenhuma sessão nova naquele dia. Nunca para nem bloqueia um agente. Ausente, sem orçamento (a partir da versão 20) |
 | `budget_told` | ausente | O passo do orçamento já avisado hoje (`2026-10-11:1` para 80%, `:2` quando acabou), para que um reinício não avise de novo (a partir da versão 20) |
 | `dnd_until` | ausente | Não perturbe até esse momento, em segundos desde a época Unix: sem sons e sem notificações em repouso, sem lembretes; um card ainda abre a ilha com o seu som (e, no *Panel*, a sua notificação). Definido em **Settings → General**; um horário que já passou significa desligado (a partir da versão 9) |

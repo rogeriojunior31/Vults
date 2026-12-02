@@ -1317,9 +1317,9 @@ async fn send(
     // A folder inside a WSL distro: the conversation's CLI runs there, started by the distro's
     // bridge (docs/dev/wsl.md, E1). Asked every turn, so the conversation follows where its
     // folder is; a distro that cannot be asked now fails the turn with its sentence, rather
-    // than run this computer's CLI against the distro's files. An API engine runs in the app,
-    // and a specialist's CLI on this computer.
-    let distro = if companion && chat.provider() != Provider::ClaudeApi {
+    // than run this computer's CLI against the distro's files. An API engine runs in the app. A
+    // specialist's CLI runs there too, its tools relayed and a Codex's home made there (E13).
+    let distro = if chat.provider() != Provider::ClaudeApi {
         crate::machines::chat::machine_of(&app, chat.folder()).await?
     } else {
         None
@@ -1327,7 +1327,12 @@ async fn send(
     // It ran in a distro until now and no longer does (the Lab was turned off): what it was
     // given there is no path of this computer.
     let left_distro = companion && distro.is_none() && chat.is_remote();
-    if companion {
+    // The machine this turn runs on, from its folder now: what its journal lines and its trace
+    // (its cost among them) are kept under.
+    let machine = distro
+        .as_ref()
+        .map_or_else(vults_core::MachineId::local, |(machine, _)| machine.clone());
+    if companion || chat.provider() != Provider::ClaudeApi {
         chat.set_machine(
             distro
                 .as_ref()
@@ -1420,11 +1425,9 @@ async fn send(
         };
         chat.set_settings(settings);
         // A clean Codex gets a home of its own; with the user's environment, theirs. In a
-        // distro it runs with the user's own home there: a clean one is given the sign-in from
-        // this computer's files, which a distro's Codex has none of.
-        let clean_codex = distro.is_none()
-            && chat.provider() == Provider::Codex
-            && settings == vults_chat::Settings::Isolated;
+        // distro that home is made there, and this computer's sign-in is handed to the distro's
+        // Codex in memory at each start (docs/dev/wsl.md, E3).
+        let clean_codex = chat.provider() == Provider::Codex && settings == vults_chat::Settings::Isolated;
         chat.set_state_dir(clean_codex.then(|| paths::data_dir().join("chat").join("codex")));
         // His memory as it is now, fixed for the whole conversation (M2).
         let folder = chat.folder().to_path_buf();
@@ -1479,8 +1482,9 @@ async fn send(
         }
     };
     // Zeca's own tools for Claude Code (M7), told which conversation they serve, so
-    // `conversation_read` reads this one and no other.
-    match &distro {
+    // `conversation_read` reads this one and no other. Never a specialist's: its tools are its
+    // own, given each turn.
+    match distro.as_ref().filter(|_| companion) {
         // In a distro Zeca's server is the bridge's relay, under a word the app keeps with the
         // conversation (docs/dev/wsl.md, E12). Written again every turn: the word lives only
         // while the app runs, and the file's place in the distro stays the same.
@@ -1490,8 +1494,17 @@ async fn send(
                     .await;
             chat.replace_mcp_config(config);
         }
-        // Codex and the ACP engines take their MCP servers another way, not built for a
-        // distro: none there, and never a config of this computer's.
+        // Codex and the ACP engines are told their MCP servers one by one: the same relay, as
+        // the command that reads its word from that file in the distro. Never a config of
+        // this computer's.
+        Some((machine, _)) if matches!(chat.provider(), Provider::Codex | Provider::Acp(_)) => {
+            match crate::machines::chat::mcp_servers(&app, machine, conversation.map(|c| c.0), chat.folder())
+                .await
+            {
+                Some((config, servers)) => chat.replace_mcp_servers(Some(config), servers),
+                None => chat.replace_mcp_servers(None, Vec::new()),
+            }
+        }
         Some(_) => chat.replace_mcp_config(None),
         None if left_distro && chat.provider() != Provider::ClaudeApi => {
             chat.replace_mcp_config(crate::mcp::config_file(conversation.map(|c| c.0)));
@@ -1589,7 +1602,7 @@ async fn send(
     let approver: Arc<dyn Approver> = state.waiting.clone();
     tracing::info!(provider = ?chat.provider(), files = files.len(), "chat turn");
     let (provider, model) = chat.engine();
-    let turn = Arc::new(crate::traces::Turn::start(provider, model));
+    let turn = Arc::new(crate::traces::Turn::start(provider, model).on(&machine));
     if let Ok(mut t) = state.waiting.1.lock() {
         *t = Some(turn.clone());
     }
@@ -1638,7 +1651,7 @@ async fn send(
     };
     // The journal keeps the words (M4), redacted and cut by the store, when they are said.
     if companion {
-        crate::journal::chat(&app, "you", chat.folder(), &text, false);
+        crate::journal::chat(&app, "you", (chat.folder(), &machine), &text, false);
     }
     #[cfg(any(target_os = "linux", windows))]
     if let Origin::Voice(ticket, _) = &origin {
@@ -1692,7 +1705,7 @@ async fn send(
         let now = crate::traces::now_ms();
         let (reply, error) = said.lock().map(|s| s.clone()).unwrap_or_default();
         if companion && !reply.is_empty() {
-            crate::journal::chat(&app, "zeca", &folder, &reply, outside.is_some());
+            crate::journal::chat(&app, "zeca", (&folder, &machine), &reply, outside.is_some());
         }
         let replied = !reply.is_empty();
         let stopped = ended.lock().is_ok_and(|e| e.1 == "stopped");
@@ -4816,71 +4829,27 @@ pub async fn chat_pick_folder(
 }
 
 /// A Claude Code skill the `/` menu offers: its name, and what its own description says.
-#[derive(serde::Serialize, Debug, PartialEq, Eq)]
-pub struct Skill {
-    name: String,
-    about: String,
-}
+pub use vults_agents::skills::Skill;
 
 /// The skills a Claude Code conversation started with your setup can run (t3code's *skills in the
-/// slash menu*): `~/.claude/skills/*/SKILL.md`, then the folder's own `.claude/skills`. Local reads
-/// only, each file bounded; a name the CLI could not take is left out.
+/// slash menu*): `~/.claude/skills/*/SKILL.md`, then the folder's own `.claude/skills`. Reads
+/// only, each file bounded; a name the CLI could not take is left out. For a folder in a WSL
+/// distro, the distro's own, read there by its bridge (docs/dev/wsl.md, D14): its CLI runs there.
 #[tauri::command]
-pub async fn chat_skills(folder: Option<String>) -> Result<Vec<Skill>, String> {
-    let mut dirs = vec![paths::home().join(".claude").join("skills")];
-    if let Some(folder) = folder.as_deref().and_then(|f| checked_folder(f).ok()) {
-        dirs.push(Path::new(&folder).join(".claude").join("skills"));
+pub async fn chat_skills(app: AppHandle, folder: Option<String>) -> Result<Vec<Skill>, String> {
+    if let Some(spelled) = folder.as_deref()
+        && crate::machines::workspace::in_a_distro(&app, None, spelled)
+    {
+        return crate::machines::chat::skills(&app, spelled).await;
     }
-    tauri::async_runtime::spawn_blocking(move || skills_in(&dirs))
+    let folder = folder
+        .as_deref()
+        .and_then(|f| checked_folder(f).ok())
+        .map(PathBuf::from);
+    let dirs = vults_agents::skills::dirs(&paths::home(), folder.as_deref());
+    tauri::async_runtime::spawn_blocking(move || vults_agents::skills::read(&dirs))
         .await
         .map_err(|e| e.to_string())
-}
-
-fn skills_in(dirs: &[PathBuf]) -> Vec<Skill> {
-    use std::io::Read;
-    let mut found: Vec<Skill> = Vec::new();
-    for dir in dirs {
-        let Ok(entries) = std::fs::read_dir(dir) else {
-            continue;
-        };
-        for entry in entries.flatten().take(500) {
-            let mut text = String::new();
-            let Ok(file) = std::fs::File::open(entry.path().join("SKILL.md")) else {
-                continue;
-            };
-            if file.take(16 * 1024).read_to_string(&mut text).is_err() {
-                continue;
-            }
-            let field = |key: &str| {
-                text.lines()
-                    .skip(1)
-                    .take_while(|l| l.trim() != "---")
-                    .find_map(|l| {
-                        l.strip_prefix(key)?
-                            .strip_prefix(':')
-                            .map(|v| v.trim().trim_matches('"').to_string())
-                    })
-            };
-            let name = field("name").unwrap_or_else(|| entry.file_name().to_string_lossy().into_owned());
-            let fine = !name.is_empty()
-                && name.len() <= 64
-                && name
-                    .chars()
-                    .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, '-' | '_' | ':'));
-            if !text.starts_with("---") || !fine || found.iter().any(|s| s.name == name) {
-                continue;
-            }
-            let about: String = field("description")
-                .unwrap_or_default()
-                .chars()
-                .take(120)
-                .collect();
-            found.push(Skill { name, about });
-        }
-    }
-    found.sort_by(|a, b| a.name.cmp(&b.name));
-    found.truncate(200);
-    found
 }
 
 /// The folders the chat last worked in, newest first, those still there. A folder inside a WSL
@@ -6512,42 +6481,5 @@ mod tests {
         );
         drop(store);
         std::fs::remove_dir_all(dir).unwrap();
-    }
-}
-
-#[cfg(test)]
-mod skill_tests {
-    #![allow(clippy::unwrap_used)]
-    use super::*;
-
-    #[test]
-    fn skills_are_read_from_their_frontmatter() {
-        let root = std::env::temp_dir().join(format!("vults-skills-{}", std::process::id()));
-        let write = |dir: &str, text: &str| {
-            std::fs::create_dir_all(root.join(dir)).unwrap();
-            std::fs::write(root.join(dir).join("SKILL.md"), text).unwrap();
-        };
-        write(
-            "review",
-            "---\nname: review\ndescription: \"Review the change\"\n---\nBody",
-        );
-        write("Bad Name", "---\nname: Bad Name\n---\n");
-        write("plain", "no frontmatter");
-        write("tdd", "---\ndescription: Test first\n---\n");
-        let got = skills_in(&[root.clone(), root.join("missing")]);
-        std::fs::remove_dir_all(&root).unwrap();
-        assert_eq!(
-            got,
-            vec![
-                Skill {
-                    name: "review".into(),
-                    about: "Review the change".into()
-                },
-                Skill {
-                    name: "tdd".into(),
-                    about: "Test first".into()
-                },
-            ]
-        );
     }
 }

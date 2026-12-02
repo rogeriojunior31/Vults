@@ -227,7 +227,7 @@ fn activity(tool: &str) -> Activity {
 /// `~/.claude.json`. Read only, never written.
 /// The session's title the hook read from its transcript, as the core takes it: only for a
 /// Claude Code session event, never one from the chat's own CLI.
-pub fn title(event: &Event) -> Option<vults_core::Input> {
+pub fn title(event: &Event, machine: &vults_core::MachineId) -> Option<vults_core::Input> {
     if event.agent != AgentKind::Claude || event.zeca {
         return None;
     }
@@ -239,12 +239,41 @@ pub fn title(event: &Event) -> Option<vults_core::Input> {
         .filter(|id| !id.is_empty())?;
     (!title.is_empty()).then(|| vults_core::Input::SessionTitled {
         session: SessionKey {
-            machine: vults_core::MachineId::local(),
+            machine: machine.clone(),
             agent: AgentKind::Claude,
             session_id: session_id.to_string(),
         },
         title: title.to_string(),
     })
+}
+
+/// The longest name made from a prompt, in characters.
+const PROMPT_TITLE: usize = 60;
+
+/// A name for a session from what the user first asked, for an agent that names none: the
+/// first line that says something, cut at a word. None for a command (`/clear`) or markup.
+pub fn prompt_title(payload: &serde_json::Value) -> Option<String> {
+    let prompt = payload.get("prompt")?.as_str()?;
+    let line = prompt.lines().map(str::trim).find(|line| !line.is_empty())?;
+    if line.starts_with(['/', '<', '!', '#']) {
+        return None;
+    }
+    let mut title = String::new();
+    for word in line.split_whitespace() {
+        let more = word.chars().count() + usize::from(!title.is_empty());
+        if title.chars().count() + more > PROMPT_TITLE {
+            if title.is_empty() {
+                title = word.chars().take(PROMPT_TITLE).collect();
+            }
+            title.push('…');
+            return Some(title);
+        }
+        if !title.is_empty() {
+            title.push(' ');
+        }
+        title.push_str(word);
+    }
+    Some(title)
 }
 
 pub fn state_file(dirs: &Dirs) -> PathBuf {
@@ -307,18 +336,50 @@ mod tests {
             "Stop",
             json!({"session_id": "s1", "session_title": " Fix login "}),
         );
-        let Some(vults_core::Input::SessionTitled { session, title: name }) = title(&titled) else {
+        let here = vults_core::MachineId::local();
+        let distro = vults_core::MachineId::wsl("Ubuntu").unwrap();
+        let Some(vults_core::Input::SessionTitled { session, title: name }) = title(&titled, &distro) else {
             panic!("a title");
         };
         assert_eq!((session.session_id.as_str(), name.as_str()), ("s1", "Fix login"));
+        // The session is the one of the machine the event came from.
+        assert_eq!(session.machine, distro);
         let mut chat = titled.clone();
         chat.zeca = true;
-        assert!(title(&chat).is_none(), "the chat's own CLI is not a session");
+        assert!(
+            title(&chat, &here).is_none(),
+            "the chat's own CLI is not a session"
+        );
         let mut other = titled.clone();
         other.agent = AgentKind::Codex;
-        assert!(title(&other).is_none());
-        assert!(title(&event("Stop", json!({"session_id": "s1", "session_title": "  "}))).is_none());
-        assert!(title(&event("Stop", json!({"session_title": "No session"}))).is_none());
+        assert!(title(&other, &here).is_none());
+        assert!(
+            title(
+                &event("Stop", json!({"session_id": "s1", "session_title": "  "})),
+                &here
+            )
+            .is_none()
+        );
+        assert!(title(&event("Stop", json!({"session_title": "No session"})), &here).is_none());
+    }
+
+    #[test]
+    fn a_prompt_names_a_session_by_its_first_line_cut_at_a_word() {
+        let named = |prompt: &str| prompt_title(&json!({ "prompt": prompt }));
+        assert_eq!(
+            named("  \n Fix the   login page\nand more").as_deref(),
+            Some("Fix the login page")
+        );
+        let long = named(&"word ".repeat(40)).unwrap();
+        assert!(
+            long.ends_with("word…") && long.chars().count() <= PROMPT_TITLE + 1,
+            "{long}"
+        );
+        assert_eq!(named(&"x".repeat(200)).unwrap().chars().count(), PROMPT_TITLE + 1);
+        for none in ["", "   ", "/clear", "<task-notification>", "!ls", "# note"] {
+            assert_eq!(named(none), None, "{none:?}");
+        }
+        assert_eq!(prompt_title(&json!({ "prompt": 3 })), None);
     }
 
     fn parse(name: &str, payload: Value) -> Option<AgentEvent> {

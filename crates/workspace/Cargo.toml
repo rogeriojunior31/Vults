@@ -13,6 +13,8 @@ vults-core.workspace = true
 vults-agent-config.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+# The manifests dictation reads names from (src/words.rs). Pure Rust, already under agent-config.
+toml_edit = "0.25"
 
 [lints]
 workspace = true

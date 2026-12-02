@@ -629,7 +629,18 @@ pub enum Intent {
         session: SessionKey,
         species: Option<String>,
     },
+    /// The user's own name for a session, from its bird's menu; empty gives the name back to
+    /// the agent. It names nothing but what is shown.
+    Rename {
+        session: SessionKey,
+        name: String,
+    },
 }
+
+/// The longest name a user gives a session, in characters.
+pub const SESSION_NAME: usize = 60;
+/// The most session names kept: the oldest go first.
+pub const SESSION_NAMES: usize = 200;
 
 impl Intent {
     /// Voice commands navigate and change project preferences; they never manage a card or merge.
@@ -658,7 +669,8 @@ impl Intent {
             | Self::Hush { .. }
             | Self::DismissDigest
             | Self::DismissRecap
-            | Self::SetProjectBird { .. } => false,
+            | Self::SetProjectBird { .. }
+            | Self::Rename { .. } => false,
         }
     }
 }
@@ -876,6 +888,14 @@ pub enum Effect {
     SaveRules(Vec<Rule>),
     /// The project choices changed (a quick action): write them to the settings.
     SaveProjects(BTreeMap<ProjectKey, ProjectPrefs>),
+    /// The user named a session, or gave its name back: write the names to the settings.
+    SaveSessionNames(Vec<(SessionKey, String)>),
+    /// The user named a session of an agent that keeps a name of its own (Claude Code): write it
+    /// where the agent keeps it, on the session's machine, so the agent shows and keeps it too.
+    NameAgentSession {
+        session: SessionKey,
+        name: String,
+    },
     /// A turn ended: the app keeps it in the local history (counts only, docs/guide/activity.md).
     Turn(turns::Turn),
     /// A turn started (`end` false) or ended in a session's folder: the app looks at what is
@@ -909,6 +929,8 @@ pub struct Session {
     /// The agent's own name for the session (Claude Code's `/rename`, else the title it gave it);
     /// the island shows it with the project, which stays the folder's.
     pub title: Option<String>,
+    /// The user's own name for it (`Intent::Rename`): shown before the agent's and the folder's.
+    pub named: Option<String>,
     pub cwd: Option<String>,
     pub status: Status,
     pub activity: Option<Activity>,
@@ -1129,6 +1151,9 @@ pub struct State {
     pub presence: Presence,
     /// The user's choices per project.
     pub projects: BTreeMap<ProjectKey, ProjectPrefs>,
+    /// The user's own names for sessions, the latest last, at most [`SESSION_NAMES`]: a session
+    /// that comes back (the app restarted, the agent resumed it) keeps its name.
+    pub session_names: Vec<(SessionKey, String)>,
     /// Do not disturb until then: no sounds and no notifications at rest, no reminders; a card
     /// still opens the island with its sound and its notification (ADR 0006).
     pub dnd_until: Option<Instant>,
@@ -1538,6 +1563,27 @@ fn apply(state: &mut State, input: Input, now: Instant) -> Vec<Effect> {
             let mut prefs = state.projects.get(&project).cloned().unwrap_or_default();
             prefs.set(pref, on);
             set_project(state, project, prefs)
+        }
+        Input::User(Intent::Rename { session, name }) => {
+            let Some(s) = state.sessions.get_mut(&session) else {
+                return Vec::new();
+            };
+            let name: String = name.split_whitespace().collect::<Vec<_>>().join(" ");
+            let name: String = name.chars().take(SESSION_NAME).collect();
+            s.named = Some(name.clone()).filter(|n| !n.is_empty());
+            state.session_names.retain(|(key, _)| *key != session);
+            if !name.is_empty() {
+                state.session_names.push((session.clone(), name.clone()));
+            }
+            let over = state.session_names.len().saturating_sub(SESSION_NAMES);
+            state.session_names.drain(..over);
+            let mut effects = vec![Effect::SaveSessionNames(state.session_names.clone())];
+            // Claude Code keeps a name of its own (`/rename`): it gets the same. Giving the name
+            // back to the agent writes nothing there.
+            if session.agent == AgentKind::Claude && !name.is_empty() {
+                effects.push(Effect::NameAgentSession { session, name });
+            }
+            effects
         }
         Input::User(Intent::SetProjectBird { session, species }) => {
             let Some(project) = state.sessions.get(&session).and_then(project_of) else {
@@ -1957,11 +2003,17 @@ fn on_agent(state: &mut State, update: AgentUpdate, now: Instant, run_ended: boo
     let wall = state
         .clock
         .map(|(at, unix)| unix + i64::try_from(now.saturating_duration_since(at).as_secs()).unwrap_or(0));
+    let named = state
+        .session_names
+        .iter()
+        .find(|(named, _)| *named == key)
+        .map(|(_, name)| name.clone());
     let session = state.sessions.entry(key.clone()).or_insert_with(|| Session {
         key: key.clone(),
         machine: machine.clone(),
         project: String::new(),
         title: None,
+        named,
         cwd: None,
         status: Status::Idle,
         activity: None,
@@ -2016,7 +2068,17 @@ fn on_agent(state: &mut State, update: AgentUpdate, now: Instant, run_ended: boo
     if matches!(event, AgentEvent::SessionStarted) && session.root.is_none() {
         session.root.clone_from(&cwd);
     }
-    if let Some(name) = cwd.as_deref().and_then(project_name) {
+    // Where this event's own agent works: what a rule or a policy is matched against, also for
+    // a subagent in another folder than its session's.
+    let here = cwd
+        .clone()
+        .filter(|c| project_name(c).is_some())
+        .or_else(|| session.cwd.clone());
+    // A subagent may work in a folder of its own (a worktree): the session stays where its main
+    // agent is, or its name, bird and project would change with every event of a subagent.
+    if (agent_id.is_none() || session.cwd.is_none())
+        && let Some(name) = cwd.as_deref().and_then(project_name)
+    {
         session.project = name;
         // Another folder may be another repository: the app reads it again.
         if session.cwd != cwd {
@@ -2101,7 +2163,7 @@ fn on_agent(state: &mut State, update: AgentUpdate, now: Instant, run_ended: boo
             // destructive one, which always asks (a rule saved before that was enforced included).
             let ruled = !ask.cut
                 && !policies::destructive(&tool, &target, &ask)
-                && ask.workdir.as_ref().or(session.cwd.as_ref()).is_some_and(|cwd| {
+                && ask.workdir.as_ref().or(here.as_ref()).is_some_and(|cwd| {
                     state.rules.iter().any(|r| {
                         r.machine == machine
                             && r.agent == key.agent
@@ -2116,7 +2178,7 @@ fn on_agent(state: &mut State, update: AgentUpdate, now: Instant, run_ended: boo
                     machine: &machine,
                     agent: key.agent,
                     root: session.root.as_deref(),
-                    cwd: ask.workdir.as_deref().or(session.cwd.as_deref()),
+                    cwd: ask.workdir.as_deref().or(here.as_deref()),
                     tool: &tool,
                     target: &target,
                     ask: &ask,
@@ -2185,7 +2247,7 @@ fn on_agent(state: &mut State, update: AgentUpdate, now: Instant, run_ended: boo
             } else {
                 session.status = Status::Approval;
                 effects.push(Effect::AckPermission(request.clone()));
-                let cwd = ask.workdir.clone().or_else(|| session.cwd.clone());
+                let cwd = ask.workdir.clone().or(here);
                 enqueue(
                     state,
                     Pending {
@@ -2869,8 +2931,19 @@ fn is_absolute(path: &str) -> bool {
 }
 
 fn project_name(cwd: &str) -> Option<String> {
-    let name = cwd.trim_end_matches(['/', '\\']).rsplit(['/', '\\']).next()?;
-    (!name.is_empty()).then(|| name.to_string())
+    let path = cwd.trim_end_matches(['/', '\\']);
+    let name = path.rsplit(['/', '\\']).next()?;
+    if name.is_empty() {
+        return None;
+    }
+    // A user's own folder says who, not what: `~`, as a shell names it.
+    let parent = &path[..path.len() - name.len()];
+    let windows_home = parent.len() == 9
+        && parent
+            .get(1..)
+            .is_some_and(|p| p.eq_ignore_ascii_case(r":\Users\"));
+    let home = path == "/root" || matches!(parent, "/home/" | "/Users/") || windows_home;
+    Some(if home { "~".to_string() } else { name.to_string() })
 }
 
 #[cfg(test)]

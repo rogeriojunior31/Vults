@@ -7,7 +7,30 @@ fn main() {
     // Run by a chat's CLI as its MCP server: a process that only carries bytes to the bridge
     // already running (src/relay.rs). No runtime, no socket of its own.
     if std::env::args().nth(1).as_deref() == Some(vults_wsl::relay::ARG) {
-        std::process::exit(vults_wsl::relay::run(|name| std::env::var_os(name)));
+        // With a config file and a server's name, the socket and the word are read from that
+        // file; with neither, from this process's environment.
+        let named = match (std::env::args_os().nth(2), std::env::args().nth(3)) {
+            (Some(config), Some(server)) => {
+                let Some(named) = vults_wsl::relay::named(std::path::Path::new(&config), &server) else {
+                    eprintln!("vults-wsl: no relay connection named in that file");
+                    std::process::exit(2);
+                };
+                Some(named)
+            }
+            _ => None,
+        };
+        std::process::exit(vults_wsl::relay::run(|name| match &named {
+            Some(named) => named
+                .iter()
+                .find(|(known, _)| *known == name)
+                .map(|(_, value)| value.clone()),
+            None => std::env::var_os(name),
+        }));
+    }
+    // Run by an agent as its question-only MCP server (docs/dev/wsl.md, C14): the same relay,
+    // to the socket of the bridge running now, with no word of the app's.
+    if std::env::args().nth(1).as_deref() == Some(vults_wsl::relay::QUESTIONS_ARG) {
+        std::process::exit(vults_wsl::relay::run_questions(&vults_wsl::unix::hook_sockets()));
     }
     let runtime = match tokio::runtime::Builder::new_multi_thread()
         .worker_threads(2)

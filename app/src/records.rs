@@ -55,6 +55,10 @@ pub struct Turn {
     pub added: u32,
     pub removed: u32,
     pub failed: bool,
+    /// The WSL distro its agent ran in; none for this computer. Namesake projects on two
+    /// machines are listed apart (docs/dev/wsl.md, F1).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub machine_name: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
@@ -86,6 +90,7 @@ pub async fn nest_history(app: AppHandle, window: tauri::Webview) -> Result<Hist
                 added: e.added,
                 removed: e.removed,
                 failed: e.failed,
+                machine_name: e.machine.distro().map(str::to_owned),
             })
             .collect(),
     })
@@ -107,6 +112,18 @@ pub struct AuditLine {
     pub target: String,
     /// A policy answered: the consent it was accepted under.
     pub consent: Option<i64>,
+    /// The WSL distro the answer was given to, by its name; none for this computer.
+    pub machine: Option<String>,
+}
+
+/// The distro an audit line's machine names, for people; none for this computer and for a text
+/// that names no machine (an older row).
+fn distro_of(machine: &str) -> Option<String> {
+    machine
+        .parse::<vults_core::MachineId>()
+        .ok()?
+        .distro()
+        .map(str::to_owned)
 }
 
 #[tauri::command]
@@ -124,6 +141,7 @@ pub async fn nest_audit(window: tauri::Webview) -> Result<Vec<AuditLine>, String
             tool: l.tool,
             target: l.target,
             consent: l.consent,
+            machine: distro_of(&l.machine),
         })
         .collect())
 }
@@ -144,6 +162,8 @@ pub struct Trace {
     pub input: Option<u64>,
     pub output: Option<u64>,
     pub cost_usd: Option<f64>,
+    /// The WSL distro a chat turn's CLI ran in, by its name; null for this computer.
+    pub machine: Option<String>,
 }
 
 #[tauri::command]
@@ -169,6 +189,7 @@ fn grouped(spans: Vec<vults_store::traces::Span>, limit: usize) -> Vec<Trace> {
         input: s.attrs["gen_ai.usage.input_tokens"].as_u64(),
         output: s.attrs["gen_ai.usage.output_tokens"].as_u64(),
         cost_usd: s.attrs["vults.cost_usd"].as_f64(),
+        machine: s.attrs["vults.machine"].as_str().and_then(distro_of),
         name: s.name.clone(),
         kind: s.kind.clone(),
         status: s.status.clone(),
@@ -226,6 +247,9 @@ pub struct Usage {
     pub credits: Vec<vults_agents::usage::Credits>,
     /// Each readable plan's switch, name and freshness, for the Plans tab.
     pub plans: Vec<crate::usage::PlanSource>,
+    /// The same three lists for the accounts of each connected WSL distro; empty with none.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub machines: Vec<crate::usage::MachinePlans>,
     /// The last days with spend, oldest first.
     pub days: Vec<DaySpend>,
     pub roosts: Vec<RoostSpend>,
@@ -269,6 +293,7 @@ pub async fn nest_usage(app: AppHandle, window: tauri::Webview) -> Result<Usage,
         windows,
         credits: crate::usage::credits(),
         plans: crate::usage::plans(&app),
+        machines: crate::usage::machines(&app),
         // The note sits under the two weeks: only their spend says it.
         subscription: days.iter().any(|(_, d)| d.subscription),
         days: days
@@ -334,6 +359,18 @@ mod tests {
         let mut request = span("request", None, 300);
         request.kind = "request".into();
         assert!(grouped(vec![request], 10).is_empty());
+    }
+
+    #[test]
+    fn a_distro_turn_names_its_distro() {
+        let mut there = span("there", None, 200);
+        there.attrs = serde_json::json!({ "vults.machine": "wsl:Ubuntu", "vults.cost_usd": 0.5 });
+        let rows = grouped(vec![there, span("here", None, 100)], 10);
+        assert_eq!(
+            rows.iter().map(|r| r.machine.as_deref()).collect::<Vec<_>>(),
+            [Some("Ubuntu"), None]
+        );
+        assert_eq!(rows[0].cost_usd, Some(0.5));
     }
 
     #[test]

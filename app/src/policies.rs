@@ -7,8 +7,12 @@
 //! A policy reaches the core only while its consent stands and was given to a diff that ends at
 //! that very text (`valid_for`). Without the record, nothing answers.
 
+use std::collections::BTreeMap;
+use std::sync::Mutex;
+
 use serde::Serialize;
 use tauri::AppHandle;
+use vults_core::MachineId;
 use vults_core::policies::{self, Active, ParseError};
 use vults_store::Store;
 use vults_store::consents::{Consent, ConsentId};
@@ -28,6 +32,8 @@ pub struct Row {
     pub text: String,
     /// When it was accepted, Unix seconds.
     pub at: i64,
+    /// The WSL distro it holds in, by its name; none for this computer.
+    pub machine: Option<String>,
 }
 
 /// What Settings shows before the click.
@@ -43,13 +49,69 @@ pub struct Preview {
     pub revokes: Option<String>,
 }
 
-fn home() -> Option<String> {
-    crate::paths::home().to_str().map(str::to_owned)
+/// The home folder of each distro that connected since the app started, as its bridge said it:
+/// what `~` means in a policy of that machine (docs/dev/wsl.md, B5). A distro that has not
+/// connected has none, and a policy of its that needs one does not answer until it does: its
+/// sessions cannot arrive before that either.
+static HOMES: Mutex<BTreeMap<MachineId, String>> = Mutex::new(BTreeMap::new());
+
+/// A distro's bridge said where its user's home is. Whether that is news.
+pub fn machine_home(machine: &MachineId, home: &str) -> bool {
+    let mut homes = HOMES.lock().unwrap_or_else(|e| e.into_inner());
+    homes.insert(machine.clone(), home.to_owned()).as_deref() != Some(home)
 }
 
-fn subject(text: &str) -> Result<String, ParseError> {
-    let policy = policies::parse(text, home().as_deref())?;
-    Ok(policy.project.unwrap_or_else(|| EVERYWHERE.to_owned()))
+/// The home folder on `machine`: this computer's, or what the distro's bridge said.
+fn home(machine: &MachineId) -> Option<String> {
+    if machine.is_local() {
+        return crate::paths::home().to_str().map(str::to_owned);
+    }
+    HOMES
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .get(machine)
+        .cloned()
+}
+
+/// The consent's subject of a policy: its folder, or `everywhere`, on this computer exactly as
+/// before machines existed (so every consent given then still stands), and for a distro the
+/// machine before it: `wsl:<distro>:<folder>`. It is the label of the diff the user accepts, so
+/// the click names the machine the policy answers on.
+fn subject_on(machine: &MachineId, place: &str) -> String {
+    if machine.is_local() {
+        place.to_owned()
+    } else {
+        format!("{machine}:{place}")
+    }
+}
+
+/// The machine a subject names and the folder (or `everywhere`) on it. A distro's name holds no
+/// `/` and its folders start with one, so the machine ends where the folder starts.
+fn machine_of(subject: &str) -> (MachineId, &str) {
+    let split = |machine: &str, place| {
+        Some((
+            machine.parse::<MachineId>().ok().filter(|m| !m.is_local())?,
+            place,
+        ))
+    };
+    let named = if !subject.starts_with("wsl:") {
+        None
+    } else if let Some(machine) = subject.strip_suffix(&format!(":{EVERYWHERE}")) {
+        split(machine, EVERYWHERE)
+    } else {
+        subject
+            .find(":/")
+            .and_then(|at| split(&subject[..at], &subject[at + 1..]))
+    };
+    named.unwrap_or((MachineId::local(), subject))
+}
+
+fn subject(text: &str, machine: &MachineId) -> Result<String, ParseError> {
+    let policy = policies::parse(text, home(machine).as_deref())?;
+    Ok(subject_on(
+        machine,
+        policy.project.as_deref().unwrap_or(EVERYWHERE),
+    ))
 }
 
 fn diff(before: &str, after: &str, subject: &str) -> String {
@@ -57,10 +119,14 @@ fn diff(before: &str, after: &str, subject: &str) -> String {
 }
 
 fn shown(subject: &str) -> String {
-    if subject == EVERYWHERE {
+    let (machine, place) = machine_of(subject);
+    if place == EVERYWHERE {
         EVERYWHERE.to_owned()
+    } else if machine.is_local() {
+        crate::paths::shown(std::path::Path::new(place))
     } else {
-        crate::paths::shown(std::path::Path::new(subject))
+        // A distro's folder, as the distro names it: this computer's home is not its home.
+        place.to_owned()
     }
 }
 
@@ -91,7 +157,6 @@ fn active_in(store: &Store) -> Vec<Active> {
     let Ok(all) = store.consents() else {
         return Vec::new();
     };
-    let home = home();
     standing(&all)
         .into_iter()
         .filter_map(|c| {
@@ -108,11 +173,13 @@ fn active_in(store: &Store) -> Vec<Active> {
                 );
                 return None;
             }
-            let policy = policies::parse(&c.text, home.as_deref()).ok()?;
-            let subject = policy.project.as_deref().unwrap_or(EVERYWHERE);
-            (subject == c.subject).then_some(Active {
+            // The machine is the subject's: the label of the diff the user accepted.
+            let (machine, _) = machine_of(&c.subject);
+            let policy = policies::parse(&c.text, home(&machine).as_deref()).ok()?;
+            let subject = subject_on(&machine, policy.project.as_deref().unwrap_or(EVERYWHERE));
+            (subject == c.subject).then(|| Active {
                 consent: c.id.0,
-                policy,
+                policy: policy.on(machine),
             })
         })
         .collect()
@@ -151,11 +218,16 @@ struct Plan {
     revokes: Option<String>,
 }
 
-fn plan(store: &Store, text: &str, replaces: Option<i64>) -> Result<Result<Plan, ParseError>, String> {
+fn plan(
+    store: &Store,
+    text: &str,
+    replaces: Option<i64>,
+    machine: &MachineId,
+) -> Result<Result<Plan, ParseError>, String> {
     if text.len() > policies::MAX_TEXT {
         return Err("A policy is at most 16 KB.".into());
     }
-    let subject = match subject(text) {
+    let subject = match subject(text, machine) {
         Ok(s) => s,
         Err(e) => return Ok(Err(e)),
     };
@@ -180,9 +252,10 @@ pub fn policies_list() -> Result<Vec<Row>, String> {
         .into_iter()
         .map(|c| Row {
             consent: c.id.0,
-            project: (c.subject != EVERYWHERE).then(|| shown(&c.subject)),
+            project: (machine_of(&c.subject).1 != EVERYWHERE).then(|| shown(&c.subject)),
             text: c.text.clone(),
             at: c.at,
+            machine: machine_of(&c.subject).0.distro().map(str::to_owned),
         })
         .collect())
 }
@@ -194,10 +267,12 @@ pub fn policy_preview(
     window: tauri::Webview,
     text: String,
     replaces: Option<i64>,
+    machine: Option<MachineId>,
 ) -> Result<Preview, String> {
     from_settings(&window)?;
+    let machine = machine.unwrap_or_default();
     let store = open()?;
-    Ok(match plan(&store, &text, replaces)? {
+    Ok(match plan(&store, &text, replaces, &machine)? {
         Ok(p) => Preview {
             diff: p.diff,
             error: None,
@@ -221,10 +296,13 @@ pub async fn policy_accept(
     text: String,
     shown: String,
     replaces: Option<i64>,
+    machine: Option<MachineId>,
 ) -> Result<(), String> {
     from_settings(&window)?;
+    let machine = machine.unwrap_or_default();
     let mut store = open()?;
-    let plan = plan(&store, &text, replaces)?.map_err(|_| "This is not a policy yet.".to_string())?;
+    let plan =
+        plan(&store, &text, replaces, &machine)?.map_err(|_| "This is not a policy yet.".to_string())?;
     if plan.diff.is_empty() {
         return Err("This policy is already the one in place.".into());
     }
@@ -253,6 +331,60 @@ pub async fn policy_revoke(app: AppHandle, window: tauri::Webview, consent: i64)
     store.revoke(ConsentId(consent)).map_err(|e| e.to_string())?;
     tracing::info!(consent, "policy revoked");
     reload(&app, store).await
+}
+
+/// A distro connected and said where its home is: the policies that waited for it answer now.
+pub async fn machine_connected(app: &AppHandle, machine: &MachineId, home: &str) {
+    if !machine_home(machine, home) {
+        return;
+    }
+    if let Ok(store) = open() {
+        let _ = reload(app, store).await;
+    }
+}
+
+/// *Forget this machine*: every policy that stands for it is revoked, and the core told. Gives
+/// how many went.
+pub async fn forget_machine(app: &AppHandle, machine: &MachineId) -> Result<usize, String> {
+    if machine.is_local() {
+        return Ok(0);
+    }
+    let mut store = open()?;
+    let gone = revoke_machine(&mut store, machine)?;
+    if gone > 0 {
+        tracing::info!(%machine, count = gone, "a forgotten machine's policies revoked");
+        reload(app, store).await?;
+    }
+    Ok(gone)
+}
+
+fn revoke_machine(store: &mut Store, machine: &MachineId) -> Result<usize, String> {
+    let all = store.consents().map_err(|e| e.to_string())?;
+    let ids: Vec<ConsentId> = standing(&all)
+        .into_iter()
+        .filter(|c| &machine_of(&c.subject).0 == machine)
+        .map(|c| c.id)
+        .collect();
+    for id in &ids {
+        store.revoke(*id).map_err(|e| e.to_string())?;
+    }
+    Ok(ids.len())
+}
+
+/// How many policies stand for each other machine, for Settings → Machines.
+pub fn count_by_machine() -> BTreeMap<MachineId, usize> {
+    let mut count = BTreeMap::new();
+    if let Ok(store) = open()
+        && let Ok(all) = store.consents()
+    {
+        for c in standing(&all) {
+            let (machine, _) = machine_of(&c.subject);
+            if !machine.is_local() {
+                *count.entry(machine).or_default() += 1;
+            }
+        }
+    }
+    count
 }
 
 #[cfg(test)]
@@ -319,7 +451,8 @@ mod tests {
         let id = s
             .consent(KIND, EVERYWHERE, &diff("", broad, EVERYWHERE), broad)
             .unwrap();
-        let p = plan(&s, TEXT, Some(id.0)).unwrap().unwrap();
+        let here = MachineId::local();
+        let p = plan(&s, TEXT, Some(id.0), &here).unwrap().unwrap();
         assert_eq!(p.subject, "/srv/site");
         assert_eq!(p.revoke, [id], "the everywhere policy goes with the click");
         assert_eq!(p.revokes.as_deref(), Some(EVERYWHERE));
@@ -328,7 +461,79 @@ mod tests {
             "against nothing in its new folder"
         );
         // Without saying it edits, a new folder's policy leaves the others standing.
-        let fresh = plan(&s, TEXT, None).unwrap().unwrap();
+        let fresh = plan(&s, TEXT, None, &here).unwrap().unwrap();
         assert!(fresh.revoke.is_empty() && fresh.revokes.is_none());
+    }
+
+    #[test]
+    fn a_distros_policy_names_its_machine_in_what_the_user_accepts_and_holds_only_there() {
+        let mut s = store("machine");
+        let arch = MachineId::wsl("Arch").unwrap();
+        machine_home(&arch, "/home/ana");
+        let text = "project ~/site\nallow read\n";
+        // The diff the user sees is labelled with the machine and the distro's own folder.
+        let p = plan(&s, text, None, &arch).unwrap().unwrap();
+        assert_eq!(p.subject, "wsl:Arch:/home/ana/site");
+        assert!(p.diff.contains("wsl:Arch:/home/ana/site"), "{}", p.diff);
+        let id = s.consent(KIND, &p.subject, &p.diff, text).unwrap();
+        let list = active_in(&s);
+        assert_eq!(list.len(), 1);
+        assert_eq!(list[0].policy.machine, arch);
+        assert_eq!(list[0].policy.project.as_deref(), Some("/home/ana/site"));
+        // The same text accepted for this computer is another policy, under another subject.
+        let here = plan(&s, TEXT, None, &MachineId::local()).unwrap().unwrap();
+        assert_eq!(here.subject, "/srv/site");
+        assert!(
+            here.revoke.is_empty(),
+            "a distro's policy is not this computer's to replace"
+        );
+        // A consent to a distro's subject whose text names another folder never answers.
+        let other = "project /srv/other\nallow read\n";
+        s.consent(
+            KIND,
+            "wsl:Arch:/srv/site",
+            &diff("", other, "wsl:Arch:/srv/site"),
+            other,
+        )
+        .unwrap();
+        assert_eq!(active_in(&s).len(), 1);
+        // A distro whose home is not known yet: its policy with a tilde is no policy yet.
+        let quiet = MachineId::wsl("Quiet").unwrap();
+        assert!(plan(&s, text, None, &quiet).unwrap().is_err());
+        let everywhere = plan(&s, "allow read\n", None, &quiet).unwrap().unwrap();
+        assert_eq!(everywhere.subject, "wsl:Quiet:everywhere");
+        s.consent(KIND, &everywhere.subject, &everywhere.diff, "allow read\n")
+            .unwrap();
+        let list = active_in(&s);
+        assert_eq!(list.len(), 2);
+        assert!(
+            list.iter()
+                .any(|a| a.policy.machine == quiet && a.policy.project.is_none())
+        );
+        // Forgetting a machine revokes its policies and no other's.
+        assert_eq!(revoke_machine(&mut s, &quiet).unwrap(), 1);
+        let left = active_in(&s);
+        assert_eq!(left.iter().map(|a| a.consent).collect::<Vec<_>>(), [id.0]);
+    }
+
+    #[test]
+    fn a_subject_names_its_machine_only_in_the_form_the_app_writes() {
+        let arch = MachineId::wsl("Arch").unwrap();
+        assert_eq!(machine_of("wsl:Arch:/home/ana"), (arch.clone(), "/home/ana"));
+        assert_eq!(machine_of("wsl:Arch:everywhere"), (arch, EVERYWHERE));
+        // A distro's name may hold a colon: the folder still starts at the first slash.
+        let odd = MachineId::wsl("a:b").unwrap();
+        assert_eq!(machine_of("wsl:a:b:/srv"), (odd, "/srv"));
+        for local in [
+            "everywhere",
+            "/srv/site",
+            "C:\\proj",
+            "/srv/wsl:x:/y",
+            "wsl:",
+            "wsl:Arch",
+        ] {
+            assert_eq!(machine_of(local), (MachineId::local(), local), "{local}");
+        }
+        assert_eq!(subject_on(&MachineId::local(), "/srv/site"), "/srv/site");
     }
 }

@@ -34,6 +34,13 @@ enables Vulkan; a missing SDK never silently produces a CPU-only installer. It p
 SHA-256-checked SDK tools and an x64 Vulkan loader locally, without running their installers or
 changing system drivers. The loader and its license ship with Vults, so end users do not need the SDK.
 The app uses CPU transcription when no compatible Vulkan device is available.
+
+The installer also carries the two Linux programs a WSL distro gets (the bridge and the hook, for
+x86_64 and for ARM), so packaging stops when one is missing. They are built on Linux: set
+`VULTS_LINUX_BINARIES` to a folder holding `linux-bridge-x86_64-unknown-linux-musl/` and
+`linux-bridge-aarch64-unknown-linux-musl/` (the artifacts of CI's `linux-bridge` job), each with
+`vults-wsl` and `vults-hook`. The release workflow builds its own from the same commit.
+
 Packaging extracts the NSIS payload, checks its app/hook/loader/license against the build, and probes
 the packaged executable both normally and with driver discovery disabled. The probe
 (`vults.exe --voice-backend-check`) exits before profiles, windows or microphones start.

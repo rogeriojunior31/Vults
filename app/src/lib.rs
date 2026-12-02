@@ -63,6 +63,7 @@ mod traces;
 mod tray;
 pub mod update;
 mod usage;
+mod usage_machines;
 mod usage_scan;
 mod voice;
 pub mod voice_commands;
@@ -313,6 +314,7 @@ pub fn run() {
             runtime::session_open_folder,
             runtime::session_open_file,
             runtime::session_project_pref,
+            runtime::session_rename,
             runtime::session_project_bird,
             runtime::session_hush,
             runtime::digest_dismiss,
@@ -324,6 +326,7 @@ pub fn run() {
             specialist_github::set_specialist_github,
             specialist_snapshots::set_specialist_snapshot,
             runtime::projects_list,
+            runtime::machine_projects_list,
             runtime::project_set,
             open::editor_found,
             open::editors_found,
@@ -452,6 +455,9 @@ pub fn run() {
             machines::page::machine_retry,
             machines::page::machine_forget,
             machines::agents::machine_agents,
+            machines::doctor::machine_doctor,
+            machines::page::machine_gh,
+            machines::page::machine_glab,
             memory::memory_command,
             memory::memory_view,
             memory::memory_decide,

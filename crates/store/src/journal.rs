@@ -51,6 +51,9 @@ pub struct Entry {
     /// Said in a conversation that read content from outside (Z8): recall and the day's summary
     /// leave it out, so outside words never come back as the user's own memory (M5).
     pub outside: bool,
+    /// Where it happened (migration 37's column): a WSL distro's project of the same name as one
+    /// here is another project.
+    pub machine: vults_core::MachineId,
 }
 
 /// Secrets out, then cut at `max` characters (or bytes, for `bytes`), at a character's edge.
@@ -71,8 +74,8 @@ fn kept(text: &str, max: usize, bytes: bool) -> String {
 impl Store {
     pub fn journal_add(&mut self, e: &Entry) -> Result<(), Error> {
         self.conn.execute(
-            "INSERT INTO journal (ms, day, kind, agent, project, text, outside)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            "INSERT INTO journal (ms, day, kind, agent, project, text, outside, machine)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
             params![
                 e.ms,
                 e.day,
@@ -80,7 +83,8 @@ impl Store {
                 kept(&e.agent, 64, false),
                 kept(&e.project, 128, false),
                 kept(&e.text, MAX_TEXT, false),
-                e.outside
+                e.outside,
+                e.machine.to_string()
             ],
         )?;
         Ok(())
@@ -89,7 +93,7 @@ impl Store {
     /// One day's events, in order.
     pub fn journal_day(&self, day: &str) -> Result<Vec<Entry>, Error> {
         let mut stmt = self.conn.prepare(
-            "SELECT ms, day, kind, agent, project, text, outside FROM journal WHERE day = ?1 ORDER BY id",
+            "SELECT ms, day, kind, agent, project, text, outside, machine FROM journal WHERE day = ?1 ORDER BY id",
         )?;
         let rows = stmt.query_map([day], |r| {
             Ok(Entry {
@@ -100,6 +104,8 @@ impl Store {
                 project: r.get(4)?,
                 text: r.get(5)?,
                 outside: r.get(6)?,
+                // A value this build cannot read is this computer's, as history's turns do.
+                machine: r.get::<_, String>(7)?.parse().unwrap_or_default(),
             })
         })?;
         Ok(rows.collect::<Result<_, _>>()?)
@@ -166,7 +172,39 @@ mod tests {
             project: "vults".into(),
             text: text.into(),
             outside: false,
+            machine: vults_core::MachineId::local(),
         }
+    }
+
+    /// F2: a distro's line keeps its machine, and a row written before machines reads as this
+    /// computer's.
+    #[test]
+    fn a_distro_s_line_keeps_its_machine() {
+        let mut s = store("journal-machine");
+        let ubuntu = vults_core::MachineId::wsl("Ubuntu").unwrap();
+        s.journal_add(&Entry {
+            machine: ubuntu.clone(),
+            ..entry("2026-12-01", "turn", "3 min, 4 steps")
+        })
+        .unwrap();
+        s.journal_add(&entry("2026-12-01", "turn", "1 min, 1 steps"))
+            .unwrap();
+        s.conn
+            .execute(
+                "INSERT INTO journal (ms, day, kind, agent, project, text) VALUES (1, '2026-12-01', 'turn', 'claude', 'vults', 'old')",
+                [],
+            )
+            .unwrap();
+        let day = s.journal_day("2026-12-01").unwrap();
+        let machines: Vec<String> = day.iter().map(|e| e.machine.to_string()).collect();
+        assert_eq!(machines, ["wsl:Ubuntu", "local", "local"]);
+        let raw: String = s
+            .conn
+            .query_row("SELECT machine FROM journal ORDER BY id LIMIT 1", [], |r| {
+                r.get(0)
+            })
+            .unwrap();
+        assert_eq!(raw, "wsl:Ubuntu", "the column holds the machine, not `local`");
     }
 
     #[test]

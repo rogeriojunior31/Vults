@@ -46,7 +46,8 @@ export interface RoostsBackend {
   /** This week's activity, for the time each project took; null when history is off or unread. */
   week(): Promise<WeekView | null>;
   /** Puts a session in front, on the Flock. */
-  focus(kind: AgentKind, id: string): void;
+  /** `machine`: the session's when it runs in a WSL distro (`wsl:<distro>`). */
+  focus(kind: AgentKind, id: string, machine?: string | null): void;
   /** Settings → Projects: each project's preferences. */
   preferences(): void;
 }
@@ -128,8 +129,12 @@ function roost(r: RoostView, backend: RoostsBackend, done: () => void, hold: (on
         "div",
         { class: "roost-tree" },
         el("span", { class: "roost-path", text: tree.path }),
+        // A folder inside a WSL distro, as the distro names it: said, so it is not taken for
+        // a folder of this computer.
+        tree.machine ? el("span", { class: "roost-branch", text: t("In the WSL distro {name}", { name: tree.machine }) }) : null,
         el("span", { class: "roost-branch", text: tree.branch ?? t("detached") }),
-        backend.chatHere
+        // Chat here takes a folder as this computer names it: a distro's own path is not one.
+        backend.chatHere && !tree.machine
           ? el("button", { class: "btn small roost-chat", text: t("Chat here"), onclick: () => backend.chatHere!(tree.path) })
           : null,
       ),
@@ -139,7 +144,7 @@ function roost(r: RoostView, backend: RoostsBackend, done: () => void, hold: (on
       ...r.sessions.map((s) =>
         el(
           "button",
-          { class: "board-row link", onclick: () => backend.focus(s.kind, s.id) },
+          { class: "board-row link", onclick: () => backend.focus(s.kind, s.id, s.machine) },
           el("span", { class: `dot ${s.status}` }),
           el("span", { class: "row-name", text: s.agent }),
           el("span", { class: "row-title", text: s.status === "working" && s.step ? s.step : statusWords(s.status) }),

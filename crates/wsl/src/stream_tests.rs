@@ -181,7 +181,7 @@ impl Service for Programs {
 /// Hooks and relayed connections arrive on channels instead of sockets.
 struct Sockets {
     hooks: mpsc::Receiver<DuplexStream>,
-    relays: mpsc::Receiver<DuplexStream>,
+    relays: mpsc::Receiver<(DuplexStream, Option<crate::Asking>)>,
 }
 
 impl Listener for Sockets {
@@ -190,7 +190,7 @@ impl Listener for Sockets {
     async fn accept(&mut self) -> Option<Accepted<DuplexStream>> {
         tokio::select! {
             hook = self.hooks.recv() => hook.map(Accepted::Hook),
-            Some(relay) = self.relays.recv() => Some(Accepted::Relay(relay)),
+            Some((relay, asking)) = self.relays.recv() => Some(Accepted::Relay(relay, asking)),
         }
     }
 }
@@ -210,7 +210,7 @@ struct Joined {
     processes: Processes,
     programs: Arc<Programs>,
     hooks: mpsc::Sender<DuplexStream>,
-    relays: mpsc::Sender<DuplexStream>,
+    relays: mpsc::Sender<(DuplexStream, Option<crate::Asking>)>,
     incoming: mpsc::Receiver<Incoming>,
     relayed: mpsc::Receiver<Relayed>,
     bridge: tokio::task::JoinHandle<Stop>,
@@ -684,11 +684,13 @@ async fn a_relayed_connection_carries_lines_both_ways_under_the_word_it_gave() {
     let mut j = joined(Config::default()).await;
     // What `vults-wsl --mcp-relay` does: connect, say the word, then carry its standard streams.
     let (mut relay, bridge_end) = tokio::io::duplex(64 * 1024);
-    j.relays.send(bridge_end).await.unwrap();
+    j.relays.send((bridge_end, None)).await.unwrap();
     const ASK: &[u8] = b"{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\"}\n";
     relay.write_all(b"abc123\n").await.unwrap();
     relay.write_all(ASK).await.unwrap();
-    let Relayed { token, mut stream } = timeout(SOON, j.relayed.recv()).await.unwrap().unwrap();
+    let Relayed {
+        token, mut stream, ..
+    } = timeout(SOON, j.relayed.recv()).await.unwrap().unwrap();
     assert_eq!(token, "abc123");
     let mut asked = vec![0u8; ASK.len()];
     timeout(SOON, stream.read_exact(&mut asked))
@@ -715,9 +717,11 @@ async fn a_relayed_connection_carries_lines_both_ways_under_the_word_it_gave() {
     assert!(rest.is_empty());
     // The distro's process leaving is seen on the app's side the same way.
     let (mut relay, bridge_end) = tokio::io::duplex(64 * 1024);
-    j.relays.send(bridge_end).await.unwrap();
+    j.relays.send((bridge_end, None)).await.unwrap();
     relay.write_all(b"other9\n").await.unwrap();
-    let Relayed { token, mut stream } = timeout(SOON, j.relayed.recv()).await.unwrap().unwrap();
+    let Relayed {
+        token, mut stream, ..
+    } = timeout(SOON, j.relayed.recv()).await.unwrap().unwrap();
     assert_eq!(token, "other9");
     drop(relay);
     assert!(all(&mut stream).await.is_empty());
@@ -732,7 +736,7 @@ async fn a_connection_that_names_no_word_is_dropped_and_never_reaches_the_app() 
     let mut j = joined(config).await;
     for first in [&b"two words\n"[..], b"../../etc\n", b"\n", &[b'a'; 300][..]] {
         let (mut relay, bridge_end) = tokio::io::duplex(64 * 1024);
-        j.relays.send(bridge_end).await.unwrap();
+        j.relays.send((bridge_end, None)).await.unwrap();
         relay.write_all(first).await.unwrap();
         let mut rest = Vec::new();
         timeout(SOON, relay.read_to_end(&mut rest))
@@ -743,7 +747,7 @@ async fn a_connection_that_names_no_word_is_dropped_and_never_reaches_the_app() 
     }
     // Silent: closed when its time is up.
     let (mut silent, bridge_end) = tokio::io::duplex(64 * 1024);
-    j.relays.send(bridge_end).await.unwrap();
+    j.relays.send((bridge_end, None)).await.unwrap();
     let mut rest = Vec::new();
     timeout(SOON, silent.read_to_end(&mut rest))
         .await
@@ -754,4 +758,128 @@ async fn a_connection_that_names_no_word_is_dropped_and_never_reaches_the_app() 
             .await
             .is_err()
     );
+}
+
+/// A chain that stands until the test says it no longer does.
+fn asking(standing: &Arc<std::sync::atomic::AtomicBool>) -> crate::Asking {
+    let standing = standing.clone();
+    crate::Asking {
+        asker: bridge::Asker {
+            relay: bridge::Process {
+                pid: 900,
+                started: 41,
+            },
+            client: bridge::Process {
+                pid: 812,
+                started: 40,
+            },
+        },
+        launched: false,
+        current: Box::new(move || standing.load(Ordering::Acquire)),
+    }
+}
+
+#[tokio::test]
+async fn a_question_connection_reaches_the_app_with_its_asker_and_ends_with_its_chain() {
+    let mut j = joined(Config::default()).await;
+    let standing = Arc::new(std::sync::atomic::AtomicBool::new(true));
+    let (mut relay, bridge_end) = tokio::io::duplex(64 * 1024);
+    j.relays
+        .send((bridge_end, Some(asking(&standing))))
+        .await
+        .unwrap();
+    relay.write_all(b"questions\n{\"id\":1}\n").await.unwrap();
+    let Relayed {
+        token,
+        mut stream,
+        asker,
+    } = timeout(SOON, j.relayed.recv()).await.unwrap().unwrap();
+    assert_eq!(token, bridge::QUESTIONS_WORD);
+    let asker = asker.expect("who asks, as the bridge read it");
+    assert_eq!(
+        (asker.relay.pid, asker.client.pid, asker.client.started),
+        (900, 812, 40)
+    );
+    let mut line = vec![0u8; 9];
+    timeout(SOON, stream.read_exact(&mut line))
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(line, b"{\"id\":1}\n");
+    stream.write_all(b"{\"id\":1,\"result\":{}}\n").await.unwrap();
+    let mut back = vec![0u8; 21];
+    timeout(SOON, relay.read_exact(&mut back)).await.unwrap().unwrap();
+    assert_eq!(back, b"{\"id\":1,\"result\":{}}\n");
+    // The agent left: the bridge closes the connection on both sides within its next look.
+    let gone = Instant::now();
+    standing.store(false, Ordering::Release);
+    assert!(all(&mut stream).await.is_empty());
+    assert!(gone.elapsed() < crate::relay::RECHECK * 4, "{:?}", gone.elapsed());
+    let mut rest = Vec::new();
+    timeout(SOON, relay.read_to_end(&mut rest))
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(rest.is_empty());
+}
+
+#[tokio::test]
+async fn a_question_connection_with_no_proof_or_a_gone_chain_never_reaches_the_app() {
+    let mut j = joined(Config::default()).await;
+    let gone = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    for proof in [None, Some(asking(&gone))] {
+        let (mut relay, bridge_end) = tokio::io::duplex(64 * 1024);
+        j.relays.send((bridge_end, proof)).await.unwrap();
+        relay.write_all(b"questions\n").await.unwrap();
+        let mut rest = Vec::new();
+        timeout(SOON, relay.read_to_end(&mut rest))
+            .await
+            .unwrap()
+            .unwrap();
+        assert!(rest.is_empty());
+    }
+    // A word of the app's is relayed as before, whatever was read of its process.
+    let (mut relay, bridge_end) = tokio::io::duplex(64 * 1024);
+    j.relays.send((bridge_end, Some(asking(&gone)))).await.unwrap();
+    relay.write_all(b"abc123\n").await.unwrap();
+    let Relayed { token, asker, .. } = timeout(SOON, j.relayed.recv()).await.unwrap().unwrap();
+    assert_eq!((token.as_str(), asker), ("abc123", None));
+    assert!(
+        timeout(Duration::from_millis(100), j.relayed.recv())
+            .await
+            .is_err(),
+        "nothing else came"
+    );
+}
+
+#[tokio::test]
+async fn the_chats_own_cli_reaches_the_app_with_its_word_and_its_asker_and_ends_with_its_chain() {
+    let mut j = joined(Config::default()).await;
+    let standing = Arc::new(std::sync::atomic::AtomicBool::new(true));
+    let mut launched = asking(&standing);
+    launched.launched = true;
+    let (mut relay, bridge_end) = tokio::io::duplex(64 * 1024);
+    j.relays.send((bridge_end, Some(launched))).await.unwrap();
+    relay.write_all(b"abc123\n").await.unwrap();
+    let Relayed {
+        token,
+        mut stream,
+        asker,
+    } = timeout(SOON, j.relayed.recv()).await.unwrap().unwrap();
+    assert_eq!(token, "abc123", "the app's word, kept");
+    let asker = asker.expect("the chain the bridge read");
+    assert_eq!((asker.relay.pid, asker.client.pid), (900, 812));
+    // The CLI left: closed within the bridge's next look, as a question-only one is.
+    let gone = Instant::now();
+    standing.store(false, Ordering::Release);
+    assert!(all(&mut stream).await.is_empty());
+    assert!(gone.elapsed() < crate::relay::RECHECK * 4, "{:?}", gone.elapsed());
+    // A launched client whose chain is already gone goes up as a plain word, never as the chat's.
+    let mut stale = asking(&standing);
+    stale.launched = true;
+    let (mut relay, bridge_end) = tokio::io::duplex(64 * 1024);
+    j.relays.send((bridge_end, Some(stale))).await.unwrap();
+    relay.write_all(b"abc124\n").await.unwrap();
+    let Relayed { token, asker, .. } = timeout(SOON, j.relayed.recv()).await.unwrap().unwrap();
+    assert_eq!((token.as_str(), asker), ("abc124", None));
 }

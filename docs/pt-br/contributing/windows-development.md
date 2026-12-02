@@ -1,5 +1,5 @@
 # Desenvolvimento no Windows
-<!-- source: 03b386b39ab8 -->
+<!-- source: fc5395a39a6d -->
 
 Compile e rode o Vults a partir de um checkout no Windows. O Linux tem a configuração própria em
 [Primeiros passos](../getting-started.md#install).
@@ -38,7 +38,15 @@ ativa Vulkan; a ausência do SDK nunca produz silenciosamente um instalador excl
 prepara ferramentas do SDK e um loader Vulkan x64 com versões fixas e SHA-256 verificado, sem executar
 seus instaladores nem alterar drivers do sistema. O loader e sua licença acompanham o Vults, portanto
 os usuários finais não precisam do SDK. O app usa transcrição pela CPU quando não há dispositivo
-Vulkan compatível. O empacotamento extrai o conteúdo do NSIS, confere app/hook/loader/licença com a
+Vulkan compatível.
+
+O instalador também leva os dois programas de Linux que uma distro WSL recebe (a ponte e o hook,
+para x86_64 e para ARM), então o empacotamento para quando falta um. Eles são compilados no Linux:
+aponte `VULTS_LINUX_BINARIES` para uma pasta com `linux-bridge-x86_64-unknown-linux-musl/` e
+`linux-bridge-aarch64-unknown-linux-musl/` (os artefatos do job `linux-bridge` do CI), cada uma com
+`vults-wsl` e `vults-hook`. O workflow de release compila os seus a partir do mesmo commit.
+
+O empacotamento extrai o conteúdo do NSIS, confere app/hook/loader/licença com a
 compilação e verifica o executável empacotado normalmente e com a descoberta de drivers desativada.
 A verificação (`vults.exe --voice-backend-check`) termina antes de abrir perfis, janelas ou microfones.
 O instalador verificado é copiado para `target/release/bundle/nsis`, inclusive quando o cache está

@@ -49,7 +49,7 @@ import { sizeMenu } from "../sizes";
 import { CONNECTORS } from "../connectors";
 import { createNow, nowItems } from "./now";
 import { allowsByKey, refuseAllowKey } from "./allow-key";
-import { activityCard, agentName, badgeOf, diffCard, focusCard, greetingCard, menuCard, needsYou, settledCard, shownKeys, skipButton, statusText, usageMeters, type MenuActions, type Settled } from "./views";
+import { activityCard, agentName, sessionName, badgeOf, diffCard, focusCard, greetingCard, menuCard, needsYou, settledCard, shownKeys, skipButton, statusText, usageMeters, type MenuActions, type Settled } from "./views";
 import { currentLang, t } from "../i18n";
 
 /** The update notice (FF4) adds its question, *Later* and its release page. */
@@ -85,6 +85,8 @@ export interface Actions extends UpdateActions {
   /** A quick action on the session's project: mute, pin or hide it, or undo it (absent in tests
    *  that do not set them). */
   projectPref?(agent: SessionView["agent"], id: string, pref: ProjectPref, on: boolean, machine: string): void;
+  /** The user's own name for a session; empty gives the name back to the agent. */
+  rename?(agent: SessionView["agent"], id: string, name: string, machine: string): void;
   /** A quick action: the session's project's bird, or null for the pool's draw (absent in tests
    *  that do not set it). */
   projectBird?(agent: SessionView["agent"], id: string, species: string | null, machine: string): void;
@@ -378,7 +380,7 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
   root.after(urgent, polite);
   const announce = (s: SessionView, card: boolean) => {
     const region = card ? urgent : polite;
-    const name = s.project || agentName(s);
+    const name = sessionName(s);
     // Its card gone (answered, or back to its terminal), the urgent line about it is stale.
     if (!card && urgent.textContent?.startsWith(`${name} · `)) urgent.textContent = "";
     region.textContent = `${name} · ${statusText(s)}`;
@@ -408,8 +410,8 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
   let usage: UsageWindow[] = [];
   /** Who holds the keyboard: the chat, a question card's "Other" field, the island's keys. The
    *  island asks for it while any of them does, and gives it back once none does. */
-  const holding = new Set<"chat" | "card" | "keys" | "palette">();
-  const holdKeys = (who: "chat" | "card" | "keys" | "palette", on: boolean) => {
+  const holding = new Set<"chat" | "card" | "keys" | "palette" | "rename">();
+  const holdKeys = (who: "chat" | "card" | "keys" | "palette" | "rename", on: boolean) => {
     const before = `${holding.size > 0}|${holding.has("keys")}`;
     if (on) holding.add(who);
     else holding.delete(who);
@@ -466,6 +468,8 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
   let diffOpen: { session: string; step: number; text: string; diff: Diff | null | undefined } | null = null;
   /** The session whose quick actions are open, in place of the focus card. */
   let menuOpen: string | null = null;
+  /** The menu card holds a name being typed: it is not rebuilt until it is saved or closed. */
+  let renamingMenu = false;
   /** The session whose kept steps are listed, in place of the focus card. */
   let activityOpen: string | null = null;
   /** The session whose project's bird is being picked, in place of the focus card. */
@@ -683,8 +687,20 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
       Sound.play("tap");
       render(raw);
     },
+    rename: actions.rename ? (s, name) => {
+      menuOpen = null;
+      renamingMenu = false;
+      holdKeys("rename", false);
+      actions.rename?.(s.agent, s.id, name, s.machine);
+      Sound.play("tap");
+      render(raw);
+    } : undefined,
+    // The island takes no keys of its own: a field asks for them while it is open.
+    renaming: (on) => { renamingMenu = on; holdKeys("rename", on); },
     close: () => {
       menuOpen = null;
+      renamingMenu = false;
+      holdKeys("rename", false);
       render(raw);
     },
   };
@@ -1106,9 +1122,9 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
     // A session that needs you leads the pill's name, whoever is in front: a screen reader hears
     // what waits, not the session that happens to be first.
     const urgent = paused ? [] : shown.filter(needsYou);
-    const lead = urgent.length === 1 ? t("{project} needs you", { project: urgent[0].project || agentName(urgent[0]) })
-      : urgent.length > 1 ? t("{n} sessions need you, first {project}", { n: urgent.length, project: urgent[0].project || agentName(urgent[0]) }) : "";
-    const name = song ? `♪ ${song.title}` : front ? front.project || agentName(front) : paused ? t("Paused") : zecaShown() ? "Zeca" : t("Nothing running");
+    const lead = urgent.length === 1 ? t("{project} needs you", { project: sessionName(urgent[0]) })
+      : urgent.length > 1 ? t("{n} sessions need you, first {project}", { n: urgent.length, project: sessionName(urgent[0]) }) : "";
+    const name = song ? `♪ ${song.title}` : front ? sessionName(front) : paused ? t("Paused") : zecaShown() ? "Zeca" : t("Nothing running");
     const failed = shown.filter((s) => s.status === "failed" || s.attention === "failed").length;
     const overflow = shown.filter(s => s !== front).slice(compactPerched);
     const moreLabel = overflow.length ? t("{n} more: see them all in the Nest", { n: overflow.length }) : "";
@@ -1646,7 +1662,7 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
       ...[...habitatScene.slots()].sort((a, b) => a.x - b.x).flatMap((slot, index) => {
         const s = byKey.get(slot.key);
         if (!s) return [];
-        const name = s.project || agentName(s);
+        const name = sessionName(s);
         const said = [name, agentName(s), machineLabel(s), statusText(s)].filter(Boolean).join(" · ");
         // The prototype's roost: the bird, and its name under it; "!" when it needs you.
         const mark = el("span", { class: "marker", text: needsYou(s) ? "!" : "" });
@@ -1689,10 +1705,10 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
     strip.hidden = !wanting.length;
     const tags = wanting.map((s) => {
       const failed = s.status === "failed" || s.attention === "failed";
-      const b = el("button", { class: `need-tag${failed ? " failed" : ""}`, onclick: () => toSession(s) }, icon(failed ? "close" : "warning", 12, 2.2), el("span", { text: s.project || agentName(s) }));
-      b.title = [s.project || agentName(s), s.title, statusText(s)].filter(Boolean).join(" · ");
+      const b = el("button", { class: `need-tag${failed ? " failed" : ""}`, onclick: () => toSession(s) }, icon(failed ? "close" : "warning", 12, 2.2), el("span", { text: sessionName(s) }));
+      b.title = [sessionName(s), s.title, statusText(s)].filter(Boolean).join(" · ");
       return el("span", { class: "need-chip" }, b,
-        s.request ? skipButton(s.request, skipCard, t("Skip {project} for now", { project: s.project || agentName(s) })) : null);
+        s.request ? skipButton(s.request, skipCard, t("Skip {project} for now", { project: sessionName(s) })) : null);
     });
     const requests = wanting.flatMap(s => s.request ? [s.request] : []);
     if (requests.length > 1) tags.push(el("button", { class: "needs-skip-all", text: t("Skip all"), onclick: () => requests.forEach(skipCard) }));
@@ -1721,7 +1737,7 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
       { class: "session-dots" },
       ...sessions.map((s) => {
         const d = el("button", { class: `session-dot ${s.agent}${open && key(open) === key(s) ? " on" : ""}`, onclick: () => pick(s) });
-        const said = [s.project || agentName(s), machineLabel(s), statusText(s)].filter(Boolean).join(" · ");
+        const said = [sessionName(s), machineLabel(s), statusText(s)].filter(Boolean).join(" · ");
         d.title = said;
         d.setAttribute("aria-label", said);
         return d;
@@ -1830,6 +1846,8 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
     const menu = !greeting && !done && !diff && s && menuOpen === key(s);
     const activity = !greeting && !done && !diff && !menu && s && activityOpen === key(s);
     const birds = !greeting && !done && !diff && !menu && !activity && s && birdsOpen === key(s);
+    // The menu closed some other way (a fold, another session): its field gives the keys back.
+    if (!menu && renamingMenu) { renamingMenu = false; holdKeys("rename", false); }
     const k = greeting
       ? "greeting"
       : done
@@ -1869,6 +1887,7 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
     ]);
     // Zeca's perch may be in the chat: a card without him is repainted to take him back.
     if (card && k === cardKey && sig === cardSig && card.contains(perch)) return;
+    if (menu && renamingMenu && card && k === cardKey) return;
     const next = greeting
       ? greetingCard(perch, greetName)
       : diff && s

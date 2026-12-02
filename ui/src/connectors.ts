@@ -41,6 +41,11 @@ const ERRORS = [
   tk("gh isn't logged in: run `gh auth login` in a terminal"),
   tk("The GitHub CLI (gh) isn't installed"),
   tk("GitHub took too long to answer"),
+  // A WSL distro's `gh`, when the user chose it on Settings → Machines (`app/src/machines/gh.rs`).
+  tk("The WSL distro chosen for the GitHub CLI is not connected right now. Check it in Settings → Machines, or use this computer's GitHub CLI there."),
+  tk("The GitHub CLI (gh) isn't installed in the WSL distro chosen for it. Install it there, or use this computer's GitHub CLI in Settings → Machines."),
+  tk("The WSL distro chosen for the GitLab CLI is not connected right now. Check it in Settings → Machines, or use this computer's GitLab CLI there."),
+  tk("The GitLab CLI (glab) isn't installed in the WSL distro chosen for it. Install it there, or use this computer's GitLab CLI in Settings → Machines."),
   tk("The GitLab CLI (glab) is not installed."),
   tk("Sign in to GitLab.com with glab auth login --hostname gitlab.com."),
   tk("GitLab did not respond in time."),

@@ -36,6 +36,10 @@ use crate::{
     RunState, Said, Snapshot, Story, StoryKind,
 };
 
+/// The most a whole-board answer may be when `gh` runs on another machine and its output
+/// crosses a stream: here it is read whole, as ever.
+const BOARD_BYTES: usize = 8 * 1024 * 1024;
+
 /// `gh`, with no console window on Windows: the app has none, so each call would otherwise open
 /// one (a Terminal window, where that is the default terminal) for as long as it runs.
 fn gh() -> Command {
@@ -144,11 +148,18 @@ impl Connector for GitHub {
 
     fn poll(&self) -> Poll<'_> {
         Box::pin(async {
-            let out = gh()
+            let mut command = gh();
+            command
                 .args(["api", "graphql", "-f"])
-                .arg(format!("query={QUERY}"))
-                .kill_on_drop(true)
-                .output();
+                .arg(format!("query={QUERY}"));
+            if let Some(ran) = crate::elsewhere::run(&command, None, BOARD_BYTES).await {
+                let ran = ran?;
+                if ran.cut {
+                    return Err(Error::Other("GitHub returned more than the read limit.".into()));
+                }
+                return answer(ran.success, &ran.stdout, &ran.stderr);
+            }
+            let out = command.kill_on_drop(true).output();
             let out = tokio::time::timeout(Duration::from_secs(30), out)
                 .await
                 .map_err(|_| Error::Other("GitHub took too long to answer".into()))?
@@ -1671,6 +1682,12 @@ async fn run_bounded_partial_input(
     limit: usize,
     input: Option<&[u8]>,
 ) -> Result<(bool, Vec<u8>, Vec<u8>, bool), Error> {
+    // The user may have chosen another machine's `gh` and login (a WSL distro's): the app runs
+    // it there and gives back what it wrote.
+    if let Some(ran) = crate::elsewhere::run(&command, input, limit).await {
+        let ran = ran?;
+        return Ok((ran.success || ran.cut, ran.stdout, ran.stderr, ran.cut));
+    }
     let output = tokio::time::timeout(Duration::from_secs(30), async {
         command
             .kill_on_drop(true)
@@ -2163,11 +2180,18 @@ pub struct CalendarDay {
 
 /// Asks `gh` for the calendar: one query (1 point of the hourly budget), on the user's login.
 pub async fn calendar() -> Result<Calendar, Error> {
-    let out = gh()
+    let mut command = gh();
+    command
         .args(["api", "graphql", "-f"])
-        .arg(format!("query={CALENDAR}"))
-        .kill_on_drop(true)
-        .output();
+        .arg(format!("query={CALENDAR}"));
+    if let Some(ran) = crate::elsewhere::run(&command, None, BOARD_BYTES).await {
+        let ran = ran?;
+        if ran.cut {
+            return Err(Error::Other("GitHub returned more than the read limit.".into()));
+        }
+        return calendar_answer(ran.success, &ran.stdout, &ran.stderr);
+    }
+    let out = command.kill_on_drop(true).output();
     let out = tokio::time::timeout(Duration::from_secs(30), out)
         .await
         .map_err(|_| Error::Other("GitHub took too long to answer".into()))?

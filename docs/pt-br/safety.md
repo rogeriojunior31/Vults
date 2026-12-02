@@ -1,5 +1,5 @@
 # Segurança
-<!-- source: 957788aabb70 -->
+<!-- source: 4188995d9d83 -->
 
 O que o Vults promete:
 
@@ -19,6 +19,19 @@ O que o Vults promete:
   a escolha ou as palavras que você deu no card dela.
 - **Só a sua conta de usuário fala com ele.** O socket fica na sua pasta de runtime privada, com modo
   `0600`, e os dois lados verificam se o outro processo roda como você (no Windows, pelo SID).
+- **Uma distro do WSL não abre nenhuma entrada.** Com o Lab *Agents in WSL* ligado, uma distro que
+  você liga recebe dois programas do Vults em `~/.vults/bin`, copiados depois do seu clique e
+  atualizados depois disso sem clique ([Agentes no WSL](guide/wsl.md)). A ponte só escuta em
+  sockets do seu usuário Linux, com as mesmas verificações, e só conversa com o app pela entrada e
+  pela saída do `wsl.exe` que o app iniciou: sem porta, sem rede. Ela nunca decide: toda resposta é
+  dada no Windows, e as regras *Always* e as políticas só valem na máquina para a qual foram
+  criadas. Ela só escreve a configuração de um agente para o diff em que você clicou, só faz commit
+  e push no seu clique, e só inicia um programa quando o app pede: a CLI do chat para a sua
+  mensagem, o `--version` de cada CLI para as Configurações, as leituras de uso que você ligou. O
+  que atravessa o canal são as próprias linhas dos hooks, os resultados de git e de arquivos que o
+  app mostra, os fluxos do chat e, dos logs, contagens de tokens, nunca o que foi dito. O login do
+  Claude Code de uma distro só o atravessa para os reinícios guardados do Claude, e o login do
+  Codex deste computador só para um Codex limpo numa pasta da distro (os dois abaixo).
 - **Olhar a pasta de uma sessão só a lê.** Para ver os arquivos que os comandos de uma sessão
   escreveram, no início e no fim de cada turno o app lista o repositório da pasta dela com
   `git ls-files` e ele mesmo compara o tamanho e a data de modificação de cada arquivo. O git não lê
@@ -33,19 +46,33 @@ O que o Vults promete:
   aos `rate_limits` dela e ao custo da sessão antes de qualquer coisa sair dele; o Codex é consultado com uma chamada só de leitura,
   só enquanto **Settings → General → Codex usage** estiver ligado. A única exceção são os reinícios
   guardados do Claude (abaixo).
-- **Os reinícios guardados do Claude são a única credencial que o Vults lê.** Só com **Settings →
+- **Os reinícios guardados do Claude são a única credencial que o próprio Vults envia para fora.** Só com **Settings →
   General → Claude usage** ligado, o Vults lê o login do Claude
   Code no próprio arquivo dele (`~/.claude/.credentials.json`) no momento de cada chamada, para ler
   quantos reinícios estão guardados e, no seu clique confirmado, usar um. O token fica em memória
   durante essa chamada, vai só para `api.anthropic.com` e nunca é guardado, registrado em log ou em
-  traces. Os reinícios do Codex passam pelo `codex` em que você fez login, que não lê credencial
+  traces. Com uma distro do WSL ligada (o Lab *Agents in WSL*), o mesmo interruptor cobre o Claude
+  Code conectado dentro dela: o programa do próprio Vults na distro lê esse login do arquivo do
+  Claude Code de lá no momento de uma chamada e o entrega ao app em memória, pelo canal privado
+  entre os dois; ele também não é gravado, registrado em log nem guardado na distro, e a requisição
+  continua saindo do app. Os reinícios do Codex passam pelo `codex` em que você fez login, que não lê credencial
   nenhuma. Usar um reinício não pode ser desfeito: cada tentativa pergunta antes e fica no log de
   auditoria ([ADR 0007](adr/0007-plan-resets.md)).
+- **Um Codex limpo recebe o seu login do Codex só em memória.** Um chat com configuração limpa, e
+  um especialista, rodam o Codex numa pasta própria. Quando ele inicia, o Vults lê o login do Codex
+  deste computador (`~/.codex/auth.json`, ou a entrada que o Codex guarda no chaveiro), fica só com
+  o token de acesso e a conta, e os entrega a esse Codex pela entrada padrão dele; ele os guarda em
+  memória (`cli_auth_credentials_store = "ephemeral"`). O token de renovação e qualquer chave de API
+  nunca vão. Com o Lab *Agents in WSL* ligado e a pasta numa distro, esse Codex é o da própria
+  distro, a pasta dele fica no `~/.vults/codex/` da distro, e o token atravessa o canal privado uma
+  vez a cada início. Ele nunca é gravado, registrado em log nem posto numa linha de comando na
+  distro.
 - **O Uso neste computador só lê contagens.** A cada dez minutos o app lê as linhas que o Claude
   Code e o Codex acrescentaram aos próprios logs (`~/.claude/projects`, `~/.codex/sessions`) e guarda
   só o modelo, a hora e as contagens de tokens de cada resposta (e um custo que o agente escreveu),
   pelos dias que você escolheu em **Settings → General → Usage and prices**. O que foi dito nunca é
-  guardado nem enviado; essa leitura não faz nenhuma requisição.
+  guardado nem enviado; essa leitura não faz nenhuma requisição. Numa distro do WSL que você ligou,
+  a ponte lê os mesmos logs dentro da distro e só entrega ao app esses números.
 - **O chat usa as CLIs em que você fez login** (`claude`, `codex`), e o Vults nunca lê as
   credenciais delas para isso; todo comando e toda edição que suas próprias regras não liberam esperam o seu
   Allow (veja [Sua configuração](guide/chat.md#your-setup)).
@@ -65,7 +92,8 @@ O que o Vults promete:
   modelo; depois o mic grava só na memória enquanto o botão dele está vermelho (no máximo um minuto), e
   o whisper.cpp transcreve neste computador. O áudio do Chat e do ditado nunca é salvo nem enviado para lugar nenhum.
 - **Perguntas de texto exigem um Enviar humano separado.** No Linux, a ferramenta `ask_user` do Zeca aceita apenas
-  um solicitante ativo verificado. Clientes externos precisam do consentimento separado em Ditado > Agentes,
+  um solicitante ativo verificado (para um agente numa distro do WSL, verificado pela ponte dessa
+  distro, que o confere de novo enquanto ele pergunta). Clientes externos precisam do consentimento separado em Ditado > Agentes,
   desligado por padrão; o servidor exclusivo de perguntas não tem ferramentas de bando ou memória. A resposta é consumida uma vez e auditada
   sem uma segunda cópia do texto, antes da entrega. Sair, bloquear, expirar e desconectar invalidam
   rascunhos pendentes; uma resposta consumida nunca é reenviada após uma entrega incerta. Ela nunca
@@ -168,8 +196,8 @@ qualquer lugar além do próprio app.
 | A lista de modelos do Codex | Você, abrindo o seletor de modelo do chat com o Codex (uma vez por execução) | O `codex` em que você fez login, pelo `model/list` do `codex app-server` | `crates/chat/src/codex_server.rs` |
 | Um turno do chat pelo `claude` ou pelo `codex` | Você, a cada mensagem | O motor que você escolheu; a CLI fala com o próprio serviço no seu login | `crates/chat/src/claude.rs`, `codex.rs`, `codex_server.rs` |
 | Uma sessão retomada (o `claude` ou o `codex app-server` na pasta existente dela) | Você, ao digitar `/continue <palavras>` no Chat; `/continue stop` para apenas essa execução | A CLI fala com o próprio serviço no seu login, no sandbox dela, cada comando perguntando antes | `app/src/continuation.rs`, `crates/chat/src/claude.rs`, `codex_server.rs` |
-| A leitura de uso do Codex (`account/rateLimits/read`, pelo `codex app-server`) | O app, a cada 5 minutos e meio minuto depois que uma janela reinicia, nunca com a tela bloqueada | **Settings → General → Codex usage**, pelo portão de rede (400 por dia) | `app/src/usage.rs` |
-| Leitura nativa da franquia do Claude (`get_usage`; uma vez por execução, a resposta de `initialize` com o nome do plano) | O app, a cada 5 minutos, nunca com a tela bloqueada; sem criar prompt de modelo ou sessão | **Settings → General → Claude usage**, independente e desligado por padrão, pelo portão de rede (400 por dia). Relatórios locais da linha de status continuam independentes | `app/src/usage.rs`, `crates/chat/src/claude_account.rs` |
+| A leitura de uso do Codex (`account/rateLimits/read`, pelo `codex app-server`) | O app, a cada 5 minutos e meio minuto depois que uma janela reinicia, nunca com a tela bloqueada | **Settings → General → Codex usage**, pelo portão de rede (400 por dia). Com o Lab *Agents in WSL* ligado, o `codex` de cada distro que você ligou é consultado do mesmo jeito lá, para a conta com login lá, com os próprios 400 | `app/src/usage.rs`, `app/src/usage_machines.rs` |
+| Leitura nativa da franquia do Claude (`get_usage`; uma vez por execução, a resposta de `initialize` com o nome do plano) | O app, a cada 5 minutos, nunca com a tela bloqueada; sem criar prompt de modelo ou sessão | **Settings → General → Claude usage**, independente e desligado por padrão, pelo portão de rede (400 por dia). Relatórios locais da linha de status continuam independentes. Com o Lab *Agents in WSL* ligado, o Claude Code de cada distro que você ligou é consultado do mesmo jeito lá, com os próprios 400; os reinícios guardados dele também, cada máquina com os próprios limites | `app/src/usage.rs`, `app/src/usage_machines.rs`, `crates/chat/src/claude_account.rs` |
 | Usar um dos reinícios guardados do Codex (`account/rateLimitResetCredit/consume`, pelo `codex app-server`) | Você, com **Use a reset** em **Activity → Plans** e a confirmação dele | **Settings → General → Codex usage**, pelo portão de rede (10 por dia); uma chave de idempotência por tentativa até uma resposta definitiva, uma linha de auditoria por tentativa | `app/src/resets.rs`, `crates/chat/src/codex_server.rs` |
 | Reinícios guardados do Claude: a contagem (`GET api.anthropic.com/api/oauth/usage`) e o uso de um (`POST /api/organizations/{org}/reset_rate_limits`) | O app, no máximo a cada 30 minutos, nunca com a tela bloqueada; para usar um, você, com **Use a reset** e a confirmação dele | **Settings → General → Claude usage**; desligado, nada é lido; o login do Claude Code lido a cada chamada e enviado só para lá, o user agent do Claude Code com a versão instalada (os endpoints só respondem os reinícios a ele), sem proxies ou redirecionamentos, pelo portão de rede (60 leituras e 10 usos por dia); uma chave de idempotência por tentativa, uma linha de auditoria por tentativa | `app/src/resets.rs`, `crates/chat/src/claude_resets.rs` |
 | Aviso de atualização | O app, cerca de 30 segundos após abrir e depois no máximo uma vez por dia; ou você, com **Check now** em **Settings → General → Updates** (4 por dia) | Perguntado uma vez na ilha ("May Vults look at its releases on GitHub?") e ligado ou desligado em **Settings → General → Updates**, nada antes do seu sim; um único `GET` sem autenticação da lista fixa `https://api.github.com/repos/rogeriojunior31/Vults/releases`, sem credenciais, cookies ou dados de sessão, proxies ou redirecionamentos, limite de 2 MiB e 4 requisições por dia. Ele só avisa que existe uma versão mais nova: nada é baixado nem instalado. Os pacotes de distribuição (AUR) são compilados sem ele | `app/src/update.rs`, `crates/chat/src/releases.rs` |
@@ -179,7 +207,7 @@ qualquer lugar além do próprio app.
 | Um embedding de um resumo do diário ou da sua mensagem, para lembrar (**Recall by meaning**, desligado até você ligar) | O app, na passada de hora em hora do diário para cada resumo sem um, e antes de cada mensagem do chat | Um Ollama em `127.0.0.1` com o `nomic-embed-text`, nunca por um proxy; nada sai do computador | `crates/chat/src/embed.rs`, `app/src/recall.rs` |
 | Sugestões de memória de uma conversa que você deixou (**Suggest what to remember**, desligado até você ligar) | O app, quando você começa uma conversa nova ou abre outra; pelo portão de rede (20 por dia), só com pelo menos 2 mensagens suas, nunca para uma que leu conteúdo de fora | O `claude` em que você entrou, o menor modelo dele, sem ferramentas e sem nenhuma das suas configurações; o que ele propõe espera o seu sim | `crates/chat/src/summary.rs`, `app/src/memory.rs` |
 | O sono do Zeca (**Let Zeca sleep on it**, desligado até você ligar): o que ele lembra sobre você e entre projetos, e os resumos dos últimos 7 dias | O app, uma vez por dia a partir das 2h enquanto nada trabalha; pelo portão de rede (4 por dia) | O `claude` em que você entrou, o menor modelo dele, sem ferramentas e sem nenhuma das suas configurações; as junções dele esperam o seu sim | `app/src/sleep.rs`, `crates/chat/src/summary.rs` |
-| A verificação de um conector (GitHub, pelo `gh`) | O app, no seu próprio ritmo | O interruptor de cada conector em **Settings → Connectors**, pelo portão de rede (3.000 por dia) | `crates/connectors/src/github.rs` |
+| A verificação de um conector (GitHub, pelo `gh`) | O app, no seu próprio ritmo | O interruptor de cada conector em **Settings → Connectors**, pelo portão de rede (3.000 por dia). Com o Lab *Agents in WSL* ligado e a CLI do GitHub de uma distro escolhida em **Settings → Machines**, esta e todas as outras requisições pelo `gh` abaixo rodam o mesmo comando dentro dessa distro, no login que o `gh` tem lá; o portão, os limites e o rastro são os mesmos, e nenhum token é lido em nenhum dos lados | `crates/connectors/src/github.rs`, `app/src/machines/gh.rs` |
 | Consulta do conector GitLab.com (pelo `glab`) | O app, na própria agenda | Opção independente do GitLab em **Settings > Connection setup**, gate de rede (3.000 por dia), uma consulta limitada e somente leitura; autenticação pela CLI, sem leitura de tokens nem escritas remotas | `crates/connectors/src/gitlab.rs` |
 | Conta, pull requests, reviews, checks, jobs do Actions, branches padrão e releases do Gitea | O app; consultas adaptadas à atividade e à quantidade de requisições | Opção independente do Gitea; cada GET passa pelo gate de rede (3.000 por dia), URL/token vinculados no cofre do sistema, apenas HTTPS verificado, sem redirecionamentos/proxies nem escritas remotas; paginação completa e limitada, vínculo ao commit/run/tentativa, resposta e duração limitadas | `crates/connectors/src/gitea.rs`, `crates/connectors/src/gitea/` |
 | O *Check access* do GitHub: a conta do `gh` e, se você indicar um, as permissões de um repositório (pelo `gh`) | Você, ao clicar em **Check access** no GitHub em **Settings → Connection setup** | Funciona com o conector desligado; no máximo duas leituras por clique, registradas no rastro, 20 verificações por dia; só a causa aparece, nunca a saída do `gh` ou um token | `crates/connectors/src/github/diagnose.rs`, `app/src/connectors.rs` |
@@ -190,5 +218,6 @@ qualquer lugar além do próprio app.
 | O download de um modelo de voz | Você, com um clique em **Dictation > Voice** | Nada até você clicar; do Hugging Face (`ggerganov/whisper.cpp`), conferido pelo SHA-256 | `crates/voice/src/models.rs` |
 | Downloads opcionais dos modelos/runtime de reuniões | Você, depois de revisar fontes/licenças e confirmar em **Ditado > Configurações de reuniões**; sem início ou retomada automática | Revisão de uso único, válida por um minuto e vinculada ao manifesto e ao registro; o gate do app reserva cada tentativa HTTPS, incluindo redirecionamentos, no limite de 24 em qualquer janela de 24 horas. Rastros locais sem conteúdo; hashes/licenças fixos; a navegação mantém a tarefa explícita, cancelar ou encerrar a interrompe; nenhuma análise de falantes é ativada | `crates/voice/src/meeting/assets/download.rs`, `app/src/meeting_assets.rs`, `app/src/gate/meeting_assets.rs` |
 | O download do detector de fala (Silero VAD, menos de 1 MB) | O app, sozinho, fora do portão, enquanto a voz está ligada e ele falta | Um modelo de voz que você escolheu; do Hugging Face (`ggml-org/whisper-vad`), conferido pelo SHA-256 | `crates/voice/src/models.rs`, `app/src/voice.rs` |
+| Um servidor local testado antes de abrir, para uma sessão em uma distro do WSL (atrás do Lab *Agents in WSL*) | Você, ao clicar no endereço do servidor no cartão dessa sessão | Uma conexão ao loopback deste próprio computador naquela porta, e uma da ponte da distro ao loopback dela: nada é enviado em nenhuma das duas, e nenhum outro endereço é tentado. Uma sessão neste computador abre o servidor sem esse teste | `app/src/machines/servers.rs`, `crates/wsl/src/extra.rs` |
 | O uso do plano do Claude Code | O Claude Code, que o entrega à nossa status line | Nenhuma requisição nossa | o hook |
 | A checagem de atualização | Ainda não existe | Vai ficar desligada até você ligar, pelo portão | — |

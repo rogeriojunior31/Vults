@@ -7230,6 +7230,7 @@ dependencies = [
  "rusqlite",
  "serde",
  "serde_json",
+ "sha2 0.10.9",
  "toml 1.1.6+spec-1.1.0",
  "vults-agent-config",
  "vults-brand",
@@ -7549,6 +7550,7 @@ version = "0.1.9"
 dependencies = [
  "serde",
  "serde_json",
+ "toml_edit 0.25.15+spec-1.1.0",
  "vults-agent-config",
  "vults-core",
 ]
@@ -7558,10 +7560,12 @@ name = "vults-wsl"
 version = "0.1.9"
 dependencies = [
  "libc",
+ "rusqlite",
  "serde",
  "serde_json",
  "tokio",
  "vults-agents",
+ "vults-core",
  "vults-ipc",
  "vults-peer",
  "vults-protocol",

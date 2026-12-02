@@ -24,7 +24,7 @@ import { Clock } from "../../clock";
 import { FOCUS_SCENE, Scene } from "../../island/scene";
 import { setZecaLook, setZecaSpecies } from "../../island/flock";
 import { icon } from "../../island/icons";
-import { agentName, skipButton, statusText } from "../../island/views";
+import { sessionName, skipButton, statusText } from "../../island/views";
 import { renderFull } from "../../island/markdown";
 import type { SessionView, ViewModel } from "../../view.gen";
 import { createConnections, type ConnectionsActions } from "./connections";
@@ -112,7 +112,7 @@ export interface NestBackend {
   openPlanPage?: (agent: "claude" | "codex") => Promise<void>;
   /** Plans' *Read again*. */
   usageReadNow?: () => Promise<void>;
-  useReset?: (agent: "claude" | "codex") => Promise<string>;
+  useReset?: (agent: "claude" | "codex", kind?: string, machine?: string) => Promise<string>;
   /** Removes a worktree Vults made, with its conversation (section 4, step 8). */
   removeWorktree?: (path: string) => Promise<void>;
   /** *Name again* (T3). */
@@ -270,7 +270,7 @@ export function createNest(
     setup: () => backend.settings("agents"),
     // Ask Zeca about a session: the Chat, with the question ready to finish or send.
     ask: (s) => {
-      void askCompanion(t("What is {project} doing now?", { project: s.project || agentName(s) }));
+      void askCompanion(t("What is {project} doing now?", { project: sessionName(s) }));
     },
   });
   const memory = createMemory(backend.memory, () => backend.settings("chatmemory"));
@@ -942,11 +942,11 @@ export function createNest(
             },
           },
           icon(failed ? "close" : "warning", 12, 2.2),
-          el("span", { text: s.project || agentName(s) }),
+          el("span", { text: sessionName(s) }),
         );
         b.dataset.key = sessionKey(s);
-        b.title = [s.project || agentName(s), statusText(s)].join(" · ");
-        const skip = s.request ? skipButton(s.request, backend.flock.skip, t("Skip {project} for now", { project: s.project || agentName(s) })) : null;
+        b.title = [sessionName(s), statusText(s)].join(" · ");
+        const skip = s.request ? skipButton(s.request, backend.flock.skip, t("Skip {project} for now", { project: sessionName(s) })) : null;
         if (skip) skip.dataset.key = b.dataset.key;
         return el("span", { class: "need-chip" }, b, skip);
       }),

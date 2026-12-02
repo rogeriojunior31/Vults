@@ -30,6 +30,8 @@ mod codex_isolation;
 mod mcp_tools;
 pub mod model_prices;
 #[cfg(any(target_os = "linux", windows))]
+pub use mcp_tools::answer as specialist_mcp_answer;
+#[cfg(any(target_os = "linux", windows))]
 pub use mcp_tools::stdio as specialist_mcp_main;
 mod codex_server;
 pub mod consult_codex;
@@ -210,7 +212,13 @@ pub struct CodexUsage {
 /// The Codex subscription's usage windows, from the `codex` the user logged into. `dir` is only
 /// where the server starts: the read touches no project.
 pub async fn codex_usage(dir: &Path) -> Result<CodexUsage, String> {
-    let read = tokio::time::timeout(USAGE_TIMEOUT, codex_server::AppServer::rate_limits(dir))
+    codex_usage_on(&launch::Local, dir).await
+}
+
+/// [`codex_usage`], asked of the `codex` on `launcher`'s machine with the login it has there;
+/// `dir` is a folder of that machine.
+pub async fn codex_usage_on(launcher: &dyn launch::Launcher, dir: &Path) -> Result<CodexUsage, String> {
+    let read = tokio::time::timeout(USAGE_TIMEOUT, codex_server::AppServer::rate_limits(launcher, dir))
         .await
         .map_err(|_| "Codex did not answer".to_string())??;
     let now = std::time::SystemTime::now()
@@ -226,7 +234,22 @@ pub async fn codex_usage(dir: &Path) -> Result<CodexUsage, String> {
 /// Uses one of Codex's banked resets through the `codex` the user logged into: Vults reads no
 /// credential. A timeout or a failed call is unsettled, so the caller keeps `key` for the retry.
 pub async fn codex_use_reset(dir: &Path, key: &str) -> vults_agents::resets::ResetOutcome {
-    match tokio::time::timeout(USAGE_TIMEOUT, codex_server::AppServer::consume_reset(dir, key)).await {
+    codex_use_reset_on(&launch::Local, dir, key).await
+}
+
+/// [`codex_use_reset`], through the `codex` on `launcher`'s machine: the reset spent is of the
+/// account signed in there.
+pub async fn codex_use_reset_on(
+    launcher: &dyn launch::Launcher,
+    dir: &Path,
+    key: &str,
+) -> vults_agents::resets::ResetOutcome {
+    match tokio::time::timeout(
+        USAGE_TIMEOUT,
+        codex_server::AppServer::consume_reset(launcher, dir, key),
+    )
+    .await
+    {
         Ok(Ok(result)) => vults_agents::resets::codex_claim(&result),
         _ => vults_agents::resets::ResetOutcome::Failed,
     }
@@ -237,7 +260,16 @@ pub const NO_ALLOWANCE: &str = "Claude usage: allowance unavailable";
 
 /// Only the CLI's native allowance request, never a prompt or a credential read by Vults.
 pub async fn claude_usage(dir: &Path) -> Result<Vec<vults_agents::usage::Window>, String> {
-    let read = tokio::time::timeout(USAGE_TIMEOUT, claude_account::read(dir))
+    claude_usage_on(&launch::Local, dir).await
+}
+
+/// [`claude_usage`], asked of the Claude Code on `launcher`'s machine, of the account signed in
+/// there; `dir` is a folder of that machine.
+pub async fn claude_usage_on(
+    launcher: &dyn launch::Launcher,
+    dir: &Path,
+) -> Result<Vec<vults_agents::usage::Window>, String> {
+    let read = tokio::time::timeout(USAGE_TIMEOUT, claude_account::read(launcher, dir))
         .await
         .map_err(|_| "Claude usage: timed out".to_string())??;
     let now = std::time::SystemTime::now()
@@ -253,7 +285,12 @@ pub async fn claude_usage(dir: &Path) -> Result<Vec<vults_agents::usage::Window>
 /// The plan's name from Claude Code's own `initialize` answer (what its account says it is on);
 /// no prompt, no model turn, no credential read by Vults.
 pub async fn claude_plan(dir: &Path) -> Option<String> {
-    let init = tokio::time::timeout(USAGE_TIMEOUT, claude_account::initialize(&launch::Local, dir))
+    claude_plan_on(&launch::Local, dir).await
+}
+
+/// [`claude_plan`], of the Claude Code on `launcher`'s machine.
+pub async fn claude_plan_on(launcher: &dyn launch::Launcher, dir: &Path) -> Option<String> {
+    let init = tokio::time::timeout(USAGE_TIMEOUT, claude_account::initialize(launcher, dir))
         .await
         .ok()?
         .ok()?;
@@ -1460,10 +1497,6 @@ impl Chat {
     /// the CLI is given (attachments, an MCP config, more folders) must be one of that
     /// machine's: the app translates or copies before it hands them over.
     pub fn set_machine(&mut self, machine: Option<(Arc<dyn launch::Launcher>, PathBuf)>) -> bool {
-        // A specialist's CLI is this computer's (see `drivers::resumed_on`).
-        if self.is_specialist() && machine.is_some() {
-            return false;
-        }
         let (launcher, dir) = match machine {
             Some((launcher, dir)) => (launcher, Some(dir)),
             None => (launch::local(), None),
@@ -1484,6 +1517,9 @@ impl Chat {
     /// The MCP config at another place, any time: for a CLI on another machine, whose config
     /// the app writes again before each turn. What it offers stays the app's to keep the same.
     pub fn replace_mcp_config(&mut self, config: Option<PathBuf>) {
+        if !self.spec.mcp_servers.is_empty() {
+            return self.replace_mcp_servers(config, Vec::new());
+        }
         if self.is_specialist() || self.spec.mcp_config == config {
             return;
         }
@@ -1492,6 +1528,24 @@ impl Chat {
             // A driver that takes none keeps what it has: it then offers no tool of Zeca's.
             let _ = driver.set_tool_service(config);
         }
+    }
+
+    /// [`Self::replace_mcp_config`], for a CLI on another machine that is told its MCP servers
+    /// one by one (Codex, an ACP agent): the config file is that machine's and cannot be read
+    /// here, so the app hands over the servers it names, each a command of that machine.
+    pub fn replace_mcp_servers(
+        &mut self,
+        config: Option<PathBuf>,
+        servers: Vec<vults_agents::driver::McpServer>,
+    ) {
+        if self.is_specialist() || (self.spec.mcp_config == config && self.spec.mcp_servers == servers) {
+            return;
+        }
+        self.spec.mcp_config = config;
+        self.spec.mcp_servers = servers;
+        // A driver holds the spec it was made with: a new one, going on with the same session.
+        let session = self.session();
+        self.driver = session.and_then(|session| self.make_driver(Some(session)));
     }
 
     /// Whether its CLI runs on another machine than this computer.
@@ -1639,7 +1693,7 @@ impl Chat {
             env: chat.spec.env.clone(),
             ..spec
         };
-        if let Some((launcher, dir)) = machine.filter(|_| !specialist) {
+        if let Some((launcher, dir)) = machine {
             chat.launcher = launcher;
             chat.launch_dir = Some(dir);
         }
@@ -1978,10 +2032,20 @@ impl Chat {
                 } else {
                     None
                 };
+                // Reachable from where the CLI runs: on another machine (a WSL distro) through
+                // its launcher, kept so for this turn only.
                 #[cfg(any(target_os = "linux", windows))]
-                if specialist {
-                    driver.set_tool_service(service.as_ref().map(|s| s.config.clone()))?;
-                }
+                let _published = match &service {
+                    Some(service) => {
+                        let published = self
+                            .launcher
+                            .tool_service(service.path(), &service.config)
+                            .await?;
+                        driver.set_tool_servers(Some(published.config.clone()), published.servers.clone())?;
+                        Some(published)
+                    }
+                    None => None,
+                };
                 #[cfg(not(any(target_os = "linux", windows)))]
                 if specialist && !self.tools.is_empty() {
                     return Err("Specialist GitHub tools currently require Linux.".into());

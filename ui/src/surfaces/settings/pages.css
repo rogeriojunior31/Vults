@@ -1025,6 +1025,9 @@ select.field, input.field[type="number"], input.field[inputmode="decimal"] { fon
 /* Policies: starter rule chips inside the collapsible syntax guide. */
 .policy-help { margin-bottom: 4px; }
 .policy-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+/* Where a policy holds: the label, the choice, and what a distro changes, on one wrapped line. */
+.policy-where { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: var(--text-s); }
+.policy-where .note { flex-basis: 100%; margin: 0; }
 .policy-chip { min-height: 28px; padding: 3px 9px; border: 1px solid var(--border); font: 500 11px/1.3 var(--mono); }
 .zeca-inactive { opacity: 0.62; transition: opacity var(--motion-fast) var(--ease-out); }
 .zeca-inactive:hover, .zeca-inactive:focus-within { opacity: 0.92; }

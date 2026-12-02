@@ -81,6 +81,8 @@ enum Msg {
             Instant,
             Option<vults_agents::metrics::Snapshot>,
         )>,
+        // Whether these are the sessions of WSL distros, read there by their bridges.
+        bool,
     ),
     VoicePreview {
         text: String,
@@ -127,10 +129,17 @@ enum Msg {
     #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
     Locked(bool),
     Project {
+        machine: vults_protocol::MachineId,
         cwd: String,
         prefs: core::ProjectPrefs,
     },
     Hook(Incoming),
+    /// An Antigravity request from a distro, back with its bridge's word on whether it is a card
+    /// (`antigravity::gate_in_distro`): it is handled as it came, with that answer.
+    AgyGated {
+        incoming: Incoming,
+        card: bool,
+    },
     RunEnded(core::AgentUpdate),
     Connector(vults_connectors::Update),
     /// A paired phone's answer, its signature and key already checked (`phone`).
@@ -325,6 +334,9 @@ fn read_repo(
                     })
                     .await;
             }
+            // The project's names for dictation, read there by the bridge (I2).
+            #[cfg(any(target_os = "linux", windows))]
+            crate::dictation::project::refresh_distro(&app, &key.machine, &cwd).await;
             // A distro that did not answer leaves the card's repository as it was: only the
             // reading is over, so the next event asks again.
             let read = match workspace::session_repo(&app, &key.machine, &cwd).await {
@@ -451,6 +463,7 @@ pub fn start(app: AppHandle) {
     #[cfg(any(target_os = "linux", windows))]
     {
         let (questions_tx, mut questions_rx) = mpsc::channel(32);
+        crate::questions::transport::hand_over(questions_tx.clone());
         tauri::async_runtime::spawn(async move {
             if let Ok(path) = crate::questions::transport::path()
                 && let Err(error) = crate::questions::transport::serve(path, questions_tx).await
@@ -483,6 +496,7 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
         state.outfit = s.zeca_look;
         state.presence = s.presence;
         state.projects = s.project_prefs();
+        state.session_names = s.session_names.clone();
         state.dnd_until = crate::settings::dnd_instant(s.dnd_until);
         state.lang = crate::settings::resolve(s.language.as_deref());
     }
@@ -531,6 +545,8 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
     let mut folders = Folders::default();
     let reader = std::sync::Arc::new(Mutex::new(vults_agents::metrics::Reader::default()));
     let mut metrics_reading = false;
+    // The same for the sessions of WSL distros, read there by their bridges.
+    let mut distro_metrics_reading = false;
     let process_watcher = std::sync::Arc::new(Mutex::new(crate::session_presence::Watcher::default()));
     let mut processes_reading = false;
     // A distro's sessions have a watcher of their own: each look forgets what it was not shown.
@@ -632,7 +648,13 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
         let mut titled = None;
         // Local servers a finished call's output named (B2), for its session's card.
         let mut servers_seen = None;
+        let (msg, agy_card) = match msg {
+            Msg::AgyGated { incoming, card } => (Msg::Hook(incoming), Some(card)),
+            msg => (msg, None),
+        };
         let input = match msg {
+            // Made a `Hook` above.
+            Msg::AgyGated { .. } => continue,
             Msg::RequestGone { id, reply } => {
                 if !waiting
                     .get(&id)
@@ -643,7 +665,25 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
                 Some(Input::RequestGone { request: id })
             }
             Msg::RefreshMetrics => {
-                if metrics_reading || state.locked || crate::lock::locked(&app) {
+                if state.locked || crate::lock::locked(&app) {
+                    continue;
+                }
+                // A distro's sessions: their numbers are read where their logs are (B10).
+                let there: Vec<_> = state
+                    .sessions
+                    .iter()
+                    .filter(|(key, _)| vults_agents::metrics::readable_there(key))
+                    .map(|(key, session)| (key.clone(), session.started, session.event_at))
+                    .collect();
+                if !distro_metrics_reading && !there.is_empty() {
+                    distro_metrics_reading = true;
+                    let (metrics_app, tx) = (app.clone(), tx.clone());
+                    tauri::async_runtime::spawn(async move {
+                        let reports = crate::machines::usage::session_metrics(&metrics_app, there).await;
+                        let _ = tx.send(Msg::MetricsRead(reports, true)).await;
+                    });
+                }
+                if metrics_reading {
                     continue;
                 }
                 let sessions: Vec<_> = state
@@ -675,12 +715,16 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
                             (key, started, event, report)
                         })
                         .collect();
-                    let _ = tx.blocking_send(Msg::MetricsRead(reports));
+                    let _ = tx.blocking_send(Msg::MetricsRead(reports, false));
                 });
                 continue;
             }
-            Msg::MetricsRead(reports) => {
-                metrics_reading = false;
+            Msg::MetricsRead(reports, there) => {
+                if there {
+                    distro_metrics_reading = false;
+                } else {
+                    metrics_reading = false;
+                }
                 if state.locked || crate::lock::locked(&app) {
                     continue;
                 }
@@ -709,14 +753,26 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
                             continue;
                         }
                         if let Some(usd) = report.cost_usd.filter(|usd| session.cost_usd != Some(*usd)) {
-                            crate::spend::watched(
-                                &app,
-                                key.agent,
-                                key.session_id.clone(),
-                                session.cwd.clone(),
-                                "",
-                                usd,
-                            );
+                            if key.machine.is_local() {
+                                crate::spend::watched(
+                                    &app,
+                                    key.agent,
+                                    key.session_id.clone(),
+                                    session.cwd.clone(),
+                                    "",
+                                    usd,
+                                );
+                            } else {
+                                let roost = session.repo.as_ref().map(|r| r.key.clone()).unwrap_or_default();
+                                crate::spend::watched_there(
+                                    &app,
+                                    &key.machine,
+                                    key.agent,
+                                    key.session_id.clone(),
+                                    roost,
+                                    usd,
+                                );
+                            }
                         }
                         let metrics = if vults_agents::metrics::is_hermes(&key) {
                             Input::SessionCost {
@@ -957,12 +1013,13 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
                     let windows = vults_agents::usage::claude(&event.payload, crate::usage::epoch_now());
                     // Only a subscription reports its windows: its costs are at API prices.
                     let plan = if windows.is_empty() { "" } else { "subscription" };
-                    // The header's plan and the day's spend are this computer's account: a
-                    // distro's may be another one, counted where it lives (docs/dev/wsl.md, F5, F7).
+                    // A plan is its account's, and a distro's account may be another one: its
+                    // windows are kept under its machine, for its own card on the Plans tab, and
+                    // never move the header's meters (docs/dev/wsl.md, F5).
                     let here = machine.is_local();
-                    if !windows.is_empty() && here {
-                        crate::usage::note_read(event.agent, "statusline", None, false);
-                        crate::usage::set(&app, event.agent, windows);
+                    if !windows.is_empty() {
+                        crate::usage::note_read_on(&machine, event.agent, "statusline", None, false);
+                        crate::usage::set_on(&app, &machine, event.agent, windows);
                     }
                     let usd = vults_agents::usage::claude_cost(&event.payload);
                     let Some(id) = event.payload.get("session_id").and_then(|v| v.as_str()) else {
@@ -976,14 +1033,31 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
                     // The day's spend (W9): what the session's total grew by. Only a session the
                     // flock knows, so a stray statusLine never adds to the user's spend.
                     if let Some(usd) = usd
-                        && here
-                        && state
-                            .sessions
-                            .get(&session)
-                            .is_some_and(|s| s.cost_usd != Some(usd))
+                        && let Some(known) = state.sessions.get(&session)
+                        && known.cost_usd != Some(usd)
                     {
-                        let cwd = state.sessions.get(&session).and_then(|s| s.cwd.clone());
-                        crate::spend::watched(&app, event.agent, id.to_string(), cwd, plan, usd);
+                        if here {
+                            crate::spend::watched(
+                                &app,
+                                event.agent,
+                                id.to_string(),
+                                known.cwd.clone(),
+                                plan,
+                                usd,
+                            );
+                        } else {
+                            // A distro's session: once, under its own name in the ledger and
+                            // the roost its repository has there (F7).
+                            let roost = known.repo.as_ref().map(|r| r.key.clone()).unwrap_or_default();
+                            crate::spend::watched_there(
+                                &app,
+                                &machine,
+                                event.agent,
+                                id.to_string(),
+                                roost,
+                                usd,
+                            );
+                        }
                     }
                     let report = vults_agents::metrics::Snapshot::claude(&event.payload);
                     if !state.sessions.contains_key(&session) {
@@ -991,8 +1065,20 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
                     }
                     Some(report.input(session))
                 } else {
-                    titled = vults_agents::claude_title(&event);
+                    titled = vults_agents::claude_title(&event, &machine);
                     let parsed = parse(&event, &machine);
+                    // An agent that names no session: what was first asked names it.
+                    if titled.is_none()
+                        && let Some(Input::Agent(u)) = &parsed
+                        && matches!(u.event, core::AgentEvent::PromptSubmitted)
+                        && state.sessions.get(&u.session).is_none_or(|s| s.title.is_none())
+                        && let Some(title) = vults_agents::prompt_title(&event.payload)
+                    {
+                        titled = Some(Input::SessionTitled {
+                            session: u.session.clone(),
+                            title,
+                        });
+                    }
                     if let Some(Input::Agent(u)) = &parsed
                         && matches!(u.event, core::AgentEvent::ToolFinished { .. })
                     {
@@ -1021,7 +1107,27 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
                 // An Antigravity shell command is a card only when the user's switch, agy's hook
                 // timeout and agy's own rules say so; otherwise it is the step it always was, and
                 // the hook, declined, leaves agy to ask.
-                let mut input = if crate::antigravity::gate(&app, &event) {
+                let card = match agy_card {
+                    Some(card) => card,
+                    // A distro's agy keeps its rules and hooks file there: its bridge is asked,
+                    // off this loop, and the request comes back with the answer.
+                    None if !machine.is_local() && crate::antigravity::asked(&event).is_some() => {
+                        let (tx, app) = (tx.clone(), app.clone());
+                        tauri::async_runtime::spawn(async move {
+                            let card = crate::antigravity::gate_in_distro(&app, &machine, &event).await;
+                            let incoming = Incoming::Request {
+                                machine,
+                                event,
+                                reply,
+                                received,
+                            };
+                            let _ = tx.send(Msg::AgyGated { incoming, card }).await;
+                        });
+                        continue;
+                    }
+                    None => crate::antigravity::gate(&app, &event),
+                };
+                let mut input = if card {
                     vults_agents::antigravity_permission(&event).map(|mut update| {
                         update.session.machine = machine.clone();
                         Input::Agent(update)
@@ -1108,12 +1214,8 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
                 locked,
                 missed: if locked { Vec::new() } else { notifier.missed() },
             }),
-            // Settings lists this computer's projects.
-            Msg::Project { cwd, prefs } => Some(Input::SetProject {
-                machine: vults_protocol::MachineId::local(),
-                cwd,
-                prefs,
-            }),
+            // Settings lists every machine's projects, each row naming its own.
+            Msg::Project { machine, cwd, prefs } => Some(Input::SetProject { machine, cwd, prefs }),
             #[cfg(windows)]
             Msg::WindowsTerminals(report) => {
                 windows_reading = false;
@@ -1459,6 +1561,40 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
                         Ok(()) => tracing::info!(count, "always-allow rules saved"),
                         // The rule still applies until the app quits; only the file is behind.
                         Err(e) => tracing::warn!(count, error = %e, "always-allow rules not saved"),
+                    }
+                }
+                Effect::NameAgentSession { session, name } => {
+                    let app = app.clone();
+                    tauri::async_runtime::spawn(async move {
+                        let written = if session.machine.is_local() {
+                            let id = session.session_id.clone();
+                            tauri::async_runtime::spawn_blocking(move || {
+                                vults_agents::rename::claude_rename(&crate::paths::agent_dirs(), &id, &name)
+                                    .map(|_| ())
+                                    .map_err(|e| format!("{e:?}"))
+                            })
+                            .await
+                            .unwrap_or_else(|_| Err("stopped".into()))
+                        } else {
+                            name_in_distro(&app, &session, name).await
+                        };
+                        match written {
+                            Ok(()) => {
+                                tracing::info!(machine = %session.machine, "session name written to Claude Code")
+                            }
+                            // Vults keeps the name either way; only the agent's copy is missing.
+                            Err(why) => {
+                                tracing::warn!(machine = %session.machine, why, "session name not written to Claude Code")
+                            }
+                        }
+                    });
+                }
+                Effect::SaveSessionNames(names) => {
+                    let count = names.len();
+                    match crate::settings::edit(&app, |s| s.session_names = names) {
+                        Ok(()) => tracing::info!(count, "session names saved"),
+                        // The name holds until the app quits; only the file is behind.
+                        Err(e) => tracing::warn!(count, error = %e, "session names not saved"),
                     }
                 }
                 Effect::SaveProjects(projects) => {
@@ -2002,22 +2138,24 @@ pub async fn question_release(
         .map_err(|_| ())
 }
 
-/// The always-allow rules, for Settings: this computer's.
+/// The always-allow rules, for Settings: this computer's first, then each other machine's, each
+/// naming its machine (docs/dev/wsl.md, K2).
 #[tauri::command]
 pub fn rules_list(state: tauri::State<'_, crate::settings::SettingsState>) -> Vec<core::Rule> {
-    state.0.lock().map(|s| s.rules.clone()).unwrap_or_default()
+    state.0.lock().map(|s| s.all_rules()).unwrap_or_default()
 }
 
-/// Removes a rule (by its position in the list) and tells the core.
+/// Removes a rule (by its position in the list [`rules_list`] gives) and tells the core.
 #[tauri::command]
 pub async fn rule_remove(app: AppHandle, index: usize, inbox: tauri::State<'_, Inbox>) -> Result<(), String> {
     let mut rules = Vec::new();
     crate::settings::edit(&app, |s| {
-        if index < s.rules.len() {
-            s.rules.remove(index);
-        }
         // The core holds every machine's.
         rules = s.all_rules();
+        if index < rules.len() {
+            rules.remove(index);
+        }
+        s.set_rules(rules.clone());
     })?;
     tracing::info!(count = rules.len(), "always-allow rule removed");
     inbox
@@ -2203,17 +2341,51 @@ pub fn projects_list(
     state.0.lock().map(|s| s.projects.clone()).unwrap_or_default()
 }
 
+/// A project of another machine, as Settings → Projects lists it under this computer's.
+#[derive(serde::Serialize, Clone, Debug, PartialEq)]
+pub struct MachineProject {
+    pub machine: vults_core::MachineId,
+    /// The distro's name, for people.
+    pub name: String,
+    pub cwd: String,
+    pub prefs: core::ProjectPrefs,
+}
+
+/// The project choices kept for other machines (a WSL distro's own folders), for Settings.
+#[tauri::command]
+pub fn machine_projects_list(state: tauri::State<'_, crate::settings::SettingsState>) -> Vec<MachineProject> {
+    let Ok(settings) = state.0.lock() else {
+        return Vec::new();
+    };
+    settings
+        .machine_projects
+        .iter()
+        .filter(|(machine, _)| !machine.is_local())
+        .flat_map(|(machine, projects)| {
+            projects.iter().map(move |(cwd, prefs)| MachineProject {
+                machine: machine.clone(),
+                name: machine.distro().unwrap_or_default().to_string(),
+                cwd: cwd.clone(),
+                prefs: prefs.clone(),
+            })
+        })
+        .collect()
+}
+
 /// One project's choices, from the settings (unhide, unmute, unpin, forget). Core applies them
 /// and saves the list (`Effect::SaveProjects`), as for a quick action: one writer, no race.
+/// `machine` is absent for a project of this computer.
 #[tauri::command]
 pub async fn project_set(
     cwd: String,
     prefs: core::ProjectPrefs,
+    machine: Option<vults_core::MachineId>,
     inbox: tauri::State<'_, Inbox>,
 ) -> Result<(), String> {
+    let machine = machine.unwrap_or_default();
     inbox
         .0
-        .send(Msg::Project { cwd, prefs })
+        .send(Msg::Project { machine, cwd, prefs })
         .await
         .map_err(|_| "the app is busy".to_string())
 }
@@ -2297,6 +2469,27 @@ pub async fn session_project_bird(
     inbox
         .0
         .send(Msg::User(Intent::SetProjectBird { session, species }))
+        .await
+        .map_err(|_| ())
+}
+
+/// The user's own name for a session; empty gives the name back to the agent.
+#[tauri::command]
+pub async fn session_rename(
+    agent: vults_protocol::AgentKind,
+    id: String,
+    machine: Option<vults_core::MachineId>,
+    name: String,
+    inbox: tauri::State<'_, Inbox>,
+) -> Result<(), ()> {
+    let session = core::SessionKey {
+        machine: machine.unwrap_or_default(),
+        agent,
+        session_id: id,
+    };
+    inbox
+        .0
+        .send(Msg::User(Intent::Rename { session, name }))
         .await
         .map_err(|_| ())
 }
@@ -2608,11 +2801,21 @@ fn local_origin(url: &str) -> bool {
 }
 
 /// *Open* on a session's local server (B2): in the system browser, from the Nest only.
+/// `machine` is the session's when it runs in a WSL distro: the server is then tried from this
+/// computer first, and a code says why it does not open (`machines::servers`).
 #[tauri::command]
-pub fn open_local_server(app: AppHandle, window: tauri::Webview, url: String) -> Result<(), String> {
+pub async fn open_local_server(
+    app: AppHandle,
+    window: tauri::Webview,
+    url: String,
+    machine: Option<vults_core::MachineId>,
+) -> Result<(), String> {
     use tauri_plugin_opener::OpenerExt;
     if window.label() != crate::NEST || !local_origin(&url) {
         return Err("Only a local server's address opens here.".into());
+    }
+    if let Some(machine) = machine.filter(|machine| !machine.is_local()) {
+        crate::machines::servers::check(&app, &machine, &url).await?;
     }
     app.opener()
         .open_url(url, None::<&str>)
@@ -3119,4 +3322,30 @@ mod tests {
         let chat = parse(&event(true), &vults_protocol::MachineId::local());
         assert!(matches!(chat, Some(Input::Chat(_))) && !is_card(&chat));
     }
+}
+
+/// A Claude Code session's name, written by its distro's bridge ([`ops::SESSION_NAME`]).
+#[cfg(any(target_os = "linux", windows))]
+async fn name_in_distro(app: &AppHandle, session: &core::SessionKey, name: String) -> Result<(), String> {
+    use vults_protocol::bridge::ops;
+    let requests = crate::machines::agents::reach(app, &session.machine).map_err(|e| format!("{e:?}"))?;
+    let asked = ops::SessionName {
+        agent: "claude".into(),
+        session: session.session_id.clone(),
+        name,
+    };
+    crate::machines::agents::call::<ops::Nothing>(
+        &requests,
+        ops::SESSION_NAME,
+        &asked,
+        crate::machines::agents::CALL_TIMEOUT,
+    )
+    .await
+    .map(|_| ())
+    .map_err(|e| format!("{e:?}"))
+}
+
+#[cfg(not(any(target_os = "linux", windows)))]
+async fn name_in_distro(_: &AppHandle, _: &core::SessionKey, _: String) -> Result<(), String> {
+    Err("no distro here".into())
 }

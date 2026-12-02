@@ -35,16 +35,47 @@ pub struct Served {
     pub folder: PathBuf,
 }
 
-/// The words given out, each for one conversation in one distro.
+/// The words given out, each for one conversation in one distro, or for one specialist turn's
+/// tools there.
 #[derive(Clone, Debug, Default)]
-pub struct Words(Arc<Mutex<HashMap<String, Served>>>);
+pub struct Words(
+    Arc<Mutex<HashMap<String, Served>>>,
+    Arc<Mutex<HashMap<String, Tools>>>,
+);
+
+/// A specialist turn's tools in a distro (docs/dev/wsl.md, E13): its service on this computer.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Tools {
+    pub machine: MachineId,
+    /// The turn's socket, or on Windows its pipe.
+    pub service: PathBuf,
+}
 
 impl Words {
+    /// A new word for one specialist turn's tools in `machine`, until [`Self::take`].
+    pub fn give_tools(&self, tools: Tools) -> Option<String> {
+        let word = word()?;
+        self.1.lock().ok()?.insert(word.clone(), tools);
+        Some(word)
+    }
+
+    /// The tools `word` was given for, when it was given out for `machine`.
+    pub fn tools(&self, machine: &MachineId, word: &str) -> Option<Tools> {
+        let words = self.1.lock().ok()?;
+        words.get(word).filter(|tools| tools.machine == *machine).cloned()
+    }
+
+    /// A specialist turn is over: its word serves nothing any more.
+    pub fn take(&self, word: &str) {
+        if let Ok(mut words) = self.1.lock() {
+            words.remove(word);
+        }
+    }
+
     /// A new word for `served`; the one its conversation had in that distro is forgotten, so a
     /// conversation never has two. None when the system gave no random bytes.
     pub fn give(&self, served: Served) -> Option<String> {
-        let bytes = random()?;
-        let word: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
+        let word = word()?;
         let mut words = self.0.lock().ok()?;
         if served.conversation.is_some() {
             words.retain(|_, known| {
@@ -72,6 +103,11 @@ impl Words {
     }
 }
 
+/// A word no one can guess: 32 hexadecimal digits.
+fn word() -> Option<String> {
+    Some(random()?.iter().map(|b| format!("{b:02x}")).collect())
+}
+
 /// Sixteen bytes from the system's own generator; none when it gave none. Only where a bridge
 /// can exist at all: elsewhere no word is ever given out.
 fn random() -> Option<[u8; 16]> {
@@ -86,12 +122,36 @@ fn random() -> Option<[u8; 16]> {
 
 /// Answers the connections relayed from `machine`'s bridge until its stream ends.
 pub async fn serve(machine: MachineId, words: Words, mut relayed: mpsc::Receiver<Relayed>) {
-    while let Some(Relayed { token, stream }) = relayed.recv().await {
+    while let Some(Relayed { token, stream, asker }) = relayed.recv().await {
+        // An agent's question-only server: no word of the app's, but who asks as the distro's
+        // bridge read it (docs/dev/wsl.md, C14). Served by the app's own question code.
+        let questions_only = token == vults_protocol::bridge::QUESTIONS_WORD;
+        if let Some(asker) = asker.filter(|_| questions_only) {
+            #[cfg(any(target_os = "linux", windows))]
+            crate::questions::transport::serve_distro(machine.clone(), asker, stream);
+            #[cfg(not(any(target_os = "linux", windows)))]
+            drop((asker, stream));
+            continue;
+        }
+        // A specialist turn's tools: its own service answers, by the code its MCP child runs on
+        // this computer, and never Zeca's server or a question tool, whoever the client is.
+        #[cfg(any(target_os = "linux", windows))]
+        if let Some(tools) = words.tools(&machine, &token) {
+            tokio::spawn(specialist(stream, tools.service));
+            continue;
+        }
         // Dropping the stream closes the connection in the distro.
         let Some(served) = words.served(&machine, &token) else {
             tracing::warn!(%machine, "a relayed connection named no word of this app's: dropped");
             continue;
         };
+        // The chat's own CLI, read by the bridge as its child (`relay.chat`): Zeca's server with
+        // the chat's question tools, as this computer's CLI has them.
+        #[cfg(any(target_os = "linux", windows))]
+        if let Some(asker) = asker {
+            crate::questions::transport::serve_chat_distro(served, asker, stream);
+            continue;
+        }
         tokio::spawn(session(stream, served, crate::mcp::relayed));
     }
 }
@@ -103,6 +163,38 @@ async fn session<S>(
     answer: fn(&Value, &std::path::Path, Option<i64>) -> Option<Value>,
 ) where
     S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin,
+{
+    lines(stream, move |line: Vec<u8>| {
+        match serde_json::from_slice::<Value>(&line) {
+            Ok(message) => answer(&message, &served.folder, served.conversation),
+            Err(_) => Some(json!({
+                "jsonrpc": "2.0", "id": null,
+                "error": { "code": -32700, "message": "parse error" }
+            })),
+        }
+    })
+    .await;
+}
+
+/// A specialist turn's MCP client in a distro: each line answered by its turn's service, as
+/// the CLI's MCP child does on this computer. A line that is no request gets no answer.
+#[cfg(any(target_os = "linux", windows))]
+async fn specialist<S>(stream: S, service: PathBuf)
+where
+    S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin,
+{
+    lines(stream, move |line: Vec<u8>| {
+        vults_chat::specialist_mcp_answer(&service, &line)
+    })
+    .await;
+}
+
+/// Each line of `stream` answered in order by `answer`, which may read files and wait for a
+/// person: off the async threads.
+async fn lines<S, F>(stream: S, answer: F)
+where
+    S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin,
+    F: Fn(Vec<u8>) -> Option<Value> + Clone + Send + 'static,
 {
     let (mut from, mut to) = tokio::io::split(stream);
     let mut lines = Lines::new(MAX_LINE);
@@ -123,20 +215,11 @@ async fn session<S>(
         if line.iter().all(u8::is_ascii_whitespace) {
             continue;
         }
-        let reply = match serde_json::from_slice::<Value>(&line) {
-            Ok(message) => {
-                let (folder, conversation) = (served.folder.clone(), served.conversation);
-                // It reads the store and the memory's files: off the async threads.
-                tokio::task::spawn_blocking(move || answer(&message, &folder, conversation))
-                    .await
-                    .ok()
-                    .flatten()
-            }
-            Err(_) => Some(json!({
-                "jsonrpc": "2.0", "id": null,
-                "error": { "code": -32700, "message": "parse error" }
-            })),
-        };
+        let answer = answer.clone();
+        let reply = tokio::task::spawn_blocking(move || answer(line))
+            .await
+            .ok()
+            .flatten();
         if let Some(reply) = reply {
             let mut text = reply.to_string();
             text.push('\n');
@@ -187,6 +270,54 @@ mod tests {
         words.forget(7);
         assert_eq!(words.served(&ubuntu, &second), None);
         assert!(words.served(&ubuntu, &other).is_some());
+    }
+
+    #[test]
+    fn a_specialist_turns_word_serves_its_tools_in_its_own_distro_until_the_turn_ends() {
+        let words = Words::default();
+        let ubuntu = MachineId::wsl("Ubuntu").unwrap();
+        let tools = Tools {
+            machine: ubuntu.clone(),
+            service: PathBuf::from("/run/vults-tools-1000/1-0.sock"),
+        };
+        let word = words.give_tools(tools.clone()).unwrap();
+        assert!(vults_protocol::bridge::ops::is_token(&word) && word.len() == 32);
+        assert_eq!(words.tools(&ubuntu, &word), Some(tools));
+        assert_eq!(words.tools(&MachineId::wsl("Debian").unwrap(), &word), None);
+        // It is no conversation's word: Zeca's server never answers it.
+        assert_eq!(words.served(&ubuntu, &word), None);
+        words.take(&word);
+        assert_eq!(words.tools(&ubuntu, &word), None);
+    }
+
+    /// A relayed specialist connection whose turn has ended (its service is gone) still answers:
+    /// `initialize` by the specialist's own server, and an empty list of tools.
+    #[cfg(any(target_os = "linux", windows))]
+    #[tokio::test]
+    async fn a_specialists_lines_are_answered_by_its_own_server() {
+        let (mut cli, app) = tokio::io::duplex(64 * 1024);
+        let gone = std::env::temp_dir().join(format!("vults-no-tools-{}", std::process::id()));
+        tokio::spawn(specialist(app, gone));
+        cli.write_all(
+            b"{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\"}\n{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}\n{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\"}\n",
+        )
+        .await
+        .unwrap();
+        let mut replies = tokio::io::BufReader::new(cli).lines();
+        let mut next = async || -> Value {
+            let line = tokio::time::timeout(Duration::from_secs(10), replies.next_line())
+                .await
+                .unwrap()
+                .unwrap()
+                .unwrap();
+            serde_json::from_str(&line).unwrap()
+        };
+        let first = next().await;
+        assert_eq!(first["id"], 1);
+        assert_eq!(first["result"]["serverInfo"]["name"], "vults-specialist");
+        let list = next().await;
+        assert_eq!(list["id"], 2);
+        assert_eq!(list["result"]["tools"], json!([]));
     }
 
     /// What the server's own code would answer, told apart by what it was asked with.
@@ -240,6 +371,7 @@ mod tests {
             .send(Relayed {
                 token: "ab".repeat(16),
                 stream: app,
+                asker: None,
             })
             .await
             .unwrap();
@@ -256,6 +388,7 @@ mod tests {
             .send(Relayed {
                 token: word,
                 stream: app,
+                asker: None,
             })
             .await
             .unwrap();

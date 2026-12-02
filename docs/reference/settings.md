@@ -69,6 +69,30 @@ The same files, in other folders:
 The app itself is in `%LOCALAPPDATA%\Programs\Vults\` (installed just for you) or
 `%ProgramFiles%\Vults\` (for everyone).
 
+## In a WSL distro
+
+With the Lab *Agents in WSL* on, **Settings → Machines** lists this computer and each WSL distro
+Vults found; turning a distro on copies two programs into it, and Vults then starts it with the
+app ([Agents in WSL](../guide/wsl.md)). What Vults keeps inside a distro you turned on, all in your
+Linux user's home and private to it:
+
+| Path | What |
+|---|---|
+| `~/.vults/bin/vults-wsl` | The bridge Vults starts in the distro, which relays the hooks and runs git and the chat's CLIs there. Copied on your first **Turn on**, replaced after an update of Vults without a new click |
+| `~/.vults/bin/vults-hook` | The hook relay the distro's agents run, copied with the bridge |
+| `~/.vults/bin/statusline-previous.json` | Your own Claude Code `statusLine` in the distro, saved when the hooks went in there |
+| `~/.vults/inbox/` | Copies of what you attached to a conversation in a distro folder, a folder per conversation (mode `700`, files `600`), removed with the conversation when the distro can be reached then |
+| `~/.vults/chat/` | Each such conversation's MCP config (Zeca's server, through `vults-wsl --mcp-relay`), a specialist turn's while it runs, and `terminal/`: the small scripts a project action or **Sign in** runs in a terminal of the distro |
+| `~/.vults/codex/` | The homes of a clean Codex and of each specialist's Codex there, one per login (mode `700`): no config and no sign-in, only the record of the threads each opened |
+| `$XDG_RUNTIME_DIR/vults.sock`, `/run/user/<uid>/vults.sock`, `/tmp/vults-<uid>/vults.sock` | The sockets the hook talks to, wherever the agent's shell looks (mode `0600`, only for your user), removed when the bridge stops. Also `/mnt/wslg/runtime-dir/` and `$TMPDIR/vults-<uid>/` when the bridge sees them |
+| `vults-relay.sock`, beside the first of those sockets | Where `vults-wsl --mcp-relay` reaches the bridge |
+
+The agents' own configurations in the distro are edited as on Linux
+([below](#agent-configs-vults-edits)), each with its diff, its dated backup beside the file and
+your click, from the distro's card in **Settings → Machines**. Everything else (the database, the
+logs, your settings and the bridge's log) stays on Windows. Uninstalling Vults on Windows does not
+reach into a distro: remove each agent's hooks first, then delete `~/.vults` there.
+
 Dictation's user-maintained dictionary, replacement rules and snippets share `vults.sqlite`
 (schema 22). They are preferences, separate from recorded transcripts: retention, transcript
 erasure and **Clear history** preserve them. Individual deletion removes the chosen entry.
@@ -214,6 +238,10 @@ for supported destinations, clipboard behavior and privacy limits.
 | `monitor` | absent | The screen the island sits on, as maker and model (`"Samsung Electric Company LS27AG32x"`); absent lets the desktop choose. Two identical screens share a name, and the first one wins |
 | `nest_size` | absent | The Nest's window as you last left it, `[width, height]` in logical pixels; absent, it opens at its default size (from version 21) |
 | `rules` | `[]` | Always-allow rules: `{ "agent", "cwd", "tool", "target" }`, each matched exactly |
+| `machine_rules` | absent | The same rules for a WSL distro, each naming its `machine` (`wsl:<distro>`), so that an older release never takes one for this computer's (from version 53) |
+| `machines` | absent | **Settings → Machines**: the WSL distros turned on, as `wsl:<distro>`. Vults starts each with the app while the Lab *Agents in WSL* is on (from version 54) |
+| `connector_machine` | absent | The WSL distro whose `gh` and login Connections use (`wsl:<distro>`), set by **GitHub CLI for Connections** on its card; absent is this computer's `gh` |
+| `gitlab_machine` | absent | The WSL distro whose `glab` and login Connections use (`wsl:<distro>`), set by **GitLab CLI for Connections** on its card, apart from `gh`'s; absent is this computer's `glab` |
 | `zeca_species` | `"atratus"` | Zeca's species, by id (`atratus` is the black vulture; the ids are in `ui/src/character/flock/species.ts`); an unknown one draws the black vulture |
 | `zeca_look` | `"auto"` | What Zeca wears: `auto` (the calendar's look: `witch-hat` Oct 1 to Nov 1, `santa-hat` Dec 1 to 26, `party-hat` Dec 31 to Jan 2, `bunny-ears` Good Friday to Easter Monday), `none`, or one of those or an all-year look (`sunglasses`, `west-coast`, `fitted-cap`, `mountain-hat`, `headband`, `dreads`, `front-knot`, `durag`, `crown`, `bucket-hat`, `clock-chain`, `headphones`, `shutter-shades`, `chrome-chain`, `eye-patch`). An unknown one is `auto` |
 | `flock` | `"brazil"` | Where the other sessions' birds are drawn from: `brazil` (Brazil's vultures), `americas` (with both condors) or `world` (every vulture). Each project draws its species from it, the same at every start; changing it draws every project again. The king vulture comes by role either way |
@@ -221,6 +249,7 @@ for supported destinations, clipboard behavior and privacy limits.
 | `zeca` | `true` | Zeca, the companion: off, no Chat or Chat microphone, and the tray has no *Chat…*; independent local dictation, the flock, cards, notifications and connectors keep working |
 | `widget` | absent | The corner widget's corner: `top-left`, `top-right`, `bottom-left` or `bottom-right`; absent (the default) for no widget. An unknown value is no widget |
 | `projects` | absent | Choices per project folder, set from a session's quick actions or **Settings → Projects**: `{ "/home/me/site": { "pin": true }, "/home/me/x": { "mute": true, "hide": true } }`. `mute`: no sounds or notifications from its sessions at rest (a card keeps both); `pin`: its sessions first; `hide`: its sessions off the island, the tray and the widget, except while one has a card waiting; `species`: its sessions' bird, a species id of the renderer (`"vultur"`), any but the king vulture's (`"papa"`), which is ignored like an unknown one (from version 12). Only the choices that are on are written, and a project with none is dropped (from version 8) |
+| `machine_projects` | absent | The same choices for a WSL distro's own folders, by machine (`wsl:<distro>`), then by folder as the distro names it (from version 53). A distro folder on a Windows drive (`/mnt/c/...`) is kept under `projects`, as its Windows folder |
 | `budget_daily_cents` | absent | The daily budget, in US cents (`500` is $5.00), set in **Settings → History and budget**: at 80% a notification, and once spent another, and Vults starts no new session that day. It never stops or blocks an agent. Absent, no budget (from version 20) |
 | `budget_told` | absent | The budget's step already told today (`2026-10-11:1` for 80%, `:2` once spent), so a restart does not tell it again (from version 20) |
 | `dnd_until` | absent | Do not disturb until then, in seconds since the Unix epoch: no sounds and no notifications at rest, no reminders; a card still opens the island with its sound (and in *Panel* its notification). Set from **Settings → General**; a time already past is off (from version 9) |

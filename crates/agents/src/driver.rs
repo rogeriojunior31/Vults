@@ -157,6 +157,15 @@ pub enum Role {
     Specialist,
 }
 
+/// One MCP server as a command of the machine the agent runs on: no variable and no secret, so
+/// it may stand on a command line.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct McpServer {
+    pub name: String,
+    pub command: String,
+    pub args: Vec<String>,
+}
+
 /// What an agent runs with: given when the driver is made, fixed for its conversation.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Spec {
@@ -174,6 +183,10 @@ pub struct Spec {
     /// An MCP config file for this process alone (M7); never a write to the agent's config.
     /// Both specialist CLIs accept the host relay; companion Codex keeps its own MCP setup.
     pub mcp_config: Option<PathBuf>,
+    /// The servers `mcp_config` names, when that file is on another machine and so cannot be
+    /// read here: what a CLI that takes its servers one by one (Codex, an ACP agent) is given.
+    /// Empty on this computer, where the file itself is read.
+    pub mcp_servers: Vec<McpServer>,
     /// Appended to the system prompt after the persona (M2's frozen context).
     pub system_append: Option<String>,
     pub sandbox: Sandbox,
@@ -321,6 +334,12 @@ pub trait AgentDriver: Send + std::fmt::Debug {
     /// A per-turn MCP service owned by the host, never an agent configuration edit.
     fn set_tool_service(&mut self, _config: Option<PathBuf>) -> Result<(), String> {
         Err("This agent cannot use a host tool service.".into())
+    }
+    /// [`Self::set_tool_service`] for a CLI on another machine, whose config file cannot be read
+    /// here: the servers it names, for an agent told them one by one ([`Spec::mcp_servers`]). An
+    /// agent that reads the file itself takes the file.
+    fn set_tool_servers(&mut self, config: Option<PathBuf>, _servers: Vec<McpServer>) -> Result<(), String> {
+        self.set_tool_service(config)
     }
     fn spec(&self) -> &Spec;
     /// Full access turned on or off: it takes effect from the next turn, the conversation going on.

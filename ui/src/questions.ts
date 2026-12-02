@@ -138,7 +138,9 @@ export function questionCard(backend: QuestionBackend) {
     if (pending && offer.token !== token) {
       token = offer.token; input.value = offer.draft; error.textContent = ""; busy = false; composing = false; applied = -1;
     } else if (!pending) { token = null; input.value = ""; busy = next.phase === "sending"; composing = false; }
-    owner.textContent = offer ? t("Requested by process {pid} · {seconds}s remaining", { pid: offer.clientPid, seconds: offer.seconds }) : "";
+    owner.textContent = !offer ? ""
+      : offer.distro ? t("Requested by process {pid} in the WSL distro {name} · {seconds}s remaining", { pid: offer.clientPid, name: offer.distro, seconds: offer.seconds })
+      : t("Requested by process {pid} · {seconds}s remaining", { pid: offer.clientPid, seconds: offer.seconds });
     owner.hidden = !pending;
     prompt.textContent = offer?.question ?? (next.phase === "sent" ? t("Reply sent.")
       : next.phase === "sending" ? t("Sending your confirmed reply…")

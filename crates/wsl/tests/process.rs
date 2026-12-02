@@ -294,7 +294,9 @@ async fn the_relay_binary_carries_a_processes_lines_to_the_app_and_back() {
         .kill_on_drop(true)
         .spawn()
         .unwrap();
-    let Relayed { token, mut stream } = timeout(SOON, r.relayed.recv()).await.unwrap().unwrap();
+    let Relayed {
+        token, mut stream, ..
+    } = timeout(SOON, r.relayed.recv()).await.unwrap().unwrap();
     assert_eq!(token, "word42");
     let mut to_relay = relay.stdin.take().unwrap();
     let mut from_relay = relay.stdout.take().unwrap();

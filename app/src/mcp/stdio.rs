@@ -70,19 +70,28 @@ pub(crate) fn run(questions_only: bool) {
     serve(
         rx,
         std::io::stdout().lock(),
-        &folder,
-        crate::questions::transport::path().ok(),
+        crate::questions::transport::path()
+            .ok()
+            .map(crate::questions::transport::local),
         || questions_on(questions_only),
-        questions_only,
+        |msg, enabled| {
+            if questions_only {
+                question_answer(msg, enabled)
+            } else {
+                answer(msg, &folder)
+            }
+        },
     );
 }
+
+/// The server's loop: each question tool call goes to `asker`, every other message is answered
+/// by `answer`, told whether the questions are on now.
 pub(crate) fn serve(
     rx: mpsc::Receiver<Result<Value, ()>>,
     mut out: impl Write,
-    folder: &Path,
-    path: Option<PathBuf>,
+    asker: Option<crate::questions::transport::Ask>,
     enabled: impl Fn() -> bool,
-    questions_only: bool,
+    answer: impl Fn(&Value, bool) -> Option<Value>,
 ) {
     let mut pending: Option<Pending> = None;
     let mut used = BTreeSet::new();
@@ -192,7 +201,7 @@ pub(crate) fn serve(
                 }
                 continue;
             }
-            let Some(path) = path.clone() else {
+            let Some(asker) = asker.clone() else {
                 if write(&mut out, result(id, Err(NOT_RUNNING.into()))).is_err() {
                     break;
                 }
@@ -204,7 +213,7 @@ pub(crate) fn serve(
             let cancelled = cancel.clone();
             let (tx, result) = mpsc::sync_channel(1);
             std::thread::spawn(move || {
-                let _ = tx.send(crate::questions::transport::ask(&path, key, question, cancelled));
+                let _ = tx.send(asker(key, question, cancelled));
             });
             pending = Some(Pending {
                 id,
@@ -214,11 +223,7 @@ pub(crate) fn serve(
             });
             continue;
         }
-        let reply = if questions_only {
-            question_answer(&msg, enabled())
-        } else {
-            answer(&msg, folder)
-        };
+        let reply = answer(&msg, enabled());
         if let Some(reply) = reply
             && write(&mut out, reply).is_err()
         {

@@ -68,6 +68,8 @@ pub struct Turn {
     pub answered: u32,
     pub questions: u32,
     pub failed: bool,
+    /// Where its agent ran: this computer, or a WSL distro.
+    pub machine: crate::MachineId,
 }
 
 /// Counts an event into the session's turn, starting one on the events that set an agent going.
@@ -147,6 +149,7 @@ pub fn end(session: &mut Session, now: Instant, failed: bool) -> Option<Turn> {
         answered: t.answered,
         questions: t.questions,
         failed,
+        machine: session.key.machine.clone(),
     })
 }
 

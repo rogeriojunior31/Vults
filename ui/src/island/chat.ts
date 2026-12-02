@@ -4187,7 +4187,10 @@ export class ChatPanel {
     }
     this.setupExplanation.textContent = this.native
       ? t("Claude Code and Codex read your own setup here: your CLAUDE.md, skills, MCP servers, hooks and allow rules. A project's settings join only in a folder you already trust in Claude Code.")
-      : t("Claude Code and Codex start clean here: none of your CLAUDE.md, skills, MCP servers, hooks or rules. Codex gets a home of its own, with your login kept only in memory.");
+      : distroOf(this.folder) !== null
+        // A clean Codex in a distro is handed this computer's Codex sign-in, in memory only.
+        ? t("Claude Code and Codex start clean here: none of your CLAUDE.md, skills, MCP servers, hooks or rules. Codex gets a home of its own in the WSL distro, and the login of Codex on this computer is handed to it only in memory.")
+        : t("Claude Code and Codex start clean here: none of your CLAUDE.md, skills, MCP servers, hooks or rules. Codex gets a home of its own, with your login kept only in memory.");
     if (this.started) this.setupExplanation.textContent += " " + t("A conversation keeps the setup it started with; New starts another.");
     this.setupBox.hidden = this.setup.hidden;
     if (this.setup.hidden) this.setupOpen = false;

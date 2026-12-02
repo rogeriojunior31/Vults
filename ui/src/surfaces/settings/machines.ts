@@ -4,7 +4,7 @@ import { Bridge, type MachineRow, type MachineStep, type MachinesView } from "..
 import { failure } from "../../errors";
 import { el } from "../../dom";
 import { t, tk } from "../../i18n";
-import { button, confirmed, disclosure, row } from "./pieces";
+import { button, confirmed, disclosure, row, toggle } from "./pieces";
 
 let view: MachinesView | null = null;
 /** The last read failed: the page says so, with a retry, instead of looking empty. */
@@ -27,6 +27,10 @@ export async function refreshMachines(render: () => void, refresh = true): Promi
   }
   rerender();
 }
+
+/** The distros turned on, as last read: where a policy may hold, and whose agents Settings →
+ *  Agents lists under this computer's. Empty until the machines were read. */
+export const machinesOn = (): MachineRow[] => (view?.wsl === "ready" ? view.distros.filter(m => m.enabled && m.state.kind !== "missing" && m.state.kind !== "wsl1") : []);
 
 /** A state changed in the app: the page follows it live. */
 export function machinesEvent(next: MachinesView): void {
@@ -80,14 +84,14 @@ function run(machine: string, call: () => Promise<MachinesView>, failed: string)
 const forgets = new Map<string, { key: string; node: HTMLElement }>();
 function forgetOf(m: MachineRow): HTMLElement {
   const label = t("Forget this machine");
-  const key = `${m.rules}|${m.projects}|${label}`;
+  const key = `${m.rules}|${m.projects}|${m.policies}|${label}`;
   const kept = forgets.get(m.machine);
   if (kept?.key === key) return kept.node;
   const node = disclosure(t("Saved rules and choices"),
-    el("p", { class: "note", text: t("Saved for this machine: Always rules, {rules}; project choices, {projects}.", { rules: m.rules, projects: m.projects }) }),
+    el("p", { class: "note", text: t("Saved for this machine: Always rules, {rules}; policies, {policies}; project choices, {projects}.", { rules: m.rules, policies: m.policies, projects: m.projects }) }),
     confirmed(
       t("Forget this machine…"),
-      t("This removes what Vults saved for this machine: its Always rules ({rules}), its policies and its project choices ({projects}). The distro itself is not touched. A distro created again under the same name is the same machine, and its rules would answer there again: forgetting is how you clear them.", { rules: m.rules, projects: m.projects }),
+      t("This removes what Vults saved for this machine: its Always rules ({rules}), its policies ({policies}) and its project choices ({projects}). Connections go back to this computer's GitHub CLI if they used this distro's. The distro itself is not touched. A distro created again under the same name is the same machine, and its rules would answer there again: forgetting is how you clear them.", { rules: m.rules, policies: m.policies, projects: m.projects }),
       label,
       () => run(m.machine, () => Bridge.machineForget(m.machine), t("Could not forget this machine.")),
     ));
@@ -132,8 +136,29 @@ function distroCard(m: MachineRow): HTMLElement {
   const alert = error ? el("p", { class: "note error", text: error }) : null;
   alert?.setAttribute("role", "alert");
   const forget = forgetOf(m);
+  // Which `gh` Connections use is the user's choice per machine: this distro's, with its own
+  // login, or this computer's. One machine at a time; it holds while the distro is on.
+  const gh = m.enabled && kind !== "wsl1" && kind !== "missing"
+    ? row(t("GitHub CLI for Connections"),
+        m.gh
+          ? t("Connections use the GitHub CLI (gh) installed in this distro, with its own login, while the distro is connected. Turn this off to use this computer's.")
+          : t("Connections use this computer's GitHub CLI (gh). Turn this on to use the one installed in this distro instead, with its own login."),
+        toggle(m.gh, on => Bridge.machineGh(m.machine, on).then(next => { view = next; rerender(); })))
+    : null;
+  gh?.querySelector("input")?.setAttribute("aria-label", t("Use the GitHub CLI of {name} for Connections", { name: m.name }));
+  // GitLab's `glab` the same way, chosen apart: its login may be in another place than gh's.
+  const glab = m.enabled && kind !== "wsl1" && kind !== "missing"
+    ? row(t("GitLab CLI for Connections"),
+        m.glab
+          ? t("Connections use the GitLab CLI (glab) installed in this distro, with its own login, while the distro is connected. Turn this off to use this computer's.")
+          : t("Connections use this computer's GitLab CLI (glab). Turn this on to use the one installed in this distro instead, with its own login."),
+        toggle(m.glab, on => Bridge.machineGlab(m.machine, on).then(next => { view = next; rerender(); })))
+    : null;
+  glab?.querySelector("input")?.setAttribute("aria-label", t("Use the GitLab CLI of {name} for Connections", { name: m.name }));
   const card = el("section", { class: "card rows" },
     main,
+    gh,
+    glab,
     // Said before the first click: what the click copies, and where (the consent it gives).
     !m.enabled && kind !== "wsl1" && kind !== "missing"
       ? el("div", { class: "row" }, el("p", { class: "note", text: t("Turning this on copies two programs, vults-wsl and vults-hook, to ~/.vults/bin inside the distro. Nothing else in the distro is changed, and no agent's configuration is touched. Later updates of those two programs happen without a new click.") }))

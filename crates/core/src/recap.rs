@@ -36,6 +36,9 @@ pub struct Entry {
     pub answered: u32,
     pub questions: u32,
     pub failed: bool,
+    /// Where its agent ran; absent (a line from before machines) is this computer.
+    #[serde(default, skip_serializing_if = "crate::MachineId::is_local")]
+    pub machine: crate::MachineId,
 }
 
 impl Entry {
@@ -59,6 +62,7 @@ impl Entry {
             answered: turn.answered,
             questions: turn.questions,
             failed: turn.failed,
+            machine: turn.machine.clone(),
         }
     }
 }
@@ -140,11 +144,14 @@ pub fn week(lang: i18n::Lang, entries: &[Entry], monday: Date) -> WeekView {
     let sum = |f: fn(&Entry) -> u32| mine.iter().map(|(e, _)| f(e)).fold(0u32, u32::saturating_add);
     let mut days = vec![0u64; 7];
     let mut agents: BTreeMap<AgentKind, u32> = BTreeMap::new();
-    let mut projects: BTreeMap<&str, u32> = BTreeMap::new();
+    // A project by its name on its machine: a WSL distro's of the same name as one here is
+    // another project, named with its distro as Activity names it.
+    let named = |e: &Entry| i18n::project_on(lang, &e.project, &e.machine);
+    let mut projects: BTreeMap<String, u32> = BTreeMap::new();
     for (e, _) in &mine {
         *agents.entry(e.agent).or_default() += 1;
         if !e.project.is_empty() {
-            *projects.entry(e.project.as_str()).or_default() += 1;
+            *projects.entry(named(e)).or_default() += 1;
         }
     }
     // A day's bar is its time with an agent at work, as the week's total: overlaps count once.
@@ -153,10 +160,10 @@ pub fn week(lang: i18n::Lang, entries: &[Entry], monday: Date) -> WeekView {
         *day = merged_secs(mine.iter().filter(|(_, d)| *d == date).map(|(e, _)| *e));
     }
     // Most turns wins; a tie goes to the first by name, so the recap never flickers.
-    fn top<K: Ord + Copy>(m: &BTreeMap<K, u32>) -> Option<K> {
+    fn top<K: Ord + Clone>(m: &BTreeMap<K, u32>) -> Option<K> {
         m.iter()
             .max_by(|a, b| a.1.cmp(b.1).then(b.0.cmp(a.0)))
-            .map(|(k, _)| *k)
+            .map(|(k, _)| k.clone())
     }
     let busiest = (0..7)
         .filter(|&i| days[i] > 0)
@@ -165,8 +172,12 @@ pub fn week(lang: i18n::Lang, entries: &[Entry], monday: Date) -> WeekView {
     let mut by_project: Vec<ProjectWeek> = projects
         .iter()
         .map(|(name, turns)| ProjectWeek {
-            name: (*name).to_string(),
-            secs: merged_secs(mine.iter().map(|(e, _)| *e).filter(|e| e.project == *name)),
+            name: name.clone(),
+            secs: merged_secs(
+                mine.iter()
+                    .map(|(e, _)| *e)
+                    .filter(|e| !e.project.is_empty() && named(e) == *name),
+            ),
             turns: *turns,
         })
         .collect();
@@ -188,7 +199,7 @@ pub fn week(lang: i18n::Lang, entries: &[Entry], monday: Date) -> WeekView {
         failed: sum(|e| u32::from(e.failed)),
         top_agent: top(&agents),
         agents: agents.iter().map(|(agent, turns)| (*agent, *turns)).collect(),
-        top_project: top(&projects).map(str::to_string),
+        top_project: top(&projects),
         busiest_day: busiest.map(|i| monday.plus(i as i64).iso()),
         longest_secs: mine.iter().map(|(e, _)| e.secs).max().unwrap_or(0),
         days,
@@ -353,6 +364,7 @@ mod tests {
             answered: 0,
             questions: 0,
             failed: false,
+            machine: crate::MachineId::local(),
         }
     }
 
@@ -395,6 +407,37 @@ mod tests {
             ("2026-10-05", "2026-10-11")
         );
         assert_eq!(w.headline, "4 turns, 1 h 31 min with your agents, most on site.");
+    }
+
+    /// A WSL distro's project of the same name as one here is another project, in the recap's
+    /// list and in its sentence, in each language.
+    #[test]
+    fn a_distro_s_namesake_is_another_project() {
+        let there = |secs, end| Entry {
+            machine: crate::MachineId::wsl("Ubuntu").unwrap(),
+            ..entry("2026-10-06", end, secs, AgentKind::Claude, "site")
+        };
+        let es = [
+            entry("2026-10-06", TUE, 600, AgentKind::Claude, "site"),
+            there(1200, TUE + 5000),
+            there(60, TUE + 9000),
+        ];
+        let w = week(i18n::Lang::En, &es, Date::new(2026, 10, 6));
+        let projects: Vec<(&str, u64, u32)> = w
+            .projects
+            .iter()
+            .map(|p| (p.name.as_str(), p.secs, p.turns))
+            .collect();
+        assert_eq!(
+            projects,
+            [("site · WSL distro Ubuntu", 1260, 2), ("site", 600, 1)]
+        );
+        assert_eq!(
+            w.headline,
+            "3 turns, 31 min with your agents, most on site · WSL distro Ubuntu."
+        );
+        let pt = week(i18n::Lang::PtBr, &es, Date::new(2026, 10, 6));
+        assert_eq!(pt.top_project.as_deref(), Some("site · distro do WSL Ubuntu"));
     }
 
     #[test]

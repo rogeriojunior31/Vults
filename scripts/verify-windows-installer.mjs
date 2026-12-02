@@ -31,9 +31,15 @@ export async function verifyInstaller(installer, expected, base) {
   }
   await walk(extracted);
   const matched = {};
-  for (const source of expected) {
-    const name = basename(source).toLowerCase();
-    const candidates = files.filter(file => basename(file).toLowerCase() === name);
+  // An entry is a file's path, found by its name, or `{ source, under }` for a name the payload
+  // holds more than once: the path it has under the installed folder.
+  for (const entry of expected) {
+    const source = typeof entry === 'string' ? entry : entry.source;
+    const under = typeof entry === 'string' ? null : entry.under.toLowerCase();
+    const name = under ?? basename(source).toLowerCase();
+    const candidates = files.filter(file => under
+      ? file.replaceAll('\\', '/').toLowerCase().endsWith(`/${under}`)
+      : basename(file).toLowerCase() === name);
     const sourceBytes = await readFile(source);
     const expectedBytes = name === 'vults.exe' ? nsisBinary(sourceBytes) : sourceBytes;
     if (candidates.length !== 1 || digest(await readFile(candidates[0])) !== digest(expectedBytes)) {
