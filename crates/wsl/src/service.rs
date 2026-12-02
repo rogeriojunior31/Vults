@@ -535,6 +535,10 @@ impl Service for Distro {
             })
         } else if op == ops::QUESTIONS_STATUS || op == ops::QUESTIONS_PREVIEW || op == ops::QUESTIONS_APPLY {
             self.questions(op, asked)
+        } else if op == ops::ACCOUNT_MARKS {
+            let _: ops::Nothing = args(asked)?;
+            let (dirs, _) = self.agents_place();
+            ok(&vults_agents::accounts::marks(&dirs))
         } else if op == ops::AGY_CARD {
             let asked: ops::AgyCard = args(asked)?;
             if asked.command.len() > vults_protocol::MAX_FIELD_LEN || asked.cwd.len() > 4096 {

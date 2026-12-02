@@ -121,8 +121,10 @@ it, inside the distro, with a dated backup in the distro's `~/.vults/backups`.
 
 Each machine has its own accounts. With **Codex usage** or **Claude usage** on in
 **Settings → General**, Vults also asks the CLIs signed in inside each connected distro, and
-**Activity → Plans** shows them on their own cards under *Plans in the WSL distro {name}*, even
-when it is the same account as on Windows. The island's meters stay this computer's.
+**Activity → Plans** shows them on their own cards under *Plans in the WSL distro {name}*. An
+agent signed in to the same account as on Windows is read and shown once, on this computer's
+card: Vults tells the two apart by a hash of the account's id on each side, never the id itself.
+The island's meters stay this computer's.
 
 - **Use a reset** on a distro's card spends a reset of the account signed in there, and its
   confirmation says so.

@@ -1,6 +1,7 @@
 //! What differs between agents: event names, tool names, where their config lives and what
 //! the installer adds to it. Everything else in the app is agent-agnostic.
 
+pub mod accounts;
 mod antigravity;
 mod antigravity_rules;
 pub mod caps;

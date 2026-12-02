@@ -63,6 +63,13 @@ impl Read {
         }
     }
 
+    fn agent(self) -> AgentKind {
+        match self {
+            Read::CodexUsage => AgentKind::Codex,
+            Read::ClaudeUsage | Read::ClaudeResets => AgentKind::Claude,
+        }
+    }
+
     fn on(self, app: &AppHandle) -> bool {
         match self {
             Read::CodexUsage => crate::settings::codex_usage(app),
@@ -199,10 +206,51 @@ fn first_wait(read: Read, since_last: Option<Duration>) -> Duration {
     }
 }
 
+/// Which of a distro's agents are signed in to this computer's account: their marks match (one
+/// id hashed on each side, never sent as it is). A distro that cannot say is read as before.
+async fn same_accounts(app: &AppHandle, distro: &Connected, here: &vults_agents::accounts::Marks) {
+    use vults_protocol::bridge::ops;
+    let Ok(requests) = crate::machines::agents::reach(app, &distro.machine) else {
+        return;
+    };
+    let Ok(there) = crate::machines::agents::call::<vults_agents::accounts::Marks>(
+        &requests,
+        ops::ACCOUNT_MARKS,
+        &ops::Nothing {},
+        crate::machines::agents::CALL_TIMEOUT,
+    )
+    .await
+    else {
+        return;
+    };
+    let same = |a: &Option<String>, b: &Option<String>| a.is_some() && a == b;
+    crate::usage::set_same_account(
+        app,
+        &distro.machine,
+        AgentKind::Claude,
+        same(&here.claude, &there.claude),
+    );
+    crate::usage::set_same_account(
+        app,
+        &distro.machine,
+        AgentKind::Codex,
+        same(&here.codex, &there.codex),
+    );
+}
+
 async fn pass(app: &AppHandle, gate: &crate::gate::NetGate, due: &mut Due, distros: Vec<Connected>) {
+    let here =
+        tauri::async_runtime::spawn_blocking(|| vults_agents::accounts::marks(&crate::paths::agent_dirs()))
+            .await
+            .unwrap_or_default();
     for distro in distros {
         let place = Place::Distro(distro.clone());
+        same_accounts(app, &distro, &here).await;
         for read in Read::ALL {
+            // The same account as this computer's: its plan is read and shown there, once.
+            if crate::usage::same_account(&distro.machine, read.agent()) {
+                continue;
+            }
             let now = Instant::now();
             // The machine's own budget and trace; the feature's one switch.
             let key = crate::gate::on(read.feature(), &distro.machine);

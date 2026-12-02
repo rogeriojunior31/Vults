@@ -1328,6 +1328,11 @@ mod tests {
                 json!({ "cwd": "/home/ana/site", "file": "/home/ana/site/CLAUDE.md", "fingerprint": "00ff" }),
                 json!({ "done": { "path": "/home/ana/site/CLAUDE.md", "backup": "/home/ana/.vults/backups/site-0011aabb/CLAUDE.md.2026-12-02" } }),
             ),
+            (
+                ops::ACCOUNT_MARKS,
+                json!({}),
+                json!({ "claude": "ab", "codex": null }),
+            ),
         ];
         assert_eq!(cases.len(), ops::ALL.len(), "every kind has its round trip");
         let mut numbers = Vec::new();

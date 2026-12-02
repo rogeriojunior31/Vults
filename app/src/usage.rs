@@ -71,6 +71,48 @@ impl Seen {
 
 static SEEN: Mutex<BTreeMap<Account, Seen>> = Mutex::new(BTreeMap::new());
 
+/// A distro's agent signed in to the same account as this computer's (`vults_agents::accounts`):
+/// its plan is this computer's card, so it is neither read again nor shown twice.
+static SAME: Mutex<std::collections::BTreeSet<Account>> = Mutex::new(std::collections::BTreeSet::new());
+
+/// Whether `machine`'s `agent` is signed in to this computer's account.
+pub(crate) fn same_account(machine: &MachineId, agent: AgentKind) -> bool {
+    SAME.lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .contains(&(machine.clone(), agent))
+}
+
+/// Keeps what the marks said; true when `agent` on `machine` just became this computer's account.
+fn mark_same(machine: &MachineId, agent: AgentKind, same: bool) -> bool {
+    let mut set = SAME.lock().unwrap_or_else(|e| e.into_inner());
+    if same {
+        set.insert((machine.clone(), agent))
+    } else {
+        set.remove(&(machine.clone(), agent));
+        false
+    }
+}
+
+/// What the marks said of `machine`'s `agent`. The same account drops what was read of it there.
+pub(crate) fn set_same_account(app: &AppHandle, machine: &MachineId, agent: AgentKind, same: bool) {
+    if !mark_same(machine, agent, same) {
+        return;
+    }
+    SEEN.lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .remove(&(machine.clone(), agent));
+    app.state::<UsageState>()
+        .0
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .remove(&(machine.clone(), agent));
+    match agent {
+        AgentKind::Codex => set_credits_on(machine, None),
+        AgentKind::Claude => crate::resets::keep_claude(machine, None),
+        _ => {}
+    }
+}
+
 /// The account read (`account`) or a session's statusLine (`statusline`) answered, for this
 /// computer's account.
 pub fn note_read(agent: AgentKind, via: &'static str, plan: Option<String>, unsupported: bool) {
@@ -181,6 +223,13 @@ pub fn machines(app: &AppHandle) -> Vec<MachinePlans> {
         .into_iter()
         .filter_map(|distro| {
             let name = distro.machine.distro()?.to_owned();
+            // Both of its accounts are this computer's: their cards are already there.
+            if [AgentKind::Claude, AgentKind::Codex]
+                .iter()
+                .all(|agent| same_account(&distro.machine, *agent))
+            {
+                return None;
+            }
             let state = app.state::<UsageState>();
             let windows = state
                 .0
@@ -214,6 +263,7 @@ pub fn plans_on(app: &AppHandle, machine: &MachineId) -> Vec<PlanSource> {
         (AgentKind::Codex, codex, codex),
     ]
     .into_iter()
+    .filter(|(agent, _, _)| machine.is_local() || !same_account(machine, *agent))
     .map(|(agent, on, resets)| {
         let s = seen.get(&(machine.clone(), agent)).cloned().unwrap_or_default();
         PlanSource {
@@ -555,6 +605,20 @@ mod tests {
             resets_at,
             scope: None,
         }
+    }
+
+    #[test]
+    fn a_distro_signed_in_to_this_computers_account_is_marked_once_per_account() {
+        let distro = MachineId::wsl("SameAccountTest").unwrap();
+        assert!(!same_account(&distro, AgentKind::Claude));
+        // The first match drops what was read there; the next ones change nothing.
+        assert!(mark_same(&distro, AgentKind::Claude, true));
+        assert!(!mark_same(&distro, AgentKind::Claude, true));
+        assert!(same_account(&distro, AgentKind::Claude));
+        assert!(!same_account(&distro, AgentKind::Codex), "each agent on its own");
+        // Signed in to another account later: read and shown again.
+        assert!(!mark_same(&distro, AgentKind::Claude, false));
+        assert!(!same_account(&distro, AgentKind::Claude));
     }
 
     #[test]

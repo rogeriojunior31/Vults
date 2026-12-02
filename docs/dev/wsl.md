@@ -976,8 +976,11 @@ left this computer.** Where it differs from sections 2 and 3, this is what stand
   kept by machine: the island's meters and `spend::plan` go on reading this computer's only, and
   the Plans tab shows a distro's two cards under *Plans in the WSL distro {name}*. **Decided
   where the page was silent:** the page said *a card per account, naming its machine when two
-  differ*. Telling two accounts apart would mean reading who is signed in, which nothing here
-  does; so a connected distro always has its own cards, also when it is the same account.
+  differ*. Built since (protocol 14, `account.marks`, the owner's ask): each side hashes one id
+  (Claude Code's `oauthAccount.accountUuid`, Codex's `tokens.account_id`) with
+  `vults_agents::accounts::marks`; an agent whose mark matches this computer's is neither read
+  in the distro nor shown there, only on this computer's card. A distro that cannot say is read
+  as before.
 - **F6, banked resets.** Codex: `account/rateLimitResetCredit/consume` through the distro's own
   `codex`; no credential is read. Claude: `vults_agents::resets::claude_sign_in` (the strict
   reader that was in `vults-chat`, one implementation) runs in the bridge for `account.claude`,

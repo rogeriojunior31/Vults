@@ -36,9 +36,10 @@ pub mod ops;
 /// (`relay.ask`, `questions.*`); 10 a session's name written to its agent (`session.name`); 11
 /// whether an Antigravity command goes on a card (`agy.card`); 12 the chat's own CLI told apart
 /// on the relay (`relay.chat`), a distro's skills (`skills.list`) and a roost's shared
-/// instructions file there (`roost.share.*`). The number is how the app tells a bridge left in a
-/// distro to replace, so a new set of kinds takes a new number.
-pub const VERSION: u32 = 12;
+/// instructions file there (`roost.share.*`); 14 the marks of the accounts signed in there
+/// (`account.marks`). The number is how the app tells a bridge left in a distro to replace, so a
+/// new set of kinds takes a new number.
+pub const VERSION: u32 = 14;
 /// The oldest bridge protocol this build still speaks.
 pub const MIN_VERSION: u32 = 1;
 

@@ -339,6 +339,13 @@ pub const ROOST_SHARE_APPLY: Op = Op {
     name: "roost.share.apply",
     v: 1,
 };
+/// Which accounts the distro's Claude Code and Codex are signed in to, as marks that name none
+/// (`vults_agents::accounts`): the app reads no plan twice for one account. Takes [`Nothing`],
+/// gives `vults_agents::accounts::Marks`. Reads one id from each agent's file, hashed there.
+pub const ACCOUNT_MARKS: Op = Op {
+    name: "account.marks",
+    v: 1,
+};
 
 /// Most skills one [`Skills`] carries.
 pub const MAX_SKILLS: usize = 200;
@@ -405,7 +412,7 @@ pub struct SessionName {
 }
 
 /// Every kind this build has.
-pub const ALL: [Op; 46] = [
+pub const ALL: [Op; 47] = [
     CONFIG_STATUS,
     CONFIG_PREVIEW,
     CONFIG_APPLY,
@@ -452,6 +459,7 @@ pub const ALL: [Op; 46] = [
     ROOST_SHARE,
     ROOST_SHARE_PREVIEW,
     ROOST_SHARE_APPLY,
+    ACCOUNT_MARKS,
 ];
 
 /// What a [`QUESTIONS_STATUS`] read: the config file, as the distro names it, and whether the
@@ -1166,6 +1174,7 @@ mod tests {
                 ("roost.share", 1),
                 ("roost.share.preview", 1),
                 ("roost.share.apply", 1),
+                ("account.marks", 1),
             ]
         );
         let unique: std::collections::BTreeSet<_> = ALL.iter().map(|op| op.name).collect();
