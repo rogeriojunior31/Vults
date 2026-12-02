@@ -1346,6 +1346,16 @@ export class ChatPanel {
   /** In an empty chat, says when its engine can't answer yet: not installed, or not signed in. */
   private paintSetupNotice(): void {
     this.followMachine();
+    // A specialist runs this computer's CLI wherever its folder is (its tools and its clean
+    // setup are this computer's): in a WSL distro's folder that is said before the first turn.
+    const specialistDistro = this.opts.specialist ? distroOf(this.folder) : null;
+    if (specialistDistro !== null && !this.messages.length && !this.busy) {
+      this.setupNotice.hidden = false;
+      this.setupNotice.replaceChildren(el("p", {
+        text: t("A specialist runs with this computer's CLI. This folder is in the WSL distro {distro}, so the specialist works on its files through the Windows network path, slower than an agent started in the distro, and with this computer's tools and sign-in.", { distro: specialistDistro }),
+      }));
+      return;
+    }
     const p = this.provider;
     const state = p === "claude" || p === "codex" ? this.engines?.[p] : undefined;
     const show = !this.opts.specialist && !this.messages.length && !this.busy && !!state && state !== "signed-in";
@@ -4187,7 +4197,10 @@ export class ChatPanel {
     }
     this.setupExplanation.textContent = this.native
       ? t("Claude Code and Codex read your own setup here: your CLAUDE.md, skills, MCP servers, hooks and allow rules. A project's settings join only in a folder you already trust in Claude Code.")
-      : t("Claude Code and Codex start clean here: none of your CLAUDE.md, skills, MCP servers, hooks or rules. Codex gets a home of its own, with your login kept only in memory.");
+      : distroOf(this.folder) !== null
+        // A clean Codex is given this computer's sign-in in memory: a distro's Codex has none of it.
+        ? t("Claude Code starts clean here: none of your CLAUDE.md, skills, MCP servers, hooks or rules. Codex has no clean setup in a WSL distro: there it reads your own setup in the distro.")
+        : t("Claude Code and Codex start clean here: none of your CLAUDE.md, skills, MCP servers, hooks or rules. Codex gets a home of its own, with your login kept only in memory.");
     if (this.started) this.setupExplanation.textContent += " " + t("A conversation keeps the setup it started with; New starts another.");
     this.setupBox.hidden = this.setup.hidden;
     if (this.setup.hidden) this.setupOpen = false;

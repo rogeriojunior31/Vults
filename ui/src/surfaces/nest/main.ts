@@ -6,6 +6,8 @@ import { applyTheme, DEFAULT_THEME } from "../../theme";
 // conversation in full Markdown: the same chat, so a message sent in either shows in both. Its
 // cards, and the flock's, are answered here while the user is in it (ADR 0006).
 import { Bridge } from "../../bridge";
+import { isLocal, machineLabel } from "../../session-key";
+import { serverFailure } from "../../machine-errors";
 import { setLang, t } from "../../i18n";
 import { el } from "../../dom";
 import { savedTransition } from "./close";
@@ -105,8 +107,8 @@ const nest = createNest(
         Bridge.roostShareApply(key, file, fingerprint),
       open: (item) => void Bridge.boardOpen("github", item),
       week: () => Bridge.activity(null).then((a) => a.week),
-      focus: (kind, id) => {
-        void Bridge.sessionFocus({ agent: kind, id });
+      focus: (kind, id, machine) => {
+        void Bridge.sessionFocus({ agent: kind, id, machine: machine ?? undefined });
         nest.open("flock");
       },
       preferences: () => void Bridge.openSettings("projects"),
@@ -191,7 +193,9 @@ const nest = createNest(
       usage: () => Bridge.usage(),
       hush: (s, hush) => void Bridge.sessionHush(s, hush),
       openFolder: (s) => void Bridge.sessionOpenFolder(s),
-      openServer: (url) => void Bridge.openLocalServer(url).catch((e) => console.warn("open server", e)),
+      openServer: (url, s) => Bridge.openLocalServer(url, isLocal(s.machine) ? null : s.machine).then(
+        () => null,
+        (e) => serverFailure(e, machineLabel(s))),
       projectPref: (s, pref, on) => void Bridge.sessionProjectPref(s, pref, on),
     },
     connections: {

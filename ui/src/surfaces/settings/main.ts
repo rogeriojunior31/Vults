@@ -9,7 +9,7 @@ import { ISLAND_WIDTHS, restoreWidth, saveWidth, watchWidth } from "../../island
 // Settings, a webview of the Nest's window (ADR 0006): a sidebar and one page per section. Installing hooks always goes through a
 // diff the user reviews first.
 import { getVersion } from "@tauri-apps/api/app";
-import { Bridge, type WebEngine, type WebSettings, type ApiProvider, type ConnectorStatus, type Flock, type InstallAgent, type InstallPreview, type InstallStatus, type Corner, type Presence, type ProjectPrefs, type Rule, type VoiceStatus, type ChatAccess, type ChatProvider, type ModelChoice, type UpdateStatus, type DictationPermission, type DictationMusic, type Theme, type MachineRow } from "../../bridge";
+import { Bridge, type WebEngine, type WebSettings, type ApiProvider, type ConnectorStatus, type Flock, type InstallAgent, type InstallPreview, type InstallStatus, type Corner, type Presence, type ProjectPrefs, type Rule, type VoiceStatus, type ChatAccess, type ChatProvider, type ModelChoice, type UpdateStatus, type DictationPermission, type DictationMusic, type Theme, type MachineRow, type MachineProject } from "../../bridge";
 import { SPECIES, speciesSet } from "../../character/flock";
 import { LOOK_GROUPS, dress } from "../../character/looks";
 import { drawFrame, frameAt, type Frame } from "../../character/sprites";
@@ -40,7 +40,7 @@ import { readHiddenModels, setModelHidden } from "../../model-prefs";
 import { historyCard, type Activity, type ActivityActions } from "./activity";
 import { createBudget } from "./budget";
 import { phoneEvent, phonePage, refreshPhone } from "./phone";
-import { machinesEvent, machinesOff, machinesPage, refreshMachines } from "./machines";
+import { machinesEvent, machinesOff, machinesOn, machinesPage, refreshMachines } from "./machines";
 import { Sound } from "../../sound";
 import { icon } from "../../island/icons";
 import { GROUPS, PAGES, pageShown, type Page } from "./pages";
@@ -350,6 +350,8 @@ let rules: Rule[] | null = null;
 let rulesFailed = false;
 let rulesNote: string | null = null;
 let projects: Record<string, ProjectPrefs> | null = null;
+/** The choices kept for other machines' folders (a WSL distro's own). */
+let machineProjects: MachineProject[] = [];
 let projectsFailed = false;
 let projectsNote: string | null = null;
 /** Full access waits for a second, explicit click before it is saved. */
@@ -440,6 +442,8 @@ function approvalsPage(): HTMLElement[] {
                 { class: "row-text" },
                 el("div", { class: "row-title", text: r.target }),
                 el("div", { class: "row-about", text: `${AGENTS.find(a => a.kind === r.agent)?.name ?? r.agent} · ${name(r.cwd)} · ${r.cwd}` }),
+                // A rule answers on one machine only: another machine's says which.
+                r.machine && r.machine !== "local" ? el("div", { class: "row-about", text: t("Answers only in the WSL distro {name}.", { name: r.machine.replace(/^wsl:/, "") }) }) : null,
               ),
               confirmed(t("Remove"), t("This permission asks again on its next request."), t("Remove permission"), () =>
                 Bridge.ruleRemove(i).then(
@@ -500,6 +504,7 @@ const activityActions: Pick<ActivityActions, "history" | "confirmClear" | "clear
 async function refreshProjects(): Promise<void> {
   try {
     projects = await Bridge.projectsList();
+    machineProjects = await Bridge.machineProjectsList();
     projectsFailed = false;
   } catch {
     projectsFailed = true;
@@ -512,9 +517,14 @@ function projectsPage(): HTMLElement[] {
   const name = (cwd: string) => cwd.split(/[\\/]/).filter(Boolean).pop() ?? cwd;
   const known = projects ?? {};
   const folders = Object.keys(known).sort((a, b) => name(a).localeCompare(name(b)));
-  const set = (cwd: string, change: ProjectPrefs) => async (on: boolean) => {
-    const next = { ...known[cwd], ...Object.fromEntries(Object.keys(change).map((k) => [k, on])) };
-    await Bridge.projectSet(cwd, next);
+  // This computer's projects, then each other machine's, each row naming its machine.
+  const entries: { machine: string | null; distro: string | null; cwd: string; prefs: ProjectPrefs }[] = [
+    ...folders.map((cwd) => ({ machine: null, distro: null, cwd, prefs: known[cwd] })),
+    ...machineProjects.map((p) => ({ machine: p.machine, distro: p.name, cwd: p.cwd, prefs: p.prefs })),
+  ];
+  const set = (cwd: string, change: ProjectPrefs, machine: string | null, prefs: ProjectPrefs) => async (on: boolean) => {
+    const next = { ...prefs, ...Object.fromEntries(Object.keys(change).map((k) => [k, on])) };
+    await Bridge.projectSet(cwd, next, machine);
     await refreshProjects();
   };
   const choice = (label: string, on: boolean, change: (on: boolean) => Promise<void>) =>
@@ -534,22 +544,23 @@ function projectsPage(): HTMLElement[] {
       ? projectsFailed
         ? []
         : [readState(false, t("Reading your project choices…"), "", () => {})]
-      : [folders.length
+      : [entries.length
       ? el(
           "section",
           { class: "card rows" },
-          ...folders.map((cwd) => {
-            const p = known[cwd];
+          ...entries.map(({ machine, distro, cwd, prefs: p }) => {
             return el(
               "div",
               { class: "row" },
-              el("div", { class: "row-text" }, el("div", { class: "row-title", text: name(cwd) }), el("div", { class: "row-about", text: cwd })),
+              el("div", { class: "row-text" }, el("div", { class: "row-title", text: name(cwd) }), el("div", { class: "row-about", text: cwd }),
+                // A folder of a distro's own: the same name on this computer is another project.
+                distro ? el("div", { class: "row-about", text: t("In the WSL distro {name}.", { name: distro }) }) : null),
               el(
                 "div",
                 { class: "project-choices" },
-                choice(t("Muted"), !!p.mute, set(cwd, { mute: true })),
-                choice(t("Pinned"), !!p.pin, set(cwd, { pin: true })),
-                choice(t("Hidden"), !!p.hide, set(cwd, { hide: true })),
+                choice(t("Muted"), !!p.mute, set(cwd, { mute: true }, machine, p)),
+                choice(t("Pinned"), !!p.pin, set(cwd, { pin: true }, machine, p)),
+                choice(t("Hidden"), !!p.hide, set(cwd, { hide: true }, machine, p)),
                 dropdown(
                   [
                     { value: null as string | null, label: t("Automatic bird") },
@@ -558,12 +569,12 @@ function projectsPage(): HTMLElement[] {
                   ],
                   p.species ?? null,
                   async (species) => {
-                    await Bridge.projectSet(cwd, { ...known[cwd], species: species ?? undefined });
+                    await Bridge.projectSet(cwd, { ...p, species: species ?? undefined }, machine);
                     await refreshProjects();
                   },
                 ),
                 confirmed(t("Forget"), t("This project's choices are cleared."), t("Forget project"), () =>
-                  Bridge.projectSet(cwd, {}).then(
+                  Bridge.projectSet(cwd, {}, machine).then(
                     () => {
                       projectsNote = null;
                       return refreshProjects();
@@ -1031,6 +1042,7 @@ function distroAgentsSection(m: MachineRow): HTMLElement[] {
   if (m.state.kind !== "connected") {
     // A new connection is a new bridge: what was read is of the old one.
     distroAgents.delete(m.machine);
+    distroDoctors.delete(m.machine);
     return [];
   }
   let known = distroAgents.get(m.machine);
@@ -1063,9 +1075,43 @@ function distroAgentsSection(m: MachineRow): HTMLElement[] {
     el("p", { class: "note", text: t("Each install writes the agent's own configuration inside the distro, after you review the change. A dated backup is kept beside the file.") }),
     known.shellSilent ? el("p", { class: "note warn", text: t("This distro's login shell did not answer, so only the usual folders were searched. An agent installed elsewhere shows as not found.") }) : null,
     ...agentCards(known.scope),
-    el("div", { class: "actions" }, again));
+    el("div", { class: "actions" }, again),
+    distroDoctor(m));
   section.dataset.machineAgents = m.machine;
   return [section];
+}
+
+/** One distro's group on Settings → Agents: its name, then its agents as on Machines, or why
+ *  they cannot be listed now. */
+function distroAgentsGroup(m: MachineRow): HTMLElement[] {
+  // Connected: the list names its distro itself, as on Machines.
+  if (m.state.kind === "connected") return distroAgentsSection(m);
+  const title = el("h3", { class: "shortcut-subtitle", text: t("Agents in {name}", { name: m.name }) });
+  // Not connected: nothing of its agents is known. Said, with the way to the page that fixes it.
+  distroAgentsSection(m);
+  const card = el("section", { class: "card read-state" },
+    el("p", { class: "note", text: t("This distro is not connected right now, so its agents cannot be listed. Check its state in Settings → Machines.") }),
+    button(t("Machines"), () => choosePage("machines")));
+  card.setAttribute("role", "status");
+  return [title, card];
+}
+
+/** What each agent can do in a distro: the doctor's rows read there (the CLI's place and
+ *  version, its hooks), kept per distro while its bridge is connected. */
+const distroDoctors = new Map<string, ReturnType<typeof createDoctor>>();
+function distroDoctor(m: MachineRow): HTMLElement {
+  let doctor = distroDoctors.get(m.machine);
+  if (!doctor) {
+    doctor = createDoctor((fresh) => Bridge.machineDoctor(m.machine, fresh));
+    distroDoctors.set(m.machine, doctor);
+    doctor.refresh();
+  }
+  const fold = disclosure(t("What each agent can do in {name}", { name: m.name }),
+    el("p", { class: "note", text: t("What each agent in this distro can do with Vults: its CLI and version there, and its hooks. Asking runs each CLI found with --version, inside the distro.") }),
+    doctor.element);
+  // Each distro's own fold: one opened must not open the others on the next repaint.
+  fold.dataset.setting = `machine-doctor:${m.machine}`;
+  return fold;
 }
 
 /** The agents on this computer first, each with the step that is due; the others fold away. Before
@@ -1291,6 +1337,8 @@ function agentsPage(): HTMLElement[] {
     }),
     el("h2", { class: "settings-group-title", text: t("Agents on this computer") }),
     ...agentCards(),
+    // Grouped by machine: each WSL distro turned on, with its own agents and their state.
+    ...(pageShown("machines", labs) ? machinesOn().flatMap(distroAgentsGroup) : []),
     ...apiSection(),
     disclosure(t("What each agent can do"),
       el("p", { class: "note", text: t("What each agent on this computer can do with Vults, used by the router and your policies.") }),
@@ -1351,6 +1399,16 @@ function zecaToolRows(id: string): HTMLElement | null {
   return el("div", { class: "connector-zeca" }, el("p", { class: "connector-zeca-head", text: t("What Zeca can do") }), ...rows);
 }
 
+/** Whose GitHub CLI Connections use, when the user chose a WSL distro's on Settings →
+ *  Machines: said on the connection itself, with the way to change it. */
+function githubMachineNote(): HTMLElement | null {
+  const distro = pageShown("machines", labs) ? machinesOn().find((m) => m.gh) : undefined;
+  if (!distro) return null;
+  return el("div", { class: "row" },
+    el("p", { class: "note", text: t("Uses the GitHub CLI (gh) of the WSL distro {name}, with its own login, while that distro is connected. Change it in Settings → Machines.", { name: distro.name }) }),
+    button(t("Machines"), () => choosePage("machines")));
+}
+
 function connectorsPage(): HTMLElement[] {
   return [
     el("h1", { text: t("Connection setup") }),
@@ -1393,6 +1451,7 @@ function connectorsPage(): HTMLElement[] {
         el("p", { class: "row-about", text: t(c.about) }),
         c.id === "gitea" ? gitea.element : null,
         c.id === "github" ? githubCheck.element : null,
+        c.id === "github" ? githubMachineNote() : null,
         zecaToolRows(c.id),
         c.id === "gitea" && st?.account && st.host ? el("p", { class: "note", text: t("Last successful Gitea account: {account} on {host}.", { account: st.account, host: st.host }) }) : null,
         c.id === "github" && st?.account && st.host ? el("p", { class: "note", text: t("Last successful GitHub CLI account: {account} on {host}.", { account: st.account, host: st.host }) }) : null,
@@ -3258,9 +3317,13 @@ function renderPhone(): void {
   if (page === "phone") render();
 }
 
-/** Draws the page again when it is Machines (a distro's state changes on its own). */
+/** The pages that show what the machines are: Machines itself, and those that name a distro
+ *  (its agents, where a policy holds, whose GitHub CLI Connections use). */
+const usesMachines = (id: string): boolean => ["machines", "agents", "approvals", "connectors"].includes(id);
+
+/** Draws the page again when it shows the machines (a distro's state changes on its own). */
 function renderMachines(): void {
-  if (page === "machines") render();
+  if (usesMachines(page)) render();
 }
 
 function chooseDictation(section: DictationSetting): void {
@@ -3291,7 +3354,7 @@ function choosePage(next: Page, section?: "memory"): void {
   }
   if (next === "chat" || next === "agents") void refreshApi();
   if (next === "phone") void refreshPhone(renderPhone);
-  if (next === "machines" && pageShown("machines", labs)) void refreshMachines(renderMachines);
+  if (usesMachines(next) && pageShown("machines", labs)) void refreshMachines(renderMachines);
   // Read again on the way in, like Projects and Phone: a stale or failed read is never shown as fresh.
   if (next === "connectors") void refreshConnectors();
   if (next === "dictation" && !dictationTool() && microphones === null && !microphonesFailed) void refreshMicrophones();
@@ -3619,8 +3682,8 @@ void Bridge.appSettings().then((s) => {
   sleep = s.sleep;
   antigravityApprovals = s.antigravityApprovals;
   labs = s.labs ?? {};
-  // Opened straight on Machines: it reads once the Labs are known.
-  if (page === "machines" && pageShown("machines", labs)) void refreshMachines(renderMachines);
+  // Opened straight on Machines, or on a page that names a distro: it reads once the Labs are known.
+  if (usesMachines(page) && pageShown("machines", labs)) void refreshMachines(renderMachines);
   zecaSpecies = s.zecaSpecies;
   zecaLook = s.zecaLook;
   flock = s.flock;
@@ -3665,7 +3728,7 @@ Bridge.onSettings((s) => {
   if (s.labs !== undefined) {
     labs = s.labs;
     // A Lab brings or takes a page: the sidebar follows, and Machines reads once it exists.
-    if (page === "machines" && pageShown("machines", labs)) void refreshMachines(renderMachines);
+    if (usesMachines(page) && pageShown("machines", labs)) void refreshMachines(renderMachines);
     render();
   }
   if (s.questionAgents !== undefined) questionAgents.changed(s.questionAgents);

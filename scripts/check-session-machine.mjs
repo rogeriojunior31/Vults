@@ -139,8 +139,8 @@ assert.equal(chip(finished(distro)).title, "Runs in the WSL distro Ubuntu.");
 assert.equal(chip(finished(local)), undefined, "A local card shows none");
 assert.equal(chip(finished(older)), undefined);
 const open = card => nodes(card).find(node => node.tag === "button" && node.textContent.includes("Open terminal"));
-assert.equal(open(finished(distro)).disabled, true, "A distro's terminal cannot be opened from here: the button is off");
-assert.ok(open(finished(distro)).title.includes("WSL distro"), "and says why");
+assert.equal(open(finished(distro)), undefined, "A distro's terminal cannot be opened from here: no button pretends to");
+assert.ok(words(finished(distro)).includes("Vults cannot bring the terminal of a session in a WSL distro forward"), "and a sentence says so");
 assert.notEqual(open(finished(local)).disabled, true);
 open(finished(local)).listeners.click();
 assert.deepEqual(jumped, [["claude", "one", "local"]], "The island's jump passes the machine last");
@@ -148,15 +148,15 @@ const permission = (s, ask) => focusCard({ ...s, status: "approval", attention: 
 assert.ok(words(permission(distro, distroAsk)).includes("Runs in the WSL distro Ubuntu."), "The permission card says where the command will run");
 assert.ok(!words(permission(local, localAsk)).includes("WSL"), "A local permission card says nothing new");
 
-// Its terminal cannot be brought forward yet: that stays in the menu, off. Its folder and its
+// Its terminal cannot be brought forward: the menu has no such item and says so. Its folder and its
 // changed file open, through the distro's bridge, and the action names the distro's session.
 const opened = [];
 const menu = (s, changes = []) => menuCard({ ...s, diffs: [], changes }, new Element("div"), { editor: false, focused: false },
   { jump() {}, openFolder(of) { opened.push(["folder", of.machine]); }, openFile(of, step) { opened.push(["file", of.machine, step]); },
     activity() {}, bird() {}, diff() {}, focus() {}, projectPref() {}, close() {} });
 const item = (card, text) => nodes(card).find(node => node.tag === "button" && node.textContent === text);
-assert.ok("disabled" in item(menu(distro), "Open terminal").attributes, "Open terminal is off for a distro's session");
-assert.ok(item(menu(distro), "Open terminal").title.includes("WSL distro"), "and says why");
+assert.equal(item(menu(distro), "Open terminal"), undefined, "No dead Open terminal for a distro's session");
+assert.ok(nodes(menu(distro)).some(node => (node.text ?? node.textContent ?? "").includes("Vults cannot bring the terminal of a session in a WSL distro forward")), "A sentence says why");
 assert.ok(!("disabled" in item(menu(distro), "Open folder").attributes), "Open folder is on for a distro's session");
 item(menu(distro), "Open folder").listeners.click();
 const edited = [{ step: 4, text: "Edit main.rs", files: 1 }];
