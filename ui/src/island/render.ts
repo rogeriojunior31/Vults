@@ -410,8 +410,8 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
   let usage: UsageWindow[] = [];
   /** Who holds the keyboard: the chat, a question card's "Other" field, the island's keys. The
    *  island asks for it while any of them does, and gives it back once none does. */
-  const holding = new Set<"chat" | "card" | "keys" | "palette">();
-  const holdKeys = (who: "chat" | "card" | "keys" | "palette", on: boolean) => {
+  const holding = new Set<"chat" | "card" | "keys" | "palette" | "rename">();
+  const holdKeys = (who: "chat" | "card" | "keys" | "palette" | "rename", on: boolean) => {
     const before = `${holding.size > 0}|${holding.has("keys")}`;
     if (on) holding.add(who);
     else holding.delete(who);
@@ -690,14 +690,17 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
     rename: actions.rename ? (s, name) => {
       menuOpen = null;
       renamingMenu = false;
+      holdKeys("rename", false);
       actions.rename?.(s.agent, s.id, name, s.machine);
       Sound.play("tap");
       render(raw);
     } : undefined,
-    renaming: (on) => { renamingMenu = on; },
+    // The island takes no keys of its own: a field asks for them while it is open.
+    renaming: (on) => { renamingMenu = on; holdKeys("rename", on); },
     close: () => {
       menuOpen = null;
       renamingMenu = false;
+      holdKeys("rename", false);
       render(raw);
     },
   };
@@ -1843,6 +1846,8 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
     const menu = !greeting && !done && !diff && s && menuOpen === key(s);
     const activity = !greeting && !done && !diff && !menu && s && activityOpen === key(s);
     const birds = !greeting && !done && !diff && !menu && !activity && s && birdsOpen === key(s);
+    // The menu closed some other way (a fold, another session): its field gives the keys back.
+    if (!menu && renamingMenu) { renamingMenu = false; holdKeys("rename", false); }
     const k = greeting
       ? "greeting"
       : done

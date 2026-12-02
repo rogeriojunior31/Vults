@@ -981,6 +981,9 @@ export function menuCard(
         el("button", { class: "menu-item", onclick: save }, icon("check", 13), el("span", { text: t("Save") }))));
       field.focus();
       field.select();
+      // The island is given the keys a moment later (`renaming` asks for them): the field takes
+      // them back when the window does.
+      window.addEventListener("focus", () => { if (field.isConnected) field.focus(); }, { once: true });
     };
     items.unshift(item("pencil", t("Rename"), start));
     list.replaceChildren(...items);

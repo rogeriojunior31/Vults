@@ -151,6 +151,7 @@ node scripts/check-project-search.mjs  # retained project search, no browser ser
 node scripts/check-surface-continuity.mjs  # Nest/Quick handoff, drafts, owners and card visibility
 node scripts/check-windows-drop.mjs  # Explorer attachment lifecycle and native transport failures
 node scripts/check-card-arming.mjs  # a permission card ignores clicks in its first 600 ms
+node scripts/check-session-rename.mjs  # Rename on the island takes the keyboard, Enter sends the name
 node scripts/check-chat-queue.mjs  # messages written mid-turn queue, go after it, return on Stop
 node scripts/check-chat-paths.mjs  # @ lists the folder's files and folders; a dropped folder goes in by path
 node scripts/check-chat-asks.mjs  # an agent's question gets options; typing while a card waits answers it

@@ -67,6 +67,7 @@ jobs:
           node scripts/check-windows-packaging.mjs
           node scripts/check-windows-drop.mjs
           node scripts/check-card-arming.mjs
+          node scripts/check-session-rename.mjs
           node scripts/check-chat-queue.mjs
           node scripts/check-chat-paths.mjs
           node scripts/check-chat-asks.mjs

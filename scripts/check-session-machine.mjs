@@ -22,7 +22,10 @@ class Element {
   querySelectorAll(selector) { return nodes(this).filter(node => selector.startsWith(".") ? node.className.split(" ").includes(selector.slice(1)) : node.id === selector.slice(1)); }
   querySelector(selector) { const fid = selector.match(/^\[data-fid="([^"]+)"\]/)?.[1]; return fid ? nodes(this).find(node => node.dataset.fid === fid) : this.querySelectorAll(selector)[0]; }
   focus() { document.activeElement = this; }
+  select() {}
   getContext() { return {}; }
+  getBoundingClientRect() { return { left: 0, top: 0, right: 600, bottom: 400, width: 600, height: 400 }; }
+  offsetWidth = 200; offsetHeight = 200;
 }
 const nodes = element => [element, ...element.children.flatMap(nodes)];
 globalThis.document = { createElement: tag => new Element(tag), createElementNS: (_ns, tag) => new Element(tag), createTextNode: text => { const node = new Element("text"); node.textContent = text; return node; }, body: new Element("body"), addEventListener() {}, hidden: false };
@@ -187,4 +190,29 @@ const off = createFlock({ ...backend, workspaceDiff: () => Promise.reject(NOT_CO
 off.update(showing(distro)); await tick(); off.update(showing(distro)); await tick();
 assert.ok(words(off.element).includes(NOT_CONNECTED), "A distro that is not connected says so, whole");
 assert.ok(!words(off.element).includes("Check the session folder"), "instead of the folder's generic line");
+// Rename from the Nest's menu: the field stays through the focus leaving the removed button and
+// through a new view, and Enter sends the name with the session's machine.
+{
+  // As the Nest wires it (ui/src/surfaces/nest/main.ts).
+  const named = createFlock({ ...backend, rename: (s, name) => void Bridge.sessionRename(s, name) });
+  named.update({ sessions: [local, distro], alerts: [], approval: null, front: null });
+  await tick();
+  const row = nodes(named.element).find(node => node.dataset.fid === `roost:${sessionKey(distro)}`);
+  row.listeners.contextmenu({ preventDefault() {}, clientX: 10, clientY: 10 });
+  const menuOf = () => nodes(named.element).find(node => node.className.split(" ").includes("nest-menu"));
+  const rename = nodes(menuOf()).find(node => node.tag === "button" && node.textContent === "Rename");
+  assert.ok(rename, "The Nest's menu offers Rename");
+  rename.listeners.click();
+  const field = nodes(menuOf()).find(node => node.tag === "input");
+  assert.ok(field && document.activeElement === field, "Rename turns the menu into a focused field");
+  menuOf().listeners.focusout({ relatedTarget: null });
+  named.update({ sessions: [local, distro], alerts: [], approval: null, front: null });
+  assert.ok(!menuOf().hidden && nodes(menuOf()).includes(field), "The field stays through the button's focus loss and a new view");
+  field.value = "Login fix";
+  invoked.length = 0;
+  field.listeners.keydown({ key: "Enter", preventDefault() {}, stopPropagation() {} });
+  assert.deepEqual(invoked, [["session_rename", { agent: "claude", id: "one", machine: "wsl:Ubuntu", name: "Login fix" }]], "Enter sends the name with the machine");
+  assert.ok(menuOf().hidden, "and closes the menu");
+}
+
 console.log("check-session-machine: local keys unchanged, a distro's session has its own row, key, name and machine in every command; its folder, its file and its repository's changes are reached through its machine");

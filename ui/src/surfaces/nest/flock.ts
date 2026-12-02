@@ -473,6 +473,9 @@ export function createFlock(on: FlockActions & FlockAsk): {
   });
   // Tabbing out of it closes it, as a click elsewhere does.
   menu.addEventListener("focusout", (e) => {
+    // Rename replaces the menu's buttons with its field, and a removed button loses the focus:
+    // that is not the user leaving. A click outside still closes it (pointerdown).
+    if (renaming) return;
     if (!menu.contains(e.relatedTarget as Node | null)) closeMenu(false);
   });
   menu.addEventListener("keydown", (e) => {
