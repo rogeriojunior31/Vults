@@ -401,7 +401,10 @@ mod tests {
         ));
         assert_eq!(Path::new(&applied.path), config);
         let backup = PathBuf::from(applied.backup.unwrap());
-        assert_eq!(backup.parent(), config.parent());
+        // Beside the config, whichever way the folder is spelled: the backup's path is the real
+        // one, and a temporary folder may be given by a short name (`RUNNER~1` on CI's Windows).
+        let real = |p: &Path| p.canonicalize().unwrap();
+        assert_eq!(real(backup.parent().unwrap()), real(config.parent().unwrap()));
         assert!(std::fs::read_to_string(&backup).unwrap().contains("other-line"));
         let written = std::fs::read_to_string(&config).unwrap();
         assert!(written.contains("/opt/other/notify"), "{written}");
