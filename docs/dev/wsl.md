@@ -498,7 +498,8 @@ and 3, this is what stands.
   what was found). So the groups, the states, **Install hooks…**, **Update hooks…**, **Remove
   hooks…**, the diff, *Write the file* and the backup's path are the same code. What differs: the
   words say *this distro*, there is no engine row (the chat runs on this computer until WSL-8),
-  and Antigravity's approvals switch is this computer's only (B22 is not built). An agent with no
+  and Antigravity's approvals switch reaches a distro's agy since protocol 11 (B22: `agy.card`
+  reads its hooks file and rules there; no answer is no card). An agent with no
   CLI in the distro is under *Not found in this distro* (Q12) and can still be installed, as on
   this computer.
 

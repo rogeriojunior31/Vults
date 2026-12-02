@@ -134,6 +134,12 @@ enum Msg {
         prefs: core::ProjectPrefs,
     },
     Hook(Incoming),
+    /// An Antigravity request from a distro, back with its bridge's word on whether it is a card
+    /// (`antigravity::gate_in_distro`): it is handled as it came, with that answer.
+    AgyGated {
+        incoming: Incoming,
+        card: bool,
+    },
     RunEnded(core::AgentUpdate),
     Connector(vults_connectors::Update),
     /// A paired phone's answer, its signature and key already checked (`phone`).
@@ -642,7 +648,13 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
         let mut titled = None;
         // Local servers a finished call's output named (B2), for its session's card.
         let mut servers_seen = None;
+        let (msg, agy_card) = match msg {
+            Msg::AgyGated { incoming, card } => (Msg::Hook(incoming), Some(card)),
+            msg => (msg, None),
+        };
         let input = match msg {
+            // Made a `Hook` above.
+            Msg::AgyGated { .. } => continue,
             Msg::RequestGone { id, reply } => {
                 if !waiting
                     .get(&id)
@@ -1095,7 +1107,27 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
                 // An Antigravity shell command is a card only when the user's switch, agy's hook
                 // timeout and agy's own rules say so; otherwise it is the step it always was, and
                 // the hook, declined, leaves agy to ask.
-                let mut input = if crate::antigravity::gate(&app, &event) {
+                let card = match agy_card {
+                    Some(card) => card,
+                    // A distro's agy keeps its rules and hooks file there: its bridge is asked,
+                    // off this loop, and the request comes back with the answer.
+                    None if !machine.is_local() && crate::antigravity::asked(&event).is_some() => {
+                        let (tx, app) = (tx.clone(), app.clone());
+                        tauri::async_runtime::spawn(async move {
+                            let card = crate::antigravity::gate_in_distro(&app, &machine, &event).await;
+                            let incoming = Incoming::Request {
+                                machine,
+                                event,
+                                reply,
+                                received,
+                            };
+                            let _ = tx.send(Msg::AgyGated { incoming, card }).await;
+                        });
+                        continue;
+                    }
+                    None => crate::antigravity::gate(&app, &event),
+                };
+                let mut input = if card {
                     vults_agents::antigravity_permission(&event).map(|mut update| {
                         update.session.machine = machine.clone();
                         Input::Agent(update)

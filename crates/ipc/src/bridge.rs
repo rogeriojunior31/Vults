@@ -1303,6 +1303,11 @@ mod tests {
                 json!({ "agent": "claude", "session": "3fe4437c-1619-442d-af79-01d889263629", "name": "Login fix" }),
                 json!({}),
             ),
+            (
+                ops::AGY_CARD,
+                json!({ "command": "git push", "cwd": "/home/ana/site" }),
+                json!({ "card": true }),
+            ),
         ];
         assert_eq!(cases.len(), ops::ALL.len(), "every kind has its round trip");
         let mut numbers = Vec::new();

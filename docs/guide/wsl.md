@@ -156,8 +156,6 @@ first; when WSL does not forward it, the card says so in a sentence. Only this c
   conversation titles by the distro's engine.
 - A large repository on a mounted Windows drive (`/mnt/c`) is slow to read from the distro, and a
   read can fail by taking too long.
-- Antigravity's approvals switch (Settings → Agents → Antigravity) puts its commands on a card
-  for this computer's Antigravity only; in a distro, Antigravity asks in its own terminal.
 
 ## Troubleshooting
 

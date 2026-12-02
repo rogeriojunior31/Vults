@@ -33,10 +33,10 @@ pub mod ops;
 /// account of the distro's agents; 7 the small reads of the rest of the matrix (`cli.versions`,
 /// `machine.diag`, `net.listens`, `chat.servers`, `files.words`); 8 the usage in the agents'
 /// SQLite databases (`usage.dbs`, `usage.db`); 9 the question-only MCP of an agent in the distro
-/// (`relay.ask`, `questions.*`); 10 a session's name written to its agent (`session.name`). The
-/// number is how the app tells a bridge left in a distro to replace, so a new set of kinds takes a
-/// new number.
-pub const VERSION: u32 = 10;
+/// (`relay.ask`, `questions.*`); 10 a session's name written to its agent (`session.name`); 11
+/// whether an Antigravity command goes on a card (`agy.card`). The number is how the app tells a
+/// bridge left in a distro to replace, so a new set of kinds takes a new number.
+pub const VERSION: u32 = 11;
 /// The oldest bridge protocol this build still speaks.
 pub const MIN_VERSION: u32 = 1;
 

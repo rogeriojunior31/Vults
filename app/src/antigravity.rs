@@ -9,10 +9,6 @@ use serde_json::Value;
 use tauri::AppHandle;
 use vults_protocol::Event;
 
-/// agy stops waiting for its hook after the hook's timeout; a card needs this many seconds of it,
-/// and the hook answers by 110 s (`limits::DECISION_BUDGET`). Hooks written before had 5 s.
-pub const HOOK_TIMEOUT: u64 = 120;
-
 /// Whether this agy `PreToolUse` is a shell command to put on a card.
 pub(crate) fn gate(app: &AppHandle, event: &Event) -> bool {
     if !crate::settings::antigravity_approvals(app) {
@@ -22,46 +18,64 @@ pub(crate) fn gate(app: &AppHandle, event: &Event) -> bool {
     gate_in(event, &home)
 }
 
-fn gate_in(event: &Event, home: &Path) -> bool {
+/// The command and folder of an agy shell command that may go on a card: none for another event,
+/// another agent, or a command the hook cut (one not seen whole is never one to approve).
+pub(crate) fn asked(event: &Event) -> Option<(String, String)> {
     if event.agent_name.as_deref() != Some("antigravity") {
-        return false;
+        return None;
     }
-    let Some(command) = vults_agents::antigravity_command(event) else {
-        return false;
-    };
-    // The hook cuts long strings: a command not seen whole is never one to approve.
+    let command = vults_agents::antigravity_command(event)?;
     if command.ends_with('…') && command.len() >= vults_protocol::MAX_FIELD_LEN {
-        return false;
-    }
-    if pre_tool_timeout(home).is_none_or(|t| t < HOOK_TIMEOUT) {
-        return false;
+        return None;
     }
     let cwd = event
         .payload
         .pointer("/workspacePaths/0")
         .and_then(Value::as_str)
         .or(event.terminal.cwd.as_deref())
-        .unwrap_or_default();
-    vults_agents::AgyRules::load(home, cwd).verdict(&command) == vults_agents::AgyVerdict::Unknown
+        .unwrap_or_default()
+        .to_string();
+    Some((command, cwd))
 }
 
-/// The timeout, in seconds, of our `PreToolUse` hook in agy's hooks file; None when it is not there.
-fn pre_tool_timeout(home: &Path) -> Option<u64> {
-    let path = home.join(".gemini").join("config").join("hooks.json");
-    if !std::fs::metadata(&path).is_ok_and(|m| m.is_file()) {
-        return None;
+fn gate_in(event: &Event, home: &Path) -> bool {
+    asked(event).is_some_and(|(command, cwd)| vults_agents::agy_card(home, &command, &cwd))
+}
+
+/// The same question for an agy in a WSL distro, asked of its bridge (`agy.card`): its rules and
+/// its hooks file are there. No answer is no card: agy then asks in its own terminal.
+pub(crate) async fn gate_in_distro(
+    app: &AppHandle,
+    machine: &vults_protocol::MachineId,
+    event: &Event,
+) -> bool {
+    if !crate::settings::antigravity_approvals(app) {
+        return false;
     }
-    let bytes = std::fs::read(path).ok()?;
-    let bytes = bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(&bytes);
-    let root: Value = serde_json::from_slice(bytes).ok()?;
-    root.get(vults_brand::SLUG)?
-        .get("PreToolUse")?
-        .as_array()?
-        .iter()
-        .filter_map(|group| group.get("hooks")?.as_array())
-        .flatten()
-        .filter_map(|hook| hook.get("timeout")?.as_u64())
-        .min()
+    let Some((command, cwd)) = asked(event) else {
+        return false;
+    };
+    #[cfg(any(target_os = "linux", windows))]
+    {
+        use vults_protocol::bridge::ops;
+        let Ok(requests) = crate::machines::agents::reach(app, machine) else {
+            return false;
+        };
+        let asked = ops::AgyCard { command, cwd };
+        crate::machines::agents::call::<ops::Card>(
+            &requests,
+            ops::AGY_CARD,
+            &asked,
+            crate::machines::agents::CALL_TIMEOUT,
+        )
+        .await
+        .is_ok_and(|answer| answer.card)
+    }
+    #[cfg(not(any(target_os = "linux", windows)))]
+    {
+        let _ = (machine, command, cwd);
+        false
+    }
 }
 
 #[cfg(test)]

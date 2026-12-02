@@ -302,6 +302,27 @@ pub const SESSION_NAME: Op = Op {
     v: 1,
 };
 
+/// Whether an Antigravity shell command goes on a card: agy's hook there waits long enough and
+/// agy's own rules there say nothing of it (`vults_agents::agy_card`). Takes [`AgyCard`], gives
+/// [`Card`]. Reads agy's hooks file and rules only.
+pub const AGY_CARD: Op = Op {
+    name: "agy.card",
+    v: 1,
+};
+
+/// [`AGY_CARD`]: the command and the folder its session works in, the distro's own path.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct AgyCard {
+    pub command: String,
+    pub cwd: String,
+}
+
+/// [`AGY_CARD`]'s answer.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Card {
+    pub card: bool,
+}
+
 /// [`SESSION_NAME`]: whose session, and its name.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct SessionName {
@@ -312,7 +333,7 @@ pub struct SessionName {
 }
 
 /// Every kind this build has.
-pub const ALL: [Op; 41] = [
+pub const ALL: [Op; 42] = [
     CONFIG_STATUS,
     CONFIG_PREVIEW,
     CONFIG_APPLY,
@@ -354,6 +375,7 @@ pub const ALL: [Op; 41] = [
     QUESTIONS_PREVIEW,
     QUESTIONS_APPLY,
     SESSION_NAME,
+    AGY_CARD,
 ];
 
 /// What a [`QUESTIONS_STATUS`] read: the config file, as the distro names it, and whether the
@@ -1063,6 +1085,7 @@ mod tests {
                 ("questions.preview", 1),
                 ("questions.apply", 1),
                 ("session.name", 1),
+                ("agy.card", 1),
             ]
         );
         let unique: std::collections::BTreeSet<_> = ALL.iter().map(|op| op.name).collect();
