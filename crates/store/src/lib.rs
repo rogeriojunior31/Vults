@@ -586,6 +586,90 @@ mod tests {
         );
     }
 
+    /// F8: *Clear history* removes whole rows, so a WSL distro's go with this computer's: none
+    /// is left behind in a table that keeps a machine. Usage totals stay, as for this computer.
+    #[test]
+    fn clear_history_leaves_no_distro_row_behind() {
+        let dir = temp("clear-machines");
+        let mut store = Store::open(&dir).unwrap();
+        let ubuntu = vults_core::MachineId::wsl("Ubuntu").unwrap();
+        for machine in ["local", "wsl:Ubuntu"] {
+            store
+                .conn
+                .execute_batch(&format!(
+                    "INSERT INTO turns (v, end_unix, day, secs, agent, project, steps, commands, files, added,
+                        removed, allowed, denied, answered, questions, failed, machine)
+                        VALUES (1, 100, '2026-12-01', 60, 'claude', 'site', 3, 1, 2, 10, 4, 1, 0, 0, 0, 0, '{machine}');
+                     INSERT INTO conversations (engine, folder, title, settings, created_ms, updated_ms, machine)
+                        VALUES ('claude', '/home/me/site', 'Kept', '{{}}', 1, 2, '{machine}');
+                     INSERT INTO journal (ms, day, kind, agent, project, text, machine)
+                        VALUES (1, '2026-12-01', 'turn', 'claude', 'site', 'a roost of vultures', '{machine}');
+                     INSERT INTO memory_proposals (ms, op, file, place, old, new, reason, source, machine, norm)
+                        VALUES (1, 'add', 'me.md', '', '', 'likes tea', 'said so', 'chat', '{machine}', '{machine}');
+                     INSERT INTO dictations (at, heard, text, style, secs, words, outcome, machine)
+                        VALUES (1, 'hello', 'Hello.', 'plain', 1.5, 1, 'delivered', '{machine}');"
+                ))
+                .unwrap();
+        }
+        let line = vults_core::audit::Audit::new(
+            vults_core::audit::Actor::Human,
+            vults_core::audit::Act::Deny,
+            "codex",
+            "site",
+            "Bash",
+            "Bash · git push",
+        );
+        store.append_audit(1, &line.clone().on(&ubuntu)).unwrap();
+        store.append_audit(1, &line).unwrap();
+        store
+            .append_span(&traces::Span {
+                trace: "t".into(),
+                span: "s".into(),
+                parent: None,
+                name: "chat m".into(),
+                kind: "chat".into(),
+                start_ms: 1,
+                end_ms: 2,
+                status: "ok".into(),
+                attrs: serde_json::json!({ "vults.machine": "wsl:Ubuntu", "vults.cost_usd": 0.5 }),
+            })
+            .unwrap();
+        let reading = usage::Reading {
+            at_ms: 3_600_000,
+            provider: "claude".into(),
+            model: "m".into(),
+            input: 5,
+            ..usage::Reading::default()
+        };
+        store.usage_add(&ubuntu, "/a", 10, "", &[reading], 0).unwrap();
+
+        store.clear_all(&dir).unwrap();
+        let count = |sql: &str| -> i64 { store.conn.query_row(sql, [], |r| r.get(0)).unwrap() };
+        for table in [
+            "turns",
+            "conversations",
+            "journal",
+            "memory_proposals",
+            "dictations",
+            "traces",
+        ] {
+            assert_eq!(count(&format!("SELECT count(*) FROM {table}")), 0, "{table}");
+        }
+        // The audit keeps only the line that says it was cleared, which is this computer's.
+        let left = store.audit(10).unwrap();
+        assert_eq!(
+            left.iter()
+                .map(|l| (l.act.as_str(), l.machine.as_str()))
+                .collect::<Vec<_>>(),
+            [("audit-cleared", "local")]
+        );
+        // Usage totals are not history: the distro's stay, as this computer's do.
+        assert_eq!(
+            count("SELECT count(*) FROM usage_hours WHERE machine = 'wsl:Ubuntu'"),
+            1
+        );
+    }
+
     #[test]
     fn a_newer_database_is_refused() {
         let dir = temp("newer");
