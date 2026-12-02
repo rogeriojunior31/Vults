@@ -798,13 +798,13 @@ impl Reader {
                 AgentKind::Codex | AgentKind::Qwen => {
                     let canonical = if key.agent == AgentKind::Codex {
                         #[cfg(feature = "sqlite")]
-                        let path: String = codex.as_ref()?.query_row(
+                        let path = PathBuf::from(codex.as_ref()?.query_row::<String, _, _>(
                             "SELECT rollout_path FROM threads WHERE id = ?1", [&key.session_id], |row| row.get(0),
-                        ).ok()?;
+                        ).ok()?);
                         #[cfg(not(feature = "sqlite"))]
                         let path = self.logs.get(key).map(|cache| cache.path.clone()).filter(|path| path.is_file())
                             .or_else(|| codex_rollout(&codex_home, &key.session_id))?;
-                        let canonical = PathBuf::from(path).canonicalize().ok()?;
+                        let canonical = path.canonicalize().ok()?;
                         let home = codex_home.canonicalize().ok()?;
                         if !canonical.starts_with(home.join("sessions")) && !canonical.starts_with(home.join("archived_sessions")) { return None; }
                         canonical
