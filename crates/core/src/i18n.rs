@@ -337,6 +337,21 @@ pub fn duration(lang: Lang, secs: u64) -> String {
     }
 }
 
+/// A project as the recap, the journal's days and Activity name it: its folder's name, and for a
+/// WSL distro's "site · WSL distro Ubuntu", so a project of the same name on this computer is
+/// another one. The same words as the UI's `{project} · WSL distro {name}`.
+pub fn project_on(lang: Lang, project: &str, machine: &crate::MachineId) -> String {
+    let Some(name) = machine.distro() else {
+        return project.to_string();
+    };
+    match lang {
+        Lang::En => format!("{project} · WSL distro {name}"),
+        Lang::PtBr => format!("{project} · distro do WSL {name}"),
+        Lang::Es => format!("{project} · distro de WSL {name}"),
+        Lang::Zh => format!("{project} · WSL 发行版 {name}"),
+    }
+}
+
 /// The week in one sentence: "41 turns, 6 h 20 min with your agents, most on site." One whole
 /// sentence per case, so a translation can reorder them freely.
 pub fn recap(lang: Lang, w: &crate::recap::WeekView) -> String {
@@ -535,6 +550,24 @@ pub fn budget(lang: Lang, spent_all: bool, spent: &str, budget: &str) -> (String
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The words of the UI's `{project} · WSL distro {name}` and its three translations.
+    #[test]
+    fn a_distro_s_project_is_named_with_its_distro() {
+        let here = crate::MachineId::local();
+        let there = crate::MachineId::wsl("Ubuntu").unwrap();
+        assert_eq!(project_on(Lang::En, "site", &here), "site");
+        assert_eq!(project_on(Lang::En, "site", &there), "site · WSL distro Ubuntu");
+        assert_eq!(
+            project_on(Lang::PtBr, "site", &there),
+            "site · distro do WSL Ubuntu"
+        );
+        assert_eq!(
+            project_on(Lang::Es, "site", &there),
+            "site · distro de WSL Ubuntu"
+        );
+        assert_eq!(project_on(Lang::Zh, "site", &there), "site · WSL 发行版 Ubuntu");
+    }
 
     #[test]
     fn a_language_is_read_from_a_tag_or_a_locale() {

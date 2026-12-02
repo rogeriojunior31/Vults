@@ -605,6 +605,7 @@ mod tests {
             project: "site".into(),
             text: text.into(),
             outside,
+            machine: vults_core::MachineId::local(),
         })
         .unwrap();
     }

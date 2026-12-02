@@ -1327,6 +1327,11 @@ async fn send(
     // It ran in a distro until now and no longer does (the Lab was turned off): what it was
     // given there is no path of this computer.
     let left_distro = companion && distro.is_none() && chat.is_remote();
+    // The machine this turn runs on, from its folder now: what its journal lines and its trace
+    // (its cost among them) are kept under.
+    let machine = distro
+        .as_ref()
+        .map_or_else(vults_core::MachineId::local, |(machine, _)| machine.clone());
     if companion {
         chat.set_machine(
             distro
@@ -1598,7 +1603,7 @@ async fn send(
     let approver: Arc<dyn Approver> = state.waiting.clone();
     tracing::info!(provider = ?chat.provider(), files = files.len(), "chat turn");
     let (provider, model) = chat.engine();
-    let turn = Arc::new(crate::traces::Turn::start(provider, model));
+    let turn = Arc::new(crate::traces::Turn::start(provider, model).on(&machine));
     if let Ok(mut t) = state.waiting.1.lock() {
         *t = Some(turn.clone());
     }
@@ -1647,7 +1652,7 @@ async fn send(
     };
     // The journal keeps the words (M4), redacted and cut by the store, when they are said.
     if companion {
-        crate::journal::chat(&app, "you", chat.folder(), &text, false);
+        crate::journal::chat(&app, "you", (chat.folder(), &machine), &text, false);
     }
     #[cfg(any(target_os = "linux", windows))]
     if let Origin::Voice(ticket, _) = &origin {
@@ -1701,7 +1706,7 @@ async fn send(
         let now = crate::traces::now_ms();
         let (reply, error) = said.lock().map(|s| s.clone()).unwrap_or_default();
         if companion && !reply.is_empty() {
-            crate::journal::chat(&app, "zeca", &folder, &reply, outside.is_some());
+            crate::journal::chat(&app, "zeca", (&folder, &machine), &reply, outside.is_some());
         }
         let replied = !reply.is_empty();
         let stopped = ended.lock().is_ok_and(|e| e.1 == "stopped");

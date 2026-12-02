@@ -443,7 +443,12 @@ fn call(name: &str, args: &Value, folder: &Path, conversation: Option<i64>) -> R
                 .map_err(|e| e.to_string())?
                 .into_iter()
                 .filter(|e| !e.outside)
-                .map(|e| json!({ "kind": e.kind, "agent": e.agent, "project": e.project, "text": e.text }))
+                .map(|e| {
+                    // A distro's project is named apart from a namesake on this computer.
+                    let project =
+                        vults_core::i18n::project_on(vults_core::i18n::Lang::En, &e.project, &e.machine);
+                    json!({ "kind": e.kind, "agent": e.agent, "project": project, "text": e.text })
+                })
                 .collect();
             Ok(json!({ "day": day, "summary": summary, "lines": lines, "untrusted": true }))
         }

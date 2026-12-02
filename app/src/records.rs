@@ -162,6 +162,8 @@ pub struct Trace {
     pub input: Option<u64>,
     pub output: Option<u64>,
     pub cost_usd: Option<f64>,
+    /// The WSL distro a chat turn's CLI ran in, by its name; null for this computer.
+    pub machine: Option<String>,
 }
 
 #[tauri::command]
@@ -187,6 +189,7 @@ fn grouped(spans: Vec<vults_store::traces::Span>, limit: usize) -> Vec<Trace> {
         input: s.attrs["gen_ai.usage.input_tokens"].as_u64(),
         output: s.attrs["gen_ai.usage.output_tokens"].as_u64(),
         cost_usd: s.attrs["vults.cost_usd"].as_f64(),
+        machine: s.attrs["vults.machine"].as_str().and_then(distro_of),
         name: s.name.clone(),
         kind: s.kind.clone(),
         status: s.status.clone(),
@@ -356,6 +359,18 @@ mod tests {
         let mut request = span("request", None, 300);
         request.kind = "request".into();
         assert!(grouped(vec![request], 10).is_empty());
+    }
+
+    #[test]
+    fn a_distro_turn_names_its_distro() {
+        let mut there = span("there", None, 200);
+        there.attrs = serde_json::json!({ "vults.machine": "wsl:Ubuntu", "vults.cost_usd": 0.5 });
+        let rows = grouped(vec![there, span("here", None, 100)], 10);
+        assert_eq!(
+            rows.iter().map(|r| r.machine.as_deref()).collect::<Vec<_>>(),
+            [Some("Ubuntu"), None]
+        );
+        assert_eq!(rows[0].cost_usd, Some(0.5));
     }
 
     #[test]

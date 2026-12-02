@@ -230,6 +230,8 @@ function traceLine(r: TraceRow): HTMLElement {
           span(r.kind === "execute_tool" ? t("Tool call") : t("Chat turn"), "record-meta"),
           used ? span(used, "record-meta") : null,
           r.costUsd !== null ? span(money(r.costUsd), "record-meta") : null,
+          // A turn in a distro's folder ran the distro's CLI: its cost is that machine's.
+          r.machine ? span(t("In the WSL distro {name}", { name: r.machine }), "record-meta") : null,
         ),
       ),
       el("div", { class: "record-aside" }, span(took(r.ms), "record-duration"), span(when(r.startMs), "record-when")),

@@ -381,6 +381,8 @@ export type TraceRow = {
   input: number | null;
   output: number | null;
   costUsd: number | null;
+  /** The WSL distro a chat turn's CLI ran in, by its name; null for this computer. */
+  machine?: string | null;
 };
 /** How a plan's figures were last read. Epoch seconds; none is unknown, never zero. */
 export type PlanSource = {
