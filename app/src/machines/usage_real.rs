@@ -193,7 +193,7 @@ async fn a_real_distro_gives_its_usage_metrics_plan_and_sign_in_from_a_throwaway
         hello.home,
         hello.sockets
     );
-    assert_eq!(hello.bridge, 6);
+    assert_eq!(hello.bridge, vults_protocol::bridge::VERSION);
     assert!(
         !hello.sockets.is_empty()
             && hello.sockets.iter().all(|s| s.starts_with(&root))
