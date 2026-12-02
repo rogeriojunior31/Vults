@@ -1,5 +1,5 @@
-//! Protocol 12 in a real distro, through the real bridge (docs/dev/wsl.md, *What WSL-12
-//! built*): the chat's own CLI told apart on the relay and asking a question, a distro's skills,
+//! Protocol 12 in a real distro, through the real bridge (docs/dev/wsl.md, *What protocol
+//! 12 built*): the chat's own CLI told apart on the relay and asking a question, a distro's skills,
 //! a roost's shared instructions file, a title asked of the distro's Claude Code, and GitLab's
 //! `glab` run there for Connections. Ignored: it
 //! needs the WSL2 distro `archlinux` and a debug bridge built for it.
@@ -12,8 +12,8 @@
 //! end.
 //!
 //! ```text
-//! $env:VULTS_WSL12_BRIDGE = "<folder>\vults-wsl"   # the debug x86_64 musl build
-//! cargo test -p vults-app --lib machines::wsl12_real -- --ignored --nocapture
+//! $env:VULTS_P12_BRIDGE = "<folder>\vults-wsl"   # the debug x86_64 musl build
+//! cargo test -p vults-app --lib machines::protocol12_real -- --ignored --nocapture
 //! ```
 
 #![allow(clippy::unwrap_used)]
@@ -85,14 +85,14 @@ relay.wait()
 "#;
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-#[ignore = "needs the WSL2 distro archlinux on this computer, and VULTS_WSL12_BRIDGE"]
+#[ignore = "needs the WSL2 distro archlinux on this computer, and VULTS_P12_BRIDGE"]
 async fn a_real_distro_answers_protocol_12_with_fixtures_only() {
-    let built = std::env::var_os("VULTS_WSL12_BRIDGE").expect("VULTS_WSL12_BRIDGE names the built vults-wsl");
+    let built = std::env::var_os("VULTS_P12_BRIDGE").expect("VULTS_P12_BRIDGE names the built vults-wsl");
     let bridge_bytes = std::fs::read(&built).expect("the built bridge");
     for marker in [&b"VULTS_WSL_TEST_RUNTIME_DIR"[..], b"VULTS_WSL_TEST_OWN_DIR"] {
         assert!(
             bridge_bytes.windows(marker.len()).any(|w| w == marker),
-            "VULTS_WSL12_BRIDGE must be a debug build: a release bridge takes the real sockets and home"
+            "VULTS_P12_BRIDGE must be a debug build: a release bridge takes the real sockets and home"
         );
     }
     let machine = MachineId::wsl("archlinux").unwrap();

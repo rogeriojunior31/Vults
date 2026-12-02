@@ -1,5 +1,5 @@
 # Configurações e arquivos
-<!-- source: a6def5419055 -->
+<!-- source: d0938ea0dd13 -->
 
 **Search settings**, no topo da barra lateral das Configurações, acha uma linha ou uma página pelo
 começo de qualquer palavra do título ou das palavras que as pessoas usam para ela ("github",

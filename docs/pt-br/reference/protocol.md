@@ -1,5 +1,5 @@
 # Protocolo do hook
-<!-- source: d93f302b8022 -->
+<!-- source: a7493cc2929f -->
 
 O `vults-hook` e o app trocam um objeto JSON por linha através de um socket local.
 
@@ -210,7 +210,7 @@ Sem ponte rodando, o hook não encontra socket e não imprime nada.
 A ponte fala primeiro:
 
 ```json
-{ "t": "hello", "magic": "vults-bridge", "bridge": 7, "min": 1, "hook": 9, "build": "0.1.0",
+{ "t": "hello", "magic": "vults-bridge", "bridge": 12, "min": 1, "hook": 9, "build": "0.1.0",
   "uid": 1000, "user": "me", "home": "/home/me", "distro": "Ubuntu", "kernel": "6.6.87.2-microsoft-standard-WSL2",
   "arch": "x86_64", "sockets": ["/run/user/1000/vults.sock", "/tmp/vults-1000/vults.sock"],
   "busy": [], "relay": "/run/user/1000/vults-relay.sock" }
@@ -222,11 +222,11 @@ servidor responde, e `relay` o socket do [repasse](#the-relay). `distro` é como
 mesma: mostrado, nunca confiado. O app responde:
 
 ```json
-{ "t": "welcome", "magic": "vults-bridge", "speak": 7, "app": "0.1.0" }
+{ "t": "welcome", "magic": "vults-bridge", "speak": 12, "app": "0.1.0" }
 ```
 
 `speak` é o protocolo que os dois usam dali em diante. Nenhuma conexão de hook é aceita antes do
-welcome, e uma ponte sem welcome em 10 s sai. O protocolo da ponte é o **7**, e o mais antigo ainda
+welcome, e uma ponte sem welcome em 10 s sai. O protocolo da ponte é o **12**, e o mais antigo ainda
 falado é o **1**:
 
 | O hello da ponte | O app |
@@ -254,6 +254,7 @@ a própria versão.
 | | `proc.started {ch, pid}`, `proc.out {ch, fd, data}`, `proc.exit {ch, code \| signal \| err}` | da ponte para o app | Ele roda; o que ele escreveu no `fd` 1 ou 2; o fim dele, depois de toda a saída. `err` quando nada iniciou: `not_found`, `limit`, `args`, `cwd`, `failed` |
 | | `proc.ack {ch, n}` | nos dois sentidos | Mais `n` bytes foram consumidos. Cada lado só manda o que o outro confirmou, 256 KiB no máximo por processo; um pedaço de dados tem no máximo 32 KiB |
 | Repasse (desde o 5) | `relay.open {ch, token}`, `relay.data {ch, data}`, `relay.close {ch}` | `open` da ponte, o resto nos dois sentidos | Um processo da distro que conversa com o app ([abaixo](#the-relay)) |
+| | `relay.ask {ch, asker}` (desde o 9), `relay.chat {ch, token, asker}` (desde o 12) | da ponte para o app, no lugar de `relay.open` | Uma conexão só de perguntas de um agente, e uma conexão com a palavra do app cujo cliente é um processo que a ponte iniciou (a própria CLI do chat). `asker` é o processo do repasse e o cliente acima dele, como a ponte os leu; a ponte os lê de novo enquanto ela dura e a fecha quando deixam de valer |
 
 Cada lado escreve em duas filas: o repasse de hooks e o heartbeat primeiro, pedidos, processos e
 repasses depois. Um quadro de hook espera atrás de no máximo um outro quadro, então um diff grande
@@ -278,9 +279,14 @@ caminho nos argumentos é um caminho absoluto da distro. Todo tipo está na vers
 | O chat | `own.put`, `own.clear` (os arquivos do próprio app em `~/.vults/`: anexos, um pedaço por vez), `chat.mcp`, `chat.servers` (a configuração de MCP de uma conversa) | 5; `chat.servers` 7 |
 | Uso | `usage.logs`, `usage.read` (contagens de tokens dos logs do Claude Code e do Codex, nunca o texto deles), `metrics.prices`, `metrics.read`, `account.claude` (o login do Claude Code, só com **Claude usage** ligado, para uma chamada) | 6 |
 | Servidores locais | `net.listens` (quais portas aceitam conexão no loopback da distro; nada é enviado) | 7 |
+| Bancos dos agentes | `usage.dbs`, `usage.db` (contagens de tokens dos bancos SQLite do OpenCode e do Antigravity) | 8 |
+| Perguntas | `questions.status`, `questions.preview`, `questions.apply` (a entrada do MCP só de perguntas na configuração de um agente, com a impressão digital da prévia que o usuário viu) | 9 |
+| Sessões | `session.name` (o nome de uma sessão escrito no agente dela), `agy.card` (se um comando do Antigravity vai para um cartão) | 10; `agy.card` 11 |
+| O chat e os poleiros | `skills.list` (as skills do Claude Code da home da distro e de uma pasta: nomes e descrições), `roost.share`, `roost.share.preview`, `roost.share.apply` (o `CLAUDE.md` de um repositório importando o `AGENTS.md` dele, escrito com a impressão digital da prévia que o usuário viu, com o backup em `~/.vults/backups`) | 12 |
 
-Só o `config.apply` escreve a configuração de um agente, e só o `repo.commit`, o `repo.push` e os
-tipos de worktree escrevem num repositório: cada um é mandado depois do clique do usuário.
+Só o `config.apply` e o `questions.apply` escrevem a configuração de um agente, e só o
+`repo.commit`, o `repo.push`, os tipos de worktree e o `roost.share.apply` escrevem num
+repositório: cada um é mandado depois do clique do usuário.
 
 <a id="the-relay"></a>
 
@@ -291,7 +297,10 @@ MCP do Zeca. Ele lê o socket do repasse e uma palavra da configuração de MCP 
 (um arquivo que mais ninguém pode escrever, numa pasta privada), conecta, diz a palavra e leva as
 entradas e saídas padrão dele como quadros `relay.*`. O próprio app responde às linhas JSON-RPC,
 para a conversa a que deu aquela palavra; uma palavra que ele não deu para aquela distro é
-descartada.
+descartada. Quando a ponte lê que o processo acima do repasse é um que ela iniciou (a própria CLI
+do chat), ela abre a conexão como `relay.chat`, e o app oferece também a essa CLI as ferramentas de
+pergunta do chat, como faz com o próprio filho no Windows; uma resposta é texto e nunca responde a
+uma permissão.
 
 <a id="bridge-limits"></a>
 
