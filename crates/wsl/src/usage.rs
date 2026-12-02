@@ -486,8 +486,19 @@ mod tests {
         .unwrap();
         // A generation (protobuf): its prompt, its usage (input 100, output 20), its model and
         // its request id.
-        let field = |n: u8, bytes: &[u8]| {
-            let mut out = vec![(n << 3) | 2, bytes.len() as u8];
+        // Every tag and length here is under 2^14: at most two bytes of varint.
+        let varint = |n: u64, out: &mut Vec<u8>| {
+            if n >= 0x80 {
+                out.push((n as u8) | 0x80);
+                out.push((n >> 7) as u8);
+            } else {
+                out.push(n as u8);
+            }
+        };
+        let field = |n: u64, bytes: &[u8]| {
+            let mut out = Vec::new();
+            varint((n << 3) | 2, &mut out);
+            varint(bytes.len() as u64, &mut out);
             out.extend_from_slice(bytes);
             out
         };
