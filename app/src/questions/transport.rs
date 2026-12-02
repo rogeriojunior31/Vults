@@ -1,6 +1,7 @@
 //! Private same-user transport (a Unix socket, or a named pipe on Windows), never the
 //! hook/permission endpoint.
 use super::Command;
+use super::Proof;
 use serde::{Deserialize, Serialize};
 use std::io;
 use std::path::{Path, PathBuf};
@@ -47,7 +48,7 @@ pub(crate) fn path() -> io::Result<PathBuf> {
 
 static NEXT: AtomicU64 = AtomicU64::new(1);
 
-fn spawn_connection<S>(socket: S, proof: Requester, slots: &Arc<Semaphore>, tx: &mpsc::Sender<Command>)
+fn spawn_connection<S>(socket: S, proof: Proof, slots: &Arc<Semaphore>, tx: &mpsc::Sender<Command>)
 where
     S: AsyncRead + AsyncWrite + Send + 'static,
 {
@@ -109,7 +110,7 @@ pub(crate) async fn serve(path: PathBuf, tx: mpsc::Sender<Command>) -> io::Resul
         };
         let socket = std::mem::replace(&mut server, next);
         if let Some(proof) = Requester::pipe(&socket) {
-            spawn_connection(socket, proof, &slots, &tx);
+            spawn_connection(socket, Proof::Local(proof), &slots, &tx);
         }
     }
 }
@@ -137,13 +138,13 @@ pub(crate) async fn serve(path: PathBuf, tx: mpsc::Sender<Command>) -> io::Resul
             continue;
         }
         if let Some(proof) = Requester::socket(&socket) {
-            spawn_connection(socket, proof, &slots, &tx);
+            spawn_connection(socket, Proof::Local(proof), &slots, &tx);
         }
     }
 }
 async fn connection_run(
     socket: impl AsyncRead + AsyncWrite,
-    proof: Requester,
+    proof: Proof,
     connection: u64,
     tx: &mpsc::Sender<Command>,
 ) -> io::Result<()> {
@@ -210,30 +211,67 @@ async fn connection_run(
     Ok(())
 }
 
+/// The relay's end of one question's connection: blocking, and a read gives up within [`POLL`]
+/// (`TimedOut`) so a cancellation is seen.
+pub(crate) trait Client: Send {
+    fn send(&mut self, bytes: &[u8]) -> io::Result<()>;
+    fn read_some(&mut self, buffer: &mut [u8]) -> io::Result<usize>;
+}
+
+impl Client for Socket {
+    fn send(&mut self, bytes: &[u8]) -> io::Result<()> {
+        std::io::Write::write_all(self, bytes)
+    }
+    fn read_some(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
+        read_some(self, buffer)
+    }
+}
+
 /// One blocking relay worker; closing on cancellation prevents late text from being reused.
 pub(crate) struct RelayReply {
     pub text: String,
-    socket: Socket,
+    client: Box<dyn Client>,
 }
 impl RelayReply {
     pub(crate) fn acknowledge(&mut self) -> io::Result<()> {
-        use std::io::Write;
-        self.socket.write_all(b"sent\n")
+        self.client.send(b"sent\n")
     }
 }
+
+/// How a question server reaches the app's questions: `(request id, question, cancelled)`.
+pub(crate) type Ask =
+    Arc<dyn Fn(String, String, Arc<AtomicBool>) -> Result<RelayReply, String> + Send + Sync>;
+
+/// This computer's question socket at `path`, where the app reads who asks itself.
+pub(crate) fn local(path: PathBuf) -> Ask {
+    Arc::new(move |request, question, cancelled| ask(&path, request, question, cancelled))
+}
+
+fn failed() -> String {
+    "The question connection ended. Ask a new question; this reply is never retried.".to_string()
+}
+
 pub(crate) fn ask(
     path: &Path,
     request: String,
     question: String,
     cancelled: Arc<AtomicBool>,
 ) -> Result<RelayReply, String> {
-    use std::io::Write;
-    let failed =
-        || "The question connection ended. Ask a new question; this reply is never retried.".to_string();
-    let mut socket = connect(path).ok_or_else(failed)?;
+    let socket = connect(path).ok_or_else(failed)?;
+    exchange(Box::new(socket), request, question, cancelled)
+}
+
+/// One question over a client's connection: the request, then the reply, read until the human
+/// sends it, the question ends, or `cancelled`.
+fn exchange(
+    mut socket: Box<dyn Client>,
+    request: String,
+    question: String,
+    cancelled: Arc<AtomicBool>,
+) -> Result<RelayReply, String> {
     let mut bytes = serde_json::to_vec(&Request { request, question }).map_err(|_| failed())?;
     bytes.push(b'\n');
-    socket.write_all(&bytes).map_err(|_| failed())?;
+    socket.send(&bytes).map_err(|_| failed())?;
     let deadline = Instant::now() + vults_core::questions::LIFE;
     let mut response = Vec::new();
     let mut buffer = [0; 1024];
@@ -241,7 +279,7 @@ pub(crate) fn ask(
         if cancelled.load(Ordering::Acquire) || Instant::now() >= deadline {
             return Err(failed());
         }
-        match read_some(&mut socket, &mut buffer) {
+        match socket.read_some(&mut buffer) {
             Ok(0) => break,
             Ok(n) => {
                 response.extend_from_slice(&buffer[..n]);
@@ -261,9 +299,190 @@ pub(crate) fn ask(
     }
     let result: Response = serde_json::from_slice(&response).map_err(|_| failed())?;
     match (result.text, result.error) {
-        (Some(text), None) => Ok(RelayReply { text, socket }),
+        (Some(text), None) => Ok(RelayReply { text, client: socket }),
         (None, Some(error)) => Err(error),
         _ => Err(failed()),
+    }
+}
+
+// --- An agent of a WSL distro (docs/dev/wsl.md, C14) -------------------------------------------
+//
+// Its question server is `vults-wsl --questions-mcp` in the distro, which only carries bytes: the
+// distro's bridge relays them here, with what it read of who asks (`relay.ask`). The server's own
+// code runs in the app ([`crate::mcp::stdio::serve`]), and each question goes through the very
+// connection a local relay opens ([`connection_run`]), in memory, with the bridge's proof in place
+// of the one this computer reads. The decision stays here: consent, the lease, the lock, the
+// human's Send.
+
+/// Where the questions of a distro's agent go: the app's question runtime, given once it runs.
+static DISTRO_QUESTIONS: std::sync::OnceLock<mpsc::Sender<Command>> = std::sync::OnceLock::new();
+
+/// Hands the question runtime to the distros' relayed connections.
+pub(crate) fn hand_over(tx: mpsc::Sender<Command>) {
+    let _ = DISTRO_QUESTIONS.set(tx);
+}
+
+/// The relay's end of an in-memory connection, read and written from a plain thread.
+struct InMemory {
+    stream: tokio::io::DuplexStream,
+    runtime: tokio::runtime::Handle,
+}
+
+impl Client for InMemory {
+    fn send(&mut self, bytes: &[u8]) -> io::Result<()> {
+        let stream = &mut self.stream;
+        self.runtime.block_on(async { stream.write_all(bytes).await })
+    }
+    fn read_some(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
+        let stream = &mut self.stream;
+        self.runtime.block_on(async {
+            match tokio::time::timeout(POLL, stream.read(buffer)).await {
+                Ok(read) => read,
+                Err(_) => Err(io::ErrorKind::TimedOut.into()),
+            }
+        })
+    }
+}
+
+/// Each question of a distro's agent, as a connection to `tx` with `proof`.
+fn distro_ask(runtime: tokio::runtime::Handle, tx: mpsc::Sender<Command>, proof: Proof) -> Ask {
+    let slots = Arc::new(Semaphore::new(8));
+    Arc::new(move |request, question, cancelled| {
+        let (ours, theirs) = tokio::io::duplex(2 * LIMIT as usize);
+        {
+            let _entered = runtime.enter();
+            spawn_connection(theirs, proof.clone(), &slots, &tx);
+        }
+        let client = InMemory {
+            stream: ours,
+            runtime: runtime.clone(),
+        };
+        exchange(Box::new(client), request, question, cancelled)
+    })
+}
+
+/// What the server writes, line by line, for the task that writes it to the relayed connection.
+struct Written(Vec<u8>, mpsc::Sender<Vec<u8>>);
+
+impl std::io::Write for Written {
+    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+        self.0.extend_from_slice(bytes);
+        Ok(bytes.len())
+    }
+    fn flush(&mut self) -> io::Result<()> {
+        let line = std::mem::take(&mut self.0);
+        if line.is_empty() {
+            return Ok(());
+        }
+        self.1
+            .blocking_send(line)
+            .map_err(|_| io::ErrorKind::BrokenPipe.into())
+    }
+}
+
+/// Serves one question-only connection relayed from a distro until it ends, with the proof its
+/// bridge read; dropped at once when the app's question runtime does not run.
+pub(crate) fn serve_distro(
+    machine: vults_core::MachineId,
+    asker: vults_protocol::bridge::Asker,
+    stream: tokio::io::DuplexStream,
+) {
+    let Some(tx) = DISTRO_QUESTIONS.get().cloned() else {
+        return;
+    };
+    serve_relayed(machine, asker, stream, tx, || {
+        crate::settings::peek().question_agents
+    });
+}
+
+/// [`serve_distro`], with the question runtime and the consent given.
+pub(crate) fn serve_relayed(
+    machine: vults_core::MachineId,
+    asker: vults_protocol::bridge::Asker,
+    stream: tokio::io::DuplexStream,
+    tx: mpsc::Sender<Command>,
+    consent: impl Fn() -> bool + Send + 'static,
+) {
+    let standing = Arc::new(AtomicBool::new(true));
+    let proof = Proof::Distro(super::Distro {
+        machine,
+        relay: vults_peer::requester::Process {
+            pid: asker.relay.pid,
+            started: asker.relay.started,
+        },
+        client: vults_peer::requester::Process {
+            pid: asker.client.pid,
+            started: asker.client.started,
+        },
+        standing: standing.clone(),
+    });
+    let runtime = tokio::runtime::Handle::current();
+    let ask = distro_ask(runtime, tx, proof);
+    let (from, mut to) = tokio::io::split(stream);
+    let (messages, rx) = std::sync::mpsc::sync_channel(16);
+    let (lines, mut written) = mpsc::channel::<Vec<u8>>(16);
+    // The server's own code, on a thread of its own as it runs on this computer.
+    let live = standing.clone();
+    std::thread::spawn(move || {
+        crate::mcp::stdio::serve(
+            rx,
+            Written(Vec::new(), lines),
+            Path::new("/"),
+            Some(ask),
+            move || consent() && live.load(Ordering::Acquire),
+            true,
+        );
+    });
+    tokio::spawn(async move {
+        while let Some(line) = written.recv().await {
+            if to.write_all(&line).await.is_err() || to.flush().await.is_err() {
+                break;
+            }
+        }
+    });
+    tokio::spawn(async move {
+        read_messages(from, messages).await;
+        // The bridge closed it: the agent left, or its chain is not the one read. Whatever it
+        // asked is unavailable from here on.
+        standing.store(false, Ordering::Release);
+    });
+}
+
+/// The relayed connection's JSON-RPC messages, one per line, for the server's thread.
+async fn read_messages(
+    mut from: impl AsyncRead + Unpin,
+    messages: std::sync::mpsc::SyncSender<Result<serde_json::Value, ()>>,
+) {
+    use vults_protocol::bridge::{Line, Lines};
+    let mut lines = Lines::new(crate::mcp::MAX_LINE as usize);
+    let mut chunk = vec![0u8; 16 * 1024];
+    loop {
+        let line = match lines.next() {
+            Some(Line::Text(line)) => line,
+            Some(Line::TooLong) => continue,
+            None => match from.read(&mut chunk).await {
+                Ok(0) | Err(_) => return,
+                Ok(n) => {
+                    lines.push(&chunk[..n]);
+                    continue;
+                }
+            },
+        };
+        if line.iter().all(u8::is_ascii_whitespace) {
+            continue;
+        }
+        let mut message = serde_json::from_slice(&line).map_err(|_| ());
+        // The server takes them as fast as it answers; a full queue waits here, not in memory.
+        loop {
+            match messages.try_send(message) {
+                Ok(()) => break,
+                Err(std::sync::mpsc::TrySendError::Full(back)) => {
+                    message = back;
+                    tokio::time::sleep(Duration::from_millis(20)).await;
+                }
+                Err(std::sync::mpsc::TrySendError::Disconnected(_)) => return,
+            }
+        }
     }
 }
 

@@ -1,5 +1,5 @@
 # Arquitetura
-<!-- source: 7d8835e9e6df -->
+<!-- source: d76f0955b8f6 -->
 
 O acompanhamento de agentes flui num só sentido, por um único loop de execução:
 
@@ -181,6 +181,9 @@ A interface Linux de perguntas de texto `ask_user` do Zeca é separada desse cam
 hook. Um socket privado do mesmo usuário conecta o relay stdio ao runtime do app. O PID do par obtido
 do kernel, a identidade do executável, o início dos processos e a ancestralidade retida vinculam o
 pedido a um cliente ativo verificado; cabeçalhos fornecidos pelo cliente não comprovam a identidade.
+Um agente numa distro do WSL roda a ponte como `vults-wsl --questions-mcp`: a ponte faz a mesma prova
+pelo kernel e pelo `/proc` da sua distro, lê de novo enquanto a conexão dura e a fecha quando a cadeia
+muda; o app a atende com o mesmo código, sempre como cliente externo (docs/dev/wsl.md, C14).
 Clientes iniciados pelo app usam o servidor de chat existente. Clientes externos usam
 `--questions-mcp`, que expõe somente ferramentas de perguntas, e precisam do consentimento separado
 em Ditado > Agentes, desligado por padrão. A geração do consentimento e o horário de recebimento do

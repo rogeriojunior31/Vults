@@ -2079,8 +2079,8 @@ function dictationSectionPage(dictationSection: DictationSetting): HTMLElement[]
     ? el("p", { class: "hint", text: t("Voice conversation is available on Linux only.") })
     : realtimeSettings.element];
   if (dictationSection === "agents") return [el("h1", { text: t("Agents") }), questionAgents.element,
-    // With agents in WSL on: what this page cannot do for them, said instead of left to be found out.
-    ...(pageShown("machines", labs) ? [el("p", { class: "note", text: t("For agents on this computer only. An agent in a WSL distro cannot ask this way: what proves who is asking is a process of this computer, and Vults does not take a distro's word for it. Its own questions still reach the island as cards.") })] : [])];
+    // With agents in WSL on: where a distro's agents are, said instead of left to be found out.
+    ...(pageShown("machines", labs) ? [el("p", { class: "note", text: t("An agent in a WSL distro asks through that distro's bridge, which checks which process is asking. Its agents are listed here while the distro is connected.") })] : [])];
   if (dictationSection === "meetings") return [el("h1", { text: t("Meeting settings") }), meetingSettings.element, meetingAssets.element];
   if (dictationSection === "styles") return [el("h1", { text: t("Styles") }), cleanupSettings.element];
   const microphoneChoices: { value: string | null; label: string }[] = [

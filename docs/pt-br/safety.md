@@ -1,5 +1,5 @@
 # Segurança
-<!-- source: e1e00121ac91 -->
+<!-- source: 063a93d22aed -->
 
 O que o Vults promete:
 
@@ -82,7 +82,8 @@ O que o Vults promete:
   modelo; depois o mic grava só na memória enquanto o botão dele está vermelho (no máximo um minuto), e
   o whisper.cpp transcreve neste computador. O áudio do Chat e do ditado nunca é salvo nem enviado para lugar nenhum.
 - **Perguntas de texto exigem um Enviar humano separado.** No Linux, a ferramenta `ask_user` do Zeca aceita apenas
-  um solicitante ativo verificado. Clientes externos precisam do consentimento separado em Ditado > Agentes,
+  um solicitante ativo verificado (para um agente numa distro do WSL, verificado pela ponte dessa
+  distro, que o confere de novo enquanto ele pergunta). Clientes externos precisam do consentimento separado em Ditado > Agentes,
   desligado por padrão; o servidor exclusivo de perguntas não tem ferramentas de bando ou memória. A resposta é consumida uma vez e auditada
   sem uma segunda cópia do texto, antes da entrega. Sair, bloquear, expirar e desconectar invalidam
   rascunhos pendentes; uma resposta consumida nunca é reenviada após uma entrega incerta. Ela nunca

@@ -1283,6 +1283,21 @@ mod tests {
                 json!({ "kind": "antigravity", "path": "/home/ana/.gemini/antigravity-cli/conversations/c.db", "since": 0, "skip": 0 }),
                 json!({ "records": [{ "at_ms": 1, "model": "gemini-4-neon", "key": "antigravity:r1", "input": 100, "output": 20 }], "next": 5, "more": false }),
             ),
+            (
+                ops::QUESTIONS_STATUS,
+                json!({ "agent": "claude" }),
+                json!({ "done": { "path": "/home/ana/.claude.json", "installed": false } }),
+            ),
+            (
+                ops::QUESTIONS_PREVIEW,
+                json!({ "agent": "codex", "install": true }),
+                json!({ "done": { "diff": "+ vults-questions", "fingerprint": "00ff" } }),
+            ),
+            (
+                ops::QUESTIONS_APPLY,
+                json!({ "agent": "codex", "install": true, "fingerprint": "00ff" }),
+                json!({ "done": { "path": "/home/ana/.codex/config.toml", "backup": null } }),
+            ),
         ];
         assert_eq!(cases.len(), ops::ALL.len(), "every kind has its round trip");
         let mut numbers = Vec::new();

@@ -100,6 +100,11 @@ calls[0].resolve(); await tick(); assert.equal(input.value,'New private text','O
 for (const lang of ['pt-BR','es','zh']) { setLang(lang); card.update(view(2,'b')); assert.equal(input.value,'New private text'); assert.ok(!named(card.element,'Send reply')); }
 setLang('en'); card.update(view(2,'b'));
 input.value='字'.repeat(700); input.fire('input'); assert.equal(named(card.element,'Send reply').disabled,true,'Bound replies by UTF-8 bytes');
+assert.ok(card.element.textContent.includes('Requested by process 42 ·'),'A local asker is named by its process alone');
+card.update({ ...view(2,'b'), offer: { ...view(2,'b').offer, distro: 'Ubuntu' } });
+assert.ok(card.element.textContent.includes('Requested by process 42 in the WSL distro Ubuntu'),'A distro asker names its distro');
+for (const lang of ['pt-BR','es','zh']) { setLang(lang); card.update({ ...view(2,'b'), offer: { ...view(2,'b').offer, distro: 'Ubuntu' } }); assert.ok(!card.element.textContent.includes('in the WSL distro')); assert.ok(card.element.textContent.includes('Ubuntu')); }
+setLang('en'); card.update(view(2,'b'));
 card.clear(); assert.equal(input.value,''); assert.ok(!card.element.textContent.includes('Which branch?'));
 assert.equal(card.element.hidden,true);
 
@@ -199,8 +204,8 @@ const agents=createQuestionAgents({
  settings:()=>{const d=deferred();settingsReads.push(d);return d.promise;},
  status:()=>{const d=deferred();installs.push(d);return d.promise;},
  set:on=>{const d=deferred();switches.push({...d,on});return d.promise;},
- preview:(agent,install)=>{const d=deferred();previews.push({...d,agent,install});return d.promise;},
- apply:(agent,install,fingerprint)=>{const d=deferred();writes.push({...d,agent,install,fingerprint});return d.promise;},
+ preview:(agent,install,machine)=>{const d=deferred();previews.push({...d,agent,install,machine});return d.promise;},
+ apply:(agent,install,fingerprint,machine)=>{const d=deferred();writes.push({...d,agent,install,fingerprint,machine});return d.promise;},
 });
 document.body.append(agents.element);agents.visible(true);
 const statusRows=[{agent:'claude',path:'/home/test/.claude.json',installed:false,error:null},{agent:'codex',path:'/home/test/.codex/config.toml',installed:true,error:null}];
@@ -236,6 +241,24 @@ settingsReads[beforeReads+1].resolve({questionAgents:false});installs[beforeRead
 settingsReads[beforeReads].resolve({questionAgents:true});installs[beforeReads].resolve(statusRows);await tick();
 assert.equal(nodes(agents.element).filter(n=>n.tagName==='BUTTON'&&n.textContent==='Review removal…').length,2,'An older refresh cannot overwrite newer installed status');
 assert.equal(agents.element.querySelector('input').checked,false);
+// A connected distro's agents: their own rows, named with the distro, and a plan that goes to that distro only.
+agents.changed(true);agents.refresh();
+const distroRows=[...statusRows,{agent:'claude',path:'/home/ana/.claude.json',installed:false,error:null,machine:'Ubuntu'}];
+settingsReads.at(-1).resolve({questionAgents:true});installs.at(-1).resolve(distroRows);await tick();
+const distroSection=()=>nodes(agents.element).find(n=>n.tagName==='SECTION'&&n.textContent.includes('Claude Code in the WSL distro Ubuntu'));
+assert.ok(distroSection(),'A distro agent is named with its distro');
+assert.equal(nodes(agents.element).filter(n=>n.tagName==='SECTION').length,3);
+named(distroSection(),'Review setup…').fire('click');await tick();
+assert.deepEqual([previews.at(-1).agent,previews.at(-1).install,previews.at(-1).machine],['claude',true,'Ubuntu']);
+previews.at(-1).resolve({diff:'+ vults-wsl --questions-mcp',fingerprint:'distro'});await tick();
+assert.ok(named(distroSection(),'Write the file'),'The plan shows under the distro row');
+assert.equal(nodes(agents.element).filter(n=>n.tagName==='BUTTON'&&n.textContent==='Write the file').length,1,'and nowhere else');
+named(distroSection(),'Write the file').fire('click');await tick();
+assert.deepEqual([writes.at(-1).agent,writes.at(-1).fingerprint,writes.at(-1).machine],['claude','distro','Ubuntu']);
+writes.at(-1).resolve(null);await tick();
+settingsReads.at(-1).resolve({questionAgents:true});installs.at(-1).resolve(distroRows);await tick();
+for(const lang of ['pt-BR','es','zh']){setLang(lang);agents.relabel();assert.ok(!agents.element.textContent.includes('in the WSL distro Ubuntu'));}
+setLang('en');agents.relabel();
 for(const lang of ['pt-BR','es','zh']){setLang(lang);agents.relabel();assert.ok(!agents.element.textContent.includes('Agents may ask for a spoken answer'));}
 setLang('en');agents.visible(false);
 console.log('Agent question settings: default off, reviewed single write, backup, removal while off, inert diff, navigation and consent races, translations pass');

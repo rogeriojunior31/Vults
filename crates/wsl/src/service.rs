@@ -280,6 +280,65 @@ impl Distro {
         })
     }
 
+    /// The question-only MCP entry in an agent's config (docs/dev/wsl.md, C14): the server it
+    /// names is this bridge's own file, run as `--questions-mcp`. A bridge with no relay socket
+    /// has nothing to relay it with, and answers [`bridge::ERR_FAILED`].
+    fn questions(&self, op: ops::Op, asked: Value) -> Result<Value, &'static str> {
+        use vults_agents::questions as entry;
+        let (program, _) = self.relay.as_ref().ok_or(bridge::ERR_FAILED)?;
+        let dirs = self.place().dirs;
+        if op == ops::QUESTIONS_STATUS {
+            let asked: ops::Agent = args(asked)?;
+            let read = entry::target(&asked.agent, &dirs).and_then(|path| {
+                Ok(ops::QuestionsEntry {
+                    installed: entry::installed(&asked.agent, &path, program)?,
+                    path: shown(&path),
+                })
+            });
+            return ok(&ops::Outcome::of(read));
+        }
+        if op == ops::QUESTIONS_PREVIEW {
+            let asked: ops::Change = args(asked)?;
+            let preview = entry::target(&asked.agent, &dirs)
+                .and_then(|path| entry::preview(&asked.agent, &path, program, asked.install))
+                .map(|preview| ops::Diff {
+                    diff: preview.diff,
+                    fingerprint: preview.fingerprint,
+                });
+            return ok(&ops::Outcome::of(preview));
+        }
+        let asked: ops::Apply = args(asked)?;
+        let _one = self.writing.lock().unwrap_or_else(|e| e.into_inner());
+        let applied = entry::target(&asked.agent, &dirs).and_then(|path| {
+            // The diff the user saw is the one whose fingerprint came back; the file is read
+            // again and must still give exactly it.
+            let seen = entry::preview(&asked.agent, &path, program, asked.install)?;
+            if seen.fingerprint != asked.fingerprint {
+                return Err("The configuration changed. Review a new diff.".to_string());
+            }
+            let backup = entry::apply(
+                &asked.agent,
+                &path,
+                program,
+                asked.install,
+                &seen,
+                SystemTime::now(),
+            )?;
+            Ok(ops::Applied {
+                path: shown(&path),
+                backup: backup.as_deref().map(shown),
+            })
+        });
+        match &applied {
+            Ok(applied) => eprintln!(
+                "vults-wsl: {} question entry written: {}",
+                asked.agent, applied.path
+            ),
+            Err(why) => eprintln!("vults-wsl: {} question entry not written: {why}", asked.agent),
+        }
+        ok(&ops::Outcome::of(applied))
+    }
+
     fn which(&self, asked: &ops::Which) -> ops::Found {
         let login = self.login(asked.fresh);
         let dirs = self.search(&login);
@@ -472,6 +531,8 @@ impl Service for Distro {
                     .to_string(),
                 arch: std::env::consts::ARCH.to_string(),
             })
+        } else if op == ops::QUESTIONS_STATUS || op == ops::QUESTIONS_PREVIEW || op == ops::QUESTIONS_APPLY {
+            self.questions(op, asked)
         } else if op == ops::NET_LISTENS {
             let asked: ops::Ports = args(asked)?;
             if asked.ports.len() > ops::MAX_PORTS {

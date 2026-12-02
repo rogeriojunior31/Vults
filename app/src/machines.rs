@@ -25,6 +25,10 @@ pub mod gh;
 pub mod host;
 pub mod install;
 pub mod page;
+#[cfg(any(target_os = "linux", windows))]
+pub mod questions;
+#[cfg(all(test, windows))]
+mod questions_real;
 pub mod relay;
 #[cfg(all(test, windows))]
 mod rest_real;

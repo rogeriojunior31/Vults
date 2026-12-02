@@ -22,14 +22,14 @@ pub const ARG: &str = "--zeca-mcp";
 /// The server's name in the MCP config: Claude Code shows its tools as `mcp__vults-zeca__<tool>`.
 pub const NAME: &str = "vults-zeca";
 #[cfg(any(target_os = "linux", windows))]
-pub const QUESTIONS_ARG: &str = "--questions-mcp";
+pub const QUESTIONS_ARG: &str = vults_agents::questions::ARG;
 #[cfg(any(target_os = "linux", windows))]
-pub const QUESTIONS_NAME: &str = "vults-questions";
+pub const QUESTIONS_NAME: &str = vults_agents::questions::NAME;
 /// The protocol versions this server speaks, newest first: a client asking for another gets the
 /// newest.
 const PROTOCOLS: &[&str] = &["2025-06-18", "2025-03-26", "2024-11-05"];
 /// The longest message read: a line past it is skipped, never held in memory.
-const MAX_LINE: u64 = 1024 * 1024;
+pub(crate) const MAX_LINE: u64 = 1024 * 1024;
 const NOT_RUNNING: &str = "The flock is not known now: the Vults app is not running.";
 /// Passages `recall` gives.
 const RECALL: usize = 6;

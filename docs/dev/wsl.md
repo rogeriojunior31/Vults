@@ -1182,14 +1182,14 @@ would have been. Where it differs from sections 2 and 3, this is what stands.
   still not measured from a real tab). Nothing here can be exercised without bringing windows
   forward on the owner's desktop, and a wrong window raised is worse than none. So the island
   has no *Open terminal* for a distro session: a sentence says its window is the user's to
-  find and its folder opens from here. A distro session still counts as not watched.
-- **C14, the question MCP.** It is built for Linux and Windows (this page said Linux only), and
-  what proves who asks is the asking process's chain on this computer (`vults_peer::Requester`:
-  pids, start times, the same executable as the app). A distro's process has none of that
-  here; the bridge's `SO_PEERCRED` proves a user, not an agent, so relaying it would mean
-  taking the bridge's word for who asks. Its install also writes the agent's config, which in
-  a distro needs its own kinds. The page says it is for agents on this computer only. An
-  agent's own questions still reach the island as cards (B3).
+  find and its folder opens from here. A distro session still counts as not watched. Looked at
+  again, read only, [after WSL-11](#c14-and-b16-b17-after-wsl-11): still not built, with what
+  was measured.
+- **C14, the question MCP.** Judged not to build here, as said in this bullet until then:
+  what proves who asks is the asking process's chain on this computer
+  (`vults_peer::Requester`), and the bridge's `SO_PEERCRED` was taken to prove a user, not an
+  agent. **That was wrong:** it gives the peer's pid too, and the bridge reads `/proc` in its
+  distro as the app reads it here. [Built after WSL-11](#c14-and-b16-b17-after-wsl-11).
 - **E13, specialists in a distro folder.** A specialist's CLI is isolated and given its tools
   over a socket or a pipe of this computer; for Codex its isolated home is given this
   computer's sign-in in memory. Running it in a distro means either carrying that sign-in
@@ -1220,6 +1220,110 @@ such; and with the app gone, neither the bridge nor the server left running.
 the Android app's card; jump and focus (above); the two keys for one distro folder with no
 remote (a conversation's network path against a session's Linux path) still give two roosts
 and two memories for such a repository; D13; D14.
+
+### C14 and B16, B17 after WSL-11
+
+On 2026-12-02, the two items WSL-11 judged not to build, looked at again. C14 is built; B16 and
+B17 are not, and what was found is below. Proven by tests, one of them on the real test distro
+through the real bridge with a throwaway home and a stand-in agent (no real agent was started
+there: **no real Claude Code turn**); **not walked in the running app**, and no window was
+opened, raised or focused.
+
+- **Protocol 9** (`crates/protocol/src/bridge.rs`, `ops.rs`; 8 is another slice's). One frame
+  type and three request kinds, each at version 1; 38 kinds in all:
+
+  | Frame or kind | Way, takes | Gives |
+  |---|---|---|
+  | `relay.ask {ch, asker: {relay, client}}` | bridge to app, in place of `relay.open` | A question-only connection opened with the word `questions`; `relay` and `client` are `{pid, started}` as the bridge read them. The rest is `relay.data` and `relay.close` |
+  | `questions.status` | `{agent}` | `{path, installed}`, or the refusal |
+  | `questions.preview` | `{agent, install}` | `{diff, fingerprint}`, or the refusal |
+  | `questions.apply` | `{agent, install, fingerprint}` | `{path, backup}`, or the refusal (the file changed since the diff) |
+
+- **C14, the proof, made in the distro.** An agent there runs `vults-wsl --questions-mcp` as
+  its MCP server. That process is the relay of WSL-9 with no word of the app's: it finds the
+  relay socket beside the hook sockets the bridge binds (`unix::hook_sockets`, the same list),
+  says `questions`, and carries its standard streams. When the bridge accepts a connection on
+  the relay socket it reads, at once, `vults_peer::Requester::socket` on it, the very proof the
+  app makes on Linux: the kernel's `SO_PEERCRED` for the user and the pid, that pid's file the
+  bridge's own (device and inode), and above it, past system shells only, the agent, each with
+  its start time. A `questions` connection with no such proof, or one whose chain no longer
+  stands, is closed and never reaches the app. While it lasts the bridge reads the chain again
+  every 250 ms and closes the connection as soon as a process of it is gone or another (a pid
+  given again, a relay reparented when its agent died). The words of the app's own relays
+  (32 hexadecimal digits) are never `questions`, and their connections are relayed as before.
+- **The app decides, as for a local agent.** `relay::serve` hands a `relay.ask` connection to
+  `questions::transport::serve_distro`: the server's own code (`mcp::stdio::serve`,
+  question-only) runs in the app on a thread, and each question goes through the same in-memory
+  connection a local relay opens (`connection_run`), with a `Proof::Distro` (the machine, the
+  two processes, and a flag that turns false for good when the bridge closes the connection) in
+  place of the local `Requester`. So everything else is unchanged: the user's *Agents may ask*
+  consent (a distro's agent is always an external client, never the chat's own CLI), the lock,
+  the surface lease, the deadline, the human's separate Send, the audit before delivery and the
+  acknowledgement after it. The audit lines carry the machine; the island's card says *Requested
+  by process {pid} in the WSL distro {name}*. Rule 2 is untouched: the reply is text and never
+  answers a permission.
+- **The install, by the bridge.** The edit of the agent's config moved from the app to
+  `vults_agents::questions` (one implementation: strict read, diff, fingerprint, dated backup,
+  atomic write, a foreign `vults-questions` entry never replaced). The bridge runs it with its
+  own file as the server; the app sends `questions.apply` only with the fingerprint of the diff
+  the user saw. Settings → Dictation → Agents lists each connected distro's Claude Code and
+  Codex under this computer's (*Claude Code in the WSL distro {name}*), with the same review and
+  *Write the file*.
+- **Measured** by the ignored test `machines::questions_real::a_real_distro…`, with a debug
+  bridge copied to `/tmp/vults-q-<pid>/bin` and a home, a socket folder and the app's own files
+  under the same folder: hello in 139 ms; `questions.status` 30 ms the first time (the login
+  shell asked) and 1 ms after; `questions.preview` 1 ms; `questions.apply` 4 ms, a dated backup
+  beside the `.claude.json` that was there and the agent's own keys kept, none for a Codex
+  config that was not; a fingerprint never shown refused. The stand-in agent was `setsid -f -w`
+  under a shell under `timeout`: the bridge named `setsid` as the client and the relay as its
+  own file, both start times equal to what `proc.alive` reads; `relay.ask` 170 to 190 ms after
+  the start; the question reached the app's runtime in 1.4 to 1.7 ms; a reply sent and
+  acknowledged by the relay in 24 to 28 ms, each audit line under `wsl:archlinux`; the agent
+  killed with its relay left running, and the question unavailable 303 ms later (only the
+  bridge's look at the chain could end it); `python3` saying `questions` on the relay socket
+  closed and never heard by the app; removal leaving the agent's own keys; with the app gone,
+  nothing of the test's left running.
+- **Not done for C14:** the question tools of the chat's own CLI in a distro (its Zeca relay
+  still offers none: a word of the app's proves the conversation, and the chat's local question
+  tools rest on the CLI being this app's child); a real Claude Code or Codex asking through it.
+
+**B16, B17: not built, and what was found (Q13).** Read only, from the process lists of both
+sides; no terminal tab was opened, so nothing below was seen from a real Windows Terminal tab.
+
+- **`WSLENV`.** Windows Terminal gives its children `WSLENV=WT_SESSION:WT_PROFILE_ID:`: this
+  computer's own agent session, started from a Windows Terminal tab, carries exactly that, and
+  `WT_PROFILE_ID` crossed into the distro with it. `WT_SESSION` itself was not in that
+  environment (something between the tab and the agent removed it), so it was not seen
+  crossing; set by hand with `WSLENV=WT_SESSION`, it did. So a distro session started from a
+  Windows Terminal tab very likely has the tab's `WT_SESSION` in its environment, which the
+  bridge could read from `/proc/<pid>/environ` (that one variable, none other).
+- **Why `WT_SESSION` is not enough.** On Windows the same value is only in the environment
+  block of the tab's `wsl.exe` (another process's memory: no process list or command line has
+  it), and Windows Terminal runs every window in one process: a `wsl.exe` leads to that process,
+  then to its windows by title, as this computer's jump does today, and never to a tab. Built,
+  it would raise a window only when Windows Terminal has one window, or one whose title names
+  the folder.
+- **The distro's side of each `wsl.exe`.** Each console gets one `SessionLeader` process under
+  the distro's `/init`, then a `Relay(<pid>)`, then the program: three `wsl.exe` started from
+  one console within 340 ms shared one leader; the app's bridge, in its own hidden console, has
+  its own; a later `wsl.exe` from the first console, once the others had ended, got a new one.
+  So the leader is per console while one of its `wsl.exe` runs (each Windows Terminal tab has a
+  console of its own: inferred, not seen), not per `wsl.exe`. A session under `tmux` or a
+  service has no leader above it at all.
+- **Times.** `/proc/stat`'s `btime` is in whole seconds, so a leader's start time maps to
+  Windows' clock only by calibration against a known pair (the bridge's leader and the
+  `wsl.exe` the app started): measured twice, 6 minutes apart, the estimate fell 57 and 65 ms
+  before the real `wsl.exe`'s creation, so on a warm distro it holds to about 10 ms. It does
+  not hold when the two latencies differ: a bridge started while the distro booted carries
+  seconds of it, and Windows Terminal restoring several WSL tabs starts their `wsl.exe` within
+  a few hundred milliseconds of each other (three started here 223 and 115 ms apart, each
+  `wsl.exe` spawning a second one 17 to 22 ms later). A wrong unique match would raise a wrong
+  window.
+
+So no mapping was found that is both certain and testable without the owner's windows: the UI
+keeps its sentence, and a distro session still counts as not watched. What would settle it:
+reading `WT_SESSION` from a real tab's distro session and from its `wsl.exe`'s environment
+block, on a test computer whose windows may be raised.
 
 ## 2. Protocol sketch: app and bridge
 
@@ -1297,8 +1401,9 @@ Rules of the stream:
   (below) and restarts the bridge. For requests there is one dialect per app version: with a
   bridge of another number the app sends none. The number was 2 with the first request kinds
   (WSL-4), 3 and 4 with process liveness and the kinds for git, files and paths (WSL-6), and is
-  5 since the processes and the relay (WSL-8), 6 with the usage reads (WSL-10) and 7 with the
-  small reads of the rest of the matrix (WSL-11): a new set of kinds or frames takes a
+  5 since the processes and the relay (WSL-8), 6 with the usage reads (WSL-10), 7 with the
+  small reads of the rest of the matrix (WSL-11) and 9 with the question-only MCP of a
+  distro's agent ([C14](#c14-and-b16-b17-after-wsl-11)): a new set of kinds or frames takes a
   new number, so a bridge that lacks them is replaced by the app itself instead of answering
   `unsupported` until the next release. 1 is still spoken, for the hook relay of a bridge not
   replaced yet.
@@ -1442,8 +1547,8 @@ unknown. *Validated by* is what the owner sees on the fresh distro.
 | B13 | Files a turn touched; step and workspace diff on a card | `app/src/runtime.rs:197-239`, `1083-1131`; `app/src/folder.rs:178-243`, `303-499` | `ws.look`, `ws.changed`, `ws.diff` in the bridge | Bridge | 2 | M | Medium | An edit in the distro shows its diff on the card |
 | B14 | Subagent rows and *Delegating* | hook payloads only | None | App | 1 | S | Low | A Claude Code subagent in the distro shows its row and holds the session |
 | B15 | A session's local servers, *Open* in the system browser | `crates/agents/src/servers.rs:14-114`; `app/src/runtime.rs:2326-2353` | Detection is text, unchanged. Opening relies on WSL's localhost forwarding; if it fails, the sentence says so. An address by the distro's IP is Q8 | App | 4 | S | Medium | `npm run dev` in the distro: *Open* shows the page in the Windows browser |
-| B16 | Jump to the session's terminal | `crates/platform/src/windows/jump.rs:21-316`; `app/src/windows_terminals.rs:27-104`; `app/src/runtime.rs:1339-1342` | A distro session has no Windows pid. Find its window from `WT_SESSION`, VS Code's variables and the window title, or say it cannot. *Not verified* which of these arrive in a distro | App | 4 | M | High | From a card, the right Windows Terminal tab or VS Code window comes forward; with two candidates, none is guessed |
-| B17 | Quiet when watching that terminal; dictation's target | `crates/platform/src/windows/focus.rs:126-135`; `crates/core/src/lib.rs:1077` | Match by B16's anchor; until it exists a distro session counts as not watched | App | 4 | S | Medium | A finish while looking at the distro's terminal makes no sound |
+| B16 | Jump to the session's terminal | `crates/platform/src/windows/jump.rs:21-316`; `app/src/windows_terminals.rs:27-104`; `app/src/runtime.rs:1339-1342` | A distro session has no Windows pid. Find its window from `WT_SESSION`, VS Code's variables and the window title, or say it cannot. [Not built](#c14-and-b16-b17-after-wsl-11): Windows Terminal names `WT_SESSION` in `WSLENV`, but on Windows that value is only in the `wsl.exe`'s memory and leads to a window, never a tab; the start times of a distro's session leader and of `wsl.exe` match only to the latencies' difference | App | 4 | M | High | From a card, the right Windows Terminal tab or VS Code window comes forward; with two candidates, none is guessed |
+| B17 | Quiet when watching that terminal; dictation's target | `crates/platform/src/windows/focus.rs:126-135`; `crates/core/src/lib.rs:1077` | Match by B16's anchor; until it exists a distro session counts as not watched ([still so](#c14-and-b16-b17-after-wsl-11)) | App | 4 | S | Medium | A finish while looking at the distro's terminal makes no sound |
 | B18 | Open the folder or a file of a session | `app/src/open.rs:42-110`; `app/src/runtime.rs:1371-1397` | `path.to_windows`, then the editor's own WSL form or the UNC path (row D12) | Both | 2 | M | Medium | *Open folder* on a distro session opens it in the editor or Explorer |
 | B19 | `/continue` a session that ended | `app/src/continuation.rs:253`, `315-452`; `app/src/handoff.rs:23-63` | Liveness and trust read through the bridge; the Windows-only refusal becomes per machine (Linux has Claude Code's sandbox; its packages in the distro are *not verified*) | Both | 3 | M | High | `/continue` on a Codex and a Claude Code session of the distro; Stop ends it |
 | B20 | Project prefs: mute, pin, hide, the bird, the species | `crates/core/src/lib.rs:1048-1102`; `app/src/settings.rs:197` | Keyed by machine and folder | App | 1 | S | Low | Muting a distro project does not mute its Windows namesake |
@@ -1474,7 +1579,7 @@ hook of another tool in the same file is still there.**
 | C11 | Gemini CLI, remove-only; any other tool by `--agent <name>` | `crates/agents/src/gemini.rs:41-65`; `crates/agents/src/other.rs:19` | Runs in the bridge | Bridge | 1 | S | Low | Leftover Gemini hooks are offered for removal; a tool sending `--agent my-tool` perches |
 | C12 | Finding each CLI and its version; the doctor's rows | `app/src/doctor.rs:52-275`; `app/src/paths.rs:112-214`, `238-323` (login shell only on Unix builds) | `env.login`, `which`, `version` in the bridge; doctor rows per machine | Both | 1 | M | Medium | A `claude` installed with mise or nvm in the distro is found; a slow or noisy shell rc does not break it |
 | C13 | Setup and Settings → Agents (*Agents on this computer*) | `ui/src/surfaces/setup/main.ts`; `ui/src/surfaces/settings/main.ts:734-1150` | The same cards per machine | App | 1 | M | Low | The Agents page shows Windows and the distro, each with its own state |
-| C14 | The question-only MCP for Claude Code and Codex (Linux and Windows; this row first said Linux only). [Not built for a distro](#what-wsl-11-built): the proof of who asks is a process of this computer | `app/src/questions.rs`, `app/src/questions/transport.rs:35-139`; `crates/peer/src/requester.rs:102-205` | The bridge's MCP relay (row E12) carries it; the requester's proof comes from the bridge's `SO_PEERCRED` | Both | 4 | M | High | An agent in the distro asks a text question, answered from the island after its consent |
+| C14 | The question-only MCP for Claude Code and Codex (Linux and Windows; this row first said Linux only). Judged not to build in WSL-11, then [built](#c14-and-b16-b17-after-wsl-11) | `app/src/questions.rs`, `app/src/questions/transport.rs:35-139`; `crates/peer/src/requester.rs:102-205` | The bridge's MCP relay (row E12) carries it; the requester's proof comes from the bridge's `SO_PEERCRED` and its `/proc`. As built: `vults-wsl --questions-mcp`, `relay.ask` with the chain the bridge read and reads again, `questions.*` for the install | Both | 4 | M | High | An agent in the distro asks a text question, answered from the island after its consent |
 
 ### D. Git and files
 
@@ -1782,6 +1887,9 @@ Technical, answered by phase 0 (results above):
   `localhostForwarding=false` were not tried; *Open* finds out at each click and says so, and
   no address but this computer's loopback is opened.
 - **Q13. Which terminal variables reach a distro** (`WT_SESSION`, VS Code's), for B16.
+  *Partly answered* ([after WSL-11](#c14-and-b16-b17-after-wsl-11)): Windows Terminal puts
+  `WT_SESSION:WT_PROFILE_ID:` in its children's `WSLENV`, and `WT_PROFILE_ID` was seen crossing;
+  `WT_SESSION` from a real tab and VS Code's variables were not seen.
 - **Q14. `wsl.exe` when the app is killed:** does the bridge always see stdin close, or does it
   also need a parent-death signal? *Not measured. Built to hold either way:* the bridge stops on
   the closed input and also after 15 s without the app's pings. The spike says which one fires,

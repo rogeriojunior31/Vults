@@ -3590,5 +3590,8 @@ export default {
   "It answers only for agents in that distro. A folder is written as the distro names it, and ~ is the home folder there.": "Responde solo para agentes en esa distro. Una carpeta se escribe como la nombra la distro, y ~ es la carpeta personal de allí.",
   "{name} is not available on Linux, so it cannot run in a WSL distro. Nothing is installed for it here.": "{name} no está disponible en Linux, así que no puede ejecutarse en una distro de WSL. Aquí no se instala nada para él.",
   "Not available on Linux": "No disponible en Linux",
-  "For agents on this computer only. An agent in a WSL distro cannot ask this way: what proves who is asking is a process of this computer, and Vults does not take a distro's word for it. Its own questions still reach the island as cards.": "Solo para agentes en este equipo. Un agente en una distro de WSL no puede preguntar de esta forma: lo que prueba quién pregunta es un proceso de este equipo, y Vults no acepta la palabra de una distro sobre eso. Sus propias preguntas siguen llegando a la isla como tarjetas.",
+  "An agent in a WSL distro asks through that distro's bridge, which checks which process is asking. Its agents are listed here while the distro is connected.": "Un agente en una distro de WSL pregunta a través del puente de esa distro, que comprueba qué proceso está preguntando. Sus agentes aparecen aquí mientras la distro está conectada.",
+  "Requested by process {pid} in the WSL distro {name} · {seconds}s remaining": "Solicitada por el proceso {pid} en la distro de WSL {name} · quedan {seconds}s",
+  "Claude Code in the WSL distro {name}": "Claude Code en la distro de WSL {name}",
+  "Codex in the WSL distro {name}": "Codex en la distro de WSL {name}",
 } satisfies Record<string, string>;

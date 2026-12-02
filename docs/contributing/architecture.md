@@ -167,7 +167,10 @@ every other input in every order and checks none of them answers.
 Zeca's Linux `ask_user` text-question interface is separate from this hook reply path. A private
 same-user socket connects the stdio relay to the app's runtime. Kernel peer PID, executable identity,
 process start times and retained ancestry bind it to a verified live client; self-supplied headers
-cannot establish ownership. App-owned clients use the existing chat server. External clients use
+cannot establish ownership. An agent in a WSL distro runs the bridge as `vults-wsl --questions-mcp`:
+the bridge makes the same proof from its distro's kernel and `/proc`, reads it again while the
+connection lasts and closes it when the chain changes; the app serves it with the same code, always
+as an external client (docs/dev/wsl.md, C14). App-owned clients use the existing chat server. External clients use
 `--questions-mcp`, whose dispatch exposes only question tools, and need the separate default-off
 Dictation > Agents consent. The consent generation and transport receive time reject old queued
 requests after a new grant. Settings/consent guards stay held through runtime transitions, including

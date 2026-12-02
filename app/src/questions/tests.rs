@@ -54,7 +54,9 @@ fn question_process_fixture() {
         rx,
         output,
         std::path::Path::new("/"),
-        Some(std::env::var_os("VULTS_QUESTION_TEST_SOCKET").unwrap().into()),
+        Some(transport::local(
+            std::env::var_os("VULTS_QUESTION_TEST_SOCKET").unwrap().into(),
+        )),
         || true,
         std::env::var("VULTS_QUESTION_TEST_EXTERNAL").is_ok_and(|value| value == "yes"),
     );
@@ -375,7 +377,7 @@ async fn a_lost_stdout_ack_is_consumed_and_never_reported_as_sent() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn ownership_surface_and_page_lease_are_checked_before_any_draft_mutation() {
     let mut hub = Questions::default();
-    let proof = Requester::stdio().unwrap();
+    let proof = Proof::Local(Requester::stdio().unwrap());
     assert!(!proof.launched_by(std::process::id()));
     let (reply, rx) = oneshot::channel();
     hub.handle(
@@ -757,5 +759,179 @@ async fn saving_revocation_cannot_race_between_the_consent_read_and_reply_handof
     assert_eq!(
         fixture.read()["result"]["content"][0]["text"],
         "Already confirmed text"
+    );
+}
+
+/// The app's end of a question-only connection relayed from a distro (docs/dev/wsl.md, C14):
+/// what the distro's agent writes, and what the app's question runtime is told.
+struct Relayed {
+    to: tokio::io::WriteHalf<tokio::io::DuplexStream>,
+    from: tokio::io::Lines<tokio::io::BufReader<tokio::io::ReadHalf<tokio::io::DuplexStream>>>,
+    rx: mpsc::Receiver<super::Command>,
+}
+impl Relayed {
+    fn new(consent: bool) -> Self {
+        let (agent, app) = tokio::io::duplex(64 * 1024);
+        let (tx, rx) = mpsc::channel(16);
+        let asker = vults_protocol::bridge::Asker {
+            relay: vults_protocol::bridge::Process {
+                pid: 900,
+                started: 41,
+            },
+            client: vults_protocol::bridge::Process {
+                pid: 812,
+                started: 40,
+            },
+        };
+        transport::serve_relayed(
+            vults_core::MachineId::wsl("Ubuntu").unwrap(),
+            asker,
+            app,
+            tx,
+            move || consent,
+        );
+        let (from, to) = tokio::io::split(agent);
+        Self {
+            to,
+            from: tokio::io::AsyncBufReadExt::lines(tokio::io::BufReader::new(from)),
+            rx,
+        }
+    }
+    async fn send(&mut self, value: Value) {
+        use tokio::io::AsyncWriteExt;
+        self.to.write_all(format!("{value}\n").as_bytes()).await.unwrap();
+    }
+    async fn read(&mut self) -> Value {
+        let line = tokio::time::timeout(Duration::from_secs(4), self.from.next_line())
+            .await
+            .unwrap()
+            .unwrap()
+            .unwrap();
+        serde_json::from_str(&line).unwrap()
+    }
+    async fn next(&mut self) -> super::Command {
+        tokio::time::timeout(Duration::from_secs(4), self.rx.recv())
+            .await
+            .unwrap()
+            .unwrap()
+    }
+    async fn ready(&mut self) {
+        self.send(
+            json!({"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}),
+        )
+        .await;
+        assert_eq!(
+            self.read().await["result"]["serverInfo"]["name"],
+            "vults-questions"
+        );
+        self.send(json!({"jsonrpc":"2.0","method":"notifications/initialized"}))
+            .await;
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_distro_agents_question_is_answered_as_a_local_one_and_filed_under_its_distro() {
+    let mut agent = Relayed::new(true);
+    agent.ready().await;
+    agent
+        .send(json!({"jsonrpc":"2.0","id":1,"method":"tools/list"}))
+        .await;
+    let tools = agent.read().await;
+    let names: Vec<_> = tools["result"]["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|t| t["name"].as_str().unwrap().to_string())
+        .collect();
+    assert_eq!(names, ["ask_user", "vults_dictate"]);
+    let mut hub = Questions::default();
+    // External questions need the user's consent, a distro's agent always among them.
+    hub.allow_external(true, None);
+    agent
+        .send(json!({"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"ask_user","arguments":{"question":"Which branch?"}}}))
+        .await;
+    let open = agent.next().await;
+    let super::Command::Open { proof, .. } = &open else {
+        panic!("a question opens")
+    };
+    assert_eq!(proof.machine(), vults_core::MachineId::wsl("Ubuntu").as_ref());
+    assert!(!proof.launched_by(std::process::id()), "never the chat's own CLI");
+    assert_eq!((proof.relay().pid, proof.client().pid), (900, 812));
+    hub.handle(open, crate::ISLAND, false, true);
+    let offer = hub.view.offer.clone().expect("offered on the island");
+    assert_eq!(offer.distro.as_deref(), Some("Ubuntu"));
+    assert_eq!(offer.client_pid, 812);
+    let (work, sent) = Fixture::action(&mut hub, &offer.token, "send", "main");
+    let (connection, records) = work.unwrap();
+    assert!(
+        records
+            .iter()
+            .all(|record| record.machine == vults_core::MachineId::wsl("Ubuntu").unwrap()),
+        "each audit line names the distro"
+    );
+    hub.handle(
+        super::Command::Audited(connection, true),
+        crate::ISLAND,
+        false,
+        true,
+    );
+    let answer = agent.read().await;
+    assert_eq!(answer["id"], 2);
+    assert_eq!(answer["result"]["content"][0]["text"], "main");
+    assert_eq!(answer["result"]["isError"], false);
+    loop {
+        let command = agent.next().await;
+        let delivered = matches!(command, super::Command::Delivered(_, true));
+        hub.handle(command, crate::ISLAND, false, true);
+        if delivered {
+            break;
+        }
+    }
+    assert_eq!(sent.await.unwrap(), Ok(()));
+    assert_eq!(hub.view.phase, "sent");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_distro_question_ends_with_its_chain_and_is_never_offered_without_consent() {
+    let mut agent = Relayed::new(true);
+    agent.ready().await;
+    let mut hub = Questions::default();
+    hub.allow_external(true, None);
+    agent
+        .send(json!({"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"ask_user","arguments":{"question":"Which branch?"}}}))
+        .await;
+    let open = agent.next().await;
+    hub.handle(open, crate::ISLAND, false, true);
+    assert!(hub.active());
+    // The bridge closed the connection (the agent left, or its pid is another process's now):
+    // the question is unavailable, never answered.
+    let Relayed { to, from, mut rx } = agent;
+    drop((to, from));
+    let deadline = Instant::now() + Duration::from_secs(2);
+    while hub.active() && Instant::now() < deadline {
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        while let Ok(command) = rx.try_recv() {
+            hub.handle(command, crate::ISLAND, false, true);
+        }
+        hub.handle(super::Command::Tick, crate::ISLAND, false, true);
+    }
+    assert!(!hub.active());
+    assert_eq!(hub.view.phase, "unavailable");
+
+    // Without the user's consent the server offers nothing and asks nothing.
+    let mut agent = Relayed::new(false);
+    agent.ready().await;
+    agent
+        .send(json!({"jsonrpc":"2.0","id":1,"method":"tools/list"}))
+        .await;
+    assert_eq!(agent.read().await["result"]["tools"], json!([]));
+    agent
+        .send(json!({"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"ask_user","arguments":{"question":"Which branch?"}}}))
+        .await;
+    assert_eq!(agent.read().await["result"]["isError"], true);
+    assert!(
+        tokio::time::timeout(Duration::from_millis(300), agent.rx.recv())
+            .await
+            .is_err()
     );
 }
