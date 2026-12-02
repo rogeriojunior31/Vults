@@ -22,7 +22,7 @@ pub(crate) fn active(app: &AppHandle) -> bool {
         .is_some_and(|state| state.live.load(std::sync::atomic::Ordering::Acquire))
 }
 /// The OS's own random bytes, as the question token's nonce needs; false when none could be read.
-fn os_random(out: &mut [u8]) -> bool {
+pub(crate) fn os_random(out: &mut [u8]) -> bool {
     #[cfg(unix)]
     {
         std::fs::File::open("/dev/urandom")

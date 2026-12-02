@@ -381,6 +381,9 @@ struct Waiting(
 #[derive(Debug)]
 struct Scope {
     app: AppHandle,
+    /// Where the chat's CLI runs: this computer, or the WSL distro its folder is in.
+    machine: vults_core::MachineId,
+    /// The folder as that machine names it: what a policy's root is compared with.
     folder: String,
     agent: vults_core::AgentKind,
     profile_access: Option<settings::ChatAccess>,
@@ -388,6 +391,15 @@ struct Scope {
 }
 
 impl Waiting {
+    /// The machine the turn running now works on, for the audit's lines.
+    fn machine(&self) -> vults_core::MachineId {
+        self.2
+            .lock()
+            .ok()
+            .and_then(|scope| scope.as_ref().map(|scope| scope.machine.clone()))
+            .unwrap_or_else(vults_core::MachineId::local)
+    }
+
     fn subject(&self) -> String {
         self.2
             .lock()
@@ -452,14 +464,9 @@ impl Approver for Waiting {
 
     /// The user's rule for this conversation answered: on the record as the rule's, with its span.
     fn ruled(&self, tool: &str, target: &str) {
-        crate::audit::keep(Audit::new(
-            Actor::Rule,
-            Act::Allow,
-            &self.subject(),
-            "",
-            tool,
-            target,
-        ));
+        crate::audit::keep(
+            Audit::new(Actor::Rule, Act::Allow, &self.subject(), "", tool, target).on(&self.machine()),
+        );
         if let Some(turn) = self.1.lock().ok().and_then(|t| t.clone()) {
             let now = crate::traces::now_ms();
             crate::traces::tool(&turn, tool, target, now, "ok");
@@ -480,7 +487,7 @@ impl Approver for Waiting {
             profile_access,
             &crate::policies::active(),
             access,
-            &scope.folder,
+            (&scope.machine, &scope.folder),
             scope.agent,
             ask,
             outside,
@@ -495,7 +502,7 @@ impl Approver for Waiting {
                 (Actor::FullAccess, if allow { Act::Allow } else { Act::Deny })
             }
         };
-        let audit = Audit::new(actor, act, &self.subject(), "", tool, target);
+        let audit = Audit::new(actor, act, &self.subject(), "", tool, target).on(&self.machine());
         crate::audit::keep(match s.consent {
             Some(consent) => audit.by_consent(consent),
             None => audit,
@@ -511,7 +518,7 @@ fn settle_in_route(
     profile_access: Option<settings::ChatAccess>,
     policies: &[vults_core::policies::Active],
     access: settings::ChatAccess,
-    folder: &str,
+    (machine, folder): (&vults_core::MachineId, &str),
     agent: vults_core::AgentKind,
     ask: &vults_agents::driver::Ask,
     outside: bool,
@@ -524,7 +531,7 @@ fn settle_in_route(
     if access == settings::ChatAccess::Ask {
         return None;
     }
-    settle(policies, access, folder, agent, ask, outside)
+    settle(policies, access, (machine, folder), agent, ask, outside)
 }
 
 /// What the user's choice answers before a card. Their policies speak first, as on the island: a
@@ -534,7 +541,7 @@ fn settle_in_route(
 fn settle(
     policies: &[vults_core::policies::Active],
     access: settings::ChatAccess,
-    folder: &str,
+    (machine, folder): (&vults_core::MachineId, &str),
     agent: vults_core::AgentKind,
     ask: &vults_agents::driver::Ask,
     _outside: bool,
@@ -544,10 +551,9 @@ fn settle(
     // Read from the call's whole input, as the island reads an agent's: the whole command, and
     // whether the card's text cut it.
     let core_ask = vults_agents::ask(&ask.tool, &ask.input);
-    // The chat's CLIs run on this computer.
-    let machine = vults_core::MachineId::local();
+    // Where the chat's CLI runs: a policy answers on the machine it was written for.
     let call = policies::Call {
-        machine: &machine,
+        machine,
         agent,
         root: Some(folder),
         cwd: Some(folder),
@@ -1308,6 +1314,26 @@ async fn send(
             });
         chat.set_folder(dir);
     }
+    // A folder inside a WSL distro: the conversation's CLI runs there, started by the distro's
+    // bridge (docs/dev/wsl.md, E1). Asked every turn, so the conversation follows where its
+    // folder is; a distro that cannot be asked now fails the turn with its sentence, rather
+    // than run this computer's CLI against the distro's files. An API engine runs in the app,
+    // and a specialist's CLI on this computer.
+    let distro = if companion && chat.provider() != Provider::ClaudeApi {
+        crate::machines::chat::machine_of(&app, chat.folder()).await?
+    } else {
+        None
+    };
+    // It ran in a distro until now and no longer does (the Lab was turned off): what it was
+    // given there is no path of this computer.
+    let left_distro = companion && distro.is_none() && chat.is_remote();
+    if companion {
+        chat.set_machine(
+            distro
+                .as_ref()
+                .map(|(machine, dir)| crate::machines::chat::launch(&app, machine, dir)),
+        );
+    }
     // After the folder: the memory's tool proposes for the roost the conversation is in.
     // The API chat reads the flock through Zeca's own tools (Z9); the CLIs bring theirs.
     if api_companion_tools_enabled(companion, chat.provider(), chat.api().0.supports_tools) {
@@ -1385,10 +1411,20 @@ async fn send(
         let dir = chat.folder().to_path_buf();
         let state = vults_agents::claude_state_file(&paths::agent_dirs());
         let read = tauri::async_runtime::spawn_blocking(move || cli_settings(native, &dir, &state));
-        let settings = read.await.unwrap_or_default();
+        let settings = match &distro {
+            // Which folders Claude Code trusts in a distro is in the distro's own state file,
+            // which Vults does not read: the user's own setup there at most, never a project's.
+            Some(_) if native => vults_chat::Settings::User,
+            Some(_) => vults_chat::Settings::Isolated,
+            None => read.await.unwrap_or_default(),
+        };
         chat.set_settings(settings);
-        // A clean Codex gets a home of its own; with the user's environment, theirs.
-        let clean_codex = chat.provider() == Provider::Codex && settings == vults_chat::Settings::Isolated;
+        // A clean Codex gets a home of its own; with the user's environment, theirs. In a
+        // distro it runs with the user's own home there: a clean one is given the sign-in from
+        // this computer's files, which a distro's Codex has none of.
+        let clean_codex = distro.is_none()
+            && chat.provider() == Provider::Codex
+            && settings == vults_chat::Settings::Isolated;
         chat.set_state_dir(clean_codex.then(|| paths::data_dir().join("chat").join("codex")));
         // His memory as it is now, fixed for the whole conversation (M2).
         let folder = chat.folder().to_path_buf();
@@ -1444,10 +1480,41 @@ async fn send(
     };
     // Zeca's own tools for Claude Code (M7), told which conversation they serve, so
     // `conversation_read` reads this one and no other.
-    if companion && !chat.started() && chat.provider() != Provider::ClaudeApi {
-        chat.set_mcp_config(crate::mcp::config_file(conversation.map(|c| c.0)));
+    match &distro {
+        // In a distro Zeca's server is the bridge's relay, under a word the app keeps with the
+        // conversation (docs/dev/wsl.md, E12). Written again every turn: the word lives only
+        // while the app runs, and the file's place in the distro stays the same.
+        Some((machine, _)) if chat.provider() == Provider::Claude => {
+            let config =
+                crate::machines::chat::mcp_config(&app, machine, conversation.map(|c| c.0), chat.folder())
+                    .await;
+            chat.replace_mcp_config(config);
+        }
+        // Codex and the ACP engines take their MCP servers another way, not built for a
+        // distro: none there, and never a config of this computer's.
+        Some(_) => chat.replace_mcp_config(None),
+        None if left_distro && chat.provider() != Provider::ClaudeApi => {
+            chat.replace_mcp_config(crate::mcp::config_file(conversation.map(|c| c.0)));
+        }
+        None if companion && !chat.started() && chat.provider() != Provider::ClaudeApi => {
+            chat.set_mcp_config(crate::mcp::config_file(conversation.map(|c| c.0)));
+        }
+        None => {}
     }
     let shown: Vec<String> = files.iter().map(|f| f.to_string_lossy().into_owned()).collect();
+    // What the user attached is in this computer's inbox: a CLI in a distro reads the copies
+    // made for it there, in the conversation's own folder (docs/dev/wsl.md, E9). Before the
+    // turn shows as running: a copy that fails sends nothing.
+    let sent_files = match &distro {
+        Some((machine, _)) if !files.is_empty() => {
+            if conversation.is_none() {
+                crate::machines::chat::clear_unsaved(&app, machine).await;
+            }
+            let key = crate::machines::chat::key(conversation.map(|c| c.0));
+            crate::machines::chat::attach(&app, machine, &key, &files).await?
+        }
+        _ => files.clone(),
+    };
     let (model, effort) = chat.pick();
     if !companion && state.current() != conversation {
         return Err("The profile conversation changed before the turn started.".into());
@@ -1499,9 +1566,19 @@ async fn send(
             // The API chat asks nothing; Claude Code is the agent the policies know whole.
             Provider::Claude | Provider::ClaudeApi => vults_core::AgentKind::Claude,
         };
-        *scope = chat.folder().to_str().map(|folder| Scope {
+        // In a distro, the machine and the folder as the distro names it: what a policy written
+        // for that machine is compared with.
+        let place = match &distro {
+            Some((machine, dir)) => Some((machine.clone(), dir.clone())),
+            None => chat
+                .folder()
+                .to_str()
+                .map(|folder| (vults_core::MachineId::local(), folder.to_owned())),
+        };
+        *scope = place.map(|(machine, folder)| Scope {
             app: app.clone(),
-            folder: folder.to_owned(),
+            machine,
+            folder,
             agent,
             profile_key: profile.as_ref().map(profile_access_key),
             profile_access: profile
@@ -1591,7 +1668,12 @@ async fn send(
     if let Ok(mut steer) = state.steer.lock() {
         *steer = chat.interrupter().map(Steer);
     }
-    chat.send(Turn { text, files, context }, tx, approver, stop).await;
+    let sent = Turn {
+        text,
+        files: sent_files,
+        context,
+    };
+    chat.send(sent, tx, approver, stop).await;
     if let Ok(mut steer) = state.steer.lock() {
         *steer = None;
     }
@@ -1766,7 +1848,15 @@ static CODEX_MODELS: std::sync::Mutex<Option<Vec<vults_chat::ModelChoice>>> = st
 /// The models the chat's CLI offers: Claude Code's aliases, or the user's Codex's own list (asked
 /// when the picker first opens with Codex; the codex they logged into fetches it).
 #[tauri::command]
-pub async fn chat_models(provider: Provider) -> Result<Vec<vults_chat::ModelChoice>, String> {
+pub async fn chat_models(
+    app: AppHandle,
+    provider: Provider,
+    folder: Option<String>,
+) -> Result<Vec<vults_chat::ModelChoice>, String> {
+    // A conversation in a WSL distro's folder runs the distro's CLI: its models are that CLI's.
+    if let Some((machine, dir)) = folder_machine(&app, folder.as_deref()).await? {
+        return distro_models(&app, machine, dir, provider).await;
+    }
     match provider {
         // The user's Claude Code lists its own, once a session asks; kept until the app quits.
         Provider::Claude => {
@@ -1810,6 +1900,48 @@ pub async fn chat_models(provider: Provider) -> Result<Vec<vults_chat::ModelChoi
         }
         Provider::ClaudeApi => Ok(Vec::new()),
     }
+}
+
+/// Where the CLI of a conversation in `folder` runs, when that is a WSL distro: the distro and
+/// the folder as it names it. None for this computer; an error is the sentence for a distro
+/// that cannot be asked now.
+async fn folder_machine(
+    app: &AppHandle,
+    folder: Option<&str>,
+) -> Result<Option<(vults_core::MachineId, String)>, String> {
+    match folder.filter(|f| !f.trim().is_empty()) {
+        Some(folder) => crate::machines::chat::machine_of(app, Path::new(folder)).await,
+        None => Ok(None),
+    }
+}
+
+/// The models a distro's CLI offers, asked of it there and kept by distro and engine until the
+/// app quits.
+async fn distro_models(
+    app: &AppHandle,
+    machine: vults_core::MachineId,
+    dir: String,
+    provider: Provider,
+) -> Result<Vec<vults_chat::ModelChoice>, String> {
+    /// By distro and engine.
+    type Known = HashMap<(String, String), Vec<vults_chat::ModelChoice>>;
+    static KNOWN: std::sync::LazyLock<std::sync::Mutex<Known>> = std::sync::LazyLock::new(Default::default);
+    let key = (machine.to_string(), provider.name());
+    if let Some(known) = KNOWN.lock().ok().and_then(|m| m.get(&key).cloned()) {
+        return Ok(known);
+    }
+    let launcher = crate::machines::chat::DistroLauncher::new(app, machine);
+    let dir = Path::new(&dir);
+    let models = match provider {
+        Provider::Claude => vults_chat::claude_models_live_on(&launcher, dir).await,
+        Provider::Codex => vults_chat::codex_models_on(&launcher, dir).await?,
+        Provider::Acp(key) => vults_chat::acp_models_on(&launcher, key, dir).await?,
+        Provider::ClaudeApi => Vec::new(),
+    };
+    if let Ok(mut m) = KNOWN.lock() {
+        m.insert(key, models.clone());
+    }
+    Ok(models)
 }
 
 /// The picks for a folder (none: the chat's own), by engine.
@@ -1948,14 +2080,10 @@ fn decide_for(
             },
         );
         // The chat's own CLI asked: Zeca's, not one of the flock's sessions.
-        crate::audit::keep(Audit::new(
-            Actor::Human,
-            act,
-            subject,
-            "",
-            &asked.tool,
-            &asked.target,
-        ));
+        crate::audit::keep(
+            Audit::new(Actor::Human, act, subject, "", &asked.tool, &asked.target)
+                .on(&state.waiting.machine()),
+        );
         if let Some(turn) = &asked.turn {
             let status = if allow { "ok" } else { "denied" };
             crate::traces::tool(turn, &asked.tool, &asked.target, asked.since_ms, status);
@@ -2364,8 +2492,14 @@ fn conversation_spec(
 /// The engine a reopened conversation goes on with when its own is no longer allowed (a Labs
 /// engine turned off) or installed: the one chosen for new conversations, else Claude or Codex,
 /// whichever is here. None while its own still runs, or when none other does.
-async fn reopen_engine(app: &AppHandle, provider: Provider) -> Option<Provider> {
-    let engines = files_engines().await;
+async fn reopen_engine(app: &AppHandle, provider: Provider, folder: &str) -> Option<Provider> {
+    // The engines of the machine the conversation's folder is on. A distro that cannot be
+    // asked now says nothing about what it has: the conversation keeps its engine.
+    let engines = match folder_machine(app, Some(folder)).await {
+        Ok(Some((machine, _))) => distro_engines(app, &machine, None).await.ok()?,
+        Ok(None) => files_engines().await,
+        Err(_) => return None,
+    };
     let ready = |p: Provider| {
         engine_allowed(app, p).is_ok()
             && match p {
@@ -3613,7 +3747,7 @@ pub async fn chat_open(
     // Its engine no longer runs here: another goes on with it, handed over as a switch is
     // (section 4, step 5).
     let mut handed_from = None;
-    let (c, lines) = match reopen_engine(&app, provider).await {
+    let (c, lines) = match reopen_engine(&app, provider, &c.folder).await {
         Some(to) => {
             let id = c.id;
             hand_over(&app, &mut chat, id, to).await?;
@@ -3994,12 +4128,19 @@ pub async fn chat_delete(
     let id = ConversationId(id);
     let mut chat = state.chat.try_lock().map_err(|_| "Chat is busy.")?;
     let was_current = state.current() == Some(id);
-    store(move |s| {
+    let folder = store(move |s| {
         history_owner(s, id, None)?;
-        s.conversation_delete(id)
+        let folder = s.conversation(id)?.map(|c| c.folder);
+        s.conversation_delete(id)?;
+        Ok(folder)
     })
     .await?;
     crate::mcp::forget_config(id.0);
+    // What the conversation kept in a WSL distro (its attachments' copies, its MCP config) goes
+    // with it, when the distro can be asked now.
+    if let Some(folder) = folder.filter(|f| !f.is_empty()) {
+        crate::machines::chat::forget(window.app_handle(), &folder, id.0).await;
+    }
     if was_current {
         state.waiting.close_all();
         crate::voice::cancel(window.app_handle());
@@ -4086,6 +4227,9 @@ pub struct Engines {
     codex: &'static str,
     /// The ACP agents installed here (OpenCode, Qwen Code…), by key and title.
     acp: Vec<AcpEngine>,
+    /// The WSL distro these are the engines of; none for this computer's.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    distro: Option<String>,
 }
 
 #[derive(serde::Serialize, Debug, PartialEq, Eq)]
@@ -4109,14 +4253,64 @@ fn engine_allowed(app: &AppHandle, provider: Provider) -> Result<(), String> {
 }
 
 #[tauri::command]
-pub async fn chat_engines(app: AppHandle) -> Engines {
-    let mut engines = files_engines().await;
+pub async fn chat_engines(app: AppHandle, folder: Option<String>) -> Result<Engines, String> {
+    // A conversation in a WSL distro's folder runs the distro's CLIs: the menu offers those.
+    let mut engines = match folder_machine(&app, folder.as_deref()).await? {
+        Some((machine, dir)) => distro_engines(&app, &machine, Some(&dir)).await?,
+        None => local_engines().await,
+    };
     // One still in Labs only once it is turned on there.
     engines.acp.retain(|e| {
         e.id.strip_prefix("acp:")
             .and_then(vults_core::labs::Lab::of_acp)
             .is_none_or(|lab| crate::settings::lab(&app, lab))
     });
+    Ok(engines)
+}
+
+/// The engines of a WSL distro: each CLI its login shell's `PATH` has. With `dir` (a folder
+/// there), Claude Code and Codex are also asked whether they are signed in, by their own
+/// `auth status`: no file of theirs is looked for or read from here. A CLI that does not say
+/// is taken as signed in: its first turn says otherwise in its own words.
+async fn distro_engines(
+    app: &AppHandle,
+    machine: &vults_core::MachineId,
+    dir: Option<&str>,
+) -> Result<Engines, String> {
+    let found = crate::machines::chat::engines(app, machine).await?;
+    let has = |program: &str| found.iter().any(|name| name == program);
+    let launcher = crate::machines::chat::DistroLauncher::new(app, machine.clone());
+    let state = async |provider: Provider, program: &str| -> &'static str {
+        if !has(program) {
+            return "missing";
+        }
+        let Some(dir) = dir else {
+            return "installed";
+        };
+        match vults_chat::signed_in_on(&launcher, provider, Path::new(dir)).await {
+            Some(false) => "installed",
+            Some(true) | None => "signed-in",
+        }
+    };
+    let (claude, codex) = tokio::join!(state(Provider::Claude, "claude"), state(Provider::Codex, "codex"));
+    Ok(Engines {
+        claude,
+        codex,
+        distro: machine.distro().map(str::to_owned),
+        acp: vults_chat::acp::agents()
+            .iter()
+            .filter(|agent| has(agent.program))
+            .map(|agent| AcpEngine {
+                id: format!("acp:{}", agent.name),
+                title: agent.title,
+            })
+            .collect(),
+    })
+}
+
+/// This computer's engines, with each CLI's own word on its login.
+async fn local_engines() -> Engines {
+    let mut engines = files_engines().await;
     // The CLI's own word on its login beats the file check (a keychain login or a key counts).
     let (claude, codex) = tokio::join!(
         vults_chat::signed_in(Provider::Claude),
@@ -4156,6 +4350,7 @@ async fn files_engines() -> Engines {
                     title,
                 })
                 .collect(),
+            distro: None,
         }
     })
     .await
@@ -4163,6 +4358,7 @@ async fn files_engines() -> Engines {
         claude: "missing",
         codex: "missing",
         acp: Vec::new(),
+        distro: None,
     })
 }
 
@@ -4332,7 +4528,7 @@ pub async fn chat_push(
 /// Opens a terminal running the engine's own sign-in (`claude auth login`, `codex login`): the
 /// login happens there, between the user and the CLI; Vults never sees it.
 #[tauri::command]
-pub fn chat_sign_in(provider: Provider) -> Result<(), String> {
+pub async fn chat_sign_in(app: AppHandle, provider: Provider, folder: Option<String>) -> Result<(), String> {
     let command: &[&str] = match provider {
         Provider::Claude => &["claude", "auth", "login"],
         Provider::Codex => &["codex", "login"],
@@ -4341,6 +4537,11 @@ pub fn chat_sign_in(provider: Provider) -> Result<(), String> {
         Provider::Acp("opencode") => &["opencode", "auth", "login"],
         _ => return Err("This engine signs in elsewhere.".into()),
     };
+    // The engine of a conversation in a WSL distro's folder is the distro's: its sign-in runs
+    // in a terminal of that distro, as the user's own shell there would run it.
+    if let Some((machine, _)) = folder_machine(&app, folder.as_deref()).await? {
+        return crate::machines::chat::run_in_terminal(&app, &machine, None, &command.join(" ")).await;
+    }
     vults_platform::terminal::run(command)
 }
 
@@ -5818,8 +6019,15 @@ mod tests {
         ask: &vults_agents::driver::Ask,
         outside: bool,
     ) -> Option<(bool, bool)> {
-        settle(p, access, "/home/u/site", agent, ask, outside)
-            .map(|s| (s.answer.allows(), s.by == vults_chat::SettledBy::FullAccess))
+        settle(
+            p,
+            access,
+            (&vults_core::MachineId::local(), "/home/u/site"),
+            agent,
+            ask,
+            outside,
+        )
+        .map(|s| (s.answer.allows(), s.by == vults_chat::SettledBy::FullAccess))
     }
 
     #[test]
@@ -5828,7 +6036,19 @@ mod tests {
         use vults_core::AgentKind::Claude;
         let allow = policy("allow read");
         let read = call("Read", "file_path", "/home/u/site/src/main.rs");
-        assert!(settle_in_route(Some(Ask), &allow, Full, "/home/u/site", Claude, &read, false).is_none());
+        let here = vults_core::MachineId::local();
+        assert!(
+            settle_in_route(
+                Some(Ask),
+                &allow,
+                Full,
+                (&here, "/home/u/site"),
+                Claude,
+                &read,
+                false
+            )
+            .is_none()
+        );
         assert_eq!(
             settled_profile(&allow, Policies, Claude, &read, false),
             Some((true, false))
@@ -5911,7 +6131,7 @@ mod tests {
             Some(access),
             policies,
             settings::ChatAccess::Ask,
-            "/home/u/site",
+            (&vults_core::MachineId::local(), "/home/u/site"),
             agent,
             ask,
             outside,

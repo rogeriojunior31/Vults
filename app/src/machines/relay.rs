@@ -1,0 +1,277 @@
+//! Zeca's MCP server for a chat's CLI that runs inside a WSL distro (docs/dev/wsl.md, E12).
+//!
+//! On this computer the CLI starts the app's own executable as that server (`crate::mcp`). A
+//! distro cannot start it, so there the CLI's MCP config names the bridge's relay
+//! (`vults-wsl --mcp-relay`), a process that only carries the CLI's lines to the bridge, which
+//! hands them to the app as a relayed connection. The app answers each line here with the same
+//! code the server runs (`crate::mcp::relayed`), reading what it keeps on this computer.
+//!
+//! Which conversation a connection serves is decided on this side: before a turn the app makes
+//! up a word, keeps it with the conversation and its folder, and has the bridge write it in the
+//! config that conversation's CLI reads. A connection that names a word the app did not give
+//! out for that distro is dropped. Nothing a relay says is believed about who it serves.
+
+use std::collections::HashMap;
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
+
+use serde_json::{Value, json};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::sync::mpsc;
+use vults_ipc::bridge::Relayed;
+use vults_protocol::MachineId;
+use vults_protocol::bridge::{Line, Lines};
+
+/// The longest message read: a line past it is skipped, never held in memory.
+const MAX_LINE: usize = 1024 * 1024;
+
+/// Whom a relayed connection serves.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Served {
+    pub machine: MachineId,
+    /// The saved conversation, when it is one: what `conversation_read` reads.
+    pub conversation: Option<i64>,
+    /// The conversation's folder as this computer names it: its project, for the memory tools.
+    pub folder: PathBuf,
+}
+
+/// The words given out, each for one conversation in one distro.
+#[derive(Clone, Debug, Default)]
+pub struct Words(Arc<Mutex<HashMap<String, Served>>>);
+
+impl Words {
+    /// A new word for `served`; the one its conversation had in that distro is forgotten, so a
+    /// conversation never has two. None when the system gave no random bytes.
+    pub fn give(&self, served: Served) -> Option<String> {
+        let bytes = random()?;
+        let word: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
+        let mut words = self.0.lock().ok()?;
+        if served.conversation.is_some() {
+            words.retain(|_, known| {
+                (known.machine != served.machine) || (known.conversation != served.conversation)
+            });
+        }
+        words.insert(word.clone(), served);
+        Some(word)
+    }
+
+    /// Whom `word` serves, when it was given out for `machine`.
+    pub fn served(&self, machine: &MachineId, word: &str) -> Option<Served> {
+        let words = self.0.lock().ok()?;
+        words
+            .get(word)
+            .filter(|served| served.machine == *machine)
+            .cloned()
+    }
+
+    /// A conversation is gone: so is its word.
+    pub fn forget(&self, conversation: i64) {
+        if let Ok(mut words) = self.0.lock() {
+            words.retain(|_, served| served.conversation != Some(conversation));
+        }
+    }
+}
+
+/// Sixteen bytes from the system's own generator; none when it gave none. Only where a bridge
+/// can exist at all: elsewhere no word is ever given out.
+fn random() -> Option<[u8; 16]> {
+    #[cfg(any(target_os = "linux", windows))]
+    {
+        let mut bytes = [0u8; 16];
+        crate::questions::os_random(&mut bytes).then_some(bytes)
+    }
+    #[cfg(not(any(target_os = "linux", windows)))]
+    None
+}
+
+/// Answers the connections relayed from `machine`'s bridge until its stream ends.
+pub async fn serve(machine: MachineId, words: Words, mut relayed: mpsc::Receiver<Relayed>) {
+    while let Some(Relayed { token, stream }) = relayed.recv().await {
+        // Dropping the stream closes the connection in the distro.
+        let Some(served) = words.served(&machine, &token) else {
+            tracing::warn!(%machine, "a relayed connection named no word of this app's: dropped");
+            continue;
+        };
+        tokio::spawn(session(stream, served, crate::mcp::relayed));
+    }
+}
+
+/// One connection: a JSON-RPC message per line, each answered in order by `answer`.
+async fn session<S>(
+    stream: S,
+    served: Served,
+    answer: fn(&Value, &std::path::Path, Option<i64>) -> Option<Value>,
+) where
+    S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin,
+{
+    let (mut from, mut to) = tokio::io::split(stream);
+    let mut lines = Lines::new(MAX_LINE);
+    let mut chunk = vec![0u8; 16 * 1024];
+    loop {
+        let line = match lines.next() {
+            Some(Line::Text(line)) => line,
+            // Too long: skipped whole, answered nothing.
+            Some(Line::TooLong) => continue,
+            None => match from.read(&mut chunk).await {
+                Ok(0) | Err(_) => return,
+                Ok(n) => {
+                    lines.push(&chunk[..n]);
+                    continue;
+                }
+            },
+        };
+        if line.iter().all(u8::is_ascii_whitespace) {
+            continue;
+        }
+        let reply = match serde_json::from_slice::<Value>(&line) {
+            Ok(message) => {
+                let (folder, conversation) = (served.folder.clone(), served.conversation);
+                // It reads the store and the memory's files: off the async threads.
+                tokio::task::spawn_blocking(move || answer(&message, &folder, conversation))
+                    .await
+                    .ok()
+                    .flatten()
+            }
+            Err(_) => Some(json!({
+                "jsonrpc": "2.0", "id": null,
+                "error": { "code": -32700, "message": "parse error" }
+            })),
+        };
+        if let Some(reply) = reply {
+            let mut text = reply.to_string();
+            text.push('\n');
+            if to.write_all(text.as_bytes()).await.is_err() || to.flush().await.is_err() {
+                return;
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use super::*;
+    use std::time::Duration;
+    use tokio::io::AsyncBufReadExt;
+
+    fn served(machine: &str, conversation: Option<i64>) -> Served {
+        Served {
+            machine: MachineId::wsl(machine).unwrap(),
+            conversation,
+            folder: PathBuf::from(r"\\wsl.localhost\Ubuntu\home\ana\site"),
+        }
+    }
+
+    #[test]
+    fn a_word_serves_the_conversation_it_was_given_for_in_its_own_distro_only() {
+        let words = Words::default();
+        let ubuntu = MachineId::wsl("Ubuntu").unwrap();
+        let first = words.give(served("Ubuntu", Some(7))).unwrap();
+        assert_eq!(first.len(), 32);
+        assert!(vults_protocol::bridge::ops::is_token(&first));
+        assert_eq!(words.served(&ubuntu, &first), Some(served("Ubuntu", Some(7))));
+        // Another distro saying the same word is nobody.
+        assert_eq!(words.served(&MachineId::wsl("Debian").unwrap(), &first), None);
+        assert_eq!(words.served(&ubuntu, "0123456789abcdef0123456789abcdef"), None);
+        // A new word for the same conversation replaces the old one; other conversations keep theirs.
+        let other = words.give(served("Ubuntu", Some(8))).unwrap();
+        let second = words.give(served("Ubuntu", Some(7))).unwrap();
+        assert_ne!(first, second);
+        assert_eq!(words.served(&ubuntu, &first), None);
+        assert!(words.served(&ubuntu, &second).is_some());
+        assert!(words.served(&ubuntu, &other).is_some());
+        // Unsaved conversations each keep their own.
+        let a = words.give(served("Ubuntu", None)).unwrap();
+        let b = words.give(served("Ubuntu", None)).unwrap();
+        assert!(words.served(&ubuntu, &a).is_some() && words.served(&ubuntu, &b).is_some());
+        words.forget(7);
+        assert_eq!(words.served(&ubuntu, &second), None);
+        assert!(words.served(&ubuntu, &other).is_some());
+    }
+
+    /// What the server's own code would answer, told apart by what it was asked with.
+    fn echo(message: &Value, folder: &std::path::Path, conversation: Option<i64>) -> Option<Value> {
+        let id = message.get("id")?.clone();
+        Some(json!({ "jsonrpc": "2.0", "id": id, "result": {
+            "method": message["method"], "folder": folder, "conversation": conversation } }))
+    }
+
+    #[tokio::test]
+    async fn each_line_is_answered_in_order_for_the_conversation_the_word_was_given_for() {
+        let (mut cli, app) = tokio::io::duplex(64 * 1024);
+        tokio::spawn(session(app, served("Ubuntu", Some(7)), echo));
+        // Two messages in one write, a notification, an empty line and one that is no JSON.
+        cli.write_all(
+            b"{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\"}\n{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}\n\n{not json\n{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\"}\n",
+        )
+        .await
+        .unwrap();
+        let mut replies = tokio::io::BufReader::new(cli).lines();
+        let mut next = async || -> Value {
+            let line = tokio::time::timeout(Duration::from_secs(5), replies.next_line())
+                .await
+                .unwrap()
+                .unwrap()
+                .unwrap();
+            serde_json::from_str(&line).unwrap()
+        };
+        let first = next().await;
+        assert_eq!(first["id"], 1);
+        assert_eq!(first["result"]["method"], "initialize");
+        // What it serves is what the app kept with the word, not anything the line said.
+        assert_eq!(first["result"]["conversation"], 7);
+        assert_eq!(first["result"]["folder"], r"\\wsl.localhost\Ubuntu\home\ana\site");
+        assert_eq!(next().await["error"]["code"], -32700);
+        let last = next().await;
+        assert_eq!(
+            (last["id"].as_i64(), last["result"]["method"].as_str()),
+            (Some(2), Some("tools/list"))
+        );
+    }
+
+    #[tokio::test]
+    async fn a_connection_whose_word_is_unknown_is_closed_and_the_next_one_is_still_served() {
+        let words = Words::default();
+        let machine = MachineId::wsl("Ubuntu").unwrap();
+        let (connections, relayed) = mpsc::channel(4);
+        tokio::spawn(serve(machine.clone(), words.clone(), relayed));
+        let (mut stranger, app) = tokio::io::duplex(1024);
+        connections
+            .send(Relayed {
+                token: "0123456789abcdef0123456789abcdef".into(),
+                stream: app,
+            })
+            .await
+            .unwrap();
+        let mut rest = Vec::new();
+        tokio::time::timeout(Duration::from_secs(5), stranger.read_to_end(&mut rest))
+            .await
+            .unwrap()
+            .unwrap();
+        assert!(rest.is_empty());
+        // The real server's code answers a known one: `ping` needs nothing of this computer.
+        let word = words.give(served("Ubuntu", None)).unwrap();
+        let (cli, app) = tokio::io::duplex(64 * 1024);
+        connections
+            .send(Relayed {
+                token: word,
+                stream: app,
+            })
+            .await
+            .unwrap();
+        let (from, mut to) = tokio::io::split(cli);
+        to.write_all(b"{\"jsonrpc\":\"2.0\",\"id\":5,\"method\":\"ping\"}\n")
+            .await
+            .unwrap();
+        let mut replies = tokio::io::BufReader::new(from).lines();
+        let line = tokio::time::timeout(Duration::from_secs(5), replies.next_line())
+            .await
+            .unwrap()
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            serde_json::from_str::<Value>(&line).unwrap(),
+            json!({ "jsonrpc": "2.0", "id": 5, "result": {} })
+        );
+    }
+}

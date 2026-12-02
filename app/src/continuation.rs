@@ -20,8 +20,11 @@ struct Run {
     interrupter: Option<Arc<dyn Interrupter>>,
     turn: Option<tauri::async_runtime::JoinHandle<()>>,
     cost: Arc<Mutex<Spent>>,
-    session: Option<(AgentKind, Arc<Mutex<Option<String>>>)>,
+    session: Option<Owned>,
 }
+
+/// The session a run owns: the machine it runs on, its agent, and its id once known.
+type Owned = (vults_core::MachineId, AgentKind, Arc<Mutex<Option<String>>>);
 
 #[derive(Default)]
 struct Spent {
@@ -63,6 +66,8 @@ fn release(generation: u64) {
 struct RunSink {
     cost: Arc<Mutex<Spent>>,
     app: AppHandle,
+    /// Where the session runs: its cards are that machine's.
+    machine: vults_core::MachineId,
     dir: String,
     agent: AgentKind,
     session: Arc<Mutex<Option<String>>>,
@@ -121,7 +126,7 @@ impl Sink for RunSink {
             let Some(event) = card else {
                 return Answer::Deny;
             };
-            match crate::runtime::ask_human(&self.app, event).await {
+            match crate::runtime::ask_human(&self.app, self.machine.clone(), event).await {
                 vults_ipc::Local::Decide(vults_protocol::Decision::Allow) => Answer::Allow,
                 _ => Answer::Deny,
             }
@@ -222,16 +227,27 @@ fn patch(changes: &serde_json::Value) -> Option<String> {
     Some(out)
 }
 
-async fn withdraw(app: &AppHandle, agent: AgentKind, session: &Mutex<Option<String>>, failure: Option<&str>) {
+async fn withdraw(
+    app: &AppHandle,
+    machine: &vults_core::MachineId,
+    agent: AgentKind,
+    session: &Mutex<Option<String>>,
+    failure: Option<&str>,
+) {
     if let Some(session) = session.lock().ok().and_then(|s| s.clone()) {
-        crate::runtime::run_ended(app, ended(agent, &session, failure)).await;
+        crate::runtime::run_ended(app, ended(machine, agent, &session, failure)).await;
     }
 }
 
-fn ended(agent: AgentKind, session: &str, failure: Option<&str>) -> vults_core::AgentUpdate {
+fn ended(
+    machine: &vults_core::MachineId,
+    agent: AgentKind,
+    session: &str,
+    failure: Option<&str>,
+) -> vults_core::AgentUpdate {
     vults_core::AgentUpdate {
         session: vults_core::SessionKey {
-            machine: vults_core::MachineId::local(),
+            machine: machine.clone(),
             agent,
             session_id: session.into(),
         },
@@ -314,16 +330,40 @@ fn settle(app: Option<&AppHandle>, cost: &Mutex<Spent>) {
     }
 }
 pub async fn continue_session(app: AppHandle, cwd: String, words: String) -> Said {
+    // A conversation in a WSL distro's folder continues a session of that distro: its folder
+    // as the distro names it, its CLI started there (docs/dev/wsl.md, E12).
+    let (machine, cwd) = match crate::machines::chat::machine_of(&app, Path::new(&cwd)).await {
+        Ok(Some((machine, dir))) => (machine, dir),
+        Ok(None) => (vults_core::MachineId::local(), cwd),
+        Err(_) => {
+            return (
+                "This conversation's folder is in a WSL distro that cannot be reached now. Turn the distro on in Settings → Machines, then try again.",
+                None,
+            );
+        }
+    };
+    let launcher: Arc<dyn vults_chat::launch::Launcher> = if machine.is_local() {
+        vults_chat::launch::local()
+    } else {
+        Arc::new(crate::machines::chat::DistroLauncher::new(&app, machine.clone()))
+    };
     let Some(c) = crate::runtime::continuable(&app, cwd.clone())
         .await
         .into_iter()
-        .next()
+        // A session of the folder's own machine: the same path on another one is another folder.
+        .find(|c| c.key.machine == machine)
     else {
         return ("No session in this folder stopped in the last ten minutes.", None);
     };
     // Its process must be gone, ended or not: Claude Code ends a session on `/clear` and goes on
     // in the same process. Only an ended session with no process id known may go without it.
-    match (c.pid.map(alive), c.ended) {
+    let running = match c.pid {
+        Some(pid) if machine.is_local() => Some(alive(pid)),
+        // A distro's process is a number of the distro: its bridge says whether it runs.
+        Some(pid) => Some(crate::machines::agents::alive(&app, &machine, pid).await),
+        None => None,
+    };
+    match (running, c.ended) {
         (Some(Some(false)), _) | (None, true) => {}
         (Some(Some(true)), _) => return ("That session is still open in its terminal: tell it there.", None),
         _ => {
@@ -338,8 +378,9 @@ pub async fn continue_session(app: AppHandle, cwd: String, words: String) -> Sai
         return ("That session can't be continued from here.", None);
     }
     // A continued Claude Code session runs in its sandbox (docs/safety.md), and Claude Code has
-    // none on native Windows: it would refuse every command, so it is not started at all.
-    if cfg!(windows) && c.key.agent == vults_protocol::AgentKind::Claude {
+    // none on native Windows: it would refuse every command, so it is not started at all. By
+    // the machine the session runs on: one in a WSL distro is a Linux Claude Code, with one.
+    if launcher.os() == vults_chat::launch::Os::Windows && c.key.agent == vults_protocol::AgentKind::Claude {
         return (
             "On Windows, Vults can't continue a Claude Code session: it runs one only in Claude Code's sandbox, which Windows lacks. Tell it in its terminal.",
             None,
@@ -367,7 +408,7 @@ pub async fn continue_session(app: AppHandle, cwd: String, words: String) -> Sai
     };
     let dir = PathBuf::from(&c.cwd);
     let cwd = c.cwd.clone();
-    let settings = {
+    let settings = if machine.is_local() {
         let (d, state) = (
             dir.clone(),
             vults_agents::claude_state_file(&crate::paths::agent_dirs()),
@@ -375,6 +416,10 @@ pub async fn continue_session(app: AppHandle, cwd: String, words: String) -> Sai
         tauri::async_runtime::spawn_blocking(move || crate::chat::cli_settings(true, &d, &state))
             .await
             .unwrap_or(Settings::User)
+    } else {
+        // Which folders Claude Code trusts there is in the distro's own state file, which
+        // Vults does not read: the user's own setup, never the project's.
+        Settings::User
     };
     // As the user ran it, with its own settings and sandboxed; nothing of Zeca's.
     let spec = Spec {
@@ -387,7 +432,9 @@ pub async fn continue_session(app: AppHandle, cwd: String, words: String) -> Sai
         ],
         ..Spec::in_dir(dir.clone())
     };
-    let Some(driver) = vults_chat::drivers::resumed(engine, spec, Some(c.key.session_id.clone())) else {
+    let Some(driver) =
+        vults_chat::drivers::resumed_on(launcher, engine, spec, Some(c.key.session_id.clone()))
+    else {
         release(generation);
         return ("That session can't be continued from here.", None);
     };
@@ -397,13 +444,16 @@ pub async fn continue_session(app: AppHandle, cwd: String, words: String) -> Sai
         .and_then(|r| r.as_ref().map(|run| (run.cost.clone(), run.stopped.clone())))
         .unwrap_or_default();
     let done_app = app.clone();
-    let roost = {
+    let roost = if machine.is_local() {
         let dir = dir.clone();
         tauri::async_runtime::spawn_blocking(move || crate::roosts::repo_of(&dir).map(|r| r.key()))
             .await
             .ok()
             .flatten()
             .unwrap_or_default()
+    } else {
+        // A distro folder's repository is read in the distro; its spend is kept with no roost.
+        String::new()
     };
     let project = dir
         .file_name()
@@ -415,6 +465,7 @@ pub async fn continue_session(app: AppHandle, cwd: String, words: String) -> Sai
     let sink = RunSink {
         cost,
         app: done_app.clone(),
+        machine: machine.clone(),
         dir: cwd,
         agent: c.key.agent,
         session: session.clone(),
@@ -424,12 +475,13 @@ pub async fn continue_session(app: AppHandle, cwd: String, words: String) -> Sai
     if let Ok(mut slot) = current().lock()
         && let Some(run) = slot.as_mut().filter(|run| run.generation == generation)
     {
-        run.session = Some((c.key.agent, session));
+        run.session = Some((machine.clone(), c.key.agent, session));
     }
     let running = tauri::async_runtime::spawn(async move {
         let result = turn(generation, driver, &words, &sink, &stopped).await;
         withdraw(
             &done_app,
+            &sink.machine,
             sink.agent,
             &sink.session,
             result.as_ref().err().map(String::as_str),
@@ -479,8 +531,8 @@ pub async fn stop_continuation(app: AppHandle) -> Said {
     if tokio::time::timeout(STOP_WAIT, &mut turn).await.is_err() {
         turn.abort();
         let _ = turn.await;
-        if let Some((agent, session)) = session {
-            withdraw(&app, agent, &session, None).await;
+        if let Some((machine, agent, session)) = session {
+            withdraw(&app, &machine, agent, &session, None).await;
         }
         let _ = tauri::async_runtime::spawn_blocking(move || settle(Some(&app), &cost)).await;
         release(generation);
@@ -639,7 +691,12 @@ mod tests {
         use vults_core::{AgentEvent, Effect, Input as CoreInput, RequestId, State, Status};
         let now = std::time::Instant::now();
         for agent in [AgentKind::Claude, AgentKind::Codex] {
-            let update = ended(agent, "session", Some("The CLI failed."));
+            let update = ended(
+                &vults_core::MachineId::local(),
+                agent,
+                "session",
+                Some("The CLI failed."),
+            );
             let key = update.session.clone();
             let mut state = State::default();
             for (request, agent) in [("main", None), ("child", Some("subagent"))] {

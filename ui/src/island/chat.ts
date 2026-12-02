@@ -23,6 +23,7 @@ import { copyTextButton } from "../clipboard";
 import { HIDDEN_MODELS_KEY, readHiddenModels } from "../model-prefs";
 import { locale, t, tk } from "../i18n";
 import { failure } from "../errors";
+import { distroOf } from "../distro-folder";
 import { SHARED_CHECKOUT } from "../worktree";
 import { pace, paceLabel, tokens, usageLabel, usageLevel, usageWindowLabel } from "../cost";
 
@@ -62,7 +63,8 @@ export interface ChatBackend {
   steer?(text: string, generation?: number): Promise<boolean>;
   reset(provider: ChatProvider | null, generation?: number): Promise<ChatProvider | ChatReset>;
   /** The models the provider's CLI offers. */
-  models(provider: ChatProvider): Promise<ModelChoice[]>;
+  /** The models `provider`'s CLI offers on the machine `folder` is on (a WSL distro's CLI for a folder inside it). */
+  models(provider: ChatProvider, folder?: string | null): Promise<ModelChoice[]>;
   /** The model and effort a new conversation in `folder` (null: the chat's own) starts with, by engine. */
   pick(folder: string | null): Promise<Record<string, ChatPick>>;
   setPick(folder: string | null, provider: ChatProvider, pick: ChatPick): Promise<void>;
@@ -117,12 +119,12 @@ export interface ChatBackend {
   paste?: (name: string, bytes: number[]) => Promise<string>;
   /** Files and folders of the conversation's folder matching `query`, by relative path. */
   paths?: (folder: string | null, query: string) => Promise<{ path: string; dir: boolean }[]>;
-  /** Opens a terminal running the engine's own sign-in. */
-  signIn?: (provider: ChatProvider) => Promise<void>;
+  /** Opens a terminal running the engine's own sign-in, on the machine `folder` is on. */
+  signIn?: (provider: ChatProvider, folder?: string | null) => Promise<void>;
   /** The environment new conversations start in: the user's own setup, or a clean one. */
   setNative?: (on: boolean) => Promise<void>;
-  /** Whether each CLI engine is installed and signed in, for the engine menu. */
-  engines?: () => Promise<ChatEngines>;
+  /** Whether each CLI engine is installed and signed in on the machine `folder` is on, for the engine menu. */
+  engines?: (folder?: string | null) => Promise<ChatEngines>;
 }
 
 /** The first line of a continued conversation: the one it continues, by id and title then. */
@@ -164,6 +166,7 @@ const MEMORY_SAID = new Set([
   tk("This conversation has no folder: pick one first."),
   tk("That session couldn't be resumed:"),
   tk("It is still starting: try again in a moment."),
+  tk("This conversation's folder is in a WSL distro that cannot be reached now. Turn the distro on in Settings → Machines, then try again."),
 ]);
 
 const REFERENCE_ERRORS = new Set([
@@ -173,6 +176,7 @@ const REFERENCE_ERRORS = new Set([
   tk("Sign in to Codex with ChatGPT in your terminal, then try again."),
   tk("Could not use the Codex subscription in the isolated runtime. Sign in again in your terminal."),
   tk("The managed Codex runtime contains external configuration."),
+  tk("A clean Codex runs on this computer only."),
 
   tk("That conversation is gone."),
   tk("That conversation belongs to another profile."),
@@ -517,6 +521,8 @@ export class ChatPanel {
   /** How each CLI engine stands, asked each time the menu opens; none until it answers. */
   private engines: ChatEngines | null = null;
   private enginesAsked = 0;
+  /** The machine the engines and models in hand were read for: a distro's name, or "" for this computer. */
+  private enginesMachine = "";
   private messages: Message[] = [];
   private selectedAsk: string | null = null;
   private approvalQueueKey = "";
@@ -863,7 +869,7 @@ export class ChatPanel {
       if (this.modelOpen) {
         // Only the latest answer counts: an older one arriving late is stale.
         const asked = ++this.enginesAsked;
-        void this.backend.engines?.().then(
+        void this.backend.engines?.(this.folder).then(
           (e) => {
             if (asked !== this.enginesAsked) return;
             this.engines = e;
@@ -1323,23 +1329,44 @@ export class ChatPanel {
     } else this.draft(id === "explain" ? t("Explain your last reply more simply.") : t("What should I check next?"));
   }
 
+  /**
+   * The conversation's folder moved to another machine (into a WSL distro, out of one): what was
+   * read for the old one (its engines, their models) is dropped and asked again.
+   */
+  private followMachine(): void {
+    const machine = distroOf(this.folder) ?? "";
+    if (machine === this.enginesMachine || this.opts.specialist) return;
+    this.enginesMachine = machine;
+    this.engines = null;
+    this.models = {};
+    this.modelsFailed = {};
+    if (this.open) this.refreshEngines();
+  }
+
   /** In an empty chat, says when its engine can't answer yet: not installed, or not signed in. */
   private paintSetupNotice(): void {
+    this.followMachine();
     const p = this.provider;
     const state = p === "claude" || p === "codex" ? this.engines?.[p] : undefined;
     const show = !this.opts.specialist && !this.messages.length && !this.busy && !!state && state !== "signed-in";
     this.setupNotice.hidden = !show;
     if (!show || (p !== "claude" && p !== "codex")) { this.setupNotice.replaceChildren(); return; }
     const name = this.engineName(p);
+    // A conversation in a WSL distro's folder runs the distro's CLI: the notice names the distro.
+    const distro = this.engines?.distro ?? null;
     const text = el("p", {
       text: state === "missing"
-        ? t("{engine} isn't installed on this computer. Install it, then pick it again here.", { engine: name })
-        : t("{engine} is installed but not signed in. Sign in once, in its own terminal, and Zeca can use it.", { engine: name }),
+        ? distro
+          ? t("{engine} isn't installed in the WSL distro {distro}. Install it there, then pick it again here.", { engine: name, distro })
+          : t("{engine} isn't installed on this computer. Install it, then pick it again here.", { engine: name })
+        : distro
+          ? t("{engine} is installed in the WSL distro {distro} but not signed in. Sign in once, in a terminal of that distro, and Zeca can use it.", { engine: name, distro })
+          : t("{engine} is installed but not signed in. Sign in once, in its own terminal, and Zeca can use it.", { engine: name }),
     });
     const signIn = state === "installed" && this.backend.signIn
       ? el("button", { class: "btn", text: t("Sign in"), onclick: () => {
-          this.backend.signIn?.(p).then(() => this.refreshEngines(), () => {
-            this.messages.push({ who: "note", text: t("Could not open a terminal. Run {command} in your own terminal.", { command: p === "claude" ? "claude auth login" : "codex login" }) });
+          this.backend.signIn?.(p, this.folder).then(() => this.refreshEngines(), () => {
+            this.messages.push({ who: "note", text: this.noTerminal(p === "claude" ? "claude auth login" : "codex login", distro) });
             this.paint();
           });
         } })
@@ -1348,10 +1375,18 @@ export class ChatPanel {
     this.setupNotice.replaceChildren(text, el("div", { class: "chat-setup-actions" }, ...(signIn ? [signIn] : []), check));
   }
 
+  /** What to say when no terminal opened for a sign-in: the command to run, and where. */
+  private noTerminal(command: string, distro: string | null): string {
+    return distro
+      ? t("Could not open a terminal. Run {command} in a terminal of the WSL distro {distro}.", { command, distro })
+      : t("Could not open a terminal. Run {command} in your own terminal.", { command });
+  }
+
   /** Reads the engines' state again (after a sign-in in the terminal, or on opening). */
   private refreshEngines(): void {
     const asked = ++this.enginesAsked;
-    void this.backend.engines?.().then((e) => {
+    this.enginesMachine = distroOf(this.folder) ?? "";
+    void this.backend.engines?.(this.folder).then((e) => {
       if (asked !== this.enginesAsked) return;
       this.engines = e;
       this.paintOffers();
@@ -3702,7 +3737,7 @@ export class ChatPanel {
     if (provider === "api" || this.models[provider]) return;
     this.models[provider] = [];
     this.modelsFailed[provider] = false;
-    void this.backend.models(provider).then(
+    void this.backend.models(provider, this.folder).then(
       (models) => {
         this.models[provider] = models;
         this.paintHead();
@@ -3899,9 +3934,9 @@ export class ChatPanel {
     const signIn = needsSignIn ? el("button", {
       class: "menu-item engine-sign-in",
       onclick: () => {
-        this.backend.signIn?.(browsing).then(
+        this.backend.signIn?.(browsing, this.folder).then(
           () => { this.engines = null; },
-          () => { this.messages.push({ who: "note", text: t("Could not open a terminal. Run {command} in your own terminal.", { command: acpSignIn ?? (browsing === "claude" ? "claude auth login" : "codex login") }) }); this.paint(); },
+          () => { this.messages.push({ who: "note", text: this.noTerminal(acpSignIn ?? (browsing === "claude" ? "claude auth login" : "codex login"), this.engines?.distro ?? null) }); this.paint(); },
         );
       },
     }, icon("terminal", 13, 2), el("span", { text: t("Sign in") })) : null;
@@ -4096,6 +4131,7 @@ export class ChatPanel {
   }
 
   private paintHead(): void {
+    this.followMachine();
     const profile = this.opts.specialist;
     if (profile && !this.started) {
       const defaults = this.specialistDefaults();

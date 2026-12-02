@@ -22,25 +22,47 @@ pub const CLOSE_GRACE: std::time::Duration = std::time::Duration::from_secs(2);
 /// commands reach a distro through. A machine is here from its bridge's welcome until its
 /// stream ends; whether it may be asked at all (the Lab, its state) is the caller's check.
 #[derive(Clone, Debug, Default)]
-pub struct Bridges(std::sync::Arc<std::sync::Mutex<Handles>>);
+pub struct Bridges(
+    std::sync::Arc<std::sync::Mutex<Handles>>,
+    /// The connections a distro's processes may open to the app, by the word each names itself
+    /// with ([`super::relay`]).
+    pub(super) super::relay::Words,
+);
 
-type Handles = std::collections::BTreeMap<MachineId, vults_ipc::bridge::Requests>;
+/// What a served bridge is asked through: its requests, and the processes it starts.
+type Handle = (vults_ipc::bridge::Requests, vults_ipc::bridge::Processes);
+type Handles = std::collections::BTreeMap<MachineId, Handle>;
 
 impl Bridges {
     pub fn of(&self, machine: &MachineId) -> Option<vults_ipc::bridge::Requests> {
-        self.0.lock().ok()?.get(machine).cloned()
+        Some(self.0.lock().ok()?.get(machine)?.0.clone())
     }
 
-    /// Keeps `requests` as the machine's handle until the guard drops.
-    pub fn hold(&self, machine: &MachineId, requests: vults_ipc::bridge::Requests) -> Held {
+    /// The handle to start processes in `machine` with, while its bridge is served.
+    pub fn processes(&self, machine: &MachineId) -> Option<vults_ipc::bridge::Processes> {
+        Some(self.0.lock().ok()?.get(machine)?.1.clone())
+    }
+
+    /// Keeps `requests` and `processes` as the machine's handles until the guard drops.
+    pub fn hold(
+        &self,
+        machine: &MachineId,
+        requests: vults_ipc::bridge::Requests,
+        processes: vults_ipc::bridge::Processes,
+    ) -> Held {
         if let Ok(mut handles) = self.0.lock() {
-            handles.insert(machine.clone(), requests.clone());
+            handles.insert(machine.clone(), (requests.clone(), processes));
         }
         Held {
             bridges: self.clone(),
             machine: machine.clone(),
             requests,
         }
+    }
+
+    /// The words a distro's processes name their connections to the app with.
+    pub fn words(&self) -> &super::relay::Words {
+        &self.1
     }
 }
 
@@ -58,7 +80,7 @@ impl Drop for Held {
         if let Ok(mut handles) = self.bridges.0.lock()
             && handles
                 .get(&self.machine)
-                .is_some_and(|held| held.same(&self.requests))
+                .is_some_and(|held| held.0.same(&self.requests))
         {
             handles.remove(&self.machine);
         }
@@ -133,7 +155,7 @@ pub async fn run(
     }
     // Either future owns the bridge's input: dropping it is what closes that input.
     let served = async {
-        let bridge = match connect(from_bridge, to_bridge, hello_wait).await {
+        let mut bridge = match connect(from_bridge, to_bridge, hello_wait).await {
             Ok(bridge) => bridge,
             Err(ConnectError::NoHello { why, said }) => {
                 tracing::warn!(%machine, ?why, "no bridge said hello: {said}");
@@ -144,7 +166,16 @@ pub async fn run(
         };
         // Reachable before the supervisor hears the hello, and no longer once this future is
         // done or dropped (a stop): a command never finds the handle of a bridge given up on.
-        let _held = bridges.hold(&machine, bridge.requests());
+        let _held = bridges.hold(&machine, bridge.requests(), bridge.processes());
+        // What a chat's CLI in the distro starts as its MCP server reaches the app here. The task
+        // ends with the stream: its queue closes when the bridge is no longer served.
+        if let Some(relayed) = bridge.relayed() {
+            tokio::spawn(super::relay::serve(
+                machine.clone(),
+                bridges.words().clone(),
+                relayed,
+            ));
+        }
         let hello = Input::Hello {
             hello: Box::new(bridge.hello().clone()),
             agreement: bridge.agreement(),

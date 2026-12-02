@@ -550,7 +550,7 @@ assert.match(forge.element.textContent, /Pull request #10 created\./);
   assert.deepEqual(asked, [unc], "the folder goes to the app as the conversation names it");
   const distro = bar.element.querySelector(".workspace-distro");
   assert.equal(distro.textContent, "Ubuntu", "the bar names the distro");
-  assert.equal(distro.title, "This folder is in the WSL distro Ubuntu: its git runs there.");
+  assert.equal(distro.title, "This folder is in the WSL distro Ubuntu: its git and the chat's agents run there.");
   bar.element.querySelector(".workspace-branch").click(); await tick();
   const rows = bar.element.querySelectorAll(".workspace-tree");
   assert.match(rows[1].textContent, /vults\/k3x9qa.*app-k3x9qa · 2 changes.*Chat here/);

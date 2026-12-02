@@ -35,7 +35,7 @@ const nest = createNest(
       steer: (text: string, generation?: number) => Bridge.chatSteer(text, generation ?? 0),
       reset: (provider, generation) => Bridge.chatReset(provider, generation),
       keyboard: () => {},
-      models: (provider) => Bridge.chatModels(provider),
+      models: (provider, folder) => Bridge.chatModels(provider, folder),
       pick: (folder) => Bridge.chatPick(folder),
       setPick: (folder, provider, pick) =>
         Bridge.setChatPick(folder, provider, pick),
@@ -52,7 +52,7 @@ const nest = createNest(
     switchEngine: (provider, generation) => Bridge.chatSwitchEngine(provider, generation),
     fork: (keep, generation) => Bridge.chatFork(keep, generation),
     continueNew: (generation) => Bridge.chatContinue(generation),
-    signIn: (provider) => Bridge.chatSignIn(provider),
+    signIn: (provider, folder) => Bridge.chatSignIn(provider, folder),
     paths: (folder, query) => Bridge.chatPaths(folder, query),
     paste: (name, bytes) => Bridge.chatPaste(name, bytes),
     reply: (id, text) => Bridge.chatReply(id, text),
@@ -62,7 +62,7 @@ const nest = createNest(
     worktreePlan: (folder) => Bridge.chatWorktreePlan(folder),
     worktreeAdd: (folder, path, branch) => Bridge.chatWorktreeAdd(folder, path, branch),
     skills: (folder) => Bridge.chatSkills(folder),
-      engines: () => Bridge.chatEngines(),
+      engines: (folder) => Bridge.chatEngines(folder),
       openFlock: () => void changeSize(async () => nest.open("flock")),
       pickFiles: (title) => Bridge.chatPickFiles(title),
       voice: {
