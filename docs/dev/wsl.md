@@ -292,11 +292,11 @@ whether the closed input arrives when the app is killed, or the watchdog is what
 **Left for WSL-3:** the Lab `wsl` and Settings → Machines, which drive the supervisor and call
 `run`; finding WSL and its distros; the first copy and the updates of the two binaries, with the
 home folder the absolute path needs; the core intent behind "retire this machine's sessions"
-(with WSL-5); every sentence of the states in four languages. **Left for the installer:** the
-`linux-bridge` build as a job the Windows release job needs, its two files per arch as Tauri
-resources beside `vults-hook.exe` (`app/tauri.bundle.windows.json`), in the list
-`scripts/bundle-windows.mjs` verifies, their SHA-256 compiled into the app, and how a developer's
-`npm run tauri dev` gets them (Q4). **Not built:** the two write queues with hook frames first
+(with WSL-5); every sentence of the states in four languages. **The installer** (built
+2026-12-02): release.yml's own `linux-bridge` job, which the Windows build needs; both arches' pairs
+as Tauri resources under `linux/<arch>/` with their `SHA256SUMS`, staged by
+`scripts/stage-linux-bridge.mjs` and checked in the payload by `scripts/bundle-windows.mjs`. A
+developer's `npm run tauri dev` gets them through `VULTS_LINUX_BINARIES` (Q4). **Not built:** the two write queues with hook frames first
 (only hook frames exist; built with the first requests, in [WSL-4](#what-wsl-4-built)), and the
 bridge ending its children (it has none yet).
 
@@ -1179,7 +1179,7 @@ One JSON object per line over the bridge's stdin and stdout, as the hook protoco
 (`crates/protocol/src/lib.rs:1-2`). A line is at most `MAX_LINE` (about 1.33 MiB: a hook message
 of `MAX_MESSAGE`, 1 MiB, in base64, and the frame around it; not `MAX_MESSAGE` itself as this
 page first said, which a relayed hook line of that size could not fit). Bytes that are not
-text (a hook's line, file contents, images) travel base64; large ones in chunks of 64 KiB. JSON
+text (a hook's line, file contents, images) travel base64; large ones in chunks of 32 KiB (WSL-8: a frame over 64 KiB is slow). JSON
 lines survive whatever `wsl.exe` does to line endings; a trailing `\r` is dropped. Whether the
 pipe is 8-bit clean is *not verified* (Q2), and the framing does not depend on it: a frame is
 written in ASCII alone, anything above 127 as a `\u` escape. What the process prints before the
@@ -1274,8 +1274,10 @@ Rules of the stream:
 4. An update of the two binaries after an app update happens at connect, without a new click: the
    Windows hook is already replaced that way at start (`app/src/installer.rs:423-527`). The paths
    in the agents' configs do not change, so no config is rewritten. See Q6.
-5. Disabling a distro stops its bridge. Removing it offers to remove the hooks (each a diff and a
-   click) and then deletes the two binaries. Hooks left behind exit 0 in silence (rule 1).
+5. Disabling a distro stops its bridge. *Forget this machine* forgets it on this side only (its
+   rules, policies and projects); the hooks and `~/.vults` in the distro stay until removed by
+   hand (the guide says how: Remove hooks, then delete `~/.vults`). Hooks left behind exit 0 in
+   silence (rule 1).
 
 ### Distro stopped, cold start, timeouts
 
@@ -1301,12 +1303,12 @@ Values to start from; the reference implementation's are in brackets.
 - CI: a `linux-bridge` job builds `vults-hook` and `vults-wsl` for both targets and uploads them
   (built, in `ci.yml`, on every PR: `x86_64` on `ubuntu-latest`, `aarch64` on an ARM runner, so no
   cross linker is kept); the Windows release job downloads them before `npm run bundle:windows`
-  (`.github/workflows/release.yml`; not built). The bridge's tests run on Linux in the `rust` job.
+  (`.github/workflows/release.yml`; it builds its own pair from the tagged commit, built 2026-12-02). The bridge's tests run on Linux in the `rust` job.
   The pipe pair that stands in for `wsl.exe` is in the tests of `crates/ipc` and `crates/wsl`,
   which run on Windows too; the supervisor needs none, being pure.
-- Installer: both files per arch become Tauri resources beside `vults-hook.exe`
-  (`app/tauri.bundle.windows.json:7`), are added to the list `scripts/bundle-windows.mjs` verifies,
-  and their SHA-256 is compiled into the app.
+- Installer: both files per arch are Tauri resources under `linux/<arch>/` with a `SHA256SUMS`
+  the app checks before a copy (`app/tauri.bundle.windows.json`), staged by
+  `scripts/stage-linux-bridge.mjs` and found in the payload by `scripts/bundle-windows.mjs`.
 - `scripts/check-hook-start.sh` runs on the musl hook in that job (cold start is rule 1's budget).
 - A developer's Windows build: how `npm run tauri dev` gets the two Linux binaries is Q4.
 

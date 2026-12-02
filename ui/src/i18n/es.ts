@@ -3465,7 +3465,7 @@ export default {
   "1 archived project": "1 proyecto archivado",
   "{n} archived projects": "{n} proyectos archivados",
   "Agents in WSL": "Agentes en WSL",
-  "Show the sessions of agents that run inside a WSL distro, answer their cards, and chat in a distro's folder with the agents installed there. Each distro is turned on in Settings, under Machines. It is still being built: usage, plans and a few other things do not reach a distro yet.": "Muestra las sesiones de los agentes que se ejecutan dentro de una distro de WSL, responde a sus tarjetas y chatea en la carpeta de una distro con los agentes instalados allí. Cada distro se activa en Configuración, en Máquinas. Todavía está en construcción: el uso, los planes y algunas otras cosas aún no llegan a una distro.",
+  "Show the sessions of agents that run inside a WSL distro, answer their cards, and chat in a distro's folder with the agents installed there. Each distro is turned on in Settings, under Machines. It is still being tested: the guide says what does not reach a distro yet.": "Muestra las sesiones de los agentes que se ejecutan dentro de una distro de WSL, responde a sus tarjetas y conversa en una carpeta de la distro con los agentes instalados allí. Cada distro se activa en Ajustes, en Máquinas. Todavía está en pruebas: la guía dice lo que aún no llega a una distro.",
   "Runs in the WSL distro {name}.": "Se ejecuta en la distro de WSL {name}.",
   "Machine": "Máquina",
   "Machines": "Máquinas",

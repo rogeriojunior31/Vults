@@ -3465,7 +3465,7 @@ export default {
   "1 archived project": "1 个已归档项目",
   "{n} archived projects": "{n} 个已归档项目",
   "Agents in WSL": "WSL 中的代理",
-  "Show the sessions of agents that run inside a WSL distro, answer their cards, and chat in a distro's folder with the agents installed there. Each distro is turned on in Settings, under Machines. It is still being built: usage, plans and a few other things do not reach a distro yet.": "显示在 WSL 发行版中运行的智能体会话，回应它们的卡片，并在发行版的文件夹中与安装在那里的智能体聊天。每个发行版都在“设置”的“机器”中开启。该功能仍在开发中：用量、套餐和其他一些内容暂时还无法用于发行版。",
+  "Show the sessions of agents that run inside a WSL distro, answer their cards, and chat in a distro's folder with the agents installed there. Each distro is turned on in Settings, under Machines. It is still being tested: the guide says what does not reach a distro yet.": "显示在 WSL 发行版中运行的代理的会话，回答它们的卡片，并在发行版的文件夹中与安装在那里的代理聊天。每个发行版在设置的“机器”中开启。仍在测试中：指南说明了哪些功能尚未覆盖发行版。",
   "Runs in the WSL distro {name}.": "在 WSL 发行版 {name} 中运行。",
   "Machine": "机器",
   "Machines": "机器",
