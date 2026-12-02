@@ -310,11 +310,7 @@ pub async fn diagnostic_report(app: tauri::AppHandle, window: tauri::Webview) ->
     }
     // A section per WSL distro turned on: its state, versions, kernel, git and agents.
     lines.extend(crate::machines::doctor::report(&app).await);
-    Ok(lines.join(
-        "
-",
-    ) + "
-")
+    Ok(lines.join("\n") + "\n")
 }
 
 /// What the app keeps on this computer, in bytes: read from the disk on a click or when the page
