@@ -4,7 +4,74 @@ use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager};
 use tokio::sync::oneshot;
 use vults_core::questions::{Owner, Revocation, Slot, Ticket};
-use vults_peer::requester::Requester;
+use vults_peer::requester::{Process, Requester};
+
+/// Who asks a question: a process chain of this computer, read here, or one of a WSL distro, read
+/// by that distro's bridge (docs/dev/wsl.md, C14).
+#[derive(Clone, Debug)]
+pub(crate) enum Proof {
+    Local(Requester),
+    Distro(Distro),
+}
+
+/// What a distro's bridge read of who asks. It reads the chain again while the connection lasts
+/// and closes the connection when the chain is gone; `standing` turns false then, for good.
+#[derive(Clone, Debug)]
+pub(crate) struct Distro {
+    pub machine: vults_core::MachineId,
+    pub relay: Process,
+    pub client: Process,
+    pub standing: std::sync::Arc<std::sync::atomic::AtomicBool>,
+}
+
+impl Proof {
+    pub(crate) fn relay(&self) -> Process {
+        match self {
+            Self::Local(proof) => proof.relay(),
+            Self::Distro(distro) => distro.relay,
+        }
+    }
+    pub(crate) fn client(&self) -> Process {
+        match self {
+            Self::Local(proof) => proof.client(),
+            Self::Distro(distro) => distro.client,
+        }
+    }
+    /// The chat's own CLI, started by this app. Never a distro's: an agent there always asks as
+    /// an external one, behind the user's consent.
+    pub(crate) fn launched_by(&self, app_pid: u32) -> bool {
+        match self {
+            Self::Local(proof) => proof.launched_by(app_pid),
+            Self::Distro(_) => false,
+        }
+    }
+    pub(crate) fn is_current(&self) -> bool {
+        match self {
+            Self::Local(proof) => proof.is_current(),
+            Self::Distro(distro) => distro.standing.load(std::sync::atomic::Ordering::Acquire),
+        }
+    }
+    /// The distro whose agent asks; none for this computer.
+    pub(crate) fn machine(&self) -> Option<&vults_core::MachineId> {
+        match self {
+            Self::Local(_) => None,
+            Self::Distro(distro) => Some(&distro.machine),
+        }
+    }
+}
+
+/// An audit line of a question, filed under the machine whose agent asked.
+trait OnMachine {
+    fn on_machine(self, machine: Option<&vults_core::MachineId>) -> vults_core::audit::Audit;
+}
+impl OnMachine for vults_core::audit::Audit {
+    fn on_machine(self, machine: Option<&vults_core::MachineId>) -> vults_core::audit::Audit {
+        match machine {
+            Some(machine) => self.on(machine),
+            None => self,
+        }
+    }
+}
 
 mod capture;
 pub(crate) mod install;
@@ -63,7 +130,7 @@ type Answer = Result<String, String>;
 pub(crate) enum Command {
     Open {
         connection: u64,
-        proof: Requester,
+        proof: Proof,
         request: String,
         question: String,
         received: Instant,
@@ -116,6 +183,8 @@ struct Offer {
     question: String,
     draft: String,
     client_pid: u32,
+    /// The WSL distro whose process asks; none for this computer's.
+    distro: Option<String>,
     seconds: u64,
     dictation: Option<Dictation>,
 }
@@ -137,7 +206,7 @@ impl Drop for Recording {
 }
 struct Pending {
     connection: u64,
-    proof: Requester,
+    proof: Proof,
     slot: Slot,
     ticket: Ticket,
     reply: Option<oneshot::Sender<Answer>>,
@@ -152,7 +221,7 @@ struct Delivery {
     action: oneshot::Sender<Result<(), String>>,
     sent: bool,
 }
-pub(crate) type AuditWork = (u64, Vec<vults_core::questions::Receipt>);
+pub(crate) type AuditWork = (u64, Vec<vults_core::audit::Audit>);
 #[derive(Default)]
 pub(crate) struct Questions {
     pending: Option<Pending>,
@@ -197,7 +266,8 @@ impl Questions {
                     ticket: delivery.pending.ticket,
                     outcome: vults_core::questions::Outcome::Revoked(reason),
                 }
-                .audit(),
+                .audit()
+                .on_machine(delivery.pending.proof.machine()),
             );
             let _ = delivery.action.send(Err(UNAVAILABLE.into()));
             self.pending = Some(delivery.pending);
@@ -205,7 +275,8 @@ impl Questions {
         if let Some(mut pending) = self.pending.take() {
             pending.slot.revoke(reason);
             for record in pending.slot.take_records() {
-                self.records.push(record.audit());
+                self.records
+                    .push(record.audit().on_machine(pending.proof.machine()));
             }
             if let Some(reply) = pending.reply {
                 let _ = reply.send(Err(UNAVAILABLE.into()));
@@ -253,6 +324,10 @@ impl Questions {
         if let Some((reason, phase)) = ended {
             self.finish(reason, phase);
         }
+    }
+    #[cfg(all(test, windows))]
+    pub(crate) fn view(&self) -> &View {
+        &self.view
     }
     pub(crate) fn surface(&self) -> &str {
         &self.view.surface
@@ -324,6 +399,7 @@ impl Questions {
                         question: offer.question,
                         draft: offer.draft,
                         client_pid: owner.client_pid,
+                        distro: proof.machine().and_then(|m| m.distro()).map(str::to_string),
                         seconds: offer.expires.saturating_duration_since(now).as_secs(),
                         dictation: None,
                     }),
@@ -462,7 +538,12 @@ impl Questions {
                 };
                 // Consumption precedes persistence/delivery; neither a timeout nor a lost ack retries text.
                 let mut pending = self.pending.take().expect("confirmed pending question");
-                let records = pending.slot.take_records();
+                let records = pending
+                    .slot
+                    .take_records()
+                    .into_iter()
+                    .map(|record| record.audit().on_machine(pending.proof.machine()))
+                    .collect();
                 pending.touched = now;
                 let connection = pending.connection;
                 self.delivery = Some(Delivery {
@@ -610,14 +691,14 @@ impl Questions {
 fn token(ticket: Ticket) -> String {
     ticket.binding.0.iter().map(|b| format!("{b:02x}")).collect()
 }
-pub(crate) async fn persist(records: Vec<vults_core::questions::Receipt>) -> bool {
+pub(crate) async fn persist(records: Vec<vults_core::audit::Audit>) -> bool {
     persist_at(crate::history::dir(), records).await
 }
-async fn persist_at(dir: std::path::PathBuf, records: Vec<vults_core::questions::Receipt>) -> bool {
+async fn persist_at(dir: std::path::PathBuf, records: Vec<vults_core::audit::Audit>) -> bool {
     let write = tauri::async_runtime::spawn_blocking(move || {
         let mut store = vults_store::Store::open_current(&dir)?;
         for record in records {
-            store.append_audit(crate::history::unix_now(), &record.audit())?;
+            store.append_audit(crate::history::unix_now(), &record)?;
         }
         Ok::<_, vults_store::Error>(())
     });

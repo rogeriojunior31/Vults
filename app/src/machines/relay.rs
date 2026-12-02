@@ -86,7 +86,16 @@ fn random() -> Option<[u8; 16]> {
 
 /// Answers the connections relayed from `machine`'s bridge until its stream ends.
 pub async fn serve(machine: MachineId, words: Words, mut relayed: mpsc::Receiver<Relayed>) {
-    while let Some(Relayed { token, stream }) = relayed.recv().await {
+    while let Some(Relayed { token, stream, asker }) = relayed.recv().await {
+        // An agent's question-only server: no word of the app's, but who asks as the distro's
+        // bridge read it (docs/dev/wsl.md, C14). Served by the app's own question code.
+        if let Some(asker) = asker {
+            #[cfg(any(target_os = "linux", windows))]
+            crate::questions::transport::serve_distro(machine.clone(), asker, stream);
+            #[cfg(not(any(target_os = "linux", windows)))]
+            drop((asker, stream));
+            continue;
+        }
         // Dropping the stream closes the connection in the distro.
         let Some(served) = words.served(&machine, &token) else {
             tracing::warn!(%machine, "a relayed connection named no word of this app's: dropped");
@@ -240,6 +249,7 @@ mod tests {
             .send(Relayed {
                 token: "ab".repeat(16),
                 stream: app,
+                asker: None,
             })
             .await
             .unwrap();
@@ -256,6 +266,7 @@ mod tests {
             .send(Relayed {
                 token: word,
                 stream: app,
+                asker: None,
             })
             .await
             .unwrap();

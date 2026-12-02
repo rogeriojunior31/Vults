@@ -457,6 +457,7 @@ pub fn start(app: AppHandle) {
     #[cfg(any(target_os = "linux", windows))]
     {
         let (questions_tx, mut questions_rx) = mpsc::channel(32);
+        crate::questions::transport::hand_over(questions_tx.clone());
         tauri::async_runtime::spawn(async move {
             if let Ok(path) = crate::questions::transport::path()
                 && let Err(error) = crate::questions::transport::serve(path, questions_tx).await

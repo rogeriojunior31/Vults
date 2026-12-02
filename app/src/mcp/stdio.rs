@@ -71,7 +71,9 @@ pub(crate) fn run(questions_only: bool) {
         rx,
         std::io::stdout().lock(),
         &folder,
-        crate::questions::transport::path().ok(),
+        crate::questions::transport::path()
+            .ok()
+            .map(crate::questions::transport::local),
         || questions_on(questions_only),
         questions_only,
     );
@@ -80,7 +82,7 @@ pub(crate) fn serve(
     rx: mpsc::Receiver<Result<Value, ()>>,
     mut out: impl Write,
     folder: &Path,
-    path: Option<PathBuf>,
+    asker: Option<crate::questions::transport::Ask>,
     enabled: impl Fn() -> bool,
     questions_only: bool,
 ) {
@@ -192,7 +194,7 @@ pub(crate) fn serve(
                 }
                 continue;
             }
-            let Some(path) = path.clone() else {
+            let Some(asker) = asker.clone() else {
                 if write(&mut out, result(id, Err(NOT_RUNNING.into()))).is_err() {
                     break;
                 }
@@ -204,7 +206,7 @@ pub(crate) fn serve(
             let cancelled = cancel.clone();
             let (tx, result) = mpsc::sync_channel(1);
             std::thread::spawn(move || {
-                let _ = tx.send(crate::questions::transport::ask(&path, key, question, cancelled));
+                let _ = tx.send(asker(key, question, cancelled));
             });
             pending = Some(Pending {
                 id,
