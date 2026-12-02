@@ -20,6 +20,7 @@ pub mod metrics;
 mod opencode;
 mod other;
 pub mod prices;
+pub mod questions;
 mod qwen;
 pub mod registry;
 pub mod resets;

@@ -31,9 +31,10 @@ pub mod ops;
 /// starts in the distro (`proc.*`), the relay of a distro process's lines to the app (`relay.*`)
 /// and the kinds for the app's own files there; 6 the kinds for usage, live metrics and the
 /// account of the distro's agents; 7 the small reads of the rest of the matrix (`cli.versions`,
-/// `machine.diag`, `net.listens`, `chat.servers`, `files.words`). The number is how the app
-/// tells a bridge left in a distro to replace, so a new set of kinds takes a new number.
-pub const VERSION: u32 = 7;
+/// `machine.diag`, `net.listens`, `chat.servers`, `files.words`); 9 the question-only MCP of an
+/// agent in the distro (`relay.ask`, `questions.*`). The number is how the app tells a bridge
+/// left in a distro to replace, so a new set of kinds takes a new number.
+pub const VERSION: u32 = 9;
 /// The oldest bridge protocol this build still speaks.
 pub const MIN_VERSION: u32 = 1;
 
@@ -88,6 +89,10 @@ pub const MAX_START: usize = 192 * 1024;
 pub const MAX_RELAYS: usize = 16;
 /// The longest word a relayed connection names itself with.
 pub const MAX_TOKEN: usize = 128;
+/// The word `vults-wsl --questions-mcp` opens its relayed connection with: not a secret, since
+/// what proves who asks is the process chain the bridge reads ([`Frame::RelayAsk`]), as on the
+/// app's own computer. Never one the app gives out (those are 32 hexadecimal digits).
+pub const QUESTIONS_WORD: &str = "questions";
 
 /// [`Frame::ProcExit`]'s `err`: the program is nowhere on the login shell's `PATH`.
 pub const EXIT_NOT_FOUND: &str = "not_found";
@@ -229,9 +234,34 @@ pub enum Frame {
     /// Either way: that connection is over.
     #[serde(rename = "relay.close")]
     RelayClose { ch: u64 },
+    /// bridge → app (protocol 9): a process of the distro opened a question-only MCP connection
+    /// ([`QUESTIONS_WORD`]), in place of [`Frame::RelayOpen`]. `asker` is what the bridge read of
+    /// it from the kernel and `/proc`: the connecting process is the bridge's own executable, and
+    /// above it, past system shells, the agent that started it. The bridge reads the chain again
+    /// while the connection lasts and closes it ([`Frame::RelayClose`]) as soon as one of those
+    /// processes is gone or another. The rest of the connection is `relay.data` and
+    /// `relay.close`, as for any relayed one.
+    #[serde(rename = "relay.ask")]
+    RelayAsk { ch: u64, asker: Asker },
     /// A type from a later version: dropped.
     #[serde(other)]
     Unknown,
+}
+
+/// One process of the distro, by its pid and its start time (in clock ticks since boot, the
+/// 22nd field of `/proc/<pid>/stat`): a pid given to another process later has another.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Process {
+    pub pid: u32,
+    pub started: u64,
+}
+
+/// Who asks through a [`Frame::RelayAsk`]: the relay process that connected, and the agent above
+/// it.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Asker {
+    pub relay: Process,
+    pub client: Process,
 }
 
 /// What [`Frame::ProcStart`] carries.
@@ -798,6 +828,27 @@ mod tests {
             }),
             json!({ "t": "relay.open", "ch": 4, "token": "t" })
         );
+        let ask = Frame::RelayAsk {
+            ch: 5,
+            asker: Asker {
+                relay: Process {
+                    pid: 900,
+                    started: 41,
+                },
+                client: Process {
+                    pid: 812,
+                    started: 40,
+                },
+            },
+        };
+        assert_eq!(
+            wire(&ask),
+            json!({ "t": "relay.ask", "ch": 5, "asker": {
+                "relay": { "pid": 900, "started": 41 }, "client": { "pid": 812, "started": 40 } } })
+        );
+        assert_eq!(decode(&encode(&ask).unwrap()[..]).unwrap(), ask);
+        assert!(ops::is_token(QUESTIONS_WORD));
+        assert_ne!(QUESTIONS_WORD.len(), 32, "never a word the app gives out");
         let welcome = wire(&Frame::Welcome(Welcome {
             magic: MAGIC.into(),
             speak: 1,

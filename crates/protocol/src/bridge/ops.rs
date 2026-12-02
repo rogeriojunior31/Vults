@@ -256,8 +256,31 @@ pub const FILES_WORDS: Op = Op {
     v: 1,
 };
 
+// --- The question-only MCP of an agent in the distro (docs/dev/wsl.md, C14): protocol 9 -------
+//
+// The entry `vults-questions` in Claude Code's or Codex's own config, which runs this bridge's
+// file as `vults-wsl --questions-mcp` (`vults_agents::questions`, the edit the app makes for its
+// own computer). Same rules as `config.*`: a write only for the fingerprint of a diff the user saw.
+
+/// Whether the entry is in the agent's config. Takes [`Agent`], gives [`QuestionsEntry`].
+pub const QUESTIONS_STATUS: Op = Op {
+    name: "questions.status",
+    v: 1,
+};
+/// What installing or removing the entry would change. Takes [`Change`], gives [`Diff`].
+pub const QUESTIONS_PREVIEW: Op = Op {
+    name: "questions.preview",
+    v: 1,
+};
+/// Writes what the preview with that fingerprint showed, after a dated backup. Takes [`Apply`],
+/// gives [`Applied`] (with the agent's config as `path`).
+pub const QUESTIONS_APPLY: Op = Op {
+    name: "questions.apply",
+    v: 1,
+};
+
 /// Every kind this build has.
-pub const ALL: [Op; 35] = [
+pub const ALL: [Op; 38] = [
     CONFIG_STATUS,
     CONFIG_PREVIEW,
     CONFIG_APPLY,
@@ -293,7 +316,25 @@ pub const ALL: [Op; 35] = [
     NET_LISTENS,
     CHAT_SERVERS,
     FILES_WORDS,
+    QUESTIONS_STATUS,
+    QUESTIONS_PREVIEW,
+    QUESTIONS_APPLY,
 ];
+
+/// What a [`QUESTIONS_STATUS`] read: the config file, as the distro names it, and whether the
+/// entry is in it.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct QuestionsEntry {
+    pub path: String,
+    pub installed: bool,
+}
+
+/// A config change as a unified diff, and the fingerprint of the bytes it was computed from.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct Diff {
+    pub diff: String,
+    pub fingerprint: String,
+}
 
 /// Most logs one [`UsageLogs`] names, most replies one [`UsageStep`] holds, and the longest
 /// model name or reply key kept of one (a longer one is cut: a frame must hold the answer).
@@ -928,6 +969,9 @@ mod tests {
                 ("net.listens", 1),
                 ("chat.servers", 1),
                 ("files.words", 1),
+                ("questions.status", 1),
+                ("questions.preview", 1),
+                ("questions.apply", 1),
             ]
         );
         let unique: std::collections::BTreeSet<_> = ALL.iter().map(|op| op.name).collect();

@@ -1273,6 +1273,21 @@ mod tests {
                 json!({ "cwd": "/home/ana/proj" }),
                 json!({ "root": "/home/ana/proj", "name": "proj", "words": ["proj", "main"] }),
             ),
+            (
+                ops::QUESTIONS_STATUS,
+                json!({ "agent": "claude" }),
+                json!({ "done": { "path": "/home/ana/.claude.json", "installed": false } }),
+            ),
+            (
+                ops::QUESTIONS_PREVIEW,
+                json!({ "agent": "codex", "install": true }),
+                json!({ "done": { "diff": "+ vults-questions", "fingerprint": "00ff" } }),
+            ),
+            (
+                ops::QUESTIONS_APPLY,
+                json!({ "agent": "codex", "install": true, "fingerprint": "00ff" }),
+                json!({ "done": { "path": "/home/ana/.codex/config.toml", "backup": null } }),
+            ),
         ];
         assert_eq!(cases.len(), ops::ALL.len(), "every kind has its round trip");
         let mut numbers = Vec::new();
