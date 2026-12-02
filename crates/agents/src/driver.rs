@@ -157,6 +157,15 @@ pub enum Role {
     Specialist,
 }
 
+/// One MCP server as a command of the machine the agent runs on: no variable and no secret, so
+/// it may stand on a command line.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct McpServer {
+    pub name: String,
+    pub command: String,
+    pub args: Vec<String>,
+}
+
 /// What an agent runs with: given when the driver is made, fixed for its conversation.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Spec {
@@ -174,6 +183,10 @@ pub struct Spec {
     /// An MCP config file for this process alone (M7); never a write to the agent's config.
     /// Both specialist CLIs accept the host relay; companion Codex keeps its own MCP setup.
     pub mcp_config: Option<PathBuf>,
+    /// The servers `mcp_config` names, when that file is on another machine and so cannot be
+    /// read here: what a CLI that takes its servers one by one (Codex, an ACP agent) is given.
+    /// Empty on this computer, where the file itself is read.
+    pub mcp_servers: Vec<McpServer>,
     /// Appended to the system prompt after the persona (M2's frozen context).
     pub system_append: Option<String>,
     pub sandbox: Sandbox,

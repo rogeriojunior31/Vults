@@ -372,6 +372,51 @@ pub async fn mcp_config(
     Some(PathBuf::from(done.path))
 }
 
+/// [`mcp_config`], for an engine that is told its MCP servers one by one (Codex, the ACP
+/// agents): the same file in the distro, and Zeca's server as the command that runs the bridge's
+/// relay from that file. The word stays in the file, which only the distro's user reads: it is
+/// on no command line. None as for [`mcp_config`], and with a bridge that lacks the kind.
+pub async fn mcp_servers(
+    app: &AppHandle,
+    machine: &MachineId,
+    conversation: Option<i64>,
+    folder: &Path,
+) -> Option<(PathBuf, Vec<vults_agents::driver::McpServer>)> {
+    let requests = reach(app, machine).ok()?;
+    let machines = app.try_state::<super::page::Machines>()?;
+    let token = machines.bridges().words().give(super::relay::Served {
+        machine: machine.clone(),
+        conversation,
+        folder: folder.to_path_buf(),
+    })?;
+    let asked = ops::McpConfig {
+        key: key(conversation),
+        servers: vec![ops::McpServer {
+            name: crate::mcp::NAME.into(),
+            token,
+        }],
+    };
+    let done: ops::McpServers = call(&requests, ops::CHAT_SERVERS, &asked, super::agents::CALL_TIMEOUT)
+        .await
+        .ok()?;
+    Some((PathBuf::from(&done.path), servers_of(done)))
+}
+
+/// What the bridge answered, as the servers a driver is given. Only Zeca's own, by the name the
+/// app asked for, run by an absolute file of the distro: anything else a bridge may say is left
+/// out.
+pub fn servers_of(done: ops::McpServers) -> Vec<vults_agents::driver::McpServer> {
+    done.servers
+        .into_iter()
+        .filter(|server| server.name == crate::mcp::NAME && ops::is_distro_path(&server.command))
+        .map(|server| vults_agents::driver::McpServer {
+            name: server.name,
+            command: server.command,
+            args: server.args,
+        })
+        .collect()
+}
+
 /// A conversation is deleted: its files in the distro go with it, when the distro can be asked
 /// now, and its relay word in any case. Best effort: a distro that is off keeps them.
 pub async fn forget(app: &AppHandle, folder: &str, conversation: i64) {

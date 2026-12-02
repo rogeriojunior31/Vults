@@ -951,6 +951,22 @@ pub(crate) fn zeca_servers(spec: &Spec) -> Vec<(String, String, Vec<String>)> {
     if spec.role == Role::Specialist {
         return Vec::new();
     }
+    let plain_name = |name: &str| {
+        !name.is_empty()
+            && name
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+    };
+    // A CLI on another machine: the config file is there, and the app handed over what it
+    // names (docs/dev/wsl.md, E12).
+    if !spec.mcp_servers.is_empty() {
+        return spec
+            .mcp_servers
+            .iter()
+            .filter(|server| plain_name(&server.name) && !server.command.is_empty())
+            .map(|server| (server.name.clone(), server.command.clone(), server.args.clone()))
+            .collect();
+    }
     let Some(config) = spec
         .mcp_config
         .as_ref()
@@ -1144,6 +1160,41 @@ mod tests {
         spec.mcp_config = Some(dir.join("missing.json"));
         assert!(zeca_mcp(&spec).is_empty());
         std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// In a distro the config file cannot be read from here: the app hands over what it names,
+    /// and Codex and an ACP agent are given the relay as a command with no word in it.
+    #[test]
+    fn a_cli_on_another_machine_is_given_the_servers_the_app_handed_over() {
+        use vults_agents::driver::McpServer;
+        let file = "/home/ana/.vults/chat/c7/mcp.json";
+        let mut spec = Spec::in_dir("/home/ana/proj".into());
+        // A path of the distro: nothing by that name exists on this computer.
+        spec.mcp_config = Some(file.into());
+        assert!(zeca_mcp(&spec).is_empty(), "with nothing handed over, no server");
+        spec.mcp_servers = vec![
+            McpServer {
+                name: "vults-zeca".into(),
+                command: "/home/ana/.vults/bin/vults-wsl".into(),
+                args: vec!["--mcp-relay".into(), file.into(), "vults-zeca".into()],
+            },
+            McpServer {
+                name: "bad name".into(),
+                command: "/bin/x".into(),
+                args: vec![],
+            },
+        ];
+        assert_eq!(
+            zeca_mcp(&spec),
+            [
+                r#"mcp_servers.vults-zeca.command="/home/ana/.vults/bin/vults-wsl""#.to_string(),
+                r#"mcp_servers.vults-zeca.args=["--mcp-relay","/home/ana/.vults/chat/c7/mcp.json","vults-zeca"]"#
+                    .to_string(),
+            ]
+        );
+        assert_eq!(zeca_servers(&spec).len(), 1);
+        spec.role = Role::Specialist;
+        assert!(zeca_mcp(&spec).is_empty());
     }
 
     /// A subagent's notifications name its own thread; an answer to a request names none.
