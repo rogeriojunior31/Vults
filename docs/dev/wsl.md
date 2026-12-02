@@ -985,8 +985,10 @@ of the folder and of `/etc/passwd` refused; `metrics.read` 1.2 ms, the Codex ses
 back, no organisation unless asked, a broken file answered as unreadable and a missing one as
 signed out; the bridge's whole log held neither the sign-in nor a word of the transcript; and
 `wsl.exe` ended in 8 ms with nothing left. The test stops before the request to Anthropic. The
-Linux unit tests of the bridge, the agents (built without SQLite inside the bridge), the app's
-end and the protocol ran inside the distro as static test programs.
+Linux unit tests of the bridge (75, and 4 that start the built binary), the app's end (33), the
+protocol (38), the workspace (23), `agent-config` (52) and the agents as the bridge builds them,
+without SQLite (158), ran inside the distro as static test programs; three more of the agents'
+cannot run as a copied program (they read this repository's files, or start Node and Python).
 
 **Known and open:** the walk in the running app; a real account on either side (the Codex and
 Claude reads through a real CLI in a distro, a banked reset read and used: none was tried, the
