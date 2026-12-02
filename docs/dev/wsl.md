@@ -927,7 +927,7 @@ left this computer.** Where it differs from sections 2 and 3, this is what stand
   was not taken: it would move every conversation, what was said in it included, into the
   app's memory on Windows, and the scan promises only numbers cross. Measured before choosing:
   the release bridge for `x86_64-unknown-linux-musl` grew from 2 273 360 to 3 508 280 bytes
-  (+1.2 MB, SQLite at `-Os`; the hook is unchanged, it links no `agents`), is still a
+  with SQLite alone (+1.2 MB at `-Os`; 3 546 552 with the two new kinds; the hook is unchanged, it links no `agents`), is still a
   `static-pie` with no interpreter, and `scripts/check-linux-bridge.sh` passes on it in the test
   distro. CI's two `linux-bridge` jobs (`ci.yml`, `release.yml`) install `musl-tools` and set
   `CC_<target>=musl-gcc`: `cc` would otherwise look for `x86_64-linux-musl-gcc` or
@@ -1023,6 +1023,24 @@ Linux unit tests of the bridge (75, and 4 that start the built binary), the app'
 protocol (38), the workspace (23), `agent-config` (52) and the agents as the bridge builds them,
 without SQLite (158), ran inside the distro as static test programs; three more of the agents'
 cannot run as a copied program (they read this repository's files, or start Node and Python).
+
+Protocol 8 measured by the ignored test `machines::usage_db_real::a_real_distro…`, with a debug
+bridge (built on Windows with `zig cc`) copied to `/tmp/vults-db-<pid>/bin` and `HOME` under the
+same folder, OpenCode's database, an Antigravity conversation and Hermes's state made up on
+Windows and copied in, each holding a sentence that must not come back: hello in 112 ms
+(protocol 8); `usage.dbs` 27 ms, the conversation and OpenCode's database listed and a linked
+database out of the folder not; `usage.db` 2 ms for OpenCode and 1.5 ms for the conversation,
+numbers only; OpenCode's database asked as Antigravity's or Hermes's as OpenCode's, the link,
+the file out of the folder, a path climbing out of it and `/etc/passwd` refused; the app's pass
+(`scan_distro_dbs`) into a store of the test 34 ms, OpenCode's reply and the conversation's two
+counted under `wsl:archlinux`; again 3 ms and nothing added (the conversation not asked);
+OpenCode's database grown by one reply, only it added (31 ms); `metrics.read` 4 ms, OpenCode's
+session with its cost (0.125), model, tokens, response time and context (11 951), Hermes's with
+its cost (0.25), model and tokens; the bridge's log held nothing said. Inside the distro as
+static test programs: the bridge 81 and 4 that start it, the app's end 33, the protocol 38, the
+workspace 26, `agent-config` 52, and the agents as the bridge now builds them, with SQLite, 174
+(the same three as above cannot run copied). The release bridge for `x86_64` passes
+`scripts/check-linux-bridge.sh` in the distro.
 
 **Known and open:** the walk in the running app; a real account on either side (the Codex and
 Claude reads through a real CLI in a distro, a banked reset read and used: none was tried, the
