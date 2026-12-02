@@ -1,5 +1,5 @@
 # Protocolo do hook
-<!-- source: a7493cc2929f -->
+<!-- source: fb287441529c -->
 
 O `vults-hook` e o app trocam um objeto JSON por linha através de um socket local.
 
@@ -210,7 +210,7 @@ Sem ponte rodando, o hook não encontra socket e não imprime nada.
 A ponte fala primeiro:
 
 ```json
-{ "t": "hello", "magic": "vults-bridge", "bridge": 12, "min": 1, "hook": 9, "build": "0.1.0",
+{ "t": "hello", "magic": "vults-bridge", "bridge": 13, "min": 1, "hook": 9, "build": "0.1.0",
   "uid": 1000, "user": "me", "home": "/home/me", "distro": "Ubuntu", "kernel": "6.6.87.2-microsoft-standard-WSL2",
   "arch": "x86_64", "sockets": ["/run/user/1000/vults.sock", "/tmp/vults-1000/vults.sock"],
   "busy": [], "relay": "/run/user/1000/vults-relay.sock" }
@@ -222,11 +222,11 @@ servidor responde, e `relay` o socket do [repasse](#the-relay). `distro` é como
 mesma: mostrado, nunca confiado. O app responde:
 
 ```json
-{ "t": "welcome", "magic": "vults-bridge", "speak": 12, "app": "0.1.0" }
+{ "t": "welcome", "magic": "vults-bridge", "speak": 13, "app": "0.1.0" }
 ```
 
 `speak` é o protocolo que os dois usam dali em diante. Nenhuma conexão de hook é aceita antes do
-welcome, e uma ponte sem welcome em 10 s sai. O protocolo da ponte é o **12**, e o mais antigo ainda
+welcome, e uma ponte sem welcome em 10 s sai. O protocolo da ponte é o **13**, e o mais antigo ainda
 falado é o **1**:
 
 | O hello da ponte | O app |
@@ -250,7 +250,7 @@ a própria versão.
 | Heartbeat | `ping {n}`, `pong {n}` | o app, e a volta | A cada 5 s. Qualquer quadro conta como sinal de vida; depois de 15 s de silêncio cada lado dá o outro por perdido, e a ponte para junto com os processos dela |
 | Repasse de hooks | `hook.open {conn}`, `hook.line {conn, data}`, `hook.reply {conn, data}`, `hook.close {conn}` | `open` e `line` da ponte, `reply` do app, `close` dos dois lados | Um hook se conectou (numerado, nunca reutilizado), a única linha dele, cada linha de volta para ele, o fim. As linhas são as do próprio hook, intactas, em base64. O app passa cada conexão ao mesmo tratador de um hook local, então a confirmação, os prazos e o `unsupported` são os mesmos |
 | Pedidos | `req {id, op, v, args}`, `res {id, ok}` ou `res {id, err}` | o app, e a volta | Uma chamada curta do tipo `op` na versão `v` (abaixo) |
-| Processos (desde o 5) | `proc.start {ch, argv, env, unset, cwd, stdin, stderr}`, `proc.in {ch, data}`, `proc.eof {ch}`, `proc.stop {ch}` | do app para a ponte | Um programa para rodar na distro: `argv` inteiro, nunca lido por um shell; `env` e `unset` mudam o ambiente da ponte com as variáveis guardadas do shell de login; `cwd` um caminho absoluto da distro. `proc.stop` manda `SIGTERM` ao grupo de processos dele, `SIGKILL` 3 s depois |
+| Processos (desde o 5) | `proc.start {ch, argv, env, unset, cwd, stdin, stderr}`, `proc.in {ch, data}`, `proc.eof {ch}`, `proc.stop {ch}` | do app para a ponte | Um programa para rodar na distro: `argv` inteiro, nunca lido por um shell; `env` e `unset` mudam o ambiente da ponte com as variáveis guardadas do shell de login; `cwd` um caminho absoluto da distro. `proc.stop` manda `SIGTERM` ao grupo de processos dele, `SIGKILL` 3 s depois. Com `clean: true` (desde o 13) ele recebe só o `env` e o `PATH` do shell de login, nada mais de nenhum dos dois ambientes (um Codex limpo) |
 | | `proc.started {ch, pid}`, `proc.out {ch, fd, data}`, `proc.exit {ch, code \| signal \| err}` | da ponte para o app | Ele roda; o que ele escreveu no `fd` 1 ou 2; o fim dele, depois de toda a saída. `err` quando nada iniciou: `not_found`, `limit`, `args`, `cwd`, `failed` |
 | | `proc.ack {ch, n}` | nos dois sentidos | Mais `n` bytes foram consumidos. Cada lado só manda o que o outro confirmou, 256 KiB no máximo por processo; um pedaço de dados tem no máximo 32 KiB |
 | Repasse (desde o 5) | `relay.open {ch, token}`, `relay.data {ch, data}`, `relay.close {ch}` | `open` da ponte, o resto nos dois sentidos | Um processo da distro que conversa com o app ([abaixo](#the-relay)) |
@@ -283,6 +283,7 @@ caminho nos argumentos é um caminho absoluto da distro. Todo tipo está na vers
 | Perguntas | `questions.status`, `questions.preview`, `questions.apply` (a entrada do MCP só de perguntas na configuração de um agente, com a impressão digital da prévia que o usuário viu) | 9 |
 | Sessões | `session.name` (o nome de uma sessão escrito no agente dela), `agy.card` (se um comando do Antigravity vai para um cartão) | 10; `agy.card` 11 |
 | O chat e os poleiros | `skills.list` (as skills do Claude Code da home da distro e de uma pasta: nomes e descrições), `roost.share`, `roost.share.preview`, `roost.share.apply` (o `CLAUDE.md` de um repositório importando o `AGENTS.md` dele, escrito com a impressão digital da prévia que o usuário viu, com o backup em `~/.vults/backups`) | 12 |
+| Codex limpo | `codex.home` (a pasta própria de um Codex limpo em `~/.vults/codex/<scope>/accounts/<account>`, privada, recusada quando tem uma configuração, hooks ou regras; com uma thread conferida ou registrada como dela). Ela não guarda login nenhum: o app o entrega à CLI pela entrada padrão, em memória | 13 |
 
 Só o `config.apply` e o `questions.apply` escrevem a configuração de um agente, e só o
 `repo.commit`, o `repo.push`, os tipos de worktree e o `roost.share.apply` escrevem num
@@ -300,7 +301,9 @@ para a conversa a que deu aquela palavra; uma palavra que ele não deu para aque
 descartada. Quando a ponte lê que o processo acima do repasse é um que ela iniciou (a própria CLI
 do chat), ela abre a conexão como `relay.chat`, e o app oferece também a essa CLI as ferramentas de
 pergunta do chat, como faz com o próprio filho no Windows; uma resposta é texto e nunca responde a
-uma permissão.
+uma permissão. O turno de um especialista ganha uma palavra própria, com o nome `vults-specialist`
+numa configuração daquele turno: o app responde às linhas dele com as ferramentas do especialista
+naquele turno, cada escrita atrás de um card, e esquece a palavra quando o turno acaba.
 
 <a id="bridge-limits"></a>
 

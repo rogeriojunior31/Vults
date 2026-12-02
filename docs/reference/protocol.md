@@ -191,7 +191,7 @@ alone. With no bridge running the hook finds no socket and prints nothing.
 The bridge speaks first:
 
 ```json
-{ "t": "hello", "magic": "vults-bridge", "bridge": 12, "min": 1, "hook": 9, "build": "0.1.0",
+{ "t": "hello", "magic": "vults-bridge", "bridge": 13, "min": 1, "hook": 9, "build": "0.1.0",
   "uid": 1000, "user": "me", "home": "/home/me", "distro": "Ubuntu", "kernel": "6.6.87.2-microsoft-standard-WSL2",
   "arch": "x86_64", "sockets": ["/run/user/1000/vults.sock", "/tmp/vults-1000/vults.sock"],
   "busy": [], "relay": "/run/user/1000/vults-relay.sock" }
@@ -203,11 +203,11 @@ and `relay` the socket of the [relay](#the-relay). `distro` is what the distro c
 never trusted. The app answers:
 
 ```json
-{ "t": "welcome", "magic": "vults-bridge", "speak": 12, "app": "0.1.0" }
+{ "t": "welcome", "magic": "vults-bridge", "speak": 13, "app": "0.1.0" }
 ```
 
 `speak` is the protocol both use from then on. No hook connection is accepted before the welcome,
-and a bridge with no welcome within 10 s exits. The bridge protocol is **12**, and the oldest still
+and a bridge with no welcome within 10 s exits. The bridge protocol is **13**, and the oldest still
 spoken is **1**:
 
 | The bridge's hello | The app |
@@ -228,7 +228,7 @@ frame types, which an older side drops unread, and request kinds, each with its 
 | Heartbeat | `ping {n}`, `pong {n}` | app, and back | Every 5 s. Any frame counts as a sign of life; after 15 s of silence each side takes the other for gone, and the bridge stops with its processes |
 | Hook relay | `hook.open {conn}`, `hook.line {conn, data}`, `hook.reply {conn, data}`, `hook.close {conn}` | `open` and `line` from the bridge, `reply` from the app, `close` either way | A hook connected (numbered, never reused), its one line, each line back to it, the end. The lines are the hook's own, untouched, in base64. The app feeds each connection to the same handler as a local hook, so the acknowledgement, the timeouts and `unsupported` are the same |
 | Requests | `req {id, op, v, args}`, `res {id, ok}` or `res {id, err}` | app, and back | A short call of kind `op` in its version `v` (below) |
-| Processes (since 5) | `proc.start {ch, argv, env, unset, cwd, stdin, stderr}`, `proc.in {ch, data}`, `proc.eof {ch}`, `proc.stop {ch}` | app to bridge | A program to run in the distro: `argv` whole, never read by a shell; `env` and `unset` change the bridge's environment with the login shell's kept variables; `cwd` an absolute path of the distro. `proc.stop` sends `SIGTERM` to its process group, `SIGKILL` 3 s later |
+| Processes (since 5) | `proc.start {ch, argv, env, unset, cwd, stdin, stderr}`, `proc.in {ch, data}`, `proc.eof {ch}`, `proc.stop {ch}` | app to bridge | A program to run in the distro: `argv` whole, never read by a shell; `env` and `unset` change the bridge's environment with the login shell's kept variables; `cwd` an absolute path of the distro. `proc.stop` sends `SIGTERM` to its process group, `SIGKILL` 3 s later. With `clean: true` (since 13) it gets `env` and the login shell's `PATH` only, nothing else of either environment (a clean Codex) |
 | | `proc.started {ch, pid}`, `proc.out {ch, fd, data}`, `proc.exit {ch, code \| signal \| err}` | bridge to app | It runs; what it wrote on `fd` 1 or 2; its end, after all its output. `err` when nothing started: `not_found`, `limit`, `args`, `cwd`, `failed` |
 | | `proc.ack {ch, n}` | both ways | `n` more bytes were taken. Each side sends only what the other acknowledged, 256 KiB at most per process; a piece of data is 32 KiB at most |
 | Relay (since 5) | `relay.open {ch, token}`, `relay.data {ch, data}`, `relay.close {ch}` | `open` from the bridge, the rest both ways | A process of the distro that talks to the app ([below](#the-relay)) |
@@ -259,6 +259,7 @@ absolute path of the distro. Every kind is at version 1:
 | Questions | `questions.status`, `questions.preview`, `questions.apply` (the question-only MCP entry in an agent's config, with the fingerprint of the preview the user saw) | 9 |
 | Sessions | `session.name` (a session's name written to its agent), `agy.card` (whether an Antigravity command goes on a card) | 10; `agy.card` 11 |
 | The chat and roosts | `skills.list` (the Claude Code skills of the distro's home and of a folder: names and descriptions), `roost.share`, `roost.share.preview`, `roost.share.apply` (a repository's `CLAUDE.md` importing its `AGENTS.md`, written with the fingerprint of the preview the user saw, its backup in `~/.vults/backups`) | 12 |
+| Clean Codex | `codex.home` (a clean Codex's own home in `~/.vults/codex/<scope>/accounts/<account>`, private, refused when it holds a config, hooks or rules; with a thread checked or recorded as its own). It holds no sign-in: the app hands that to the CLI on its standard input, in memory | 13 |
 
 Only `config.apply` and `questions.apply` write an agent's configuration, and only `repo.commit`,
 `repo.push`, the worktree kinds and `roost.share.apply` write in a repository: each is sent after
@@ -273,7 +274,9 @@ else may write, in a private folder), connects, says the word and carries its st
 to; a word it did not give out for that distro is dropped. When the bridge reads that the process
 above the relay is one it started (the chat's own CLI) it opens the connection as `relay.chat`, and
 the app offers that CLI the chat's question tools too, as it does for its own child on Windows; a
-reply is text and never answers a permission.
+reply is text and never answers a permission. A specialist's turn gets a word of its own, named
+`vults-specialist` in a config of that turn: the app answers its lines with the specialist's tools
+of that turn, each write behind a card, and forgets the word when the turn ends.
 
 ### Bridge limits
 

@@ -1,5 +1,5 @@
 # Segurança
-<!-- source: 063a93d22aed -->
+<!-- source: 4188995d9d83 -->
 
 O que o Vults promete:
 
@@ -30,7 +30,8 @@ O que o Vults promete:
   mensagem, o `--version` de cada CLI para as Configurações, as leituras de uso que você ligou. O
   que atravessa o canal são as próprias linhas dos hooks, os resultados de git e de arquivos que o
   app mostra, os fluxos do chat e, dos logs, contagens de tokens, nunca o que foi dito. O login do
-  Claude Code de uma distro só o atravessa para os reinícios guardados do Claude (abaixo).
+  Claude Code de uma distro só o atravessa para os reinícios guardados do Claude, e o login do
+  Codex deste computador só para um Codex limpo numa pasta da distro (os dois abaixo).
 - **Olhar a pasta de uma sessão só a lê.** Para ver os arquivos que os comandos de uma sessão
   escreveram, no início e no fim de cada turno o app lista o repositório da pasta dela com
   `git ls-files` e ele mesmo compara o tamanho e a data de modificação de cada arquivo. O git não lê
@@ -45,7 +46,7 @@ O que o Vults promete:
   aos `rate_limits` dela e ao custo da sessão antes de qualquer coisa sair dele; o Codex é consultado com uma chamada só de leitura,
   só enquanto **Settings → General → Codex usage** estiver ligado. A única exceção são os reinícios
   guardados do Claude (abaixo).
-- **Os reinícios guardados do Claude são a única credencial que o Vults lê.** Só com **Settings →
+- **Os reinícios guardados do Claude são a única credencial que o próprio Vults envia para fora.** Só com **Settings →
   General → Claude usage** ligado, o Vults lê o login do Claude
   Code no próprio arquivo dele (`~/.claude/.credentials.json`) no momento de cada chamada, para ler
   quantos reinícios estão guardados e, no seu clique confirmado, usar um. O token fica em memória
@@ -57,6 +58,15 @@ O que o Vults promete:
   continua saindo do app. Os reinícios do Codex passam pelo `codex` em que você fez login, que não lê credencial
   nenhuma. Usar um reinício não pode ser desfeito: cada tentativa pergunta antes e fica no log de
   auditoria ([ADR 0007](adr/0007-plan-resets.md)).
+- **Um Codex limpo recebe o seu login do Codex só em memória.** Um chat com configuração limpa, e
+  um especialista, rodam o Codex numa pasta própria. Quando ele inicia, o Vults lê o login do Codex
+  deste computador (`~/.codex/auth.json`, ou a entrada que o Codex guarda no chaveiro), fica só com
+  o token de acesso e a conta, e os entrega a esse Codex pela entrada padrão dele; ele os guarda em
+  memória (`cli_auth_credentials_store = "ephemeral"`). O token de renovação e qualquer chave de API
+  nunca vão. Com o Lab *Agents in WSL* ligado e a pasta numa distro, esse Codex é o da própria
+  distro, a pasta dele fica no `~/.vults/codex/` da distro, e o token atravessa o canal privado uma
+  vez a cada início. Ele nunca é gravado, registrado em log nem posto numa linha de comando na
+  distro.
 - **O Uso neste computador só lê contagens.** A cada dez minutos o app lê as linhas que o Claude
   Code e o Codex acrescentaram aos próprios logs (`~/.claude/projects`, `~/.codex/sessions`) e guarda
   só o modelo, a hora e as contagens de tokens de cada resposta (e um custo que o agente escreveu),

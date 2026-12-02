@@ -82,7 +82,8 @@ Linux user's home and private to it:
 | `~/.vults/bin/vults-hook` | The hook relay the distro's agents run, copied with the bridge |
 | `~/.vults/bin/statusline-previous.json` | Your own Claude Code `statusLine` in the distro, saved when the hooks went in there |
 | `~/.vults/inbox/` | Copies of what you attached to a conversation in a distro folder, a folder per conversation (mode `700`, files `600`), removed with the conversation when the distro can be reached then |
-| `~/.vults/chat/` | Each such conversation's MCP config (Zeca's server, through `vults-wsl --mcp-relay`), and `terminal/`: the small scripts a project action or **Sign in** runs in a terminal of the distro |
+| `~/.vults/chat/` | Each such conversation's MCP config (Zeca's server, through `vults-wsl --mcp-relay`), a specialist turn's while it runs, and `terminal/`: the small scripts a project action or **Sign in** runs in a terminal of the distro |
+| `~/.vults/codex/` | The homes of a clean Codex and of each specialist's Codex there, one per login (mode `700`): no config and no sign-in, only the record of the threads each opened |
 | `$XDG_RUNTIME_DIR/vults.sock`, `/run/user/<uid>/vults.sock`, `/tmp/vults-<uid>/vults.sock` | The sockets the hook talks to, wherever the agent's shell looks (mode `0600`, only for your user), removed when the bridge stops. Also `/mnt/wslg/runtime-dir/` and `$TMPDIR/vults-<uid>/` when the bridge sees them |
 | `vults-relay.sock`, beside the first of those sockets | Where `vults-wsl --mcp-relay` reaches the bridge |
 

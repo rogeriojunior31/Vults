@@ -7,6 +7,7 @@ mod antigravity_rules;
 pub mod caps;
 mod claude;
 mod codex;
+pub mod codex_runtime;
 mod copilot;
 mod cursor;
 mod diff;

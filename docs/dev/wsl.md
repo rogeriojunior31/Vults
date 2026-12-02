@@ -118,7 +118,8 @@ Found while mapping; each is a matrix row or an open question.
    (`app/src/mcp.rs:58-67`, `390-471`). A CLI in the distro cannot spawn it without interop. The
    bridge needs a second entry (a stdio relay to its own socket). Same for the specialists' tools
    (`crates/chat/src/mcp_tools.rs:41-100`) and the question MCP. *Built for Zeca's server in
-   WSL-9* (`vults-wsl --mcp-relay`); the specialists' tools and the question MCP are not relayed.
+   WSL-9* (`vults-wsl --mcp-relay`); the question MCP [after WSL-11](#c14-and-b16-b17-after-wsl-11),
+   and the specialists' tools [with protocol 13](#what-protocol-13-built).
 6. **`agent-config` does its own IO on a path** (`crates/agent-config/src/lib.rs:133-160`): atomic
    rename, hard-link detection and private modes are `cfg(unix)` code. Over `\\wsl.localhost` from
    Windows those guarantees are lost, so it must run in the bridge.
@@ -792,9 +793,9 @@ what stands.
   | `crates/chat/src/summary.rs`: the same prompt file for the text client | Changed the same way (`question_on`); every caller still asks this computer's |
   | `crates/chat/src/codex.rs`: `codex exec` takes its prompt on standard input on Windows | Changed: by `Launcher::os` |
   | `app/src/continuation.rs`: no `/continue` of Claude Code on Windows (no sandbox) | Changed: by the session's machine. A distro's is a Linux Claude Code and is continued in its sandbox |
-  | `crates/chat/src/codex_isolation.rs`: the Windows variables of an isolated Codex home | Left: that home is given the sign-in from this computer's own `auth.json`, in memory. A distro's Codex has none of it here, so a clean Codex or a specialist's is refused for a distro launch before anything starts, and a distro runs Codex with the user's own home there |
+  | `crates/chat/src/codex_isolation.rs`: the Windows variables of an isolated Codex home | Left then: a clean Codex or a specialist's was refused for a distro launch. [Since protocol 13](#what-protocol-13-built) its home is made in the distro and this computer's sign-in is handed to the distro's Codex in memory |
   | `crates/agents/src/claude.rs`: how a trusted folder is keyed in Claude Code's state file | Left: it reads this computer's `~/.claude.json`. A distro's is never read, so a conversation there loads the user's own settings at most, never a project's |
-  | `crates/chat/src/mcp_tools.rs`: the specialists' tools over a socket or a named pipe | Left: a specialist's CLI runs on this computer only (`drivers::resumed_on` gives none elsewhere) |
+  | `crates/chat/src/mcp_tools.rs`: the specialists' tools over a socket or a named pipe | Left then: a specialist's CLI ran on this computer only. [Since protocol 13](#what-protocol-13-built) a distro's reaches them through the relay |
   | `crates/chat/src/consult_codex.rs`, `claude_resets.rs`, the usage reads | Left then: they asked this computer's accounts. Since [WSL-10](#what-wsl-10-built) the usage reads and the banked resets take a launcher and are asked per machine; `consult_codex.rs` is still this computer's |
   | `crates/platform/src/terminal.rs` | Left as it is; a distro's terminal is a new entry beside it (`run_in_distro`) |
 
@@ -839,7 +840,8 @@ what stands.
   Codex and the ACP engines are given their MCP servers another way (read from the config file
   on this computer, without its environment): in a distro they get none of Zeca's tools yet.
   The question tools are not offered through the relay (what proves who asks is a process of
-  this computer), and the specialists' tools are not relayed.
+  this computer), and the specialists' tools are not relayed ([relayed since protocol
+  13](#what-protocol-13-built)).
 - **`/continue`** for a conversation in a distro's folder continues a session of that distro:
   the folder is translated, only that machine's sessions are candidates, its process is asked
   of the bridge (`proc.alive`), its CLI starts through the distro launcher, and its cards and
@@ -878,9 +880,8 @@ programs, four of them with real processes through the built bridge.
 
 **Known and open:** the walk in the running app; a Codex and an ACP turn in a distro (the test
 distro has neither CLI: their drivers are tested through a launcher that starts nothing);
-Zeca's tools for those engines; a clean Codex and specialists in a distro folder (a specialist
-conversation there still runs this computer's CLI against the network path, as before); the
-question MCP; skills of a distro (D14); titles and the text client still ask this computer's
+Zeca's tools for those engines; a clean Codex and specialists in a distro folder ([built with
+protocol 13](#what-protocol-13-built)); the question MCP; skills of a distro (D14); titles and the text client still ask this computer's
 Claude Code (E11); the first start after the bridge connects waits for the login shell, which
 runs what the user's startup files run (on the test distro, one more `ssh-agent` per bridge);
 Claude Code's own transcripts of a distro conversation are in the distro's `~/.claude`, as for
@@ -1213,12 +1214,11 @@ would have been. Where it differs from sections 2 and 3, this is what stands.
 - **E13, specialists in a distro folder.** A specialist's CLI is isolated and given its tools
   over a socket or a pipe of this computer; for Codex its isolated home is given this
   computer's sign-in in memory. Running it in a distro means either carrying that sign-in
-  into the distro or reading the distro's, which rule 4 does not let this entry decide. A
-  specialist conversation in a distro folder still runs this computer's CLI on the network
-  path, and its empty chat says so before the first turn.
+  into the distro or reading the distro's, which rule 4 does not let this entry decide. The
+  owner decided on 2026-12-02 (carry it, at the moment of use): [built with protocol
+  13](#what-protocol-13-built).
 - **E3, a clean Codex in a distro.** The same sign-in: a clean Codex has a home of its own
-  that holds no login, and is handed this computer's. In a distro Codex runs with the user's
-  own home there; the setup chip says Codex has no clean setup in a WSL distro.
+  that holds no login, and is handed this computer's. Built with protocol 13, as E13.
 
 Measured by the ignored test `machines::rest_real::a_real_distro…`, with a debug bridge copied
 to `/tmp/vults-wsl11-<pid>/bin`, a home, a socket folder and the app's own files under the same
@@ -1433,6 +1433,86 @@ Roosts page's offer for a distro roost, the `/` list, the Machines card's second
 and dark at 480 × 360); a real Claude Code turn asking through the relay (a real CLI's MCP client
 was not exercised, only the stand-in's lines); a real `glab` signed in inside a distro; Codex's
 question tools in a distro (above).
+
+### What protocol 13 built
+
+On 2026-12-02, the last open chat items, E3 and E13, after the owner's decision: *carry this
+computer's Codex sign-in into the distro only at the moment of use.* Proven by unit tests on both
+sides, and by the ignored test `machines::protocol13_real::a_real_distro…` on the real test distro
+through a debug bridge copied to `/tmp/vults-k-<pid>/bin`, with a home, a socket folder and the
+app's own files under the same folder, a `python3` stand-in for `codex` in that home and a made-up
+`auth.json` in a throwaway folder of this computer: **no real CLI was started, no real sign-in was
+read**; **not walked in the running app**.
+
+- **Protocol 13** (`crates/protocol/src/bridge.rs`, `ops.rs`). One field and one request kind;
+  47 kinds in all:
+
+  | Field or kind | Takes | Gives |
+  |---|---|---|
+  | `proc.start`'s `clean` | `true` | The process gets the variables the app set and the login shell's `PATH` only: nothing else of the bridge's or the login shell's environment. Sent only when true, so a frame without it reads as before |
+  | `codex.home` | `{scope, account, thread?, own}`, each a word | `{root, home}`: `~/.vults/codex/<scope>/accounts/<account>` and its `home`, made private (700, every level the bridge makes), or the refusal `external` (a `config.toml`, `hooks.json` or `rules` there), `lost` (the thread is not one it recorded) or `failed` |
+
+  `scope` is a hash of the folder this computer keeps the same home in (Zeca's clean chat, each
+  specialist), so the same place here is the same place there; `account` is the hash of the
+  login's account and user (`codex_isolation::identity`), never the login. The home logic is one
+  implementation, `vults_agents::codex_runtime` (`prepare`, `own_thread`), run by the app for
+  this computer's homes and by the bridge for a distro's.
+- **E3, a clean Codex in a distro** (`codex_server::AppServer::start`). As on this computer, at
+  each start the app reads this computer's Codex login (`auth.json`, or Codex's keyring entry)
+  with the existing `credentials()`, keeps only the access token and the account id, and asks
+  the launcher for the home (`Launcher::codex_home`; the `DistroLauncher` sends `codex.home` and
+  holds the answer to a path under the app's folder for that scope and account). The distro's
+  Codex is started clean (`Pipes::IN_CLEAN`, `codex_isolation::prepare_there`: `HOME`,
+  `CODEX_HOME`, `XDG_*` into that home, `--strict-config` and the same `-c` options, among them
+  `cli_auth_credentials_store="ephemeral"`), its config read and held to the clean one
+  (`qualify`), then handed the login with `account/login/start` on its standard input, and its
+  config read again. The new thread is recorded in the home; a thread to resume must be one it
+  recorded. A clean Codex in a distro never falls back to `codex exec` (which would read the
+  user's own home there), and a sign-in is never handed to a Codex that is not in a home of the
+  app's. Renewal stays as on this computer: when Codex asks, this computer's Codex refreshes its
+  own login and the new access token is handed over the same way.
+- **The sign-in's path.** It is read on Windows, crosses the bridge's stream once per start inside
+  a `proc.in` frame, and lives in the distro only in the CLI's memory: it is never in a frame the
+  bridge logs, a file, a variable or an argument. The bridge's log names only the program and the
+  folder of a start.
+- **E13, specialists in a distro folder.** A specialist's conversation now follows its folder's
+  machine like Zeca's (`Chat::set_machine`, `resume_on` and `drivers::resumed_on` take it): the
+  distro's Claude Code (with no settings and `--strict-mcp-config`) or a clean Codex as above.
+  Each turn its tool service is bound on this computer as before and published through the
+  launcher (`Launcher::tool_service`): the app gives the turn a word of its own
+  (`relay::Words::give_tools`), has the bridge write a config naming the relay as
+  `vults-specialist` in a folder of that turn (`chat.servers`, named by the word's hash), and hands Claude
+  Code the file and Codex the server's command. The app answers that word's lines with the code
+  the CLI's MCP child runs on this computer (`vults_chat::specialist_mcp_answer`, the turn's own
+  service), never Zeca's server or a question tool, whoever the client is; each write still asks
+  through the turn's `Approver`. When the turn ends the word is forgotten and the folder removed.
+  Rule 2 is unchanged.
+- **UI.** The empty specialist chat no longer says it runs this computer's CLI on the network
+  path; the clean setup's explanation in a distro folder says Codex gets a home of its own in the
+  distro and this computer's Codex login only in memory. One new sentence: a specialist's tools
+  that could not be prepared in the distro.
+- **Found on the way:** a clean Codex on this computer offered Zeca's server and then refused its
+  own runtime for holding a server other than the specialist's (`qualify`); it now accepts the
+  servers the app itself gave.
+
+Measured by `machines::protocol13_real` (debug bridge): hello in 116 to 137 ms; a clean Codex's
+whole turn through the bridge in 75 to 78 ms, the stand-in started with exactly `CODEX_HOME`,
+`HOME`, `PATH`, `XDG_CONFIG_HOME` and `XDG_DATA_HOME` (read from `/proc/self/environ`; the bridge
+had a made-up `OPENAI_API_KEY` of its own), `--strict-config`, in the repository's own path, one
+`account/login/start` whose access token hashed to the made-up one's SHA-256 and whose keys were
+`accessToken`, `chatgptAccountId` and `type`; the home `700` at each level with only
+`threads/t-1` in it; a specialist's Codex turn in 58 ms, its home apart, its relay answering
+`initialize` as `vults-specialist`, listing the one tool and running it after one card, and its
+config's folder gone after the turn; then `grep` over the whole test folder found neither the
+access token, the refresh token nor the API key, the bridge's log (4 lines) held none of them nor
+the account id, and with the app gone nothing of the test's was left running.
+
+**Known and open:** the walk in the running app (a specialist and a clean Codex in a distro
+folder, the setup explanation, in light and dark at 480 × 360); a real Codex signed in on Windows
+handing its login to a real Codex in a distro (the stand-in proves the frame and the absence of
+files, not Codex's own handling of `ephemeral`, which the local ignored test
+`installed_cli_ignores_external_and_untrusted_project_configuration` checks on this computer); a
+specialist's Claude Code in a distro was run by the unit tests' launcher only.
 
 ## 2. Protocol sketch: app and bridge
 
@@ -1719,7 +1799,7 @@ hook of another tool in the same file is still there.**
 |---|---|---|---|---|---|---|---|---|
 | E1 | Starting a CLI and owning its process tree | `crates/chat/src/process.rs:7-40`; `crates/chat/src/lib.rs:81-147` | A `Launcher` the drivers spawn through; for a distro, `proc.spawn` with the login PATH, a process group, killed when the stream ends | Both | 3 | L | High | Stop ends the CLI and its children in the distro; quitting Vults leaves none (`ps` in the distro) |
 | E2 | Claude Code driver: stream-json, settings, `--add-dir`, `--mcp-config`, the prompt file | `crates/chat/src/claude.rs:78-169`, `551-802`; `crates/chat/src/lib.rs:155-189` | OS-dependent choices read the machine; file arguments are distro paths | Both | 3 | M | High | A full turn with a tool call, a card and a reply in a distro folder |
-| E3 | Codex: the app server, the exec fallback, the isolated home for specialists | `crates/chat/src/codex_server.rs:382-536`, `854-872`; `crates/chat/src/codex.rs:108-145`; `crates/chat/src/codex_isolation.rs:9-260` | The state folder lives in the distro; `auth.json` is read there; the Windows environment list does not apply | Both | 3 | L | High | A Codex turn, a resume, and a specialist's isolated turn in the distro |
+| E3 | Codex: the app server, the exec fallback, the isolated home for specialists | `crates/chat/src/codex_server.rs:382-536`, `854-872`; `crates/chat/src/codex.rs:108-145`; `crates/chat/src/codex_isolation.rs:9-260` | The state folder lives in the distro; `auth.json` is read there; the Windows environment list does not apply. As built ([protocol 13](#what-protocol-13-built)): the home is made in the distro (`codex.home`), and this computer's sign-in, not the distro's, is handed to the distro's Codex in memory, as the owner decided | Both | 3 | L | High | A Codex turn, a resume, and a specialist's isolated turn in the distro |
 | E4 | ACP engines (Antigravity, OpenCode, Qwen, Copilot, Kimi…) | `crates/chat/src/acp.rs:40-82`, `645-716`, `918-950` | Spawned through the launcher; `installed` asks the bridge | Both | 3 | M | Medium | One live turn per ACP engine installed in the distro |
 | E5 | Engines, models and sign-in state; *Sign in* opens a terminal | `app/src/chat.rs:1766-1811`, `4050-4105`, `4280-4290`; `crates/chat/src/lib.rs:308-576`; `crates/platform/src/terminal.rs:9-72` | Per machine; the sign-in terminal is a Windows terminal running `wsl.exe -d <distro>` with the command from a script file, never an argument | Both | 3 | M | Medium | The engine menu of a distro conversation lists the distro's CLIs and their models; *Sign in* signs in there |
 | E6 | Chat permissions through the Approver; Settings' choice for Zeca's cards (policies or full access) | `crates/chat/src/lib.rs:759-773`; `app/src/chat.rs:374-437` | Logic unchanged; policies and rules by machine; every answer audited with it | App | 3 | S | High (rule 2) | A write in a distro conversation asks; with full access it runs and is audited; a policy's deny still denies |
@@ -1729,7 +1809,7 @@ hook of another tool in the same file is still there.**
 | E10 | Project instructions and actions | `app/src/settings.rs:279-283`, `1930-2154`; `crates/platform/src/terminal.rs:21-72` | Keyed by machine and project; an action opens a Windows terminal in the distro's folder and runs there | Both | 3 | M | Medium | An action of a distro project runs in the distro after its command is shown |
 | E11 | Conversations: folder, session, reopen, engine switch and handoff, continue in a new one, fork, search, pin, archive, titles | `crates/store/src/conversations.rs:14-71`; `app/src/chat.rs:1291-1304`, `3404`, `3568`; `app/src/titles.rs` | A machine on the conversation; a folder check asks its machine; the default folder exists per machine; titles are named by the conversation's own engine (titles [built with protocol 12](#what-protocol-12-built): the distro's Claude Code, through the launcher) | Both | 3 | M | Medium | Reopen a distro conversation after a restart and after the distro stopped; switch Claude Code to Codex inside it |
 | E12 | Zeca's MCP server for Claude Code (`conversation_read`, the flock, memory) | `app/src/mcp.rs:58-67`, `102-138`, `214-245`, `390-471`; `app/src/mcp/stdio.rs:66-77` | The MCP config names `vults-wsl --mcp zeca`: a stdio relay to the bridge's socket, and the app answers the calls in its own process | Both | 3 | L | High | In a distro conversation Claude Code reads an older part of the conversation and a roost's memory |
-| E13 | Specialists: profiles, their tools relay, their GitHub grants | `crates/chat/src/mcp_tools.rs:15-100`, `201-259`; `app/src/profiles.rs`; `app/src/chat.rs:2719-2815` | The same relay with the specialist's name; grants unchanged | Both | 3 | M | High | A specialist's turn in a distro folder uses one of its tools, each act a card |
+| E13 | Specialists: profiles, their tools relay, their GitHub grants | `crates/chat/src/mcp_tools.rs:15-100`, `201-259`; `app/src/profiles.rs`; `app/src/chat.rs:2719-2815` | The same relay with the specialist's name; grants unchanged. [Built with protocol 13](#what-protocol-13-built): a word per turn, `vults-specialist` | Both | 3 | M | High | A specialist's turn in a distro folder uses one of its tools, each act a card |
 | E14 | Mentions, the frozen context, memory for a roost | `app/src/mentions.rs:10-76`; `app/src/context.rs:18-51`; `app/src/memory.rs:122` | A mention's project carries its machine; the roost comes from D3 | App | 3 | S | Low | `@project` of a distro session resolves to it |
 | E15 | A shared checkout: a send waits when another turn works there | `app/src/chat.rs:672-687`, `1363-1377` | The comparison includes the machine | App | 3 | S | Low | Two conversations in one distro folder: the second offers a new worktree |
 | E16 | Engine and model per folder; the engine for new conversations | `app/src/settings.rs:275` | Keyed by machine and folder | App | 3 | S | Low | A pick in a distro folder does not change the Windows one |

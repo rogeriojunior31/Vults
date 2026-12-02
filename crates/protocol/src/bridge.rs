@@ -36,9 +36,10 @@ pub mod ops;
 /// (`relay.ask`, `questions.*`); 10 a session's name written to its agent (`session.name`); 11
 /// whether an Antigravity command goes on a card (`agy.card`); 12 the chat's own CLI told apart
 /// on the relay (`relay.chat`), a distro's skills (`skills.list`) and a roost's shared
-/// instructions file there (`roost.share.*`); 14 the marks of the accounts signed in there
-/// (`account.marks`). The number is how the app tells a bridge left in a distro to replace, so a
-/// new set of kinds takes a new number.
+/// instructions file there (`roost.share.*`); 13 a process started with nothing inherited
+/// (`proc.start`'s `clean`) and a clean Codex's own home in the distro (`codex.home`); 14 the
+/// marks of the accounts signed in there (`account.marks`). The number is how the app tells a
+/// bridge left in a distro to replace, so a new set of kinds takes a new number.
 pub const VERSION: u32 = 14;
 /// The oldest bridge protocol this build still speaks.
 pub const MIN_VERSION: u32 = 1;
@@ -294,6 +295,10 @@ pub struct ProcStart {
     /// Whether what it writes on standard error is sent (else dropped in the distro).
     #[serde(default)]
     pub stderr: bool,
+    /// Whether it starts with only `env`, beside the `PATH` the bridge finds programs by: none
+    /// of the bridge's or the login shell's other variables (protocol 13; a clean Codex).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub clean: bool,
 }
 
 impl ProcStart {
@@ -714,6 +719,19 @@ mod tests {
                 cwd: "/home/ana/site".into(),
                 stdin: true,
                 stderr: true,
+                clean: false,
+            }),
+            Frame::ProcStart(ProcStart {
+                ch: 2,
+                argv: vec!["codex".into(), "app-server".into()],
+                env: vec![(
+                    "CODEX_HOME".into(),
+                    "/home/ana/.vults/codex/s1/accounts/a1".into(),
+                )],
+                cwd: "/home/ana/site".into(),
+                stdin: true,
+                clean: true,
+                ..ProcStart::default()
             }),
             Frame::ProcStarted { ch: 1, pid: 4242 },
             Frame::ProcIn {

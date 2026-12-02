@@ -1,11 +1,34 @@
 //! A specialist has its own CLI home; subscription credentials are supplied only in memory.
+//!
+//! The same holds for a clean Codex in a WSL distro (docs/dev/wsl.md, E3 and E13): its home is
+//! made there by the bridge, under the app's own folder, and the sign-in read here from this
+//! computer's Codex is handed to the distro's Codex over its standard input, never written.
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 use tokio::process::Command;
-use vults_agents::driver::Spec;
+use vults_agents::codex_runtime::Unfit;
+use vults_agents::driver::{Role, Spec};
 
 const LOGIN: &str = "Sign in to Codex with ChatGPT in your terminal, then try again.";
+const LOST: &str = "This Codex conversation belongs to another login or its local runtime is missing. Start a new conversation.";
+const EXTERNAL: &str = "The managed Codex runtime contains external configuration.";
+/// The specialist's own server, the one name its runtime may hold besides Zeca's.
+pub(crate) const SPECIALIST_SERVER: &str = "vults-specialist";
 
+#[cfg(test)]
+thread_local! {
+    /// A test's made-up sign-in, so no test ever reads this computer's own.
+    pub(crate) static TEST_AUTH: std::cell::RefCell<Option<PathBuf>> = const { std::cell::RefCell::new(None) };
+}
+
+#[cfg(test)]
+pub(crate) fn auth_path() -> Result<PathBuf, String> {
+    TEST_AUTH
+        .with(|path| path.borrow().clone())
+        .ok_or_else(|| LOGIN.to_string())
+}
+
+#[cfg(not(test))]
 pub(crate) fn auth_path() -> Result<PathBuf, String> {
     let vars = vults_agents::shell_env();
     let value = |name: &str| {
@@ -101,59 +124,54 @@ pub(crate) fn runtime(spec: &Spec, auth: &Value) -> Result<Spec, String> {
     Ok(isolated)
 }
 
-pub(crate) fn session_owner(spec: &Spec, session: &str, create: bool) -> Result<(), String> {
-    use std::io::Write;
-    const LOST: &str = "This Codex conversation belongs to another login or its local runtime is missing. Start a new conversation.";
-    if session.is_empty()
-        || session.len() > 100
-        || !session
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'))
-    {
-        return Err(LOST.into());
-    }
-    let root = spec.state_dir.as_ref().ok_or(LOST)?.join("threads");
-    let path = root.join(session);
-    if create {
-        std::fs::create_dir_all(&root).map_err(|_| LOST)?;
-        let mut options = std::fs::OpenOptions::new();
-        options.create_new(true).write(true);
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::OpenOptionsExt;
-            options.mode(0o600);
-        }
-        match options.open(&path) {
-            Ok(mut file) => {
-                file.write_all(b"1")
-                    .and_then(|_| file.sync_all())
-                    .map_err(|_| LOST)?;
-            }
-            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
-            Err(_) => return Err(LOST.into()),
-        }
-    }
-    if !std::fs::symlink_metadata(&path)
-        .is_ok_and(|metadata| metadata.file_type().is_file() && metadata.len() == 1)
-        || std::fs::read(&path).map_err(|_| LOST)? != b"1"
-    {
-        return Err(LOST.into());
-    }
-    Ok(())
+/// The name of the place this computer keeps `spec`'s homes (Zeca's chat, one specialist), for
+/// the same place on another machine: the same folder here is the same name there.
+pub(crate) fn scope(spec: &Spec) -> Result<String, String> {
+    use sha2::{Digest, Sha256};
+    let root = spec
+        .state_dir
+        .as_ref()
+        .filter(|p| p.is_absolute())
+        .ok_or("The Codex specialist runtime is unavailable.")?;
+    let hash = format!("{:x}", Sha256::digest(root.to_string_lossy().as_bytes()));
+    Ok(format!("s{}", &hash[..16]))
 }
 
-pub(crate) fn qualify(config: &Value, has_service: bool) -> Result<(), String> {
+/// What the user reads when a home cannot be used.
+pub(crate) fn unfit(why: Unfit) -> String {
+    match why {
+        Unfit::External => EXTERNAL.into(),
+        Unfit::Lost => LOST.into(),
+        Unfit::Failed => "Could not prepare the Codex specialist runtime.".into(),
+    }
+}
+
+pub(crate) fn session_owner(spec: &Spec, session: &str, create: bool) -> Result<(), String> {
+    let root = spec.state_dir.as_ref().ok_or(LOST)?;
+    vults_agents::codex_runtime::own_thread(root, session, create).map_err(unfit)
+}
+
+/// The MCP servers a managed runtime may report: the specialist's own when its turn has one,
+/// and Zeca's when the app gave them (a clean conversation, never a specialist's).
+pub(crate) fn allowed(spec: &Spec) -> Vec<String> {
+    let mut names: Vec<String> = crate::codex_server::zeca_servers(spec)
+        .into_iter()
+        .map(|(name, _, _)| name)
+        .collect();
+    if spec.role == Role::Specialist && spec.mcp_config.is_some() {
+        names.push(SPECIALIST_SERVER.into());
+    }
+    names
+}
+
+pub(crate) fn qualify(config: &Value, allowed: &[String]) -> Result<(), String> {
     let config = &config["config"];
     let servers = config["mcp_servers"].as_object();
-    if servers.is_some_and(|servers| {
-        servers
-            .keys()
-            .any(|name| name != "vults-specialist" || !has_service)
-    }) {
-        return Err("The managed Codex runtime contains external configuration.".into());
+    if servers.is_some_and(|servers| servers.keys().any(|name| !allowed.contains(name))) {
+        return Err(EXTERNAL.into());
     }
     if config["project_doc_max_bytes"] != 0 || config["cli_auth_credentials_store"] != "ephemeral" {
-        return Err("The managed Codex runtime contains external configuration.".into());
+        return Err(EXTERNAL.into());
     }
     Ok(())
 }
@@ -193,27 +211,42 @@ fn windows_env(command: &mut Command, home: &std::path::Path) {
         .env("LOCALAPPDATA", home.join("AppData").join("Local"));
 }
 
+/// What every managed Codex is told, wherever it runs: no project instructions, no analytics,
+/// no hooks, no web, and a sign-in kept in memory only.
+fn options(command: &mut Command) {
+    command.arg("--strict-config");
+    for option in [
+        "cli_auth_credentials_store=\"ephemeral\"",
+        "analytics.enabled=false",
+        "project_doc_max_bytes=0",
+        "skills.include_instructions=false",
+        "features.hooks=false",
+        "web_search=\"disabled\"",
+    ] {
+        command.arg("-c").arg(option);
+    }
+}
+
+fn specialist_server(command: &mut Command, executable: &str, args: &[Value]) {
+    command.arg("-c").arg(format!(
+        "mcp_servers.{SPECIALIST_SERVER}.command={}",
+        json!(executable)
+    ));
+    command
+        .arg("-c")
+        .arg(format!("mcp_servers.{SPECIALIST_SERVER}.args={}", json!(args)));
+}
+
 pub(crate) fn prepare(spec: &Spec, command: &mut Command) -> Result<(), String> {
     let root = spec
         .state_dir
         .as_ref()
         .filter(|p| p.is_absolute())
         .ok_or("The Codex specialist runtime is unavailable.")?;
-    for name in ["config.toml", "hooks.json", "rules"] {
-        if std::fs::symlink_metadata(root.join(name)).is_ok() {
-            return Err("The managed Codex runtime contains external configuration.".into());
-        }
-    }
-    let home = root.join("home");
-    for dir in [root, &home] {
-        std::fs::create_dir_all(dir).map_err(|_| "Could not prepare the Codex specialist runtime.")?;
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700))
-                .map_err(|_| "Could not protect the Codex specialist runtime.")?;
-        }
-    }
+    let home = vults_agents::codex_runtime::prepare(root).map_err(|why| match why {
+        Unfit::External => EXTERNAL.to_string(),
+        _ => "Could not prepare the Codex specialist runtime.".to_string(),
+    })?;
     command.env_clear();
     if let Some(path) = vults_agents::shell_env()
         .into_iter()
@@ -229,17 +262,7 @@ pub(crate) fn prepare(spec: &Spec, command: &mut Command) -> Result<(), String> 
         .env("XDG_CONFIG_HOME", home.join(".config"))
         .env("XDG_DATA_HOME", home.join(".local/share"));
     windows_env(command, &home);
-    command.arg("--strict-config");
-    for option in [
-        "cli_auth_credentials_store=\"ephemeral\"",
-        "analytics.enabled=false",
-        "project_doc_max_bytes=0",
-        "skills.include_instructions=false",
-        "features.hooks=false",
-        "web_search=\"disabled\"",
-    ] {
-        command.arg("-c").arg(option);
-    }
+    options(command);
     if let Some(path) = &spec.mcp_config {
         let bytes = std::fs::read(path).map_err(|_| "Could not read the specialist tool configuration.")?;
         if bytes.len() > 16384 {
@@ -247,7 +270,7 @@ pub(crate) fn prepare(spec: &Spec, command: &mut Command) -> Result<(), String> 
         }
         let config: Value =
             serde_json::from_slice(&bytes).map_err(|_| "The specialist tool configuration is invalid.")?;
-        let server = &config["mcpServers"]["vults-specialist"];
+        let server = &config["mcpServers"][SPECIALIST_SERVER];
         let executable = server["command"]
             .as_str()
             .ok_or("The specialist tool executable is unavailable.")?;
@@ -255,13 +278,50 @@ pub(crate) fn prepare(spec: &Spec, command: &mut Command) -> Result<(), String> 
             .as_array()
             .filter(|a| a.len() == 2 && a[0] == "--specialist-mcp" && a[1].is_string())
             .ok_or("The specialist tool arguments are invalid.")?;
-        command.arg("-c").arg(format!(
-            "mcp_servers.vults-specialist.command={}",
-            json!(executable)
-        ));
-        command
-            .arg("-c")
-            .arg(format!("mcp_servers.vults-specialist.args={}", json!(args)));
+        specialist_server(command, executable, args);
+    }
+    Ok(())
+}
+
+/// [`prepare`], for a Codex in a WSL distro whose home the bridge made there (`spec.state_dir`
+/// is that home's root, as the distro names it). Nothing of this computer goes with it: the
+/// bridge starts it with the distro's `PATH` and the variables set here only
+/// ([`crate::launch::Pipes::clean`]). The specialist's server is the bridge's relay, run from
+/// the config file the bridge wrote ([`Spec::mcp_servers`]).
+pub(crate) fn prepare_there(spec: &Spec, command: &mut Command) -> Result<(), String> {
+    let root = spec
+        .state_dir
+        .as_ref()
+        .and_then(|p| p.to_str())
+        .filter(|p| p.starts_with('/') && !p.contains('\\'))
+        .ok_or("The Codex specialist runtime is unavailable.")?
+        .trim_end_matches('/')
+        .to_string();
+    // The distro's own separator, whatever this computer's is.
+    let home = format!("{root}/home");
+    command.env_clear();
+    command
+        .env("HOME", &home)
+        .env("CODEX_HOME", &root)
+        .env("XDG_CONFIG_HOME", format!("{home}/.config"))
+        .env("XDG_DATA_HOME", format!("{home}/.local/share"));
+    options(command);
+    if spec.role == Role::Specialist && spec.mcp_config.is_some() {
+        let server = spec
+            .mcp_servers
+            .iter()
+            .find(|s| s.name == SPECIALIST_SERVER)
+            .filter(|s| s.command.starts_with('/'))
+            .ok_or("The specialist tool executable is unavailable.")?;
+        let relay = server.args.len() == 3
+            && server.args[0] == "--mcp-relay"
+            && server.args[1].starts_with('/')
+            && server.args[2] == SPECIALIST_SERVER;
+        if !relay {
+            return Err("The specialist tool arguments are invalid.".into());
+        }
+        let args: Vec<Value> = server.args.iter().map(|a| json!(a)).collect();
+        specialist_server(command, &server.command, &args);
     }
     Ok(())
 }
@@ -280,10 +340,15 @@ mod tests {
             json!({"type":"chatgptAuthTokens","accessToken":"ACCESS","chatgptAccountId":"ACCOUNT"})
         );
         let valid = json!({"config":{"project_doc_max_bytes":0,"cli_auth_credentials_store":"ephemeral","mcp_servers":{}}});
-        assert!(qualify(&valid, false).is_ok());
+        assert!(qualify(&valid, &[]).is_ok());
         let mut external = valid.clone();
         external["config"]["mcp_servers"]["outside"] = json!({"command":"false"});
-        assert!(qualify(&external, true).is_err());
+        assert!(qualify(&external, &[SPECIALIST_SERVER.into()]).is_err());
+        // Only the servers the app itself gave are its own.
+        let mut own = valid.clone();
+        own["config"]["mcp_servers"]["vults-zeca"] = json!({"command":"/x"});
+        assert!(qualify(&own, &[]).is_err());
+        assert!(qualify(&own, &["vults-zeca".into()]).is_ok());
         let mut spec = Spec::in_dir(dir.clone());
         spec.state_dir = Some(dir.join("managed"));
         let mut cmd = Command::new("codex");
@@ -413,7 +478,7 @@ mod tests {
         assert_eq!(config["project_doc_max_bytes"], 0);
         assert_eq!(config["cli_auth_credentials_store"], "ephemeral");
         assert_eq!(config["mcp_servers"]["vults-specialist"]["command"], "false");
-        qualify(&reply["result"], true).unwrap();
+        qualify(&reply["result"], &[SPECIALIST_SERVER.into()]).unwrap();
         child.kill().await.unwrap();
         let _ = child.wait().await;
         drop(child);

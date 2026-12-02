@@ -133,7 +133,9 @@ application.
    Preserve third-party hooks. Never write Codex's `trusted_hash`.
 4. Secrets only in the OS keyring. The one exception: with **Claude usage** on, Vults
    reads Claude Code's own sign-in (this computer's, or a turned-on WSL distro's, read there by the bridge) from its file at the moment of each call to read and use banked
-   resets, holds it only in memory and sends it only to Anthropic (ADR 0007). No telemetry. The app makes a request on its own only when the
+   resets, holds it only in memory and sends it only to Anthropic (ADR 0007). Codex's sign-in on
+   this computer is likewise only read at a clean Codex's start and handed in memory to it, the
+   distro's own Codex for a clean conversation in a WSL folder. No telemetry. The app makes a request on its own only when the
    user turned that feature on: the update check (not built yet; at most daily) and each request
    on the user's behalf (connectors, web tools the model calls, Zeca's sleep, routines, the phone's
    relay and push), with its own switch, budget and local trace, through one network gate in `app`

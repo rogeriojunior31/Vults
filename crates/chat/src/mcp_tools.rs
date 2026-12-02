@@ -38,6 +38,11 @@ impl Drop for Service {
     }
 }
 impl Service {
+    /// Its socket, or on Windows its pipe: what [`answer`] asks.
+    pub(crate) fn path(&self) -> &Path {
+        &self.path
+    }
+
     pub(crate) fn bind() -> Result<Self, String> {
         use std::io::Write;
         static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
@@ -265,45 +270,49 @@ pub fn stdio(path: &Path) {
         if !matches!((&mut input).take(LIMIT+1).read_until(b'\n',&mut line),Ok(n) if n>0 && n as u64<=LIMIT) {
             return;
         }
-        let Ok(request) = serde_json::from_slice::<Value>(&line) else {
+        let Some(reply) = answer(path, &line) else {
             continue;
         };
-        let Some(id) = request.get("id") else {
-            continue;
-        };
-        let result = match request["method"].as_str() {
-            Some("initialize") => {
-                json!({"protocolVersion":"2025-03-26","capabilities":{"tools":{}},"serverInfo":{"name":"vults-specialist","version":env!("CARGO_PKG_VERSION")}})
-            }
-            Some("tools/list") => relay(path, &json!({"list":true})).unwrap_or_else(|_| json!({"tools":[]})),
-            Some("tools/call") => {
-                let result = relay(
-                    path,
-                    &json!({"name":request["params"]["name"],"arguments":request["params"]["arguments"]}),
-                );
-                match result {
-                    Ok(value) => {
-                        json!({"content":[{"type":"text","text":value["text"]}],"isError":value["error"]})
-                    }
-                    Err(error) => json!({"content":[{"type":"text","text":error}],"isError":true}),
-                }
-            }
-            _ => {
-                let value =
-                    json!({"jsonrpc":"2.0","id":id,"error":{"code":-32601,"message":"Unknown method."}});
-                if writeln!(output, "{value}").and_then(|_| output.flush()).is_err() {
-                    return;
-                }
-                continue;
-            }
-        };
-        if writeln!(output, "{}", json!({"jsonrpc":"2.0","id":id,"result":result}))
-            .and_then(|_| output.flush())
-            .is_err()
-        {
+        if writeln!(output, "{reply}").and_then(|_| output.flush()).is_err() {
             return;
         }
     }
+}
+
+/// The answer to one JSON-RPC line of a specialist's MCP client, asked of the turn's service at
+/// `path`; none for a notification or a line that is no request. What the CLI's MCP child runs
+/// for each line, and what the app runs for a line relayed from a WSL distro (docs/dev/wsl.md,
+/// E13). Blocking: it waits for the service, and for a card's answer.
+pub fn answer(path: &Path, line: &[u8]) -> Option<Value> {
+    if line.len() as u64 > LIMIT {
+        return None;
+    }
+    let request = serde_json::from_slice::<Value>(line).ok()?;
+    let id = request.get("id")?;
+    let result = match request["method"].as_str() {
+        Some("initialize") => {
+            json!({"protocolVersion":"2025-03-26","capabilities":{"tools":{}},"serverInfo":{"name":"vults-specialist","version":env!("CARGO_PKG_VERSION")}})
+        }
+        Some("tools/list") => relay(path, &json!({"list":true})).unwrap_or_else(|_| json!({"tools":[]})),
+        Some("tools/call") => {
+            let result = relay(
+                path,
+                &json!({"name":request["params"]["name"],"arguments":request["params"]["arguments"]}),
+            );
+            match result {
+                Ok(value) => {
+                    json!({"content":[{"type":"text","text":value["text"]}],"isError":value["error"]})
+                }
+                Err(error) => json!({"content":[{"type":"text","text":error}],"isError":true}),
+            }
+        }
+        _ => {
+            return Some(
+                json!({"jsonrpc":"2.0","id":id,"error":{"code":-32601,"message":"Unknown method."}}),
+            );
+        }
+    };
+    Some(json!({"jsonrpc":"2.0","id":id,"result":result}))
 }
 
 #[cfg(test)]

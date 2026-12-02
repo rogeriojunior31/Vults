@@ -30,6 +30,8 @@ mod codex_isolation;
 mod mcp_tools;
 pub mod model_prices;
 #[cfg(any(target_os = "linux", windows))]
+pub use mcp_tools::answer as specialist_mcp_answer;
+#[cfg(any(target_os = "linux", windows))]
 pub use mcp_tools::stdio as specialist_mcp_main;
 mod codex_server;
 pub mod consult_codex;
@@ -1495,10 +1497,6 @@ impl Chat {
     /// the CLI is given (attachments, an MCP config, more folders) must be one of that
     /// machine's: the app translates or copies before it hands them over.
     pub fn set_machine(&mut self, machine: Option<(Arc<dyn launch::Launcher>, PathBuf)>) -> bool {
-        // A specialist's CLI is this computer's (see `drivers::resumed_on`).
-        if self.is_specialist() && machine.is_some() {
-            return false;
-        }
         let (launcher, dir) = match machine {
             Some((launcher, dir)) => (launcher, Some(dir)),
             None => (launch::local(), None),
@@ -1695,7 +1693,7 @@ impl Chat {
             env: chat.spec.env.clone(),
             ..spec
         };
-        if let Some((launcher, dir)) = machine.filter(|_| !specialist) {
+        if let Some((launcher, dir)) = machine {
             chat.launcher = launcher;
             chat.launch_dir = Some(dir);
         }
@@ -2034,10 +2032,20 @@ impl Chat {
                 } else {
                     None
                 };
+                // Reachable from where the CLI runs: on another machine (a WSL distro) through
+                // its launcher, kept so for this turn only.
                 #[cfg(any(target_os = "linux", windows))]
-                if specialist {
-                    driver.set_tool_service(service.as_ref().map(|s| s.config.clone()))?;
-                }
+                let _published = match &service {
+                    Some(service) => {
+                        let published = self
+                            .launcher
+                            .tool_service(service.path(), &service.config)
+                            .await?;
+                        driver.set_tool_servers(Some(published.config.clone()), published.servers.clone())?;
+                        Some(published)
+                    }
+                    None => None,
+                };
                 #[cfg(not(any(target_os = "linux", windows)))]
                 if specialist && !self.tools.is_empty() {
                     return Err("Specialist GitHub tools currently require Linux.".into());

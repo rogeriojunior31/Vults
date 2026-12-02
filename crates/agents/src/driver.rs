@@ -335,6 +335,12 @@ pub trait AgentDriver: Send + std::fmt::Debug {
     fn set_tool_service(&mut self, _config: Option<PathBuf>) -> Result<(), String> {
         Err("This agent cannot use a host tool service.".into())
     }
+    /// [`Self::set_tool_service`] for a CLI on another machine, whose config file cannot be read
+    /// here: the servers it names, for an agent told them one by one ([`Spec::mcp_servers`]). An
+    /// agent that reads the file itself takes the file.
+    fn set_tool_servers(&mut self, config: Option<PathBuf>, _servers: Vec<McpServer>) -> Result<(), String> {
+        self.set_tool_service(config)
+    }
     fn spec(&self) -> &Spec;
     /// Full access turned on or off: it takes effect from the next turn, the conversation going on.
     fn set_full_access(&mut self, _on: bool) {}

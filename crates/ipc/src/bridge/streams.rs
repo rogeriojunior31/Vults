@@ -36,6 +36,9 @@ pub struct Start {
     pub stdin: bool,
     /// Whether its standard error is read here (else dropped in the distro).
     pub stderr: bool,
+    /// Whether it starts with `env` only, beside the `PATH` it is found by: nothing of the
+    /// bridge's or the login shell's other variables.
+    pub clean: bool,
 }
 
 /// Why nothing started.
@@ -134,6 +137,7 @@ impl Processes {
             cwd: start.cwd,
             stdin,
             stderr: wants_stderr,
+            clean: start.clean,
         };
         if !frame.is_valid() || bridge::encode(&Frame::ProcStart(frame.clone())).is_none() {
             return Err(StartError::Failed(bridge::EXIT_ARGS.into()));

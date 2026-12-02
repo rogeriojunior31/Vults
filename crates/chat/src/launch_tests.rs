@@ -283,19 +283,356 @@ async fn codex_in_a_distro_runs_its_app_server_there_in_the_distros_folder() {
     assert_eq!(heard.text(), "ok");
     assert_eq!(heard.ended(), Some(EndReason::Done));
     assert_eq!(driver.session(), Some("t-1"));
+}
 
-    // A Codex in a home of the app's needs this computer's sign-in files: refused elsewhere,
-    // before anything is started.
-    let clean = Spec {
-        state_dir: Some(std::env::temp_dir().join("clean")),
+/// A made-up sign-in of this computer's Codex, in a throwaway folder, for this thread's tests:
+/// an access token shaped as Codex's (a JWT naming a user), its account, and the refresh token
+/// and API key that must never leave this computer.
+struct MadeUpLogin {
+    dir: PathBuf,
+    token: String,
+}
+
+impl MadeUpLogin {
+    fn new(name: &str) -> Self {
+        use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
+        let dir = std::env::temp_dir().join(format!("vults-made-up-login-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let claims = json!({"https://api.openai.com/auth": {"chatgpt_user_id": "user-made-up"}});
+        let token = format!(
+            "e30.{}.made-up-signature",
+            URL_SAFE_NO_PAD.encode(claims.to_string())
+        );
+        let file = dir.join("auth.json");
+        std::fs::write(
+            &file,
+            json!({"OPENAI_API_KEY": "NEVER_SENT_KEY", "tokens": {"access_token": token, "refresh_token": "NEVER_SENT_REFRESH", "account_id": "account-made-up"}})
+                .to_string(),
+        )
+        .unwrap();
+        crate::codex_isolation::TEST_AUTH.with(|path| *path.borrow_mut() = Some(file));
+        Self { dir, token }
+    }
+}
+
+impl Drop for MadeUpLogin {
+    fn drop(&mut self) {
+        crate::codex_isolation::TEST_AUTH.with(|path| *path.borrow_mut() = None);
+        let _ = std::fs::remove_dir_all(&self.dir);
+    }
+}
+
+/// A managed Codex app-server: its config as a clean one reports it (with the servers it was
+/// given), a login taken in memory, a thread and a turn.
+fn managed_codex_script(
+    read: Arc<Mutex<Vec<String>>>,
+    servers: &'static [&'static str],
+) -> impl Fn(&str) -> Vec<String> + Send + Sync {
+    move |line| {
+        read.lock().unwrap().push(line.to_string());
+        let v: Value = serde_json::from_str(line).unwrap();
+        let id = v["id"].clone();
+        let mcp: serde_json::Map<String, Value> =
+            servers.iter().map(|s| (s.to_string(), json!({}))).collect();
+        match v["method"].as_str() {
+            Some("config/read") => vec![
+                json!({"id":id,"result":{"config":{"project_doc_max_bytes":0,"cli_auth_credentials_store":"ephemeral","mcp_servers":mcp}}})
+                    .to_string(),
+            ],
+            Some("account/login/start") => vec![json!({"id":id,"result":{"type":"chatgptAuthTokens"}}).to_string()],
+            _ => codex_script(Arc::default())(line),
+        }
+    }
+}
+
+#[tokio::test]
+async fn a_clean_codex_in_a_distro_gets_a_home_there_and_this_computers_sign_in_in_memory_only() {
+    let login = MadeUpLogin::new("clean");
+    let read = Arc::new(Mutex::new(Vec::new()));
+    let fake = Fake::remote(Os::Linux, managed_codex_script(read.clone(), &["vults-zeca"]));
+    // The home this computer keeps for clean conversations: never made here for a distro's.
+    let here = login.dir.join("chat").join("codex");
+    let spec = Spec {
+        settings: vults_agents::driver::Settings::Isolated,
+        state_dir: Some(here.clone()),
+        mcp_servers: vec![vults_agents::driver::McpServer {
+            name: "vults-zeca".into(),
+            command: "/home/ana/.vults/bin/vults-wsl".into(),
+            args: vec![
+                "--mcp-relay".into(),
+                "/home/ana/.vults/chat/c7/mcp.json".into(),
+                "vults-zeca".into(),
+            ],
+        }],
         ..distro_spec()
     };
-    let other = Fake::remote(Os::Linux, |_| Vec::new());
-    let refused = crate::codex_server::AppServer::start(other.as_ref(), &clean, None)
+    let launcher: Arc<dyn Launcher> = fake.clone();
+    let mut driver = crate::drivers::resumed_on(launcher, Provider::Codex, spec, None).unwrap();
+    let heard = Heard::allowing();
+    driver
+        .send(
+            &Input {
+                text: "say ok".into(),
+                ..Input::default()
+            },
+            &heard,
+        )
+        .await
+        .unwrap();
+    assert_eq!(heard.text(), "ok");
+    assert_eq!(driver.session(), Some("t-1"));
+
+    // The home, asked of the distro by the place this computer keeps it and the login's hash;
+    // then the new thread recorded there as its own.
+    let homes = fake.homes.lock().unwrap().clone();
+    assert_eq!(homes.len(), 2, "{homes:?}");
+    assert!(homes[0].scope.starts_with('s') && homes[0].scope.len() == 17);
+    assert_eq!(homes[0].account.len(), 64);
+    assert_eq!((homes[0].thread.as_deref(), homes[0].own), (None, false));
+    assert_eq!((homes[1].thread.as_deref(), homes[1].own), (Some("t-1"), true));
+    assert_eq!(
+        (&homes[1].scope, &homes[1].account),
+        (&homes[0].scope, &homes[0].account)
+    );
+    let root = format!(
+        "/home/ana/.vults/codex/{}/accounts/{}",
+        homes[0].scope, homes[0].account
+    );
+
+    // Started with nothing of where it starts, its home the distro's, every option of a clean one.
+    let asked = &fake.asked()[0];
+    assert_eq!(asked.program, "codex");
+    assert_eq!(asked.pipes, crate::launch::Pipes::IN_CLEAN);
+    assert_eq!(asked.var("CODEX_HOME"), Some(root.as_str()));
+    assert_eq!(asked.var("HOME"), Some(format!("{root}/home").as_str()));
+    assert_eq!(
+        asked.var("XDG_CONFIG_HOME"),
+        Some(format!("{root}/home/.config").as_str())
+    );
+    assert_eq!(asked.var("PATH"), None, "the distro's own PATH, set there");
+    assert!(asked.args.iter().any(|a| a == "--strict-config"));
+    assert!(asked.has(["-c", "cli_auth_credentials_store=\"ephemeral\""]));
+    assert!(asked.has(["-c", "project_doc_max_bytes=0"]));
+    assert!(
+        asked
+            .args
+            .iter()
+            .any(|a| a == "mcp_servers.vults-zeca.command=\"/home/ana/.vults/bin/vults-wsl\"")
+    );
+    // The sign-in is on no command line and in no variable.
+    let everything = format!("{:?} {:?}", asked.args, asked.env);
+    assert!(!everything.contains(&login.token) && !everything.contains("NEVER_SENT"));
+
+    // It crossed once, on the CLI's input: the access token and the account, nothing else.
+    let lines = read.lock().unwrap().clone();
+    let logins: Vec<&String> = lines.iter().filter(|l| l.contains(&login.token)).collect();
+    assert_eq!(logins.len(), 1, "{lines:?}");
+    let sent: Value = serde_json::from_str(logins[0]).unwrap();
+    assert_eq!(sent["method"], "account/login/start");
+    assert_eq!(
+        sent["params"],
+        json!({"type":"chatgptAuthTokens","accessToken":login.token,"chatgptAccountId":"account-made-up"})
+    );
+    assert!(!lines.iter().any(|l| l.contains("NEVER_SENT")));
+    // Its config was read before and after the login, and held to the clean one.
+    assert_eq!(lines.iter().filter(|l| l.contains("config/read")).count(), 2);
+    // Nothing was made on this computer for it.
+    assert!(!here.exists());
+}
+
+#[tokio::test]
+async fn a_clean_codex_in_a_distro_goes_on_only_with_a_thread_its_home_opened() {
+    let _login = MadeUpLogin::new("resume");
+    // The distro says the thread is none of this home's.
+    struct Lost(Arc<Fake>);
+    impl std::fmt::Debug for Lost {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            f.write_str("Lost")
+        }
+    }
+    impl Launcher for Lost {
+        fn os(&self) -> Os {
+            Os::Linux
+        }
+        fn is_local(&self) -> bool {
+            false
+        }
+        fn command(&self, program: &str) -> tokio::process::Command {
+            self.0.command(program)
+        }
+        fn start<'a>(
+            &'a self,
+            command: &'a mut tokio::process::Command,
+            pipes: Pipes,
+        ) -> std::pin::Pin<
+            Box<dyn std::future::Future<Output = std::io::Result<crate::launch::Running>> + Send + 'a>,
+        > {
+            self.0.start(command, pipes)
+        }
+        fn codex_home<'a>(
+            &'a self,
+            ask: crate::launch::HomeAsk,
+        ) -> std::pin::Pin<
+            Box<
+                dyn std::future::Future<Output = Result<crate::launch::Home, crate::launch::HomeError>>
+                    + Send
+                    + 'a,
+            >,
+        > {
+            let lost = ask.thread.is_some();
+            Box::pin(async move {
+                if lost {
+                    Err(crate::launch::HomeError::Unfit(
+                        vults_agents::codex_runtime::Unfit::Lost,
+                    ))
+                } else {
+                    Err(crate::launch::HomeError::Said("unreachable".into()))
+                }
+            })
+        }
+    }
+    let fake = Fake::remote(Os::Linux, |_| Vec::new());
+    let lost = Lost(fake.clone());
+    let spec = Spec {
+        settings: vults_agents::driver::Settings::Isolated,
+        state_dir: Some(std::env::temp_dir().join("vults-clean-resume")),
+        ..distro_spec()
+    };
+    let refused = crate::codex_server::AppServer::start(&lost, &spec, Some("t-9"))
+        .await
+        .unwrap_err();
+    assert!(
+        refused.starts_with("This Codex conversation belongs to another login"),
+        "{refused}"
+    );
+    assert!(fake.asked().is_empty(), "nothing started");
+    // A machine that makes no home at all (a launcher's default): its sentence, nothing started.
+    let bare = Fake::remote(Os::Linux, |_| Vec::new());
+    struct Bare(Arc<Fake>);
+    impl std::fmt::Debug for Bare {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            f.write_str("Bare")
+        }
+    }
+    impl Launcher for Bare {
+        fn os(&self) -> Os {
+            Os::Linux
+        }
+        fn is_local(&self) -> bool {
+            false
+        }
+        fn command(&self, program: &str) -> tokio::process::Command {
+            self.0.command(program)
+        }
+        fn start<'a>(
+            &'a self,
+            command: &'a mut tokio::process::Command,
+            pipes: Pipes,
+        ) -> std::pin::Pin<
+            Box<dyn std::future::Future<Output = std::io::Result<crate::launch::Running>> + Send + 'a>,
+        > {
+            self.0.start(command, pipes)
+        }
+    }
+    let refused = crate::codex_server::AppServer::start(&Bare(bare.clone()), &spec, None)
         .await
         .unwrap_err();
     assert_eq!(refused, "A clean Codex runs on this computer only.");
-    assert!(other.asked().is_empty());
+    assert!(bare.asked().is_empty());
+}
+
+#[tokio::test]
+async fn a_specialists_codex_in_a_distro_reaches_its_tools_through_the_relay() {
+    let _login = MadeUpLogin::new("specialist");
+    let read = Arc::new(Mutex::new(Vec::new()));
+    let fake = Fake::remote(
+        Os::Linux,
+        managed_codex_script(read.clone(), &["vults-specialist"]),
+    );
+    let spec = Spec {
+        state_dir: Some(
+            std::env::temp_dir()
+                .join("vults-specialist-made-up")
+                .join("codex"),
+        ),
+        ..Spec::in_dir(std::env::temp_dir())
+    };
+    let mut chat =
+        crate::Chat::specialist_for(Provider::Codex, spec, None, None, None, "Review only.".into()).unwrap();
+    assert!(chat.set_machine(Some((fake.clone(), PathBuf::from("/home/ana/site")))));
+    assert!(chat.is_remote());
+    let (out, mut deltas) = tokio::sync::mpsc::channel(64);
+    let (_stop, stopped) = tokio::sync::oneshot::channel();
+    chat.send(
+        Input {
+            text: "look".into(),
+            ..Input::default()
+        },
+        out,
+        Arc::new(Yes),
+        stopped,
+    )
+    .await;
+    let mut last = None;
+    while let Ok(delta) = deltas.try_recv() {
+        last = Some(delta);
+    }
+    assert_eq!(last, Some(crate::Delta::Done));
+    // The turn's service on this computer was published for the distro once.
+    assert_eq!(fake.published.lock().unwrap().len(), 1);
+    let asked = &fake.asked()[0];
+    assert_eq!(asked.cwd.as_deref(), Some("/home/ana/site"));
+    assert_eq!(asked.pipes, crate::launch::Pipes::IN_CLEAN);
+    assert!(
+        asked
+            .args
+            .iter()
+            .any(|a| a == "mcp_servers.vults-specialist.command=\"/home/ana/.vults/bin/vults-wsl\"")
+    );
+    assert!(asked.args.iter().any(|a| a
+        == r#"mcp_servers.vults-specialist.args=["--mcp-relay","/home/ana/.vults/chat/s1/mcp.json","vults-specialist"]"#));
+    // No server of Zeca's, and no other.
+    assert!(!asked.args.iter().any(|a| a.contains("vults-zeca")));
+}
+
+#[tokio::test]
+async fn a_specialists_claude_code_in_a_distro_reads_the_relays_config_there() {
+    let read = Arc::new(Mutex::new(Vec::new()));
+    let fake = Fake::remote(Os::Linux, claude_script(read));
+    let mut chat = crate::Chat::specialist_for(
+        Provider::Claude,
+        Spec::in_dir(std::env::temp_dir()),
+        None,
+        None,
+        None,
+        "Review only.".into(),
+    )
+    .unwrap();
+    assert!(chat.set_machine(Some((fake.clone(), PathBuf::from("/home/ana/site")))));
+    let (out, mut deltas) = tokio::sync::mpsc::channel(64);
+    let (_stop, stopped) = tokio::sync::oneshot::channel();
+    chat.send(
+        Input {
+            text: "look".into(),
+            ..Input::default()
+        },
+        out,
+        Arc::new(Yes),
+        stopped,
+    )
+    .await;
+    let mut last = None;
+    while let Ok(delta) = deltas.try_recv() {
+        last = Some(delta);
+    }
+    assert_eq!(last, Some(crate::Delta::Done));
+    let asked = &fake.asked()[0];
+    assert_eq!(asked.program, "claude");
+    assert!(asked.has(["--mcp-config", "/home/ana/.vults/chat/s1/mcp.json"]));
+    assert!(asked.args.iter().any(|a| a == "--strict-mcp-config"));
+    assert!(asked.has(["--setting-sources", ""]));
+    assert_eq!(fake.published.lock().unwrap().len(), 1);
 }
 
 #[tokio::test]
@@ -478,19 +815,20 @@ async fn a_conversation_on_another_machine_gives_its_cli_that_machines_folder_an
     chat.replace_mcp_config(None);
     assert!(chat.spec().mcp_servers.is_empty() && chat.spec().mcp_config.is_none());
     assert_eq!(chat.session().as_deref(), Some("s-1"));
-    // A specialist's CLI is this computer's only.
-    assert!(
+    // A specialist's CLI runs on its folder's machine too, when its brief is whole.
+    let specialist = |brief: Option<&str>| {
         crate::drivers::resumed_on(
             Fake::remote(Os::Linux, |_| Vec::new()),
             Provider::Claude,
             Spec {
                 role: vults_agents::driver::Role::Specialist,
                 settings: vults_agents::driver::Settings::Isolated,
-                system_append: Some("brief".into()),
-                ..Spec::in_dir(here)
+                system_append: brief.map(str::to_owned),
+                ..Spec::in_dir(here.clone())
             },
             None,
         )
-        .is_none()
-    );
+    };
+    assert!(specialist(Some("brief")).is_some());
+    assert!(specialist(None).is_none());
 }

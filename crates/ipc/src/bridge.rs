@@ -1329,6 +1329,11 @@ mod tests {
                 json!({ "done": { "path": "/home/ana/site/CLAUDE.md", "backup": "/home/ana/.vults/backups/site-0011aabb/CLAUDE.md.2026-12-02" } }),
             ),
             (
+                ops::CODEX_HOME,
+                json!({ "scope": "s0011aabb", "account": "a1", "thread": "t-1", "own": true }),
+                json!({ "done": { "root": "/home/ana/.vults/codex/s0011aabb/accounts/a1", "home": "/home/ana/.vults/codex/s0011aabb/accounts/a1/home" } }),
+            ),
+            (
                 ops::ACCOUNT_MARKS,
                 json!({}),
                 json!({ "claude": "ab", "codex": null }),

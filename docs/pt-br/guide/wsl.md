@@ -1,5 +1,5 @@
 # Agentes no WSL
-<!-- source: e263881e667f -->
+<!-- source: f5cf5488944b -->
 
 No Windows, o Vults também mostra os agentes que rodam dentro de uma distro do WSL 2: as sessões
 deles pousam na ilha com o nome da distro, os cards deles são respondidos pelo Windows, e o chat
@@ -116,6 +116,14 @@ Code, Codex ou outro motor de lá, com o login de lá e os modelos dele. A barra
   quem ela conversa.
 - Uma ação de projeto roda num terminal da distro, depois de você ver o comando dela.
 - `/continue` escolhe entre as sessões daquela distro e continua uma delas lá.
+- A **configuração limpa** também funciona lá. O Claude Code não lê nada da sua configuração na
+  distro. O Codex ganha uma pasta própria dentro da distro, em `~/.vults/codex/`, e o login do
+  Codex deste computador é passado a ele no início de cada conversa: só o token de acesso e a
+  conta, pela entrada padrão dele, guardados na memória dele. Ele nunca é gravado, registrado em
+  log nem posto numa linha de comando na distro.
+- Um especialista cujo projeto é uma pasta da distro roda o Claude Code da distro ou um Codex
+  limpo lá, como acima. As ferramentas dele chegam pela ponte, e cada escrita continua pedindo a
+  você antes.
 
 <a id="git-changes-and-worktrees"></a>
 
@@ -189,8 +197,6 @@ testa pelo Windows antes; quando o WSL não a encaminha, o cartão diz isso numa
 - Trazer para a frente o terminal de uma sessão da distro. Encontre a janela você mesmo; a pasta
   dela continua abrindo pelo cartão. Um fim nunca fica em silêncio por você estar olhando para esse
   terminal.
-- Especialistas: numa pasta da distro, eles rodam com a CLI deste computador pelo caminho de rede.
-- Uma configuração limpa do Codex: numa distro, o Codex lê a sua própria configuração de lá.
 - O custo do OpenCode e do Antigravity, lido dos bancos de dados deles; o contexto e o custo das
   sessões do OpenCode e do Hermes Agent (os cartões delas mostram o que os hooks informam).
 - Um repositório grande num disco do Windows montado (`/mnt/c`) é lento de ler pela distro, e uma

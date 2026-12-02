@@ -263,7 +263,14 @@ impl Distro {
         if !cwd.is_dir() {
             return Err(bridge::EXIT_CWD);
         }
-        let mut env = self.environment(&login);
+        let mut env = if start.clean {
+            // Nothing inherited (a clean Codex): only the `PATH` the program was found by, so
+            // what it starts in turn (a Node launcher) is found the same way.
+            let path = self.var(&login, "PATH").unwrap_or_default();
+            vec![(OsString::from("PATH"), path)]
+        } else {
+            self.environment(&login)
+        };
         let mut set = |name: OsString, value: OsString| {
             env.retain(|(known, _)| *known != name);
             env.push((name, value));
@@ -492,6 +499,12 @@ impl Service for Distro {
             // A bridge with no relay socket has nothing to name: the app then gives no tools.
             let (exe, socket) = self.relay.as_ref().ok_or(bridge::ERR_FAILED)?;
             ok(&self.files.mcp(&asked, exe, socket)?)
+        } else if op == ops::CODEX_HOME {
+            let asked: ops::CodexHome = args(asked)?;
+            if !asked.is_valid() {
+                return Err(bridge::ERR_ARGS);
+            }
+            ok(&ops::Outcome::of(self.files.codex_home(&asked)))
         } else if op == ops::CHAT_SERVERS {
             let asked: ops::McpConfig = args(asked)?;
             let (exe, socket) = self.relay.as_ref().ok_or(bridge::ERR_FAILED)?;
@@ -659,6 +672,138 @@ mod tests {
     fn refused(answer: Result<Value, &'static str>) -> String {
         let outcome: ops::Outcome<Value> = serde_json::from_value(answer.unwrap()).unwrap();
         outcome.into_result().unwrap_err()
+    }
+
+    /// A clean start (protocol 13) takes nothing of the bridge's or the login shell's variables
+    /// but the `PATH` it was found by; a plain one takes them all, as before.
+    #[cfg(unix)]
+    #[test]
+    fn a_clean_start_inherits_nothing_but_the_path() {
+        use std::os::unix::fs::PermissionsExt;
+        let mut home = home("clean");
+        fn environ() -> Vec<(OsString, OsString)> {
+            vec![
+                ("OPENAI_API_KEY".into(), "made-up".into()),
+                ("CODEX_HOME".into(), "/home/ana/.codex".into()),
+            ]
+        }
+        home.distro = std::mem::replace(
+            &mut home.distro,
+            Distro::new(PathBuf::new(), PathBuf::new(), || None, |_| None),
+        )
+        .with_environ(environ);
+        let tools = home.root.join("tools");
+        std::fs::create_dir_all(&tools).unwrap();
+        std::fs::write(tools.join("codex"), b"#!/bin/sh\n").unwrap();
+        std::fs::set_permissions(tools.join("codex"), std::fs::Permissions::from_mode(0o755)).unwrap();
+        let start = |clean: bool| bridge::ProcStart {
+            ch: 1,
+            argv: vec!["codex".into(), "app-server".into()],
+            env: vec![(
+                "CODEX_HOME".into(),
+                "/home/ana/.vults/codex/s1/accounts/a1".into(),
+            )],
+            cwd: home.root.display().to_string(),
+            clean,
+            ..bridge::ProcStart::default()
+        };
+        let names = |plan: &Plan| -> Vec<(String, String)> {
+            plan.env
+                .iter()
+                .map(|(k, v)| (k.to_string_lossy().into_owned(), v.to_string_lossy().into_owned()))
+                .collect()
+        };
+        let clean = home.distro.plan(&start(true)).unwrap();
+        assert_eq!(clean.program, tools.join("codex"));
+        assert_eq!(
+            names(&clean),
+            [
+                ("PATH".to_string(), tools.display().to_string()),
+                (
+                    "CODEX_HOME".to_string(),
+                    "/home/ana/.vults/codex/s1/accounts/a1".to_string()
+                ),
+            ]
+        );
+        let plain = names(&home.distro.plan(&start(false)).unwrap());
+        assert!(plain.iter().any(|(k, _)| k == "OPENAI_API_KEY"), "{plain:?}");
+    }
+
+    #[test]
+    fn a_clean_codex_home_is_the_apps_own_private_and_never_a_path() {
+        let home = home("codex-home");
+        let ask = |thread: Option<&str>, own: bool| json!({ "scope": "s0011aabb", "account": "a1", "thread": thread, "own": own });
+        let at: ops::CodexHomeAt = done(home.distro.answer(ops::CODEX_HOME.name, 1, ask(None, false)));
+        let root = home
+            .root
+            .join(".vults")
+            .join("codex")
+            .join("s0011aabb")
+            .join("accounts")
+            .join("a1");
+        assert_eq!(Path::new(&at.root), root);
+        assert_eq!(Path::new(&at.home), root.join("home"));
+        assert!(root.join("home").is_dir());
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            for dir in [
+                root.join("home"),
+                root.clone(),
+                home.root.join(".vults").join("codex"),
+            ] {
+                let mode = std::fs::metadata(&dir).unwrap().permissions().mode() & 0o777;
+                assert_eq!(mode, 0o700, "{}", dir.display());
+            }
+        }
+        // A thread it never opened is lost; recorded, it is its own.
+        let lost = refused(
+            home.distro
+                .answer(ops::CODEX_HOME.name, 1, ask(Some("t-1"), false)),
+        );
+        assert_eq!(lost, ops::HOME_LOST);
+        let _: ops::CodexHomeAt = done(
+            home.distro
+                .answer(ops::CODEX_HOME.name, 1, ask(Some("t-1"), true)),
+        );
+        let _: ops::CodexHomeAt = done(
+            home.distro
+                .answer(ops::CODEX_HOME.name, 1, ask(Some("t-1"), false)),
+        );
+        // Nothing of a sign-in is there: the record and the empty home only.
+        let mut found = Vec::new();
+        let mut stack = vec![root.clone()];
+        while let Some(dir) = stack.pop() {
+            for entry in std::fs::read_dir(&dir).unwrap() {
+                let path = entry.unwrap().path();
+                if path.is_dir() {
+                    stack.push(path);
+                } else {
+                    found.push(path);
+                }
+            }
+        }
+        assert_eq!(found, [root.join("threads").join("t-1")]);
+        // A thread that would be a path is nobody's.
+        let path = refused(
+            home.distro
+                .answer(ops::CODEX_HOME.name, 1, ask(Some("../t"), true)),
+        );
+        assert_eq!(path, ops::HOME_LOST);
+        // A config somebody put there is never read by a clean Codex: the home is refused.
+        std::fs::write(root.join("config.toml"), "model = \"x\"\n").unwrap();
+        let external = refused(home.distro.answer(ops::CODEX_HOME.name, 1, ask(None, false)));
+        assert_eq!(external, ops::HOME_EXTERNAL);
+        for bad in [
+            json!({ "scope": "../x", "account": "a1" }),
+            json!({ "scope": "s1", "account": "a/b" }),
+            json!({ "scope": "s1" }),
+        ] {
+            assert_eq!(
+                home.distro.answer(ops::CODEX_HOME.name, 1, bad),
+                Err(bridge::ERR_ARGS)
+            );
+        }
     }
 
     const THEIRS: &str = r#"{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"/opt/other/notify"}]}]},"statusLine":{"type":"command","command":"~/bin/my-line.sh"}}"#;
