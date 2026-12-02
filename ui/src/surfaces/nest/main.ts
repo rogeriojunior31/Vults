@@ -193,6 +193,7 @@ const nest = createNest(
       openFolder: (s) => void Bridge.sessionOpenFolder(s),
       openServer: (url) => void Bridge.openLocalServer(url).catch((e) => console.warn("open server", e)),
       projectPref: (s, pref, on) => void Bridge.sessionProjectPref(s, pref, on),
+      rename: (s, name) => void Bridge.sessionRename(s, name),
     },
     connections: {
       zecaSettings: () => void Bridge.openSettings("connectors"),

@@ -3557,4 +3557,6 @@ export default {
   "Could not open a terminal. Run {command} in a terminal of the WSL distro {distro}.": "无法打开终端。请在 WSL 发行版 {distro} 的终端中运行 {command}。",
   "This conversation's folder is in a WSL distro that cannot be reached now. Turn the distro on in Settings → Machines, then try again.": "此对话的文件夹位于目前无法访问的 WSL 发行版中。请在“设置 → 机器”中开启该发行版，然后重试。",
   "A clean Codex runs on this computer only.": "干净的 Codex 只能在这台电脑上运行。",
+  "Name this session": "为此会话命名",
+  "Leave it empty to use the agent's name.": "留空则使用代理给出的名称。",
 } satisfies Record<string, string>;

@@ -3557,4 +3557,6 @@ export default {
   "Could not open a terminal. Run {command} in a terminal of the WSL distro {distro}.": "No se pudo abrir una terminal. Ejecuta {command} en una terminal de la distro de WSL {distro}.",
   "This conversation's folder is in a WSL distro that cannot be reached now. Turn the distro on in Settings → Machines, then try again.": "La carpeta de esta conversación está en una distro de WSL a la que no se puede acceder ahora. Activa la distro en Configuración → Máquinas y vuelve a intentarlo.",
   "A clean Codex runs on this computer only.": "Un Codex limpio solo se ejecuta en este equipo.",
+  "Name this session": "Dar un nombre a esta sesión",
+  "Leave it empty to use the agent's name.": "Déjalo vacío para usar el nombre del agente.",
 } satisfies Record<string, string>;

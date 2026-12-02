@@ -629,7 +629,16 @@ pub enum Intent {
         session: SessionKey,
         species: Option<String>,
     },
+    /// The user's own name for a session, from its bird's menu; empty gives the name back to
+    /// the agent. It names nothing but what is shown.
+    Rename {
+        session: SessionKey,
+        name: String,
+    },
 }
+
+/// The longest name a user gives a session, in characters.
+pub const SESSION_NAME: usize = 60;
 
 impl Intent {
     /// Voice commands navigate and change project preferences; they never manage a card or merge.
@@ -658,7 +667,8 @@ impl Intent {
             | Self::Hush { .. }
             | Self::DismissDigest
             | Self::DismissRecap
-            | Self::SetProjectBird { .. } => false,
+            | Self::SetProjectBird { .. }
+            | Self::Rename { .. } => false,
         }
     }
 }
@@ -909,6 +919,8 @@ pub struct Session {
     /// The agent's own name for the session (Claude Code's `/rename`, else the title it gave it);
     /// the island shows it with the project, which stays the folder's.
     pub title: Option<String>,
+    /// The user's own name for it (`Intent::Rename`): shown before the agent's and the folder's.
+    pub named: Option<String>,
     pub cwd: Option<String>,
     pub status: Status,
     pub activity: Option<Activity>,
@@ -1539,6 +1551,14 @@ fn apply(state: &mut State, input: Input, now: Instant) -> Vec<Effect> {
             prefs.set(pref, on);
             set_project(state, project, prefs)
         }
+        Input::User(Intent::Rename { session, name }) => {
+            if let Some(s) = state.sessions.get_mut(&session) {
+                let name: String = name.split_whitespace().collect::<Vec<_>>().join(" ");
+                let name: String = name.chars().take(SESSION_NAME).collect();
+                s.named = Some(name).filter(|n| !n.is_empty());
+            }
+            Vec::new()
+        }
         Input::User(Intent::SetProjectBird { session, species }) => {
             let Some(project) = state.sessions.get(&session).and_then(project_of) else {
                 return Vec::new();
@@ -1962,6 +1982,7 @@ fn on_agent(state: &mut State, update: AgentUpdate, now: Instant, run_ended: boo
         machine: machine.clone(),
         project: String::new(),
         title: None,
+        named: None,
         cwd: None,
         status: Status::Idle,
         activity: None,

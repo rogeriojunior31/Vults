@@ -2288,6 +2288,21 @@ button.touched-row:hover,
 .nest-menu .menu-item:focus-visible {
   background: var(--raised);
 }
+.nest-menu .menu-rename {
+  margin: 2px 2px 4px;
+  padding: 7px 8px;
+  border: 1px solid var(--control-border);
+  border-radius: 6px;
+  background: var(--bg);
+  font: 13px var(--font);
+  color: var(--fg);
+}
+.nest-menu .menu-hint {
+  margin: 0 2px 4px;
+  padding: 0 6px;
+  font-size: 12px;
+  color: var(--fg-muted);
+}
 .habitat-summary {
   font: 12px var(--font);
   font-variant-numeric: tabular-nums;

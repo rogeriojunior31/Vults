@@ -126,6 +126,9 @@ pub struct SessionView {
     /// The agent's own name for the session, shown beside its project.
     #[cfg_attr(test, ts(optional = nullable))]
     pub title: Option<String>,
+    /// The user's own name for the session, shown before every other.
+    #[cfg_attr(test, ts(optional = nullable))]
+    pub named: Option<String>,
     /// The project folder, where the chat works when this session is in front.
     pub cwd: Option<String>,
     pub status: Status,
@@ -463,6 +466,7 @@ impl State {
                         .flatten(),
                     project: s.project.clone(),
                     title: s.title.clone(),
+                    named: s.named.clone(),
                     cwd: s.cwd.clone(),
                     status: s.status,
                     rested: s.rest_since.map(|at| {

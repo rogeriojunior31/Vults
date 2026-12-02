@@ -49,7 +49,7 @@ import { sizeMenu } from "../sizes";
 import { CONNECTORS } from "../connectors";
 import { createNow, nowItems } from "./now";
 import { allowsByKey, refuseAllowKey } from "./allow-key";
-import { activityCard, agentName, badgeOf, diffCard, focusCard, greetingCard, menuCard, needsYou, settledCard, shownKeys, skipButton, statusText, usageMeters, type MenuActions, type Settled } from "./views";
+import { activityCard, agentName, sessionName, badgeOf, diffCard, focusCard, greetingCard, menuCard, needsYou, settledCard, shownKeys, skipButton, statusText, usageMeters, type MenuActions, type Settled } from "./views";
 import { currentLang, t } from "../i18n";
 
 /** The update notice (FF4) adds its question, *Later* and its release page. */
@@ -378,7 +378,7 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
   root.after(urgent, polite);
   const announce = (s: SessionView, card: boolean) => {
     const region = card ? urgent : polite;
-    const name = s.project || agentName(s);
+    const name = sessionName(s);
     // Its card gone (answered, or back to its terminal), the urgent line about it is stale.
     if (!card && urgent.textContent?.startsWith(`${name} · `)) urgent.textContent = "";
     region.textContent = `${name} · ${statusText(s)}`;
@@ -1106,9 +1106,9 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
     // A session that needs you leads the pill's name, whoever is in front: a screen reader hears
     // what waits, not the session that happens to be first.
     const urgent = paused ? [] : shown.filter(needsYou);
-    const lead = urgent.length === 1 ? t("{project} needs you", { project: urgent[0].project || agentName(urgent[0]) })
-      : urgent.length > 1 ? t("{n} sessions need you, first {project}", { n: urgent.length, project: urgent[0].project || agentName(urgent[0]) }) : "";
-    const name = song ? `♪ ${song.title}` : front ? front.project || agentName(front) : paused ? t("Paused") : zecaShown() ? "Zeca" : t("Nothing running");
+    const lead = urgent.length === 1 ? t("{project} needs you", { project: sessionName(urgent[0]) })
+      : urgent.length > 1 ? t("{n} sessions need you, first {project}", { n: urgent.length, project: sessionName(urgent[0]) }) : "";
+    const name = song ? `♪ ${song.title}` : front ? sessionName(front) : paused ? t("Paused") : zecaShown() ? "Zeca" : t("Nothing running");
     const failed = shown.filter((s) => s.status === "failed" || s.attention === "failed").length;
     const overflow = shown.filter(s => s !== front).slice(compactPerched);
     const moreLabel = overflow.length ? t("{n} more: see them all in the Nest", { n: overflow.length }) : "";
@@ -1646,7 +1646,7 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
       ...[...habitatScene.slots()].sort((a, b) => a.x - b.x).flatMap((slot, index) => {
         const s = byKey.get(slot.key);
         if (!s) return [];
-        const name = s.project || agentName(s);
+        const name = sessionName(s);
         const said = [name, agentName(s), machineLabel(s), statusText(s)].filter(Boolean).join(" · ");
         // The prototype's roost: the bird, and its name under it; "!" when it needs you.
         const mark = el("span", { class: "marker", text: needsYou(s) ? "!" : "" });
@@ -1689,10 +1689,10 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
     strip.hidden = !wanting.length;
     const tags = wanting.map((s) => {
       const failed = s.status === "failed" || s.attention === "failed";
-      const b = el("button", { class: `need-tag${failed ? " failed" : ""}`, onclick: () => toSession(s) }, icon(failed ? "close" : "warning", 12, 2.2), el("span", { text: s.project || agentName(s) }));
-      b.title = [s.project || agentName(s), s.title, statusText(s)].filter(Boolean).join(" · ");
+      const b = el("button", { class: `need-tag${failed ? " failed" : ""}`, onclick: () => toSession(s) }, icon(failed ? "close" : "warning", 12, 2.2), el("span", { text: sessionName(s) }));
+      b.title = [sessionName(s), s.title, statusText(s)].filter(Boolean).join(" · ");
       return el("span", { class: "need-chip" }, b,
-        s.request ? skipButton(s.request, skipCard, t("Skip {project} for now", { project: s.project || agentName(s) })) : null);
+        s.request ? skipButton(s.request, skipCard, t("Skip {project} for now", { project: sessionName(s) })) : null);
     });
     const requests = wanting.flatMap(s => s.request ? [s.request] : []);
     if (requests.length > 1) tags.push(el("button", { class: "needs-skip-all", text: t("Skip all"), onclick: () => requests.forEach(skipCard) }));
@@ -1721,7 +1721,7 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
       { class: "session-dots" },
       ...sessions.map((s) => {
         const d = el("button", { class: `session-dot ${s.agent}${open && key(open) === key(s) ? " on" : ""}`, onclick: () => pick(s) });
-        const said = [s.project || agentName(s), machineLabel(s), statusText(s)].filter(Boolean).join(" · ");
+        const said = [sessionName(s), machineLabel(s), statusText(s)].filter(Boolean).join(" · ");
         d.title = said;
         d.setAttribute("aria-label", said);
         return d;

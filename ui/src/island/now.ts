@@ -5,7 +5,7 @@ import type { AttentionItem, AttentionSource, SessionView, ViewModel } from "../
 import { CHECKS, tag } from "./board";
 import { icon, type IconName } from "./icons";
 import { isSeen, markSeen, seenSig } from "./seen";
-import { agentName, statusText } from "./views";
+import { agentName, sessionName, statusText } from "./views";
 
 export interface NowActions {
   request(request: string, session: SessionView): void;
@@ -62,8 +62,8 @@ export function createNow(on: NowActions): { element: HTMLElement; update(v: Vie
         case "request": {
           const session = view.sessions.find(x => sameSession(x, s.session));
           if (!session) break;
-          add(s.question ? t("{project} asks a question", { project: session.project || agentName(session) })
-            : t("{project} needs your permission", { project: session.project || agentName(session) }),
+          add(s.question ? t("{project} asks a question", { project: sessionName(session) })
+            : t("{project} needs your permission", { project: sessionName(session) }),
             [agentName(session), s.description || s.target, s.skipped ? t("Skipped for now") : null].filter(Boolean).join(" · "),
             s.question ? "chat" : "terminal", () => on.request(s.request, session));
           break;
@@ -72,12 +72,12 @@ export function createNow(on: NowActions): { element: HTMLElement; update(v: Vie
           const session = view.sessions.find(x => sameSession(x, s.session));
           if (!session) break;
           if (session.returned) {
-            add(t("{project} asks in its terminal", { project: session.project || agentName(session) }),
+            add(t("{project} asks in its terminal", { project: sessionName(session) }),
               [agentName(session), session.returned.description || session.returned.target].filter(Boolean).join(" · "),
               "terminal", () => on.session(session));
             break;
           }
-          add(session.project || agentName(session), [statusText(session), session.note || session.step].filter(Boolean).join(" · "),
+          add(sessionName(session), [statusText(session), session.note || session.step].filter(Boolean).join(" · "),
             item.level === "failed" ? "close" : "moon", () => on.session(session));
           break;
         }

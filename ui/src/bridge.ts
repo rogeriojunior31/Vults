@@ -700,6 +700,8 @@ export const Bridge = {
   sessionOpenFolder: (s: SessionId) => invoke<void>("session_open_folder", sessionRef(s)),
   sessionOpenFile: (s: SessionId, step: number, file: number) => invoke<void>("session_open_file", { ...sessionRef(s), step, file }),
   /** A quick action: mute, pin or hide the session's project (its folder), or undo it. */
+  /** The user's own name for a session; empty gives the name back to the agent. */
+  sessionRename: (s: SessionId, name: string) => invoke<void>("session_rename", { ...sessionRef(s), name }),
   sessionProjectPref: (s: SessionId, pref: ProjectPref, on: boolean) => invoke<void>("session_project_pref", { ...sessionRef(s), pref, on }),
   sessionProjectBird: (s: SessionId, species: string | null) => invoke<void>("session_project_bird", { ...sessionRef(s), species }),
   /** The answer to a quiet bird: it changes only its flag, never the agent. */

@@ -21,6 +21,12 @@ export const agentName = (s: SessionView): string => s.agent_name
   ? (Object.hasOwn(NAME_BY_ID, s.agent_name) ? NAME_BY_ID[s.agent_name] : s.agent_name)
   : s.agent === "other" ? t("Agent") : AGENT_NAME[s.agent];
 
+/**
+ * What a session is called where a short name fits: the user's own name for it, else its
+ * repository (so a worktree's folder never names it), else its folder, else its agent.
+ */
+export const sessionName = (s: SessionView): string => s.named || s.roost || s.project || agentName(s);
+
 /** A status in a few words, for the pill's label and the habitat's names. */
 const STATUS_TEXT: Record<SessionView["status"], string> = {
   idle: tk("Waiting for work"),
@@ -173,7 +179,7 @@ function who(
     "div",
     { class: "who" },
     el("span", { class: `dot ${s.agent}` }),
-    el("span", { class: "name", text: s.project || agentName(s) }),
+    el("span", { class: "name", text: sessionName(s) }),
     // The agent's own name for the session tells two in one folder apart; it gives way first.
     s.title ? Object.assign(el("span", { class: "title", text: s.title }), { title: s.title }) : null,
     // Quick's session view names the agent under the project; the other cards keep the dot.
@@ -809,7 +815,7 @@ export function settledCard(s: SessionView, how: Settled, target: string, perch:
         how === "allow" || how === "answered" ? icon("check", 13, 2.6) : how === "deny" ? icon("close", 13, 2.6) : null,
         el("span", { text: t(look.label) }),
       ),
-      el("div", { class: "who" }, el("span", { class: `dot ${s.agent}` }), el("span", { class: "name", text: s.project || agentName(s) })),
+      el("div", { class: "who" }, el("span", { class: `dot ${s.agent}` }), el("span", { class: "name", text: sessionName(s) })),
       el("pre", { class: "code dim", text: target }),
     ),
   );

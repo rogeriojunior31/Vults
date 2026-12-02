@@ -2313,6 +2313,27 @@ pub async fn session_project_bird(
         .map_err(|_| ())
 }
 
+/// The user's own name for a session; empty gives the name back to the agent.
+#[tauri::command]
+pub async fn session_rename(
+    agent: vults_protocol::AgentKind,
+    id: String,
+    machine: Option<vults_core::MachineId>,
+    name: String,
+    inbox: tauri::State<'_, Inbox>,
+) -> Result<(), ()> {
+    let session = core::SessionKey {
+        machine: machine.unwrap_or_default(),
+        agent,
+        session_id: id,
+    };
+    inbox
+        .0
+        .send(Msg::User(Intent::Rename { session, name }))
+        .await
+        .map_err(|_| ())
+}
+
 /// The answer to a quiet bird: only its flag changes; nothing reaches the agent.
 #[tauri::command]
 pub async fn session_hush(

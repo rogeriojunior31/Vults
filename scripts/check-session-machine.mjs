@@ -113,9 +113,9 @@ assert.deepEqual(invoked.at(-1), ["session_focus", { agent: "claude", id: "one",
 invoked.length = 0;
 Bridge.sessionJump(distro); Bridge.sessionOpenFolder(distro); Bridge.sessionOpenFile(distro, 4, 0);
 Bridge.sessionProjectPref(distro, "mute", true); Bridge.sessionProjectBird(distro, null); Bridge.sessionHush(distro, "keep");
-Bridge.stepDiff(distro, 4); Bridge.workspaceDiff(distro); Bridge.sessionFocus(distro);
+Bridge.stepDiff(distro, 4); Bridge.workspaceDiff(distro); Bridge.sessionFocus(distro); Bridge.sessionRename(distro, "Mine");
 assert.deepEqual(invoked.map(([command]) => command), ["session_jump", "session_open_folder", "session_open_file", "session_project_pref",
-  "session_project_bird", "session_hush", "step_diff", "workspace_diff", "session_focus"]);
+  "session_project_bird", "session_hush", "step_diff", "workspace_diff", "session_focus", "session_rename"]);
 for (const [command, args] of invoked) {
   assert.equal(args.machine, "wsl:Ubuntu", `${command} carries the machine`);
   assert.equal(args.agent, "claude"); assert.equal(args.id, "one");

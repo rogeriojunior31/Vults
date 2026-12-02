@@ -724,10 +724,11 @@ fn quiet_index(intent: &Intent) -> Option<usize> {
         Intent::MergeRow { .. } => Some(15),
         Intent::Skip { .. } => Some(16),
         Intent::Review { .. } => Some(17),
+        Intent::Rename { .. } => Some(18),
     }
 }
 
-const QUIET_INTENTS: usize = 18;
+const QUIET_INTENTS: usize = 19;
 
 /// Every quiet intent, aimed at the waiting permission, the waiting question, and things gone.
 fn quiet_intents() -> Vec<Intent> {
@@ -770,6 +771,12 @@ fn quiet_intents() -> Vec<Intent> {
                     on,
                 });
             }
+        }
+        for name in ["The login fix", ""] {
+            intents.push(Intent::Rename {
+                session: key(session),
+                name: name.into(),
+            });
         }
         for species in [Some("vultur"), Some("papa"), None] {
             intents.push(Intent::SetProjectBird {
@@ -6205,6 +6212,45 @@ fn a_new_turn_or_a_gone_session_forgets_the_watched_terminal() {
     // A session the flock does not know is never watched.
     visible(&mut s, Input::Watched(Some(key("ghost"))), now);
     assert_eq!(s.watched, None);
+}
+
+#[test]
+fn the_users_name_for_a_session_stays_whatever_the_agent_calls_it() {
+    let mut s = State::default();
+    let now = Instant::now();
+    let rename = |id: &str, name: &str| {
+        Input::User(Intent::Rename {
+            session: key(id),
+            name: name.into(),
+        })
+    };
+    // A name never makes a bird.
+    reduce(&mut s, rename("s1", "Mine"), now);
+    assert!(s.sessions.is_empty());
+    reduce(&mut s, agent("s1", AgentEvent::SessionStarted), now);
+    reduce(&mut s, rename("s1", "  The   login\nfix "), now);
+    assert_eq!(session_view(&s, "s1").named.as_deref(), Some("The login fix"));
+    reduce(
+        &mut s,
+        Input::SessionTitled {
+            session: key("s1"),
+            title: "Billing".into(),
+        },
+        now,
+    );
+    let view = session_view(&s, "s1");
+    assert_eq!(
+        (view.named.as_deref(), view.title.as_deref()),
+        (Some("The login fix"), Some("Billing"))
+    );
+    reduce(&mut s, rename("s1", &"x".repeat(200)), now);
+    assert_eq!(
+        session_view(&s, "s1").named.unwrap().chars().count(),
+        SESSION_NAME
+    );
+    // Empty gives the name back to the agent.
+    reduce(&mut s, rename("s1", "  "), now);
+    assert_eq!(session_view(&s, "s1").named, None);
 }
 
 #[test]
