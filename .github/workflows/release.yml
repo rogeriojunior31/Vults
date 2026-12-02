@@ -68,7 +68,13 @@ jobs:
         with:
           key: release-${{ matrix.target }}
       - run: rustup target add ${{ matrix.target }}
+      # The bridge links bundled SQLite (C) to read the agents' databases where they are
+      # (docs/dev/wsl.md, F4): musl-gcc builds it for the runner's own processor.
+      - run: sudo apt-get update && sudo apt-get install -y musl-tools
       - run: cargo build --release --target ${{ matrix.target }} -p vults-hook -p vults-wsl
+        env:
+          CC_x86_64_unknown_linux_musl: musl-gcc
+          CC_aarch64_unknown_linux_musl: musl-gcc
       - name: static, and the bridge says hello
         run: scripts/check-linux-bridge.sh target/${{ matrix.target }}/release
       - uses: actions/upload-artifact@v7

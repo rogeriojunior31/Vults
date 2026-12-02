@@ -1273,6 +1273,16 @@ mod tests {
                 json!({ "cwd": "/home/ana/proj" }),
                 json!({ "root": "/home/ana/proj", "name": "proj", "words": ["proj", "main"] }),
             ),
+            (
+                ops::USAGE_DBS,
+                json!({ "after": null }),
+                json!({ "dbs": [{ "kind": "opencode", "path": "/home/ana/.local/share/opencode/opencode.db", "modified": 1 }], "more": false }),
+            ),
+            (
+                ops::USAGE_DB,
+                json!({ "kind": "antigravity", "path": "/home/ana/.gemini/antigravity-cli/conversations/c.db", "since": 0, "skip": 0 }),
+                json!({ "records": [{ "at_ms": 1, "model": "gemini-4-neon", "key": "antigravity:r1", "input": 100, "output": 20 }], "next": 5, "more": false }),
+            ),
         ];
         assert_eq!(cases.len(), ops::ALL.len(), "every kind has its round trip");
         let mut numbers = Vec::new();

@@ -31,9 +31,10 @@ pub mod ops;
 /// starts in the distro (`proc.*`), the relay of a distro process's lines to the app (`relay.*`)
 /// and the kinds for the app's own files there; 6 the kinds for usage, live metrics and the
 /// account of the distro's agents; 7 the small reads of the rest of the matrix (`cli.versions`,
-/// `machine.diag`, `net.listens`, `chat.servers`, `files.words`). The number is how the app
-/// tells a bridge left in a distro to replace, so a new set of kinds takes a new number.
-pub const VERSION: u32 = 7;
+/// `machine.diag`, `net.listens`, `chat.servers`, `files.words`); 8 the usage in the agents'
+/// SQLite databases (`usage.dbs`, `usage.db`). The number is how the app tells a bridge left in
+/// a distro to replace, so a new set of kinds takes a new number.
+pub const VERSION: u32 = 8;
 /// The oldest bridge protocol this build still speaks.
 pub const MIN_VERSION: u32 = 1;
 

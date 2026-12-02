@@ -151,16 +151,15 @@ pub fn readable(key: &SessionKey) -> bool {
                 .any(|prefix| key.session_id.starts_with(prefix)))
 }
 
-/// Whether a session of another machine has numbers its bridge can read there: the agents that
-/// keep them in files. One that keeps them in a database (OpenCode, Hermes) is not read in a
-/// distro: the bridge links no SQLite (docs/dev/wsl.md, B10).
+/// Whether a session of another machine has numbers its bridge can read there: the same agents
+/// as here, OpenCode's and Hermes's databases included, since the bridge links SQLite and reads
+/// them where they are (docs/dev/wsl.md, B10).
 pub fn readable_there(key: &SessionKey) -> bool {
     !key.machine.is_local()
-        && (matches!(key.agent, AgentKind::Codex | AgentKind::Qwen | AgentKind::Copilot)
-            || key.agent == AgentKind::Other
-                && ["kimi/", "droid/"]
-                    .iter()
-                    .any(|prefix| key.session_id.starts_with(prefix)))
+        && readable(&SessionKey {
+            machine: vults_core::MachineId::local(),
+            ..key.clone()
+        })
 }
 
 pub fn is_hermes(key: &SessionKey) -> bool {
@@ -798,11 +797,15 @@ impl Reader {
                 AgentKind::Codex | AgentKind::Qwen => {
                     let canonical = if key.agent == AgentKind::Codex {
                         #[cfg(feature = "sqlite")]
-                        let path = PathBuf::from(codex.as_ref()?.query_row::<String, _, _>(
+                        let indexed = codex.as_ref().and_then(|db| db.query_row::<String, _, _>(
                             "SELECT rollout_path FROM threads WHERE id = ?1", [&key.session_id], |row| row.get(0),
-                        ).ok()?);
+                        ).ok()).map(PathBuf::from);
                         #[cfg(not(feature = "sqlite"))]
-                        let path = self.logs.get(key).map(|cache| cache.path.clone()).filter(|path| path.is_file())
+                        let indexed: Option<PathBuf> = None;
+                        // Without Codex's index (a build without SQLite, a Codex that keeps none
+                        // or not yet this session) the log is found by its name.
+                        let path = indexed
+                            .or_else(|| self.logs.get(key).map(|cache| cache.path.clone()).filter(|path| path.is_file()))
                             .or_else(|| codex_rollout(&codex_home, &key.session_id))?;
                         let canonical = path.canonicalize().ok()?;
                         let home = codex_home.canonicalize().ok()?;
@@ -1008,9 +1011,8 @@ fn qwen_ledger_paths(dirs: &crate::Dirs) -> Option<Vec<PathBuf>> {
 }
 
 /// A Codex session's log by its name (`rollout-<time>-<session id>.jsonl`, in a folder per day),
-/// for a build that cannot read Codex's index. Reads file names only; the caller still checks
+/// when Codex's index does not say where it is. Reads file names only; the caller still checks
 /// that what it found is inside Codex's own folders.
-#[cfg(any(not(feature = "sqlite"), test))]
 fn codex_rollout(home: &Path, id: &str) -> Option<PathBuf> {
     if !(8..=128).contains(&id.len()) || !id.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'-') {
         return None;
