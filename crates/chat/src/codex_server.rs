@@ -381,9 +381,22 @@ fn turn_params(thread: &str, input: Vec<Value>, spec: &Spec) -> Value {
 /// A Codex in its own home, apart from the user's: a specialist always, and Zeca's chat when the user
 /// chose a clean environment (none of their config, MCP servers, skills or AGENTS.md; their login
 /// only in memory).
-fn managed(spec: &Spec) -> bool {
+pub(crate) fn managed(spec: &Spec) -> bool {
+    // A home in a distro is `/…`, which Windows reads as rooted but not absolute.
     spec.role == vults_agents::driver::Role::Specialist
-        || (spec.settings == Settings::Isolated && spec.state_dir.as_ref().is_some_and(|p| p.is_absolute()))
+        || (spec.settings == Settings::Isolated
+            && spec
+                .state_dir
+                .as_ref()
+                .is_some_and(|p| p.is_absolute() || p.has_root()))
+}
+
+/// What the user reads when another machine gave no home.
+fn home_error(why: crate::launch::HomeError) -> String {
+    match why {
+        crate::launch::HomeError::Unfit(why) => crate::codex_isolation::unfit(why),
+        crate::launch::HomeError::Said(sentence) => sentence,
+    }
 }
 
 impl AppServer {
@@ -394,10 +407,8 @@ impl AppServer {
         resume: Option<&str>,
     ) -> Result<Self, String> {
         // A Codex in a home of the app's is given the user's sign-in from this computer's own
-        // files, in memory: none of that exists for a CLI that runs on another machine.
-        if managed(spec) && !launcher.is_local() {
-            return Err("A clean Codex runs on this computer only.".into());
-        }
+        // Codex, in memory, wherever it runs: on another machine (a WSL distro) its home is made
+        // there and the sign-in crosses once, on the CLI's standard input (docs/dev/wsl.md, E3).
         let auth = if managed(spec) {
             Some(crate::codex_isolation::credentials(
                 &crate::codex_isolation::auth_path()?,
@@ -405,12 +416,30 @@ impl AppServer {
         } else {
             None
         };
-        let isolated = auth
-            .as_ref()
-            .map(|auth| crate::codex_isolation::runtime(spec, auth))
-            .transpose()?;
+        let local = launcher.is_local();
+        // Another machine's home is asked by the place this computer keeps it: the spec as given.
+        let ask = match (&auth, local) {
+            (Some(auth), false) => Some(Self::home_ask(spec, auth)?),
+            _ => None,
+        };
+        let isolated = match (&auth, &ask) {
+            (None, _) => None,
+            (Some(auth), None) => Some(crate::codex_isolation::runtime(spec, auth)?),
+            (Some(_), Some(ask)) => {
+                // A thread to go on with must be one this home opened.
+                let checked = crate::launch::HomeAsk {
+                    thread: resume.map(str::to_owned),
+                    ..ask.clone()
+                };
+                let home = launcher.codex_home(checked).await.map_err(home_error)?;
+                let mut there = spec.clone();
+                there.state_dir = Some(home.root);
+                Some(there)
+            }
+        };
         let spec = isolated.as_ref().unwrap_or(spec);
-        if isolated.is_some()
+        if local
+            && isolated.is_some()
             && let Some(session) = resume
         {
             crate::codex_isolation::session_owner(spec, session, false)?;
@@ -440,10 +469,32 @@ impl AppServer {
             None => server.call("thread/start", common).await?,
         };
         server.thread = result["thread"]["id"].as_str().ok_or("no thread id")?.to_string();
-        if isolated.is_some() {
-            crate::codex_isolation::session_owner(spec, &server.thread, resume.is_none())?;
+        match ask {
+            Some(ask) => {
+                let ask = crate::launch::HomeAsk {
+                    thread: Some(server.thread.clone()),
+                    own: resume.is_none(),
+                    ..ask
+                };
+                launcher.codex_home(ask).await.map_err(home_error)?;
+            }
+            None if isolated.is_some() => {
+                crate::codex_isolation::session_owner(spec, &server.thread, resume.is_none())?;
+            }
+            None => {}
         }
         Ok(server)
+    }
+
+    /// What a machine is asked for a clean Codex's home there: the place this computer keeps
+    /// `spec`'s (its scope, taken from the unchanged spec) and the sign-in's identity.
+    fn home_ask(spec: &Spec, auth: &Value) -> Result<crate::launch::HomeAsk, String> {
+        Ok(crate::launch::HomeAsk {
+            scope: crate::codex_isolation::scope(spec)?,
+            account: crate::codex_isolation::identity(auth)?,
+            thread: None,
+            own: false,
+        })
     }
 
     /// Spends one banked rate-limit reset, only on the user's confirmed click (ADR 0007). The
@@ -505,17 +556,28 @@ impl AppServer {
     ) -> Result<Self, String> {
         let mut cmd = command_on(launcher, spec);
         let specialist = spec.filter(|s| managed(s));
+        // A sign-in goes only to a Codex in a home of the app's, never to the user's own.
+        if auth.is_some() && specialist.is_none() {
+            return Err("The Codex specialist runtime is unavailable.".into());
+        }
         if let Some(spec) = specialist {
-            crate::codex_isolation::prepare(spec, &mut cmd)?;
+            if launcher.is_local() {
+                crate::codex_isolation::prepare(spec, &mut cmd)?;
+            } else {
+                crate::codex_isolation::prepare_there(spec, &mut cmd)?;
+            }
             if auth.is_none() {
                 return Err("The Codex specialist login is unavailable.".into());
             }
         }
         cmd.current_dir(work_dir);
-        let mut child = launcher
-            .start(&mut cmd, Pipes::IN)
-            .await
-            .map_err(|e| e.to_string())?;
+        // A managed Codex inherits nothing of where it starts, here (`env_clear`) as elsewhere.
+        let pipes = if specialist.is_some() {
+            Pipes::IN_CLEAN
+        } else {
+            Pipes::IN
+        };
+        let mut child = launcher.start(&mut cmd, pipes).await.map_err(|e| e.to_string())?;
         let stdin = child.stdin.take().ok_or("no stdin")?;
         let stdout = child.stdout.take().ok_or("no stdout")?;
         let mut server = Self {
@@ -537,7 +599,7 @@ impl AppServer {
             let config = server
                 .call("config/read", json!({"cwd":work_dir,"includeLayers":false}))
                 .await?;
-            crate::codex_isolation::qualify(&config, spec.mcp_config.is_some())?;
+            crate::codex_isolation::qualify(&config, &crate::codex_isolation::allowed(spec))?;
         }
         if let Some(auth) = auth {
             server.auth_source = Some((
@@ -550,7 +612,7 @@ impl AppServer {
             let config = server
                 .call("config/read", json!({"cwd":work_dir,"includeLayers":false}))
                 .await?;
-            crate::codex_isolation::qualify(&config, spec.mcp_config.is_some())?;
+            crate::codex_isolation::qualify(&config, &crate::codex_isolation::allowed(spec))?;
         }
         Ok(server)
     }

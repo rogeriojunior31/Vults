@@ -9,6 +9,7 @@
 //! chooses by [`Launcher::os`]: the machine the CLI runs on, never the one this was built for.
 
 use std::future::Future;
+use std::path::PathBuf;
 use std::pin::Pin;
 use std::sync::Arc;
 use std::task::{Context, Poll};
@@ -44,21 +45,95 @@ pub struct Pipes {
     pub stdin: bool,
     /// Its standard error is read; else it is dropped where the process runs.
     pub stderr: bool,
+    /// It starts with only the variables its command sets, beside the `PATH` that machine
+    /// finds programs by: nothing of where it starts is inherited (a clean Codex). On this
+    /// computer the command's own `env_clear` already holds it.
+    pub clean: bool,
 }
 
 impl Pipes {
     pub const IN: Self = Self {
         stdin: true,
         stderr: false,
+        clean: false,
     };
     pub const IN_ERR: Self = Self {
         stdin: true,
         stderr: true,
+        clean: false,
     };
     pub const NONE: Self = Self {
         stdin: false,
         stderr: false,
+        clean: false,
     };
+    /// [`Self::IN`], with nothing inherited.
+    pub const IN_CLEAN: Self = Self {
+        stdin: true,
+        stderr: false,
+        clean: true,
+    };
+}
+
+/// A clean Codex's own home, as asked of a machine that is not this computer
+/// ([`Launcher::codex_home`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HomeAsk {
+    /// Whose home: one name per place the app keeps one (Zeca's chat, each specialist).
+    pub scope: String,
+    /// The sign-in's identity (account and user, hashed): one home per login.
+    pub account: String,
+    /// A thread to check is this home's, or with `own` to record as its own first.
+    pub thread: Option<String>,
+    pub own: bool,
+}
+
+/// Where that home is, as its machine names it: `CODEX_HOME`, and the folder `HOME` points at.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Home {
+    pub root: PathBuf,
+    pub home: PathBuf,
+}
+
+/// Why no home was given.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum HomeError {
+    /// The home itself is not fit ([`vults_agents::codex_runtime`]).
+    Unfit(vults_agents::codex_runtime::Unfit),
+    /// The machine could not be asked: its sentence.
+    Said(String),
+}
+
+/// A specialist's tools of one turn, as a CLI on the launcher's machine reaches them: the MCP
+/// config it reads, the servers that file names (for a CLI told them one by one), and whatever
+/// keeps them reachable, released with this.
+pub struct Published {
+    pub config: PathBuf,
+    pub servers: Vec<vults_agents::driver::McpServer>,
+    _keep: Option<Box<dyn std::any::Any + Send + Sync>>,
+}
+
+impl Published {
+    pub fn new(
+        config: PathBuf,
+        servers: Vec<vults_agents::driver::McpServer>,
+        keep: Option<Box<dyn std::any::Any + Send + Sync>>,
+    ) -> Self {
+        Self {
+            config,
+            servers,
+            _keep: keep,
+        }
+    }
+}
+
+impl std::fmt::Debug for Published {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Published")
+            .field("config", &self.config)
+            .field("servers", &self.servers)
+            .finish_non_exhaustive()
+    }
 }
 
 /// What a process reads.
@@ -232,6 +307,32 @@ pub trait Launcher: Send + Sync + std::fmt::Debug {
         command: &'a mut Command,
         pipes: Pipes,
     ) -> Pin<Box<dyn Future<Output = std::io::Result<Running>> + Send + 'a>>;
+
+    /// A clean Codex's own home on that machine, made private there, with `ask.thread` checked
+    /// (or recorded) as its own. This computer's is made by the driver itself, in the app's data
+    /// folder: none here.
+    fn codex_home<'a>(
+        &'a self,
+        _ask: HomeAsk,
+    ) -> Pin<Box<dyn Future<Output = Result<Home, HomeError>> + Send + 'a>> {
+        Box::pin(async {
+            Err(HomeError::Said(
+                "A clean Codex runs on this computer only.".into(),
+            ))
+        })
+    }
+
+    /// A specialist's tool service of one turn (`service`: its socket or pipe on this computer,
+    /// `config`: the MCP config naming it here), made reachable from a CLI on that machine. On
+    /// this computer, the config as it is.
+    fn tool_service<'a>(
+        &'a self,
+        _service: &'a std::path::Path,
+        config: &'a std::path::Path,
+    ) -> Pin<Box<dyn Future<Output = Result<Published, String>> + Send + 'a>> {
+        let published = Published::new(config.to_path_buf(), Vec::new(), None);
+        Box::pin(async move { Ok(published) })
+    }
 }
 
 /// This computer: the CLI is a child of the app.
@@ -340,6 +441,10 @@ pub(crate) mod fake {
         pub installed: bool,
         /// How many processes were ended by a kill or a drop.
         pub killed: Arc<std::sync::atomic::AtomicUsize>,
+        /// The clean Codex homes asked for, in order.
+        pub homes: Mutex<Vec<HomeAsk>>,
+        /// The specialist tool services published, by their service path.
+        pub published: Mutex<Vec<PathBuf>>,
     }
 
     impl std::fmt::Debug for Fake {
@@ -364,6 +469,8 @@ pub(crate) mod fake {
                 script: Arc::new(script),
                 installed: true,
                 killed: Arc::default(),
+                homes: Mutex::default(),
+                published: Mutex::default(),
             })
         }
 
@@ -421,6 +528,40 @@ pub(crate) mod fake {
 
         fn command(&self, program: &str) -> Command {
             Command::new(program)
+        }
+
+        /// A home of the distro's, under the app's own folder there.
+        fn codex_home<'a>(
+            &'a self,
+            ask: HomeAsk,
+        ) -> Pin<Box<dyn Future<Output = Result<Home, HomeError>> + Send + 'a>> {
+            let root = PathBuf::from(format!(
+                "/home/ana/.vults/codex/{}/accounts/{}",
+                ask.scope, ask.account
+            ));
+            self.homes.lock().unwrap().push(ask);
+            let home = root.join("home");
+            Box::pin(async move { Ok(Home { root, home }) })
+        }
+
+        /// The relay's config in the distro, naming the specialist's server.
+        fn tool_service<'a>(
+            &'a self,
+            service: &'a std::path::Path,
+            _config: &'a std::path::Path,
+        ) -> Pin<Box<dyn Future<Output = Result<Published, String>> + Send + 'a>> {
+            self.published.lock().unwrap().push(service.to_path_buf());
+            let config = PathBuf::from("/home/ana/.vults/chat/s1/mcp.json");
+            let servers = vec![vults_agents::driver::McpServer {
+                name: "vults-specialist".into(),
+                command: "/home/ana/.vults/bin/vults-wsl".into(),
+                args: vec![
+                    "--mcp-relay".into(),
+                    "/home/ana/.vults/chat/s1/mcp.json".into(),
+                    "vults-specialist".into(),
+                ],
+            }];
+            Box::pin(async move { Ok(Published::new(config, servers, None)) })
         }
 
         fn start<'a>(

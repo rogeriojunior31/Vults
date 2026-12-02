@@ -27,17 +27,15 @@ pub fn resumed(
 }
 
 /// [`resumed`], with the CLI started by `launcher` on its machine: every path in `spec` is one
-/// of that machine's. A specialist's CLI runs on this computer only (its tools and its Codex
-/// home are this computer's): none for one on another machine.
+/// of that machine's. A specialist's runs there too: its tools reach it through the launcher
+/// ([`Launcher::tool_service`]), and a Codex's home is made there ([`Launcher::codex_home`]).
 pub fn resumed_on(
     launcher: Arc<dyn Launcher>,
     provider: crate::Provider,
     spec: Spec,
     session: Option<String>,
 ) -> Option<Box<dyn AgentDriver>> {
-    if spec.role == vults_agents::driver::Role::Specialist
-        && (!launcher.is_local() || !crate::specialist_ready(&spec, provider))
-    {
+    if spec.role == vults_agents::driver::Role::Specialist && !crate::specialist_ready(&spec, provider) {
         return None;
     }
     match provider {
@@ -264,6 +262,14 @@ impl AgentDriver for CodexDriver {
         self.server = None;
         Ok(())
     }
+    fn set_tool_servers(
+        &mut self,
+        config: Option<std::path::PathBuf>,
+        servers: Vec<vults_agents::driver::McpServer>,
+    ) -> Result<(), String> {
+        self.spec.mcp_servers = servers;
+        self.set_tool_service(config)
+    }
     // Every `turn/start` carries the approval policy and sandbox: the server stays up.
     fn set_full_access(&mut self, on: bool) {
         self.spec.full_access = on;
@@ -321,7 +327,11 @@ impl AgentDriver for CodexDriver {
 impl CodexDriver {
     async fn turn(&mut self, input: &Input, sink: &dyn Sink) -> Result<(), String> {
         if let Err(error) = self.start().await {
-            if self.spec.role == vults_agents::driver::Role::Specialist {
+            // A clean Codex in a distro never falls back to `codex exec`, which would read the
+            // user's own home there.
+            if self.spec.role == vults_agents::driver::Role::Specialist
+                || (!self.launcher.is_local() && codex_server::managed(&self.spec))
+            {
                 return Err(error);
             }
             // Without an app-server nothing can ask the user, so this fallback stays read-only.
