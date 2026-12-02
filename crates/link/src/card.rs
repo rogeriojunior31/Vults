@@ -72,6 +72,11 @@ pub struct Card {
     pub questions: Vec<Question>,
     /// How long the card still waits, in milliseconds, as the desktop sent it.
     pub left_ms: u64,
+    /// The WSL distro the request comes from, by its name, for the phone to show; absent for
+    /// the paired computer itself, whose card is the bytes it always was. What the phone signs
+    /// already names the machine (the binding): this is only what a person reads.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub machine: Option<String>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
@@ -124,6 +129,7 @@ impl Card {
                 })
                 .collect(),
             left_ms: u64::try_from(left.as_millis()).unwrap_or(u64::MAX),
+            machine: p.session.machine.distro().map(str::to_owned),
         }
     }
 
@@ -174,6 +180,61 @@ mod tests {
         assert!(card.cut && card.target.ends_with('…') && card.target.len() < target.len());
         assert_eq!(card.binding, hex(&Binding::of(p).0));
         assert!(ToPhone::Card(Box::new(card)).to_bytes().len() < crate::MAX_MESSAGE);
+    }
+
+    #[test]
+    fn a_distros_card_names_its_machine_and_this_computers_is_unchanged() {
+        use vults_core::{
+            AgentEvent, AgentKind, AgentUpdate, Ask, Input, MachineId, RequestId, SessionKey, Terminal, reduce,
+        };
+        let now = Instant::now();
+        let mut state = State::default();
+        let ask = |machine: MachineId, request: &str| {
+            Input::Agent(AgentUpdate {
+                session: SessionKey {
+                    machine,
+                    agent: AgentKind::Claude,
+                    session_id: "s1".into(),
+                },
+                cwd: Some("/home/me/site".into()),
+                terminal: Terminal::default(),
+                agent_id: None,
+                call_id: None,
+                event: AgentEvent::PermissionRequested {
+                    request: RequestId(request.into()),
+                    tool: "Bash".into(),
+                    target: "git status".into(),
+                    ask: Ask::default(),
+                },
+                received: None,
+            })
+        };
+        reduce(&mut state, ask(MachineId::local(), "here"), now);
+        reduce(&mut state, ask(MachineId::wsl("Ubuntu").unwrap(), "there"), now);
+        let card = |request: &str| {
+            let p = state.pending.iter().find(|p| p.request.0 == request).unwrap();
+            Card::of(&state, p, now)
+        };
+        let (here, there) = (card("here"), card("there"));
+        assert_eq!(here.machine, None);
+        assert_eq!(there.machine.as_deref(), Some("Ubuntu"));
+        // The same request on two machines is two bindings: an answer signed for one never
+        // answers the other.
+        assert_ne!(here.binding, there.binding);
+        // This computer's card has no such field on the wire, and a phone that sends none
+        // (an older one) still reads.
+        let wire = String::from_utf8(ToPhone::Card(Box::new(here.clone())).to_bytes()).unwrap();
+        assert!(!wire.contains("machine"), "{wire}");
+        let wire = String::from_utf8(ToPhone::Card(Box::new(there.clone())).to_bytes()).unwrap();
+        assert!(wire.contains(r#""machine":"Ubuntu""#), "{wire}");
+        assert_eq!(
+            ToPhone::from_bytes(&ToPhone::Card(Box::new(here.clone())).to_bytes()).unwrap(),
+            ToPhone::Card(Box::new(here))
+        );
+        assert_eq!(
+            ToPhone::from_bytes(wire.as_bytes()).unwrap(),
+            ToPhone::Card(Box::new(there))
+        );
     }
 
     #[test]
