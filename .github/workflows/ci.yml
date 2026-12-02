@@ -180,3 +180,25 @@ jobs:
       - name: scripts
         # One file per call: `bash -n a.sh b.sh` checks only a.sh.
         run: for f in scripts/*.sh; do bash -n "$f"; done
+
+  # Every pull request, whatever it changes, scanned for secrets the way main's push scan will see
+  # it: every commit in the range, a merged branch's included. The action alone scans a pull
+  # request's first-parent line only, so a line that came in through a merge reached main unscanned.
+  secrets:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Every commit of the pull request, merged branches included
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          scanner=$(ls -d /tmp/gitleaks-*/gitleaks | head -n1)
+          "$scanner" git --redact --no-banner --log-opts="$BASE..$HEAD" .
