@@ -1,5 +1,5 @@
 # Configurações e arquivos
-<!-- source: d0938ea0dd13 -->
+<!-- source: d7a4ef2c2aa7 -->
 
 **Search settings**, no topo da barra lateral das Configurações, acha uma linha ou uma página pelo
 começo de qualquer palavra do título ou das palavras que as pessoas usam para ela ("github",
@@ -91,7 +91,8 @@ distro que você ligou, tudo na pasta pessoal do seu usuário Linux e privado a 
 | `~/.vults/bin/vults-hook` | O repassador de hooks que os agentes da distro rodam, copiado junto com a ponte |
 | `~/.vults/bin/statusline-previous.json` | O seu próprio `statusLine` do Claude Code na distro, guardado quando os hooks entraram lá |
 | `~/.vults/inbox/` | Cópias do que você anexou a uma conversa numa pasta da distro, uma pasta por conversa (modo `700`, arquivos `600`), removidas junto com a conversa quando a distro pode ser alcançada nesse momento |
-| `~/.vults/chat/` | A configuração de MCP de cada uma dessas conversas (o servidor do Zeca, pelo `vults-wsl --mcp-relay`), e `terminal/`: os pequenos scripts que uma ação de projeto ou **Sign in** roda num terminal da distro |
+| `~/.vults/chat/` | A configuração de MCP de cada uma dessas conversas (o servidor do Zeca, pelo `vults-wsl --mcp-relay`), a de um turno de especialista enquanto ele roda, e `terminal/`: os pequenos scripts que uma ação de projeto ou **Sign in** roda num terminal da distro |
+| `~/.vults/codex/` | As pastas de um Codex limpo e do Codex de cada especialista lá, uma por login (modo `700`): nenhuma configuração e nenhum login, só o registro das threads que cada uma abriu |
 | `$XDG_RUNTIME_DIR/vults.sock`, `/run/user/<uid>/vults.sock`, `/tmp/vults-<uid>/vults.sock` | Os sockets com que o hook conversa, onde quer que o shell do agente procure (modo `0600`, só para o seu usuário), removidos quando a ponte para. Também `/mnt/wslg/runtime-dir/` e `$TMPDIR/vults-<uid>/` quando a ponte os vê |
 | `vults-relay.sock`, ao lado do primeiro desses sockets | Onde o `vults-wsl --mcp-relay` alcança a ponte |
 

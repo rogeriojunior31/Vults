@@ -99,6 +99,13 @@ git and the chat's agents run there.*
   to.
 - A project action runs in a terminal of the distro, after you saw its command.
 - `/continue` picks among that distro's sessions and continues one there.
+- **Clean setup** works there too. Claude Code reads none of your setup in the distro. Codex gets
+  a home of its own inside the distro, in `~/.vults/codex/`, and the login of Codex on this
+  computer is handed to it at the start of each conversation: only the access token and the
+  account, over its standard input, held in its memory. It is never written, logged or put on a
+  command line in the distro.
+- A specialist whose project is a distro folder runs the distro's Claude Code or a clean Codex
+  there, as above. Its tools reach it through the bridge, and each write still asks you first.
 
 ## Git, changes and worktrees
 
@@ -159,8 +166,6 @@ first; when WSL does not forward it, the card says so in a sentence. Only this c
 
 - Bringing a distro session's terminal forward. Find its window yourself; its folder still opens
   from the card. A finish is never quiet because you are looking at that terminal.
-- Specialists: in a distro folder, they run with this computer's CLI on the network path.
-- A clean Codex setup: in a distro, Codex reads your own setup there.
 - Cost of OpenCode and Antigravity, read from their databases; context and cost of OpenCode and
   Hermes Agent sessions (their cards show what their hooks report).
 - A large repository on a mounted Windows drive (`/mnt/c`) is slow to read from the distro, and a

@@ -29,7 +29,8 @@ What Vults promises:
   Settings, the usage reads you switched on. What crosses the stream is the hooks'
   own lines, the git and file results the app shows, the chat's streams and, from the logs, token
   counts, never what was said. The sign-in of a distro's Claude Code crosses it only for Claude's
-  banked resets (below).
+  banked resets, and this computer's Codex sign-in only for a clean Codex in a distro folder
+  (both below).
 - **Looking at a session's folder only reads it.** To see the files a session's commands wrote,
   at each turn's start and end the app lists its folder's repository with `git ls-files` and
   compares each file's size and modification time itself. Git reads no file's content and writes
@@ -42,7 +43,7 @@ What Vults promises:
 - **Plan usage comes from the CLIs only.** Claude Code's status line input is cut down in the hook
   to its `rate_limits` and the session's cost before anything leaves it; Codex is asked with a read-only call, only while
   **Settings → General → Codex usage** is on. The one exception is Claude's banked resets (below).
-- **Claude's banked resets are the one credential Vults reads.** Only with **Settings → General →
+- **Claude's banked resets are the one credential Vults sends out itself.** Only with **Settings → General →
   Claude usage** on, Vults reads Claude Code's sign-in from its own
   file (`~/.claude/.credentials.json`) at the moment of each call, to read how many resets are
   banked and, on your confirmed click, use one. The token stays in memory for that call, goes only
@@ -53,6 +54,14 @@ What Vults promises:
   logged or kept in the distro either, and the request still leaves from the app. Codex's resets go through the
   `codex` you logged into, which reads no credential. Using a reset cannot be undone: each attempt
   asks first and is kept in the audit log ([ADR 0007](adr/0007-plan-resets.md)).
+- **A clean Codex gets your Codex login in memory only.** A chat with a clean setup, and a
+  specialist, run Codex in a home of its own. When it starts, Vults reads the login of Codex on
+  this computer (`~/.codex/auth.json`, or the keyring entry Codex keeps), keeps only the access
+  token and the account, and hands them to that Codex on its standard input; it keeps them in
+  memory (`cli_auth_credentials_store = "ephemeral"`). The refresh token and any API key never go.
+  With the Lab *Agents in WSL* on and the folder in a distro, that Codex is the distro's own, its
+  home is in the distro's `~/.vults/codex/`, and the token crosses the private stream once for
+  each start. It is never written, logged or put on a command line in the distro.
 - **Usage on this computer only reads counts.** Every ten minutes the app reads the lines Claude
   Code and Codex added to their own logs (`~/.claude/projects`, `~/.codex/sessions`) and keeps only
   each reply's model, time and token counts (and a cost the agent wrote), for the days you chose in
