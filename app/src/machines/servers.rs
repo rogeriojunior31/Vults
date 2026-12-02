@@ -6,6 +6,11 @@
 //! distro whether the server is still there: the user is told which of the two it is, instead
 //! of a browser's "refused to connect".
 //!
+//! The distro is asked first, and its answer wins: measured on a distro in NAT mode, Windows
+//! still took a connection on a forwarded port for a moment after the server behind it had
+//! stopped (WSL's own forwarder answers), so a connection from here alone does not prove a
+//! server is there.
+//!
 //! Nothing is sent on either connection. No address other than this computer's loopback is ever
 //! opened: an address by the distro's IP (Q8) is not built, since it would let an agent's
 //! output name any host.
@@ -19,8 +24,9 @@ use vults_protocol::bridge::ops;
 
 use super::agents::{call, reach};
 
-/// Loopback answers at once, yes or no; WSL's forwarder a little later.
-const WINDOWS_WAIT: Duration = Duration::from_millis(700);
+/// Loopback answers at once, yes or no; WSL's forwarder later (measured: 0.5 to 1 s for a first
+/// connection to a port a distro had just opened).
+const WINDOWS_WAIT: Duration = Duration::from_millis(2500);
 const DISTRO_WAIT: Duration = Duration::from_secs(5);
 
 /// The server is in the distro and this computer cannot reach it at `localhost`.
@@ -50,9 +56,10 @@ pub fn reachable_here(port: u16, wait: Duration) -> bool {
 /// could not be asked).
 pub fn verdict(here: bool, there: Option<bool>) -> Result<(), &'static str> {
     match (here, there) {
+        // The distro says nothing listens: whatever answers here is not that server.
+        (_, Some(false)) => Err(STOPPED),
         (true, _) => Ok(()),
         (false, Some(true)) => Err(NOT_FORWARDED),
-        (false, Some(false)) => Err(STOPPED),
         (false, None) => Err(UNKNOWN),
     }
 }
@@ -60,12 +67,6 @@ pub fn verdict(here: bool, there: Option<bool>) -> Result<(), &'static str> {
 /// Whether a distro session's server at `url` can be opened from this computer now.
 pub async fn check(app: &AppHandle, machine: &MachineId, url: &str) -> Result<(), &'static str> {
     let port = port_of(url).ok_or(UNKNOWN)?;
-    let here = tauri::async_runtime::spawn_blocking(move || reachable_here(port, WINDOWS_WAIT))
-        .await
-        .unwrap_or(false);
-    if here {
-        return Ok(());
-    }
     let there = match reach(app, machine) {
         Ok(requests) => call::<ops::Listening>(
             &requests,
@@ -78,6 +79,12 @@ pub async fn check(app: &AppHandle, machine: &MachineId, url: &str) -> Result<()
         .map(|listening| listening.open.contains(&port)),
         Err(_) => None,
     };
+    if there == Some(false) {
+        return Err(STOPPED);
+    }
+    let here = tauri::async_runtime::spawn_blocking(move || reachable_here(port, WINDOWS_WAIT))
+        .await
+        .unwrap_or(false);
     verdict(here, there)
 }
 
@@ -89,7 +96,16 @@ mod tests {
     #[test]
     fn the_browser_opens_only_when_this_computer_reaches_the_port() {
         assert_eq!(verdict(true, Some(true)), Ok(()));
-        assert_eq!(verdict(true, None), Ok(()), "reached: the distro need not be asked");
+        assert_eq!(
+            verdict(true, None),
+            Ok(()),
+            "reached, and the distro could not say otherwise"
+        );
+        assert_eq!(
+            verdict(true, Some(false)),
+            Err(STOPPED),
+            "what answers here is WSL's forwarder, not the server"
+        );
         assert_eq!(verdict(false, Some(true)), Err(NOT_FORWARDED));
         assert_eq!(verdict(false, Some(false)), Err(STOPPED));
         assert_eq!(verdict(false, None), Err(UNKNOWN));

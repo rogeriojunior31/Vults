@@ -49,7 +49,10 @@ pub fn chosen(settings: &crate::settings::Settings) -> Option<MachineId> {
 }
 
 /// Reads up to `limit` bytes; whether there was more.
-async fn bounded(mut from: impl tokio::io::AsyncRead + Unpin, limit: usize) -> std::io::Result<(Vec<u8>, bool)> {
+async fn bounded(
+    mut from: impl tokio::io::AsyncRead + Unpin,
+    limit: usize,
+) -> std::io::Result<(Vec<u8>, bool)> {
     let mut out = Vec::new();
     let mut chunk = [0u8; 16 * 1024];
     loop {
@@ -94,10 +97,13 @@ pub async fn run_on(
         stderr: true,
     };
     let ran = async {
-        let mut child = launcher.start(&mut there, pipes).await.map_err(|e| match e.kind() {
-            std::io::ErrorKind::NotFound => Error::Unavailable(NOT_INSTALLED.into()),
-            _ => Error::Unavailable(e.to_string()),
-        })?;
+        let mut child = launcher
+            .start(&mut there, pipes)
+            .await
+            .map_err(|e| match e.kind() {
+                std::io::ErrorKind::NotFound => Error::Unavailable(NOT_INSTALLED.into()),
+                _ => Error::Unavailable(e.to_string()),
+            })?;
         let unreadable = |_| Error::Other("can't read gh output".into());
         if let Some(input) = input {
             let mut stdin = child
@@ -123,7 +129,10 @@ pub async fn run_on(
             // The rest is not read: the process goes with what it still had to say.
             child.start_kill();
         }
-        let exit = child.wait().await.map_err(|e| Error::Unavailable(e.to_string()))?;
+        let exit = child
+            .wait()
+            .await
+            .map_err(|e| Error::Unavailable(e.to_string()))?;
         Ok(Ran {
             success: exit.success(),
             stdout,

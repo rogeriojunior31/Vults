@@ -1500,7 +1500,11 @@ impl Chat {
     /// [`Self::replace_mcp_config`], for a CLI on another machine that is told its MCP servers
     /// one by one (Codex, an ACP agent): the config file is that machine's and cannot be read
     /// here, so the app hands over the servers it names, each a command of that machine.
-    pub fn replace_mcp_servers(&mut self, config: Option<PathBuf>, servers: Vec<vults_agents::driver::McpServer>) {
+    pub fn replace_mcp_servers(
+        &mut self,
+        config: Option<PathBuf>,
+        servers: Vec<vults_agents::driver::McpServer>,
+    ) {
         if self.is_specialist() || (self.spec.mcp_config == config && self.spec.mcp_servers == servers) {
             return;
         }

@@ -929,7 +929,11 @@ mod tests {
         let both = &roosts[0];
         assert_eq!(both.key, key);
         assert_eq!(both.memory, ["One memory."]);
-        assert_eq!(both.sessions.len(), 2, "the Windows clone's session and the distro's");
+        assert_eq!(
+            both.sessions.len(),
+            2,
+            "the Windows clone's session and the distro's"
+        );
         assert_eq!(both.sessions[0].machine, None);
         assert_eq!(both.sessions[1].machine.as_deref(), Some("wsl:Arch"));
         let trees: Vec<_> = both
@@ -938,7 +942,11 @@ mod tests {
             .map(|t| (t.path.as_str(), t.branch.as_deref(), t.machine.as_deref()))
             .collect();
         assert_eq!(trees[1], ("/home/ana/vults", Some("feat/wsl"), Some("Arch")));
-        assert_eq!(both.prs.len(), 1, "its pull requests are the repository's, on either side");
+        assert_eq!(
+            both.prs.len(),
+            1,
+            "its pull requests are the repository's, on either side"
+        );
         let notes = &roosts[1];
         assert_eq!((notes.name.as_str(), notes.github.as_deref()), ("notes", None));
         assert_eq!(notes.agents, "", "its instructions file is not read from here");

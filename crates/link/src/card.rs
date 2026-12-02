@@ -185,7 +185,8 @@ mod tests {
     #[test]
     fn a_distros_card_names_its_machine_and_this_computers_is_unchanged() {
         use vults_core::{
-            AgentEvent, AgentKind, AgentUpdate, Ask, Input, MachineId, RequestId, SessionKey, Terminal, reduce,
+            AgentEvent, AgentKind, AgentUpdate, Ask, Input, MachineId, RequestId, SessionKey, Terminal,
+            reduce,
         };
         let now = Instant::now();
         let mut state = State::default();

@@ -26,6 +26,8 @@ pub mod host;
 pub mod install;
 pub mod page;
 pub mod relay;
+#[cfg(all(test, windows))]
+mod rest_real;
 pub mod servers;
 pub mod workspace;
 #[cfg(all(test, windows))]
