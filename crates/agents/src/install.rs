@@ -561,7 +561,10 @@ mod tests {
         let applied = apply(&place, "claude", true, &shown.fingerprint, at(1_800_000_000)).unwrap();
         assert_eq!(applied.path, config);
         let backup = applied.backup.unwrap();
-        assert_eq!(backup.parent(), config.parent());
+        // Beside the config, whichever way the folder is spelled: the backup's path is the real
+        // one, and a temporary folder may be given by a short name (`RUNNER~1` on CI's Windows).
+        let real = |p: &Path| p.canonicalize().unwrap();
+        assert_eq!(real(backup.parent().unwrap()), real(config.parent().unwrap()));
         assert!(
             backup
                 .file_name()
