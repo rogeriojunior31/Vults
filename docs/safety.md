@@ -64,7 +64,8 @@ What Vults promises:
   model; then the mic records into memory only while its button is red (a minute at most), and
   whisper.cpp transcribes it on this computer. Chat and dictation audio are never saved or sent anywhere.
 - **Text questions require a separate human Send.** On Linux, Zeca's `ask_user` tool accepts only a
-  verified live requester. External clients need their own default-off Dictation > Agents consent;
+  verified live requester (for an agent in a WSL distro, verified by that distro's bridge, which
+  reads it again while it asks). External clients need their own default-off Dictation > Agents consent;
   their question-only server has no flock or memory tools. The reply is consumed once and audited without a second
   copy of its text, before delivery. Leaving, lock, expiry and disconnection revoke pending drafts;
   a consumed reply is never retried after an uncertain delivery. It never answers a permission.
