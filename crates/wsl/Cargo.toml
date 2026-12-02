@@ -21,6 +21,8 @@ vults-ipc.workspace = true
 # those link bundled SQLite (C), and this binary is built static for musl with no C toolchain
 # (scripts/check-linux-bridge.sh). Not through the workspace table, whose entry keeps the default.
 vults-agents = { path = "../agents", default-features = false }
+# A session's key, for the live metrics read here (src/usage.rs). Pure; `agents` already brings it.
+vults-core.workspace = true
 # Git and files of the distro's folders: the code the app runs for its own computer. Pure Rust.
 vults-workspace.workspace = true
 serde.workspace = true

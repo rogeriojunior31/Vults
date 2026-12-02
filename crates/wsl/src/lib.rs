@@ -31,6 +31,7 @@ pub mod relay;
 pub mod service;
 #[cfg(unix)]
 pub mod unix;
+pub mod usage;
 pub mod workspace;
 
 pub use service::Service;

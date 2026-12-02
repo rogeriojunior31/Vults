@@ -29,9 +29,10 @@ pub mod ops;
 /// [`ERR_UNSUPPORTED`].
 /// 3 added `proc.alive`; 4 the kinds for a folder's git, files and paths; 5 the processes the app
 /// starts in the distro (`proc.*`), the relay of a distro process's lines to the app (`relay.*`)
-/// and the kinds for the app's own files there. The number is how the app tells a bridge left in
+/// and the kinds for the app's own files there; 6 the kinds for usage, live metrics and the
+/// account of the distro's agents. The number is how the app tells a bridge left in
 /// a distro to replace, so a new set of kinds takes a new number.
-pub const VERSION: u32 = 5;
+pub const VERSION: u32 = 6;
 /// The oldest bridge protocol this build still speaks.
 pub const MIN_VERSION: u32 = 1;
 
