@@ -17,10 +17,11 @@ path = "src/main.rs"
 vults-protocol.workspace = true
 vults-peer.workspace = true
 vults-ipc.workspace = true
-# The installer of the agents' hooks, run here for this distro. Without its default features:
-# those link bundled SQLite (C), and this binary is built static for musl with no C toolchain
-# (scripts/check-linux-bridge.sh). Not through the workspace table, whose entry keeps the default.
-vults-agents = { path = "../agents", default-features = false }
+# The agents' installer, usage scan and live metrics, run here for this distro, with bundled
+# SQLite (C) for the agents that keep their numbers in a database: read where they are, so only
+# numbers leave the distro (docs/dev/wsl.md, F4). Building it for musl needs a C compiler for the
+# target (CI: musl-tools; a Windows developer: zig cc).
+vults-agents.workspace = true
 # A session's key, for the live metrics read here (src/usage.rs). Pure; `agents` already brings it.
 vults-core.workspace = true
 # Git and files of the distro's folders: the code the app runs for its own computer. Pure Rust.
@@ -38,6 +39,8 @@ libc.workspace = true
 [dev-dependencies]
 # process: tests/process.rs runs the built bridge (Linux only).
 tokio = { workspace = true, features = ["io-std", "process"] }
+# Made-up agent databases for the tests of src/usage.rs: the same SQLite `agents` links.
+rusqlite = { version = "0.41", default-features = false, features = ["bundled"] }
 
 [lints]
 workspace = true

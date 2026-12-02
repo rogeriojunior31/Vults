@@ -1,5 +1,5 @@
 //! What the app asks a connected distro's bridge about its agents' usage, live metrics and
-//! account (docs/dev/wsl.md, section F; bridge protocol 6). Each read runs in the distro by the
+//! account (docs/dev/wsl.md, section F; bridge protocols 6 and 8). Each read runs in the distro by the
 //! code the app runs for its own computer, and only numbers come back. The exception,
 //! [`sign_in`], is asked only at the moment of a call the user's **Claude usage** switch allows.
 
@@ -64,6 +64,16 @@ pub async fn logs(requests: &Requests, after: Option<String>) -> Result<ops::Usa
 /// What one log gained since the app left it.
 pub async fn read(requests: &Requests, at: &ops::UsageAt) -> Result<ops::UsageStep, Unreachable> {
     call(requests, ops::USAGE_READ, at, WAIT).await
+}
+
+/// A page of the distro's agent databases, after `after` (protocol 8).
+pub async fn dbs(requests: &Requests, after: Option<String>) -> Result<ops::UsageDbs, Unreachable> {
+    call(requests, ops::USAGE_DBS, &ops::UsageFrom { after }, WAIT).await
+}
+
+/// What one database gained since its mark (protocol 8).
+pub async fn db(requests: &Requests, at: &ops::UsageDbAt) -> Result<ops::UsageDbStep, Unreachable> {
+    call(requests, ops::USAGE_DB, at, WAIT).await
 }
 
 /// Gives the bridge the catalog its live metrics are priced with.

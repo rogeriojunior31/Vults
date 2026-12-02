@@ -5,10 +5,9 @@
 //! what was said never leaves the agents' files.
 
 //!
-//! A connected WSL distro's logs are read the same way, inside the distro by its bridge
-//! (`vults_agents::usage_scan::step` on both sides), and counted under that machine: only the
-//! usage fields cross. Its SQLite databases are not read: the bridge links no SQLite
-//! (docs/dev/wsl.md, F4).
+//! A connected WSL distro's logs and databases are read the same way, inside the distro by its
+//! bridge (`vults_agents::usage_scan::step` and `usage_db` on both sides; the bridge links
+//! SQLite), and counted under that machine: only the usage fields cross (docs/dev/wsl.md, F4).
 
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -82,13 +81,26 @@ fn scan_log(
 
 /// A distro's reply as the store counts it: `kind` says whose log it came from.
 fn distro_reading(kind: ops::LogKind, r: ops::UsageRecord) -> Reading {
+    let provider = match kind {
+        ops::LogKind::Claude => "claude",
+        ops::LogKind::Codex => "codex",
+    };
+    wire_reading(provider, r)
+}
+
+/// A reply from a distro's database, by whose database it came from.
+fn distro_db_reading(kind: ops::DbKind, r: ops::UsageRecord) -> Reading {
+    let provider = match kind {
+        ops::DbKind::Opencode => "opencode",
+        ops::DbKind::Antigravity => "antigravity",
+    };
+    wire_reading(provider, r)
+}
+
+fn wire_reading(provider: &str, r: ops::UsageRecord) -> Reading {
     Reading {
         at_ms: r.at_ms,
-        provider: match kind {
-            ops::LogKind::Claude => "claude",
-            ops::LogKind::Codex => "codex",
-        }
-        .to_string(),
+        provider: provider.to_string(),
         model: r.model,
         key: r.key,
         input: r.input,
@@ -109,6 +121,9 @@ const DISTRO_PASS: Duration = Duration::from_secs(90);
 pub(crate) trait DistroLogs {
     fn page(&self, after: Option<String>) -> Result<ops::UsageLogs, String>;
     fn read(&self, at: &ops::UsageAt) -> Result<ops::UsageStep, String>;
+    /// A page of its agents' databases, and what one gained (protocol 8).
+    fn db_page(&self, after: Option<String>) -> Result<ops::UsageDbs, String>;
+    fn db_read(&self, at: &ops::UsageDbAt) -> Result<ops::UsageDbStep, String>;
 }
 
 pub(crate) struct Bridge<'a> {
@@ -126,6 +141,18 @@ impl DistroLogs for Bridge<'_> {
     fn read(&self, at: &ops::UsageAt) -> Result<ops::UsageStep, String> {
         self.runtime
             .block_on(crate::machines::usage::read(self.requests, at))
+            .map_err(|e| e.code().to_string())
+    }
+
+    fn db_page(&self, after: Option<String>) -> Result<ops::UsageDbs, String> {
+        self.runtime
+            .block_on(crate::machines::usage::dbs(self.requests, after))
+            .map_err(|e| e.code().to_string())
+    }
+
+    fn db_read(&self, at: &ops::UsageDbAt) -> Result<ops::UsageDbStep, String> {
+        self.runtime
+            .block_on(crate::machines::usage::db(self.requests, at))
             .map_err(|e| e.code().to_string())
     }
 }
@@ -194,6 +221,78 @@ pub(crate) fn scan_distro(
     }
 }
 
+/// One pass over a distro's agent databases, read there by its bridge with the readers this
+/// computer's pass uses, counted under that machine with the same marks: OpenCode's watermark,
+/// a conversation's modification time (one that did not change costs no request). Returns the
+/// databases that gained something.
+pub(crate) fn scan_distro_dbs(
+    store: &mut vults_store::Store,
+    machine: &MachineId,
+    distro: &dyn DistroLogs,
+    kept_from: i64,
+    until: Instant,
+) -> Result<usize, String> {
+    let mut files = 0;
+    let mut after = None;
+    loop {
+        let page = distro.db_page(after.take())?;
+        for db in &page.dbs {
+            if Instant::now() >= until {
+                return Ok(files);
+            }
+            let key = match db.kind {
+                ops::DbKind::Opencode => format!("opencode:{}", db.path),
+                ops::DbKind::Antigravity => format!("antigravity:{}", db.path),
+            };
+            let mut mark = store
+                .usage_log(machine, &key)
+                .map_err(|e| e.to_string())?
+                .map_or(0, |(o, _)| o);
+            if db.kind == ops::DbKind::Antigravity && db.modified == mark {
+                continue;
+            }
+            let (mut skip, mut counted) = (0, 0);
+            loop {
+                let at = ops::UsageDbAt {
+                    kind: db.kind,
+                    path: db.path.clone(),
+                    since: mark,
+                    skip,
+                };
+                // One that cannot be read now (busy, gone, the bridge slow) waits for the next pass.
+                let Ok(step) = distro.db_read(&at) else { break };
+                let got = step.records.len() as u64;
+                let readings: Vec<Reading> = step
+                    .records
+                    .into_iter()
+                    .map(|r| distro_db_reading(db.kind, r))
+                    .collect();
+                // A conversation's pages keep the old mark until the last is in.
+                let keep = if step.more { mark } else { step.next };
+                counted += store
+                    .usage_add(machine, &key, keep, "", &readings, kept_from)
+                    .map_err(|e| e.to_string())?;
+                if step.more && got > 0 {
+                    skip += got;
+                } else if db.kind == ops::DbKind::Opencode && step.next != mark {
+                    // OpenCode's watermark moved: read on from it.
+                    mark = step.next;
+                } else {
+                    break;
+                }
+                if Instant::now() >= until {
+                    break;
+                }
+            }
+            files += usize::from(counted > 0);
+        }
+        match (page.more, page.dbs.last()) {
+            (true, Some(last)) => after = Some(last.path.clone()),
+            _ => return Ok(files),
+        }
+    }
+}
+
 /// OpenCode's replies since the last read: the watermark (`time_updated`, in milliseconds) is
 /// kept as the database's offset.
 fn scan_opencode(store: &mut vults_store::Store, db: &Path, kept_from: i64) -> Result<usize, String> {
@@ -203,7 +302,7 @@ fn scan_opencode(store: &mut vults_store::Store, db: &Path, kept_from: i64) -> R
         .usage_log(&here, &key)
         .map_err(|e| e.to_string())?
         .map_or(0, |(o, _)| o);
-    let (records, next) = usage_db::opencode(db, since)?;
+    let (records, next) = usage_db::opencode(db, since, usage_db::OPENCODE_BATCH)?;
     let readings: Vec<Reading> = records.into_iter().map(reading).collect();
     store
         .usage_add(&here, &key, next, "", &readings, kept_from)
@@ -230,25 +329,7 @@ fn scan_antigravity(store: &mut vults_store::Store, db: &Path, kept_from: i64) -
 
 /// The databases to read: OpenCode's, and one per Antigravity conversation.
 fn databases() -> (PathBuf, Vec<PathBuf>) {
-    let opencode = crate::paths::agent_data_home()
-        .join("opencode")
-        .join("opencode.db");
-    let conversations = crate::paths::agent_dirs()
-        .home()
-        .join(".gemini")
-        .join("antigravity-cli")
-        .join("conversations");
-    let mut antigravity: Vec<PathBuf> = std::fs::read_dir(conversations)
-        .map(|entries| {
-            entries
-                .flatten()
-                .map(|e| e.path())
-                .filter(|p| p.extension().is_some_and(|x| x == "db") && p.is_file())
-                .collect()
-        })
-        .unwrap_or_default();
-    antigravity.sort();
-    (opencode, antigravity)
+    usage_db::machine_databases(&crate::paths::agent_dirs(), &crate::paths::agent_data_home())
 }
 
 /// The connected distros a pass also reads, and the runtime their bridges are asked on.
@@ -302,6 +383,12 @@ fn pass(keep_days: u32, distros: Option<Distros>) -> Result<usize, String> {
                 // Its bridge left, is older, or is busy: tried again next pass.
                 Err(error) => {
                     tracing::debug!(machine = %distro.machine, %error, "usage scan skipped a distro")
+                }
+            }
+            match scan_distro_dbs(&mut store, &distro.machine, &bridge, kept_from, until) {
+                Ok(read) => files += read,
+                Err(error) => {
+                    tracing::debug!(machine = %distro.machine, %error, "usage scan skipped a distro's databases")
                 }
             }
         }
@@ -575,6 +662,180 @@ mod tests {
                 state: String::new(),
             })
         }
+
+        fn db_page(&self, _after: Option<String>) -> Result<ops::UsageDbs, String> {
+            Ok(ops::UsageDbs::default())
+        }
+
+        fn db_read(&self, _at: &ops::UsageDbAt) -> Result<ops::UsageDbStep, String> {
+            Err("no databases".into())
+        }
+    }
+
+    /// A distro's bridge with OpenCode's database and one Antigravity conversation, answered as
+    /// the bridge's readers would: OpenCode two replies a read from its watermark (each reply's
+    /// time is its update time), the conversation in pages of two, read again only when its
+    /// modification time moved.
+    struct FakeDbs {
+        opencode: Vec<ops::UsageRecord>,
+        conversation: Vec<ops::UsageRecord>,
+        modified: std::cell::Cell<u64>,
+        reads: std::cell::Cell<usize>,
+    }
+
+    const OPENCODE: &str = "/home/ana/.local/share/opencode/opencode.db";
+    const CONVERSATION: &str = "/home/ana/.gemini/antigravity-cli/conversations/c.db";
+
+    impl DistroLogs for FakeDbs {
+        fn page(&self, _after: Option<String>) -> Result<ops::UsageLogs, String> {
+            Ok(ops::UsageLogs::default())
+        }
+
+        fn read(&self, _at: &ops::UsageAt) -> Result<ops::UsageStep, String> {
+            Err("no logs".into())
+        }
+
+        fn db_page(&self, after: Option<String>) -> Result<ops::UsageDbs, String> {
+            Ok(match after {
+                None => ops::UsageDbs {
+                    dbs: vec![
+                        ops::UsageDb {
+                            kind: ops::DbKind::Antigravity,
+                            path: CONVERSATION.into(),
+                            modified: self.modified.get(),
+                        },
+                        ops::UsageDb {
+                            kind: ops::DbKind::Opencode,
+                            path: OPENCODE.into(),
+                            modified: 1,
+                        },
+                    ],
+                    more: false,
+                },
+                Some(_) => ops::UsageDbs::default(),
+            })
+        }
+
+        fn db_read(&self, at: &ops::UsageDbAt) -> Result<ops::UsageDbStep, String> {
+            self.reads.set(self.reads.get() + 1);
+            Ok(match at.kind {
+                ops::DbKind::Opencode => {
+                    let records: Vec<_> = self
+                        .opencode
+                        .iter()
+                        .filter(|r| r.at_ms as u64 >= at.since)
+                        .take(2)
+                        .cloned()
+                        .collect();
+                    let next = records.iter().map(|r| r.at_ms as u64).max().unwrap_or(at.since);
+                    ops::UsageDbStep {
+                        records,
+                        next,
+                        more: false,
+                    }
+                }
+                ops::DbKind::Antigravity => {
+                    let modified = self.modified.get();
+                    if modified == at.since {
+                        ops::UsageDbStep {
+                            records: Vec::new(),
+                            next: at.since,
+                            more: false,
+                        }
+                    } else {
+                        let skip = at.skip as usize;
+                        ops::UsageDbStep {
+                            records: self.conversation.iter().skip(skip).take(2).cloned().collect(),
+                            next: modified,
+                            more: self.conversation.len() > skip + 2,
+                        }
+                    }
+                }
+            })
+        }
+    }
+
+    #[test]
+    fn a_distro_s_databases_are_counted_once_under_it_and_a_still_conversation_is_not_asked() {
+        let dir = std::env::temp_dir().join(format!("vults-usage-distro-dbs-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        // Every reply in one hour, whatever the clock says now.
+        let now = crate::traces::now_ms();
+        let now = now - now.rem_euclid(3_600_000) + 10;
+        let reply = |at: i64, key: &str, model: &str| ops::UsageRecord {
+            at_ms: at,
+            model: model.into(),
+            key: Some(key.into()),
+            input: 10,
+            output: 1,
+            ..ops::UsageRecord::default()
+        };
+        let mut distro = FakeDbs {
+            // Three replies, the last two at the same update time.
+            opencode: vec![
+                reply(now - 3, "opencode:m1", "opencode/big-pickle"),
+                reply(now - 2, "opencode:m2", "opencode/big-pickle"),
+                reply(now - 2, "opencode:m3", "opencode/big-pickle"),
+            ],
+            conversation: (1..=5)
+                .map(|n| reply(now, &format!("antigravity:r{n}"), "gemini-4-neon"))
+                .collect(),
+            modified: std::cell::Cell::new(500),
+            reads: std::cell::Cell::new(0),
+        };
+        let machine = MachineId::wsl("Ubuntu").unwrap();
+        let far = Instant::now() + Duration::from_secs(60);
+        let total = |store: &vults_store::Store| -> Vec<(String, String, u64)> {
+            store
+                .usage_hours(0, i64::MAX)
+                .unwrap()
+                .into_iter()
+                .map(|h| (h.machine.to_string(), h.provider, h.replies))
+                .collect()
+        };
+        let mut store = vults_store::Store::open(&dir).unwrap();
+        assert_eq!(scan_distro_dbs(&mut store, &machine, &distro, 0, far).unwrap(), 2);
+        let mut counted = total(&store);
+        counted.sort();
+        assert_eq!(
+            counted,
+            [
+                ("wsl:Ubuntu".into(), "antigravity".into(), 5),
+                ("wsl:Ubuntu".into(), "opencode".into(), 3)
+            ]
+        );
+        let key = format!("antigravity:{CONVERSATION}");
+        assert_eq!(store.usage_log(&machine, &key).unwrap().unwrap().0, 500);
+        assert_eq!(
+            store
+                .usage_log(&machine, &format!("opencode:{OPENCODE}"))
+                .unwrap()
+                .unwrap()
+                .0,
+            (now - 2) as u64
+        );
+        assert!(
+            store.usage_log(&MachineId::local(), &key).unwrap().is_none(),
+            "this computer's marks are its own"
+        );
+
+        // Again: the conversation did not change and is not asked; OpenCode's watermark row is
+        // read again and counted once.
+        let reads = distro.reads.get();
+        assert_eq!(scan_distro_dbs(&mut store, &machine, &distro, 0, far).unwrap(), 0);
+        assert_eq!(distro.reads.get(), reads + 1, "only OpenCode is asked");
+        // The conversation is resumed: read again, its replies counted once each.
+        distro.modified.set(900);
+        distro
+            .conversation
+            .push(reply(now, "antigravity:r6", "gemini-4-neon"));
+        assert_eq!(scan_distro_dbs(&mut store, &machine, &distro, 0, far).unwrap(), 1);
+        let mut counted = total(&store);
+        counted.sort();
+        assert_eq!(counted[0], ("wsl:Ubuntu".into(), "antigravity".into(), 6));
+        assert_eq!(store.usage_log(&machine, &key).unwrap().unwrap().0, 900);
+        drop(store);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

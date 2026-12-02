@@ -255,9 +255,26 @@ pub const FILES_WORDS: Op = Op {
     name: "files.words",
     v: 1,
 };
+// --- The usage in the agents' databases (docs/dev/wsl.md, F4): protocol 8 ----------------------
+//
+// OpenCode's database and Antigravity's conversations are SQLite, opened read-only here by the
+// app's own readers (`vults_agents::usage_db`): as with the logs, only numbers cross.
+
+/// The agents' databases with when each last changed, in order, a page at a time. Takes
+/// [`UsageFrom`], gives [`UsageDbs`]. Opens none.
+pub const USAGE_DBS: Op = Op {
+    name: "usage.dbs",
+    v: 1,
+};
+/// The replies a database gained since a mark, as token counts. Takes [`UsageDbAt`], gives
+/// [`UsageDbStep`]. Only a file [`USAGE_DBS`] would list is opened.
+pub const USAGE_DB: Op = Op {
+    name: "usage.db",
+    v: 1,
+};
 
 /// Every kind this build has.
-pub const ALL: [Op; 35] = [
+pub const ALL: [Op; 37] = [
     CONFIG_STATUS,
     CONFIG_PREVIEW,
     CONFIG_APPLY,
@@ -293,6 +310,8 @@ pub const ALL: [Op; 35] = [
     NET_LISTENS,
     CHAT_SERVERS,
     FILES_WORDS,
+    USAGE_DBS,
+    USAGE_DB,
 ];
 
 /// Most logs one [`UsageLogs`] names, most replies one [`UsageStep`] holds, and the longest
@@ -384,6 +403,59 @@ pub struct UsageStep {
     pub next: u64,
     #[serde(default)]
     pub state: String,
+}
+
+/// Whose database a file is.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum DbKind {
+    /// OpenCode's one database: its mark is the last reply's update time read.
+    Opencode,
+    /// One Antigravity conversation: its mark is the file's modification time at the last read.
+    Antigravity,
+}
+
+/// One database: its path in the distro and when it last changed (milliseconds), with its
+/// write-ahead log.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct UsageDb {
+    pub kind: DbKind,
+    pub path: String,
+    pub modified: u64,
+}
+
+/// What a [`USAGE_DBS`] found, in the order of their paths.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
+pub struct UsageDbs {
+    #[serde(default)]
+    pub dbs: Vec<UsageDb>,
+    /// There are databases after the last one here.
+    #[serde(default)]
+    pub more: bool,
+}
+
+/// [`USAGE_DB`]: a database, the mark the app kept for it, and how many of its replies since
+/// that mark the app already has from this read (an Antigravity conversation of more than
+/// [`MAX_USAGE_RECORDS`] replies comes in pages).
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct UsageDbAt {
+    pub kind: DbKind,
+    pub path: String,
+    pub since: u64,
+    #[serde(default)]
+    pub skip: u64,
+}
+
+/// What a [`USAGE_DB`] read: at most [`MAX_USAGE_RECORDS`] replies and the mark to keep once
+/// every page is in. `next` equal to the mark asked, with no records, means nothing new.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+pub struct UsageDbStep {
+    #[serde(default)]
+    pub records: Vec<UsageRecord>,
+    pub next: u64,
+    /// More replies of this read come after these: ask again with `skip` past them.
+    #[serde(default)]
+    pub more: bool,
 }
 
 /// [`METRICS_PRICES`]: the catalog (`vults_agents::prices::Catalog` as JSON), or null for none.
@@ -928,6 +1000,8 @@ mod tests {
                 ("net.listens", 1),
                 ("chat.servers", 1),
                 ("files.words", 1),
+                ("usage.dbs", 1),
+                ("usage.db", 1),
             ]
         );
         let unique: std::collections::BTreeSet<_> = ALL.iter().map(|op| op.name).collect();
@@ -1039,6 +1113,11 @@ mod tests {
             reasoning: u64::MAX,
             cost: Some(123_456.789_012_345),
         };
+        let page = UsageDbStep {
+            records: vec![record.clone(); MAX_USAGE_RECORDS],
+            next: u64::MAX,
+            more: true,
+        };
         let step = UsageStep {
             records: vec![record; MAX_USAGE_RECORDS],
             next: u64::MAX,
@@ -1050,6 +1129,20 @@ mod tests {
             err: None,
         };
         assert!(crate::bridge::encode(&res(serde_json::to_value(step).unwrap())).is_some());
+        assert!(crate::bridge::encode(&res(serde_json::to_value(page).unwrap())).is_some());
+        let dbs = UsageDbs {
+            dbs: vec![
+                UsageDb {
+                    kind: DbKind::Antigravity,
+                    path: "p".repeat(1024),
+                    modified: u64::MAX,
+                };
+                MAX_USAGE_LOGS
+            ],
+            more: true,
+        };
+        assert!(crate::bridge::encode(&res(serde_json::to_value(dbs).unwrap())).is_some());
+        assert_eq!(serde_json::to_value(DbKind::Opencode).unwrap(), json!("opencode"));
         let logs = UsageLogs {
             logs: vec![
                 UsageLog {

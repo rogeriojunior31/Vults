@@ -7559,6 +7559,7 @@ name = "vults-wsl"
 version = "0.1.9"
 dependencies = [
  "libc",
+ "rusqlite",
  "serde",
  "serde_json",
  "tokio",

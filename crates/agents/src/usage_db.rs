@@ -3,7 +3,7 @@
 //! and times are read, never what was said.
 
 use std::collections::HashSet;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 use rusqlite::OptionalExtension;
@@ -14,11 +14,37 @@ use crate::usage_scan::{Record, Tokens};
 /// The most OpenCode replies one read takes: a large history spreads over passes.
 pub const OPENCODE_BATCH: usize = 5000;
 
+/// The databases of a machine's agents: OpenCode's (it may not exist), and one per Antigravity
+/// conversation that does, in order. `data_home` is where OpenCode keeps its data
+/// (`XDG_DATA_HOME`). Opens none.
+pub fn machine_databases(dirs: &crate::Dirs, data_home: &Path) -> (PathBuf, Vec<PathBuf>) {
+    let opencode = data_home.join("opencode").join("opencode.db");
+    let mut antigravity: Vec<PathBuf> = std::fs::read_dir(antigravity_conversations(dirs))
+        .map(|entries| {
+            entries
+                .flatten()
+                .map(|e| e.path())
+                .filter(|p| p.extension().is_some_and(|x| x == "db") && p.is_file())
+                .collect()
+        })
+        .unwrap_or_default();
+    antigravity.sort();
+    (opencode, antigravity)
+}
+
+/// The folder of Antigravity's conversations, one database each.
+pub fn antigravity_conversations(dirs: &crate::Dirs) -> PathBuf {
+    dirs.home()
+        .join(".gemini")
+        .join("antigravity-cli")
+        .join("conversations")
+}
+
 /// OpenCode's assistant replies updated at or after `since` (milliseconds), the completed ones as
-/// records, and where the next read starts. A reply still streaming is counted once it completes:
-/// completing updates its row again. Rows at the watermark itself are read again next time; the
-/// store counts each reply once by its key.
-pub fn opencode(db: &Path, since: u64) -> Result<(Vec<Record>, u64), String> {
+/// records, and where the next read starts; at most `limit` rows a read. A reply still streaming
+/// is counted once it completes: completing updates its row again. Rows at the watermark itself
+/// are read again next time; the store counts each reply once by its key.
+pub fn opencode(db: &Path, since: u64, limit: usize) -> Result<(Vec<Record>, u64), String> {
     let conn = crate::metrics::database(db).ok_or("OpenCode's database can't be opened")?;
     let mut stmt = conn
         .prepare(
@@ -32,7 +58,7 @@ pub fn opencode(db: &Path, since: u64) -> Result<(Vec<Record>, u64), String> {
         .map_err(|e| e.to_string())?;
     let since_sql = i64::try_from(since).unwrap_or(i64::MAX);
     let rows = stmt
-        .query_map(rusqlite::params![since_sql, OPENCODE_BATCH as i64], |r| {
+        .query_map(rusqlite::params![since_sql, limit as i64], |r| {
             Ok((
                 r.get::<_, String>(0)?,
                 r.get::<_, i64>(1)?,
@@ -84,7 +110,7 @@ pub fn opencode(db: &Path, since: u64) -> Result<(Vec<Record>, u64), String> {
         });
     }
     // A full batch all at one time would never move on.
-    if count == OPENCODE_BATCH && next == since {
+    if count == limit && next == since {
         next += 1;
     }
     Ok((records, next))
@@ -418,7 +444,7 @@ mod tests {
         )
         .unwrap();
 
-        let (records, next) = opencode(&path, 0).unwrap();
+        let (records, next) = opencode(&path, 0, OPENCODE_BATCH).unwrap();
         assert_eq!(next, 2100);
         assert_eq!(records.len(), 1);
         let r = &records[0];
@@ -440,7 +466,7 @@ mod tests {
         );
 
         // From the watermark only the streaming reply is read again, still not counted.
-        assert!(opencode(&path, next).unwrap().0.is_empty());
+        assert!(opencode(&path, next, OPENCODE_BATCH).unwrap().0.is_empty());
         // It completes: its row is updated, and the next read counts it.
         reply(
             &db,
@@ -450,13 +476,16 @@ mod tests {
             "model":{"id":"claude-sonnet-5","providerID":"anthropic"},"cost":0,
             "tokens":{"input":5,"output":1,"reasoning":0,"cache":{"read":0,"write":0}}}),
         );
-        let (records, next) = opencode(&path, next).unwrap();
+        let (records, next) = opencode(&path, next, OPENCODE_BATCH).unwrap();
         assert_eq!(next, 2600);
         assert_eq!(records.len(), 1);
         assert_eq!(records[0].model, "anthropic/claude-sonnet-5");
         assert_eq!(records[0].key.as_deref(), Some("opencode:m2"));
         drop(db);
-        assert!(opencode(&dir.join("missing.db"), 0).is_err());
+        assert!(opencode(&dir.join("missing.db"), 0, OPENCODE_BATCH).is_err());
+        // A smaller batch stops at its limit and goes on from there.
+        let (first, at) = opencode(&path, 0, 1).unwrap();
+        assert_eq!((first.len(), at), (1, 2000));
         let _ = std::fs::remove_dir_all(&dir);
     }
 

@@ -31,6 +31,8 @@ mod rest_real;
 pub mod servers;
 pub mod usage;
 #[cfg(all(test, windows))]
+mod usage_db_real;
+#[cfg(all(test, windows))]
 mod usage_real;
 pub mod workspace;
 #[cfg(all(test, windows))]

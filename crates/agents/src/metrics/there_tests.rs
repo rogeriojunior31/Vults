@@ -1,4 +1,4 @@
-//! What a build without SQLite (a distro's bridge) reads, and how a report crosses to the app.
+//! What a distro's bridge reads, and how a report crosses to the app.
 #![allow(clippy::unwrap_used)]
 use super::*;
 
@@ -42,7 +42,7 @@ fn a_report_crosses_as_json_with_unknown_kept_unknown() {
 }
 
 #[test]
-fn only_numbers_kept_in_files_are_read_in_a_distro() {
+fn a_distro_s_sessions_are_read_there_for_the_same_agents_as_here() {
     let distro = vults_core::MachineId::wsl("Ubuntu").unwrap();
     let key = |agent, id: &str, machine: &vults_core::MachineId| SessionKey {
         agent,
@@ -55,6 +55,9 @@ fn only_numbers_kept_in_files_are_read_in_a_distro() {
         (AgentKind::Copilot, "c1"),
         (AgentKind::Other, "kimi/k1"),
         (AgentKind::Other, "droid/d1"),
+        // Their databases are read by the bridge, which links SQLite (F4, B10).
+        (AgentKind::OpenCode, "o1"),
+        (AgentKind::Other, "hermes/h1"),
     ] {
         assert!(readable_there(&key(agent, id, &distro)), "{id}");
         assert!(
@@ -63,11 +66,8 @@ fn only_numbers_kept_in_files_are_read_in_a_distro() {
         );
         assert!(!readable_there(&key(agent, id, &vults_core::MachineId::local())));
     }
-    for (agent, id) in [
-        (AgentKind::OpenCode, "o1"),
-        (AgentKind::Other, "hermes/h1"),
-        (AgentKind::Claude, "s1"),
-    ] {
+    // Their numbers come in their hooks' own payloads.
+    for (agent, id) in [(AgentKind::Claude, "s1"), (AgentKind::Other, "other/x")] {
         assert!(!readable_there(&key(agent, id, &distro)), "{id}");
     }
 }
