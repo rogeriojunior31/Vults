@@ -33,6 +33,7 @@ pub mod relay;
 #[cfg(all(test, windows))]
 mod rest_real;
 pub mod servers;
+pub mod share;
 pub mod usage;
 #[cfg(all(test, windows))]
 mod usage_db_real;

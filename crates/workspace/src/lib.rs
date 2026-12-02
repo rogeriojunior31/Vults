@@ -6,6 +6,7 @@
 //!   changes, commit and push on the user's click, worktrees.
 //! - [`repo`]: a folder's repository read from its `.git`, with no git process.
 //! - [`paths`]: the bounded file search behind the chat's `@`.
+//! - [`share`]: a roost's `AGENTS.md` imported into its `CLAUDE.md`, previewed then written.
 //! - [`wire`]: whole answers as the bridge sends them, and what keeps them inside one frame.
 //!
 //! Reads run no hook, no filter and no fsmonitor and never write the index; the two writes
@@ -14,6 +15,7 @@
 pub mod git;
 pub mod paths;
 pub mod repo;
+pub mod share;
 pub mod wire;
 pub mod words;
 
