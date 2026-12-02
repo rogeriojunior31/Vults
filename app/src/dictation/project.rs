@@ -6,8 +6,6 @@ use std::sync::Mutex;
 
 use tauri::{AppHandle, Manager};
 
-#[cfg(test)]
-use vults_workspace::words::WORDS;
 use vults_workspace::words::extract;
 const PROJECTS: usize = 128;
 

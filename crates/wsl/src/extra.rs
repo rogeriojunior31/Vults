@@ -201,7 +201,10 @@ mod tests {
             read.into_iter().collect::<Vec<_>>(),
             [("good".to_string(), "tool --version 1.2.3".to_string())]
         );
-        assert!(started.elapsed() < Duration::from_secs(10), "side by side, and ended");
+        assert!(
+            started.elapsed() < Duration::from_secs(10),
+            "side by side, and ended"
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 }

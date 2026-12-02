@@ -107,7 +107,8 @@ pub fn named(config: &std::path::Path, server: &str) -> Option<[(&'static str, s
     // The bridge writes it with mode 600 in a folder of mode 700: a file anybody else can
     // write, or a link, is not that file.
     let meta = std::fs::symlink_metadata(config).ok()?;
-    if !meta.is_file() || meta.mode() & 0o022 != 0 || !config.parent().is_some_and(vults_peer::is_private_dir) {
+    if !meta.is_file() || meta.mode() & 0o022 != 0 || !config.parent().is_some_and(vults_peer::is_private_dir)
+    {
         return None;
     }
     let mut text = String::new();

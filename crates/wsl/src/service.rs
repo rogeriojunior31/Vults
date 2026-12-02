@@ -427,18 +427,28 @@ impl Service for Distro {
                 .map(|(file, name)| (name, file))
                 .collect();
             ok(&ops::Versions {
-                versions: crate::extra::versions(found, &self.environment(&login), crate::extra::VERSION_LIMIT),
+                versions: crate::extra::versions(
+                    found,
+                    &self.environment(&login),
+                    crate::extra::VERSION_LIMIT,
+                ),
             })
         } else if op == ops::MACHINE_DIAG {
             let _: ops::Nothing = args(asked)?;
             let login = self.login(false);
             let dirs = self.search(&login);
-            let git = login::find("git", &dirs)
-                .and_then(|git| crate::extra::version(&git, &self.environment(&login), crate::extra::VERSION_LIMIT));
+            let git = login::find("git", &dirs).and_then(|git| {
+                crate::extra::version(&git, &self.environment(&login), crate::extra::VERSION_LIMIT)
+            });
             ok(&ops::Diag {
                 login: login.is_some(),
                 path: dirs.iter().map(|dir| shown(dir)).collect(),
                 git,
+                kernel: std::fs::read_to_string("/proc/sys/kernel/osrelease")
+                    .unwrap_or_default()
+                    .trim()
+                    .to_string(),
+                arch: std::env::consts::ARCH.to_string(),
             })
         } else if op == ops::NET_LISTENS {
             let asked: ops::Ports = args(asked)?;

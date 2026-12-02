@@ -131,9 +131,14 @@ fn version(exe: &Path) -> Option<String> {
     Some(line.chars().take(MAX_VERSION).collect())
 }
 
-/// The hooks' state, from what Settings → Agents reads.
+/// The hooks' state on this computer, from what Settings → Agents reads.
 fn hooks(id: &str) -> &'static str {
-    let Ok(s) = crate::installer::local_status(id) else {
+    hooks_of(crate::installer::local_status(id))
+}
+
+/// The hooks' state an install status means, on whichever machine it was read.
+pub(crate) fn hooks_of(status: Result<vults_agents::install::Status, String>) -> &'static str {
+    let Ok(s) = status else {
         return "error";
     };
     if s.error.is_some() {
@@ -164,7 +169,7 @@ fn hooks(id: &str) -> &'static str {
 
 /// The command that updates an agent's CLI where it was found: a CLI that mise installed (its
 /// shim or its install folder) is upgraded by mise, under the tool name mise keeps it as.
-fn update_for(id: &str, command: &str, exe: Option<&Path>) -> Option<String> {
+pub(crate) fn update_for(id: &str, command: &str, exe: Option<&Path>) -> Option<String> {
     let exe = exe?;
     let parts: Vec<_> = exe
         .components()
@@ -197,7 +202,7 @@ fn update_for(id: &str, command: &str, exe: Option<&Path>) -> Option<String> {
 }
 
 /// A version-specific capability must never be promised from a different installed version.
-fn installed_caps(id: &str, mut caps: Caps, version: Option<&str>) -> Caps {
+pub(crate) fn installed_caps(id: &str, mut caps: Caps, version: Option<&str>) -> Caps {
     if id == "opencode" {
         let version = version
             .unwrap_or("")
@@ -274,7 +279,7 @@ pub async fn agents_doctor(fresh: bool) -> Vec<Row> {
 /// system and desktop, and each agent's version and hooks state. No paths, names, prompts or
 /// settings; it goes to the clipboard only, never anywhere by itself.
 #[tauri::command]
-pub async fn diagnostic_report(window: tauri::Webview) -> Result<String, String> {
+pub async fn diagnostic_report(app: tauri::AppHandle, window: tauri::Webview) -> Result<String, String> {
     crate::settings_page(&window)?;
     let env = |k: &str| {
         std::env::var(k)
@@ -303,7 +308,13 @@ pub async fn diagnostic_report(window: tauri::Webview) -> Result<String, String>
             row.hooks
         ));
     }
-    Ok(lines.join("\n") + "\n")
+    // A section per WSL distro turned on: its state, versions, kernel, git and agents.
+    lines.extend(crate::machines::doctor::report(&app).await);
+    Ok(lines.join(
+        "
+",
+    ) + "
+")
 }
 
 /// What the app keeps on this computer, in bytes: read from the disk on a click or when the page

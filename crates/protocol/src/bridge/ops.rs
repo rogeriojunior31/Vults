@@ -281,6 +281,11 @@ pub struct Diag {
     /// What `git --version` printed; none with no git.
     #[serde(default)]
     pub git: Option<String>,
+    /// The kernel's release and the processor, as the hello says them.
+    #[serde(default)]
+    pub kernel: String,
+    #[serde(default)]
+    pub arch: String,
 }
 
 /// Most ports one [`Ports`] may ask about.
