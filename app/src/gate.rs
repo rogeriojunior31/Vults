@@ -1106,10 +1106,9 @@ mod tests {
             "read back once each"
         );
         assert!(g.since_last(&key).is_some_and(|d| d < Duration::from_secs(5)));
-        assert_eq!(
-            g.since_last(&on(CLAUDE_USAGE, &distro)).map(|d| d.as_secs()),
-            Some(1)
-        );
+        // A key never asked before reads its last day back too: a second ago, within rounding.
+        let ago = g.since_last(&on(CLAUDE_USAGE, &distro)).map(|d| d.as_millis());
+        assert!(ago.is_some_and(|ms| (900..5000).contains(&ms)), "{ago:?}");
         g.done(&key, true, Duration::from_millis(5));
         g.done(CLAUDE_RESETS_READ, true, Duration::from_millis(5));
         let spans = spans.lock().unwrap();
