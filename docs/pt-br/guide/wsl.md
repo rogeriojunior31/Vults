@@ -1,5 +1,5 @@
 # Agentes no WSL
-<!-- source: 5e26bfd49ba9 -->
+<!-- source: 4e1ee0bbf5af -->
 
 No Windows, o Vults também mostra os agentes que rodam dentro de uma distro do WSL 2: as sessões
 deles pousam na ilha com o nome da distro, os cards deles são respondidos pelo Windows, e o chat
@@ -143,8 +143,10 @@ quando é a mesma conta do Windows. Os medidores da ilha continuam sendo os dest
   Anthropic ([Segurança](../safety.md)).
 - Cada máquina tem o próprio limite diário dessas leituras no portão de rede.
 - O Custo conta os tokens das sessões do Claude Code e do Codex na distro, lidos dos logs deles lá:
-  só números, nunca o que foi dito. Os turnos de uma distro aparecem em Activity como
-  *{project} · WSL distro {name}*.
+  só números, nunca o que foi dito. Quando uma distro tem uso, o Custo pode mostrar todas as
+  máquinas, este computador ou uma distro. Os turnos de uma distro aparecem em Activity, no resumo
+  da semana e no diário do Zeca como *{project} · WSL distro {name}*, e um turno do chat numa pasta
+  da distro mostra essa distro em **Activity → Traces**.
 
 <a id="connections"></a>
 

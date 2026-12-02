@@ -1048,13 +1048,27 @@ Claude reads through a real CLI in a distro, a banked reset read and used: none 
 test distro has no Codex and no real Claude Code turn or account read was made); F4 and the
 metrics of OpenCode and Hermes against a real agent's database (only made-up ones were read,
 in the shapes the readers' own tests use) and the first CI build of the bridge with `musl-gcc`
-on both runners (the `aarch64` one was not built here); F2's column (a journal line's row still
-holds `local`: the week and its days do count a distro's turns, which are kept like any other)
-and F8 (*Clear history* removes whole rows, a distro's among them; not checked by a test); the
-recap and the digest still name a project by its folder's name alone; a conversation of the chat
-in a distro folder is counted by the scan like any session there, and its turn's own cost keeps
-going to this computer's ledger entry (the conversation has no machine, see WSL-8); Cost has no
-filter by machine; two distros signed in to one account show its plan twice.
+on both runners (the `aarch64` one was not built here); two distros signed in to one account
+show its plan twice. A conversation of the chat in a distro folder is still counted by the scan
+like any session there (the chat's own Claude Code writes its log in the distro).
+
+*Closed on 2026-12-02, proven by tests, no app walked:* **F2**, a journal line is written with
+its machine (`vults_store::journal::Entry::machine`, migration 37's column) and read back; a
+row from before is this computer's (`journal::tests::a_distro_s_line_keeps_its_machine`). The
+turn's, the card's and the chat's lines each carry theirs: a chat line takes the machine its
+folder is on that turn. **F8**, *Clear history* leaves no row of a distro in the turns, the
+conversations, the journal, the memory's proposals, the dictations or the traces, and the audit
+keeps only its own `audit-cleared` line; usage totals stay, as this computer's do
+(`tests::clear_history_leaves_no_distro_row_behind`). **The recap and the day's summary** name a
+distro's project *{project} · WSL distro {name}* (`core::i18n::project_on`, the UI's sentence
+with its three translations), so a namesake here is another project in the week's list, its
+headline and the model's reading of a day; Zeca's `journal_day` tool names it the same way. The
+"While you were away" digest names no project, so nothing changed there. **Cost** has a filter
+(*All machines*, *This computer*, each distro) shown only once a distro has rows, checked by
+`scripts/check-usage-format.mjs`. **A chat turn's cost:** the chat adds nothing to the day's
+spend ledger; its cost is kept on the turn's trace span, which now carries `vults.machine` (as
+the gate's request spans, Q11) when the turn ran in a distro, the machine derived from the
+folder each turn (WSL-8), and **Activity → Traces** names the distro.
 
 ### What WSL-11 built
 

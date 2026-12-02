@@ -123,8 +123,10 @@ when it is the same account as on Windows. The island's meters stay this compute
   ([Safety](../safety.md)).
 - Each machine has its own daily limit of these reads at the network gate.
 - Cost counts the tokens of Claude Code and Codex sessions in the distro, read from their logs
-  there: numbers only, never what was said. A distro's turns are listed in Activity as
-  *{project} · WSL distro {name}*.
+  there: numbers only, never what was said. Once a distro has usage, Cost can show all machines,
+  this computer, or one distro. A distro's turns are listed in Activity, the week's recap and
+  Zeca's journal as *{project} · WSL distro {name}*, and a chat turn in a distro's folder shows
+  that distro in **Activity → Traces**.
 
 ## Connections
 
