@@ -485,6 +485,13 @@ pub fn workspace_diff(cwd: &Path) -> Option<vults_core::Diff> {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
             Err(_) => return None,
         };
+        // Line endings git converts on checkout (`core.autocrlf`) are not a change: a file that
+        // differs from its blob only by them is left out, and one that changed shows its lines.
+        let after = if after.contains("\r\n") && !before.contains('\r') {
+            after.replace("\r\n", "\n")
+        } else {
+            after
+        };
         if before == after {
             continue;
         }
@@ -1141,6 +1148,22 @@ mod tests {
             "init",
         ]);
         dir
+    }
+
+    /// A checkout under `core.autocrlf`: every file ends its lines in CRLF, its blob in LF.
+    #[test]
+    fn line_endings_git_converts_are_not_a_change_and_a_real_one_shows_its_lines_only() {
+        let dir = repo("crlf-diff");
+        std::fs::write(dir.join("kept.rs"), "a\r\n").unwrap();
+        std::fs::write(dir.join("dirty.rs"), "a\r\nb\r\n").unwrap();
+        let diff = workspace_diff(&dir).unwrap();
+        let files: Vec<_> = diff
+            .files
+            .iter()
+            .map(|f| (f.path.as_str(), f.added, f.removed))
+            .collect();
+        assert_eq!(files, [("dirty.rs", 1, 0)]);
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
