@@ -6,7 +6,9 @@
 #    whatever the code calls it (an alias, a re-export, a shared `client()`), so every file that
 #    sends through it is listed too, by the second check's pattern or by hand;
 #  - files: a Rust file that names such a client, a socket, `/dev/tcp`, or spawns by name a program
-#    that can reach the network (gh, git, curl, wget, codex, claude, a shell, npx, ssh…);
+#    that can reach the network (gh, git, curl, wget, codex, claude, a shell, npx, ssh…), by
+#    `Command::new` or through the chat's `Launcher` (`launcher.command`: this computer or a WSL
+#    distro, the same program either way);
 #  - the webview: the CSP's connect-src allows only the app itself.
 # A spawn through a variable (`Command::new(bin)`) is not seen: the review is the guard there.
 # Each allowlist line is a path (or crate:<name>) and why; a new line is a decision for the
@@ -16,7 +18,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 CLIENTS='reqwest|hyper|ureq|isahc|attohttpc|surf|curl|tungstenite|tokio-tungstenite'
-PATTERN='\b(reqwest|ureq|hyper|isahc|attohttpc|tungstenite)\b|TcpStream|UdpSocket|/dev/tcp|(Command::new|crate::process::command)\s*\(\s*"(gh|glab|git|curl|wget|codex|claude|sh|bash|zsh|npx|node|python3?|ssh|scp|rsync|nc)(\.exe|\.cmd)?"'
+PATTERN='\b(reqwest|ureq|hyper|isahc|attohttpc|tungstenite)\b|TcpStream|UdpSocket|/dev/tcp|(Command::new|crate::process::command|launcher\.command)\s*\(\s*"(gh|glab|git|curl|wget|codex|claude|sh|bash|zsh|npx|node|python3?|ssh|scp|rsync|nc)(\.exe|\.cmd)?"'
 
 rust_files() {
   if git -C "$1" rev-parse --is-inside-work-tree >/dev/null 2>&1; then

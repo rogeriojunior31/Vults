@@ -178,13 +178,13 @@ pub async fn question(
         .stdout(Stdio::piped())
         .stderr(Stdio::null());
     crate::dies_with_app(&mut version);
-    if !supported(&crate::summary::run(version, "", cancel).await?) {
+    if !supported(&crate::summary::run_local(version, "", cancel).await?) {
         return Err("Text-only Codex consultation requires the qualified CLI version 0.163.0.".into());
     }
-    crate::summary::run(subscription_status(), "", cancel)
+    crate::summary::run_local(subscription_status(), "", cancel)
         .await
         .map_err(|_| "An existing Codex ChatGPT subscription login is required.")?;
-    let raw = crate::summary::run(command(system, dir)?, &input(text), cancel).await?;
+    let raw = crate::summary::run_local(command(system, dir)?, &input(text), cancel).await?;
     answer(&raw)
 }
 

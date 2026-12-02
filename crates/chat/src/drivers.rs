@@ -8,9 +8,11 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use tokio::sync::Notify;
 use vults_agents::driver::{AgentDriver, BoxFuture, Input, Interrupter, Sink, Spec};
 
+use crate::launch::{self, Launcher};
 use crate::{claude, codex, codex_server};
 
-/// The driver for a CLI the chat runs, with `spec`; none for an API (it is not an agent).
+/// The driver for a CLI the chat runs on this computer, with `spec`; none for an API (it is not
+/// an agent).
 pub fn for_cli(provider: crate::Provider, spec: Spec) -> Option<Box<dyn AgentDriver>> {
     resumed(provider, spec, None)
 }
@@ -21,12 +23,27 @@ pub fn resumed(
     spec: Spec,
     session: Option<String>,
 ) -> Option<Box<dyn AgentDriver>> {
-    if spec.role == vults_agents::driver::Role::Specialist && !crate::specialist_ready(&spec, provider) {
+    resumed_on(launch::local(), provider, spec, session)
+}
+
+/// [`resumed`], with the CLI started by `launcher` on its machine: every path in `spec` is one
+/// of that machine's. A specialist's CLI runs on this computer only (its tools and its Codex
+/// home are this computer's): none for one on another machine.
+pub fn resumed_on(
+    launcher: Arc<dyn Launcher>,
+    provider: crate::Provider,
+    spec: Spec,
+    session: Option<String>,
+) -> Option<Box<dyn AgentDriver>> {
+    if spec.role == vults_agents::driver::Role::Specialist
+        && (!launcher.is_local() || !crate::specialist_ready(&spec, provider))
+    {
         return None;
     }
     match provider {
-        crate::Provider::Claude => Some(Box::new(ClaudeDriver::new(spec, session))),
+        crate::Provider::Claude => Some(Box::new(ClaudeDriver::new(launcher, spec, session))),
         crate::Provider::Codex => Some(Box::new(CodexDriver {
+            launcher,
             spec,
             session,
             server: None,
@@ -34,18 +51,30 @@ pub fn resumed(
             in_turn: false,
         })),
         crate::Provider::ClaudeApi => None,
-        crate::Provider::Acp(name) => acp(name, spec, session),
+        crate::Provider::Acp(name) => acp_on(launcher, name, spec, session),
     }
 }
 
 /// A driver for an ACP agent by its key (`opencode`, `qwen`…; W10), going on with `session`
 /// when there is one.
 pub fn acp(name: &str, spec: Spec, session: Option<String>) -> Option<Box<dyn AgentDriver>> {
+    acp_on(launch::local(), name, spec, session)
+}
+
+/// [`acp`], with the agent started by `launcher` on its machine.
+pub fn acp_on(
+    launcher: Arc<dyn Launcher>,
+    name: &str,
+    spec: Spec,
+    session: Option<String>,
+) -> Option<Box<dyn AgentDriver>> {
     if spec.role == vults_agents::driver::Role::Specialist {
         return None;
     }
     let agent = crate::acp::agent(name)?;
-    Some(Box::new(crate::acp::AcpDriver::new(agent, spec, session)))
+    Some(Box::new(crate::acp::AcpDriver::on(
+        launcher, agent, spec, session,
+    )))
 }
 
 /// A press on Stop, shared between whoever holds the [`Interrupter`] and the running turn. It
@@ -137,6 +166,8 @@ impl Interrupter for Stop {
 
 #[derive(Debug)]
 pub struct ClaudeDriver {
+    /// Where its process runs.
+    launcher: Arc<dyn Launcher>,
     spec: Spec,
     session: Option<String>,
     /// The session's running totals after the last turn (`claude::share`).
@@ -145,8 +176,9 @@ pub struct ClaudeDriver {
 }
 
 impl ClaudeDriver {
-    fn new(spec: Spec, session: Option<String>) -> Self {
+    fn new(launcher: Arc<dyn Launcher>, spec: Spec, session: Option<String>) -> Self {
         Self {
+            launcher,
             spec,
             session,
             seen: None,
@@ -156,7 +188,7 @@ impl ClaudeDriver {
 
     /// A driver whose conversation already started (its next turn resumes `session`).
     pub fn resumed(spec: Spec, session: &str) -> Self {
-        Self::new(spec, Some(session.to_owned()))
+        Self::new(launch::local(), spec, Some(session.to_owned()))
     }
 }
 
@@ -191,6 +223,7 @@ impl AgentDriver for ClaudeDriver {
             // The session id lands in `self.session` as soon as it comes, so a turn that fails,
             // is interrupted, or is dropped midway leaves the next one resuming it.
             claude::turn(
+                self.launcher.as_ref(),
                 &self.spec,
                 &mut self.session,
                 &mut self.seen,
@@ -213,6 +246,8 @@ impl AgentDriver for ClaudeDriver {
 
 #[derive(Debug)]
 pub struct CodexDriver {
+    /// Where its process runs.
+    launcher: Arc<dyn Launcher>,
     spec: Spec,
     session: Option<String>,
     /// The long-lived app-server, when this Codex has one.
@@ -248,7 +283,12 @@ impl AgentDriver for CodexDriver {
     fn start(&mut self) -> BoxFuture<'_, Result<(), String>> {
         Box::pin(async move {
             if self.server.is_none() {
-                let server = codex_server::AppServer::start(&self.spec, self.session.as_deref()).await?;
+                let server = codex_server::AppServer::start(
+                    self.launcher.as_ref(),
+                    &self.spec,
+                    self.session.as_deref(),
+                )
+                .await?;
                 self.session = Some(server.thread.clone());
                 self.server = Some(server);
             }
@@ -285,7 +325,15 @@ impl CodexDriver {
                 return Err(error);
             }
             // Without an app-server nothing can ask the user, so this fallback stays read-only.
-            return codex::turn(&self.spec, &mut self.session, input, sink, &self.stop).await;
+            return codex::turn(
+                self.launcher.as_ref(),
+                &self.spec,
+                &mut self.session,
+                input,
+                sink,
+                &self.stop,
+            )
+            .await;
         }
         // start() succeeded, so the server is there; the guard only avoids a panic.
         let Some(server) = self.server.as_mut() else {

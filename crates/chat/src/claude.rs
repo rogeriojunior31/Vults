@@ -4,7 +4,6 @@
 //! `control_request` too (`interrupt`): Claude Code answers it, ends the turn with an
 //! `error_during_execution` result, and keeps the session (tested on 2.1.295).
 
-use std::process::Stdio;
 use std::time::Duration;
 
 use serde_json::{Value, json};
@@ -14,6 +13,7 @@ use tokio::process::Command;
 use vults_agents::driver::{Answer, Ask, EndReason, Event, Sandbox, Settings, Sink, Spec};
 
 use crate::drivers::Stop;
+use crate::launch::{Launcher, Os, Pipes};
 use crate::{Turn, Usage, file_dirs, full, prompt, target};
 
 /// After an interrupt, how long Claude Code may take to end the turn before its process is ended.
@@ -68,22 +68,34 @@ pub(crate) enum Line {
     Other,
 }
 
-/// `prompt`: the file holding the instructions, where they can't be an argument (see
-/// [`crate::PromptFile`]); none puts them on the command line.
-#[cfg_attr(all(windows, not(test)), allow(dead_code))]
+/// The command on this computer, its instructions on the command line.
+#[cfg(test)]
 pub(crate) fn command(spec: &Spec, turn: &Turn, session: Option<&str>) -> Command {
-    command_with(spec, turn, session, None)
+    command_on(&crate::launch::Local, spec, turn, session, None)
 }
 
+/// `prompt`: the file holding the instructions, where they can't be an argument (see
+/// [`crate::PromptFile`]); none puts them on the command line.
+#[cfg(test)]
 fn command_with(
     spec: &Spec,
     turn: &Turn,
     session: Option<&str>,
     prompt: Option<&std::path::Path>,
 ) -> Command {
-    let mut cmd = crate::process::command("claude");
-    // The folders the user's terminal gives it (`CODEX_HOME`…), when the app was started without.
-    cmd.envs(vults_agents::shell_env());
+    command_on(&crate::launch::Local, spec, turn, session, prompt)
+}
+
+/// `claude` as `launcher`'s machine runs it. Every path in `spec` and `turn` is one of that
+/// machine's.
+pub(crate) fn command_on(
+    launcher: &dyn Launcher,
+    spec: &Spec,
+    turn: &Turn,
+    session: Option<&str>,
+    prompt: Option<&std::path::Path>,
+) -> Command {
+    let mut cmd = launcher.command("claude");
     cmd.args([
         "-p",
         "--input-format",
@@ -529,6 +541,7 @@ fn interrupt_request() -> Value {
 /// `seen` is the session's totals after the driver's previous turn, so each turn reports its own
 /// share.
 pub(crate) async fn turn(
+    launcher: &dyn Launcher,
     spec: &Spec,
     session: &mut Option<String>,
     seen: &mut Option<Usage>,
@@ -536,7 +549,7 @@ pub(crate) async fn turn(
     sink: &dyn Sink,
     stop: &Stop,
 ) -> Result<(), String> {
-    let result = match run(spec, session, seen, turn, sink, stop).await {
+    let result = match run(launcher, spec, session, seen, turn, sink, stop).await {
         Ok(_) if session.is_none() => Err("Claude returned no answer. Is it logged in?".to_string()),
         other => other,
     };
@@ -549,6 +562,7 @@ pub(crate) async fn turn(
 }
 
 async fn run(
+    launcher: &dyn Launcher,
     spec: &Spec,
     id: &mut Option<String>,
     seen: &mut Option<Usage>,
@@ -558,23 +572,24 @@ async fn run(
 ) -> Result<EndReason, String> {
     // A new session counts from zero: its first totals are its first turn's.
     let fresh = id.is_none();
-    #[cfg(windows)]
-    let instructions = crate::PromptFile::write(&crate::instructions(spec))?;
-    #[cfg(windows)]
-    let mut cmd = command_with(spec, turn, id.as_deref(), Some(&instructions.0));
-    #[cfg(not(windows))]
-    let mut cmd = command(spec, turn, id.as_deref());
-    let mut child = crate::spawn_owned(
-        crate::dies_with_app(&mut cmd)
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            // Read to the end (a full pipe would stall the CLI), its last line kept.
-            .stderr(Stdio::piped()),
-    )
-    .map_err(|e| match e.kind() {
-        std::io::ErrorKind::NotFound => "The Claude CLI isn't installed.".to_string(),
-        _ => format!("Can't start Claude: {e}"),
-    })?;
+    // Where the CLI is a Windows program the instructions go in a file; anywhere else, a CLI in
+    // a WSL distro included, on its command line. By the machine it runs on, not this build's.
+    let instructions = prompt_file(launcher, spec)?;
+    let mut cmd = command_on(
+        launcher,
+        spec,
+        turn,
+        id.as_deref(),
+        instructions.as_ref().map(|file| file.path()),
+    );
+    // Its standard error is read to the end (a full pipe would stall the CLI), its last line kept.
+    let mut child = launcher
+        .start(&mut cmd, Pipes::IN_ERR)
+        .await
+        .map_err(|e| match e.kind() {
+            std::io::ErrorKind::NotFound => "The Claude CLI isn't installed.".to_string(),
+            _ => format!("Can't start Claude: {e}"),
+        })?;
     let last_error = child.stderr.take().map(|stderr| {
         tokio::spawn(async move {
             let mut lines = BufReader::new(stderr).lines();
@@ -809,7 +824,17 @@ async fn sleep_until(deadline: Option<tokio::time::Instant>) {
     }
 }
 
-async fn write(stdin: &mut tokio::process::ChildStdin, msg: &Value) -> Result<(), String> {
+/// The instructions in a file of their own, where the CLI is a Windows program on this computer
+/// (see [`crate::PromptFile`]).
+fn prompt_file(launcher: &dyn Launcher, spec: &Spec) -> Result<Option<crate::PromptFile>, String> {
+    if launcher.os() == Os::Windows && launcher.is_local() {
+        crate::PromptFile::write(&crate::instructions(spec)).map(Some)
+    } else {
+        Ok(None)
+    }
+}
+
+async fn write(stdin: &mut crate::launch::Stdin, msg: &Value) -> Result<(), String> {
     let mut line = msg.to_string();
     line.push('\n');
     stdin
