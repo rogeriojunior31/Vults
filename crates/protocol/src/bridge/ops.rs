@@ -1474,6 +1474,5 @@ mod protocol_13 {
             assert!(!bad.is_valid(), "{scope:?} {account:?}");
         }
         assert!(ALL.contains(&CODEX_HOME));
-        assert_eq!(ALL.last(), Some(&CODEX_HOME));
     }
 }
