@@ -3595,4 +3595,5 @@ export default {
   "Requested by process {pid} in the WSL distro {name} · {seconds}s remaining": "Solicitada por el proceso {pid} en la distro de WSL {name} · quedan {seconds}s",
   "Claude Code in the WSL distro {name}": "Claude Code en la distro de WSL {name}",
   "Codex in the WSL distro {name}": "Codex en la distro de WSL {name}",
+  "Usage on your machines": "Uso en tus máquinas",
 } satisfies Record<string, string>;

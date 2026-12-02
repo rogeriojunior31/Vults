@@ -403,7 +403,8 @@ export function createUsagePage(load: UsageBackend): { element: HTMLElement; ref
       : [];
     const head = el("header", { class: "activity-heading" },
       el("div", {},
-        el("h2", { text: t("Usage on this computer") }),
+        // With a distro's rows here, the page is no longer this computer's alone.
+        el("h2", { text: distros.length ? t("Usage on your machines") : t("Usage on this computer") }),
         el("p", { text: t("What Claude Code, Codex, OpenCode and Antigravity used here, read from their own logs and databases; sessions Vults never watched count too. Nothing leaves this computer.") })),
       el("div", { class: "usage-controls" },
         ...machines,

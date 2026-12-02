@@ -3595,4 +3595,5 @@ export default {
   "Requested by process {pid} in the WSL distro {name} · {seconds}s remaining": "WSL 发行版 {name} 中的进程 {pid} 发起请求 · 剩余 {seconds} 秒",
   "Claude Code in the WSL distro {name}": "WSL 发行版 {name} 中的 Claude Code",
   "Codex in the WSL distro {name}": "WSL 发行版 {name} 中的 Codex",
+  "Usage on your machines": "你的各台机器上的用量",
 } satisfies Record<string, string>;
