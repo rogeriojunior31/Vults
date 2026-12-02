@@ -49,6 +49,8 @@ const KNOWN = new Map(PROVIDERS);
 const providerOf = (id: string) => KNOWN.get(id) ?? { name: id, color: "var(--fg-dim)" };
 const byOrder = (a: string, b: string) => (ORDER.get(a) ?? 99) - (ORDER.get(b) ?? 99) || a.localeCompare(b);
 
+/** A row without a machine is this computer's. */
+const machineOf = (h: UsageHour) => h.machine ?? "local";
 const costOf = (h: UsageHour) => h.cost.input + h.cost.cacheRead + h.cost.cacheWrite + h.cost.output;
 const tokensOf = (h: UsageHour) => h.input + h.cacheRead + h.cacheWrite5m + h.cacheWrite1h + h.output;
 
@@ -362,6 +364,8 @@ export function createUsagePage(load: UsageBackend): { element: HTMLElement; ref
   try { saved = JSON.parse(localStorage.getItem(KEY) ?? "{}"); } catch { /* defaults */ }
   let range: Range = saved.range && saved.range in DAYS ? saved.range : "7d";
   let measure: Measure = saved.measure === "tokens" ? "tokens" : "cost";
+  // `all`, `local` or `wsl:<distro>`. Not kept across sessions: a distro may be gone by then.
+  let machine = "all";
   let got: { usage: LocalUsage; range: Range } | null = null;
   let failed: unknown = null;
   let loading = false;
@@ -369,24 +373,40 @@ export function createUsagePage(load: UsageBackend): { element: HTMLElement; ref
   const element = el("section", { class: "usage-page" });
 
   const keep = () => { try { localStorage.setItem(KEY, JSON.stringify({ range, measure })); } catch { /* still works */ } };
-  const choice = <V extends string>(options: [V, string][], value: V, pick: (v: V) => void, label: string) => {
+  const choice = <V extends string>(options: [V, string, string?][], value: V, pick: (v: V) => void, label: string) => {
     const group = el("div", { class: "usage-seg" });
     group.setAttribute("role", "group");
     group.setAttribute("aria-label", label);
-    for (const [v, text] of options) {
+    for (const [v, text, title] of options) {
       const b = el("button", { class: `usage-seg-item${v === value ? " on" : ""}`, text, onclick: () => pick(v) });
       b.setAttribute("aria-pressed", String(v === value));
+      if (title) { b.title = title; b.setAttribute("aria-label", title); }
       group.append(b);
     }
     return group;
   };
 
   const paint = () => {
+    // A filter by machine only once a WSL distro has usage kept: with this computer's alone it
+    // would choose nothing.
+    const distros = [...new Set((got?.usage.hours ?? []).map(machineOf).filter(m => m !== "local"))].sort();
+    if (machine !== "all" && machine !== "local" && !distros.includes(machine)) machine = "all";
+    const machines = distros.length
+      ? [choice<string>([
+          ["all", t("All machines")],
+          ["local", t("This computer")],
+          ...distros.map((m): [string, string, string] => {
+            const name = m.replace(/^wsl:/, "");
+            return [m, name, t("The WSL distro {name}", { name })];
+          }),
+        ], machine, v => { machine = v; paint(); }, t("Machine"))]
+      : [];
     const head = el("header", { class: "activity-heading" },
       el("div", {},
         el("h2", { text: t("Usage on this computer") }),
         el("p", { text: t("What Claude Code, Codex, OpenCode and Antigravity used here, read from their own logs and databases; sessions Vults never watched count too. Nothing leaves this computer.") })),
       el("div", { class: "usage-controls" },
+        ...machines,
         choice<Measure>([["cost", t("Cost")], ["tokens", t("Tokens")]], measure, v => { measure = v; keep(); paint(); }, t("Show cost or tokens")),
         choice<Range>([["24h", t("24 hours")], ["7d", t("7 days")], ["30d", t("30 days")], ["90d", t("90 days")]], range, v => { range = v; keep(); refresh(); }, t("Period"))));
     element.classList.toggle("loading", loading && !!got);
@@ -402,7 +422,7 @@ export function createUsagePage(load: UsageBackend): { element: HTMLElement; ref
     const starts = buckets(shownRange, now);
     const keptFrom = got.usage.keptFromMs;
     const unknown = starts.map(s => bucketEnd(s, shownRange) <= keptFrom);
-    const shown = got.usage.hours.filter(h => h.hour >= starts[0]!);
+    const shown = got.usage.hours.filter(h => h.hour >= starts[0]! && (machine === "all" || machineOf(h) === machine));
     const failNote = failed !== null
       ? [viewState("error", t("Could not read the usage."), t("The last loaded view is kept and may be out of date."), el("button", { class: "btn", text: t("Try again"), onclick: () => refresh() }), String(failed))]
       : [];
