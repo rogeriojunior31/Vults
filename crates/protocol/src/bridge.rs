@@ -34,9 +34,11 @@ pub mod ops;
 /// `machine.diag`, `net.listens`, `chat.servers`, `files.words`); 8 the usage in the agents'
 /// SQLite databases (`usage.dbs`, `usage.db`); 9 the question-only MCP of an agent in the distro
 /// (`relay.ask`, `questions.*`); 10 a session's name written to its agent (`session.name`); 11
-/// whether an Antigravity command goes on a card (`agy.card`). The number is how the app tells a
-/// bridge left in a distro to replace, so a new set of kinds takes a new number.
-pub const VERSION: u32 = 11;
+/// whether an Antigravity command goes on a card (`agy.card`); 12 the chat's own CLI told apart
+/// on the relay (`relay.chat`), a distro's skills (`skills.list`) and a roost's shared
+/// instructions file there (`roost.share.*`). The number is how the app tells a bridge left in a
+/// distro to replace, so a new set of kinds takes a new number.
+pub const VERSION: u32 = 12;
 /// The oldest bridge protocol this build still speaks.
 pub const MIN_VERSION: u32 = 1;
 
@@ -245,6 +247,14 @@ pub enum Frame {
     /// `relay.close`, as for any relayed one.
     #[serde(rename = "relay.ask")]
     RelayAsk { ch: u64, asker: Asker },
+    /// bridge → app (protocol 12): a connection named with one of the app's words, as
+    /// [`Frame::RelayOpen`], whose client (past system shells) is a direct child of this bridge:
+    /// a process the app started here (`proc.start`), the chat's own CLI. `asker` is the chain
+    /// as read; the bridge reads it again while the connection lasts and closes it when it no
+    /// longer stands. The app may then offer that CLI the chat's question tools, as it does for
+    /// its own child on its computer.
+    #[serde(rename = "relay.chat")]
+    RelayChat { ch: u64, token: String, asker: Asker },
     /// A type from a later version: dropped.
     #[serde(other)]
     Unknown,
@@ -849,6 +859,26 @@ mod tests {
                 "relay": { "pid": 900, "started": 41 }, "client": { "pid": 812, "started": 40 } } })
         );
         assert_eq!(decode(&encode(&ask).unwrap()[..]).unwrap(), ask);
+        let chat = Frame::RelayChat {
+            ch: 6,
+            token: "t".into(),
+            asker: Asker {
+                relay: Process {
+                    pid: 901,
+                    started: 42,
+                },
+                client: Process {
+                    pid: 813,
+                    started: 40,
+                },
+            },
+        };
+        assert_eq!(
+            wire(&chat),
+            json!({ "t": "relay.chat", "ch": 6, "token": "t", "asker": {
+                "relay": { "pid": 901, "started": 42 }, "client": { "pid": 813, "started": 40 } } })
+        );
+        assert_eq!(decode(&encode(&chat).unwrap()[..]).unwrap(), chat);
         assert!(ops::is_token(QUESTIONS_WORD));
         assert_ne!(QUESTIONS_WORD.len(), 32, "never a word the app gives out");
         let welcome = wire(&Frame::Welcome(Welcome {

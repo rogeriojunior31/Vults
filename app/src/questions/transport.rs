@@ -403,6 +403,61 @@ pub(crate) fn serve_relayed(
     tx: mpsc::Sender<Command>,
     consent: impl Fn() -> bool + Send + 'static,
 ) {
+    relayed(machine, asker, stream, tx, false, consent, |msg, enabled| {
+        crate::mcp::question_answer(msg, enabled)
+    });
+}
+
+/// Serves Zeca's server, with the question tools, to the chat's own CLI in a distro
+/// (docs/dev/wsl.md, C14): a connection under the word the app gave `served`, whose client the
+/// bridge found to be a process it started (`relay.chat`). Its questions are the chat's, as
+/// those of this computer's own child are: no consent for outside agents is asked, and the reply
+/// is text that never answers a permission. Dropped when the question runtime does not run.
+pub(crate) fn serve_chat_distro(
+    served: crate::machines::relay::Served,
+    asker: vults_protocol::bridge::Asker,
+    stream: tokio::io::DuplexStream,
+) {
+    let Some(tx) = DISTRO_QUESTIONS.get().cloned() else {
+        return;
+    };
+    serve_chat_relayed(served, asker, stream, tx);
+}
+
+/// [`serve_chat_distro`], with the question runtime given.
+pub(crate) fn serve_chat_relayed(
+    served: crate::machines::relay::Served,
+    asker: vults_protocol::bridge::Asker,
+    stream: tokio::io::DuplexStream,
+    tx: mpsc::Sender<Command>,
+) {
+    let crate::machines::relay::Served {
+        machine,
+        conversation,
+        folder,
+    } = served;
+    relayed(
+        machine,
+        asker,
+        stream,
+        tx,
+        true,
+        || true,
+        move |msg, enabled| crate::mcp::relayed_asking(msg, &folder, conversation, enabled),
+    );
+}
+
+/// One relayed connection served by the server's own loop on a thread, its questions sent to
+/// `tx` with the bridge's proof. `chat`: the proof is of the chat's own CLI.
+fn relayed(
+    machine: vults_core::MachineId,
+    asker: vults_protocol::bridge::Asker,
+    stream: tokio::io::DuplexStream,
+    tx: mpsc::Sender<Command>,
+    chat: bool,
+    consent: impl Fn() -> bool + Send + 'static,
+    answer: impl Fn(&serde_json::Value, bool) -> Option<serde_json::Value> + Send + 'static,
+) {
     let standing = Arc::new(AtomicBool::new(true));
     let proof = Proof::Distro(super::Distro {
         machine,
@@ -414,6 +469,7 @@ pub(crate) fn serve_relayed(
             pid: asker.client.pid,
             started: asker.client.started,
         },
+        chat,
         standing: standing.clone(),
     });
     let runtime = tokio::runtime::Handle::current();
@@ -427,10 +483,9 @@ pub(crate) fn serve_relayed(
         crate::mcp::stdio::serve(
             rx,
             Written(Vec::new(), lines),
-            Path::new("/"),
             Some(ask),
             move || consent() && live.load(Ordering::Acquire),
-            true,
+            answer,
         );
     });
     tokio::spawn(async move {

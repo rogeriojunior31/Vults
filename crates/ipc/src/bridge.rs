@@ -1308,6 +1308,26 @@ mod tests {
                 json!({ "command": "git push", "cwd": "/home/ana/site" }),
                 json!({ "card": true }),
             ),
+            (
+                ops::SKILLS_LIST,
+                json!({ "cwd": "/home/ana/site" }),
+                json!({ "skills": [{ "name": "review", "about": "Reviews a change" }] }),
+            ),
+            (
+                ops::ROOST_SHARE,
+                json!({ "cwd": "/home/ana/site" }),
+                json!({ "agents": "offer" }),
+            ),
+            (
+                ops::ROOST_SHARE_PREVIEW,
+                json!({ "cwd": "/home/ana/site" }),
+                json!({ "done": { "file": "/home/ana/site/CLAUDE.md", "diff": "+@AGENTS.md", "fingerprint": "00ff" } }),
+            ),
+            (
+                ops::ROOST_SHARE_APPLY,
+                json!({ "cwd": "/home/ana/site", "file": "/home/ana/site/CLAUDE.md", "fingerprint": "00ff" }),
+                json!({ "done": { "path": "/home/ana/site/CLAUDE.md", "backup": "/home/ana/.vults/backups/site-0011aabb/CLAUDE.md.2026-12-02" } }),
+            ),
         ];
         assert_eq!(cases.len(), ops::ALL.len(), "every kind has its round trip");
         let mut numbers = Vec::new();

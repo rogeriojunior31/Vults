@@ -310,6 +310,78 @@ pub const AGY_CARD: Op = Op {
     v: 1,
 };
 
+// --- Protocol 12 (docs/dev/wsl.md, D13 and D14) ---------------------------------------------
+
+/// The Claude Code skills a conversation in a folder of the distro can run: the user's own in
+/// the distro's home, then the folder's (`vults_agents::skills`). Takes [`Folder`], gives
+/// [`Skills`]. Names and descriptions only, never a skill's body.
+pub const SKILLS_LIST: Op = Op {
+    name: "skills.list",
+    v: 1,
+};
+
+/// Whether Claude Code reads the `AGENTS.md` of the repository a folder of the distro is in
+/// (`vults_workspace::share`). Takes [`Folder`], gives [`Sharing`]. Reads only.
+pub const ROOST_SHARE: Op = Op {
+    name: "roost.share",
+    v: 1,
+};
+/// What importing that `AGENTS.md` into the repository's `CLAUDE.md` would change. Takes
+/// [`Folder`], gives [`SharePreview`], or [`Outcome::Refused`]. Reads only.
+pub const ROOST_SHARE_PREVIEW: Op = Op {
+    name: "roost.share.preview",
+    v: 1,
+};
+/// Writes what that preview showed, after a dated backup in the distro's `~/.vults/backups`,
+/// only to the very file previewed and over the very bytes its fingerprint was computed from.
+/// Takes [`ShareApply`], gives [`Applied`], or [`Outcome::Refused`].
+pub const ROOST_SHARE_APPLY: Op = Op {
+    name: "roost.share.apply",
+    v: 1,
+};
+
+/// Most skills one [`Skills`] carries.
+pub const MAX_SKILLS: usize = 200;
+
+/// One skill: its name and the start of its description.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct Skill {
+    pub name: String,
+    #[serde(default)]
+    pub about: String,
+}
+
+/// What a [`SKILLS_LIST`] found, sorted by name.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
+pub struct Skills {
+    #[serde(default)]
+    pub skills: Vec<Skill>,
+}
+
+/// What a [`ROOST_SHARE`] read: `shared`, `offer` or empty, as the Nest's roost has it.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
+pub struct Sharing {
+    #[serde(default)]
+    pub agents: String,
+}
+
+/// [`ROOST_SHARE_PREVIEW`]'s change: the file, as the distro names it, and the diff with the
+/// fingerprint of the bytes it came from.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct SharePreview {
+    pub file: String,
+    pub diff: String,
+    pub fingerprint: String,
+}
+
+/// [`ROOST_SHARE_APPLY`]: the folder, the file its preview named and that preview's fingerprint.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct ShareApply {
+    pub cwd: String,
+    pub file: String,
+    pub fingerprint: String,
+}
+
 /// [`AGY_CARD`]: the command and the folder its session works in, the distro's own path.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct AgyCard {
@@ -333,7 +405,7 @@ pub struct SessionName {
 }
 
 /// Every kind this build has.
-pub const ALL: [Op; 42] = [
+pub const ALL: [Op; 46] = [
     CONFIG_STATUS,
     CONFIG_PREVIEW,
     CONFIG_APPLY,
@@ -376,6 +448,10 @@ pub const ALL: [Op; 42] = [
     QUESTIONS_APPLY,
     SESSION_NAME,
     AGY_CARD,
+    SKILLS_LIST,
+    ROOST_SHARE,
+    ROOST_SHARE_PREVIEW,
+    ROOST_SHARE_APPLY,
 ];
 
 /// What a [`QUESTIONS_STATUS`] read: the config file, as the distro names it, and whether the
@@ -1086,6 +1162,10 @@ mod tests {
                 ("questions.apply", 1),
                 ("session.name", 1),
                 ("agy.card", 1),
+                ("skills.list", 1),
+                ("roost.share", 1),
+                ("roost.share.preview", 1),
+                ("roost.share.apply", 1),
             ]
         );
         let unique: std::collections::BTreeSet<_> = ALL.iter().map(|op| op.name).collect();

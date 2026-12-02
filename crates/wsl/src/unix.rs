@@ -122,7 +122,8 @@ pub fn hook_sockets() -> Vec<PathBuf> {
 
 /// What the kernel and `/proc` say of the process at the other end of a relay connection: the
 /// bridge's own executable, and the agent above it past system shells (`vults_peer`'s proof, the
-/// one the app makes on its own computer). None when any of it cannot be read.
+/// one the app makes on its own computer), and whether that agent is this bridge's own child.
+/// None when any of it cannot be read.
 #[cfg(target_os = "linux")]
 fn asking(stream: &UnixStream) -> Option<crate::Asking> {
     let proof = vults_peer::requester::Requester::socket(stream)?;
@@ -135,6 +136,7 @@ fn asking(stream: &UnixStream) -> Option<crate::Asking> {
             relay: process(proof.relay()),
             client: process(proof.client()),
         },
+        launched: proof.launched_by(std::process::id()),
         current: Box::new(move || proof.is_current()),
     })
 }
