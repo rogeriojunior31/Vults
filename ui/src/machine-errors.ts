@@ -19,6 +19,7 @@ const SENTENCES: readonly string[] = [
   tk("A file could not be copied into the WSL distro, so nothing was sent. Try again."),
   tk("The WSL distro stopped while this turn was running."),
   tk("The command could not be prepared in the WSL distro. Try again."),
+  tk("The specialist's tools could not be prepared in the WSL distro, so nothing was sent. Try again."),
 ];
 
 const raw = (error: unknown): string => (error instanceof Error ? error.message : String(error)).trim();
