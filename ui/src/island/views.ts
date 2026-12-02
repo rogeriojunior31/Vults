@@ -168,7 +168,9 @@ function machineChip(s: SessionView): HTMLElement | null {
 
 /** Why bringing a terminal forward is off for a distro's session: its terminal is a window this
  *  computer cannot tell from another yet. Its folder and files do open. */
-export const notInDistro = (): string => t("Not available yet for a session in a WSL distro.");
+/** Why a distro session has no *Open terminal*: its terminal is a window of Windows that Vults
+ *  has no sure way to tell from another (docs/dev/wsl.md, B16), and none is guessed. */
+export const notInDistro = (): string => t("Vults cannot bring the terminal of a session in a WSL distro forward: find its window yourself. Its folder opens from here.");
 
 function who(
   s: SessionView,
@@ -217,19 +219,16 @@ function jumpButton(
   s: SessionView,
   actions: CardActions,
   kind: "primary" | "secondary" = "secondary",
-) {
-  const b = button(
+): HTMLElement {
+  // Nothing here can raise the window of a distro's terminal, so no button pretends to: the
+  // card says so in a sentence, where the button would be.
+  if (!isLocal(s.machine)) return el("p", { class: "hint", text: notInDistro() });
+  return button(
     openIn(s),
     kind,
     () => actions.jump(s.agent, s.id, s.machine),
     icon("openOut", 12),
   );
-  // Nothing here can raise a window inside a distro: the button stays, off, and says why.
-  if (!isLocal(s.machine)) {
-    b.disabled = true;
-    b.title = notInDistro();
-  }
-  return b;
 }
 
 /**
@@ -927,10 +926,8 @@ export function menuCard(
   // A distro's terminal is out of reach: it stays in the menu, off. Its folder and files open
   // through the distro's bridge.
   const local = isLocal(s.machine);
-  items.push(
-    !local
-      ? item("openOut", t("Open terminal"), null, notInDistro())
-      : s.raise
+  if (local) items.push(
+    s.raise
       ? item("openOut", openIn(s), () => actions.jump(s))
       : item("openOut", t("Open terminal"), null, "This desktop does not let the app bring a terminal's window forward"),
   );
@@ -989,7 +986,7 @@ export function menuCard(
     list.replaceChildren(...items);
   }
   const body: HTMLElement[] = [el("div", { class: "card-head" }, who(s, null), close), list];
-  if (!local) body.push(el("div", { class: "hint", text: machineSentence(s)! }));
+  if (!local) body.push(el("div", { class: "hint", text: `${machineSentence(s)!} ${notInDistro()}` }));
   else if (!s.raise)
     body.push(el("div", { class: "hint", text: s.cwd ? t("This desktop can't bring a terminal forward: open its folder instead.") : t("This desktop can't bring a terminal forward.") }));
   return el("section", { class: "card focus menu-view" }, perch, el("div", { class: "focus-body" }, ...body));

@@ -103,6 +103,12 @@ pub struct Settings {
     /// distro is its name (Q7). Absent in a file from before machines: none.
     #[serde(default, skip_serializing_if = "std::collections::BTreeSet::is_empty")]
     pub machines: std::collections::BTreeSet<vults_core::MachineId>,
+    /// Settings → Machines: the WSL distro whose `gh` and login Connections use, chosen by the
+    /// user (docs/dev/wsl.md, Q5). Absent: this computer's. Only read while that distro is
+    /// turned on and the Lab `wsl` is; a version from before it drops it, which is this
+    /// computer's `gh` again.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub connector_machine: Option<vults_core::MachineId>,
     /// Explicit permission to paste into validated native X11 editors. Off by default.
     #[serde(default)]
     pub dictation_insert: bool,
@@ -456,6 +462,9 @@ impl Settings {
         }
         self.machine_rules.retain(|rule| &rule.machine != machine);
         self.machine_projects.remove(machine);
+        if self.connector_machine.as_ref() == Some(machine) {
+            self.connector_machine = None;
+        }
     }
 
     /// Keeps the rules the core saved: this computer's under `rules`, as ever, the others apart.
@@ -551,6 +560,7 @@ impl Default for Settings {
             antigravity_approvals: false,
             labs: BTreeMap::new(),
             machines: std::collections::BTreeSet::new(),
+            connector_machine: None,
             dictation_insert: false,
             dictation_caption: true,
             dictation_sound: true,
@@ -3388,6 +3398,7 @@ rm -rf ~"}]}"#,
             antigravity_approvals: false,
             labs: BTreeMap::new(),
             machines: std::collections::BTreeSet::new(),
+            connector_machine: None,
             dictation_insert: false,
             dictation_caption: true,
             dictation_sound: true,

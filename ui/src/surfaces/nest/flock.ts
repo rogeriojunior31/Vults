@@ -46,8 +46,9 @@ export interface FlockActions {
   hush: (s: SessionView, hush: Hush) => void;
   /** The session's folder, in the editor or the file manager. */
   openFolder: (s: SessionView) => void;
-  /** Opens a local server its output named (B2), in the system browser. */
-  openServer?: (url: string) => void;
+  /** Opens a local server its output named (B2), in the system browser. Gives the sentence to
+   *  show when it did not open (a server inside a WSL distro that Windows cannot reach). */
+  openServer?: (url: string, s: SessionView) => Promise<string | null> | void;
   /** Mute, pin or hide the session's project, or undo it (kept by folder). */
   projectPref: (s: SessionView, pref: ProjectPref, on: boolean) => void;
   /** The user's own name for a session; empty gives the name back to the agent. */
@@ -86,6 +87,34 @@ const colorOf = (agent: AgentKind) => AGENT_COLOR[agent] ?? AGENT_COLOR.other;
 const PLAN_NAME: Partial<Record<AgentKind, string>> = { claude: "Claude", codex: "Codex" };
 
 /** What the session has cost at API prices, once it is a cent or more (the island's chip). */
+/** A session's local servers, each a button that opens it in the browser. One that does not
+ *  open says why under the buttons: a server inside a WSL distro is reached from Windows only
+ *  while WSL forwards its port, and the click finds that out before the browser would. */
+function serversOf(s: SessionView, open: NonNullable<FlockActions["openServer"]>): HTMLElement {
+  const why = el("p", { class: "note card-servers-note" });
+  why.setAttribute("role", "status");
+  why.hidden = true;
+  const distro = machineLabel(s);
+  return el("div", { class: "card-servers" },
+    el("span", { class: "card-servers-label", text: s.servers.length === 1 ? t("Local server") : t("Local servers") }),
+    ...s.servers.map((url, i) => {
+      const b = fid(el("button", { class: "outline card-server", onclick: () => {
+        why.hidden = true;
+        void Promise.resolve(open(url, s)).then((said) => {
+          why.textContent = said ?? "";
+          why.hidden = !said;
+        });
+      } },
+        el("span", { class: "card-server-url", text: url.replace(/^https?:\/\//, "") }), icon("openOut", 13, 2)), `act:server:${i}`);
+      b.title = distro
+        ? t("Open {url} in the browser. It runs in the WSL distro {name}: it opens when Windows can reach it at localhost.", { url, name: distro })
+        : t("Open {url} in the browser", { url });
+      b.setAttribute("aria-label", b.title);
+      return b;
+    }),
+    why);
+}
+
 function costChip(s: SessionView): HTMLElement | null {
   if (s.cost_usd == null || s.cost_usd < 0.01) return null;
   const span = el("span", { class: "card-verb cost", text: `≈$${s.cost_usd < 100 ? s.cost_usd.toFixed(2) : Math.round(s.cost_usd)}` });
@@ -1002,15 +1031,7 @@ export function createFlock(on: FlockActions & FlockAsk): {
       question ? null : words ? el("p", { class: "card-words", text: words }) : null,
       ticker,
       // Local servers its output named: each opens in the browser, the latest first.
-      s.servers?.length && on.openServer ? el("div", { class: "card-servers" },
-        el("span", { class: "card-servers-label", text: s.servers.length === 1 ? t("Local server") : t("Local servers") }),
-        ...s.servers.map((url, i) => {
-          const b = fid(el("button", { class: "outline card-server", onclick: () => on.openServer?.(url) },
-            el("span", { class: "card-server-url", text: url.replace(/^https?:\/\//, "") }), icon("openOut", 13, 2)), `act:server:${i}`);
-          b.title = t("Open {url} in the browser", { url });
-          b.setAttribute("aria-label", b.title);
-          return b;
-        })) : null,
+      s.servers?.length && on.openServer ? serversOf(s, on.openServer) : null,
       silenceOf(s),
       laneOwns ? el("p", { class: "rule-scope lane-pointer", text: t("Answer it in Waiting for you, beside this card.") }) : null,
       permission ? el("div", { class: `decision-block${laneOwns ? " lane-owned" : ""}` }, ...decision(s, permission, "act")) : null,

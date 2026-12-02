@@ -47,7 +47,9 @@ const bundles = await build({ configFile: false, root, logLevel: "silent",
       export { sessionKey, askKey, sameSession, askedBy } from ${source("session-key.ts")};
       export { createFlock } from ${source("surfaces/nest/flock.ts")};
       export { focusCard, menuCard } from ${source("island/views.ts")};
-      export { pick } from ${source("surfaces/widget/render.ts")};`
+      export { pick } from ${source("surfaces/widget/render.ts")};
+      export { serverFailure } from ${source("machine-errors.ts")};
+      export { machineLabel, isLocal } from ${source("session-key.ts")};`
       : id === "\0machine-tauri" ? `
       export const invoke = (...args) => globalThis.machineTestInvoke(...args);
       export const listen = async () => () => {};
@@ -56,7 +58,7 @@ const bundles = await build({ configFile: false, root, logLevel: "silent",
   build: { write: false, minify: false, lib: { entry: "machine-entry", formats: ["es"] } },
 });
 const chunk = bundles[0].output.find(part => part.type === "chunk");
-const { Bridge, sessionKey, askKey, sameSession, askedBy, createFlock, focusCard, menuCard, pick } = await import(`data:text/javascript;base64,${Buffer.from(chunk.code).toString("base64")}`);
+const { Bridge, sessionKey, askKey, sameSession, askedBy, createFlock, focusCard, menuCard, pick, serverFailure, machineLabel, isLocal } = await import(`data:text/javascript;base64,${Buffer.from(chunk.code).toString("base64")}`);
 const tick = () => new Promise(resolve => setImmediate(resolve));
 
 // The same agent and the same id, on this computer and in a distro.
@@ -142,8 +144,8 @@ assert.equal(chip(finished(distro)).title, "Runs in the WSL distro Ubuntu.");
 assert.equal(chip(finished(local)), undefined, "A local card shows none");
 assert.equal(chip(finished(older)), undefined);
 const open = card => nodes(card).find(node => node.tag === "button" && node.textContent.includes("Open terminal"));
-assert.equal(open(finished(distro)).disabled, true, "A distro's terminal cannot be opened from here: the button is off");
-assert.ok(open(finished(distro)).title.includes("WSL distro"), "and says why");
+assert.equal(open(finished(distro)), undefined, "A distro's terminal cannot be opened from here: no button pretends to");
+assert.ok(words(finished(distro)).includes("Vults cannot bring the terminal of a session in a WSL distro forward"), "and a sentence says so");
 assert.notEqual(open(finished(local)).disabled, true);
 open(finished(local)).listeners.click();
 assert.deepEqual(jumped, [["claude", "one", "local"]], "The island's jump passes the machine last");
@@ -151,15 +153,15 @@ const permission = (s, ask) => focusCard({ ...s, status: "approval", attention: 
 assert.ok(words(permission(distro, distroAsk)).includes("Runs in the WSL distro Ubuntu."), "The permission card says where the command will run");
 assert.ok(!words(permission(local, localAsk)).includes("WSL"), "A local permission card says nothing new");
 
-// Its terminal cannot be brought forward yet: that stays in the menu, off. Its folder and its
+// Its terminal cannot be brought forward: the menu has no such item and says so. Its folder and its
 // changed file open, through the distro's bridge, and the action names the distro's session.
 const opened = [];
 const menu = (s, changes = []) => menuCard({ ...s, diffs: [], changes }, new Element("div"), { editor: false, focused: false },
   { jump() {}, openFolder(of) { opened.push(["folder", of.machine]); }, openFile(of, step) { opened.push(["file", of.machine, step]); },
     activity() {}, bird() {}, diff() {}, focus() {}, projectPref() {}, close() {} });
 const item = (card, text) => nodes(card).find(node => node.tag === "button" && node.textContent === text);
-assert.ok("disabled" in item(menu(distro), "Open terminal").attributes, "Open terminal is off for a distro's session");
-assert.ok(item(menu(distro), "Open terminal").title.includes("WSL distro"), "and says why");
+assert.equal(item(menu(distro), "Open terminal"), undefined, "No dead Open terminal for a distro's session");
+assert.ok(nodes(menu(distro)).some(node => (node.text ?? node.textContent ?? "").includes("Vults cannot bring the terminal of a session in a WSL distro forward")), "A sentence says why");
 assert.ok(!("disabled" in item(menu(distro), "Open folder").attributes), "Open folder is on for a distro's session");
 item(menu(distro), "Open folder").listeners.click();
 const edited = [{ step: 4, text: "Edit main.rs", files: 1 }];
@@ -214,5 +216,47 @@ assert.ok(!words(off.element).includes("Check the session folder"), "instead of 
   assert.deepEqual(invoked, [["session_rename", { agent: "claude", id: "one", machine: "wsl:Ubuntu", name: "Login fix" }]], "Enter sends the name with the machine");
   assert.ok(menuOf().hidden, "and closes the menu");
 }
+
+// A distro session's local server: the click names the session's machine, and when Windows
+// cannot reach the server the card says which of the two it is, in a sentence.
+const serverOpens = [];
+let serverAnswer = null;
+const openServer = (url, s) => {
+  serverOpens.push([url, isLocal(s.machine) ? null : s.machine]);
+  return (serverAnswer ? Promise.reject(new Error(serverAnswer)) : Promise.resolve()).then(() => null, e => serverFailure(e, machineLabel(s)));
+};
+const serving = createFlock({ ...backend, openServer, loadPlace: async () => ({ query: "", onlyNeeds: false, detail: "session" }) });
+const withServer = s => ({ sessions: [{ ...local, servers: ["http://localhost:3000"] }, { ...distro, servers: ["http://localhost:5173"] }], alerts: [], approval: null,
+  front: { agent: s.agent, id: s.id, machine: s.machine }, focus: { agent: s.agent, id: s.id, machine: s.machine } });
+const serverButton = () => nodes(serving.element).find(node => node.tag === "button" && node.className.split(" ").includes("card-server"));
+const serverNote = () => nodes(serving.element).find(node => node.className.split(" ").includes("card-servers-note"));
+serving.update(withServer(distro)); await tick(); serving.update(withServer(distro)); await tick();
+assert.ok(serverButton().title.includes("It runs in the WSL distro Ubuntu: it opens when Windows can reach it at localhost."), "The distro's server says where it runs before the click");
+assert.equal(serverNote().hidden, true);
+serverButton().listeners.click(); await tick(); await tick();
+assert.deepEqual(serverOpens, [["http://localhost:5173", "wsl:Ubuntu"]], "The click names the distro");
+assert.equal(serverNote().hidden, true, "A server that opened says nothing");
+for (const [code, said] of [
+  ["server:not_forwarded", "This server runs inside the WSL distro Ubuntu, and Windows cannot reach it at localhost."],
+  ["server:stopped", "Nothing answers at that address in the WSL distro Ubuntu any more: the server has stopped."],
+  ["server:unknown", "the WSL distro Ubuntu could not be asked whether the server still runs."],
+]) {
+  serverAnswer = code;
+  serverButton().listeners.click(); await tick(); await tick();
+  assert.equal(serverNote().hidden, false, code);
+  assert.ok(serverNote().textContent.includes(said), `${code} is said in a sentence`);
+  assert.equal(serverNote().attributes.role, "status");
+}
+serverAnswer = null;
+serverButton().listeners.click(); await tick(); await tick();
+assert.equal(serverNote().hidden, true, "The next click that opens clears the sentence");
+serving.update(withServer(local)); await tick(); serving.update(withServer(local)); await tick();
+assert.equal(serverButton().title, "Open http://localhost:3000 in the browser", "A local server's button says nothing new");
+serverOpens.length = 0;
+serverButton().listeners.click(); await tick();
+assert.deepEqual(serverOpens, [["http://localhost:3000", null]], "and its click names no machine");
+invoked.length = 0;
+Bridge.openLocalServer("http://localhost:5173", "wsl:Ubuntu"); Bridge.openLocalServer("http://localhost:3000");
+assert.deepEqual(invoked, [["open_local_server", { url: "http://localhost:5173", machine: "wsl:Ubuntu" }], ["open_local_server", { url: "http://localhost:3000", machine: null }]]);
 
 console.log("check-session-machine: local keys unchanged, a distro's session has its own row, key, name and machine in every command; its folder, its file and its repository's changes are reached through its machine");

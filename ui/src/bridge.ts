@@ -249,6 +249,17 @@ export interface Rule {
   cwd: string;
   tool: string;
   target: string;
+  /** The machine it answers on when that is not this computer (`wsl:<distro>`). */
+  machine?: string;
+}
+
+/** A project of another machine, as Settings → Projects lists it. */
+export interface MachineProject {
+  machine: string;
+  /** The distro's name. */
+  name: string;
+  cwd: string;
+  prefs: ProjectPrefs;
 }
 
 /** CLI execution engines, from the agents' registry. */
@@ -262,6 +273,8 @@ export interface PolicyRow {
   text: string;
   /** Unix seconds. */
   at: number;
+  /** The WSL distro it holds in, by its name; null for this computer. */
+  machine: string | null;
 }
 
 export interface PolicyError {
@@ -311,9 +324,10 @@ export type RoostView = {
   key: string;
   name: string;
   github: string | null;
-  trees: { path: string; branch: string | null }[];
+  /** `machine`: the WSL distro the folder is in, by its name; null on this computer. */
+  trees: { path: string; branch: string | null; machine: string | null }[];
   /** `kind` and `id` say which session, to put it in front. */
-  sessions: { agent: string; status: SessionView["status"]; step: string | null; kind: AgentKind; id: string }[];
+  sessions: { agent: string; status: SessionView["status"]; step: string | null; kind: AgentKind; id: string; machine: string | null }[];
   /** `item` and `link` are the GitHub card's row: `boardOpen("github", item)` opens it. */
   prs: { name: string; title: string; checks: RowView["checks"]; review: RowView["review"]; item: string; link: boolean }[];
   checks: RowView["checks"];
@@ -352,6 +366,8 @@ export type AuditRow = {
   tool: string;
   target: string;
   consent: number | null;
+  /** The WSL distro the answer was given to, by its name; null for this computer. */
+  machine: string | null;
 };
 export type TraceRow = {
   startMs: number;
@@ -495,9 +511,12 @@ export interface MachineRow {
   running: boolean;
   enabled: boolean;
   state: MachineState;
-  /** Always rules and project choices saved for this machine. */
+  /** Always rules, project choices and policies saved for this machine. */
   rules: number;
   projects: number;
+  policies: number;
+  /** Connections use this distro's `gh` and its login. */
+  gh: boolean;
 }
 export interface MachinesView {
   /** `unsupported`: not Windows; `failed`: the distros could not be listed. */
@@ -699,9 +718,9 @@ export const Bridge = {
   rulesList: () => invoke<Rule[]>("rules_list"),
   policiesList: () => invoke<PolicyRow[]>("policies_list"),
   /** `replaces`: the policy being edited, revoked too when the text moves it to another folder. */
-  policyPreview: (text: string, replaces: number | null) => invoke<PolicyPreview>("policy_preview", { text, replaces }),
+  policyPreview: (text: string, replaces: number | null, machine: string | null = null) => invoke<PolicyPreview>("policy_preview", { text, replaces, machine }),
   /** The click: `shown` is the diff the user saw, refused if it is no longer the one. */
-  policyAccept: (text: string, shown: string, replaces: number | null) => invoke<void>("policy_accept", { text, shown, replaces }),
+  policyAccept: (text: string, shown: string, replaces: number | null, machine: string | null = null) => invoke<void>("policy_accept", { text, shown, replaces, machine }),
   policyRevoke: (consent: number) => invoke<void>("policy_revoke", { consent }),
   ruleRemove: (index: number) => invoke<void>("rule_remove", { index }),
   // Every command that names a session sends its machine too: an id alone may be another machine's.
@@ -721,13 +740,17 @@ export const Bridge = {
   /** Every project with a choice on, by folder. */
   projectsList: () => invoke<Record<string, ProjectPrefs>>("projects_list"),
   /** One project's choices from Settings; all off forgets it. */
-  projectSet: (cwd: string, prefs: ProjectPrefs) => invoke<void>("project_set", { cwd, prefs: { mute: !!prefs.mute, pin: !!prefs.pin, hide: !!prefs.hide, species: prefs.species ?? null } }),
+  projectSet: (cwd: string, prefs: ProjectPrefs, machine: string | null = null) => invoke<void>("project_set", { cwd, machine, prefs: { mute: !!prefs.mute, pin: !!prefs.pin, hide: !!prefs.hide, species: prefs.species ?? null } }),
+  /** The project choices kept for other machines (a WSL distro's own folders). */
+  machineProjectsList: () => invoke<MachineProject[]>("machine_projects_list"),
   /** Whether `code` is on the PATH, for the quick actions' words. */
   editorFound: () => invoke<boolean>("editor_found"),
   stepDiff: (s: SessionId, step: number) => invoke<Diff | null>("step_diff", { ...sessionRef(s), step }),
   workspaceDiff: (s: SessionId) => invoke<Diff>("workspace_diff", sessionRef(s)),
   /** Opens a session's local server (`http://localhost:5173`) in the system browser. */
-  openLocalServer: (url: string) => invoke<void>("open_local_server", { url }),
+  /** `machine` is the session's when it runs in a WSL distro: the server is tried from this
+   *  computer first, and a failure is a code (`server:not_forwarded`, `server:stopped`, `server:unknown`). */
+  openLocalServer: (url: string, machine: string | null = null) => invoke<void>("open_local_server", { url, machine }),
   /** What is uncommitted in a conversation's folder, from git (null outside a repository). */
   /** A project folder's instructions for Zeca, empty when none. */
   chatProjectInstructions: (folder: string) => invoke<{ text: string; root: string }>("chat_project_instructions", { folder }),
@@ -956,8 +979,13 @@ export const Bridge = {
   machineRetry: (machine: string) => invoke<MachinesView>("machine_retry", { machine }),
   /** Removes that machine's Always rules, policies and project choices; the distro is untouched. */
   machineForget: (machine: string) => invoke<MachinesView>("machine_forget", { machine }),
+  /** Connections use this distro's `gh` and login (`on`), or this computer's again. */
+  machineGh: (machine: string, on: boolean) => invoke<MachinesView>("machine_gh", { machine, on }),
+  /** The agents' doctor for a distro: each CLI there, its version and its hooks. */
+  machineDoctor: (machine: string, fresh: boolean) => invoke<AgentRow[]>("machine_doctor", { machine, fresh }),
   /** The agent CLIs a connected distro has, by its login shell's PATH; `fresh` asks the shell again. */
-  machineAgents: (machine: string, fresh: boolean) => invoke<{ present: string[]; login: boolean }>("machine_agents", { machine, fresh }),
+  /** `unavailable`: the agents with no Linux build, which a distro can never have. */
+  machineAgents: (machine: string, fresh: boolean) => invoke<{ present: string[]; login: boolean; unavailable?: string[] }>("machine_agents", { machine, fresh }),
   onMachines(cb: (view: MachinesView) => void): void {
     void listen<MachinesView>("machines", (e) => cb(e.payload));
   },

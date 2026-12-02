@@ -74,6 +74,11 @@ let machinesView = { wsl: "ready", build: "1.4.0", distros: [] };
 // machine each of this computer's own installer calls named (none).
 const agentCalls = [], localInstallMachines = [];
 const distroAgents = { present: ["claude"], login: true, installed: new Set(), outdated: new Set(), fail: {} };
+// What Settings lists of other machines: their Always rules among this computer's, their
+// project choices, and a distro's doctor rows.
+let rulesView = [], machineProjectsView = [];
+const doctorRow = (id, name, path, version, hooks) => ({ id, name, command: id, path, version, update: null, hooks,
+  permissions: "card", questions: "card", diffs: "numbered", stop: "interrupt", sandbox: "no", starts: true });
 const distroStatus = agent => ({ agent, installed: distroAgents.installed.has(agent), outdated: distroAgents.outdated.has(agent),
   hookReady: true, hookPath: "/home/dev/.vults/bin/vults-hook", configPath: `/home/dev/.${agent}/settings.json`, otherHookPath: null,
   error: null, installBlocked: null, codex: null, statusLine: agent === "claude" ? "theirs" : null });
@@ -81,7 +86,8 @@ const distroAnswer = (name, args) => {
   agentCalls.push([name, ...args]);
   if (distroAgents.fail[name]) throw new Error(distroAgents.fail[name]);
   switch (name) {
-    case "machineAgents": return { present: distroAgents.present, login: distroAgents.login };
+    case "machineAgents": return { present: distroAgents.present, login: distroAgents.login, unavailable: distroAgents.unavailable ?? [] };
+    case "machineDoctor": return [doctorRow("claude", "Claude Code", "~/.local/bin/claude", "2.1.332 (Claude Code)", "missing"), doctorRow("codex", "Codex", null, null, "missing")];
     case "installStatus": return distroStatus(args[0]);
     case "installPreview": return { diff: `--- /home/dev/.${args[0]}/settings.json\n+ '/home/dev/.vults/bin/vults-hook' --agent ${args[0]} Stop`, fingerprint: "f00d" };
     case "installApply":
@@ -136,7 +142,15 @@ globalThis.settingsTestBridge = new Proxy({}, { get: (_obj, name) => {
       case "spendToday": budgetReads++; return { usd: 1, tokens: 100, budget: 2, subscription: true };
       case "budgetSet": writes.push([name, ...args]); return new Promise((resolve, reject) => pendingBudgets.push({ resolve, reject }));
       case "nestIsFull": return false;
-      case "monitors": case "rulesList": case "policiesList": case "agentsDoctor": case "nestAudit": return [];
+      case "monitors": case "policiesList": case "agentsDoctor": case "nestAudit": return [];
+      case "rulesList": return rulesView;
+      case "machineProjectsList": return machineProjectsView;
+      case "machineDoctor": return distroAnswer(name, args);
+      case "machineGh":
+        machineCalls.push([name, ...args]);
+        machinesView = { ...machinesView, distros: machinesView.distros.map(d => ({ ...d, gh: d.machine === args[0] ? args[1] : args[1] ? false : d.gh })) };
+        return machinesView;
+      case "projectSet": writes.push([name, ...args]); return;
       case "connectorsStatus": return [{ id: "github", enabled: false, lastOk: null, error: null, watching: 0, overBudget: false, account: "maintainer", host: "github.com" }, { id: "gitlab", enabled: false, lastOk: null, error: null, watching: 0, overBudget: false, account: "reviewer", host: "gitlab.com" }];
       case "projectPrefs": return {};
       case "machineAgents": return distroAnswer(name, args);
@@ -1009,7 +1023,7 @@ console.log('check-settings-ui: a removal asks first, cancels by button or Escap
 // state in words, every command with its machine, and the page following the app's events.
 {
   const distro = (name, state, more = {}) => ({ machine: `wsl:${name}`, name, default: false, version: 2, running: false,
-    enabled: !["off", "wsl1", "missing"].includes(state.kind), state, rules: 0, projects: 0, ...more });
+    enabled: !["off", "wsl1", "missing"].includes(state.kind), state, rules: 0, projects: 0, policies: 0, gh: false, ...more });
   const card = name => page().querySelectorAll("section.card").find(c => c.dataset.machine === `wsl:${name}`);
   const within = (name, label) => card(name).querySelectorAll("button").find(b => b.textContent === label);
   const COPY = "Turning this on copies two programs, vults-wsl and vults-hook, to ~/.vults/bin inside the distro.";
@@ -1034,7 +1048,7 @@ console.log('check-settings-ui: a removal asks first, cancels by button or Escap
     distro("Ubuntu", { kind: "off" }, { default: true, running: true }),
     distro("Debian", { kind: "off" }),
     distro("Legacy", { kind: "wsl1" }, { version: 1 }),
-    distro("Gone", { kind: "missing" }, { version: 0, rules: 3, projects: 2 }),
+    distro("Gone", { kind: "missing" }, { version: 0, rules: 3, projects: 2, policies: 1 }),
     distro("Fresh", { kind: "not_installed", failed: false }),
     distro("NoCopy", { kind: "not_installed", failed: true }),
     distro("Copying", { kind: "installing" }),
@@ -1121,7 +1135,9 @@ console.log('check-settings-ui: a removal asks first, cancels by button or Escap
   within("Gone", "Forget this machine…").fire("click");
   assert.deepEqual(machineCalls, [], "The first click only asks");
   const effect = card("Gone").querySelector(".confirm-effect").textContent;
-  assert.ok(effect.includes("its Always rules (3), its policies and its project choices (2)"), "with the counts it removes");
+  assert.ok(effect.includes("its Always rules (3), its policies (1) and its project choices (2)"), "with the counts it removes, its policies among them");
+  assert.ok(effect.includes("Connections go back to this computer's GitHub CLI if they used this distro's."));
+  assert.ok(card("Gone").textContent.includes("Saved for this machine: Always rules, 3; policies, 1; project choices, 2."));
   assert.ok(effect.includes("The distro itself is not touched."));
   assert.ok(effect.includes("A distro created again under the same name is the same machine"));
   assert.equal(document.activeElement.textContent, "Cancel", "Cancel takes the focus");
@@ -1133,6 +1149,28 @@ console.log('check-settings-ui: a removal asks first, cancels by button or Escap
   within("Gone", "Forget this machine…").fire("click");
   within("Gone", "Forget this machine").fire("click"); await tick(); await tick();
   assert.deepEqual(machineCalls, [["machineForget", "wsl:Gone"]], "The confirmed click forgets that machine, once");
+
+  // Which gh Connections use is chosen per machine: a distro that is on offers its own, one at
+  // a time, and a distro that is off, WSL 1 or gone offers nothing.
+  const ghOf = name => card(name).querySelectorAll("input").find(i => i.getAttribute("aria-label") === `Use the GitHub CLI of ${name} for Connections`);
+  assert.ok(ghOf("Arch") && ghOf("Booting"), "A distro that is on offers its GitHub CLI");
+  for (const none of ["Ubuntu", "Legacy", "Gone"]) assert.equal(ghOf(none), undefined, `${none} offers none`);
+  assert.equal(ghOf("Arch").checked, false);
+  assert.ok(card("Arch").textContent.includes("Connections use this computer's GitHub CLI (gh)."), "and says whose is used now");
+  machineCalls.length = 0;
+  ghOf("Arch").checked = true; ghOf("Arch").fire("change"); await tick(); await tick();
+  assert.deepEqual(machineCalls, [["machineGh", "wsl:Arch", true]], "The choice names the distro");
+  assert.equal(ghOf("Arch").checked, true);
+  assert.ok(card("Arch").textContent.includes("Connections use the GitHub CLI (gh) installed in this distro, with its own login, while the distro is connected."));
+  // The connection that uses it says so, with the way back to this page.
+  await go("Connection setup"); await tick(); await tick();
+  assert.ok(page().textContent.includes("Uses the GitHub CLI (gh) of the WSL distro Arch, with its own login, while that distro is connected. Change it in Settings → Machines."));
+  await go("Machines"); await tick();
+  ghOf("Arch").checked = false; ghOf("Arch").fire("change"); await tick(); await tick();
+  assert.deepEqual(machineCalls.filter(c => c[0] === "machineGh").at(-1), ["machineGh", "wsl:Arch", false], "Turning it off is this computer's again");
+  await go("Connection setup"); await tick(); await tick();
+  assert.ok(!page().textContent.includes("Uses the GitHub CLI (gh) of the WSL distro"), "With this computer's gh the connection says nothing new");
+  await go("Machines"); await tick();
 
   // The page follows the app: an event repaints the states without a read.
   machineCalls.length = 0;
@@ -1181,7 +1219,7 @@ console.log('check-settings-ui: a removal asks first, cancels by button or Escap
 // every call naming the distro. A bridge that is older says so and offers nothing to write.
 {
   const distro = (name, state) => ({ machine: `wsl:${name}`, name, default: false, version: 2, running: true,
-    enabled: state.kind !== "off", state, rules: 0, projects: 0 });
+    enabled: state.kind !== "off", state, rules: 0, projects: 0, policies: 0, gh: false });
   const connected = { kind: "connected", build: "1.4.0", bridge: 2, hook: 9, user: "dev" };
   const settle = async () => { for (let i = 0; i < 8; i++) await tick(); };
   const show = async distros => { events.onMachines({ wsl: "ready", build: "1.4.0", distros }); await settle(); };
@@ -1295,6 +1333,19 @@ console.log('check-settings-ui: a removal asks first, cancels by button or Escap
   act("Arch", "Check again").fire("click"); await settle();
   assert.ok(!agents("Arch").textContent.includes("login shell did not answer"));
 
+  // An agent with no Linux build is said as such for a distro, with nothing to install.
+  distroAgents.unavailable = ["droid"];
+  act("Arch", "Check again").fire("click"); await settle();
+  assert.ok(groups("Arch").includes("Not available on Linux"), "Its own group, apart from what is only not found");
+  assert.ok(item("Arch", "Factory Droid").textContent.includes("Not available on Linux"));
+  item("Arch", "Factory Droid").fire("click"); await settle();
+  const noBuild = agents("Arch").querySelector(".agent-detail");
+  assert.ok(noBuild.textContent.includes("Factory Droid is not available on Linux, so it cannot run in a WSL distro. Nothing is installed for it here."));
+  assert.equal(noBuild.querySelectorAll("button").length, 0, "and no button offers to install it");
+  distroAgents.unavailable = [];
+  act("Arch", "Check again").fire("click"); await settle();
+  assert.ok(!groups("Arch").includes("Not available on Linux"));
+
   // The connection drops: its agents leave with it, and a new connection reads them again.
   agentCalls.length = 0;
   await show([distro("Arch", { kind: "reconnecting", attempt: 1, step: "ended" })]);
@@ -1304,11 +1355,49 @@ console.log('check-settings-ui: a removal asks first, cancels by button or Escap
   assert.deepEqual(calls("machineAgents"), [["machineAgents", "wsl:Arch", false]], "A new connection is a new bridge: read again");
   assert.ok(agents("Arch"));
 
-  // This computer's Agents page is the same list with no machine: none of its calls names one.
+  // What each agent can do there: the doctor's rows, read in the distro, under its agents.
+  const fold = agents("Arch").querySelectorAll("details").find(d => d.dataset.setting === "machine-doctor:wsl:Arch");
+  assert.ok(fold?.textContent.includes("What each agent can do in Arch"), "The distro's doctor is under its agents");
+  assert.deepEqual(calls("machineDoctor"), [["machineDoctor", "wsl:Arch", false]], "asked of that distro, once");
+  assert.ok(fold.textContent.includes("2.1.332 (Claude Code)"), "with the version its CLI says there");
+  assert.ok(fold.textContent.includes("Not installed"), "and an agent the distro lacks said as such");
+
+  // Settings → Agents is grouped by machine: this computer's list with no machine in its
+  // calls, then each distro that is on, with its own state.
+  await show([distro("Arch", connected), distro("Booting", { kind: "starting", attempt: 1 }), distro("Debian", { kind: "off" })]);
+  await go("Agents"); await settle();
+  const panes = page().querySelectorAll(".provider-pane").map(p => p.dataset.agentsOf).filter(Boolean);
+  assert.deepEqual(panes, ["local", "wsl:Arch"], "This computer first, then the connected distro");
+  assert.ok(page().textContent.includes("Agents on this computer"));
+  assert.ok(agents("Arch").textContent.includes("Agents in Arch"), "The distro's group names it");
+  assert.ok(page().textContent.includes("Agents in Booting"), "A distro that is on and not connected is named too");
+  assert.ok(page().textContent.includes("This distro is not connected right now, so its agents cannot be listed. Check its state in Settings → Machines."));
+  assert.ok(!page().textContent.includes("Agents in Debian"), "A distro that is off has no group");
+
+  // A rule and a project of a distro are listed with it, and removed or changed by its machine.
+  rulesView = [{ agent: "claude", cwd: "C:\\proj", tool: "Bash", target: "Bash · git status" },
+    { agent: "claude", cwd: "/home/dev/proj", tool: "Bash", target: "Bash · make test", machine: "wsl:Arch" }];
+  await go("Approvals"); await settle();
+  const ruleRows = page().querySelectorAll(".row").filter(r => r.querySelector(".row-title")?.textContent.startsWith("Bash · "));
+  assert.equal(ruleRows.length, 2);
+  assert.ok(!ruleRows[0].textContent.includes("WSL"), "This computer's rule says nothing new");
+  assert.ok(ruleRows[1].textContent.includes("Answers only in the WSL distro Arch."), "A distro's rule names its machine");
+  rulesView = [];
+  machineProjectsView = [{ machine: "wsl:Arch", name: "Arch", cwd: "/home/dev/proj", prefs: { mute: true } }];
+  await go("Projects"); await settle();
+  const projectRow = page().querySelectorAll(".row").find(r => r.querySelector(".row-title")?.textContent === "proj");
+  assert.ok(projectRow?.textContent.includes("In the WSL distro Arch."), "A distro's project names its machine");
+  writes.length = 0;
+  const pinned = projectRow.querySelectorAll("label").find(l => l.textContent === "Pinned").querySelector("input");
+  pinned.checked = true; pinned.fire("change"); await settle();
+  assert.deepEqual(writes.find(w => w[0] === "projectSet"), ["projectSet", "/home/dev/proj", { mute: true, pin: true }, "wsl:Arch"], "Its choice is saved for that machine");
+  machineProjectsView = [];
+  await show([distro("Arch", connected)]);
+
+  // This computer's own list is the same code with no machine: none of its calls names one.
   await go("Agents"); await settle();
   assert.ok(page().querySelector(".provider-pane").dataset.agentsOf === "local");
   assert.ok(page().textContent.includes("Agents on this computer"));
-  assert.equal(page().querySelector("div.machine-agents"), null);
   assert.ok(localInstallMachines.length > 0 && localInstallMachines.every(m => m === null || m === undefined), "This computer's installer calls name no machine");
   await go("Machines"); await settle();
   console.log("check-settings-ui: a connected distro's agents by its login shell, Install, Update and Remove through the review with the distro named, refusals in words, an older bridge said, this computer unchanged");

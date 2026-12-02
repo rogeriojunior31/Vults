@@ -20,6 +20,8 @@ pub mod bridge;
 pub mod chat;
 #[cfg(all(test, windows))]
 mod chat_real;
+pub mod doctor;
+pub mod gh;
 pub mod host;
 pub mod install;
 pub mod page;
@@ -27,6 +29,9 @@ pub mod relay;
 pub mod usage;
 #[cfg(all(test, windows))]
 mod usage_real;
+#[cfg(all(test, windows))]
+mod rest_real;
+pub mod servers;
 pub mod workspace;
 #[cfg(all(test, windows))]
 mod workspace_real;

@@ -138,6 +138,11 @@ pub struct Row {
     /// What *Forget this machine* would remove.
     pub rules: usize,
     pub projects: usize,
+    /// The policies that stand for this machine: forgotten with it.
+    pub policies: usize,
+    /// Connections use this distro's `gh` and its login (the user's choice; it takes effect
+    /// while the distro is on).
+    pub gh: bool,
 }
 
 #[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]
@@ -165,6 +170,9 @@ pub struct Saved {
     pub enabled: BTreeSet<MachineId>,
     pub rules: BTreeMap<MachineId, usize>,
     pub projects: BTreeMap<MachineId, usize>,
+    pub policies: BTreeMap<MachineId, usize>,
+    /// The distro whose `gh` Connections use; none for this computer's.
+    pub gh: Option<MachineId>,
 }
 
 impl Saved {
@@ -174,6 +182,8 @@ impl Saved {
             *rules.entry(rule.machine.clone()).or_default() += 1;
         }
         Self {
+            policies: BTreeMap::new(),
+            gh: settings.connector_machine.clone(),
             enabled: settings.machines.clone(),
             rules,
             projects: settings
@@ -218,6 +228,8 @@ pub fn view(
             state,
             rules: count(&saved.rules, &machine),
             projects: count(&saved.projects, &machine),
+            policies: count(&saved.policies, &machine),
+            gh: saved.gh.as_ref() == Some(&machine),
             machine,
         });
     }
@@ -227,6 +239,7 @@ pub fn view(
             .iter()
             .chain(saved.rules.keys())
             .chain(saved.projects.keys())
+            .chain(saved.policies.keys())
             .collect();
         for machine in known {
             let Some(name) = machine.distro() else { continue };
@@ -243,6 +256,8 @@ pub fn view(
                 state: StateView::Missing,
                 rules: count(&saved.rules, machine),
                 projects: count(&saved.projects, machine),
+                policies: count(&saved.policies, machine),
+                gh: saved.gh.as_ref() == Some(machine),
             });
         }
     }
@@ -277,6 +292,11 @@ fn current(app: &AppHandle) -> Option<View> {
         let settings = app.state::<crate::settings::SettingsState>();
         let settings = settings.0.lock().ok()?;
         Saved::of(&settings)
+    };
+    // The policies are consents in the store, not settings: counted there.
+    let saved = Saved {
+        policies: crate::policies::count_by_machine(),
+        ..saved
     };
     let listing = machines.listing.lock().ok()?;
     Some(view(&listing, &saved, &machines.host.statuses()))
@@ -324,6 +344,8 @@ pub fn start(app: &AppHandle, incoming: mpsc::Sender<Incoming>) {
     };
     let (host, task) = Host::new(world, BUILD);
     tauri::async_runtime::spawn(task);
+    // Connections' `gh` runs where the user chose, from the first poll on.
+    super::gh::install(app);
     app.manage(Machines {
         host,
         bridges,
@@ -443,8 +465,33 @@ pub async fn machine_retry(
     shown(&app)
 }
 
-/// *Forget this machine*: its *Always* rules and project choices are removed, here and in the
-/// running core. The distro is not touched, and stays on if it was.
+/// Which `gh` Connections use (docs/dev/wsl.md, Q5): this distro's with `on`, this computer's
+/// again without. One machine at a time: choosing a distro takes the choice from another.
+#[tauri::command]
+pub async fn machine_gh(
+    window: tauri::Webview,
+    app: AppHandle,
+    machine: MachineId,
+    on: bool,
+) -> Result<View, String> {
+    crate::settings_page(&window)?;
+    if machine.is_local() {
+        return Err("This computer's GitHub CLI is used whenever no distro's is chosen.".into());
+    }
+    crate::settings::edit(&app, |s| {
+        if on {
+            s.connector_machine = Some(machine.clone());
+        } else if s.connector_machine.as_ref() == Some(&machine) {
+            s.connector_machine = None;
+        }
+    })?;
+    tracing::info!(%machine, on, "the machine of Connections' gh chosen");
+    shown(&app)
+}
+
+/// *Forget this machine*: its *Always* rules, its policies and its project choices are removed,
+/// here and in the running core, and Connections go back to this computer's `gh` if they used
+/// its. The distro is not touched, and stays on if it was.
 #[tauri::command]
 pub async fn machine_forget(
     window: tauri::Webview,
@@ -455,6 +502,8 @@ pub async fn machine_forget(
     if machine.is_local() {
         return Err("This computer cannot be forgotten.".into());
     }
+    // The policies first: a failure there leaves everything in place to try again.
+    crate::policies::forget_machine(&app, &machine).await?;
     let mut kept = None;
     crate::settings::edit(&app, |s| {
         s.forget_machine(&machine);
@@ -463,7 +512,7 @@ pub async fn machine_forget(
     if let Some((rules, projects)) = kept {
         crate::runtime::machine_forgotten(&app, rules, projects).await;
     }
-    tracing::info!(%machine, "machine forgotten: its rules and project choices removed");
+    tracing::info!(%machine, "machine forgotten: its rules, policies and project choices removed");
     shown(&app)
 }
 
@@ -567,7 +616,17 @@ impl World for AppWorld {
         crate::runtime::machine_gone(&self.app, machine.clone());
     }
 
-    fn changed(&mut self, _statuses: &BTreeMap<MachineId, Status>) {
+    fn changed(&mut self, statuses: &BTreeMap<MachineId, Status>) {
+        // A distro that connected said where its home is: its policies that wait for a `~`
+        // answer from now on (docs/dev/wsl.md, B5).
+        for (machine, status) in statuses {
+            if let State::Connected { home, .. } = &status.state {
+                let (app, machine, home) = (self.app.clone(), machine.clone(), home.clone());
+                tauri::async_runtime::spawn(async move {
+                    crate::policies::machine_connected(&app, &machine, &home).await;
+                });
+            }
+        }
         publish(&self.app);
     }
 }
@@ -708,6 +767,8 @@ mod tests {
             enabled: BTreeSet::from([ubuntu.clone(), gone.clone()]),
             rules: BTreeMap::from([(ubuntu.clone(), 2), (gone.clone(), 1), (MachineId::local(), 7)]),
             projects: BTreeMap::from([(ubuntu.clone(), 1)]),
+            policies: BTreeMap::from([(ubuntu.clone(), 3)]),
+            gh: Some(ubuntu.clone()),
         };
         let statuses = BTreeMap::from([
             (ubuntu.clone(), status(State::Starting { attempt: 1 })),
@@ -743,6 +804,10 @@ mod tests {
             ]
         );
         assert!(page.distros[0].default && !page.distros[2].default);
+        // The policies that stand for a machine are counted with what Forget removes, and the
+        // distro whose `gh` Connections use says so on its own row and no other.
+        let of: Vec<_> = page.distros.iter().map(|r| (r.policies, r.gh)).collect();
+        assert_eq!(of, [(3, true), (0, false), (0, false), (0, false)]);
         assert_eq!(
             serde_json::to_value(&page.distros[0]).unwrap()["machine"],
             "wsl:Ubuntu"

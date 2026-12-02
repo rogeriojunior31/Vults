@@ -190,13 +190,25 @@ pub struct Found {
     pub present: Vec<&'static str>,
     /// Whether the login shell gave its `PATH`; when not, only the usual folders were searched.
     pub login: bool,
+    /// The agents with no Linux build: never in a distro, whatever its `PATH` holds (Q12).
+    pub unavailable: Vec<&'static str>,
+}
+
+/// The registry's agents that have no Linux build.
+fn unavailable() -> Vec<&'static str> {
+    vults_agents::registry::ALL
+        .iter()
+        .filter(|entry| !vults_agents::registry::on_linux(entry.id))
+        .map(|entry| entry.id)
+        .collect()
 }
 
 /// The agents whose command the distro's answer names.
 fn present(found: &ops::Found) -> Vec<&'static str> {
     vults_agents::registry::ALL
         .iter()
-        .filter(|entry| found.paths.contains_key(entry.command))
+        // A command of that name on the `PATH` is not an agent that has no Linux build.
+        .filter(|entry| vults_agents::registry::on_linux(entry.id) && found.paths.contains_key(entry.command))
         .map(|entry| entry.id)
         .collect()
 }
@@ -225,6 +237,7 @@ pub async fn machine_agents(
     Ok(Found {
         present: present(&found),
         login: found.login,
+        unavailable: unavailable(),
     })
 }
 
@@ -351,6 +364,13 @@ mod tests {
         assert!(ids.contains(&"claude"), "{ids:?}");
         assert!(ids.contains(&"antigravity"), "{ids:?}");
         assert!(!ids.contains(&"codex"));
+        // Every agent the registry lists ships for Linux today: none is said to be unavailable.
+        assert!(unavailable().is_empty());
+        assert!(
+            vults_agents::registry::ALL
+                .iter()
+                .all(|e| vults_agents::registry::on_linux(e.id))
+        );
     }
 
     /// Claude Code's hooks installed and removed in a real distro, through the real bridge and

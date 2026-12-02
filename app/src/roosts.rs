@@ -26,13 +26,19 @@ pub trait RoostMemory {
 
 impl RoostMemory for Repo {
     fn memory(&self) -> Option<File> {
-        let key = self.key();
-        let hash = key.bytes().fold(0x811c_9dc5_u32, |h, b| {
-            (h ^ u32::from(b)).wrapping_mul(0x0100_0193)
-        });
-        let name: String = self.name().chars().take(40).collect();
-        File::roost(&format!("{name} {hash:08x}")).ok()
+        memory_file(&self.key(), &self.name())
     }
+}
+
+/// The memory file of the roost with that key and name, wherever its repository was read: on
+/// this computer from its `.git`, or in a WSL distro by its bridge (docs/dev/wsl.md, H1). One
+/// GitHub repository cloned on both sides has one key, so one memory.
+pub fn memory_file(key: &str, name: &str) -> Option<File> {
+    let hash = key.bytes().fold(0x811c_9dc5_u32, |h, b| {
+        (h ^ u32::from(b)).wrapping_mul(0x0100_0193)
+    });
+    let name: String = name.chars().take(40).collect();
+    File::roost(&format!("{name} {hash:08x}")).ok()
 }
 
 /// The repository `dir` is in on this computer, walking up to its `.git`, never as far as the
@@ -82,6 +88,8 @@ pub struct Cost {
 pub struct Tree {
     pub path: String,
     pub branch: Option<String>,
+    /// The WSL distro the folder is in, by its name; none on this computer.
+    pub machine: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
@@ -93,6 +101,8 @@ pub struct RoostSession {
     /// Which session, to put it in front from the row (`session_focus`): its agent's kind and id.
     pub kind: String,
     pub id: String,
+    /// Its machine when it is not this computer (`wsl:<distro>`), as the commands take it.
+    pub machine: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
@@ -106,6 +116,16 @@ pub struct Pr {
     pub item: String,
     /// The row opens something when clicked.
     pub link: bool,
+}
+
+/// What one session says of its roost, wherever its repository was read.
+struct Found {
+    key: String,
+    name: String,
+    github: Option<String>,
+    memory: Option<File>,
+    agents: &'static str,
+    tree: Tree,
 }
 
 /// The roosts of the view's sessions, each session's repository found by `repo` (the file system,
@@ -122,38 +142,78 @@ pub fn group(
         let Some(cwd) = s["cwd"].as_str() else {
             continue;
         };
-        let Some(r) = repo(Path::new(cwd)) else {
-            continue;
+        // A session in a WSL distro: its `.git` is not this computer's to read. Its bridge read
+        // it, and the view carries the roost's key and name (docs/dev/wsl.md, D3).
+        let distro = s["machine"]
+            .as_str()
+            .and_then(|m| m.parse::<vults_core::MachineId>().ok())
+            .filter(|m| !m.is_local());
+        let found = match &distro {
+            Some(machine) => {
+                let (Some(key), Some(name)) = (s["roost_key"].as_str(), s["roost"].as_str()) else {
+                    continue;
+                };
+                Found {
+                    key: key.to_owned(),
+                    name: name.to_owned(),
+                    github: key.strip_prefix("github:").map(str::to_owned),
+                    memory: memory_file(key, name),
+                    // The shared instructions file is read on this computer only (D13).
+                    agents: "",
+                    tree: Tree {
+                        path: cwd.to_owned(),
+                        branch: text(&s["branch"]),
+                        machine: machine.distro().map(str::to_owned),
+                    },
+                }
+            }
+            None => {
+                let Some(r) = repo(Path::new(cwd)) else {
+                    continue;
+                };
+                Found {
+                    key: r.key(),
+                    name: r.name(),
+                    github: r.github(),
+                    memory: r.memory(),
+                    agents: sharing(&r.root),
+                    tree: Tree {
+                        path: crate::paths::shown(&r.root),
+                        branch: r.branch.clone(),
+                        machine: None,
+                    },
+                }
+            }
         };
-        let key = r.key();
-        let at = match roosts.iter().position(|x| x.key == key) {
+        let at = match roosts.iter().position(|x| x.key == found.key) {
             Some(i) => i,
             None => {
                 roosts.push(Roost {
-                    key: key.clone(),
-                    name: r.name(),
-                    github: r.github(),
+                    key: found.key.clone(),
+                    name: found.name,
+                    github: found.github,
                     trees: Vec::new(),
                     sessions: Vec::new(),
                     prs: Vec::new(),
                     checks: None,
                     checks_item: None,
-                    memory: r.memory().map(|f| memory(&f)).unwrap_or_default(),
-                    agents: sharing(&r.root).into(),
+                    memory: found.memory.map(|f| memory(&f)).unwrap_or_default(),
+                    agents: found.agents.into(),
                     cost: None,
                 });
                 roosts.len() - 1
             }
         };
         let roost = &mut roosts[at];
-        let path = crate::paths::shown(&r.root);
-        if !roost.trees.iter().any(|t| t.path == path) {
-            roost.trees.push(Tree {
-                path,
-                branch: r.branch.clone(),
-            });
+        if !roost
+            .trees
+            .iter()
+            .any(|t| t.path == found.tree.path && t.machine == found.tree.machine)
+        {
+            roost.trees.push(found.tree);
         }
         roost.sessions.push(RoostSession {
+            machine: distro.as_ref().map(ToString::to_string),
             agent: text(&s["agent_name"])
                 .or_else(|| text(&s["agent"]))
                 .unwrap_or_default(),
@@ -822,6 +882,75 @@ mod tests {
         let site = &roosts[1];
         assert_eq!(site.sessions[0].step.as_deref(), Some("TOKEN=[redacted] make"));
         assert!(site.prs.is_empty() && site.checks.is_none());
+    }
+
+    #[test]
+    fn a_distro_session_perches_in_the_roost_its_bridge_read() {
+        let key = "github:rogeriojunior31/vults";
+        let view = json!({
+            "sessions": [
+                { "agent": "claude", "id": "s1", "status": "working", "cwd": "/w/vults" },
+                { "agent": "claude", "id": "s2", "status": "idle", "cwd": "/home/ana/vults", "machine": "wsl:Arch",
+                  "roost_key": key, "roost": "rogeriojunior31/Vults", "branch": "feat/wsl" },
+                { "agent": "codex", "id": "s3", "status": "idle", "cwd": "/home/ana/notes", "machine": "wsl:Arch",
+                  "roost_key": "local:wsl:Arch:/home/ana/notes/.git", "roost": "notes", "branch": "main" },
+                // Outside a repository in the distro: no roost, as on this computer.
+                { "agent": "codex", "id": "s4", "status": "idle", "cwd": "/tmp/x", "machine": "wsl:Arch" },
+            ],
+            "boards": [{ "connector": "github", "rows": [
+                { "item": "pr:rogeriojunior31/Vults#9", "name": "Vults#9", "title": "WSL", "checks": null, "review": null, "link": true },
+            ]}],
+        });
+        // This computer's reader knows its own folder only: a distro's path is never given to it.
+        let repo = |p: &Path| -> Option<Repo> {
+            assert_eq!(p, Path::new("/w/vults"), "a distro's folder is not read here");
+            Some(Repo {
+                root: "/w/vults".into(),
+                common: "/w/vults/.git".into(),
+                origin: Some(("github.com".to_string(), "rogeriojunior31/Vults".to_string())),
+                branch: Some("main".to_string()),
+            })
+        };
+        let shared = memory_file(key, "rogeriojunior31/Vults").unwrap();
+        assert_eq!(
+            repo(Path::new("/w/vults")).unwrap().memory().unwrap(),
+            shared,
+            "one repository cloned on both sides has one memory"
+        );
+        let memory = |f: &File| {
+            if *f == shared {
+                vec!["One memory.".to_string()]
+            } else {
+                Vec::new()
+            }
+        };
+        let roosts = group(&view, repo, memory);
+        assert_eq!(roosts.len(), 2);
+        let both = &roosts[0];
+        assert_eq!(both.key, key);
+        assert_eq!(both.memory, ["One memory."]);
+        assert_eq!(
+            both.sessions.len(),
+            2,
+            "the Windows clone's session and the distro's"
+        );
+        assert_eq!(both.sessions[0].machine, None);
+        assert_eq!(both.sessions[1].machine.as_deref(), Some("wsl:Arch"));
+        let trees: Vec<_> = both
+            .trees
+            .iter()
+            .map(|t| (t.path.as_str(), t.branch.as_deref(), t.machine.as_deref()))
+            .collect();
+        assert_eq!(trees[1], ("/home/ana/vults", Some("feat/wsl"), Some("Arch")));
+        assert_eq!(
+            both.prs.len(),
+            1,
+            "its pull requests are the repository's, on either side"
+        );
+        let notes = &roosts[1];
+        assert_eq!((notes.name.as_str(), notes.github.as_deref()), ("notes", None));
+        assert_eq!(notes.agents, "", "its instructions file is not read from here");
+        assert_eq!(notes.sessions[0].machine.as_deref(), Some("wsl:Arch"));
     }
 
     #[test]

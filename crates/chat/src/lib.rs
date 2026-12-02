@@ -1519,6 +1519,9 @@ impl Chat {
     /// The MCP config at another place, any time: for a CLI on another machine, whose config
     /// the app writes again before each turn. What it offers stays the app's to keep the same.
     pub fn replace_mcp_config(&mut self, config: Option<PathBuf>) {
+        if !self.spec.mcp_servers.is_empty() {
+            return self.replace_mcp_servers(config, Vec::new());
+        }
         if self.is_specialist() || self.spec.mcp_config == config {
             return;
         }
@@ -1527,6 +1530,24 @@ impl Chat {
             // A driver that takes none keeps what it has: it then offers no tool of Zeca's.
             let _ = driver.set_tool_service(config);
         }
+    }
+
+    /// [`Self::replace_mcp_config`], for a CLI on another machine that is told its MCP servers
+    /// one by one (Codex, an ACP agent): the config file is that machine's and cannot be read
+    /// here, so the app hands over the servers it names, each a command of that machine.
+    pub fn replace_mcp_servers(
+        &mut self,
+        config: Option<PathBuf>,
+        servers: Vec<vults_agents::driver::McpServer>,
+    ) {
+        if self.is_specialist() || (self.spec.mcp_config == config && self.spec.mcp_servers == servers) {
+            return;
+        }
+        self.spec.mcp_config = config;
+        self.spec.mcp_servers = servers;
+        // A driver holds the spec it was made with: a new one, going on with the same session.
+        let session = self.session();
+        self.driver = session.and_then(|session| self.make_driver(Some(session)));
     }
 
     /// Whether its CLI runs on another machine than this computer.

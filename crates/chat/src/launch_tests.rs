@@ -462,6 +462,22 @@ async fn a_conversation_on_another_machine_gives_its_cli_that_machines_folder_an
         chat.spec().mcp_config.as_deref(),
         Some(std::path::Path::new("/home/ana/.vults/chat/c7/mcp.json"))
     );
+    // For an engine told its servers one by one, they come with the file, and the conversation
+    // goes on with its session; a plain config again takes them away.
+    let relay = vults_agents::driver::McpServer {
+        name: "vults-zeca".into(),
+        command: "/home/ana/.vults/bin/vults-wsl".into(),
+        args: vec!["--mcp-relay".into()],
+    };
+    chat.replace_mcp_servers(
+        Some(PathBuf::from("/home/ana/.vults/chat/c7/mcp.json")),
+        vec![relay.clone()],
+    );
+    assert_eq!(chat.spec().mcp_servers, [relay]);
+    assert_eq!(chat.session().as_deref(), Some("s-1"));
+    chat.replace_mcp_config(None);
+    assert!(chat.spec().mcp_servers.is_empty() && chat.spec().mcp_config.is_none());
+    assert_eq!(chat.session().as_deref(), Some("s-1"));
     // A specialist's CLI is this computer's only.
     assert!(
         crate::drivers::resumed_on(

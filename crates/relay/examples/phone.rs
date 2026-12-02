@@ -84,6 +84,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 fn ask(card: &Card, input: &mut impl BufRead) -> std::io::Result<Option<Act>> {
     println!();
     println!("{} · {} wants: {}", card.agent, card.project, card.target);
+    if let Some(machine) = &card.machine {
+        println!("  in the WSL distro {machine}");
+    }
     if let Some(full) = &card.full {
         println!("  whole command: {full}");
     }

@@ -196,6 +196,8 @@ function auditLine(r: AuditRow): HTMLElement {
         span(act, `record-status ${kind === "allowed" ? "passing" : kind === "denied" ? "failing" : ""}`),
         // The day is the group's; who decided leads the row's own line.
         span([r.actor in ACTOR ? t(ACTOR[r.actor]) : r.actor, agentName(r.agent), r.project ? t("in {project}", { project: r.project }) : ""].filter(Boolean).join(" · "), "record-meta"),
+        // An answer given to a session in a WSL distro names the distro (docs/dev/wsl.md, B8).
+        r.machine ? span(t("In the WSL distro {name}", { name: r.machine }), "record-meta") : null,
         r.consent !== null ? span(t("Policy accepted as #{id}", { id: r.consent }), "record-meta") : null,
       ),
       shown !== stored

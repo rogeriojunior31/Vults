@@ -112,6 +112,18 @@ pub struct AuditLine {
     pub target: String,
     /// A policy answered: the consent it was accepted under.
     pub consent: Option<i64>,
+    /// The WSL distro the answer was given to, by its name; none for this computer.
+    pub machine: Option<String>,
+}
+
+/// The distro an audit line's machine names, for people; none for this computer and for a text
+/// that names no machine (an older row).
+fn distro_of(machine: &str) -> Option<String> {
+    machine
+        .parse::<vults_core::MachineId>()
+        .ok()?
+        .distro()
+        .map(str::to_owned)
 }
 
 #[tauri::command]
@@ -129,6 +141,7 @@ pub async fn nest_audit(window: tauri::Webview) -> Result<Vec<AuditLine>, String
             tool: l.tool,
             target: l.target,
             consent: l.consent,
+            machine: distro_of(&l.machine),
         })
         .collect())
 }

@@ -219,6 +219,24 @@ impl Distro {
         login::outside(dirs, &login::host_mounts(&(self.mounts)()))
     }
 
+    /// What a program of this distro starts with: this process's environment with the login
+    /// shell's on top.
+    fn environment(&self, login: &Login) -> Vec<(OsString, OsString)> {
+        let mut env: Vec<(OsString, OsString)> = (self.environ)()
+            .into_iter()
+            // What tells a debug bridge where to listen is its own, not a CLI's.
+            .filter(|(name, _)| !name.to_string_lossy().starts_with("VULTS_WSL_TEST_"))
+            .collect();
+        if let Some(login) = login {
+            for (name, value) in login.iter() {
+                let name = OsString::from(name);
+                env.retain(|(known, _)| *known != name);
+                env.push((name, value.clone()));
+            }
+        }
+        env
+    }
+
     /// What a start runs and with which environment: the program by its file, found as `which`
     /// finds it, and this process's environment with the login shell's on top, then the app's
     /// additions. So a CLI that mise or nvm installed is found, and runs with the `PATH` the
@@ -243,20 +261,11 @@ impl Distro {
         if !cwd.is_dir() {
             return Err(bridge::EXIT_CWD);
         }
-        let mut env: Vec<(OsString, OsString)> = (self.environ)()
-            .into_iter()
-            // What tells a debug bridge where to listen is its own, not a CLI's.
-            .filter(|(name, _)| !name.to_string_lossy().starts_with("VULTS_WSL_TEST_"))
-            .collect();
+        let mut env = self.environment(&login);
         let mut set = |name: OsString, value: OsString| {
             env.retain(|(known, _)| *known != name);
             env.push((name, value));
         };
-        if let Some(login) = &login {
-            for (name, value) in login.iter() {
-                set(name.into(), value.clone());
-            }
-        }
         for (name, value) in &start.env {
             set(name.into(), value.into());
         }
@@ -422,6 +431,55 @@ impl Service for Distro {
             // A bridge with no relay socket has nothing to name: the app then gives no tools.
             let (exe, socket) = self.relay.as_ref().ok_or(bridge::ERR_FAILED)?;
             ok(&self.files.mcp(&asked, exe, socket)?)
+        } else if op == ops::CHAT_SERVERS {
+            let asked: ops::McpConfig = args(asked)?;
+            let (exe, socket) = self.relay.as_ref().ok_or(bridge::ERR_FAILED)?;
+            ok(&self.files.servers(&asked, exe, socket)?)
+        } else if op == ops::CLI_VERSIONS {
+            let asked: ops::Names = args(asked)?;
+            if asked.names.len() > ops::MAX_NAMES || !asked.names.iter().all(|n| ops::is_command_name(n)) {
+                return Err(bridge::ERR_ARGS);
+            }
+            let login = self.login(false);
+            let dirs = self.search(&login);
+            let found = asked
+                .names
+                .into_iter()
+                .filter_map(|name| Some((login::find(&name, &dirs)?, name)))
+                .map(|(file, name)| (name, file))
+                .collect();
+            ok(&ops::Versions {
+                versions: crate::extra::versions(
+                    found,
+                    &self.environment(&login),
+                    crate::extra::VERSION_LIMIT,
+                ),
+            })
+        } else if op == ops::MACHINE_DIAG {
+            let _: ops::Nothing = args(asked)?;
+            let login = self.login(false);
+            let dirs = self.search(&login);
+            let git = login::find("git", &dirs).and_then(|git| {
+                crate::extra::version(&git, &self.environment(&login), crate::extra::VERSION_LIMIT)
+            });
+            ok(&ops::Diag {
+                login: login.is_some(),
+                path: dirs.iter().map(|dir| shown(dir)).collect(),
+                git,
+                kernel: std::fs::read_to_string("/proc/sys/kernel/osrelease")
+                    .unwrap_or_default()
+                    .trim()
+                    .to_string(),
+                arch: std::env::consts::ARCH.to_string(),
+            })
+        } else if op == ops::NET_LISTENS {
+            let asked: ops::Ports = args(asked)?;
+            if asked.ports.len() > ops::MAX_PORTS {
+                return Err(bridge::ERR_ARGS);
+            }
+            ok(&ops::Listening {
+                open: crate::extra::listening(&asked.ports, crate::extra::CONNECT_LIMIT),
+            })
         } else {
             Err(bridge::ERR_UNSUPPORTED)
         }
@@ -712,6 +770,94 @@ mod tests {
         let place = distro.place();
         assert_eq!(place.config_home, root.join(".config"));
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn the_small_reads_of_protocol_seven() {
+        let home = home("seven");
+        let tools = home.root.join("tools");
+        std::fs::create_dir_all(&tools).unwrap();
+        let ask = |op: ops::Op, args: Value| home.distro.answer(op.name, op.v, args);
+
+        // The diagnostic names the folders commands are looked for in, and no variable.
+        let diag: ops::Diag = serde_json::from_value(ask(ops::MACHINE_DIAG, json!({})).unwrap()).unwrap();
+        assert!(diag.login);
+        assert_eq!(Path::new(&diag.path[0]), tools);
+        assert_eq!(diag.git, None, "no git in these folders");
+
+        // A port: only one something listens on.
+        let server = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        let port = server.local_addr().unwrap().port();
+        let open: ops::Listening =
+            serde_json::from_value(ask(ops::NET_LISTENS, json!({ "ports": [port] })).unwrap()).unwrap();
+        assert_eq!(open.open, [port]);
+        let many: Vec<u16> = (1..=ops::MAX_PORTS as u16 + 1).collect();
+        assert_eq!(
+            ask(ops::NET_LISTENS, json!({ "ports": many })),
+            Err(bridge::ERR_ARGS)
+        );
+
+        // Versions: a name that is no bare command is refused whole; one not found says nothing.
+        assert_eq!(
+            ask(ops::CLI_VERSIONS, json!({ "names": ["/bin/sh"] })),
+            Err(bridge::ERR_ARGS)
+        );
+        let none: ops::Versions =
+            serde_json::from_value(ask(ops::CLI_VERSIONS, json!({ "names": ["claude"] })).unwrap()).unwrap();
+        assert!(none.versions.is_empty());
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let claude = tools.join("claude");
+            std::fs::write(&claude, "#!/bin/sh\necho \"9.9.9 (fixture $1)\"\n").unwrap();
+            std::fs::set_permissions(&claude, std::fs::Permissions::from_mode(0o755)).unwrap();
+            let said: ops::Versions = serde_json::from_value(
+                ask(ops::CLI_VERSIONS, json!({ "names": ["claude", "codex"] })).unwrap(),
+            )
+            .unwrap();
+            assert_eq!(
+                said.versions.into_iter().collect::<Vec<_>>(),
+                [("claude".to_string(), "9.9.9 (fixture --version)".to_string())]
+            );
+        }
+
+        // The servers of a chat: with no relay socket there is nothing to name.
+        let config = json!({ "key": "c7", "servers": [{ "name": "vults-zeca", "token": "abc123" }] });
+        assert_eq!(ask(ops::CHAT_SERVERS, config.clone()), Err(bridge::ERR_FAILED));
+        let exe = home.root.join("bin").join("vults-wsl");
+        let socket = home.root.join("run").join("vults-relay.sock");
+        let with_relay = Distro::new(home.root.clone(), home.root.join("vults-hook"), || None, |_| None)
+            .with_own(home.root.join("own"))
+            .with_relay(exe.clone(), socket);
+        let servers: ops::McpServers =
+            serde_json::from_value(with_relay.answer(ops::CHAT_SERVERS.name, 1, config).unwrap()).unwrap();
+        let file = home.root.join("own").join("chat").join("c7").join("mcp.json");
+        assert_eq!(Path::new(&servers.path), file);
+        assert_eq!(servers.servers.len(), 1);
+        let server = &servers.servers[0];
+        assert_eq!(server.name, "vults-zeca");
+        assert_eq!(Path::new(&server.command), exe);
+        assert_eq!(server.args[0], crate::relay::ARG);
+        assert_eq!(Path::new(&server.args[1]), file);
+        assert_eq!(server.args[2], "vults-zeca");
+        assert!(
+            !server.args.iter().any(|arg| arg.contains("abc123")),
+            "the word is in the file, on no command line"
+        );
+        assert!(std::fs::read_to_string(&file).unwrap().contains("abc123"));
+        // And the relay reads its socket and its word back from that file.
+        #[cfg(unix)]
+        {
+            let named = crate::relay::named(&file, "vults-zeca").unwrap();
+            assert_eq!(named[1], (crate::relay::TOKEN_ENV, "abc123".into()));
+            assert!(crate::relay::named(&file, "another").is_none());
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o666)).unwrap();
+            assert!(
+                crate::relay::named(&file, "vults-zeca").is_none(),
+                "a file others may write is not the bridge's"
+            );
+        }
     }
 
     #[test]

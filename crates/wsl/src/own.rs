@@ -127,6 +127,31 @@ impl OwnFiles {
             size: text.len() as u64,
         })
     }
+
+    /// [`Self::mcp`], for a CLI that is told its servers one by one: the same file, and each
+    /// server as the command that runs its relay from that file ([`relay::named`]). So the word
+    /// stays in a file only the user reads, and is on no command line.
+    pub fn servers(
+        &self,
+        config: &ops::McpConfig,
+        bridge_exe: &Path,
+        socket: &Path,
+    ) -> Result<ops::McpServers, &'static str> {
+        let written = self.mcp(config, bridge_exe, socket)?;
+        let servers = config
+            .servers
+            .iter()
+            .map(|server| ops::McpCommand {
+                name: server.name.clone(),
+                command: bridge_exe.display().to_string(),
+                args: vec![relay::ARG.into(), written.path.clone(), server.name.clone()],
+            })
+            .collect();
+        Ok(ops::McpServers {
+            path: written.path,
+            servers,
+        })
+    }
 }
 
 /// A new file only the user reads.

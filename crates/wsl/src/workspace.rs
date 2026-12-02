@@ -156,6 +156,7 @@ impl Workspace {
             ops::FILES_SEARCH,
             ops::FILES_STAT,
             ops::PATH_TRANSLATE,
+            ops::FILES_WORDS,
         ];
         if known.contains(&op) {
             Ok(self.answered(op, asked))
@@ -167,7 +168,18 @@ impl Workspace {
     fn answered(&self, op: ops::Op, asked: Value) -> Result<Value, &'static str> {
         // A diff is trimmed to what one frame holds, and its mark is of what is sent.
         let budget = Some(wire::ANSWER_BYTES);
-        if op == ops::REPO_OF {
+        if op == ops::FILES_WORDS {
+            let asked: ops::Folder = args(asked)?;
+            let repo = vults_workspace::repo::repo_within(self.folder(&asked.cwd)?, &self.home);
+            ok(&match repo {
+                Some(repo) => ops::Words {
+                    root: Some(repo.root.display().to_string()),
+                    name: repo.name(),
+                    words: vults_workspace::words::extract(&repo),
+                },
+                None => ops::Words::default(),
+            })
+        } else if op == ops::REPO_OF {
             let asked: ops::Folder = args(asked)?;
             ok(&wire::repo_at(self.folder(&asked.cwd)?, &self.home))
         } else if op == ops::REPO_LOOK {

@@ -129,6 +129,7 @@ enum Msg {
     #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
     Locked(bool),
     Project {
+        machine: vults_protocol::MachineId,
         cwd: String,
         prefs: core::ProjectPrefs,
     },
@@ -327,6 +328,9 @@ fn read_repo(
                     })
                     .await;
             }
+            // The project's names for dictation, read there by the bridge (I2).
+            #[cfg(any(target_os = "linux", windows))]
+            crate::dictation::project::refresh_distro(&app, &key.machine, &cwd).await;
             // A distro that did not answer leaves the card's repository as it was: only the
             // reading is over, so the next event asks again.
             let read = match workspace::session_repo(&app, &key.machine, &cwd).await {
@@ -1176,12 +1180,8 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
                 locked,
                 missed: if locked { Vec::new() } else { notifier.missed() },
             }),
-            // Settings lists this computer's projects.
-            Msg::Project { cwd, prefs } => Some(Input::SetProject {
-                machine: vults_protocol::MachineId::local(),
-                cwd,
-                prefs,
-            }),
+            // Settings lists every machine's projects, each row naming its own.
+            Msg::Project { machine, cwd, prefs } => Some(Input::SetProject { machine, cwd, prefs }),
             #[cfg(windows)]
             Msg::WindowsTerminals(report) => {
                 windows_reading = false;
@@ -2070,22 +2070,24 @@ pub async fn question_release(
         .map_err(|_| ())
 }
 
-/// The always-allow rules, for Settings: this computer's.
+/// The always-allow rules, for Settings: this computer's first, then each other machine's, each
+/// naming its machine (docs/dev/wsl.md, K2).
 #[tauri::command]
 pub fn rules_list(state: tauri::State<'_, crate::settings::SettingsState>) -> Vec<core::Rule> {
-    state.0.lock().map(|s| s.rules.clone()).unwrap_or_default()
+    state.0.lock().map(|s| s.all_rules()).unwrap_or_default()
 }
 
-/// Removes a rule (by its position in the list) and tells the core.
+/// Removes a rule (by its position in the list [`rules_list`] gives) and tells the core.
 #[tauri::command]
 pub async fn rule_remove(app: AppHandle, index: usize, inbox: tauri::State<'_, Inbox>) -> Result<(), String> {
     let mut rules = Vec::new();
     crate::settings::edit(&app, |s| {
-        if index < s.rules.len() {
-            s.rules.remove(index);
-        }
         // The core holds every machine's.
         rules = s.all_rules();
+        if index < rules.len() {
+            rules.remove(index);
+        }
+        s.set_rules(rules.clone());
     })?;
     tracing::info!(count = rules.len(), "always-allow rule removed");
     inbox
@@ -2271,17 +2273,51 @@ pub fn projects_list(
     state.0.lock().map(|s| s.projects.clone()).unwrap_or_default()
 }
 
+/// A project of another machine, as Settings → Projects lists it under this computer's.
+#[derive(serde::Serialize, Clone, Debug, PartialEq)]
+pub struct MachineProject {
+    pub machine: vults_core::MachineId,
+    /// The distro's name, for people.
+    pub name: String,
+    pub cwd: String,
+    pub prefs: core::ProjectPrefs,
+}
+
+/// The project choices kept for other machines (a WSL distro's own folders), for Settings.
+#[tauri::command]
+pub fn machine_projects_list(state: tauri::State<'_, crate::settings::SettingsState>) -> Vec<MachineProject> {
+    let Ok(settings) = state.0.lock() else {
+        return Vec::new();
+    };
+    settings
+        .machine_projects
+        .iter()
+        .filter(|(machine, _)| !machine.is_local())
+        .flat_map(|(machine, projects)| {
+            projects.iter().map(move |(cwd, prefs)| MachineProject {
+                machine: machine.clone(),
+                name: machine.distro().unwrap_or_default().to_string(),
+                cwd: cwd.clone(),
+                prefs: prefs.clone(),
+            })
+        })
+        .collect()
+}
+
 /// One project's choices, from the settings (unhide, unmute, unpin, forget). Core applies them
 /// and saves the list (`Effect::SaveProjects`), as for a quick action: one writer, no race.
+/// `machine` is absent for a project of this computer.
 #[tauri::command]
 pub async fn project_set(
     cwd: String,
     prefs: core::ProjectPrefs,
+    machine: Option<vults_core::MachineId>,
     inbox: tauri::State<'_, Inbox>,
 ) -> Result<(), String> {
+    let machine = machine.unwrap_or_default();
     inbox
         .0
-        .send(Msg::Project { cwd, prefs })
+        .send(Msg::Project { machine, cwd, prefs })
         .await
         .map_err(|_| "the app is busy".to_string())
 }
@@ -2697,11 +2733,21 @@ fn local_origin(url: &str) -> bool {
 }
 
 /// *Open* on a session's local server (B2): in the system browser, from the Nest only.
+/// `machine` is the session's when it runs in a WSL distro: the server is then tried from this
+/// computer first, and a code says why it does not open (`machines::servers`).
 #[tauri::command]
-pub fn open_local_server(app: AppHandle, window: tauri::Webview, url: String) -> Result<(), String> {
+pub async fn open_local_server(
+    app: AppHandle,
+    window: tauri::Webview,
+    url: String,
+    machine: Option<vults_core::MachineId>,
+) -> Result<(), String> {
     use tauri_plugin_opener::OpenerExt;
     if window.label() != crate::NEST || !local_origin(&url) {
         return Err("Only a local server's address opens here.".into());
+    }
+    if let Some(machine) = machine.filter(|machine| !machine.is_local()) {
+        crate::machines::servers::check(&app, &machine, &url).await?;
     }
     app.opener()
         .open_url(url, None::<&str>)

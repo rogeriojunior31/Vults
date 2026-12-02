@@ -1248,6 +1248,31 @@ mod tests {
                 json!({ "organization": false }),
                 json!({ "token": null, "organization": null, "unreadable": false }),
             ),
+            (
+                ops::CLI_VERSIONS,
+                json!({ "names": ["claude", "codex"] }),
+                json!({ "versions": { "claude": "2.1.332 (Claude Code)" } }),
+            ),
+            (
+                ops::MACHINE_DIAG,
+                json!({}),
+                json!({ "login": true, "path": ["/usr/bin"], "git": "git version 2.52.0" }),
+            ),
+            (
+                ops::NET_LISTENS,
+                json!({ "ports": [5173, 8080] }),
+                json!({ "open": [5173] }),
+            ),
+            (
+                ops::CHAT_SERVERS,
+                json!({ "key": "c7", "servers": [{ "name": "vults-zeca", "token": "abc" }] }),
+                json!({ "path": "/home/ana/.vults/chat/c7/mcp.json", "servers": [{ "name": "vults-zeca", "command": "/home/ana/.vults/bin/vults-wsl", "args": ["--mcp-relay", "/home/ana/.vults/chat/c7/mcp.json", "vults-zeca"] }] }),
+            ),
+            (
+                ops::FILES_WORDS,
+                json!({ "cwd": "/home/ana/proj" }),
+                json!({ "root": "/home/ana/proj", "name": "proj", "words": ["proj", "main"] }),
+            ),
         ];
         assert_eq!(cases.len(), ops::ALL.len(), "every kind has its round trip");
         let mut numbers = Vec::new();

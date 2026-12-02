@@ -1490,8 +1490,17 @@ async fn send(
                     .await;
             chat.replace_mcp_config(config);
         }
-        // Codex and the ACP engines take their MCP servers another way, not built for a
-        // distro: none there, and never a config of this computer's.
+        // Codex and the ACP engines are told their MCP servers one by one: the same relay, as
+        // the command that reads its word from that file in the distro. Never a config of
+        // this computer's.
+        Some((machine, _)) if matches!(chat.provider(), Provider::Codex | Provider::Acp(_)) => {
+            match crate::machines::chat::mcp_servers(&app, machine, conversation.map(|c| c.0), chat.folder())
+                .await
+            {
+                Some((config, servers)) => chat.replace_mcp_servers(Some(config), servers),
+                None => chat.replace_mcp_servers(None, Vec::new()),
+            }
+        }
         Some(_) => chat.replace_mcp_config(None),
         None if left_distro && chat.provider() != Provider::ClaudeApi => {
             chat.replace_mcp_config(crate::mcp::config_file(conversation.map(|c| c.0)));
