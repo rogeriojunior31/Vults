@@ -6215,6 +6215,30 @@ fn a_new_turn_or_a_gone_session_forgets_the_watched_terminal() {
 }
 
 #[test]
+fn a_subagent_working_in_another_folder_does_not_move_its_session() {
+    let mut s = State::default();
+    let now = Instant::now();
+    reduce(&mut s, agent("s1", AgentEvent::SessionStarted), now);
+    let elsewhere = |sub: Option<&str>| {
+        let Input::Agent(mut update) = agent("s1", AgentEvent::PromptSubmitted) else {
+            unreachable!()
+        };
+        update.cwd = Some("/home/me/vults/.claude/worktrees/agent-1".into());
+        update.agent_id = sub.map(str::to_string);
+        Input::Agent(update)
+    };
+    reduce(&mut s, elsewhere(Some("sub-1")), now);
+    let view = session_view(&s, "s1");
+    assert_eq!(
+        (view.project.as_str(), view.cwd.as_deref()),
+        ("vults", Some("/home/me/vults"))
+    );
+    // The main agent moving is the session moving.
+    reduce(&mut s, elsewhere(None), now);
+    assert_eq!(session_view(&s, "s1").project, "agent-1");
+}
+
+#[test]
 fn the_users_name_for_a_session_stays_whatever_the_agent_calls_it() {
     let mut s = State::default();
     let now = Instant::now();

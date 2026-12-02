@@ -2037,7 +2037,17 @@ fn on_agent(state: &mut State, update: AgentUpdate, now: Instant, run_ended: boo
     if matches!(event, AgentEvent::SessionStarted) && session.root.is_none() {
         session.root.clone_from(&cwd);
     }
-    if let Some(name) = cwd.as_deref().and_then(project_name) {
+    // Where this event's own agent works: what a rule or a policy is matched against, also for
+    // a subagent in another folder than its session's.
+    let here = cwd
+        .clone()
+        .filter(|c| project_name(c).is_some())
+        .or_else(|| session.cwd.clone());
+    // A subagent may work in a folder of its own (a worktree): the session stays where its main
+    // agent is, or its name, bird and project would change with every event of a subagent.
+    if (agent_id.is_none() || session.cwd.is_none())
+        && let Some(name) = cwd.as_deref().and_then(project_name)
+    {
         session.project = name;
         // Another folder may be another repository: the app reads it again.
         if session.cwd != cwd {
@@ -2122,7 +2132,7 @@ fn on_agent(state: &mut State, update: AgentUpdate, now: Instant, run_ended: boo
             // destructive one, which always asks (a rule saved before that was enforced included).
             let ruled = !ask.cut
                 && !policies::destructive(&tool, &target, &ask)
-                && ask.workdir.as_ref().or(session.cwd.as_ref()).is_some_and(|cwd| {
+                && ask.workdir.as_ref().or(here.as_ref()).is_some_and(|cwd| {
                     state.rules.iter().any(|r| {
                         r.machine == machine
                             && r.agent == key.agent
@@ -2137,7 +2147,7 @@ fn on_agent(state: &mut State, update: AgentUpdate, now: Instant, run_ended: boo
                     machine: &machine,
                     agent: key.agent,
                     root: session.root.as_deref(),
-                    cwd: ask.workdir.as_deref().or(session.cwd.as_deref()),
+                    cwd: ask.workdir.as_deref().or(here.as_deref()),
                     tool: &tool,
                     target: &target,
                     ask: &ask,
@@ -2206,7 +2216,7 @@ fn on_agent(state: &mut State, update: AgentUpdate, now: Instant, run_ended: boo
             } else {
                 session.status = Status::Approval;
                 effects.push(Effect::AckPermission(request.clone()));
-                let cwd = ask.workdir.clone().or_else(|| session.cwd.clone());
+                let cwd = ask.workdir.clone().or(here);
                 enqueue(
                     state,
                     Pending {

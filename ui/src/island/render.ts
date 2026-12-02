@@ -85,6 +85,8 @@ export interface Actions extends UpdateActions {
   /** A quick action on the session's project: mute, pin or hide it, or undo it (absent in tests
    *  that do not set them). */
   projectPref?(agent: SessionView["agent"], id: string, pref: ProjectPref, on: boolean, machine: string): void;
+  /** The user's own name for a session; empty gives the name back to the agent. */
+  rename?(agent: SessionView["agent"], id: string, name: string, machine: string): void;
   /** A quick action: the session's project's bird, or null for the pool's draw (absent in tests
    *  that do not set it). */
   projectBird?(agent: SessionView["agent"], id: string, species: string | null, machine: string): void;
@@ -466,6 +468,8 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
   let diffOpen: { session: string; step: number; text: string; diff: Diff | null | undefined } | null = null;
   /** The session whose quick actions are open, in place of the focus card. */
   let menuOpen: string | null = null;
+  /** The menu card holds a name being typed: it is not rebuilt until it is saved or closed. */
+  let renamingMenu = false;
   /** The session whose kept steps are listed, in place of the focus card. */
   let activityOpen: string | null = null;
   /** The session whose project's bird is being picked, in place of the focus card. */
@@ -683,8 +687,17 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
       Sound.play("tap");
       render(raw);
     },
+    rename: actions.rename ? (s, name) => {
+      menuOpen = null;
+      renamingMenu = false;
+      actions.rename?.(s.agent, s.id, name, s.machine);
+      Sound.play("tap");
+      render(raw);
+    } : undefined,
+    renaming: (on) => { renamingMenu = on; },
     close: () => {
       menuOpen = null;
+      renamingMenu = false;
       render(raw);
     },
   };
@@ -1869,6 +1882,7 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
     ]);
     // Zeca's perch may be in the chat: a card without him is repainted to take him back.
     if (card && k === cardKey && sig === cardSig && card.contains(perch)) return;
+    if (menu && renamingMenu && card && k === cardKey) return;
     const next = greeting
       ? greetingCard(perch, greetName)
       : diff && s

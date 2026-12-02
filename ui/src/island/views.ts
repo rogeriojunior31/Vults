@@ -886,6 +886,10 @@ export interface MenuActions {
   projectPref(s: SessionView, pref: ProjectPref, on: boolean): void;
   /** The project's bird, picked from every species. */
   bird(s: SessionView): void;
+  /** The user's own name for the session; empty gives the name back to the agent. */
+  rename?(s: SessionView, name: string): void;
+  /** A name is being typed: the card must not be rebuilt under it. */
+  renaming?(on: boolean): void;
   close(): void;
 }
 
@@ -954,7 +958,34 @@ export function menuCard(
   }
   const close = el("button", { class: "icon-btn", onclick: () => actions.close() }, icon("close", 12));
   close.title = t("Close (Esc)");
-  const body: HTMLElement[] = [el("div", { class: "card-head" }, who(s, null), close), el("div", { class: "menu-items" }, ...items)];
+  const list = el("div", { class: "menu-items" }, ...items);
+  // Rename turns the menu into a field for the name, in place: Enter saves, Escape closes.
+  if (actions.rename) {
+    const rename = actions.rename;
+    const start = () => {
+      actions.renaming?.(true);
+      const field = document.createElement("input");
+      field.type = "text";
+      field.className = "menu-rename";
+      field.maxLength = 60;
+      field.value = s.named ?? "";
+      field.placeholder = s.title || sessionName({ ...s, named: null });
+      field.setAttribute("aria-label", t("Name this session"));
+      const save = () => { actions.renaming?.(false); rename(s, field.value); };
+      field.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); save(); }
+      });
+      list.replaceWith(el("div", { class: "menu-rename-box" },
+        field,
+        el("div", { class: "hint", text: t("Leave it empty to use the agent's name.") }),
+        el("button", { class: "menu-item", onclick: save }, icon("check", 13), el("span", { text: t("Save") }))));
+      field.focus();
+      field.select();
+    };
+    items.unshift(item("pencil", t("Rename"), start));
+    list.replaceChildren(...items);
+  }
+  const body: HTMLElement[] = [el("div", { class: "card-head" }, who(s, null), close), list];
   if (!local) body.push(el("div", { class: "hint", text: machineSentence(s)! }));
   else if (!s.raise)
     body.push(el("div", { class: "hint", text: s.cwd ? t("This desktop can't bring a terminal forward: open its folder instead.") : t("This desktop can't bring a terminal forward.") }));

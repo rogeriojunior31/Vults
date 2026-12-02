@@ -1454,6 +1454,19 @@ body.still .compact.needs::after {
   opacity: 0.4;
   cursor: default;
 }
+.menu-rename-box {
+  display: grid;
+  gap: 6px;
+}
+.menu-rename {
+  padding: 7px 10px;
+  border: 1px solid var(--control-border, color-mix(in srgb, var(--fg) 20%, transparent));
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--fg) 5%, transparent);
+  color: var(--fg);
+  font: inherit;
+  font-size: var(--text-m);
+}
 .activity-list {
   max-height: 168px;
   overflow: auto;

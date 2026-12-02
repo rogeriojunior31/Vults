@@ -34,6 +34,7 @@ const island = createIsland(document.getElementById("island")!, {
   openFile: (agent, id, step, file, machine) => void Bridge.sessionOpenFile({ agent, id, machine }, step, file),
   editorFound: () => Bridge.editorFound(),
   projectPref: (agent, id, pref, on, machine) => void Bridge.sessionProjectPref({ agent, id, machine }, pref, on),
+  rename: (agent, id, name, machine) => void Bridge.sessionRename({ agent, id, machine }, name),
   projectBird: (agent, id, species, machine) => void Bridge.sessionProjectBird({ agent, id, machine }, species),
   hush: (agent, id, hush, machine) => void Bridge.sessionHush({ agent, id, machine }, hush),
   endDnd: () => void Bridge.setDnd(null),
