@@ -24,3 +24,16 @@ c7863fb8fe27e1e94ee2a799baf6db96bf52eb80:ui/src/surfaces/settings/main.ts:generi
 
 # A test word in a relay test of #454 (later replaced by a repeated pair): never a secret.
 513324e76f2b940ce2183af9efeebd4d9f964ae4:app/src/machines/relay.rs:generic-api-key:241
+
+# The squash of #455 (8f153945): the variable `key` beside the public repository name in a roost
+# test, read as a generic key; renamed in the next commit.
+8f153945c0b5e263c54a3d608b4844c5b0964909:app/src/roosts.rs:generic-api-key:867
+
+# Found by the weekly full-history scan: the squash of #446 (3b06e9fc) and of #430 (497677d3) carry
+# alphabet-sequence `ghp_abcd…`/`ghp_0123…` values in redaction tests, and a Settings data key name.
+3b06e9fc78cdc3658306c72508c490d44cc4b388:app/src/session_transcript.rs:github-pat:216
+3b06e9fc78cdc3658306c72508c490d44cc4b388:app/src/session_transcript.rs:github-pat:228
+3b06e9fc78cdc3658306c72508c490d44cc4b388:crates/chat/src/lib.rs:github-pat:1846
+3b06e9fc78cdc3658306c72508c490d44cc4b388:crates/chat/src/lib.rs:github-pat:1847
+3b06e9fc78cdc3658306c72508c490d44cc4b388:ui/src/surfaces/settings/main.ts:generic-api-key:1577
+497677d34a2b2ef75590930452896ba0a7bac4e8:crates/connectors/src/github/diagnose.rs:github-pat:301

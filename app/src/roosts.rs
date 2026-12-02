@@ -839,12 +839,12 @@ mod tests {
 
     #[test]
     fn a_distro_session_perches_in_the_roost_its_bridge_read() {
-        let key = "github:rogeriojunior31/vults";
+        let roost = "github:rogeriojunior31/vults";
         let view = json!({
             "sessions": [
                 { "agent": "claude", "id": "s1", "status": "working", "cwd": "/w/vults" },
                 { "agent": "claude", "id": "s2", "status": "idle", "cwd": "/home/ana/vults", "machine": "wsl:Arch",
-                  "roost_key": key, "roost": "rogeriojunior31/Vults", "branch": "feat/wsl" },
+                  "roost_key": roost, "roost": "rogeriojunior31/Vults", "branch": "feat/wsl" },
                 { "agent": "codex", "id": "s3", "status": "idle", "cwd": "/home/ana/notes", "machine": "wsl:Arch",
                   "roost_key": "local:wsl:Arch:/home/ana/notes/.git", "roost": "notes", "branch": "main" },
                 // Outside a repository in the distro: no roost, as on this computer.
@@ -864,7 +864,7 @@ mod tests {
                 branch: Some("main".to_string()),
             })
         };
-        let shared = memory_file(key, "rogeriojunior31/Vults").unwrap();
+        let shared = memory_file(roost, "rogeriojunior31/Vults").unwrap();
         assert_eq!(
             repo(Path::new("/w/vults")).unwrap().memory().unwrap(),
             shared,
@@ -880,7 +880,7 @@ mod tests {
         let roosts = group(&view, repo, memory);
         assert_eq!(roosts.len(), 2);
         let both = &roosts[0];
-        assert_eq!(both.key, key);
+        assert_eq!(both.key, roost);
         assert_eq!(both.memory, ["One memory."]);
         assert_eq!(
             both.sessions.len(),
