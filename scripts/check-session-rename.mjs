@@ -66,6 +66,7 @@ assert.deepEqual(said.slice(1), [["keyboard", false], ["rename", "s1", "Login fi
 // The user's name comes first wherever a short name fits; a worktree's folder never names it.
 assert.equal(sessionName({ ...session, named: "Mine" }), "Mine");
 assert.equal(sessionName({ ...session, project: "agent-a18df", roost: "Vults" }), "Vults");
+assert.equal(sessionName({ ...session, project: "agent-a18df", roost: "rogeriojunior31/Vults" }), "Vults", "a GitHub roost goes by its repository");
 
 // The island releases the keyboard when the menu closes any other way.
 const render = readFileSync(new URL("../ui/src/island/render.ts", import.meta.url), "utf8");

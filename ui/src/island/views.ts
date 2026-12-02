@@ -23,9 +23,11 @@ export const agentName = (s: SessionView): string => s.agent_name
 
 /**
  * What a session is called where a short name fits: the user's own name for it, else its
- * repository (so a worktree's folder never names it), else its folder, else its agent.
+ * repository's name (so a worktree's folder never names it), else its folder, else its agent.
  */
-export const sessionName = (s: SessionView): string => s.named || s.roost || s.project || agentName(s);
+export const sessionName = (s: SessionView): string =>
+  // A GitHub roost is `owner/repo`: the repository's own name is what fits under a bird.
+  s.named || s.roost?.split("/").pop() || s.project || agentName(s);
 
 /** A status in a few words, for the pill's label and the habitat's names. */
 const STATUS_TEXT: Record<SessionView["status"], string> = {
