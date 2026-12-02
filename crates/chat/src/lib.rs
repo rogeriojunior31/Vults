@@ -210,7 +210,13 @@ pub struct CodexUsage {
 /// The Codex subscription's usage windows, from the `codex` the user logged into. `dir` is only
 /// where the server starts: the read touches no project.
 pub async fn codex_usage(dir: &Path) -> Result<CodexUsage, String> {
-    let read = tokio::time::timeout(USAGE_TIMEOUT, codex_server::AppServer::rate_limits(dir))
+    codex_usage_on(&launch::Local, dir).await
+}
+
+/// [`codex_usage`], asked of the `codex` on `launcher`'s machine with the login it has there;
+/// `dir` is a folder of that machine.
+pub async fn codex_usage_on(launcher: &dyn launch::Launcher, dir: &Path) -> Result<CodexUsage, String> {
+    let read = tokio::time::timeout(USAGE_TIMEOUT, codex_server::AppServer::rate_limits(launcher, dir))
         .await
         .map_err(|_| "Codex did not answer".to_string())??;
     let now = std::time::SystemTime::now()
@@ -226,7 +232,22 @@ pub async fn codex_usage(dir: &Path) -> Result<CodexUsage, String> {
 /// Uses one of Codex's banked resets through the `codex` the user logged into: Vults reads no
 /// credential. A timeout or a failed call is unsettled, so the caller keeps `key` for the retry.
 pub async fn codex_use_reset(dir: &Path, key: &str) -> vults_agents::resets::ResetOutcome {
-    match tokio::time::timeout(USAGE_TIMEOUT, codex_server::AppServer::consume_reset(dir, key)).await {
+    codex_use_reset_on(&launch::Local, dir, key).await
+}
+
+/// [`codex_use_reset`], through the `codex` on `launcher`'s machine: the reset spent is of the
+/// account signed in there.
+pub async fn codex_use_reset_on(
+    launcher: &dyn launch::Launcher,
+    dir: &Path,
+    key: &str,
+) -> vults_agents::resets::ResetOutcome {
+    match tokio::time::timeout(
+        USAGE_TIMEOUT,
+        codex_server::AppServer::consume_reset(launcher, dir, key),
+    )
+    .await
+    {
         Ok(Ok(result)) => vults_agents::resets::codex_claim(&result),
         _ => vults_agents::resets::ResetOutcome::Failed,
     }
@@ -237,7 +258,16 @@ pub const NO_ALLOWANCE: &str = "Claude usage: allowance unavailable";
 
 /// Only the CLI's native allowance request, never a prompt or a credential read by Vults.
 pub async fn claude_usage(dir: &Path) -> Result<Vec<vults_agents::usage::Window>, String> {
-    let read = tokio::time::timeout(USAGE_TIMEOUT, claude_account::read(dir))
+    claude_usage_on(&launch::Local, dir).await
+}
+
+/// [`claude_usage`], asked of the Claude Code on `launcher`'s machine, of the account signed in
+/// there; `dir` is a folder of that machine.
+pub async fn claude_usage_on(
+    launcher: &dyn launch::Launcher,
+    dir: &Path,
+) -> Result<Vec<vults_agents::usage::Window>, String> {
+    let read = tokio::time::timeout(USAGE_TIMEOUT, claude_account::read(launcher, dir))
         .await
         .map_err(|_| "Claude usage: timed out".to_string())??;
     let now = std::time::SystemTime::now()
@@ -253,7 +283,12 @@ pub async fn claude_usage(dir: &Path) -> Result<Vec<vults_agents::usage::Window>
 /// The plan's name from Claude Code's own `initialize` answer (what its account says it is on);
 /// no prompt, no model turn, no credential read by Vults.
 pub async fn claude_plan(dir: &Path) -> Option<String> {
-    let init = tokio::time::timeout(USAGE_TIMEOUT, claude_account::initialize(&launch::Local, dir))
+    claude_plan_on(&launch::Local, dir).await
+}
+
+/// [`claude_plan`], of the Claude Code on `launcher`'s machine.
+pub async fn claude_plan_on(launcher: &dyn launch::Launcher, dir: &Path) -> Option<String> {
+    let init = tokio::time::timeout(USAGE_TIMEOUT, claude_account::initialize(launcher, dir))
         .await
         .ok()?
         .ok()?;

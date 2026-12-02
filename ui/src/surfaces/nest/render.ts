@@ -112,7 +112,7 @@ export interface NestBackend {
   openPlanPage?: (agent: "claude" | "codex") => Promise<void>;
   /** Plans' *Read again*. */
   usageReadNow?: () => Promise<void>;
-  useReset?: (agent: "claude" | "codex") => Promise<string>;
+  useReset?: (agent: "claude" | "codex", kind?: string, machine?: string) => Promise<string>;
   /** Removes a worktree Vults made, with its conversation (section 4, step 8). */
   removeWorktree?: (path: string) => Promise<void>;
   /** *Name again* (T3). */

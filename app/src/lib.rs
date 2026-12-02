@@ -63,6 +63,7 @@ mod traces;
 mod tray;
 pub mod update;
 mod usage;
+mod usage_machines;
 mod usage_scan;
 mod voice;
 pub mod voice_commands;

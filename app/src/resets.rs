@@ -16,18 +16,19 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use tauri::AppHandle;
-use vults_agents::resets::{ClaudeResets, ResetOutcome};
+use vults_agents::resets::{ClaudeResets, ResetOutcome, SignIn};
 use vults_agents::usage::Credits;
 use vults_connectors::Gate;
 use vults_core::audit::{Act, Actor, Audit};
+use vults_protocol::MachineId;
 
 /// Claude's banked resets are read this often while the switch is on: the count moves slowly.
 const EVERY: Duration = Duration::from_secs(30 * 60);
 const MAX_WAIT: Duration = Duration::from_secs(4 * 3600);
 
-/// Claude's last read: the count shown and the grant a click would use. Cleared when its switch
-/// goes off.
-static CLAUDE: Mutex<Option<ClaudeResets>> = Mutex::new(None);
+/// Claude's last read on each machine: the count shown and the grant a click would use. Cleared
+/// when its switch goes off.
+static CLAUDE: Mutex<BTreeMap<MachineId, ClaudeResets>> = Mutex::new(BTreeMap::new());
 /// One attempt at a time per provider (one login each): a second click waits for the first.
 static CODEX_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 static CLAUDE_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
@@ -102,32 +103,108 @@ fn new_key() -> String {
     )
 }
 
-fn claude_files() -> vults_chat::claude_resets::ClaudeFiles {
-    let dirs = crate::paths::agent_dirs();
-    vults_chat::claude_resets::ClaudeFiles {
-        credentials: dirs
-            .agent("CLAUDE_CONFIG_DIR", ".claude")
-            .join(".credentials.json"),
-        account: vults_agents::claude_state_file(&dirs),
+/// Where an account lives and how its Claude Code and its sign-in are reached: this computer,
+/// or a connected distro through its bridge.
+pub(crate) enum Place {
+    Here,
+    Distro(crate::machines::usage::Connected),
+}
+
+impl Place {
+    /// The place of `machine`'s accounts, when it can be asked now.
+    pub(crate) fn of(app: &AppHandle, machine: &MachineId) -> Option<Self> {
+        if machine.is_local() {
+            Some(Self::Here)
+        } else {
+            crate::machines::usage::one(app, machine).map(Self::Distro)
+        }
+    }
+
+    pub(crate) fn machine(&self) -> MachineId {
+        match self {
+            Self::Here => MachineId::local(),
+            Self::Distro(distro) => distro.machine.clone(),
+        }
+    }
+
+    /// What starts that machine's CLI, and a folder there to start it in: the app's own empty
+    /// chat folder here, the user's home in a distro.
+    pub(crate) fn launcher(
+        &self,
+        app: &AppHandle,
+    ) -> (std::sync::Arc<dyn vults_chat::launch::Launcher>, PathBuf) {
+        match self {
+            Self::Here => {
+                let dir = crate::paths::chat_dir();
+                let _ = std::fs::create_dir_all(&dir);
+                (vults_chat::launch::local(), dir)
+            }
+            Self::Distro(distro) => crate::machines::chat::launch(app, &distro.machine, &distro.home),
+        }
+    }
+
+    /// Claude Code's sign-in, read now from its own files where they are: by the app here, by
+    /// the distro's bridge there (it crosses the bridge's stream once, in memory). Only called
+    /// with **Claude usage** on, right before the one request it is for; the caller drops it
+    /// with that request. An error says only that it could not be read.
+    async fn sign_in(&self, organization: bool) -> Result<SignIn, &'static str> {
+        match self {
+            Self::Here => tauri::async_runtime::spawn_blocking(move || {
+                vults_agents::resets::claude_sign_in(&crate::paths::agent_dirs(), organization)
+            })
+            .await
+            .map_err(|_| "Could not read Claude Code's sign-in.")?
+            .map_err(|_| "Could not read Claude Code's sign-in."),
+            Self::Distro(distro) => crate::machines::usage::sign_in(&distro.requests, organization).await,
+        }
     }
 }
 
-/// Claude's banked resets last read, for the Plans tab beside Codex's.
-pub fn claude_credits() -> Option<Credits> {
+/// Reads the banked resets of the Claude account at `place`: Claude Code's version there, then
+/// its sign-in, then the one request to Anthropic, which leaves from this app whichever machine
+/// the account is on. The caller asked the gate.
+pub(crate) async fn read_claude(app: &AppHandle, place: &Place) -> Result<Option<ClaudeResets>, String> {
+    let (launcher, dir) = place.launcher(app);
+    let version = match vults_chat::claude_resets::version(&*launcher, &dir).await {
+        Ok(version) => version,
+        // No Claude Code and no sign-in: nothing to read, and nothing worth a warning.
+        Err(e) => {
+            return match place.sign_in(false).await?.token {
+                None => Ok(None),
+                Some(_) => Err(e),
+            };
+        }
+    };
+    let sign_in = place.sign_in(false).await?;
+    vults_chat::claude_resets::read(&version, sign_in, crate::usage::epoch_now()).await
+}
+
+/// What a machine's read gave; none when its account has nothing to offer.
+pub(crate) fn keep_claude(machine: &MachineId, read: Option<ClaudeResets>) {
+    let mut all = CLAUDE.lock().unwrap_or_else(|e| e.into_inner());
+    match read {
+        Some(read) => all.insert(machine.clone(), read),
+        None => all.remove(machine),
+    };
+}
+
+/// Claude's banked resets last read on `machine`, for the Plans tab beside Codex's.
+pub fn claude_credits_on(machine: &MachineId) -> Option<Credits> {
     CLAUDE
         .lock()
         .unwrap_or_else(|e| e.into_inner())
-        .as_ref()
+        .get(machine)
         .map(|r| r.credits.clone())
 }
 
 pub fn wake() {
     WAKE.notify_one();
+    crate::usage_machines::wake();
 }
 
-/// The switch went off: what was read goes too.
+/// The switch went off: what was read goes too, of every machine.
 pub fn forget_claude() {
-    *CLAUDE.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    CLAUDE.lock().unwrap_or_else(|e| e.into_inner()).clear();
     wake();
 }
 
@@ -167,7 +244,7 @@ pub fn start(app: &AppHandle) {
             if allowed {
                 let started = Instant::now();
                 let _ = std::fs::write(last_read_path(), crate::usage::epoch_now().to_string());
-                let read = vults_chat::claude_resets::read(&claude_files(), crate::usage::epoch_now()).await;
+                let read = read_claude(&app, &Place::Here).await;
                 gate.done(crate::gate::CLAUDE_RESETS_READ, read.is_ok(), started.elapsed());
                 wait = match read {
                     Ok(read) => {
@@ -183,7 +260,7 @@ pub fn start(app: &AppHandle) {
                             ),
                         }
                         if crate::settings::claude_resets(&app) {
-                            *CLAUDE.lock().unwrap_or_else(|e| e.into_inner()) = read;
+                            keep_claude(&MachineId::local(), read);
                         }
                         EVERY
                     }
@@ -202,6 +279,21 @@ pub fn start(app: &AppHandle) {
     });
 }
 
+/// The name an attempt's key is kept under: the provider, the kind of reset when Claude has
+/// several, and the machine when the account is not this computer's. This computer's names are
+/// the ones from before machines, so a pending attempt survives the update.
+fn slot(agent: &str, kind: Option<&str>, machine: &MachineId) -> String {
+    let slot = match kind {
+        Some(kind) => format!("{agent}:{kind}"),
+        None => agent.to_owned(),
+    };
+    if machine.is_local() {
+        slot
+    } else {
+        format!("{slot}@{machine}")
+    }
+}
+
 /// What a click can be answered before anything is sent.
 fn refused(code: &str) -> Result<String, String> {
     Ok(code.to_owned())
@@ -215,6 +307,7 @@ pub async fn plan_use_reset(
     window: tauri::Webview,
     agent: String,
     kind: Option<String>,
+    machine: Option<String>,
 ) -> Result<String, String> {
     if window.label() != crate::NEST {
         return Err("only the Nest can do this".into());
@@ -224,6 +317,20 @@ pub async fn plan_use_reset(
         "claude" => (crate::gate::CLAUDE_RESET, &CLAUDE_LOCK),
         _ => return Err("No reset for that plan".into()),
     };
+    // The account the card is of: this computer's, or a connected distro's. A text that names
+    // no machine is refused, never taken for this computer.
+    let machine: MachineId = match machine.as_deref() {
+        None => MachineId::local(),
+        Some(text) => text.parse().map_err(|_| "No such machine".to_string())?,
+    };
+    let Some(place) = Place::of(&app, &machine) else {
+        return Err(
+            crate::machines::workspace::sentence(crate::machines::agents::Unreachable::NotConnected).into(),
+        );
+    };
+    // Each machine's account has its own budget and trace (docs/dev/wsl.md, Q11).
+    let feature = crate::gate::on(feature, &machine);
+    let feature = feature.as_str();
     let on = if agent == "codex" {
         crate::settings::codex_usage(&app)
     } else {
@@ -238,7 +345,7 @@ pub async fn plan_use_reset(
         let next = CLAUDE
             .lock()
             .unwrap_or_else(|e| e.into_inner())
-            .as_ref()
+            .get(&machine)
             .and_then(|r| match &kind {
                 Some(kind) => r.grants.iter().find(|(k, _)| k == kind).map(|(_, g)| g.clone()),
                 None => r.next_grant.clone(),
@@ -254,10 +361,7 @@ pub async fn plan_use_reset(
     if !gate.allow(feature) {
         return refused("limit");
     }
-    let slot = match (&grant, &kind) {
-        (Some(_), Some(kind)) => format!("{agent}:{kind}"),
-        _ => agent.clone(),
-    };
+    let slot = slot(&agent, grant.as_ref().and(kind.as_deref()), &machine);
     let path = keys_path();
     let key = {
         let mut keys = Keys::load(&path);
@@ -270,13 +374,21 @@ pub async fn plan_use_reset(
         key
     };
     let started = Instant::now();
+    let (launcher, dir) = place.launcher(&app);
     let outcome = match grant {
-        Some(grant) => vults_chat::claude_resets::redeem(&claude_files(), &grant, &key).await,
-        None => {
-            let dir = crate::paths::chat_dir();
-            let _ = std::fs::create_dir_all(&dir);
-            vults_chat::codex_use_reset(&dir, &key).await
-        }
+        // Ids of another shape send nothing, and then the sign-in is not read at all.
+        Some(grant) if !vults_chat::claude_resets::redeemable(&grant, &key) => ResetOutcome::NoCredit,
+        Some(grant) => match vults_chat::claude_resets::version(&*launcher, &dir).await {
+            Err(_) => ResetOutcome::Failed,
+            Ok(version) => match place.sign_in(true).await {
+                Ok(sign_in) => vults_chat::claude_resets::redeem(&version, sign_in, &grant, &key).await,
+                // Unreadable is the card's "refused or could not be read"; a distro that did
+                // not answer is unsettled, and the attempt keeps its key.
+                Err(_) if machine.is_local() => ResetOutcome::SignedOut,
+                Err(_) => ResetOutcome::Failed,
+            },
+        },
+        None => vults_chat::codex_use_reset_on(&*launcher, &dir, &key).await,
     };
     gate.done(feature, outcome != ResetOutcome::Failed, started.elapsed());
     let mut keys = Keys::load(&path);
@@ -284,15 +396,18 @@ pub async fn plan_use_reset(
     if keys.save(&path).is_err() {
         tracing::warn!("plan reset: could not clear the attempt key");
     }
-    crate::audit::keep(Audit::new(
-        Actor::Human,
-        Act::ExternalWrite,
-        &agent,
-        "",
-        "plan_reset",
-        &serde_json::json!({ "outcome": outcome.name(), "idempotencyKey": key }).to_string(),
-    ));
-    tracing::info!(agent, outcome = outcome.name(), "plan reset attempted");
+    crate::audit::keep(
+        Audit::new(
+            Actor::Human,
+            Act::ExternalWrite,
+            &agent,
+            "",
+            "plan_reset",
+            &serde_json::json!({ "outcome": outcome.name(), "idempotencyKey": key }).to_string(),
+        )
+        .on(&place.machine()),
+    );
+    tracing::info!(agent, %machine, outcome = outcome.name(), "plan reset attempted");
     // The windows and the count changed (or may have): read them again now, and once more
     // shortly after, since a provider's usage can lag its reset.
     crate::usage::wake();
@@ -308,6 +423,29 @@ pub async fn plan_use_reset(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_attempt_on_a_distro_s_account_has_its_own_key() {
+        let here = MachineId::local();
+        let distro = MachineId::wsl("Ubuntu").unwrap();
+        assert_eq!(slot("codex", None, &here), "codex", "as before machines");
+        assert_eq!(slot("claude", Some("weekly"), &here), "claude:weekly");
+        assert_eq!(slot("codex", None, &distro), "codex@wsl:Ubuntu");
+        assert_eq!(
+            slot("claude", Some("weekly"), &distro),
+            "claude:weekly@wsl:Ubuntu"
+        );
+        // Two accounts, two attempts: a retry on one never reuses the other's key.
+        let mut keys = Keys::default();
+        let a = keys.key_for(&slot("claude", Some("full"), &here), || "k-here".into());
+        let b = keys.key_for(&slot("claude", Some("full"), &distro), || "k-distro".into());
+        assert_ne!(a, b);
+        keys.answered(&slot("claude", Some("full"), &distro), ResetOutcome::Reset);
+        assert_eq!(
+            keys.key_for(&slot("claude", Some("full"), &here), || "new".into()),
+            "k-here"
+        );
+    }
 
     #[test]
     fn a_restart_does_not_read_claudes_resets_again_at_once() {

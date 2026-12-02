@@ -22,9 +22,13 @@ export type PlansBackend = {
   settings: (section: string) => void;
   openPage?: (agent: Agent) => Promise<void>;
   readNow?: () => Promise<void>;
-  /** Spends one banked reset (after the card's confirm); answers the outcome's name. */
-  useReset?: (agent: Agent, kind?: string) => Promise<string>;
+  /** Spends one banked reset (after the card's confirm); answers the outcome's name. `machine`
+   *  names the WSL distro whose account the card is of; none for this computer's. */
+  useReset?: (agent: Agent, kind?: string, machine?: string) => Promise<string>;
 };
+
+/** Whose accounts a card shows when they are not this computer's: a connected WSL distro. */
+type Where = { machine: string; name: string };
 
 const NAMES: Record<Agent, string> = { claude: "Claude Code", codex: "Codex" };
 /** After this long without a good read, figures are said to be stale even with no failure. */
@@ -124,14 +128,17 @@ function freshness(source: PlanSource | undefined, nowSec: number): HTMLElement 
 }
 
 /** One reset a card offers: Codex's, or one kind of Claude's (`full`, `weekly`, `session`, `fable`). */
-type Choice = { agent: Agent; kind?: string };
-const choiceId = (c: Choice) => (c.kind ? `${c.agent}:${c.kind}` : c.agent);
+type Choice = { agent: Agent; kind?: string; machine?: string; /** The distro's name, for the confirm. */ place?: string };
+/** An account's own name in the flow's state: the provider, and the distro when it lives in one. */
+const accountId = (agent: Agent, machine?: string) => (machine ? `${agent}@${machine}` : agent);
+const choiceId = (c: Choice) => (c.kind ? `${accountId(c.agent, c.machine)}:${c.kind}` : accountId(c.agent, c.machine));
 
 /** The *Use a reset* flow's state, kept across the card's repaints; keyed by [`choiceId`]. */
 type ResetControl = {
   confirming: string | null;
   using: string | null;
-  said: Partial<Record<Agent, { text: string; tone: "ok" | "warning" }>>;
+  /** What the last attempt on each account came to, by [`accountId`]. */
+  said: Partial<Record<string, { text: string; tone: "ok" | "warning" }>>;
   ask: (c: Choice) => void;
   cancel: () => void;
   use: (c: Choice) => void;
@@ -179,6 +186,8 @@ function confirmUse(c: Choice, reset: ResetControl): HTMLElement {
   const no = el("button", { class: "btn secondary", text: t("Cancel"), onclick: () => reset.cancel() });
   no.dataset.planFocus = `cancel:${choiceId(c)}`;
   const box = el("div", { class: "plan-confirm" },
+    // Which account pays is said before the question: the one signed in inside that distro.
+    c.place ? el("p", { text: t("This spends a reset of the account signed in inside the WSL distro {name}.", { name: c.place }) }) : null,
     el("p", { text: c.kind
       ? `${t("Use one of {name}'s banked resets now? It spends one reset and cannot be undone.", { name })} ${kindWords(c.kind, 0).what}`
       : t("Use one of {name}'s banked resets now? It clears the plan's current limits and spends one reset. This cannot be undone.", { name }) }),
@@ -191,8 +200,9 @@ function confirmUse(c: Choice, reset: ResetControl): HTMLElement {
   return box;
 }
 
-function card(agent: Agent, view: UsageView, nowSec: number, b: PlansBackend, reset: ResetControl): HTMLElement {
+function card(agent: Agent, view: Pick<UsageView, "windows" | "credits" | "plans">, nowSec: number, b: PlansBackend, reset: ResetControl, where?: Where): HTMLElement {
   const name = NAMES[agent];
+  const machine = where?.machine;
   const source = view.plans?.find(p => p.agent === agent);
   const windows = view.windows.filter(w => w.agent === agent);
   const mark = brandMark(agent, name, 16);
@@ -243,8 +253,8 @@ function card(agent: Agent, view: UsageView, nowSec: number, b: PlansBackend, re
   // offers them. Codex has one kind.
   const choices: { c: Choice; label: string }[] = !usable ? []
     : credits?.options?.length
-      ? credits.options.map(o => ({ c: { agent, kind: o.kind }, label: kindWords(o.kind, o.left).use }))
-      : [{ c: { agent }, label: t("Use a reset") }];
+      ? credits.options.map(o => ({ c: { agent, kind: o.kind, machine, place: where?.name }, label: kindWords(o.kind, o.left).use }))
+      : [{ c: { agent, machine, place: where?.name }, label: t("Use a reset") }];
   const acts: HTMLElement[] = [];
   const asking = choices.find(x => choiceId(x.c) === reset.confirming);
   for (const { c, label } of choices) {
@@ -260,9 +270,10 @@ function card(agent: Agent, view: UsageView, nowSec: number, b: PlansBackend, re
     el("div", { class: "plan-banked" }, icon("tag", 13, 2), el("span", { text: banked })),
     el("div", { class: "plan-acts" }, ...acts),
     asking ? confirmUse(asking.c, reset) : null,
-    said(reset.said[agent]));
+    said(reset.said[accountId(agent, machine)]));
   const section = el("article", { class: "plan-card" }, head, el("div", { class: "plan-windows" }, ...body), resets);
   section.dataset.agent = agent;
+  if (machine) section.dataset.machine = machine;
   return section;
 }
 
@@ -300,22 +311,25 @@ export function createPlans(b: PlansBackend): { element: HTMLElement; refresh: (
     confirming: null,
     using: null,
     said: {},
-    ask: c => { reset.confirming = choiceId(c); reset.said[c.agent] = undefined; paint(); },
+    ask: c => { reset.confirming = choiceId(c); reset.said[accountId(c.agent, c.machine)] = undefined; paint(); },
     cancel: () => {
       const id = reset.confirming;
       reset.confirming = null;
       paint();
-      if (id) (element.querySelector(`[data-plan-focus="use:${id}"]`) as HTMLElement | null)?.focus();
+      // Compared as text, not put in a selector: a distro's name may hold any character.
+      if (id) [...element.querySelectorAll<HTMLElement>("[data-plan-focus]")].find(e => e.dataset.planFocus === `use:${id}`)?.focus();
     },
     use: c => {
       const agent = c.agent;
+      const account = accountId(agent, c.machine);
       if (!b.useReset || reset.using) return;
       reset.confirming = null;
       reset.using = choiceId(c);
       paint();
-      void (c.kind ? b.useReset(agent, c.kind) : b.useReset(agent)).then(
-        outcome => { reset.said[agent] = resetSaid(outcome, NAMES[agent]); },
-        error => { reset.said[agent] = { tone: "warning", text: t("Could not use a reset: {error}", { error: t(String(error)) }) }; },
+      // The reset spent is of the account the card shows: its machine goes with the click.
+      void b.useReset(agent, c.kind, c.machine).then(
+        outcome => { reset.said[account] = resetSaid(outcome, NAMES[agent]); },
+        error => { reset.said[account] = { tone: "warning", text: t("Could not use a reset: {error}", { error: t(String(error)) }) }; },
       ).finally(() => {
         reset.using = null;
         // The app reads the plan again; look twice as it lands, as *Read again* does.
@@ -353,6 +367,17 @@ export function createPlans(b: PlansBackend): { element: HTMLElement; refresh: (
         el("button", { class: "btn", text: t("Try again"), onclick: refresh }), String(failed))] : []),
       ...[tightest(view, nowSec)].filter((x): x is HTMLElement => x !== null),
       el("div", { class: "plan-cards" }, card("claude", view, nowSec, b, reset), card("codex", view, nowSec, b, reset)),
+      // A plan is its account's: the accounts signed in inside a connected WSL distro have their
+      // own cards under its name, read there, never mixed with this computer's.
+      ...(view.machines ?? []).map(m => {
+        const where = { machine: m.machine, name: m.name };
+        const group = el("section", { class: "plan-machine" },
+          el("h3", { text: t("Plans in the WSL distro {name}", { name: m.name }) }),
+          el("p", { class: "plan-others", text: t("The accounts signed in inside this distro, asked of the CLIs installed there. With Claude usage on, Vults reads the sign-in of this distro's Claude Code for its banked resets, sent only to Anthropic. Each machine has its own daily limit of reads.") }),
+          el("div", { class: "plan-cards" }, card("claude", m, nowSec, b, reset, where), card("codex", m, nowSec, b, reset, where)));
+        group.dataset.machine = m.machine;
+        return group;
+      }),
       el("p", { class: "plan-others", text: t("OpenCode, Antigravity and the other agents do not report plan windows to Vults; their tokens and cost are in Activity → Cost.") }));
   };
   // Times, the pace and a reset passing move without a new read: a repaint each minute while the

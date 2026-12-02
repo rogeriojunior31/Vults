@@ -226,6 +226,9 @@ pub struct Usage {
     pub credits: Vec<vults_agents::usage::Credits>,
     /// Each readable plan's switch, name and freshness, for the Plans tab.
     pub plans: Vec<crate::usage::PlanSource>,
+    /// The same three lists for the accounts of each connected WSL distro; empty with none.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub machines: Vec<crate::usage::MachinePlans>,
     /// The last days with spend, oldest first.
     pub days: Vec<DaySpend>,
     pub roosts: Vec<RoostSpend>,
@@ -269,6 +272,7 @@ pub async fn nest_usage(app: AppHandle, window: tauri::Webview) -> Result<Usage,
         windows,
         credits: crate::usage::credits(),
         plans: crate::usage::plans(&app),
+        machines: crate::usage::machines(&app),
         // The note sits under the two weeks: only their spend says it.
         subscription: days.iter().any(|(_, d)| d.subscription),
         days: days

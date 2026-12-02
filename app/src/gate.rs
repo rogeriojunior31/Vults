@@ -115,9 +115,46 @@ impl Drop for Reservation {
     }
 }
 
-/// Requests one feature may make in any 24 hours. A feature not named here has none: it must
-/// choose its budget before its first request.
+/// The features whose account lives on a machine: a plan's usage read, its banked resets, and
+/// using one. Each has one budget and one trace per machine (docs/dev/wsl.md, Q11): what is read
+/// of a distro's account never spends this computer's budget. Their switches stay one per
+/// feature.
+const PER_MACHINE: [&str; 5] = [USAGE, CLAUDE_USAGE, CODEX_RESET, CLAUDE_RESETS_READ, CLAUDE_RESET];
+
+/// The gate's key of `feature` on `machine`: the feature's own name for this computer (so its
+/// budget and traces from before machines still count), `<feature>@<machine>` for another.
+pub fn on(feature: &str, machine: &vults_protocol::MachineId) -> String {
+    if machine.is_local() {
+        feature.to_owned()
+    } else {
+        format!("{feature}@{machine}")
+    }
+}
+
+/// A key's feature and, when it is another machine's, that machine as written.
+fn parts(key: &str) -> (&str, Option<&str>) {
+    match key.split_once('@') {
+        Some((feature, machine)) => (feature, Some(machine)),
+        None => (key, None),
+    }
+}
+
+/// The feature a key is counted as: its own, or none when it names a machine and the feature
+/// has no budget per machine (so no key can be made up to get a second budget).
+fn base(key: &str) -> Option<&str> {
+    match parts(key) {
+        (feature, None) => Some(feature),
+        (feature, Some(_)) => PER_MACHINE.contains(&feature).then_some(feature),
+    }
+}
+
+/// Requests one feature may make in any 24 hours, on each machine for the features that have
+/// an account there. A feature not named here has none: it must choose its budget before its
+/// first request.
 pub fn budget(feature: &str) -> usize {
+    let Some(feature) = base(feature) else {
+        return 0;
+    };
     match feature {
         USAGE | CLAUDE_USAGE => USAGE_BUDGET,
         CODEX_RESET | CLAUDE_RESET => RESET_BUDGET,
@@ -143,6 +180,20 @@ pub fn budget(feature: &str) -> usize {
 
 /// Is `feature` switched on in these settings? The gate asks before every request.
 pub fn switched_on(s: &crate::settings::Settings, feature: &str) -> bool {
+    // Another machine's key opens only for a distro the user turned on (with its Lab), and
+    // then by the feature's one switch.
+    let feature = match parts(feature) {
+        (feature, None) => feature,
+        (feature, Some(machine)) => {
+            let known = machine
+                .parse::<vults_protocol::MachineId>()
+                .is_ok_and(|machine| s.machines_on().contains(&machine));
+            if !known || !PER_MACHINE.contains(&feature) {
+                return false;
+            }
+            feature
+        }
+    };
     if feature == VOICE_CODEX_CONSULTATION {
         vults_chat::consult_codex::SUBSCRIPTION_AUTH_QUALIFIED
             && s.voice_codex_consultation
@@ -189,6 +240,9 @@ pub fn switched_on(s: &crate::settings::Settings, feature: &str) -> bool {
     }
 }
 
+/// Reads back the last day's requests of a key the gate was not built with.
+type LateSeed = Box<dyn Fn(&str) -> Vec<i64> + Send + Sync>;
+
 pub struct NetGate {
     /// Is this feature (a connector, or the usage read) switched on by the user?
     switch: Box<dyn Fn(&str) -> bool + Send + Sync>,
@@ -198,6 +252,12 @@ pub struct NetGate {
     sent: Mutex<BTreeMap<String, VecDeque<Instant>>>,
     /// Where each request's span goes.
     trace: Box<dyn Fn(Span) + Send + Sync>,
+    /// The last day's requests of a key first asked for after the gate was built (another
+    /// machine's, turned on later): read back once, as the seed is, so a restart gives it no
+    /// fresh budget either.
+    late: Option<LateSeed>,
+    /// This run's clock at the gate's start, to place those times on it.
+    born: (Instant, i64),
 }
 
 impl NetGate {
@@ -219,7 +279,43 @@ impl NetGate {
             budget: Box::new(budget),
             sent: Mutex::new(sent),
             trace: Box::new(trace),
+            late: None,
+            born: (now, now_ms),
         }
+    }
+
+    /// With the last day's requests of a key the seed did not hold, read when it is first asked.
+    pub fn with_late_seed(mut self, late: impl Fn(&str) -> Vec<i64> + Send + Sync + 'static) -> Self {
+        self.late = Some(Box::new(late));
+        self
+    }
+
+    /// A key's recent requests, read back first when the gate never held it.
+    fn times<'a>(
+        &self,
+        sent: &'a mut BTreeMap<String, VecDeque<Instant>>,
+        key: &str,
+    ) -> &'a mut VecDeque<Instant> {
+        if !sent.contains_key(key)
+            && let Some(late) = &self.late
+        {
+            let (born, born_ms) = self.born;
+            let at =
+                |t: i64| born.checked_sub(Duration::from_millis(u64::try_from(born_ms - t).unwrap_or(0)));
+            sent.insert(key.to_owned(), late(key).into_iter().filter_map(at).collect());
+        }
+        sent.entry(key.to_owned()).or_default()
+    }
+
+    /// How long ago `key`'s last request went out, restarts included; none when none did in the
+    /// last day. For a read that must not be repeated by an app started again and again.
+    pub fn since_last(&self, key: &str) -> Option<Duration> {
+        let mut sent = self.sent.lock().ok()?;
+        let now = Instant::now();
+        self.times(&mut sent, key)
+            .iter()
+            .map(|at| now.saturating_duration_since(*at))
+            .min()
     }
 
     fn allow_at(&self, connector: &str, now: Instant) -> bool {
@@ -229,7 +325,7 @@ impl NetGate {
         let Ok(mut sent) = self.sent.lock() else {
             return false;
         };
-        let times = sent.entry(connector.to_owned()).or_default();
+        let times = self.times(&mut sent, connector);
         // Whatever their order (a seed, a clock): only the last 24 hours count.
         times.retain(|t| now.duration_since(*t) < DAY);
         let budget = (self.budget)(connector);
@@ -359,19 +455,23 @@ pub fn shared(app: &AppHandle) -> Arc<NetGate> {
         features.push(VOICE_CONSULTATION);
         features.push(VOICE_CODEX_CONSULTATION);
         let handle = app.clone();
-        Arc::new(NetGate::new(
-            move |feature| {
-                use tauri::Manager;
-                handle
-                    .state::<crate::settings::SettingsState>()
-                    .0
-                    .lock()
-                    .is_ok_and(|s| switched_on(&s, feature))
-            },
-            budget,
-            seed(&features),
-            |span| crate::writer::send(crate::writer::Job::Span(span)),
-        ))
+        Arc::new(
+            NetGate::new(
+                move |feature| {
+                    use tauri::Manager;
+                    handle
+                        .state::<crate::settings::SettingsState>()
+                        .0
+                        .lock()
+                        .is_ok_and(|s| switched_on(&s, feature))
+                },
+                budget,
+                seed(&features),
+                |span| crate::writer::send(crate::writer::Job::Span(span)),
+            )
+            // A machine's own key is not known at start: its last day is read at its first ask.
+            .with_late_seed(|key| seed(&[key]).remove(key).unwrap_or_default()),
+        )
     })
     .clone()
 }
@@ -415,6 +515,12 @@ pub fn span_name(connector: &str) -> String {
 }
 
 fn request_span(connector: &str, ok: bool, start_ms: i64, end_ms: i64) -> Span {
+    let (target, machine) = parts(connector);
+    let mut attrs = json!({ "vults.feature": feature(connector), "vults.target": target });
+    // Another machine's request says whose: each machine has its own trace (Q11).
+    if let Some(machine) = machine {
+        attrs["vults.machine"] = json!(machine);
+    }
     Span {
         trace: crate::traces::new_id(),
         span: crate::traces::new_id(),
@@ -424,12 +530,12 @@ fn request_span(connector: &str, ok: bool, start_ms: i64, end_ms: i64) -> Span {
         start_ms,
         end_ms,
         status: if ok { "ok" } else { "error" }.into(),
-        attrs: json!({ "vults.feature": feature(connector), "vults.target": connector }),
+        attrs,
     }
 }
 
 fn feature(key: &str) -> &'static str {
-    match key {
+    match parts(key).0 {
         USAGE | CLAUDE_USAGE | MODEL_PRICES | CLAUDE_RESETS_READ => "usage",
         CODEX_RESET | CLAUDE_RESET => "plan-reset",
         WEB => "web",
@@ -923,6 +1029,96 @@ mod tests {
         assert_eq!(budget(CODEX_RESET), 10);
         assert_eq!(budget(CLAUDE_RESET), 10);
         assert_eq!(budget(CLAUDE_RESETS_READ), 60);
+    }
+
+    #[test]
+    fn a_distro_s_account_has_its_own_budget_trace_and_no_switch_of_its_own() {
+        use vults_connectors::Gate;
+        let distro = vults_protocol::MachineId::wsl("Ubuntu").unwrap();
+        let here = vults_protocol::MachineId::local();
+        assert_eq!(
+            on(CLAUDE_USAGE, &here),
+            CLAUDE_USAGE,
+            "this computer's key is unchanged"
+        );
+        let key = on(CLAUDE_RESETS_READ, &distro);
+        assert_eq!(key, "claude-resets-read@wsl:Ubuntu");
+        for feature in PER_MACHINE {
+            assert_eq!(budget(&on(feature, &distro)), budget(feature), "{feature}");
+        }
+        // Only the features with an account there: no other key gets a second budget.
+        for feature in [WEB, PHONE, "github", CLEANUP, MODEL_PRICES, UPDATE] {
+            assert_eq!(budget(&on(feature, &distro)), 0, "{feature}");
+        }
+
+        // The switch is the feature's one; the machine must be one the user turned on.
+        let mut s = crate::settings::Settings {
+            claude_usage: true,
+            ..Default::default()
+        };
+        assert!(switched_on(&s, CLAUDE_RESETS_READ));
+        assert!(!switched_on(&s, &key), "a distro that is not on reads nothing");
+        s.machines.insert(distro.clone());
+        assert!(!switched_on(&s, &key), "nor with the Lab off");
+        s.labs.insert(vults_core::labs::Lab::Wsl.id().to_string(), true);
+        assert!(switched_on(&s, &key));
+        assert!(!switched_on(&s, &on(USAGE, &distro)), "Codex's switch is another");
+        s.web = true;
+        assert!(!switched_on(&s, &on(WEB, &distro)));
+        assert!(!switched_on(&s, "claude-usage@nowhere"));
+        s.claude_usage = false;
+        assert!(!switched_on(&s, &key), "the switch off closes every machine");
+
+        // Each machine counts its own requests, and a late key is seeded once from its traces.
+        let spans = Arc::new(Mutex::new(Vec::new()));
+        let sink = spans.clone();
+        let asked = Arc::new(Mutex::new(Vec::new()));
+        let seen = asked.clone();
+        let g = NetGate::new(
+            |_| true,
+            |_| 2,
+            BTreeMap::new(),
+            move |s| sink.lock().unwrap().push(s),
+        )
+        .with_late_seed(move |key| {
+            seen.lock().unwrap().push(key.to_owned());
+            if key.contains('@') {
+                vec![crate::traces::now_ms() - 1000]
+            } else {
+                Vec::new()
+            }
+        });
+        let start = Instant::now();
+        assert!(g.allow_at(CLAUDE_RESETS_READ, start));
+        assert!(g.allow_at(CLAUDE_RESETS_READ, start));
+        assert!(
+            !g.allow_at(CLAUDE_RESETS_READ, start),
+            "this computer's two are spent"
+        );
+        assert!(g.allow_at(&key, start), "the distro's are its own");
+        assert!(
+            !g.allow_at(&key, start),
+            "and one of its two went before this start"
+        );
+        assert_eq!(
+            *asked.lock().unwrap(),
+            [CLAUDE_RESETS_READ.to_string(), key.clone()],
+            "read back once each"
+        );
+        assert!(g.since_last(&key).is_some_and(|d| d < Duration::from_secs(5)));
+        assert_eq!(
+            g.since_last(&on(CLAUDE_USAGE, &distro)).map(|d| d.as_secs()),
+            Some(1)
+        );
+        g.done(&key, true, Duration::from_millis(5));
+        g.done(CLAUDE_RESETS_READ, true, Duration::from_millis(5));
+        let spans = spans.lock().unwrap();
+        assert_eq!(spans[0].name, "request claude-resets-read@wsl:Ubuntu");
+        assert_eq!(spans[0].attrs["vults.machine"], "wsl:Ubuntu");
+        assert_eq!(spans[0].attrs["vults.target"], CLAUDE_RESETS_READ);
+        assert_eq!(spans[0].attrs["vults.feature"], "usage");
+        assert_eq!(spans[1].name, "request claude-resets-read");
+        assert!(spans[1].attrs.get("vults.machine").is_none());
     }
 
     #[test]

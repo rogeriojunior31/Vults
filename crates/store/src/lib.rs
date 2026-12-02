@@ -510,7 +510,10 @@ mod tests {
             ("Bash · cargo test", "local")
         );
         assert_eq!(store.turns().unwrap().len(), 1);
-        assert_eq!(store.usage_log("/a").unwrap(), Some((100, "{}".into())));
+        assert_eq!(
+            store.usage_log(&vults_core::MachineId::local(), "/a").unwrap(),
+            Some((100, "{}".into()))
+        );
         let hours = store.usage_hours(0, i64::MAX).unwrap();
         assert_eq!(hours.len(), 1);
         assert_eq!(
@@ -563,10 +566,18 @@ mod tests {
             input: 5,
             ..usage::Reading::default()
         };
-        assert_eq!(store.usage_add("/a", 200, "", &[reading], 0).unwrap(), 1);
+        assert_eq!(
+            store
+                .usage_add(&vults_core::MachineId::local(), "/a", 200, "", &[reading], 0)
+                .unwrap(),
+            1
+        );
         let hours = store.usage_hours(0, i64::MAX).unwrap();
         assert_eq!((hours.len(), hours[0].input, hours[0].replies), (1, 15, 4));
-        assert_eq!(store.usage_log("/a").unwrap(), Some((200, String::new())));
+        assert_eq!(
+            store.usage_log(&vults_core::MachineId::local(), "/a").unwrap(),
+            Some((200, String::new()))
+        );
         drop(store);
         // Opening again runs nothing twice.
         assert_eq!(

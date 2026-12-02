@@ -21,6 +21,9 @@ export type UsageHour = {
   input: number; cacheRead: number; cacheWrite5m: number; cacheWrite1h: number; output: number; reasoning: number;
   replies: number;
   cost: { input: number; cacheRead: number; cacheWrite: number; output: number; savings: number; source: CostSource };
+  /** Where it was spent: `local`, or `wsl:<distro>`. One model's hour on two machines is two rows;
+   *  every total here adds them up. */
+  machine?: string;
 };
 /** What the backend answers: the hours, and from when this computer keeps them (epoch ms). */
 export type LocalUsage = { hours: UsageHour[]; keptFromMs: number };
