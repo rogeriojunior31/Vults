@@ -1145,7 +1145,8 @@ function engineModelRows(engine: ChatProvider): HTMLElement[] {
     void Promise.all([Bridge.chatModels(engine), Bridge.chatPick(null).catch(() => ({}) as Record<string, { model?: string | null }>)]).then(
       ([models, picks]) => {
         const key = engine.startsWith("acp:") ? engine.slice(4) : engine;
-        engineModels.set(engine, { models, failed: false, filter: "", def: picks[key]?.model ?? null });
+        // None picked: the model its CLI runs by default, named like any other.
+        engineModels.set(engine, { models, failed: false, filter: "", def: picks[key]?.model ?? models.find(m => m.default)?.id ?? null });
         render();
       },
       () => { engineModels.set(engine, { models: [], failed: true, filter: "", def: null }); render(); },
@@ -2534,9 +2535,10 @@ function newConversationRows(): HTMLElement[] {
     rows.push(row(
       t("Its model"),
       t("What a new conversation with {engine} starts with. The chat's model picker changes it too.", { engine: shown === "claude" ? "Claude Code" : "Codex" }),
+      // The CLI's default is shown by its name; a vague "Default model" only when it names none.
       dropdown<string | null>(
-        [{ value: null, label: t("Default model") }, ...models.map(m => ({ value: m.id, label: m.label }))],
-        newModels.model,
+        [...(models.some(m => m.default) ? [] : [{ value: null, label: t("Default model") }]), ...models.map(m => ({ value: m.id, label: m.label }))],
+        newModels.model ?? models.find(m => m.default)?.id ?? null,
         async (v) => {
           await Bridge.setChatPick(null, shown, { model: v, effort: null });
           if (newModels) newModels.model = v;

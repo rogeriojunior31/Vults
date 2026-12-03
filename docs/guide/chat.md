@@ -135,11 +135,13 @@ still works in, is never offered.
 
 ## Model and effort
 
-Under the draft, in the composer's footer (in Quick and the Room alike, beside the folder and access), *Default model ▾* picks the model and how hard it thinks, for Claude and for
-Codex. Claude offers Opus, Sonnet and Haiku (Claude Code's names for the latest of each); Codex
-lists the models your own `codex` offers, asked the first time you open the picker with Codex.
-The effort goes from **Low** to **Max**, with only the ones the chosen model takes. **Default**
-leaves either to the CLI, as your own settings set it. The star beside a model keeps it at the top
+Under the draft, in the composer's footer (in Quick and the Room alike, beside the folder and access), the model button (*Opus 5.5 · Medium ▾*) picks the model and how hard it thinks, for every engine.
+Each engine lists its own models: Claude Code's, the ones your own `codex` offers, an ACP agent's.
+The effort goes from **Low** to **Max**, with only the ones the chosen model takes. Nothing picked
+is never a vague "default": the button names the model the CLI runs by default and the effort it runs
+at (Claude Code's default model, the `model` and `model_reasoning_effort` of your Codex config, the
+model an ACP agent starts with), and Vults sends those, so what you see is what runs. A **Default**
+shows only when an engine does not say which one it runs. The star beside a model keeps it at the top
 of the list, in every window (kept on this computer). The picker has two panes: the engines on the
 left, each with a dot for how it stands, and the chosen engine's models on the right (searchable when
 there are many), with its effort in one row underneath. Looking at another engine's models changes

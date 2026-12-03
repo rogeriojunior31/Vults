@@ -191,7 +191,8 @@ export type WebEngine = "brave" | "tavily" | "searxng";
 /** The web tools as Settings shows them: whether a key is saved, never the key. */
 export type WebSettings = { on: boolean; engine: WebEngine; searxngUrl: string | null; hasKey: boolean };
 /** A model the chat's CLI may run, with the efforts it takes. */
-export type ModelChoice = { id: string; label: string; efforts: string[] };
+/** `default`: the model its CLI runs when none is picked; `defaultEffort`: the effort it runs at. */
+export type ModelChoice = { id: string; label: string; efforts: string[]; default?: boolean; defaultEffort?: string };
 /** A model and an effort for the chat's CLI; none is its own default. */
 export type ChatPick = { model?: string | null; effort?: string | null };
 /** A project folder's action: what its button says and the shell line it runs in a terminal. */

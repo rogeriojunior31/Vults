@@ -837,9 +837,10 @@ fn mcp_servers(spec: &Spec) -> Value {
     )
 }
 
-/// The models an agent offers, `(id, name)`, as a session it opens in `dir` lists them; that
-/// session is closed when the agent can, and its process goes with the call.
-pub async fn models(key: &str, dir: &Path) -> Result<Vec<(String, String)>, String> {
+/// The models an agent offers, `(id, name)`, as a session it opens in `dir` lists them, and the
+/// one that session runs; that session is closed when the agent can, and its process goes with
+/// the call.
+pub async fn models(key: &str, dir: &Path) -> Result<(Vec<(String, String)>, Option<String>), String> {
     models_on(&crate::launch::Local, key, dir).await
 }
 
@@ -848,7 +849,7 @@ pub async fn models_on(
     launcher: &dyn Launcher,
     key: &str,
     dir: &Path,
-) -> Result<Vec<(String, String)>, String> {
+) -> Result<(Vec<(String, String)>, Option<String>), String> {
     let agent = agent(key).ok_or("not an ACP agent")?;
     let mut conn = Conn::spawn(launcher, agent, &Spec::in_dir(dir.to_path_buf())).await?;
     let params = json!({ "cwd": dir.to_string_lossy(), "mcpServers": [] });
@@ -857,7 +858,7 @@ pub async fn models_on(
         made = conn.call("session/new", params).await;
     }
     let made = made.map_err(|e| format!("{}: {e}", agent.title))?;
-    let models = model_list(&made);
+    let models = (model_list(&made), current_model(&made));
     if conn.close
         && let Some(id) = made["sessionId"].as_str()
     {
@@ -874,6 +875,21 @@ fn model_option(session: &Value) -> Option<String> {
         .find(|o| o["category"] == "model")?["id"]
         .as_str()
         .map(str::to_string)
+}
+
+/// The model a new session runs: its model option's value (newer agents), else
+/// `models.currentModelId`.
+fn current_model(made: &Value) -> Option<String> {
+    let option = made["configOptions"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .find(|o| o["category"] == "model");
+    match option {
+        Some(o) => o["currentValue"].as_str(),
+        None => made["models"]["currentModelId"].as_str(),
+    }
+    .map(str::to_string)
 }
 
 /// A new session's models, `(id, name)` each: its model option's choices (newer agents), else
@@ -1373,7 +1389,10 @@ mod tests {
     #[test]
     fn a_new_session_lists_its_models() {
         let made = json!({"sessionId":"s","models":{"availableModels":[{"modelId":"gemini-4-hydrogen-high","name":"Gemini 4 Hydrogen (High)"},{"modelId":"bare"}],"currentModelId":"gemini-4-hydrogen-high"}});
-        let newer = json!({"configOptions":[{"id":"model","category":"model","options":[{"value":"opencode/big-pickle","name":"Big Pickle"}]}]});
+        let newer = json!({"configOptions":[{"id":"model","category":"model","currentValue":"opencode/big-pickle","options":[{"value":"opencode/big-pickle","name":"Big Pickle"}]}]});
+        assert_eq!(current_model(&newer).as_deref(), Some("opencode/big-pickle"));
+        assert_eq!(current_model(&made).as_deref(), Some("gemini-4-hydrogen-high"));
+        assert_eq!(current_model(&json!({})), None);
         assert_eq!(
             model_list(&newer),
             [("opencode/big-pickle".to_string(), "Big Pickle".to_string())]

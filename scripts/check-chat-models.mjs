@@ -96,6 +96,26 @@ await tick();
 assert.equal(calls, 3);
 assert.ok(panel.element.textContent.includes("Sonnet"));
 assert.ok(!panel.element.textContent.includes("did not list its models"));
+// The CLI's own default is named, model and effort, never a vague "Default".
+{
+  const real = new ChatPanel({
+    models: async () => [
+      { id: "opus", label: "Opus 5.5", efforts: ["low", "medium", "high"], default: true, defaultEffort: "medium" },
+      { id: "sonnet", label: "Sonnet 5.5", efforts: ["low", "medium", "high"], defaultEffort: "high" },
+    ],
+    pick: async () => ({}),
+    send: async () => {},
+  }, () => {});
+  await tick(); real.relabel(); await tick();
+  const button = nodes(real.element).find(node => node.className.split(" ").includes("model"));
+  assert.equal(nodes(button).find(node => node.className === "engine-labels").textContent, "Claude CodeOpus 5.5 · Medium");
+  button.listeners.click(); await tick();
+  const items = nodes(real.element).filter(node => /menu-item (model|effort)-item/.test(node.className));
+  const texts = items.map(node => node.textContent);
+  assert.ok(!texts.includes("Default model") && !texts.includes("Default"), "No vague default row when the CLI names its own");
+  assert.equal(items.find(node => node.className.includes("model-item on"))?.textContent, "Opus 5.5");
+  assert.equal(items.find(node => node.className.includes("effort-item on"))?.textContent, "Medium");
+}
 // A star keeps a model first, in every window: kept on this computer.
 {
   const store = new Map();
@@ -745,7 +765,8 @@ try {
     planNow = 2_000_000; chat.setUsage([windowOf('claude', 80, 2010)]); assert.ok(chat.usageTimer);
     chat.toggle(false); assert.equal(chat.usageTimer, undefined, 'A closed Chat has no reset timer');
     chat.toggle(true); chat.setEnabled(false); assert.equal(chat.usageTimer, undefined);
-    assert.equal(modelReads, reads, 'Plan updates and expiry never ask for models'); assert.equal(effects, 0);
+    // Only Codex's conversation asks once, to name the model it runs; plan updates and expiry never ask.
+    assert.equal(modelReads, reads + 1, 'Plan updates and expiry never ask for models'); assert.equal(effects, 0);
     window.setTimeout = originalPlanTimeout; window.clearTimeout = originalPlanClear; planTimers.clear();
   }
 } finally {
