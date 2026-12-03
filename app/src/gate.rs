@@ -3,8 +3,8 @@
 //! last 24 hours, and a local trace of each request (a `request` span). Today: the connectors'
 //! polls, the update notice's look at the releases list, the Codex usage read, a plan's banked
 //! resets (read, and used on a confirmed click), Zeca's web tools, the phone's relay, the journal's daily
-//! summary, the memory's suggestions, Zeca's sleep, opted-in dictation clean-up, meeting summaries
-//! and tool-free voice consultations.
+//! summary, the memory's suggestions, Zeca's sleep, scheduled tasks' runs, opted-in dictation
+//! clean-up, meeting summaries and tool-free voice consultations.
 //! Nothing of the trace leaves the machine. `scripts/check-network.sh` keeps any other
 //! way out from appearing unlisted. Explicit meeting installation uses its own one-use review
 //! adapter below, with durable admission for every HTTP attempt.
@@ -62,6 +62,10 @@ pub const SUGGEST_BUDGET: usize = 20;
 /// a later pass).
 pub const SLEEP: &str = "sleep";
 pub const SLEEP_BUDGET: usize = 4;
+/// A scheduled task's run (section 5, S4): an engine called on the user's behalf with no click at
+/// that moment. One admission per run; a task every hour is 24 a day, so two of those fit.
+pub const ROUTINES: &str = "routines";
+pub const ROUTINES_BUDGET: usize = 48;
 /// Settings' *Check access* for GitHub (GH1r): a click, so no switch; up to two reads each.
 pub const GITHUB_CHECK: &str = "github-check";
 pub const GITHUB_CHECK_BUDGET: usize = 20;
@@ -168,6 +172,7 @@ pub fn budget(feature: &str) -> usize {
         TITLES => TITLES_BUDGET,
         SUGGEST => SUGGEST_BUDGET,
         SLEEP => SLEEP_BUDGET,
+        ROUTINES => ROUTINES_BUDGET,
         CLEANUP => CLEANUP_BUDGET,
         MEETING_SUMMARY => MEETING_SUMMARY_BUDGET,
         VOICE_CONSULTATION => VOICE_CONSULTATION_BUDGET,
@@ -235,6 +240,9 @@ pub fn switched_on(s: &crate::settings::Settings, feature: &str) -> bool {
         s.memory && s.memory_suggest
     } else if feature == SLEEP {
         s.memory && s.sleep
+    } else if feature == ROUTINES {
+        // Its own switch, and only while the Lab is on.
+        s.routines && vults_core::labs::on(&s.labs, vults_core::labs::Lab::ScheduledTasks)
     } else {
         s.connectors.get(feature).copied().unwrap_or(false)
     }
@@ -450,6 +458,7 @@ pub fn shared(app: &AppHandle) -> Arc<NetGate> {
         features.push(TITLES);
         features.push(SUGGEST);
         features.push(SLEEP);
+        features.push(ROUTINES);
         features.push(CLEANUP);
         features.push(MEETING_SUMMARY);
         features.push(VOICE_CONSULTATION);
@@ -544,6 +553,7 @@ fn feature(key: &str) -> &'static str {
         TITLES => "chat-titles",
         SUGGEST => "memory",
         SLEEP => "sleep",
+        ROUTINES => "routines",
         CLEANUP => "dictation-cleanup",
         MEETING_SUMMARY => "meeting-summary",
         VOICE_CONSULTATION => "voice-consultation",
@@ -715,6 +725,42 @@ mod tests {
         );
         drop(store);
         std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_scheduled_run_needs_its_switch_and_the_lab_and_has_a_budget_of_its_own() {
+        let mut s = crate::settings::Settings::default();
+        assert!(!switched_on(&s, ROUTINES), "off until the user turns it on");
+        s.routines = true;
+        assert!(
+            !switched_on(&s, ROUTINES),
+            "the switch alone, without the Lab, opens nothing"
+        );
+        s.labs.insert("scheduled-tasks".into(), true);
+        assert!(switched_on(&s, ROUTINES));
+        s.routines = false;
+        assert!(!switched_on(&s, ROUTINES), "the Lab alone opens nothing either");
+        // No other feature's switch opens it, and no machine key borrows a budget.
+        let mut other = crate::settings::Settings::default();
+        other.connectors.insert(ROUTINES.into(), true);
+        assert!(!switched_on(&other, ROUTINES));
+        assert_eq!(budget(ROUTINES), ROUTINES_BUDGET);
+        assert_eq!(budget(&format!("{ROUTINES}@wsl:Ubuntu")), 0);
+        assert_eq!(feature(ROUTINES), "routines");
+        // The budget holds over a day and each run is traced.
+        let (g, spans) = gate(true, ROUTINES_BUDGET, BTreeMap::new());
+        let start = Instant::now();
+        for i in 0..ROUTINES_BUDGET as u64 {
+            assert!(g.allow_at(ROUTINES, at(start, i)));
+        }
+        assert!(
+            !g.allow_at(ROUTINES, at(start, 1_000)),
+            "the day's runs are spent"
+        );
+        vults_connectors::Gate::done(&g, ROUTINES, true, Duration::from_secs(60));
+        let spans = spans.lock().unwrap();
+        assert_eq!(spans[0].name, "request routines");
+        assert_eq!(spans[0].attrs["vults.feature"], "routines");
     }
 
     #[test]
