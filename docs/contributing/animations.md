@@ -204,7 +204,11 @@ clips work on every bird.
   past the tail); the shading inside follows fixed rules, because the species paint on it (the
   condor's white bars on the feather rows, a chest down the right side). The shoulder's wing-flick
   takes each species' own feathers from its body. The Egyptian vulture's back is a cell slimmer than Zeca's
-  (`slim`), over its own white wedge of a tail.
+  (`slim`), over its own white wedge of a tail. A body too dark to keep its black outline on the
+  island (the condors, the cinereous, red-headed and white-rumped vultures) draws its outer edge a
+  few shades lighter than itself (`darkRim`); Zeca's black vulture keeps its own. The griffons are
+  told apart by their field marks: the Cape vulture's blue breast patches, the Himalayan's near-white
+  plumage, the slender-billed's greyer body against the Indian's buff.
 - **Heads**: every species wears Zeca's head with its own skin, eye and bill. Facing you, the eyes
   sit at the edges of the face with the bill between them. The eight biggest (a perch of 26 rows or
   more: both condors, the bearded, griffon, Cape, Himalayan, cinereous and lappet-faced vultures)

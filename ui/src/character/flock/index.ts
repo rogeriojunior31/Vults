@@ -3,6 +3,7 @@
 import type { Frame, SpriteSet } from "../sprites";
 import { ZECA } from "../zeca";
 import {
+  BODIES,
   TALL,
   bigHead,
   brow,
@@ -62,6 +63,7 @@ export function speciesSet(id: string): Rig {
   }
   if (s.neck) neck(set, ...s.neck);
   resize(set, size);
+  darkRim(set);
   if (s.v) vParts(set, ...s.v);
   brow(set);
   frontFace(set);
@@ -82,6 +84,30 @@ export function speciesSet(id: string): Rig {
   // frontal spread of `approval`: an idle bird warming up must not read as one that needs you.
   built.set(s.id, set);
   return set;
+}
+
+/** A body too dark to keep its outline on the island's near-black (the California condor, the
+ *  red-headed vulture, the white-rumped): its outer edge is drawn a few shades lighter than the
+ *  body instead of black, so the belly and tail do not melt into the background. Lighter birds
+ *  keep their black outline. */
+function darkRim(set: Rig): void {
+  const body = set.palette.b;
+  if (!body || luma(body) >= DARK_BODY) return;
+  set.palette.O = toward(body, 255, 0.2);
+  for (const p of BODIES) {
+    const g = set.parts[p];
+    if (!g) continue;
+    const at = (x: number, y: number) => g[y]?.[x] ?? ".";
+    set.parts[p] = g.map((r, y) =>
+      [...r].map((c, x) => (c === "K" && [at(x - 1, y), at(x + 1, y), at(x, y - 1), at(x, y + 1)].includes(".") ? "O" : c)).join(""),
+    );
+  }
+}
+/** Below this luminance a body's black outline is lost on the island. */
+const DARK_BODY = 0.17;
+function luma(hex: string): number {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
 /** The shoulder's wing-flick, a small piece drawn in Zeca's feathers, takes the species' own: each

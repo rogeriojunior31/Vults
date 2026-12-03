@@ -1704,6 +1704,18 @@ console.log('check-surface-continuity: each species flicks a shoulder of its own
   assert.ok(width('neophron').every((w, y) => w < width('atratus')[y]), 'The Egyptian vulture has a slimmer back than Zeca');
 }
 console.log('check-surface-continuity: the Egyptian vulture is slimmer than Zeca');
+// A body too dark for the island's near-black keeps a lighter edge; Zeca's black vulture keeps its own.
+{
+  const rimmed = id => speciesSet(id).parts.body.some(r => r.includes('O'));
+  for (const id of ['gymnogyps', 'vultur', 'sarcogyps', 'aegypius', 'gyps-bengalensis']) assert.ok(rimmed(id), `${id} keeps its outline on the dark`);
+  for (const id of ['atratus', 'gyps-fulvus', 'papa']) assert.ok(!rimmed(id), `${id} keeps its black outline`);
+  // The griffons told apart: no two share their body color, and the Cape's blue breast patches show.
+  const gyps = SPECIES.filter(sp => sp.id.startsWith('gyps-'));
+  assert.equal(new Set(gyps.map(sp => sp.palette.b)).size, gyps.length, 'Every griffon has its own body color');
+  assert.ok(speciesSet('gyps-coprotheres').parts.body.some(r => r.includes('w')), 'The Cape vulture shows its blue breast patches');
+}
+console.log('check-surface-continuity: dark species keep their outline, and the griffons are told apart');
+
 // Sunning at dawn is never the "needs you" pose: side-on, no frontal spread, for every species.
 for (const sp of SPECIES) {
   const set = speciesSet(sp.id);

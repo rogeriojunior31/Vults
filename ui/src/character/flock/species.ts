@@ -940,7 +940,11 @@ export const SPECIES: Species[] = [
       l: "#6a6a70",
       u: "#efe6d0",
     },
-    build: (set) => gyps(set),
+    build(set) {
+      // The bare blue skin patches at the base of the neck, either side of the breast.
+      chest(set, 8, 10, 2, "w");
+      gyps(set);
+    },
     signature: {
       // Two bare blue patches at the base of the neck sense the temperature.
       label: "feels the heat",
@@ -972,9 +976,9 @@ export const SPECIES: Species[] = [
     neck: [3, "w", "H", "u"],
     palette: {
       K: "#4a3a24",
-      B: "#bfae88",
-      b: "#e9dfc6",
-      s: "#cbbd9c",
+      B: "#cdbf9c",
+      b: "#f3ecd9",
+      s: "#dcd1b6",
       x: "#2e2418",
       H: "#efe6c8",
       h: "#faf8f2",
@@ -1165,9 +1169,9 @@ export const SPECIES: Species[] = [
     neck: [3, "w", "H", "u"],
     palette: {
       K: "#2e2418",
-      B: "#8a7050",
-      b: "#c8b08a",
-      s: "#a89070",
+      B: "#6a5e50",
+      b: "#9d907c",
+      s: "#b6aa94",
       x: "#1a140e",
       H: "#2e2a2a",
       h: "#5a5450",

@@ -1,5 +1,5 @@
 # Animações
-<!-- source: 757fb51bc4c1 -->
+<!-- source: 16f08108fab8 -->
 
 O Zeca e os vults são urubus-de-cabeça-preta (*Coragyps atratus*). Cada clipe nasce de algo que um
 urubu-de-cabeça-preta de verdade faz, para que a ave seja lida como urubu antes de ser lida como luz de status.
@@ -223,7 +223,12 @@ clipes do Zeca funcionam em todas as aves.
   primárias caindo além da cauda); a sombra por dentro segue regras fixas, porque as espécies pintam
   sobre ela (as faixas brancas do condor nas fileiras de penas, um peito pelo lado direito). O bater
   de ombro pega as penas de cada espécie do próprio corpo dela. As costas do abutre-do-egito são uma célula mais estreitas que as
-  do Zeca (`slim`), sobre a sua própria cauda branca em cunha.
+  do Zeca (`slim`), sobre a sua própria cauda branca em cunha. Um corpo escuro demais para manter o
+  contorno preto na ilha (os condores, o abutre-preto, o abutre-real e o abutre-de-rabadilha-branca)
+  desenha a borda de fora alguns tons mais clara que ele (`darkRim`); o urubu-de-cabeça-preta do Zeca
+  mantém o seu. Os grifos se distinguem pelas marcas de campo: as manchas azuis no peito do grifo-do-cabo,
+  a plumagem quase branca do grifo-do-himalaia, o corpo mais cinza do abutre-de-bico-fino contra o bege
+  do abutre-indiano.
 - **Cabeças**: toda espécie usa a cabeça do Zeca com a sua pele, o seu olho e o seu bico. De frente,
   os olhos ficam nas bordas do rosto, com o bico entre eles. As oito maiores (poleiro de 26 linhas ou
   mais: os dois condores, o quebra-ossos, o grifo, o grifo-do-cabo, o grifo-do-himalaia, o
