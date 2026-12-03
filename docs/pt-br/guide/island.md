@@ -1,5 +1,5 @@
 # A ilha
-<!-- source: b74828dc03f8 -->
+<!-- source: 8bfd695b585c -->
 
 A ilha fica pendurada na borda de cima da tela. No KDE Plasma, Hyprland, Sway e outros compositores
 com layer-shell, ela fica acima de todas as janelas, como um painel; no GNOME, é uma janela comum
@@ -10,7 +10,8 @@ Com mais de uma tela, o desktop escolhe uma (em geral, a tela em foco na inicial
 ilha numa tela, escolha-a em **Settings → Island → Screen**. Se essa tela sumir, a ilha passa para
 outra e volta quando ela retornar.
 
-A prévia para Windows usa uma janela comum do desktop. A configuração de notificações do desktop
+A prévia para Windows usa uma janela comum do desktop, no topo da tela ou
+[na barra de tarefas](#on-the-windows-taskbar). A configuração de notificações do desktop
 está descrita [abaixo](#desktop-notifications).
 
 Os canvases das aves recriam o bitmap e os caches de sprites quando a escala da tela muda.
@@ -198,6 +199,26 @@ abrir as configurações.
 
 Nas outras predefinições o Zeca também fica na bandeja, com os mesmos estados e menu, e um clique
 abre a ilha no topo.
+
+<a id="on-the-windows-taskbar"></a>
+
+### Na barra de tarefas do Windows
+
+No topo da tela a ilha cobre o que está embaixo dela, como as abas do navegador. No Windows,
+**Settings → Island → Island position** a coloca na barra de tarefas, que já reserva a própria
+faixa da tela:
+
+- **Barra de tarefas, no meio**: no meio do espaço livre entre os botões dos apps e os ícones de
+  status. Conforme mais apps abrem, ela se desloca junto.
+- **Barra de tarefas, ao lado dos ícones de status**: logo antes da bandeja e do relógio (e de
+  qualquer widget que outro app tenha colocado ao lado deles), e abre em direção ao meio.
+
+A pílula fica no meio da altura da barra e abre para o lado oposto a ela: para cima quando a barra
+está embaixo, para baixo quando está no topo. Quando a barra muda de lugar, de tamanho ou o Explorer
+reinicia, a ilha acompanha em até dois segundos. Um clique na barra a traz para a frente; a ilha
+volta para cima dela na hora. Um jogo ou vídeo em tela cheia a esconde junto com a barra. Com a
+barra na lateral esquerda ou direita, a ilha fica no topo da tela. O Windows 11 não deixa nenhum app
+entrar na própria barra, então a ilha é uma janela própria posta sobre ela.
 
 <a id="the-corner-widget"></a>
 

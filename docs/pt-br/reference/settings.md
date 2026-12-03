@@ -1,5 +1,5 @@
 # Configurações e arquivos
-<!-- source: 5c22a2996406 -->
+<!-- source: 6109173e1d95 -->
 
 **Search settings**, no topo da barra lateral das Configurações, acha uma linha ou uma página pelo
 começo de qualquer palavra do título ou das palavras que as pessoas usam para ela ("github",
@@ -255,6 +255,7 @@ para destinos compatíveis, comportamento da área de transferência e limites d
 | `fold_after` | `15` | Segundos que a ilha aberta espera, depois que o ponteiro sai, antes de se recolher (5 a 120) |
 | `open_on_hover` | `false` | Deixar o ponteiro parado sobre a pílula abre a ilha, sem clique; aberta assim, ela se recolhe assim que o ponteiro sai, a não ser que você tenha clicado nela. Não vale no painel. Definido em **Settings → General** (a partir da versão 11) |
 | `monitor` | ausente | A tela em que a ilha fica, como fabricante e modelo (`"Samsung Electric Company LS27AG32x"`); ausente deixa o desktop escolher. Duas telas idênticas têm o mesmo nome, e a primeira vence |
+| `island_spot` | ausente | Windows: onde a ilha fica. Ausente, no topo da tela; `"taskbar-center"`, na barra de tarefas, no meio do espaço livre; `"taskbar-status"`, na barra de tarefas, logo antes dos ícones de status. Uma barra na lateral mantém o topo (a partir da versão 55) |
 | `nest_size` | ausente | A janela do Nest como você a deixou por último, `[largura, altura]` em pixels lógicos; ausente, ela abre no tamanho padrão (a partir da versão 21) |
 | `rules` | `[]` | Regras de permitir sempre: `{ "agent", "cwd", "tool", "target" }`, cada uma comparada exatamente |
 | `machine_rules` | ausente | As mesmas regras para uma distro do WSL, cada uma dizendo a sua `machine` (`wsl:<distro>`), para que uma versão mais antiga nunca tome uma delas por uma deste computador (a partir da versão 53) |

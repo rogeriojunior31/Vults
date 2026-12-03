@@ -240,6 +240,7 @@ for supported destinations, clipboard behavior and privacy limits.
 | `fold_after` | `15` | Seconds the open island waits, once the pointer leaves, before folding (5 to 120) |
 | `open_on_hover` | `false` | Resting the pointer on the pill opens the island, without a click; opened that way it folds as soon as the pointer leaves, unless you clicked in it. Not by the panel. Set from **Settings → General** (from version 11) |
 | `monitor` | absent | The screen the island sits on, as maker and model (`"Samsung Electric Company LS27AG32x"`); absent lets the desktop choose. Two identical screens share a name, and the first one wins |
+| `island_spot` | absent | Windows: where the island sits. Absent, the top of the screen; `"taskbar-center"`, on the taskbar in the middle of its free stretch; `"taskbar-status"`, on the taskbar just before its status icons. A side taskbar keeps the top (from version 55) |
 | `nest_size` | absent | The Nest's window as you last left it, `[width, height]` in logical pixels; absent, it opens at its default size (from version 21) |
 | `rules` | `[]` | Always-allow rules: `{ "agent", "cwd", "tool", "target" }`, each matched exactly |
 | `machine_rules` | absent | The same rules for a WSL distro, each naming its `machine` (`wsl:<distro>`), so that an older release never takes one for this computer's (from version 53) |

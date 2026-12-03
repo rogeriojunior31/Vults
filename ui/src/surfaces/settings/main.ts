@@ -9,7 +9,7 @@ import { ISLAND_WIDTHS, restoreWidth, saveWidth, watchWidth } from "../../island
 // Settings, a webview of the Nest's window (ADR 0006): a sidebar and one page per section. Installing hooks always goes through a
 // diff the user reviews first.
 import { getVersion } from "@tauri-apps/api/app";
-import { Bridge, type WebEngine, type WebSettings, type ApiProvider, type ConnectorStatus, type Flock, type InstallAgent, type InstallPreview, type InstallStatus, type Corner, type Presence, type ZecaSpeaks, type ProjectPrefs, type Rule, type VoiceStatus, type ChatAccess, type ChatProvider, type ModelChoice, type UpdateStatus, type DictationPermission, type DictationMusic, type Theme, type MachineRow, type MachineProject } from "../../bridge";
+import { Bridge, type WebEngine, type WebSettings, type ApiProvider, type ConnectorStatus, type Flock, type InstallAgent, type InstallPreview, type InstallStatus, type Corner, type Presence, type ZecaSpeaks, type ProjectPrefs, type Rule, type VoiceStatus, type ChatAccess, type ChatProvider, type ModelChoice, type UpdateStatus, type DictationPermission, type DictationMusic, type Theme, type MachineRow, type MachineProject, type IslandSpot } from "../../bridge";
 import { SPECIES, speciesSet } from "../../character/flock";
 import { LOOK_GROUPS, dress } from "../../character/looks";
 import { drawFrame, frameAt, type Frame } from "../../character/sprites";
@@ -347,6 +347,7 @@ const DND_CHOICES = [30, 60, 240];
 let zeca = true;
 let widget: Corner | null = null;
 let monitor: string | null = null;
+let islandSpot: IslandSpot = "top";
 let monitors: { name: string; label: string }[] = [];
 let version = "";
 let settingsPath = "";
@@ -1875,6 +1876,23 @@ function islandPage(): HTMLElement[] {
         ),
         t("A click opens the island, on the card when one waits; it never answers one."),
       ),
+      // Windows only: elsewhere a panel of the desktop's own takes the tray (Panel mode).
+      ...(navigator.userAgent.includes("Windows") ? [row(
+        t("Island position"),
+        t("On the taskbar, the island sits in it, at the top or the bottom of the screen, and opens away from it."),
+        dropdown(
+          [
+            { value: "top" as IslandSpot, label: t("Top of the screen") },
+            { value: "taskbar-center" as IslandSpot, label: t("Taskbar, in the middle") },
+            { value: "taskbar-status" as IslandSpot, label: t("Taskbar, beside the status icons") },
+          ],
+          islandSpot,
+          async (spot) => {
+            await Bridge.setIslandSpot(spot);
+            islandSpot = spot;
+          },
+        ),
+      )] : []),
       row(
         t("Screen"),
         t("Automatic lets the desktop choose. If the chosen screen is unplugged, the island moves until it returns."),
@@ -3781,6 +3799,7 @@ void Bridge.appSettings().then((s) => {
   dictation.relabel();
   relabelDialog();
   monitor = s.monitor;
+  islandSpot = s.islandSpot ?? "top";
   nowPlaying = s.nowPlaying;
   codexUsage = s.codexUsage;
   claudeUsage = s.claudeUsage ?? false;

@@ -6,6 +6,22 @@ body.panel #island {
 body.dock-bottom {
   align-items: flex-end;
 }
+/* On the Windows taskbar: the pill in the middle of the strip, a whole rounded shape (nothing
+   to hang from), and beside the status icons it stands at the window's right edge. */
+body.on-taskbar {
+  box-sizing: border-box;
+  padding-top: var(--strip-gap, 0px);
+}
+body.on-taskbar.dock-bottom {
+  padding-top: 0;
+  padding-bottom: var(--strip-gap, 0px);
+}
+body.on-taskbar #island {
+  border-radius: 18px !important;
+}
+body.align-end {
+  justify-content: flex-end;
+}
 /* At rest by the panel nothing is drawn: no notch, no shape still shrinking. */
 body.panel #island.is-hidden:not(.has-dictation) {
   visibility: hidden;

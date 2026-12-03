@@ -93,8 +93,8 @@ assert.deepEqual(changes, [760, 680, 0], "Clearing presentation state restores D
 saveWidth(560);
 kept.delete("island-width"); widthEvents.storage({ key: "island-width" });
 assert.deepEqual(changes, [760, 680, 0, 0], "An external change must win even when it returns to the watcher's original value");
-globalThis.window = { innerHeight: 640 };
-globalThis.document = { body: { classList: { toggle() {} } } };
+globalThis.window = { innerHeight: 640, innerWidth: 880 };
+globalThis.document = { body: { classList: { toggle() {} }, style: { setProperty() {} } } };
 globalThis.localStorage = { setItem() {} };
 const dock = await bundle("dock");
 let region;
@@ -128,3 +128,19 @@ assert.deepEqual(region, [79, 6, 561, 634]);
 dock.layout(x, 0, chat.w, chat.h, true);
 assert.deepEqual(region, [0, 0, 0, 0], "A hidden wider chat still lets clicks through");
 console.log("check-island-geometry: wider Chat, retained Quick width, bounded viewport/zoom at 1/1.25/1.5/2 display scales, exact top/bottom regions");
+
+// On the Windows taskbar the pill sits in the middle of the strip: a 48 px strip leaves 5 px
+// between the window's edge and the 38 px pill, and the region goes with it. Beside the status
+// icons the shape stands at the window's right edge.
+dock.setPlace({ presence: "island", dock: "bottom", strip: 48, align: "center" }, () => false);
+dock.layout(200, 0, 480, 38, false);
+assert.deepEqual(region, [200, 640 - 38 - 5, 480, 38], "a bottom taskbar: the pill 5 px above the window's bottom");
+dock.layout(200, 0, 480, 38, true);
+assert.deepEqual(region, [200, 597, 480, 38], "on the taskbar the resting pill still takes clicks");
+dock.setPlace({ presence: "island", dock: "top", strip: 48, align: "end" }, () => false);
+dock.layout(200, 0, 480, 38, false);
+assert.deepEqual(region, [880 - 480, 5, 480, 38], "a top taskbar, beside the status icons: the right edge, 5 px down");
+dock.setPlace({ presence: "island", dock: "top" }, () => false);
+dock.layout(200, 0, 480, 38, false);
+assert.deepEqual(region, [200, 0, 480, 38], "back at the top of the screen: no gap, centred");
+console.log("check-island-geometry: on the Windows taskbar, top or bottom, in the middle or beside the status icons");

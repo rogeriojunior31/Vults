@@ -9,7 +9,8 @@ With more than one screen, the desktop picks one (usually the focused screen at 
 island to a screen, choose it in **Settings → Island → Screen**. If that screen goes away, the
 island moves to another one and comes back when it returns.
 
-The Windows preview uses a normal desktop window. Desktop notification setup is described
+The Windows preview uses a normal desktop window, at the top of the screen or
+[on the taskbar](#on-the-windows-taskbar). Desktop notification setup is described
 [below](#desktop-notifications).
 
 The bird canvases rebuild their bitmap and sprite caches when the display scale changes.
@@ -180,6 +181,24 @@ open its settings.
 
 In the other presets Zeca is in the tray too, with the same states and menu, and a click opens the
 island at the top.
+
+### On the Windows taskbar
+
+At the top of the screen the island covers what is under it, such as a browser's tabs. On Windows,
+**Settings → Island → Island position** puts it on the taskbar instead, which already keeps its strip
+of the screen:
+
+- **Taskbar, in the middle**: in the middle of the free stretch between the app buttons and the
+  status icons. As more apps open, it moves along.
+- **Taskbar, beside the status icons**: just before the tray and clock (and any widget another app
+  put beside them), and it opens toward the middle.
+
+The pill sits in the middle of the taskbar's height and opens away from it: upward when the taskbar
+is at the bottom, downward when it is at the top. When the taskbar moves, changes size or Explorer
+restarts, the island follows within two seconds. A click on the taskbar brings the taskbar to the
+front; the island comes back above it at once. A game or video in full screen hides it with the
+taskbar. A taskbar on the left or right side keeps the island at the top of the screen. Windows 11
+lets no app inside the taskbar itself, so the island is its own window laid over it.
 
 ## The corner widget
 

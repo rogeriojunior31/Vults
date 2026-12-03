@@ -415,6 +415,7 @@ pub fn run() {
             history::save_recap_image,
             settings::monitors,
             settings::set_monitor,
+            settings::set_island_spot,
             settings::set_now_playing,
             settings::set_codex_usage,
             settings::set_claude_usage,
@@ -686,6 +687,27 @@ pub fn run() {
                         let _ = app.run_on_main_thread(move || {
                             let _ = win.set_always_on_top(!full);
                         });
+                    }
+                    // On the taskbar the island goes under it with the taskbar, and back.
+                    if panel::on_the_taskbar(&app) {
+                        panel::apply(&app);
+                    }
+                });
+                // On the taskbar: a click on the taskbar raises it over the island, which comes
+                // back above it; the taskbar's buttons or status icons changing move it.
+                let app = handle.clone();
+                vults_platform::windows_taskbar::on_taskbar_front(move || {
+                    if vults_platform::windows_displays::full_screen() || !panel::on_the_taskbar(&app) {
+                        return;
+                    }
+                    if let Some(hwnd) = app.get_webview_window(ISLAND).and_then(|w| w.hwnd().ok()) {
+                        vults_platform::windows_surface::raise(hwnd.0 as isize);
+                    }
+                });
+                let app = handle.clone();
+                vults_platform::windows_taskbar::on_changed(move || {
+                    if panel::on_the_taskbar(&app) {
+                        panel::apply(&app);
                     }
                 });
             }
