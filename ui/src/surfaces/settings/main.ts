@@ -24,6 +24,7 @@ import { FLOCK_POOLS, FLOCKS } from "./flock-pools";
 import { el } from "../../dom";
 import { button, confirmed, diff, disclosure, row, saveSetting, setDefaults, takeDefault, toggle, withDefault } from "./pieces";
 import { policiesSection, policyCount, policyEditing, refreshPolicies } from "./policies";
+import { routinesSection } from "./routines";
 import { createDoctor } from "./doctor";
 import { createMeetingAssets } from "./meeting-assets";
 import { createRealtimeSettings } from "./realtime";
@@ -306,6 +307,9 @@ let memorySuggest = false;
 let sleep = false;
 /** When Zeca's unasked lines come forward (K1). */
 let zecaSpeaks: ZecaSpeaks = "now";
+let routinesSwitch = false;
+/** Built once and kept across repaints: it loads its own list. */
+let routinesList: ReturnType<typeof routinesSection> | null = null;
 let antigravityApprovals = false;
 /** Settings → Labs: the beta features turned on, by key. */
 let labs: Record<string, boolean> = {};
@@ -2642,6 +2646,7 @@ function chatPage(): HTMLElement[] {
         ),
       ),
     ),
+    ...(labOn(labs, "scheduled-tasks") ? scheduledRows() : []),
     el("h2", { class: "settings-group-title", text: t("Setup") }),
     el("section", { class: "card rows" },
       row(
@@ -2660,6 +2665,33 @@ function chatPage(): HTMLElement[] {
   ];
 }
 
+
+/** Scheduled tasks (Lab): the gate's switch for their runs, and the minimal list (S10 comes later). */
+function scheduledRows(): HTMLElement[] {
+  routinesList ??= routinesSection({
+    list: Bridge.routinesList,
+    add: Bridge.routineAdd,
+    enable: Bridge.routineEnable,
+    runNow: Bridge.routineRunNow,
+    remove: Bridge.routineDelete,
+  });
+  return [
+    el("h2", { class: "settings-group-title", text: t("Scheduled tasks") }),
+    el("section", { class: "card rows" },
+      row(
+        t("Scheduled runs"),
+        t("Let scheduled tasks start on their own. Each run calls its specialist's engine on your behalf, at most 48 runs a day, each kept in the local trace."),
+        toggle(withDefault("routines", routinesSwitch), async (on) => {
+          await Bridge.setRoutines(on);
+          routinesSwitch = on;
+          routinesList?.reload();
+        }),
+        t("A run answers only what your policies cover, never with full access unless you chose it for that task. Anything else waits for you as a card, and a card nobody answers in time stops the run. Run now works with this off."),
+      ),
+      routinesList,
+    ),
+  ];
+}
 
 function testButton(id: string): HTMLElement {
   const busy = !!voiceTest && (voiceTest.phase === "recording" || voiceTest.phase === "transcribing");
@@ -3772,6 +3804,7 @@ void Bridge.appSettings().then((s) => {
   memorySuggest = s.memorySuggest;
   sleep = s.sleep;
   zecaSpeaks = s.zecaSpeaks ?? "now";
+  routinesSwitch = s.routines ?? false;
   antigravityApprovals = s.antigravityApprovals;
   labs = s.labs ?? {};
   // Opened straight on Machines, or on a page that names a distro: it reads once the Labs are known.
@@ -3821,7 +3854,9 @@ Bridge.onSettingsSection((section) => {
   }
 });
 // The island's speaker button changes the sounds too: keep the toggle and the slider in step.
+Bridge.onRoutines(() => routinesList?.reload());
 Bridge.onSettings((s) => {
+  if (s.routines !== undefined) routinesSwitch = s.routines;
   if (s.labs !== undefined) {
     labs = s.labs;
     // A Lab brings or takes a page: the sidebar follows, and Machines reads once it exists.

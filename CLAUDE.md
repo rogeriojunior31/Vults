@@ -153,7 +153,6 @@ node scripts/check-resume-offer.mjs  # Resume when it resets: never guessed, one
 node scripts/check-flock-place.mjs  # retained flock navigation, no browser server
 node scripts/check-project-search.mjs  # retained project search, no browser server
 node scripts/check-surface-continuity.mjs  # Nest/Quick handoff, drafts, owners and card visibility
-node scripts/check-quick-specialist.mjs  # Quick talks to Zeca or a specialist through the Nest's owner; a card keeps the island; the run wears its profile
 node scripts/check-windows-drop.mjs  # Explorer attachment lifecycle and native transport failures
 node scripts/check-card-arming.mjs  # a permission card ignores clicks in its first 600 ms
 node scripts/check-session-rename.mjs  # Rename on the island takes the keyboard, Enter sends the name
@@ -168,6 +167,7 @@ node scripts/check-workspace-bar.mjs  # the Chat's repository, branch, worktrees
 node scripts/check-session-machine.mjs  # a distro's session has its own key, row and name, and its machine in every command
 node scripts/check-quick-specialist.mjs  # Quick's specialists: one owner, bird click opens its chat, Zeca off, drops, hand-off draft
 node scripts/check-zeca-speech.mjs  # Zeca's unasked lines follow the core's budget; the debrief shows once in Quick; a card's risk line
+node scripts/check-scheduled-tasks.mjs  # Scheduled tasks behind their Lab: the list, add, pause, Run now, delete
 node scripts/check-preview.mjs  # the preview window's bar, Ctrl+click to the system browser, Open links in only with its Lab
 cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings

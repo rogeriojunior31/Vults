@@ -363,6 +363,10 @@ pub struct Settings {
     /// The day of the last nightly debrief told and read on the island, so it never comes back.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub debrief_told: Option<String>,
+    /// Scheduled tasks run (section 5, with their Lab): each run calls an engine on the user's
+    /// behalf with no click at that moment, so it is a gate feature of its own, off until turned on.
+    #[serde(default)]
+    pub routines: bool,
     /// The search engine: `brave`, `tavily` or `searxng`.
     #[serde(default = "web_engine")]
     pub web_engine: String,
@@ -667,6 +671,7 @@ impl Default for Settings {
             sleep: false,
             zeca_speaks: Default::default(),
             debrief_told: None,
+            routines: false,
             web_engine: web_engine(),
             searxng_url: None,
             phone: false,
@@ -790,6 +795,7 @@ pub struct Public {
     pub sleep: bool,
     #[serde(rename = "zecaSpeaks")]
     pub zeca_speaks: vults_core::speech::Speak,
+    pub routines: bool,
     #[serde(rename = "zecaSpecies")]
     pub zeca_species: String,
     #[serde(rename = "zecaLook")]
@@ -894,6 +900,7 @@ fn public(s: Settings, autostart: bool) -> Public {
         memory_suggest: s.memory_suggest,
         sleep: s.sleep,
         zeca_speaks: s.zeca_speaks,
+        routines: s.routines,
         fold_after: s.fold_after.clamp(*FOLD_AFTER.start(), *FOLD_AFTER.end()),
         open_on_hover: s.open_on_hover,
         zeca_species: s.zeca_species,
@@ -2546,6 +2553,21 @@ pub fn debrief_told(app: &AppHandle) -> Option<String> {
     state.0.lock().ok().and_then(|s| s.debrief_told.clone())
 }
 
+/// Scheduled runs (with their Lab): the switch the network gate reads for each run.
+pub fn routines(app: &AppHandle) -> bool {
+    let state = app.state::<SettingsState>();
+    state.0.lock().is_ok_and(|s| s.routines)
+}
+
+/// Scheduled runs on or off; a request on the user's behalf, so only their switch, in Settings.
+#[tauri::command]
+pub fn set_routines(window: tauri::Webview, app: AppHandle, on: bool) -> Result<(), String> {
+    crate::settings_page(&window)?;
+    edit(&app, |s| s.routines = on)?;
+    let _ = app.emit("settings", serde_json::json!({ "routines": on }));
+    Ok(())
+}
+
 /// Recall by meaning on or off.
 #[tauri::command]
 pub fn set_local_embeddings(window: tauri::Webview, app: AppHandle, on: bool) -> Result<(), String> {
@@ -3613,6 +3635,7 @@ rm -rf ~"}]}"#,
             sleep: false,
             zeca_speaks: Default::default(),
             debrief_told: None,
+            routines: false,
             web_engine: web_engine(),
             searxng_url: None,
             phone: false,
