@@ -690,6 +690,17 @@ failure never falls back to another executor or an unqualified CLI path.
 Choose permissions directly in Chat; each profile's Ask, policies or full access is independent
 of Zeca. Copies and new agents start with Ask.
 
+Quick talks to specialists too. The picker in its chat header chooses Zeca or a profile and shows
+that profile's own conversation, draft and approval cards: the same ones the Nest shows, kept by one
+owner whichever window you use. A card waiting in the shown conversation stays in front; the
+recipient changes only after you answer it, and a card from a session still takes the chat's place.
+Editing a profile stays in the Nest.
+
+While a specialist's turn runs, the profile is on the wire as one bird of its own species, wearing
+its accessory and named after it, thinking, working or waiting on you as the turn does. It leaves when
+the turn ends. The specialist's CLI is marked as the chat's, so its own hook events never add a second
+bird, and its approval cards are the conversation's, never the island's.
+
 A specialist whose defaults leave the model open runs the most capable one: Claude Code's Opus, or
 Codex's own recommended model, at high effort when the profile names no effort. A profile on the
 default engine (Claude Code, no model) whose Claude Code is missing or signed out where the

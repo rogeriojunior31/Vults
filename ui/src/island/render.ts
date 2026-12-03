@@ -22,6 +22,8 @@ import { DICTATION_HEIGHT, OPEN_ZOOM, miniHeight, miniSessions, miniWidth, quick
 import { idleClip, setMusic } from "./behavior";
 import { onDayPart } from "./daypart";
 import { ChatPanel, type ChatBackend } from "./chat";
+import { quickRecipients, type QuickRecipientDeps } from "./recipient";
+import type { AgentProfile, ChatAccess, ChatDelta, ChatSync } from "../bridge";
 import { IslandMachine, nestHoldsCards, nestIsOpen, presenceNow, type Mode } from "./fsm";
 import { icon, type IconName } from "./icons";
 import {
@@ -56,6 +58,10 @@ import { currentLang, t } from "../i18n";
 export interface Actions extends UpdateActions {
   textQuestionDepart?(): void;
   chat: ChatBackend;
+  /** Quick's specialists (UX8-QS): the Nest's profile list, chat commands and access. */
+  profiles?(): Promise<AgentProfile[]>;
+  profileChat?: QuickRecipientDeps["api"];
+  profileAccess?(profile: string, access: ChatAccess): Promise<void>;
   decide(request: string, decision: "allow" | "deny"): void;
   decideAlways(request: string): void;
   decidePlan(request: string): void;
@@ -281,7 +287,14 @@ export interface Island {
   setUpdate(status: UpdateStatus | null): void;
   /** The subscriptions' usage windows, from the last read. */
   setUsage(windows: UsageWindow[]): void;
-  chat: ChatPanel;
+  /** The chat Quick shows: Zeca's, or the specialist picked as its recipient. */
+  readonly chat: ChatPanel;
+  /** Zeca's own chat, whatever Quick shows: his stream and settings go to it. */
+  companion: ChatPanel;
+  /** Every chat panel Quick holds, for what each must hear (the language). */
+  chats(): ChatPanel[];
+  receiveSpecialist(profile: string, delta: ChatDelta): void;
+  syncSpecialist(profile: string, sync: ChatSync): void;
 }
 
 export function createIsland(root: HTMLElement, actions: Actions): Island {
@@ -419,7 +432,30 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
     // whole (exclusive) while its keys are on, and only then.
     if (before !== `${holding.size > 0}|${holding.has("keys")}`) actions.chat.keyboard(holding.size > 0, holding.has("keys"));
   };
-  const chat = new ChatPanel({ ...actions.chat, keyboard: (on) => holdKeys("chat", on) }, () => render(raw));
+  const companionChat = new ChatPanel({ ...actions.chat, keyboard: (on) => holdKeys("chat", on) }, () => render(raw));
+  /** The chat shown: Zeca's or a specialist's, each its own panel (the Nest's, in Quick's size). */
+  let chat = companionChat;
+  const recipients = quickRecipients({
+    companion: companionChat,
+    ...(actions.profiles ? { profiles: actions.profiles } : {}),
+    ...(actions.profileChat ? { api: actions.profileChat } : {}),
+    ...(actions.profileAccess ? { setAccess: actions.profileAccess } : {}),
+    panel: (backend, identity) => {
+      const panel = new ChatPanel({ ...backend, keyboard: (on) => holdKeys("chat", on) }, () => render(raw), { window: "island", specialist: identity });
+      panel.setKeys(keys);
+      panel.setUsage(usage);
+      return panel;
+    },
+    swap: (previous, next) => {
+      // The chat stays open across the change; only who it talks to changes.
+      const open = previous.isOpen();
+      if (open) previous.toggle(false);
+      chat = next;
+      if (open) chat.toggle(true);
+      render(raw);
+    },
+    zecaOn: () => zecaShown(),
+  });
   /** Opened from the keyboard (the open shortcut): the island takes the keys until it folds. */
   let keysMode = false;
   const keysOff = () => {
@@ -2208,7 +2244,7 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
   };
   const setKeys = (bound: Record<string, string>) => {
     keys = shownKeys(bound);
-    chat.setKeys(keys);
+    for (const panel of recipients.all()) panel.setKeys(keys);
     render(raw);
   };
   /** A change the app refused: the gear shows what is saved again. */
@@ -2372,7 +2408,7 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
   };
   const setUsage = (windows: UsageWindow[]) => {
     usage = windows;
-    chat.setUsage(windows);
+    for (const panel of recipients.all()) panel.setUsage(windows);
     render(raw);
   };
   const setVisitors = (on: boolean) => sky.setVisitors(on);
@@ -2380,7 +2416,7 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
   const setZeca = (on: boolean) => {
     setZecaShown(on);
     quickSettingsChanged({ zeca: on });
-    chat.setEnabled(on);
+    companionChat.setEnabled(on);
     if (!on) {
       greetUntil = 0;
       closeLooks();
@@ -2410,7 +2446,11 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
       textQuestion = card;
       render(raw);
     },
-    render, openNow: () => { fsm.open(Clock.now()); openQuick("now"); }, last: () => raw, hold, shortcut, setKeys, setFoldAfter, setOpenOnHover, setPresence, setVisitors, setZeca, setLookSetting, openLooks, visitNow, jumpFailed, merged, settingsChanged: quickSettingsChanged, greet, chat, pointer, away, setMedia, setUsage, setUpdate,
+    render, openNow: () => { fsm.open(Clock.now()); openQuick("now"); }, last: () => raw, hold, shortcut, setKeys, setFoldAfter, setOpenOnHover, setPresence, setVisitors, setZeca, setLookSetting, openLooks, visitNow, jumpFailed, merged, settingsChanged: quickSettingsChanged, greet, get chat() { return chat; }, companion: companionChat,
+    chats: () => recipients.all(),
+    receiveSpecialist: (profile, delta) => recipients.receive(profile, delta),
+    syncSpecialist: (profile, sync) => recipients.sync(profile, sync),
+    pointer, away, setMedia, setUsage, setUpdate,
     openMenu: (agent, id) => openMenu(`${agent}:${id}`),
     setEditor,
   };

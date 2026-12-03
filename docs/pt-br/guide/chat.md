@@ -1,5 +1,5 @@
 # Conversando com o Zeca
-<!-- source: 8e77423e888a -->
+<!-- source: 3b59efc33325 -->
 
 Os painéis laterais redimensionáveis seguem o ponteiro que iniciou o arraste, ignoram toques adicionais e encerram o arraste quando a janela perde o foco. O cancelamento preserva a largura atual e mantém os rascunhos. Quando o espaço limita um painel, o arraste e o redimensionamento pelo teclado partem da largura visível; reduzir apenas o espaço disponível não sobrescreve a largura salva. Os controles de redimensionar e recolher usam a mesma cor de foco de teclado que o restante do tema selecionado.
 
@@ -753,6 +753,17 @@ identidade. Apenas metadados de propriedade em hash são salvos. Não herdam ins
 do usuário/projeto. Credenciais são passadas apenas em memória; a CLI existente renova os tokens.
 Uma falha ao iniciar isoladamente nunca usa outro executor ou um caminho CLI sem qualificação. Escolha permissões diretamente no Chat; Ask, políticas ou acesso total de cada perfil
 são independentes do Zeca. Cópias e agentes novos começam com Ask.
+
+O Quick também conversa com especialistas. O seletor no cabeçalho do chat escolhe o Zeca ou um perfil
+e mostra a conversa, o rascunho e os cartões de aprovação desse perfil: os mesmos que o Nest mostra,
+mantidos por um único dono em qualquer janela. Um cartão esperando na conversa mostrada fica à frente;
+o destinatário só muda depois que você responde, e um cartão de uma sessão continua tomando o lugar
+do chat. Editar um perfil continua no Nest.
+
+Enquanto o turno de um especialista roda, o perfil fica no fio como uma única ave da sua espécie, com
+o seu acessório e o seu nome, pensando, trabalhando ou esperando por você conforme o turno. Ela sai
+quando o turno termina. A CLI do especialista é marcada como a do chat, então os eventos dos hooks dela
+nunca criam uma segunda ave, e os cartões de aprovação são da conversa, nunca da ilha.
 
 Um especialista cujos padrões deixam o modelo em aberto usa o mais capaz: o Opus do Claude Code, ou o
 modelo recomendado pelo próprio Codex, com esforço alto quando o perfil não define esforço. Um perfil

@@ -124,11 +124,13 @@ async fn specialist_snapshot(profile: &str) -> Result<Snapshot, String> {
         .ok_or_else(|| "That profile is unavailable.".into())
 }
 
+/// Quick and the Nest talk to a specialist through the same runtime (UX8-QS): one owner of its
+/// conversation, draft and cards, whichever window shows it.
 fn specialist_route(window: &tauri::Webview) -> Result<(), String> {
-    if window.label() == crate::NEST {
+    if crate::runtime::card_host(window) {
         Ok(())
     } else {
-        Err("Specialist Chat is available in the Nest only.".into())
+        Err("Specialist Chat is available in the island and the Nest only.".into())
     }
 }
 
@@ -905,7 +907,8 @@ fn specialist_sync(app: &AppHandle, profile: &str, s: Sync) {
         crate::runtime::recheck(app);
     }
     let payload = serde_json::json!({ "profile": profile, "sync": s });
-    let _ = app.emit_to(crate::NEST, "specialist-chat-sync", payload);
+    // Once, to every page: the island and the Nest each show the profile's conversation.
+    let _ = app.emit("specialist-chat-sync", payload);
 }
 
 fn route_sync(app: &AppHandle, profile: Option<&str>, s: Sync) {
@@ -926,8 +929,7 @@ fn route_delta(app: &AppHandle, state: &ChatState, profile: Option<&str>, delta:
         return;
     }
     if let Some(profile) = profile {
-        let _ = app.emit_to(
-            crate::NEST,
+        let _ = app.emit(
             "specialist-chat",
             serde_json::json!({ "profile": profile, "delta": delta }),
         );
@@ -1134,15 +1136,23 @@ async fn send(
     let ended = Arc::new(std::sync::Mutex::new((None::<vults_chat::Usage>, "ok")));
     // What Zeca said, and the error if one came, for the saved conversation.
     let said = Arc::new(std::sync::Mutex::new((String::new(), None::<String>)));
+    // A specialist's run on the wire (UX8-PROJ), known once the turn starts: its steps follow.
+    let on_wire = Arc::new(std::sync::Mutex::new(None::<vults_core::specialist::Run>));
     let forward = {
         let app = app.clone();
         let ended = ended.clone();
         let said = said.clone();
         let state = state.clone();
         let specialist = origin.specialist_profile().map(str::to_owned);
+        let on_wire = on_wire.clone();
         tauri::async_runtime::spawn(async move {
             let mut terminal = None;
             while let Some(delta) = rx.recv().await {
+                if let Some(event) = wire_event(&delta)
+                    && let Some(run) = on_wire.lock().ok().and_then(|r| r.clone())
+                {
+                    crate::runtime::specialist_step(&app, run, event);
+                }
                 // Words the user sent mid-turn reached the engine (X7): what was said so far is
                 // saved, then their message, and the reply goes on after it.
                 if let Delta::Steered { text } = &delta
@@ -1575,6 +1585,17 @@ async fn send(
         l.sent = Some((text.clone(), shown.clone()));
         l.text.clear();
     });
+    // From here the turn always reaches its end below, where the bird leaves.
+    let wire = origin
+        .specialist_profile()
+        .zip(profile.as_ref())
+        .map(|(id, p)| wire_run(id, p, chat.provider(), chat.folder()));
+    if let Some(run) = &wire {
+        crate::runtime::specialist(&app, run.clone(), vults_core::specialist::Event::Started).await;
+        if let Ok(mut r) = on_wire.lock() {
+            *r = Some(run.clone());
+        }
+    }
     if let Some(id) = conversation {
         let now = crate::traces::now_ms();
         crate::writer::send(crate::writer::Job::Say(id, "you", text.clone(), names, now));
@@ -1719,6 +1740,9 @@ async fn send(
         crate::memory::changed(&app);
     }
     let terminal = forward.await.ok().flatten();
+    if let Some(run) = wire {
+        crate::runtime::specialist(&app, run, vults_core::specialist::Event::Ended).await;
+    }
     if let Some(id) = conversation {
         let now = crate::traces::now_ms();
         let (reply, error) = said.lock().map(|s| s.clone()).unwrap_or_default();
@@ -1781,6 +1805,52 @@ async fn send(
     crate::runtime::recheck(&app);
     drop(chat);
     Ok(())
+}
+
+/// A specialist's run as the wire shows it: the profile pinned for the turn, where it works.
+fn wire_run(
+    profile: &str,
+    snapshot: &Snapshot,
+    provider: Provider,
+    folder: &Path,
+) -> vults_core::specialist::Run {
+    vults_core::specialist::Run {
+        profile: profile.to_owned(),
+        name: snapshot.title.clone(),
+        species: snapshot.species.clone(),
+        look: serde_json::from_value(serde_json::Value::String(snapshot.look.clone())).unwrap_or_default(),
+        engine: match provider {
+            Provider::Codex => vults_core::AgentKind::Codex,
+            Provider::Acp(key) => serde_json::from_value(serde_json::Value::String(key.into()))
+                .unwrap_or(vults_core::AgentKind::Other),
+            Provider::Claude | Provider::ClaudeApi => vults_core::AgentKind::Claude,
+        },
+        // The chat's own empty folder is no project: the bird then takes the profile's name.
+        cwd: Some(folder_key(Some(folder))).filter(|f| !f.is_empty()),
+    }
+}
+
+/// What a delta of a specialist's turn says its bird does; most say nothing new.
+fn wire_event(delta: &Delta) -> Option<vults_core::specialist::Event> {
+    use vults_chat::activity::Event as Seen;
+    use vults_core::specialist::Event;
+    match delta {
+        Delta::Activity {
+            event: Seen::Start { tool, detail, .. },
+        } => Some(Event::Step {
+            tool: tool.clone(),
+            detail: Some(detail.clone()),
+        }),
+        Delta::Tool { tool } => Some(Event::Step {
+            tool: tool.clone(),
+            detail: None,
+        }),
+        Delta::Permission { .. } => Some(Event::Waiting),
+        Delta::Activity {
+            event: Seen::End { .. } | Seen::Decision { .. },
+        } => Some(Event::Thinking),
+        _ => None,
+    }
 }
 
 /// What the chat's CLI reads: nothing of the user's, their own setup, or with it the project's
@@ -3239,16 +3309,14 @@ pub async fn chat_conversations(
         .collect())
 }
 
-/// Specialist history is read only in the Nest and only for the selected profile.
+/// Specialist history is read only where its chat shows, and only for the selected profile.
 #[tauri::command]
 pub async fn specialist_chat_conversations(
     app: AppHandle,
     window: tauri::Webview,
     profile: String,
 ) -> Result<Vec<SpecialistConversationView>, String> {
-    if window.label() != crate::NEST {
-        return Err("Specialist conversations are available in the Nest only.".into());
-    }
+    specialist_route(&window)?;
     let preset = vults_zeca::profiles::PRESETS
         .iter()
         .any(|entry| entry.id == profile);

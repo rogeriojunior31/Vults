@@ -29,6 +29,7 @@ pub mod recap;
 pub mod redact;
 mod safe_url;
 pub mod silence;
+pub mod specialist;
 pub mod turns;
 mod view;
 
@@ -39,8 +40,8 @@ pub use attention::{AttentionItem, AttentionSource};
 pub use safe_url::SafeUrl;
 use serde::{Deserialize, Serialize};
 pub use view::{
-    AlertView, ApprovalView, ChangeView, DiffSummary, EndedView, SessionRef, SessionView, TouchedView,
-    ViewModel,
+    AlertView, ApprovalView, ChangeView, DiffSummary, EndedView, SessionRef, SessionView, SpecialistView,
+    TouchedView, ViewModel,
 };
 pub use vults_protocol::{AgentKind, Answer, Decision, MachineId, Terminal};
 
@@ -692,8 +693,15 @@ pub enum Input {
     RunEnded(AgentUpdate),
     Agent(AgentUpdate),
     /// An event from the chat's own CLI (marked by the hook, Z1's native mode): Zeca's work, never
-    /// a session, a card or a bird.
+    /// a session, a card or a bird. A specialist's CLI is marked the same way: its run's one bird
+    /// comes from [`Input::Specialist`].
     Chat(AgentUpdate),
+    /// A specialist conversation's turn, as its chat streams it: one session with the profile's
+    /// identity while it runs (`specialist`). Never a card: its permissions are the chat's own.
+    Specialist {
+        run: specialist::Run,
+        event: specialist::Event,
+    },
     Connector(Alert),
     /// The session whose terminal is in front, read by the app from the active window when a
     /// turn ends (FF3); `None` when it is another window, unknown or the setting is off. It only
@@ -1009,9 +1017,72 @@ pub struct Session {
     pub servers: Vec<String>,
     /// A request that went back to its terminal unanswered: the agent asks there now.
     pub returned: Option<Returned>,
+    /// A specialist's run (`specialist`): its profile's name, species and look.
+    pub specialist: Option<specialist::Identity>,
 }
 
 impl Session {
+    /// A session first heard now, its last event at `since`.
+    pub(crate) fn new(
+        key: SessionKey,
+        machine: MachineId,
+        named: Option<String>,
+        now: Instant,
+        since: Instant,
+    ) -> Self {
+        Self {
+            key,
+            machine,
+            project: String::new(),
+            title: None,
+            named,
+            cwd: None,
+            status: Status::Idle,
+            activity: None,
+            steps: VecDeque::new(),
+            step_at: VecDeque::new(),
+            step_count: 0,
+            subagents: 0,
+            held: false,
+            delegating: Vec::new(),
+            delegates: Vec::new(),
+            updated: now,
+            event_at: since,
+            process_gone: false,
+            metrics_at: None,
+            cost_at: None,
+            elapsed_at: None,
+            context_at: None,
+            metric_info: Default::default(),
+            metrics_checked_at: None,
+            metrics_failed: false,
+            cost_failed: false,
+            rest_since: None,
+            started: now,
+            terminal: Terminal::default(),
+            note: None,
+            ruled: VecDeque::new(),
+            policed: VecDeque::new(),
+            root: None,
+            open_edits: VecDeque::new(),
+            diffs: VecDeque::new(),
+            touched: Vec::new(),
+            watch: silence::Watch::default(),
+            turn: None,
+            cost_usd: None,
+            cost_estimated: false,
+            price_checked_at: None,
+            elapsed_ms: None,
+            context_percent: None,
+            context_tokens: None,
+            repo: None,
+            project_at: None,
+            servers: Vec::new(),
+            returned: None,
+            specialist: None,
+        }
+    }
+
     /// What its state asks of the user: a request gone back to its terminal still waits on them.
     pub fn attention(&self) -> Attention {
         if self.returned.is_some() {
@@ -1248,11 +1319,12 @@ pub fn reduce(state: &mut State, input: Input, now: Instant) -> Vec<Effect> {
             s.rest_since = None;
         }
     }
+    // A specialist's bird is its profile's: it never takes or shapes a project's breed.
     flock::keep(
         &mut state.breeds,
         state.flock,
         &state.projects,
-        state.sessions.values(),
+        state.sessions.values().filter(|s| s.specialist.is_none()),
     );
     // A session that left, or that the user hid, is no longer in front.
     if state
@@ -1272,6 +1344,10 @@ fn apply(state: &mut State, input: Input, now: Instant) -> Vec<Effect> {
         // What the chat read is told by its own stream, whole (`chat`), not by these events,
         // whose details are cut.
         Input::Chat(_) => Vec::new(),
+        Input::Specialist { run, event } => {
+            specialist::apply(state, run, event, now);
+            Vec::new()
+        }
         Input::Connector(mut alert) => {
             state
                 .alerts
@@ -1565,7 +1641,12 @@ fn apply(state: &mut State, input: Input, now: Instant) -> Vec<Effect> {
             set_project(state, project, prefs)
         }
         Input::User(Intent::Rename { session, name }) => {
-            let Some(s) = state.sessions.get_mut(&session) else {
+            // A specialist's run is named by its profile, and has no agent session to name.
+            let Some(s) = state
+                .sessions
+                .get_mut(&session)
+                .filter(|s| s.specialist.is_none())
+            else {
                 return Vec::new();
             };
             let name: String = name.split_whitespace().collect::<Vec<_>>().join(" ");
@@ -1740,7 +1821,7 @@ fn apply(state: &mut State, input: Input, now: Instant) -> Vec<Effect> {
             .get(&session)
             // A distro's terminal holds a Linux pid: on this computer it would name an unrelated
             // process, so nothing is brought forward for it (docs/dev/wsl.md, B16).
-            .filter(|s| s.key.machine.is_local())
+            .filter(|s| s.key.machine.is_local() && s.specialist.is_none())
             .map(|s| vec![Effect::JumpToTerminal(s.terminal.clone())])
             .unwrap_or_default(),
         Input::User(Intent::Focus { session }) => {
@@ -2008,56 +2089,10 @@ fn on_agent(state: &mut State, update: AgentUpdate, now: Instant, run_ended: boo
         .iter()
         .find(|(named, _)| *named == key)
         .map(|(_, name)| name.clone());
-    let session = state.sessions.entry(key.clone()).or_insert_with(|| Session {
-        key: key.clone(),
-        machine: machine.clone(),
-        project: String::new(),
-        title: None,
-        named,
-        cwd: None,
-        status: Status::Idle,
-        activity: None,
-        steps: VecDeque::new(),
-        step_at: VecDeque::new(),
-        step_count: 0,
-        subagents: 0,
-        held: false,
-        delegating: Vec::new(),
-        delegates: Vec::new(),
-        updated: now,
-        event_at: since,
-        process_gone: false,
-        metrics_at: None,
-        cost_at: None,
-        elapsed_at: None,
-        context_at: None,
-        metric_info: Default::default(),
-        metrics_checked_at: None,
-        metrics_failed: false,
-        cost_failed: false,
-        rest_since: None,
-        started: now,
-        terminal: Terminal::default(),
-        note: None,
-        ruled: VecDeque::new(),
-        policed: VecDeque::new(),
-        root: None,
-        open_edits: VecDeque::new(),
-        diffs: VecDeque::new(),
-        touched: Vec::new(),
-        watch: silence::Watch::default(),
-        turn: None,
-        cost_usd: None,
-        cost_estimated: false,
-        price_checked_at: None,
-        elapsed_ms: None,
-        context_percent: None,
-        context_tokens: None,
-        repo: None,
-        project_at: None,
-        servers: Vec::new(),
-        returned: None,
-    });
+    let session = state
+        .sessions
+        .entry(key.clone())
+        .or_insert_with(|| Session::new(key.clone(), machine.clone(), named, now, since));
     session.process_gone = false;
     // The latest event knows best where the agent runs (it may have moved to another pane).
     if terminal != Terminal::default() {

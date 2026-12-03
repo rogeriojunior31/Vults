@@ -246,7 +246,14 @@ branch?: string | null,
 /**
  * Local servers its tool output named, the latest first, to open from its card (B2).
  */
-servers: Array<string>, };
+servers: Array<string>,
+/**
+ * A specialist conversation's run (`crate::specialist`): its profile, named and dressed as
+ * the profile is. Its `species` is the profile's too.
+ */
+specialist?: SpecialistView | null, };
+
+export type SpecialistView = { profile: string, name: string, look: Outfit, };
 
 export type DiffSummary = { step: number, added: number, removed: number, files: number, };
 

@@ -56,6 +56,8 @@ What changed in each release, newest first. Each release's notes on GitHub come 
 
 ### Added
 
+- **Quick**: the chat's header picks who you talk to, Zeca or a specialist profile, with the same conversation, draft and approval cards the Nest shows. A card waiting in the conversation stays in front until you answer it.
+- **The flock**: while a specialist's turn runs, its profile is on the wire as one bird of its own species, wearing its accessory and named after it; it leaves when the turn ends, and the specialist's own CLI never adds a second bird.
 - **Chat**: Codex and the other agent engines get Zeca's own tools too, so after a handoff they can read the earlier lines with `conversation_read`; an MCP tool in a Codex chat asks with a card instead of being refused.
 - **Chat**: in Recent's **By project**, a project can be pinned to the top or archived out of the list; its conversations stay as they are.
 - **Chat**: a repository can propose project actions in `.vults/actions.json`; the Project tab shows them as a diff and keeps them only when you accept.

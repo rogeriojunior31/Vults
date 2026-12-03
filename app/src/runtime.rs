@@ -141,6 +141,8 @@ enum Msg {
         card: bool,
     },
     RunEnded(core::AgentUpdate),
+    /// A specialist conversation's turn, from its chat's stream (`core::specialist`).
+    Specialist(core::specialist::Run, core::specialist::Event),
     Connector(vults_connectors::Update),
     /// A paired phone's answer, its signature and key already checked (`phone`).
     Phone(vults_link::answer::Verified),
@@ -1168,6 +1170,7 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
                 Some(Input::Connector(alert(e, state.lang)))
             }
             Msg::RunEnded(update) => Some(Input::RunEnded(update)),
+            Msg::Specialist(run, event) => Some(Input::Specialist { run, event }),
             Msg::Connector(vults_connectors::Update::Board { connector, rows }) => {
                 let rows = rows.map(|rows| {
                     rows.into_iter()
@@ -2194,6 +2197,18 @@ pub async fn ask_human(
 /// End an owned driver's turn with its actual result, independent of its CLI's hook vocabulary.
 pub async fn run_ended(app: &AppHandle, update: core::AgentUpdate) {
     let _ = app.state::<Inbox>().0.send(Msg::RunEnded(update)).await;
+}
+
+/// A specialist's turn started or ended: awaited, so its bird arrives before any step and leaves
+/// after the last.
+pub async fn specialist(app: &AppHandle, run: core::specialist::Run, event: core::specialist::Event) {
+    let _ = app.state::<Inbox>().0.send(Msg::Specialist(run, event)).await;
+}
+
+/// A specialist's step, from the chat's stream without waiting: a step lost to a full queue only
+/// leaves the bird's last one showing.
+pub fn specialist_step(app: &AppHandle, run: core::specialist::Run, event: core::specialist::Event) {
+    let _ = app.state::<Inbox>().0.try_send(Msg::Specialist(run, event));
 }
 
 /// Request context without doing process IO on the domain loop.

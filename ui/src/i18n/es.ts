@@ -2564,6 +2564,7 @@ export default {
   "Answer it in Waiting for you, beside this card.": "Respóndela en Esperándote, junto a esta tarjeta.",
   "What answers without a card": "Lo que responde sin tarjeta",
   "Answer the card first; Now opens after it.": "Responde primero la tarjeta; Ahora se abre después.",
+  "Answer the card first; the recipient changes after it.": "Responde primero la tarjeta; el destinatario cambia después.",
   "Always allowed": "Siempre permitido",
   "Always allowed ({n})": "Siempre permitido ({n})",
   "Policies ({n})": "Políticas ({n})",

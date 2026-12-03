@@ -1,4 +1,4 @@
-import { specialistBackend } from "./specialist";
+import { specialistBackend } from "../../island/specialist";
 import { createProfiles } from "./profiles";
 import { DICTATION_WORK_PAGES } from "./dictation/navigation";
 import { createDictationArea, type DictationAreaBackend } from "./dictation/area";
@@ -101,7 +101,7 @@ export interface NestBackend {
   profileGithub?: typeof import("../../bridge").Bridge.setSpecialistGithub;
   profileSnapshot?: typeof import("../../bridge").Bridge.setSpecialistSnapshot;
   profileAccess?: typeof import("../../bridge").Bridge.setSpecialistChatAccess;
-  profileChat?: import("./specialist").SpecialistChatBackend;
+  profileChat?: import("../../island/specialist").SpecialistChatBackend;
   chat: ChatBackend;
   dictation: DictationAreaBackend;
   roosts: RoostsBackend;
