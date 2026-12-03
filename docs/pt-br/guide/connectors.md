@@ -1,5 +1,5 @@
 # Conectores
-<!-- source: ea03fb5fc4e6 -->
+<!-- source: 3cd231e03e42 -->
 
 No Nest, Connections mostra uma lista de triagem ao lado do detalhe selecionado. Marcas de
 repositório identificam as linhas, o detalhe mostra a barra de alterações e cada check, e
@@ -145,8 +145,10 @@ A primeira verificação só aprende como as coisas estão; os alertas começam 
 Clique em um alerta para abri-lo no GitHub, ou no × para dispensá-lo. Checks que passam substituem
 uma falha, e uma decisão de revisão mais nova substitui a mais antiga.
 
-Depois de um erro ele tenta de novo em 15 minutos se for um limite de requisições do GitHub, em 10
-quando o `gh` não está instalado ou está deslogado, e de 4 a 15 (dobrando) nos outros casos. Abrir a
+Depois de um erro ele tenta de novo quando um limite de requisições do GitHub zera, como o GitHub
+diz (perguntado em mais uma requisição; entre 1 e 60 minutos, 15 quando o GitHub não diz), em 10
+minutos quando o `gh` não está instalado, está deslogado ou teve o acesso recusado (uma permissão que
+falta, o login SAML de uma organização), e de 4 a 15 (dobrando) nos outros casos. Abrir a
 ilha ou o card verifica antes quando a última verificação tem mais de um minuto, exceto sob um
 limite de requisições. O GitHub é verificado no máximo 3.000 vezes por dia; passado isso,
 **Settings → Connectors** mostra **Budget spent**. Se o GitHub responder com dados parciais (por

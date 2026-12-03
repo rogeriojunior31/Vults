@@ -147,30 +147,32 @@ impl Connector for GitHub {
     }
 
     fn poll(&self) -> Poll<'_> {
-        Box::pin(async {
-            let mut command = gh();
-            command
-                .args(["api", "graphql", "-f"])
-                .arg(format!("query={QUERY}"));
-            if let Some(ran) = crate::elsewhere::run(&command, None, BOARD_BYTES).await {
-                let ran = ran?;
-                if ran.cut {
-                    return Err(Error::Other("GitHub returned more than the read limit.".into()));
-                }
-                return answer(ran.success, &ran.stdout, &ran.stderr);
+        Box::pin(read_board())
+    }
+
+    /// The board, and when GitHub says its limit is spent, one more request (admitted like any
+    /// other) for when it resets: the wait is GitHub's, not a guess, so a limit that resets in two
+    /// minutes is not fifteen minutes of nothing, nor one of an hour polled every fifteen.
+    fn poll_admitted(&self, gate: std::sync::Arc<dyn crate::Gate>) -> Poll<'_> {
+        Box::pin(async move {
+            if !gate.allow(self.id()) {
+                return Err(Error::Budget);
             }
-            command.kill_on_drop(true);
-            let out = crate::contained::output(&mut command);
-            let out = tokio::time::timeout(Duration::from_secs(30), out)
-                .await
-                .map_err(|_| Error::Other("GitHub took too long to answer".into()))?
-                .map_err(|e| match e.kind() {
-                    std::io::ErrorKind::NotFound => {
-                        Error::Unavailable("The GitHub CLI (gh) isn't installed".into())
-                    }
-                    _ => Error::Other(format!("can't run gh: {e}")),
-                })?;
-            answer(out.status.success(), &out.stdout, &out.stderr)
+            let started = std::time::Instant::now();
+            let result = read_board().await;
+            gate.done(self.id(), result.is_ok(), started.elapsed());
+            let Err(Error::RateLimited { retry_after }) = result else {
+                return result;
+            };
+            if !gate.allow(self.id()) {
+                return Err(Error::RateLimited { retry_after });
+            }
+            let started = std::time::Instant::now();
+            let reset = rate_reset().await;
+            gate.done(self.id(), reset.is_some(), started.elapsed());
+            Err(Error::RateLimited {
+                retry_after: reset.unwrap_or(retry_after),
+            })
         })
     }
 
@@ -2134,6 +2136,58 @@ fn answer(success: bool, stdout: &[u8], stderr: &[u8]) -> Result<Snapshot, Error
     Err(gh_error(success, stderr))
 }
 
+/// The board's one query, as gh answers it.
+async fn read_board() -> Result<Snapshot, Error> {
+    let mut command = gh();
+    command
+        .args(["api", "graphql", "-f"])
+        .arg(format!("query={QUERY}"));
+    if let Some(ran) = crate::elsewhere::run(&command, None, BOARD_BYTES).await {
+        let ran = ran?;
+        if ran.cut {
+            return Err(Error::Other("GitHub returned more than the read limit.".into()));
+        }
+        return answer(ran.success, &ran.stdout, &ran.stderr);
+    }
+    command.kill_on_drop(true);
+    let out = crate::contained::output(&mut command);
+    let out = tokio::time::timeout(Duration::from_secs(30), out)
+        .await
+        .map_err(|_| Error::Other("GitHub took too long to answer".into()))?
+        .map_err(|e| match e.kind() {
+            std::io::ErrorKind::NotFound => Error::Unavailable("The GitHub CLI (gh) isn't installed".into()),
+            _ => Error::Other(format!("can't run gh: {e}")),
+        })?;
+    answer(out.status.success(), &out.stdout, &out.stderr)
+}
+
+/// How long until GitHub's limit opens again, from `gh api rate_limit` (which counts against no
+/// limit): the latest reset among the limits used up. None when it does not say, or none is used
+/// up (a secondary limit, which only says to wait).
+async fn rate_reset() -> Option<Duration> {
+    let mut command = gh();
+    command.args(["api", "rate_limit"]).kill_on_drop(true);
+    let out = tokio::time::timeout(Duration::from_secs(15), crate::contained::output(&mut command))
+        .await
+        .ok()?
+        .ok()?;
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .ok()?;
+    reset_after(&serde_json::from_slice(&out.stdout).ok()?, now.as_secs())
+}
+
+/// [`rate_reset`] from its answer at `now` (Unix seconds), at least a minute and at most an hour.
+fn reset_after(limits: &Value, now: u64) -> Option<Duration> {
+    let reset = limits["resources"]
+        .as_object()?
+        .values()
+        .filter(|r| r["remaining"].as_u64() == Some(0))
+        .filter_map(|r| r["reset"].as_u64())
+        .max()?;
+    Some(Duration::from_secs(reset.saturating_sub(now).clamp(60, 3600)))
+}
+
 /// Why `gh` gave no usable answer.
 fn gh_error(success: bool, stderr: &[u8]) -> Error {
     let said = String::from_utf8_lossy(stderr);
@@ -2777,6 +2831,38 @@ fn diff(before: &Snapshot, after: &Snapshot) -> Vec<Event> {
 mod tests {
     use super::{IssueWrite as W, duplicate_write, write_is_present};
     use serde_json::json;
+
+    #[test]
+    fn a_spent_limit_waits_until_github_says_it_resets() {
+        use std::time::Duration;
+        let limits = json!({ "resources": {
+            "core": { "limit": 5000, "remaining": 4990, "reset": 1_000_900 },
+            "graphql": { "limit": 5000, "remaining": 0, "reset": 1_000_120 },
+            "search": { "limit": 30, "remaining": 0, "reset": 1_000_030 },
+        } });
+        assert_eq!(
+            super::reset_after(&limits, 1_000_000),
+            Some(Duration::from_secs(120))
+        );
+        let soon = json!({ "resources": { "graphql": { "remaining": 0, "reset": 1_000_001 } } });
+        assert_eq!(
+            super::reset_after(&soon, 1_000_000),
+            Some(Duration::from_secs(60)),
+            "at least a minute"
+        );
+        let far = json!({ "resources": { "graphql": { "remaining": 0, "reset": 1_090_000 } } });
+        assert_eq!(
+            super::reset_after(&far, 1_000_000),
+            Some(Duration::from_secs(3600)),
+            "at most an hour"
+        );
+        let none = json!({ "resources": { "graphql": { "remaining": 12, "reset": 1_000_500 } } });
+        assert_eq!(
+            super::reset_after(&none, 1_000_000),
+            None,
+            "a secondary limit keeps its own wait"
+        );
+    }
 
     #[test]
     fn a_refusal_waits_for_the_user_and_a_slow_down_is_a_rate_limit() {
