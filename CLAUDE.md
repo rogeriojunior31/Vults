@@ -174,6 +174,7 @@ node scripts/check-contracts.mjs  # Rust-generated wire contracts and one-way br
 node scripts/check-watch.mjs  # sequenced Watched<T> snapshot-vs-delta ordering and disposal
 node scripts/check-listeners.mjs  # Tauri event listen() centralized in ui/src/watch.ts
 node scripts/check-file-size.mjs  # 800-line ceiling on new files, shrink-only floor on legacy ones
+node scripts/check-decision-card.mjs  # one decision card owner: pre-approval diffs, plan revision, 1-9 hotkeys
 cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace

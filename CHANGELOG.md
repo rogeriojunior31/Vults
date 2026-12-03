@@ -64,6 +64,9 @@ What changed in each release, newest first. Each release's notes on GitHub come 
 
 ### Added
 
+- **Cards**: permission cards for file edits (`Edit`, `MultiEdit`, `Write`, `apply_patch` and Antigravity's edit tools) now include a collapsible diff preview of the exact hunks before you click **Allow**, on the island, in the Nest's Flock and in Chat. The Nest's Flock also gains **Change plan…** on Claude Code plan cards and `1–9` keyboard shortcuts on question options, matching the island, and typing a reply while a card waits now answers or denies the card in specialist conversations as well as Zeca's.
+- **Diagnostics**: **Copy a report** in Settings → About includes the last 200 sanitized state, hook, watch and network-gate transitions (no prompts, answers or secrets) so cross-window issues can be traced in order.
+
 - **Windows**: the island can sit on the taskbar, at the top or the bottom of the screen, in its middle or beside the status icons (**Settings → Island → Island position**). It stays above the taskbar, goes under a full-screen app, and follows the taskbar when it moves or resizes.
 
 - **Chat**: the model button names the model and effort that run (*Opus 5.5 · Medium*), never a vague *Default*, for every engine: Claude Code's default model, your Codex config's `model` and `model_reasoning_effort`, the model an ACP agent starts with. Vults sends them, so what you see is what runs. Settings and a specialist's choice name them too.

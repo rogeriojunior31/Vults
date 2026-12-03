@@ -23,7 +23,7 @@ completed Windows/GitHub stabilization (`WIN-1`, `WIN-4`, `WIN-10`, `GH9-1`) are
 - Next release: **0.1.10**, from current `main`.
 - **Priority order, restructured on 2026-12-03** (planned in [next-foundation.md](next-foundation.md)):
   1. **Finish in-flight work and ship 0.1.10** (`S10–S12` Scheduled tasks UI, release smoke `R3`, native acceptance, remaining Windows `WIN-2..3, 5..8` and WSL `WSL-13`).
-  2. **Foundation before larger features (`ARCH-1..ARCH-6`, `BUILD-1`)**: generated Rust-to-TS wire contracts, sequenced `Watched<T>` channels, exhaustive `SettingsPatch`, one unified `ConversationRuntime` (`ActorId` + pure state projection), one shared Decision Card owner with pre-approval diffs, a generated `Capabilities` matrix, a Flight Recorder and file-size ratchets — eliminating the 4k–7.7k-line monoliths and cross-surface drift first.
+  2. **Foundation before larger features (`ARCH-1..ARCH-6` done; `BUILD-1` measurement left)**: generated Rust-to-TS wire contracts, sequenced `Watched<T>` channels, exhaustive `SettingsPatch`, unified `ConversationRuntime` (`ActorId` + `SessionSlot`), one shared Decision Card owner (`ui/src/cards/`) with pre-approval diffs, generated `Capabilities` matrix (`capabilities.gen.md`), Flight Recorder and file-size ratchets are now in place.
   3. **Chat, checkpoints and Settings v2 (`CHAT-1..CHAT-6`)**: hidden-ref Git checkpoints with isolated-worktree restore safety, Plan mode + `Accept edits` + `ProposedPlanCard`, Work log v2, tri-state steer + double-Enter, `/btw`, and Settings/Diff/Git polish.
   4. **Specialists, teams and repository runs (`SPEC-1..SPEC-6`)**: typed `Assignment` state machine with `TurnEvidence`, *Check before done* + second opinion, human-gated *Burst*, teams with a lead (*one voice*) + cascading *Pause*, isolated zero-network repository specialists, routines v2 and portable Markdown packages.
   5. **Mascot, connectors and distribution**: `FF4.5` *What's new*, `POL-*`, `FB`, `K7`, `GH9-2..5`, SSH environments (`H`), mobile and signed updates.
@@ -107,19 +107,11 @@ the Lab `wsl`.
 
 ---
 
-## 3. Foundation: contracts, unified runtimes and visibility (before larger features)
+## 3. Foundation: build timings and crate split
 
-Every ID is specified in [next-foundation.md](next-foundation.md) §1. **Complete `ARCH-1..6` and
-`BUILD-1` before starting Sections 4 and 5** so new chat and specialist features land once across
-every engine, window and machine.
+`ARCH-1..6` and the debuginfo/linker/optional-`whisper` parts of `BUILD-1` are landed ([next-foundation.md](next-foundation.md) §1).
 
-- [ ] ARCH-1 · Generated wire contracts (`ui/src/contracts.gen.ts`): generate command payloads, `Settings` and `EventMap` from Rust (`cargo test` freshness check); remove manual 60-field inline types and reverse `surfaces/...` imports from `ui/src/bridge.ts` · P1 · M
-- [ ] ARCH-2 · Sequenced `Watched<T>` channels (`Snapshot { seq, data }` + `Delta { seq }` + mandatory `dispose()`): replace the ~35 unsequenced `listen()` helpers in `bridge.ts` to eliminate window-open races and leaked listeners; enforce with `scripts/check-listeners.mjs` · P1 · M · Needs: ARCH-1
-- [ ] ARCH-3 · Exhaustive `SettingsPatch` and modular Settings: replace ~114 ad-hoc `set_*` commands/emits with one scope-checked `SettingsPatch` enum, split `app/src/settings.rs` (4.2k lines) by domain and split `ui/src/surfaces/settings/main.ts` (3.9k lines) into one module per page · P1 · L · Needs: ARCH-1, ARCH-2
-- [ ] ARCH-4 · One `ConversationRuntime` (`ActorId` + pure Rust state projection with `seq`): unify Zeca, specialists and scheduled runs onto one command/event contract, replace the 8 `Mutex`es in `ChatInner` and DOM-owned truth in `island/chat.ts`, and split `app/src/chat.rs` (7.7k lines) and `ui/src/island/chat.ts` (4.6k lines) into focused modules · P1 · L · Needs: ARCH-1, ARCH-2
-- [ ] ARCH-5 · One shared Decision Card owner (`ui/src/cards/`): unify the three diverging card trees (`island/views.ts`, `nest/flock.ts`, `island/chat.ts`), add **pre-approval diff hunks** on `Edit`/`Write`/`apply_patch`, bring *Change plan…* to Nest Flock and Chat, enable typed text-reply-to-deny in specialist chats, and add `1–9` option hotkeys across surfaces · P1 · M-L · Needs: ARCH-4
-- [ ] ARCH-6 · System visibility and CI ratchets: declarative `Capabilities` per driver and surface generating `docs/dev/capabilities.gen.md` (forbid ad-hoc `provider === "claude"` checks), bounded 200-event Flight Recorder in diagnostics, and `scripts/check-file-size.mjs` so large files only shrink · P1 · M · Needs: ARCH-3, ARCH-4
-- [ ] BUILD-1 · Build time and `target/` size: measure with `cargo build --timings`, line-tables-only debug info for dependencies, `rust-lld` on Windows, optional `voice` (`whisper.cpp`) in dev builds, shared compile cache across worktrees, and split `app` into smaller crates; report before and after · P1 · M
+- [ ] BUILD-1 · Measure full build time and `target/` size with `cargo build --timings` (before vs. after the `line-tables-only`, `rust-lld` and optional `voice-whisper` changes), configure a shared compile cache across worktrees, and split `app` into smaller crates · P2 · M
 
 ---
 

@@ -13,6 +13,7 @@ import type {
   ChatPick,
   ChatProvider,
   ConversationView,
+  Diff,
   ModelChoice,
   OpenedConversation,
   ResumeView,
@@ -173,6 +174,7 @@ export type Ask = {
   full: string | null;
   added: number;
   removed: number;
+  diff?: Diff | null;
   always: boolean;
   /** The conversation read content from outside (through this tool) before this card. */
   outside: string | null;

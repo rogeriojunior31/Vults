@@ -17,7 +17,8 @@ import type { AgentKind, ApiStatus, ChatAccess, ChatEngines, ChatAnswer, ChatDel
 import { el } from "../dom";
 import { Sound } from "../sound";
 import { icon } from "./icons";
-import { clickOnly, refuseAllowKey } from "./allow-key";
+import { renderChatAskCard } from "../cards/decision-card";
+import { refuseAllowKey } from "./allow-key";
 import { renderFull } from "./markdown";
 import { copyTextButton } from "../clipboard";
 import { HIDDEN_MODELS_KEY, readHiddenModels } from "../model-prefs";
@@ -1913,6 +1914,7 @@ export class ChatPanel {
         full,
         added,
         removed,
+        diff: d.diff ?? null,
         always,
         outside,
         fetches: d.fetches ?? false,
@@ -2739,118 +2741,44 @@ export class ChatPanel {
     if (!m.answer && this.pendingAsk() !== m) return el("span", { class: "chat-hidden" });
     const kept = this.askNodes.get(m);
     if (kept) return kept;
-    const diff =
-      m.added || m.removed
-        ? el(
-            "span",
-            { class: "diff" },
-            el("span", { class: "add", text: `+${m.added}` }),
-            el("span", { class: "del", text: `−${m.removed}` }),
-          )
-        : null;
-    const kbd = (k: string | undefined) =>
-      k ? el("span", { class: "kbd", text: k }) : null;
-    const button = (
-      text: string,
-      kind: string,
-      answer: ChatAnswer,
-      keys: string | undefined,
-    ) =>
-      el(
-        "button",
-        { class: `btn ${kind}`, onclick: () => this.answer(m, answer) },
-        el("span", { text }),
-        kbd(keys),
-      );
-    const always = button(t("Always in this chat"), "secondary", "always", undefined);
-    always.title = t("Allows this exact command again, without asking, until this conversation ends. A different command still asks.");
-    const settled: Record<ChatAnswer, string> = {
-      allow: t("Allowed"),
-      deny: t("Denied"),
-      always: t("Allowed for this conversation"),
-    };
     const githubChange = this.provider === "api" && !this.opts.specialist && Object.hasOwn(GITHUB_CONTROL_EFFECT, m.tool);
     const description = githubChange ? t(GITHUB_CONTROL_EFFECT[m.tool]) : m.description;
-    const asking = !!m.questions?.length;
-    const questions = asking
-      ? el("div", { class: "ask-questions" }, ...m.questions!.map((q, i) =>
-          el("div", { class: "ask-question" },
-            el("p", { class: "ask-question-text", text: q.question }),
-            el("div", { class: "ask-options" }, ...q.options.map(option => {
-              const picked = m.picks?.[i] === option;
-              const b = el("button", { class: `btn ${picked ? "primary" : "secondary"}`, text: option, onclick: () => this.pickOption(m, i, option) });
-              b.disabled = !!m.answer;
-              return b;
-            })),
-          )),
-          m.answer ? null : el("p", { class: "ask-hint", text: t("Or type your own answer below and press Enter.") }))
-      : null;
-    const operation = el("pre", { class: "code", text: m.full ? `${m.tool} · ${m.full}` : m.target });
-    operation.tabIndex = 0;
-    operation.setAttribute("role", "region");
-    operation.setAttribute("aria-label", t("Code"));
-    const card = el(
-      "div",
-      { class: `ask${m.answer ? ` ${m.answer === "always" ? "allow" : m.answer}` : ""}` },
-      el(
-        "div",
-        { class: "who" },
-        el("span", { class: "ask-heading" },
-          el("span", { class: "ask-state", text: asking ? (m.answer ? t("Question answered") : t("Question")) : m.answer ? t("Permission answered") : t("Permission required") }),
-          el("span", { class: "label", text: asks(m.tool, this.opts.specialist ? this.recipientName() : undefined) }),
-        ),
-        diff,
-      ),
-      el("div", { class: "ask-context" }, el("span", { text: githubChange ? t("Repository") : t("Folder") }),
-        el("code", { text: githubChange ? m.target.split(" · ")[0] : this.folder ?? t("An empty folder") })),
-      ...(m.outside
-        ? [
-            el("div", {
-              class: "ask-outside",
-              text: t("This conversation read content from outside ({tool}). It may be steering this request: check it carefully.", { tool: m.outside === "attachments" ? t("Attachments") : m.outside }),
-            }),
-          ]
-        : []),
-      ...(m.fetches
-        ? [
-            el("div", {
-              class: "ask-outside ask-fetches",
-              text: t("{tool} reads content from outside this computer. What it reads may try to steer this conversation: check the requests that follow carefully.", { tool: m.tool }),
-            }),
-          ]
-        : []),
-      ...(description && !asking
-        ? [el("div", { class: "ask-what", text: description })]
-        : []),
-      asking ? questions : operation,
-      m.answer
-        ? el(
-            "div",
-            { class: `settled-label ${m.answer === "always" ? "allow" : m.answer}` },
-            icon(m.answer === "deny" ? "close" : "check", 12, 2.6),
-            el("span", { text: m.cancelled ? t("Cancelled") : m.replied ? t("Answered: {text}", { text: m.replied }) : settled[m.answer] }),
-          )
-        : el(
-            "div",
-            { class: "actions" },
-            asking ? null : button(t("Deny"), !m.always || m.outside ? "primary" : "secondary", "deny", this.keys.deny),
-            asking ? button(t("Skip the question"), "secondary", "deny", undefined)
-            : !m.always || m.outside
-              ? (() => { const b = button(t("Allow"), "secondary allow-by-click", "allow", undefined); b.append(clickOnly()); return b; })()
-              : button(t("Allow"), "primary", "allow", this.keys.allow),
-            m.always ? el("details", { class: "ask-more" }, el("summary", { class: "btn secondary", text: t("More choices") }), always) : null,
-          ),
+    const node = renderChatAskCard(
+      {
+        tool: m.tool,
+        target: m.target,
+        full: m.full,
+        description,
+        added: m.added,
+        removed: m.removed,
+        diff: m.diff ?? null,
+        always: m.always,
+        outside: m.outside,
+        fetches: m.fetches,
+        questions: m.questions,
+        picks: m.picks,
+        answer: m.answer ?? null,
+        cancelled: m.cancelled,
+        replied: m.replied ?? null,
+        contextLabel: githubChange ? t("Repository") : t("Folder"),
+        contextValue: githubChange ? m.target.split(" · ")[0] : this.folder ?? t("An empty folder"),
+        headingLabel: asks(m.tool, this.opts.specialist ? this.recipientName() : undefined),
+      },
+      {
+        keys: this.keys,
+        onAnswer: (answer) => this.answer(m, answer),
+        onPickOption: (questionIndex, option) => this.pickOption(m, questionIndex, option),
+        onToggle: () => this.changed(),
+      },
     );
-    if (m.answer) {
-      const receipt = el("details", { class: "approval-receipt" }, el("summary", { text: `${m.cancelled ? t("Cancelled") : settled[m.answer]} · ${m.tool}` }), card);
-      receipt.addEventListener("toggle", () => this.changed());
-      this.askNodes.set(m, receipt);
-      return receipt;
+    if (!m.answer) {
+      if (!this.appeared.has(m)) node.classList.add("approval-enter");
+      node.addEventListener("animationend", (event) => {
+        if (event.target === node) node.classList.remove("approval-enter");
+      });
     }
-    if (!this.appeared.has(m)) card.classList.add("approval-enter");
-    card.addEventListener("animationend", event => { if (event.target === card) card.classList.remove("approval-enter"); });
-    this.askNodes.set(m, card);
-    return card;
+    this.askNodes.set(m, node);
+    return node;
   }
 
   /** Re-renders one message in place. */

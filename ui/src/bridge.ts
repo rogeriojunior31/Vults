@@ -665,6 +665,7 @@ export type ChatDelta =
       full: string | null;
       added: number;
       removed: number;
+      diff?: Diff | null;
       /** The card may offer *Always in this chat*: a rule could bind to this very call. */
       always: boolean;
       /** The conversation read content from outside, through this tool: the card warns. */

@@ -23,7 +23,7 @@ export interface ChatAskCardModel {
   outside?: string | null;
   fetches?: boolean;
   questions?: ChatAskQuestion[];
-  picks?: Record<number, string>;
+  picks?: Record<number, string> | string[];
   answer?: "allow" | "deny" | "always" | null;
   cancelled?: boolean;
   replied?: string | null;
