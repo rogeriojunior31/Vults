@@ -662,6 +662,20 @@ impl ChatHost {
             })
             .unwrap_or_default()
     }
+
+    /// Those of them a card waits on: shown in Recent, so the user can open it and answer
+    /// before the card times out (no one answers it for them).
+    pub(crate) fn waiting(&self) -> Vec<ConversationId> {
+        self.behind
+            .lock()
+            .map(|b| {
+                b.iter()
+                    .filter(|s| replying(s) && s.waiting.pending_count() > 0)
+                    .filter_map(ChatState::current)
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
 }
 
 /// Said word for word when a turn would start in a checkout another turn works in: the chat offers
@@ -1672,23 +1686,15 @@ async fn send(
     }
     // A resumed session its CLI may have lost: what was said so far, kept for a fresh one.
     if chat.session().is_some()
-        && !chat.is_specialist()
         && let Some(id) = conversation
     {
         let from = engine_label(&engine_name(&chat));
-        let lines = store(move |s| s.conversation_messages(id))
+        let record = store(move |s| Ok((s.conversation(id)?, s.conversation_messages(id)?)))
             .await
-            .unwrap_or_default();
-        let mut said: Vec<(String, String)> = lines.iter().map(|l| (l.who.clone(), l.text.clone())).collect();
-        // This turn's own message may be saved already: it goes as the turn, not twice.
-        if said
-            .last()
-            .is_some_and(|(who, said)| who == "you" && *said == text)
-        {
-            said.pop();
-        }
+            .ok();
+        let said = record.and_then(|(c, lines)| fallback_said(profile.as_ref(), c.as_ref(), &lines, &text));
         let budget = vults_chat::handoff_budget(chat.provider(), chat.spec().model.as_deref());
-        chat.set_fallback(vults_chat::handoff(&from, &said, budget));
+        chat.set_fallback(said.and_then(|said| vults_chat::handoff(&from, &said, budget)));
     }
     if let Ok(mut steer) = state.steer.lock() {
         *steer = chat.interrupter().map(Steer);
@@ -2408,6 +2414,29 @@ fn nothing_since(lines: &[(String, String)]) -> bool {
         .all(|(who, text)| !matches!(who.as_str(), "you" | "zeca" | "activity") || text.trim().is_empty())
 }
 
+/// What a fresh session starts with when the CLI lost the one it resumes: the record's lines,
+/// only when the record is the running conversation's own kind (a specialist's carries the very
+/// profile it runs, Zeca's none), so a specialist never hears Zeca's words or another's.
+fn fallback_said(
+    profile: Option<&Snapshot>,
+    record: Option<&conversations::Conversation>,
+    lines: &[conversations::Message],
+    text: &str,
+) -> Option<Vec<(String, String)>> {
+    if record?.profile.as_ref() != profile {
+        return None;
+    }
+    let mut said: Vec<(String, String)> = lines.iter().map(|l| (l.who.clone(), l.text.clone())).collect();
+    // This turn's own message may be saved already: it goes as the turn, not twice.
+    if said
+        .last()
+        .is_some_and(|(who, said)| who == "you" && said == text)
+    {
+        said.pop();
+    }
+    Some(said)
+}
+
 /// True when the engine came back to its own session with nothing said since it left.
 async fn hand_over(
     app: &AppHandle,
@@ -2645,6 +2674,8 @@ pub struct ConversationView {
     current: bool,
     /// Still replying behind the one shown (R7).
     running: bool,
+    /// Replying behind with a card waiting for the user's answer.
+    waiting: bool,
     /// Kept at the top of the list (T2).
     pinned: bool,
     /// Put away: shown only under Archived (T2).
@@ -3153,6 +3184,7 @@ pub async fn chat_conversations(
     let state = host.front();
     let current = state.current();
     let running = host.running();
+    let waiting = host.waiting();
     let made = crate::worktree::worktrees(&app);
     // Every one kept (at most KEEP, plus the pinned): Archived and search need the older ones too.
     let list = store(|s| s.conversations(u32::MAX)).await?;
@@ -3194,6 +3226,7 @@ pub async fn chat_conversations(
                 label: engine_label(&c.engine),
                 current: current == Some(c.id),
                 running: running.contains(&c.id),
+                waiting: waiting.contains(&c.id),
                 id: c.id.0,
                 title: c.title,
                 worktree: made.contains(&crate::worktree::key(Path::new(&c.folder))),
@@ -5371,6 +5404,65 @@ mod tests {
     }
 
     #[test]
+    fn a_lost_specialist_session_goes_on_only_from_its_own_record() {
+        let profile = Snapshot {
+            source: vults_store::profiles::Source::Preset {
+                id: "developer".into(),
+                revision: 1,
+            },
+            title: "Developer".into(),
+            about: "Description".into(),
+            instructions: "PINNED_ONLY".into(),
+            species: "atratus".into(),
+            look: "none".into(),
+            skills: Vec::new(),
+        };
+        let chat = Chat::new(Provider::Claude, paths::chat_dir());
+        let directory = std::env::temp_dir().join(format!("vults-lost-specialist-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&directory);
+        let mut store = vults_store::Store::open(&directory).unwrap();
+        let own = store
+            .conversation_new(&new_conversation(&chat, "Review", &[], Some(profile.clone())), 1)
+            .unwrap();
+        let zeca = store
+            .conversation_new(&new_conversation(&chat, "Hello", &[], None), 1)
+            .unwrap();
+        let line = |who: &str, text: &str| conversations::Message {
+            who: who.into(),
+            text: text.into(),
+            files: Vec::new(),
+            ms: 1,
+        };
+        let lines = [
+            line("you", "Review"),
+            line("zeca", "Looks fine"),
+            line("you", "And now?"),
+        ];
+        let record = store.conversation(own).unwrap().unwrap();
+        // The specialist's own record: its words, without this turn's message twice.
+        assert_eq!(
+            fallback_said(Some(&profile), Some(&record), &lines, "And now?"),
+            Some(vec![
+                ("you".into(), "Review".into()),
+                ("zeca".into(), "Looks fine".into())
+            ])
+        );
+        // Zeca's record, or another specialist's, never reaches a specialist; nor the other way.
+        let companion = store.conversation(zeca).unwrap().unwrap();
+        assert_eq!(fallback_said(Some(&profile), Some(&companion), &lines, ""), None);
+        let other = Snapshot {
+            instructions: "OTHER".into(),
+            ..profile.clone()
+        };
+        assert_eq!(fallback_said(Some(&other), Some(&record), &lines, ""), None);
+        assert_eq!(fallback_said(None, Some(&record), &lines, ""), None);
+        assert_eq!(fallback_said(Some(&profile), None, &lines, ""), None);
+        assert!(fallback_said(None, Some(&companion), &lines, "").is_some());
+        drop(store);
+        let _ = std::fs::remove_dir_all(&directory);
+    }
+
+    #[test]
     fn specialist_api_resume_pins_provider_model_messages_and_profile() {
         use vults_store::profiles::ExecutionDefaults;
         let profile = Snapshot {
@@ -5824,6 +5916,32 @@ mod tests {
         assert_eq!(continued_from(&[m("you", "hi"), m("continued", &link)]), None);
         assert_eq!(continued_from(&[m("continued", "4")]), None);
         assert_eq!(continued_from(&[]), None);
+    }
+
+    /// R7: a card a conversation behind the front waits on is shown in Recent, and opening that
+    /// conversation brings the card back to the front, still open for the user's answer.
+    #[test]
+    fn a_card_behind_the_front_is_marked_and_comes_back_answerable() {
+        let host = ChatHost::new();
+        let first = host.front();
+        first.set_current(Some(ConversationId(7)));
+        first.live(|l| l.busy = true);
+        let mut answer = first.waiting.wait("r1", "Bash", "Bash · rm -rf build");
+        let fresh = host.ready(first.generation()).unwrap();
+        assert!(fresh.waiting.shown().is_empty(), "the front shows none of it");
+        assert_eq!(host.waiting(), vec![ConversationId(7)]);
+        assert_eq!(host.running(), vec![ConversationId(7)]);
+        let back = host.bring(ConversationId(7)).unwrap();
+        assert!(host.is_front(&back));
+        let shown = host.front().waiting.shown();
+        assert_eq!(shown.len(), 1);
+        assert_eq!((shown[0].id.as_str(), shown[0].tool.as_str()), ("r1", "Bash"));
+        // Nothing answered it on the way: the user still can.
+        assert!(matches!(
+            answer.try_recv(),
+            Err(tokio::sync::oneshot::error::TryRecvError::Empty)
+        ));
+        assert!(host.waiting().is_empty(), "in front, it is no longer behind");
     }
 
     /// R7: a conversation still replying goes on behind the next one, comes back as it is, and

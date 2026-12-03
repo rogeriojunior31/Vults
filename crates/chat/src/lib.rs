@@ -39,6 +39,7 @@ pub mod drivers;
 pub mod embed;
 pub mod filter;
 pub mod launch;
+mod lines;
 pub mod meeting_summary;
 #[cfg(test)]
 mod mock;
@@ -151,6 +152,9 @@ pub(crate) fn spawn_owned(cmd: &mut tokio::process::Command) -> std::io::Result<
 #[cfg(all(test, windows))]
 mod owned_child_tests;
 
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod engine_tests;
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod launch_tests;
@@ -2068,31 +2072,35 @@ impl Chat {
                     zeca_mcp: matches!(self.provider, Provider::Claude | Provider::Codex)
                         && self.spec.mcp_config.is_some(),
                 };
+                let fallback = self.fallback.take();
+                let attempt = async {
+                    let result = driver.send(turn, &sink).await;
+                    // The session to resume is gone: a fresh one goes on from what was said, once.
+                    // A specialist's words are its own conversation's, so it stays isolated.
+                    match (result, fallback) {
+                        (Err(e), Some(said)) if driver.session().is_some() && lost_session(&e) => {
+                            // The same driver, so Stop still reaches it.
+                            driver.forget_session();
+                            let again = Turn {
+                                context: Some(match &turn.context {
+                                    Some(context) => format!("{said}\n{context}"),
+                                    None => said,
+                                }),
+                                ..turn.clone()
+                            };
+                            driver.send(&again, &sink).await
+                        }
+                        (result, _) => result,
+                    }
+                };
                 #[cfg(any(target_os = "linux", windows))]
                 if let Some(service) = service {
                     return tokio::select! {
-                        result = driver.send(turn,&sink) => result,
+                        result = attempt => result,
                         () = service.serve(&self.tools,approver,&self.outside,out) => Err("The specialist tool service stopped.".into()),
                     };
                 }
-                let fallback = self.fallback.take();
-                let result = driver.send(turn, &sink).await;
-                // The session to resume is gone: a fresh one goes on from what was said, once.
-                match (result, fallback) {
-                    (Err(e), Some(said)) if driver.session().is_some() && lost_session(&e) => {
-                        // The same driver, so Stop still reaches it.
-                        driver.forget_session();
-                        let again = Turn {
-                            context: Some(match &turn.context {
-                                Some(context) => format!("{said}\n{context}"),
-                                None => said,
-                            }),
-                            ..turn.clone()
-                        };
-                        driver.send(&again, &sink).await
-                    }
-                    (result, _) => result,
-                }
+                attempt.await
             }
             Provider::ClaudeApi => {
                 let (provider, model) = (self.api.0, self.api.1.clone());
@@ -2263,6 +2271,118 @@ mod tests {
         ));
         assert!(lost_session("no rollout found for thread id 019a"));
         assert!(!lost_session("Claude stopped: rate limited"));
+    }
+
+    /// A CLI whose resumed session is gone: each turn with a session fails as Claude Code does;
+    /// one without goes, or hangs until Stop when `hang`.
+    #[derive(Debug)]
+    struct LostSession {
+        session: Option<String>,
+        seen: Arc<std::sync::Mutex<Vec<Option<String>>>>,
+        hang: bool,
+        stop: Arc<tokio::sync::Notify>,
+    }
+    struct Wake(Arc<tokio::sync::Notify>);
+    impl vults_agents::driver::Interrupter for Wake {
+        fn interrupt(&self) -> BoxFuture<'_, Result<(), String>> {
+            self.0.notify_one();
+            Box::pin(async { Ok(()) })
+        }
+    }
+    impl AgentDriver for LostSession {
+        fn set_tool_service(&mut self, _config: Option<PathBuf>) -> Result<(), String> {
+            Ok(())
+        }
+        fn spec(&self) -> &Spec {
+            unreachable!()
+        }
+        fn interrupter(&self) -> Arc<dyn vults_agents::driver::Interrupter> {
+            Arc::new(Wake(self.stop.clone()))
+        }
+        fn start(&mut self) -> BoxFuture<'_, Result<(), String>> {
+            Box::pin(async { Ok(()) })
+        }
+        fn send<'a>(&'a mut self, input: &'a Turn, _sink: &'a dyn Sink) -> BoxFuture<'a, Result<(), String>> {
+            Box::pin(async move {
+                self.seen.lock().unwrap().push(input.context.clone());
+                if let Some(id) = &self.session {
+                    return Err(format!(
+                        "Claude stopped: No conversation found with session ID: {id}"
+                    ));
+                }
+                if self.hang {
+                    self.stop.notified().await;
+                }
+                Ok(())
+            })
+        }
+        fn session(&self) -> Option<&str> {
+            self.session.as_deref()
+        }
+        fn forget_session(&mut self) {
+            self.session = None;
+        }
+    }
+
+    fn lost_specialist(hang: bool) -> (Chat, Arc<std::sync::Mutex<Vec<Option<String>>>>) {
+        let mut chat = Chat::specialist(
+            Spec::in_dir(std::env::temp_dir()),
+            Some("s1".into()),
+            "Review the change.".into(),
+        )
+        .unwrap();
+        let seen = Arc::new(std::sync::Mutex::new(Vec::new()));
+        chat.driver = Some(Box::new(LostSession {
+            session: Some("s1".into()),
+            seen: seen.clone(),
+            hang,
+            stop: Default::default(),
+        }));
+        chat.set_fallback(Some(
+            "Earlier in this conversation: the specialist's own words".into(),
+        ));
+        (chat, seen)
+    }
+
+    #[tokio::test]
+    async fn a_specialist_whose_session_is_lost_goes_on_in_a_fresh_one_with_its_own_words() {
+        let (mut chat, seen) = lost_specialist(false);
+        let (tx, mut rx) = mpsc::channel(16);
+        let (_stop_tx, stop) = oneshot::channel();
+        chat.send(Turn::default(), tx, Arc::new(Never), stop).await;
+        let mut last = None;
+        while let Ok(delta) = rx.try_recv() {
+            last = Some(delta);
+        }
+        assert_eq!(last, Some(Delta::Done));
+        assert_eq!(
+            *seen.lock().unwrap(),
+            vec![
+                None,
+                Some("Earlier in this conversation: the specialist's own words".into())
+            ]
+        );
+        assert_eq!(chat.session(), None, "the fresh session is the CLI's to name");
+    }
+
+    #[tokio::test]
+    async fn stop_reaches_a_specialist_turn_retried_in_a_fresh_session() {
+        let (mut chat, seen) = lost_specialist(true);
+        let (tx, mut rx) = mpsc::channel(16);
+        let (press, stop) = oneshot::channel();
+        let turn = chat.send(Turn::default(), tx, Arc::new(Never), stop);
+        let watch = async {
+            while seen.lock().unwrap().len() < 2 {
+                tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+            }
+            let _ = press.send(());
+        };
+        tokio::time::timeout(std::time::Duration::from_secs(10), async {
+            tokio::join!(turn, watch)
+        })
+        .await
+        .expect("Stop ends the retried turn");
+        assert_eq!(rx.recv().await, Some(Delta::Stopped));
     }
 
     #[test]

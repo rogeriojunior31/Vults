@@ -1,0 +1,22 @@
+# OpenCode 1.2 `opencode acp`, trimmed: the prompt runs its `task` tool, whose subagent works in a
+# child session; the child's words, thoughts and plan come as `session/update`s naming that child
+# session, then the root session goes on and the prompt ends.
+# `> x` is what the app wrote (a request of method x); the lines under it, the agent's answer.
+# An answer's `id` is the request's.
+> initialize
+{"jsonrpc":"2.0","id":0,"result":{"protocolVersion":1,"agentCapabilities":{"loadSession":true,"mcpCapabilities":{"http":true,"sse":true},"promptCapabilities":{"embeddedContext":true,"image":true}},"authMethods":[{"id":"opencode-login","name":"Login with opencode","description":"Run `opencode auth login` in the terminal"}],"agentInfo":{"name":"OpenCode","version":"1.2.4"}}}
+> session/new
+{"jsonrpc":"2.0","id":0,"result":{"sessionId":"ses_root_c41a","models":{"currentModelId":"anthropic/claude-sonnet-4-5","availableModels":[{"modelId":"anthropic/claude-sonnet-4-5","name":"Anthropic/Claude Sonnet 4.5"}]},"modes":{"currentModeId":"build","availableModes":[{"id":"build","name":"build"},{"id":"plan","name":"plan"}]}}}
+> session/prompt
+{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"ses_root_c41a","update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"Delegating the search."}}}}
+{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"ses_root_c41a","update":{"sessionUpdate":"tool_call","toolCallId":"call_task_1","title":"task","kind":"other","status":"pending","locations":[],"rawInput":{}}}}
+{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"ses_root_c41a","update":{"sessionUpdate":"tool_call_update","toolCallId":"call_task_1","status":"in_progress","kind":"other","title":"Find the entry point","locations":[],"rawInput":{"description":"Find the entry point","prompt":"Find where the binary starts.","subagent_type":"general"}}}}
+{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"ses_child_9e07","update":{"sessionUpdate":"agent_thought_chunk","content":{"type":"text","text":"The subagent thinks."}}}}
+{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"ses_child_9e07","update":{"sessionUpdate":"plan","entries":[{"content":"Grep for fn main","priority":"medium","status":"in_progress"}]}}}
+{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"ses_child_9e07","update":{"sessionUpdate":"tool_call","toolCallId":"call_grep_1","title":"grep","kind":"search","status":"pending","locations":[],"rawInput":{}}}}
+{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"ses_child_9e07","update":{"sessionUpdate":"tool_call_update","toolCallId":"call_grep_1","status":"completed","kind":"search","title":"fn main","locations":[],"rawInput":{"pattern":"fn main"},"rawOutput":{"output":"src/main.rs:3:fn main() {"}}}}
+{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"ses_child_9e07","update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"The subagent's own words."}}}}
+{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"ses_root_c41a","update":{"sessionUpdate":"tool_call_update","toolCallId":"call_task_1","status":"completed","kind":"other","title":"Find the entry point","locations":[],"rawInput":{"description":"Find the entry point","prompt":"Find where the binary starts.","subagent_type":"general"},"rawOutput":{"output":"It starts in src/main.rs."}}}}
+{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"ses_root_c41a","update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":" It starts in src/main.rs."}}}}
+{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"ses_root_c41a","update":{"sessionUpdate":"usage_update","used":18342,"size":200000,"cost":{"amount":0.031,"currency":"USD"}}}}
+{"jsonrpc":"2.0","id":0,"result":{"stopReason":"end_turn"}}

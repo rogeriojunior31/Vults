@@ -5,7 +5,9 @@
 use std::path::Path;
 
 use serde_json::{Value, json};
-use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader, Lines};
+use tokio::io::{AsyncWriteExt, BufReader};
+
+use crate::lines::Lines;
 use tokio::process::Command;
 
 use std::collections::HashMap;
@@ -583,7 +585,7 @@ impl AppServer {
         let mut server = Self {
             _child: child,
             stdin,
-            lines: BufReader::new(stdout).lines(),
+            lines: Lines::new(BufReader::new(stdout)),
             next_id: 1,
             thread: String::new(),
             changes: HashMap::new(),
