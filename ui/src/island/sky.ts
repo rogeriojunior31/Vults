@@ -88,6 +88,13 @@ export class Sky {
   readonly canvas = document.createElement("canvas");
   private readonly ctx: CanvasRenderingContext2D;
   private readonly caches = new Map<SpriteSet, FrameCache>();
+  /** One accent map per color, so a flapping frame allocates none for the band. */
+  private readonly accents = new Map<string, { A: string }>();
+  private accentOf(color: string): { A: string } {
+    let a = this.accents.get(color);
+    if (!a) this.accents.set(color, (a = { A: color }));
+    return a;
+  }
   private readonly birds = new Map<string, {
     bird: Bird; set: SpriteSet; session: SessionView; idleAt: number | null; airborne: boolean;
     landingAt: number | null; scale: number; leaving: boolean; hash: number;
@@ -421,7 +428,7 @@ export class Sky {
       ctx.translate((shot.x + cx) * this.dpr, (shot.y + cy) * this.dpr);
       ctx.scale(scale, scale);
       const accent = this.colors[tintOf(f.session)] || this.colors.other;
-      this.cache(f.set).drawShot(ctx, { ...shot, x: -cx, y: -cy }, this.dpr, accent ? { A: accent } : undefined);
+      this.cache(f.set).drawShot(ctx, { ...shot, x: -cx, y: -cy }, this.dpr, accent ? this.accentOf(accent) : undefined);
       this.painted = paintBox;
       ctx.restore();
       next = Math.min(next, f.bird.nextChange(now));

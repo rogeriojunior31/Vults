@@ -260,6 +260,13 @@ export class Scene {
   private readonly caches = new Map<SpriteSet, FrameCache>();
   /** Cached between theme changes; style reads on every frame are expensive. */
   private colors: ({ wire: string; remote: string } & Record<Tint, string>) | null = null;
+  /** One accent map per color, so a frame at 30 fps allocates none for the bands. */
+  private readonly accents = new Map<string, { A: string }>();
+  private accentOf(color: string): { A: string } {
+    let a = this.accents.get(color);
+    if (!a) this.accents.set(color, (a = { A: color }));
+    return a;
+  }
   /** Off screen: birds still follow their sessions, but nothing is drawn. */
   private active = true;
 
@@ -733,7 +740,7 @@ export class Scene {
     }
     const colors = this.colors;
     // Each bird's band in its agent's color; a tool the theme has no color for, "other"'s.
-    const accent = (f: Flock) => ({ A: colors[f.tint ?? f.agent] || colors.other });
+    const accent = (f: Flock) => this.accentOf(colors[f.tint ?? f.agent] || colors.other);
     const { wire, vults, zeca } = this.layout;
     ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
     ctx.fillStyle = colors.wire;
