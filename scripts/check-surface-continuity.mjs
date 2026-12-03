@@ -1585,6 +1585,31 @@ restingSky.update([readyRest], false);
 assert.equal(restFrames, 0, 'A hidden sky schedules no animation');
 window.setTimeout = restTimeout; setDayPart('day'); setMusic(false); Clock.freeze(null);
 console.log('check-surface-continuity: core-owned rest, recent green mark, immediate late mount, call-down, urgent landing, music/night, reduced motion and hidden sky');
+// A social bird taking off while another circles joins its thermal and trails it; a condor flies
+// on its own.
+{
+  setDayPart('day'); setMusic(false); Clock.freeze(0);
+  const sky = new Sky(() => {});
+  sky.ctx = skyContext; sky.colors = {}; sky.cache = () => ({ drawShot() {} }); sky.setVisitors(false);
+  const up = (id, species) => ({ ...restSession, id, species, rested: true });
+  sky.place(new Map([['codex:lead', { x: 120, y: 30, scale: 1 }], ['codex:mate', { x: 160, y: 30, scale: 1 }], ['codex:condor', { x: 200, y: 30, scale: 1 }]]),
+    { left: 0, top: 0, width: 340, height: 300, radius: 14 });
+  sky.update([up('lead', 'gyps-fulvus')], true);
+  const lead = sky.birds.get('codex:lead');
+  assert.ok(lead.airborne && lead.thermal, 'The first one circles');
+  Clock.freeze(2_000);
+  sky.update([up('lead', 'gyps-fulvus'), up('mate', 'atratus'), up('condor', 'vultur')], true);
+  const mate = sky.birds.get('codex:mate'), condor = sky.birds.get('codex:condor');
+  assert.equal(mate.follows, true, 'A restless bird joins the thermal');
+  assert.equal(mate.thermal.lapMs, lead.thermal.lapMs, 'on the same lap');
+  const leadAt = lead.thermal.phase + 2_000 / lead.thermal.lapMs * Math.PI * 2;
+  assert.ok(Math.abs(leadAt - mate.thermal.phase - 0.55) < 1e-9, 'a little behind the one it follows');
+  assert.equal(condor.follows, false, 'A condor circles on its own');
+  assert.notEqual(condor.thermal.lapMs, lead.thermal.lapMs);
+  Clock.freeze(null);
+}
+console.log('check-surface-continuity: a social bird joins and trails the thermal of another, a condor flies its own');
+
 
 // Reduced motion still draws each state, without a repeating frame timer or advancing emotes.
 {

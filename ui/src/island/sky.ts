@@ -40,6 +40,8 @@ function flourish(set: SpriteSet, hash: number, b: SkyBox): Thermal["flourish"] 
 const MARGIN = 14;
 const key = sessionKey;
 const REST_MS = 30_000;
+/** How far (radians) a bird trails the one whose thermal it joined. */
+const TRAIL = 0.55;
 /** Resting birds go up, only by day (no sun, no thermal); with a song playing the idle ones court
  *  on the wire instead. */
 const resting = (s: SessionView) =>
@@ -87,6 +89,8 @@ export class Sky {
     bird: Bird; set: SpriteSet; session: SessionView; idleAt: number | null; airborne: boolean;
     landingAt: number | null; scale: number; leaving: boolean; hash: number;
     takeoffAt: number; launchScale: number; music: boolean; part: string;
+    /** The thermal it circles in while up; kept while it trails another bird's. */
+    thermal?: Thermal; follows?: boolean;
   }>();
   /** By "<session key>#<n>": a scout for each of a session's running subagents. */
   private readonly scouts = new Map<string, { bird: Bird; set: SpriteSet; owner: string; index: number; leaving: boolean }>();
@@ -373,8 +377,25 @@ export class Sky {
         const rx = Math.max(20, b.width / 2 - MARGIN - 20 - hash % 5 * 16);
         const ry = Math.max(0, b.height / 2 - MARGIN - 8);
         const floor = -floorOf(f.session.species) * Math.min(14, Math.max(4, b.height * 0.12));
-        f.bird.soar({ cx: b.left + b.width / 2, cy: b.top + b.height / 2 - 8 + floor + (ry ? hash % 3 * 4 - 4 : 0),
-          rx, ry, lapMs: (9000 + hash % 4 * 700) * behaviorOf(f.session.species).lap, phase: hash % 360 * Math.PI / 180, flourish: flourish(f.set, hash, b) }, now);
+        let thermal: Thermal = { cx: b.left + b.width / 2, cy: b.top + b.height / 2 - 8 + floor + (ry ? hash % 3 * 4 - 4 : 0),
+          rx, ry, lapMs: (9000 + hash % 4 * 700) * behaviorOf(f.session.species).lap, phase: hash % 360 * Math.PI / 180, flourish: flourish(f.set, hash, b) };
+        if (!f.airborne) {
+          // A social bird taking off while another circles joins its thermal: the same lap, a
+          // little behind it, at its own height (vultures find thermals by watching each other).
+          const lead = behaviorOf(f.session.species).follows
+            ? [...this.birds.values()].find((o) => o !== f && o.airborne && !o.leaving && o.thermal && o.bird.isSoaring())
+            : undefined;
+          f.follows = !!lead;
+          if (lead?.thermal) {
+            const at = lead.thermal.phase + (now - lead.takeoffAt) / lead.thermal.lapMs * Math.PI * 2;
+            thermal = { ...thermal, cx: lead.thermal.cx, rx: lead.thermal.rx, ry: lead.thermal.ry, lapMs: lead.thermal.lapMs, phase: at - TRAIL };
+          }
+        } else if (f.follows && f.thermal) {
+          // Still trailing: its thermal is the one it joined (the island may have moved: re-centred).
+          thermal = { ...thermal, cx: thermal.cx, rx: f.thermal.rx, ry: f.thermal.ry, lapMs: f.thermal.lapMs, phase: f.thermal.phase };
+        }
+        f.thermal = thermal;
+        f.bird.soar(thermal, now);
         if (!f.airborne) {
           f.airborne = true; f.landingAt = null; f.takeoffAt = now; f.launchScale = f.scale; changed = true;
         }

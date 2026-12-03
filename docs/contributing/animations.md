@@ -102,6 +102,9 @@ every 6 s), never with reduced motion, and never over work, a flight or a card.
 And the birds notice each other: now and then a restless, bold or timid bird and its neighbor on
 the wire look at each other a moment (one turns its head back over its shoulder), and when a new
 session's bird flies in, its neighbors turn their heads to watch it land.
+In the air, a restless or bold bird that takes off while another circles joins that one's thermal:
+the same lap, a little behind it, at its own height, as vultures find a thermal by watching each
+other. The timid, the condors and the regal ones circle on their own.
 
 ## Marks over the head
 

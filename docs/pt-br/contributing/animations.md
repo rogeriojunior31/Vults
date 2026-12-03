@@ -1,5 +1,5 @@
 # Animações
-<!-- source: a9603647825c -->
+<!-- source: 65ab587c1896 -->
 
 O Zeca e os vults são urubus-de-cabeça-preta (*Coragyps atratus*). Cada clipe nasce de algo que um
 urubu-de-cabeça-preta de verdade faz, para que a ave seja lida como urubu antes de ser lida como luz de status.
@@ -114,6 +114,9 @@ carinho, a cada 6 s), nunca com movimento reduzido e nunca por cima de trabalho,
 E as aves percebem umas às outras: de vez em quando uma ave inquieta, ousada ou tímida e a sua
 vizinha no fio se olham por um momento (uma vira a cabeça por cima do ombro), e quando a ave de uma
 nova sessão chega voando, as vizinhas viram a cabeça para vê-la pousar.
+No ar, uma ave inquieta ou ousada que decola enquanto outra circula entra na térmica dela: a
+mesma volta, um pouco atrás, na sua própria altura, como os urubus acham uma térmica observando uns
+aos outros. As tímidas, os condores e as imponentes circulam sozinhas.
 
 <a id="marks-over-the-head"></a>
 
