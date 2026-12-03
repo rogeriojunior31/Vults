@@ -8,6 +8,7 @@
 // focus card (the session in front, or Zeca), and connector news; a connector's tab swaps the
 // overview for its card (what is open on GitHub).
 // The two layers cross-fade; the black shape springs when it grows and eases when it shrinks.
+import { birdTouch } from "./bird-touch";
 import { foldsOnDoubleClick } from "./fold-gesture";
 import { Clock } from "../clock";
 import { DEADLINE_SOON_S, DEADLINE_URGENT_S, REQUEST_MS as EXPIRES_MS, deadlineText, paintClock, secondsLeft } from "../deadline";
@@ -1228,6 +1229,8 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
       "aria-label",
       [lead, ...(lead ? [] : [name, detail]), moreLabel, failed ? (failed === 1 ? t("1 failed") : t("{n} failed", { n: failed })) : "", alerts ? t("{n} new", { n: alerts }) : ""].filter(Boolean).join(" · "),
     );
+    // The pill says what its birds take: a click opens one, a right-click its quick actions.
+    compact.title = shown.length ? t("Click a bird to open it; right-click it for its quick actions.") : "";
     // Someone needs you: the pill's border pulses amber.
     // Not while paused: every card is answered in its terminal then.
     const needs = !paused && shown.some((s) => s.attention === "needs-you");
@@ -1450,7 +1453,7 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
     // A pet that was coming goes with the surface its bird left (the pill folded away, a card
     // opened the island): it never plays on a hidden flock.
     if (mode !== "compact" && petting) { window.clearTimeout(petTimer); petting = null; }
-    if (!habitatOn && habitatPetting) { window.clearTimeout(habitatPetTimer); habitatPetting = null; }
+    if (!habitatOn && habitatTouch.petting()) habitatTouch.stop();
     sky.update(shown, awake && mode !== "hidden");
     paintCompact(front, shown, v.alerts.length);
 
@@ -1727,8 +1730,7 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
   let petTimer: number | undefined;
   let petting: string | null = null;
   /** The same on the open island's flock, kept apart: the pill's pointer moves never cancel it. */
-  let habitatPetTimer: number | undefined;
-  let habitatPetting: string | null = null;
+  const habitatTouch = birdTouch(habitatScene, PREEN_AFTER_MS, (k) => sky.call(k));
   let lastPreen = 0;
   let clicks: number[] = [];
   /** Until when the start-up hello shows. */
@@ -1769,6 +1771,10 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
     // Each badge by its bird's head, wherever its species puts it. The scene speaks screen pixels
     // (OPEN_ZOOM); the labels and badges sit in the island's own CSS pixels.
     const heads = new Map(habitatScene.anchors().map((a) => [a.key, a.y]));
+    // The buttons are built anew: the one the keyboard was on gets the focus back.
+    const focusedBird = habitatBadges.contains(document.activeElement)
+      ? (document.activeElement as HTMLElement | null)?.dataset?.key ?? null
+      : null;
     habitatBadges.replaceChildren(
       // In wire order, so a screen reader and the keyboard meet them left to right.
       ...[...habitatScene.slots()].sort((a, b) => a.x - b.x).flatMap((slot, index) => {
@@ -1782,21 +1788,14 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
         const b = el("button", { class: `habitat-bird ${s.status}${chosen && key(chosen) === key(s) ? " chosen" : ""}`, onclick: () => tapBird(s) }, el("span", { class: "label" }, el("span", { class: "name", text: name }), mark));
         b.dataset.key = slot.key;
         // The pointer or the keyboard on its bird: it reacts as its temper says, and petted (the
-        // pointer resting on it) it preens or nods off, as in the pill.
-        const notice = () => {
-          habitatScene.hover(slot.key);
-          window.clearTimeout(habitatPetTimer);
-          habitatPetting = slot.key;
-          habitatPetTimer = window.setTimeout(() => { if (habitatPetting === slot.key) habitatScene.pet(slot.key); }, PREEN_AFTER_MS);
-        };
-        const forget = () => {
-          habitatScene.hover(null);
-          if (habitatPetting === slot.key) { window.clearTimeout(habitatPetTimer); habitatPetting = null; }
-        };
-        b.addEventListener("pointerenter", notice);
-        b.addEventListener("pointerleave", forget);
-        b.addEventListener("focus", () => habitatScene.hover(slot.key));
-        b.addEventListener("blur", forget);
+        // pointer resting on it) it preens or nods off, as in the pill; one up comes down.
+        habitatTouch.wire(b, slot.key);
+        // The menu key (or Shift+F10) opens its quick actions, as a right-click does.
+        b.addEventListener("keydown", (e) => {
+          if (e.key !== "ContextMenu" && !(e.shiftKey && e.key === "F10")) return;
+          e.preventDefault();
+          openMenu(slot.key);
+        });
         const column = habitatWidth / habitatColumns;
         const x = slot.x / OPEN_ZOOM;
         const width = slot.width / OPEN_ZOOM;
@@ -1816,6 +1815,10 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
       }),
       ...(more ? [more] : []),
     );
+    if (focusedBird) {
+      const again = [...habitatBadges.querySelectorAll<HTMLElement>(".habitat-bird")].find((b) => b.dataset.key === focusedBird);
+      again?.focus({ preventScroll: true });
+    }
   }
 
   /** At rest, a chip for each session that needs you, as the prototype's: a click opens it. */
@@ -1876,6 +1879,13 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
   }
 
   /** The vult in the pill at this x, by its key. */
+  /** The bird under the pointer in the pill, the front spot included ("zeca"). */
+  function birdAt(clientX: number): string | null {
+    const r = compactScene.canvas.getBoundingClientRect();
+    const x = clientX - r.left;
+    return compactScene.slots().find((s) => x >= s.x && x <= s.x + s.width)?.key ?? null;
+  }
+
   function vultAt(clientX: number): string | null {
     const r = compactScene.canvas.getBoundingClientRect();
     const x = clientX - r.left;
@@ -1884,9 +1894,10 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
 
   /** Zeca looks toward the pointer, at you when it is on him, and preens if it rests there. */
   function notice(e: PointerEvent | null): void {
-    const under = fsm.mode === "compact" && e ? vultAt(e.clientX) : null;
+    // In the pill the front spot ("zeca": Zeca or the session in front) notices you too.
+    const under = fsm.mode === "compact" && e && e.pointerType !== "touch" ? birdAt(e.clientX) : null;
     compactScene.hover(under);
-    if (under) sky.call(under);
+    if (under && under !== "zeca") sky.call(under);
     // Resting on a bird is petting it: its temper says what it does then.
     if (under !== petting) {
       window.clearTimeout(petTimer);

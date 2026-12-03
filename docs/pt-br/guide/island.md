@@ -1,5 +1,5 @@
 # A ilha
-<!-- source: 34c490178b24 -->
+<!-- source: ad887ded2b41 -->
 
 A ilha fica pendurada na borda de cima da tela. No KDE Plasma, Hyprland, Sway e outros compositores
 com layer-shell, ela fica acima de todas as janelas, como um painel; no GNOME, é uma janela comum
@@ -89,8 +89,11 @@ borda da pílula pulsa em âmbar; quando uma sessão falhou (e ninguém precisa 
 vermelha; um ponto ciano no canto diz que um conector tem novidade. Com mais aves do que cabem, deixe o ponteiro sobre o *+N* âmbar para ler quem espera por você
 atrás dele. Passe o ponteiro sobre um vult e ele reage como a espécie dele reagiria (um
 urubu-de-cabeça-vermelha se assusta, um grifo se exibe, um condor nem liga; um que está no ar
-desce); deixe o ponteiro ali e ele alisa as penas (um condor cochila). **Clique** nele para abrir a ilha na sessão dele, ou **clique com o botão
-direito** para as ações rápidas dele. As novidades de conectores esperam na ilha aberta.
+desce); deixe o ponteiro ali e ele alisa as penas (um condor cochila); um que está dormindo acorda. O
+Zeca e a sessão da frente percebem você do mesmo jeito. A ilha aberta e o bando do Ninho também, e lá
+o foco do teclado conta como o ponteiro. Um toque só abre a sessão. **Clique** nele para abrir a ilha
+na sessão dele, ou **clique com o botão direito** (ou, na ilha aberta, foque nele e aperte a tecla de
+menu ou Shift+F10) para as ações rápidas dele. As novidades de conectores esperam na ilha aberta.
 
 Uma sessão ociosa ou concluída com sucesso mantém seu círculo verde por 30 segundos. Depois a marca
 some e, de dia, sua ave circula no céu da ilha. Abrir o Quick ou voltar do Nest mantém esse prazo.

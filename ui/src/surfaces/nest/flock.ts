@@ -9,12 +9,16 @@ import { t, locale } from "../../i18n";
 import { AGENTS } from "../../agents.gen";
 import { assignSpecies } from "../../island/flock";
 import { BIRD_W, NEST_HABITAT_SCENE, NEST_HABITAT_WIRE, Scene } from "../../island/scene";
+import { birdTouch } from "../../island/bird-touch";
 import { tickerSteps } from "../../island/ticker";
 import { approvalFolder, approvalRuleFolder, isPlan, riskLines, shortPath, agentName, sessionName, badgeOf, lastDiff, needsYou, questionBody, laterButton, statusText } from "../../island/views";
 import { allowsByKey, clickOnly, refuseAllowKey } from "../../island/allow-key";
 import { icon } from "../../island/icons";
 import { usageLabel, usageLevel } from "../../cost";
 import { DEADLINE_SOON_S, DEADLINE_URGENT_S, REQUEST_MS, paintClock, secondsLeft } from "../../deadline";
+
+/** As on the island: the pointer resting on a bird this long pets it. */
+const PET_AFTER_MS = 1900;
 
 export interface FlockActions {
   loadPlace?: () => Promise<FlockPlace | null>;
@@ -270,6 +274,9 @@ export function createFlock(on: FlockActions & FlockAsk): {
   const scene = new Scene(NEST_HABITAT_SCENE);
   // Opening the Nest finds the flock already perched; only a session that starts later flies in.
   scene.settle();
+  // Here the flock stays on the wire all day: each bird reacts to the pointer and the keyboard as
+  // its temper says, and a pointer resting on it pets it, as on the island.
+  const touch = birdTouch(scene, PET_AFTER_MS);
   const badges = el("div", { class: "badges" });
   const sky = el("div", { class: "habitat-sky" }, scene.canvas, badges);
   const heading = el("strong");
@@ -673,6 +680,7 @@ export function createFlock(on: FlockActions & FlockAsk): {
         const label = [sessionName(s), agentName(s), machineLabel(s), stateText(s), destructive ? t("Destructive: no policy ever allows it") : null].filter(Boolean).join(" · ");
         const b = fid(el("button", { class: `habitat-bird${front && key(front) === slot.key ? " front" : ""}`, onclick: () => s.specialist && on.openSpecialist ? on.openSpecialist(s) : on.focus(s) }), `bird:${slot.key}`);
         menuOn(b, s);
+        touch.wire(b, slot.key);
         b.style.left = `${slot.x - 4}px`;
         b.style.width = `${slot.width + 8}px`;
         b.title = label;

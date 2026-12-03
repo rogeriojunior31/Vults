@@ -543,13 +543,18 @@ export class Scene {
     const before = this.hovered;
     const entered = k !== before;
     this.hovered = k;
-    for (const v of this.vults.values()) {
-      const over = v.key === k && !v.leaving && !v.roosting;
-      // Its temper says what it makes of you: a condor does not even look.
-      const noticed = behaviorOf(v.species).noticed;
+    // The wire's birds by their keys, and the front one by its spot's ("zeca"), whoever sits there.
+    const birds: [string, Flock][] = [...this.vults.values()].filter((v) => !v.leaving).map((v) => [v.key, v]);
+    if (this.zeca) birds.push(["zeca", this.zeca]);
+    for (const [spot, v] of birds) {
+      const over = spot === k && !v.roosting;
+      // Zeca on his own wire only looks at you (his clicks and preens are his own); a session's
+      // bird does as its temper says: a condor does not even look.
+      const zeca = v.key === "zeca";
+      const noticed = zeca ? { look: true, clip: null } : behaviorOf(v.species).noticed;
       if (over) changed = v.bird.lookAt(noticed.look ? "front" : null, now) || changed;
       // Only the bird the pointer left looks away: a glance between neighbors goes on.
-      else if (v.key === before && v.glanceUntil === undefined) changed = v.bird.lookAt(null, now) || changed;
+      else if (spot === before && v.glanceUntil === undefined) changed = v.bird.lookAt(null, now) || changed;
       // Coming over it, once in a while: a timid one starts, a restless one fusses, a bold one
       // shows off. Only idle on the wire and in sight (not working, up in the sky, or over a card),
       // never with less motion.
@@ -573,10 +578,23 @@ export class Scene {
   /** The pointer has rested on a session's bird a while: petted, it preens (a condor nods off).
    *  Once in a while, never with less motion, never over work, flight or a card. */
   pet(k: string): boolean {
-    const v = this.vults.get(k);
+    // The front spot ("zeca") is Zeca or the session in front.
+    const v: Flock | undefined = k === "zeca" ? this.zeca ?? undefined : this.vults.get(k);
     const now = Clock.now();
-    if (!v || v.leaving || !this.active || calm() || !this.idleHere(v) || now - (v.pettedAt ?? -Infinity) < PETTED_EVERY_MS) return false;
-    const petted = behaviorOf(v.species).petted;
+    if (!v || (v as Vult).leaving || !this.active || calm() || this.hidden(v.key) || now - (v.pettedAt ?? -Infinity) < PETTED_EVERY_MS) return false;
+    // Asleep, a pet wakes it: an eye opens, a stretch, and it rests awake (night puts it back to
+    // sleep in a moment, as any resting bird).
+    if (v.roosting) {
+      if (v.clip !== "idle" || !v.bird.react("wake", now)) return false;
+      v.roosting = false;
+      v.idleSince = now;
+      v.bird.want("idle", now);
+      v.pettedAt = now;
+      this.schedule(0);
+      return true;
+    }
+    if (!this.idleHere(v)) return false;
+    const petted = v.key === "zeca" ? "preen" : behaviorOf(v.species).petted;
     if (petted === "doze") {
       // A condor nods off under your hand, and stays asleep until work comes.
       v.bird.want("sleep", now);

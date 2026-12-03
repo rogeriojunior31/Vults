@@ -132,13 +132,14 @@ const bundles = await build({ configFile: false, root, logLevel: "silent",
       export { Clock } from ${source("clock.ts")};
       export { SPECIES } from ${source("character/flock/species.ts")};
       export * as temper from ${source("character/flock/temper.ts")};
+      export { birdTouch } from ${source("island/bird-touch.ts")};
       export { savedClose, savedTransition } from ${source("surfaces/nest/close.ts")};
       export * as fsm from ${source("island/fsm.ts")};
       export * as dock from ${source("island/dock.ts")};` : null }],
   build: { write: false, minify: false, lib: { entry: "continuity-entry", formats: ["es"] } },
 });
 const chunk = bundles[0].output.find(part => part.type === "chunk");
-const { specialistBackend, createAgentPreview, toggle, speciesSet, dress, createProfiles, settingsQuick, createMeetings, setDayPart, setMusic, emoteFor, badgeOf, createNow, focusCard, questionBody, applyTheme, sidePanel, paletteItems, settingsRow, settingsRowLink, SETTINGS_INDEX, NEST_TABS, tabByKey, createWeek, createMemory, createConnections, createRecent, createNest, ChatPanel, Scene, Sky, Clock, SPECIES, temper, savedClose, savedTransition, fsm, dock } = await import(`data:text/javascript;base64,${Buffer.from(chunk.code).toString("base64")}`);
+const { specialistBackend, createAgentPreview, toggle, speciesSet, dress, createProfiles, settingsQuick, createMeetings, setDayPart, setMusic, emoteFor, badgeOf, createNow, focusCard, questionBody, applyTheme, sidePanel, paletteItems, settingsRow, settingsRowLink, SETTINGS_INDEX, NEST_TABS, tabByKey, createWeek, createMemory, createConnections, createRecent, createNest, ChatPanel, Scene, Sky, Clock, SPECIES, temper, birdTouch, savedClose, savedTransition, fsm, dock } = await import(`data:text/javascript;base64,${Buffer.from(chunk.code).toString("base64")}`);
 const scenes = new WeakMap(), active = new WeakMap();
 const updateScene = Scene.prototype.update, activateScene = Scene.prototype.setActive;
 Scene.prototype.update = function (...args) { scenes.set(this.canvas, this); return updateScene.apply(this, args); };
@@ -1871,12 +1872,53 @@ console.log('check-surface-continuity: a squabble on the wire answered by temper
   window.matchMedia = media; window.setTimeout = timeout; Clock.freeze(null);
 }
 console.log('check-surface-continuity: reactions only idle and in sight, a state takes its due gesture along, a petted condor sleeps on, the front bird has its temper, a bird off the front is no newcomer');
+// In the pill the front spot notices you too; a pet wakes a sleeping bird.
+{
+  const media = window.matchMedia, timeout = window.setTimeout;
+  window.matchMedia = query => query.includes('prefers-reduced-motion') ? { matches: false, addEventListener() {} } : media(query);
+  window.setTimeout = () => 0;
+  setDayPart('day'); setMusic(false); Clock.freeze(7_000_000);
+  const sc = new Scene({ width: 300, height: 108, wire: 100, zeca: { x: 0, wire: 100, scale: 1 }, vults: { max: 4, scale: 1, at: i => ({ x: 40 + i * 40, wire: 100 }) }, skyTop: 0, flights: false, reflow: false, emotes: false });
+  sc.colors = { wire: '#000', claude: '#000', codex: '#000' }; sc.cache = () => ({ drawShot() {} });
+  const front = { ...skipSession, id: 'front', status: 'idle', attention: 'quiet', waiting: false, card: false, rested: false, species: 'aura' };
+  sc.update([front], front, null);
+  sc.hover('zeca');
+  assert.equal(sc.playing('codex:front'), 'startle', 'The front bird notices the pointer by its temper');
+  assert.equal(sc.zeca.bird.look, 'front');
+  // Asleep, a pet wakes it.
+  sc.zeca.roosting = true; sc.zeca.bird.want('sleep', Clock.now());
+  Clock.freeze(7_020_000);
+  assert.equal(sc.pet('zeca'), true, 'A pet wakes a sleeping bird');
+  assert.equal(sc.zeca.roosting, false);
+  assert.equal(sc.playing('codex:front'), 'wake', 'it opens an eye and stretches');
+  window.matchMedia = media; window.setTimeout = timeout; Clock.freeze(null);
+}
+console.log('check-surface-continuity: the front bird notices you in the pill, and a pet wakes a sleeping bird');
+
 {
   const { readFileSync } = await import('node:fs');
   const render = readFileSync(new URL('../ui/src/island/render.ts', import.meta.url), 'utf8');
-  assert.match(render, /habitatPetTimer = window\.setTimeout/, 'The open flock pets on a timer of its own, which the pill never cancels');
+  assert.match(render, /const habitatTouch = birdTouch\(habitatScene, PREEN_AFTER_MS, \(k\) => sky\.call\(k\)\);/, 'The open flock pets on a timer of its own, which the pill never cancels, and calls a bird down');
   assert.match(render, /if \(mode !== "compact" && petting\) \{ window\.clearTimeout\(petTimer\); petting = null; \}/, 'A pet coming in the pill goes when it folds away');
-  assert.match(render, /if \(!habitatOn && habitatPetting\) \{ window\.clearTimeout\(habitatPetTimer\); habitatPetting = null; \}/, 'and in the open flock when it hides');
+  assert.match(render, /if \(!habitatOn && habitatTouch\.petting\(\)\) habitatTouch\.stop\(\);/, 'and in the open flock when it hides');
+  const nest = readFileSync(new URL('../ui/src/surfaces/nest/flock.ts', import.meta.url), 'utf8');
+  assert.match(nest, /touch\.wire\(b, slot\.key\);/, 'The Nest flock notices you and is petted too');
+  // The helper itself: a mouse notices and pets, a touch is only a tap.
+  const timeout = window.setTimeout, clear = window.clearTimeout;
+  let due = null; window.setTimeout = fn => { due = fn; return 1; }; window.clearTimeout = () => { due = null; };
+  const said = [];
+  const touch = birdTouch({ hover: k => said.push(['hover', k]), pet: k => { said.push(['pet', k]); return true; } }, 1900, k => said.push(['call', k]));
+  const listeners = {};
+  touch.wire({ addEventListener: (e, fn) => { listeners[e] = fn; } }, 'codex:a');
+  listeners.pointerenter({ pointerType: 'mouse' });
+  assert.deepEqual(said, [['hover', 'codex:a'], ['call', 'codex:a']], 'The pointer over a bird notices it and calls it down');
+  due();
+  assert.deepEqual(said.at(-1), ['pet', 'codex:a'], 'resting there pets it');
+  said.length = 0; listeners.pointerenter({ pointerType: 'touch' });
+  assert.deepEqual(said, [], 'A touch is a tap that opens the session: no start, no pet');
+  listeners.pointerleave({});
+  assert.deepEqual(said, [['hover', null]]);
+  window.setTimeout = timeout; window.clearTimeout = clear;
 }
 console.log('check-surface-continuity: each flock pets on its own timer, cleared when its surface goes');
 

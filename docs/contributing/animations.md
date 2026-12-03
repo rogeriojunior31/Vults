@@ -97,7 +97,9 @@ seasonal look lands the same way. With reduced motion there is no hello.
 The flock notices you too, each by its temper: with the pointer (or the keyboard, on the open
 island) over a session's bird, a timid one starts, a restless one fusses with its feathers, a bold
 one plays its signature, a regal one holds your look and a condor does not even look. Rest the
-pointer on it and it preens; a condor nods off. Each reaction comes at most every 8 s (petting,
+pointer on it and it preens; a condor nods off; a sleeping one wakes (`wake`). The front spot
+(Zeca, or the session in front) notices the pointer in the pill too, and the Nest's flock as the
+island's; a touch only opens. Each reaction comes at most every 8 s (petting,
 every 6 s), never with reduced motion, and never over work, a flight or a card.
 
 And the birds notice each other: now and then a restless, bold or timid bird and its neighbor on

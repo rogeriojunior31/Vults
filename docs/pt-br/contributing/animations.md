@@ -1,5 +1,5 @@
 # Animações
-<!-- source: 18b405dffd72 -->
+<!-- source: 757fb51bc4c1 -->
 
 O Zeca e os vults são urubus-de-cabeça-preta (*Coragyps atratus*). Cada clipe nasce de algo que um
 urubu-de-cabeça-preta de verdade faz, para que a ave seja lida como urubu antes de ser lida como luz de status.
@@ -109,7 +109,9 @@ visual sazonal pousa do mesmo jeito. Com movimento reduzido não há olá.
 O bando também percebe você, cada um pelo seu temperamento: com o ponteiro (ou o teclado, na ilha
 aberta) sobre a ave de uma sessão, uma tímida se assusta, uma inquieta mexe nas penas, uma ousada
 faz a sua assinatura, uma imponente sustenta o seu olhar e um condor nem olha. Deixe o ponteiro
-sobre ela e ela alisa as penas; um condor cochila. Cada reação vem no máximo a cada 8 s (o
+sobre ela e ela alisa as penas; um condor cochila; uma que dorme acorda (`wake`). O lugar da frente
+(o Zeca, ou a sessão da frente) também percebe o ponteiro na pílula, e o bando do Ninho como o da
+ilha; um toque só abre. Cada reação vem no máximo a cada 8 s (o
 carinho, a cada 6 s), nunca com movimento reduzido e nunca por cima de trabalho, de um voo ou de um card.
 
 E as aves percebem umas às outras: de vez em quando uma ave inquieta, ousada ou tímida e a sua

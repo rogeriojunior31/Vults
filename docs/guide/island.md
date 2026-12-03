@@ -78,7 +78,10 @@ when it failed, a hollow amber ring when it sleeps at its plan's usage limit. Wh
 nobody needs you) it stays red; a cyan dot at its corner says a connector has news. With more birds than fit, rest the pointer on the amber *+N* to read who
 waits for you behind it. Rest the pointer on a vult and it reacts as its species would (a turkey vulture starts, a griffon
 shows off, a condor takes no notice; one in the air comes down); leave it there and it preens (a
-condor nods off). **Click** it to open the island on its session, **right-click** it for its quick actions. Connector
+condor nods off); one asleep wakes up. Zeca and the session in front notice you the same way. The
+open island and the Nest's flock do too, and there the keyboard's focus counts as the pointer. A
+touch only opens the session. **Click** it to open the island on its session, **right-click** it (or,
+on the open island, focus it and press the menu key or Shift+F10) for its quick actions. Connector
 news waits in the open island.
 
 An idle or successfully finished session keeps its green circle for 30 seconds. Then the mark goes
