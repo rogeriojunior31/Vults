@@ -209,7 +209,15 @@ impl Task {
                     // Switched off mid-poll: no news, but keep the snapshot as the baseline so
                     // switching back on does not replay it.
                     let still_on = *enabled.borrow();
-                    if still_on && let Some(before) = &self.load() {
+                    // Another account (a `gh auth switch`, another machine's `gh`) sees other
+                    // items: its first poll is a new baseline, not news against the last one's.
+                    if still_on
+                        && let Some(before) = &self.load()
+                        && !another_account(
+                            self.connector.identity(before),
+                            self.connector.identity(&snapshot),
+                        )
+                    {
                         for e in self.connector.diff(before, &snapshot) {
                             let _ = self.events.send(Update::Event(e)).await;
                         }
@@ -288,6 +296,12 @@ fn now_secs() -> u64 {
         .duration_since(SystemTime::UNIX_EPOCH)
         .map(|d| d.as_secs())
         .unwrap_or(0)
+}
+
+/// Both snapshots name their account and the names differ. One that names none (a connector
+/// without accounts, a snapshot from before they were kept) is the same as any.
+fn another_account(before: Option<(String, String)>, after: Option<(String, String)>) -> bool {
+    matches!((before, after), (Some(a), Some(b)) if a != b)
 }
 
 #[cfg(test)]
@@ -426,6 +440,66 @@ mod tests {
         let d = std::env::temp_dir().join(format!("vults-connectors-{}-{name}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         d
+    }
+
+    /// A [`Counter`] signed in as `a` for its first two polls, then as `b`.
+    struct Switching(Counter);
+
+    impl Connector for Switching {
+        fn id(&self) -> &'static str {
+            "counter"
+        }
+        fn interval(&self, last: &Snapshot) -> Duration {
+            self.0.interval(last)
+        }
+        fn poll(&self) -> Poll<'_> {
+            let n = self.0.0.fetch_add(1, Ordering::SeqCst);
+            let who = if n < 2 { "a" } else { "b" };
+            Box::pin(async move {
+                Ok(Snapshot::from([
+                    ("n".to_string(), serde_json::json!(n)),
+                    ("meta:account".to_string(), serde_json::json!(who)),
+                ]))
+            })
+        }
+        fn diff(&self, before: &Snapshot, after: &Snapshot) -> Vec<Event> {
+            self.0.diff(before, after)
+        }
+        fn identity(&self, snapshot: &Snapshot) -> Option<(String, String)> {
+            Some((snapshot["meta:account"].as_str()?.to_owned(), "github.com".into()))
+        }
+    }
+
+    #[tokio::test]
+    async fn another_account_starts_a_new_baseline_without_news() {
+        let (tx, mut rx) = mpsc::channel(16);
+        let on = BTreeMap::from([("counter".to_string(), true)]);
+        let _rt = Runtime::start(
+            vec![Box::new(Switching(Counter(Arc::new(AtomicUsize::new(0)))))],
+            &on,
+            dir("switching"),
+            tx,
+            open(),
+        );
+        let wait = Duration::from_secs(2);
+        // Poll 0 is a's baseline, poll 1 a's news; poll 2 is b's baseline: no news for n:2.
+        let first = event(tokio::time::timeout(wait, rx.recv()).await.unwrap());
+        assert_eq!(first.key, "n:1");
+        let second = event(tokio::time::timeout(wait, rx.recv()).await.unwrap());
+        assert_eq!(second.key, "n:3", "b's first poll (n:2) is a baseline, not news");
+    }
+
+    #[test]
+    fn only_two_named_accounts_that_differ_are_another_account() {
+        let a = || Some(("a".to_string(), "github.com".to_string()));
+        let b = || Some(("b".to_string(), "github.com".to_string()));
+        assert!(another_account(a(), b()));
+        assert!(!another_account(a(), a()));
+        assert!(
+            !another_account(None, a()),
+            "a snapshot from before accounts were kept"
+        );
+        assert!(!another_account(a(), None));
     }
 
     #[tokio::test]

@@ -10,7 +10,7 @@ use tauri::{AppHandle, Emitter, Manager};
 
 /// Bump when a key is added or changes meaning: from 0.1.1 on, an older release then keeps a
 /// copy of the file before it writes back only the keys it knows. 0.1.0 does not read it.
-const VERSION: u32 = 54;
+const VERSION: u32 = 55;
 
 /// The `data-theme` of every window. The three SP Night themes come from the sp-night palette.
 #[derive(Serialize, Deserialize, Debug, Clone, Copy, Default, PartialEq)]
@@ -24,6 +24,25 @@ pub enum Theme {
     #[default]
     #[serde(alias = "black", other)]
     Dark,
+}
+
+/// Where the island sits on Windows: at the top of the screen, or on the taskbar (at the middle of
+/// its free stretch, or beside its status icons), at whichever edge the taskbar is.
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+pub enum IslandSpot {
+    TaskbarCenter,
+    TaskbarStatus,
+    /// A word from a later release reads as the top.
+    #[default]
+    #[serde(other)]
+    Top,
+}
+
+impl IslandSpot {
+    fn is_top(&self) -> bool {
+        *self == IslandSpot::Top
+    }
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
@@ -72,6 +91,9 @@ pub struct Settings {
     /// The monitor the island sits on, by maker and model; `None` lets the compositor choose.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub monitor: Option<String>,
+    /// Where the island sits on Windows (from version 55); the top of the screen elsewhere.
+    #[serde(default, skip_serializing_if = "IslandSpot::is_top")]
+    pub island_spot: IslandSpot,
     /// The API chat's provider (an id from `vults_chat::providers`).
     #[serde(default = "api_provider")]
     pub api_provider: String,
@@ -580,6 +602,7 @@ impl Default for Settings {
             budget_daily_cents: None,
             budget_told: None,
             monitor: None,
+            island_spot: IslandSpot::Top,
             api_provider: api_provider(),
             api_models: BTreeMap::new(),
             now_playing: false,
@@ -759,6 +782,8 @@ pub struct Public {
     #[serde(rename = "openOnHover")]
     pub open_on_hover: bool,
     pub monitor: Option<String>,
+    #[serde(rename = "islandSpot")]
+    pub island_spot: IslandSpot,
     #[serde(rename = "nowPlaying")]
     pub now_playing: bool,
     #[serde(rename = "codexUsage")]
@@ -881,6 +906,7 @@ fn public(s: Settings, autostart: bool) -> Public {
         sounds: s.sounds,
         volume: s.volume.min(VOLUME_MAX),
         monitor: s.monitor,
+        island_spot: s.island_spot,
         now_playing: s.now_playing,
         codex_usage: s.codex_usage.unwrap_or(false),
         claude_usage: s.claude_usage,
@@ -2719,6 +2745,20 @@ pub fn set_monitor(app: AppHandle, name: Option<String>) -> Result<(), String> {
     Ok(())
 }
 
+/// Moves the island to the top of the screen or onto the taskbar (Windows).
+#[tauri::command]
+pub fn set_island_spot(app: AppHandle, spot: IslandSpot) -> Result<(), String> {
+    edit(&app, |s| s.island_spot = spot)?;
+    crate::place_surfaces(&app);
+    Ok(())
+}
+
+#[cfg(windows)]
+pub fn island_spot(app: &AppHandle) -> IslandSpot {
+    let state = app.state::<SettingsState>();
+    state.0.lock().map(|s| s.island_spot).unwrap_or_default()
+}
+
 #[cfg(any(target_os = "linux", windows))]
 pub fn monitor(app: &AppHandle) -> Option<String> {
     let state = app.state::<SettingsState>();
@@ -3544,6 +3584,7 @@ rm -rf ~"}]}"#,
             budget_daily_cents: None,
             budget_told: None,
             monitor: Some("Samsung Electric Company LS27AG32x".into()),
+            island_spot: IslandSpot::Top,
             api_provider: "openrouter".into(),
             api_models: BTreeMap::from([("openrouter".into(), "anthropic/claude-opus-5.5".into())]),
             now_playing: true,
@@ -3645,6 +3686,18 @@ rm -rf ~"}]}"#,
             setup_done: true,
         };
         assert_eq!(s, expected);
+    }
+
+    #[test]
+    fn the_island_spot_is_kept_and_a_word_not_known_is_the_top() {
+        let (s, _) = parse(r#"{ "version": 55, "island_spot": "taskbar-status" }"#);
+        assert_eq!(s.island_spot, IslandSpot::TaskbarStatus);
+        let saved = serde_json::to_value(&s).unwrap();
+        assert_eq!(saved["island_spot"], "taskbar-status");
+        let (s, _) = parse(r#"{ "version": 55, "island_spot": "taskbar-left" }"#);
+        assert_eq!(s.island_spot, IslandSpot::Top);
+        // The top is the default and is not written: an older release reads the file unchanged.
+        assert!(serde_json::to_value(&s).unwrap().get("island_spot").is_none());
     }
 
     #[test]

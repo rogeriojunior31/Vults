@@ -45,6 +45,7 @@ pub mod meeting_summary;
 mod mock;
 mod openai;
 mod process;
+pub use process::find_on_path;
 pub mod providers;
 pub mod realtime;
 #[cfg(feature = "releases")]
@@ -353,6 +354,13 @@ pub struct ModelChoice {
     pub id: String,
     pub label: String,
     pub efforts: Vec<&'static str>,
+    /// What a conversation with no model of ours runs: the picker names it instead of a vague
+    /// "default", so the user sees the real one. At most one per list.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub default: bool,
+    /// The effort this model runs with when none is chosen, when its CLI says.
+    #[serde(rename = "defaultEffort", skip_serializing_if = "Option::is_none")]
+    pub default_effort: Option<&'static str>,
 }
 
 /// The models an ACP agent offers, as a session it opens in `dir` lists them (no effort of ours:
@@ -367,13 +375,15 @@ pub async fn acp_models_on(
     key: &str,
     dir: &std::path::Path,
 ) -> Result<Vec<ModelChoice>, String> {
-    Ok(acp::models_on(launcher, key, dir)
-        .await?
+    let (models, current) = acp::models_on(launcher, key, dir).await?;
+    Ok(models
         .into_iter()
         .map(|(id, label)| ModelChoice {
+            default: current.as_deref() == Some(id.as_str()),
             id,
             label,
             efforts: Vec::new(),
+            default_effort: None,
         })
         .collect())
 }
@@ -408,9 +418,23 @@ pub async fn claude_models_listed_on(launcher: &dyn launch::Launcher, dir: &Path
 }
 
 /// `initialize`'s `models`: `value` is what `--model` takes, `displayName` its name; efforts from
-/// `supportedEffortLevels` when given. An unusable id is left out.
+/// `supportedEffortLevels` when given. An unusable id is left out. Its `default` entry is not
+/// listed: the first model it resolves to is marked as the default instead, so the picker names
+/// it.
 pub fn claude_choices(init: &serde_json::Value) -> Vec<ModelChoice> {
     let all: Vec<&'static str> = Effort::ALL.iter().map(|e| e.name()).collect();
+    let resolved = |m: &serde_json::Value| {
+        m["resolvedModel"]
+            .as_str()
+            .or(m["value"].as_str())
+            .map(str::to_string)
+    };
+    let mut default = init["models"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .find(|m| m["value"] == "default")
+        .and_then(resolved);
     init["models"]
         .as_array()
         .into_iter()
@@ -434,14 +458,40 @@ pub fn claude_choices(init: &serde_json::Value) -> Vec<ModelChoice> {
                 None if m["supportsEffort"] == false => Vec::new(),
                 None => all.clone(),
             };
+            let real = resolved(m).unwrap_or_else(|| id.to_string());
+            let is_default = default.as_deref() == Some(real.as_str());
+            if is_default {
+                default = None;
+            }
             Some(ModelChoice {
                 id: id.into(),
                 label: label.trim().into(),
+                default_effort: Some(claude_default_effort(&real)).filter(|e| efforts.contains(e)),
                 efforts,
+                default: is_default,
             })
         })
         .take(64)
         .collect()
+}
+
+/// The effort Claude Code runs a model at when none is set, as its docs give it (model-config,
+/// *Effort level*): the 5.5 models and Fable 5.2 at medium, Opus 4.7 at xhigh, the rest at high.
+/// Vults sends it, so what the picker shows is what runs even where that list moves on.
+fn claude_default_effort(model: &str) -> &'static str {
+    const MEDIUM: [&str; 4] = [
+        "claude-opus-5-5",
+        "claude-sonnet-5-5",
+        "claude-haiku-5-5",
+        "claude-fable-5-2",
+    ];
+    if MEDIUM.iter().any(|m| model.starts_with(m)) {
+        "medium"
+    } else if model.starts_with("claude-opus-4-7") {
+        "xhigh"
+    } else {
+        "high"
+    }
 }
 
 /// Claude Code's aliases for the latest of each model; `--model` takes them.
@@ -457,6 +507,8 @@ pub fn claude_models() -> Vec<ModelChoice> {
         id: id.into(),
         label: label.into(),
         efforts: if effort { all.clone() } else { Vec::new() },
+        default: false,
+        default_effort: None,
     })
     .collect()
 }
@@ -474,26 +526,51 @@ pub async fn codex_models_on(
     let list = tokio::time::timeout(USAGE_TIMEOUT, codex_server::AppServer::models(launcher, dir))
         .await
         .map_err(|_| "Codex did not answer".to_string())??;
-    Ok(codex_choices(&list))
+    let (list, config) = list;
+    Ok(codex_choices(&list, &config))
 }
 
-fn codex_choices(list: &[serde_json::Value]) -> Vec<ModelChoice> {
+/// `model/list`'s models, the one Codex runs by default marked with the effort it runs at: the
+/// user's own `model` and `model_reasoning_effort` from `config` when set, else Codex's.
+fn codex_choices(list: &[serde_json::Value], config: &serde_json::Value) -> Vec<ModelChoice> {
+    let id_of = |m: &serde_json::Value| m["model"].as_str().or(m["id"].as_str()).map(str::to_string);
+    let chosen = config["model"]
+        .as_str()
+        .map(str::to_string)
+        .filter(|c| list.iter().any(|m| id_of(m).as_deref() == Some(c)))
+        .or_else(|| list.iter().find(|m| m["isDefault"] == true).and_then(id_of));
+    let configured = config["model_reasoning_effort"].as_str().and_then(Effort::parse);
     list.iter()
-        .filter(|m| m["hidden"] != true)
+        .filter(|m| m["hidden"] != true || id_of(m) == chosen)
         .filter_map(|m| {
-            let id = m["model"].as_str().or(m["id"].as_str())?;
-            valid_model(id).then(|| ModelChoice {
-                id: id.into(),
-                label: m["displayName"].as_str().unwrap_or(id).into(),
-                // Only the efforts both CLIs share; Codex names a few more.
-                efforts: m["supportedReasoningEfforts"]
-                    .as_array()
-                    .map(Vec::as_slice)
-                    .unwrap_or_default()
-                    .iter()
-                    .filter_map(|e| Effort::parse(e["reasoningEffort"].as_str()?))
-                    .map(Effort::name)
-                    .collect(),
+            let id = id_of(m)?;
+            let default = chosen.as_deref() == Some(id.as_str());
+            // Only the efforts both CLIs share; Codex names a few more.
+            let efforts: Vec<&'static str> = m["supportedReasoningEfforts"]
+                .as_array()
+                .map(Vec::as_slice)
+                .unwrap_or_default()
+                .iter()
+                .filter_map(|e| Effort::parse(e["reasoningEffort"].as_str()?))
+                .map(Effort::name)
+                .collect();
+            // The user's `model_reasoning_effort` holds for every model that takes it.
+            let default_effort = configured
+                .map(Effort::name)
+                .filter(|e| efforts.contains(e))
+                .or_else(|| {
+                    m["defaultReasoningEffort"]
+                        .as_str()
+                        .and_then(Effort::parse)
+                        .map(Effort::name)
+                        .filter(|e| efforts.contains(e))
+                });
+            valid_model(&id).then(|| ModelChoice {
+                label: m["displayName"].as_str().unwrap_or(&id).into(),
+                id,
+                efforts,
+                default,
+                default_effort,
             })
         })
         .collect()
@@ -2805,16 +2882,18 @@ error[E0308]: mismatched types
             serde_json::json!({ "id": "-x", "model": "-x", "displayName": "Bad", "hidden": false, "supportedReasoningEfforts": [] }),
         ];
         assert_eq!(
-            codex_choices(&list),
+            codex_choices(&list, &serde_json::Value::Null),
             [ModelChoice {
                 id: "gpt-6.1-sol".into(),
                 label: "GPT-6.1-Sol".into(),
                 efforts: vec!["low", "max"],
+                default: false,
+                default_effort: None,
             }]
         );
         assert!(claude_models().iter().all(|m| valid_model(&m.id)));
         let init = serde_json::json!({ "models": [
-            { "value": "default", "displayName": "Default (recommended)" },
+            { "value": "default", "resolvedModel": "claude-opus-5-5", "displayName": "Default (recommended)" },
             { "value": "claude-opus-5-5", "displayName": "Opus 5.5", "supportedEffortLevels": ["low", "high", "bogus"] },
             { "value": "claude-haiku-5-5", "displayName": "Haiku 5.5", "supportsEffort": false },
             { "value": "bad model; rm", "displayName": "x" },
@@ -2827,6 +2906,49 @@ error[E0308]: mismatched types
         assert_eq!(got[0].label, "Opus 5.5");
         assert_eq!(got[0].efforts, ["low", "high"]);
         assert!(got[1].efforts.is_empty());
+        // The default is named by the model it resolves to; medium is not among Opus's here.
+        assert!(got[0].default && !got[1].default);
+        assert_eq!(got[0].default_effort, None);
+    }
+
+    /// The picker never says "default": the model the CLI runs by default and the effort it runs
+    /// at are named, from what each CLI says (Claude Code's `default` entry, Codex's config).
+    #[test]
+    fn each_clis_default_is_a_real_model_and_effort() {
+        let init = serde_json::json!({ "models": [
+            { "value": "default", "resolvedModel": "claude-opus-5-5", "displayName": "Default (recommended)" },
+            { "value": "opus", "resolvedModel": "claude-opus-5-5", "displayName": "Opus 5.5" },
+            { "value": "claude-opus-5-5", "resolvedModel": "claude-opus-5-5", "displayName": "Opus 5.5" },
+            { "value": "claude-opus-4-7", "displayName": "Opus 4.7" },
+            { "value": "claude-sonnet-4-6", "displayName": "Sonnet 4.6", "supportedEffortLevels": ["low", "high"] },
+        ] });
+        let got = claude_choices(&init);
+        let defaults: Vec<_> = got.iter().filter(|m| m.default).map(|m| m.id.as_str()).collect();
+        assert_eq!(defaults, ["opus"], "one default, the first that resolves to it");
+        assert_eq!(got[0].default_effort, Some("medium"));
+        assert_eq!(got[2].default_effort, Some("xhigh"));
+        assert_eq!(got[3].default_effort, Some("high"));
+
+        let list = vec![
+            serde_json::json!({ "model": "gpt-6.1-sol", "displayName": "GPT-6.1-Sol", "isDefault": true, "defaultReasoningEffort": "medium",
+                "supportedReasoningEfforts": [{ "reasoningEffort": "low" }, { "reasoningEffort": "medium" }, { "reasoningEffort": "high" }] }),
+            serde_json::json!({ "model": "gpt-6.1-mini", "displayName": "Mini", "isDefault": false, "defaultReasoningEffort": "low",
+                "supportedReasoningEfforts": [{ "reasoningEffort": "low" }] }),
+        ];
+        let plain = codex_choices(&list, &serde_json::Value::Null);
+        assert!(plain[0].default && !plain[1].default);
+        assert_eq!(
+            (plain[0].default_effort, plain[1].default_effort),
+            (Some("medium"), Some("low"))
+        );
+        // The user's own config wins: their model is the default, their effort where it fits.
+        let mine = serde_json::json!({ "model": "gpt-6.1-mini", "model_reasoning_effort": "high" });
+        let theirs = codex_choices(&list, &mine);
+        assert!(!theirs[0].default && theirs[1].default);
+        assert_eq!(
+            (theirs[0].default_effort, theirs[1].default_effort),
+            (Some("high"), Some("low"))
+        );
     }
 
     #[test]

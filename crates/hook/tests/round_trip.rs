@@ -66,6 +66,48 @@ fn exits_fast_and_silent_without_the_app() {
 }
 
 #[test]
+#[cfg_attr(
+    all(windows, not(debug_assertions)),
+    ignore = "isolated pipe names require a debug hook"
+)]
+fn stdin_left_open_never_holds_the_agent() {
+    // A host that writes its event and never closes stdin: the hook still exits 0, silent.
+    let dir = runtime_dir("open-stdin");
+    let mut command = Command::new(HOOK);
+    #[cfg(all(windows, debug_assertions))]
+    command.env("VULTS_HOOK_TEST_PIPE_SUFFIX", dir.file_name().unwrap());
+    let mut child = command
+        .args(["--agent", "claude"])
+        .env("XDG_RUNTIME_DIR", &dir)
+        .env_remove(vults_protocol::ZECA_ENV)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut stdin = child.stdin.take().unwrap();
+    stdin.write_all(br#"{"hook_event_name":"Stop"}"#).unwrap();
+    stdin.flush().unwrap();
+    let start = Instant::now();
+    let status = loop {
+        if let Some(status) = child.try_wait().unwrap() {
+            break status;
+        }
+        if start.elapsed() > Duration::from_secs(10) {
+            let _ = child.kill();
+            panic!("the hook waited on an open stdin");
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    };
+    drop(stdin);
+    assert!(status.success());
+    assert!(
+        start.elapsed() < Duration::from_secs(5),
+        "took {:?}",
+        start.elapsed()
+    );
+}
+
+#[test]
 fn garbage_on_stdin_is_ignored() {
     let out = run_hook(&runtime_dir("garbage"), &[], "not json");
     assert!(out.status.success());

@@ -191,7 +191,8 @@ export type WebEngine = "brave" | "tavily" | "searxng";
 /** The web tools as Settings shows them: whether a key is saved, never the key. */
 export type WebSettings = { on: boolean; engine: WebEngine; searxngUrl: string | null; hasKey: boolean };
 /** A model the chat's CLI may run, with the efforts it takes. */
-export type ModelChoice = { id: string; label: string; efforts: string[] };
+/** `default`: the model its CLI runs when none is picked; `defaultEffort`: the effort it runs at. */
+export type ModelChoice = { id: string; label: string; efforts: string[]; default?: boolean; defaultEffort?: string };
 /** A model and an effort for the chat's CLI; none is its own default. */
 export type ChatPick = { model?: string | null; effort?: string | null };
 /** A project folder's action: what its button says and the shell line it runs in a terminal. */
@@ -656,7 +657,11 @@ export type SettingsChange = { labs?: Record<string, boolean>; questionAgents?: 
 export type Presence = "island" | "panel" | "quiet" | "paused";
 /** When Zeca's unasked lines come forward (Settings → Zeca, K1). */
 export type ZecaSpeaks = "now" | "debrief" | "never";
-export type Place = { presence: Presence; dock: "top" | "bottom" };
+/** Where the island sits (Windows): the top of the screen, or the taskbar. */
+export type IslandSpot = "top" | "taskbar-center" | "taskbar-status";
+/** `strip` is the taskbar's thickness when the island sits on it (0 otherwise); `align` where its
+ *  shape stands across the window. */
+export type Place = { presence: Presence; dock: "top" | "bottom"; strip?: number; align?: "center" | "end" };
 /** The screen corner of the corner widget. */
 export type Corner = "top-left" | "top-right" | "bottom-left" | "bottom-right";
 
@@ -871,7 +876,7 @@ export const Bridge = {
       : Promise.reject(new Error("Invalid realtime voice budget.")),
   settingsDefaults: () => invoke<Record<string, unknown>>("settings_defaults"),
   appSettings: () =>
-    invoke<{ questionAgents: boolean; antigravityApprovals: boolean; labs: Record<string, boolean>; theme: Theme; history: boolean; sounds: boolean; volume: number; autostart: boolean; foldAfter: number; openOnHover: boolean; monitor: string | null; nowPlaying: boolean; codexUsage: boolean; claudeUsage: boolean; claudeResets?: boolean; priceUpdates: boolean; usageKeepDays?: number; priceOverrides?: Record<string, { like?: string; input?: number; output?: number; cacheRead?: number; cacheWrite?: number }>; nativeChat: boolean; chatFallback?: ChatProvider | null; chatEngine?: ChatProvider | null; chatTitles?: boolean; dictationKeep: string; dictationSound: boolean; dictationCommands: boolean; dictationCommandMedia: boolean; dictationCommandApps: boolean; dictationCommandOutput: boolean; dictationCleanup: boolean; meetingSummary: boolean; dictationStyle: DictationStyle; dictationWriteIn: DictationOutputLanguage | null; dictationSessionsEnglish: boolean; dictationCommandChat: boolean; dictationMusic: DictationMusic; dictationCancelByVoice: boolean; dictationSpokenCode: boolean; dictationCutRepeats: boolean; dictationRetryBase: boolean; dictationVocabulary: boolean; dictationProjectVocabulary: boolean; dictationMicrophone: string | null; dictationDoubleTap: boolean; dictationSpaceLock: boolean; dictationEscapeCancel: boolean; dictationCaption: boolean; dictationInsert: boolean; dictationInsertAvailable: boolean; dictationWayland: boolean; chatAccess: ChatAccess; memory: boolean; journalSummary: boolean; localEmbeddings: boolean; memorySuggest: boolean; sleep: boolean; zecaSpeaks?: ZecaSpeaks; routines?: boolean; zecaSpecies: string; zecaLook: string; flock: Flock; visitors: boolean; presence: Presence; notifications: boolean; quietWhenWatching: boolean; keepAwake: boolean; zeca: boolean; widget: Corner | null; openLinks?: OpenLinks; chatSettleDays?: number | null; dndUntil: number | null; language: string | null; lang: string; setupDone: boolean; settingsPath: string; dataPath: string }>("app_settings"),
+    invoke<{ questionAgents: boolean; antigravityApprovals: boolean; labs: Record<string, boolean>; theme: Theme; history: boolean; sounds: boolean; volume: number; autostart: boolean; foldAfter: number; openOnHover: boolean; monitor: string | null; islandSpot?: IslandSpot; nowPlaying: boolean; codexUsage: boolean; claudeUsage: boolean; claudeResets?: boolean; priceUpdates: boolean; usageKeepDays?: number; priceOverrides?: Record<string, { like?: string; input?: number; output?: number; cacheRead?: number; cacheWrite?: number }>; nativeChat: boolean; chatFallback?: ChatProvider | null; chatEngine?: ChatProvider | null; chatTitles?: boolean; dictationKeep: string; dictationSound: boolean; dictationCommands: boolean; dictationCommandMedia: boolean; dictationCommandApps: boolean; dictationCommandOutput: boolean; dictationCleanup: boolean; meetingSummary: boolean; dictationStyle: DictationStyle; dictationWriteIn: DictationOutputLanguage | null; dictationSessionsEnglish: boolean; dictationCommandChat: boolean; dictationMusic: DictationMusic; dictationCancelByVoice: boolean; dictationSpokenCode: boolean; dictationCutRepeats: boolean; dictationRetryBase: boolean; dictationVocabulary: boolean; dictationProjectVocabulary: boolean; dictationMicrophone: string | null; dictationDoubleTap: boolean; dictationSpaceLock: boolean; dictationEscapeCancel: boolean; dictationCaption: boolean; dictationInsert: boolean; dictationInsertAvailable: boolean; dictationWayland: boolean; chatAccess: ChatAccess; memory: boolean; journalSummary: boolean; localEmbeddings: boolean; memorySuggest: boolean; sleep: boolean; zecaSpeaks?: ZecaSpeaks; routines?: boolean; zecaSpecies: string; zecaLook: string; flock: Flock; visitors: boolean; presence: Presence; notifications: boolean; quietWhenWatching: boolean; keepAwake: boolean; zeca: boolean; widget: Corner | null; openLinks?: OpenLinks; chatSettleDays?: number | null; dndUntil: number | null; language: string | null; lang: string; setupDone: boolean; settingsPath: string; dataPath: string }>("app_settings"),
   /** "While you were away" read: it goes. */
   digestDismiss: () => invoke<void>("digest_dismiss"),
   debriefDismiss: () => invoke<void>("debrief_dismiss"),
@@ -1081,6 +1086,7 @@ export const Bridge = {
   },
   /** `null` lets the desktop choose. */
   setMonitor: (name: string | null) => invoke<void>("set_monitor", { name }),
+  setIslandSpot: (spot: IslandSpot) => invoke<void>("set_island_spot", { spot }),
   setFoldAfter: (seconds: number) => invoke<void>("set_fold_after", { seconds }),
   setOpenOnHover: (on: boolean) => invoke<void>("set_open_on_hover", { on }),
   setTheme: (theme: Theme) => invoke<void>("set_theme", { theme }),

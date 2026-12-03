@@ -38,6 +38,7 @@ export const SETTINGS_INDEX: { place: string; title: string }[] = [
   { place: "island", title: "Fold the island" },
   { place: "island", title: "Open on hover" },
   { place: "island", title: "Corner widget" },
+  { place: "island", title: "Island position" },
   { place: "island", title: "Screen" },
   { place: "sound", title: "Play sounds" },
   { place: "sound", title: "Volume" },

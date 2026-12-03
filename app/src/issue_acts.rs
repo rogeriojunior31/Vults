@@ -249,6 +249,51 @@ fn nest_only(window: &tauri::Webview) -> Result<(), String> {
     }
 }
 
+/// How long an uncertain new issue blocks the same one: GitHub's search shows it by then.
+const CREATE_QUIET: i64 = 15 * 60;
+
+/// The durable receipt of a new issue, keyed by its account, repository and exact content; none
+/// for any other write (they read GitHub's current state, which is never behind).
+fn create_receipt(pending: &Pending, outcome: &str) -> Option<Audit> {
+    let Write::Issue(IssueWrite::Create { repository, .. }) = &pending.action else {
+        return None;
+    };
+    let source = &pending.preview["source"];
+    let key = format!(
+        "issue-create:{}:{}:{}:{}",
+        source["host"].as_str().unwrap_or("github.com"),
+        source["account"].as_str().unwrap_or_default(),
+        repository,
+        pending.hash
+    );
+    Some(Audit::new(
+        Actor::System,
+        Act::ExternalWrite,
+        "you",
+        repository,
+        "github_issue_create",
+        &json!({"controlKey":key,"receipt":true,"outcome":outcome,"requestHash":pending.hash,"account":source["account"],"host":source["host"]})
+            .to_string(),
+    ))
+}
+
+fn receipt_key(line: &Audit) -> Option<String> {
+    serde_json::from_str::<Value>(&line.target).ok()?["controlKey"]
+        .as_str()
+        .map(str::to_string)
+}
+
+/// What a sent new issue leaves: verified, refused before anything went out (it may go again), or
+/// uncertain (it may have landed: the same issue waits for GitHub's search to tell).
+fn create_outcome(result: &Result<Value, vults_connectors::Error>) -> &'static str {
+    use vults_connectors::Error;
+    match result {
+        Ok(_) => "verified",
+        Err(Error::Budget | Error::Auth(_) | Error::RateLimited { .. } | Error::Unavailable(_)) => "rejected",
+        Err(_) => "uncertain",
+    }
+}
+
 fn audit(action: &Write, hash: &str, outcome: &str) {
     let action = match action {
         Write::Issue(action) => action,
@@ -383,10 +428,43 @@ pub async fn github_issue_confirm(app: AppHandle, window: tauri::Webview, id: u6
     {
         return confirm_thread(&app, id, *resolve, login, &pending).await;
     }
+    // A new issue is the one write a resend repeats, and GitHub's search finds a new issue only
+    // a while later: a durable receipt first, as a merge keeps, so it is never sent twice.
+    if let Some(reservation) = create_receipt(&pending, "reserved") {
+        let absent = create_receipt(&pending, "reconciled_absent");
+        let won = tauri::async_runtime::spawn_blocking(move || {
+            let mut store = vults_store::Store::open(&crate::history::dir())?;
+            let now = crate::history::unix_now();
+            if store.reserve_github_control(now, &reservation)? {
+                return Ok(true);
+            }
+            // One left uncertain long enough ago may go again: the write's own search, which
+            // GitHub has caught up with by then, refuses it if it did land.
+            let key = receipt_key(&reservation);
+            if let (Some(key), Some(absent)) = (key, absent)
+                && store.reconcile_github_control(&key, now, CREATE_QUIET, &absent)?
+            {
+                return store.reserve_github_control(now, &reservation);
+            }
+            Ok::<_, vults_store::Error>(false)
+        })
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|e| e.to_string())?;
+        if !won {
+            audit(&pending.action, &pending.hash, "duplicate");
+            return Err("This issue was already sent. Look at GitHub before sending it again.".into());
+        }
+    }
     let result = match &pending.action {
         Write::Issue(action) => {
-            vults_connectors::github::execute_issue_write(&gate, action, &pending.preview, &pending.hash)
-                .await
+            let result =
+                vults_connectors::github::execute_issue_write(&gate, action, &pending.preview, &pending.hash)
+                    .await;
+            if let Some(line) = create_receipt(&pending, create_outcome(&result)) {
+                crate::audit::keep(line);
+            }
+            result
         }
         Write::PullRequest(action) => {
             vults_connectors::github::execute_pull_request_write(
@@ -658,6 +736,87 @@ pub fn github_issue_cancel(id: u64) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A new issue keeps a durable receipt by its exact content: sent once, the same one waits
+    /// until an uncertain send is old enough for GitHub's search; a refusal frees it at once.
+    #[test]
+    fn the_same_new_issue_is_never_sent_twice() {
+        use vults_connectors::Error;
+        let pending = |title: &str| Pending {
+            action: Write::Issue(IssueWrite::Create {
+                repository: "o/r".into(),
+                title: title.into(),
+                body: "b".into(),
+            }),
+            preview: json!({ "source": { "account": "me", "host": "github.com" } }),
+            hash: format!("hash-{title}"),
+            at: Instant::now(),
+        };
+        let one = pending("One");
+        let line = create_receipt(&one, "reserved").unwrap();
+        let key = receipt_key(&line).unwrap();
+        assert_eq!(key, "issue-create:github.com:me:o/r:hash-One");
+        let comment = Pending {
+            action: Write::Issue(IssueWrite::Comment {
+                repository: "o/r".into(),
+                number: 1,
+                body: "b".into(),
+            }),
+            ..pending("c")
+        };
+        assert!(
+            create_receipt(&comment, "reserved").is_none(),
+            "only a new issue keeps one"
+        );
+        assert_eq!(create_outcome(&Ok(json!({}))), "verified");
+        assert_eq!(create_outcome(&Err(Error::Budget)), "rejected");
+        assert_eq!(
+            create_outcome(&Err(Error::Other("timed out".into()))),
+            "uncertain"
+        );
+
+        let dir = std::env::temp_dir().join(format!("vults-issue-receipt-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut store = vults_store::Store::open(&dir).unwrap();
+        assert!(store.reserve_github_control(100, &line).unwrap());
+        assert!(
+            !store.reserve_github_control(101, &line).unwrap(),
+            "a second send of it waits"
+        );
+        store
+            .append_audit(102, &create_receipt(&one, "uncertain").unwrap())
+            .unwrap();
+        let absent = create_receipt(&one, "reconciled_absent").unwrap();
+        assert!(
+            !store
+                .reconcile_github_control(&key, 102 + CREATE_QUIET - 1, CREATE_QUIET, &absent)
+                .unwrap()
+        );
+        assert!(
+            store
+                .reconcile_github_control(&key, 102 + CREATE_QUIET, CREATE_QUIET, &absent)
+                .unwrap()
+        );
+        assert!(
+            store.reserve_github_control(200, &line).unwrap(),
+            "old and uncertain: it may go again"
+        );
+        let other = create_receipt(&pending("Two"), "reserved").unwrap();
+        assert!(
+            store.reserve_github_control(201, &other).unwrap(),
+            "another issue is free"
+        );
+        store
+            .append_audit(202, &create_receipt(&pending("Two"), "rejected").unwrap())
+            .unwrap();
+        assert!(
+            store.reserve_github_control(203, &other).unwrap(),
+            "a refusal frees it at once"
+        );
+        drop(store);
+        let _ = std::fs::remove_dir_all(dir);
+    }
 
     #[test]
     fn the_nest_asks_only_for_its_own_operations() {

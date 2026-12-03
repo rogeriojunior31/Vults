@@ -1561,6 +1561,14 @@ async fn send(
     // The model and effort picked for this folder, every turn: changed midway, the next turn uses them.
     if companion {
         let pick = pick_for(&app, chat.folder(), chat.provider()).await;
+        // What the picker shows when nothing was picked is the CLI's own default, named; it is
+        // sent as such, so the conversation runs what the user sees.
+        let pick = filled(
+            pick,
+            known_models(&app, chat.provider(), chat.folder())
+                .await
+                .as_deref(),
+        );
         let effort = pick.effort.as_deref().and_then(vults_chat::Effort::parse);
         let effort = effort.filter(|e| effort_fits(chat.provider(), pick.model.as_deref(), *e));
         chat.set_pick(pick.model, effort);
@@ -2131,6 +2139,55 @@ fn check_pick(folder: Option<&str>, model: Option<&str>, effort: Option<&str>) -
 
 /// What the user's Codex lists, asked once per run: each ask starts an app-server.
 static CODEX_MODELS: std::sync::Mutex<Option<Vec<vults_chat::ModelChoice>>> = std::sync::Mutex::new(None);
+/// What the user's Claude Code lists, once a session asks; kept until the app quits.
+static CLAUDE_MODELS: std::sync::Mutex<Option<Vec<vults_chat::ModelChoice>>> = std::sync::Mutex::new(None);
+/// What each ACP agent lists, by its key; kept until the app quits.
+static ACP_MODELS: std::sync::LazyLock<std::sync::Mutex<HashMap<String, Vec<vults_chat::ModelChoice>>>> =
+    std::sync::LazyLock::new(Default::default);
+/// Model lists by distro and engine.
+type DistroModels = HashMap<(String, String), Vec<vults_chat::ModelChoice>>;
+/// What a distro's CLIs list, by distro and engine; kept until the app quits.
+static DISTRO_MODELS: std::sync::LazyLock<std::sync::Mutex<DistroModels>> =
+    std::sync::LazyLock::new(Default::default);
+
+/// The models already read for `provider` where `dir` runs; never asks a CLI.
+async fn known_models(
+    app: &AppHandle,
+    provider: Provider,
+    dir: &Path,
+) -> Option<Vec<vults_chat::ModelChoice>> {
+    let place = folder_machine(app, Some(&dir.to_string_lossy())).await.ok()?;
+    if let Some((machine, _)) = place {
+        return DISTRO_MODELS
+            .lock()
+            .ok()?
+            .get(&(machine.to_string(), provider.name()))
+            .cloned();
+    }
+    match provider {
+        Provider::Claude => CLAUDE_MODELS.lock().ok()?.clone(),
+        Provider::Codex => CODEX_MODELS.lock().ok()?.clone(),
+        Provider::Acp(key) => ACP_MODELS.lock().ok()?.get(key).cloned(),
+        Provider::ClaudeApi => None,
+    }
+}
+
+/// `pick` with what it leaves out taken from the CLI's defaults in `models`: its default model,
+/// and that model's effort. A list not read yet leaves the pick as it is.
+fn filled(mut pick: settings::Pick, models: Option<&[vults_chat::ModelChoice]>) -> settings::Pick {
+    let Some(models) = models else { return pick };
+    let model = match &pick.model {
+        Some(id) => models.iter().find(|m| &m.id == id),
+        None => models.iter().find(|m| m.default),
+    };
+    if let Some(model) = model {
+        pick.model.get_or_insert_with(|| model.id.clone());
+        if pick.effort.is_none() {
+            pick.effort = model.default_effort.map(str::to_string);
+        }
+    }
+    pick
+}
 
 /// The models the chat's CLI offers: Claude Code's aliases, or the user's Codex's own list (asked
 /// when the picker first opens with Codex; the codex they logged into fetches it).
@@ -2147,9 +2204,7 @@ pub async fn chat_models(
     match provider {
         // The user's Claude Code lists its own, once a session asks; kept until the app quits.
         Provider::Claude => {
-            static KNOWN: std::sync::Mutex<Option<Vec<vults_chat::ModelChoice>>> =
-                std::sync::Mutex::new(None);
-            if let Some(known) = KNOWN.lock().ok().and_then(|m| m.clone()) {
+            if let Some(known) = CLAUDE_MODELS.lock().ok().and_then(|m| m.clone()) {
                 return Ok(known);
             }
             let models =
@@ -2158,7 +2213,7 @@ pub async fn chat_models(
             if models.is_empty() {
                 return Ok(vults_chat::claude_models());
             }
-            if let Ok(mut m) = KNOWN.lock() {
+            if let Ok(mut m) = CLAUDE_MODELS.lock() {
                 *m = Some(models.clone());
             }
             Ok(models)
@@ -2176,16 +2231,13 @@ pub async fn chat_models(
         // An ACP agent lists its own, from a session it opens in a folder of Vults' own; kept
         // until the app quits.
         Provider::Acp(key) => {
-            static KNOWN: std::sync::LazyLock<
-                std::sync::Mutex<HashMap<String, Vec<vults_chat::ModelChoice>>>,
-            > = std::sync::LazyLock::new(Default::default);
-            if let Some(known) = KNOWN.lock().ok().and_then(|m| m.get(key).cloned()) {
+            if let Some(known) = ACP_MODELS.lock().ok().and_then(|m| m.get(key).cloned()) {
                 return Ok(known);
             }
             let dir = paths::chat_dir().join("acp-models");
             std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
             let models = vults_chat::acp_models(key, &dir).await?;
-            if let Ok(mut m) = KNOWN.lock() {
+            if let Ok(mut m) = ACP_MODELS.lock() {
                 m.insert(key.to_string(), models.clone());
             }
             Ok(models)
@@ -2215,11 +2267,8 @@ async fn distro_models(
     dir: String,
     provider: Provider,
 ) -> Result<Vec<vults_chat::ModelChoice>, String> {
-    /// By distro and engine.
-    type Known = HashMap<(String, String), Vec<vults_chat::ModelChoice>>;
-    static KNOWN: std::sync::LazyLock<std::sync::Mutex<Known>> = std::sync::LazyLock::new(Default::default);
     let key = (machine.to_string(), provider.name());
-    if let Some(known) = KNOWN.lock().ok().and_then(|m| m.get(&key).cloned()) {
+    if let Some(known) = DISTRO_MODELS.lock().ok().and_then(|m| m.get(&key).cloned()) {
         return Ok(known);
     }
     let launcher = crate::machines::chat::DistroLauncher::new(app, machine);
@@ -2236,7 +2285,7 @@ async fn distro_models(
         Provider::Acp(key) => vults_chat::acp_models_on(&launcher, key, dir).await?,
         Provider::ClaudeApi => Vec::new(),
     };
-    if let Ok(mut m) = KNOWN.lock() {
+    if let Ok(mut m) = DISTRO_MODELS.lock() {
         m.insert(key, models.clone());
     }
     Ok(models)
@@ -3324,7 +3373,39 @@ fn new_specialist(
     } else {
         None
     };
+    // As in the chat: nothing chosen runs the CLI's default by the name its picker shows.
+    let defaults = &filled_defaults(defaults);
     specialist_from_defaults(profile, defaults, dir, model.as_deref())
+}
+
+/// A specialist's executor defaults with what they leave out taken from the models already read
+/// on this computer (see [`filled`]); an API executor, or a list not read yet, is kept as it is.
+fn filled_defaults(
+    defaults: &vults_store::profiles::ExecutionDefaults,
+) -> vults_store::profiles::ExecutionDefaults {
+    use vults_store::profiles::ExecutionDefaults as D;
+    let (models, model, effort) = match defaults {
+        D::Claude { model, effort } => (CLAUDE_MODELS.lock().ok().and_then(|m| m.clone()), model, effort),
+        D::Codex { model, effort } => (CODEX_MODELS.lock().ok().and_then(|m| m.clone()), model, effort),
+        D::Api { .. } => return defaults.clone(),
+    };
+    let pick = filled(
+        settings::Pick {
+            model: model.clone(),
+            effort: effort.clone(),
+        },
+        models.as_deref(),
+    );
+    match defaults {
+        D::Claude { .. } => D::Claude {
+            model: pick.model,
+            effort: pick.effort,
+        },
+        _ => D::Codex {
+            model: pick.model,
+            effort: pick.effort,
+        },
+    }
 }
 
 fn profile_access_key(profile: &Snapshot) -> String {
@@ -7360,6 +7441,49 @@ deny command curl",
         assert!(
             effort_fits(Provider::Claude, Some("claude-sonnet-5-5"), Effort::Low),
             "not listed: the CLI decides"
+        );
+    }
+
+    /// Nothing picked runs the CLI's default by its name, the one the picker shows; a pick is
+    /// kept, and gains only the effort its model runs at.
+    #[test]
+    fn a_missing_pick_runs_the_default_the_picker_names() {
+        let model = |id: &str, default: bool, effort: Option<&'static str>| vults_chat::ModelChoice {
+            id: id.into(),
+            label: id.into(),
+            efforts: vec!["low", "medium", "high"],
+            default,
+            default_effort: effort,
+        };
+        let list = [
+            model("opus", true, Some("medium")),
+            model("sonnet", false, Some("high")),
+        ];
+        let none = settings::Pick::default();
+        let pick = |m: Option<&str>, e: Option<&str>| settings::Pick {
+            model: m.map(Into::into),
+            effort: e.map(Into::into),
+        };
+        assert_eq!(
+            filled(none.clone(), Some(&list)),
+            pick(Some("opus"), Some("medium"))
+        );
+        assert_eq!(
+            filled(pick(Some("sonnet"), None), Some(&list)),
+            pick(Some("sonnet"), Some("high"))
+        );
+        assert_eq!(
+            filled(pick(None, Some("low")), Some(&list)),
+            pick(Some("opus"), Some("low"))
+        );
+        assert_eq!(
+            filled(none.clone(), None),
+            none,
+            "a list not read yet leaves it to the CLI"
+        );
+        assert_eq!(
+            filled(pick(Some("gone"), None), Some(&list)),
+            pick(Some("gone"), None)
         );
     }
 

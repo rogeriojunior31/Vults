@@ -29,13 +29,29 @@ fn resolve(program: &OsStr, path: &OsStr) -> Option<PathBuf> {
     if name.components().count() != 1 || name.extension().is_some() {
         return None;
     }
+    find_on_path(name.as_os_str(), path)
+}
+
+/// Where `command` is on `path` as the app runs it: on Windows its `.exe`, else the `.cmd` or
+/// `.bat` an npm install leaves (a `.ps1` beside it needs PowerShell, which a shim spares), in the
+/// first folder that has one; elsewhere the file itself. Relative folders are skipped. The one
+/// lookup for running a CLI and for telling the user where it is.
+pub fn find_on_path(command: &OsStr, path: &OsStr) -> Option<std::path::PathBuf> {
     std::env::split_paths(path)
         .filter(|dir| dir.is_absolute())
         .find_map(|dir| {
-            ["exe", "cmd", "bat"]
-                .into_iter()
-                .map(|extension| dir.join(name).with_extension(extension))
-                .find(|file| file.is_file())
+            #[cfg(windows)]
+            {
+                ["exe", "cmd", "bat"]
+                    .into_iter()
+                    .map(|extension| dir.join(command).with_extension(extension))
+                    .find(|file| file.is_file())
+            }
+            #[cfg(not(windows))]
+            {
+                let file = dir.join(command);
+                file.is_file().then_some(file)
+            }
         })
 }
 

@@ -74,6 +74,8 @@ pub mod windows_shortcuts;
 #[cfg(windows)]
 pub mod windows_surface;
 #[cfg(windows)]
+pub mod windows_taskbar;
+#[cfg(windows)]
 mod windows_time;
 #[cfg(windows)]
 pub mod windows_tray;

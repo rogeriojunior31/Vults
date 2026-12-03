@@ -1,6 +1,6 @@
 import { el } from "../../dom";
 import { locale, t } from "../../i18n";
-import { connectorError } from "../../connectors";
+import { connectorMessage } from "../../connectors";
 import { button, row } from "./pieces";
 
 type Connection = { baseUrl: string; generation: string };
@@ -39,7 +39,7 @@ export function createGitea(native: Native) {
       current = await native.save(url.value, secret, current.generation, clear);
       url.value = current.baseUrl ?? "";
       setStatus(t("Saved. Turn on Gitea separately to start checking."));
-    } catch (error) { setStatus(connectorError(String(error)), true); }
+    } catch (error) { setStatus(connectorMessage(String(error)) ?? String(error), true); }
     finally { busy = false; update(); }
   };
   const save = button(t("Save connection"), () => void write(false), true);

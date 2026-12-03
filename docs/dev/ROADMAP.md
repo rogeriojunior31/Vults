@@ -163,10 +163,11 @@ Implemented and tested; each closes only with a check in the running app, record
 
 ## Windows
 
-- [ ] WIN-1 · Startup and lifecycle: single instance, owned child processes stop, closed sessions retire · P0 · M
+- [x] WIN-1 · Startup and lifecycle: single instance, owned child processes stop, closed sessions retire · P0 · M
 - [ ] WIN-2 · Room and Settings native WebView pass: navigation, close/reopen, drafts, no stray click interception · P0 · M
 - [ ] WIN-3 · Scale and placement at 100–200 %, short windows, monitor changes, physical input · P0 · M
-- [ ] WIN-4 · Agents and hooks: CLI discovery, launchers with spaces, install/status, pipe events, stale sessions · P0 · M
+- [x] WIN-4 · Agents and hooks: CLI discovery, launchers with spaces, install/status, pipe events, stale sessions · P0 · M
+- [x] WIN-10 · The island on the taskbar, top or bottom: centered or beside the status icons, above it but under a full-screen app · P1 · M
 - [ ] WIN-5 · Shortcuts: existing chords respected, conflicts visible, custom and disabled chords persist · P1 · S
 - [ ] WIN-6 · Dictation and commands: readiness, latency, delivery, cancel, focus loss, clipboard restore, live speech · P1 · M
 - [ ] WIN-7 · Platform capabilities audit: playback, app launch, files/URLs, notifications; unsupported paths named · P1 · M
@@ -241,7 +242,7 @@ CHANGELOG line. Every config write follows rule 3.
 
 ## Connections
 
-- [ ] GH9-1 · Recovery tests: restart mid-write, network loss, account switch, GitHub errors · P1 · M
+- [x] GH9-1 · Recovery tests: restart mid-write, network loss, account switch, GitHub errors · P1 · M
 - [ ] GH9-2 · A controlled test repository and an end-to-end run of every flow · P1 · M
 - [ ] GH9-3 · Docs in both languages: `gh` setup, host and account, tools, budgets, permissions, recovery, limits · P1 · M
 - [ ] GH9-4 · Review rate and byte budgets before any new background request · P1 · S

@@ -77,6 +77,10 @@ const SESSION_TTL: Duration = Duration::from_secs(30 * 60);
 const FINISHED_TTL: Duration = Duration::from_secs(10 * 60);
 /// A resting session keeps its recent green mark before it may take to the sky.
 pub const REST_AFTER: Duration = Duration::from_secs(30);
+/// A session whose process was never seen running (no pid, a wrapper that ended at once, a
+/// process this computer cannot look up) leaves after this long with no event at all: nothing
+/// else could ever retire it. One whose process was seen leaves only when it is gone.
+pub const UNSEEN_SILENT: Duration = Duration::from_secs(24 * 60 * 60);
 /// A session held open by its subagents after its main agent stopped finishes after this long
 /// with no event at all: a subagent's stop that never came must not keep the bird working.
 pub const HELD_SILENT: Duration = Duration::from_secs(30 * 60);
@@ -1001,6 +1005,8 @@ pub struct Session {
     /// Last actual agent event; status changes and metric reads never advance it.
     pub event_at: Instant,
     pub process_gone: bool,
+    /// Its process was seen running once: from then on only its going away retires it.
+    pub seen_alive: bool,
     pub metrics_at: Option<Instant>,
     pub cost_at: Option<Instant>,
     pub elapsed_at: Option<Instant>,
@@ -1088,6 +1094,7 @@ impl Session {
             updated: now,
             event_at: since,
             process_gone: false,
+            seen_alive: false,
             metrics_at: None,
             cost_at: None,
             elapsed_at: None,
@@ -1420,6 +1427,7 @@ fn apply(state: &mut State, input: Input, now: Instant) -> Vec<Effect> {
                 && s.terminal.pid == Some(pid)
             {
                 s.process_gone = !alive;
+                s.seen_alive |= alive;
             }
             Vec::new()
         }
@@ -2033,7 +2041,11 @@ fn apply(state: &mut State, input: Input, now: Instant) -> Vec<Effect> {
             // A session that leaves, or a turn gone silent for good, ends its turn at its last event.
             // Finishing a response or falling silent is not closing the conversation. Idle
             // birds keep their identity and can fly/rest; only confirmed disappearance removes them.
-            let keeps = |key: &SessionKey, s: &Session| waiting.contains(key) || !s.process_gone;
+            let keeps = |key: &SessionKey, s: &Session| {
+                waiting.contains(key)
+                    || (!s.process_gone
+                        && (s.seen_alive || now.saturating_duration_since(s.event_at) < UNSEEN_SILENT))
+            };
             let gone: Vec<SessionKey> = state
                 .sessions
                 .iter()

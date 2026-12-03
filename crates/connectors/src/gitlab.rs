@@ -155,10 +155,11 @@ fn configure(command: &mut Command) {
     command.creation_flags(0x0800_0000);
 }
 async fn read(command: &mut Command) -> Result<(bool, Vec<u8>, Vec<u8>), Error> {
-    let mut child = command.spawn().map_err(|error| match error.kind() {
+    let mut contained = crate::contained::spawn(command).map_err(|error| match error.kind() {
         std::io::ErrorKind::NotFound => Error::Unavailable("The GitLab CLI (glab) is not installed.".into()),
         _ => Error::Other(FAILED.into()),
     })?;
+    let child = &mut contained.child;
     let mut input = child.stdin.take().ok_or_else(|| Error::Other(FAILED.into()))?;
     input
         .write_all(&serde_json::to_vec(&json!({"query":QUERY})).map_err(|_| Error::Other(FAILED.into()))?)

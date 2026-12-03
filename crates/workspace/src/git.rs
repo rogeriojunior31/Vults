@@ -148,13 +148,37 @@ pub fn push(cwd: &Path, branch: &str) -> Result<(), String> {
     git_write(&top, &["push", "--set-upstream", "origin", branch], None)
 }
 
+/// A git that may start others (ssh, a credential helper, a hook), with the Windows job that
+/// ends them all when it is stopped or the app quits; a job that cannot be made leaves it as is.
+struct Contained {
+    child: std::process::Child,
+    #[cfg(windows)]
+    _job: Option<vults_peer::job::TreeJob>,
+}
+
+fn spawn_contained(cmd: &mut Command) -> std::io::Result<Contained> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::io::AsRawHandle;
+        std::os::windows::process::CommandExt::creation_flags(cmd, vults_peer::job::SUSPENDED_NO_WINDOW);
+        let mut child = cmd.spawn()?;
+        match vults_peer::job::contain(child.as_raw_handle(), child.id()) {
+            Ok(job) => Ok(Contained { child, _job: job }),
+            Err(e) => {
+                let _ = child.kill();
+                let _ = child.wait();
+                Err(e)
+            }
+        }
+    }
+    #[cfg(not(windows))]
+    Ok(Contained { child: cmd.spawn()? })
+}
+
 /// Git that writes: no prompt and no editor, at most [`COMMIT_TIMEOUT`]; its error's last lines.
 fn git_write(dir: &Path, args: &[&str], input: Option<&str>) -> Result<(), String> {
     let mut git = Command::new(program());
-    #[cfg(windows)]
-    std::os::windows::process::CommandExt::creation_flags(&mut git, 0x0800_0000);
-    let mut child = git
-        .arg("-C")
+    git.arg("-C")
         .arg(dir)
         .args(args)
         .env("GIT_TERMINAL_PROMPT", "0")
@@ -165,9 +189,9 @@ fn git_write(dir: &Path, args: &[&str], input: Option<&str>) -> Result<(), Strin
             Stdio::null()
         })
         .stdout(Stdio::null())
-        .stderr(Stdio::piped())
-        .spawn()
-        .map_err(|_| "git could not be started.".to_string())?;
+        .stderr(Stdio::piped());
+    let mut contained = spawn_contained(&mut git).map_err(|_| "git could not be started.".to_string())?;
+    let child = &mut contained.child;
     if let (Some(text), Some(mut stdin)) = (input, child.stdin.take()) {
         let text = text.to_owned();
         std::thread::spawn(move || {

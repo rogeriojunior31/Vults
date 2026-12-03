@@ -53,6 +53,26 @@ pub fn set_tool_window(handle: isize) {
     }
 }
 
+/// Puts a surface back above every other always-on-top window (the taskbar, after a click on it
+/// raised itself), without activating it. From any thread: the move is posted, never waited on.
+pub fn raise(handle: isize) {
+    use windows::Win32::UI::WindowsAndMessaging::{
+        HWND_TOPMOST, SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SetWindowPos,
+    };
+    // SAFETY: a z-order change of a window this process owns, posted to its thread.
+    unsafe {
+        let _ = SetWindowPos(
+            HWND(handle as *mut _),
+            Some(HWND_TOPMOST),
+            0,
+            0,
+            0,
+            0,
+            SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS,
+        );
+    }
+}
+
 /// The window in front before `own` took the keyboard: none when `own` already was.
 pub fn foreground_before(own: isize) -> Option<isize> {
     // SAFETY: a read of the current foreground window's handle.

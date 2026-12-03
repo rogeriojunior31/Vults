@@ -61,6 +61,15 @@ impl TreeJob {
     }
 }
 
+/// Puts a process started with [`SUSPENDED_NO_WINDOW`] in a new job and lets it run. The job is
+/// None when it could not be made or joined: the process then runs on its own, as it would have.
+/// An error only when the process could not be let run, which the caller then stops.
+pub fn contain(process: RawHandle, pid: u32) -> io::Result<Option<TreeJob>> {
+    let job = TreeJob::new().ok().filter(|job| job.assign(process).is_ok());
+    resume_suspended(pid)?;
+    Ok(job)
+}
+
 /// Lets a process started suspended run: its one thread, checked to still be its own.
 pub fn resume_suspended(pid: u32) -> io::Result<()> {
     // Rust's Child API does not expose the initial thread handle. A suspended process has one

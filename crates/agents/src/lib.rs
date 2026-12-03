@@ -245,16 +245,24 @@ pub(crate) fn windows_shell_command(
     }
 }
 
-/// The hook's path as it can go unquoted, with forward slashes: as written, or its 8.3 short form
-/// (`C:/Users/FIRSTL~1/…`) when it holds a space or a quote, as a user name may. None when neither.
+/// The hook's path as it can go unquoted, with forward slashes: as written, or with its folder's
+/// 8.3 short form (`C:/Users/FIRSTL~1/…/vults-hook.exe`) when that holds a space or a quote, as a
+/// user name may. Only the folder: an update replaces the binary by renaming it, and the file's
+/// own short name (`VULTS-~1.EXE`) would then name the one moved aside. None when neither.
 fn plain_exe(hook_exe: &Path) -> Option<String> {
     let exe = hook_exe.to_string_lossy();
     if is_plain(&exe) {
         return Some(exe.replace('\\', "/"));
     }
     #[cfg(windows)]
-    if let Some(short) = short_path(hook_exe).filter(|s| is_plain(s)) {
-        return Some(short.replace('\\', "/"));
+    if let (Some(folder), Some(name)) = (hook_exe.parent(), hook_exe.file_name())
+        && let Some(name) = name.to_str().filter(|n| is_plain(n))
+        && let Some(short) = short_path(folder).filter(|s| is_plain(s))
+    {
+        return Some(format!(
+            "{}/{name}",
+            short.replace('\\', "/").trim_end_matches('/')
+        ));
     }
     None
 }
@@ -740,8 +748,9 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let exe = dir.join("vults-hook.exe");
         std::fs::write(&exe, b"").unwrap();
-        if let Some(short) = short_path(&exe).filter(|s| is_plain(s)) {
-            let plain = short.replace('\\', "/");
+        if let Some(short) = short_path(&dir).filter(|s| is_plain(s)) {
+            // Only the folder is shortened: the file keeps its name, which an update keeps.
+            let plain = format!("{}/vults-hook.exe", short.replace('\\', "/"));
             for shell in [WindowsShell::Cmd, WindowsShell::PowerShell] {
                 assert_eq!(
                     windows_shell_command(shell, &exe, "qwen", "Stop"),

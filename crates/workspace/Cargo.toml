@@ -16,5 +16,9 @@ serde_json.workspace = true
 # The manifests dictation reads names from (src/words.rs). Pure Rust, already under agent-config.
 toml_edit = "0.25"
 
+# The Windows job that ends what git or gh starts when the call is stopped or the app quits.
+[target.'cfg(windows)'.dependencies]
+vults-peer.workspace = true
+
 [lints]
 workspace = true

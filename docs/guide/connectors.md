@@ -132,8 +132,10 @@ The first check only learns how things are; alerts start with the next change. C
 open it on GitHub, × to dismiss it. Passing checks replace a failure, and a newer review decision
 the older one.
 
-After an error it tries again in 15 minutes for a GitHub rate limit, 10 when `gh` is missing or
-signed out, and 4 to 15 (doubling) otherwise. Opening the island or the card checks sooner when the
+After an error it tries again when a GitHub rate limit resets, as GitHub says (asked in one more
+request; between 1 and 60 minutes, 15 when GitHub does not say), in 10 minutes when `gh` is missing,
+signed out or refused access (a missing permission, an organization's SAML sign-in), and in 4 to 15
+(doubling) otherwise. Opening the island or the card checks sooner when the
 last check is over a minute old, except under a rate limit. GitHub is checked at most 3,000 times a
 day; past that, **Settings → Connectors** says **Budget spent**. If GitHub returns partial data
 (for example, a repository protected by SAML), Vults keeps the last complete snapshot and shows an
@@ -334,7 +336,10 @@ targets or changes to the approved request. The binding includes immutable accou
 issue and comment IDs. Pull requests cannot be changed through these issue tools. Writes
 currently require repository push access and a repository that is not archived. Duplicate checks
 read up to 1,000 issues or comments; if coverage is incomplete, perform the change on GitHub
-instead.
+instead. A new issue also keeps a durable receipt in the local audit log, by account, repository
+and exact content, since GitHub's search shows a new issue only a while later: the same issue is
+not sent again, across restarts, unless GitHub refused it or an uncertain send is 15 minutes old
+(by then the search above finds it if it landed).
 
 After a write, Vults reads the target again and reports only a verified result. If a request
 fails or times out, it rereads the target and never blindly repeats the write. A comment that is

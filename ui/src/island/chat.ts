@@ -371,6 +371,13 @@ const EFFORTS: Record<string, string> = {
   max: tk("Max"),
 };
 
+/** The model and effort a pick runs: what it names, else what its CLI runs by default (the app
+ * sends that, so the picker never shows a vague "default"). */
+function running(pick: ChatPick, models: ModelChoice[]): { model: ModelChoice | null; id: string | null; effort: string | null } {
+  const model = (pick.model ? models.find((m) => m.id === pick.model) : models.find((m) => m.default)) ?? null;
+  return { model, id: pick.model ?? model?.id ?? null, effort: pick.effort ?? model?.defaultEffort ?? null };
+}
+
 /** Who answers the chat's cards, from the least access to the most (ADR 0002). */
 const ACCESS: { id: ChatAccess; label: string; about: string }[] = [
   { id: "ask", label: tk("Asks first"), about: tk("A card before every command or edit.") },
@@ -3865,8 +3872,12 @@ export class ChatPanel {
         : { executor: executor.value === "codex" ? "codex" : "claude", model: null, effort: null };
       this.paintHead();
     });
+    // Empty runs the executor's own default: named here, as the chat's picker names it.
+    if (draft.executor !== "api") this.loadModels(draft.executor);
+    const real = draft.executor === "api" ? null : running({ model: draft.model, effort: draft.effort }, this.models[draft.executor] ?? []);
     const model = el("input"); model.dataset.choice = "specialist:model"; model.type = "text"; model.value = draft.model ?? ""; model.maxLength = 100;
-    model.setAttribute("aria-label", t("Model")); model.placeholder = t("Use the executor default");
+    model.setAttribute("aria-label", t("Model"));
+    model.placeholder = real?.model && !draft.model ? modelName(real.model.label) : t("Use the executor default");
     model.disabled = this.specialistUseDefaults || this.specialistChoiceSaving;
     model.addEventListener("input", () => { draft.model = model.value.trim() || null; });
     const fields = el("div", { class: "specialist-choice-fields" },
@@ -3874,10 +3885,11 @@ export class ChatPanel {
       el("label", {}, el("span", { text: t("Model") }), model));
     if (draft.executor !== "api") {
       const effort = el("select"); effort.dataset.choice = "specialist:effort"; effort.setAttribute("aria-label", t("Effort"));
-      for (const [value, label] of [["", t("Default effort")], ...Object.entries(EFFORTS).map(([value, label]) => [value, t(label)])]) {
+      const own = real?.model?.defaultEffort;
+      for (const [value, label] of [["", own ? t(EFFORTS[own] ?? own) : t("Default effort")], ...Object.entries(EFFORTS).filter(([value]) => value !== own).map(([value, label]) => [value, t(label)])]) {
         const option = el("option", { text: label }); option.value = value; effort.append(option);
       }
-      effort.value = draft.effort ?? ""; effort.disabled = this.specialistUseDefaults || this.specialistChoiceSaving;
+      effort.value = draft.effort && draft.effort !== own ? draft.effort : ""; effort.disabled = this.specialistUseDefaults || this.specialistChoiceSaving;
       effort.addEventListener("change", () => { draft.effort = effort.value || null; });
       fields.append(el("label", {}, el("span", { text: t("Effort") }), effort));
     }
@@ -3933,12 +3945,13 @@ export class ChatPanel {
       if (this.modelOpen && !this.started) this.paintSpecialistChoice();
       return;
     }
-    if (this.provider === "claude" || this.modelOpen) this.loadModels(this.provider);
+    // Read for every engine: the button names the model that runs, its CLI's default included.
+    this.loadModels(this.provider);
     const pick = this.picks[this.provider] ?? {};
     const choices = this.models[this.provider] ?? [];
-    const current = choices.find((m) => m.id === pick.model);
-    const model = pick.model ? modelName(current?.label ?? pick.model) : t("Default model");
-    const label = pick.effort ? `${model} · ${t(EFFORTS[pick.effort] ?? pick.effort)}` : model;
+    const real = running(pick, choices);
+    const model = real.id ? modelName(real.model?.label ?? real.id) : t("Default model");
+    const label = real.effort ? `${model} · ${t(EFFORTS[real.effort] ?? real.effort)}` : model;
     {
       // One control retains the engine, model and effort; Quick stacks its labels to save width.
       this.modelButton.classList.add("engine");
@@ -4018,10 +4031,11 @@ export class ChatPanel {
 
     const bpick = this.picks[browsing] ?? {};
     const all = this.models[browsing] ?? [];
+    const breal = running(bpick, all);
     const query = this.modelQuery.trim().toLowerCase();
     const bchoices = all
       // A hidden model stays out unless it is the one in use.
-      .filter((m) => !this.hiddenModels.has(`${browsing}:${m.id}`) || (browsing === this.provider && m.id === bpick.model))
+      .filter((m) => !this.hiddenModels.has(`${browsing}:${m.id}`) || (browsing === this.provider && m.id === breal.id))
       .filter((m) => !query || `${m.label} ${m.id}`.toLowerCase().includes(query))
       .sort((x, y) => Number(this.favorites.has(`${browsing}:${y.id}`)) - Number(this.favorites.has(`${browsing}:${x.id}`)));
     const choose = (next: ChatPick) => {
@@ -4062,17 +4076,18 @@ export class ChatPanel {
     });
     const failed = this.modelsFailed[browsing];
     const list = el("div", { class: "picker-list" },
-      ...(query ? [] : [modelRow(t("Default model"), browsing === this.provider ? !bpick.model : false, { effort: bpick.effort }, "model:default")]),
+      // Only when the CLI names no default: otherwise that model is listed, and marked, by its name.
+      ...(query || all.some((m) => m.default) ? [] : [modelRow(t("Default model"), browsing === this.provider ? !bpick.model : false, { effort: bpick.effort }, "model:default")]),
       // The first models (the CLI lists its newest first), the starred and the chosen one; the
       // rest behind *More models*, so a long catalog never fills the picker. A search sees all.
       // OpenCode names its models "provider/Name": the provider becomes a heading over its models.
       ...bchoices
-        .filter((m, i) => query || this.modelsAll || i < PICKER_FIRST || this.favorites.has(`${browsing}:${m.id}`) || (browsing === this.provider && m.id === bpick.model))
+        .filter((m, i) => query || this.modelsAll || i < PICKER_FIRST || this.favorites.has(`${browsing}:${m.id}`) || (browsing === this.provider && m.id === breal.id))
         .flatMap((m, i, shown) => {
           const group = modelGroup(m.label);
           const heading = group && group !== modelGroup(shown[i - 1]?.label ?? "")
             ? [el("span", { class: "menu-label picker-group", text: group })] : [];
-          return [...heading, modelRow(modelName(m.label), browsing === this.provider && m.id === bpick.model, {
+          return [...heading, modelRow(modelName(m.label), browsing === this.provider && m.id === breal.id, {
             model: m.id,
             effort: bpick.effort && m.efforts.includes(bpick.effort) ? bpick.effort : null,
           }, `model:${m.id}`, m.id)];
@@ -4085,14 +4100,15 @@ export class ChatPanel {
         : query && !bchoices.length ? [el("p", { class: "picker-note", text: t("No model matches.") })] : []),
     );
     // Effort: only what the chosen model takes (all of them for Claude's default).
-    const bcurrent = all.find((m) => m.id === bpick.model);
+    const bcurrent = breal.model;
     const shared = all.length ? Object.keys(EFFORTS).filter((e) => all.every((m) => m.efforts.includes(e))) : Object.keys(EFFORTS);
     const efforts = bcurrent ? bcurrent.efforts : bpick.model ? [] : browsing === "claude" ? Object.keys(EFFORTS) : shared;
     const effortRow = efforts.length && browsing !== "api" ? el("div", { class: "picker-effort" },
       el("span", { class: "menu-label", text: t("Effort") }),
       el("div", { class: "picker-effort-options" },
-        this.choice(el("button", { class: `menu-item effort-item${!bpick.effort ? " on" : ""}`, text: t("Default"), onclick: () => choose({ model: bpick.model, effort: null }) }), "effort:default", !bpick.effort),
-        ...efforts.map((e) => this.choice(el("button", { class: `menu-item effort-item${e === bpick.effort ? " on" : ""}`, text: t(EFFORTS[e] ?? e), onclick: () => choose({ model: bpick.model, effort: e }) }), `effort:${e}`, e === bpick.effort)))) : null;
+        // A "Default" only when the CLI does not say which effort it runs at; else that one is on.
+        ...(breal.effort ? [] : [this.choice(el("button", { class: "menu-item effort-item on", text: t("Default"), onclick: () => choose({ model: bpick.model, effort: null }) }), "effort:default", true)]),
+        ...efforts.map((e) => this.choice(el("button", { class: `menu-item effort-item${e === breal.effort ? " on" : ""}`, text: t(EFFORTS[e] ?? e), onclick: () => choose({ model: bpick.model, effort: e }) }), `effort:${e}`, e === breal.effort)))) : null;
     list.setAttribute("role", "listbox");
     list.setAttribute("aria-label", t("Models"));
     const modelsPane = el("div", { class: "picker-models" },

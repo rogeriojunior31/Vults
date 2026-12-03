@@ -528,8 +528,13 @@ impl AppServer {
             .await
     }
 
-    /// The models the user's Codex offers, as its own picker lists them (`model/list`, every page).
-    pub(crate) async fn models(launcher: &dyn Launcher, work_dir: &Path) -> Result<Vec<Value>, String> {
+    /// The models the user's Codex offers, as its own picker lists them (`model/list`, every page),
+    /// and its effective config (`config/read`: the user's `model` and `model_reasoning_effort`,
+    /// what a conversation with none of ours runs; null when it does not answer).
+    pub(crate) async fn models(
+        launcher: &dyn Launcher,
+        work_dir: &Path,
+    ) -> Result<(Vec<Value>, Value), String> {
         let mut server = Self::spawn_authenticated(launcher, work_dir, None, None).await?;
         let mut models = Vec::new();
         let mut cursor = Value::Null;
@@ -542,7 +547,12 @@ impl AppServer {
                 break;
             }
         }
-        Ok(models)
+        let config = server
+            .call("config/read", json!({ "cwd": work_dir.to_string_lossy() }))
+            .await
+            .map(|read| read["config"].clone())
+            .unwrap_or(Value::Null);
+        Ok((models, config))
     }
 
     /// The process, past `initialize`; no conversation yet. `spec` sets what the process itself

@@ -20,11 +20,69 @@ pub enum Dock {
     Bottom,
 }
 
+/// Where the island's shape stands across its window: at the middle, or (beside the taskbar's
+/// status icons) at its right edge, so it opens away from them.
+#[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum Align {
+    Center,
+    // Only the Windows taskbar's status spot sits at an edge.
+    #[cfg_attr(not(windows), allow(dead_code))]
+    End,
+}
+
 /// What the island needs to know to draw itself there.
 #[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Place {
     pub presence: Presence,
     pub dock: Dock,
+    /// On the taskbar (Windows): its thickness in logical pixels, for the pill to sit in the
+    /// middle of it; 0 anywhere else.
+    pub strip: u32,
+    pub align: Align,
+}
+
+/// The island on the taskbar, when the setting puts it there and the taskbar is along the top or
+/// bottom of the island's monitor: the bar, that monitor and its scale.
+#[cfg(windows)]
+struct OnTaskbar {
+    bar: vults_platform::windows_taskbar::Taskbar,
+    monitor: vults_platform::windows_taskbar::Rect,
+    scale: f64,
+    spot: vults_platform::windows_taskbar::Spot,
+}
+
+#[cfg(windows)]
+fn on_taskbar(app: &AppHandle, presence: Presence) -> Option<OnTaskbar> {
+    use crate::settings::IslandSpot;
+    use vults_platform::windows_taskbar::{Rect, Spot, on_monitor};
+    let spot = match crate::settings::island_spot(app) {
+        _ if presence == Presence::Panel => return None,
+        IslandSpot::Top => return None,
+        IslandSpot::TaskbarCenter => Spot::Center,
+        IslandSpot::TaskbarStatus => Spot::Status,
+    };
+    let monitor = crate::runtime::surface_monitor(&app.get_webview_window(ISLAND)?)?;
+    let (at, size) = (monitor.position(), monitor.size());
+    let monitor_rect = Rect {
+        left: at.x,
+        top: at.y,
+        right: at.x + size.width as i32,
+        bottom: at.y + size.height as i32,
+    };
+    let bar = on_monitor(monitor_rect)?;
+    Some(OnTaskbar {
+        bar,
+        monitor: monitor_rect,
+        scale: monitor.scale_factor(),
+        spot,
+    })
+}
+
+/// Whether the island sits on the taskbar now.
+#[cfg(windows)]
+pub fn on_the_taskbar(app: &AppHandle) -> bool {
+    on_taskbar(app, presence(app)).is_some()
 }
 
 /// Space between the island and the panel's corner, in logical pixels.
@@ -48,18 +106,46 @@ pub fn place(app: &AppHandle) -> Place {
         Presence::Panel if panel_side() != vults_platform::linux::Side::Top => Dock::Bottom,
         _ => Dock::Top,
     };
-    // By the taskbar's tray: at the top when the taskbar is there, else the bottom.
+    #[cfg(target_os = "linux")]
+    let (strip, align) = (0, Align::Center);
+    // By the taskbar's tray: at the top when the taskbar is there, else the bottom. On the
+    // taskbar, at its edge, as thick as it is.
     #[cfg(windows)]
-    let dock = match presence {
-        Presence::Panel if vults_platform::windows_displays::taskbar_at_top() != Some(true) => Dock::Bottom,
-        _ => Dock::Top,
+    let (dock, strip, align) = match (presence, on_taskbar(app, presence)) {
+        (_, Some(t)) => {
+            use vults_platform::windows_taskbar::{Edge, Spot};
+            let dock = if t.bar.edge == Edge::Top {
+                Dock::Top
+            } else {
+                Dock::Bottom
+            };
+            let strip = (f64::from(t.bar.strip.bottom - t.bar.strip.top) / t.scale).round() as u32;
+            (
+                dock,
+                strip,
+                if t.spot == Spot::Status {
+                    Align::End
+                } else {
+                    Align::Center
+                },
+            )
+        }
+        (Presence::Panel, None) if vults_platform::windows_displays::taskbar_at_top() != Some(true) => {
+            (Dock::Bottom, 0, Align::Center)
+        }
+        _ => (Dock::Top, 0, Align::Center),
     };
     #[cfg(not(any(target_os = "linux", windows)))]
-    let dock = match presence {
-        Presence::Panel => Dock::Bottom,
-        _ => Dock::Top,
+    let (dock, strip, align) = match presence {
+        Presence::Panel => (Dock::Bottom, 0, Align::Center),
+        _ => (Dock::Top, 0, Align::Center),
     };
-    Place { presence, dock }
+    Place {
+        presence,
+        dock,
+        strip,
+        align,
+    }
 }
 
 /// Moves the island where the setting says, and tells it. Cheap when nothing changed: the
@@ -85,12 +171,40 @@ pub fn apply(app: &AppHandle) {
             }
         }
         // No layer shell: the window is placed by hand, as at start.
+        #[cfg(windows)]
+        if place.strip > 0
+            && let Some(t) = on_taskbar(win.app_handle(), place.presence)
+        {
+            place_on_taskbar(&win, &t);
+            return;
+        }
         if by_panel {
             place_corner(&win, place.dock);
         } else {
             crate::runtime::place_top_center(&win);
         }
     });
+}
+
+/// On the taskbar: the window's outer edge on the strip's, beside the status icons or at the
+/// middle of the free stretch, and above the taskbar.
+#[cfg(windows)]
+fn place_on_taskbar(win: &tauri::WebviewWindow, t: &OnTaskbar) {
+    let (width, height) = crate::runtime::ISLAND_SIZE;
+    let _ = win.set_size(tauri::LogicalSize::new(width, height));
+    let size = (
+        (f64::from(width) * t.scale).round() as i32,
+        (f64::from(height) * t.scale).round() as i32,
+    );
+    let margin = (f64::from(MARGIN) * t.scale).round() as i32;
+    let (x, y) = vults_platform::windows_taskbar::window_at(&t.bar, t.monitor, size, t.spot, margin);
+    let _ = win.set_position(tauri::PhysicalPosition::new(x, y));
+    // A game or a video in full screen hides the taskbar: the island goes under it too.
+    let full = vults_platform::windows_displays::full_screen();
+    let _ = win.set_always_on_top(!full);
+    if !full && let Ok(hwnd) = win.hwnd() {
+        vults_platform::windows_surface::raise(hwnd.0 as isize);
+    }
 }
 
 /// Without a compositor to anchor it: the bottom-right (or top-right) corner of its monitor's

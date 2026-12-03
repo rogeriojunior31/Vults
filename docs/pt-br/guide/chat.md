@@ -1,5 +1,5 @@
 # Conversando com o Zeca
-<!-- source: dedd1fa3ee93 -->
+<!-- source: bdf232ef93a3 -->
 
 Os painéis laterais redimensionáveis seguem o ponteiro que iniciou o arraste, ignoram toques adicionais e encerram o arraste quando a janela perde o foco. O cancelamento preserva a largura atual e mantém os rascunhos. Quando o espaço limita um painel, o arraste e o redimensionamento pelo teclado partem da largura visível; reduzir apenas o espaço disponível não sobrescreve a largura salva. Os controles de redimensionar e recolher usam a mesma cor de foco de teclado que o restante do tema selecionado.
 
@@ -142,11 +142,13 @@ ainda trabalha, nunca é oferecida.
 
 ## Modelo e esforço
 
-Abaixo do rascunho, no rodapé do campo de mensagem (no Quick e na Sala, ao lado da pasta e do acesso), *Default model ▾* escolhe o modelo e o quanto ele pensa, para o Claude e para o
-Codex. O Claude oferece Opus, Sonnet e Haiku (os nomes do Claude Code para o mais recente de cada
-um); o Codex lista os modelos que o seu próprio `codex` oferece, perguntados na primeira vez que você
-abre o seletor com o Codex. O esforço vai de **Low** a **Max**, só com os que o modelo escolhido
-aceita. **Default** deixa cada um para a CLI, como as suas configurações definem. A estrela ao lado
+Abaixo do rascunho, no rodapé do campo de mensagem (no Quick e na Sala, ao lado da pasta e do acesso), o botão do modelo (*Opus 5.5 · Medium ▾*) escolhe o modelo e o quanto ele pensa, para todos os motores.
+Cada motor lista os seus próprios modelos: os do Claude Code, os que o seu próprio `codex` oferece, os
+de um agente ACP. O esforço vai de **Low** a **Max**, só com os que o modelo escolhido aceita. Nada
+escolhido nunca é um "padrão" vago: o botão diz o modelo que a CLI roda por padrão e o esforço com que
+ele roda (o modelo padrão do Claude Code, o `model` e o `model_reasoning_effort` da configuração do seu
+Codex, o modelo com que um agente ACP começa), e o Vults envia esses, então o que você vê é o que roda.
+Um **Default** só aparece quando um motor não diz qual roda. A estrela ao lado
 de um modelo o mantém no topo da lista, em todas as janelas (guardada neste computador). O seletor tem
 dois painéis: os motores à esquerda, cada um com um ponto dizendo como está, e os modelos do motor
 escolhido à direita (com busca quando são muitos), com o esforço numa linha embaixo. Olhar os modelos
