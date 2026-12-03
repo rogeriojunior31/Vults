@@ -1421,7 +1421,7 @@ async fn send(
     chat.set_full_access(access == settings::ChatAccess::Full && !denies);
     // The model and effort picked for this folder, every turn: changed midway, the next turn uses them.
     if companion {
-        let pick = pick_for(&app, chat.folder(), chat.provider());
+        let pick = pick_for(&app, chat.folder(), chat.provider()).await;
         let effort = pick.effort.as_deref().and_then(vults_chat::Effort::parse);
         let effort = effort.filter(|e| effort_fits(chat.provider(), pick.model.as_deref(), *e));
         chat.set_pick(pick.model, effort);
@@ -1901,18 +1901,32 @@ fn new_engine(app: &AppHandle) -> Option<Provider> {
     }
 }
 
-/// The model and effort a new conversation in `dir` starts with.
-fn pick_for(app: &AppHandle, dir: &Path, provider: Provider) -> settings::Pick {
+/// The model and effort a new conversation in `dir` starts with: the one picked for this folder,
+/// else its project's default when that is for this engine.
+async fn pick_for(app: &AppHandle, dir: &Path, provider: Provider) -> settings::Pick {
     let Some(engine) = engine_key(provider) else {
         return settings::Pick::default();
     };
-    let state = app.state::<SettingsState>();
-    let picks = state.0.lock().map(|s| s.chat_picks.clone()).unwrap_or_default();
-    picks
-        .get(&folder_key(Some(dir)))
-        .and_then(|p| p.get(engine))
-        .cloned()
+    folder_picks(app, folder_key(Some(dir)))
+        .await
+        .remove(engine)
         .unwrap_or_default()
+}
+
+/// The picks for a folder by engine, each engine its project's default lacks a pick of its own.
+async fn folder_picks(app: &AppHandle, key: String) -> std::collections::BTreeMap<String, settings::Pick> {
+    let mut picks = crate::projects::picks(crate::projects::record_of(key.clone()).await.as_ref());
+    // The chat's own folder belongs to no project.
+    if !key.is_empty() {
+        let root = settings::project_key_of(app, key).await;
+        let defaults = crate::projects::Defaults::of(crate::projects::record_of(root).await.as_ref());
+        if let Some(engine) = defaults.engine.clone()
+            && let Some(pick) = defaults.pick_for(&engine)
+        {
+            picks.entry(engine).or_insert(pick);
+        }
+    }
+    picks
 }
 
 /// Whether the model takes the effort, as far as its list says (a hand-edited or stale pick would
@@ -2057,26 +2071,19 @@ async fn distro_models(
     Ok(models)
 }
 
-/// The picks for a folder (none: the chat's own), by engine.
+/// The picks for a folder (none: the chat's own), by engine, its project's default among them.
 #[tauri::command]
-pub fn chat_pick(
+pub async fn chat_pick(
     app: AppHandle,
     folder: Option<String>,
-) -> std::collections::BTreeMap<String, settings::Pick> {
+) -> Result<std::collections::BTreeMap<String, settings::Pick>, String> {
     let key = folder_key(folder.as_deref().map(Path::new));
-    let state = app.state::<SettingsState>();
-    state
-        .0
-        .lock()
-        .ok()
-        .and_then(|s| s.chat_picks.get(&key).cloned())
-        .unwrap_or_default()
+    Ok(folder_picks(&app, key).await)
 }
 
 /// Remembers the model and effort for new conversations in `folder` with `provider`.
 #[tauri::command]
-pub fn set_chat_pick(
-    app: AppHandle,
+pub async fn set_chat_pick(
     folder: Option<String>,
     provider: Provider,
     model: Option<String>,
@@ -2085,17 +2092,21 @@ pub fn set_chat_pick(
     let engine = engine_key(provider).ok_or("The API chat's model is chosen in Settings → Chat & voice.")?;
     check_pick(folder.as_deref(), model.as_deref(), effort.as_deref())?;
     let key = folder_key(folder.as_deref().map(Path::new));
-    settings::edit(&app, |s| {
-        let picks = s.chat_picks.entry(key.clone()).or_default();
+    store(move |s| {
+        let mut picks = crate::projects::picks(s.project(&key)?.as_ref());
         if model.is_none() && effort.is_none() {
             picks.remove(engine);
         } else {
             picks.insert(engine.to_string(), settings::Pick { model, effort });
         }
-        if picks.is_empty() {
-            s.chat_picks.remove(&key);
-        }
+        let json = crate::projects::picks_json(&picks);
+        s.project_set(
+            &key,
+            &[(vults_store::projects::Field::Picks, json.as_deref())],
+            crate::traces::now_ms(),
+        )
     })
+    .await
 }
 
 /// A click on the chat's card.
@@ -4254,9 +4265,12 @@ pub struct ProjectMark {
     root: String,
     pinned: bool,
     archived: bool,
+    /// The name the user gave it in the Project tab; none shows its folder's name.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    title: Option<String>,
 }
 
-/// The projects the user pinned or archived, for *By project* in the conversation list.
+/// The projects the user pinned, archived or named, for *By project* in the conversation list.
 #[tauri::command]
 pub async fn chat_projects(window: tauri::Webview) -> Result<Vec<ProjectMark>, String> {
     if window.label() != crate::NEST {
@@ -4268,6 +4282,7 @@ pub async fn chat_projects(window: tauri::Webview) -> Result<Vec<ProjectMark>, S
                 root: p.root,
                 pinned: p.pinned,
                 archived: p.archived,
+                title: p.title,
             })
             .collect()
     })

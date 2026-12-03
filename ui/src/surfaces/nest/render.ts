@@ -126,6 +126,8 @@ export interface NestBackend {
   chatProjects?: NonNullable<import("./recent").RecentActions["projects"]>;
   /** A project folder's instructions for Zeca (the side panel's Project tab). */
   projectNotes?: import("./workspace").ProjectNotes;
+  /** A project's defaults: title, and the engine, model and effort a new conversation starts with. */
+  projectDefaults?: import("./project-defaults").ProjectDefaultsBackend;
   /** A project folder's actions: kept per folder, each run on a click in a terminal. */
   projectActions?: import("./project-actions").ProjectActionsBackend;
   /** A clone of a GitHub repository on this computer, for *Work on this*. */
@@ -324,7 +326,8 @@ export function createNest(
     ? { ...backend.folderDiff, onGitHub: () => workspaceBar?.github() ?? false, committed: () => workspaceBar?.refresh(true) }
     : null;
   const workspace = createWorkspace(memory.element, () => chat, openIn, gitWork, backend.projectNotes ?? null,
-    backend.projectActions ? { backend: backend.projectActions, saved: () => workspaceBar?.refresh(true) } : null);
+    backend.projectActions ? { backend: backend.projectActions, saved: () => workspaceBar?.refresh(true) } : null,
+    backend.projectDefaults ?? null);
   const memoryPane = el("aside", { class: "nest-memory" }, memoryBack, workspace.element);
   const memoryPanel = sidePanel(memoryPane, "memory", "Side panel", 340, "right", 220, 440);
   memoryPane.hidden = true;

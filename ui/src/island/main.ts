@@ -97,6 +97,7 @@ const island = createIsland(document.getElementById("island")!, {
     handoff: (text, folder, generation) => Bridge.continueCommand(text, folder, generation),
     pick: (folder) => Bridge.chatPick(folder),
     setPick: (folder, provider, pick) => Bridge.setChatPick(folder, provider, pick),
+    projectEngine: (folder) => Bridge.chatProjectDefaults(folder).then(d => d.engine),
     keyboard: (on, exclusive) => void Bridge.islandKeyboard(on, exclusive),
     setAccess: (access) => Bridge.setChatAccess(access),
     openSettings: () => void Bridge.openSettings("chat"),

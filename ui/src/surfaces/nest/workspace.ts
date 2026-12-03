@@ -7,6 +7,7 @@ import { distroFailure } from "../../machine-errors";
 import { icon } from "../../island/icons";
 import type { ChatPanel } from "../../island/chat";
 import { createActionsEditor, type ProjectActionsBackend } from "./project-actions";
+import { createDefaultsEditor, type ProjectDefaultsBackend } from "./project-defaults";
 
 type Tab = "memory" | "changes" | "files" | "project";
 
@@ -104,7 +105,7 @@ export type GitWork = {
   branch?: (folder: string) => Promise<{ base: string; ahead: number; diff: Parameters<typeof fromGit>[0] } | null>;
 };
 
-export function createWorkspace(memory: HTMLElement, chat: () => ChatPanel, openIn: ReturnType<typeof import("./open-in").createOpenIn> | null = null, gitWork: GitWork | null = null, notes: ProjectNotes | null = null, actions: { backend: ProjectActionsBackend; saved: (folder: string) => void } | null = null): {
+export function createWorkspace(memory: HTMLElement, chat: () => ChatPanel, openIn: ReturnType<typeof import("./open-in").createOpenIn> | null = null, gitWork: GitWork | null = null, notes: ProjectNotes | null = null, actions: { backend: ProjectActionsBackend; saved: (folder: string) => void } | null = null, defaults: ProjectDefaultsBackend | null = null): {
   element: HTMLElement;
   show: (tab: Tab) => void;
   /** The conversation changed: the Changes tab reads it again while it shows. */
@@ -157,6 +158,8 @@ export function createWorkspace(memory: HTMLElement, chat: () => ChatPanel, open
   const saveNotes = el("button", { class: "btn primary", onclick: () => void writeNotes() }) as HTMLButtonElement;
   // Under the instructions: the folder's actions, each run on a click in a terminal (step 7).
   const actionsEditor = actions ? createActionsEditor(actions.backend, actions.saved) : null;
+  // Above them: its title, and what a new conversation there starts with.
+  const defaultsEditor = defaults ? createDefaultsEditor(defaults) : null;
   const views: Record<Tab, HTMLElement> = { memory, changes, files, project };
   const body = el("div", { class: "workspace-body" }, memory, changes, files, project);
   const element = el("div", { class: "workspace" }, tabs, body);
@@ -406,6 +409,7 @@ export function createWorkspace(memory: HTMLElement, chat: () => ChatPanel, open
       notesFor = null;
       project.replaceChildren(el("p", { class: "workspace-empty", text: t("Choose the conversation's folder first.") }));
       actionsEditor?.load(null);
+      defaultsEditor?.load(null);
       return;
     }
     if (folder === notesFor) return;
@@ -414,13 +418,14 @@ export function createWorkspace(memory: HTMLElement, chat: () => ChatPanel, open
     notesSaved = "";
     notesRoot = "";
     notesState = "reading";
-    project.replaceChildren(notesHead, notesHint, notesShared,
+    project.replaceChildren(...(defaultsEditor ? [defaultsEditor.element] : []), notesHead, notesHint, notesShared,
       notesBox,
       el("div", { class: "workspace-notes-row" }, notesCount, saveNotes),
       notesSay,
       notesRetry,
       ...(actionsEditor ? [actionsEditor.element] : []));
     actionsEditor?.load(folder);
+    defaultsEditor?.load(folder);
     paintNotes();
     notes.read(folder).then(({ text, root }) => {
       if (notesFor !== folder) return;
@@ -503,7 +508,7 @@ export function createWorkspace(memory: HTMLElement, chat: () => ChatPanel, open
     notesBox.placeholder = t("For example: use pnpm, never touch the migrations folder, answer in Portuguese.");
     notesBox.setAttribute("aria-label", t("Project instructions"));
     // Labels only: the folder, its draft and the actions being edited stay as they are.
-    if (tab === "project" && notesFor) { paintNotes(); actionsEditor?.relabel(); } else if (tab === "project") readNotes();
+    if (tab === "project" && notesFor) { paintNotes(); actionsEditor?.relabel(); defaultsEditor?.relabel(); } else if (tab === "project") readNotes();
   };
   relabel();
   // The conversation changed (a turn ended, another opened): git is read again too.

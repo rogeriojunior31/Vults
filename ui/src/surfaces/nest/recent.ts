@@ -24,7 +24,7 @@ export interface RecentActions {
   mark?: (id: number, change: { pinned?: boolean; archived?: boolean }) => Promise<void>;
   /** Projects pinned or archived in *By project* (section 4, steps 1 and 3), by root folder. */
   projects?: {
-    read: () => Promise<{ root: string; pinned: boolean; archived: boolean }[]>;
+    read: () => Promise<{ root: string; pinned: boolean; archived: boolean; title?: string }[]>;
     mark: (root: string, change: { pinned?: boolean; archived?: boolean }) => Promise<void>;
   };
   /** *Name again* (T3): a model names it; the new title, or why not. */
@@ -100,12 +100,12 @@ export function createRecent(on: RecentActions): { element: HTMLElement; refresh
   /** What became of a worktree removed with its conversation. */
   let worktreeSaid = "";
   /** Each project's marks by root folder, and whether the archived ones are shown. */
-  let marks = new Map<string, { pinned: boolean; archived: boolean }>();
+  let marks = new Map<string, { pinned: boolean; archived: boolean; title?: string }>();
   let showArchivedProjects = false;
   const readMarks = () => {
     if (!on.projects) return;
     void on.projects.read().then(list => {
-      marks = new Map(list.map(p => [p.root.replace(/[\/]+$/, ""), { pinned: p.pinned, archived: p.archived }]));
+      marks = new Map(list.map(p => [p.root.replace(/[\/]+$/, ""), { pinned: p.pinned, archived: p.archived, title: p.title }]));
       paint();
     }, () => { /* Without them the list is as it was: nothing pinned, nothing archived. */ });
   };
@@ -233,7 +233,8 @@ export function createRecent(on: RecentActions): { element: HTMLElement; refresh
         return b;
       };
       const group = ([folder, list]: [string, ConversationView[]], archived: boolean) => {
-        const name = folder ? folder.split(/[\\/]/).filter(Boolean).at(-1) ?? folder : t("Zeca's own folder");
+        // The title the user gave the project in its Project tab, else its folder's name.
+        const name = folder ? markOf(folder)?.title ?? folder.split(/[\\/]/).filter(Boolean).at(-1) ?? folder : t("Zeca's own folder");
         const start = folder && on.freshIn
           ? el("button", { class: "nest-recent-project-new", onclick: () => { if (!on.busy()) on.freshIn!(folder); } }, icon("plus", 12, 2))
           : null;

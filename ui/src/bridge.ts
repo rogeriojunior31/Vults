@@ -191,6 +191,8 @@ export type ModelChoice = { id: string; label: string; efforts: string[] };
 export type ChatPick = { model?: string | null; effort?: string | null };
 /** A project folder's action: what its button says and the shell line it runs in a terminal. */
 export type ProjectAction = { name: string; command: string; icon?: string | null };
+/** A project's defaults (section 4): what a new conversation in its folders starts with. */
+export type ProjectDefaults = { title: string | null; engine: "claude" | "codex" | null; model: string | null; effort: string | null };
 /** Each CLI engine of the chat: off the PATH, there, or there and signed in. */
 export type EngineState = "missing" | "installed" | "signed-in";
 /** `distro`: the WSL distro these are the engines of (a conversation in a folder inside it runs its CLIs there); absent for this computer's. */
@@ -761,6 +763,9 @@ export const Bridge = {
   /** A project folder's instructions for Zeca, empty when none. */
   chatProjectInstructions: (folder: string) => invoke<{ text: string; root: string }>("chat_project_instructions", { folder }),
   setChatProjectInstructions: (folder: string, text: string) => invoke<void>("set_chat_project_instructions", { folder, text }),
+  /** A folder's project defaults (title, engine, model, effort) and the folder they are kept under. */
+  chatProjectDefaults: (folder: string) => invoke<ProjectDefaults & { root: string }>("chat_project_defaults", { folder }),
+  setChatProjectDefaults: (folder: string, defaults: ProjectDefaults) => invoke<void>("set_chat_project_defaults", { folder, defaults }),
   /** A project folder's actions (name, command, icon), empty when none. */
   /** The actions the folder's repository proposes in `.vults/actions.json`: read, never kept or run. */
   chatProjectActionsFile: (folder: string) => invoke<{ name: string; command: string; icon?: string | null }[] | null>("chat_project_actions_file", { folder }),

@@ -68,6 +68,8 @@ export interface ChatBackend {
   /** The model and effort a new conversation in `folder` (null: the chat's own) starts with, by engine. */
   pick(folder: string | null): Promise<Record<string, ChatPick>>;
   setPick(folder: string | null, provider: ChatProvider, pick: ChatPick): Promise<void>;
+  /** The engine a new conversation in `folder` starts with, from its project's defaults; null for none. */
+  projectEngine?(folder: string): Promise<ChatProvider | null>;
   /** The saved conversations, the latest used first. */
   conversations(): Promise<ConversationView[]>;
   /** Goes on with a saved conversation. */
@@ -657,6 +659,9 @@ export class ChatPanel {
   /** The picks for `picksFor`, by engine. */
   private picks: Record<string, ChatPick> = {};
   private picksFor: string | null | undefined = undefined;
+  /** The folder whose project engine was taken: once per choice of folder, so an engine the user
+   *  picks after it stays theirs. */
+  private projectEngineFor: string | null = null;
   /** Bumped on each read of the picks: an older answer never overwrites a newer one. */
   private picksSeq = 0;
   private models: Partial<Record<ChatProvider, ModelChoice[]>> = {};
@@ -1870,6 +1875,7 @@ export class ChatPanel {
     }
     this.folder = cwd;
     this.picked = true;
+    this.projectEngineFor = null;
     this.menuOpen = false;
     this.placeError = "";
     this.keepDraft();
@@ -3749,6 +3755,14 @@ export class ChatPanel {
       },
       () => {},
     );
+    // A new conversation in a project starts with the engine its defaults name (section 4).
+    if (folder && folder !== this.projectEngineFor && this.backend.projectEngine && !this.started && !this.opts.specialist)
+      void this.backend.projectEngine(folder).then(engine => {
+        if (seq !== this.picksSeq || !engine || engine === this.provider) return;
+        if (this.started || this.busy || this.navigating || this.historyPending || this.folder !== folder) return;
+        this.projectEngineFor = folder;
+        this.ask(engine);
+      }, () => {});
   }
 
   /** The provider's models, asked once (Codex asks the codex the user logged into). */

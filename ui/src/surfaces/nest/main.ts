@@ -39,6 +39,7 @@ const nest = createNest(
       keyboard: () => {},
       models: (provider, folder) => Bridge.chatModels(provider, folder),
       pick: (folder) => Bridge.chatPick(folder),
+      projectEngine: (folder) => Bridge.chatProjectDefaults(folder).then(d => d.engine),
       setPick: (folder, provider, pick) =>
         Bridge.setChatPick(folder, provider, pick),
       conversations: () => Bridge.chatConversations(),
@@ -84,6 +85,7 @@ const nest = createNest(
     },
     folderDiff: { read: Bridge.chatFolderDiff, commit: Bridge.chatCommit, branch: Bridge.chatBranchDiff },
     projectNotes: { read: Bridge.chatProjectInstructions, write: Bridge.setChatProjectInstructions },
+    projectDefaults: { read: Bridge.chatProjectDefaults, write: Bridge.setChatProjectDefaults },
     projectActions: { read: Bridge.chatProjectActions, write: Bridge.setChatProjectActions, run: Bridge.chatProjectActionRun, proposed: Bridge.chatProjectActionsFile },
     retitle: Bridge.chatRetitle,
     usageLocal: Bridge.usageLocal,

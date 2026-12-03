@@ -42,6 +42,7 @@ mod phone;
 mod policies;
 mod pricing;
 mod profiles;
+mod projects;
 #[cfg(any(target_os = "linux", windows))]
 mod questions;
 pub mod realtime;
@@ -287,6 +288,8 @@ pub fn run() {
             settings::set_price_override,
             chat::chat_pick,
             chat::set_chat_pick,
+            projects::chat_project_defaults,
+            projects::set_chat_project_defaults,
             chat::chat_decide,
             chat::chat_stop,
             chat::chat_running,
@@ -614,6 +617,8 @@ pub fn run() {
         .setup(|app| {
             let handle = app.handle().clone();
             handle.manage(settings::SettingsState(std::sync::Mutex::new(settings::load())));
+            // Older settings files kept per-folder picks, instructions and actions: into the store, once.
+            projects::fold_on_start(&handle);
             handle.manage(std::sync::Arc::new(realtime::State::default()));
             handle.manage(realtime::controls::Controls::default());
             handle.manage(realtime::routes::Routes::default());
