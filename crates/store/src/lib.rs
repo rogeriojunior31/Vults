@@ -185,6 +185,8 @@ const MIGRATIONS: &[&str] = &[
     MACHINE,
     // 38: the project record: what the user set on a Chat project (section 4, step 1).
     projects::TABLE,
+    // 39: the project record's other fields: title, defaults, instructions, actions, picks.
+    projects::FIELDS,
 ];
 
 /// Migration 37: where each row came from, `local` (this computer) for all there was. The usage
