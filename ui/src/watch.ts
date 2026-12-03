@@ -91,20 +91,23 @@ export function watchSnapshot<T>(
   readInitial: () => Promise<T | null>,
   cb: (value: T) => void,
 ): Dispose {
+  type Slot = { present: false } | { present: true; value: T };
   let liveSeq = 1;
 
-  return watchWith<T | null>(
+  return watchWith<Slot>(
     (deliver) =>
       listen<T>(event, (e) => {
         liveSeq += 1;
-        deliver({ seq: liveSeq, value: e.payload });
+        deliver({ seq: liveSeq, value: { present: true, value: e.payload } });
       }),
     async () => {
       const value = await readInitial();
-      return value === null ? { seq: 0, value: null } : { seq: 1, value };
+      return value === null
+        ? { seq: 0, value: { present: false } }
+        : { seq: 1, value: { present: true, value } };
     },
-    (value) => {
-      if (value !== null) cb(value);
+    (slot) => {
+      if (slot.present) cb(slot.value);
     },
   );
 }

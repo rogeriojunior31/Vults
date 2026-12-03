@@ -36,8 +36,8 @@ if (!/from\s+["']\.\/contracts["']/.test(bridge)) {
 if (!/invoke<AppSettings>\(["']app_settings["']\)/.test(bridge)) {
   errors.push("ui/src/bridge.ts must use AppSettings for app_settings instead of an inline object literal");
 }
-if (!/listen<SettingsChange>\(["']settings["']/.test(bridge)) {
-  errors.push("ui/src/bridge.ts must use SettingsChange for the settings event");
+if (!/onSettings\(cb:\s*\(\w+:\s*SettingsChange\)\s*=>\s*void\)/.test(bridge)) {
+  errors.push("ui/src/bridge.ts must use SettingsChange for onSettings");
 }
 if (/\{\s*questionAgents\s*:/.test(bridge)) {
   errors.push("ui/src/bridge.ts still contains an inline { questionAgents: ... } settings literal");

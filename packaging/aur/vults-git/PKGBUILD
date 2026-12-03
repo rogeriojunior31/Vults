@@ -40,7 +40,7 @@ build() {
   cargo build --release --locked -p vults-hook
   # --no-bundle still builds with the production protocol (no dev server).
   # Distro packages ship without the update notice (ADR 0004): pacman updates them.
-  npx tauri build --no-bundle --config app/tauri.bundle.linux.json -- --no-default-features
+  npx tauri build --no-bundle --config app/tauri.bundle.linux.json -- --no-default-features --features voice-whisper
 }
 
 check() {

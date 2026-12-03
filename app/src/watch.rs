@@ -92,6 +92,11 @@ impl<T> Watched<T> {
         F: FnOnce(&mut T) -> bool,
     {
         let frame = self.modify(f)?;
+        crate::flight::record(
+            crate::flight::Kind::Watch,
+            self.event,
+            format!("seq={}", frame.seq),
+        );
         let _ = app.emit(self.event, &frame);
         Some(frame)
     }

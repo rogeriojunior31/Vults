@@ -170,6 +170,10 @@ node scripts/check-zeca-speech.mjs  # Zeca's unasked lines follow the core's bud
 node scripts/check-scheduled-tasks.mjs  # Scheduled tasks behind their Lab: the list, add, pause, Run now, delete
 node scripts/check-preview.mjs  # the preview window's bar, Ctrl+click to the system browser, Open links in only with its Lab
 node scripts/check-quick-fold.mjs  # two clicks on Quick's top fold it to the island, never over its controls or with a card waiting
+node scripts/check-contracts.mjs  # Rust-generated wire contracts and one-way bridge imports
+node scripts/check-watch.mjs  # sequenced Watched<T> snapshot-vs-delta ordering and disposal
+node scripts/check-listeners.mjs  # Tauri event listen() centralized in ui/src/watch.ts
+node scripts/check-file-size.mjs  # 800-line ceiling on new files, shrink-only floor on legacy ones
 cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
