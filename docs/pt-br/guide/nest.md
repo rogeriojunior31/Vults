@@ -1,5 +1,5 @@
 # O Nest
-<!-- source: ea7728c5715f -->
+<!-- source: bfd0f705d4dd -->
 
 O Nest é a janela do próprio Vults, para quando a ilha fica pequena: o bando inteiro, o
 chat, o que aconteceu e as suas conexões. Abra pelo ícone da bandeja (**Nest…**) ou pela
@@ -393,6 +393,9 @@ a revisão fixada e a revisão mais recente disponível. Inicie uma nova convers
 contexto de projeto ou do bando, arquivos, voz ou memória do Zeca. Continua disponível com o Zeca
 desligado. O histórico e os cartões de aprovação ficam no perfil selecionado e nunca aparecem no
 histórico do Chat do Zeca.
+O chat do Quick escolhe o destinatário do mesmo jeito e mostra a mesma conversa, rascunho e cartões.
+Enquanto o turno de um especialista roda, a ave do perfil fica no fio, uma para o turno, e sai quando
+o turno termina.
 
 Cada perfil tem sua própria opção **Acesso deste perfil**: **Pergunta antes** é o padrão, **Suas
 políticas** aplica as políticas aceitas, e **Acesso total** responde o que as políticas deixam em

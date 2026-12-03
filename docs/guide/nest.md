@@ -124,6 +124,9 @@ shows its pinned revision and the latest available revision. Start a new convers
 through an isolated Claude Code session with only the pinned profile and skills: no project or flock
 context, files, voice, or Zeca memory. It remains available when Zeca is off. Its saved conversations
 and approval cards stay inside the selected profile and never appear in Zeca's Chat history.
+Quick's chat picks its recipient the same way and shows the same conversation, draft and cards.
+While a specialist's turn runs, its profile's bird is on the wire, one for the run, and leaves when
+the turn ends.
 
 Each profile has its own **Access for this profile** setting: **Asks first** is the default, **Your
 policies** applies the policies you accepted, and **Full access** answers what those policies leave

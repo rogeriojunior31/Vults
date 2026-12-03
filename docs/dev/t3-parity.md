@@ -226,8 +226,9 @@ for the time, a project picker, run now, pause and the last runs.
 - looks for every species (`crates/core/src/looks.rs`), notifications (`crates/core/src/notify.rs`),
   the audit log and the network gate.
 
-What is missing: a specialist's run is not on the wire yet (UX8-PROJ), so it has no bird on the
-island; nothing runs without a window; there is no task, schedule or run in the store.
+A specialist's run is on the wire (S5, UX8-PROJ): `Input::Specialist` makes its turn one session
+with the profile's name, species and look (`crates/core/src/specialist.rs`), fed by the chat's own
+stream. What is missing: nothing runs without a window; there is no task, schedule or run in the store.
 
 ### How it works for the person
 

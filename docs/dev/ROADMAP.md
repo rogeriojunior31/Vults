@@ -77,9 +77,9 @@ end as *finished* on the island and die in the chat)
 
 **E. Scheduled tasks** (section 5: the vultures that fly in, work and leave)
 - [ ] S1-S4 · Design and rule 2, the Lab, the store, the gate feature `ROUTINES` · P1 · M
-- [ ] S5 · A specialist's run on the wire with its own bird (closes UX8-PROJ) · P1 · M
+- [x] S5 · A specialist's run on the wire with its own bird (closes UX8-PROJ) · P1 · M
 - [ ] S6-S7 · A run with no window, access capped; the scheduler · P1 · L
-- [ ] S8-S9 · The flight in and out on the island; notifications · P1 · M
+- [ ] S8-S9 · The flight in and out on the island (a run's bird stays done a few seconds, failed until seen; a click opens its chat); notifications · P1 · M
 - [ ] S10-S12 · Specialists, Scheduled tasks (editor with the vulture), the *Scheduled* mark, docs · P1 · L · Needs: C2
 
 **F. Deeper work**
@@ -211,8 +211,8 @@ CHANGELOG line. Every config write follows rule 3.
 
 ## Chat and Zeca
 
-- [ ] UX8-QS · Agent profiles in Quick, reusing the Nest's owner; cards keep priority · P1 · M · Needs: ACC-UX8
-- [ ] UX8-PROJ · Specialist runs on the wire with their profile identity, never two birds · P1 · M · Needs: UX8-QS
+- [x] UX8-QS · Agent profiles in Quick, reusing the Nest's owner; cards keep priority · P1 · M · Needs: ACC-UX8
+- [x] UX8-PROJ · Specialist runs on the wire with their profile identity, never two birds · P1 · M · Needs: UX8-QS
 - [ ] K1 · When Zeca speaks unasked: now, debrief or never; at most 4 lines an hour; silent in full screen; a card still opens the island with the budget spent · P1 · M
 - [ ] K2 · Debrief on return in Quick's reserved slot · P2 · M · Needs: K1
 - [ ] K3 · A risk line and out-of-scope warning per card; obvious reads batched, still one click · P2 · M · Needs: W2
