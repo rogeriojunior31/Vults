@@ -74,8 +74,9 @@ For sessions, colors mean the
 same everywhere: amber for a permission, cyan for a question, green for recent rest, red when it failed. A
 vult in one of those states wears a badge of that color, and of its own shape, so no state rests on
 color alone: a triangle for a permission, a diamond for a question, a circle for recent rest, a square
-when it failed. While someone needs you the pill's edge pulses amber; when a session failed (and
-nobody needs you) it stays red; a cyan dot at its corner says a connector has news. Rest the pointer on a vult and it reacts as its species would (a turkey vulture starts, a griffon
+when it failed, a hollow amber ring when it sleeps at its plan's usage limit. While someone needs you the pill's edge pulses amber; when a session failed (and
+nobody needs you) it stays red; a cyan dot at its corner says a connector has news. With more birds than fit, rest the pointer on the amber *+N* to read who
+waits for you behind it. Rest the pointer on a vult and it reacts as its species would (a turkey vulture starts, a griffon
 shows off, a condor takes no notice; one in the air comes down); leave it there and it preens (a
 condor nods off). **Click** it to open the island on its session, **right-click** it for its quick actions. Connector
 news waits in the open island.

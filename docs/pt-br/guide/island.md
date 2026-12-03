@@ -1,5 +1,5 @@
 # A ilha
-<!-- source: db91fa213be4 -->
+<!-- source: 34c490178b24 -->
 
 A ilha fica pendurada na borda de cima da tela. No KDE Plasma, Hyprland, Sway e outros compositores
 com layer-shell, ela fica acima de todas as janelas, como um painel; no GNOME, é uma janela comum
@@ -84,9 +84,10 @@ partir de 90%). Para as sessões, as cores significam o
 mesmo em todo lugar: âmbar para uma permissão, ciano para uma pergunta, verde para repouso recente,
 vermelho quando falhou. Um vult num desses estados usa um selo dessa cor e com uma forma própria,
 para que nenhum estado dependa só da cor: um triângulo para uma permissão, um losango para uma
-pergunta, um círculo para repouso recente, um quadrado quando falhou. Enquanto alguém precisa de você a
+pergunta, um círculo para repouso recente, um quadrado quando falhou, um anel âmbar vazado quando dorme no limite de uso do plano. Enquanto alguém precisa de você a
 borda da pílula pulsa em âmbar; quando uma sessão falhou (e ninguém precisa de você) ela fica
-vermelha; um ponto ciano no canto diz que um conector tem novidade. Passe o ponteiro sobre um vult e ele reage como a espécie dele reagiria (um
+vermelha; um ponto ciano no canto diz que um conector tem novidade. Com mais aves do que cabem, deixe o ponteiro sobre o *+N* âmbar para ler quem espera por você
+atrás dele. Passe o ponteiro sobre um vult e ele reage como a espécie dele reagiria (um
 urubu-de-cabeça-vermelha se assusta, um grifo se exibe, um condor nem liga; um que está no ar
 desce); deixe o ponteiro ali e ele alisa as penas (um condor cochila). **Clique** nele para abrir a ilha na sessão dele, ou **clique com o botão
 direito** para as ações rápidas dele. As novidades de conectores esperam na ilha aberta.

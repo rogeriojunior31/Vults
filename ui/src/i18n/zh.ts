@@ -2598,6 +2598,7 @@ export default {
   "Size": "大小",
   "{n} new": "{n} 条新消息",
   "{n} more: see them all in the Nest": "还有 {n} 个：在巢中查看全部",
+  "{n} more. Waiting for you: {names}. See them all in the Nest.": "还有 {n} 个。等你处理：{names}。在巢中查看全部。",
   "Destructive: no policy ever allows it": "破坏性操作：任何策略都不会允许",
   "Your policy asks first for this": "你的策略要求先询问",
   "Reading…": "读取中…",

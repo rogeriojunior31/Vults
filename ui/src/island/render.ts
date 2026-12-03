@@ -1214,7 +1214,11 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
     const name = song ? `♪ ${song.title}` : front ? sessionName(front) : paused ? t("Paused") : zecaShown() ? "Zeca" : t("Nothing running");
     const failed = shown.filter((s) => s.status === "failed" || s.attention === "failed").length;
     const overflow = shown.filter(s => s !== front).slice(compactPerched);
-    const moreLabel = overflow.length ? t("{n} more: see them all in the Nest", { n: overflow.length }) : "";
+    // An amber "+N" says which of the hidden ones waits for you, not only that one does.
+    const waiting = overflow.filter(needsYou).map(sessionName);
+    const moreLabel = !overflow.length ? "" : waiting.length
+      ? t("{n} more. Waiting for you: {names}. See them all in the Nest.", { n: overflow.length, names: waiting.join(", ") })
+      : t("{n} more: see them all in the Nest", { n: overflow.length });
     compactMore.hidden = !overflow.length || fsm.mode !== "compact" || !actions.setSize || !!raw.locked;
     compactMore.title = moreLabel;
     compactMore.setAttribute("aria-label", moreLabel);

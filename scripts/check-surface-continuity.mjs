@@ -1710,6 +1710,17 @@ for (const sp of SPECIES) {
   assert.ok(set.clips.sun.frames.every(f => !f.layers.some(([p]) => p.startsWith('sunning'))), `${sp.id} suns side-on, not spread to you`);
 }
 console.log('check-surface-continuity: sunning at dawn never looks like a card that needs you');
+// A bird asleep at its plan's limit carries its own mark: never mistaken for night or quiet.
+assert.equal(badgeOf({ ...restSession, status: 'ratelimited', rested: undefined, silent: null }), 'ratelimited', 'A rate-limited bird says why it sleeps');
+{
+  const { readFileSync } = await import('node:fs');
+  const css = readFileSync(new URL('../ui/src/island/island.css', import.meta.url), 'utf8');
+  assert.match(css, /\.badge\.ratelimited \{/, 'with a shape of its own');
+  const render = readFileSync(new URL('../ui/src/island/render.ts', import.meta.url), 'utf8');
+  assert.match(render, /const waiting = overflow\.filter\(needsYou\)\.map\(sessionName\);/, 'An amber "+N" names who waits for you');
+}
+console.log('check-surface-continuity: a rate-limited bird has its own mark, and the pill names who waits behind its +N');
+
 
 
 // The pointer over a session's bird: its temper says what it makes of it.
