@@ -1098,6 +1098,11 @@ impl AcpDriver {
                         Some("cancelled") => EndReason::Interrupted,
                         Some("refusal") => EndReason::Failed(format!("{} refused.", self.agent.title)),
                         _ if stopping => EndReason::Interrupted,
+                        // A cut reply must not read as a whole one.
+                        Some("max_tokens" | "max_turn_requests") => EndReason::Failed(format!(
+                            "{} stopped before finishing: it reached its limit for one turn.",
+                            self.agent.title
+                        )),
                         _ => EndReason::Done,
                     });
                 }
@@ -1236,8 +1241,13 @@ impl AgentDriver for AcpDriver {
                 Ok(end) => end.clone(),
                 Err(e) => EndReason::Failed(e.clone()),
             };
-            sink.event(Event::TurnEnd(end)).await;
-            result.map(|_| ())
+            sink.event(Event::TurnEnd(end.clone())).await;
+            // A turn the agent ended as failed (a refusal, a cut reply) is an error the user reads,
+            // not a finished reply.
+            match (result, end) {
+                (Ok(_), EndReason::Failed(message)) => Err(message),
+                (result, _) => result.map(|_| ()),
+            }
         })
     }
 

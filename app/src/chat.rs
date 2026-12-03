@@ -1541,6 +1541,9 @@ async fn send(
     if !matches!(stop.try_recv(), Err(oneshot::error::TryRecvError::Empty)) {
         return Err("Chat turn was stopped before sending.".into());
     }
+    // Refused before the turn is marked started: past that point an early return would leave the
+    // conversation busy, its folder held and the other window spinning.
+    engine_allowed(&app, chat.provider())?;
     state.live(|l| {
         l.busy = true;
         l.started = true;
@@ -1657,7 +1660,6 @@ async fn send(
     if let Origin::Voice(ticket, _) = &origin {
         voice_result(&app, ticket, &text, vults_core::i18n::VoiceFeedback::SentToChat);
     }
-    engine_allowed(&app, chat.provider())?;
     // A resumed session its CLI may have lost: what was said so far, kept for a fresh one.
     if chat.session().is_some()
         && !chat.is_specialist()
@@ -1878,7 +1880,12 @@ pub async fn chat_models(
             if let Some(known) = KNOWN.lock().ok().and_then(|m| m.clone()) {
                 return Ok(known);
             }
-            let models = vults_chat::claude_models_live(&paths::chat_dir()).await;
+            let models =
+                vults_chat::claude_models_listed_on(&vults_chat::launch::Local, &paths::chat_dir()).await;
+            // A read that failed shows the aliases now and is asked again next time.
+            if models.is_empty() {
+                return Ok(vults_chat::claude_models());
+            }
             if let Ok(mut m) = KNOWN.lock() {
                 *m = Some(models.clone());
             }
@@ -1946,7 +1953,13 @@ async fn distro_models(
     let launcher = crate::machines::chat::DistroLauncher::new(app, machine);
     let dir = Path::new(&dir);
     let models = match provider {
-        Provider::Claude => vults_chat::claude_models_live_on(&launcher, dir).await,
+        Provider::Claude => {
+            let listed = vults_chat::claude_models_listed_on(&launcher, dir).await;
+            if listed.is_empty() {
+                return Ok(vults_chat::claude_models());
+            }
+            listed
+        }
         Provider::Codex => vults_chat::codex_models_on(&launcher, dir).await?,
         Provider::Acp(key) => vults_chat::acp_models_on(&launcher, key, dir).await?,
         Provider::ClaudeApi => Vec::new(),

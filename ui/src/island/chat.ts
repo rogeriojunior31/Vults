@@ -678,6 +678,9 @@ export class ChatPanel {
   private readonly chips = el("div", { class: "chips" });
   /** Messages written while a turn runs: each goes, in order, when the one before ends well. */
   private queued: { text: string; files: string[]; mentions: ChatMention[] }[] = [];
+  /** Sent with *Send now* and not read back by the engine yet: a turn that ends before it reads
+   *  them hands them back, so no message is lost. */
+  private steering: string[] = [];
   private readonly queueBox = el("div", { class: "chat-queue" });
   /** The Nest has the room to say how the composer's keys work. */
   private readonly attachLabel = el("span");
@@ -2302,6 +2305,8 @@ export class ChatPanel {
     const last = this.messages[this.messages.length - 1];
     const follow = this.following && this.atEnd();
     if (d.kind === "steered") {
+      const sent = this.steering.indexOf(d.text);
+      if (sent >= 0) this.steering.splice(sent, 1);
       // The user's message, read by the engine now: it follows the reply so far, which ends.
       this.messages.push({ who: "you", text: d.text, files: [], at: Date.now() });
       this.replyBreak = true;
@@ -2387,6 +2392,13 @@ export class ChatPanel {
         if (activity && activity.took === undefined) activity.took = Clock.now() - this.turnSince;
       }
       for (const message of this.messages) if (message.who === "activity") message.ended = true;
+      // Sent now but never read: back at the queue's head, as if never taken from it.
+      if (this.steering.length) {
+        this.queued = [...this.steering.map(text => ({ text, files: [], mentions: [] })), ...this.queued];
+        this.steering = [];
+        this.paintQueue();
+        this.keepDraft();
+      }
       // The queue moves on after a turn that ended well; Stop or an error hands it back to the draft.
       if (this.queued.length) {
         if (d.kind === "done") queueMicrotask(() => void this.sendQueued());
@@ -2594,6 +2606,7 @@ export class ChatPanel {
     }
     const at = this.queued.indexOf(q);
     if (at >= 0) this.queued.splice(at, 1);
+    this.steering.push(q.text);
     this.paintQueue();
     this.keepDraft();
     this.changed();
@@ -2631,6 +2644,8 @@ export class ChatPanel {
   private async unqueue(): Promise<void> {
     let back = this.queued;
     if (this.backend.takeQueued) {
+      // The saved draft is what is taken: it must hold this window's queue as it is now.
+      await this.flushDraft().catch(() => {});
       back = [];
       for (let taken = await this.backend.takeQueued(this.generation).catch(() => null); taken; taken = await this.backend.takeQueued(this.generation).catch(() => null))
         back.push({ text: taken.text, files: [...taken.files], mentions: [...(taken.mentions ?? [])] });
@@ -2747,7 +2762,9 @@ export class ChatPanel {
           this.grow(); this.keepDraft();
         }
       }
-      this.receive({ kind: "error", message: String(e) });
+      // Stop pressed before the turn reached its engine: stopped, not a failure to retry.
+      if (String(e) === "Chat turn was stopped before sending.") this.receive({ kind: "stopped" });
+      else this.receive({ kind: "error", message: String(e) });
     }
   }
 

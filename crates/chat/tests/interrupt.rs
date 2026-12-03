@@ -48,6 +48,10 @@ case $(cat "$PWD/mode") in
   deaf)
     echo '{"type":"stream_event","event":{"type":"content_block_delta","delta":{"type":"text_delta","text":"la la"}}}'
     sleep 30 ;;
+  crash)
+    echo '{"type":"stream_event","event":{"type":"content_block_delta","delta":{"type":"text_delta","text":"half a "}}}'
+    echo 'FATAL: out of memory' >&2
+    exit 134 ;;
   *)
     echo '{"type":"stream_event","event":{"type":"content_block_delta","delta":{"type":"text_delta","text":"a long "}}}'
     echo '{"type":"assistant","message":{"content":[{"type":"tool_use","id":"t1","name":"Bash","input":{"command":"sleep 60"}}]}}'
@@ -268,6 +272,19 @@ async fn interrupting_a_turn_ends_it_and_the_next_turn_resumes() {
     }
     assert_eq!(driver.session(), Some("sess-1"));
     resumes(&mut driver).await;
+
+    // Claude, dead mid-reply with no result: an error with what it said last, never a reply that
+    // reads as finished.
+    let work = folder(&root, "crash", "crash");
+    let mut driver = drivers::for_cli(Provider::Claude, Spec::in_dir(work.clone())).unwrap();
+    let sink = Record::default();
+    let result = driver.send(&input("write"), &sink).await;
+    assert_eq!(result, Err("Claude stopped: FATAL: out of memory".into()));
+    assert!(
+        !sink.events().contains(&Event::TurnEnd(EndReason::Done)),
+        "{:?}",
+        sink.events()
+    );
 
     // Claude, a background subagent: the turn's result comes while it runs, so the process stays;
     // its end and Claude's own report on it are this reply's.

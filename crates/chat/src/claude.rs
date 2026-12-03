@@ -63,7 +63,8 @@ pub(crate) enum Line {
     Replayed(String),
     Done(Option<Reported>),
     /// The turn ended early (`error_during_execution`): what an interrupt brings.
-    Stopped(Option<Reported>),
+    /// Its usage, and the reason it gave (`errors`), if any.
+    Stopped(Option<Reported>, Option<String>),
     Failed(String),
     Other,
 }
@@ -383,7 +384,14 @@ pub(crate) fn parse(raw: &str) -> Line {
             }
         }
         // How Claude Code ends an interrupted turn (2.1.295); its usage still counts.
-        Some("result") if v["subtype"] == "error_during_execution" => Line::Stopped(usage_of(&v)),
+        Some("result") if v["subtype"] == "error_during_execution" => {
+            let reason = v["errors"][0]
+                .as_str()
+                .or_else(|| v["result"].as_str())
+                .map(|r| r.trim().chars().take(300).collect::<String>())
+                .filter(|r| !r.is_empty());
+            Line::Stopped(usage_of(&v), reason)
+        }
         Some("result") if v["is_error"] == true => {
             Line::Failed(v["result"].as_str().unwrap_or("the turn failed").to_string())
         }
@@ -624,6 +632,7 @@ async fn run(
     // own turn comes after it.
     let mut unread = std::collections::HashMap::<String, String>::new();
     let mut sent = 0u32;
+    let mut cut = false;
     stop.take_steers(true);
     let end = loop {
         let next = tokio::select! {
@@ -651,6 +660,9 @@ async fn run(
             line = lines.next_line() => line,
         };
         let Ok(Some(raw)) = next else {
+            // Output ended with no result and no Stop: the CLI died mid-turn (a crash, a kill, its
+            // distro gone). After a result it only ends work that was already reported.
+            cut = deadline.is_none() && !waiting;
             break if deadline.is_some() {
                 EndReason::Interrupted
             } else {
@@ -765,7 +777,7 @@ async fn run(
                     written?;
                 }
             }
-            Line::Stopped(reported) if deadline.is_some() => {
+            Line::Stopped(reported, _) if deadline.is_some() => {
                 if let Some(r) = reported {
                     let usage = share(&r, seen.as_ref(), fresh);
                     *seen = Some(r.total);
@@ -773,7 +785,13 @@ async fn run(
                 }
                 break EndReason::Interrupted;
             }
-            Line::Stopped(_) => return Err("Claude: the turn stopped".into()),
+            // Not after a Stop: Claude Code ended the turn itself, and says why when it can.
+            Line::Stopped(_, reason) => {
+                return Err(match reason {
+                    Some(reason) => format!("Claude: {reason}"),
+                    None => "Claude: the turn stopped".into(),
+                });
+            }
             Line::Failed(_) if deadline.is_some() => break EndReason::Interrupted,
             Line::Failed(m) => return Err(format!("Claude: {m}")),
             Line::Done(reported) => {
@@ -801,8 +819,31 @@ async fn run(
     stop.take_steers(false);
     // Closing stdin ends the process; one that won't is ended.
     drop(stdin);
-    if tokio::time::timeout(EXIT_GRACE, child.wait()).await.is_err() {
+    let exit = tokio::time::timeout(EXIT_GRACE, child.wait()).await;
+    // A process whose end could not be read: its distro stopped under it, say so.
+    let lost = match &exit {
+        Ok(Err(e)) => Some(e.to_string()),
+        _ => None,
+    };
+    if exit.is_err() {
         let _ = child.kill().await;
+    }
+    if cut {
+        if let Some(lost) = lost {
+            return Err(lost);
+        }
+        let said = match last_error {
+            Some(task) => match tokio::time::timeout(EXIT_GRACE, task).await {
+                Ok(Ok(said)) => said,
+                _ => String::new(),
+            },
+            None => String::new(),
+        };
+        return Err(if said.is_empty() {
+            "Claude stopped before finishing its reply.".to_string()
+        } else {
+            format!("Claude stopped: {said}")
+        });
     }
     // No session means Claude Code never started the turn: what it said is the reason (a missing
     // Git Bash on Windows, a command line too long, a bad flag), not a login hint.
@@ -1071,7 +1112,7 @@ mod tests {
         // Claude Code 2.1.295 after an interrupt: an error result, read as the end of the turn.
         assert!(matches!(
             parse(r#"{"type":"result","subtype":"error_during_execution","is_error":true,"session_id":"s"}"#),
-            Line::Stopped(None)
+            Line::Stopped(None, None)
         ));
     }
 

@@ -114,6 +114,16 @@ await tick(); await tick();
 assert.deepEqual(sent.length, 2, "Stop never sends the queue on its own");
 assert.equal(input.value, "Fourth, queued", "after Stop the queued words come back into the draft");
 assert.equal(queue().hidden, true);
+// Sent now but Stop came before the engine read it: it is not lost, it comes back to the draft.
+input.value = "";
+await type("A new turn");
+await type("Read me before you stop");
+now().click(); await tick(); await tick();
+assert.equal(queue().hidden, true, "taken by the engine, it leaves the queue");
+panel.receive({ kind: "stopped" });
+for (let i = 0; i < 6; i++) await tick();
+assert.equal(input.value, "Read me before you stop", "a message sent now and never read comes back after Stop");
+input.value = "";
 // The queue lives with the saved draft: leaving and coming back keeps it, and with Quick and the
 // Room both open the next message goes from one of them only.
 {
@@ -144,4 +154,4 @@ assert.equal(queue().hidden, true);
   for (let i = 0; i < 8; i++) await tick();
   assert.deepEqual(twoSent.filter(t => t === "Then this, queued"), ["Then this, queued"], "only one window sends it");
 }
-console.log("check-chat-queue: messages queue while a turn runs, go in order after it ends well, can be removed, and return to the draft after Stop; the queue is kept with the draft and goes once with both windows open; Send now puts one into the reply running now");
+console.log("check-chat-queue: messages queue while a turn runs, go in order after it ends well, can be removed, and return to the draft after Stop; the queue is kept with the draft and goes once with both windows open; Send now puts one into the reply running now, and gives it back when the reply stops before reading it");

@@ -890,15 +890,25 @@ impl AppServer {
             .await
     }
 
+    /// A request of the set-up kind (start, resume, models, sign-in): a server that does not
+    /// answer within a minute (a keychain prompt, a stalled distro) is an error the user reads,
+    /// not a reply that spins until the turn's idle limit.
     async fn call(&mut self, method: &str, params: Value) -> Result<Value, String> {
+        const CALL_WAIT: std::time::Duration = std::time::Duration::from_secs(60);
         let id = self.send(method, params).await?;
-        loop {
-            match self.read().await? {
-                Msg::Response { id: got, result } if got == id => return Ok(result),
-                Msg::Failure { id: got, message } if got == id => return Err(message),
-                _ => {}
+        let answer = async {
+            loop {
+                match self.read().await? {
+                    Msg::Response { id: got, result } if got == id => return Ok(result),
+                    Msg::Failure { id: got, message } if got == id => return Err(message),
+                    _ => {}
+                }
             }
-        }
+        };
+        tokio::time::timeout(CALL_WAIT, answer).await.map_err(|_| {
+            "Codex did not answer. Try again; if it keeps happening, run codex in a terminal to see why."
+                .to_string()
+        })?
     }
 
     async fn send(&mut self, method: &str, params: Value) -> Result<u64, String> {

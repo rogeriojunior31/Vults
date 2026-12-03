@@ -381,17 +381,23 @@ pub async fn claude_models_live(dir: &Path) -> Vec<ModelChoice> {
 /// [`claude_models_live`], asked of the Claude Code on `launcher`'s machine; `dir` is a folder
 /// there.
 pub async fn claude_models_live_on(launcher: &dyn launch::Launcher, dir: &Path) -> Vec<ModelChoice> {
-    let read = tokio::time::timeout(USAGE_TIMEOUT, claude_account::initialize(launcher, dir)).await;
-    let listed = read
-        .ok()
-        .and_then(Result::ok)
-        .map(|init| claude_choices(&init))
-        .unwrap_or_default();
+    let listed = claude_models_listed_on(launcher, dir).await;
     if listed.is_empty() {
         claude_models()
     } else {
         listed
     }
+}
+
+/// What the Claude Code on `launcher`'s machine lists, empty when it did not answer (not
+/// installed, signed out, too slow): a caller that keeps the list keeps only a real one, so a
+/// later ask, after an install or a sign-in, reads it again.
+pub async fn claude_models_listed_on(launcher: &dyn launch::Launcher, dir: &Path) -> Vec<ModelChoice> {
+    let read = tokio::time::timeout(USAGE_TIMEOUT, claude_account::initialize(launcher, dir)).await;
+    read.ok()
+        .and_then(Result::ok)
+        .map(|init| claude_choices(&init))
+        .unwrap_or_default()
 }
 
 /// `initialize`'s `models`: `value` is what `--model` takes, `displayName` its name; efforts from
