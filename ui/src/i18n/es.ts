@@ -1171,6 +1171,7 @@ export default {
   "Saved.": "Guardado.",
   "Web": "Web",
   "This conversation read content from outside ({tool}). It may be steering this request: check it carefully.": "Esta conversación leyó contenido de fuera ({tool}). Puede estar guiando esta solicitud: revísala con cuidado.",
+  "{tool} reads content from outside this computer. What it reads may try to steer this conversation: check the requests that follow carefully.": "{tool} lee contenido de fuera de este ordenador. Lo que lea puede intentar guiar esta conversación: revisa con cuidado las solicitudes que vengan después.",
   "Open in the Nest": "Abrir en el Nido",
   "Conversations": "Conversaciones",
   "No saved conversations yet.": "Aún no hay conversaciones guardadas.",

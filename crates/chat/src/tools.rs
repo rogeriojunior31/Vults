@@ -150,6 +150,7 @@ pub(crate) async fn run_with_approval(
         full: Some(prepared.full),
         always: false,
         outside: outside.lock().ok().and_then(|value| value.clone()),
+        fetches: tool.reads_outside(),
         ..super::Detail::default()
     };
     if out
@@ -346,6 +347,7 @@ pub(crate) mod tests {
                 seen.insert(id),
                 "repeated model call IDs must never reuse a human card"
             );
+            assert!(!detail.fetches, "a GitHub write reads nothing from outside");
             assert_eq!(target, "org/repo · issue #7");
             assert_eq!(detail.full.as_deref(), Some("close issue #7"));
             assert!(!detail.always);

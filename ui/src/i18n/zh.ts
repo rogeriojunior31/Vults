@@ -1171,6 +1171,7 @@ export default {
   "Saved.": "已保存。",
   "Web": "网页",
   "This conversation read content from outside ({tool}). It may be steering this request: check it carefully.": "此对话读取了外部内容（{tool}）。它可能在引导这个请求：请仔细检查。",
+  "{tool} reads content from outside this computer. What it reads may try to steer this conversation: check the requests that follow carefully.": "{tool} 会读取这台电脑之外的内容。它读到的内容可能试图引导这个对话：请仔细检查之后的请求。",
   "Open in the Nest": "在巢中打开",
   "Conversations": "对话",
   "No saved conversations yet.": "还没有保存的对话。",

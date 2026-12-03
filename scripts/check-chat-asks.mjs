@@ -105,4 +105,12 @@ panel.paint(); // the harness runs no timers: the throttled repaint, at once
 await tick();
 const outputs = nodes(panel.element).filter(node => node.className === "activity-output");
 assert.ok(outputs.some(o => !o.hidden && o.textContent === "test result: ok. 42 passed"), "the output shows under the tool");
-console.log("check-chat-asks: questions get option buttons and go back as the user's words; typing while a card waits answers it; a tool's output shows under it");
+// Z8: a fetch's own card warns before it runs; a card that reads nothing from outside does not.
+const fetchWarnings = () => nodes(panel.element).filter(node => node.classList.contains("ask-fetches"));
+assert.equal(fetchWarnings().length, 0, "no card so far reads from outside");
+panel.receive({ kind: "permission", id: "f1", tool: "WebFetch", target: "WebFetch · https://example.com", description: null, full: null,
+  added: 0, removed: 0, always: false, outside: null, fetches: true });
+await tick();
+assert.equal(fetchWarnings().length, 1, "the fetch's own card warns");
+assert.match(fetchWarnings()[0].textContent, /^WebFetch reads content from outside this computer/);
+console.log("check-chat-asks: questions get option buttons and go back as the user's words; typing while a card waits answers it; a tool's output shows under it; a fetch's own card warns");

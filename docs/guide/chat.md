@@ -530,7 +530,8 @@ does not change the permission checks. Collapsing a card never grants access.
   after it says so in red: a page can carry words written to steer Zeca, so read what the card asks
   with care. Only a call that ran counts (a denied fetch read nothing), building and testing never
   do, and it holds for the rest of that conversation, also when it is opened again from the list. A
-  new conversation starts clean.
+  new conversation starts clean. The card of such a call itself already says, before it runs, that
+  what it reads comes from outside this computer and may try to steer the conversation.
 - **Always in this chat** allows that exact call again (the whole command and input, not the card's
   text) without a card, until the conversation ends: **New**, another engine, or Zeca turned off. A
   card that can't name the call whole has no such button. Each time the rule answers, the chat says

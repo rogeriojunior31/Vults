@@ -1,5 +1,5 @@
 # Conversando com o Zeca
-<!-- source: 3b59efc33325 -->
+<!-- source: 6c7fb4b2a622 -->
 
 Os painéis laterais redimensionáveis seguem o ponteiro que iniciou o arraste, ignoram toques adicionais e encerram o arraste quando a janela perde o foco. O cancelamento preserva a largura atual e mantém os rascunhos. Quando o espaço limita um painel, o arraste e o redimensionamento pelo teclado partem da largura visível; reduzir apenas o espaço disponível não sobrescreve a largura salva. Os controles de redimensionar e recolher usam a mesma cor de foco de teclado que o restante do tema selecionado.
 
@@ -573,6 +573,8 @@ orientação não muda as verificações de permissão. Recolher um cartão nunc
   escritas para conduzir o Zeca, então leia com cuidado o que o card pede. Só conta uma chamada que
   rodou (um fetch negado não leu nada), compilar e testar nunca contam, e o aviso vale pelo resto
   daquela conversa, também quando ela é aberta de novo pela lista. Uma conversa nova começa limpa.
+  O próprio card de uma chamada dessas já avisa, antes de ela rodar, que o que ela lê vem de fora
+  deste computador e pode tentar conduzir a conversa.
 - **Always in this chat** permite aquela chamada exata de novo (o comando e a entrada inteiros,
   não o texto do card) sem card, até a conversa acabar: **New**, outro motor, ou o Zeca desligado.
   Um card que não consegue nomear a chamada inteira não tem esse botão. Toda vez que a regra

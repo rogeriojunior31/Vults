@@ -56,6 +56,7 @@ What changed in each release, newest first. Each release's notes on GitHub come 
 
 ### Added
 
+- **Chat**: the card of a call that reads from outside (a web fetch or search, a command that runs `curl`, another MCP server's tool) says so before it runs: what it reads may try to steer the conversation.
 - **Quick**: the chat's header picks who you talk to, Zeca or a specialist profile, with the same conversation, draft and approval cards the Nest shows. A card waiting in the conversation stays in front until you answer it.
 - **The flock**: while a specialist's turn runs, its profile is on the wire as one bird of its own species, wearing its accessory and named after it; it leaves when the turn ends, and the specialist's own CLI never adds a second bird.
 - **Chat**: Codex and the other agent engines get Zeca's own tools too, so after a handoff they can read the earlier lines with `conversation_read`; an MCP tool in a Codex chat asks with a card instead of being refused.

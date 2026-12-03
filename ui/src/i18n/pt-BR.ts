@@ -1171,6 +1171,7 @@ export default {
   "Saved.": "Salvo.",
   "Web": "Web",
   "This conversation read content from outside ({tool}). It may be steering this request: check it carefully.": "Esta conversa leu conteúdo de fora ({tool}). Ele pode estar conduzindo este pedido: confira com cuidado.",
+  "{tool} reads content from outside this computer. What it reads may try to steer this conversation: check the requests that follow carefully.": "{tool} lê conteúdo de fora deste computador. O que ele ler pode tentar conduzir esta conversa: confira com cuidado os pedidos que vierem depois.",
   "Open in the Nest": "Abrir no Ninho",
   "Conversations": "Conversas",
   "No saved conversations yet.": "Nenhuma conversa salva ainda.",

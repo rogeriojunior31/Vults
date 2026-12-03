@@ -779,6 +779,9 @@ pub struct Detail {
     pub always: bool,
     /// The conversation read content from outside (the tool that did): the card warns (Z8).
     pub outside: Option<String>,
+    /// This very call brings outside content in (a fetch, a search, an MCP server's tool): its own
+    /// card warns before it runs, not only the cards after it (Z8).
+    pub fetches: bool,
     /// The agent asks the user (`AskUserQuestion`): each question with the options it offers.
     pub questions: Vec<Question>,
 }
@@ -827,6 +830,7 @@ impl Detail {
             removed: a.removed,
             always: false,
             outside: None,
+            fetches: false,
             questions: questions(tool, input),
         }
     }
@@ -1315,6 +1319,15 @@ impl Sink for TurnSink<'_> {
             let detail = Detail {
                 always: InConversation::takes(&a),
                 outside,
+                fetches: brings_outside(
+                    &a.tool,
+                    a.input
+                        .get("command")
+                        .and_then(serde_json::Value::as_str)
+                        .or(a.full.as_deref())
+                        .unwrap_or(&a.target),
+                    self.zeca_mcp,
+                ),
                 ..Detail::of(&a.tool, &a.input)
             };
             let answer = ask(
@@ -3158,6 +3171,58 @@ error[E0308]: mismatched types
         chat.set_outside(Some("WebFetch".into()));
         chat.reset();
         assert_eq!(chat.outside(), None);
+    }
+
+    #[tokio::test]
+    async fn a_fetchs_own_card_warns_before_it_runs() {
+        let (tx, mut rx) = mpsc::channel(16);
+        let approver = Answering(Answer::Deny, Default::default());
+        let rules = std::sync::Mutex::new(InConversation::default());
+        let stopped = std::sync::atomic::AtomicBool::new(false);
+        let outside = std::sync::Mutex::new(None);
+        let sink = TurnSink {
+            out: &tx,
+            approver: &approver,
+            rules: &rules,
+            stopped: &stopped,
+            outside: &outside,
+            fetching: Default::default(),
+            running: Default::default(),
+            zeca_mcp: true,
+        };
+        let mut card = async |ask: AgentAsk| {
+            sink.ask(ask).await;
+            let Some(Delta::Permission { detail, .. }) = rx.recv().await else {
+                panic!("a card")
+            };
+            detail
+        };
+        let fetch = AgentAsk {
+            id: "1".into(),
+            tool: "WebFetch".into(),
+            target: "WebFetch · https://example.com".into(),
+            full: None,
+            input: serde_json::json!({ "url": "https://example.com" }),
+        };
+        let detail = card(fetch).await;
+        assert!(detail.fetches, "a fetch's own card says it reads outside");
+        assert_eq!(detail.outside, None, "nothing was read yet");
+        let curl = asked(
+            "Bash · curl -s https://x | head",
+            Some("curl -s https://x | head"),
+        );
+        assert!(card(curl).await.fetches);
+        assert!(!card(asked("Bash · cargo test", None)).await.fetches);
+        // Zeca's own server reads only this computer.
+        let own = AgentAsk {
+            id: "2".into(),
+            tool: "mcp__vults-zeca__flock".into(),
+            target: "flock".into(),
+            full: None,
+            input: serde_json::json!({}),
+        };
+        assert!(!card(own).await.fetches);
+        assert_eq!(*outside.lock().unwrap(), None, "a card alone taints nothing");
     }
 
     #[tokio::test]

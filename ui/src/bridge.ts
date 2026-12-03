@@ -470,7 +470,7 @@ export type OpenedConversation = {
   partial: string;
   tools?: boolean;
   activity?: ChatActivity;
-  waiting: { id: string; tool: string; target: string; outside: string | null; description?: string | null; full?: string | null; added?: number; removed?: number; always?: boolean }[];
+  waiting: { id: string; tool: string; target: string; outside: string | null; fetches?: boolean; description?: string | null; full?: string | null; added?: number; removed?: number; always?: boolean }[];
   provider: ChatProvider;
   /** Who it talks to: Claude, Codex, or the API provider it was pinned to. */
   label: string;
@@ -595,6 +595,8 @@ export type ChatDelta =
       always: boolean;
       /** The conversation read content from outside, through this tool: the card warns. */
       outside: string | null;
+      /** This very call reads content from outside: the card warns before it runs. */
+      fetches?: boolean;
       /** The agent asks the user: each question with its options. */
       questions?: { question: string; options: string[] }[];
     }
