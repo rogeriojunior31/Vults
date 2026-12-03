@@ -32,7 +32,9 @@ takes his spot. Every other session is a **vult**.
 
 The birds act out what their sessions do: they read, peck the wire while editing, take off for the
 web, and spread their wings when a permission waits (with a mark over the head; at dawn the resting
-birds warm up side-on with one wing half raised, never facing you, so they never look like a card). New sessions fly in; ended ones fly off. Reduced
+birds warm up side-on with one wing half raised, never facing you, so they never look like a card). New sessions fly in; ended ones fly off: a
+session leaves when its process exits, and one whose process Vults never saw running (none given, or
+one it cannot look up) leaves after a day with no event; its next event brings it back. Reduced
 motion keeps them on their perches. **Settings → Flock** picks the species pool and the rare
 visitors; **Settings → Zeca**, his species and look. [Animations](../contributing/animations.md) lists every clip.
 

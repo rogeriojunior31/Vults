@@ -1990,6 +1990,53 @@ fn silence_and_completed_turns_keep_open_sessions() {
     );
 }
 
+/// A session no process could vouch for leaves after a day of silence, not one that spoke since;
+/// one seen running stays however quiet it is, and an event brings a retired one back.
+#[test]
+fn a_session_never_seen_running_leaves_after_a_silent_day() {
+    let mut s = State::default();
+    let now = Instant::now();
+    visible(&mut s, agent("ghost", AgentEvent::SessionStarted), now);
+    visible(&mut s, agent("open", AgentEvent::SessionStarted), now);
+    visible(&mut s, agent("asking", AgentEvent::SessionStarted), now);
+    let pid = pid_of("open");
+    visible(
+        &mut s,
+        Input::SessionPresence {
+            session: key("open"),
+            pid,
+            alive: true,
+        },
+        now,
+    );
+    visible(&mut s, Input::Tick, now + UNSEEN_SILENT / 2);
+    assert_eq!(s.sessions.len(), 3, "half a day of silence proves nothing");
+    let late = now + UNSEEN_SILENT - Duration::from_secs(1);
+    visible(&mut s, requested("asking", "late"), late);
+    visible(&mut s, Input::Tick, late + Duration::from_secs(2));
+    assert!(
+        !s.sessions.contains_key(&key("ghost")),
+        "a day silent, never seen running"
+    );
+    assert!(
+        s.sessions.contains_key(&key("open")),
+        "seen running: only its exit retires it"
+    );
+    assert!(
+        s.sessions.contains_key(&key("asking")),
+        "an event within the day keeps it"
+    );
+    visible(
+        &mut s,
+        agent("ghost", AgentEvent::PromptSubmitted),
+        late + Duration::from_secs(3),
+    );
+    assert!(
+        s.sessions.contains_key(&key("ghost")),
+        "a new event brings it back"
+    );
+}
+
 #[test]
 fn process_observations_do_not_fake_activity_and_new_agent_events_clear_old_closure() {
     let mut s = State::default();
@@ -7263,7 +7310,7 @@ fn a_claude_code_process_that_starts_another_session_ends_the_one_it_had() {
     visible(&mut s, same("fourth", AgentEvent::SessionStarted), now);
     assert!(
         s.sessions.contains_key(&key("second")),
-        "a waiting card keeps its session"
+        "an event within the day keeps it"
     );
     assert!(!s.sessions.contains_key(&key("third")));
 }
