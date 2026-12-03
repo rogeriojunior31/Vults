@@ -19,8 +19,9 @@ Their layout size and selected session stay the same, including when animation i
 
 Each agent session is one bird, a vulture. A project is a species: all its sessions share it, and it
 keeps it every time the app starts. A small band at the base of each neck shows the agent: orange for
-Claude Code, teal for Codex, pink for OpenCode, indigo for Qwen Code, blue for Copilot CLI, and violet
-for any other tool (Antigravity, Pi, Cursor…).
+Claude Code, teal for Codex, pink for OpenCode, indigo for Qwen Code, blue for Copilot CLI, gold for
+Antigravity, silver for Cursor, lime for Factory Droid, cyan for Kimi Code, red for Hermes Agent, and
+violet for any other tool (Pi…).
 
 **Zeca** is not a session: he sits on the wire when nothing runs, and he is the one you talk to in the
 chat. The session in front (the one that needs you, the one you clicked, or else the first to arrive)
@@ -30,7 +31,7 @@ takes his spot. Every other session is a **vult**.
 
 The birds act out what their sessions do: they read, peck the wire while editing, take off for the
 web, and spread their wings when a permission waits (with a mark over the head; at dawn the resting
-birds open theirs to the sun, with no mark). New sessions fly in; ended ones fly off. Reduced
+birds warm up side-on with one wing half raised, never facing you, so they never look like a card). New sessions fly in; ended ones fly off. Reduced
 motion keeps them on their perches. **Settings → Flock** picks the species pool and the rare
 visitors; **Settings → Zeca**, his species and look. [Animations](../contributing/animations.md) lists every clip.
 
@@ -74,9 +75,14 @@ For sessions, colors mean the
 same everywhere: amber for a permission, cyan for a question, green for recent rest, red when it failed. A
 vult in one of those states wears a badge of that color, and of its own shape, so no state rests on
 color alone: a triangle for a permission, a diamond for a question, a circle for recent rest, a square
-when it failed. While someone needs you the pill's edge pulses amber; when a session failed (and
-nobody needs you) it stays red; a cyan dot at its corner says a connector has news. Rest the pointer on a vult and it looks at you (one in the air comes down);
-**click** it to open the island on its session, **right-click** it for its quick actions. Connector
+when it failed, a hollow amber ring when it sleeps at its plan's usage limit. While someone needs you the pill's edge pulses amber; when a session failed (and
+nobody needs you) it stays red; a cyan dot at its corner says a connector has news. With more birds than fit, rest the pointer on the amber *+N* to read who
+waits for you behind it. Rest the pointer on a vult and it reacts as its species would (a turkey vulture starts, a griffon
+shows off, a condor takes no notice; one in the air comes down); leave it there and it preens (a
+condor nods off); one asleep wakes up. Zeca and the session in front notice you the same way. The
+open island and the Nest's flock do too, and there the keyboard's focus counts as the pointer. A
+touch only opens the session. **Click** it to open the island on its session (in front there, it notices you), **right-click** it (or,
+on the open island, focus it and press the menu key or Shift+F10) for its quick actions. Connector
 news waits in the open island.
 
 An idle or successfully finished session keeps its green circle for 30 seconds. Then the mark goes
@@ -86,7 +92,8 @@ with reduced motion or paused animation, birds stay perched; idle birds also sta
 music plays. The finished reply remains available after the green mark goes.
 
 **Click** anywhere else on the pill to open the island. It folds back 15 seconds after the pointer leaves (a thin line
-at the bottom counts down; coming back cancels it). The presentation menu at the top right
+at the bottom counts down; coming back cancels it); **double-click** the top of the open island to fold
+it at once (not while a card waits). The presentation menu at the top right
 (it names the size in use, such as **Quick**) changes how much you see, keeping what you were looking
 at: **Mini** folds it to the pill at once, **Quick** is the island, **Room** opens the [Nest](nest.md)
 on what the island shows (the flock, the chat, your connections or this week; Settings from the

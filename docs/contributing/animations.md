@@ -45,6 +45,7 @@ real black vulture does, so the bird reads as a vulture before it reads as a sta
 | `gape` | a file dragged over the island | Head up, bill open, waiting for it to drop in |
 | `preen` | the pointer resting on Zeca | A bout of grooming, head into the wing |
 | `startle` | a click on Zeca | A jump with the wings flung up, head high |
+| `threat` | a squabble on the wire | The perch dispute: feathers up, the shoulders raised, the neck thrust low and forward with the bill open in a hiss, a short lunge, then it settles; never a slump, so it never reads as a failure |
 | `hello` | the app starting | A landing squash, a bounce up stretched tall and a softer landing; then he turns his head to you and waves a wing |
 | `speak` | new reply text arriving in Chat, briefly again when the turn completes | Facing the chat, the bill opening and shutting in an uneven beat, a blink between phrases |
 | `fly` | web | A full sortie: take off, flap-flap-flap-glide out, glide home, flare, land, turn; each downstroke lifts the body a row |
@@ -93,6 +94,26 @@ down onto his wire, lands with a squash (fluffed, sunk onto bent legs) and a bou
 the island folds once he is done. The squash is drawn with his own parts, so every species and every
 seasonal look lands the same way. With reduced motion there is no hello.
 
+The flock notices you too, each by its temper: with the pointer (or the keyboard, on the open
+island) over a session's bird, a timid one starts, a restless one fusses with its feathers, a bold
+one plays its signature, a regal one holds your look and a condor does not even look. Rest the
+pointer on it and it preens; a condor nods off; a sleeping one wakes (`wake`). The front spot
+(Zeca, or the session in front) notices the pointer in the pill too, and the Nest's flock as the
+island's; a touch only opens. Each reaction comes at most every 8 s (petting,
+every 6 s), never with reduced motion, and never over work, a flight or a card.
+
+And the birds notice each other: now and then a restless, bold or timid bird and its neighbor on
+the wire look at each other a moment (one turns its head back over its shoulder), and when a new
+session's bird flies in, its neighbors turn their heads to watch it land.
+In the air, a restless or bold bird that takes off while another circles joins that one's thermal:
+the same lap, a little behind it, at its own height, as vultures find a thermal by watching each
+other. The timid, the condors and the regal ones circle on their own.
+Now and then a bold or regal bird threatens the neighbor it faces (`threat`): a timid or restless
+one starts, a bold or regal one turns and stares back, a condor takes no notice. A regal bird also
+threatens a bird that lands right beside it, once it has landed. A species whose bare skin
+flushes red when agitated (the condors, the hooded vulture) flushes in its threat, and a long neck
+stays low in it, thrust forward as when it feeds, never stretched up.
+
 ## Marks over the head
 
 A small pixel mark over a bird's head says its state at a glance, in the island's state colors. It
@@ -134,8 +155,9 @@ pill has no room over the heads and keeps its badges.
   The flock circles indefinitely while idle, by day. Work brings only that session's bird down;
   opening the island leaves the other birds in flight. No sessions means no decorative flock.
 - **A vulture's day**, by the local clock: no sun, no thermal. At dawn (6 to 9) the idle birds stay
-  on the wire with their wings open to the sun (the spread-wing pose as its own `sun` clip, with no
-  mark over it, so it never acts as a card); from 9
+  on the wire warming up in the sun, seen from the side with one wing half raised and the head lifted
+  (its own `sun` clip, never the frontal spread of `approval`, so it never reads as a card that needs
+  you); from 9
   to 5 p.m. they soar; at dusk (5 to 7 p.m.) they come down, and at night they sleep on the wire,
   nodding off within seconds of resting. Zeca on his own suns himself at dawn too. The rare visitors
   come only by day, above the flock's highest.
@@ -148,13 +170,15 @@ pill has no room over the heads and keeps its badges.
   leaning into a turn is drawn, not rotated: in five steps the high wing lifts and the low one
   drops and loses a few columns, in whole cells the same size as level flight.
   Flight frames use the existing bitmap cache and nearest-neighbor rendering.
-- The sky is a transparent, pointer-free canvas inside the existing 720 by 640 desktop surface;
+- The sky is a transparent, pointer-free canvas inside the existing 880 by 640 desktop surface;
   it does not enlarge the input region or remap the Linux layer-shell window.
-- With reduced motion (including changes while flying), birds return to their static scenes.
-  An idle bird on its perch dozes after 90 seconds, ±12% by its session. The 30-second rest boundary
-  stays exact; flight phases and lap speeds vary per session. Calling a soaring bird down keeps it
-  perched for another 30 seconds without changing core's deadline. Hidden scenes stop their drawing timers.
-- The agent shows as a small band at the base of the neck (Claude orange, Codex teal, OpenCode pink, Qwen indigo, Copilot blue, any other tool, Antigravity included, violet), never as the
+- With reduced motion (including changes while flying), birds return to their static scenes and
+  keep their pose: none of them dozes off. With motion, an idle bird on a perch where it does not
+  soar dozes after 90 seconds, ±12% by its session, scaled by its temper. The core's 30-second rest
+  stays exact; a slow temper (a condor, a king) stays on the wire past it for the rest of its own.
+  Flight phases and lap speeds vary per session. Calling a soaring bird down keeps it perched for
+  its temper's rest without changing core's deadline. Hidden scenes stop their drawing timers.
+- The agent shows as a small band at the base of the neck (Claude orange, Codex teal, OpenCode pink, Qwen indigo, Copilot blue, Antigravity gold, Cursor silver, Droid lime, Kimi cyan, Hermes red, any other tool violet: `agent-tint.ts`), never as the
   bird's color.
 - A clip plays at least 600 ms before a calmer one replaces it; approval, question and failure cut in
   at once. A flight always lands before the next clip starts.
@@ -177,7 +201,17 @@ clips work on every bird.
   vulture's white primaries, the Cathartes' silver), spread, raised or in flight, and the Andean
   condor shows its white panel. The body length is compressed so the biggest birds still fit the island. Griffons, condors,
   the cinereous, lappet-faced and bearded vultures have a tall body of their own, with shoulders
-  and a long neck that sinks into the ruff at rest and stretches when alert.
+  and a long neck that sinks into the ruff at rest and stretches when alert. Its outline is drawn in
+  `zeca.py` (`TALL_OUTLINE`: the folded wrists hunched high behind the neck, the primaries hanging
+  past the tail); the shading inside follows fixed rules, because the species paint on it (the
+  condor's white bars on the feather rows, a chest down the right side). The shoulder's wing-flick
+  is a piece drawn on Zeca's body; a species with a body of its own lifts its own shoulder a row
+  instead (`shoulder_lift`), so no outline of Zeca's scars its back. The Egyptian vulture's back is a cell slimmer than Zeca's
+  (`slim`), over its own white wedge of a tail. A body too dark to keep its black outline on the
+  island (the condors, the cinereous, red-headed and white-rumped vultures) draws its outer edge a
+  few shades lighter than itself (`darkRim`); Zeca's black vulture keeps its own. The griffons are
+  told apart by their field marks: the Cape vulture's blue breast patches, the Himalayan's near-white
+  plumage, the slender-billed's greyer body against the Indian's buff.
 - **Heads**: every species wears Zeca's head with its own skin, eye and bill. Facing you, the eyes
   sit at the edges of the face with the bill between them. The eight biggest (a perch of 26 rows or
   more: both condors, the bearded, griffon, Cape, Himalayan, cinereous and lappet-faced vultures)
@@ -186,7 +220,9 @@ clips work on every bird.
   body read as a small bird's. The brow ridge goes on after a species has drawn its skin, so a
   feathered forehead or a red head keeps its own color over the eye.
 - **Wings in flight**: one wing is drawn at the glide, and the up- and downstrokes bend it at the
-  shoulder, more in the hand than in the arm, so the beats read as one wing moving. Seen from below,
+  shoulder, more in the hand than in the arm, so the beats read as one wing moving. Before each
+  upstroke the wing folds at the wrist (`fly_fold`), the span shortened into an "M", as a real
+  bird's does to lift it with little drag. Seen from below,
   its leading edge is lit, the flight feathers behind it are a paler band (silver on the turkey and
   yellow-headed vultures), the trailing edge is serrated and the primaries splay into fingers.
   Where the real bird's flight feathers are dark under pale coverts (the Egyptian and palm-nut
@@ -238,6 +274,29 @@ clips work on every bird.
 | Lappet-faced vulture (*Torgos tracheliotos*) | Charges |
 | Red-headed vulture (*Sarcogyps calvus*) | Shakes its head and lappets |
 | White-headed vulture (*Trigonoceps occipitalis*) | Hunts live prey |
+
+### Temper
+
+Each species has a temper (`ui/src/character/flock/temper.ts`), from how the real bird spends the
+time it is not feeding. It sets when an idle bird nods off by day, how long it rests on the wire
+before it soars, how slow its laps are, and how often, idle on the wire, it does something of its
+own (a preen, its signature, a glance or a squabble with a neighbor), at a time of its own so a
+wire never moves in step. Its first two come within the core's 30 s of rest, so a resting bird is
+seen at them by day before it soars, and each bird starts its temper's turn at its own place.
+Nothing of it plays with reduced motion, while the bird works or sleeps, up in the sky, or over a
+card; the front session's bird has its temper too.
+
+| Temper | Species | On the wire |
+|---|---|---|
+| Restless | Black, Egyptian, palm-nut and white-headed vultures | Stays up, soars soon on quick laps, preens and plays its signature every 20 to 40 s |
+| Timid | The Cathartes, the hooded vulture | Little display: a preen every 45 to 75 s |
+| Bold | The griffons, the bearded and red-headed vultures | Shows its signature and preens every 35 to 60 s |
+| Lazy | The condors | Dozes soon, rests long, slow wide laps, a preen every 90 to 150 s |
+| Regal | The king, cinereous and lappet-faced vultures | Unhurried, rests longer, plays its signature every 60 to 100 s |
+
+Within a temper a species keeps its own ways (`TWEAKS`): the solitary bearded vulture neither
+squabbles nor follows another's thermal, the Himalayan griffon is the slowest and sleepiest of the
+griffons, and Rüppell's, the highest flier, circles quicker.
 
 ## Looks
 

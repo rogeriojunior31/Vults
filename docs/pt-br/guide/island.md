@@ -1,5 +1,5 @@
 # A ilha
-<!-- source: 5f31f15e086e -->
+<!-- source: b74828dc03f8 -->
 
 A ilha fica pendurada na borda de cima da tela. No KDE Plasma, Hyprland, Sway e outros compositores
 com layer-shell, ela fica acima de todas as janelas, como um painel; no GNOME, é uma janela comum
@@ -23,7 +23,9 @@ O tamanho do layout e a sessão selecionada permanecem iguais, inclusive com a a
 Cada sessão de agente é uma ave, um urubu. Um projeto é uma espécie: todas as sessões dele a
 compartilham, e ele a mantém toda vez que o app inicia. Uma pequena faixa na base de cada pescoço
 mostra o agente: laranja para Claude Code, verde-azulado para Codex, rosa para
-OpenCode, índigo para Qwen Code, azul para Copilot CLI, e violeta para qualquer outra ferramenta (Antigravity, Pi, Cursor…).
+OpenCode, índigo para Qwen Code, azul para Copilot CLI, dourado para Antigravity, prateado para Cursor,
+verde-limão para Factory Droid, ciano para Kimi Code, vermelho para Hermes Agent, e violeta para qualquer
+outra ferramenta (Pi…).
 
 O **Zeca** não é uma sessão: ele fica no fio quando nada roda, e é com ele que você fala no chat. A
 sessão da frente (a que precisa de você, a que você clicou ou, senão, a primeira a chegar) ocupa o
@@ -33,7 +35,7 @@ lugar dele. Toda outra sessão é um **vult**.
 
 As aves encenam o que as sessões fazem: leem, bicam o fio enquanto editam, levantam voo para a web e
 abrem as asas quando uma permissão espera (com uma marca sobre a cabeça; ao amanhecer as aves
-em descanso abrem as delas ao sol, sem marca). Sessões novas chegam voando; as que terminam vão embora.
+em descanso se aquecem de lado com uma asa meio erguida, nunca viradas para você, para nunca parecerem um card). Sessões novas chegam voando; as que terminam vão embora.
 Com movimento reduzido, elas ficam nos poleiros. **Settings → Flock** escolhe o conjunto de espécies e
 os visitantes raros; **Settings → Zeca**, a espécie e o visual dele. [Animações](../contributing/animations.md) lista cada clipe.
 
@@ -84,11 +86,16 @@ partir de 90%). Para as sessões, as cores significam o
 mesmo em todo lugar: âmbar para uma permissão, ciano para uma pergunta, verde para repouso recente,
 vermelho quando falhou. Um vult num desses estados usa um selo dessa cor e com uma forma própria,
 para que nenhum estado dependa só da cor: um triângulo para uma permissão, um losango para uma
-pergunta, um círculo para repouso recente, um quadrado quando falhou. Enquanto alguém precisa de você a
+pergunta, um círculo para repouso recente, um quadrado quando falhou, um anel âmbar vazado quando dorme no limite de uso do plano. Enquanto alguém precisa de você a
 borda da pílula pulsa em âmbar; quando uma sessão falhou (e ninguém precisa de você) ela fica
-vermelha; um ponto ciano no canto diz que um conector tem novidade. Deixe o ponteiro sobre um vult e ele olha para você (um
-que está no ar desce); **clique** nele para abrir a ilha na sessão dele, ou **clique com o botão
-direito** para as ações rápidas dele. As novidades de conectores esperam na ilha aberta.
+vermelha; um ponto ciano no canto diz que um conector tem novidade. Com mais aves do que cabem, deixe o ponteiro sobre o *+N* âmbar para ler quem espera por você
+atrás dele. Passe o ponteiro sobre um vult e ele reage como a espécie dele reagiria (um
+urubu-de-cabeça-vermelha se assusta, um grifo se exibe, um condor nem liga; um que está no ar
+desce); deixe o ponteiro ali e ele alisa as penas (um condor cochila); um que está dormindo acorda. O
+Zeca e a sessão da frente percebem você do mesmo jeito. A ilha aberta e o bando do Ninho também, e lá
+o foco do teclado conta como o ponteiro. Um toque só abre a sessão. **Clique** nele para abrir a ilha
+na sessão dele (lá na frente, ele percebe você), ou **clique com o botão direito** (ou, na ilha aberta, foque nele e aperte a tecla de
+menu ou Shift+F10) para as ações rápidas dele. As novidades de conectores esperam na ilha aberta.
 
 Uma sessão ociosa ou concluída com sucesso mantém seu círculo verde por 30 segundos. Depois a marca
 some e, de dia, sua ave circula no céu da ilha. Abrir o Quick ou voltar do Nest mantém esse prazo.
@@ -98,7 +105,7 @@ ficam no fio enquanto toca música. A resposta concluída continua disponível d
 verde some.
 
 **Clique** em qualquer outro ponto da pílula para abrir a ilha. Ela se recolhe 15 segundos depois que o ponteiro sai (uma
-linha fina embaixo faz a contagem; voltar com o ponteiro cancela). O menu de apresentação no canto
+linha fina embaixo faz a contagem; voltar com o ponteiro cancela); dê **dois cliques** no topo da ilha aberta para recolhê-la na hora (não enquanto um card espera). O menu de apresentação no canto
 superior direito (ele mostra o tamanho em uso, como **Quick**) muda o quanto você vê, mantendo o que
 você olhava: **Mini** recolhe na hora para a pílula, **Quick** é a ilha, **Room** abre o
 [Nest](nest.md) no que a ilha mostra (o bando, o chat, as suas conexões ou esta semana; as Settings a

@@ -1,5 +1,5 @@
 # Animações
-<!-- source: f95cb7f58011 -->
+<!-- source: e9362d5d09b1 -->
 
 O Zeca e os vults são urubus-de-cabeça-preta (*Coragyps atratus*). Cada clipe nasce de algo que um
 urubu-de-cabeça-preta de verdade faz, para que a ave seja lida como urubu antes de ser lida como luz de status.
@@ -52,6 +52,7 @@ urubu-de-cabeça-preta de verdade faz, para que a ave seja lida como urubu antes
 | `gape` | um arquivo arrastado sobre a ilha | Cabeça para cima, bico aberto, esperando ele cair dentro |
 | `preen` | o ponteiro parado sobre o Zeca | Uma sessão de limpeza das penas, cabeça na asa |
 | `startle` | um clique no Zeca | Um pulo com as asas jogadas para cima, cabeça erguida |
+| `threat` | uma briga no fio | A disputa pelo poleiro: penas eriçadas, os ombros erguidos, o pescoço baixo e para frente com o bico aberto num chiado, um bote curto, e ele se acomoda; nunca cai, então nunca parece uma falha |
 | `hello` | o app abrindo | Um pouso com achatamento, um quique para cima bem esticado e um pouso mais suave; depois ele vira a cabeça para você e acena com uma asa |
 | `speak` | texto novo chegando ao Chat e, brevemente, o turno concluído | De frente para o chat, o bico abrindo e fechando num ritmo irregular, uma piscada entre as frases |
 | `fly` | web | Uma saída completa: decola, bate-bate-bate-plana para longe, plana de volta, freia, pousa, vira; cada batida para baixo levanta o corpo uma linha |
@@ -105,6 +106,27 @@ no fio, pousa com um achatamento (afofado, afundado sobre as pernas dobradas) e 
 a ilha recolhe quando ele termina. O achatamento é desenhado com as próprias partes dele, então toda espécie e todo
 visual sazonal pousa do mesmo jeito. Com movimento reduzido não há olá.
 
+O bando também percebe você, cada um pelo seu temperamento: com o ponteiro (ou o teclado, na ilha
+aberta) sobre a ave de uma sessão, uma tímida se assusta, uma inquieta mexe nas penas, uma ousada
+faz a sua assinatura, uma imponente sustenta o seu olhar e um condor nem olha. Deixe o ponteiro
+sobre ela e ela alisa as penas; um condor cochila; uma que dorme acorda (`wake`). O lugar da frente
+(o Zeca, ou a sessão da frente) também percebe o ponteiro na pílula, e o bando do Ninho como o da
+ilha; um toque só abre. Cada reação vem no máximo a cada 8 s (o
+carinho, a cada 6 s), nunca com movimento reduzido e nunca por cima de trabalho, de um voo ou de um card.
+
+E as aves percebem umas às outras: de vez em quando uma ave inquieta, ousada ou tímida e a sua
+vizinha no fio se olham por um momento (uma vira a cabeça por cima do ombro), e quando a ave de uma
+nova sessão chega voando, as vizinhas viram a cabeça para vê-la pousar.
+No ar, uma ave inquieta ou ousada que decola enquanto outra circula entra na térmica dela: a
+mesma volta, um pouco atrás, na sua própria altura, como os urubus acham uma térmica observando uns
+aos outros. As tímidas, os condores e as imponentes circulam sozinhas.
+De vez em quando uma ave ousada ou imponente ameaça a vizinha para quem está virada (`threat`):
+uma tímida ou inquieta se assusta, uma ousada ou imponente vira e encara de volta, um condor nem
+liga. Uma ave imponente também ameaça a que pousa logo ao lado dela, depois que ela pousou. Uma
+espécie cuja pele nua fica vermelha quando agitada (os condores, o abutre-de-capuz) fica vermelha na
+sua ameaça, e um pescoço longo fica baixo nela, projetado para frente como quando come, nunca esticado
+para cima.
+
 <a id="marks-over-the-head"></a>
 
 ## Marcas sobre a cabeça
@@ -150,8 +172,9 @@ compacta não tem espaço sobre as cabeças e mantém os selos dela.
   O bando circula sem parar enquanto está ocioso, de dia. Trabalho traz para baixo só a ave daquela
   sessão; abrir a ilha deixa as outras aves voando. Sem sessões, não há bando decorativo.
 - **O dia de um urubu**, pelo relógio local: sem sol, sem térmica. Ao amanhecer (6 às 9) as aves
-  ociosas ficam no fio com as asas abertas ao sol (a pose de asas abertas como um clipe `sun` próprio,
-  sem marca em cima, para nunca agir como um card); das 9
+  ociosas ficam no fio se aquecendo ao sol, vistas de lado com uma asa meio erguida e a cabeça
+  levantada (um clipe `sun` próprio, nunca a abertura de frente da `approval`, para nunca parecer um
+  card que precisa de você); das 9
   às 17 elas planam; ao entardecer (17 às 19) descem, e à noite dormem no fio, cochilando poucos
   segundos depois de parar. O Zeca sozinho também toma sol ao amanhecer. Os visitantes raros só vêm
   de dia, acima dos mais altos do bando.
@@ -164,14 +187,16 @@ compacta não tem espaço sobre as cabeças e mantém os selos dela.
   que se inclina na curva é desenhada, não girada: em cinco passos a asa de cima sobe e a de baixo
   desce e perde algumas colunas, em células inteiras do mesmo tamanho do voo reto.
   Os quadros de voo usam o cache de bitmaps existente e renderização nearest-neighbor.
-- O céu é um canvas transparente e sem ponteiro dentro da superfície de desktop existente de 720 por 640;
+- O céu é um canvas transparente e sem ponteiro dentro da superfície de desktop existente de 880 por 640;
   ele não aumenta a região de entrada nem remapeia a janela layer-shell do Linux.
-- Com movimento reduzido (inclusive mudanças durante o voo), as aves voltam às suas cenas estáticas.
-  Uma ave ociosa no poleiro cochila depois de 90 segundos, ±12% conforme a sessão. O limite de repouso
-  de 30 segundos continua exato; as fases e velocidades de volta variam por sessão. Chamar uma ave
-  voando para baixo a mantém pousada por mais 30 segundos sem mudar o prazo do core. Cenas escondidas
+- Com movimento reduzido (inclusive mudanças durante o voo), as aves voltam às suas cenas estáticas e
+  mantêm a pose: nenhuma cochila. Com movimento, uma ave ociosa num poleiro onde não sobe cochila depois
+  de 90 segundos, ±12% conforme a sessão, ajustado pelo temperamento. O repouso de 30 segundos do core
+  continua exato; um temperamento lento (um condor, um rei) fica no fio além dele pelo resto do seu
+  próprio. As fases e velocidades de volta variam por sessão. Chamar uma ave voando para baixo a mantém
+  pousada pelo repouso do seu temperamento sem mudar o prazo do core. Cenas escondidas
   param os timers de desenho.
-- O agente aparece como uma pequena faixa na base do pescoço (laranja Claude, verde-azulado Codex, rosa OpenCode, índigo Qwen, azul Copilot, violeta para qualquer outra ferramenta, o Antigravity incluído), nunca como a
+- O agente aparece como uma pequena faixa na base do pescoço (laranja Claude, verde-azulado Codex, rosa OpenCode, índigo Qwen, azul Copilot, dourado Antigravity, prateado Cursor, verde-limão Droid, ciano Kimi, vermelho Hermes, violeta para qualquer outra ferramenta: `agent-tint.ts`), nunca como a
   cor da ave.
 - Um clipe toca pelo menos 600 ms antes que um mais calmo o substitua; aprovação, pergunta e falha entram
   na hora. Um voo sempre pousa antes de o próximo clipe começar.
@@ -196,7 +221,18 @@ clipes do Zeca funcionam em todas as aves.
   da ave real são (as primárias brancas do urubu-de-cabeça-preta, o prateado dos Cathartes), com as
   asas abertas, erguidas ou em voo, e o condor-dos-andes mostra o seu painel branco. O comprimento do corpo é comprimido para que as maiores aves ainda caibam na ilha. Os grifos, os condores,
   o abutre-preto, o abutre-orelhudo e o quebra-ossos têm um corpo alto próprio, com ombros
-  e um pescoço longo que afunda no colar de penas em repouso e se estica quando alerta.
+  e um pescoço longo que afunda no colar de penas em repouso e se estica quando alerta. O contorno
+  dele é desenhado no `zeca.py` (`TALL_OUTLINE`: os punhos dobrados erguidos atrás do pescoço, as
+  primárias caindo além da cauda); a sombra por dentro segue regras fixas, porque as espécies pintam
+  sobre ela (as faixas brancas do condor nas fileiras de penas, um peito pelo lado direito). O bater
+  de ombro é uma peça desenhada no corpo do Zeca; uma espécie com corpo próprio ergue o seu próprio
+  ombro uma linha (`shoulder_lift`), para que nenhum contorno do Zeca risque as costas dela. As costas do abutre-do-egito são uma célula mais estreitas que as
+  do Zeca (`slim`), sobre a sua própria cauda branca em cunha. Um corpo escuro demais para manter o
+  contorno preto na ilha (os condores, o abutre-preto, o abutre-real e o abutre-de-rabadilha-branca)
+  desenha a borda de fora alguns tons mais clara que ele (`darkRim`); o urubu-de-cabeça-preta do Zeca
+  mantém o seu. Os grifos se distinguem pelas marcas de campo: as manchas azuis no peito do grifo-do-cabo,
+  a plumagem quase branca do grifo-do-himalaia, o corpo mais cinza do abutre-de-bico-fino contra o bege
+  do abutre-indiano.
 - **Cabeças**: toda espécie usa a cabeça do Zeca com a sua pele, o seu olho e o seu bico. De frente,
   os olhos ficam nas bordas do rosto, com o bico entre eles. As oito maiores (poleiro de 26 linhas ou
   mais: os dois condores, o quebra-ossos, o grifo, o grifo-do-cabo, o grifo-do-himalaia, o
@@ -206,7 +242,9 @@ clipes do Zeca funcionam em todas as aves.
   parecia a de uma ave pequena. A sobrancelha entra depois que a espécie pinta a sua pele, então uma
   testa de penas ou uma cabeça vermelha mantém a sua cor sobre o olho.
 - **Asas em voo**: uma asa é desenhada no planeio, e as batidas para cima e para baixo a dobram no
-  ombro, mais na mão que no braço, então as batidas são lidas como uma única asa se movendo. Vista de baixo,
+  ombro, mais na mão que no braço, então as batidas são lidas como uma única asa se movendo. Antes de
+  cada batida para cima a asa dobra no punho (`fly_fold`), a envergadura encurtada num "M", como a de
+  uma ave de verdade para erguê-la com pouco arrasto. Vista de baixo,
   a borda de ataque é iluminada, as penas de voo atrás dela formam uma faixa mais clara (prateada no urubu-de-cabeça-vermelha e
   nos urubus-de-cabeça-amarela), a borda de fuga é serrilhada e as primárias se abrem em dedos.
   Onde as penas de voo da ave de verdade são escuras sob coberteiras claras (o abutre-do-egito, o
@@ -258,6 +296,32 @@ clipes do Zeca funcionam em todas as aves.
 | Abutre-orelhudo (*Torgos tracheliotos*) | Investe |
 | Abutre-real (*Sarcogyps calvus*) | Sacode a cabeça e as barbelas |
 | Abutre-de-cabeça-branca (*Trigonoceps occipitalis*) | Caça presas vivas |
+
+<a id="temper"></a>
+
+### Temperamento
+
+Cada espécie tem um temperamento (`ui/src/character/flock/temper.ts`), tirado de como a ave real
+passa o tempo em que não está comendo. Ele define quando uma ave parada cochila de dia, quanto ela
+descansa no fio antes de subir, quão lentas são as voltas dela e com que frequência, parada no fio,
+ela faz algo por conta própria (alisar as penas, a sua assinatura, um olhar ou uma briga com a
+vizinha), num tempo só dela para que um fio nunca se mova em sincronia. As duas primeiras vêm dentro
+dos 30 s de repouso do core, então uma ave descansando é vista fazendo isso de dia antes de subir, e
+cada ave começa a vez do seu temperamento num ponto próprio. Nada disso roda com movimento reduzido,
+enquanto a ave trabalha ou dorme, quando está no céu, nem por cima de um card; a ave da sessão da
+frente também tem temperamento.
+
+| Temperamento | Espécies | No fio |
+|---|---|---|
+| Inquieto | Urubu-de-cabeça-preta, abutre-do-egito, abutre-das-palmeiras e abutre-de-cabeça-branca | Fica acordado, sobe logo em voltas rápidas, alisa as penas e faz a assinatura a cada 20 a 40 s |
+| Tímido | Os *Cathartes*, o abutre-de-capuz | Pouca exibição: alisa as penas a cada 45 a 75 s |
+| Ousado | Os grifos, o quebra-ossos e o abutre-real | Mostra a assinatura e alisa as penas a cada 35 a 60 s |
+| Preguiçoso | Os condores | Cochila cedo, descansa muito, voltas lentas e largas, alisa as penas a cada 90 a 150 s |
+| Imponente | O urubu-rei, o abutre-preto e o abutre-orelhudo | Sem pressa, descansa mais, faz a assinatura a cada 60 a 100 s |
+
+Dentro de um temperamento, uma espécie mantém os seus próprios jeitos (`TWEAKS`): o quebra-ossos,
+solitário, não briga nem segue a térmica de outra ave, o grifo-do-himalaia é o mais lento e
+dorminhoco dos grifos, e o grifo-de-rüppell, o que voa mais alto, circula mais rápido.
 
 <a id="looks"></a>
 

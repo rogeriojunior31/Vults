@@ -4,16 +4,28 @@
 // flying in and leave by flying off where there is room; idle ones doze. A scene redraws only when
 // a frame changes, and not at all while it is off screen. The shared sky owns idle flights. Timers,
 // not requestAnimationFrame: WebKit pauses rAF while it believes the layer-shell surface is hidden.
+import { TINTS, tintOf, type Tint } from "../agent-tint";
 import { pixelRatio, watchPixelRatio } from "../pixel-ratio";
 import { Clock } from "../clock";
 import type { SessionView } from "../bridge";
-import { sessionKey } from "../session-key";
+import { isLocal, sessionKey } from "../session-key";
 import { Bird, type Shot } from "../character/director";
 import { FrameCache, frameAt, type Clip, type Frame, type SpriteSet } from "../character/sprites";
 import { perchOf } from "../character/zeca";
 import { clipFor, emoteFor } from "./behavior";
 import { perchedSignature } from "../character/flock";
-import { jitter, speciesOf, zecaSet } from "./flock";
+import { behaviorOf, fidgetDelay, gestureOf, temperOf } from "../character/flock/temper";
+
+/** A bird reacts to the pointer coming over it at most this often. */
+const NOTICED_EVERY_MS = 8_000;
+/** And to being petted (the pointer resting on it), at most this often, as Zeca preens. */
+const PETTED_EVERY_MS = 6_000;
+/** Two neighbors look at each other this long; the wire watches a newcomer land this long. */
+const GLANCE_MS = 1_400;
+const WATCH_ARRIVAL_MS = 2_400;
+/** A threat due for a newcomer still flying in looks again this soon. */
+const LANDING_WAIT_MS = 300;
+import { jitter, speciesOf, zecaSet, zecaSpecies } from "./flock";
 import { dayPart } from "./daypart";
 
 /** The clips a human must see: they never wait behind a stretch. */
@@ -190,6 +202,23 @@ interface Flock {
   alone?: boolean;
   /** When a resting bird's next signature is due (only Zeca alone plays it). */
   signatureAt?: number;
+  /** A session's bird: its species, whose temper sets its naps and what it does on its own. */
+  species?: string;
+  /** Its band's color: its agent, or the other tool it is by name (`agent-tint.ts`). */
+  tint?: Tint;
+  /** Its session runs on another machine (a WSL distro): a small dot by its feet says so. */
+  remote?: boolean;
+  /** A session's bird idle on the wire: when it next does something of its own, and how many
+   *  it has done since it started resting. */
+  fidgetAt?: number;
+  fidgets?: number;
+  /** When it last reacted to the pointer coming over it, and to the pointer resting on it. */
+  noticedAt?: number;
+  pettedAt?: number;
+  /** Looking at a neighbor until then (`glance`, a newcomer landing). */
+  glanceUntil?: number;
+  /** Its next thing of its own, when something made it due (a newcomer landing by a regal bird). */
+  nextGesture?: string;
 }
 
 /** Milliseconds until a looping clip shows its next frame. */
@@ -223,12 +252,23 @@ export class Scene {
   private dpr = pixelRatio();
   private readonly layout: SceneLayout;
   private zeca: Flock | null = null;
+  /** The session whose bird the pointer is over (`hover`). */
+  private hovered: string | null = null;
+  /** The session in front at the last update, if any. */
+  private frontKey: string | null = null;
   private readonly vults = new Map<string, Vult>();
   private timer: number | undefined;
   /** One frame cache per species: frames are cached by object, and each set has its own. */
   private readonly caches = new Map<SpriteSet, FrameCache>();
   /** Cached between theme changes; style reads on every frame are expensive. */
-  private colors: ({ wire: string } & Record<SessionView["agent"], string>) | null = null;
+  private colors: ({ wire: string; remote: string } & Record<Tint, string>) | null = null;
+  /** One accent map per color, so a frame at 30 fps allocates none for the bands. */
+  private readonly accents = new Map<string, { A: string }>();
+  private accentOf(color: string): { A: string } {
+    let a = this.accents.get(color);
+    if (!a) this.accents.set(color, (a = { A: color }));
+    return a;
+  }
   /** Off screen: birds still follow their sessions, but nothing is drawn. */
   private active = true;
 
@@ -374,12 +414,18 @@ export class Scene {
         }
         // Only the empty wire's Zeca does his own thing; in the chat he answers you.
         this.zeca.alone = !focus && !!talking?.alone;
+        // Its temper too: the front session's species, or Zeca's own.
+        this.zeca.species = focus ? focus.species : zecaSpecies();
         this.zeca.agent = who.agent;
+        this.zeca.tint = focus ? tintOf(focus) : undefined;
         this.want(this.zeca, focus ? clipFor(focus) : talking!.clip, now, !focus && !!talking?.immediate);
         this.zeca.emote = focus ? emoteFor(focus) : talkingEmote(talking!.clip);
       }
     }
 
+    // The front bird of the last update: on the wire now, it moved there, it did not arrive.
+    const wasFront = this.frontKey;
+    this.frontKey = focus ? key(focus) : null;
     const others = sessions.filter((s) => s !== focus).slice(0, vults.max);
     const present = new Set(others.map(key));
     for (const [k, v] of this.vults) {
@@ -388,6 +434,7 @@ export class Scene {
       if (fly) v.bird.leave(now);
       else this.vults.delete(k);
     }
+    const arriving: number[] = [];
     others.forEach((s, index) => {
       const k = key(s);
       const set = speciesOf(k);
@@ -403,7 +450,10 @@ export class Scene {
           skyTop,
         });
         // A moving session keeps its place; only a new one flies in.
-        if (fly && !v) bird.arrive(now);
+        if (fly && !v) {
+          bird.arrive(now);
+          if (k !== wasFront) arriving.push(slot);
+        }
         v = {
           bird,
           set,
@@ -419,10 +469,30 @@ export class Scene {
         this.vults.set(k, v);
       }
       v.agent = s.agent;
+      v.tint = tintOf(s);
+      v.remote = !isLocal(s.machine);
+      v.species = s.species;
       this.want(v, clipFor(s), now);
       v.emote = emoteFor(s);
     });
+    // The wire watches a newcomer fly in: its neighbors turn their heads to it.
+    if (!calm()) for (const slot of arriving) for (const n of this.vults.values()) {
+      if (n.leaving || Math.abs(n.slot - slot) !== 1 || !this.idleHere(n)) continue;
+      this.glanceAt(n, slot < n.slot ? "left" : "right", now, WATCH_ARRIVAL_MS);
+      // A regal bird does not share its perch quietly: once the newcomer on its right has landed,
+      // it threatens it.
+      if (slot === n.slot + 1 && n.fidgetAt !== undefined && temperOf(n.species) === "regal") {
+        n.nextGesture = "squabble";
+        n.fidgetAt = now + WATCH_ARRIVAL_MS + 200;
+      }
+    }
     this.schedule(0);
+  }
+
+  /** A bird looks to a side for `ms`, unless asleep or the pointer holds its look. */
+  private glanceAt(v: Flock, side: "left" | "right", now: number, ms: number): void {
+    if (v.roosting || v.key === this.hovered) return;
+    if (v.bird.lookAt(side, now)) v.glanceUntil = now + ms;
   }
 
   private want(f: Flock, clip: string, now: number, immediate = false): void {
@@ -431,6 +501,14 @@ export class Scene {
     f.clip = clip;
     f.idleSince = clip === "idle" ? now : null;
     f.signatureAt = clip === "idle" ? now + SIGNATURE_FIRST_MS : undefined;
+    f.fidgets = 0;
+    f.fidgetAt = clip === "idle" && f.key !== "zeca" ? now + fidgetDelay(f.species, f.key, 0) : undefined;
+    // What was due or held for the old state goes with it: no late threat, no stuck glance.
+    f.nextGesture = undefined;
+    if (f.glanceUntil !== undefined) {
+      f.glanceUntil = undefined;
+      f.bird.lookAt(null, now);
+    }
     f.roosting = false;
     if (immediate) {
       // Confirmed voice transitions must stop the old speaking pose, including when returning idle.
@@ -479,11 +557,71 @@ export class Scene {
   hover(k: string | null): void {
     const now = Clock.now();
     let changed = false;
-    for (const v of this.vults.values()) {
-      const over = v.key === k && !v.leaving && !v.roosting;
-      changed = v.bird.lookAt(over ? "front" : null, now) || changed;
+    const before = this.hovered;
+    const entered = k !== before;
+    this.hovered = k;
+    // The wire's birds by their keys, and the front one by its spot's ("zeca"), whoever sits there.
+    const birds: [string, Flock][] = [...this.vults.values()].filter((v) => !v.leaving).map((v) => [v.key, v]);
+    if (this.zeca) birds.push(["zeca", this.zeca]);
+    for (const [spot, v] of birds) {
+      const over = spot === k && !v.roosting;
+      // Zeca on his own wire only looks at you (his clicks and preens are his own); a session's
+      // bird does as its temper says: a condor does not even look.
+      const zeca = v.key === "zeca";
+      const noticed = zeca ? { look: true, clip: null } : behaviorOf(v.species).noticed;
+      if (over) changed = v.bird.lookAt(noticed.look ? "front" : null, now) || changed;
+      // Only the bird the pointer left looks away: a glance between neighbors goes on.
+      else if (spot === before && v.glanceUntil === undefined) changed = v.bird.lookAt(null, now) || changed;
+      // Coming over it, once in a while: a timid one starts, a restless one fusses, a bold one
+      // shows off. Only idle on the wire and in sight (not working, up in the sky, or over a card),
+      // never with less motion.
+      if (over && entered && noticed.clip && !calm() && this.idleHere(v) && now - (v.noticedAt ?? -Infinity) >= NOTICED_EVERY_MS) {
+        let clip = noticed.clip;
+        if (clip === "signature" && !perchedSignature(v.set)) clip = "preen";
+        if (v.bird.react(clip, now)) {
+          v.noticedAt = now;
+          changed = true;
+        }
+      }
     }
     if (changed) this.schedule(0);
+  }
+
+  /** Idle on its perch, in sight: where a bird may do something of its own or for the pointer. */
+  private idleHere(f: Flock): boolean {
+    // Still flying in (an arrival takes a few seconds) is not on the wire yet.
+    return f.clip === "idle" && !f.roosting && !this.hidden(f.key) && !f.bird.isFlying();
+  }
+
+  /** The pointer has rested on a session's bird a while: petted, it preens (a condor nods off).
+   *  Once in a while, never with less motion, never over work, flight or a card. */
+  pet(k: string): boolean {
+    // The front spot ("zeca") is Zeca or the session in front.
+    const v: Flock | undefined = k === "zeca" ? this.zeca ?? undefined : this.vults.get(k);
+    const now = Clock.now();
+    if (!v || (v as Vult).leaving || !this.active || calm() || this.hidden(v.key) || now - (v.pettedAt ?? -Infinity) < PETTED_EVERY_MS) return false;
+    // Asleep, a pet wakes it: an eye opens, a stretch, and it rests awake (night puts it back to
+    // sleep in a moment, as any resting bird).
+    if (v.roosting) {
+      if (v.clip !== "idle" || !v.bird.react("wake", now)) return false;
+      v.roosting = false;
+      v.idleSince = now;
+      v.bird.want("idle", now);
+      v.pettedAt = now;
+      this.schedule(0);
+      return true;
+    }
+    if (!this.idleHere(v)) return false;
+    const petted = v.key === "zeca" ? "preen" : behaviorOf(v.species).petted;
+    if (petted === "doze") {
+      // A condor nods off under your hand, and stays asleep until work comes.
+      v.bird.want("sleep", now);
+      if (!v.bird.react("doze", now)) return false;
+      v.roosting = true;
+    } else if (!v.bird.react(petted, now)) return false;
+    v.pettedAt = now;
+    this.schedule(0);
+    return true;
   }
 
   /** Where Zeca looks while resting (the pointer's side, or at you). */
@@ -531,6 +669,54 @@ export class Scene {
     return untilNextFrame(clip, now);
   }
 
+  /** An idle session's bird on the wire does something of its own now and then, as its temper
+   *  says (a preen, its signature); returns when it next might. Never while it sleeps, flies,
+   *  works or waits on the user (`Bird.react` refuses those), nor with less motion. */
+  private fidget(v: Flock & Partial<Pick<Vult, "slot" | "leaving">>, now: number, paused: boolean): number {
+    if (v.fidgetAt === undefined || v.roosting || paused || v.leaving) return Infinity;
+    // A slot missed while the scene was off screen is not played late: it starts over.
+    if (now - v.fidgetAt > 1000) {
+      v.fidgetAt = now + fidgetDelay(v.species, v.key, v.fidgets ?? 0);
+    } else if (now >= v.fidgetAt) {
+      const n = v.fidgets ?? 0;
+      let gesture = v.nextGesture ?? gestureOf(v.species, n, v.key);
+      v.nextGesture = undefined;
+      // A signature that needs the air or the ground is not played on the wire.
+      if (gesture === "signature" && !perchedSignature(v.set)) gesture = "preen";
+      // The front bird has no neighbors on the wire: a glance or a squabble is a preen for it.
+      const slot = v.slot;
+      if (slot === undefined && (gesture === "glance" || gesture === "squabble")) gesture = "preen";
+      if (gesture === "glance") {
+        // It and its neighbor on the wire look at each other a moment (none: nothing).
+        const side = n % 4 < 2 ? 1 : -1;
+        const beside = (d: number) => [...this.vults.values()].find((o) => !o.leaving && o.slot === (slot ?? NaN) + d && this.idleHere(o));
+        const near = beside(side) ?? beside(-side);
+        if (near && slot !== undefined) {
+          this.glanceAt(v, near.slot < slot ? "left" : "right", now, GLANCE_MS);
+          this.glanceAt(near, slot < near.slot ? "left" : "right", now, GLANCE_MS);
+        }
+      } else if (gesture === "squabble") {
+        // It faces right: it threatens the neighbor on its right, who answers as its temper says.
+        const beside = slot === undefined ? undefined : [...this.vults.values()].find((o) => !o.leaving && o.slot === slot + 1);
+        // A newcomer still flying in: the threat waits until it has landed.
+        if (beside?.bird.isFlying() && !beside.leaving) {
+          v.nextGesture = "squabble";
+          v.fidgetAt = now + LANDING_WAIT_MS;
+          return LANDING_WAIT_MS;
+        }
+        const near = beside && this.idleHere(beside) ? beside : undefined;
+        if (near && v.bird.react("threat", now)) {
+          const answer = behaviorOf(near.species).answers;
+          if (answer === "startle") near.bird.react("startle", now);
+          else if (answer === "stare") this.glanceAt(near, "left", now, GLANCE_MS);
+        }
+      } else v.bird.react(gesture, now);
+      v.fidgets = n + 1;
+      v.fidgetAt = now + fidgetDelay(v.species, v.key, n + 1);
+    }
+    return Math.max(16, v.fidgetAt - now);
+  }
+
   private freeSlot(): number {
     const used = new Set(
       [...this.vults.values()].filter((v) => !v.leaving).map((v) => v.slot),
@@ -559,16 +745,13 @@ export class Scene {
         css.getPropertyValue(name).trim() || fallback;
       this.colors = {
         wire: v("--wire", "#3a3a40"),
-        claude: v("--agent-claude", "#d97757"),
-        codex: v("--agent-codex", "#19b48a"),
-        opencode: v("--agent-opencode", "#f472b6"),
-        qwen: v("--agent-qwen", "#615ced"),
-        copilot: v("--agent-copilot", "#4796e3"),
-        other: v("--agent-other", "#a78bfa"),
+        remote: v("--fg-dim", "#9aa0aa"),
+        ...(Object.fromEntries(TINTS.map((tint) => [tint, v(`--agent-${tint}`, "")])) as Record<Tint, string>),
       };
     }
     const colors = this.colors;
-    const accent = (agent: SessionView["agent"]) => ({ A: colors[agent] });
+    // Each bird's band in its agent's color; a tool the theme has no color for, "other"'s.
+    const accent = (f: Flock) => this.accentOf(colors[f.tint ?? f.agent] || colors.other);
     const { wire, vults, zeca } = this.layout;
     ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
     ctx.fillStyle = colors.wire;
@@ -596,7 +779,8 @@ export class Scene {
       // Each bird nods off on its own time (±12% by its key), so a resting wire never sleeps in step.
       // Zeca in the chat is talking to you: he naps on the usual time, even at night.
       const night = dayPart() === "night" && !(f.key === "zeca" && !f.alone);
-      const nap = (night ? NIGHT_NAP_MS : NAP_MS) * jitter(f.key);
+      // By day its temper sets it: a condor dozes soon, a black vulture stays up.
+      const nap = (night ? NIGHT_NAP_MS : NAP_MS * behaviorOf(f.species).nap) * jitter(f.key);
       if (now - f.idleSince > nap) {
         // It nods off twice before the head goes onto the back (the doze ends where sleep starts).
         f.bird.want("sleep", now);
@@ -617,13 +801,29 @@ export class Scene {
       }
       if (inSky(v)) continue;
       rest(v);
+      next = Math.min(next, this.fidget(v, now, paused));
+      if (v.glanceUntil !== undefined) {
+        if (now >= v.glanceUntil || v.roosting) {
+          v.glanceUntil = undefined;
+          if (v.key !== this.hovered) v.bird.lookAt(null, now);
+        } else next = Math.min(next, v.glanceUntil - now);
+      }
       const s = v.bird.shot(now);
-      this.cache(v.set).drawShot(ctx, s, vults.scale * this.dpr, accent(v.agent));
+      this.cache(v.set).drawShot(ctx, s, vults.scale * this.dpr, accent(v));
+      // A distro's session: a small dot on the wire by its feet, so the pill tells it from this
+      // computer's (the open island and the Nest also name its machine).
+      if (v.remote && !v.bird.isFlying()) {
+        const at = vults.at(v.slot), d = this.dpr;
+        ctx.fillStyle = colors.remote;
+        ctx.fillRect(Math.round((at.x + BIRD_W * vults.scale - 3) * d), Math.round((at.wire - 3) * d), Math.max(2, Math.round(2 * d)), Math.max(2, Math.round(2 * d)));
+      }
       next = Math.min(next, this.emote(v, s, vults.scale, paused ? 0 : now, -Infinity));
       next = Math.min(next, v.bird.nextChange(now));
     }
     if (this.zeca && zeca && !inSky(this.zeca)) {
       rest(this.zeca);
+      // The front session's bird has its temper too (Zeca on the empty wire keeps his signature).
+      if (this.zeca.key !== "zeca") next = Math.min(next, this.fidget(this.zeca, now, paused));
       const z0 = this.zeca;
       // With nobody on the wire, Zeca is all there is to watch: now and then he does his own thing.
       if (z0.alone && z0.signatureAt !== undefined && !z0.roosting && !calm() && perchedSignature(z0.set)) {
@@ -636,7 +836,7 @@ export class Scene {
         next = Math.min(next, z0.signatureAt - now);
       }
       const z = this.zeca.bird.shot(now);
-      this.cache(this.zeca.set).drawShot(ctx, z, zeca.scale * this.dpr, accent(this.zeca.agent));
+      this.cache(this.zeca.set).drawShot(ctx, z, zeca.scale * this.dpr, accent(this.zeca));
       // A hat lifts the top of his head: with no room over it, the mark goes beside it.
       next = Math.min(next, this.emote(this.zeca, z, zeca.scale, paused ? 0 : now, 0));
       next = Math.min(next, this.zeca.bird.nextChange(now));

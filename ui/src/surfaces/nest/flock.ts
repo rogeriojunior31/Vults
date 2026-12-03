@@ -1,4 +1,5 @@
 // Flock keeps core's selected session and permission owner across its wire, list and details.
+import { tintOf } from "../../agent-tint";
 import type { Answer, Diff, FlockPlace, Hush, ProjectPref, UsageWindow } from "../../bridge";
 import type { AgentKind, ApprovalView, SessionView, TouchedView, ViewModel } from "../../view.gen";
 import { el } from "../../dom";
@@ -9,12 +10,16 @@ import { t, locale } from "../../i18n";
 import { AGENTS } from "../../agents.gen";
 import { assignSpecies } from "../../island/flock";
 import { BIRD_W, NEST_HABITAT_SCENE, NEST_HABITAT_WIRE, Scene } from "../../island/scene";
+import { birdTouch } from "../../island/bird-touch";
 import { tickerSteps } from "../../island/ticker";
 import { approvalFolder, approvalRuleFolder, isPlan, riskLines, shortPath, agentName, sessionName, badgeOf, lastDiff, needsYou, questionBody, laterButton, statusText } from "../../island/views";
 import { allowsByKey, clickOnly, refuseAllowKey } from "../../island/allow-key";
 import { icon } from "../../island/icons";
 import { usageLabel, usageLevel } from "../../cost";
 import { DEADLINE_SOON_S, DEADLINE_URGENT_S, REQUEST_MS, paintClock, secondsLeft } from "../../deadline";
+
+/** As on the island: the pointer resting on a bird this long pets it. */
+const PET_AFTER_MS = 1900;
 
 export interface FlockActions {
   loadPlace?: () => Promise<FlockPlace | null>;
@@ -85,6 +90,8 @@ const AGENT_COLOR: Record<AgentKind, string> = {
   other: "var(--agent-other)",
 };
 const colorOf = (agent: AgentKind) => AGENT_COLOR[agent] ?? AGENT_COLOR.other;
+/** A session's color: its agent, or the other tool it is by name, as its bird's band. */
+const sessionColor = (s: SessionView) => `var(--agent-${tintOf(s)}, var(--agent-other))`;
 /** The plans whose usage windows the app reads. */
 const PLAN_NAME: Partial<Record<AgentKind, string>> = { claude: "Claude", codex: "Codex" };
 
@@ -270,6 +277,9 @@ export function createFlock(on: FlockActions & FlockAsk): {
   const scene = new Scene(NEST_HABITAT_SCENE);
   // Opening the Nest finds the flock already perched; only a session that starts later flies in.
   scene.settle();
+  // Here the flock stays on the wire all day: each bird reacts to the pointer and the keyboard as
+  // its temper says, and a pointer resting on it pets it, as on the island.
+  const touch = birdTouch(scene, PET_AFTER_MS);
   const badges = el("div", { class: "badges" });
   const sky = el("div", { class: "habitat-sky" }, scene.canvas, badges);
   const heading = el("strong");
@@ -673,6 +683,7 @@ export function createFlock(on: FlockActions & FlockAsk): {
         const label = [sessionName(s), agentName(s), machineLabel(s), stateText(s), destructive ? t("Destructive: no policy ever allows it") : null].filter(Boolean).join(" · ");
         const b = fid(el("button", { class: `habitat-bird${front && key(front) === slot.key ? " front" : ""}`, onclick: () => s.specialist && on.openSpecialist ? on.openSpecialist(s) : on.focus(s) }), `bird:${slot.key}`);
         menuOn(b, s);
+        touch.wire(b, slot.key);
         b.style.left = `${slot.x - 4}px`;
         b.style.width = `${slot.width + 8}px`;
         b.title = label;
@@ -732,7 +743,7 @@ export function createFlock(on: FlockActions & FlockAsk): {
       choosing = false; element.classList.remove("choosing-session"); back.focus(); on.focus(s);
     } }), `roost:${key(s)}`);
     menuOn(b, s);
-    b.style.setProperty("--bird-color", colorOf(s.agent));
+    b.style.setProperty("--bird-color", sessionColor(s));
     b.setAttribute("aria-pressed", String(front));
     b.title = [sessionName(s), s.title, s.branch, agentName(s), machineSentence(s), stateText(s)].filter(Boolean).join(" · ");
     // Two lines: the name and its state, then what it has done. What the agent did not report is
@@ -996,7 +1007,7 @@ export function createFlock(on: FlockActions & FlockAsk): {
     // line is out of sight beside the card, the card keeps it (CSS shows one of the two).
     const laneOwns = !!permission && laneDecides === permission.request;
     const tag = el("span", { class: "agent-tag" }, el("span", { class: "agent-dot" }), el("span", { text: agentName(s) }));
-    tag.style.color = colorOf(s.agent);
+    tag.style.color = sessionColor(s);
     tag.title = agentName(s);
     return el(
       "div",

@@ -3,6 +3,7 @@
 import type { Frame, SpriteSet } from "../sprites";
 import { ZECA } from "../zeca";
 import {
+  BODIES,
   TALL,
   bigHead,
   brow,
@@ -52,6 +53,21 @@ export function speciesSet(id: string): Rig {
   if (s.tall) tallBody(set);
   s.build?.(set);
   set.clips.signature = s.signature.clip(set);
+  // A species whose bare skin flushes red when agitated (its signature drew the red heads: the
+  // condors, the hooded vulture) flushes in a threat too.
+  if (set.parts.head_hissR) {
+    set.clips.threat = {
+      ...set.clips.threat,
+      frames: set.clips.threat.frames.map((f) => ({
+        ...f,
+        layers: f.layers.map(([p, x, y]) => {
+          const [base, blink] = p.split(":");
+          const red = `${base}R${blink ? `:${blink}` : ""}`;
+          return [base.startsWith("head") && set.parts[red] ? red : p, x, y];
+        }),
+      })),
+    };
+  }
   let size = sizeOf(s);
   spreadPose(set, 20 + (size.rows ?? 0), { panel: s.panel });
   // The tall body already carries TALL rows of the height.
@@ -61,6 +77,8 @@ export function speciesSet(id: string): Rig {
   }
   if (s.neck) neck(set, ...s.neck);
   resize(set, size);
+  darkRim(set);
+  shoulderFlick(set);
   if (s.v) vParts(set, ...s.v);
   brow(set);
   frontFace(set);
@@ -77,12 +95,59 @@ export function speciesSet(id: string): Rig {
   }
   // Built last, from the finished frames: dozing off, waking up, courtship, a full crop.
   moments(set, s.id);
-  // Sunning at dawn: the spread-wing pose under a name of its own, so it never reads as a card
-  // that needs the user (the director lets those cut in and refuses reactions over them).
-  set.clips.sun = set.clips.approval;
+  // Sunning at dawn is its own clip (zeca.py `sun`: side-on, one wing half raised), never the
+  // frontal spread of `approval`: an idle bird warming up must not read as one that needs you.
   built.set(s.id, set);
   return set;
 }
+
+/** A body too dark to keep its outline on the island's near-black (the California condor, the
+ *  red-headed vulture, the white-rumped): its outer edge is drawn a few shades lighter than the
+ *  body instead of black, so the belly and tail do not melt into the background. Lighter birds
+ *  keep their black outline. */
+function darkRim(set: Rig): void {
+  const body = set.palette.b;
+  if (!body || luma(body) >= DARK_BODY) return;
+  set.palette.O = toward(body, 255, 0.2);
+  for (const p of BODIES) {
+    const g = set.parts[p];
+    if (!g) continue;
+    const at = (x: number, y: number) => g[y]?.[x] ?? ".";
+    set.parts[p] = g.map((r, y) =>
+      [...r].map((c, x) => (c === "K" && [at(x - 1, y), at(x + 1, y), at(x, y - 1), at(x, y + 1)].includes(".") ? "O" : c)).join(""),
+    );
+  }
+}
+/** Below this luminance a body's black outline is lost on the island. */
+const DARK_BODY = 0.17;
+function luma(hex: string): number {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/** The shoulder's wing-flick is a small piece drawn on Zeca's own body. A species with a body of
+ *  its own (a tall one, a slimmer or repainted one) has no such piece: laid over its back, Zeca's
+ *  outline drew black scars across it. Its flick is its own shoulder instead (the body's top rows,
+ *  where the folded wrist sits) lifted a row, as the real bird raises its wrists. */
+function shoulderFlick(set: Rig): void {
+  const body = set.parts.body;
+  if (!set.parts.wing_flick || !body || sameGrid(body, ZECA.parts.body)) return;
+  // One per body pose (a lean shifts the shoulder a cell forward).
+  for (const p of BODIES)
+    if (set.parts[p]) set.parts[`shoulder_lift_${p}`] = set.parts[p].slice(0, SHOULDER_ROWS).map((r) => r.slice(0, SHOULDER_COLS));
+  for (const clip of Object.values(set.clips))
+    for (const f of clip.frames)
+      if (f.layers.some(([p]) => p === "wing_flick")) {
+        const under = f.layers.find(([p]) => p.startsWith("body"));
+        f.layers = f.layers.flatMap(([p, x, y]): Frame["layers"] =>
+          p !== "wing_flick" ? [[p, x, y]] : under ? [[`shoulder_lift_${under[0]}`, under[1], under[2] - 1]] : [],
+        );
+      }
+}
+/** The shoulder: the body's top rows, back to the neck, which a flick lifts. */
+const SHOULDER_ROWS = 6;
+const SHOULDER_COLS = 13;
+const sameGrid = (a: string[], b: string[]) => a.length === b.length && a.every((r, i) => r === b[i]);
 
 // The lit edge and the wing's shadow come from the body's color: a species without them would
 // draw Zeca's grey on a brown bird.

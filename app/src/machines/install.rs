@@ -223,6 +223,14 @@ impl Probe {
         self.bridge.is_some() && self.hook.is_some()
     }
 
+    /// Whether the distro's pair is other than `pair`, by their sums. The hello can't tell: an
+    /// update of the app that keeps the bridge protocol and the version number (a fix in the
+    /// bridge) says the same hello, and the distro would keep the old program.
+    pub fn differs_from(&self, pair: &Pair) -> bool {
+        self.bridge.as_deref() != Some(pair.bridge.sha256.as_str())
+            || self.hook.as_deref() != Some(pair.hook.sha256.as_str())
+    }
+
     /// The bridge's whole path, as `wsl.exe --exec` needs it: no shell expands a `~`.
     pub fn bridge_path(&self) -> String {
         format!("{}/{DIR}/{BRIDGE}", self.home.trim_end_matches('/'))
@@ -586,6 +594,29 @@ pub(crate) mod tests {
         // The copy is private until checked, then a program anyone may run.
         assert!(write_script(BRIDGE).starts_with("umask 077;"));
         assert!(finish_script().starts_with("chmod 755 .vults/bin/vults-wsl.new .vults/bin/vults-hook.new"));
+    }
+
+    #[test]
+    fn a_pair_of_another_build_is_told_by_its_sums_not_its_hello() {
+        let program = |sum: &str| Program {
+            bytes: Vec::new(),
+            sha256: sum.repeat(64),
+        };
+        let pair = Pair {
+            bridge: program("a"),
+            hook: program("b"),
+        };
+        let probe = |bridge: Option<&str>, hook: Option<&str>| Probe {
+            home: "/home/u".into(),
+            arch: "x86_64".into(),
+            bridge: bridge.map(|s| s.repeat(64)),
+            hook: hook.map(|s| s.repeat(64)),
+        };
+        assert!(!probe(Some("a"), Some("b")).differs_from(&pair));
+        // A fix in the bridge alone, or the hook alone, or a program gone: the app's pair goes in.
+        assert!(probe(Some("c"), Some("b")).differs_from(&pair));
+        assert!(probe(Some("a"), Some("c")).differs_from(&pair));
+        assert!(probe(None, Some("b")).differs_from(&pair));
     }
 
     #[test]

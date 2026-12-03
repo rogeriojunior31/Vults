@@ -1,5 +1,7 @@
 // One persistent bird per resting session (idle, or finished and waiting for the next prompt),
 // shared by the compact and open island.
+import { TINTS, tintOf } from "../agent-tint";
+import { behaviorOf } from "../character/flock/temper";
 import { pixelRatio, watchPixelRatio } from "../pixel-ratio";
 import { Bird, type Perch, type Thermal } from "../character/director";
 import { FrameCache, frameWidth, type SpriteSet } from "../character/sprites";
@@ -39,6 +41,8 @@ function flourish(set: SpriteSet, hash: number, b: SkyBox): Thermal["flourish"] 
 const MARGIN = 14;
 const key = sessionKey;
 const REST_MS = 30_000;
+/** How far (radians) a bird trails the one whose thermal it joined. */
+const TRAIL = 0.55;
 /** Resting birds go up, only by day (no sun, no thermal); with a song playing the idle ones court
  *  on the wire instead. */
 const resting = (s: SessionView) =>
@@ -55,8 +59,12 @@ export function floorOf(species: string): -1 | 0 | 1 {
   if (species === "atratus") return 0;
   return 1;
 }
-// Older illustrative states have no core rest clock; production always supplies it.
-const restAfter = (s: SessionView) => s.rested === true ? 0 : REST_MS;
+// Older illustrative states have no core rest clock; production always supplies it. Its temper
+// sets how long a bird stays on the wire before it goes up: a condor waits, a black vulture won't.
+const restMs = (species: string) => REST_MS * behaviorOf(species).rest;
+// The core says rested after its 30 s; a slow temper (a condor, a king) stays on past that for
+// the rest of its own (a quick one goes then: the core's rest is the shortest there is).
+const restAfter = (s: SessionView) => s.rested === true ? Math.max(0, restMs(s.species) - REST_MS) : restMs(s.species);
 /**
  * Each running subagent shows as a scout: a small Cathartes (the vultures that find food by smell)
  * taking off from its session's perch and circling low near it, gone when the subagent ends.
@@ -80,10 +88,21 @@ export class Sky {
   readonly canvas = document.createElement("canvas");
   private readonly ctx: CanvasRenderingContext2D;
   private readonly caches = new Map<SpriteSet, FrameCache>();
+  /** One accent map per color, so a flapping frame allocates none for the band. */
+  private readonly accents = new Map<string, { A: string }>();
+  private accentOf(color: string): { A: string } {
+    let a = this.accents.get(color);
+    if (!a) this.accents.set(color, (a = { A: color }));
+    return a;
+  }
   private readonly birds = new Map<string, {
     bird: Bird; set: SpriteSet; session: SessionView; idleAt: number | null; airborne: boolean;
     landingAt: number | null; scale: number; leaving: boolean; hash: number;
     takeoffAt: number; launchScale: number; music: boolean; part: string;
+    /** The thermal it circles in while up; kept while it trails another bird's. */
+    thermal?: Thermal; follows?: boolean;
+    /** The session whose bird's thermal it joined, while it trails it. */
+    leader?: string;
   }>();
   /** By "<session key>#<n>": a scout for each of a session's running subagents. */
   private readonly scouts = new Map<string, { bird: Bird; set: SpriteSet; owner: string; index: number; leaving: boolean }>();
@@ -142,7 +161,7 @@ export class Sky {
     const now = Clock.now();
     f.bird.want("idle", now);
     f.landingAt = now;
-    if (f.idleAt !== null) f.idleAt = now + REST_MS;
+    if (f.idleAt !== null) f.idleAt = now + restMs(f.session.species);
     this.draw();
   }
 
@@ -334,8 +353,7 @@ export class Sky {
     let changed = false, next = 1000;
     if (!this.colors) {
       const css = getComputedStyle(this.canvas);
-      this.colors = Object.fromEntries(["claude", "codex", "opencode", "qwen", "copilot", "other"].map(agent =>
-        [agent, css.getPropertyValue(`--agent-${agent}`).trim()]));
+      this.colors = Object.fromEntries(TINTS.map(tint => [tint, css.getPropertyValue(`--agent-${tint}`).trim()]));
     }
     // Nothing is drawn outside the island, whatever a flight's path.
     const b = this.box;
@@ -370,8 +388,30 @@ export class Sky {
         const rx = Math.max(20, b.width / 2 - MARGIN - 20 - hash % 5 * 16);
         const ry = Math.max(0, b.height / 2 - MARGIN - 8);
         const floor = -floorOf(f.session.species) * Math.min(14, Math.max(4, b.height * 0.12));
-        f.bird.soar({ cx: b.left + b.width / 2, cy: b.top + b.height / 2 - 8 + floor + (ry ? hash % 3 * 4 - 4 : 0),
-          rx, ry, lapMs: 9000 + hash % 4 * 700, phase: hash % 360 * Math.PI / 180, flourish: flourish(f.set, hash, b) }, now);
+        let thermal: Thermal = { cx: b.left + b.width / 2, cy: b.top + b.height / 2 - 8 + floor + (ry ? hash % 3 * 4 - 4 : 0),
+          rx, ry, lapMs: (9000 + hash % 4 * 700) * behaviorOf(f.session.species).lap, phase: hash % 360 * Math.PI / 180, flourish: flourish(f.set, hash, b) };
+        if (!f.airborne) {
+          // A social bird taking off while another circles joins its thermal: the same lap, a
+          // little behind it, at its own height (vultures find thermals by watching each other).
+          const found = behaviorOf(f.session.species).follows
+            ? [...this.birds.entries()].find(([, o]) => o !== f && o.airborne && !o.leaving && o.thermal && o.bird.isSoaring())
+            : undefined;
+          const lead = found?.[1];
+          f.follows = !!lead;
+          f.leader = found?.[0];
+          if (lead?.thermal) {
+            const at = lead.thermal.phase + (now - lead.takeoffAt) / lead.thermal.lapMs * Math.PI * 2;
+            thermal = { ...thermal, cx: lead.thermal.cx, rx: lead.thermal.rx, ry: lead.thermal.ry, lapMs: lead.thermal.lapMs, phase: at - TRAIL };
+          }
+        } else if (f.follows && f.thermal) {
+          // Still trailing: the lap it joined, in the island as it is now. Its leader's circle while
+          // that one is up (the island opened or folded since), its own once the leader has landed.
+          const lead = f.leader ? this.birds.get(f.leader) : undefined;
+          const shape = lead?.airborne && !lead.leaving && lead.thermal ? lead.thermal : thermal;
+          thermal = { ...thermal, rx: shape.rx, ry: shape.ry, lapMs: f.thermal.lapMs, phase: f.thermal.phase };
+        }
+        f.thermal = thermal;
+        f.bird.soar(thermal, now);
         if (!f.airborne) {
           f.airborne = true; f.landingAt = null; f.takeoffAt = now; f.launchScale = f.scale; changed = true;
         }
@@ -387,8 +427,8 @@ export class Sky {
       ctx.save();
       ctx.translate((shot.x + cx) * this.dpr, (shot.y + cy) * this.dpr);
       ctx.scale(scale, scale);
-      const accent = this.colors[f.session.agent];
-      this.cache(f.set).drawShot(ctx, { ...shot, x: -cx, y: -cy }, this.dpr, accent ? { A: accent } : undefined);
+      const accent = this.colors[tintOf(f.session)] || this.colors.other;
+      this.cache(f.set).drawShot(ctx, { ...shot, x: -cx, y: -cy }, this.dpr, accent ? this.accentOf(accent) : undefined);
       this.painted = paintBox;
       ctx.restore();
       next = Math.min(next, f.bird.nextChange(now));

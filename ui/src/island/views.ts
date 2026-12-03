@@ -99,6 +99,8 @@ export const BADGE: Partial<Record<SessionView["status"], string>> = {
   question: "question",
   finished: "finished",
   failed: "failed",
+  // At its plan's limit: asleep in pose, like a bird at night, so the mark says why.
+  ratelimited: "ratelimited",
 };
 
 /** A bird's badge: a request gone back to its terminal, its state's, or a quiet bird's flag (grey, then amber when loud). */

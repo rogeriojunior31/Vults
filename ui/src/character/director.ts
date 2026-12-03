@@ -196,7 +196,7 @@ function flourishAt(set: SpriteSet, th: Thermal, t: number, y: number): { frame:
 const flapBeat = (t: number, th: Thermal, every: number) =>
   ((t + th.phase * 1000) % every + every) % every;
 
-const wingbeat = (t: number) => ["fly_up", "glide", "fly_down", "glide"][Math.floor(Math.max(0, t) / 65) % 4];
+const wingbeat = (t: number) => ["fly_fold", "fly_up", "fly_down", "glide"][Math.floor(Math.max(0, t) / 65) % 4];
 
 export class Bird {
   private clip = "idle";

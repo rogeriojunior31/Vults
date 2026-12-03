@@ -2598,6 +2598,8 @@ export default {
   "Size": "Tamaño",
   "{n} new": "{n} nuevas",
   "{n} more: see them all in the Nest": "{n} más: míralas todas en el Nido",
+  "Click a bird to open it; right-click it for its quick actions.": "Haz clic en un buitre para abrirlo; clic derecho para sus acciones rápidas.",
+  "{n} more. Waiting for you: {names}. See them all in the Nest.": "{n} más. Te esperan: {names}. Míralas todas en el Nido.",
   "Destructive: no policy ever allows it": "Destructivo: ninguna política lo permite",
   "Your policy asks first for this": "Tu política pide preguntar antes",
   "Reading…": "Leyendo…",

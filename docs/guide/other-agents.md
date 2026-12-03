@@ -22,7 +22,7 @@ Point the tool's hooks at the relay with a name of your choice (on Windows the r
 - The event name comes from `hook_event_name` in the JSON, or from the last argument. Claude Code's
   event names are read, and Cursor's too.
 - Each session needs an id: `session_id`, or `conversation_id`, `sessionId` or `conversationId`.
-  An event without one is dropped. Sessions show under the tool's name, in violet.
+  An event without one is dropped. Sessions show under the tool's name, in violet (a tool Vults knows by name, such as Cursor or Kimi Code, in its own color).
 
 The fields it reads are in [Hook protocol](../reference/protocol.md). The relay always exits 0 and
 prints nothing for these tools, but a relay that is missing makes the command fail: end every hook
