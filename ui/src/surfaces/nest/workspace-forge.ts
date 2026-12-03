@@ -1,15 +1,13 @@
 // The workspace bar's connections (W4, W5): only what GitHub can do for this branch. *Create pull
 // request* is drafted from the conversation, shown as a prepared write and sent with a click;
 // *Open pull request* when one exists, with its checks dot. Nothing here writes on its own.
+import type { BranchPr, BranchState, CreatePr, Workspace } from "../../contracts";
 import { el } from "../../dom";
 import { t } from "../../i18n";
 import { icon } from "../../island/icons";
 import { brandMark } from "../../brands";
-import type { Workspace } from "./workspace-bar";
 
-export type BranchPr = { number: number; title: string; url: string | null; draft: boolean; base: string | null; checks: "passing" | "failing" | "pending" | null };
-export type BranchState = { base: string | null; pushed: boolean; pr: BranchPr | null };
-export type CreatePr = { operation: "create"; repository: string; base: string; head: string; title: string; body: string; draft: boolean };
+export type { BranchPr, BranchState, CreatePr };
 
 export type ForgeBackend = {
   branch: (repository: string, branch: string) => Promise<BranchState>;

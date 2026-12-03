@@ -5071,9 +5071,10 @@ pub async fn chat_delete(
 
 /// The API chat as the island sees it: usable now (a key saved, or a local server), and by whom.
 #[derive(serde::Serialize, Clone)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct ApiStatus {
-    ready: bool,
-    label: &'static str,
+    pub(crate) ready: bool,
+    pub(crate) label: &'static str,
 }
 
 /// One provider in Settings → Chat. Whether a key is saved, never the key itself.

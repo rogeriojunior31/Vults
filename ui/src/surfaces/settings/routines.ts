@@ -2,40 +2,12 @@
 // Specialists editor (S10). Each task: its specialist, when, the next run, the last result, a
 // switch, Run now and Delete; a short form adds one. Its states: loading, error with Try again,
 // empty, the list; a failed add keeps what was typed.
+import type { NewRoutine, RoutineList, RoutineTask } from "../../contracts";
 import { el } from "../../dom";
 import { locale, t, tk } from "../../i18n";
 import { button, confirmed } from "./pieces";
 
-export interface RoutineTask {
-  id: number;
-  name: string;
-  profile: string;
-  prompt: string;
-  folder: string | null;
-  schedule: string;
-  enabled: boolean;
-  fullAccess: boolean;
-  cardWaitMin: number;
-  nextMs: number | null;
-  lastMs: number | null;
-  lastOutcome: string | null;
-  lastDetail: string | null;
-  running: boolean;
-}
-
-export interface RoutineList {
-  tasks: RoutineTask[];
-  specialists: { id: string; title: string }[];
-  switch: boolean;
-}
-
-export interface NewRoutine {
-  name: string;
-  profile: string;
-  prompt: string;
-  folder: string | null;
-  schedule: string;
-}
+export type { NewRoutine, RoutineList, RoutineTask };
 
 export interface RoutinesApi {
   list(): Promise<RoutineList>;

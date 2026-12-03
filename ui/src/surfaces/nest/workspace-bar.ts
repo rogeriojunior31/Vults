@@ -3,15 +3,14 @@
 // changes and *Chat here*. It reads only; *New worktree…* hands over to the chat, which says where
 // one would go and makes it on a click (section 4, step 8). The folder's project actions sit at its
 // end, each run only after its confirmation (step 7).
+import type { Workspace, WorktreeRow } from "../../contracts";
 import { el } from "../../dom";
 import { t } from "../../i18n";
 import { icon } from "../../island/icons";
 import { brandMark } from "../../brands";
 import { distroFailure } from "../../machine-errors";
 
-/** `ahead`: commits on the branch its upstream lacks; null with no upstream. */
-export type Workspace = { name: string; github: string | null; branch: string | null; worktree: boolean; root: string; ahead?: number | null; /** The WSL distro the folder is in; none on this computer. */ distro?: string | null };
-export type WorktreeRow = { path: string; branch: string | null; current: boolean; changes: number | null };
+export type { Workspace, WorktreeRow };
 
 export type WorkspaceBarBackend = {
   read: (folder: string | null) => Promise<Workspace | null>;

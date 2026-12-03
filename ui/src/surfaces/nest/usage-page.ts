@@ -6,6 +6,7 @@
 // column keeps its 2 px gaps and rounded end at any width; its scale is a real one, every column
 // reads out on hover or with the arrow keys, and a table carries the same figures for a reader.
 // An hour older than what Vults keeps is *not kept*, never zero.
+import type { LocalUsage, UsageCostSource as CostSource, UsageHour } from "../../contracts";
 import { el } from "../../dom";
 import { locale, t } from "../../i18n";
 import { money, tokens } from "../../cost";
@@ -14,19 +15,7 @@ import { viewState } from "./view-state";
 import { areas, monotone } from "./usage-bands";
 
 export { monotone };
-
-export type CostSource = "reported" | "priced" | "unpriced";
-export type UsageHour = {
-  hour: number; provider: string; model: string;
-  input: number; cacheRead: number; cacheWrite5m: number; cacheWrite1h: number; output: number; reasoning: number;
-  replies: number;
-  cost: { input: number; cacheRead: number; cacheWrite: number; output: number; savings: number; source: CostSource };
-  /** Where it was spent: `local`, or `wsl:<distro>`. One model's hour on two machines is two rows;
-   *  every total here adds them up. */
-  machine?: string;
-};
-/** What the backend answers: the hours, and from when this computer keeps them (epoch ms). */
-export type LocalUsage = { hours: UsageHour[]; keptFromMs: number };
+export type { CostSource, LocalUsage, UsageHour };
 export type UsageBackend = (fromMs: number, toMs: number, scan: boolean) => Promise<LocalUsage>;
 
 export type Range = "24h" | "7d" | "30d" | "90d";

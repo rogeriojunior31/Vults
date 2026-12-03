@@ -7353,6 +7353,7 @@ dependencies = [
  "tracing",
  "tracing-appender",
  "tracing-subscriber",
+ "ts-rs",
  "vults-agent-config",
  "vults-agents",
  "vults-audio",

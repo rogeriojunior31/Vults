@@ -426,6 +426,7 @@ fn web_engine() -> String {
 /// and every answer is on the audit log.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub enum ChatAccess {
     /// A card for every call no Always rule covers.
     #[default]
@@ -712,6 +713,8 @@ pub struct SettingsState(pub Mutex<Settings>);
 
 /// What the windows may read.
 #[derive(Serialize, Clone)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[cfg_attr(test, ts(rename = "AppSettings"))]
 pub struct Public {
     #[serde(rename = "questionAgents")]
     pub question_agents: bool,
@@ -736,8 +739,10 @@ pub struct Public {
     #[serde(rename = "meetingSummary")]
     pub meeting_summary: bool,
     #[serde(rename = "dictationStyle")]
+    #[cfg_attr(test, ts(as = "crate::contracts::ts::DictationStyle"))]
     pub dictation_style: vults_dictation::cleanup::Style,
     #[serde(rename = "dictationWriteIn")]
+    #[cfg_attr(test, ts(as = "Option<crate::contracts::ts::DictationOutputLanguage>"))]
     pub dictation_write_in: Option<vults_dictation::cleanup::Language>,
     #[serde(rename = "dictationSessionsEnglish")]
     pub dictation_sessions_english: bool,
@@ -752,6 +757,7 @@ pub struct Public {
     #[serde(rename = "dictationRetryBase")]
     pub dictation_retry_base: bool,
     #[serde(rename = "dictationMusic")]
+    #[cfg_attr(test, ts(as = "crate::contracts::ts::DictationMusic"))]
     pub dictation_music: vults_platform::music::Mode,
     #[serde(rename = "dictationCancelByVoice")]
     pub dictation_cancel_by_voice: bool,
@@ -783,6 +789,7 @@ pub struct Public {
     pub open_on_hover: bool,
     pub monitor: Option<String>,
     #[serde(rename = "islandSpot")]
+    #[cfg_attr(test, ts(as = "crate::contracts::ts::IslandSpot"))]
     pub island_spot: IslandSpot,
     #[serde(rename = "nowPlaying")]
     pub now_playing: bool,
@@ -797,12 +804,15 @@ pub struct Public {
     #[serde(rename = "usageKeepDays")]
     pub usage_keep_days: u32,
     #[serde(rename = "priceOverrides")]
+    #[cfg_attr(test, ts(as = "BTreeMap<String, crate::contracts::ts::PriceOverride>"))]
     pub price_overrides: BTreeMap<String, vults_agents::prices::Override>,
     #[serde(rename = "nativeChat")]
     pub native_chat: bool,
     #[serde(rename = "chatFallback")]
+    #[cfg_attr(test, ts(type = "ChatProvider | null"))]
     pub chat_fallback: Option<String>,
     #[serde(rename = "chatEngine")]
+    #[cfg_attr(test, ts(type = "ChatProvider | null"))]
     pub chat_engine: Option<String>,
     #[serde(rename = "chatTitles")]
     pub chat_titles: bool,
@@ -819,14 +829,18 @@ pub struct Public {
     pub memory_suggest: bool,
     pub sleep: bool,
     #[serde(rename = "zecaSpeaks")]
+    #[cfg_attr(test, ts(as = "crate::contracts::ts::ZecaSpeaks"))]
     pub zeca_speaks: vults_core::speech::Speak,
     pub routines: bool,
     #[serde(rename = "zecaSpecies")]
     pub zeca_species: String,
     #[serde(rename = "zecaLook")]
+    #[cfg_attr(test, ts(type = "Outfit"))]
     pub zeca_look: vults_core::looks::Outfit,
+    #[cfg_attr(test, ts(as = "crate::contracts::ts::Flock"))]
     pub flock: vults_core::flock::Flock,
     pub visitors: bool,
+    #[cfg_attr(test, ts(as = "crate::contracts::ts::Presence"))]
     pub presence: crate::panel::Presence,
     pub notifications: bool,
     #[serde(rename = "quietWhenWatching")]
@@ -838,6 +852,7 @@ pub struct Public {
     pub history: bool,
     pub widget: Option<crate::widget::Corner>,
     #[serde(rename = "openLinks")]
+    #[cfg_attr(test, ts(as = "crate::contracts::ts::OpenLinks"))]
     pub open_links: OpenLinks,
     /// Do not disturb until then (epoch seconds), while it lasts.
     #[serde(rename = "dndUntil")]
@@ -846,6 +861,7 @@ pub struct Public {
     #[serde(rename = "setupDone")]
     pub setup_done: bool,
     pub language: Option<String>,
+    #[cfg_attr(test, ts(as = "crate::contracts::ts::Theme"))]
     pub theme: Theme,
     /// The language in use (`pt-BR`): the choice, or the system's.
     pub lang: String,

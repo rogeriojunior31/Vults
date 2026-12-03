@@ -2,17 +2,12 @@
 // line numbers and the review threads at their line, and *Viewed* per file (C10), kept on this
 // computer for the commit it was viewed at. Read-only; the patch is the author's text, drawn as text.
 
+import type { FilePage, LineComment, PrFile } from "../../contracts";
 import { el } from "../../dom";
 import { t, tk } from "../../i18n";
 
-export type PrFile = {
-  path: string; previous: string | null; status: string; additions: number; deletions: number;
-  patch: string | null; patchOmitted: boolean;
-};
-export type FilePage = { files: PrFile[]; next: number | null };
+export type { FilePage, LineComment, PrFile };
 export type ReadFiles = (repository: string, number: number, page: number) => Promise<FilePage>;
-/** A comment on a line of the diff, drafted here and sent with the review (C9). */
-export type LineComment = { path: string; line: number; side: "LEFT" | "RIGHT"; body: string };
 /** GitHub takes at most this many line comments with one review. */
 export const MAX_LINE_COMMENTS = 10;
 type Thread = { path: string; line: number | null; resolved: boolean; outdated: boolean; more: number;

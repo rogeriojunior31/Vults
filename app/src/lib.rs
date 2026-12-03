@@ -9,6 +9,7 @@ mod connector_snapshots;
 mod connectors;
 mod context;
 mod continuation;
+mod contracts;
 mod delegate;
 #[cfg(target_os = "linux")]
 mod dictation;

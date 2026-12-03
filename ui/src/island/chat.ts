@@ -4,7 +4,7 @@
 // message. No Tauri here: the backend comes in.
 import { applyActivity, emptyActivity, readActivity } from "./chat-activity";
 import { brandMark } from "../brands";
-import type { AgentGithubGrant, AgentSnapshotGrant, SpecialistFiles, AgentDefaults, AgentProfileState, AgentProvider, ChatActivity, ChatActivityEvent } from "../bridge";
+import type { AgentGithubGrant, AgentSnapshotGrant, SpecialistFiles, AgentDefaults, AgentProfileState, AgentProvider, ChatActivity, ChatActivityEvent, ResumeView } from "../bridge";
 import { Clock } from "../clock";
 import type { ChatDraft, ChatMention, UsageWindow, SessionView, ChatView } from "../bridge";
 import { NAME_BY_KIND } from "../agents";
@@ -47,7 +47,7 @@ const GITHUB_CONTROL_EFFECT: Record<string, string> = {
 
 /** A conversation stopped at its engine's usage limit (T7): the reset, if the engine said, and
  *  whether a resume waits for it. */
-export type ResumeView = { conversation: number; at: number | null; waiting: boolean; gone?: boolean };
+export type { ResumeView };
 
 type ChatReset = { provider: ChatProvider; generation: number } & Pick<OpenedConversation, "profileTitle" | "profileRevision" | "profileSpecies" | "profileLook">;
 

@@ -2,26 +2,13 @@
 // its newest commit (failed jobs, their failed steps and GitHub's own error lines); for a release,
 // its notes and files. Read once per row and commit when the detail opens; the header's Refresh
 // reads again. The text is the repository's, untrusted: drawn as text, notes as Markdown DOM.
+import type { BranchFailure, LatestRelease } from "../../contracts";
 import { el } from "../../dom";
 import { t } from "../../i18n";
 import { renderFull } from "../../island/markdown";
 import type { RowView } from "../../view.gen";
 
-export type BranchFailure = {
-  commit: string | null;
-  /** False when the branch has no Actions runs: its checks come from another service. */
-  actions: boolean;
-  jobs: {
-    workflow: string; name: string; steps: string[];
-    errors: { message: string; path: string | null; line: number | null }[];
-    /** With no error marked by GitHub: the log's error lines and what led to them. */
-    excerpt?: string | null;
-  }[];
-};
-export type LatestRelease = {
-  tag: string | null; name: string | null; author: string | null; notes: string; cut: boolean;
-  assets: { name: string; size: number | null; downloads: number | null }[]; moreAssets: number;
-} | null;
+export type { BranchFailure, LatestRelease };
 export type RowReads = {
   failure: (repository: string, branch: string) => Promise<BranchFailure>;
   release: (repository: string) => Promise<LatestRelease>;

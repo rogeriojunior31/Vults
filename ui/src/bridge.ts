@@ -6,10 +6,90 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import type { AgentKind, Diff, RowView, SessionView, ViewModel } from "./view.gen";
 import type { InstallAgent } from "./agents.gen";
 import { sessionRef, type SessionId } from "./session-key";
-import type { Activity, GithubGrid } from "./surfaces/settings/activity";
-import type { NewRoutine, RoutineList } from "./surfaces/settings/routines";
 import { installWindowsDrop, type FileDropTransport } from "./windows-drop";
-import { followLinkClicks, systemBrowser, type OpenLinks } from "./links";
+import { followLinkClicks, systemBrowser } from "./links";
+import type {
+  Activity as SettingsActivity,
+  ApiStatus,
+  AppSettings,
+  BranchFailure,
+  BranchState,
+  ChatAccess,
+  ChatProvider,
+  Corner,
+  CreatePr,
+  DictationMusic,
+  DictationOutputLanguage,
+  DictationStyle,
+  EditorFound,
+  EventName,
+  FilePage,
+  Flock,
+  GithubGrid,
+  IslandSpot,
+  IssueAct,
+  IssuePage,
+  IssueQuery,
+  ItemDetail,
+  LatestRelease,
+  LineComment,
+  LocalUsage,
+  NewRoutine,
+  OpenLinks,
+  PrAct,
+  Presence,
+  PriceOverride,
+  ProjectPrefs,
+  ResumeView,
+  ReviewEvent,
+  RoutineList,
+  SettingsChange,
+  Theme,
+  Workspace,
+  WorktreeRow,
+  ZecaSpeaks,
+} from "./contracts";
+
+export type {
+  ApiStatus,
+  AppSettings,
+  BranchFailure,
+  BranchState,
+  ChatAccess,
+  ChatProvider,
+  Corner,
+  CreatePr,
+  DictationMusic,
+  DictationOutputLanguage,
+  DictationStyle,
+  EditorFound,
+  EventName,
+  FilePage,
+  Flock,
+  GithubGrid,
+  IslandSpot,
+  IssueAct,
+  IssuePage,
+  IssueQuery,
+  ItemDetail,
+  LatestRelease,
+  LineComment,
+  LocalUsage,
+  NewRoutine,
+  OpenLinks,
+  PrAct,
+  Presence,
+  PriceOverride,
+  ProjectPrefs,
+  ResumeView,
+  ReviewEvent,
+  RoutineList,
+  SettingsChange,
+  Theme,
+  Workspace,
+  WorktreeRow,
+  ZecaSpeaks,
+};
 
 // Every page that opens a link notes whether its click was a Ctrl+click (links.ts).
 if (typeof window !== "undefined" && typeof window.addEventListener === "function") followLinkClicks(window);
@@ -172,7 +252,6 @@ export interface UsageWindow {
 }
 
 /** Who the chat talks through: a CLI, or a provider's API with the user's key (or a local model). */
-export type ChatProvider = "claude" | "codex" | "api" | `acp:${string}`;
 /** The paired phone (L2) as Settings shows it. */
 export type PhoneDevice = { id: string; name: string; pairedAt: number; revoked: boolean };
 export type PhoneSettings = {
@@ -205,10 +284,6 @@ export type EngineState = "missing" | "installed" | "signed-in";
 export type ChatEngines = { claude: EngineState; codex: EngineState; acp?: { id: `acp:${string}`; title: string }[]; distro?: string | null };
 
 /** The API chat as the island sees it: usable now, and through whom. */
-export interface ApiStatus {
-  ready: boolean;
-  label: string;
-}
 
 /** One provider in Settings → Chat. Whether a key is saved, never the key itself. */
 export interface ApiProvider {
@@ -222,7 +297,6 @@ export interface ApiProvider {
 }
 
 /** Where the flock draws its birds from. */
-export type Flock = "brazil" | "americas" | "world";
 
 /** A reply to one question: a choice or the user's own words, or several for a multi-select. */
 export type Answer = string | string[];
@@ -242,13 +316,6 @@ export interface ConnectorStatus {
 }
 
 /** What the user chose for one project folder; a choice left out is off. */
-export interface ProjectPrefs {
-  mute?: boolean;
-  pin?: boolean;
-  hide?: boolean;
-  /** Its flock's species, chosen by the user; absent, the pool draws it. */
-  species?: string;
-}
 export type ProjectPref = "mute" | "pin" | "hide";
 /** The answer to a quiet bird (crates/core `silence::Hush`). */
 export type Hush = "snooze" | "keep-going" | "dismiss";
@@ -561,7 +628,6 @@ export type ChatSync =
 export type ChatAnswer = "allow" | "deny" | "always";
 
 /** Who answers the chat's cards (ADR 0002): a card, the user's policies, or full access. */
-export type ChatAccess = "ask" | "policies" | "full";
 
 export type ChatActivityEvent =
   | { type: "reasoning"; text: string }
@@ -631,8 +697,6 @@ export interface Dropped {
   recipient?: string | null;
 }
 
-/** A setting that changed somewhere (the island, the tray, Settings); only those present changed. */
-export type Theme = "sp-night-paulista" | "sp-night-garoa" | "sp-night-jaragua" | "dark" | "light";
 export type DictationWords = {
   words: string[];
   replacements: { id: number; from: string; to: string }[];
@@ -646,24 +710,9 @@ export type DictationWordsChange =
 
 export type DictationTry = { text: string; cancelled: boolean; segments: { text: string; kind: "snippet" | "replacement" | "spelling" | "spokenCode" | null; rule: string | null }[] };
 
-export type DictationStyle = "verbatim" | "natural" | "polished" | "prompt";
-export type DictationOutputLanguage = "en" | "pt-BR" | "es" | "zh";
-
-export type DictationMusic = "lower" | "pause" | "leave";
-
-export type SettingsChange = { labs?: Record<string, boolean>; questionAgents?: boolean; theme?: Theme; sounds?: boolean; volume?: number; api?: ApiStatus; foldAfter?: number; openOnHover?: boolean; voice?: boolean; zecaSpecies?: string; visitors?: boolean; presence?: Presence; zeca?: boolean; nativeChat?: boolean; chatFallback?: ChatProvider | null; chatEngine?: ChatProvider | null; dictationKeep?: string; dictationSound?: boolean; dictationCommands?: boolean; dictationCommandMedia?: boolean; dictationCommandApps?: boolean; dictationCommandOutput?: boolean; dictationCleanup?: boolean; meetingSummary?: boolean; voiceRealtime?: boolean; dictationStyle?: DictationStyle; dictationWriteIn?: DictationOutputLanguage | null; dictationSessionsEnglish?: boolean; dictationCommandChat?: boolean; dictationMusic?: DictationMusic; dictationCancelByVoice?: boolean; dictationSpokenCode?: boolean; dictationCutRepeats?: boolean; dictationRetryBase?: boolean; dictationVocabulary?: boolean; dictationProjectVocabulary?: boolean; dictationMicrophone?: string | null; dictationDoubleTap?: boolean; dictationSpaceLock?: boolean; dictationEscapeCancel?: boolean; dictationCaption?: boolean; dictationInsert?: boolean; chatAccess?: ChatAccess; memory?: boolean; journalSummary?: boolean; localEmbeddings?: boolean; memorySuggest?: boolean; sleep?: boolean; routines?: boolean; zecaLook?: string; widget?: Corner | null; openLinks?: OpenLinks; projects?: Record<string, ProjectPrefs>; dndUntil?: number | null; language?: string | null; lang?: string; history?: boolean; flock?: Flock };
-
-/** The presence preset (crates/core `Presence`). */
-export type Presence = "island" | "panel" | "quiet" | "paused";
-/** When Zeca's unasked lines come forward (Settings → Zeca, K1). */
-export type ZecaSpeaks = "now" | "debrief" | "never";
-/** Where the island sits (Windows): the top of the screen, or the taskbar. */
-export type IslandSpot = "top" | "taskbar-center" | "taskbar-status";
 /** `strip` is the taskbar's thickness when the island sits on it (0 otherwise); `align` where its
  *  shape stands across the window. */
 export type Place = { presence: Presence; dock: "top" | "bottom"; strip?: number; align?: "center" | "end" };
-/** The screen corner of the corner widget. */
-export type Corner = "top-left" | "top-right" | "bottom-left" | "bottom-right";
 
 export type AgentProfileEdit =
   | { action: "create"; title: string; instructions: string; species: string; look: string; skill_ids: string[] }
@@ -825,16 +874,16 @@ export const Bridge = {
   closeSettings: () => invoke<void>("close_settings"),
   /** What broke on a failing branch's newest commit, read on GitHub for its detail. */
   githubBranchFailure: (repository: string, branch: string) =>
-    invoke<import("./surfaces/nest/connections-runs").BranchFailure>("github_branch_failure", { repository, branch }),
+    invoke<BranchFailure>("github_branch_failure", { repository, branch }),
   /** A repository's newest release: notes and files. */
   githubLatestRelease: (repository: string) =>
-    invoke<import("./surfaces/nest/connections-runs").LatestRelease>("github_latest_release", { repository }),
+    invoke<LatestRelease>("github_latest_release", { repository }),
   githubItemDetail: (repository: string, number: number, before: string | null) =>
-    invoke<import("./surfaces/nest/connections-detail").ItemDetail>("github_item_detail", { repository, number, before }),
+    invoke<ItemDetail>("github_item_detail", { repository, number, before }),
   githubPrFiles: (repository: string, number: number, page: number) =>
-    invoke<import("./surfaces/nest/connections-code").FilePage>("github_pr_files", { repository, number, page }),
+    invoke<FilePage>("github_pr_files", { repository, number, page }),
   githubIssueOpen: (repository: string, number: number) => invoke<void>("github_issue_open", { repository, number, system: systemBrowser() }),
-  githubIssuePropose: (act: import("./surfaces/nest/connections-detail").IssueAct) =>
+  githubIssuePropose: (act: IssueAct) =>
     invoke<{ id: number; login: string | null }>("github_issue_propose", { act }),
   githubIssueConfirm: (id: number) => invoke<unknown>("github_issue_confirm", { id }),
   githubRerunPropose: (repository: string, headSha: string) =>
@@ -842,14 +891,14 @@ export const Bridge = {
   githubThreadPropose: (id: string, resolve: boolean) =>
     invoke<{ id: number; login: string | null; path: string | null; line: number | null }>("github_thread_propose", { id, resolve }),
   githubBranchState: (repository: string, branch: string) =>
-    invoke<import("./surfaces/nest/workspace-forge").BranchState>("github_branch_state", { repository, branch }),
-  githubPrPropose: (act: import("./surfaces/nest/connections-detail").PrAct | import("./surfaces/nest/workspace-forge").CreatePr | { operation: "review"; repository: string; number: number; event: import("./surfaces/nest/connections-detail").ReviewEvent; body: string; comments: import("./surfaces/nest/connections-code").LineComment[] }) =>
+    invoke<BranchState>("github_branch_state", { repository, branch }),
+  githubPrPropose: (act: PrAct | CreatePr | { operation: "review"; repository: string; number: number; event: ReviewEvent; body: string; comments: LineComment[] }) =>
     invoke<{ id: number; login: string | null; head: string | null }>("github_pr_propose", { act }),
   githubIssueCancel: (id: number) => invoke<void>("github_issue_cancel", { id }),
   githubRepoLabels: (repository: string) =>
     invoke<{ name: string; color: string | null }[]>("github_repo_labels", { repository }),
-  githubIssues: (q: import("./surfaces/nest/connections-issues").IssueQuery, after: string | null) =>
-    invoke<import("./surfaces/nest/connections-issues").IssuePage>("github_issues", { ...q, after }),
+  githubIssues: (q: IssueQuery, after: string | null) =>
+    invoke<IssuePage>("github_issues", { ...q, after }),
   settingsIsOpen: () => invoke<boolean>("settings_is_open"),
   /** About's Documentation: the app opens its fixed docs address in the browser. */
   openDocs: () => invoke<void>("open_docs"),
@@ -874,9 +923,8 @@ export const Bridge = {
     typeof limitMicrousd === "string" && /^(0|[1-9]\d{0,18})$/.test(limitMicrousd) && BigInt(limitMicrousd) <= 9223372036854775807n
       ? invoke<void>("set_voice_realtime", { on, limitMicrousd, model })
       : Promise.reject(new Error("Invalid realtime voice budget.")),
-  settingsDefaults: () => invoke<Record<string, unknown>>("settings_defaults"),
-  appSettings: () =>
-    invoke<{ questionAgents: boolean; antigravityApprovals: boolean; labs: Record<string, boolean>; theme: Theme; history: boolean; sounds: boolean; volume: number; autostart: boolean; foldAfter: number; openOnHover: boolean; monitor: string | null; islandSpot?: IslandSpot; nowPlaying: boolean; codexUsage: boolean; claudeUsage: boolean; claudeResets?: boolean; priceUpdates: boolean; usageKeepDays?: number; priceOverrides?: Record<string, { like?: string; input?: number; output?: number; cacheRead?: number; cacheWrite?: number }>; nativeChat: boolean; chatFallback?: ChatProvider | null; chatEngine?: ChatProvider | null; chatTitles?: boolean; dictationKeep: string; dictationSound: boolean; dictationCommands: boolean; dictationCommandMedia: boolean; dictationCommandApps: boolean; dictationCommandOutput: boolean; dictationCleanup: boolean; meetingSummary: boolean; dictationStyle: DictationStyle; dictationWriteIn: DictationOutputLanguage | null; dictationSessionsEnglish: boolean; dictationCommandChat: boolean; dictationMusic: DictationMusic; dictationCancelByVoice: boolean; dictationSpokenCode: boolean; dictationCutRepeats: boolean; dictationRetryBase: boolean; dictationVocabulary: boolean; dictationProjectVocabulary: boolean; dictationMicrophone: string | null; dictationDoubleTap: boolean; dictationSpaceLock: boolean; dictationEscapeCancel: boolean; dictationCaption: boolean; dictationInsert: boolean; dictationInsertAvailable: boolean; dictationWayland: boolean; chatAccess: ChatAccess; memory: boolean; journalSummary: boolean; localEmbeddings: boolean; memorySuggest: boolean; sleep: boolean; zecaSpeaks?: ZecaSpeaks; routines?: boolean; zecaSpecies: string; zecaLook: string; flock: Flock; visitors: boolean; presence: Presence; notifications: boolean; quietWhenWatching: boolean; keepAwake: boolean; zeca: boolean; widget: Corner | null; openLinks?: OpenLinks; chatSettleDays?: number | null; dndUntil: number | null; language: string | null; lang: string; setupDone: boolean; settingsPath: string; dataPath: string }>("app_settings"),
+  settingsDefaults: () => invoke<AppSettings>("settings_defaults"),
+  appSettings: () => invoke<AppSettings>("app_settings"),
   /** "While you were away" read: it goes. */
   digestDismiss: () => invoke<void>("digest_dismiss"),
   debriefDismiss: () => invoke<void>("debrief_dismiss"),
@@ -1093,7 +1141,7 @@ export const Bridge = {
   /** `en`, `pt-BR`, `es`, `zh`, or null to follow the system. */
   setLanguage: (language: string | null) => invoke<void>("set_language", { language }),
   /** Settings → Activity: the week of `monday` (this week's when null), the weeks, the grid. */
-  activity: (monday: string | null) => invoke<Activity>("activity", { monday }),
+  activity: (monday: string | null) => invoke<SettingsActivity>("activity", { monday }),
   setHistory: (on: boolean) => invoke<void>("set_history", { on }),
   clearHistory: () => invoke<void>("clear_history"),
   /** The user's GitHub contribution calendar, only with the GitHub connector on (kept an hour). */
@@ -1142,12 +1190,12 @@ export const Bridge = {
   spaceUsed: () => invoke<{ voiceModels: number; meetings: number; database: number; logs: number }>("space_used"),
   chatPaste: (name: string, bytes: number[]) => invoke<string>("chat_paste", { name, bytes }),
   chatPaths: (folder: string | null, query: string) => invoke<{ path: string; dir: boolean }[]>("chat_paths", { folder, query }),
-  chatWorkspace: (folder: string | null) => invoke<import("./surfaces/nest/workspace-bar").Workspace | null>("chat_workspace", { folder }),
+  chatWorkspace: (folder: string | null) => invoke<Workspace | null>("chat_workspace", { folder }),
   chatSearch: (query: string) => invoke<{ id: number; excerpt: string }[]>("chat_search", { query }),
   chatFolderFor: (repository: string) => invoke<string | null>("chat_folder_for", { repository }),
-  editorsFound: () => invoke<import("./surfaces/nest/open-in").EditorFound[]>("editors_found"),
+  editorsFound: () => invoke<EditorFound[]>("editors_found"),
   openIn: (id: string, path: string, line: number | null) => invoke<void>("open_in", { id, path, line }),
-  chatWorktrees: (folder: string | null) => invoke<import("./surfaces/nest/workspace-bar").WorktreeRow[]>("chat_worktrees", { folder }),
+  chatWorktrees: (folder: string | null) => invoke<WorktreeRow[]>("chat_worktrees", { folder }),
   /** Where a new worktree of the folder's repository would go, and its branch (section 4, step 8). */
   chatWorktreePlan: (folder: string) => invoke<WorktreePlan>("chat_worktree_plan", { folder }),
   /** Makes the worktree the plan showed; its folder. */
@@ -1253,7 +1301,7 @@ export const Bridge = {
     void listen<{ id: number; title: string }>("chat-titled", e => cb(e.payload.id, e.payload.title));
   },
   usageLocal: (fromMs: number, toMs: number, scan: boolean) =>
-    invoke<import("./surfaces/nest/usage-page").LocalUsage>("usage_local", { fromMs, toMs, scan }),
+    invoke<LocalUsage>("usage_local", { fromMs, toMs, scan }),
   /** A plan's own usage page in the browser (Plans tab): fixed addresses, Claude's or Codex's. */
   openPlanPage: (agent: "claude" | "codex") => invoke<void>("open_plan_page", { agent }),
   /** Plans' *Read again*: both plan reads now, each still behind its switch and the gate. */
@@ -1263,7 +1311,7 @@ export const Bridge = {
     invoke<string>("plan_use_reset", { agent, kind: kind ?? null, machine: machine ?? null }),
   chatRetitle: (id: number) => invoke<string>("chat_retitle", { id }),
   setUsageKeep: (days: number) => invoke<void>("set_usage_keep", { days }),
-  setPriceOverride: (model: string, price: { like?: string; input?: number; output?: number; cacheRead?: number; cacheWrite?: number } | null) =>
+  setPriceOverride: (model: string, price: PriceOverride | null) =>
     invoke<void>("set_price_override", { model, price }),
   setChatTitles: (on: boolean) => invoke<void>("set_chat_titles", { on }),
   /** Scheduled runs (the network gate's switch for scheduled tasks, with their Lab). */
@@ -1297,8 +1345,8 @@ export const Bridge = {
   onChatResume(cb: () => void): void {
     void listen<unknown>("chat-resume", () => cb());
   },
-  chatResumeState: () => invoke<import("./island/chat").ResumeView | null>("chat_resume_state"),
-  chatResumeWait: () => invoke<import("./island/chat").ResumeView>("chat_resume_wait"),
+  chatResumeState: () => invoke<ResumeView | null>("chat_resume_state"),
+  chatResumeWait: () => invoke<ResumeView>("chat_resume_wait"),
   chatResumeCancel: () => invoke<void>("chat_resume_cancel"),
   setChatSettleDays: (days: number | null) => invoke<void>("set_chat_settle_days", { days }),
   onChat(cb: (d: ChatDelta) => void): void {

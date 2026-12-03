@@ -2,6 +2,7 @@
 // the tab opens or a filter changes (never on a timer), grouped by repository, a page at a time.
 // Its detail is the same reading as a pull request's (connections-detail.ts). Read-only.
 
+import type { IssuePage, IssueQuery, IssueRow } from "../../contracts";
 import { el } from "../../dom";
 import { t, tk } from "../../i18n";
 import { ago } from "../../island/board";
@@ -9,18 +10,7 @@ import { icon } from "../../island/icons";
 import type { createItemDetail } from "./connections-detail";
 import { sidePanel } from "./panels";
 
-export type IssueQuery = {
-  involvement: "owned" | "involves" | "assigned" | "author" | "mentions";
-  state: "open" | "closed" | "all";
-  sort: "updated" | "created";
-  words: string;
-};
-export type IssueRow = {
-  repository: string; number: number; title: string; url: string; state: string;
-  author: string | null; createdAt: string | null; updatedAt: string | null;
-  labels: { name: string; color: string | null }[]; comments: number;
-};
-export type IssuePage = { total: number; items: IssueRow[]; next: string | null };
+export type { IssuePage, IssueQuery, IssueRow };
 
 const INVOLVEMENT: [IssueQuery["involvement"], string][] = [
   // Issues others open in your repositories involve you only once you take part: owned comes first.

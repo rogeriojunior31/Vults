@@ -1,0 +1,177 @@
+// Shared wire contracts between Rust (`contracts.gen.ts`), `bridge.ts`, and UI surfaces.
+// `bridge.ts` imports exclusively from here and `./view.gen` — never from `./surfaces/` or `./island/`.
+import type { GridDay, WeekView } from "./view.gen";
+
+export type {
+  ApiStatus,
+  AppSettings,
+  ChatAccess,
+  ChatProvider,
+  Corner,
+  DictationMusic,
+  DictationOutputLanguage,
+  DictationStyle,
+  EventName,
+  Flock,
+  IslandSpot,
+  OpenLinks,
+  Presence,
+  PriceOverride,
+  ProjectPrefs,
+  SettingsChange,
+  Theme,
+  ZecaSpeaks,
+} from "./contracts.gen";
+
+export interface Activity {
+  history: boolean;
+  today: string;
+  /** Mondays to page through, newest first. */
+  weeks: string[];
+  week: WeekView;
+  previous: WeekView;
+  grid: GridDay[];
+  dictatedWords: number | null;
+}
+
+/** The *GitHub* tab: the user's contribution calendar, only with the GitHub connector on. */
+export type GithubGrid =
+  | { state: "off" }
+  | { state: "ready"; total: number; days: { day: string; count: number; level: number }[] }
+  | { state: "error"; message: string };
+
+export interface RoutineTask {
+  id: number;
+  name: string;
+  profile: string;
+  prompt: string;
+  folder: string | null;
+  schedule: string;
+  enabled: boolean;
+  fullAccess: boolean;
+  cardWaitMin: number;
+  nextMs: number | null;
+  lastMs: number | null;
+  lastOutcome: string | null;
+  lastDetail: string | null;
+  running: boolean;
+}
+
+export interface RoutineList {
+  tasks: RoutineTask[];
+  specialists: { id: string; title: string }[];
+  switch: boolean;
+}
+
+export interface NewRoutine {
+  name: string;
+  profile: string;
+  prompt: string;
+  folder: string | null;
+  schedule: string;
+}
+
+export type BranchFailure = {
+  commit: string | null;
+  /** False when the branch has no Actions runs: its checks come from another service. */
+  actions: boolean;
+  jobs: {
+    workflow: string; name: string; steps: string[];
+    errors: { message: string; path: string | null; line: number | null }[];
+    /** With no error marked by GitHub: the log's error lines and what led to them. */
+    excerpt?: string | null;
+  }[];
+};
+
+export type LatestRelease = {
+  tag: string | null; name: string | null; author: string | null; notes: string; cut: boolean;
+  assets: { name: string; size: number | null; downloads: number | null }[]; moreAssets: number;
+} | null;
+
+export type PrFile = {
+  path: string; previous: string | null; status: string; additions: number; deletions: number;
+  patch: string | null; patchOmitted: boolean;
+};
+
+export type FilePage = { files: PrFile[]; next: number | null };
+
+/** A comment on a line of the diff, drafted here and sent with the review (C9). */
+export type LineComment = { path: string; line: number; side: "LEFT" | "RIGHT"; body: string };
+
+type ItemText = { text: string; cut: boolean };
+type ItemLabel = { name: string; color: string | null };
+type ItemRef = { number: number; title: string; url: string; state: string | null; repository: string };
+
+export type TimelineEvent = {
+  kind: string; at: string; actor: string | null;
+  body?: ItemText; state?: string | null; label?: ItemLabel; who?: string | null;
+  from?: string; to?: string; source?: ItemRef; oid?: string; headline?: string;
+};
+
+export type ItemDetail = {
+  kind: "issue" | "pr"; repository: string; number: number; title: string; url: string;
+  state: string; draft: boolean; author: string | null; createdAt: string | null; updatedAt: string | null;
+  body: ItemText; labels: ItemLabel[]; assignees: string[]; reactions: { content: string; count: number }[];
+  linked: ItemRef[]; timeline: { total: number; events: TimelineEvent[]; older: string | null };
+  pr?: {
+    base: string; head: string; headOid: string | null; additions: number; deletions: number; changedFiles: number;
+    reviewDecision: string | null; threadsTotal: number;
+    threads: { id?: string | null; path: string; line: number | null; resolved: boolean; outdated: boolean; more: number;
+      comments: { actor: string | null; at: string; body: ItemText; url: string }[] }[];
+  } | null;
+};
+
+/** An issue action the Nest proposes (C4, C5); the app reads GitHub before anything is written. */
+export type IssueAct =
+  | { operation: "comment"; repository: string; number: number; body: string }
+  | { operation: "close" | "reopen"; repository: string; number: number }
+  | { operation: "add_labels" | "remove_labels"; repository: string; number: number; labels: string[] }
+  | { operation: "set_assignees"; repository: string; number: number; assignees: string[] };
+
+export type ReviewEvent = "COMMENT" | "APPROVE" | "REQUEST_CHANGES";
+export type MergeMethod = "squash" | "merge" | "rebase";
+export type PrAct =
+  | { operation: "ready" | "draft"; repository: string; number: number }
+  | { operation: "merge"; repository: string; number: number; head_sha: string; method: MergeMethod };
+
+export type BranchPr = { number: number; title: string; url: string | null; draft: boolean; base: string | null; checks: "passing" | "failing" | "pending" | null };
+export type BranchState = { base: string | null; pushed: boolean; pr: BranchPr | null };
+export type CreatePr = { operation: "create"; repository: string; base: string; head: string; title: string; body: string; draft: boolean };
+
+export type IssueQuery = {
+  involvement: "owned" | "involves" | "assigned" | "author" | "mentions";
+  state: "open" | "closed" | "all";
+  sort: "updated" | "created";
+  words: string;
+};
+
+export type IssueRow = {
+  repository: string; number: number; title: string; url: string; state: string;
+  author: string | null; createdAt: string | null; updatedAt: string | null;
+  labels: { name: string; color: string | null }[]; comments: number;
+};
+
+export type IssuePage = { total: number; items: IssueRow[]; next: string | null };
+
+/** `ahead`: commits on the branch its upstream lacks; null with no upstream. */
+export type Workspace = { name: string; github: string | null; branch: string | null; worktree: boolean; root: string; ahead?: number | null; /** The WSL distro the folder is in; none on this computer. */ distro?: string | null };
+export type WorktreeRow = { path: string; branch: string | null; current: boolean; changes: number | null };
+
+export type EditorFound = { id: string; name: string };
+
+export type UsageCostSource = "reported" | "priced" | "unpriced";
+export type UsageHour = {
+  hour: number; provider: string; model: string;
+  input: number; cacheRead: number; cacheWrite5m: number; cacheWrite1h: number; output: number; reasoning: number;
+  replies: number;
+  cost: { input: number; cacheRead: number; cacheWrite: number; output: number; savings: number; source: UsageCostSource };
+  /** Where it was spent: `local`, or `wsl:<distro>`. One model's hour on two machines is two rows;
+   *  every total here adds them up. */
+  machine?: string;
+};
+/** What the backend answers: the hours, and from when this computer keeps them (epoch ms). */
+export type LocalUsage = { hours: UsageHour[]; keptFromMs: number };
+
+/** A conversation stopped at its engine's usage limit (T7): the reset, if the engine said, and
+ *  whether a resume waits for it. */
+export type ResumeView = { conversation: number; at: number | null; waiting: boolean; gone?: boolean };
