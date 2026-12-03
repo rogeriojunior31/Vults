@@ -1734,8 +1734,9 @@ async fn send(
             crate::writer::send(crate::writer::Job::Say(id, who, text, Vec::new(), now));
         }
         crate::writer::send(crate::writer::Job::Save(id, session, history, outside, now));
-        // Its first reply names it, when the user turned titles by a model on (T3).
-        if companion && claude && replied {
+        // Its first reply names it, when the user turned titles by a model on (T3); the engine
+        // it talks to is chosen in titles.rs.
+        if companion && replied {
             crate::titles::after_reply(&app, id);
         }
     }

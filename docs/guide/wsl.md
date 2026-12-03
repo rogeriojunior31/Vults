@@ -95,8 +95,8 @@ git and the chat's agents run there.*
   also ask you a text question, as it can on Windows; your reply is text and never answers a card.
 - The `/` list offers the distro's Claude Code skills: yours in the distro's `~/.claude/skills` and
   the folder's `.claude/skills`.
-- With titles by a model on, a conversation is named by the distro's Claude Code, the one it talks
-  to.
+- With titles by a model on, a conversation is named by the distro's Claude Code or Codex, the one
+  it talks to.
 - A project action runs in a terminal of the distro, after you saw its command.
 - `/continue` picks among that distro's sessions and continues one there.
 - **Clean setup** works there too. Claude Code reads none of your setup in the distro. Codex gets

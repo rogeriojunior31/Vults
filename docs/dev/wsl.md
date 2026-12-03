@@ -1394,8 +1394,9 @@ started there and no real Claude Code turn was spent**; **not walked in the runn
 - **E11, titles.** `titles::name` asks `machines::chat::machine_of` for the conversation's folder
   and, for a distro's, runs `summary::question_on` with the `DistroLauncher` in the folder as the
   distro names it: the same tool-free client, the same gate (`chat-titles`). A distro that cannot
-  be asked fails before the gate, so it spends nothing. Only Claude Code conversations are named,
-  as before.
+  be asked fails before the gate, so it spends nothing. A Codex conversation there is named by the
+  distro's Codex the same way (`summary::codex_question_on`); an API conversation by its provider,
+  wherever its folder is.
 - **D13, a roost's shared instructions file.** What the Nest calls *sharing `AGENTS.md`*: a
   repository with an `AGENTS.md` its `CLAUDE.md` does not import is offered the import, shown as
   a diff, written on a click (rule 3). The code moved to `vults_workspace::share`; the bridge runs

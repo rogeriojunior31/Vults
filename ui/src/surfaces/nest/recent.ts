@@ -35,6 +35,9 @@ export interface RecentActions {
   searchText?: (query: string) => Promise<{ id: number; excerpt: string }[]>;
 }
 
+/** The engines a title by a model is asked of (app/src/titles.rs): the one each talks to. */
+const NAMED_BY_A_MODEL = new Set(["claude", "codex", "api"]);
+
 /** Keep the initial list short; filtering searches every loaded conversation. */
 const SHOWN = 30;
 /** Per project, the conversations shown before *Show more*. */
@@ -417,7 +420,7 @@ export function createRecent(on: RecentActions): { element: HTMLElement; refresh
         })()
         : null,
       on.rename ? entry(t("Rename"), "pencil", () => { renaming = { id: c.id, text: c.title }; menuFor = null; paint(); }, "rename-start") : null,
-      on.retitle && c.provider === "claude" && !c.archived ? entry(t("Name again"), "retry", () => void act(() => on.retitle!(c.id).then(() => true, (error: unknown) => {
+      on.retitle && NAMED_BY_A_MODEL.has(c.provider) && !c.archived ? entry(t("Name again"), "retry", () => void act(() => on.retitle!(c.id).then(() => true, (error: unknown) => {
         // The app says why in English for the logs; here, what to do about it.
         throw new Error(/off/i.test(String(error)) ? "off" : "failed");
       }), `menu:${c.id}`), "retitle") : null,
