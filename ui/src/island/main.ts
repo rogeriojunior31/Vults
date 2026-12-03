@@ -98,6 +98,9 @@ const island = createIsland(document.getElementById("island")!, {
     pick: (folder) => Bridge.chatPick(folder),
     setPick: (folder, provider, pick) => Bridge.setChatPick(folder, provider, pick),
     projectEngine: (folder) => Bridge.chatProjectDefaults(folder).then(d => d.engine),
+    resumeState: () => Bridge.chatResumeState(),
+    resumeWait: () => Bridge.chatResumeWait(),
+    resumeCancel: () => Bridge.chatResumeCancel(),
     keyboard: (on, exclusive) => void Bridge.islandKeyboard(on, exclusive),
     setAccess: (access) => Bridge.setChatAccess(access),
     openSettings: () => void Bridge.openSettings("chat"),
@@ -204,6 +207,7 @@ Bridge.onView((view) => {
 // Zeca's stream is his chat's, whichever recipient Quick shows; a specialist's goes to its own.
 Bridge.onChat((d) => island.companion.receive(d));
 Bridge.onChatSync((s) => island.companion.sync(s));
+Bridge.onChatResume(() => island.companion.refreshResume());
 Bridge.onSpecialistChat((e) => island.receiveSpecialist(e.profile, e.delta));
 Bridge.onSpecialistChatSync((e) => island.syncSpecialist(e.profile, e.sync));
 // Every page hears it; the island takes its own drop and paperclip, and the Nest's files when the

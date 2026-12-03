@@ -49,6 +49,7 @@ pub mod realtime;
 mod recall;
 mod records;
 mod resets;
+mod resume;
 mod roosts;
 mod runtime;
 mod session_presence;
@@ -283,6 +284,10 @@ pub fn run() {
             titles::chat_retitle,
             usage_scan::usage_local,
             settings::set_chat_titles,
+            settings::set_chat_settle_days,
+            resume::chat_resume_state,
+            resume::chat_resume_wait,
+            resume::chat_resume_cancel,
             settings::set_usage_keep,
             settings::settings_defaults,
             settings::set_price_override,
@@ -683,6 +688,8 @@ pub fn run() {
             #[cfg(target_os = "linux")]
             settings::move_legacy_autostart(&handle);
             handle.manage(chat::ChatHost::new());
+            handle.manage(resume::ResumeState::default());
+            resume::start_settling(&handle);
             handle.manage(chat::SpecialistChatState::default());
             chat::clean_inbox();
             tray::start(&handle)?;

@@ -760,6 +760,11 @@ impl ChatState {
         self.current.lock().ok().and_then(|c| *c)
     }
 
+    /// The saved conversation it is in, by id, for code outside the chat (T7's resume).
+    pub(crate) fn current_id(&self) -> Option<i64> {
+        self.current().map(|c| c.0)
+    }
+
     fn profile(&self) -> Result<Option<Snapshot>, String> {
         self.profile
             .lock()
@@ -965,6 +970,8 @@ pub async fn chat_send(
 enum Origin {
     Window(String, u32),
     SpecialistWindow(String, u32, String),
+    /// *Continue* sent by T7's resume when a usage limit reset, at the conversation's generation.
+    Resume(u32),
     #[cfg(any(target_os = "linux", windows))]
     Voice(crate::dictation::worker::Ticket, u32),
 }
@@ -973,6 +980,7 @@ impl Origin {
     fn label(&self) -> &str {
         match self {
             Self::Window(label, _) | Self::SpecialistWindow(label, ..) => label,
+            Self::Resume(_) => "resume",
             #[cfg(any(target_os = "linux", windows))]
             Self::Voice(..) => "voice-command",
         }
@@ -980,7 +988,7 @@ impl Origin {
 
     fn is_voice(&self) -> bool {
         match self {
-            Self::Window(..) | Self::SpecialistWindow(..) => false,
+            Self::Window(..) | Self::SpecialistWindow(..) | Self::Resume(_) => false,
             #[cfg(any(target_os = "linux", windows))]
             Self::Voice(..) => true,
         }
@@ -989,14 +997,15 @@ impl Origin {
     fn specialist_profile(&self) -> Option<&str> {
         match self {
             Self::SpecialistWindow(_, _, profile) => Some(profile),
-            Self::Window(..) => None,
+            Self::Window(..) | Self::Resume(_) => None,
             #[cfg(any(target_os = "linux", windows))]
             Self::Voice(..) => None,
         }
     }
 
     fn reserve<'a>(&self, state: &'a ChatState) -> Result<Option<tokio::sync::MutexGuard<'a, Chat>>, String> {
-        if self.is_voice() || self.specialist_profile().is_some() {
+        // A resume never queues behind a turn either: the user went on, and it has nothing to add.
+        if self.is_voice() || self.specialist_profile().is_some() || matches!(self, Self::Resume(_)) {
             state
                 .chat
                 .try_lock()
@@ -1012,7 +1021,7 @@ impl Origin {
         let saved = settings.0.lock().map_err(|_| "settings are busy")?;
         // Window sends resolve their recipient before checking the Zeca switch: profile Chat has
         // its own availability. Voice commands always target the companion.
-        if !saved.zeca && self.is_voice() {
+        if !saved.zeca && (self.is_voice() || matches!(self, Self::Resume(_))) {
             return Err("Zeca is off (Settings → Flock & Zeca).".into());
         }
         #[cfg(any(target_os = "linux", windows))]
@@ -1257,6 +1266,7 @@ async fn send(
     match &origin {
         Origin::Window(_, generation) => state.check_generation(*generation)?,
         Origin::SpecialistWindow(_, generation, _) => state.check_generation(*generation)?,
+        Origin::Resume(generation) => state.check_companion(*generation)?,
         #[cfg(any(target_os = "linux", windows))]
         Origin::Voice(_, generation) => state.check_companion(*generation)?,
     }
@@ -1600,24 +1610,28 @@ async fn send(
         let now = crate::traces::now_ms();
         crate::writer::send(crate::writer::Job::Say(id, "you", text.clone(), names, now));
     }
-    route_sync(
-        &app,
-        origin.specialist_profile(),
-        Sync::Sent {
-            from: origin.label().to_string(),
-            text: text.clone(),
-            files: shown,
-            provider: chat.provider(),
-            folder: Some(folder_key(Some(chat.folder()))).filter(|f| !f.is_empty()),
-            model: if chat.provider() == Provider::ClaudeApi {
-                Some(chat.api().1.to_string())
-            } else {
-                model.map(str::to_string)
+    // A resume into a conversation behind the front is not what the windows show.
+    let to_windows = !matches!(origin, Origin::Resume(_)) || app.state::<ChatHost>().is_front(&state);
+    if to_windows {
+        route_sync(
+            &app,
+            origin.specialist_profile(),
+            Sync::Sent {
+                from: origin.label().to_string(),
+                text: text.clone(),
+                files: shown,
+                provider: chat.provider(),
+                folder: Some(folder_key(Some(chat.folder()))).filter(|f| !f.is_empty()),
+                model: if chat.provider() == Provider::ClaudeApi {
+                    Some(chat.api().1.to_string())
+                } else {
+                    model.map(str::to_string)
+                },
+                effort: effort.map(|e| e.name().to_string()),
+                mentions: mentions.clone(),
             },
-            effort: effort.map(|e| e.name().to_string()),
-            mentions: mentions.clone(),
-        },
-    );
+        );
+    }
     if let Ok(mut scope) = state.waiting.2.lock() {
         let agent = match chat.provider() {
             Provider::Codex => vults_core::AgentKind::Codex,
@@ -1756,6 +1770,7 @@ async fn send(
         if lines.is_empty() && !reply.is_empty() {
             lines.push(("zeca", reply));
         }
+        let error_text = error.clone();
         lines.extend(error.map(|e| ("error", e)));
         if stopped {
             lines.push(("stopped", String::new()));
@@ -1764,6 +1779,11 @@ async fn send(
             crate::writer::send(crate::writer::Job::Say(id, who, text, Vec::new(), now));
         }
         crate::writer::send(crate::writer::Job::Save(id, session, history, outside, now));
+        // A usage limit offers *Resume when it resets*; any other ending clears the offer (T7).
+        if companion {
+            let failed = error_text.as_deref().filter(|_| !stopped);
+            crate::resume::turn_ended(&app, id, agent_kind(chat.provider()), failed);
+        }
         // Its first reply names it, when the user turned titles by a model on (T3); the engine
         // it talks to is chosen in titles.rs.
         if companion && replied {
@@ -2243,14 +2263,19 @@ pub fn chat_running(host: tauri::State<'_, ChatHost>) -> Vec<i64> {
 
 /// Stop on the chat: ends the turn running now. Whatever it was waiting on is a no.
 #[tauri::command]
-pub fn chat_stop(host: tauri::State<'_, ChatHost>) {
+pub fn chat_stop(app: AppHandle, host: tauri::State<'_, ChatHost>) {
     let state = host.front();
     end_turn(&state);
+    // Stop also ends a wait for the limit's reset (T7).
+    if let Some(id) = state.current_id() {
+        crate::resume::cancel(&app, id);
+    }
 }
 
 /// Zeca switched off: ends the turn running now, then drops the conversation, and with it the
 /// Codex app-server a chat may keep alive.
 pub fn stop(app: &AppHandle) {
+    crate::resume::cancel_all(app);
     // Every conversation's turn, those replying behind the front too.
     for state in app.state::<ChatHost>().all() {
         end_turn(&state);
@@ -2309,6 +2334,10 @@ pub fn busy(app: &AppHandle) -> bool {
 /// Quitting while a turn runs: what it said so far is kept in its conversation, marked as stopped,
 /// so reopening it shows where it was cut and a message carries on from there. Waits until written.
 pub async fn keep_cut_turns(app: &AppHandle) {
+    // A wait for a limit's reset lives only while Vults runs: quitting ends it (T7).
+    if app.try_state::<crate::resume::ResumeState>().is_some() {
+        crate::resume::cancel_all(app);
+    }
     let mut states: Vec<ChatState> = app.try_state::<ChatHost>().map(|h| h.all()).unwrap_or_default();
     if let Some(specialists) = app.try_state::<SpecialistChatState>()
         && let Ok(runtimes) = specialists.0.lock()
@@ -4257,6 +4286,138 @@ pub async fn chat_mark(
         s.conversation_mark(ConversationId(id), pinned, archived)
     })
     .await
+}
+
+/// The agent a chat engine's plan windows are kept under, for a limit's reset (T7).
+fn agent_kind(provider: Provider) -> Option<vults_core::AgentKind> {
+    match provider {
+        Provider::Claude => Some(vults_core::AgentKind::Claude),
+        Provider::Codex => Some(vults_core::AgentKind::Codex),
+        Provider::ClaudeApi | Provider::Acp(_) => None,
+    }
+}
+
+/// T7: sends `text` into Zeca's conversation `id`, in its own session, when its limit reset. The
+/// conversation shown goes on in place; one the user left is opened behind the front, as a
+/// conversation replying there is, and leaves it when the turn ends. Never one replying already,
+/// nor one whose engine no longer runs here (that would hand it to another).
+pub(crate) async fn resume_turn(app: &AppHandle, id: ConversationId, text: &str) -> Result<(), String> {
+    let host = app.state::<ChatHost>();
+    let record = store(move |s| s.conversation(id))
+        .await?
+        .ok_or("That conversation is gone.")?;
+    if record.profile.is_some() {
+        return Err("Specialist conversations are not resumed.".into());
+    }
+    let folder = Some(record.folder.clone()).filter(|f| !f.is_empty());
+    let state = match host.all().into_iter().find(|s| s.current() == Some(id)) {
+        Some(s) if replying(&s) => return Err("That conversation is replying already.".into()),
+        Some(s) => s,
+        None => {
+            let state = behind_state(app, &record).await?;
+            host.behind
+                .lock()
+                .map_err(|_| "Chat is busy.")?
+                .push(state.clone());
+            state
+        }
+    };
+    let generation = state.generation();
+    let sent = send(
+        app.clone(),
+        state.clone(),
+        Origin::Resume(generation),
+        text.to_string(),
+        Vec::new(),
+        folder,
+        None,
+    )
+    .await;
+    // Refused before its turn ran: a state opened for it goes.
+    if sent.is_err() && !host.is_front(&state) && !replying(&state) {
+        host.settle(&state);
+    }
+    sent
+}
+
+/// A saved conversation of Zeca's, ready to go on, apart from the windows' (as `chat_open` makes
+/// one, without handing it to another engine).
+async fn behind_state(app: &AppHandle, c: &conversations::Conversation) -> Result<ChatState, String> {
+    let provider = engine_provider(&c.engine).ok_or("That conversation's engine is unknown.")?;
+    if reopen_engine(app, provider, &c.folder).await.is_some() {
+        return Err("That conversation's engine is not available here.".into());
+    }
+    let dir = if c.folder.is_empty() {
+        paths::chat_dir()
+    } else {
+        PathBuf::from(&c.folder)
+    };
+    if !c.folder.is_empty() && !dir.is_dir() {
+        return Err(format!("That conversation's folder is gone: {}", c.folder));
+    }
+    let api = c
+        .engine
+        .strip_prefix("api:")
+        .map(|p| {
+            self::provider(p).map(|p| (p, c.model.clone().unwrap_or_else(|| p.default_model.to_string())))
+        })
+        .transpose()?;
+    let spec = conversation_spec(
+        app,
+        c,
+        provider,
+        dir,
+        c.model.clone().filter(|_| api.is_none()),
+        c.effort.as_deref(),
+    );
+    let (mut chat, _) = restore_conversation(c, spec, api)?;
+    chat.set_outside(c.outside.clone());
+    let started = chat.started();
+    let state = ChatState::new();
+    *state.chat.try_lock().map_err(|_| "Chat is busy.")? = chat;
+    state.set_current(Some(c.id));
+    state.live(|l| {
+        *l = Live {
+            started,
+            ..Live::default()
+        }
+    });
+    Ok(state)
+}
+
+/// Zeca's conversations with a live state and no turn running, with when each was last used.
+pub(crate) async fn idle_conversations(app: &AppHandle) -> Vec<(ConversationId, i64)> {
+    let ids: Vec<ConversationId> = app
+        .state::<ChatHost>()
+        .all()
+        .iter()
+        .filter(|s| !replying(s))
+        .filter_map(ChatState::current)
+        .collect();
+    let mut out = Vec::new();
+    for id in ids {
+        if let Ok(Some(c)) = store(move |s| s.conversation(id)).await {
+            out.push((id, c.updated_ms));
+        }
+    }
+    out
+}
+
+/// Settles conversation `id`: its engine's process is released, its session kept. Never while a
+/// turn runs or the chat is in use; whether it was settled.
+pub(crate) async fn settle_idle(app: &AppHandle, id: ConversationId) -> bool {
+    let Some(state) = app
+        .state::<ChatHost>()
+        .all()
+        .into_iter()
+        .find(|s| s.current() == Some(id) && !replying(s))
+    else {
+        return false;
+    };
+    let Ok(mut chat) = state.chat.try_lock() else {
+        return false;
+    };
+    chat.settle()
 }
 
 /// A Chat project's marks in the conversation list (section 4, steps 1 and 3).

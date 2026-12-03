@@ -45,6 +45,10 @@ const GITHUB_CONTROL_EFFECT: Record<string, string> = {
   "github_pull_request_review_request_changes": tk("Publish this request for changes and its inline comments on the exact commit shown below."),
 };
 
+/** A conversation stopped at its engine's usage limit (T7): the reset, if the engine said, and
+ *  whether a resume waits for it. */
+export type ResumeView = { conversation: number; at: number | null; waiting: boolean; gone?: boolean };
+
 type ChatReset = { provider: ChatProvider; generation: number } & Pick<OpenedConversation, "profileTitle" | "profileRevision" | "profileSpecies" | "profileLook">;
 
 export interface ChatBackend {
@@ -68,6 +72,11 @@ export interface ChatBackend {
   /** The model and effort a new conversation in `folder` (null: the chat's own) starts with, by engine. */
   pick(folder: string | null): Promise<Record<string, ChatPick>>;
   setPick(folder: string | null, provider: ChatProvider, pick: ChatPick): Promise<void>;
+  /** *Resume when it resets* (T7, a Lab): the shown conversation's offer, null with none. */
+  resumeState?(): Promise<ResumeView | null>;
+  /** Waits for the reset, then sends continue once in this conversation; only a click calls it. */
+  resumeWait?(): Promise<ResumeView>;
+  resumeCancel?(): Promise<void>;
   /** The engine a new conversation in `folder` starts with, from its project's defaults; null for none. */
   projectEngine?(folder: string): Promise<ChatProvider | null>;
   /** The saved conversations, the latest used first. */
@@ -169,6 +178,15 @@ const MEMORY_SAID = new Set([
   tk("That session couldn't be resumed:"),
   tk("It is still starting: try again in a moment."),
   tk("This conversation's folder is in a WSL distro that cannot be reached now. Turn the distro on in Settings → Machines, then try again."),
+]);
+
+/** Every reason the app gives for not waiting on a limit's reset (app/src/resume.rs). */
+const RESUME_SAID = new Set([
+  tk("Turn on Resume after a usage limit in Settings, Labs."),
+  tk("This conversation has no limit to wait for."),
+  tk("The engine did not say when its limit resets, so Vults cannot wait for it."),
+  tk("That limit has reset already: send your message now."),
+  tk("The chat's resume belongs to the island or the Nest."),
 ]);
 
 const REFERENCE_ERRORS = new Set([
@@ -662,6 +680,12 @@ export class ChatPanel {
   /** The folder whose project engine was taken: once per choice of folder, so an engine the user
    *  picks after it stays theirs. */
   private projectEngineFor: string | null = null;
+  /** The shown conversation's usage-limit offer (T7), as the app last said; its node, kept while
+   *  it says the same, so a repaint keeps a selection. */
+  private resume: ResumeView | null = null;
+  private resumeSeq = 0;
+  private resumeSaid = "";
+  private resumeNode: { key: string; node: HTMLElement } | null = null;
   /** Bumped on each read of the picks: an older answer never overwrites a newer one. */
   private picksSeq = 0;
   private models: Partial<Record<ChatProvider, ModelChoice[]>> = {};
@@ -2848,6 +2872,7 @@ export class ChatPanel {
 
   /** A new conversation with `provider`, here or (synced) in the other window. */
   private cleared(provider: ChatProvider, draft?: ChatDraft | null): void {
+    this.refreshResume();
     this.context = {};
     this.paintContext();
     this.queued = [];
@@ -3467,6 +3492,7 @@ export class ChatPanel {
   /** Shows a saved conversation, as it was: opened here, in the other window, or the Nest's start. */
   load(c: OpenedConversation, clearDraft = false, preserveLive = false): void {
     if (!preserveLive) { this.context = {}; this.paintContext(); }
+    this.refreshResume();
     if (!preserveLive) this.setupOpen = false;
     if (!preserveLive) this.clearAnnouncement();
     this.historyRead++; this.historyPending = null; this.historyError = this.historyReadError = ""; this.renaming = this.deleting = null; this.renameDraft = null;
@@ -4433,6 +4459,72 @@ export class ChatPanel {
     return undefined;
   }
 
+  /** The app said the usage-limit offer changed (`chat-resume`), or the conversation did: the
+   *  shown one's is read again. The app knows which conversation is shown; this panel never guesses. */
+  refreshResume(): void {
+    if (!this.backend.resumeState || this.opts.specialist) return;
+    const seq = ++this.resumeSeq;
+    this.backend.resumeState().then(view => {
+      if (seq !== this.resumeSeq) return;
+      this.resume = view && !view.gone ? view : null;
+      this.resumeSaid = "";
+      this.paint();
+      this.changed();
+    }, () => {});
+  }
+
+  /** Under the stopped reply: when it resets and *Resume when it resets*, the wait with *Cancel*,
+   *  or why nothing resumes by itself. */
+  private resumeOffer(): HTMLElement[] {
+    const r = this.resume;
+    if (!r || !this.messages.length) return [];
+    const when = r.at === null ? "" : new Date(r.at * 1000).toLocaleString(locale(), { weekday: "short", hour: "2-digit", minute: "2-digit" });
+    const key = JSON.stringify([r, this.resumeSaid, locale()]);
+    if (this.resumeNode?.key === key) return [this.resumeNode.node];
+    const say = (text: string) => el("p", { text });
+    let node: HTMLElement;
+    if (r.at === null) {
+      node = el("div", { class: "msg note note-act resume-offer" },
+        say(t("The usage limit stopped this reply, and the engine did not say when it resets, so nothing resumes by itself.")));
+    } else if (r.waiting) {
+      const cancel = el("button", { class: "btn secondary", text: t("Cancel"), onclick: () => void this.cancelResume() });
+      cancel.setAttribute("aria-label", t("Cancel the resume"));
+      node = el("div", { class: "msg note note-act resume-offer" },
+        say(t("Vults sends continue here when the limit resets, {when}. Stop, quitting or restarting Vults cancels it.", { when })), cancel);
+    } else {
+      node = el("div", { class: "msg note note-act resume-offer" },
+        say(t("The usage limit stopped this reply. It resets {when}.", { when })),
+        el("button", { class: "btn secondary", text: t("Resume when it resets"), onclick: () => void this.waitResume() }));
+    }
+    if (this.resumeSaid) node.append(el("p", { class: "resume-said", text: this.resumeSaid }));
+    node.setAttribute("role", "status");
+    this.resumeNode = { key, node };
+    return [node];
+  }
+
+  private async waitResume(): Promise<void> {
+    if (!this.backend.resumeWait || this.busy) return;
+    const seq = ++this.resumeSeq;
+    try {
+      const view = await this.backend.resumeWait();
+      if (seq !== this.resumeSeq) return;
+      this.resume = view;
+      this.resumeSaid = "";
+    } catch (error) {
+      if (seq !== this.resumeSeq) return;
+      const why = String(error);
+      this.resumeSaid = RESUME_SAID.has(why) ? t(why) : why;
+    }
+    this.paint();
+    this.changed();
+  }
+
+  private async cancelResume(): Promise<void> {
+    if (!this.backend.resumeCancel) return;
+    try { await this.backend.resumeCancel(); } catch { /* The app says what stands through chat-resume. */ }
+    this.refreshResume();
+  }
+
   private paint(): void {
     this.element.classList.toggle("has-messages", this.messages.length > 0 || this.busy);
     this.paintOffers();
@@ -4453,6 +4545,7 @@ export class ChatPanel {
             this.suggestions,
           ]),
       ...(waiting && this.thinking ? [this.thinking] : []),
+      ...(this.busy ? [] : this.resumeOffer()),
     ];
     // The same nodes in the same order stay where they are: a selection in them survives.
     const current = Array.from(this.log.childNodes);

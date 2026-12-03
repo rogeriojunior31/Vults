@@ -15,6 +15,9 @@ pub enum Lab {
     /// Agents inside a WSL distro, through a bridge in the distro (docs/dev/wsl.md). Off, no
     /// `wsl.exe` is ever started.
     Wsl,
+    /// After a usage limit (T7): *Resume when it resets* on a conversation, and settling idle
+    /// conversations. Off, nothing waits and nothing is released.
+    ResumeAfterLimit,
 }
 
 /// One row of Settings → Labs.
@@ -62,6 +65,14 @@ pub const LABS: &[Entry] = &[
         id: "wsl",
         name: "Agents in WSL",
         about: "Show the sessions of agents that run inside a WSL distro, answer their cards, and chat in a distro's folder with the agents installed there. Each distro is turned on in Settings, under Machines. It is still being tested: the guide says what does not reach a distro yet.",
+        restart: false,
+        requires: None,
+    },
+    Entry {
+        lab: Lab::ResumeAfterLimit,
+        id: "resume-after-limit",
+        name: "Resume after a usage limit",
+        about: "When Claude Code or Codex stops a chat turn at its usage limit, offer to send continue in the same conversation once the limit resets, at the reset time the engine reported. Also lets idle conversations release their engine after the days you choose in Settings, Chat & voice. The Chat guide says how it works.",
         restart: false,
         requires: None,
     },
@@ -158,5 +169,7 @@ mod tests {
         // WSL is off until chosen: nothing of it starts by itself.
         assert!(!on(&chosen, Lab::Wsl));
         assert_eq!(Lab::of("wsl"), Some(Lab::Wsl));
+        // Nothing waits for a reset until chosen.
+        assert!(!on(&chosen, Lab::ResumeAfterLimit));
     }
 }

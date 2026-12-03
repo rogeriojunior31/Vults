@@ -292,6 +292,10 @@ pub struct Settings {
     /// behalf, off until they turn it on.
     #[serde(default)]
     pub chat_titles: bool,
+    /// After this many days without activity a conversation's engine process is released (T7's
+    /// settling, with its Lab on); none keeps it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chat_settle_days: Option<u32>,
     /// Who answers the chat's permissions (ADR 0002, from version 22): a card every time until
     /// the user chooses their policies or full access.
     #[serde(default, skip_serializing_if = "ChatAccess::is_ask")]
@@ -634,6 +638,7 @@ impl Default for Settings {
             chat_fallback: None,
             chat_engine: None,
             chat_titles: false,
+            chat_settle_days: None,
             chat_access: ChatAccess::Ask,
             specialist_access: BTreeMap::new(),
             specialist_github: BTreeMap::new(),
@@ -758,6 +763,8 @@ pub struct Public {
     pub chat_engine: Option<String>,
     #[serde(rename = "chatTitles")]
     pub chat_titles: bool,
+    #[serde(rename = "chatSettleDays")]
+    pub chat_settle_days: Option<u32>,
     #[serde(rename = "chatAccess")]
     pub chat_access: ChatAccess,
     pub memory: bool,
@@ -862,6 +869,7 @@ fn public(s: Settings, autostart: bool) -> Public {
         chat_fallback: s.chat_fallback.clone(),
         chat_engine: s.chat_engine.clone(),
         chat_titles: s.chat_titles,
+        chat_settle_days: s.chat_settle_days,
         chat_access: s.chat_access,
         memory: s.memory,
         journal_summary: s.journal_summary,
@@ -2422,6 +2430,10 @@ pub fn set_lab(window: tauri::Webview, app: AppHandle, id: String, on: bool) -> 
     if id == vults_core::labs::Lab::Wsl.id() {
         crate::machines::page::lab_changed(&app);
     }
+    // Off, no wait for a limit's reset goes on (T7).
+    if id == vults_core::labs::Lab::ResumeAfterLimit.id() && !on {
+        crate::resume::cancel_all(&app);
+    }
     Ok(())
 }
 
@@ -2471,6 +2483,24 @@ pub fn set_chat_titles(window: tauri::Webview, app: AppHandle, on: bool) -> Resu
 pub fn chat_titles(app: &AppHandle) -> bool {
     let state = app.state::<SettingsState>();
     state.0.lock().map(|s| s.chat_titles).unwrap_or(false)
+}
+
+/// The days after which an idle conversation is settled (T7); none, off.
+pub fn chat_settle_days(app: &AppHandle) -> Option<u32> {
+    let state = app.state::<SettingsState>();
+    state.0.lock().ok().and_then(|s| s.chat_settle_days)
+}
+
+/// Settling idle conversations after `days` (1 to 90), or off.
+#[tauri::command]
+pub fn set_chat_settle_days(window: tauri::Webview, app: AppHandle, days: Option<u32>) -> Result<(), String> {
+    crate::settings_page(&window)?;
+    if days.is_some_and(|d| !(1..=90).contains(&d)) {
+        return Err("Choose between 1 and 90 days.".into());
+    }
+    edit(&app, |s| s.chat_settle_days = days)?;
+    let _ = app.emit("settings", serde_json::json!({ "chatSettleDays": days }));
+    Ok(())
 }
 
 /// The daily summary on or off; a request on the user's behalf, so only their switch turns it on.
@@ -3470,6 +3500,7 @@ rm -rf ~"}]}"#,
             chat_fallback: None,
             chat_engine: None,
             chat_titles: false,
+            chat_settle_days: None,
             chat_access: ChatAccess::Ask,
             specialist_access: BTreeMap::new(),
             specialist_github: BTreeMap::new(),
