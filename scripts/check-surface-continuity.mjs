@@ -130,13 +130,15 @@ const bundles = await build({ configFile: false, root, logLevel: "silent",
       export { Sky } from ${source("island/sky.ts")};
       export { Scene } from ${source("island/scene.ts")};
       export { Clock } from ${source("clock.ts")};
+      export { SPECIES } from ${source("character/flock/species.ts")};
+      export * as temper from ${source("character/flock/temper.ts")};
       export { savedClose, savedTransition } from ${source("surfaces/nest/close.ts")};
       export * as fsm from ${source("island/fsm.ts")};
       export * as dock from ${source("island/dock.ts")};` : null }],
   build: { write: false, minify: false, lib: { entry: "continuity-entry", formats: ["es"] } },
 });
 const chunk = bundles[0].output.find(part => part.type === "chunk");
-const { specialistBackend, createAgentPreview, toggle, speciesSet, dress, createProfiles, settingsQuick, createMeetings, setDayPart, setMusic, emoteFor, badgeOf, createNow, focusCard, questionBody, applyTheme, sidePanel, paletteItems, settingsRow, settingsRowLink, SETTINGS_INDEX, NEST_TABS, tabByKey, createWeek, createMemory, createConnections, createRecent, createNest, ChatPanel, Scene, Sky, Clock, savedClose, savedTransition, fsm, dock } = await import(`data:text/javascript;base64,${Buffer.from(chunk.code).toString("base64")}`);
+const { specialistBackend, createAgentPreview, toggle, speciesSet, dress, createProfiles, settingsQuick, createMeetings, setDayPart, setMusic, emoteFor, badgeOf, createNow, focusCard, questionBody, applyTheme, sidePanel, paletteItems, settingsRow, settingsRowLink, SETTINGS_INDEX, NEST_TABS, tabByKey, createWeek, createMemory, createConnections, createRecent, createNest, ChatPanel, Scene, Sky, Clock, SPECIES, temper, savedClose, savedTransition, fsm, dock } = await import(`data:text/javascript;base64,${Buffer.from(chunk.code).toString("base64")}`);
 const scenes = new WeakMap(), active = new WeakMap();
 const updateScene = Scene.prototype.update, activateScene = Scene.prototype.setActive;
 Scene.prototype.update = function (...args) { scenes.set(this.canvas, this); return updateScene.apply(this, args); };
@@ -1558,9 +1560,10 @@ assert.equal(reopenedSky.owns('codex:rest-clock'), true, 'Mounting a new rendere
 restingSky.call('codex:rest-clock');
 Clock.freeze(65_000); restingSky.draw();
 assert.equal(restingSky.owns('codex:rest-clock'), false);
-Clock.freeze(89_999); restingSky.draw();
+// The black vulture is restless: its rest on the wire is 0.6 of the 30 s, so 18 s after the call.
+Clock.freeze(77_999); restingSky.draw();
 assert.equal(restingSky.owns('codex:rest-clock'), false, 'Calling a bird down keeps a local visual rest');
-Clock.freeze(90_000); restingSky.draw();
+Clock.freeze(78_000); restingSky.draw();
 assert.equal(restingSky.owns('codex:rest-clock'), true);
 restingSky.update([{ ...readyRest, status: 'approval', attention: 'needs-you', rested: null }], true);
 Clock.freeze(92_000); restingSky.draw();
@@ -1601,6 +1604,44 @@ console.log('check-surface-continuity: core-owned rest, recent green mark, immed
   window.matchMedia=media;window.setTimeout=timeout;Clock.freeze(null);
 }
 console.log('check-surface-continuity: static state poses under reduced motion/manual pause, no repeating timer, live preference resume and no hidden wake');
+// Each species' temper: every one has one, a condor dozes sooner and rests longer than a black
+// vulture, and an idle session's bird on the wire does something of its own when its temper says.
+{
+  for (const sp of SPECIES) assert.ok(temper.TEMPER_OF[sp.id], `${sp.id} has a temper`);
+  const condor = temper.behaviorOf('vultur'), black = temper.behaviorOf('atratus');
+  assert.ok(condor.nap < black.nap && condor.rest > black.rest && condor.lap > black.lap, 'A condor is slower than a black vulture');
+  assert.equal(temper.temperOf('not-a-species'), 'timid', 'An unknown species is timid');
+  const d0 = temper.fidgetDelay('atratus', 'a', 0), d1 = temper.fidgetDelay('atratus', 'b', 0);
+  assert.equal(d0, temper.fidgetDelay('atratus', 'a', 0), 'The wait is stable for a bird');
+  assert.notEqual(d0, d1, 'Two birds of a wire do not fidget in step');
+  for (const d of [d0, d1]) assert.ok(d >= black.fidget[0] && d <= black.fidget[1]);
+  assert.deepEqual([0, 1, 2].map(n => temper.gestureOf('atratus', n)), ['preen', 'signature', 'preen']);
+
+  const media = window.matchMedia, timeout = window.setTimeout;
+  let reduce = false;
+  window.matchMedia = query => query.includes('prefers-reduced-motion') ? { get matches() { return reduce; }, addEventListener() {} } : media(query);
+  window.setTimeout = () => 0;
+  setDayPart('day'); setMusic(false); Clock.freeze(1_000_000);
+  const scene = new Scene({ width: 200, height: 108, wire: 100, zeca: null, vults: { max: 3, scale: 1, at: () => ({ x: 0, wire: 100 }) }, skyTop: 0, flights: false, reflow: false, emotes: false });
+  scene.colors = { wire: '#000', claude: '#000', codex: '#000' };
+  scene.cache = () => ({ drawShot() {} });
+  const idle = { ...skipSession, id: 'fidget', status: 'idle', attention: 'quiet', waiting: false, card: false, rested: false, species: 'atratus' };
+  scene.update([idle], null, null);
+  const k = 'codex:fidget', wait = temper.fidgetDelay('atratus', k, 0);
+  Clock.freeze(1_000_000 + wait - 50); scene.draw();
+  assert.equal(scene.playing(k), 'idle', 'Nothing of its own before its time');
+  Clock.freeze(1_000_000 + wait + 10); scene.draw();
+  assert.equal(scene.playing(k), 'preen', 'A restless bird preens on its own');
+  // With less motion, nothing of its own.
+  const still = new Scene({ width: 200, height: 108, wire: 100, zeca: null, vults: { max: 3, scale: 1, at: () => ({ x: 0, wire: 100 }) }, skyTop: 0, flights: false, reflow: false, emotes: false });
+  still.colors = scene.colors; still.cache = scene.cache;
+  Clock.freeze(2_000_000); still.update([idle], null, null);
+  reduce = true; Clock.freeze(2_000_000 + wait + 10); still.draw();
+  assert.notEqual(still.playing(k), 'preen', 'Reduced motion keeps it still');
+  window.matchMedia = media; window.setTimeout = timeout; Clock.freeze(null);
+}
+console.log('check-surface-continuity: a temper per species, a condor slower than a black vulture, gestures on their own time and never with less motion');
+
 
 // Recording is an explicit, page-owned action; stale completions cannot restart a hidden check.
 {

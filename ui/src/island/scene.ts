@@ -13,6 +13,7 @@ import { FrameCache, frameAt, type Clip, type Frame, type SpriteSet } from "../c
 import { perchOf } from "../character/zeca";
 import { clipFor, emoteFor } from "./behavior";
 import { perchedSignature } from "../character/flock";
+import { behaviorOf, fidgetDelay, gestureOf } from "../character/flock/temper";
 import { jitter, speciesOf, zecaSet } from "./flock";
 import { dayPart } from "./daypart";
 
@@ -190,6 +191,12 @@ interface Flock {
   alone?: boolean;
   /** When a resting bird's next signature is due (only Zeca alone plays it). */
   signatureAt?: number;
+  /** A session's bird: its species, whose temper sets its naps and what it does on its own. */
+  species?: string;
+  /** A session's bird idle on the wire: when it next does something of its own, and how many
+   *  it has done since it started resting. */
+  fidgetAt?: number;
+  fidgets?: number;
 }
 
 /** Milliseconds until a looping clip shows its next frame. */
@@ -419,6 +426,7 @@ export class Scene {
         this.vults.set(k, v);
       }
       v.agent = s.agent;
+      v.species = s.species;
       this.want(v, clipFor(s), now);
       v.emote = emoteFor(s);
     });
@@ -431,6 +439,8 @@ export class Scene {
     f.clip = clip;
     f.idleSince = clip === "idle" ? now : null;
     f.signatureAt = clip === "idle" ? now + SIGNATURE_FIRST_MS : undefined;
+    f.fidgets = 0;
+    f.fidgetAt = clip === "idle" && f.key !== "zeca" ? now + fidgetDelay(f.species, f.key, 0) : undefined;
     f.roosting = false;
     if (immediate) {
       // Confirmed voice transitions must stop the old speaking pose, including when returning idle.
@@ -531,6 +541,26 @@ export class Scene {
     return untilNextFrame(clip, now);
   }
 
+  /** An idle session's bird on the wire does something of its own now and then, as its temper
+   *  says (a preen, its signature); returns when it next might. Never while it sleeps, flies,
+   *  works or waits on the user (`Bird.react` refuses those), nor with less motion. */
+  private fidget(v: Vult, now: number, paused: boolean): number {
+    if (v.fidgetAt === undefined || v.roosting || paused || v.leaving) return Infinity;
+    // A slot missed while the scene was off screen is not played late: it starts over.
+    if (now - v.fidgetAt > 1000) {
+      v.fidgetAt = now + fidgetDelay(v.species, v.key, v.fidgets ?? 0);
+    } else if (now >= v.fidgetAt) {
+      const n = v.fidgets ?? 0;
+      let gesture = gestureOf(v.species, n);
+      // A signature that needs the air or the ground is not played on the wire.
+      if (gesture === "signature" && !perchedSignature(v.set)) gesture = "preen";
+      v.bird.react(gesture, now);
+      v.fidgets = n + 1;
+      v.fidgetAt = now + fidgetDelay(v.species, v.key, n + 1);
+    }
+    return Math.max(16, v.fidgetAt - now);
+  }
+
   private freeSlot(): number {
     const used = new Set(
       [...this.vults.values()].filter((v) => !v.leaving).map((v) => v.slot),
@@ -596,7 +626,8 @@ export class Scene {
       // Each bird nods off on its own time (±12% by its key), so a resting wire never sleeps in step.
       // Zeca in the chat is talking to you: he naps on the usual time, even at night.
       const night = dayPart() === "night" && !(f.key === "zeca" && !f.alone);
-      const nap = (night ? NIGHT_NAP_MS : NAP_MS) * jitter(f.key);
+      // By day its temper sets it: a condor dozes soon, a black vulture stays up.
+      const nap = (night ? NIGHT_NAP_MS : NAP_MS * behaviorOf(f.species).nap) * jitter(f.key);
       if (now - f.idleSince > nap) {
         // It nods off twice before the head goes onto the back (the doze ends where sleep starts).
         f.bird.want("sleep", now);
@@ -617,6 +648,7 @@ export class Scene {
       }
       if (inSky(v)) continue;
       rest(v);
+      next = Math.min(next, this.fidget(v, now, paused));
       const s = v.bird.shot(now);
       this.cache(v.set).drawShot(ctx, s, vults.scale * this.dpr, accent(v.agent));
       next = Math.min(next, this.emote(v, s, vults.scale, paused ? 0 : now, -Infinity));

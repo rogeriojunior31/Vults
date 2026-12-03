@@ -1,5 +1,5 @@
 # Animações
-<!-- source: bd862a0c515f -->
+<!-- source: 887b715d3f8d -->
 
 O Zeca e os vults são urubus-de-cabeça-preta (*Coragyps atratus*). Cada clipe nasce de algo que um
 urubu-de-cabeça-preta de verdade faz, para que a ave seja lida como urubu antes de ser lida como luz de status.
@@ -260,6 +260,25 @@ clipes do Zeca funcionam em todas as aves.
 | Abutre-orelhudo (*Torgos tracheliotos*) | Investe |
 | Abutre-real (*Sarcogyps calvus*) | Sacode a cabeça e as barbelas |
 | Abutre-de-cabeça-branca (*Trigonoceps occipitalis*) | Caça presas vivas |
+
+<a id="temper"></a>
+
+### Temperamento
+
+Cada espécie tem um temperamento (`ui/src/character/flock/temper.ts`), tirado de como a ave real
+passa o tempo em que não está comendo. Ele define quando uma ave parada cochila de dia, quanto ela
+descansa no fio antes de subir, quão lentas são as voltas dela e com que frequência, parada no fio,
+ela faz algo por conta própria (alisar as penas, a sua assinatura), num tempo só dela para que um
+fio nunca se mova em sincronia. Nada disso roda com movimento reduzido, enquanto a ave trabalha ou
+dorme, nem por cima de um card.
+
+| Temperamento | Espécies | No fio |
+|---|---|---|
+| Inquieto | Urubu-de-cabeça-preta, abutre-do-egito, abutre-das-palmeiras e abutre-de-cabeça-branca | Fica acordado, sobe logo em voltas rápidas, alisa as penas e faz a assinatura a cada 20 a 40 s |
+| Tímido | Os *Cathartes*, o abutre-de-capuz | Pouca exibição: alisa as penas a cada 45 a 75 s |
+| Ousado | Os grifos, o quebra-ossos e o abutre-real | Mostra a assinatura e alisa as penas a cada 35 a 60 s |
+| Preguiçoso | Os condores | Cochila cedo, descansa muito, voltas lentas e largas, alisa as penas a cada 90 a 150 s |
+| Imponente | O urubu-rei, o abutre-preto e o abutre-orelhudo | Sem pressa, descansa mais, faz a assinatura a cada 60 a 100 s |
 
 <a id="looks"></a>
 

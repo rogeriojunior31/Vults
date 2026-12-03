@@ -1,5 +1,6 @@
 // One persistent bird per resting session (idle, or finished and waiting for the next prompt),
 // shared by the compact and open island.
+import { behaviorOf } from "../character/flock/temper";
 import { pixelRatio, watchPixelRatio } from "../pixel-ratio";
 import { Bird, type Perch, type Thermal } from "../character/director";
 import { FrameCache, frameWidth, type SpriteSet } from "../character/sprites";
@@ -55,8 +56,10 @@ export function floorOf(species: string): -1 | 0 | 1 {
   if (species === "atratus") return 0;
   return 1;
 }
-// Older illustrative states have no core rest clock; production always supplies it.
-const restAfter = (s: SessionView) => s.rested === true ? 0 : REST_MS;
+// Older illustrative states have no core rest clock; production always supplies it. Its temper
+// sets how long a bird stays on the wire before it goes up: a condor waits, a black vulture won't.
+const restMs = (species: string) => REST_MS * behaviorOf(species).rest;
+const restAfter = (s: SessionView) => s.rested === true ? 0 : restMs(s.species);
 /**
  * Each running subagent shows as a scout: a small Cathartes (the vultures that find food by smell)
  * taking off from its session's perch and circling low near it, gone when the subagent ends.
@@ -142,7 +145,7 @@ export class Sky {
     const now = Clock.now();
     f.bird.want("idle", now);
     f.landingAt = now;
-    if (f.idleAt !== null) f.idleAt = now + REST_MS;
+    if (f.idleAt !== null) f.idleAt = now + restMs(f.session.species);
     this.draw();
   }
 
@@ -371,7 +374,7 @@ export class Sky {
         const ry = Math.max(0, b.height / 2 - MARGIN - 8);
         const floor = -floorOf(f.session.species) * Math.min(14, Math.max(4, b.height * 0.12));
         f.bird.soar({ cx: b.left + b.width / 2, cy: b.top + b.height / 2 - 8 + floor + (ry ? hash % 3 * 4 - 4 : 0),
-          rx, ry, lapMs: 9000 + hash % 4 * 700, phase: hash % 360 * Math.PI / 180, flourish: flourish(f.set, hash, b) }, now);
+          rx, ry, lapMs: (9000 + hash % 4 * 700) * behaviorOf(f.session.species).lap, phase: hash % 360 * Math.PI / 180, flourish: flourish(f.set, hash, b) }, now);
         if (!f.airborne) {
           f.airborne = true; f.landingAt = null; f.takeoffAt = now; f.launchScale = f.scale; changed = true;
         }

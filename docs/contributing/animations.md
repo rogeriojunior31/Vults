@@ -241,6 +241,22 @@ clips work on every bird.
 | Red-headed vulture (*Sarcogyps calvus*) | Shakes its head and lappets |
 | White-headed vulture (*Trigonoceps occipitalis*) | Hunts live prey |
 
+### Temper
+
+Each species has a temper (`ui/src/character/flock/temper.ts`), from how the real bird spends the
+time it is not feeding. It sets when an idle bird nods off by day, how long it rests on the wire
+before it soars, how slow its laps are, and how often, idle on the wire, it does something of its
+own (a preen, its signature), at a time of its own so a wire never moves in step. Nothing of it
+plays with reduced motion, while the bird works or sleeps, or over a card.
+
+| Temper | Species | On the wire |
+|---|---|---|
+| Restless | Black, Egyptian, palm-nut and white-headed vultures | Stays up, soars soon on quick laps, preens and plays its signature every 20 to 40 s |
+| Timid | The Cathartes, the hooded vulture | Little display: a preen every 45 to 75 s |
+| Bold | The griffons, the bearded and red-headed vultures | Shows its signature and preens every 35 to 60 s |
+| Lazy | The condors | Dozes soon, rests long, slow wide laps, a preen every 90 to 150 s |
+| Regal | The king, cinereous and lappet-faced vultures | Unhurried, rests longer, plays its signature every 60 to 100 s |
+
 ## Looks
 
 Zeca alone wears a look, for the season or for good; the vults keep their species' feathers. The

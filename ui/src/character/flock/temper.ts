@@ -1,0 +1,91 @@
+/**
+ * Each species' temper: how its bird spends the time nobody needs it, from what field guides say
+ * of the real one. It sets when a resting bird nods off, how long it rests on the wire before it
+ * soars, how slow its laps are, and how often, perched and idle, it does something of its own.
+ * Data only: a species (or, later, a mod) names its temper and nothing here runs its code.
+ */
+
+export type Temper = "restless" | "timid" | "bold" | "lazy" | "regal";
+
+export interface Behavior {
+  /** Factor on the time before an idle bird nods off by day (above 1: later). */
+  nap: number;
+  /** Factor on its rest on the wire before it soars (above 1: longer). */
+  rest: number;
+  /** Factor on a soaring lap's length (above 1: slower). */
+  lap: number;
+  /** Bounds, in ms, of the wait between two things it does on its own while idle on the wire. */
+  fidget: [number, number];
+  /** What it does then, in turn: a clip of its set (one it lacks is skipped). */
+  gestures: string[];
+}
+
+export const TEMPERS: Record<Temper, Behavior> = {
+  // Busy and social (the black vulture, the Egyptian's stone tools, the palm-nut's foraging):
+  // late to sleep, quick back into the air, tight fast laps, always at something.
+  restless: { nap: 1.6, rest: 0.6, lap: 0.85, fidget: [20_000, 40_000], gestures: ["preen", "signature"] },
+  // Wary foragers that keep to themselves (the Cathartes, the hooded vulture): little display.
+  timid: { nap: 1, rest: 0.8, lap: 1, fidget: [45_000, 75_000], gestures: ["preen"] },
+  // The griffons' crowds, quick to squabble and show off at a carcass.
+  bold: { nap: 1.2, rest: 1, lap: 0.95, fidget: [35_000, 60_000], gestures: ["signature", "preen"] },
+  // The condors wait on the perch for a thermal strong enough, then glide for hours: they doze
+  // soon, rest long, and their laps are slow and wide.
+  lazy: { nap: 0.5, rest: 1.8, lap: 1.35, fidget: [90_000, 150_000], gestures: ["preen"] },
+  // The dominant ones others give way to (the king, the cinereous, the lappet-faced): unhurried,
+  // and when they move it is to be seen.
+  regal: { nap: 1, rest: 1.4, lap: 1.2, fidget: [60_000, 100_000], gestures: ["signature"] },
+};
+
+/** Each species' temper, by its id in `SPECIES`. One not listed (a new species) is timid. */
+export const TEMPER_OF: Record<string, Temper> = {
+  atratus: "restless",
+  aura: "timid",
+  burrovianus: "timid",
+  melambrotus: "timid",
+  papa: "regal",
+  vultur: "lazy",
+  gymnogyps: "lazy",
+  neophron: "restless",
+  gypaetus: "bold",
+  gypohierax: "restless",
+  necrosyrtes: "timid",
+  "gyps-fulvus": "bold",
+  "gyps-rueppelli": "bold",
+  "gyps-coprotheres": "bold",
+  "gyps-himalayensis": "bold",
+  "gyps-africanus": "bold",
+  "gyps-indicus": "bold",
+  "gyps-tenuirostris": "bold",
+  "gyps-bengalensis": "bold",
+  aegypius: "regal",
+  torgos: "regal",
+  sarcogyps: "bold",
+  trigonoceps: "restless",
+};
+
+export function temperOf(species: string | null | undefined): Temper {
+  return (species && TEMPER_OF[species]) || "timid";
+}
+
+export function behaviorOf(species: string | null | undefined): Behavior {
+  return TEMPERS[temperOf(species)];
+}
+
+/** A small stable number from a bird's key, so a wire's birds never fidget in step. */
+function hash(s: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  return h >>> 0;
+}
+
+/** How long until a bird's `n`th thing of its own, after it starts resting or after the last. */
+export function fidgetDelay(species: string | null | undefined, key: string, n: number): number {
+  const [low, high] = behaviorOf(species).fidget;
+  return low + (hash(`${key}#${n}`) % 1000) / 1000 * (high - low);
+}
+
+/** Which gesture is the `n`th, in turn. */
+export function gestureOf(species: string | null | undefined, n: number): string {
+  const g = behaviorOf(species).gestures;
+  return g[n % g.length];
+}
