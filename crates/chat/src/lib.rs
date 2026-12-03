@@ -45,6 +45,7 @@ pub mod meeting_summary;
 mod mock;
 mod openai;
 mod process;
+pub use process::find_on_path;
 pub mod providers;
 pub mod realtime;
 #[cfg(feature = "releases")]

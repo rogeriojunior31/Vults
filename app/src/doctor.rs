@@ -55,22 +55,7 @@ fn find(command: &str) -> Option<PathBuf> {
 }
 
 fn find_in(command: &str, path: &std::ffi::OsStr) -> Option<PathBuf> {
-    std::env::split_paths(path)
-        .filter(|dir| dir.is_absolute())
-        .find_map(|dir| {
-            #[cfg(windows)]
-            {
-                ["exe", "cmd", "bat"]
-                    .into_iter()
-                    .map(|ext| dir.join(command).with_extension(ext))
-                    .find(|p| p.is_file())
-            }
-            #[cfg(not(windows))]
-            {
-                let file = dir.join(command);
-                file.is_file().then_some(file)
-            }
-        })
+    vults_chat::find_on_path(std::ffi::OsStr::new(command), path)
 }
 
 /// The first line `--version` prints, cut; none when it fails or takes too long.
