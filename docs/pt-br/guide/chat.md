@@ -1,5 +1,5 @@
 # Conversando com o Zeca
-<!-- source: 89cad9ff0b2f -->
+<!-- source: c1b7efce430d -->
 
 Os painéis laterais redimensionáveis seguem o ponteiro que iniciou o arraste, ignoram toques adicionais e encerram o arraste quando a janela perde o foco. O cancelamento preserva a largura atual e mantém os rascunhos. Quando o espaço limita um painel, o arraste e o redimensionamento pelo teclado partem da largura visível; reduzir apenas o espaço disponível não sobrescreve a largura salva. Os controles de redimensionar e recolher usam a mesma cor de foco de teclado que o restante do tema selecionado.
 
@@ -852,11 +852,19 @@ de um turno em andamento.
 
 Um beta, desligado até você ligar **Zeca hands tasks to specialists** em **Settings → Labs**.
 Funciona com Claude Code, Codex ou um provedor de API cujo modelo aceita ferramentas como motor do
-Zeca, neste computador; uma conversa numa distro do WSL ainda não oferece isso. Com Claude Code ou
+Zeca, neste computador ou numa pasta de uma distro do WSL. Com Claude Code ou
 Codex, a ferramenta vem de um segundo servidor MCP que o Vults entrega à CLI do Zeca a cada turno,
 ao lado do `vults-zeca`; o Claude Code pode primeiro pedir para usá-la
 (**mcp__vults-specialist__specialist_ask**, com o especialista e a tarefa), e quem decide continua
-sendo o card da passagem, abaixo.
+sendo o card da passagem, abaixo. Numa pasta de uma distro, a CLI da distro alcança esse servidor
+pela ponte do WSL, como alcança o `vults-zeca`: o card e a execução do especialista ficam neste
+computador.
+
+Uma passagem só responde ao Zeca quando a execução do especialista termina, e nada é dito no
+caminho. O Claude Code encerra uma chamada que fica 30 minutos em silêncio, então o Vults ajusta o
+limite de inatividade dele (`CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT`) nos turnos do Zeca para 71
+minutos: dez para o card, uma hora para a execução e um minuto para a resposta do próprio Vults
+chegar antes. O Codex recebe a mesma espera para esse servidor.
 
 O Zeca pode então pedir a um dos seus especialistas (qualquer agente em **Flock → Specialists** que
 não esteja arquivado) que faça uma tarefa. Ele escreve a tarefa inteira, e um card mostra qual

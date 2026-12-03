@@ -1,5 +1,5 @@
 # Agentes no WSL
-<!-- source: 6ab91724b71c -->
+<!-- source: a6c4ca75cf12 -->
 
 No Windows, o Vults também mostra os agentes que rodam dentro de uma distro do WSL 2: as sessões
 deles pousam na ilha com o nome da distro, os cards deles são respondidos pelo Windows, e o chat
@@ -124,6 +124,9 @@ Code, Codex ou outro motor de lá, com o login de lá e os modelos dele. A barra
 - Um especialista cujo projeto é uma pasta da distro roda o Claude Code da distro ou um Codex
   limpo lá, como acima. As ferramentas dele chegam pela ponte, e cada escrita continua pedindo a
   você antes.
+- Com **Zeca hands tasks to specialists** ligado em **Settings → Labs**, o Claude Code ou o Codex do
+  Zeca numa pasta da distro recebe a passagem ao lado das ferramentas dele, pela ponte. O card fica
+  neste computador, e o especialista roda onde está o projeto dele.
 
 <a id="git-changes-and-worktrees"></a>
 

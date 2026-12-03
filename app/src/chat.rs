@@ -1412,10 +1412,11 @@ async fn send(
         }
         chat.set_tools(tools);
     }
-    // Zeca's CLI is offered the hand-off beside his own server (X11b), on this computer: a
-    // distro's config is written there. Set every turn, so the Lab turned off takes it away.
+    // Zeca's CLI is offered the hand-off beside his own server (X11b); in a distro's folder
+    // through its bridge's relay, the card still on this computer (X11c). Set every turn, so the
+    // Lab turned off takes it away.
     if companion && matches!(chat.provider(), Provider::Claude | Provider::Codex) {
-        let tools = if distro.is_none() && crate::settings::lab(&app, vults_core::labs::Lab::SpecialistAsk) {
+        let tools = if crate::settings::lab(&app, vults_core::labs::Lab::SpecialistAsk) {
             crate::delegate::tools(&app).await
         } else {
             Vec::new()

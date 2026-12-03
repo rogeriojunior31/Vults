@@ -2065,11 +2065,10 @@ impl Chat {
                 let Some(driver) = self.driver.as_mut() else {
                     return Err("This chat has no agent to run.".into());
                 };
-                // Zeca's own host tools (X11b) join his CLI beside `vults-zeca`, on this computer
-                // only: a distro's config is written there, where this one cannot be merged.
+                // Zeca's own host tools (X11b) join his CLI beside `vults-zeca`. In a distro
+                // (X11c) both are written there by its bridge, each its own relay word.
                 let companion_tools = !specialist
                     && !self.tools.is_empty()
-                    && self.launcher.is_local()
                     && matches!(self.provider, Provider::Claude | Provider::Codex);
                 #[cfg(any(target_os = "linux", windows))]
                 let service = if specialist || companion_tools {
@@ -2081,24 +2080,27 @@ impl Chat {
                 // its launcher, kept so for this turn only.
                 #[cfg(any(target_os = "linux", windows))]
                 let _published = match &service {
-                    Some(service) if companion_tools => {
+                    Some(service) if companion_tools && self.launcher.is_local() => {
                         // One config with both servers, for this turn; his own comes back after it.
                         service.include(self.spec.mcp_config.as_deref())?;
                         driver.set_tool_service(Some(service.config.clone()))?;
                         None
                     }
                     Some(service) => {
+                        let own = self.spec.mcp_config.as_deref().filter(|_| companion_tools);
                         let published = self
                             .launcher
-                            .tool_service(service.path(), &service.config)
+                            .tool_service(service.path(), &service.config, own)
                             .await?;
                         driver.set_tool_servers(Some(published.config.clone()), published.servers.clone())?;
                         Some(published)
                     }
                     None => None,
                 };
+                // His own config and, in a distro, the servers it names: what the next turn reads.
                 #[cfg(any(target_os = "linux", windows))]
-                let own_config = (service.is_some() && companion_tools).then(|| self.spec.mcp_config.clone());
+                let own_config = (service.is_some() && companion_tools)
+                    .then(|| (self.spec.mcp_config.clone(), self.spec.mcp_servers.clone()));
                 #[cfg(not(any(target_os = "linux", windows)))]
                 if specialist && !self.tools.is_empty() {
                     return Err("Specialist GitHub tools currently require Linux.".into());
@@ -2143,8 +2145,8 @@ impl Chat {
                         () = service.serve(&self.tools,approver,&self.outside,out) => Err("The specialist tool service stopped.".into()),
                     };
                     // The merged config goes with the service: Zeca's own serves the next turn.
-                    if let (Some(own), Some(driver)) = (own_config, self.driver.as_mut()) {
-                        let _ = driver.set_tool_service(own);
+                    if let (Some((own, servers)), Some(driver)) = (own_config, self.driver.as_mut()) {
+                        let _ = driver.set_tool_servers(own, servers);
                     }
                     return result;
                 }

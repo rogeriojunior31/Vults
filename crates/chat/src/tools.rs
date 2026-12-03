@@ -309,7 +309,7 @@ pub(crate) mod tests {
     use std::sync::atomic::{AtomicUsize, Ordering};
 
     #[derive(Debug)]
-    struct ApprovedWrite(Arc<AtomicUsize>);
+    pub(crate) struct ApprovedWrite(pub(crate) Arc<AtomicUsize>);
     impl Tool for ApprovedWrite {
         fn name(&self) -> &str {
             "github_issue_close"

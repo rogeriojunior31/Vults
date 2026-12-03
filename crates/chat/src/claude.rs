@@ -181,8 +181,23 @@ pub(crate) fn command_on(
         cmd.args(["--resume", id]);
     }
     cmd.envs(spec.env.iter().map(|(k, v)| (k, v)));
+    if spec.role == vults_agents::driver::Role::Chat {
+        // A hand-off (X11) answers its MCP call only after the card and the specialist's whole
+        // run, with no progress on the way. Claude Code ends a stdio call silent for 30 minutes;
+        // its wall clock (`MCP_TOOL_TIMEOUT`, about 28 hours) never comes near. A minute past
+        // the host's own bound, so its own error reaches Zeca first.
+        cmd.env(MCP_IDLE_ENV, mcp_idle_ms().to_string());
+    }
     cmd.current_dir(&spec.dir);
     cmd
+}
+
+/// Claude Code's idle limit on an MCP tool call, in milliseconds (v2.1.187 and later).
+const MCP_IDLE_ENV: &str = "CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT";
+
+/// How long Zeca's CLI waits on a silent MCP call: the card, the run, and a minute.
+fn mcp_idle_ms() -> u128 {
+    (crate::DECISION_TIMEOUT + crate::HANDOFF + Duration::from_secs(60)).as_millis()
 }
 
 /// The part of a tool's input a card shows: its command, path, URL or pattern.
@@ -1236,6 +1251,30 @@ mod tests {
             Some(std::ffi::OsStr::new("1"))
         )));
         assert_eq!(cmd.as_std().get_current_dir(), Some(std::path::Path::new("/w")));
+    }
+
+    #[test]
+    fn zecas_turns_wait_on_a_silent_mcp_call_as_long_as_a_hand_off_may_run() {
+        let idle = |spec: &Spec| {
+            command(spec, &Turn::default(), None)
+                .as_std()
+                .get_envs()
+                .find(|(k, _)| *k == MCP_IDLE_ENV)
+                .and_then(|(_, v)| v.map(|v| v.to_string_lossy().into_owned()))
+        };
+        let zeca = Spec::in_dir("/w".into());
+        // Ten minutes for the card, an hour for the run, a minute past the host's own end.
+        assert_eq!(idle(&zeca).as_deref(), Some("4260000"));
+        assert!(
+            mcp_idle_ms() > 30 * 60 * 1000,
+            "past Claude Code's own 30 minutes"
+        );
+        // A specialist's own tools answer after a card at most: its CLI keeps the default.
+        let specialist = Spec {
+            role: vults_agents::driver::Role::Specialist,
+            ..Spec::in_dir("/w".into())
+        };
+        assert_eq!(idle(&specialist), None);
     }
 
     #[test]
