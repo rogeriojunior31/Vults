@@ -39,6 +39,7 @@ pub mod drivers;
 pub mod embed;
 pub mod filter;
 pub mod launch;
+mod lines;
 pub mod meeting_summary;
 #[cfg(test)]
 mod mock;

@@ -12,7 +12,9 @@ use std::time::Duration;
 
 use crate::launch::{Launcher, Pipes, Running, Stdin, Stdout};
 use serde_json::{Value, json};
-use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader, Lines};
+use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+
+use crate::lines::Lines;
 use vults_agents::driver::{
     AgentDriver, Ask, BoxFuture, EndReason, Event, Input, Interrupter, Sink, Spec, Usage,
 };
@@ -674,7 +676,7 @@ impl Conn {
             group: child.id(),
             _child: child,
             stdin,
-            lines: BufReader::new(stdout).lines(),
+            lines: Lines::new(BufReader::new(stdout)),
             next_id: 1,
             load: false,
             resume: false,

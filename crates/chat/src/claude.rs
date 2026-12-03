@@ -614,7 +614,7 @@ async fn run(
     let message = json!({ "type": "user", "message": { "role": "user", "content": prompt(turn, None) } });
     write(&mut stdin, &message).await?;
 
-    let mut lines = BufReader::new(child.stdout.take().ok_or("no stdout")?).lines();
+    let mut lines = crate::lines::Lines::new(BufReader::new(child.stdout.take().ok_or("no stdout")?));
     // Once Stop was pressed and the interrupt sent: Claude Code has this long to end the turn.
     let mut deadline: Option<tokio::time::Instant> = None;
     // Work the turn started that runs on its own (background subagents and commands), by task id:
