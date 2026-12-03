@@ -233,6 +233,8 @@ for supported destinations, clipboard behavior and privacy limits.
 | `local_embeddings` | `false` | With `memory` on, **Recall by meaning**, through an Ollama on `127.0.0.1` ([Zeca's memory](../guide/memory.md)) (from version 18) |
 | `memory_suggest` | `false` | With `memory` on, **Suggest what to remember** from the conversation you left ([Zeca's memory](../guide/memory.md)) (from version 18) |
 | `sleep` | `false` | With `memory` on, **Let Zeca sleep on it**: his nightly sleep also asks a model for merges and a debrief ([Zeca's memory](../guide/memory.md)) (from version 18) |
+| `zeca_speaks` | `"now"` | **Settings → Zeca → When Zeca speaks unasked**: `now` (at most 4 unasked lines an hour, none while a full-screen app is in front), `debrief` (kept for your return) or `never` ([the island](../guide/island.md#when-zeca-speaks-unasked)) |
+| `debrief_told` | absent | The day (`YYYY-MM-DD`) of the last nightly debrief told and read on the island: it is not told again |
 | `journal_summary_since` | absent | The day `journal_summary` was turned on (`YYYY-MM-DD`): the journal kept before it never goes to the model (from version 18) |
 | `fold_after` | `15` | Seconds the open island waits, once the pointer leaves, before folding (5 to 120) |
 | `open_on_hover` | `false` | Resting the pointer on the pill opens the island, without a click; opened that way it folds as soon as the pointer leaves, unless you clicked in it. Not by the panel. Set from **Settings → General** (from version 11) |

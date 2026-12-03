@@ -1,5 +1,5 @@
 # A memória do Zeca
-<!-- source: c23f46033005 -->
+<!-- source: 85dcf40a9b7f -->
 
 O Zeca pode lembrar de você, dos seus projetos e do que os seus agentes fizeram. Essa memória fica
 desligada até você ligá-la, é guardada neste computador, e só você a escreve.
@@ -81,7 +81,7 @@ das suas configurações; cada chamada passa pelo portão de rede e pelo rastro 
 |---|---|---|---|---|
 | Um resumo de cada dia passado (no máximo 2.000 bytes) | **A summary of each day** | Um dia do diário, só os dias desde que você ligou | Haiku | 8 |
 | Até três fatos para lembrar, quando você começa ou abre outra conversa | **Suggest what to remember** | A conversa que você deixou, redigida, com pelo menos 2 mensagens suas e nenhum conteúdo de fora | Haiku | 20 |
-| Junções, e um resumo da volta mostrado como *While you were away* | **Let Zeca sleep on it** | O que ele lembra sobre você e entre projetos, e os resumos dos últimos 7 dias | Haiku | 4 |
+| Junções, e um resumo da volta contado no Quick quando você volta, como *While you were away* | **Let Zeca sleep on it** | O que ele lembra sobre você e entre projetos, e os resumos dos últimos 7 dias | Haiku | 4 |
 | Lembrar pelo sentido, não só pelas palavras | **Recall by meaning** | Cada resumo, e cada mensagem que você manda | `nomic-embed-text` num [Ollama](https://ollama.com) em `127.0.0.1` | nenhuma sai do computador |
 
 O resumo roda numa passada de hora em hora: cada dia passado sem resumo, até três por passada (ele
@@ -92,7 +92,9 @@ rodam nessa passada, para cada resumo sem um, e antes de cada mensagem do chat (
 O sono vem uma vez por dia, a partir das duas da manhã e enquanto nada está trabalhando. Mesmo sem
 o interruptor dele, ele propõe remover um fato que repete outro na mesma seção, sem modelo. Com ele,
 também propõe junções e escreve o resumo da volta, no seu idioma, marcado como a leitura dele dos
-resumos. Toda mudança espera o seu sim.
+resumos. Toda mudança espera o seu sim. O resumo da volta é contado uma vez no topo do Quick quando
+você volta, a menos que *When Zeca speaks unasked* esteja em **Never**
+([a ilha](island.md#when-zeca-speaks-unasked)); de todo jeito, ele fica na **Memory** do Nest.
 
 <a id="project-memory"></a>
 
