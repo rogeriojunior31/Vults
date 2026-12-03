@@ -61,7 +61,9 @@ export function floorOf(species: string): -1 | 0 | 1 {
 // Older illustrative states have no core rest clock; production always supplies it. Its temper
 // sets how long a bird stays on the wire before it goes up: a condor waits, a black vulture won't.
 const restMs = (species: string) => REST_MS * behaviorOf(species).rest;
-const restAfter = (s: SessionView) => s.rested === true ? 0 : restMs(s.species);
+// The core says rested after its 30 s; a slow temper (a condor, a king) stays on past that for
+// the rest of its own (a quick one goes then: the core's rest is the shortest there is).
+const restAfter = (s: SessionView) => s.rested === true ? Math.max(0, restMs(s.species) - REST_MS) : restMs(s.species);
 /**
  * Each running subagent shows as a scout: a small Cathartes (the vultures that find food by smell)
  * taking off from its session's perch and circling low near it, gone when the subagent ends.
@@ -91,6 +93,8 @@ export class Sky {
     takeoffAt: number; launchScale: number; music: boolean; part: string;
     /** The thermal it circles in while up; kept while it trails another bird's. */
     thermal?: Thermal; follows?: boolean;
+    /** The session whose bird's thermal it joined, while it trails it. */
+    leader?: string;
   }>();
   /** By "<session key>#<n>": a scout for each of a session's running subagents. */
   private readonly scouts = new Map<string, { bird: Bird; set: SpriteSet; owner: string; index: number; leaving: boolean }>();
@@ -382,17 +386,22 @@ export class Sky {
         if (!f.airborne) {
           // A social bird taking off while another circles joins its thermal: the same lap, a
           // little behind it, at its own height (vultures find thermals by watching each other).
-          const lead = behaviorOf(f.session.species).follows
-            ? [...this.birds.values()].find((o) => o !== f && o.airborne && !o.leaving && o.thermal && o.bird.isSoaring())
+          const found = behaviorOf(f.session.species).follows
+            ? [...this.birds.entries()].find(([, o]) => o !== f && o.airborne && !o.leaving && o.thermal && o.bird.isSoaring())
             : undefined;
+          const lead = found?.[1];
           f.follows = !!lead;
+          f.leader = found?.[0];
           if (lead?.thermal) {
             const at = lead.thermal.phase + (now - lead.takeoffAt) / lead.thermal.lapMs * Math.PI * 2;
             thermal = { ...thermal, cx: lead.thermal.cx, rx: lead.thermal.rx, ry: lead.thermal.ry, lapMs: lead.thermal.lapMs, phase: at - TRAIL };
           }
         } else if (f.follows && f.thermal) {
-          // Still trailing: its thermal is the one it joined (the island may have moved: re-centred).
-          thermal = { ...thermal, cx: thermal.cx, rx: f.thermal.rx, ry: f.thermal.ry, lapMs: f.thermal.lapMs, phase: f.thermal.phase };
+          // Still trailing: the lap it joined, in the island as it is now. Its leader's circle while
+          // that one is up (the island opened or folded since), its own once the leader has landed.
+          const lead = f.leader ? this.birds.get(f.leader) : undefined;
+          const shape = lead?.airborne && !lead.leaving && lead.thermal ? lead.thermal : thermal;
+          thermal = { ...thermal, rx: shape.rx, ry: shape.ry, lapMs: f.thermal.lapMs, phase: f.thermal.phase };
         }
         f.thermal = thermal;
         f.bird.soar(thermal, now);

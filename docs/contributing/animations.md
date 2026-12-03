@@ -165,12 +165,14 @@ pill has no room over the heads and keeps its badges.
   leaning into a turn is drawn, not rotated: in five steps the high wing lifts and the low one
   drops and loses a few columns, in whole cells the same size as level flight.
   Flight frames use the existing bitmap cache and nearest-neighbor rendering.
-- The sky is a transparent, pointer-free canvas inside the existing 720 by 640 desktop surface;
+- The sky is a transparent, pointer-free canvas inside the existing 880 by 640 desktop surface;
   it does not enlarge the input region or remap the Linux layer-shell window.
-- With reduced motion (including changes while flying), birds return to their static scenes.
-  An idle bird on its perch dozes after 90 seconds, ±12% by its session. The 30-second rest boundary
-  stays exact; flight phases and lap speeds vary per session. Calling a soaring bird down keeps it
-  perched for another 30 seconds without changing core's deadline. Hidden scenes stop their drawing timers.
+- With reduced motion (including changes while flying), birds return to their static scenes and
+  keep their pose: none of them dozes off. With motion, an idle bird on a perch where it does not
+  soar dozes after 90 seconds, ±12% by its session, scaled by its temper. The core's 30-second rest
+  stays exact; a slow temper (a condor, a king) stays on the wire past it for the rest of its own.
+  Flight phases and lap speeds vary per session. Calling a soaring bird down keeps it perched for
+  its temper's rest without changing core's deadline. Hidden scenes stop their drawing timers.
 - The agent shows as a small band at the base of the neck (Claude orange, Codex teal, OpenCode pink, Qwen indigo, Copilot blue, any other tool, Antigravity included, violet), never as the
   bird's color.
 - A clip plays at least 600 ms before a calmer one replaces it; approval, question and failure cut in
@@ -268,8 +270,11 @@ clips work on every bird.
 Each species has a temper (`ui/src/character/flock/temper.ts`), from how the real bird spends the
 time it is not feeding. It sets when an idle bird nods off by day, how long it rests on the wire
 before it soars, how slow its laps are, and how often, idle on the wire, it does something of its
-own (a preen, its signature), at a time of its own so a wire never moves in step. Nothing of it
-plays with reduced motion, while the bird works or sleeps, or over a card.
+own (a preen, its signature, a glance or a squabble with a neighbor), at a time of its own so a
+wire never moves in step. Its first two come within the core's 30 s of rest, so a resting bird is
+seen at them by day before it soars, and each bird starts its temper's turn at its own place.
+Nothing of it plays with reduced motion, while the bird works or sleeps, up in the sky, or over a
+card; the front session's bird has its temper too.
 
 | Temper | Species | On the wire |
 |---|---|---|

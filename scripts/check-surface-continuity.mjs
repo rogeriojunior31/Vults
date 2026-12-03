@@ -1604,6 +1604,18 @@ console.log('check-surface-continuity: core-owned rest, recent green mark, immed
   assert.equal(mate.thermal.lapMs, lead.thermal.lapMs, 'on the same lap');
   const leadAt = lead.thermal.phase + 2_000 / lead.thermal.lapMs * Math.PI * 2;
   assert.ok(Math.abs(leadAt - mate.thermal.phase - 0.55) < 1e-9, 'a little behind the one it follows');
+  // The island folds to the pill: the one trailing keeps its leader's circle as it is now.
+  sky.place(new Map([['codex:lead', { x: 120, y: 30, scale: 1 }], ['codex:mate', { x: 160, y: 30, scale: 1 }], ['codex:condor', { x: 200, y: 30, scale: 1 }]]),
+    { left: 0, top: 0, width: 340, height: 38, radius: 14 });
+  sky.draw();
+  assert.equal(mate.thermal.ry, lead.thermal.ry, 'A follower flies the circle of the island as it is now');
+  sky.place(new Map([['codex:lead', { x: 120, y: 30, scale: 1 }], ['codex:mate', { x: 160, y: 30, scale: 1 }], ['codex:condor', { x: 200, y: 30, scale: 1 }]]),
+    { left: 0, top: 0, width: 340, height: 300, radius: 14 });
+  sky.draw();
+  // A condor stays on the wire past the core's rest, its own being longer: then it goes up alone.
+  assert.equal(condor.airborne, false, 'A condor rests on past the 30 s of the core');
+  Clock.freeze(2_000 + 24_000); sky.draw();
+  assert.equal(condor.airborne, true);
   assert.equal(condor.follows, false, 'A condor circles on its own');
   assert.notEqual(condor.thermal.lapMs, lead.thermal.lapMs);
   Clock.freeze(null);
@@ -1639,8 +1651,15 @@ console.log('check-surface-continuity: static state poses under reduced motion/m
   const d0 = temper.fidgetDelay('atratus', 'a', 0), d1 = temper.fidgetDelay('atratus', 'b', 0);
   assert.equal(d0, temper.fidgetDelay('atratus', 'a', 0), 'The wait is stable for a bird');
   assert.notEqual(d0, d1, 'Two birds of a wire do not fidget in step');
-  for (const d of [d0, d1]) assert.ok(d >= black.fidget[0] && d <= black.fidget[1]);
-  assert.deepEqual([0, 1, 2, 3].map(n => temper.gestureOf('atratus', n)), ['preen', 'glance', 'signature', 'preen']);
+  // Its first two things come inside the core's 30 s of rest, so they are seen by day; later
+  // ones on its temper's longer wait.
+  for (const d of [d0, d1, temper.fidgetDelay('atratus', 'a', 1)]) assert.ok(d >= black.first[0] && d <= black.first[1] && d < 30_000);
+  const later = temper.fidgetDelay('atratus', 'a', 2);
+  assert.ok(later >= black.fidget[0] && later <= black.fidget[1]);
+  for (const sp of SPECIES) assert.ok(temper.behaviorOf(sp.id).first[1] <= 25_000, `${sp.id} shows something of its own in its rest`);
+  const turn = k => [0, 1, 2].map(n => temper.gestureOf('atratus', n, k));
+  assert.deepEqual(new Set(turn('a')), new Set(['preen', 'glance', 'signature']), 'A bird goes through its whole turn');
+  assert.ok(['a', 'b', 'c', 'd', 'e', 'f'].some(k => turn(k)[0] !== turn('a')[0]), 'Birds start their turn at different places');
 
   const media = window.matchMedia, timeout = window.setTimeout;
   let reduce = false;
@@ -1656,7 +1675,10 @@ console.log('check-surface-continuity: static state poses under reduced motion/m
   Clock.freeze(1_000_000 + wait - 50); scene.draw();
   assert.equal(scene.playing(k), 'idle', 'Nothing of its own before its time');
   Clock.freeze(1_000_000 + wait + 10); scene.draw();
-  assert.equal(scene.playing(k), 'preen', 'A restless bird preens on its own');
+  // Alone on the wire, its first thing is a preen or its signature (a glance needs a neighbor).
+  const first = temper.gestureOf('atratus', 0, k);
+  if (first === 'glance') assert.equal(scene.playing(k), 'idle');
+  else assert.equal(scene.playing(k), first === 'signature' ? 'signature' : 'preen', 'A restless bird does something of its own');
   // With less motion, nothing of its own.
   const still = new Scene({ width: 200, height: 108, wire: 100, zeca: null, vults: { max: 3, scale: 1, at: () => ({ x: 0, wire: 100 }) }, skyTop: 0, flights: false, reflow: false, emotes: false });
   still.colors = scene.colors; still.cache = scene.cache;
@@ -1730,17 +1752,18 @@ console.log('check-surface-continuity: the pointer over a bird: a timid one star
   const look = (sc, k) => sc.vults.get(k).bird.look;
   const scene = make(false);
   scene.update([bird('left'), bird('right')], null, null);
-  const k = 'codex:left', first = temper.fidgetDelay('atratus', k, 0), second = temper.fidgetDelay('atratus', k, 1);
-  const other = temper.fidgetDelay('atratus', 'codex:right', 0);
-  // Keep the right one's own turn out of the way: only the left one's second gesture, a glance.
+  // The left one's turn has come, and it is a glance; the right one's own turn is out of the way.
+  const left = scene.vults.get('codex:left');
+  left.nextGesture = 'glance'; left.fidgetAt = Clock.now();
   scene.vults.get('codex:right').fidgetAt = Infinity;
-  Clock.freeze(4_000_000 + first + 10); scene.draw();
-  Clock.freeze(4_000_000 + first + 10 + second + 10); scene.draw();
+  scene.draw();
   assert.equal(look(scene, 'codex:left'), 'right', 'The left one looks at its neighbor');
   assert.equal(look(scene, 'codex:right'), 'left', 'and the neighbor looks back over its shoulder');
-  Clock.freeze(4_000_000 + first + second + 20 + 1_500); scene.draw();
+  // The pointer passing over another bird does not break their look.
+  scene.hover('codex:right'); scene.hover(null);
+  assert.equal(look(scene, 'codex:left'), 'right', 'A pointer passing by leaves a glance be');
+  Clock.freeze(Clock.now() + 1_500); scene.draw();
   assert.equal(look(scene, 'codex:left'), null, 'A glance is a moment');
-  assert.ok(other > 0);
   const wire = make(true);
   wire.update([bird('a')], null, null);
   wire.update([bird('a'), bird('b')], null, null);
@@ -1783,6 +1806,62 @@ console.log('check-surface-continuity: neighbors glance at each other and watch 
   window.matchMedia = media; window.setTimeout = timeout; Clock.freeze(null);
 }
 console.log('check-surface-continuity: a squabble on the wire answered by temper, and a king threatens a bird that lands beside it');
+// The flock's reactions only when a bird is idle on the wire and in sight; what a state held
+// goes with it; the front bird has its temper; a bird that moved to the wire is not a newcomer.
+{
+  const media = window.matchMedia, timeout = window.setTimeout;
+  window.matchMedia = query => query.includes('prefers-reduced-motion') ? { matches: false, addEventListener() {} } : media(query);
+  window.setTimeout = () => 0;
+  setDayPart('day'); setMusic(false); Clock.freeze(6_000_000);
+  const layout = (flights, zeca = null) => ({ width: 300, height: 108, wire: 100, zeca, vults: { max: 4, scale: 1, at: i => ({ x: i * 40, wire: 100 }) }, skyTop: 0, flights, reflow: false, emotes: false });
+  const make = (flights, hidden, zeca) => { const sc = new Scene(layout(flights, zeca), hidden); sc.colors = { wire: '#000', claude: '#000', codex: '#000' }; sc.cache = () => ({ drawShot() {} }); return sc; };
+  const bird = (id, species, status = 'idle') => ({ ...skipSession, id, status, attention: 'quiet', waiting: false, card: false, rested: false, species });
+  // Working: the pointer gets a look at most, never a show.
+  let sc = make(false);
+  sc.update([bird('busy', 'aura', 'working')], null, null); sc.hover('codex:busy');
+  assert.notEqual(sc.playing('codex:busy'), 'startle', 'A working bird is not startled off its work');
+  assert.equal(sc.pet('codex:busy'), false, 'nor petted');
+  // Up in the sky (its perch empty): nothing reacts, nothing is spent.
+  sc = make(false, k => k === 'codex:up');
+  sc.update([bird('up', 'aura')], null, null); sc.hover('codex:up');
+  assert.equal(sc.vults.get('codex:up').noticedAt, undefined, 'A bird in the sky spends no reaction');
+  // A threat due when the bird went to work is not played when it comes back.
+  sc = make(false);
+  sc.update([bird('king', 'papa')], null, null);
+  sc.vults.get('codex:king').nextGesture = 'squabble';
+  sc.update([bird('king', 'papa', 'working')], null, null);
+  assert.equal(sc.vults.get('codex:king').nextGesture, undefined, 'A change of state clears what was due');
+  // A petted condor stays asleep.
+  sc = make(false);
+  sc.update([bird('condor', 'vultur')], null, null);
+  assert.equal(sc.pet('codex:condor'), true);
+  assert.equal(sc.vults.get('codex:condor').roosting, true, 'A petted condor sleeps on');
+  // The front session's bird has its species' temper.
+  const front = make(false, undefined, { x: 0, wire: 100, scale: 1 });
+  const lead = bird('front', 'vultur');
+  front.update([lead], lead, null);
+  assert.equal(front.zeca.species, 'vultur', 'The front bird has its temper');
+  // The front session moving onto the wire is no newcomer: nobody watches it, no king threatens.
+  const a = bird('a', 'atratus'), king = bird('king', 'papa');
+  const kingOnWire = make(true, undefined, { x: 0, wire: 100, scale: 1 });
+  kingOnWire.update([a, king], a, null);
+  Clock.freeze(6_060_000); kingOnWire.draw();
+  const b = bird('b', 'atratus');
+  kingOnWire.update([b, king, a], b, null);
+  assert.equal(kingOnWire.vults.get('codex:king').nextGesture, undefined, 'A bird that moved off the front is no newcomer to threaten');
+  window.matchMedia = media; window.setTimeout = timeout; Clock.freeze(null);
+}
+console.log('check-surface-continuity: reactions only idle and in sight, a state takes its due gesture along, a petted condor sleeps on, the front bird has its temper, a bird off the front is no newcomer');
+{
+  const { readFileSync } = await import('node:fs');
+  const render = readFileSync(new URL('../ui/src/island/render.ts', import.meta.url), 'utf8');
+  assert.match(render, /habitatPetTimer = window\.setTimeout/, 'The open flock pets on a timer of its own, which the pill never cancels');
+  assert.match(render, /if \(mode !== "compact" && petting\) \{ window\.clearTimeout\(petTimer\); petting = null; \}/, 'A pet coming in the pill goes when it folds away');
+  assert.match(render, /if \(!habitatOn && habitatPetting\) \{ window\.clearTimeout\(habitatPetTimer\); habitatPetting = null; \}/, 'and in the open flock when it hides');
+}
+console.log('check-surface-continuity: each flock pets on its own timer, cleared when its surface goes');
+
+
 
 
 

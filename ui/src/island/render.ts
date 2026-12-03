@@ -1441,7 +1441,12 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
       && (!chatShown || !inner.classList.contains("chat-tight")));
     // The flock shows at rest; a session (or a card) takes its place, its sessions as dots.
     const listShown = others.length > 0;
-    habitatScene.setActive(awake && mode === "open" && !chatShown && !board && !quick && !picking && listShown && atRest);
+    const habitatOn = awake && mode === "open" && !chatShown && !board && !quick && !picking && listShown && atRest;
+    habitatScene.setActive(habitatOn);
+    // A pet that was coming goes with the surface its bird left (the pill folded away, a card
+    // opened the island): it never plays on a hidden flock.
+    if (mode !== "compact" && petting) { window.clearTimeout(petTimer); petting = null; }
+    if (!habitatOn && habitatPetting) { window.clearTimeout(habitatPetTimer); habitatPetting = null; }
     sky.update(shown, awake && mode !== "hidden");
     paintCompact(front, shown, v.alerts.length);
 
@@ -1717,6 +1722,9 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
   /** The pointer resting on a session's bird in the pill: after a while it is petted. */
   let petTimer: number | undefined;
   let petting: string | null = null;
+  /** The same on the open island's flock, kept apart: the pill's pointer moves never cancel it. */
+  let habitatPetTimer: number | undefined;
+  let habitatPetting: string | null = null;
   let lastPreen = 0;
   let clicks: number[] = [];
   /** Until when the start-up hello shows. */
@@ -1773,13 +1781,13 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
         // pointer resting on it) it preens or nods off, as in the pill.
         const notice = () => {
           habitatScene.hover(slot.key);
-          window.clearTimeout(petTimer);
-          petting = slot.key;
-          petTimer = window.setTimeout(() => { if (petting === slot.key) habitatScene.pet(slot.key); }, PREEN_AFTER_MS);
+          window.clearTimeout(habitatPetTimer);
+          habitatPetting = slot.key;
+          habitatPetTimer = window.setTimeout(() => { if (habitatPetting === slot.key) habitatScene.pet(slot.key); }, PREEN_AFTER_MS);
         };
         const forget = () => {
           habitatScene.hover(null);
-          if (petting === slot.key) { window.clearTimeout(petTimer); petting = null; }
+          if (habitatPetting === slot.key) { window.clearTimeout(habitatPetTimer); habitatPetting = null; }
         };
         b.addEventListener("pointerenter", notice);
         b.addEventListener("pointerleave", forget);

@@ -1,5 +1,5 @@
 # Animações
-<!-- source: 58ce02c32c41 -->
+<!-- source: 1f08d4df0dba -->
 
 O Zeca e os vults são urubus-de-cabeça-preta (*Coragyps atratus*). Cada clipe nasce de algo que um
 urubu-de-cabeça-preta de verdade faz, para que a ave seja lida como urubu antes de ser lida como luz de status.
@@ -181,12 +181,14 @@ compacta não tem espaço sobre as cabeças e mantém os selos dela.
   que se inclina na curva é desenhada, não girada: em cinco passos a asa de cima sobe e a de baixo
   desce e perde algumas colunas, em células inteiras do mesmo tamanho do voo reto.
   Os quadros de voo usam o cache de bitmaps existente e renderização nearest-neighbor.
-- O céu é um canvas transparente e sem ponteiro dentro da superfície de desktop existente de 720 por 640;
+- O céu é um canvas transparente e sem ponteiro dentro da superfície de desktop existente de 880 por 640;
   ele não aumenta a região de entrada nem remapeia a janela layer-shell do Linux.
-- Com movimento reduzido (inclusive mudanças durante o voo), as aves voltam às suas cenas estáticas.
-  Uma ave ociosa no poleiro cochila depois de 90 segundos, ±12% conforme a sessão. O limite de repouso
-  de 30 segundos continua exato; as fases e velocidades de volta variam por sessão. Chamar uma ave
-  voando para baixo a mantém pousada por mais 30 segundos sem mudar o prazo do core. Cenas escondidas
+- Com movimento reduzido (inclusive mudanças durante o voo), as aves voltam às suas cenas estáticas e
+  mantêm a pose: nenhuma cochila. Com movimento, uma ave ociosa num poleiro onde não sobe cochila depois
+  de 90 segundos, ±12% conforme a sessão, ajustado pelo temperamento. O repouso de 30 segundos do core
+  continua exato; um temperamento lento (um condor, um rei) fica no fio além dele pelo resto do seu
+  próprio. As fases e velocidades de volta variam por sessão. Chamar uma ave voando para baixo a mantém
+  pousada pelo repouso do seu temperamento sem mudar o prazo do core. Cenas escondidas
   param os timers de desenho.
 - O agente aparece como uma pequena faixa na base do pescoço (laranja Claude, verde-azulado Codex, rosa OpenCode, índigo Qwen, azul Copilot, violeta para qualquer outra ferramenta, o Antigravity incluído), nunca como a
   cor da ave.
@@ -290,9 +292,12 @@ clipes do Zeca funcionam em todas as aves.
 Cada espécie tem um temperamento (`ui/src/character/flock/temper.ts`), tirado de como a ave real
 passa o tempo em que não está comendo. Ele define quando uma ave parada cochila de dia, quanto ela
 descansa no fio antes de subir, quão lentas são as voltas dela e com que frequência, parada no fio,
-ela faz algo por conta própria (alisar as penas, a sua assinatura), num tempo só dela para que um
-fio nunca se mova em sincronia. Nada disso roda com movimento reduzido, enquanto a ave trabalha ou
-dorme, nem por cima de um card.
+ela faz algo por conta própria (alisar as penas, a sua assinatura, um olhar ou uma briga com a
+vizinha), num tempo só dela para que um fio nunca se mova em sincronia. As duas primeiras vêm dentro
+dos 30 s de repouso do core, então uma ave descansando é vista fazendo isso de dia antes de subir, e
+cada ave começa a vez do seu temperamento num ponto próprio. Nada disso roda com movimento reduzido,
+enquanto a ave trabalha ou dorme, quando está no céu, nem por cima de um card; a ave da sessão da
+frente também tem temperamento.
 
 | Temperamento | Espécies | No fio |
 |---|---|---|

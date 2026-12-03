@@ -14,6 +14,10 @@ export interface Behavior {
   rest: number;
   /** Factor on a soaring lap's length (above 1: slower). */
   lap: number;
+  /** Bounds, in ms, of the wait for each of its first two things of its own after it starts
+   *  resting: inside the core's 30 s of rest before it soars, so a resting bird is seen at them
+   *  by day. */
+  first: [number, number];
   /** Bounds, in ms, of the wait between two things it does on its own while idle on the wire. */
   fidget: [number, number];
   /** What it does then, in turn: a clip of its set (one it lacks is skipped), `glance` (it and its
@@ -35,20 +39,20 @@ export const TEMPERS: Record<Temper, Behavior> = {
   // Busy and social (the black vulture, the Egyptian's stone tools, the palm-nut's foraging):
   // late to sleep, quick back into the air, tight fast laps, always at something; noticed, it
   // fusses with its feathers.
-  restless: { nap: 1.6, rest: 0.6, lap: 0.85, fidget: [20_000, 40_000], gestures: ["preen", "glance", "signature"], noticed: { look: true, clip: "preen" }, petted: "preen", follows: true, answers: "startle" },
+  restless: { nap: 1.6, rest: 0.6, lap: 0.85, first: [4_000, 10_000], fidget: [20_000, 40_000], gestures: ["preen", "glance", "signature"], noticed: { look: true, clip: "preen" }, petted: "preen", follows: true, answers: "startle" },
   // Wary foragers that keep to themselves (the Cathartes, the hooded vulture): little display,
   // and a start when you come close.
-  timid: { nap: 1, rest: 0.8, lap: 1, fidget: [45_000, 75_000], gestures: ["preen", "glance"], noticed: { look: true, clip: "startle" }, petted: "preen", follows: false, answers: "startle" },
+  timid: { nap: 1, rest: 0.8, lap: 1, first: [8_000, 16_000], fidget: [45_000, 75_000], gestures: ["preen", "glance"], noticed: { look: true, clip: "startle" }, petted: "preen", follows: false, answers: "startle" },
   // The griffons' crowds, quick to squabble and show off at a carcass: noticed, they show off;
   // now and then one threatens the neighbor it faces.
-  bold: { nap: 1.2, rest: 1, lap: 0.95, fidget: [35_000, 60_000], gestures: ["signature", "glance", "preen", "squabble"], noticed: { look: true, clip: "signature" }, petted: "preen", follows: true, answers: "stare" },
+  bold: { nap: 1.2, rest: 1, lap: 0.95, first: [5_000, 12_000], fidget: [35_000, 60_000], gestures: ["signature", "glance", "preen", "squabble"], noticed: { look: true, clip: "signature" }, petted: "preen", follows: true, answers: "stare" },
   // The condors wait on the perch for a thermal strong enough, then glide for hours: they doze
   // soon, rest long, and their laps are slow and wide; a pointer is beneath their notice.
-  lazy: { nap: 0.5, rest: 1.8, lap: 1.35, fidget: [90_000, 150_000], gestures: ["preen"], noticed: { look: false, clip: null }, petted: "doze", follows: false, answers: null },
+  lazy: { nap: 0.5, rest: 1.8, lap: 1.35, first: [12_000, 25_000], fidget: [90_000, 150_000], gestures: ["preen"], noticed: { look: false, clip: null }, petted: "doze", follows: false, answers: null },
   // The dominant ones others give way to (the king, the cinereous, the lappet-faced): unhurried,
   // and when they move it is to be seen; noticed, they hold your look. They threaten a neighbor,
   // and a bird that lands right beside them.
-  regal: { nap: 1, rest: 1.4, lap: 1.2, fidget: [60_000, 100_000], gestures: ["signature", "squabble"], noticed: { look: true, clip: null }, petted: "preen", follows: false, answers: "stare" },
+  regal: { nap: 1, rest: 1.4, lap: 1.2, first: [8_000, 18_000], fidget: [60_000, 100_000], gestures: ["signature", "squabble"], noticed: { look: true, clip: null }, petted: "preen", follows: false, answers: "stare" },
 };
 
 /** Each species' temper, by its id in `SPECIES`. One not listed (a new species) is timid. */
@@ -95,12 +99,14 @@ function hash(s: string): number {
 
 /** How long until a bird's `n`th thing of its own, after it starts resting or after the last. */
 export function fidgetDelay(species: string | null | undefined, key: string, n: number): number {
-  const [low, high] = behaviorOf(species).fidget;
+  const b = behaviorOf(species);
+  const [low, high] = n < 2 ? b.first : b.fidget;
   return low + (hash(`${key}#${n}`) % 1000) / 1000 * (high - low);
 }
 
-/** Which gesture is the `n`th, in turn. */
-export function gestureOf(species: string | null | undefined, n: number): string {
+/** Which gesture is a bird's `n`th, in turn. Each bird starts at its own place in its temper's
+ *  turn (by its key), so a wire's birds do different things in their short rest. */
+export function gestureOf(species: string | null | undefined, n: number, key = ""): string {
   const g = behaviorOf(species).gestures;
-  return g[n % g.length];
+  return g[(n + hash(key)) % g.length];
 }
