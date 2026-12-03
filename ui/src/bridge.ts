@@ -8,6 +8,10 @@ import type { InstallAgent } from "./agents.gen";
 import { sessionRef, type SessionId } from "./session-key";
 import type { Activity, GithubGrid } from "./surfaces/settings/activity";
 import { installWindowsDrop, type FileDropTransport } from "./windows-drop";
+import { followLinkClicks, systemBrowser, type OpenLinks } from "./links";
+
+// Every page that opens a link notes whether its click was a Ctrl+click (links.ts).
+if (typeof window !== "undefined" && typeof window.addEventListener === "function") followLinkClicks(window);
 
 // The core's view, generated from crates/core (see `mod ts` in view.rs); the island imports it from here.
 /** The four sizes of attention (ADR 0006): the pill, the island, the Nest, the Nest on the whole screen. */
@@ -638,7 +642,7 @@ export type DictationOutputLanguage = "en" | "pt-BR" | "es" | "zh";
 
 export type DictationMusic = "lower" | "pause" | "leave";
 
-export type SettingsChange = { labs?: Record<string, boolean>; questionAgents?: boolean; theme?: Theme; sounds?: boolean; volume?: number; api?: ApiStatus; foldAfter?: number; openOnHover?: boolean; voice?: boolean; zecaSpecies?: string; visitors?: boolean; presence?: Presence; zeca?: boolean; nativeChat?: boolean; chatFallback?: ChatProvider | null; chatEngine?: ChatProvider | null; dictationKeep?: string; dictationSound?: boolean; dictationCommands?: boolean; dictationCommandMedia?: boolean; dictationCommandApps?: boolean; dictationCommandOutput?: boolean; dictationCleanup?: boolean; meetingSummary?: boolean; voiceRealtime?: boolean; dictationStyle?: DictationStyle; dictationWriteIn?: DictationOutputLanguage | null; dictationSessionsEnglish?: boolean; dictationCommandChat?: boolean; dictationMusic?: DictationMusic; dictationCancelByVoice?: boolean; dictationSpokenCode?: boolean; dictationCutRepeats?: boolean; dictationRetryBase?: boolean; dictationVocabulary?: boolean; dictationProjectVocabulary?: boolean; dictationMicrophone?: string | null; dictationDoubleTap?: boolean; dictationSpaceLock?: boolean; dictationEscapeCancel?: boolean; dictationCaption?: boolean; dictationInsert?: boolean; chatAccess?: ChatAccess; memory?: boolean; journalSummary?: boolean; localEmbeddings?: boolean; memorySuggest?: boolean; sleep?: boolean; zecaLook?: string; widget?: Corner | null; projects?: Record<string, ProjectPrefs>; dndUntil?: number | null; language?: string | null; lang?: string; history?: boolean; flock?: Flock };
+export type SettingsChange = { labs?: Record<string, boolean>; questionAgents?: boolean; theme?: Theme; sounds?: boolean; volume?: number; api?: ApiStatus; foldAfter?: number; openOnHover?: boolean; voice?: boolean; zecaSpecies?: string; visitors?: boolean; presence?: Presence; zeca?: boolean; nativeChat?: boolean; chatFallback?: ChatProvider | null; chatEngine?: ChatProvider | null; dictationKeep?: string; dictationSound?: boolean; dictationCommands?: boolean; dictationCommandMedia?: boolean; dictationCommandApps?: boolean; dictationCommandOutput?: boolean; dictationCleanup?: boolean; meetingSummary?: boolean; voiceRealtime?: boolean; dictationStyle?: DictationStyle; dictationWriteIn?: DictationOutputLanguage | null; dictationSessionsEnglish?: boolean; dictationCommandChat?: boolean; dictationMusic?: DictationMusic; dictationCancelByVoice?: boolean; dictationSpokenCode?: boolean; dictationCutRepeats?: boolean; dictationRetryBase?: boolean; dictationVocabulary?: boolean; dictationProjectVocabulary?: boolean; dictationMicrophone?: string | null; dictationDoubleTap?: boolean; dictationSpaceLock?: boolean; dictationEscapeCancel?: boolean; dictationCaption?: boolean; dictationInsert?: boolean; chatAccess?: ChatAccess; memory?: boolean; journalSummary?: boolean; localEmbeddings?: boolean; memorySuggest?: boolean; sleep?: boolean; zecaLook?: string; widget?: Corner | null; openLinks?: OpenLinks; projects?: Record<string, ProjectPrefs>; dndUntil?: number | null; language?: string | null; lang?: string; history?: boolean; flock?: Flock };
 
 /** The presence preset (crates/core `Presence`). */
 export type Presence = "island" | "panel" | "quiet" | "paused";
@@ -753,10 +757,10 @@ export const Bridge = {
   editorFound: () => invoke<boolean>("editor_found"),
   stepDiff: (s: SessionId, step: number) => invoke<Diff | null>("step_diff", { ...sessionRef(s), step }),
   workspaceDiff: (s: SessionId) => invoke<Diff>("workspace_diff", sessionRef(s)),
-  /** Opens a session's local server (`http://localhost:5173`) in the system browser. */
+  /** Opens a session's local server (`http://localhost:5173`) where links open (Settings → General). */
   /** `machine` is the session's when it runs in a WSL distro: the server is tried from this
    *  computer first, and a failure is a code (`server:not_forwarded`, `server:stopped`, `server:unknown`). */
-  openLocalServer: (url: string, machine: string | null = null) => invoke<void>("open_local_server", { url, machine }),
+  openLocalServer: (url: string, machine: string | null = null) => invoke<void>("open_local_server", { url, machine, system: systemBrowser() }),
   /** What is uncommitted in a conversation's folder, from git (null outside a repository). */
   /** A project folder's instructions for Zeca, empty when none. */
   chatProjectInstructions: (folder: string) => invoke<{ text: string; root: string }>("chat_project_instructions", { folder }),
@@ -775,9 +779,9 @@ export const Bridge = {
   /** Pushes the folder's branch to origin (the forge bar's Push). */
   chatPush: (folder: string, branch: string) => invoke<void>("chat_push", { folder, branch }),
   chatCommit: (folder: string, message: string, mark: string) => invoke<string>("chat_commit", { folder, message, mark }),
-  alertOpen: (key: string) => invoke<void>("alert_open", { key }),
+  alertOpen: (key: string) => invoke<void>("alert_open", { key, system: systemBrowser() }),
   alertDismiss: (key: string) => invoke<void>("alert_dismiss", { key }),
-  boardOpen: (connector: string, item: string) => invoke<void>("board_open", { connector, item }),
+  boardOpen: (connector: string, item: string) => invoke<void>("board_open", { connector, item, system: systemBrowser() }),
   /** *Squash and merge*, confirmed: the core merges only a row it offered it for. */
   boardMerge: (connector: string, item: string) => invoke<void>("board_merge", { connector, item }),
   /** How a confirmed merge went: `error` is GitHub's refusal, none once merged. */
@@ -811,7 +815,7 @@ export const Bridge = {
     invoke<import("./surfaces/nest/connections-detail").ItemDetail>("github_item_detail", { repository, number, before }),
   githubPrFiles: (repository: string, number: number, page: number) =>
     invoke<import("./surfaces/nest/connections-code").FilePage>("github_pr_files", { repository, number, page }),
-  githubIssueOpen: (repository: string, number: number) => invoke<void>("github_issue_open", { repository, number }),
+  githubIssueOpen: (repository: string, number: number) => invoke<void>("github_issue_open", { repository, number, system: systemBrowser() }),
   githubIssuePropose: (act: import("./surfaces/nest/connections-detail").IssueAct) =>
     invoke<{ id: number; login: string | null }>("github_issue_propose", { act }),
   githubIssueConfirm: (id: number) => invoke<unknown>("github_issue_confirm", { id }),
@@ -854,7 +858,7 @@ export const Bridge = {
       : Promise.reject(new Error("Invalid realtime voice budget.")),
   settingsDefaults: () => invoke<Record<string, unknown>>("settings_defaults"),
   appSettings: () =>
-    invoke<{ questionAgents: boolean; antigravityApprovals: boolean; labs: Record<string, boolean>; theme: Theme; history: boolean; sounds: boolean; volume: number; autostart: boolean; foldAfter: number; openOnHover: boolean; monitor: string | null; nowPlaying: boolean; codexUsage: boolean; claudeUsage: boolean; claudeResets?: boolean; priceUpdates: boolean; usageKeepDays?: number; priceOverrides?: Record<string, { like?: string; input?: number; output?: number; cacheRead?: number; cacheWrite?: number }>; nativeChat: boolean; chatFallback?: ChatProvider | null; chatEngine?: ChatProvider | null; chatTitles?: boolean; dictationKeep: string; dictationSound: boolean; dictationCommands: boolean; dictationCommandMedia: boolean; dictationCommandApps: boolean; dictationCommandOutput: boolean; dictationCleanup: boolean; meetingSummary: boolean; dictationStyle: DictationStyle; dictationWriteIn: DictationOutputLanguage | null; dictationSessionsEnglish: boolean; dictationCommandChat: boolean; dictationMusic: DictationMusic; dictationCancelByVoice: boolean; dictationSpokenCode: boolean; dictationCutRepeats: boolean; dictationRetryBase: boolean; dictationVocabulary: boolean; dictationProjectVocabulary: boolean; dictationMicrophone: string | null; dictationDoubleTap: boolean; dictationSpaceLock: boolean; dictationEscapeCancel: boolean; dictationCaption: boolean; dictationInsert: boolean; dictationInsertAvailable: boolean; dictationWayland: boolean; chatAccess: ChatAccess; memory: boolean; journalSummary: boolean; localEmbeddings: boolean; memorySuggest: boolean; sleep: boolean; zecaSpecies: string; zecaLook: string; flock: Flock; visitors: boolean; presence: Presence; notifications: boolean; quietWhenWatching: boolean; keepAwake: boolean; zeca: boolean; widget: Corner | null; dndUntil: number | null; language: string | null; lang: string; setupDone: boolean; settingsPath: string; dataPath: string }>("app_settings"),
+    invoke<{ questionAgents: boolean; antigravityApprovals: boolean; labs: Record<string, boolean>; theme: Theme; history: boolean; sounds: boolean; volume: number; autostart: boolean; foldAfter: number; openOnHover: boolean; monitor: string | null; nowPlaying: boolean; codexUsage: boolean; claudeUsage: boolean; claudeResets?: boolean; priceUpdates: boolean; usageKeepDays?: number; priceOverrides?: Record<string, { like?: string; input?: number; output?: number; cacheRead?: number; cacheWrite?: number }>; nativeChat: boolean; chatFallback?: ChatProvider | null; chatEngine?: ChatProvider | null; chatTitles?: boolean; dictationKeep: string; dictationSound: boolean; dictationCommands: boolean; dictationCommandMedia: boolean; dictationCommandApps: boolean; dictationCommandOutput: boolean; dictationCleanup: boolean; meetingSummary: boolean; dictationStyle: DictationStyle; dictationWriteIn: DictationOutputLanguage | null; dictationSessionsEnglish: boolean; dictationCommandChat: boolean; dictationMusic: DictationMusic; dictationCancelByVoice: boolean; dictationSpokenCode: boolean; dictationCutRepeats: boolean; dictationRetryBase: boolean; dictationVocabulary: boolean; dictationProjectVocabulary: boolean; dictationMicrophone: string | null; dictationDoubleTap: boolean; dictationSpaceLock: boolean; dictationEscapeCancel: boolean; dictationCaption: boolean; dictationInsert: boolean; dictationInsertAvailable: boolean; dictationWayland: boolean; chatAccess: ChatAccess; memory: boolean; journalSummary: boolean; localEmbeddings: boolean; memorySuggest: boolean; sleep: boolean; zecaSpecies: string; zecaLook: string; flock: Flock; visitors: boolean; presence: Presence; notifications: boolean; quietWhenWatching: boolean; keepAwake: boolean; zeca: boolean; widget: Corner | null; openLinks?: OpenLinks; dndUntil: number | null; language: string | null; lang: string; setupDone: boolean; settingsPath: string; dataPath: string }>("app_settings"),
   /** "While you were away" read: it goes. */
   digestDismiss: () => invoke<void>("digest_dismiss"),
   recapDismiss: () => invoke<void>("recap_dismiss"),
@@ -864,6 +868,23 @@ export const Bridge = {
   setNotifications: (on: boolean) => invoke<void>("set_notifications", { on }),
   setQuietWhenWatching: (on: boolean) => invoke<void>("set_quiet_when_watching", { on }),
   setKeepAwake: (on: boolean) => invoke<void>("set_keep_awake", { on }),
+  /** Where links open: the system browser, or the preview window (its Lab on). */
+  setOpenLinks: (to: OpenLinks) => invoke<void>("set_open_links", { to }),
+  /** The preview window's bar (its own webview; the page it shows has no IPC). */
+  previewState: () => invoke<string>("preview_state"),
+  previewGo: (url: string) => invoke<string>("preview_go", { url }),
+  previewStep: (step: "back" | "forward" | "reload") => invoke<void>("preview_step", { step }),
+  previewExternal: () => invoke<void>("preview_external"),
+  previewScreenshot: () => invoke<"island" | "nest">("preview_screenshot"),
+  onPreviewPage(cb: (page: { url: string; loading: boolean }) => void): void {
+    void listen<{ url: string; loading: boolean }>("preview-page", (e) => cb(e.payload));
+  },
+  onPreviewTitle(cb: (title: string) => void): void {
+    void listen<string>("preview-title", (e) => cb(e.payload));
+  },
+  onPreviewRefused(cb: (url: string) => void): void {
+    void listen<string>("preview-refused", (e) => cb(e.payload));
+  },
   /** The presence preset: Island, Panel (by the tray), Quiet or Paused. Switches at once. */
   setPresence: (presence: Presence) => invoke<void>("set_presence", { presence }),
   /** Where the island is now, for its page on load. */

@@ -165,6 +165,7 @@ node scripts/check-icons.mjs  # one icon language: no glyph icons or new hand-dr
 node scripts/check-item-detail.mjs  # Connections: an item's reading, Issues, Code, every GitHub change previewed then clicked
 node scripts/check-workspace-bar.mjs  # the Chat's repository, branch, worktrees and Open in
 node scripts/check-session-machine.mjs  # a distro's session has its own key, row and name, and its machine in every command
+node scripts/check-preview.mjs  # the preview window's bar, Ctrl+click to the system browser, Open links in only with its Lab
 cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace

@@ -45,6 +45,8 @@ import { Sound } from "../../sound";
 import { icon } from "../../island/icons";
 import { GROUPS, PAGES, pageShown, type Page } from "./pages";
 import { tabByKey } from "../nest/head";
+import { openLinksRow } from "./open-links";
+import type { OpenLinks } from "../../links";
 
 /** The agents Settings installs, from the registry; a retired one shows only while its hooks are still there, to remove
  *  them. */
@@ -309,6 +311,7 @@ const downloading = new Map<string, number>();
 let voiceError: string | null = null;
 let autostart = false;
 let keepAwake = true;
+let openLinks: OpenLinks = "system";
 let foldAfter = 15;
 let openOnHover = false;
 /** The language chosen, or null to follow the system. */
@@ -1684,7 +1687,7 @@ function themeTiles(): HTMLElement {
 function generalPage(): HTMLElement[] {
   return [
     el("h1", { text: t("General") }),
-    el("p", { class: "lede", text: t("Startup, plan usage and the price list Vults uses for cost estimates.") }),
+    el("p", { class: "lede", text: t("Startup, where links open, plan usage and the price list Vults uses for cost estimates.") }),
     el("h2", { class: "settings-group-title", text: t("Startup") }),
     el("section", { class: "card rows" },
       row(
@@ -1708,6 +1711,13 @@ function generalPage(): HTMLElement[] {
         t("Your agents, Zeca and the flock, dictation and connections, one step each."),
         button(t("Run the setup again"), () => void Bridge.openSetup()),
       ),
+    ),
+    el("h2", { class: "settings-group-title", text: t("Links") }),
+    el("section", { class: "card rows" },
+      openLinksRow(openLinks, labOn(labs, "preview"), async to => {
+        await Bridge.setOpenLinks(to);
+        openLinks = to;
+      }),
     ),
     el("h2", { class: "settings-group-title", text: t("Usage and prices") }),
     el("section", { class: "card rows" },
@@ -3681,6 +3691,7 @@ void Bridge.appSettings().then((s) => {
   volume = savedVolume = s.volume;
   autostart = s.autostart;
   keepAwake = s.keepAwake ?? true;
+  openLinks = s.openLinks ?? "system";
   // The nearest choice: the file may hold any number in range.
   foldAfter = FOLD_CHOICES.reduce((a, b) => (Math.abs(b - s.foldAfter) < Math.abs(a - s.foldAfter) ? b : a));
   openOnHover = s.openOnHover;
@@ -3767,6 +3778,7 @@ Bridge.onSettings((s) => {
     if (usesMachines(page) && pageShown("machines", labs)) void refreshMachines(renderMachines);
     render();
   }
+  if (s.openLinks !== undefined) { openLinks = s.openLinks; if (page === "general") render(); }
   if (s.questionAgents !== undefined) questionAgents.changed(s.questionAgents);
   cleanupSettings.update(s);
   meetingSettings.update(s);

@@ -257,6 +257,6 @@ serverButton().listeners.click(); await tick();
 assert.deepEqual(serverOpens, [["http://localhost:3000", null]], "and its click names no machine");
 invoked.length = 0;
 Bridge.openLocalServer("http://localhost:5173", "wsl:Ubuntu"); Bridge.openLocalServer("http://localhost:3000");
-assert.deepEqual(invoked, [["open_local_server", { url: "http://localhost:5173", machine: "wsl:Ubuntu" }], ["open_local_server", { url: "http://localhost:3000", machine: null }]]);
+assert.deepEqual(invoked, [["open_local_server", { url: "http://localhost:5173", machine: "wsl:Ubuntu", system: false }], ["open_local_server", { url: "http://localhost:3000", machine: null, system: false }]]);
 
 console.log("check-session-machine: local keys unchanged, a distro's session has its own row, key, name and machine in every command; its folder, its file and its repository's changes are reached through its machine");
