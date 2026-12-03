@@ -178,11 +178,34 @@ pub(crate) async fn run_with_approval(
         );
     }
     match tokio::time::timeout(super::DECISION_TIMEOUT, answer).await {
-        Ok(Ok(super::Answer::Allow)) => match tool.call_approved(input, &prepared.context).await {
-            Ok(text) => (cut(text), false),
-            Err(error) => (cut(error), true),
-        },
+        Ok(Ok(super::Answer::Allow)) => {
+            match alive(tool.call_approved(input, &prepared.context), out).await {
+                Ok(text) => (cut(text), false),
+                Err(error) => (cut(error), true),
+            }
+        }
         _ => (tool.refusal(false), true),
+    }
+}
+
+/// How often a long approved call says it still runs.
+const BEAT: std::time::Duration = std::time::Duration::from_secs(60);
+
+/// Awaits `call`, saying every [`BEAT`] that a tool still runs: a long approved call (a
+/// specialist's whole run, X11) is no silent turn for the chat's idle watch.
+async fn alive<T>(
+    call: impl std::future::Future<Output = T>,
+    out: &tokio::sync::mpsc::Sender<super::Delta>,
+) -> T {
+    tokio::pin!(call);
+    let mut beat = tokio::time::interval_at(tokio::time::Instant::now() + BEAT, BEAT);
+    loop {
+        tokio::select! {
+            result = &mut call => return result,
+            _ = beat.tick() => {
+                let _ = out.send(super::Delta::ToolState { active: true }).await;
+            }
+        }
     }
 }
 
@@ -363,6 +386,25 @@ pub(crate) mod tests {
             assert_eq!(result.1, !should_run);
             assert_eq!(calls.load(Ordering::SeqCst), usize::from(should_run));
         }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_long_approved_call_keeps_the_turn_alive() {
+        let (tx, mut rx) = tokio::sync::mpsc::channel(8);
+        let long = async {
+            tokio::time::sleep(BEAT * 2 + BEAT / 2).await;
+            "done"
+        };
+        assert_eq!(alive(long, &tx).await, "done");
+        let mut beats = 0;
+        while let Ok(d) = rx.try_recv() {
+            assert_eq!(d, crate::Delta::ToolState { active: true });
+            beats += 1;
+        }
+        assert_eq!(beats, 2, "one sign of life a minute");
+        // A quick call says nothing more.
+        assert_eq!(alive(async { 1 }, &tx).await, 1);
+        assert!(rx.try_recv().is_err());
     }
 
     #[tokio::test]

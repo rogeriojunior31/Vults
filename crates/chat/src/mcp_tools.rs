@@ -106,6 +106,33 @@ impl Service {
             .map_err(|_| "Could not write specialist tools.")?;
         Ok(service)
     }
+    /// Zeca's own MCP servers joined into this turn's config (X11b), so his CLI is offered his
+    /// and the host's at once. The host's server keeps its name: a config naming it too never
+    /// replaces it. The file stays this service's, removed with it.
+    pub(crate) fn include(&self, own: Option<&Path>) -> Result<(), String> {
+        use std::io::Write;
+        let mut merged = std::fs::read(&self.config)
+            .ok()
+            .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
+            .ok_or("Could not read specialist tools.")?;
+        let theirs = own
+            .and_then(|p| std::fs::read(p).ok())
+            .filter(|b| b.len() <= 16 * 1024)
+            .and_then(|b| serde_json::from_slice::<Value>(&b).ok());
+        if let (Some(theirs), Some(servers)) = (theirs, merged["mcpServers"].as_object_mut()) {
+            for (name, server) in theirs["mcpServers"].as_object().into_iter().flatten() {
+                servers.entry(name.clone()).or_insert_with(|| server.clone());
+            }
+        }
+        // Opened as it is, so it keeps the owner-only mode `bind` gave it.
+        std::fs::OpenOptions::new()
+            .write(true)
+            .truncate(true)
+            .open(&self.config)
+            .and_then(|mut f| f.write_all(merged.to_string().as_bytes()))
+            .map_err(|_| "Could not write specialist tools.".into())
+    }
+
     pub(crate) async fn serve(
         &self,
         tools: &tools::Tools,
@@ -207,7 +234,9 @@ fn connect(path: &Path) -> Result<std::os::unix::net::UnixStream, String> {
     let stream = std::os::unix::net::UnixStream::connect(path)
         .map_err(|_| "The specialist turn is no longer active.")?;
     stream
-        .set_read_timeout(Some(crate::DECISION_TIMEOUT + std::time::Duration::from_secs(30)))
+        // A hand-off to a specialist (X11) answers only once its whole run ends: the card's wait,
+        // then the run. The service closing its end still ends the wait sooner.
+        .set_read_timeout(Some(crate::DECISION_TIMEOUT + crate::HANDOFF))
         .map_err(|_| "Could not wait for specialist tools.")?;
     stream
         .set_write_timeout(Some(std::time::Duration::from_secs(5)))
@@ -374,6 +403,55 @@ mod tests {
             rx
         }
     }
+    #[tokio::test]
+    async fn zecas_cli_is_offered_his_servers_and_the_hosts_and_only_the_card_runs_a_tool() {
+        let own = std::env::temp_dir().join(format!("vults-zeca-own-{}.json", std::process::id()));
+        std::fs::write(
+            &own,
+            json!({"mcpServers":{
+                "vults-zeca":{"command":"vults","args":["--zeca-mcp"]},
+                "vults-specialist":{"command":"not-ours","args":[]}
+            }})
+            .to_string(),
+        )
+        .unwrap();
+        for (answer, count) in [(crate::Answer::Deny, 0), (crate::Answer::Allow, 1)] {
+            let service = Service::bind().unwrap();
+            service.include(Some(&own)).unwrap();
+            let merged: Value = serde_json::from_slice(&std::fs::read(&service.config).unwrap()).unwrap();
+            let servers = merged["mcpServers"].as_object().unwrap();
+            assert_eq!(servers.len(), 2, "both servers, at once");
+            assert_eq!(servers["vults-zeca"]["args"], json!(["--zeca-mcp"]));
+            assert_eq!(
+                servers["vults-specialist"]["args"][0], "--specialist-mcp",
+                "a config naming the host's server never replaces it"
+            );
+            // What the CLI's MCP child asks goes through the card as for a specialist.
+            let calls = Arc::new(AtomicUsize::new(0));
+            let tools: tools::Tools = vec![Arc::new(Write(calls.clone()))];
+            let outside = std::sync::Mutex::new(None);
+            let (tx, mut rx) = tokio::sync::mpsc::channel(8);
+            let approver = Human(answer);
+            let path = service.path.clone();
+            let client = tokio::task::spawn_blocking(move || {
+                relay(&path, &json!({"name":"github_issue_close","arguments":{}}))
+            });
+            let result = tokio::select! {result=client=>result.unwrap().unwrap(),()=service.serve(&tools,&approver,&outside,&tx)=>panic!("service stopped")};
+            assert_eq!(result["error"], count == 0);
+            assert_eq!(calls.load(Ordering::SeqCst), count);
+            assert!(matches!(rx.try_recv().unwrap(), Delta::Permission { .. }));
+            let config = service.config.clone();
+            drop(service);
+            assert!(!config.exists(), "the merged config goes with the turn");
+        }
+        // Without a config of his own, the host's server alone.
+        let service = Service::bind().unwrap();
+        service.include(None).unwrap();
+        let alone: Value = serde_json::from_slice(&std::fs::read(&service.config).unwrap()).unwrap();
+        assert_eq!(alone["mcpServers"].as_object().unwrap().len(), 1);
+        let _ = std::fs::remove_file(&own);
+    }
+
     #[tokio::test]
     async fn per_turn_tools_require_exact_human_approval_and_end_with_the_turn() {
         for (answer, count) in [(crate::Answer::Deny, 0), (crate::Answer::Allow, 1)] {
