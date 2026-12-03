@@ -546,7 +546,7 @@ export type ChatSync =
   | { kind: "draft"; from: string; draft: ChatDraft; generation?: number }
   | { kind: "sent"; from: string; text: string; files: string[]; provider: ChatProvider; folder: string | null; model: string | null; effort: string | null; mentions?: ChatMention[] }
   | { kind: "reset"; from: string; provider: ChatProvider; generation?: number; draft?: ChatDraft | null }
-  | { kind: "opened"; from: string; conversation: OpenedConversation }
+  | { kind: "opened"; from: string; conversation: OpenedConversation; draft?: ChatDraft | null }
   | { kind: "answered"; from: string; id: string; answer: ChatAnswer };
 
 /** A click on the chat's card; `always` allows the same whole command until the conversation ends. */

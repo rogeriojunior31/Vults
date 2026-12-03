@@ -2454,7 +2454,11 @@ export class ChatPanel {
       this.toEnd();
       this.changed();
     } else if (s.kind === "reset") this.cleared(s.provider, s.draft);
-    else if (s.kind === "opened") this.load(s.conversation, true);
+    else if (s.kind === "opened") {
+      // Back from a hand-off (X11): the unsent words stay; any other open starts clean.
+      this.load(s.conversation, !s.draft);
+      if (s.draft) this.restoreDraft(s.draft);
+    }
     else {
       const m = this.messages.find((m): m is Ask => m.who === "ask" && m.id === s.id);
       if (!m || m.answer) return;

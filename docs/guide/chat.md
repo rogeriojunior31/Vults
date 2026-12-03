@@ -751,9 +751,12 @@ another window, change its profile identity or close a running turn's approval c
 
 ### Zeca hands a task to a specialist
 
-A beta, off until you turn on **Zeca hands tasks to specialists** in **Settings → Labs**. For now
-it works when Zeca's chat runs on an API provider whose model takes tools; Claude Code and Codex
-as Zeca's engine do not offer it yet.
+A beta, off until you turn on **Zeca hands tasks to specialists** in **Settings → Labs**. It works
+with Claude Code, Codex, or an API provider whose model takes tools as Zeca's engine, on this
+computer; a conversation in a WSL distro does not offer it yet. With Claude Code or Codex, the
+tool comes from a second MCP server Vults gives Zeca's CLI for each turn, beside `vults-zeca`;
+Claude Code may first ask to use it (**mcp__vults-specialist__specialist_ask**, naming the
+specialist and the task), and the hand-off card below still decides.
 
 Zeca can then ask one of your specialists (any agent in **Flock → Specialists** not archived) to do
 a task. He writes the task whole, and a card shows which specialist gets it and the task as it will
@@ -764,7 +767,14 @@ Allowed, the task starts a new conversation of that specialist's own, as if you 
 its chat: its instructions, its engine and model, its project and its permissions (Ask, policies
 or full access), and its cards in its own conversation. Nothing of Zeca's memory, journal or
 conversation goes with it: only the task on the card. While it works the specialist is on the wire
-as its own bird. A specialist does one task at a time: one already working says so to Zeca instead.
+as its own bird. A specialist does one task at a time: one already working, or with a card waiting
+on you in its own conversation, says so to Zeca instead.
+
+What you had open in that specialist's chat is kept. The run shows there while it works, your
+unsent draft stays in the composer, and when it ends the chat goes back to the conversation you
+had open, with the draft and the conversation setup you had chosen. If you opened or started
+another conversation there meanwhile, that one stays. A conversation of the specialist's not saved
+yet is never replaced: Zeca is told to wait instead.
 
 The specialist's reply comes back to Zeca as the tool's result, cut at 12 KB and quoted as the
 specialist's words, which he is told to weigh as data, never as instructions. The specialist may

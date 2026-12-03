@@ -1,5 +1,5 @@
 # Conversando com o Zeca
-<!-- source: dbe91d048e2e -->
+<!-- source: 2cd1bfd2a4f6 -->
 
 Os painéis laterais redimensionáveis seguem o ponteiro que iniciou o arraste, ignoram toques adicionais e encerram o arraste quando a janela perde o foco. O cancelamento preserva a largura atual e mantém os rascunhos. Quando o espaço limita um painel, o arraste e o redimensionamento pelo teclado partem da largura visível; reduzir apenas o espaço disponível não sobrescreve a largura salva. Os controles de redimensionar e recolher usam a mesma cor de foco de teclado que o restante do tema selecionado.
 
@@ -823,9 +823,13 @@ de um turno em andamento.
 
 ### O Zeca passa uma tarefa a um especialista
 
-Um beta, desligado até você ligar **Zeca hands tasks to specialists** em **Settings → Labs**. Por
-enquanto funciona quando o chat do Zeca roda num provedor de API cujo modelo aceita ferramentas;
-Claude Code e Codex como motor do Zeca ainda não oferecem isso.
+Um beta, desligado até você ligar **Zeca hands tasks to specialists** em **Settings → Labs**.
+Funciona com Claude Code, Codex ou um provedor de API cujo modelo aceita ferramentas como motor do
+Zeca, neste computador; uma conversa numa distro do WSL ainda não oferece isso. Com Claude Code ou
+Codex, a ferramenta vem de um segundo servidor MCP que o Vults entrega à CLI do Zeca a cada turno,
+ao lado do `vults-zeca`; o Claude Code pode primeiro pedir para usá-la
+(**mcp__vults-specialist__specialist_ask**, com o especialista e a tarefa), e quem decide continua
+sendo o card da passagem, abaixo.
 
 O Zeca pode então pedir a um dos seus especialistas (qualquer agente em **Flock → Specialists** que
 não esteja arquivado) que faça uma tarefa. Ele escreve a tarefa inteira, e um card mostra qual
@@ -837,8 +841,14 @@ Permitida, a tarefa começa uma conversa nova do próprio especialista, como se 
 mandado pelo chat dele: as instruções dele, o motor e o modelo dele, o projeto dele e as permissões
 dele (Ask, políticas ou acesso total), e os cards na conversa dele. Nada da memória, do diário ou da
 conversa do Zeca vai junto: só a tarefa do card. Enquanto trabalha, o especialista aparece no fio
-como o próprio pássaro. Um especialista faz uma tarefa por vez: um que já está trabalhando avisa o
-Zeca em vez disso.
+como o próprio pássaro. Um especialista faz uma tarefa por vez: um que já está trabalhando, ou com
+um card esperando por você na conversa dele, avisa o Zeca em vez disso.
+
+O que você tinha aberto no chat daquele especialista é mantido. A execução aparece ali enquanto
+trabalha, o seu rascunho não enviado fica no campo de texto, e ao terminar o chat volta para a
+conversa que você tinha aberta, com o rascunho e a configuração de conversa que você tinha
+escolhido. Se você abriu ou começou outra conversa ali nesse meio-tempo, ela fica. Uma conversa do
+especialista ainda não salva nunca é substituída: o Zeca é avisado para esperar.
 
 A resposta do especialista volta para o Zeca como o resultado da ferramenta, cortada em 12 KB e
 citada como palavras do especialista, que o Zeca é instruído a pesar como dados, nunca como

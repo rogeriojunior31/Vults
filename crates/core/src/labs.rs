@@ -72,7 +72,7 @@ pub const LABS: &[Entry] = &[
         lab: Lab::SpecialistAsk,
         id: "specialist-ask",
         name: "Zeca hands tasks to specialists",
-        about: "Let Zeca ask one of your specialist profiles to do a task. A card shows which specialist gets which task, and nothing runs until you allow it. The specialist works with its own engine and access, without Zeca's memory, and its answer comes back to Zeca. For now only with an API provider: the guide's Chat page says how it works.",
+        about: "Let Zeca ask one of your specialist profiles to do a task. A card shows which specialist gets which task, and nothing runs until you allow it. The specialist works with its own engine and access, without Zeca's memory, and its answer comes back to Zeca. The guide's Chat page says how it works.",
         restart: false,
         requires: None,
     },

@@ -370,7 +370,7 @@ mod tests {
             "only the real end closes it"
         );
         assert!(text.contains("from=\"Reviewer\""));
-        let long = quote("R", &"é".repeat(ANSWER));
+        let long = quote("R", &"日".repeat(ANSWER));
         assert!(long.len() < ANSWER + 400 && long.contains("[cut: the answer was longer]"));
     }
 }
