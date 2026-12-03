@@ -18,6 +18,43 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use vults_hook::{Args, original_input, output};
 use vults_protocol::{self as protocol, Event, Reply, limits};
 
+/// How long the agent has to write its event and close stdin.
+const STDIN_BUDGET: std::time::Duration = std::time::Duration::from_secs(2);
+
+/// What the agent wrote on stdin, at most `MAX_MESSAGE` bytes. A host that never closes stdin
+/// (or a console inherited by mistake) must not hold the agent (rule 1): past `budget`, what came
+/// is used when it is one whole JSON value, and nothing otherwise.
+fn read_input(budget: std::time::Duration) -> Option<Vec<u8>> {
+    use std::sync::{Arc, Mutex};
+    let got = Arc::new(Mutex::new(Vec::new()));
+    let (done, finished) = mpsc::channel();
+    let into = got.clone();
+    std::thread::spawn(move || {
+        let mut stdin = std::io::stdin().take(protocol::MAX_MESSAGE as u64 + 1);
+        let mut chunk = [0u8; 8192];
+        let ok = loop {
+            match stdin.read(&mut chunk) {
+                Ok(0) => break true,
+                Ok(n) => into.lock().map(|mut b| b.extend_from_slice(&chunk[..n])).is_ok(),
+                Err(e) if e.kind() == std::io::ErrorKind::Interrupted => true,
+                Err(_) => break false,
+            };
+        };
+        let _ = done.send(ok);
+    });
+    let closed = finished.recv_timeout(budget);
+    let raw = std::mem::take(&mut *got.lock().ok()?);
+    if raw.len() > protocol::MAX_MESSAGE {
+        return None;
+    }
+    match closed {
+        Ok(ok) => ok.then_some(raw),
+        Err(_) => serde_json::from_slice::<serde_json::Value>(&raw)
+            .is_ok()
+            .then_some(raw),
+    }
+}
+
 fn main() {
     // A panic anywhere, on any thread, is one more failure: exit 0 with nothing printed (rule 1),
     // never a non-zero status or a backtrace the agent might show. Release builds abort on panic;
@@ -29,8 +66,10 @@ fn main() {
         panic!("forced by VULTS_HOOK_TEST_PANIC");
     }
     let args = Args::parse(std::env::args().skip(1));
-    let mut raw = Vec::new();
-    let read = std::io::stdin().read_to_end(&mut raw).is_ok();
+    let (read, raw) = match read_input(STDIN_BUDGET) {
+        Some(raw) => (true, raw),
+        None => (false, Vec::new()),
+    };
     // The user's own status line starts first and runs while we relay the usage.
     let previous = (args.event.as_deref() == Some(protocol::STATUS_LINE_EVENT))
         .then(|| chain::previous_file(args.agent_name.as_deref()))

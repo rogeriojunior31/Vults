@@ -495,7 +495,10 @@ mod tests {
         let b = || Some(("b".to_string(), "github.com".to_string()));
         assert!(another_account(a(), b()));
         assert!(!another_account(a(), a()));
-        assert!(!another_account(None, a()), "a snapshot from before accounts were kept");
+        assert!(
+            !another_account(None, a()),
+            "a snapshot from before accounts were kept"
+        );
         assert!(!another_account(a(), None));
     }
 
