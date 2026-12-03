@@ -52,7 +52,6 @@ export function speciesSet(id: string): Rig {
   [set.palette.j, set.palette.z] = s.paleHand ? [set.palette.W, set.palette.v] : ["#2a282e", "#141317"];
   if (s.tall) tallBody(set);
   s.build?.(set);
-  shoulderFlick(set);
   set.clips.signature = s.signature.clip(set);
   // A species whose bare skin flushes red when agitated (its signature drew the red heads: the
   // condors, the hooded vulture) flushes in a threat too.
@@ -79,6 +78,7 @@ export function speciesSet(id: string): Rig {
   if (s.neck) neck(set, ...s.neck);
   resize(set, size);
   darkRim(set);
+  shoulderFlick(set);
   if (s.v) vParts(set, ...s.v);
   brow(set);
   frontFace(set);
@@ -125,20 +125,29 @@ function luma(hex: string): number {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
-/** The shoulder's wing-flick, a small piece drawn in Zeca's feathers, takes the species' own: each
- *  cell inside its outline is the body's cell under it where the clips lay it (two rows down,
- *  three across), so a griffon flicks a beige shoulder and a king vulture a white one. */
+/** The shoulder's wing-flick is a small piece drawn on Zeca's own body. A species with a body of
+ *  its own (a tall one, a slimmer or repainted one) has no such piece: laid over its back, Zeca's
+ *  outline drew black scars across it. Its flick is its own shoulder instead (the body's top rows,
+ *  where the folded wrist sits) lifted a row, as the real bird raises its wrists. */
 function shoulderFlick(set: Rig): void {
-  const flick = set.parts.wing_flick, body = set.parts.body;
-  if (!flick || !body) return;
-  set.parts.wing_flick = flick.map((r, j) =>
-    [...r].map((c, i) => {
-      if (c === "." || c === "K") return c;
-      const under = body[2 + j]?.[3 + i];
-      return under && under !== "." && under !== "K" ? under : c;
-    }).join(""),
-  );
+  const body = set.parts.body;
+  if (!set.parts.wing_flick || !body || sameGrid(body, ZECA.parts.body)) return;
+  // One per body pose (a lean shifts the shoulder a cell forward).
+  for (const p of BODIES)
+    if (set.parts[p]) set.parts[`shoulder_lift_${p}`] = set.parts[p].slice(0, SHOULDER_ROWS).map((r) => r.slice(0, SHOULDER_COLS));
+  for (const clip of Object.values(set.clips))
+    for (const f of clip.frames)
+      if (f.layers.some(([p]) => p === "wing_flick")) {
+        const under = f.layers.find(([p]) => p.startsWith("body"));
+        f.layers = f.layers.flatMap(([p, x, y]): Frame["layers"] =>
+          p !== "wing_flick" ? [[p, x, y]] : under ? [[`shoulder_lift_${under[0]}`, under[1], under[2] - 1]] : [],
+        );
+      }
 }
+/** The shoulder: the body's top rows, back to the neck, which a flick lifts. */
+const SHOULDER_ROWS = 6;
+const SHOULDER_COLS = 13;
+const sameGrid = (a: string[], b: string[]) => a.length === b.length && a.every((r, i) => r === b[i]);
 
 // The lit edge and the wing's shadow come from the body's color: a species without them would
 // draw Zeca's grey on a brown bird.

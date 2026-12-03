@@ -684,7 +684,7 @@ CLIPS = {
   "edit": {"loop": True, "frames": [
     f(150, perch("head", hx=-1, hy=-1)),
     f(75, perch("head_down", body="body_lean", hx=1, hy=3, dy=1, legs="legs_grip")),
-    f(95, perch("head_down", body="body_lean", hx=1, hy=5, dy=1, legs="legs_grip")),
+    f(95, perch("head_down", body="body_lean", hx=0, hy=4, dy=1, legs="legs_grip")),
     f(115, perch("head_down", hx=-1, hy=2, dx=-1, extra=[["wing_flick", 2, 1]])),
     f(130, perch("head", hx=-1, hy=0, extra=[["wing_flick", 3, 2]])),
     f(210, perch()),

@@ -205,7 +205,8 @@ clips work on every bird.
   `zeca.py` (`TALL_OUTLINE`: the folded wrists hunched high behind the neck, the primaries hanging
   past the tail); the shading inside follows fixed rules, because the species paint on it (the
   condor's white bars on the feather rows, a chest down the right side). The shoulder's wing-flick
-  takes each species' own feathers from its body. The Egyptian vulture's back is a cell slimmer than Zeca's
+  is a piece drawn on Zeca's body; a species with a body of its own lifts its own shoulder a row
+  instead (`shoulder_lift`), so no outline of Zeca's scars its back. The Egyptian vulture's back is a cell slimmer than Zeca's
   (`slim`), over its own white wedge of a tail. A body too dark to keep its black outline on the
   island (the condors, the cinereous, red-headed and white-rumped vultures) draws its outer edge a
   few shades lighter than itself (`darkRim`); Zeca's black vulture keeps its own. The griffons are

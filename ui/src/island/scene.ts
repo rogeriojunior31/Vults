@@ -23,6 +23,8 @@ const PETTED_EVERY_MS = 6_000;
 /** Two neighbors look at each other this long; the wire watches a newcomer land this long. */
 const GLANCE_MS = 1_400;
 const WATCH_ARRIVAL_MS = 2_400;
+/** A threat due for a newcomer still flying in looks again this soon. */
+const LANDING_WAIT_MS = 300;
 import { jitter, speciesOf, zecaSet, zecaSpecies } from "./flock";
 import { dayPart } from "./daypart";
 
@@ -587,7 +589,8 @@ export class Scene {
 
   /** Idle on its perch, in sight: where a bird may do something of its own or for the pointer. */
   private idleHere(f: Flock): boolean {
-    return f.clip === "idle" && !f.roosting && !this.hidden(f.key);
+    // Still flying in (an arrival takes a few seconds) is not on the wire yet.
+    return f.clip === "idle" && !f.roosting && !this.hidden(f.key) && !f.bird.isFlying();
   }
 
   /** The pointer has rested on a session's bird a while: petted, it preens (a condor nods off).
@@ -680,8 +683,9 @@ export class Scene {
       v.nextGesture = undefined;
       // A signature that needs the air or the ground is not played on the wire.
       if (gesture === "signature" && !perchedSignature(v.set)) gesture = "preen";
-      // The front bird has no neighbors on the wire: its glances and squabbles are none.
+      // The front bird has no neighbors on the wire: a glance or a squabble is a preen for it.
       const slot = v.slot;
+      if (slot === undefined && (gesture === "glance" || gesture === "squabble")) gesture = "preen";
       if (gesture === "glance") {
         // It and its neighbor on the wire look at each other a moment (none: nothing).
         const side = n % 4 < 2 ? 1 : -1;
@@ -693,7 +697,14 @@ export class Scene {
         }
       } else if (gesture === "squabble") {
         // It faces right: it threatens the neighbor on its right, who answers as its temper says.
-        const near = slot === undefined ? undefined : [...this.vults.values()].find((o) => !o.leaving && o.slot === slot + 1 && this.idleHere(o));
+        const beside = slot === undefined ? undefined : [...this.vults.values()].find((o) => !o.leaving && o.slot === slot + 1);
+        // A newcomer still flying in: the threat waits until it has landed.
+        if (beside?.bird.isFlying() && !beside.leaving) {
+          v.nextGesture = "squabble";
+          v.fidgetAt = now + LANDING_WAIT_MS;
+          return LANDING_WAIT_MS;
+        }
+        const near = beside && this.idleHere(beside) ? beside : undefined;
         if (near && v.bird.react("threat", now)) {
           const answer = behaviorOf(near.species).answers;
           if (answer === "startle") near.bird.react("startle", now);

@@ -1694,12 +1694,11 @@ console.log('check-surface-continuity: a temper per species, a condor slower tha
 // its body's, not Zeca's (a palette-only species, the king, already shows its own).
 for (const id of ['gyps-fulvus', 'gyps-rueppelli', 'torgos']) {
   const set = speciesSet(id);
-  const flick = set.parts.wing_flick, inside = flick.flatMap(r => [...r]).filter(c => c !== '.' && c !== 'K');
-  const zeca = speciesSet('atratus').parts.wing_flick.flatMap(r => [...r]).filter(c => c !== '.' && c !== 'K');
-  const colors = cs => cs.map(c => set.palette[c]).join();
-  assert.notEqual(colors(inside), colors(zeca), `${id} flicks its own shoulder, not Zeca's feathers`);
+  // Its flick is its own shoulder lifted a row: no piece of Zeca's (whose outline scarred its back).
+  const layers = set.clips.threat.frames.flatMap(f => f.layers.map(([p]) => p));
+  assert.ok(!layers.includes('wing_flick') && layers.some(p => p.startsWith('shoulder_lift_')), `${id} lifts its own shoulder, not Zeca's piece`);
 }
-console.log('check-surface-continuity: each species flicks a shoulder of its own colors');
+console.log('check-surface-continuity: a species with a body of its own lifts its own shoulder');
 {
   const width = id => speciesSet(id).parts.body.slice(2, 14).map(r => r.replace(/^\.+|\.+$/g, '').length);
   assert.ok(width('neophron').every((w, y) => w < width('atratus')[y]), 'The Egyptian vulture has a slimmer back than Zeca');
@@ -1852,6 +1851,8 @@ console.log('check-surface-continuity: the pointer over a bird: a timid one star
   assert.equal(look(scene, 'codex:left'), null, 'A glance is a moment');
   const wire = make(true);
   wire.update([bird('a')], null, null);
+  // It lands first: a bird still flying in watches nothing.
+  Clock.freeze(Clock.now() + 30_000); wire.draw();
   wire.update([bird('a'), bird('b')], null, null);
   assert.equal(look(wire, 'codex:a'), 'right', 'The wire watches a newcomer fly in');
   window.matchMedia = media; window.setTimeout = timeout; Clock.freeze(null);
@@ -1887,8 +1888,16 @@ console.log('check-surface-continuity: neighbors glance at each other and watch 
   // The king flies in first and settles on the wire.
   Clock.freeze(5_030_000); wire.draw(); assert.equal(wire.playing('codex:king'), 'idle');
   wire.update([bird('king', 'papa'), bird('new', 'atratus')], null, null);
-  Clock.freeze(5_030_000 + 2_700); wire.draw();
-  assert.equal(wire.playing('codex:king'), 'threat', 'A king threatens a bird that lands beside it');
+  // Frame by frame: never at an empty wire while the newcomer is still flying in, then once it has landed.
+  let threatened = false;
+  for (let t = 2_600; t <= 8_000 && !threatened; t += 100) {
+    Clock.freeze(5_030_000 + t); wire.draw();
+    if (wire.playing('codex:king') === 'threat') {
+      assert.equal(wire.vults.get('codex:new').bird.isFlying(), false, 'A king waits for the newcomer to land');
+      threatened = true;
+    }
+  }
+  assert.ok(threatened, 'A king threatens a bird that lands beside it');
   window.matchMedia = media; window.setTimeout = timeout; Clock.freeze(null);
 }
 console.log('check-surface-continuity: a squabble on the wire answered by temper, and a king threatens a bird that lands beside it');
@@ -1960,6 +1969,39 @@ console.log('check-surface-continuity: reactions only idle and in sight, a state
   window.matchMedia = media; window.setTimeout = timeout; Clock.freeze(null);
 }
 console.log('check-surface-continuity: the front bird notices you in the pill, and a pet wakes a sleeping bird');
+// The front bird has nobody beside it: its glance or squabble is a preen.
+{
+  const media = window.matchMedia, timeout = window.setTimeout;
+  window.matchMedia = query => query.includes('prefers-reduced-motion') ? { matches: false, addEventListener() {} } : media(query);
+  window.setTimeout = () => 0;
+  setDayPart('day'); setMusic(false); Clock.freeze(8_000_000);
+  const sc = new Scene({ width: 300, height: 108, wire: 100, zeca: { x: 0, wire: 100, scale: 1 }, vults: { max: 4, scale: 1, at: i => ({ x: 40 + i * 40, wire: 100 }) }, skyTop: 0, flights: false, reflow: false, emotes: false });
+  sc.colors = { wire: '#000', claude: '#000', codex: '#000' }; sc.cache = () => ({ drawShot() {} });
+  const front = { ...skipSession, id: 'lead', status: 'idle', attention: 'quiet', waiting: false, card: false, rested: false, species: 'papa' };
+  sc.update([front], front, null);
+  sc.zeca.nextGesture = 'squabble'; sc.zeca.fidgetAt = Clock.now();
+  sc.draw();
+  assert.equal(sc.playing('codex:lead'), 'preen', 'A squabble with nobody beside it is a preen');
+  window.matchMedia = media; window.setTimeout = timeout; Clock.freeze(null);
+}
+console.log('check-surface-continuity: the front bird preens where it has nobody to squabble with');
+// A bird still flying in is not on the wire: the pointer spends no reaction on it.
+{
+  const media = window.matchMedia, timeout = window.setTimeout;
+  window.matchMedia = query => query.includes('prefers-reduced-motion') ? { matches: false, addEventListener() {} } : media(query);
+  window.setTimeout = () => 0;
+  setDayPart('day'); setMusic(false); Clock.freeze(9_000_000);
+  const sc = new Scene({ width: 300, height: 108, wire: 100, zeca: null, vults: { max: 4, scale: 1, at: i => ({ x: i * 40, wire: 100 }) }, skyTop: 0, flights: true, reflow: false, emotes: false });
+  sc.colors = { wire: '#000', claude: '#000', codex: '#000' }; sc.cache = () => ({ drawShot() {} });
+  sc.update([{ ...skipSession, id: 'coming', status: 'idle', attention: 'quiet', waiting: false, card: false, rested: false, species: 'aura' }], null, null);
+  assert.equal(sc.vults.get('codex:coming').bird.isFlying(), true);
+  sc.hover('codex:coming');
+  assert.equal(sc.vults.get('codex:coming').noticedAt, undefined, 'No start for a bird still flying in');
+  window.matchMedia = media; window.setTimeout = timeout; Clock.freeze(null);
+}
+console.log('check-surface-continuity: a bird still flying in spends no reaction');
+
+
 
 {
   const { readFileSync } = await import('node:fs');
