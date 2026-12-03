@@ -561,10 +561,11 @@ impl World for AppWorld {
         report: Reporter,
         mut stop: oneshot::Receiver<()>,
     ) -> Task {
-        use super::install::{Wsl, probe};
+        use super::install::{Wsl, bases, install, pair_for, probe};
 
         let (machine, incoming) = (machine.clone(), self.incoming.clone());
         let bridges = self.bridges.clone();
+        let resources = self.app.path().resource_dir().ok();
         Box::pin(async move {
             // The start's first question, which also boots a stopped distro: where its home
             // is, and whether the pair is there.
@@ -581,6 +582,24 @@ impl World for AppWorld {
                     return report.send(Input::SpawnFailed);
                 }
             };
+            // A turned-on distro holding another build of the app's own pair (same protocols,
+            // same version number) gets the app's pair before it starts, as a newer protocol
+            // would. A copy that fails leaves the pair in place, which still runs.
+            if let Ok(pair) = pair_for(&found, &bases(resources))
+                && found.differs_from(&pair)
+            {
+                match install(&distro, &pair).await {
+                    Ok(()) => tracing::info!(
+                        %machine,
+                        bridge = %pair.bridge.sha256,
+                        hook = %pair.hook.sha256,
+                        "bridge and hook brought up to the app's build"
+                    ),
+                    Err(failed) => {
+                        tracing::warn!(%machine, ?failed, "bridge and hook not brought up to date");
+                    }
+                }
+            }
             let (said, mut heard) = mpsc::channel(4);
             let relay = async {
                 while let Some(input) = heard.recv().await {

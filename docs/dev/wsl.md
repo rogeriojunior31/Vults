@@ -274,6 +274,10 @@ is what stands.
   | `BackingOff` (*Reconnecting*) | A start failed, no hello came, no socket was bound, or a working stream ended | Ends the child if one runs; if hooks were heard, retires the machine's sessions and their cards; waits 0.5 s, doubled per failure in a row, 10 s at most; then starts again. A connection that lasted 30 s clears the count |
   | `Stopped`: off, or failed at a step (*Failed*) | The user turned it off or the app is closing; or the fifth failure in a row | Off: ends the child and retires its sessions. Failed: nothing, until Retry |
 
+  The hello can't tell an update of the app that keeps the protocols and the version number (a
+  fix in the bridge alone): at each start the app also compares the sums the probe reads in the
+  distro with its own pair's, and copies its pair over a different one before the bridge starts.
+
   With five failures the waits are 0.5, 1, 2 and 4 s: the 10 s ceiling of section 2 is never
   reached before the machine fails.
 - **The process** (`app/src/machines/bridge.rs`): the `wsl.exe` arguments, tested, and `run`, which
