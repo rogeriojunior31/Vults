@@ -14,14 +14,14 @@ ROOT = pathlib.Path(__file__).resolve().parents[3]
 
 PALETTE = {
     # One step above the island's own black, so he stays a black vulture and not a hole in it.
-    "K": "#17161c", "B": "#27262e", "b": "#383641", "s": "#58555f",
-    "H": "#4f4f56", "h": "#77777f", "w": "#3f3f46",
+    "K": "#15141a", "B": "#25242d", "b": "#393744", "s": "#5c5968",
+    "H": "#52525b", "h": "#80808a", "w": "#3d3d45",
     # The lit edge (light from above) and the deep shadow under the folded wing: the species derive
     # their own from their body color (ui/src/character/flock/index.ts).
-    "i": "#6c6a78", "d": "#1f1e25",
+    "i": "#787589", "d": "#1c1b22",
     # The eye: a black pupil in a dark brown iris (field guides give the black vulture a dark eye;
     # a near-white iris read as a stare), under a brow ridge a shade darker than the skin.
-    "E": "#0a0705", "e": "#4a2c1e", "y": "#2e2e32", "N": "#17171b",
+    "E": "#090706", "e": "#6b3f2a", "y": "#2e2e32", "N": "#17171b",
     "P": "#5f5c58", "p": "#d6ceb9", "R": "#2a1416",
     "L": "#c2c2c6", "l": "#8f8f95",
     "W": "#e2e3e8", "v": "#a6a7ae",
@@ -36,51 +36,83 @@ PALETTE = {
 
 PARTS = {
   # Folded body, perched, facing right. Neck socket at (14, 4) where heads attach. Light from above
-  # rims the top of the back and the shoulder (i), so a dark bird keeps its outline on the black.
-  # The lit edge (i) and the wing's shadow (d) stay above row 11: the king, Egyptian and palm-nut
-  # vultures recolor the rows from 11 (14 for the palm-nut) cell by cell (flock/species.ts).
+  # rims the hunched carpal shoulder (i), covert ranks step down into stacked primaries, and a short
+  # squared tail projects behind the wingtips. The lit edge (i) and wing shadow (d) stay above row 11:
+  # the king, Egyptian and palm-nut vultures recolor rows from 11 (14 for palm-nut) cell by cell.
   "body": [
-    "......KiiiK.............",
-    ".....KiisbiK............",
-    "....KisbsbbiK...........",
-    "....isbsbbbbiK..........",
-    "...KisbsbbbbdB..........",
-    "...isbsbbbbbBdK.........",
-    "...isbsbbbbBdbBB........",
-    "..KibsbbbbBdbbbBB.......",
-    "..BibbsbbBdbbbbBB.......",
-    "..BBbbsbBdbbbbbBB.......",
-    "..BBbbsbBsbbbbBBB.......",
-    "..KBBbbsBbsbbbBBK.......",
-    "...BBbbbBbbsbBBB........",
-    "...KBBbsBsbbsBBK........",
-    "....KBBsBbsbbBK.........",
-    ".....KBBBsbsBK..........",
-    "....KBBKBBBBK...........",
-    "...KBBK.................",
-    "..KBK...................",
+    ".....KiiiiK.............",
+    "....KiisbbiiK...........",
+    "...KisbsbbbbiK..........",
+    "...isbsbsbbbdBK.........",
+    "..KisbsbsbbbdBBK........",
+    "..isbsbbsbbbdbBB........",
+    "..KisbsbsbbBdbBBB.......",
+    "..BibsbbsbBdbbbBB.......",
+    "..BBbsbbsBdbbbbBB.......",
+    "..KBBsbsBdbbbbbBB.......",
+    "...BBsbsBsbbbbBBB.......",
+    "...KBBsBsbsbbbBBK.......",
+    "...KBBbsBsbsbBBBK.......",
+    "....KBBsBsbbBBBBK.......",
+    "...KKBBBsBbbBBBK........",
+    "...KBBKBBBBbBBK.........",
+    "..KBBBK.KBBBBK..........",
+    "..KBBK..................",
+    "..KKK...................",
   ],
   # Feathers fluffed: cold, asleep, or threatened.
   "body_puff": [
-    ".....KiiiiK.............",
-    "....KiisbbiK............",
-    "...KisbsbbbiK...........",
-    "...isbsbbbbbiK..........",
-    "..KisbsbbbbbdB..........",
-    "..isbsbbbbbbBdK.........",
-    "..isbsbbbbbbBdBB........",
-    ".KibsbbbbbbBdbbBB.......",
-    ".BibbsbbbbBdbbbBBK......",
-    ".BBbbsbbbBdbbbbBBK......",
-    ".BBbbbsbBdbbbbBBBK......",
-    ".KBBbbbsBsbbbbBBK.......",
-    "..BBbbbbBbsbbBBB........",
-    "..KBBbbsBsbsbBBK........",
-    "...KBBbsBsbbBBK.........",
-    "....KBBBbbsBBK..........",
-    "....KBBKBBBBK...........",
-    "...KBBK.................",
-    "..KBK...................",
+    "....KiiiiiK.............",
+    "...KiisbbbiiK...........",
+    "..KisbsbbbbbiK..........",
+    "..isbsbsbbbbdBK.........",
+    ".KisbsbsbbbbdBBK........",
+    ".isbsbbsbbbbbdbBB.......",
+    ".KisbsbsbbbbBdbBBB......",
+    ".BibsbbsbbbBdbbbBBK.....",
+    ".BBbsbbsbbBdbbbbBBK.....",
+    ".KBBsbsbbBdbbbbbBBK.....",
+    "..BBsbsbbBsbbbbBBB......",
+    "..KBBsbsBsbsbbbBBK......",
+    "..KBBbbsBsbsbbBBBK......",
+    "...KBBbsBsbbbBBBBK......",
+    "..KKBBBBsBbbbBBBK.......",
+    "..KBBKBBBBBbBBBK........",
+    "..KBBBK.KBBBBK..........",
+    "..KBBK..................",
+    "..KKK...................",
+  ],
+  # Forward-pitched posture for active work (read, edit, run, search): shoulders lean over the wire
+  # while the feet stay planted over (9, 17).
+  "body_lean": [
+    "......KiiiiK............",
+    ".....KiisbbiiK..........",
+    "....KisbsbbbbiK.........",
+    "....isbsbsbbbdBK........",
+    "...KisbsbsbbbdBBK.......",
+    "...isbsbbsbbbdbBBK......",
+    "...KisbsbsbbBdbBBB......",
+    "...BibsbbsbBdbbbBBK.....",
+    "...BBbsbbsBdbbbbBBK.....",
+    "...KBBsbsBdbbbbbBB......",
+    "....BBsbsBsbbbbBBB......",
+    "...KKBBsBsbsbbbBBK......",
+    "..KBBBBbsBsbsbBBK.......",
+    ".KBBBKBBsBsbbBBBK.......",
+    ".KBBKKBBBsBbbBBK........",
+    ".KKK...KBBBBBBK.........",
+    "........KBBBBK..........",
+    "........................",
+    "........................",
+  ],
+  # Small carpal shoulder wing-flick for tugs, shakes, preening and dance beats.
+  "wing_flick": [
+    "..KiiiK.....",
+    ".KisbbiK....",
+    "KisbsbbBK...",
+    "KsbsbbbBK...",
+    ".KsbbbBK....",
+    "..KBBBK.....",
   ],
   # The agent's band at the base of the neck, in the accent color.
   "band": [
@@ -107,57 +139,62 @@ PARTS = {
   "legs": [
     "L..L..",
     "Ll.Ll.",
-    "LlL.LlL",
+    "LlLLlL",
   ],
   "legs_step": [
     "L...L.",
     "Ll..Ll",
     "LlL.LlL",
   ],
+  "legs_grip": [
+    ".L..L.",
+    ".Ll.Ll",
+    "LlLLlL",
+  ],
   # Heads: 10x7 boxes; the neck joins the body at the box's bottom-left. A flat skull, the eye set
   # back over the gape under its brow (y), and a slim bill: dark skin (the cere, P, with the nostril
-  # slit N) along most of it, only the horn tip pale (p), hooking down at the very end.
+  # slit N) along most of it, only the horn tip pale (p), hooking down cleanly at the very end.
   "head": [
-    "...hhh....",
+    "...hhhh...",
     ".hhHHHHh..",
     "hHHwHEeH..",
     "HHwHHHPNpp",
     "wHHHHwRPPp",
-    ".wHHw.....",
+    ".wHHw....p",
   ],
   # Looking down: the same slim bill as the resting head, tipped down, the hook at the bottom.
   "head_down": [
     "..........",
-    "..hhh.....",
-    ".hHHHh....",
-    "hHHHEeh...",
-    "HHwHHHPN..",
-    ".wHHHwRPp.",
-    "..wHw..pp.",
-    "........p.",
+    "..hhhh....",
+    ".hhHHHh...",
+    "hHHwHEeh..",
+    "HHwHHHPNp.",
+    ".wHHHwRPpp",
+    "..wHw...pp",
+    ".........p",
     "..........",
     "..........",
   ],
   "head_up": [
-    ".........p",
-    "..hhh...p.",
-    ".hHHHhNP..",
+    "........pp",
+    "..hhh..pp.",
+    ".hHHHhNPp.",
     "hHHwEePP..",
-    "HHHHHHR...",
+    "HHwHHHR...",
     "wHHHHHw...",
     ".wHHw.....",
   ],
   "head_tilt": [
-    "....hh....",
-    "..hhHHh...",
-    ".hHHwHEeH.",
-    "hHHHHHPNpp",
+    "...hhh....",
+    "..hHHHh...",
+    ".hHHwEeH..",
+    "hHHwHHPNpp",
     "wHHHHHRPPp",
-    ".wHHHw....",
+    ".wHHHw...p",
     "..ww......",
   ],
   "head_hiss": [
-    "...hhh....",
+    "...hhhh...",
     ".hhHHHHh..",
     "hHHwHEeH..",
     "HHwHHHPNpp",
@@ -217,10 +254,9 @@ def _sym(left, center):
     return [l + c + l[::-1] for l, c in zip(left, center)]
 
 # The body's middle column, from the top of the part (the head sits on rows 3-7).
-_CENTER = list(".......KBbbbBBBK.")
-# One wing, drawn once at the glide; the beats bend it. Rows 0-4 leave room for the raised tips.
-# The leading edge is lit (i), the flight feathers behind it are a paler band (s: Cathartes turns
-# it silver), the trailing edge is serrated and the primaries splay into separate fingers (W, v).
+_CENTER = list(".......KBbbbBBBK..")
+# Articulated 4-phase flight: glide, wrist-folded upstroke recovery (_FOLD, an "M" silhouette with
+# wrists lifted while outer primaries fold inward), open apex (_UP), and full-span power sweep (_DOWN).
 _GLIDE = [
     "..................",
     "..................",
@@ -229,35 +265,84 @@ _GLIDE = [
     "..................",
     "W.W.K.............",
     "vWvWKK............",
-    ".vWvWvKKKK.....KKK",
-    "..KvWvbiiiKKKKKBBB",
+    ".vWvWvKKKK....KKKK",
+    "..KvWvbbiiiKKKBBBB",
     "...Kvvbbbbiiiiibbb",
     "....KKbbbbbbbbbbbb",
     ".....Kbssbbbbbbbbb",
     "......KsssssssbBBB",
     ".......KsKsKsKKBBB",
-    "..........K.K.KKBB",
+    ".........K.K..KKBB",
     "...............KKK",
+    "..................",
     "..................",
 ]
 
-def _beat(rows, lift, root=13, power=1.6):
-    """The glide bent at the shoulder: each column moves by its distance from the wing root, more
-    in the hand than in the arm. lift > 0 raises the tips (upstroke), < 0 drops them; a downstroke
-    gets four rows below for its tips."""
-    rows = rows + ["." * 18] * (4 if lift < 0 else 0)
-    out = [["."] * 18 for _ in rows]
-    for x in range(18):
-        k = round(lift * (max(0, root - x) / root) ** power)
-        for y, row in enumerate(rows):
-            if row[x] != "." and 0 <= y - k < len(rows):
-                out[y - k][x] = row[x]
-    return ["".join(r) for r in out]
+_FOLD = [
+    "..................",
+    "..................",
+    "........KKK.......",
+    ".......KiiiKK.....",
+    "......KibbbiiK....",
+    ".....KibbbbbbiKK..",
+    "...K.KvbbbbbbbbiKK",
+    "...WvKvvbbbbbbbBBB",
+    "...vWvKssbbbbbbbbb",
+    "....vWvKsssssbbbbb",
+    ".....KvvKsKsKssBBB",
+    "......K.K.K..KKBBB",
+    "..............KKBB",
+    "...............KKB",
+    "...............KKB",
+    "...............KKK",
+    "..................",
+    "..................",
+]
 
-_UP = _beat(_GLIDE, 6)
-_DOWN = _beat(_GLIDE, -9)
+_UP = [
+    "W.................",
+    "vW.W..............",
+    ".vWvK.............",
+    ".KvWvKK...........",
+    "..KvvbiiKK........",
+    "...KKbbbbiiKK.....",
+    "....KbbbbbbiiKK...",
+    ".....KbssbbbbiiKKK",
+    "......KsssssbbbBBB",
+    ".......KsKsKssbbbb",
+    ".........K..KKsBBB",
+    ".............KKBBB",
+    "..............KKBB",
+    "...............KKB",
+    "...............KKB",
+    "...............KKK",
+    "..................",
+    "..................",
+]
+
+_DOWN = [
+    "..................",
+    "..................",
+    "..................",
+    "..................",
+    "..................",
+    "..................",
+    "..................",
+    "..........KKKKKKKK",
+    ".......KKKiiiiibbb",
+    ".....KKiiibbbbbbbb",
+    "...KKibbbbbbbbbbbb",
+    "..KibbsbbbbbbbbBBB",
+    ".KvWbsssssssbBBBBB",
+    "KvWvWKsKsKsKKKBBBB",
+    "W.vWv..K.K....KKBB",
+    "W..W...........KKK",
+    "..................",
+    "..................",
+]
+
 # The gape (R) runs from the bill back under the eye, as on the perched head.
-_FLY_HEAD = ["..hhh...", ".hHHHh..", ".HHHEePp", ".wHHHRPp", "..wHw..."]
+_FLY_HEAD = ["..hhh...", ".hHHHh..", ".HHHEePp", ".wHHHRPp", "..wHw..p"]
 
 def _with_head(rows, head=_FLY_HEAD, x=16, y=3):
     grid = [list(r) for r in rows]
@@ -268,6 +353,7 @@ def _with_head(rows, head=_FLY_HEAD, x=16, y=3):
     return ["".join(r) for r in grid]
 
 PARTS.update({
+    "fly_fold": _with_head(_sym(_FOLD, _CENTER)),
     "fly_up": _with_head(_sym(_UP, _CENTER)),
     "glide": _with_head(_sym(_GLIDE, _CENTER)),
     "fly_down": _with_head(_sym(_DOWN, _CENTER)),
@@ -279,7 +365,7 @@ def _tips(rows):
     touched."""
     return [r.replace("W", "j").replace("v", "z") for r in rows]
 
-for _n in ("fly_up", "glide", "fly_down", "wing_up"):
+for _n in ("fly_fold", "fly_up", "glide", "fly_down", "wing_up"):
     PARTS[_n] = _tips(PARTS[_n])
 
 # The brow ridge (y): the bare skin over the eye a shade darker. The heads above are drawn without
@@ -414,8 +500,10 @@ BAND = (13, 5)
 
 def perch(head="head", hx=0, hy=0, body="body", legs="legs", dx=0, dy=0, under=(), extra=(), sink=0):
     # A breath: the body, band and head sink `sink` rows while the feet keep the wire.
-    layers = [*under, [body, 0, sink], [legs, FEET[0], FEET[1]], ["band", BAND[0], BAND[1] + sink],
-              [head, HEAD[0] + hx, HEAD[1] + hy + sink], *extra]
+    # Forward-leaning postures shift the neck socket and band one cell right.
+    lean = 1 if body == "body_lean" else 0
+    layers = [*under, [body, 0, sink], [legs, FEET[0], FEET[1]], ["band", BAND[0] + lean, BAND[1] + sink],
+              [head, HEAD[0] + lean + hx, HEAD[1] + hy + sink], *extra]
     return {"dx": dx, "dy": dy, "layers": layers}
 
 # The spread-wing pose on the wire: the body's middle at x = 12 (the folded body's), the feet two
@@ -458,7 +546,7 @@ def f(ms, frame):
 def crouch(sink, head="head", hx=0, hy=0, body="body_puff"):
     """A landing squash: the body sinks `sink` rows, wider (fluffed), onto bent legs that stay on
     the wire, drawn under it. Existing parts only, so every species rig and look applies."""
-    return {"dx": 0, "dy": sink, "layers": [["legs", FEET[0], FEET[1] - sink], [body, 0, 0],
+    return {"dx": 0, "dy": sink, "layers": [["legs_grip", FEET[0], FEET[1] - sink], [body, 0, 0],
                                             ["band", BAND[0], BAND[1]], [head, HEAD[0] + hx, HEAD[1] + hy]]}
 
 def slump(head="head_down", sink=1):
@@ -467,44 +555,64 @@ def slump(head="head_down", sink=1):
     return perch(head, hx=2, hy=6, sink=sink, extra=[["stretch_wing", 1, 7]])
 
 CLIPS = {
-  # Watching: long holds, a blink, a breath now and then, a shuffle of the feet, a look back over
-  # the shoulder.
+  # Watching: long holds, double-blink, eased breathing, a shuffle of the feet, a look back over
+  # the shoulder, and a preening bout that flicks the shoulder feathers.
   "idle": {"loop": True, "frames": [
-    f(1800, perch()), f(110, perch("head:blink")), f(1080, perch()), f(320, perch(sink=1)),
-    f(130, perch(legs="legs_step")),
-    f(700, perch("head_back", hx=-5, hy=-1)), f(110, perch("head_back:blink", hx=-5, hy=-1)), f(500, perch("head_back", hx=-5, hy=-1)),
-    f(880, perch()), f(320, perch(sink=1)),
-    f(160, perch("head_down", hx=-4, hy=3)), f(120, perch("head_down", hx=-6, hy=5)),
-    f(110, perch("head_down", hx=-5, hy=4)), f(120, perch("head_down", hx=-6, hy=5)),
-    f(110, perch("head_down", hx=-5, hy=4)), f(140, perch("head_down", hx=-6, hy=6)),
-    f(180, perch("head_down", hx=-3, hy=2)), f(600, perch("head", hy=1)),
+    f(1650, perch()), f(95, perch("head:blink")), f(140, perch()), f(95, perch("head:blink")), f(980, perch()),
+    f(260, perch(sink=1)), f(180, perch(sink=1, hy=1)),
+    f(140, perch(legs="legs_step")),
+    f(680, perch("head_back", hx=-5, hy=-1)), f(110, perch("head_back:blink", hx=-5, hy=-1)), f(480, perch("head_back", hx=-5, hy=-1)),
+    f(820, perch()), f(280, perch(sink=1)),
+    f(150, perch("head_down", hx=-4, hy=3, extra=[["wing_flick", 3, 2]])),
+    f(115, perch("head_down", hx=-6, hy=5, extra=[["wing_flick", 3, 1]])),
+    f(110, perch("head_down", hx=-5, hy=4)),
+    f(120, perch("head_down", hx=-6, hy=5, extra=[["wing_flick", 3, 2]])),
+    f(160, perch("head_down", hx=-3, hy=2)), f(560, perch("head", hy=1)),
   ]},
-  # Thinking: head drawn up and still, slow blinks, a small settle.
+  # Thinking: head drawn up, shifting into a contemplative tilt between slow blinks.
   "think": {"loop": True, "frames": [
-    f(1400, perch("head_up", hy=-1)), f(160, perch("head_up:blink", hy=-1)), f(900, perch("head_up", hy=-1)),
-    f(700, perch("head_up", hy=0)), f(160, perch("head_up:blink", hy=0)), f(1100, perch("head_up", hy=-1)),
+    f(1100, perch("head_up", hy=-1)), f(150, perch("head_up:blink", hy=-1)), f(760, perch("head_up", hy=-1)),
+    f(680, perch("head_tilt", hx=0, hy=-1)), f(150, perch("head_tilt:blink", hx=0, hy=-1)),
+    f(640, perch("head_tilt", hx=0, hy=0)), f(900, perch("head_up", hy=-1)),
   ]},
-  # Reading: head down, scanning along the line and dropping to the next one.
+  # Reading: forward-pitched posture, 4-step horizontal line tracking and carriage-return blink.
   "read": {"loop": True, "frames": [
-    f(320, perch("head_down", hx=1, hy=1)), f(320, perch("head_down", hx=2, hy=1)), f(320, perch("head_down", hx=3, hy=1)),
-    f(420, perch("head_down", hx=1, hy=2)), f(320, perch("head_down", hx=2, hy=2)), f(120, perch("head_down:blink", hx=2, hy=2)),
-    f(320, perch("head_down", hx=3, hy=2)),
+    f(280, perch("head_down", body="body_lean", hx=0, hy=1)),
+    f(280, perch("head_down", body="body_lean", hx=1, hy=1)),
+    f(280, perch("head_down", body="body_lean", hx=2, hy=1)),
+    f(340, perch("head_down", body="body_lean", hx=3, hy=1)),
+    f(110, perch("head_down:blink", body="body_lean", hx=0, hy=2)),
+    f(280, perch("head_down", body="body_lean", hx=1, hy=2)),
+    f(280, perch("head_down", body="body_lean", hx=2, hy=2)),
+    f(360, perch("head_down", body="body_lean", hx=3, hy=2)),
   ]},
-  # Searching: neck out, quick turns, a tilt to look closer.
+  # Searching: active forward scan alternating with an outstretched look back and head tilt.
   "search": {"loop": True, "frames": [
-    f(500, perch("head", hx=1, hy=-1)), f(380, perch("head_back", hx=-5, hy=-1)), f(500, perch("head_tilt", hx=1)),
-    f(300, perch("head", hx=2, hy=-1)), f(110, perch("head:blink", hx=2, hy=-1)), f(420, perch("head_back", hx=-5, hy=-1)),
+    f(140, perch("head", body="body_lean", hx=1, hy=-1)),
+    f(440, perch("head", body="body_lean", hx=2, hy=-1)),
+    f(110, perch("head_back", hx=-6, hy=-1)),
+    f(380, perch("head_back", hx=-5, hy=-1)),
+    f(460, perch("head_tilt", body="body_lean", hx=1, hy=-1)),
+    f(110, perch("head:blink", body="body_lean", hx=2, hy=-1)),
+    f(340, perch("head", body="body_lean", hx=2, hy=-1)),
   ]},
-  # Editing: the feeding motion — lean in, strike, tear back, swallow.
+  # Editing: anticipation draw-back, forward-pitched strike, and shoulder-wing tug on the tear-back.
   "edit": {"loop": True, "frames": [
-    f(220, perch()), f(80, perch("head_down", hx=1, hy=3, dy=1)), f(90, perch("head_down", hx=1, hy=5, dy=1)),
-    f(130, perch("head_down", hx=0, hy=2)), f(160, perch("head", hx=-1, hy=0)), f(240, perch()),
+    f(150, perch("head", hx=-1, hy=-1)),
+    f(75, perch("head_down", body="body_lean", hx=1, hy=3, dy=1, legs="legs_grip")),
+    f(95, perch("head_down", body="body_lean", hx=2, hy=5, dy=1, legs="legs_grip")),
+    f(115, perch("head_down", hx=-1, hy=2, dx=-1, extra=[["wing_flick", 2, 1]])),
+    f(130, perch("head", hx=-1, hy=0, extra=[["wing_flick", 3, 2]])),
+    f(210, perch()),
   ]},
-  # Running a command: quick tugs at the wire, feet shuffling for grip.
+  # Running a command: braced forward stance on the wire, rhythmic talon grip shifts and shoulder tension.
   "run": {"loop": True, "frames": [
-    f(110, perch("head_down", hx=1, hy=4, dy=1)), f(110, perch("head_down", hx=0, hy=2, legs="legs_step")),
-    f(110, perch("head_down", hx=1, hy=4, dy=1)), f(160, perch("head_down", hx=-1, hy=1)),
-    f(110, perch("head_down", hx=1, hy=4, dy=1, legs="legs_step")), f(260, perch("head", hx=0)),
+    f(105, perch("head", body="body_lean", hx=1, hy=1, dy=1, legs="legs_grip", extra=[["wing_flick", 4, 2]])),
+    f(105, perch("head", body="body_lean", hx=1, hy=0, legs="legs_step")),
+    f(105, perch("head", body="body_lean", hx=2, hy=1, dy=1, legs="legs_grip", extra=[["wing_flick", 4, 1]])),
+    f(105, perch("head", body="body_lean", hx=1, hy=0)),
+    f(105, perch("head:blink", body="body_lean", hx=1, hy=1, dy=1, legs="legs_step")),
+    f(140, perch("head", body="body_lean", hx=1, hy=0, legs="legs_grip")),
   ]},
   # Needs a human: the spread-wing pose, facing you. It looks at you most of the time, and between
   # looks turns its head to one side and the other, as a sunning vulture keeps an eye on its
@@ -521,20 +629,25 @@ CLIPS = {
     f(900, perch("head_tilt", hx=1, hy=-1)), f(120, perch("head_tilt:blink", hx=1, hy=-1)),
     f(700, perch("head_tilt", hx=1, hy=-1)), f(500, perch("head", hx=0, hy=0)),
   ]},
-  # Done: a hop that lands with a small squash, then the wing-and-leg stretch birds make when they
-  # finish something: one wing fanned down and back with the leg on that side, a blink, settle.
+  # Done: anticipation dip, joyful hop with wing flash, landing squash, wing-and-leg stretch, and proud feather shake.
   "done": {"loop": False, "frames": [
-    f(160, perch(dy=1)), f(120, perch(dy=-2)), f(120, perch(dy=-1)), f(80, crouch(1)), f(100, perch()),
-    stretch(160, 0, 4), stretch(700, -2, 5, hy=1), stretch(120, -2, 5, "head:blink", hy=1), stretch(160, -1, 4),
-    f(900, perch()),
+    f(95, crouch(1, hy=1)),
+    f(110, perch("head_up", hy=-2, dy=-3, extra=[["wing_up", 1, -7]])),
+    f(95, perch("head_up", hy=-1, dy=-2, extra=[["wing_up", 1, -5]])),
+    f(85, crouch(1)), f(110, perch()),
+    stretch(150, 0, 4), stretch(640, -2, 5, hy=1), stretch(120, -2, 5, "head:blink", hy=1), stretch(150, -1, 4),
+    f(75, perch(body="body_puff", dx=-1, extra=[["wing_flick", 2, 1]])),
+    f(75, perch(body="body_puff", dx=1, extra=[["wing_flick", 2, 2]])),
+    f(780, perch()),
   ]},
-  # Failed: feathers up, hiss, a shake; then he slumps, head hung below the breast and a wing let
-  # down to the wire, and holds it, so a still frame says "failed" too. The first two frames are
-  # the tray's (TRAY "failed").
+  # Failed: feathers up, hiss with shoulder flare, a shake; then he slumps, head hung below the breast
+  # and a wing let down to the wire, and holds it. First two frames stay non-negative for TRAY "failed".
   "fail": {"loop": True, "frames": [
-    f(140, perch("head_hiss", body="body_puff", hx=-1, dx=-1)), f(140, perch("head_hiss", body="body_puff", hx=-1, dx=1)),
-    f(140, perch("head_hiss", body="body_puff", hx=-1, dx=-1)), f(220, perch("head", body="body_puff", hx=-1)),
-    f(1400, slump()), f(140, slump("head_down:blink")), f(900, slump()), f(500, slump(sink=2)),
+    f(120, perch("head_hiss", body="body_puff", hx=-1, dx=-1, extra=[["wing_flick", 2, 1]])),
+    f(120, perch("head_hiss", body="body_puff", hx=-1, dx=1, extra=[["wing_flick", 2, 0]])),
+    f(120, perch("head_hiss", body="body_puff", hx=-1, dx=-1, extra=[["wing_flick", 2, 1]])),
+    f(200, perch("head", body="body_puff", hx=-1)),
+    f(1300, slump()), f(140, slump("head_down:blink")), f(850, slump()), f(540, slump(sink=2)),
   ]},
   # Listening to the user (the chat's mic is open): head cocked toward them, small nods as they
   # speak, a blink now and then.
@@ -544,13 +657,17 @@ CLIPS = {
     f(500, perch("head_tilt", hx=2, hy=-1)), f(180, perch("head_tilt", hx=2, hy=0)),
     f(700, perch("head_tilt", hx=1, hy=-1)),
   ]},
-  # Music playing: a bob on every beat (112 BPM, about 536 ms), swaying side to side, head
-  # tilting with it and a foot tapping.
+  # Music playing: a bob on every beat (112 BPM, about 536 ms), swaying side to side, shoulder
+  # wing-flicks on the off-beat and talons tapping.
   "dance": {"loop": True, "frames": [
-    f(268, perch("head", hy=1, dy=1)), f(268, perch("head_up", hy=-1, dy=-1, legs="legs_step")),
-    f(268, perch("head_tilt", hx=1, dy=1, dx=1)), f(268, perch("head_up", hy=-1, dy=-1, dx=1)),
-    f(268, perch("head", hy=1, dy=1)), f(268, perch("head_up", hy=-1, dy=-1, legs="legs_step")),
-    f(268, perch("head_back", hx=-5, dy=1, dx=-1)), f(268, perch("head_back:blink", hx=-5, hy=-1, dy=-1, dx=-1)),
+    f(268, perch("head", hy=1, dy=1, legs="legs_grip")),
+    f(268, perch("head_up", hy=-1, dy=-1, legs="legs_step", extra=[["wing_flick", 3, 1]])),
+    f(268, perch("head_tilt", hx=1, dy=1, dx=1, legs="legs_grip")),
+    f(268, perch("head_up", hy=-1, dy=-1, dx=1, extra=[["wing_flick", 3, 1]])),
+    f(268, perch("head", hy=1, dy=1, legs="legs_grip")),
+    f(268, perch("head_up", hy=-1, dy=-1, legs="legs_step", extra=[["wing_flick", 3, 1]])),
+    f(268, perch("head_back", hx=-5, dy=1, dx=-1)),
+    f(268, perch("head_back:blink", hx=-5, hy=-1, dy=-1, dx=-1)),
   ]},
   # Asleep: fluffed, the head turned back onto the back and drawn behind the body, so only the
   # crown shows over the shoulders; the band sits on the fluffed breast.
@@ -559,57 +676,65 @@ CLIPS = {
   ]},
   # A file dropped on him: down to the wire, pick it up, toss the head back and gulp it.
   "swallow": {"loop": False, "frames": [
-    f(140, perch("head_down", hx=1, hy=3, dy=1)), f(160, perch("head_down", hx=1, hy=5, dy=1)),
+    f(140, perch("head_down", body="body_lean", hx=1, hy=3, dy=1)),
+    f(160, perch("head_down", body="body_lean", hx=1, hy=5, dy=1)),
     f(120, perch("head_down", hx=0, hy=2)), f(200, perch("head_up", hy=-2, dy=-1)),
     f(140, perch("head_up:blink", hy=-3, dy=-1)), f(140, perch("head_up", hy=-2)),
     f(140, perch("head_up:blink", hy=-1)), f(500, perch("head")),
   ]},
-  # Preen: a bout of grooming, head into the wing and quick nibbles, once.
+  # Preen: a bout of grooming, head into the wing with feather flicks, once.
   "preen": {"loop": False, "frames": [
-    f(160, perch("head_down", hx=-4, hy=3)), f(120, perch("head_down", hx=-6, hy=5)),
-    f(110, perch("head_down", hx=-5, hy=4)), f(120, perch("head_down", hx=-6, hy=5)),
-    f(110, perch("head_down", hx=-5, hy=4)), f(140, perch("head_down", hx=-6, hy=6)),
-    f(110, perch("head_down", hx=-5, hy=4)), f(140, perch("head_down", hx=-6, hy=5)),
+    f(160, perch("head_down", hx=-4, hy=3, extra=[["wing_flick", 3, 2]])),
+    f(120, perch("head_down", hx=-6, hy=5, extra=[["wing_flick", 3, 1]])),
+    f(110, perch("head_down", hx=-5, hy=4)),
+    f(120, perch("head_down", hx=-6, hy=5, extra=[["wing_flick", 3, 2]])),
+    f(110, perch("head_down", hx=-5, hy=4)),
+    f(140, perch("head_down", hx=-6, hy=6, extra=[["wing_flick", 3, 1]])),
+    f(110, perch("head_down", hx=-5, hy=4)),
+    f(140, perch("head_down", hx=-6, hy=5)),
     f(180, perch("head_down", hx=-3, hy=2)), f(400, perch("head", hy=1)), f(300, perch()),
   ]},
   # Startled (a click): a jump, wings flung up, head high, then down again.
   "startle": {"loop": False, "frames": [
-    f(80, perch(dy=1)),
+    f(80, crouch(1)),
     f(110, perch("head_up", hy=-1, dy=-3, extra=[["wing_up", 1, -8]])),
     f(160, perch("head_up", hy=-1, dy=-2, extra=[["wing_up", 0, -10]])),
     f(140, perch("head", dy=-1, extra=[["wing_up", 1, -6]])),
-    f(120, perch(dy=1)), f(500, perch()),
+    f(110, crouch(1)), f(500, perch()),
   ]},
   # Hello: he lands with a squash, bounces up stretched tall, lands again softer, then turns his
   # head to you and waves a wing.
   "hello": {"loop": False, "frames": [
-    f(90, crouch(2, hy=1)),
-    f(110, perch("head_up", hy=-2, dy=-2)), f(90, perch("head_up", hy=-1, dy=-3)),
+    f(95, crouch(2, hy=1)),
+    f(105, perch("head_up", hy=-2, dy=-3, extra=[["wing_flick", 2, 0]])),
+    f(90, perch("head_up", hy=-1, dy=-4)),
     f(80, perch("head", dy=-1)),
-    f(90, crouch(1, hy=1)), f(120, perch()),
-    f(320, perch("head_front", hx=-2, hy=-1)),
-    f(200, perch("head_front", hx=-2, hy=-1, extra=[["wing_up", 1, -7]])),
-    f(200, perch("head_front", hx=-2, hy=-2, extra=[["wing_up", 0, -9]])),
-    f(200, perch("head_front", hx=-2, hy=-1, extra=[["wing_up", 1, -7]])),
-    f(200, perch("head_front", hx=-2, hy=-2, extra=[["wing_up", 0, -9]])),
-    f(260, perch("head_front", hx=-2, hy=-1)), f(120, perch("head_front:blink", hx=-2, hy=-1)),
-    f(500, perch("head_front", hx=-2, hy=-1)), f(400, perch()),
+    f(85, crouch(1)), f(120, perch()),
+    f(280, perch("head_front", hx=-2, hy=-1)),
+    f(180, perch("head_front", hx=-2, hy=-1, extra=[["wing_up", 1, -7]])),
+    f(180, perch("head_front", hx=-2, hy=-2, extra=[["wing_up", 0, -9]])),
+    f(180, perch("head_front", hx=-2, hy=-1, extra=[["wing_up", 1, -7]])),
+    f(180, perch("head_front", hx=-2, hy=-2, extra=[["wing_up", 0, -9]])),
+    f(240, perch("head_front", hx=-2, hy=-1)), f(120, perch("head_front:blink", hx=-2, hy=-1)),
+    f(460, perch("head_front", hx=-2, hy=-1)), f(380, perch()),
   ]},
   # Gape: something is being dragged over him. Head up, bill open, waiting for it to drop in.
   "gape": {"loop": True, "frames": [
     f(500, perch("head_hiss", hx=1, hy=-2, dy=-1)), f(400, perch("head_hiss", hx=1, hy=-1)),
     f(120, perch("head_hiss:blink", hx=1, hy=-1)), f(500, perch("head_hiss", hx=1, hy=-2, dy=-1)),
   ]},
-  # Flight: three quick stiff flaps (up, level, down, level), then a short flat glide. The
-  # downstroke lifts the body a row: it is the beat that holds the bird up.
+  # Flight: three articulated wingbeats (wrist-folded recovery, high open apex, deep power downstroke
+  # that lifts the body a row, level sweep), then a buoyant flat glide.
   "fly": {"loop": True, "frames": [
     *[fr for _ in range(3) for fr in (
-      f(70, {"dx": 0, "dy": 0, "layers": [["fly_up", 0, 0]]}),
-      f(55, {"dx": 0, "dy": 0, "layers": [["glide", 0, 0]]}),
-      f(80, {"dx": 0, "dy": -1, "layers": [["fly_down", 0, 0]]}),
-      f(55, {"dx": 0, "dy": 0, "layers": [["glide", 0, 0]]}),
+      f(65, {"dx": 0, "dy": 0, "layers": [["fly_fold", 0, 0]]}),
+      f(65, {"dx": 0, "dy": 0, "layers": [["fly_up", 0, 0]]}),
+      f(85, {"dx": 0, "dy": -1, "layers": [["fly_down", 0, 0]]}),
+      f(55, {"dx": 0, "dy": -1, "layers": [["glide", 0, 0]]}),
     )],
-    f(1100, {"dx": 0, "dy": 0, "layers": [["glide", 0, 0]]}),
+    f(520, {"dx": 0, "dy": 0, "layers": [["glide", 0, 0]]}),
+    f(340, {"dx": 0, "dy": 1, "layers": [["glide", 0, 0]]}),
+    f(320, {"dx": 0, "dy": 0, "layers": [["glide", 0, 0]]}),
   ]},
   # Speaking aloud (unused since the local voice went; kept for a realtime voice mode): the bill
   # opens and shuts in an uneven beat, the head lifts a little on the open ones, a blink between
@@ -1179,7 +1304,7 @@ def dress(parts, look, clips=CLIPS):
     # bandana, locks, headphones), never what sits on the face, hidden in the feathers.
     sleeping = "head_back" if look["on"].get("head_back", ("", 0, 0))[2] < 0 else None
     heads = [n for n in parts if n.startswith("head") or n == "sleep_head"]
-    fly = [n for n in parts if n in ("fly_up", "glide", "fly_down")]
+    fly = [n for n in parts if n in ("fly_fold", "fly_up", "glide", "fly_down")]
     pad = lambda poses: max([0] + [-at[2] for pose, at in look["on"].items() if pose in poses])
     for names, poses in ((heads, set(look["on"]) - {"fly"}), (fly, {"fly"})):
         grow = pad(poses)

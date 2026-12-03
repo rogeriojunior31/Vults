@@ -28,7 +28,7 @@ export const LOOK_IDS = Object.keys(LOOKS);
 
 /** Zeca's flight frames are 37 cells wide; a bigger species' grow on both sides. */
 const ZECA_FLY_W = 37;
-const FLIGHT = /^(fly_up|fly_down|glide(_v[lr]?)?)$/;
+const FLIGHT = /^(fly_fold|fly_up|fly_down|glide(_v[lr]?)?)$/;
 const width = (g: Grid) => Math.max(0, ...g.map((r) => r.length));
 
 /** The first "E" in reading order: the eye in profile, the left eye facing you on head_front.

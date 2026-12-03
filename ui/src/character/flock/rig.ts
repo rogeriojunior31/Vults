@@ -11,8 +11,8 @@ export interface Rig extends SpriteSet {
   tall?: number;
 }
 
-export const FLIGHT = ["fly_up", "glide", "fly_down"];
-export const BODIES = ["body", "body_puff"];
+export const FLIGHT = ["fly_fold", "fly_up", "glide", "fly_down"];
+export const BODIES = ["body", "body_puff", "body_lean"];
 /** The spread-wing pose and its settled twin (the approval clip breathes between them). */
 export const SUNNING = ["sunning", "sunning_low"];
 
@@ -139,10 +139,10 @@ export const soar = (flaps: number, glide: number): Clip => ({
   loop: true,
   frames: [...Array(flaps)]
     .flatMap(() => [
-      fly("fly_up", 170),
-      fly("glide", 70),
-      fly("fly_down", 190, -1),
-      fly("glide", 70),
+      fly("fly_fold", 100),
+      fly("fly_up", 110),
+      fly("fly_down", 170, -1),
+      fly("glide", 90),
     ])
     .concat([fly("glide", glide)]),
 });
@@ -151,8 +151,9 @@ export function teeterFly(k: number): Clip {
   return {
     loop: true,
     frames: [
-      fly("fly_up", 150),
-      fly("fly_down", 170, -1),
+      fly("fly_fold", 85),
+      fly("fly_up", 95),
+      fly("fly_down", 160, -1),
       fly("glide_v", 420),
       fly("glide_vl", 300 * k),
       fly("glide_v", 180 * k),
@@ -771,24 +772,24 @@ export function moltParts(set: Rig): void {
 // rising behind the neck, a narrow chest, the wing tips and tail hanging low behind the legs. Same
 // anchors as Zeca's body, with the legs TALL rows lower.
 const TALL_ROWS: [number, number][] = [
-  [8, 12],
-  [6, 14],
-  [5, 15],
-  [4, 16],
-  [4, 16],
-  [3, 16],
-  [3, 17],
-  [3, 17],
-  [3, 17],
-  [3, 17],
-  [3, 17],
-  [3, 17],
+  [7, 12],
+  [5, 14],
+  [4, 15],
   [3, 16],
   [3, 16],
+  [2, 16],
+  [2, 17],
+  [2, 17],
+  [2, 17],
+  [2, 17],
+  [3, 17],
+  [3, 17],
   [3, 16],
-  [3, 15],
-  [3, 15],
-  [3, 14],
+  [3, 16],
+  [3, 16],
+  [4, 15],
+  [4, 15],
+  [4, 14],
   [4, 14],
   [4, 13],
   [3, 12],
@@ -803,19 +804,20 @@ const TALL_LOW: [number, number][][] = [
     [1, 5],
     [9, 13],
   ],
+  [[1, 5]],
   [[1, 4]],
-  [[0, 3]],
-  [[0, 2]],
+  [[1, 3]],
 ];
 export const TALL = 7;
 /** The wing fold's diagonal (x + y) on the tall body. */
 const FOLD = 17;
 
-function tallGrid(puff: boolean): Grid {
+function tallGrid(puff: boolean, lean = false): Grid {
   const spans = [
-    ...TALL_ROWS.map(([a, b], y): [number, number][] => [
-      puff && y > 0 && y < 21 ? [a - 1, b + 1] : [a, b],
-    ]),
+    ...TALL_ROWS.map(([a, b], y): [number, number][] => {
+      const shift = lean && y < 14 ? 1 : 0;
+      return [puff && y > 0 && y < 21 ? [Math.max(0, a - 1), b + 1] : [a + shift, b + shift]];
+    }),
     ...TALL_LOW,
   ];
   const inside = (x: number, y: number) =>
@@ -836,9 +838,10 @@ function tallGrid(puff: boolean): Grid {
         return x <= 11 && y < 14 && inside(x + 2, y) ? "i" : "B";
       // The folded wing's trailing edge, a shadowed diagonal from the neck toward the tail; it
       // stays above row 16, where gyps() recolors the flight feathers cell by cell.
-      if (x + y === FOLD && y >= 4 && y <= 14 && x < 14) return "d";
+      const fold = FOLD + (lean && y < 14 ? 1 : 0);
+      if (x + y === fold && y >= 4 && y <= 14 && x < 14 + (lean ? 1 : 0)) return "d";
       // Feather rows inside the wing panel (above the fold), diagonal like Zeca's; the belly is plain.
-      return x < 14 && y > 2 && y < 19 && x + y < FOLD && (x - y + 40) % 6 === 0
+      return x < 14 && y > 2 && y < 19 && x + y < fold && (x - y + 40) % 5 === 0
         ? "s"
         : "b";
     }).join(""),
@@ -847,6 +850,7 @@ function tallGrid(puff: boolean): Grid {
 export function tallBody(set: Rig): void {
   set.parts.body = tallGrid(false);
   set.parts.body_puff = tallGrid(true);
+  set.parts.body_lean = tallGrid(false, true);
   set.tall = TALL;
 }
 export function tallLegs(set: Rig): void {
