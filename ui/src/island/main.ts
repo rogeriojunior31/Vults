@@ -120,6 +120,23 @@ const island = createIsland(document.getElementById("island")!, {
       cancel: () => void Bridge.voiceCancel(),
     },
   },
+  // A specialist in Quick runs through the Nest's own commands (UX8-QS).
+  profiles: Bridge.agentProfiles,
+  profileAccess: Bridge.setSpecialistChatAccess,
+  profileChat: {
+    current: Bridge.specialistChatCurrent,
+    choice: Bridge.specialistChatChoiceSet,
+    pickFiles: Bridge.specialistChatPickFiles,
+    conversations: Bridge.specialistChatConversations,
+    send: Bridge.specialistChatSend,
+    open: Bridge.specialistChatOpen,
+    reset: Bridge.specialistChatReset,
+    stop: Bridge.specialistChatStop,
+    decide: Bridge.specialistChatDecide,
+    saveDraft: Bridge.specialistChatDraftSet,
+    rename: Bridge.specialistChatRename,
+    remove: Bridge.specialistChatDelete,
+  },
 });
 const questions = connectQuestions("island", card => island.setQuestion(card), on => { void Bridge.islandKeyboard(on); });
 let dictationViewReady = false;
@@ -177,13 +194,17 @@ void Promise.all([placed, settings.catch(() => null)]).then(([p, s]) => {
   Bridge.firstName().then(island.greet, () => island.greet(null));
 });
 Bridge.onView((view) => {
-  dictation.context(view, island.chat.hasWaitingApproval());
+  // A card waiting in any of Quick's chats keeps dictation away, shown or not.
+  dictation.context(view, island.chats().some(chat => chat.hasWaitingApproval()));
   setZecaLook(view.look ?? null);
   island.render(view);
   dictationViewReady = true;
 });
-Bridge.onChat((d) => island.chat.receive(d));
-Bridge.onChatSync((s) => island.chat.sync(s));
+// Zeca's stream is his chat's, whichever recipient Quick shows; a specialist's goes to its own.
+Bridge.onChat((d) => island.companion.receive(d));
+Bridge.onChatSync((s) => island.companion.sync(s));
+Bridge.onSpecialistChat((e) => island.receiveSpecialist(e.profile, e.delta));
+Bridge.onSpecialistChatSync((e) => island.syncSpecialist(e.profile, e.sync));
 // Every page hears it; the island takes its own drop and paperclip, and the Nest's files when the
 // Nest closed while its chooser was open (they would wait for nobody).
 let nestShown = false;
@@ -204,7 +225,7 @@ void Bridge.mediaNow().then(island.setMedia);
 Bridge.onVoiceLevel((level) => island.chat.voiceLevel(level));
 Bridge.onVoiceSilence(() => island.chat.voiceSilence());
 Bridge.onVoicePartial((text) => island.chat.voicePartial(text));
-void Bridge.voiceStatus().then((v) => island.chat.setVoiceReady(v.ready));
+void Bridge.voiceStatus().then((v) => { for (const chat of island.chats()) chat.setVoiceReady(v.ready); });
 Bridge.onUsage(island.setUsage);
 Bridge.onUpdateNotice(island.setUpdate);
 void Bridge.updateStatus().then(island.setUpdate, () => {});
@@ -216,7 +237,7 @@ void settings.then((s) => {
   setLang(s.lang);
   questions.relabel();
   dictation.relabel();
-  island.chat.relabel();
+  for (const chat of island.chats()) chat.relabel();
   Sound.setEnabled(s.sounds);
   Sound.setVolume(s.volume);
   dictationSettingsReady = true;
@@ -225,13 +246,13 @@ void settings.then((s) => {
   setZecaSpecies(s.zecaSpecies);
   island.setVisitors(s.visitors);
   island.setZeca(s.zeca);
-  island.chat.setNative(s.nativeChat);
-  island.chat.setFallback(s.chatFallback ?? null);
-  island.chat.setAccess(s.chatAccess);
+  island.companion.setNative(s.nativeChat);
+  island.companion.setFallback(s.chatFallback ?? null);
+  island.companion.setAccess(s.chatAccess);
   island.setLookSetting(s.zecaLook);
   island.render(island.last());
 });
-void Bridge.apiKeyStatus().then((api) => island.chat.setApi(api));
+void Bridge.apiKeyStatus().then((api) => island.companion.setApi(api));
 Bridge.onSettings((s) => {
   if (s.dictationSound !== undefined) dictation.startSound(s.dictationSound);
   if (s.dictationCaption !== undefined) dictation.captions(s.dictationCaption);
@@ -240,23 +261,23 @@ Bridge.onSettings((s) => {
     setLang(s.lang);
     questions.relabel();
     dictation.relabel();
-    island.chat.relabel();
+    for (const chat of island.chats()) chat.relabel();
   }
   if (s.sounds !== undefined) Sound.setEnabled(s.sounds);
   if (s.volume !== undefined) Sound.setVolume(s.volume);
-  if (s.api !== undefined) island.chat.setApi(s.api);
+  if (s.api !== undefined) island.companion.setApi(s.api);
   if (s.foldAfter !== undefined) island.setFoldAfter(s.foldAfter);
   if (s.openOnHover !== undefined) island.setOpenOnHover(s.openOnHover);
-  if (s.voice !== undefined) island.chat.setVoiceReady(s.voice);
+  if (s.voice !== undefined) for (const chat of island.chats()) chat.setVoiceReady(s.voice);
   if (s.zecaSpecies !== undefined) setZecaSpecies(s.zecaSpecies);
   if (s.visitors !== undefined) island.setVisitors(s.visitors);
   // Changed elsewhere (Settings): the gear shows it too.
   if (s.history !== undefined) island.settingsChanged({ history: s.history });
   if (s.flock !== undefined) island.settingsChanged({ flock: s.flock });
   if (s.zeca !== undefined) island.setZeca(s.zeca);
-  if (s.nativeChat !== undefined) island.chat.setNative(s.nativeChat);
-  if (s.chatFallback !== undefined) island.chat.setFallback(s.chatFallback);
-  if (s.chatAccess !== undefined) island.chat.setAccess(s.chatAccess);
+  if (s.nativeChat !== undefined) island.companion.setNative(s.nativeChat);
+  if (s.chatFallback !== undefined) island.companion.setFallback(s.chatFallback);
+  if (s.chatAccess !== undefined) island.companion.setAccess(s.chatAccess);
   if (s.zecaLook !== undefined) island.setLookSetting(s.zecaLook);
   island.render(island.last());
 });

@@ -152,6 +152,7 @@ node scripts/check-chat-models.mjs  # model read failure and explicit retry, no 
 node scripts/check-flock-place.mjs  # retained flock navigation, no browser server
 node scripts/check-project-search.mjs  # retained project search, no browser server
 node scripts/check-surface-continuity.mjs  # Nest/Quick handoff, drafts, owners and card visibility
+node scripts/check-quick-specialist.mjs  # Quick talks to Zeca or a specialist through the Nest's owner; a card keeps the island; the run wears its profile
 node scripts/check-windows-drop.mjs  # Explorer attachment lifecycle and native transport failures
 node scripts/check-card-arming.mjs  # a permission card ignores clicks in its first 600 ms
 node scripts/check-session-rename.mjs  # Rename on the island takes the keyboard, Enter sends the name

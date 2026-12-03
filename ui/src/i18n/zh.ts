@@ -2564,6 +2564,7 @@ export default {
   "Answer it in Waiting for you, beside this card.": "请在此卡片旁的“等待你处理”中回答。",
   "What answers without a card": "无需卡片即可回答的内容",
   "Answer the card first; Now opens after it.": "请先回答卡片；之后才能打开“现在”。",
+  "Answer the card first; the recipient changes after it.": "请先回答卡片；之后才能更换收件人。",
   "Always allowed": "始终允许",
   "Always allowed ({n})": "始终允许（{n}）",
   "Policies ({n})": "策略（{n}）",

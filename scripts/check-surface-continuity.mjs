@@ -124,7 +124,7 @@ const bundles = await build({ configFile: false, root, logLevel: "silent",
       export { speciesSet } from ${source("character/flock/index.ts")};
       export { dress } from ${source("character/looks.ts")};
       export { ChatPanel } from ${source("island/chat.ts")};
-      export { specialistBackend } from ${source("surfaces/nest/specialist.ts")};
+      export { specialistBackend } from ${source("island/specialist.ts")};
       export { Sky } from ${source("island/sky.ts")};
       export { Scene } from ${source("island/scene.ts")};
       export { Clock } from ${source("clock.ts")};

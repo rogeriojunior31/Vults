@@ -26,8 +26,10 @@ export const agentName = (s: SessionView): string => s.agent_name
  * repository's name (so a worktree's folder never names it), else its folder, else its agent.
  */
 export const sessionName = (s: SessionView): string =>
+  // A specialist's run is its profile (a preset's title is translated, as the Nest lists it).
+  (s.specialist ? (s.specialist.profile.startsWith("custom-") ? s.specialist.name : t(s.specialist.name)) : "")
   // A GitHub roost is `owner/repo`: the repository's own name is what fits under a bird.
-  s.named || s.roost?.split("/").pop() || s.project || agentName(s);
+  || s.named || s.roost?.split("/").pop() || s.project || agentName(s);
 
 /** A status in a few words, for the pill's label and the habitat's names. */
 const STATUS_TEXT: Record<SessionView["status"], string> = {
