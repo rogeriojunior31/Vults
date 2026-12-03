@@ -218,6 +218,8 @@ pub struct Card {
     /// The week's Monday (`2026-10-05`), saved once the card is read so it never comes back.
     pub monday: String,
     pub headline: String,
+    /// It may bring the island forward (`speech`): otherwise it waits there quietly.
+    pub speak: bool,
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq, Eq)]
@@ -227,6 +229,8 @@ pub struct CardView {
     pub monday: String,
     /// "Last week: 41 turns, 6 h 20 min with your agents, most on site."
     pub text: String,
+    /// It may open the island by itself (Settings → Zeca, *When Zeca speaks unasked*).
+    pub speak: bool,
 }
 
 /// The card, while nothing needs the user more: a card waiting comes first, and Paused shows none.
@@ -236,6 +240,7 @@ pub(crate) fn card_view(state: &crate::State) -> Option<CardView> {
         seq: c.seq,
         monday: c.monday.clone(),
         text: i18n::recap_card(state.lang, &c.headline),
+        speak: c.speak,
     })
 }
 
