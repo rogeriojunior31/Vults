@@ -7430,6 +7430,7 @@ dependencies = [
  "sha2 0.10.9",
  "tokio",
  "vults-core",
+ "vults-peer",
  "vults-secrets",
 ]
 
@@ -7648,6 +7649,7 @@ dependencies = [
  "toml_edit 0.25.15+spec-1.1.0",
  "vults-agent-config",
  "vults-core",
+ "vults-peer",
 ]
 
 [[package]]

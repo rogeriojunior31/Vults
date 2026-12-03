@@ -159,7 +159,8 @@ impl Connector for GitHub {
                 }
                 return answer(ran.success, &ran.stdout, &ran.stderr);
             }
-            let out = command.kill_on_drop(true).output();
+            command.kill_on_drop(true);
+            let out = crate::contained::output(&mut command);
             let out = tokio::time::timeout(Duration::from_secs(30), out)
                 .await
                 .map_err(|_| Error::Other("GitHub took too long to answer".into()))?
@@ -1698,10 +1699,11 @@ async fn run_bounded_partial_input(
             })
             .stdout(std::process::Stdio::piped())
             .stderr(std::process::Stdio::piped());
-        let mut child = command.spawn().map_err(|e| match e.kind() {
+        let mut contained = crate::contained::spawn(&mut command).map_err(|e| match e.kind() {
             std::io::ErrorKind::NotFound => Error::Unavailable("The GitHub CLI (gh) isn't installed".into()),
             _ => Error::Other(format!("can't run gh: {e}")),
         })?;
+        let child = &mut contained.child;
         let mut stdout = child
             .stdout
             .take()
@@ -2195,7 +2197,8 @@ pub async fn calendar() -> Result<Calendar, Error> {
         }
         return calendar_answer(ran.success, &ran.stdout, &ran.stderr);
     }
-    let out = command.kill_on_drop(true).output();
+    command.kill_on_drop(true);
+    let out = crate::contained::output(&mut command);
     let out = tokio::time::timeout(Duration::from_secs(30), out)
         .await
         .map_err(|_| Error::Other("GitHub took too long to answer".into()))?

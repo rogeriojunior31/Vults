@@ -18,5 +18,9 @@ serde_json.workspace = true
 sha2 = "0.10"
 tokio = { workspace = true, features = ["process"] }
 
+# The Windows job that ends what git or gh starts when the call is stopped or the app quits.
+[target.'cfg(windows)'.dependencies]
+vults-peer.workspace = true
+
 [lints]
 workspace = true

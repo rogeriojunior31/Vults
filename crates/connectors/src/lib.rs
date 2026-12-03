@@ -6,6 +6,7 @@
 //! last one it saw (saved to disk, so a restart does not replay old news) and only the
 //! differences become events. The first poll ever only records a baseline.
 
+mod contained;
 pub mod elsewhere;
 pub mod gitea;
 pub mod github;
