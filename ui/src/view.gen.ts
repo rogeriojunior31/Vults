@@ -309,7 +309,7 @@ cut: boolean,
 /**
  * Lines an edit adds and removes; both 0 when it is not an edit.
  */
-added: number, removed: number,
+added: number, removed: number, diff?: Diff | null,
 /**
  * A question card's questions, in order; empty for a permission.
  */

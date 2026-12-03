@@ -864,6 +864,9 @@ pub struct Detail {
     pub fetches: bool,
     /// The agent asks the user (`AskUserQuestion`): each question with the options it offers.
     pub questions: Vec<Question>,
+    /// Pre-approval diff hunks for edit/write/patch calls, when available.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub diff: Option<vults_core::Diff>,
 }
 
 /// One question the agent asks, as the chat's card shows it.
@@ -908,10 +911,9 @@ impl Detail {
             full: a.full,
             added: a.added,
             removed: a.removed,
-            always: false,
-            outside: None,
-            fetches: false,
             questions: questions(tool, input),
+            diff: a.diff,
+            ..Self::default()
         }
     }
 }
@@ -1396,18 +1398,16 @@ impl Sink for TurnSink<'_> {
                     .await;
                 return Answer::Allow;
             }
+            let target_arg = a
+                .input
+                .get("command")
+                .and_then(serde_json::Value::as_str)
+                .or(a.full.as_deref())
+                .unwrap_or(&a.target);
             let detail = Detail {
                 always: InConversation::takes(&a),
                 outside,
-                fetches: brings_outside(
-                    &a.tool,
-                    a.input
-                        .get("command")
-                        .and_then(serde_json::Value::as_str)
-                        .or(a.full.as_deref())
-                        .unwrap_or(&a.target),
-                    self.zeca_mcp,
-                ),
+                fetches: brings_outside(&a.tool, target_arg, self.zeca_mcp),
                 ..Detail::of(&a.tool, &a.input)
             };
             let answer = ask(

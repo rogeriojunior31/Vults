@@ -336,6 +336,8 @@ pub struct ApprovalView {
     /// Lines an edit adds and removes; both 0 when it is not an edit.
     pub added: u32,
     pub removed: u32,
+    #[cfg_attr(test, ts(optional = nullable))]
+    pub diff: Option<Diff>,
     /// A question card's questions, in order; empty for a permission.
     pub questions: Vec<Question>,
     /// How many permissions and questions wait, this one included.
@@ -415,19 +417,17 @@ impl State {
     /// A waiting card as the surfaces draw it.
     fn approval_view(&self, p: &crate::Pending) -> ApprovalView {
         // A plan is read, not run: its card says what the plan does, not a tool's risk.
-        let risk = (p.questions.is_empty() && p.tool != "ExitPlanMode")
-            .then(|| crate::risk::of(&p.tool, &p.target, &p.ask));
+        let s = self.sessions.get(&p.session);
+        let root = s.and_then(|s| s.root.as_deref());
+        let q_empty = p.questions.is_empty();
+        let risk = (q_empty && p.tool != "ExitPlanMode").then(|| crate::risk::of(&p.tool, &p.target, &p.ask));
         ApprovalView {
             request: p.request.0.clone(),
             agent: p.session.agent,
             session: p.session.session_id.clone(),
             machine: p.session.machine.clone(),
             machine_name: p.session.machine.distro().map(str::to_owned),
-            project: self
-                .sessions
-                .get(&p.session)
-                .map(|s| s.project.clone())
-                .unwrap_or_default(),
+            project: s.map(|s| s.project.clone()).unwrap_or_default(),
             tool: p.tool.clone(),
             target: p.target.clone(),
             cwd: p.cwd.clone(),
@@ -436,19 +436,17 @@ impl State {
             cut: p.ask.cut,
             added: p.ask.added,
             removed: p.ask.removed,
+            diff: p.ask.diff.clone(),
             questions: p.questions.clone(),
             queue: self.pending.len(),
-            why: p
-                .questions
-                .is_empty()
+            why: q_empty
                 .then(|| {
-                    let s = self.sessions.get(&p.session);
                     crate::policies::why_ask(
                         &self.policies,
                         &crate::policies::Call {
                             machine: &p.machine,
                             agent: p.session.agent,
-                            root: s.and_then(|s| s.root.as_deref()),
+                            root,
                             cwd: p.cwd.as_deref(),
                             tool: &p.tool,
                             target: &p.target,
@@ -459,13 +457,8 @@ impl State {
                 .flatten(),
             risk,
             risk_line: risk.map(|r| i18n::risk(self.lang, r)),
-            outside: p
-                .questions
-                .is_empty()
-                .then(|| {
-                    let root = self.sessions.get(&p.session).and_then(|s| s.root.as_deref());
-                    crate::risk::outside(root, p.cwd.as_deref(), &p.tool, &p.target, &p.ask)
-                })
+            outside: q_empty
+                .then(|| crate::risk::outside(root, p.cwd.as_deref(), &p.tool, &p.target, &p.ask))
                 .flatten(),
             reminders: p.reminders,
             expires_at: self.clock.map(|(at, unix)| {

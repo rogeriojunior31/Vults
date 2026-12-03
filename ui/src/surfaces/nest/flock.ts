@@ -12,8 +12,9 @@ import { assignSpecies } from "../../island/flock";
 import { BIRD_W, NEST_HABITAT_SCENE, NEST_HABITAT_WIRE, Scene } from "../../island/scene";
 import { birdTouch } from "../../island/bird-touch";
 import { tickerSteps } from "../../island/ticker";
-import { approvalFolder, approvalRuleFolder, isPlan, riskLines, shortPath, agentName, sessionName, badgeOf, lastDiff, needsYou, questionBody, laterButton, statusText } from "../../island/views";
-import { allowsByKey, clickOnly, refuseAllowKey } from "../../island/allow-key";
+import { agentName, sessionName, badgeOf, lastDiff, needsYou, questionBody, laterButton, statusText } from "../../island/views";
+import { renderNestDecision, shortPath } from "../../cards/decision-card";
+import { allowsByKey, refuseAllowKey } from "../../island/allow-key";
 import { icon } from "../../island/icons";
 import { usageLabel, usageLevel } from "../../cost";
 import { DEADLINE_SOON_S, DEADLINE_URGENT_S, REQUEST_MS, paintClock, secondsLeft } from "../../deadline";
@@ -38,6 +39,8 @@ export interface FlockActions {
   decideAlways: (request: string) => void;
   /** A Claude Code plan allowed, its session accepting edits (ADR 0002). */
   decidePlan: (request: string) => void;
+  /** A Claude Code plan sent back with what to change (ADR 0002). */
+  revisePlan?: (request: string, feedback: string) => void;
   /** The replies to a question card, one per question. */
   answer: (request: string, answers: Answer[]) => void;
   /** "Reply in the terminal": the card goes, the agent's terminal asks. */
@@ -538,6 +541,7 @@ export function createFlock(on: FlockActions & FlockAsk): {
   /** Keep policy disclosure state on the request, independently of lane/card redraws. */
   let policyRequest: string | null = null;
   const policyOpen = new Set<string>();
+  const diffOpen = new Set<string>();
   /** Reuse feedback nodes while session updates redraw the decision around them. */
   const copyButtons = new Map<string, { text: string; action: string; name: string; button: HTMLButtonElement }>();
   const copyButton = (text: string, className: string, name: string, id: string, action = t("Copy")) => {
@@ -901,73 +905,28 @@ export function createFlock(on: FlockActions & FlockAsk): {
     return asked.node;
   };
 
-  /** Deny, Allow and Always on the permission in front, as the island draws them (ADR 0002:
-   *  destructive makes Deny the bright one and offers no Always). */
-  const permissionActions = (s: SessionView, ask: NonNullable<ViewModel["approval"]>, at = "act"): HTMLElement => {
-    onScreen = ask.request;
-    const answer = (d: "allow" | "deny" | "always" | "plan") => () => {
-      if (sent === ask.request) return;
-      sent = ask.request;
-      if (d === "plan") on.decidePlan(ask.request);
-      else if (d === "always") on.decideAlways(ask.request);
-      else on.decide(ask.request, d);
-    };
-    const kbd = (k: string | undefined) => (k ? el("span", { class: "kbd", text: k }) : null);
-    const destructive = ask.why === "destructive";
-    if (policyRequest !== ask.request) { policyRequest = ask.request; policyOpen.clear(); }
-    let always: HTMLDetailsElement | null = null;
-    if (approvalRuleFolder(s, ask) && !ask.cut && !destructive) {
-      const summary = fid(el("summary", { text: t("Always allow…") }), `${at}:always-options`);
-      always = el("details", { class: "decision-policy" }, summary,
-        el("div", { class: "decision-policy-body" },
-          el("p", { text: t("Allow this exact {tool} call in {project} from now on, without asking", { tool: ask.tool, project: approvalFolder(s, ask) || t("this folder") }) }),
-          fid(el("button", { class: "outline", text: t("Always allow"), onclick: answer("always") }), `${at}:always`)));
-      always.open = policyOpen.has(at);
-      always.addEventListener("toggle", () => {
-        if (always?.isConnected && policyRequest === ask.request) {
-          if (always.open) policyOpen.add(at); else policyOpen.delete(at);
-        }
-      });
-    }
-    // In a short window the reason and folder ride in the fixed bar, so the scope is in view with Deny and
-    // Allow; elsewhere these copies are display:none and the card's own lines are the ones read.
-    const folder = approvalFolder(s, ask);
-    const scope = folder ? Object.assign(el("span", { class: "decision-scope", text: t("Working folder: {path}", { path: shortPath(folder) }) }), { title: folder }) : null;
-    const why = destructive ? el("span", { class: "decision-why" }, icon("warning", 13, 2), el("span", { text: t("Destructive: no policy ever allows it") })) : null;
-    return el(
-      "div",
-      { class: "app-card-actions decision-actions" },
-      why,
-      scope,
-      fid(el("button", { class: destructive ? "primary" : "outline", onclick: answer("deny") }, el("span", { text: t("Deny") }), kbd(keys.deny)), `${at}:deny`),
-      fid(el("button", { class: destructive ? "outline danger allow-by-click" : "primary", onclick: answer("allow") }, el("span", { text: t("Allow") }), destructive ? clickOnly() : kbd(keys.allow)), `${at}:allow`),
-      isPlan(s, ask)
-        ? fid(Object.assign(el("button", { class: "outline", onclick: answer("plan") }, el("span", { text: t("Allow and accept edits") })), { title: t("Allow the plan, and this session edits files without asking until it ends, as Claude Code's own terminal offers. Its commands still come as cards.") }), `${at}:plan`)
-        : null,
-      always,
-    );
-  };
-
   /** What a permission asks and its answers, the same in the card and in the line's row in front
    *  (DESIGN.md: the command, folder and scope before the answer). */
   const decision = (s: SessionView, permission: ApprovalView, at: string): (HTMLElement | null)[] => {
-    const command = permission.full ? `${permission.tool} · ${permission.full}` : permission.target;
-    const folder = approvalFolder(s, permission);
-    return [
-      el("div", { class: "command" },
-        el("code", { text: command }),
-        copyButton(command, "outline", t("Copy command"), `${at}:copy`)),
-      permission.why
-        ? el("p", { class: `ask-why ${permission.why}` },
-            permission.why === "destructive" ? icon("warning", 13, 2) : null,
-            el("span", { text: permission.why === "destructive" ? t("Destructive: no policy ever allows it") : t("Your policy asks first for this") }))
-        : null,
-      Object.assign(el("p", { class: "rule-scope", text: t("Working folder: {path}", { path: folder ? shortPath(folder) : t("Not reported") }) }), { title: folder ?? "" }),
-      // Where the command will run, when it is not this computer.
-      machineSentence(permission) ? el("p", { class: "rule-scope ask-machine", text: machineSentence(permission)! }) : null,
-      ...riskLines(permission, "p"),
-      permissionActions(s, permission, at),
-    ];
+    onScreen = permission.request;
+    return renderNestDecision({
+      s,
+      permission,
+      at,
+      keys,
+      policyOpen,
+      diffOpen,
+      getPolicyRequest: () => policyRequest,
+      setPolicyRequest: (request) => { policyRequest = request; },
+      isSent: (request) => sent === request,
+      markSent: (request) => { sent = request; },
+      copyCommand: (command, fidId) => copyButton(command, "outline", t("Copy command"), fidId),
+      onDecide: (request, d) => on.decide(request, d),
+      onDecideAlways: (request) => on.decideAlways(request),
+      onDecidePlan: (request) => on.decidePlan(request),
+      onRevisePlan: on.revisePlan,
+      onRepaint: draw,
+    });
   };
 
   /** A request nobody answered in time stays on its session's card until the next step: what the

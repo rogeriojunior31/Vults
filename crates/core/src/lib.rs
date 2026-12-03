@@ -194,7 +194,6 @@ pub enum Presence {
     /// As if the app were closed: cards go to the terminal at once, connectors stop.
     Paused,
 }
-
 impl Presence {
     pub const ALL: [Presence; 4] = [
         Presence::Island,
@@ -287,6 +286,7 @@ pub struct Ask {
     pub cut: bool,
     pub added: u32,
     pub removed: u32,
+    pub diff: Option<Diff>,
 }
 
 impl Ask {

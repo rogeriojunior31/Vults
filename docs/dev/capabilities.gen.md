@@ -38,7 +38,7 @@ Declarative capabilities generated from `crates/agents/src/caps.rs` and `crates/
 |---|---|---|---|---|---|---|---|---|
 | `mini` | Mini Island | - | - | - | - | - | - | - |
 | `quick` | Quick Island | yes | yes | yes | yes | yes | yes | yes |
-| `nest` | Nest | yes | yes | yes | - | - | yes | yes |
+| `nest` | Nest | yes | yes | yes | yes | yes | yes | yes |
 | `settings` | Settings | - | - | - | - | - | - | - |
 | `widget` | Widget | - | - | - | - | - | - | - |
 | `preview` | Preview | - | - | - | - | - | - | - |

@@ -58,7 +58,7 @@ export type SurfaceId = "mini" | "quick" | "nest" | "settings" | "widget" | "pre
 export const SURFACE_CAPS: Readonly<Record<SurfaceId, SurfaceCaps>> = {
   "mini": { approvals: false, questions: false, textReply: false, optionHotkeys: false, planRevision: false, fileDrop: false, chat: false },
   "quick": { approvals: true, questions: true, textReply: true, optionHotkeys: true, planRevision: true, fileDrop: true, chat: true },
-  "nest": { approvals: true, questions: true, textReply: true, optionHotkeys: false, planRevision: false, fileDrop: true, chat: true },
+  "nest": { approvals: true, questions: true, textReply: true, optionHotkeys: true, planRevision: true, fileDrop: true, chat: true },
   "settings": { approvals: false, questions: false, textReply: false, optionHotkeys: false, planRevision: false, fileDrop: false, chat: false },
   "widget": { approvals: false, questions: false, textReply: false, optionHotkeys: false, planRevision: false, fileDrop: false, chat: false },
   "preview": { approvals: false, questions: false, textReply: false, optionHotkeys: false, planRevision: false, fileDrop: false, chat: false },

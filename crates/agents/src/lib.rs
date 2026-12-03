@@ -487,13 +487,13 @@ pub fn ask(tool: &str, input: &Value) -> Ask {
         first_field(input, TARGET_FIELDS).is_some_and(|(_, v)| shorten(v, TARGET_MAX) != v)
     };
     Ask {
-        workdir: first_field(input, &["workdir", "cwd", "directory", "dir_path"])
-            .map(|(_, value)| value.to_owned()),
+        workdir: first_field(input, &["workdir", "cwd", "directory", "dir_path"]).map(|(_, v)| v.to_owned()),
         description: text("description").and_then(filled),
         full,
         cut,
         added,
         removed,
+        diff: diff::preview(tool, input),
     }
 }
 

@@ -691,8 +691,8 @@ mod tests {
 
         let quick = surface_caps("quick").unwrap();
         let nest = surface_caps("nest").unwrap();
-        assert!(quick.plan_revision && !nest.plan_revision);
-        assert!(quick.option_hotkeys && !nest.option_hotkeys);
+        assert!(quick.plan_revision && nest.plan_revision);
+        assert!(quick.option_hotkeys && nest.option_hotkeys);
         assert!(surface_caps("phone").unwrap().approvals);
         assert!(!surface_caps("phone").unwrap().chat);
         assert!(!surface_caps("mini").unwrap().approvals);

@@ -26,6 +26,7 @@ import { FOCUS_SCENE, Scene } from "../../island/scene";
 import { setZecaLook, setZecaSpecies } from "../../island/flock";
 import { icon } from "../../island/icons";
 import { sessionName, skipButton, statusText } from "../../island/views";
+import { handleOptionHotkey } from "../../cards/decision-card";
 import { renderFull } from "../../island/markdown";
 import type { SessionView, ViewModel } from "../../view.gen";
 import { createConnections, type ConnectionsActions } from "./connections";
@@ -35,13 +36,7 @@ import { spentLine } from "../../cost";
 import { viewState } from "./view-state";
 import { createMemory, type MemoryBackend } from "./memory";
 import { createRecent } from "./recent";
-import {
-  createAudit,
-  createHistory,
-  createTraces,
-  createUsage,
-  type RecordsBackend,
-} from "./records";
+import { createAudit, createHistory, createTraces, createUsage, type RecordsBackend } from "./records";
 import { createRoosts, type RoostsBackend } from "./roosts";
 import { createWeek, type WeekBackend } from "./week";
 
@@ -1149,6 +1144,7 @@ export function createNest(
       backend.size("room", currentPlace());
       return;
     }
+    if (tab === "flock" && !profilesShown && paletteHost.hidden && !last?.locked && handleOptionHotkey(e, flock.element)) return;
     const pick = tabByKey(e, zecaOn || !!activeProfile);
     if (pick) {
       e.preventDefault();

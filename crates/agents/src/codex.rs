@@ -355,6 +355,7 @@ mod tests {
                 ask: vults_core::Ask {
                     added: 2,
                     removed: 1,
+                    diff: crate::diff::preview("apply_patch", &json!({ "command": patch })),
                     ..Default::default()
                 },
             })

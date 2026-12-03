@@ -1,10 +1,9 @@
 // What the open island shows of the flock: the focus card (Zeca on his piece of wire, with a glow
 // in the color of the state, and the session's card beside him); the habitat over it is render.ts's. Each state has its own wash, wording and actions; working sessions show the step
 // ticker.
-import type { Answer, ApprovalView, Hush, ProjectPref, Diff, Hunk, SessionView, UsageWindow } from "../bridge";
-import type { AgentKind } from "../view.gen";
-import { askedBy, isLocal, machineLabel, machineSentence, sessionKey } from "../session-key";
-import { NAME_BY_KIND, NAME_BY_ID } from "../agents";
+import type { ApprovalView, Hush, ProjectPref, Diff, SessionView, UsageWindow } from "../bridge";
+import { isLocal, machineSentence, sessionKey } from "../session-key";
+import { NAME_BY_KIND } from "../agents";
 import { brandMark } from "../brands";
 import { el } from "../dom";
 import { locale, t, tk } from "../i18n";
@@ -13,23 +12,36 @@ import { presenceNow } from "./fsm";
 import { usageLabel } from "../cost";
 import { zecaShown } from "./flock";
 import { type Ticker, tickerSteps } from "./ticker";
-import { clickOnly } from "./allow-key";
+import { hunkRows } from "../cards/diff-preview";
+import {
+  AGENT_NAME,
+  agentName,
+  sessionName,
+  approvalFolder,
+  approvalRuleFolder,
+  isPlan,
+  shortPath,
+  riskLines,
+  sessionWho as who,
+  laterButton,
+  questionBody,
+  renderIslandApprovalBody,
+  type CardActions,
+} from "../cards/decision-card";
 
-export const AGENT_NAME: Readonly<Record<AgentKind, string>> = { ...NAME_BY_KIND, other: "Agent" };
-/** What a session's agent is called: another tool goes by its own name. */
-export const agentName = (s: SessionView): string => s.agent_name
-  ? (Object.hasOwn(NAME_BY_ID, s.agent_name) ? NAME_BY_ID[s.agent_name] : s.agent_name)
-  : s.agent === "other" ? t("Agent") : AGENT_NAME[s.agent];
-
-/**
- * What a session is called where a short name fits: the user's own name for it, else its
- * repository's name (so a worktree's folder never names it), else its folder, else its agent.
- */
-export const sessionName = (s: SessionView): string =>
-  // A specialist's run is its profile (a preset's title is translated, as the Nest lists it).
-  (s.specialist ? (s.specialist.profile.startsWith("custom-") ? s.specialist.name : t(s.specialist.name)) : "")
-  // A GitHub roost is `owner/repo`: the repository's own name is what fits under a bird.
-  || s.named || s.roost?.split("/").pop() || s.project || agentName(s);
+export {
+  AGENT_NAME,
+  agentName,
+  sessionName,
+  approvalFolder,
+  approvalRuleFolder,
+  isPlan,
+  shortPath,
+  riskLines,
+  laterButton,
+  questionBody,
+  type CardActions,
+};
 
 /** A status in a few words, for the pill's label and the habitat's names. */
 const STATUS_TEXT: Record<SessionView["status"], string> = {
@@ -41,36 +53,6 @@ const STATUS_TEXT: Record<SessionView["status"], string> = {
   finished: tk("Done"),
   failed: tk("Failed"),
   ratelimited: tk("Rate limited"),
-};
-
-/** The folder the offered action uses, shared by island and Room approvals. */
-export const approvalFolder = (s: SessionView, ask: ApprovalView): string | null => ask.cwd === undefined ? s.cwd : ask.cwd;
-
-/** A folder short enough to read beside a decision: the home folder as ~ and the middle folded,
- *  keeping the last two folders that name the project. The full path stays in the title. */
-export function shortPath(path: string): string {
-  const sep = path.includes("\\") ? "\\" : "/";
-  const home = path.replace(/^(?:[A-Za-z]:[\\/]Users[\\/][^\\/]+|\/(?:home|Users)\/[^/]+)(?=[\\/]|$)/, "~");
-  const parts = home.split(/[\\/]/).filter((part, i) => part || i === 0);
-  return parts.length <= 4 ? home : [parts[0], "…", ...parts.slice(-2)].join(sep);
-}
-/** A card's risk line and its out-of-project warning (K3), from the core's fixed rules. The risk
- *  line yields to the destructive one, which already says the worst; the warning shows only where
- *  both folders were known. They inform: nothing here answers. */
-export function riskLines(ask: ApprovalView, tag: "div" | "p" = "div"): HTMLElement[] {
-  const out: HTMLElement[] = [];
-  if (ask.outside) {
-    const warn = el(tag, { class: "ask-outside" }, icon("warning", 13, 2),
-      el("span", { text: t("Outside the project folder: {path}", { path: shortPath(ask.outside) }) }));
-    warn.title = ask.outside;
-    out.push(warn);
-  }
-  if (ask.risk_line && ask.why !== "destructive") out.push(el(tag, { class: "ask-risk", text: ask.risk_line }));
-  return out;
-}
-export const approvalRuleFolder = (s: SessionView, ask: ApprovalView): boolean => {
-  const folder = approvalFolder(s, ask);
-  return folder != null && (folder.startsWith("/") || /^[A-Za-z]:[\\/]/.test(folder));
 };
 
 /** A status in a few words, by its name (the Nest's roosts list sessions by it). */
@@ -111,25 +93,6 @@ export function badgeOf(s: SessionView | undefined): string | undefined {
   return BADGE[s.status] ?? (s.silent ? `silent ${s.silent}` : undefined);
 }
 
-/** Keys the desktop bound without saying which: the ones we asked for. */
-/** A card opens under a pointer that may be busy with another window: a click in its first moments
- * was meant for something else, never for Allow (rule 2). Keys are deliberate and stay instant. */
-const ARM_MS = 600;
-const firstShown = new Map<string, number>();
-function shownAt(request: string): number {
-  let at = firstShown.get(request);
-  if (at === undefined) {
-    at = performance.now();
-    firstShown.set(request, at);
-    // Bounded: only the latest requests are remembered.
-    if (firstShown.size > 64) firstShown.delete(firstShown.keys().next().value as string);
-  }
-  return at;
-}
-
-/** A Claude Code plan's card, the only one that may also accept the session's edits. */
-export const isPlan = (s: SessionView, ask: ApprovalView): boolean => s.agent === "claude" && ask.tool === "ExitPlanMode";
-
 const DEFAULT_KEYS: Record<string, string> = { allow: "Ctrl+Alt+Y", deny: "Ctrl+Alt+N" };
 
 /** The keys the desktop bound, by shortcut id, as a button shows them ("Ctrl+Alt+Y"). */
@@ -137,34 +100,6 @@ export function shownKeys(bound: Record<string, string>): Record<string, string>
   return Object.fromEntries(
     Object.entries(bound).map(([k, v]) => [k, v.trim() ? v.replace(/Control/gi, "Ctrl").replace(/\s+/g, "") : (DEFAULT_KEYS[k] ?? "")]),
   );
-}
-
-export interface CardActions {
-  /** Keys bound for "allow" and "deny", shown on the buttons. */
-  keys: Record<string, string>;
-  decide(request: string, decision: "allow" | "deny"): void;
-  /** Allow, and every identical request in this project from now on. */
-  decideAlways(request: string): void;
-  /** A Claude Code plan allowed, and its session accepts edits without asking (ADR 0002). */
-  decidePlan(request: string): void;
-  /** A Claude Code plan sent back with what to change: a no with the user's words (ADR 0002). */
-  revisePlan(request: string, feedback: string): void;
-  /** The replies to a question card, one per question. */
-  answer(request: string, answers: Answer[]): void;
-  /** "Reply in the terminal": the card goes, the agent's terminal asks. */
-  release(request: string): void;
-  skip(request: string): void;
-  review(s: SessionView): void;
-  /** The "Other" field wants the keyboard (the island never takes it otherwise). */
-  keyboard(on: boolean): void;
-  /** The card changed size on its own: measure the island again. */
-  relayout(): void;
-  jump(agent: SessionView["agent"], id: string, machine: string): void;
-  /** OK on a finished or failed card: seen; recent successful rest keeps its deadline. */
-  dismiss(s: SessionView): void;
-  /** The answer to a quiet bird: snooze its flag, keep going, or dismiss it for the run. */
-  hush(s: SessionView, hush: Hush): void;
-  openChat(): void;
 }
 
 type Wash = "amber" | "green" | "red" | "cyan" | null;
@@ -177,41 +112,9 @@ const WASH: Partial<Record<SessionView["status"], Wash>> = {
   failed: "red",
 };
 
-/** Where the session runs, when it is not this computer: its distro's name, the sentence on hover. */
-function machineChip(s: SessionView): HTMLElement | null {
-  const name = machineLabel(s);
-  if (name === null) return null;
-  const chip = el("span", { class: "editor machine", text: name });
-  chip.title = machineSentence(s)!;
-  return chip;
-}
-
-/** Why bringing a terminal forward is off for a distro's session: its terminal is a window this
- *  computer cannot tell from another yet. Its folder and files do open. */
 /** Why a distro session has no *Open terminal*: its terminal is a window of Windows that Vults
  *  has no sure way to tell from another (docs/dev/wsl.md, B16), and none is guessed. */
 export const notInDistro = (): string => t("Vults cannot bring the terminal of a session in a WSL distro forward: find its window yourself. Its folder opens from here.");
-
-function who(
-  s: SessionView,
-  label: string | null,
-  ...extra: (Node | null)[]
-): HTMLElement {
-  return el(
-    "div",
-    { class: "who" },
-    el("span", { class: `dot ${s.agent}` }),
-    el("span", { class: "name", text: sessionName(s) }),
-    // The agent's own name for the session tells two in one folder apart; it gives way first.
-    s.title ? Object.assign(el("span", { class: "title", text: s.title }), { title: s.title }) : null,
-    // Quick's session view names the agent under the project; the other cards keep the dot.
-    el("span", { class: `agent ${s.agent}`, text: agentName(s) }),
-    s.editor ? el("span", { class: "editor", text: s.editor }) : null,
-    machineChip(s),
-    label ? el("span", { class: "label", text: label }) : null,
-    ...extra,
-  );
-}
 
 /** The jump button names the editor when the session runs in one: that is the window it raises. */
 const OPEN_IN: Record<string, string> = { "VS Code": tk("Open in VS Code"), Cursor: tk("Open in Cursor") };
@@ -232,9 +135,6 @@ function button(
   );
 }
 
-function kbd(keys: string | undefined): Node | null {
-  return keys ? el("span", { class: "kbd", text: keys }) : null;
-}
 function jumpButton(
   s: SessionView,
   actions: CardActions,
@@ -327,27 +227,6 @@ export function diffCard(s: SessionView, step: string, diff: Diff | null | undef
   return el("section", { class: "card focus diff-view" }, perch, el("div", { class: "focus-body" }, ...body));
 }
 
-/** A hunk's lines with their numbers in the new file (the old one for a removed line), when known. */
-function hunkRows(h: Hunk, gap: boolean): HTMLElement[] {
-  let oldLine = h.old_start;
-  let newLine = h.new_start;
-  const rows = h.lines.map((line) => {
-    const mark = line[0];
-    const kind = mark === "+" ? "add" : mark === "-" ? "del" : "ctx";
-    const n = kind === "del" ? oldLine : newLine;
-    if (kind !== "add" && oldLine !== null) oldLine++;
-    if (kind !== "del" && newLine !== null) newLine++;
-    return el(
-      "div",
-      { class: `diff-line ${kind}` },
-      el("span", { class: "ln", text: n === null ? "" : String(n) }),
-      el("span", { class: "mark", text: mark === " " ? "" : mark === "-" ? "−" : mark }),
-      el("span", { class: "text", text: line.slice(1) }),
-    );
-  });
-  return gap ? [el("div", { class: "diff-gap", text: "⋯" }), ...rows] : rows;
-}
-
 /** The hello when the app starts: Zeca lands on his wire and introduces himself. */
 export function greetingCard(perch: HTMLElement, name: string | null): HTMLElement {
   perch.className = "perch greeting";
@@ -393,13 +272,6 @@ function askZeca(actions: CardActions): HTMLElement[] {
   ];
 }
 
-/** Skip on a card, in words: an icon alone read as Deny or dismiss. The request keeps waiting. */
-export function laterButton(request: string, skip: (request: string) => void): HTMLElement {
-  const b = el("button", { class: "card-skip later", text: t("Later"), onclick: () => skip(request) });
-  b.title = t("Skip for now. The request keeps waiting.");
-  return b;
-}
-
 export function skipButton(request: string, skip: (request: string) => void, label = t("Skip for now")): HTMLElement {
   const b = el("button", { class: "card-skip", onclick: () => skip(request) }, icon("close", 14));
   b.title = label;
@@ -423,113 +295,17 @@ function sessionBody(
   switch (s.status) {
     case "approval": {
       if (!approval) break;
-      let sent = false;
-      const shown = shownAt(approval.request);
-      const answer = (d: "allow" | "deny" | "always" | "plan") => () => {
-        if (sent || performance.now() - shown < ARM_MS) return;
-        sent = true;
-        if (d === "plan") actions.decidePlan(approval.request);
-        else if (d === "always") actions.decideAlways(approval.request);
-        else actions.decide(approval.request, d);
-      };
-      const always = el("button", { class: "btn ghost-btn", onclick: answer("always") }, el("span", { text: t("Always allow") }));
-      const plan = isPlan(s, approval);
+      let parts: HTMLElement[] = [];
       const repaint = () => {
         const body = parts[0]?.parentElement;
         if (body) body.replaceChildren(...sessionBody(s, approval, ticker, actions));
         actions.relayout();
       };
-      // "Change plan…": Claude reads the words and plans again, as its own terminal offers.
-      let revise: HTMLElement | null = null;
-      if (plan && revising.has(approval.request)) {
-        const input = el("textarea", { class: "other-input plan-revise" }) as HTMLTextAreaElement;
-        input.placeholder = t("What should Claude change?");
-        input.value = revising.get(approval.request) ?? "";
-        input.maxLength = 2000;
-        const back = () => {
-          revising.delete(approval.request);
-          actions.keyboard(false);
-          repaint();
-        };
-        const send = () => {
-          const text = input.value.trim();
-          if (!text || sent || performance.now() - shown < ARM_MS) return;
-          sent = true;
-          revising.delete(approval.request);
-          actions.keyboard(false);
-          actions.revisePlan(approval.request, text);
-        };
-        input.oninput = () => revising.set(approval.request, input.value);
-        input.onkeydown = (e) => {
-          if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) send();
-          if (e.key === "Escape") {
-            e.stopPropagation();
-            back();
-          }
-        };
-        queueMicrotask(() => input.focus());
-        revise = el("div", { class: "other-reply" }, input,
-          el("div", { class: "actions" }, button(t("Back"), "secondary", back), button(t("Send to Claude"), "primary", send)));
-      }
-
-      const diff =
-        approval.added || approval.removed
-          ? el("span", { class: "diff" }, el("span", { class: "add", text: `+${approval.added}` }), el("span", { class: "del", text: `−${approval.removed}` }))
-          : null;
-      const destructive = approval.why === "destructive";
-      const operationFolder = approvalFolder(s, approval);
-      always.title = t("Allow this exact {tool} call in {project} from now on, without asking", { tool: approval.tool, project: operationFolder || t("this folder") });
-      const ruleFolder = approvalRuleFolder(s, approval);
-      const queue = approval.queue > 1 ? el("span", { class: "queue", text: t("{n} requests waiting", { n: approval.queue }) }) : null;
-      // The whole command when the target had to cut it; the tool stays in front of it.
-      const what = approval.full ? `${approval.tool} · ${approval.full}` : approval.target;
-      const parts: (HTMLElement | null)[] = [
-        el("div", { class: "card-head" }, who(s, t("needs your permission"), diff), queue, laterButton(approval.request, request => { if (!sent) { sent = true; actions.skip(request); } })),
-        approval.description ? el("div", { class: "ask-what", text: approval.description }) : null,
-        el("pre", { class: "code", text: what }),
-        Object.assign(el("div", { class: "ask-what ask-scope", text: t("Working folder: {path}", { path: operationFolder ? shortPath(operationFolder) : t("Not reported") }) }), { title: operationFolder ?? "" }),
-        // Where the command will run, when it is not this computer.
-        machineSentence(approval) ? el("div", { class: "ask-what ask-scope ask-machine", text: machineSentence(approval)! }) : null,
-        ...riskLines(approval),
-        // One line on why it asks, when there is more to say (ADR 0006); the buttons stay put.
-        approval.why
-          ? el("div", { class: `ask-why ${approval.why}` },
-              approval.why === "destructive" ? icon("warning", 13, 2) : null,
-              el("span", { text: approval.why === "destructive" ? t("Destructive: no policy ever allows it") : t("Your policy asks first for this") }))
-          : null,
-        revise ?? el(
-          "div",
-          { class: "actions" },
-          // Destructive: Deny is the bright one, so a reflex click is the safe one; the buttons
-          // keep their places. It offers no Always: no rule ever answers it (ADR 0002).
-          button(t("Deny"), destructive ? "primary" : "secondary", answer("deny"), kbd(actions.keys.deny)),
-          destructive
-            ? (() => { const b = button(t("Allow"), "secondary danger", answer("allow"), clickOnly()); b.classList.add("allow-by-click"); return b; })()
-            : button(t("Allow"), "primary", answer("allow"), kbd(actions.keys.allow)),
-          ruleFolder && !approval.cut && !destructive ? always : null,
-          // Claude Code's own plan choice: one click, said on the button (ADR 0002).
-          isPlan(s, approval)
-            ? Object.assign(el("button", { class: "btn ghost-btn", onclick: answer("plan") }, el("span", { text: t("Allow and accept edits") })), {
-                title: t("Allow the plan, and this session edits files without asking until it ends, as Claude Code's own terminal offers. Its commands still come as cards."),
-              })
-            : null,
-          plan
-            ? Object.assign(el("button", { class: "btn ghost-btn", onclick: () => {
-                if (sent) return;
-                revising.set(approval.request, "");
-                actions.keyboard(true);
-                repaint();
-              } }, el("span", { text: t("Change plan…") })), {
-                title: t("Tell Claude what to change: the plan is not allowed, and Claude plans again from your words."),
-              })
-            : null,
-        ),
-        el("div", { class: "expiry" }, el("span", { class: "expiry-text" }), el("span", { class: "expiry-bar" })),
-      ];
-      return parts.filter((n): n is HTMLElement => n !== null);
+      parts = renderIslandApprovalBody(s, approval, actions, repaint);
+      return parts;
     }
     case "question":
-      if (approval && askedBy(approval, s) && approval.questions.length)
+      if (approval && approval.agent === s.agent && approval.session === s.id && (approval.machine ?? "local") === (s.machine ?? "local") && approval.questions.length)
         return questionBody(s, approval, actions);
       return [
         who(s, t("has a question")),
@@ -667,144 +443,6 @@ function costOf(s: SessionView): HTMLElement | null {
   const span = el("span", { class: "count cost", text: `≈${usd}` });
   span.title = t("What this session's tokens would cost at API prices. A subscription is not charged this.");
   return span;
-}
-
-/** A plan's "what to change", as typed so far: kept outside the card, so a repaint keeps it. */
-const revising = new Map<string, string>();
-
-/** Where the user is in a question card: the question on screen and what they picked so far. Kept
- *  outside the card, so a repaint in the middle (a step from a subagent) loses nothing. */
-interface Progress {
-  index: number;
-  picks: string[][];
-  /** The "Other" field is open, with what was typed. */
-  other: string | null;
-}
-const progress = new Map<string, Progress>();
-
-/** One question at a time: a click on a choice answers it; several choices take a Next. */
-/** A question card's body, on the island or the Nest's Flock: it draws itself again inside its
- *  parent as the user picks. */
-export function questionBody(s: SessionView, approval: ApprovalView, actions: CardActions): HTMLElement[] {
-  const questions = approval.questions;
-  const p = progress.get(approval.request) ?? { index: 0, picks: questions.map(() => []), other: null };
-  progress.set(approval.request, p);
-  const q = questions[Math.min(p.index, questions.length - 1)];
-  const last = p.index >= questions.length - 1;
-  const repaint = () => {
-    const body = card.parentElement;
-    if (body) body.replaceChildren(...questionBody(s, approval, actions));
-    actions.relayout();
-  };
-  let sent = false;
-  const finish = (reply: Answer) => {
-    if (sent) return;
-    const answers: Answer[] = questions.map((qq, i) => (i === p.index ? reply : qq.multi ? p.picks[i] : (p.picks[i][0] ?? "")));
-    if (!last) {
-      p.picks[p.index] = Array.isArray(reply) ? reply : [reply];
-      p.index += 1;
-      p.other = null;
-      repaint();
-      return;
-    }
-    sent = true;
-    progress.delete(approval.request);
-    if (p.other !== null) actions.keyboard(false);
-    actions.answer(approval.request, answers);
-  };
-  const picked = p.picks[p.index];
-
-  const choices = el(
-    "div",
-    { class: "choices" },
-    ...q.options.map((o) => {
-      const on = picked.includes(o.label);
-      const b = el(
-        "button",
-        {
-          class: `choice${on ? " on" : ""}`,
-          onclick: () => {
-            if (!q.multi) return finish(o.label);
-            p.picks[p.index] = on ? picked.filter((l) => l !== o.label) : [...picked, o.label];
-            repaint();
-          },
-        },
-        q.multi ? el("span", { class: "choice-box" }, on ? icon("check", 10, 3) : null) : null,
-        el("span", { class: "choice-label", text: o.label }),
-        o.description ? el("span", { class: "choice-desc", text: o.description }) : null,
-      );
-      if (o.description) b.title = o.description;
-      return b;
-    }),
-  );
-
-  let other: HTMLElement;
-  if (p.other === null) {
-    other = button(t("Other…"), "secondary", () => {
-      p.other = "";
-      actions.keyboard(true);
-      repaint();
-    });
-  } else {
-    const input = el("input", { class: "other-input" });
-    input.placeholder = t("Your answer");
-    input.value = p.other;
-    input.maxLength = 2000;
-    const send = () => {
-      const text = input.value.trim();
-      if (text) finish(q.multi ? [...picked, text] : text);
-    };
-    input.oninput = () => (p.other = input.value);
-    input.onkeydown = (e) => {
-      if (e.key === "Enter") send();
-      if (e.key === "Escape") {
-        // Back to the choices; the island stays open.
-        e.stopPropagation();
-        p.other = null;
-        actions.keyboard(false);
-        repaint();
-      }
-    };
-    queueMicrotask(() => input.focus());
-    other = el("div", { class: "other-reply" }, input, button(last ? "Send" : "Next", "primary", send));
-  }
-
-  const back = el("button", {
-    class: "btn ghost-btn",
-    onclick: () => {
-      if (sent) return;
-      sent = true;
-      progress.delete(approval.request);
-      if (p.other !== null) actions.keyboard(false);
-      actions.release(approval.request);
-    },
-  }, el("span", { text: t("Reply in the terminal") }));
-  const count = questions.length > 1 ? el("span", { class: "queue cyan", text: `${p.index + 1} of ${questions.length}` }) : null;
-  const card = el(
-    "div",
-    { class: "question-card" },
-    el("div", { class: "card-head" }, who(s, t("asks you"), q.header ? el("span", { class: "chip", text: q.header }) : null), count,
-      laterButton(approval.request, request => {
-        if (sent) return;
-        sent = true;
-        if (p.other !== null) actions.keyboard(false);
-        actions.skip(request);
-      })),
-    el("div", { class: "ask-what", text: q.question }),
-    choices,
-    el(
-      "div",
-      { class: "actions" },
-      q.multi && p.other === null
-        ? button(last ? "Send" : "Next", "primary", () => picked.length && finish(picked))
-        : null,
-      other,
-      back,
-    ),
-    el("div", { class: "expiry" }, el("span", { class: "expiry-text" }), el("span", { class: "expiry-bar" })),
-  );
-  if (q.multi && !picked.length) card.querySelector<HTMLButtonElement>(".actions .btn.primary")?.setAttribute("disabled", "");
-  return [card];
 }
 
 /** What happened to a permission that was on screen, shown for a moment before what comes next. */

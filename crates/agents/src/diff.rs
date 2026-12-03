@@ -39,19 +39,7 @@ pub(crate) fn claude(tool: &str, input: &Value, response: Option<&Value>) -> Opt
             Some(single(path, hunks, cut))
         }
         // A new file has no patch: all of it is added.
-        Some(_) if tool == "Write" => {
-            let content = input.get("content")?.as_str()?;
-            let lines = content.lines().map(|l| format!("+{l}")).collect();
-            Some(single(
-                path,
-                vec![Hunk {
-                    old_start: None,
-                    new_start: Some(1),
-                    lines,
-                }],
-                was_cut(content),
-            ))
-        }
+        Some(_) if tool == "Write" => Some(write_diff(path, input.get("content")?.as_str()?)),
         Some(_) => None,
         // An older hook sent no patch: rebuild it from the edit itself.
         None => from_input(tool, input),
@@ -87,11 +75,44 @@ pub(crate) fn from_input(tool: &str, input: &Value) -> Option<Diff> {
     Some(rebuilt(path, &edits))
 }
 
+/// Full-content addition preview for a newly written file, capped at [`MAX_LINES`].
+fn write_diff(path: String, content: &str) -> Diff {
+    let lines = content.lines().map(|l| format!("+{l}")).collect();
+    single(
+        path,
+        vec![Hunk {
+            old_start: None,
+            new_start: Some(1),
+            lines,
+        }],
+        was_cut(content),
+    )
+}
+
+/// Pre-approval diff hunks built from a tool call's input before the user clicks Allow.
+pub fn preview(tool: &str, input: &Value) -> Option<Diff> {
+    match tool {
+        "Edit" | "replace" | "MultiEdit" | "NotebookEdit" => from_input(tool, input),
+        "Write" => {
+            let path = path_of(input)?;
+            let content = input.get("content")?.as_str()?;
+            Some(write_diff(path, content))
+        }
+        "apply_patch" => input.get("command").and_then(Value::as_str).and_then(codex),
+        "replace_file_content" | "multi_replace_file_content" | "write_to_file" => antigravity(tool, input),
+        _ => None,
+    }
+}
+
 /// Antigravity's edits, from its own argument names: `replace_file_content` (one chunk),
 /// `multi_replace_file_content` (its `ReplacementChunks`) and `write_to_file` (a whole file),
 /// without line numbers. The names are read off agy 1.3.6 itself: no recorded session edits yet.
 pub(crate) fn antigravity(tool: &str, args: &Value) -> Option<Diff> {
-    let path = args.get("TargetFile")?.as_str()?.to_string();
+    let path = args
+        .get("TargetFile")
+        .or_else(|| args.get("file_path"))?
+        .as_str()?
+        .to_string();
     let side = |v: &Value, k: &str| v.get(k).and_then(Value::as_str).unwrap_or_default().to_string();
     let chunk = |v: &Value| (side(v, "TargetContent"), side(v, "ReplacementContent"));
     let edits: Vec<(String, String)> = match tool {
@@ -330,5 +351,58 @@ mod tests {
         .unwrap();
         assert_eq!(d.added(), MAX_LINES as u32);
         assert!(d.cut);
+    }
+
+    #[test]
+    fn pre_approval_ask_builds_diff_hunks_for_edit_multiedit_write_and_patch() {
+        let edit = crate::ask(
+            "Edit",
+            &json!({ "file_path": "/w/a.rs", "old_string": "let x = 1;\nlet y = 2;", "new_string": "let x = 1;\nlet y = 3;" }),
+        );
+        let edit_diff = edit.diff.expect("Edit pre-approval diff");
+        assert_eq!(edit_diff.files[0].path, "/w/a.rs");
+        assert_eq!(
+            edit_diff.files[0].hunks[0].lines,
+            [" let x = 1;", "-let y = 2;", "+let y = 3;"]
+        );
+
+        let multi = crate::ask(
+            "MultiEdit",
+            &json!({
+                "file_path": "/w/b.rs",
+                "edits": [
+                    { "old_string": "a", "new_string": "b" },
+                    { "old_string": "c", "new_string": "d\ne" }
+                ]
+            }),
+        );
+        let multi_diff = multi.diff.expect("MultiEdit pre-approval diff");
+        assert_eq!(multi_diff.files[0].hunks.len(), 2);
+        assert_eq!((multi_diff.added(), multi_diff.removed()), (3, 2));
+
+        let write = crate::ask("Write", &json!({ "file_path": "/w/c.rs", "content": "one\ntwo" }));
+        let write_diff = write.diff.expect("Write pre-approval diff");
+        assert_eq!(write_diff.files[0].hunks[0].lines, ["+one", "+two"]);
+        assert_eq!((write_diff.added(), write_diff.removed()), (2, 0));
+
+        let patch = crate::ask(
+            "apply_patch",
+            &json!({ "command": "*** Begin Patch\n*** Update File: /w/d.rs\n@@\n-old\n+new\n*** End Patch" }),
+        );
+        let patch_diff = patch.diff.expect("apply_patch pre-approval diff");
+        assert_eq!(patch_diff.files[0].path, "/w/d.rs");
+        assert_eq!(patch_diff.files[0].hunks[0].lines, ["-old", "+new"]);
+
+        let agy = crate::ask(
+            "replace_file_content",
+            &json!({ "TargetFile": "/w/e.rs", "TargetContent": "old", "ReplacementContent": "new" }),
+        );
+        assert_eq!(agy.diff.unwrap().files[0].hunks[0].lines, ["-old", "+new"]);
+
+        assert!(
+            crate::ask("Bash", &json!({ "command": "cargo test" }))
+                .diff
+                .is_none()
+        );
     }
 }
