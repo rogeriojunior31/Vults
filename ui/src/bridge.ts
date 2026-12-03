@@ -1,8 +1,10 @@
 export type AudioChoice = { token: string; app: string; output: string | null; pid: number; percent: number };
 // The only file that talks to Tauri: views in, intents out.
 import { invoke } from "@tauri-apps/api/core";
-import { emitTo, listen } from "@tauri-apps/api/event";
+import { emitTo } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import { listenEvent, onEvent, watchSnapshot, type Dispose } from "./watch";
+export type { Dispose } from "./watch";
 import type { AgentKind, Diff, RowView, SessionView, ViewModel } from "./view.gen";
 import type { InstallAgent } from "./agents.gen";
 import { sessionRef, type SessionId } from "./session-key";
@@ -755,13 +757,12 @@ export const Bridge = {
   agentProfiles: () => invoke<AgentProfile[]>("agent_profiles"),
   agentProfileSave: (edit: AgentProfileEdit, preferences?: AgentPreferenceEdit) => invoke<AgentProfile>("agent_profile_save", { edit, preferences: preferences ?? null }),
   agentProfileStateSet: (profile: string, version: number, change: AgentStateChange) => invoke<AgentProfileState>("agent_profile_state_set", { profile, version, change }),
-  onAgentProfileState(cb: (event: {profile: string; state: AgentProfileState}) => void): void { void listen<{profile: string; state: AgentProfileState}>("agent-profile-state", e => cb(e.payload)); },
+  onAgentProfileState(cb: (event: {profile: string; state: AgentProfileState}) => void): Dispose { return onEvent("agent-profile-state", cb); },
   setSpecialistGithub: (profile:string,version:number,enabled:boolean,repository:string) => invoke<AgentGithubGrant>("set_specialist_github",{profile,version,enabled,repository}),
   setSpecialistSnapshot: (profile: string, provider: string, version: number, enabled: boolean, repository: string) => invoke<AgentSnapshotGrant>("set_specialist_snapshot", { profile, provider, version, enabled, repository }),
   setSpecialistChatAccess: (profile: string, access: ChatAccess) => invoke<void>("set_specialist_chat_access", { profile, access }),
-  onView(cb: (v: ViewModel) => void): void {
-    void listen<ViewModel>("view", (e) => cb(e.payload));
-    void invoke<ViewModel | null>("current_view").then((v) => v && cb(v));
+  onView(cb: (v: ViewModel) => void): Dispose {
+    return watchSnapshot("view", () => invoke<ViewModel | null>("current_view"), cb);
   },
   decide: (request: string, decision: "allow" | "deny") => invoke<void>("decide", { request, decision }),
   layout: (x: number, y: number, width: number, height: number) =>
@@ -784,7 +785,7 @@ export const Bridge = {
   textQuestionStatus: (token: string | null) => invoke<TextQuestionView>("text_question_status", { token }),
   textQuestionAction: (token: string, action: QuestionAction, text: string, capture: number | null = null) => invoke<void>("text_question_action", { token, action, text, capture }),
   textQuestionDepart: () => invoke<TextQuestionView>("text_question_depart"),
-  onTextQuestion(cb: (view: TextQuestionView) => void): void { void listen<TextQuestionView>("text-question", e => cb(e.payload)); },
+  onTextQuestion(cb: (view: TextQuestionView) => void): Dispose { return onEvent("text-question", cb); },
   questionAnswer: (request: string, answers: Answer[]) => invoke<void>("question_answer", { request, answers }),
   questionRelease: (request: string) => invoke<void>("question_release", { request }),
   cardSkip: (request: string) => invoke<void>("card_skip", { request }),
@@ -852,8 +853,8 @@ export const Bridge = {
   /** *Squash and merge*, confirmed: the core merges only a row it offered it for. */
   boardMerge: (connector: string, item: string) => invoke<void>("board_merge", { connector, item }),
   /** How a confirmed merge went: `error` is GitHub's refusal, none once merged. */
-  onRowMerged(cb: (m: { connector: string; item: string; error: string | null; status?: string }) => void): void {
-    void listen<{ connector: string; item: string; error: string | null; status?: string }>("row-merged", (e) => cb(e.payload));
+  onRowMerged(cb: (m: { connector: string; item: string; error: string | null; status?: string }) => void): Dispose {
+    return onEvent("row-merged", cb);
   },
   connectorZecaTools: () => invoke<ConnectorZecaTools>("connector_zeca_tools"),
   setConnectorZecaSnapshot: (on: boolean) => invoke<void>("set_connector_zeca_snapshot", { on }),
@@ -903,12 +904,12 @@ export const Bridge = {
   /** About's Documentation: the app opens its fixed docs address in the browser. */
   openDocs: () => invoke<void>("open_docs"),
   /** The app asks an open Settings to show one page. */
-  onSettingsSection(cb: (section: string) => void): void {
-    void listen<string>("settings-section", (e) => cb(e.payload));
+  onSettingsSection(cb: (section: string) => void): Dispose {
+    return onEvent("settings-section", cb);
   },
   /** The Nest: Settings opened or closed over it. */
-  onSettingsModal(cb: (open: boolean) => void): void {
-    void listen<boolean>("settings-modal", (e) => cb(e.payload));
+  onSettingsModal(cb: (open: boolean) => void): Dispose {
+    return onEvent("settings-modal", cb);
   },
   /** Zeca on or off: off, no chat, mic or talk shortcut; the flock keeps working. */
   setZeca: (on: boolean) => invoke<void>("set_zeca", { on }),
@@ -947,24 +948,24 @@ export const Bridge = {
   previewStep: (step: "back" | "forward" | "reload") => invoke<void>("preview_step", { step }),
   previewExternal: () => invoke<void>("preview_external"),
   previewScreenshot: () => invoke<"island" | "nest">("preview_screenshot"),
-  onPreviewPage(cb: (page: { url: string; loading: boolean }) => void): void {
-    void listen<{ url: string; loading: boolean }>("preview-page", (e) => cb(e.payload));
+  onPreviewPage(cb: (page: { url: string; loading: boolean }) => void): Dispose {
+    return onEvent("preview-page", cb);
   },
-  onPreviewHistory(cb: (history: { back: boolean; forward: boolean }) => void): void {
-    void listen<{ back: boolean; forward: boolean }>("preview-history", (e) => cb(e.payload));
+  onPreviewHistory(cb: (history: { back: boolean; forward: boolean }) => void): Dispose {
+    return onEvent("preview-history", cb);
   },
-  onPreviewTitle(cb: (title: string) => void): void {
-    void listen<string>("preview-title", (e) => cb(e.payload));
+  onPreviewTitle(cb: (title: string) => void): Dispose {
+    return onEvent("preview-title", cb);
   },
-  onPreviewRefused(cb: (url: string) => void): void {
-    void listen<string>("preview-refused", (e) => cb(e.payload));
+  onPreviewRefused(cb: (url: string) => void): Dispose {
+    return onEvent("preview-refused", cb);
   },
   /** The presence preset: Island, Panel (by the tray), Quiet or Paused. Switches at once. */
   setPresence: (presence: Presence) => invoke<void>("set_presence", { presence }),
   /** Where the island is now, for its page on load. */
   islandPlace: () => invoke<Place>("island_place"),
-  onPlace(cb: (p: Place) => void): void {
-    void listen<Place>("place", (e) => cb(e.payload));
+  onPlace(cb: (p: Place) => void): Dispose {
+    return onEvent("place", cb);
   },
   /** Rare visitors crossing the sky: on or off. */
   setVisitors: (on: boolean) => invoke<void>("set_visitors", { on }),
@@ -981,16 +982,16 @@ export const Bridge = {
   setPriceUpdates: (on: boolean) => invoke<void>("set_price_updates", { on }),
   modelPriceStatus: () => invoke<ModelPriceStatus>("model_price_status"),
   refreshModelPrices: () => invoke<ModelPriceStatus>("refresh_model_prices"),
-  onModelPrices: (cb: (status: ModelPriceStatus) => void) => { void listen<ModelPriceStatus>("model-prices", e => cb(e.payload)); },
+  onModelPrices: (cb: (status: ModelPriceStatus) => void): Dispose => onEvent("model-prices", cb),
   updateStatus: () => invoke<UpdateStatus>("update_status"),
   setUpdateChecks: (on: boolean) => invoke<UpdateStatus>("set_update_checks", { on }),
   updateQuestionShown: () => invoke<void>("update_question_shown"),
   updateLater: () => invoke<void>("update_later"),
   openUpdatePage: () => invoke<void>("open_update_page"),
   checkUpdateNow: () => invoke<UpdateStatus>("check_update_now"),
-  onUpdateNotice: (cb: (status: UpdateStatus) => void) => { void listen<UpdateStatus>("update-notice", e => cb(e.payload)); },
+  onUpdateNotice: (cb: (status: UpdateStatus) => void): Dispose => onEvent("update-notice", cb),
   dictationPermission: () => invoke<DictationPermission>("dictation_permission"),
-  onDictationPermission: (cb: (state: DictationPermission) => void) => { void listen<DictationPermission>("dictation-permission", e => cb(e.payload)); },
+  onDictationPermission: (cb: (state: DictationPermission) => void): Dispose => onEvent("dictation-permission", cb),
   retryDictationPermission: () => invoke<void>("retry_dictation_permission"),
   dictationWords: () => invoke<DictationWords>("dictation_words"),
   dictationTry: (text: string, terminal: boolean) => invoke<DictationTry>("dictation_try", { text, terminal }),
@@ -1006,7 +1007,7 @@ export const Bridge = {
   meetingArchiveDelete: (id: string) => invoke<boolean>("meeting_archive_delete", { id }),
   meetingArchiveRename: (id: string, source: MeetingSource, speaker: number, name: string | null) => invoke<boolean>("meeting_archive_rename", { id, source, speaker, name }),
   meetingArchiveExport: (id: string, format: "markdown" | "srt" | "vtt", source: MeetingSource | null, title: string) => invoke<boolean>("meeting_archive_export", { id, format, source, title }),
-  onMeetingArchiveErased(cb: () => void): void { void listen("meeting-archive-erased", cb); },
+  onMeetingArchiveErased(cb: () => void): Dispose { return onEvent("meeting-archive-erased", () => cb()); },
   meetingStatus: (id: number | null) => invoke<MeetingStatus>("meeting_status", { id }),
   meetingAssetsStatus: () => invoke<MeetingAssetsStatus>("meeting_assets_status"),
   meetingAssetsReview: () => invoke<MeetingAssetsStatus>("meeting_assets_review"),
@@ -1022,7 +1023,7 @@ export const Bridge = {
   dictationClear: () => invoke<void>("dictation_clear"),
   dictationPasteAgain: (id: number) => invoke<void>("dictation_paste_again", { id }),
   setDictationKeep: (value: string) => invoke<void>("set_dictation_keep", { value }),
-  onDictationHistory(cb: (erased: boolean) => void): void { void listen<boolean>("dictation-history", e => cb(e.payload)); },
+  onDictationHistory(cb: (erased: boolean) => void): Dispose { return onEvent("dictation-history", cb); },
   dictationDoctor: () => invoke<DictationDiagnostics>("dictation_doctor"),
   dictationMicStart: () => invoke<number>("dictation_mic_start"),
   dictationMicStatus: (id: number) => invoke<DictationMicTest>("dictation_mic_status", { id }),
@@ -1035,7 +1036,7 @@ export const Bridge = {
   dictationStyles: () => invoke<Record<string, string>>("dictation_styles"),
   setDictationStyleOptions: (style: DictationStyle, writeIn: DictationOutputLanguage | null, sessionsEnglish: boolean) => invoke<void>("set_dictation_style_options", { style, writeIn, sessionsEnglish }),
   setDictationAppStyle: (identity: string, style: DictationStyle | null) => invoke<void>("set_dictation_app_style", { identity, style }),
-  onDictationStyles: (cb: () => void) => { void listen("dictation-styles", cb); },
+  onDictationStyles: (cb: () => void): Dispose => onEvent("dictation-styles", () => cb()),
   setDictationCleanup: (on: boolean) => invoke<void>("set_dictation_cleanup", { on }),
   mediaAudioChoices: () => invoke<AudioChoice[]>("media_audio_choices"),
   mediaAudioStatus: () => invoke<AudioChoice | null>("media_audio_status"),
@@ -1090,11 +1091,11 @@ export const Bridge = {
   /** The agent CLIs a connected distro has, by its login shell's PATH; `fresh` asks the shell again. */
   /** `unavailable`: the agents with no Linux build, which a distro can never have. */
   machineAgents: (machine: string, fresh: boolean) => invoke<{ present: string[]; login: boolean; unavailable?: string[] }>("machine_agents", { machine, fresh }),
-  onMachines(cb: (view: MachinesView) => void): void {
-    void listen<MachinesView>("machines", (e) => cb(e.payload));
+  onMachines(cb: (view: MachinesView) => void): Dispose {
+    return onEvent("machines", cb);
   },
-  onPhone(cb: (e: PhoneEvent) => void): void {
-    void listen<PhoneEvent>("phone", (e) => cb(e.payload));
+  onPhone(cb: (e: PhoneEvent) => void): Dispose {
+    return onEvent("phone", cb);
   },
   mediaControl: (action: MediaAction) => invoke<void>("media_control", { action }),
   /** The song on screen now, for an island that loads after it was sent. */
@@ -1129,8 +1130,8 @@ export const Bridge = {
   /** Connected monitors, by maker and model. */
   monitors: () => invoke<{ name: string; label: string }[]>("monitors"),
   /** A screen was plugged in or removed. */
-  onMonitors(cb: () => void): void {
-    void listen("monitors", () => cb());
+  onMonitors(cb: () => void): Dispose {
+    return onEvent("monitors", () => cb());
   },
   /** `null` lets the desktop choose. */
   setMonitor: (name: string | null) => invoke<void>("set_monitor", { name }),
@@ -1153,11 +1154,11 @@ export const Bridge = {
   /** Percent, 0 to 100. */
   setVolume: (percent: number) => invoke<void>("set_volume", { percent }),
   /** `open_nest` asked the open Nest for a tab. */
-  onNestTab: (cb: (tab: string) => void) => listen<string>("nest-tab", (e) => cb(e.payload)),
+  onNestTab: (cb: (tab: string) => void): Promise<Dispose> => listenEvent("nest-tab", cb),
   nestTabReady: () => invoke<string | null>("nest_tab_ready"),
   /** A setting changed somewhere; only the fields that changed are present. */
-  onSettings(cb: (s: SettingsChange) => void): void {
-    void listen<SettingsChange>("settings", (e) => cb(e.payload));
+  onSettings(cb: (s: SettingsChange) => void): Dispose {
+    return onEvent("settings", cb);
   },
   /** Whether the API chat can be used now; keys themselves never come back. */
   apiKeyStatus: () => invoke<ApiStatus>("api_key_status"),
@@ -1237,27 +1238,27 @@ export const Bridge = {
   },
   /** Whether the Nest is open and in sight: the island steps aside meanwhile (ADR 0006). */
   nestIsOpen: () => invoke<boolean>("nest_is_open"),
-  onNestOpen(cb: (open: boolean) => void): void {
-    void listen<boolean>("nest-open", (e) => cb(e.payload));
+  onNestOpen(cb: (open: boolean) => void): Dispose {
+    return onEvent("nest-open", cb);
   },
   /** Whether the user is in the Nest (its window has the focus and shows the Nest, not Settings):
    *  there the Nest answers the cards, and the island stays aside (ADR 0006). */
   nestHoldsCards: () => invoke<boolean>("nest_holds_cards"),
-  onNestHolds(cb: (holds: boolean) => void): void {
-    void listen<boolean>("nest-holds", (e) => cb(e.payload));
+  onNestHolds(cb: (holds: boolean) => void): Dispose {
+    return onEvent("nest-holds", cb);
   },
   /** The Nest went Full or back to Room. */
-  onNestFull(cb: (full: boolean) => void): void {
-    void listen<boolean>("nest-full", (e) => cb(e.payload));
+  onNestFull(cb: (full: boolean) => void): Dispose {
+    return onEvent("nest-full", cb);
   },
-  onChatSync(cb: (s: ChatSync) => void): void {
-    void listen<ChatSync>("chat-sync", (e) => cb(e.payload));
+  onChatSync(cb: (s: ChatSync) => void): Dispose {
+    return onEvent("chat-sync", cb);
   },
-  onSpecialistChat(cb: (event: SpecialistChatEvent) => void): void {
-    void listen<SpecialistChatEvent>("specialist-chat", e => cb(e.payload));
+  onSpecialistChat(cb: (event: SpecialistChatEvent) => void): Dispose {
+    return onEvent("specialist-chat", cb);
   },
-  onSpecialistChatSync(cb: (event: SpecialistChatSync) => void): void {
-    void listen<SpecialistChatSync>("specialist-chat-sync", e => cb(e.payload));
+  onSpecialistChatSync(cb: (event: SpecialistChatSync) => void): Dispose {
+    return onEvent("specialist-chat-sync", cb);
   },
   chatConversations: () => invoke<ConversationView[]>("chat_conversations"),
   specialistChatConversations: (profile: string) => invoke<SpecialistConversationView[]>("specialist_chat_conversations", { profile }),
@@ -1285,20 +1286,20 @@ export const Bridge = {
   nestUsage: () => invoke<UsageView>("nest_usage"),
   spendToday: () => invoke<SpendToday>("spend_today"),
   budgetSet: (cents: number | null) => invoke<void>("budget_set", { cents }),
-  onSpend(cb: () => void): void {
-    void listen("spend-changed", () => cb());
+  onSpend(cb: () => void): Dispose {
+    return onEvent("spend-changed", () => cb());
   },
   memoryCommand: (text: string, folder: string | null, generation?: number) =>
     invoke<{ said: string; detail: string | null } | null>("memory_command", { text, folder, generation }),
   memoryView: () => invoke<MemoryView>("memory_view"),
   memoryDecide: (id: number, accept: boolean) => invoke<void>("memory_decide", { id, accept }),
   memoryUndo: (id: string) => invoke<void>("memory_undo", { id }),
-  onMemory(cb: () => void): void {
-    void listen("memory", () => cb());
+  onMemory(cb: () => void): Dispose {
+    return onEvent("memory", () => cb());
   },
   /** A conversation was named by a model (T3). */
-  onChatTitled(cb: (id: number, title: string) => void): void {
-    void listen<{ id: number; title: string }>("chat-titled", e => cb(e.payload.id, e.payload.title));
+  onChatTitled(cb: (id: number, title: string) => void): Dispose {
+    return onEvent<{ id: number; title: string }>("chat-titled", e => cb(e.id, e.title));
   },
   usageLocal: (fromMs: number, toMs: number, scan: boolean) =>
     invoke<LocalUsage>("usage_local", { fromMs, toMs, scan }),
@@ -1322,7 +1323,7 @@ export const Bridge = {
   routineRunNow: (id: number) => invoke<void>("routine_run_now", { id }),
   routineDelete: (id: number) => invoke<void>("routine_delete", { id }),
   /** A scheduled task's run started, ended or was missed: the list reads again. */
-  onRoutines(cb: () => void): void { void listen("routines", () => cb()); },
+  onRoutines(cb: () => void): Dispose { return onEvent("routines", () => cb()); },
   chatOpen: (id: number, generation?: number) => invoke<OpenedConversation>("chat_open", { id, generation }),
   chatRename: (id: number, title: string) => invoke<void>("chat_rename", { id, title }),
   chatDelete: (id: number) => invoke<boolean>("chat_delete", { id }),
@@ -1338,35 +1339,37 @@ export const Bridge = {
   islandKeyboard: (on: boolean, exclusive = false) => invoke<void>("surface_keyboard", { on, exclusive }),
   firstName: () => invoke<string | null>("first_name"),
   /** A conversation replying behind the one shown changed: it waits on a card, or it ended (R7). */
-  onChatBehind(cb: (e: { conversation: number | null; waiting?: boolean; ended?: boolean }) => void): void {
-    void listen<{ conversation: number | null; waiting?: boolean; ended?: boolean }>("chat-behind", (e) => cb(e.payload));
+  onChatBehind(cb: (e: { conversation: number | null; waiting?: boolean; ended?: boolean }) => void): Dispose {
+    return onEvent("chat-behind", cb);
   },
   /** A conversation's usage-limit offer changed (T7): the shown one's is read again. */
-  onChatResume(cb: () => void): void {
-    void listen<unknown>("chat-resume", () => cb());
+  onChatResume(cb: () => void): Dispose {
+    return onEvent("chat-resume", () => cb());
   },
   chatResumeState: () => invoke<ResumeView | null>("chat_resume_state"),
   chatResumeWait: () => invoke<ResumeView>("chat_resume_wait"),
   chatResumeCancel: () => invoke<void>("chat_resume_cancel"),
   setChatSettleDays: (days: number | null) => invoke<void>("set_chat_settle_days", { days }),
-  onChat(cb: (d: ChatDelta) => void): void {
-    void listen<ChatDelta>("chat", (e) => cb(e.payload));
+  onChat(cb: (d: ChatDelta) => void): Dispose {
+    return onEvent("chat", cb);
   },
   /** Files dropped on the island. */
-  onFiles(cb: (dropped: Dropped) => void): void {
-    void listen<Dropped>("files", (e) => cb(e.payload));
+  onFiles(cb: (dropped: Dropped) => void): Dispose {
+    return onEvent("files", cb);
   },
   /** Something is dragged over the island (true), or it left (false). */
-  onDrag(cb: (over: boolean) => void): void {
-    void listen<boolean>("drag", (e) => cb(e.payload));
+  onDrag(cb: (over: boolean) => void): Dispose {
+    const disposeDrag = onEvent<boolean>("drag", cb);
+    let disposeDropReady: Dispose | null = null;
     const transport = (window as Window & { chrome?: { webview?: Partial<FileDropTransport> } }).chrome?.webview;
     if (transport) {
       let ready = false;
-      let changed = false;
       if (typeof transport.postMessageWithAdditionalObjects === "function") {
-        void listen<boolean>("file-drop-ready", event => { changed = true; ready = event.payload; })
-          .then(() => invoke<boolean>("file_drop_ready"))
-          .then(value => { if (!changed) ready = value; }, () => { ready = false; });
+        disposeDropReady = watchSnapshot(
+          "file-drop-ready",
+          () => invoke<boolean>("file_drop_ready").catch(() => false),
+          value => { ready = value; },
+        );
       }
       installWindowsDrop(window, transport as FileDropTransport, () => ready,
         over => { void invoke("file_drop_hover", { over }); },
@@ -1374,65 +1377,67 @@ export const Bridge = {
           copied: [], refused: files.map(file => ({ name: file.name, reason: "unreadable" })), to: "island",
         }); });
     }
+    return () => {
+      disposeDrag();
+      disposeDropReady?.();
+    };
   },
   /** A global shortcut was pressed: "allow" or "deny". */
   /** The pointer came onto or left the island's window (GTK's word, in order; see `pointer`). */
   /** The mic's loudness (0..1) while recording, every 50 ms. */
   dictationOverlayStarted: () => invoke<void>("dictation_overlay_started"),
-  onDictationOverlayReady(cb: (ready: boolean) => void): void {
-    let changed = false;
-    void listen<boolean>("dictation-overlay-ready", event => { changed = true; cb(event.payload); })
-      .then(() => invoke<boolean>("dictation_overlay_ready"))
-      .then(ready => { if (!changed) cb(ready); }, () => { if (!changed) cb(false); });
+  onDictationOverlayReady(cb: (ready: boolean) => void): Dispose {
+    return watchSnapshot(
+      "dictation-overlay-ready",
+      () => invoke<boolean>("dictation_overlay_ready").catch(() => false),
+      cb,
+    );
   },
   dictationStatus: () => invoke<DictationStatus | null>("dictation_status"),
-  onDictation(cb: (status: DictationStatus) => void): void {
-    void listen<DictationStatus>("dictation", (event) => cb(event.payload));
+  onDictation(cb: (status: DictationStatus) => void): Dispose {
+    return onEvent("dictation", cb);
   },
-  onVoiceLevel(cb: (level: number) => void): void {
-    void listen<number>("voice-level", (e) => cb(e.payload));
+  onVoiceLevel(cb: (level: number) => void): Dispose {
+    return onEvent("voice-level", cb);
   },
   /** A tap-to-talk recording heard speech and then a pause: time to stop it. */
-  onVoiceSilence(cb: () => void): void {
-    void listen<null>("voice-silence", () => cb());
+  onVoiceSilence(cb: () => void): Dispose {
+    return onEvent("voice-silence", () => cb());
   },
   /** While listening on a GPU: the text heard so far, about every 0.8 s. Not the final text. */
-  onVoicePartial(cb: (text: string) => void): void {
-    void listen<string>("voice-partial", (e) => cb(e.payload));
+  onVoicePartial(cb: (text: string) => void): Dispose {
+    return onEvent("voice-partial", cb);
   },
-  onVoiceDownload(cb: (p: { id: string; done: number; total: number }) => void): void {
-    void listen<{ id: string; done: number; total: number }>("voice-download", (e) => cb(e.payload));
+  onVoiceDownload(cb: (p: { id: string; done: number; total: number }) => void): Dispose {
+    return onEvent("voice-download", cb);
   },
   /** What is playing, while the setting is on; null when nothing is. */
-  onMediaAudioCleared(cb: () => void): void { void listen("media-audio-cleared", cb); },
-  onMedia(cb: (now: NowPlaying | null) => void): void {
-    void listen<NowPlaying | null>("media", (e) => cb(e.payload));
+  onMediaAudioCleared(cb: () => void): Dispose { return onEvent("media-audio-cleared", () => cb()); },
+  onMedia(cb: (now: NowPlaying | null) => void): Dispose {
+    return onEvent("media", cb);
   },
   /** Subscribe before reading the cache; a late startup read cannot replace a live update. */
-  onUsage(cb: (windows: UsageWindow[]) => void): void {
-    let updated = false;
-    void listen<UsageWindow[]>("usage", (e) => { updated = true; cb(e.payload); }).then(() =>
-      invoke<UsageWindow[]>("usage").then((windows) => { if (!updated) cb(windows); }, () => {}),
-    ).catch(() => {});
+  onUsage(cb: (windows: UsageWindow[]) => void): Dispose {
+    return watchSnapshot("usage", () => invoke<UsageWindow[]>("usage"), cb);
   },
-  onPointer(cb: (inside: boolean) => void): void {
-    void listen<boolean>("pointer", (e) => cb(e.payload));
+  onPointer(cb: (inside: boolean) => void): Dispose {
+    return onEvent("pointer", cb);
   },
   /** The user went to another of the app's windows (Settings): by the panel, the island folds. */
-  onAway(cb: () => void): void {
-    void listen("away", () => cb());
+  onAway(cb: () => void): Dispose {
+    return onEvent("away", () => cb());
   },
   /** The corner widget was clicked: the island comes up (on the card, when one waits). */
   openIsland: () => emitTo("island", "open-island"),
-  onOpenIsland(cb: () => void): void {
-    void listen("open-island", () => cb());
+  onOpenIsland(cb: () => void): Dispose {
+    return onEvent("open-island", () => cb());
   },
   /** The corner widget in a corner, or none. It comes, moves or goes at once. */
   setWidget: (corner: Corner | null) => invoke<void>("set_widget", { corner }),
   /** Settings was clicked: the island hears `onAway` ("island" is `ISLAND` in app/src/lib.rs). */
   away: () => emitTo("island", "away"),
-  onShortcut(cb: (id: string) => void): void {
-    void listen<string>("shortcut", (e) => cb(e.payload));
+  onShortcut(cb: (id: string) => void): Dispose {
+    return onEvent("shortcut", cb);
   },
   /** The keys bound so far (the binding may have happened before this window loaded). */
   shortcutKeys: () => invoke<Record<string, string>>("shortcut_keys"),
@@ -1440,18 +1445,18 @@ export const Bridge = {
   setWindowsShortcuts: (bindings: Record<string, string>) => invoke<WindowsShortcuts>("set_windows_shortcuts", { bindings }),
   openShortcutSettings: () => invoke<void>("open_shortcut_settings"),
   /** The keys the desktop bound, by shortcut id, to show on the buttons. */
-  onShortcutKeys(cb: (keys: Record<string, string>) => void): void {
-    void listen<Record<string, string>>("shortcut-keys", (e) => cb(e.payload));
+  onShortcutKeys(cb: (keys: Record<string, string>) => void): Dispose {
+    return onEvent("shortcut-keys", cb);
   },
   /** Open terminal found nothing to bring forward. */
-  onJumpFailed(cb: () => void): void {
-    void listen("jump-failed", () => cb());
+  onJumpFailed(cb: () => void): Dispose {
+    return onEvent("jump-failed", () => cb());
   },
-  onOpenChat(cb: () => void): void {
-    void listen("open-chat", () => cb());
+  onOpenChat(cb: () => void): Dispose {
+    return onEvent("open-chat", () => cb());
   },
-  onOpenNow(cb: () => void): void {
-    void listen("open-now", cb);
+  onOpenNow(cb: () => void): Dispose {
+    return onEvent("open-now", () => cb());
   },
 };
 

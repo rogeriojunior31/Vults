@@ -73,6 +73,7 @@ mod usage_machines;
 mod usage_scan;
 mod voice;
 pub mod voice_commands;
+pub mod watch;
 mod web_tools;
 mod widget;
 #[cfg(windows)]
