@@ -1,5 +1,5 @@
 # Animações
-<!-- source: f95cb7f58011 -->
+<!-- source: bd862a0c515f -->
 
 O Zeca e os vults são urubus-de-cabeça-preta (*Coragyps atratus*). Cada clipe nasce de algo que um
 urubu-de-cabeça-preta de verdade faz, para que a ave seja lida como urubu antes de ser lida como luz de status.
@@ -206,7 +206,9 @@ clipes do Zeca funcionam em todas as aves.
   parecia a de uma ave pequena. A sobrancelha entra depois que a espécie pinta a sua pele, então uma
   testa de penas ou uma cabeça vermelha mantém a sua cor sobre o olho.
 - **Asas em voo**: uma asa é desenhada no planeio, e as batidas para cima e para baixo a dobram no
-  ombro, mais na mão que no braço, então as batidas são lidas como uma única asa se movendo. Vista de baixo,
+  ombro, mais na mão que no braço, então as batidas são lidas como uma única asa se movendo. Antes de
+  cada batida para cima a asa dobra no punho (`fly_fold`), a envergadura encurtada num "M", como a de
+  uma ave de verdade para erguê-la com pouco arrasto. Vista de baixo,
   a borda de ataque é iluminada, as penas de voo atrás dela formam uma faixa mais clara (prateada no urubu-de-cabeça-vermelha e
   nos urubus-de-cabeça-amarela), a borda de fuga é serrilhada e as primárias se abrem em dedos.
   Onde as penas de voo da ave de verdade são escuras sob coberteiras claras (o abutre-do-egito, o

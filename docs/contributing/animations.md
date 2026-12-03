@@ -186,7 +186,9 @@ clips work on every bird.
   body read as a small bird's. The brow ridge goes on after a species has drawn its skin, so a
   feathered forehead or a red head keeps its own color over the eye.
 - **Wings in flight**: one wing is drawn at the glide, and the up- and downstrokes bend it at the
-  shoulder, more in the hand than in the arm, so the beats read as one wing moving. Seen from below,
+  shoulder, more in the hand than in the arm, so the beats read as one wing moving. Before each
+  upstroke the wing folds at the wrist (`fly_fold`), the span shortened into an "M", as a real
+  bird's does to lift it with little drag. Seen from below,
   its leading edge is lit, the flight feathers behind it are a paler band (silver on the turkey and
   yellow-headed vultures), the trailing edge is serrated and the primaries splay into fingers.
   Where the real bird's flight feathers are dark under pale coverts (the Egyptian and palm-nut

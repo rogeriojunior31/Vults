@@ -502,6 +502,10 @@ def perch(head="head", hx=0, hy=0, body="body", legs="legs", dx=0, dy=0, under=(
     # A breath: the body, band and head sink `sink` rows while the feet keep the wire.
     # Forward-leaning postures shift the neck socket and band one cell right.
     lean = 1 if body == "body_lean" else 0
+    # Past one cell forward, a raised head leaves the body's dark edge between them and the neck
+    # reads as cut (the head hung low under the breast, `slump`, is the one that may reach).
+    if hx > 1 and hy < 4:
+        raise ValueError(f"{head}: hx={hx} cuts the neck")
     layers = [*under, [body, 0, sink], [legs, FEET[0], FEET[1]], ["band", BAND[0] + lean, BAND[1] + sink],
               [head, HEAD[0] + lean + hx, HEAD[1] + hy + sink], *extra]
     return {"dx": dx, "dy": dy, "layers": layers}
@@ -577,30 +581,27 @@ CLIPS = {
   ]},
   # Reading: forward-pitched posture, 4-step horizontal line tracking and carriage-return blink.
   "read": {"loop": True, "frames": [
-    f(280, perch("head_down", body="body_lean", hx=0, hy=1)),
-    f(280, perch("head_down", body="body_lean", hx=1, hy=1)),
-    f(280, perch("head_down", body="body_lean", hx=2, hy=1)),
-    f(340, perch("head_down", body="body_lean", hx=3, hy=1)),
+    f(420, perch("head_down", body="body_lean", hx=0, hy=1)),
+    f(620, perch("head_down", body="body_lean", hx=1, hy=1)),
     f(110, perch("head_down:blink", body="body_lean", hx=0, hy=2)),
-    f(280, perch("head_down", body="body_lean", hx=1, hy=2)),
-    f(280, perch("head_down", body="body_lean", hx=2, hy=2)),
-    f(360, perch("head_down", body="body_lean", hx=3, hy=2)),
+    f(420, perch("head_down", body="body_lean", hx=0, hy=2)),
+    f(640, perch("head_down", body="body_lean", hx=1, hy=2)),
   ]},
   # Searching: active forward scan alternating with an outstretched look back and head tilt.
   "search": {"loop": True, "frames": [
     f(140, perch("head", body="body_lean", hx=1, hy=-1)),
-    f(440, perch("head", body="body_lean", hx=2, hy=-1)),
+    f(440, perch("head", body="body_lean", hx=1, hy=-1)),
     f(110, perch("head_back", hx=-6, hy=-1)),
     f(380, perch("head_back", hx=-5, hy=-1)),
     f(460, perch("head_tilt", body="body_lean", hx=1, hy=-1)),
-    f(110, perch("head:blink", body="body_lean", hx=2, hy=-1)),
-    f(340, perch("head", body="body_lean", hx=2, hy=-1)),
+    f(110, perch("head:blink", body="body_lean", hx=1, hy=-1)),
+    f(340, perch("head", body="body_lean", hx=1, hy=-1)),
   ]},
   # Editing: anticipation draw-back, forward-pitched strike, and shoulder-wing tug on the tear-back.
   "edit": {"loop": True, "frames": [
     f(150, perch("head", hx=-1, hy=-1)),
     f(75, perch("head_down", body="body_lean", hx=1, hy=3, dy=1, legs="legs_grip")),
-    f(95, perch("head_down", body="body_lean", hx=2, hy=5, dy=1, legs="legs_grip")),
+    f(95, perch("head_down", body="body_lean", hx=1, hy=5, dy=1, legs="legs_grip")),
     f(115, perch("head_down", hx=-1, hy=2, dx=-1, extra=[["wing_flick", 2, 1]])),
     f(130, perch("head", hx=-1, hy=0, extra=[["wing_flick", 3, 2]])),
     f(210, perch()),
@@ -609,7 +610,7 @@ CLIPS = {
   "run": {"loop": True, "frames": [
     f(105, perch("head", body="body_lean", hx=1, hy=1, dy=1, legs="legs_grip", extra=[["wing_flick", 4, 2]])),
     f(105, perch("head", body="body_lean", hx=1, hy=0, legs="legs_step")),
-    f(105, perch("head", body="body_lean", hx=2, hy=1, dy=1, legs="legs_grip", extra=[["wing_flick", 4, 1]])),
+    f(105, perch("head", body="body_lean", hx=1, hy=1, dy=1, legs="legs_grip", extra=[["wing_flick", 4, 1]])),
     f(105, perch("head", body="body_lean", hx=1, hy=0)),
     f(105, perch("head:blink", body="body_lean", hx=1, hy=1, dy=1, legs="legs_step")),
     f(140, perch("head", body="body_lean", hx=1, hy=0, legs="legs_grip")),
@@ -654,7 +655,7 @@ CLIPS = {
   "listen": {"loop": True, "frames": [
     f(700, perch("head_tilt", hx=1, hy=-1)), f(180, perch("head_tilt", hx=1, hy=0)),
     f(600, perch("head_tilt", hx=1, hy=-1)), f(120, perch("head_tilt:blink", hx=1, hy=-1)),
-    f(500, perch("head_tilt", hx=2, hy=-1)), f(180, perch("head_tilt", hx=2, hy=0)),
+    f(500, perch("head_tilt", hx=1, hy=-1)), f(180, perch("head_tilt", hx=1, hy=0)),
     f(700, perch("head_tilt", hx=1, hy=-1)),
   ]},
   # Music playing: a bob on every beat (112 BPM, about 536 ms), swaying side to side, shoulder
@@ -744,7 +745,7 @@ CLIPS = {
     f(130, perch("head_hiss", hx=1, hy=-1)), f(170, perch("head", hx=1)),
     f(120, perch("head_hiss", hx=1)), f(140, perch("head", hx=1, hy=-1)),
     f(120, perch("head:blink", hx=1, hy=-1)), f(260, perch("head", hx=1, hy=-1)),
-    f(110, perch("head_hiss", hx=2, hy=-1)), f(140, perch("head", hx=1, hy=-1)),
+    f(110, perch("head_hiss", hx=1, hy=-1)), f(140, perch("head", hx=1, hy=-1)),
     f(160, perch("head_hiss", hx=1, hy=-1)), f(200, perch("head", hx=1)),
   ]},
 }
