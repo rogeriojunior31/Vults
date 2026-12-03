@@ -1744,9 +1744,8 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
                         }
                     });
                 }
-                Effect::OpenUrl(url) => {
-                    use tauri_plugin_opener::OpenerExt;
-                    let _ = app.opener().open_url(url.as_str(), None::<&str>);
+                Effect::OpenUrl { url, system } => {
+                    let _ = crate::preview::open_link(&app, url.as_str(), system);
                 }
                 Effect::MergeRow {
                     connector,
@@ -2815,7 +2814,8 @@ fn local_origin(url: &str) -> bool {
         && port.parse::<u32>().is_ok_and(|p| (1..=65535).contains(&p))
 }
 
-/// *Open* on a session's local server (B2): in the system browser, from the Nest only.
+/// *Open* on a session's local server (B2): where Settings → General opens links (the system
+/// browser, or the preview window), from the Nest only; `system` is a Ctrl+click.
 /// `machine` is the session's when it runs in a WSL distro: the server is then tried from this
 /// computer first, and a code says why it does not open (`machines::servers`).
 #[tauri::command]
@@ -2824,17 +2824,15 @@ pub async fn open_local_server(
     window: tauri::Webview,
     url: String,
     machine: Option<vults_core::MachineId>,
+    system: Option<bool>,
 ) -> Result<(), String> {
-    use tauri_plugin_opener::OpenerExt;
     if window.label() != crate::NEST || !local_origin(&url) {
         return Err("Only a local server's address opens here.".into());
     }
     if let Some(machine) = machine.filter(|machine| !machine.is_local()) {
         crate::machines::servers::check(&app, &machine, &url).await?;
     }
-    app.opener()
-        .open_url(url, None::<&str>)
-        .map_err(|e| e.to_string())
+    crate::preview::open_link(&app, &url, system.unwrap_or(false))
 }
 
 #[cfg(test)]
@@ -2914,20 +2912,33 @@ pub async fn step_diff(
 }
 
 #[tauri::command]
-pub async fn alert_open(key: String, inbox: tauri::State<'_, Inbox>) -> Result<(), ()> {
+pub async fn alert_open(key: String, system: Option<bool>, inbox: tauri::State<'_, Inbox>) -> Result<(), ()> {
     inbox
         .0
-        .send(Msg::User(Intent::OpenAlert { key }))
+        .send(Msg::User(Intent::OpenAlert {
+            key,
+            system: system.unwrap_or(false),
+        }))
         .await
         .map_err(|_| ())
 }
 
 /// A click on a row of a connector's card: the core opens its link, if it has a safe one.
 #[tauri::command]
-pub async fn board_open(connector: String, item: String, inbox: tauri::State<'_, Inbox>) -> Result<(), ()> {
+pub async fn board_open(
+    connector: String,
+    item: String,
+    system: Option<bool>,
+    inbox: tauri::State<'_, Inbox>,
+) -> Result<(), ()> {
+    let system = system.unwrap_or(false);
     inbox
         .0
-        .send(Msg::User(Intent::OpenRow { connector, item }))
+        .send(Msg::User(Intent::OpenRow {
+            connector,
+            item,
+            system,
+        }))
         .await
         .map_err(|_| ())
 }

@@ -15,6 +15,9 @@ pub enum Lab {
     /// Agents inside a WSL distro, through a bridge in the distro (docs/dev/wsl.md). Off, no
     /// `wsl.exe` is ever started.
     Wsl,
+    /// The preview window: a plain browser view of Vults for local servers and links (B3). Off,
+    /// no preview window is ever built and links open in the system browser.
+    Preview,
 }
 
 /// One row of Settings → Labs.
@@ -62,6 +65,14 @@ pub const LABS: &[Entry] = &[
         id: "wsl",
         name: "Agents in WSL",
         about: "Show the sessions of agents that run inside a WSL distro, answer their cards, and chat in a distro's folder with the agents installed there. Each distro is turned on in Settings, under Machines. It is still being tested: the guide says what does not reach a distro yet.",
+        restart: false,
+        requires: None,
+    },
+    Entry {
+        lab: Lab::Preview,
+        id: "preview",
+        name: "Preview window",
+        about: "A browser window of Vults for local servers and links: address bar, back and forward, reload, open in your browser, and a screenshot into Zeca's chat. Pages in it get nothing of Vults, and it keeps no cookies after it closes. Choose it in Settings → General, under Open links in.",
         restart: false,
         requires: None,
     },
@@ -158,5 +169,8 @@ mod tests {
         // WSL is off until chosen: nothing of it starts by itself.
         assert!(!on(&chosen, Lab::Wsl));
         assert_eq!(Lab::of("wsl"), Some(Lab::Wsl));
+        // The preview window too: links keep opening in the system browser.
+        assert!(!on(&chosen, Lab::Preview));
+        assert_eq!(Lab::of("preview"), Some(Lab::Preview));
     }
 }

@@ -7280,7 +7280,9 @@ dependencies = [
  "vults-voice",
  "vults-workspace",
  "vults-zeca",
+ "webkit2gtk",
  "webview2-com",
+ "windows",
  "windows-core",
  "zbus 5.19.0",
 ]

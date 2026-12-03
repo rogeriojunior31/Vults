@@ -40,6 +40,7 @@ mod panel;
 mod paths;
 mod phone;
 mod policies;
+mod preview;
 mod pricing;
 mod profiles;
 #[cfg(any(target_os = "linux", windows))]
@@ -209,6 +210,12 @@ pub fn run() {
             runtime::step_diff,
             runtime::workspace_diff,
             runtime::open_local_server,
+            preview::preview_state,
+            preview::preview_go,
+            preview::preview_step,
+            preview::preview_external,
+            preview::preview_screenshot,
+            settings::set_open_links,
             runtime::decide,
             runtime::layout,
             runtime::surface_keyboard,

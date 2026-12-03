@@ -540,23 +540,22 @@ pub async fn github_issues(
     result.map_err(|e| e.to_string())
 }
 
-/// An issue's *Open in GitHub* from the Issues tab: its page, built from the repository and number.
+/// An issue's *Open in GitHub* from the Issues tab: its page, built from the repository and number,
+/// where Settings → General opens links (`system` is a Ctrl+click).
 #[tauri::command]
 pub fn github_issue_open(
     app: AppHandle,
     window: tauri::Webview,
     repository: String,
     number: u32,
+    system: Option<bool>,
 ) -> Result<(), String> {
-    use tauri_plugin_opener::OpenerExt;
     if window.label() != crate::NEST {
         return Err("Issues open from the Nest.".into());
     }
     let url =
         vults_connectors::github::issue_url(&repository, number).ok_or("That is not a GitHub issue.")?;
-    app.opener()
-        .open_url(url, None::<&str>)
-        .map_err(|e| e.to_string())
+    crate::preview::open_link(&app, &url, system.unwrap_or(false))
 }
 
 /// The detail's label picker (C5): the repository's labels, read when the picker opens.

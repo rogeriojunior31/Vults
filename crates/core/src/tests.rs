@@ -791,13 +791,17 @@ fn quiet_intents() -> Vec<Intent> {
     intents.push(Intent::FocusNext);
     intents.push(Intent::FocusPrevious);
     for k in ["k1", "gone"] {
-        intents.push(Intent::OpenAlert { key: k.into() });
+        intents.push(Intent::OpenAlert {
+            key: k.into(),
+            system: false,
+        });
         intents.push(Intent::DismissAlert { key: k.into() });
     }
     for item in ["i1", "gone"] {
         intents.push(Intent::OpenRow {
             connector: "github".into(),
             item: item.into(),
+            system: false,
         });
         intents.push(Intent::MergeRow {
             connector: "github".into(),
@@ -1664,12 +1668,18 @@ fn opening_an_alert_opens_only_a_safe_link() {
     visible(&mut s, alert("good", "https://github.com/me/app/pull/12"), now);
     visible(&mut s, alert("bad", "https://github.com.evil.example/x"), now);
     assert!(!s.view().alerts.iter().find(|a| a.key == "bad").unwrap().link);
-    let open = |k: &str| Input::User(Intent::OpenAlert { key: k.into() });
+    let open = |k: &str| {
+        Input::User(Intent::OpenAlert {
+            key: k.into(),
+            system: false,
+        })
+    };
     assert_eq!(
         visible(&mut s, open("good"), now),
-        vec![Effect::OpenUrl(
-            SafeUrl::parse("https://github.com/me/app/pull/12").unwrap()
-        )]
+        vec![Effect::OpenUrl {
+            url: SafeUrl::parse("https://github.com/me/app/pull/12").unwrap(),
+            system: false,
+        }]
     );
     assert!(visible(&mut s, open("bad"), now).is_empty());
     assert!(s.alerts.is_empty(), "opened alerts are done");
@@ -1742,13 +1752,31 @@ fn opening_a_row_opens_only_a_safe_link() {
         Input::User(Intent::OpenRow {
             connector: connector.into(),
             item: item.into(),
+            system: false,
         })
     };
     assert_eq!(
         visible(&mut s, open("github", "pr:me/app#12"), now),
-        vec![Effect::OpenUrl(
-            SafeUrl::parse("https://github.com/me/app/pull/12").unwrap()
-        )]
+        vec![Effect::OpenUrl {
+            url: SafeUrl::parse("https://github.com/me/app/pull/12").unwrap(),
+            system: false,
+        }]
+    );
+    // Ctrl+click carries through: the system browser, whatever the setting.
+    assert_eq!(
+        visible(
+            &mut s,
+            Input::User(Intent::OpenRow {
+                connector: "github".into(),
+                item: "pr:me/app#12".into(),
+                system: true,
+            }),
+            now
+        ),
+        vec![Effect::OpenUrl {
+            url: SafeUrl::parse("https://github.com/me/app/pull/12").unwrap(),
+            system: true,
+        }]
     );
     assert!(visible(&mut s, open("github", "pr:me/app#13"), now).is_empty());
     assert!(visible(&mut s, open("github", "pr:me/app#99"), now).is_empty());

@@ -570,6 +570,8 @@ pub enum Intent {
     },
     OpenAlert {
         key: String,
+        /// Ctrl+click: the system browser, whatever Settings → General chose.
+        system: bool,
     },
     /// A click on a session: bring its terminal forward.
     Jump {
@@ -582,6 +584,8 @@ pub enum Intent {
     OpenRow {
         connector: String,
         item: String,
+        /// Ctrl+click: the system browser, whatever Settings → General chose.
+        system: bool,
     },
     /// The user confirmed *Squash and merge* on a row of a connector's card: their own pull
     /// request, approved and green (`board::merge`). The app runs it through their login.
@@ -862,7 +866,12 @@ pub enum Effect {
     },
     /// Nobody will decide this one here: the agent asks in its terminal.
     ReleasePermission(RequestId),
-    OpenUrl(SafeUrl),
+    /// Opens a link where Settings → General says (the system browser, or the preview window
+    /// while its Lab is on); `system` forces the system browser.
+    OpenUrl {
+        url: SafeUrl,
+        system: bool,
+    },
     /// Merges this row of a connector's card on the user's behalf: only from their confirmed
     /// click on a row the card offers it for ([`Intent::MergeRow`]).
     MergeRow {
@@ -1572,8 +1581,12 @@ fn apply(state: &mut State, input: Input, now: Instant) -> Vec<Effect> {
             }
             Vec::new()
         }
-        Input::User(Intent::OpenRow { connector, item }) => board::url(state, &connector, &item)
-            .map(Effect::OpenUrl)
+        Input::User(Intent::OpenRow {
+            connector,
+            item,
+            system,
+        }) => board::url(state, &connector, &item)
+            .map(|url| Effect::OpenUrl { url, system })
             .into_iter()
             .collect(),
         Input::User(Intent::MergeRow { connector, item }) => board::merge(state, &connector, &item)
@@ -1584,7 +1597,7 @@ fn apply(state: &mut State, input: Input, now: Instant) -> Vec<Effect> {
             })
             .into_iter()
             .collect(),
-        Input::User(Intent::OpenAlert { key }) => {
+        Input::User(Intent::OpenAlert { key, system }) => {
             let Some(i) = state.alerts.iter().position(|a| a.key == key) else {
                 return Vec::new();
             };
@@ -1592,7 +1605,7 @@ fn apply(state: &mut State, input: Input, now: Instant) -> Vec<Effect> {
             let alert = state.alerts.remove(i);
             alert
                 .and_then(|a| a.url)
-                .map(Effect::OpenUrl)
+                .map(|url| Effect::OpenUrl { url, system })
                 .into_iter()
                 .collect()
         }

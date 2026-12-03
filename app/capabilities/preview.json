@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "preview",
+  "description": "The preview window's bar (our page) hears where the page went. Named by its webview only: the window, and the page it holds (preview-page, remote content), are in no capability, so the page gets no IPC",
+  "webviews": ["preview"],
+  "permissions": ["core:event:allow-listen", "core:event:allow-unlisten"]
+}

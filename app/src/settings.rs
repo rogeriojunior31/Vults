@@ -215,6 +215,9 @@ pub struct Settings {
     /// The corner widget's corner; none (the default) for no widget.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub widget: Option<crate::widget::Corner>,
+    /// Where links open (B1): the system browser, or the preview window while its Lab is on.
+    #[serde(default, skip_serializing_if = "OpenLinks::is_system")]
+    pub open_links: OpenLinks,
     /// Mute, pin or hide, per project folder (from version 8), and its bird (from version 12).
     /// The user's own names for sessions, the latest last (`core::State::session_names`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -615,6 +618,7 @@ impl Default for Settings {
             keep_awake: true,
             zeca: true,
             widget: None,
+            open_links: OpenLinks::System,
             session_names: Vec::new(),
             projects: BTreeMap::new(),
             machine_projects: BTreeMap::new(),
@@ -784,6 +788,8 @@ pub struct Public {
     /// Activity's local history (the island's gear reads it here, without the history itself).
     pub history: bool,
     pub widget: Option<crate::widget::Corner>,
+    #[serde(rename = "openLinks")]
+    pub open_links: OpenLinks,
     /// Do not disturb until then (epoch seconds), while it lasts.
     #[serde(rename = "dndUntil")]
     pub dnd_until: Option<u64>,
@@ -881,6 +887,7 @@ fn public(s: Settings, autostart: bool) -> Public {
         zeca: s.zeca,
         history: s.history,
         widget: s.widget,
+        open_links: s.open_links,
         dnd_until: s.dnd_until.filter(|t| *t > epoch_now()),
         lang: resolve(s.language.as_deref()).code().to_string(),
         setup_done: s.setup_done,
@@ -998,6 +1005,50 @@ pub fn set_zeca(app: AppHandle, on: bool) -> Result<(), String> {
     crate::tray::refresh_menu(&app);
     crate::runtime::recheck(&app);
     let _ = app.emit("settings", serde_json::json!({ "zeca": on }));
+    Ok(())
+}
+
+/// Where links open (Settings → General, B1).
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+pub enum OpenLinks {
+    /// Vults' preview window, only while its Lab is on.
+    Preview,
+    /// The system's browser: as before, and what a value this version does not know reads as.
+    #[default]
+    #[serde(other)]
+    System,
+}
+
+impl OpenLinks {
+    fn is_system(&self) -> bool {
+        *self == OpenLinks::System
+    }
+}
+
+impl Settings {
+    /// Whether a link opens in the preview window: chosen, and its Lab on. Turning the Lab off
+    /// sends links back to the system browser without forgetting the choice.
+    pub fn links_in_preview(&self) -> bool {
+        self.open_links == OpenLinks::Preview
+            && vults_core::labs::on(&self.labs, vults_core::labs::Lab::Preview)
+    }
+}
+
+pub fn links_in_preview(app: &AppHandle) -> bool {
+    app.try_state::<SettingsState>()
+        .is_some_and(|st| st.0.lock().is_ok_and(|s| s.links_in_preview()))
+}
+
+/// Settings → General's *Open links in*. The preview is offered only while its Lab is on.
+#[tauri::command]
+pub fn set_open_links(app: AppHandle, window: tauri::Webview, to: OpenLinks) -> Result<(), String> {
+    crate::settings_page(&window)?;
+    if to == OpenLinks::Preview && !lab(&app, vults_core::labs::Lab::Preview) {
+        return Err("Turn on the preview window in Settings → Labs first.".into());
+    }
+    edit(&app, |s| s.open_links = to)?;
+    let _ = app.emit("settings", serde_json::json!({ "openLinks": to }));
     Ok(())
 }
 
@@ -2429,6 +2480,10 @@ pub fn set_lab(window: tauri::Webview, app: AppHandle, id: String, on: bool) -> 
     if id == vults_core::labs::Lab::Wsl.id() {
         crate::machines::page::lab_changed(&app);
     }
+    // Off, the preview window goes and links open in the system browser again.
+    if id == vults_core::labs::Lab::Preview.id() && !on {
+        crate::preview::close(&app);
+    }
     Ok(())
 }
 
@@ -3458,6 +3513,7 @@ rm -rf ~"}]}"#,
             keep_awake: true,
             zeca: true,
             widget: None,
+            open_links: OpenLinks::System,
             session_names: Vec::new(),
             projects: BTreeMap::new(),
             machine_projects: BTreeMap::new(),
@@ -3762,6 +3818,38 @@ rm -rf ~"}]}"#,
         assert!(s.zeca && aside.is_none(), "a file from before the switch has him");
         let (s, clean) = parse(r#"{ "version": 6, "zeca": false }"#);
         assert!(clean && !s.zeca);
+    }
+
+    #[test]
+    fn links_open_in_the_system_browser_until_the_preview_is_chosen_and_its_lab_is_on() {
+        let mut s = Settings::default();
+        assert_eq!(s.open_links, OpenLinks::System);
+        assert!(!s.links_in_preview());
+        s.open_links = OpenLinks::Preview;
+        assert!(!s.links_in_preview(), "chosen, but the Lab is off");
+        s.labs.insert(vults_core::labs::Lab::Preview.id().into(), true);
+        assert!(s.links_in_preview());
+        s.labs.clear();
+        assert!(
+            !s.links_in_preview(),
+            "the Lab off sends links back to the system browser"
+        );
+        assert_eq!(
+            s.open_links,
+            OpenLinks::Preview,
+            "and the choice is kept for when it is on"
+        );
+        // Read and written: the default is not written, the preview is.
+        let (s, clean) = parse(r#"{ "version": 54, "open_links": "preview", "labs": { "preview": true } }"#);
+        assert!(clean && s.links_in_preview());
+        assert!(
+            !serde_json::to_string(&Settings::default())
+                .unwrap()
+                .contains("open_links")
+        );
+        // A value this version does not know: the system browser.
+        let (s, _) = parse(r#"{ "version": 54, "open_links": "elsewhere" }"#);
+        assert_eq!(s.open_links, OpenLinks::System);
     }
 
     #[test]
