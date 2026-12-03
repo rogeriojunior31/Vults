@@ -1,5 +1,5 @@
 # Animações
-<!-- source: 7e3cfc55d2e9 -->
+<!-- source: 58ce02c32c41 -->
 
 O Zeca e os vults são urubus-de-cabeça-preta (*Coragyps atratus*). Cada clipe nasce de algo que um
 urubu-de-cabeça-preta de verdade faz, para que a ave seja lida como urubu antes de ser lida como luz de status.
@@ -217,7 +217,8 @@ clipes do Zeca funcionam em todas as aves.
   dele é desenhado no `zeca.py` (`TALL_OUTLINE`: os punhos dobrados erguidos atrás do pescoço, as
   primárias caindo além da cauda); a sombra por dentro segue regras fixas, porque as espécies pintam
   sobre ela (as faixas brancas do condor nas fileiras de penas, um peito pelo lado direito). O bater
-  de ombro pega as penas de cada espécie do próprio corpo dela.
+  de ombro pega as penas de cada espécie do próprio corpo dela. As costas do abutre-do-egito são uma célula mais estreitas que as
+  do Zeca (`slim`), sobre a sua própria cauda branca em cunha.
 - **Cabeças**: toda espécie usa a cabeça do Zeca com a sua pele, o seu olho e o seu bico. De frente,
   os olhos ficam nas bordas do rosto, com o bico entre eles. As oito maiores (poleiro de 26 linhas ou
   mais: os dois condores, o quebra-ossos, o grifo, o grifo-do-cabo, o grifo-do-himalaia, o

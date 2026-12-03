@@ -198,7 +198,8 @@ clips work on every bird.
   `zeca.py` (`TALL_OUTLINE`: the folded wrists hunched high behind the neck, the primaries hanging
   past the tail); the shading inside follows fixed rules, because the species paint on it (the
   condor's white bars on the feather rows, a chest down the right side). The shoulder's wing-flick
-  takes each species' own feathers from its body.
+  takes each species' own feathers from its body. The Egyptian vulture's back is a cell slimmer than Zeca's
+  (`slim`), over its own white wedge of a tail.
 - **Heads**: every species wears Zeca's head with its own skin, eye and bill. Facing you, the eyes
   sit at the edges of the face with the bill between them. The eight biggest (a perch of 26 rows or
   more: both condors, the bearded, griffon, Cape, Himalayan, cinereous and lappet-faced vultures)

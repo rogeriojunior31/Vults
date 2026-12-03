@@ -1676,6 +1676,12 @@ for (const id of ['gyps-fulvus', 'gyps-rueppelli', 'torgos']) {
   assert.notEqual(colors(inside), colors(zeca), `${id} flicks its own shoulder, not Zeca's feathers`);
 }
 console.log('check-surface-continuity: each species flicks a shoulder of its own colors');
+{
+  const width = id => speciesSet(id).parts.body.slice(2, 14).map(r => r.replace(/^\.+|\.+$/g, '').length);
+  assert.ok(width('neophron').every((w, y) => w < width('atratus')[y]), 'The Egyptian vulture has a slimmer back than Zeca');
+}
+console.log('check-surface-continuity: the Egyptian vulture is slimmer than Zeca');
+
 // The pointer over a session's bird: its temper says what it makes of it.
 {
   const media = window.matchMedia, timeout = window.setTimeout;

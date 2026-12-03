@@ -595,6 +595,18 @@ export const RUFF: [number, number][] = [
 ];
 
 /** The front of the bird (breast, thighs): the last n fill pixels of each row in [from, to]. */
+/** A slimmer back: `cols` cells taken out of the back, just inside the outline and the lit ring,
+ *  in every body row above `below`; the neck, the chest and the tail stay where they are. */
+export function slim(set: Rig, cols = 1, below = 16): void {
+  for (const p of BODIES)
+    set.parts[p] = set.parts[p].map((r, y) => {
+      if (y >= below) return r;
+      const a = r.search(/[^.]/);
+      if (a < 0 || r.length - a < 8) return r;
+      return ".".repeat(cols) + r.slice(0, a + 2) + r.slice(a + 2 + cols);
+    });
+}
+
 export function chest(
   set: Rig,
   from: number,

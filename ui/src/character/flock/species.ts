@@ -33,6 +33,7 @@ import {
   tailRows,
   teeterFly,
   trailingEdge,
+  slim,
   under,
   type Rig,
   type Size,
@@ -604,9 +605,10 @@ export const SPECIES: Species[] = [
           { B: "b" },
           16,
         );
-      // A short white wedge of a tail, not Zeca's one-cell diagonal.
+      // A short white wedge of a tail, not Zeca's one-cell diagonal; a slimmer back than his.
       for (const p of BODIES)
         set.parts[p] = [...set.parts[p].slice(0, 16), ...NEOPHRON_TAIL];
+      slim(set);
       // White coverts, black flight feathers along the whole back edge.
       trailingEdge(set, 0.4, "B");
       set.parts.stone = ["mm", "mm"];
