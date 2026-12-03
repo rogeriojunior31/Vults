@@ -183,7 +183,11 @@ Changes tab reads only the agent's reported diffs.
 
 1. Project record: `crates/store` migration, `projects(root UNIQUE, title, default engine, model,
    effort, instructions, actions, pinned, archived)`, seeded from conversations and roosts; the
-   per-folder picks fold in. M
+   per-folder picks fold in. M. Done: migrations 38 and 39 (`machine, root` keyed; `picks` and
+   `actions` as JSON), the settings file's `chat_picks`, `project_instructions` and
+   `project_actions` folded in once at start (a value already in the store wins), the Project tab
+   editing the title and defaults, Recent showing the title. Not seeded from conversations or
+   roosts: a project nothing was set on has no row.
 2. A new conversation takes its project's engine and model; project instructions join the frozen
    context as the user's words. S
 3. Recent grouped by project (pinned first, *New conversation in this project*, pin and archive). M
@@ -330,7 +334,7 @@ a lost session resumed by handoff. Settings has nothing for them yet.
 | T4 | **Fork from this reply**: a new conversation with the turns up to it (handoff text, as `lost_session`) | `crates/chat/src/lib.rs`, `chat.ts` | M |
 | T5 | **Search every conversation** from the Nest (titles and text, from the store) | `crates/store`, `nest/` | M |
 | T6 (done) | **Copy conversation** as Markdown | `chat.ts` | S |
-| T7 | **After a usage limit**: wait and resume when it resets (the agent's reset time, never guessed); **settle** idle ones after N days | `app/src/chat.rs`, Labs first | L |
+| T7 (done, Lab) | **After a usage limit**: wait and resume when it resets (the agent's reset time, never guessed); **settle** idle ones after N days. Built behind the `resume-after-limit` Lab: a turn failing on the plan's usage limit (`vults_chat::resume::usage_limit`) offers *Resume when it resets* when the reset is known (the message's `|<epoch>`, else the spent plan window as last read); one wait per conversation in memory (`app/src/resume.rs`), *continue* sent once a minute after the reset in the same session, behind the front if the user moved on; Cancel, Stop, a message of the user's, Zeca or the Lab off and quitting end it, a restart drops it. **Settle idle conversations** (Settings → Chat & voice, 1-30 days) drops the engine's process and keeps the session. Left: a live limit with each engine to confirm its words | `app/src/resume.rs`, `crates/chat/src/resume.rs`, `chat.ts` | L |
 
 ## 8. Browser: what agents open
 

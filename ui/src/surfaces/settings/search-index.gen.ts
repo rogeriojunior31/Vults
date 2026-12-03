@@ -87,6 +87,7 @@ export const SETTINGS_INDEX: { place: string; title: string }[] = [
   { place: "labs", title: "Kimi Code in the chat" },
   { place: "labs", title: "Agents in WSL" },
   { place: "labs", title: "Preview window" },
+  { place: "labs", title: "Resume after a usage limit" },
   { place: "about", title: "Settings file" },
   { place: "about", title: "Data folder" },
   { place: "about", title: "Space used" },

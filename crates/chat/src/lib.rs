@@ -49,6 +49,7 @@ pub mod providers;
 pub mod realtime;
 #[cfg(feature = "releases")]
 pub mod releases;
+pub mod resume;
 pub mod summary;
 pub mod tools;
 pub mod user;
@@ -1729,6 +1730,19 @@ impl Chat {
         }
     }
 
+    /// Lets go of the engine's process this conversation may keep (Codex's app-server, an ACP
+    /// agent), keeping its session: the next turn resumes it as a reopened conversation does.
+    /// Whether there was a session to keep (T7's settling).
+    pub fn settle(&mut self) -> bool {
+        let Some(session) = self.session() else {
+            return false;
+        };
+        // The old driver goes first: dropping it ends its process.
+        self.driver = None;
+        self.driver = self.make_driver(Some(session));
+        true
+    }
+
     /// What resumes this conversation's CLI, once it replied.
     pub fn session(&self) -> Option<String> {
         self.driver.as_ref().and_then(|d| d.session()).map(str::to_string)
@@ -2752,6 +2766,23 @@ error[E0308]: mismatched types
         assert!(kept.contains("plan.pdf") && kept.contains("notes.md") && kept.contains("What is this?"));
         // One that never got a reply is open to a new folder still.
         let fresh = Chat::resume(Provider::Codex, Spec::in_dir(tmp), None, None, None);
+        assert!(!fresh.started());
+    }
+
+    #[test]
+    fn a_settled_conversation_keeps_its_session_and_what_it_runs_with() {
+        let spec = Spec {
+            model: Some("gpt-5".into()),
+            ..Spec::in_dir(std::env::temp_dir())
+        };
+        let mut chat = Chat::resume(Provider::Codex, spec, Some("t-1".into()), None, None);
+        assert!(chat.settle());
+        assert!(chat.started());
+        assert_eq!(chat.session().as_deref(), Some("t-1"));
+        assert_eq!(chat.pick(), (Some("gpt-5"), None));
+        // Nothing said yet: nothing to settle.
+        let mut fresh = Chat::new(Provider::Codex, std::env::temp_dir());
+        assert!(!fresh.settle());
         assert!(!fresh.started());
     }
 

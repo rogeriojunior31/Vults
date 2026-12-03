@@ -225,6 +225,8 @@ let chatFallback: ChatProvider | null = null;
 let chatEngine: ChatProvider | null = null;
 /** Conversations named by a small model after their first reply (T3). */
 let chatTitles = false;
+/** Days without activity before a conversation's engine is released (T7's Lab); null, never. */
+let chatSettleDays: number | null = null;
 /** Each engine's models in Settings → Agents, read on a click (an ACP engine starts a session to list them). */
 const engineModels = new Map<string, { models: ModelChoice[] | null; failed: boolean; filter: string; def: string | null }>();
 let newModels: { engine: ChatProvider; models: ModelChoice[] | null; model: string | null } | null = null;
@@ -2526,6 +2528,22 @@ function newConversationRows(): HTMLElement[] {
       chatTitles = on;
     }),
   ));
+  // Settling idle conversations comes with its Lab (T7): off, nothing is released.
+  if (labOn(labs, "resume-after-limit")) {
+    const days = (n: number) => n === 1 ? t("After 1 day") : t("After {n} days", { n });
+    rows.push(row(
+      t("Settle idle conversations"),
+      t("A conversation left this long releases its engine's process. Nothing is deleted: your next message there resumes it."),
+      dropdown<number | null>(
+        [{ value: null, label: t("Never") }, ...[1, 3, 7, 14, 30].map(n => ({ value: n, label: days(n) }))],
+        chatSettleDays,
+        async (v) => {
+          await Bridge.setChatSettleDays(v);
+          chatSettleDays = v;
+        },
+      ),
+    ));
+  }
   return rows;
 }
 
@@ -3713,6 +3731,7 @@ void Bridge.appSettings().then((s) => {
   chatFallback = s.chatFallback ?? null;
   chatEngine = s.chatEngine ?? null;
   chatTitles = s.chatTitles ?? false;
+  chatSettleDays = s.chatSettleDays ?? null;
   if (!dictationInsertChanged) dictationInsert = s.dictationInsert;
   dictationInsertAvailable = s.dictationInsertAvailable;
   dictationWayland = s.dictationWayland;

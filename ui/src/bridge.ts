@@ -195,6 +195,8 @@ export type ModelChoice = { id: string; label: string; efforts: string[] };
 export type ChatPick = { model?: string | null; effort?: string | null };
 /** A project folder's action: what its button says and the shell line it runs in a terminal. */
 export type ProjectAction = { name: string; command: string; icon?: string | null };
+/** A project's defaults (section 4): what a new conversation in its folders starts with. */
+export type ProjectDefaults = { title: string | null; engine: "claude" | "codex" | null; model: string | null; effort: string | null };
 /** Each CLI engine of the chat: off the PATH, there, or there and signed in. */
 export type EngineState = "missing" | "installed" | "signed-in";
 /** `distro`: the WSL distro these are the engines of (a conversation in a folder inside it runs its CLIs there); absent for this computer's. */
@@ -765,6 +767,9 @@ export const Bridge = {
   /** A project folder's instructions for Zeca, empty when none. */
   chatProjectInstructions: (folder: string) => invoke<{ text: string; root: string }>("chat_project_instructions", { folder }),
   setChatProjectInstructions: (folder: string, text: string) => invoke<void>("set_chat_project_instructions", { folder, text }),
+  /** A folder's project defaults (title, engine, model, effort) and the folder they are kept under. */
+  chatProjectDefaults: (folder: string) => invoke<ProjectDefaults & { root: string }>("chat_project_defaults", { folder }),
+  setChatProjectDefaults: (folder: string, defaults: ProjectDefaults) => invoke<void>("set_chat_project_defaults", { folder, defaults }),
   /** A project folder's actions (name, command, icon), empty when none. */
   /** The actions the folder's repository proposes in `.vults/actions.json`: read, never kept or run. */
   chatProjectActionsFile: (folder: string) => invoke<{ name: string; command: string; icon?: string | null }[] | null>("chat_project_actions_file", { folder }),
@@ -858,7 +863,7 @@ export const Bridge = {
       : Promise.reject(new Error("Invalid realtime voice budget.")),
   settingsDefaults: () => invoke<Record<string, unknown>>("settings_defaults"),
   appSettings: () =>
-    invoke<{ questionAgents: boolean; antigravityApprovals: boolean; labs: Record<string, boolean>; theme: Theme; history: boolean; sounds: boolean; volume: number; autostart: boolean; foldAfter: number; openOnHover: boolean; monitor: string | null; nowPlaying: boolean; codexUsage: boolean; claudeUsage: boolean; claudeResets?: boolean; priceUpdates: boolean; usageKeepDays?: number; priceOverrides?: Record<string, { like?: string; input?: number; output?: number; cacheRead?: number; cacheWrite?: number }>; nativeChat: boolean; chatFallback?: ChatProvider | null; chatEngine?: ChatProvider | null; chatTitles?: boolean; dictationKeep: string; dictationSound: boolean; dictationCommands: boolean; dictationCommandMedia: boolean; dictationCommandApps: boolean; dictationCommandOutput: boolean; dictationCleanup: boolean; meetingSummary: boolean; dictationStyle: DictationStyle; dictationWriteIn: DictationOutputLanguage | null; dictationSessionsEnglish: boolean; dictationCommandChat: boolean; dictationMusic: DictationMusic; dictationCancelByVoice: boolean; dictationSpokenCode: boolean; dictationCutRepeats: boolean; dictationRetryBase: boolean; dictationVocabulary: boolean; dictationProjectVocabulary: boolean; dictationMicrophone: string | null; dictationDoubleTap: boolean; dictationSpaceLock: boolean; dictationEscapeCancel: boolean; dictationCaption: boolean; dictationInsert: boolean; dictationInsertAvailable: boolean; dictationWayland: boolean; chatAccess: ChatAccess; memory: boolean; journalSummary: boolean; localEmbeddings: boolean; memorySuggest: boolean; sleep: boolean; zecaSpecies: string; zecaLook: string; flock: Flock; visitors: boolean; presence: Presence; notifications: boolean; quietWhenWatching: boolean; keepAwake: boolean; zeca: boolean; widget: Corner | null; openLinks?: OpenLinks; dndUntil: number | null; language: string | null; lang: string; setupDone: boolean; settingsPath: string; dataPath: string }>("app_settings"),
+    invoke<{ questionAgents: boolean; antigravityApprovals: boolean; labs: Record<string, boolean>; theme: Theme; history: boolean; sounds: boolean; volume: number; autostart: boolean; foldAfter: number; openOnHover: boolean; monitor: string | null; nowPlaying: boolean; codexUsage: boolean; claudeUsage: boolean; claudeResets?: boolean; priceUpdates: boolean; usageKeepDays?: number; priceOverrides?: Record<string, { like?: string; input?: number; output?: number; cacheRead?: number; cacheWrite?: number }>; nativeChat: boolean; chatFallback?: ChatProvider | null; chatEngine?: ChatProvider | null; chatTitles?: boolean; dictationKeep: string; dictationSound: boolean; dictationCommands: boolean; dictationCommandMedia: boolean; dictationCommandApps: boolean; dictationCommandOutput: boolean; dictationCleanup: boolean; meetingSummary: boolean; dictationStyle: DictationStyle; dictationWriteIn: DictationOutputLanguage | null; dictationSessionsEnglish: boolean; dictationCommandChat: boolean; dictationMusic: DictationMusic; dictationCancelByVoice: boolean; dictationSpokenCode: boolean; dictationCutRepeats: boolean; dictationRetryBase: boolean; dictationVocabulary: boolean; dictationProjectVocabulary: boolean; dictationMicrophone: string | null; dictationDoubleTap: boolean; dictationSpaceLock: boolean; dictationEscapeCancel: boolean; dictationCaption: boolean; dictationInsert: boolean; dictationInsertAvailable: boolean; dictationWayland: boolean; chatAccess: ChatAccess; memory: boolean; journalSummary: boolean; localEmbeddings: boolean; memorySuggest: boolean; sleep: boolean; zecaSpecies: string; zecaLook: string; flock: Flock; visitors: boolean; presence: Presence; notifications: boolean; quietWhenWatching: boolean; keepAwake: boolean; zeca: boolean; widget: Corner | null; openLinks?: OpenLinks; chatSettleDays?: number | null; dndUntil: number | null; language: string | null; lang: string; setupDone: boolean; settingsPath: string; dataPath: string }>("app_settings"),
   /** "While you were away" read: it goes. */
   digestDismiss: () => invoke<void>("digest_dismiss"),
   recapDismiss: () => invoke<void>("recap_dismiss"),
@@ -1256,6 +1261,14 @@ export const Bridge = {
   onChatBehind(cb: (e: { conversation: number | null; waiting?: boolean; ended?: boolean }) => void): void {
     void listen<{ conversation: number | null; waiting?: boolean; ended?: boolean }>("chat-behind", (e) => cb(e.payload));
   },
+  /** A conversation's usage-limit offer changed (T7): the shown one's is read again. */
+  onChatResume(cb: () => void): void {
+    void listen<unknown>("chat-resume", () => cb());
+  },
+  chatResumeState: () => invoke<import("./island/chat").ResumeView | null>("chat_resume_state"),
+  chatResumeWait: () => invoke<import("./island/chat").ResumeView>("chat_resume_wait"),
+  chatResumeCancel: () => invoke<void>("chat_resume_cancel"),
+  setChatSettleDays: (days: number | null) => invoke<void>("set_chat_settle_days", { days }),
   onChat(cb: (d: ChatDelta) => void): void {
     void listen<ChatDelta>("chat", (e) => cb(e.payload));
   },

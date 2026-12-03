@@ -164,7 +164,9 @@ draft and model choice. Close and reopen the picker to try again; typing or
 updating the chat does not keep repeating the failed request.
 
 The choice is remembered per folder and per engine: a new conversation in that folder starts with
-it. It can change during a conversation too: the next turn runs with the new model and effort,
+it. A project's defaults, set in the side panel's Project tab, come before it: a new conversation in
+the project starts with its engine, and with its model and effort when no choice was made for that
+folder and engine. It can change during a conversation too: the next turn runs with the new model and effort,
 and the conversation goes on; a reply already streaming keeps the one it started with. The API chat's model is chosen in **Settings → Agents → API providers**.
 
 ## Referencing the flock
@@ -214,8 +216,11 @@ file, a file too large to show, or more than it can list), Commit all waits and 
 a terminal, so nothing goes in unseen. After a commit, the note says to push it from the GitHub
 button when the repository is on GitHub), or, under **Branch**, what the branch committed since it
 left its base (`origin/HEAD`, else `main` or `master`), with how many commits ahead; **Files** finds files and folders in the conversation's folder; **Project** holds
-your instructions for Zeca in that folder (up to 4,000 characters), which he reads in every
-conversation there as your own words, from the next one on. A worktree shares its repository's
+the project's defaults and your instructions for Zeca in that folder. The defaults are a title,
+which Recent's *By project* shows instead of the folder's name, and the engine, model and effort a
+new conversation in the project starts with (Claude Code or Codex; a model and an effort belong to
+the engine chosen beside them); one already started keeps its own. The instructions (up to 4,000
+characters) are read by Zeca in every conversation there as your own words, from the next one on. A worktree shares its repository's
 instructions and project actions: they are kept for the main checkout, which the tab names. In
 Changes and Files a click puts the path in the draft, as **@** does. In a change's diff, click a line
 (Shift+click another for a range) and **Ask about these lines** puts the file, the line numbers
@@ -372,6 +377,26 @@ the reply to end.
 Quitting Vults from the tray while a turn runs, in Zeca's chat or a specialist's, asks first: quitting
 stops the turn; what it said so far is kept in the conversation, marked as stopped, and a message
 carries on from there.
+
+### After a usage limit
+
+With **Resume after a usage limit** on in **Settings → Labs** (off until you turn it on), a turn of
+Zeca's chat that Claude Code or Codex stops at your plan's usage limit says when the limit resets
+and offers **Resume when it resets**. The time is the engine's own: the reset its message carries,
+else the reset of the plan window that is spent, as Activity → Plans last read it. When neither says,
+the chat says so and nothing resumes by itself; Vults never guesses a time.
+
+One click sets the wait: a minute after the reset, Vults sends *continue* once in that conversation,
+in its own session, as if you had typed it, and the reply goes on there (behind the conversation you
+are in, if you opened another). Only one wait per conversation; Quick and the Nest show the same one,
+and **Cancel** ends it. Stop, sending a message yourself, turning Zeca or the Lab off, and quitting
+end it too. It is kept only while Vults runs: a restart forgets it. A conversation that is replying
+when the reset comes is left as it is.
+
+The same Lab adds **Settle idle conversations** to **Settings → Chat & voice** (*Never* until you
+choose 1, 3, 7, 14 or 30 days): a conversation left that long, with no turn running, releases its
+engine's process, such as the Codex app-server it keeps. Nothing is deleted, and your next message
+there resumes its session, as reopening a conversation does.
 
 <a id="memory"></a>
 

@@ -552,6 +552,23 @@ pub fn quota(app: &AppHandle, agent: AgentKind) -> Option<u8> {
         .max()
 }
 
+/// `agent`'s plan windows on this computer as last read (used percent, reset), its whole plan's
+/// only: what a limit's reset is read from (T7). Never asked of the provider here.
+pub(crate) fn plan_windows(app: &AppHandle, agent: AgentKind) -> Vec<(u8, Option<i64>)> {
+    let state = app.state::<UsageState>();
+    let by_agent = state.0.lock().unwrap_or_else(|e| e.into_inner());
+    by_agent
+        .get(&(here(), agent))
+        .map(|windows| {
+            windows
+                .iter()
+                .filter(|w| w.scope.is_none())
+                .map(|w| (w.used_percent, w.resets_at))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
 /// A plan's own usage page, where its provider shows the limits: the Plans tab hands over to it in
 /// the browser on a click. Fixed addresses only, never one the page sends; opening it makes no
 /// request of Vults' own (a reset used from the card is `resets.rs`).

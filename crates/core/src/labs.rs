@@ -18,6 +18,9 @@ pub enum Lab {
     /// The preview window: a plain browser view of Vults for local servers and links (B3). Off,
     /// no preview window is ever built and links open in the system browser.
     Preview,
+    /// After a usage limit (T7): *Resume when it resets* on a conversation, and settling idle
+    /// conversations. Off, nothing waits and nothing is released.
+    ResumeAfterLimit,
 }
 
 /// One row of Settings → Labs.
@@ -73,6 +76,14 @@ pub const LABS: &[Entry] = &[
         id: "preview",
         name: "Preview window",
         about: "A browser window of Vults for local servers and links: address bar, back and forward, reload, open in your browser, and a screenshot into Zeca's chat. Pages in it get nothing of Vults, and it keeps no cookies after it closes. Choose it in Settings → General, under Open links in.",
+        restart: false,
+        requires: None,
+    },
+    Entry {
+        lab: Lab::ResumeAfterLimit,
+        id: "resume-after-limit",
+        name: "Resume after a usage limit",
+        about: "When Claude Code or Codex stops a chat turn at its usage limit, offer to send continue in the same conversation once the limit resets, at the reset time the engine reported. Also lets idle conversations release their engine after the days you choose in Settings, Chat & voice. The Chat guide says how it works.",
         restart: false,
         requires: None,
     },
@@ -172,5 +183,7 @@ mod tests {
         // The preview window too: links keep opening in the system browser.
         assert!(!on(&chosen, Lab::Preview));
         assert_eq!(Lab::of("preview"), Some(Lab::Preview));
+        // Nothing waits for a reset until chosen.
+        assert!(!on(&chosen, Lab::ResumeAfterLimit));
     }
 }

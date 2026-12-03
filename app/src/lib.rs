@@ -43,12 +43,14 @@ mod policies;
 mod preview;
 mod pricing;
 mod profiles;
+mod projects;
 #[cfg(any(target_os = "linux", windows))]
 mod questions;
 pub mod realtime;
 mod recall;
 mod records;
 mod resets;
+mod resume;
 mod roosts;
 mod runtime;
 mod session_presence;
@@ -289,11 +291,17 @@ pub fn run() {
             titles::chat_retitle,
             usage_scan::usage_local,
             settings::set_chat_titles,
+            settings::set_chat_settle_days,
+            resume::chat_resume_state,
+            resume::chat_resume_wait,
+            resume::chat_resume_cancel,
             settings::set_usage_keep,
             settings::settings_defaults,
             settings::set_price_override,
             chat::chat_pick,
             chat::set_chat_pick,
+            projects::chat_project_defaults,
+            projects::set_chat_project_defaults,
             chat::chat_decide,
             chat::chat_stop,
             chat::chat_running,
@@ -621,6 +629,8 @@ pub fn run() {
         .setup(|app| {
             let handle = app.handle().clone();
             handle.manage(settings::SettingsState(std::sync::Mutex::new(settings::load())));
+            // Older settings files kept per-folder picks, instructions and actions: into the store, once.
+            projects::fold_on_start(&handle);
             handle.manage(std::sync::Arc::new(realtime::State::default()));
             handle.manage(realtime::controls::Controls::default());
             handle.manage(realtime::routes::Routes::default());
@@ -685,6 +695,8 @@ pub fn run() {
             #[cfg(target_os = "linux")]
             settings::move_legacy_autostart(&handle);
             handle.manage(chat::ChatHost::new());
+            handle.manage(resume::ResumeState::default());
+            resume::start_settling(&handle);
             handle.manage(chat::SpecialistChatState::default());
             chat::clean_inbox();
             tray::start(&handle)?;

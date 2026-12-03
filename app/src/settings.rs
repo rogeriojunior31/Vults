@@ -295,6 +295,10 @@ pub struct Settings {
     /// behalf, off until they turn it on.
     #[serde(default)]
     pub chat_titles: bool,
+    /// After this many days without activity a conversation's engine process is released (T7's
+    /// settling, with its Lab on); none keeps it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chat_settle_days: Option<u32>,
     /// Who answers the chat's permissions (ADR 0002, from version 22): a card every time until
     /// the user chooses their policies or full access.
     #[serde(default, skip_serializing_if = "ChatAccess::is_ask")]
@@ -305,15 +309,15 @@ pub struct Settings {
     #[serde(default)]
     pub specialist_github: BTreeMap<String, crate::specialist_github::Grant>,
     /// The chat's model and effort per folder (`""` for its own empty one), then per engine
-    /// (`claude`, `codex`): what a new conversation there starts with.
+    /// (`claude`, `codex`). Read only to move it into the project record (`projects.rs`), once.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub chat_picks: BTreeMap<String, BTreeMap<String, Pick>>,
-    /// The user's instructions for Zeca per project folder (section 4, step 2): they join his
-    /// fixed context, as the user's own words, in every conversation in that folder.
+    /// The user's instructions for Zeca per project folder (section 4, step 2). Read only to move
+    /// them into the project record (`projects.rs`), once.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub project_instructions: BTreeMap<String, String>,
-    /// The user's actions per project folder (section 4, step 7): a name and a command, each run
-    /// only on a click, in a terminal opened in that folder.
+    /// The user's actions per project folder (section 4, step 7). Read only to move them into the
+    /// project record (`projects.rs`), once.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub project_actions: BTreeMap<String, Vec<ProjectAction>>,
     /// The worktrees Vults made for conversations (section 4, step 8), by folder: only these are
@@ -638,6 +642,7 @@ impl Default for Settings {
             chat_fallback: None,
             chat_engine: None,
             chat_titles: false,
+            chat_settle_days: None,
             chat_access: ChatAccess::Ask,
             specialist_access: BTreeMap::new(),
             specialist_github: BTreeMap::new(),
@@ -762,6 +767,8 @@ pub struct Public {
     pub chat_engine: Option<String>,
     #[serde(rename = "chatTitles")]
     pub chat_titles: bool,
+    #[serde(rename = "chatSettleDays")]
+    pub chat_settle_days: Option<u32>,
     #[serde(rename = "chatAccess")]
     pub chat_access: ChatAccess,
     pub memory: bool,
@@ -868,6 +875,7 @@ fn public(s: Settings, autostart: bool) -> Public {
         chat_fallback: s.chat_fallback.clone(),
         chat_engine: s.chat_engine.clone(),
         chat_titles: s.chat_titles,
+        chat_settle_days: s.chat_settle_days,
         chat_access: s.chat_access,
         memory: s.memory,
         journal_summary: s.journal_summary,
@@ -2118,21 +2126,22 @@ pub async fn project_key_of(app: &AppHandle, folder: String) -> String {
         .unwrap_or(fallback)
 }
 
-/// The user's instructions for Zeca under a [`project_key`], when they wrote some.
-pub fn project_instructions_at(app: &AppHandle, key: &str) -> Option<String> {
-    let state = app.state::<SettingsState>();
-    let s = state.0.lock().ok()?;
-    s.project_instructions
-        .get(key)
+/// The user's instructions for Zeca under a [`project_key`], when they wrote some. Reads the
+/// project record (blocking).
+pub fn project_instructions_at(_app: &AppHandle, key: &str) -> Option<String> {
+    crate::projects::record(key)?
+        .instructions
         .filter(|t| !t.trim().is_empty())
-        .cloned()
 }
 
 /// The user's instructions for Zeca in `folder`, when they wrote some. Runs git, where the folder
 /// is.
 pub async fn project_instructions(app: &AppHandle, folder: &str) -> Option<String> {
     let key = project_key_of(app, folder.to_string()).await;
-    project_instructions_at(app, &key)
+    crate::projects::record_of(key)
+        .await?
+        .instructions
+        .filter(|t| !t.trim().is_empty())
 }
 
 /// [`project_instructions`] from code that is not async (a conversation being reopened). Runs
@@ -2166,10 +2175,11 @@ pub async fn chat_project_instructions(
         return Err("Project instructions are read from the Nest.".into());
     }
     let root = project_key_of(&app, folder).await;
-    Ok(ProjectNotes {
-        text: project_instructions_at(&app, &root).unwrap_or_default(),
-        root,
-    })
+    let text = crate::projects::record_of(root.clone())
+        .await
+        .and_then(|r| r.instructions)
+        .unwrap_or_default();
+    Ok(ProjectNotes { text, root })
 }
 
 /// Saves a folder's instructions for Zeca; empty forgets them. They apply from the next
@@ -2194,13 +2204,11 @@ pub async fn set_chat_project_instructions(
             "Keep the instructions under {INSTRUCTIONS_MAX} characters."
         ));
     }
-    edit(&app, |s| {
-        if text.is_empty() {
-            s.project_instructions.remove(&folder);
-        } else {
-            s.project_instructions.insert(folder, text);
-        }
-    })
+    crate::projects::set(
+        folder,
+        vec![(vults_store::projects::Field::Instructions, Some(text))],
+    )
+    .await
 }
 
 /// One of a project's actions: what the button says, and the shell line it runs in a terminal.
@@ -2255,15 +2263,9 @@ pub fn check_actions(actions: Vec<ProjectAction>) -> Result<Vec<ProjectAction>, 
     Ok(out)
 }
 
-/// The actions kept under a [`project_key`].
-fn project_actions(app: &AppHandle, key: &str) -> Vec<ProjectAction> {
-    let state = app.state::<SettingsState>();
-    state
-        .0
-        .lock()
-        .ok()
-        .and_then(|s| s.project_actions.get(key).cloned())
-        .unwrap_or_default()
+/// The actions kept under a [`project_key`], in its project record.
+async fn project_actions(key: String) -> Vec<ProjectAction> {
+    crate::projects::actions(crate::projects::record_of(key).await.as_ref())
 }
 
 /// The Nest's Project tab and the Chat's bar: a folder's actions.
@@ -2276,7 +2278,7 @@ pub async fn chat_project_actions(
     if window.label() != crate::NEST {
         return Err("Project actions are read from the Nest.".into());
     }
-    Ok(project_actions(&app, &project_key_of(&app, folder).await))
+    Ok(project_actions(project_key_of(&app, folder).await).await)
 }
 
 /// What `.vults/actions.json` says, checked as kept actions are: `{"actions":[{name, command,
@@ -2348,13 +2350,12 @@ pub async fn set_chat_project_actions(
         return Err("Choose the conversation's folder first.".into());
     }
     let actions = check_actions(actions)?;
-    edit(&app, |s| {
-        if actions.is_empty() {
-            s.project_actions.remove(&folder);
-        } else {
-            s.project_actions.insert(folder, actions);
-        }
-    })
+    let json = if actions.is_empty() {
+        None
+    } else {
+        Some(serde_json::to_string(&actions).map_err(|e| e.to_string())?)
+    };
+    crate::projects::set(folder, vec![(vults_store::projects::Field::Actions, json)]).await
 }
 
 /// The kept action named `name`, if it still runs exactly the line the user was shown.
@@ -2388,7 +2389,7 @@ pub async fn chat_project_action_run(
     }
     // Kept under the repository's main checkout, run where the conversation works (its worktree).
     let dir = folder.trim_end_matches(['/', '\\']).to_string();
-    let kept = project_actions(&app, &project_key_of(&app, folder).await);
+    let kept = project_actions(project_key_of(&app, folder).await).await;
     let action = action_to_run(&kept, &name, &command)?;
     // A folder inside a WSL distro: a terminal of that distro, in the folder as the distro
     // names it, on the same click after the same line was shown (docs/dev/wsl.md, E10). A
@@ -2484,6 +2485,10 @@ pub fn set_lab(window: tauri::Webview, app: AppHandle, id: String, on: bool) -> 
     if id == vults_core::labs::Lab::Preview.id() && !on {
         crate::preview::close(&app);
     }
+    // Off, no wait for a limit's reset goes on (T7).
+    if id == vults_core::labs::Lab::ResumeAfterLimit.id() && !on {
+        crate::resume::cancel_all(&app);
+    }
     Ok(())
 }
 
@@ -2533,6 +2538,24 @@ pub fn set_chat_titles(window: tauri::Webview, app: AppHandle, on: bool) -> Resu
 pub fn chat_titles(app: &AppHandle) -> bool {
     let state = app.state::<SettingsState>();
     state.0.lock().map(|s| s.chat_titles).unwrap_or(false)
+}
+
+/// The days after which an idle conversation is settled (T7); none, off.
+pub fn chat_settle_days(app: &AppHandle) -> Option<u32> {
+    let state = app.state::<SettingsState>();
+    state.0.lock().ok().and_then(|s| s.chat_settle_days)
+}
+
+/// Settling idle conversations after `days` (1 to 90), or off.
+#[tauri::command]
+pub fn set_chat_settle_days(window: tauri::Webview, app: AppHandle, days: Option<u32>) -> Result<(), String> {
+    crate::settings_page(&window)?;
+    if days.is_some_and(|d| !(1..=90).contains(&d)) {
+        return Err("Choose between 1 and 90 days.".into());
+    }
+    edit(&app, |s| s.chat_settle_days = days)?;
+    let _ = app.emit("settings", serde_json::json!({ "chatSettleDays": days }));
+    Ok(())
 }
 
 /// The daily summary on or off; a request on the user's behalf, so only their switch turns it on.
@@ -2792,7 +2815,7 @@ fn before_usage(text: &str) -> bool {
 /// file from a newer version (a save would drop its new keys), `bad` for one we can't fully read.
 /// An older file becomes ours, so the next save tells an older release it has keys to keep.
 /// A newer one's version stays as read: only a kept copy lets it become ours.
-fn read(text: &str) -> (Settings, Option<String>) {
+pub(crate) fn read(text: &str) -> (Settings, Option<String>) {
     let (mut settings, clean) = parse(text);
     let aside = if settings.version > VERSION {
         Some(format!("v{}", settings.version))
@@ -3533,6 +3556,7 @@ rm -rf ~"}]}"#,
             chat_fallback: None,
             chat_engine: None,
             chat_titles: false,
+            chat_settle_days: None,
             chat_access: ChatAccess::Ask,
             specialist_access: BTreeMap::new(),
             specialist_github: BTreeMap::new(),
