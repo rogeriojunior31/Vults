@@ -434,6 +434,24 @@ pub fn recap_card(lang: Lang, headline: &str) -> String {
     }
 }
 
+/// The card of a task Zeca hands to a specialist (X11): who gets it, and what crosses over.
+pub fn specialist_ask(lang: Lang, name: &str) -> String {
+    match lang {
+        Lang::En => format!(
+            "Zeca wants to hand this task to {name}. {name} works with its own engine and access, without Zeca's memory, and its answer comes back to Zeca."
+        ),
+        Lang::PtBr => format!(
+            "O Zeca quer passar esta tarefa para {name}. {name} trabalha com o próprio motor e acesso, sem a memória do Zeca, e a resposta volta para o Zeca."
+        ),
+        Lang::Es => format!(
+            "Zeca quiere pasar esta tarea a {name}. {name} trabaja con su propio motor y acceso, sin la memoria de Zeca, y su respuesta vuelve a Zeca."
+        ),
+        Lang::Zh => format!(
+            "Zeca 想把这项任务交给 {name}。{name} 使用自己的引擎和权限工作，不带 Zeca 的记忆，它的回答会返回给 Zeca。"
+        ),
+    }
+}
+
 /// The notification when agent events can't reach Vults: another program holds its connection.
 pub fn hooks_unreachable(lang: Lang) -> (&'static str, &'static str) {
     match lang {

@@ -3467,6 +3467,8 @@ export default {
   "1 archived project": "1 proyecto archivado",
   "{n} archived projects": "{n} proyectos archivados",
   "Agents in WSL": "Agentes en WSL",
+  "Zeca hands tasks to specialists": "Zeca pasa tareas a especialistas",
+  "Let Zeca ask one of your specialist profiles to do a task. A card shows which specialist gets which task, and nothing runs until you allow it. The specialist works with its own engine and access, without Zeca's memory, and its answer comes back to Zeca. For now only with an API provider: the guide's Chat page says how it works.": "Deja que Zeca pida a uno de tus perfiles especialistas que haga una tarea. Una tarjeta muestra qué especialista recibe qué tarea, y nada se ejecuta hasta que lo permitas. El especialista trabaja con su propio motor y acceso, sin la memoria de Zeca, y su respuesta vuelve a Zeca. Por ahora solo con un proveedor de API: la página Chat de la guía explica cómo funciona.",
   "Show the sessions of agents that run inside a WSL distro, answer their cards, and chat in a distro's folder with the agents installed there. Each distro is turned on in Settings, under Machines. It is still being tested: the guide says what does not reach a distro yet.": "Muestra las sesiones de los agentes que se ejecutan dentro de una distro de WSL, responde a sus tarjetas y conversa en una carpeta de la distro con los agentes instalados allí. Cada distro se activa en Ajustes, en Máquinas. Todavía está en pruebas: la guía dice lo que aún no llega a una distro.",
   "Runs in the WSL distro {name}.": "Se ejecuta en la distro de WSL {name}.",
   "Machine": "Máquina",

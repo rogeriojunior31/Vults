@@ -15,6 +15,9 @@ pub enum Lab {
     /// Agents inside a WSL distro, through a bridge in the distro (docs/dev/wsl.md). Off, no
     /// `wsl.exe` is ever started.
     Wsl,
+    /// Zeca hands a task to a specialist profile (`specialist_ask`, X11), after the user's click.
+    /// Off, the tool is never offered.
+    SpecialistAsk,
 }
 
 /// One row of Settings → Labs.
@@ -62,6 +65,14 @@ pub const LABS: &[Entry] = &[
         id: "wsl",
         name: "Agents in WSL",
         about: "Show the sessions of agents that run inside a WSL distro, answer their cards, and chat in a distro's folder with the agents installed there. Each distro is turned on in Settings, under Machines. It is still being tested: the guide says what does not reach a distro yet.",
+        restart: false,
+        requires: None,
+    },
+    Entry {
+        lab: Lab::SpecialistAsk,
+        id: "specialist-ask",
+        name: "Zeca hands tasks to specialists",
+        about: "Let Zeca ask one of your specialist profiles to do a task. A card shows which specialist gets which task, and nothing runs until you allow it. The specialist works with its own engine and access, without Zeca's memory, and its answer comes back to Zeca. For now only with an API provider: the guide's Chat page says how it works.",
         restart: false,
         requires: None,
     },
@@ -158,5 +169,8 @@ mod tests {
         // WSL is off until chosen: nothing of it starts by itself.
         assert!(!on(&chosen, Lab::Wsl));
         assert_eq!(Lab::of("wsl"), Some(Lab::Wsl));
+        // Zeca hands nothing to a specialist until chosen.
+        assert!(!on(&chosen, Lab::SpecialistAsk));
+        assert_eq!(Lab::of("specialist-ask"), Some(Lab::SpecialistAsk));
     }
 }

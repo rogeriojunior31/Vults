@@ -58,6 +58,15 @@ pub trait Tool: Send + Sync + std::fmt::Debug {
     fn activity_mode(&self) -> Option<&'static str> {
         None
     }
+    /// What the model reads when a card's call did not run: a policy denied it, or the user did
+    /// not allow it (Deny, Stop, no answer). Each tool names what did not happen.
+    fn refusal(&self, by_policy: bool) -> String {
+        if by_policy {
+            "This GitHub write is denied by the active policy.".into()
+        } else {
+            "The user did not approve this GitHub write.".into()
+        }
+    }
 }
 
 pub(crate) fn activity_detail(tools: &Tools, name: &str, input: &Value) -> String {
@@ -142,7 +151,7 @@ pub(crate) async fn run_with_approval(
         && !settled.answer.allows()
     {
         approver.settled(name, &prepared.target, settled);
-        return ("This GitHub write is denied by the active policy.".into(), true);
+        return (tool.refusal(true), true);
     }
     let answer = approver.wait(&permission_id, name, &prepared.target);
     let detail = super::Detail {
@@ -173,7 +182,7 @@ pub(crate) async fn run_with_approval(
             Ok(text) => (cut(text), false),
             Err(error) => (cut(error), true),
         },
-        _ => ("The user did not approve this GitHub write.".into(), true),
+        _ => (tool.refusal(false), true),
     }
 }
 
@@ -354,6 +363,72 @@ pub(crate) mod tests {
             assert_eq!(result.1, !should_run);
             assert_eq!(calls.load(Ordering::SeqCst), usize::from(should_run));
         }
+    }
+
+    #[tokio::test]
+    async fn a_card_not_allowed_returns_the_tools_own_refusal() {
+        #[derive(Debug)]
+        struct Handoff(Arc<AtomicUsize>);
+        impl Tool for Handoff {
+            fn name(&self) -> &str {
+                "specialist_ask"
+            }
+            fn description(&self) -> &str {
+                "hand a task over"
+            }
+            fn schema(&self) -> Value {
+                json!({"type":"object"})
+            }
+            fn call<'a>(&'a self, _: &'a Value) -> BoxFuture<'a, Result<String, String>> {
+                Box::pin(async { Err("card required".into()) })
+            }
+            fn approval<'a>(&'a self, _: &'a Value) -> Option<BoxFuture<'a, Result<ToolApproval, String>>> {
+                Some(Box::pin(async {
+                    Ok(ToolApproval {
+                        target: "Reviewer · Review".into(),
+                        description: "Hand it over".into(),
+                        full: "Review".into(),
+                        context: json!({}),
+                    })
+                }))
+            }
+            fn call_approved<'a>(
+                &'a self,
+                _: &'a Value,
+                _: &'a Value,
+            ) -> BoxFuture<'a, Result<String, String>> {
+                self.0.fetch_add(1, Ordering::SeqCst);
+                Box::pin(async { Ok("answer".into()) })
+            }
+            fn refusal(&self, _: bool) -> String {
+                "Nothing ran.".into()
+            }
+        }
+        /// Stop closes every card: its answer never comes.
+        struct Stopped;
+        impl crate::Approver for Stopped {
+            fn wait(&self, _: &str, _: &str, _: &str) -> tokio::sync::oneshot::Receiver<crate::Answer> {
+                tokio::sync::oneshot::channel().1
+            }
+        }
+        let calls = Arc::new(AtomicUsize::new(0));
+        let tools: Tools = vec![Arc::new(Handoff(calls.clone()))];
+        let deny = FixedAnswer(crate::Answer::Deny);
+        for approver in [&deny as &dyn crate::Approver, &Stopped] {
+            let (tx, _rx) = tokio::sync::mpsc::channel(4);
+            let result = run_with_approval(
+                &tools,
+                "specialist_ask",
+                "call",
+                &json!({}),
+                approver,
+                &std::sync::Mutex::new(None),
+                &tx,
+            )
+            .await;
+            assert_eq!(result, ("Nothing ran.".to_string(), true));
+        }
+        assert_eq!(calls.load(Ordering::SeqCst), 0);
     }
 
     #[tokio::test]

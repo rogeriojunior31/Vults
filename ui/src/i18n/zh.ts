@@ -3467,6 +3467,8 @@ export default {
   "1 archived project": "1 个已归档项目",
   "{n} archived projects": "{n} 个已归档项目",
   "Agents in WSL": "WSL 中的代理",
+  "Zeca hands tasks to specialists": "Zeca 把任务交给专家",
+  "Let Zeca ask one of your specialist profiles to do a task. A card shows which specialist gets which task, and nothing runs until you allow it. The specialist works with its own engine and access, without Zeca's memory, and its answer comes back to Zeca. For now only with an API provider: the guide's Chat page says how it works.": "让 Zeca 请你的某个专家配置来完成一项任务。卡片会显示哪位专家接到哪项任务，在你允许之前什么都不会运行。专家使用自己的引擎和权限工作，不带 Zeca 的记忆，它的回答会返回给 Zeca。目前仅支持 API 提供方：指南的“聊天”页面说明了它如何工作。",
   "Show the sessions of agents that run inside a WSL distro, answer their cards, and chat in a distro's folder with the agents installed there. Each distro is turned on in Settings, under Machines. It is still being tested: the guide says what does not reach a distro yet.": "显示在 WSL 发行版中运行的代理的会话，回答它们的卡片，并在发行版的文件夹中与安装在那里的代理聊天。每个发行版在设置的“机器”中开启。仍在测试中：指南说明了哪些功能尚未覆盖发行版。",
   "Runs in the WSL distro {name}.": "在 WSL 发行版 {name} 中运行。",
   "Machine": "机器",
