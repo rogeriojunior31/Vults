@@ -1651,6 +1651,43 @@ for (const id of ['gyps-fulvus', 'gyps-rueppelli', 'torgos']) {
   assert.notEqual(colors(inside), colors(zeca), `${id} flicks its own shoulder, not Zeca's feathers`);
 }
 console.log('check-surface-continuity: each species flicks a shoulder of its own colors');
+// The pointer over a session's bird: its temper says what it makes of it.
+{
+  const media = window.matchMedia, timeout = window.setTimeout;
+  let reduce = false;
+  window.matchMedia = query => query.includes('prefers-reduced-motion') ? { get matches() { return reduce; }, addEventListener() {} } : media(query);
+  window.setTimeout = () => 0;
+  setDayPart('day'); setMusic(false); Clock.freeze(3_000_000);
+  const make = () => {
+    const scene = new Scene({ width: 300, height: 108, wire: 100, zeca: null, vults: { max: 3, scale: 1, at: i => ({ x: i * 40, wire: 100 }) }, skyTop: 0, flights: false, reflow: false, emotes: false });
+    scene.colors = { wire: '#000', claude: '#000', codex: '#000' }; scene.cache = () => ({ drawShot() {} });
+    return scene;
+  };
+  const bird = (id, species) => ({ ...skipSession, id, status: 'idle', attention: 'quiet', waiting: false, card: false, rested: false, species });
+  const scene = make();
+  scene.update([bird('timid', 'aura'), bird('lazy', 'vultur'), bird('bold', 'gyps-fulvus')], null, null);
+  scene.hover('codex:timid');
+  assert.equal(scene.playing('codex:timid'), 'startle', 'A timid bird starts when the pointer comes over it');
+  scene.hover('codex:lazy');
+  assert.equal(scene.playing('codex:lazy'), 'idle', 'A condor takes no notice');
+  // Leaving and coming back at once: no second start within its while.
+  Clock.freeze(3_002_000); scene.hover(null); scene.hover('codex:timid');
+  assert.notEqual(scene.playing('codex:timid'), 'startle', 'It reacts once in a while, not on every pass');
+  Clock.freeze(3_020_000); scene.hover(null); scene.hover('codex:timid');
+  assert.equal(scene.playing('codex:timid'), 'startle');
+  // Petted (the pointer resting on it): a griffon preens, a condor nods off.
+  Clock.freeze(3_040_000);
+  assert.equal(scene.pet('codex:bold'), true); assert.equal(scene.playing('codex:bold'), 'preen', 'A petted griffon preens');
+  assert.equal(scene.pet('codex:lazy'), true); assert.equal(scene.playing('codex:lazy'), 'doze', 'A petted condor nods off');
+  assert.equal(scene.pet('codex:bold'), false, 'Petted once in a while');
+  const still = make(); reduce = true;
+  still.update([bird('timid', 'aura')], null, null); still.hover('codex:timid');
+  assert.equal(still.pet('codex:timid'), false, 'Reduced motion: no preen');
+  assert.notEqual(still.playing('codex:timid'), 'startle', 'Reduced motion: no start');
+  window.matchMedia = media; window.setTimeout = timeout; Clock.freeze(null);
+}
+console.log('check-surface-continuity: the pointer over a bird: a timid one starts, a condor takes no notice, petted it preens or nods off, once in a while, never with less motion');
+
 
 
 

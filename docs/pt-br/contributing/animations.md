@@ -1,5 +1,5 @@
 # Animações
-<!-- source: 823e00be7227 -->
+<!-- source: 2bf6a194594f -->
 
 O Zeca e os vults são urubus-de-cabeça-preta (*Coragyps atratus*). Cada clipe nasce de algo que um
 urubu-de-cabeça-preta de verdade faz, para que a ave seja lida como urubu antes de ser lida como luz de status.
@@ -104,6 +104,12 @@ se assusta; três cliques seguidos e ele se estufa e chia. Quando o app abre, el
 no fio, pousa com um achatamento (afofado, afundado sobre as pernas dobradas) e um quique, e acena um olá;
 a ilha recolhe quando ele termina. O achatamento é desenhado com as próprias partes dele, então toda espécie e todo
 visual sazonal pousa do mesmo jeito. Com movimento reduzido não há olá.
+
+O bando também percebe você, cada um pelo seu temperamento: com o ponteiro (ou o teclado, na ilha
+aberta) sobre a ave de uma sessão, uma tímida se assusta, uma inquieta mexe nas penas, uma ousada
+faz a sua assinatura, uma imponente sustenta o seu olhar e um condor nem olha. Deixe o ponteiro
+sobre ela e ela alisa as penas; um condor cochila. Cada reação vem no máximo a cada 8 s (o
+carinho, a cada 6 s), nunca com movimento reduzido e nunca por cima de trabalho, de um voo ou de um card.
 
 <a id="marks-over-the-head"></a>
 

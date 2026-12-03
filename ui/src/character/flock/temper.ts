@@ -18,22 +18,28 @@ export interface Behavior {
   fidget: [number, number];
   /** What it does then, in turn: a clip of its set (one it lacks is skipped). */
   gestures: string[];
+  /** When the pointer comes over it: whether it looks at you, and what it does (a clip), if anything. */
+  noticed: { look: boolean; clip: string | null };
+  /** When the pointer rests on it a while (petted): what it does. */
+  petted: string;
 }
 
 export const TEMPERS: Record<Temper, Behavior> = {
   // Busy and social (the black vulture, the Egyptian's stone tools, the palm-nut's foraging):
-  // late to sleep, quick back into the air, tight fast laps, always at something.
-  restless: { nap: 1.6, rest: 0.6, lap: 0.85, fidget: [20_000, 40_000], gestures: ["preen", "signature"] },
-  // Wary foragers that keep to themselves (the Cathartes, the hooded vulture): little display.
-  timid: { nap: 1, rest: 0.8, lap: 1, fidget: [45_000, 75_000], gestures: ["preen"] },
-  // The griffons' crowds, quick to squabble and show off at a carcass.
-  bold: { nap: 1.2, rest: 1, lap: 0.95, fidget: [35_000, 60_000], gestures: ["signature", "preen"] },
+  // late to sleep, quick back into the air, tight fast laps, always at something; noticed, it
+  // fusses with its feathers.
+  restless: { nap: 1.6, rest: 0.6, lap: 0.85, fidget: [20_000, 40_000], gestures: ["preen", "signature"], noticed: { look: true, clip: "preen" }, petted: "preen" },
+  // Wary foragers that keep to themselves (the Cathartes, the hooded vulture): little display,
+  // and a start when you come close.
+  timid: { nap: 1, rest: 0.8, lap: 1, fidget: [45_000, 75_000], gestures: ["preen"], noticed: { look: true, clip: "startle" }, petted: "preen" },
+  // The griffons' crowds, quick to squabble and show off at a carcass: noticed, they show off.
+  bold: { nap: 1.2, rest: 1, lap: 0.95, fidget: [35_000, 60_000], gestures: ["signature", "preen"], noticed: { look: true, clip: "signature" }, petted: "preen" },
   // The condors wait on the perch for a thermal strong enough, then glide for hours: they doze
-  // soon, rest long, and their laps are slow and wide.
-  lazy: { nap: 0.5, rest: 1.8, lap: 1.35, fidget: [90_000, 150_000], gestures: ["preen"] },
+  // soon, rest long, and their laps are slow and wide; a pointer is beneath their notice.
+  lazy: { nap: 0.5, rest: 1.8, lap: 1.35, fidget: [90_000, 150_000], gestures: ["preen"], noticed: { look: false, clip: null }, petted: "doze" },
   // The dominant ones others give way to (the king, the cinereous, the lappet-faced): unhurried,
-  // and when they move it is to be seen.
-  regal: { nap: 1, rest: 1.4, lap: 1.2, fidget: [60_000, 100_000], gestures: ["signature"] },
+  // and when they move it is to be seen; noticed, they hold your look.
+  regal: { nap: 1, rest: 1.4, lap: 1.2, fidget: [60_000, 100_000], gestures: ["signature"], noticed: { look: true, clip: null }, petted: "preen" },
 };
 
 /** Each species' temper, by its id in `SPECIES`. One not listed (a new species) is timid. */

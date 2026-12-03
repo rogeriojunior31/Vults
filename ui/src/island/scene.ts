@@ -14,6 +14,11 @@ import { perchOf } from "../character/zeca";
 import { clipFor, emoteFor } from "./behavior";
 import { perchedSignature } from "../character/flock";
 import { behaviorOf, fidgetDelay, gestureOf } from "../character/flock/temper";
+
+/** A bird reacts to the pointer coming over it at most this often. */
+const NOTICED_EVERY_MS = 8_000;
+/** And to being petted (the pointer resting on it), at most this often, as Zeca preens. */
+const PETTED_EVERY_MS = 6_000;
 import { jitter, speciesOf, zecaSet } from "./flock";
 import { dayPart } from "./daypart";
 
@@ -197,6 +202,9 @@ interface Flock {
    *  it has done since it started resting. */
   fidgetAt?: number;
   fidgets?: number;
+  /** When it last reacted to the pointer coming over it, and to the pointer resting on it. */
+  noticedAt?: number;
+  pettedAt?: number;
 }
 
 /** Milliseconds until a looping clip shows its next frame. */
@@ -230,6 +238,8 @@ export class Scene {
   private dpr = pixelRatio();
   private readonly layout: SceneLayout;
   private zeca: Flock | null = null;
+  /** The session whose bird the pointer is over (`hover`). */
+  private hovered: string | null = null;
   private readonly vults = new Map<string, Vult>();
   private timer: number | undefined;
   /** One frame cache per species: frames are cached by object, and each set has its own. */
@@ -489,11 +499,37 @@ export class Scene {
   hover(k: string | null): void {
     const now = Clock.now();
     let changed = false;
+    const entered = k !== this.hovered;
+    this.hovered = k;
     for (const v of this.vults.values()) {
       const over = v.key === k && !v.leaving && !v.roosting;
-      changed = v.bird.lookAt(over ? "front" : null, now) || changed;
+      // Its temper says what it makes of you: a condor does not even look.
+      const noticed = behaviorOf(v.species).noticed;
+      changed = v.bird.lookAt(over && noticed.look ? "front" : null, now) || changed;
+      // Coming over it, once in a while: a timid one starts, a restless one fusses, a bold one
+      // shows off. Never with less motion, and `react` refuses it over work, flight or a card.
+      if (over && entered && noticed.clip && !calm() && now - (v.noticedAt ?? -Infinity) >= NOTICED_EVERY_MS) {
+        let clip = noticed.clip;
+        if (clip === "signature" && !perchedSignature(v.set)) clip = "preen";
+        if (v.bird.react(clip, now)) {
+          v.noticedAt = now;
+          changed = true;
+        }
+      }
     }
     if (changed) this.schedule(0);
+  }
+
+  /** The pointer has rested on a session's bird a while: petted, it preens (a condor nods off).
+   *  Once in a while, never with less motion, never over work, flight or a card. */
+  pet(k: string): boolean {
+    const v = this.vults.get(k);
+    const now = Clock.now();
+    if (!v || v.leaving || v.roosting || calm() || now - (v.pettedAt ?? -Infinity) < PETTED_EVERY_MS) return false;
+    if (!v.bird.react(behaviorOf(v.species).petted, now)) return false;
+    v.pettedAt = now;
+    this.schedule(0);
+    return true;
   }
 
   /** Where Zeca looks while resting (the pointer's side, or at you). */

@@ -93,6 +93,12 @@ down onto his wire, lands with a squash (fluffed, sunk onto bent legs) and a bou
 the island folds once he is done. The squash is drawn with his own parts, so every species and every
 seasonal look lands the same way. With reduced motion there is no hello.
 
+The flock notices you too, each by its temper: with the pointer (or the keyboard, on the open
+island) over a session's bird, a timid one starts, a restless one fusses with its feathers, a bold
+one plays its signature, a regal one holds your look and a condor does not even look. Rest the
+pointer on it and it preens; a condor nods off. Each reaction comes at most every 8 s (petting,
+every 6 s), never with reduced motion, and never over work, a flight or a card.
+
 ## Marks over the head
 
 A small pixel mark over a bird's head says its state at a glance, in the island's state colors. It

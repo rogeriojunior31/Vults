@@ -1708,6 +1708,9 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
 
   let overZeca = false;
   let restTimer: number | undefined;
+  /** The pointer resting on a session's bird in the pill: after a while it is petted. */
+  let petTimer: number | undefined;
+  let petting: string | null = null;
   let lastPreen = 0;
   let clicks: number[] = [];
   /** Until when the start-up hello shows. */
@@ -1760,6 +1763,22 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
         mark.setAttribute("aria-hidden", "true");
         const b = el("button", { class: `habitat-bird ${s.status}${chosen && key(chosen) === key(s) ? " chosen" : ""}`, onclick: () => tapBird(s) }, el("span", { class: "label" }, el("span", { class: "name", text: name }), mark));
         b.dataset.key = slot.key;
+        // The pointer or the keyboard on its bird: it reacts as its temper says, and petted (the
+        // pointer resting on it) it preens or nods off, as in the pill.
+        const notice = () => {
+          habitatScene.hover(slot.key);
+          window.clearTimeout(petTimer);
+          petting = slot.key;
+          petTimer = window.setTimeout(() => { if (petting === slot.key) habitatScene.pet(slot.key); }, PREEN_AFTER_MS);
+        };
+        const forget = () => {
+          habitatScene.hover(null);
+          if (petting === slot.key) { window.clearTimeout(petTimer); petting = null; }
+        };
+        b.addEventListener("pointerenter", notice);
+        b.addEventListener("pointerleave", forget);
+        b.addEventListener("focus", () => habitatScene.hover(slot.key));
+        b.addEventListener("blur", forget);
         const column = habitatWidth / habitatColumns;
         const x = slot.x / OPEN_ZOOM;
         const width = slot.width / OPEN_ZOOM;
@@ -1850,6 +1869,12 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
     const under = fsm.mode === "compact" && e ? vultAt(e.clientX) : null;
     compactScene.hover(under);
     if (under) sky.call(under);
+    // Resting on a bird is petting it: its temper says what it does then.
+    if (under !== petting) {
+      window.clearTimeout(petTimer);
+      petting = under;
+      if (under) petTimer = window.setTimeout(() => { if (petting === under) compactScene.pet(under); }, PREEN_AFTER_MS);
+    }
     const box = fsm.mode === "open" && e ? focusScene.zecaBox() : null;
     if (!box || !e || !focusScene.canvas.isConnected) {
       if (overZeca || e === null) focusScene.lookAt(null);
