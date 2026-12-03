@@ -226,6 +226,8 @@ const nest = createNest(
       onMerged: (cb) => Bridge.onRowMerged(cb),
     },
     settings: (section) => void Bridge.openSettings(section),
+    // The app's `settings` event applies it here and in every other window.
+    setTheme: (theme) => void Bridge.setTheme(theme).catch((e: unknown) => console.warn("theme not changed", e)),
     savePlace: async tab => { ++navigationRevision; questions.depart(); await Bridge.nestTabSet(tab); },
     openDictation: () => void Bridge.openNest("dictation"),
     setZeca: (on) => void Bridge.setZeca(on),

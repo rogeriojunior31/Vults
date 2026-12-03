@@ -3603,4 +3603,13 @@ export default {
   "Claude Code in the WSL distro {name}": "WSL 发行版 {name} 中的 Claude Code",
   "Codex in the WSL distro {name}": "WSL 发行版 {name} 中的 Codex",
   "Usage on your machines": "你的各台机器上的用量",
+  "Settings · {page}": "设置 · {page}",
+  "Theme: {name}": "主题：{name}",
+  "Switch theme": "切换主题",
+  "Conversations panel": "对话面板",
+  "Shows or folds the list of conversations beside the Room's Chat.": "显示或收起 Room 聊天旁的对话列表。",
+  "Find in the conversation": "在对话中查找",
+  "Searches what was said in the open conversation.": "搜索当前打开的对话中说过的内容。",
+  "Earlier messages": "之前的消息",
+  "In an empty message box, brings back what you sent before.": "在空的消息框中，调出你之前发送的内容。",
 } satisfies Record<string, string>;

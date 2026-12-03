@@ -3603,4 +3603,13 @@ export default {
   "Claude Code in the WSL distro {name}": "Claude Code na distro do WSL {name}",
   "Codex in the WSL distro {name}": "Codex na distro do WSL {name}",
   "Usage on your machines": "Uso nas suas máquinas",
+  "Settings · {page}": "Configurações · {page}",
+  "Theme: {name}": "Tema: {name}",
+  "Switch theme": "Trocar o tema",
+  "Conversations panel": "Painel de conversas",
+  "Shows or folds the list of conversations beside the Room's Chat.": "Mostra ou recolhe a lista de conversas ao lado do Chat do Room.",
+  "Find in the conversation": "Procurar na conversa",
+  "Searches what was said in the open conversation.": "Procura o que foi dito na conversa aberta.",
+  "Earlier messages": "Mensagens anteriores",
+  "In an empty message box, brings back what you sent before.": "Com a caixa de mensagem vazia, traz de volta o que você enviou antes.",
 } satisfies Record<string, string>;

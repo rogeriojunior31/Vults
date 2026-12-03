@@ -1485,7 +1485,19 @@ console.log('check-settings-ui: a removal asks first, cancels by button or Escap
   root.querySelectorAll(".settings-result")[0].fire("click"); await tick();
   assert.equal(location.hash, "activity", "A result opens its page");
   assert.equal(field.value, "", "and the field clears");
-  console.log(`check-settings-ui: settings search over ${rows.length} rows; a result opens its page and row`);
+  // X3: the palette's link to one row (`<page>-<place in the index>`) opens its page at that row.
+  const indexRows = [...index.matchAll(/\{ place: "([a-z]+)", title: (".*?") \},\n/g)].map(m => ({ place: m[1], title: JSON.parse(m[2]) }));
+  const at = indexRows.findIndex(r => r.place === "chat" && r.title === "Name conversations with a model");
+  assert.ok(at > 0);
+  await go("General");
+  events.onSettingsSection(`chat-${at}`); await tick();
+  assert.equal(location.hash, "chat", "the row's page opens");
+  // A later repaint draws the page again; the focus, kept by its row's key, says where it landed.
+  assert.equal(document.activeElement?.dataset.setting, "Name conversations with a model", "and the focus lands on the row");
+  await go("General");
+  events.onSettingsSection(`appearance-${at}`); await tick();
+  assert.equal(location.hash, "general", "a link whose page and row disagree goes nowhere");
+  console.log(`check-settings-ui: settings search over ${rows.length} rows; a result opens its page and row; a palette link lands on its row`);
 }
 
 // About: a report for help goes to the clipboard, and says so.

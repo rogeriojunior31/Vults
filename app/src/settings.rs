@@ -1080,7 +1080,10 @@ pub fn lang(app: &AppHandle) -> vults_core::i18n::Lang {
 
 #[tauri::command]
 pub fn set_theme(app: AppHandle, window: tauri::Webview, theme: Theme) -> Result<(), String> {
-    crate::settings_page(&window)?;
+    // The Nest's palette switches it too (X3): a theme grants nothing.
+    if window.label() != crate::NEST {
+        crate::settings_page(&window)?;
+    }
     edit(&app, |s| s.theme = theme)?;
     let _ = app.emit("settings", serde_json::json!({ "theme": theme }));
     Ok(())

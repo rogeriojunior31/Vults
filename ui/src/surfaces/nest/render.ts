@@ -14,7 +14,8 @@ import { createPlans } from "./plans";
 // The Nest's page takes its backend: four tabs and the gear (ADR 0006). Chat keeps
 // Memory beside it; Activity holds Week, By project, History, Cost, Traces and Audit.
 // Specialist recipients remain available with Zeca off.
-import type { AgentProfileState, AgentProfile, MediaAction, NowPlaying, Size, SpendToday } from "../../bridge";
+import type { AgentProfileState, AgentProfile, MediaAction, NowPlaying, Size, SpendToday, Theme } from "../../bridge";
+import { currentTheme } from "../../theme";
 import { el } from "../../dom";
 import { createPalette, paletteItems } from "../../palette";
 import { t } from "../../i18n";
@@ -141,6 +142,8 @@ export interface NestBackend {
   connections: ConnectionsActions;
   /** The gear: Settings. */
   settings: (section?: string) => void;
+  /** The palette's *Theme* items; the app announces the change to every window. */
+  setTheme?: (theme: Theme) => void;
   /** The footer's switch. */
   setZeca: (on: boolean) => void;
   /** The footer's way back. */
@@ -1064,6 +1067,7 @@ export function createNest(
       fresh: () => { chooseTab("chat"); chat.newConversation(); },
       settings: page => backend.settings(page),
       labs,
+      theme: backend.setTheme ? { set: backend.setTheme, current: currentTheme() } : undefined,
     });
     palette.open(items());
     // The saved conversations come a moment later; what was typed stays.
@@ -1080,6 +1084,10 @@ export function createNest(
       e.preventDefault();
       chooseTab("chat");
       chat.newConversation();
+    } else if (key === "b" && !e.shiftKey && tab === "chat") {
+      // The Chat's side panel of conversations, as its header button folds it (X15).
+      e.preventDefault();
+      recentButton.click();
     }
   });
   // Alt+1 to 5 pick a tab by the key's place, whatever the layout (a hidden Chat is skipped); Esc

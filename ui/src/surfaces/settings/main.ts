@@ -4,7 +4,7 @@ import { failure } from "../../errors";
 import { dictationStatus } from "../../island/dictation";
 import { sidePanel } from "../nest/panels";
 import { createRecentAnswers } from "../nest/records";
-import { applyTheme, DEFAULT_THEME } from "../../theme";
+import { applyTheme, DEFAULT_THEME, THEMES } from "../../theme";
 import { ISLAND_WIDTHS, restoreWidth, saveWidth, watchWidth } from "../../island/geometry";
 // Settings, a webview of the Nest's window (ADR 0006): a sidebar and one page per section. Installing hooks always goes through a
 // diff the user reviews first.
@@ -17,7 +17,7 @@ import { perchOf } from "../../character/zeca";
 import { AGENTS as REGISTRY } from "../../agents";
 import { acpSummary, apiSummary, dot, engineSummary } from "./provider-status";
 import { brandMark } from "../../brands";
-import { setPlaceShown, createSettingsSearch, setListedRows, type Found } from "./search";
+import { setPlaceShown, createSettingsSearch, setListedRows, settingsRow, type Found } from "./search";
 import { LABS, labOn } from "../../labs";
 import { CONNECTORS, connectorError } from "../../connectors";
 import { FLOCK_POOLS, FLOCKS } from "./flock-pools";
@@ -166,10 +166,13 @@ window.addEventListener("keydown", (e) => {
 const asked = (section: string): Page | null => section === "chatmemory" ? "zeca" : section === "dictationdiagnostics" ? "about" : dictationSetting(section) ? "dictation" : PAGES.find((p) => p.id === section)?.id ?? null;
 /** The page the app asked for (the tray's Set up agents…), else General until the agents are read:
  *  Agents when one has no hooks yet or older ones (`chooseStart`). */
-let focusDestination = dictationSetting(location.hash.slice(1)) !== null || location.hash.slice(1) === "chatmemory";
-let chatSection: "memory" | null = location.hash.slice(1) === "chatmemory" ? "memory" : null;
-let dictationSection: DictationSetting = dictationSetting(location.hash.slice(1)) ?? "voice";
-const linked = asked(location.hash.slice(1));
+/** Opened from the palette at one row (X3): its page, and the row is landed on once drawn. */
+const linkedRow = settingsRow(location.hash.slice(1));
+const linkedPlace = linkedRow?.place ?? location.hash.slice(1);
+let focusDestination = dictationSetting(linkedPlace) !== null || linkedPlace === "chatmemory";
+let chatSection: "memory" | null = linkedPlace === "chatmemory" ? "memory" : null;
+let dictationSection: DictationSetting = dictationSetting(linkedPlace) ?? "voice";
+const linked = asked(linkedPlace);
 let page: Page = linked ?? "general";
 /** The user went to a page: the start page no longer moves. */
 let navigated = linked !== null;
@@ -315,14 +318,6 @@ let theme: Theme = DEFAULT_THEME;
 let themeNote: string | null = null;
 /** A theme being saved: the tiles wait, so two clicks never race. */
 let themeSaving = false;
-/** SP Night's flavors keep their names in every language. */
-const THEMES: [Theme, string][] = [
-  ["dark", tk("Dark")],
-  ["light", tk("Light")],
-  ["sp-night-paulista", "SP Night: Noite Paulista"],
-  ["sp-night-garoa", "SP Night: Garoa"],
-  ["sp-night-jaragua", "SP Night: Pico do Jaraguá"], // check-english:allow
-];
 /** Seconds the open island waits before folding, as the settings offer them. */
 const FOLD_CHOICES = [5, 10, 15, 30, 60];
 let zecaSpecies = "atratus";
@@ -2061,6 +2056,9 @@ function shortcutsPage(): HTMLElement[] {
       row(t("Command palette"), t("Find a session, open a tab or prepare a chat command in Quick or Room."), keycaps("Ctrl+K")),
       row(t("New conversation"), t("Starts a new chat conversation in the Room, as /new does."), keycaps("Ctrl+N")),
       row(t("The Nest's tabs"), t("Choose Flock, Chat, Dictation, Connections or Activity. Esc leaves Full."), keycaps("Alt+1–5")),
+      row(t("Conversations panel"), t("Shows or folds the list of conversations beside the Room's Chat."), keycaps("Ctrl+B")),
+      row(t("Find in the conversation"), t("Searches what was said in the open conversation."), keycaps("Ctrl+F")),
+      row(t("Earlier messages"), t("In an empty message box, brings back what you sent before."), keycaps("↑ ↓")),
     ),
     el("h2", { class: "settings-group-title", text: t("Dictation") }),
     ...dictation,
@@ -3409,7 +3407,7 @@ function placeName(place: string): string {
 }
 
 /** The row a search result opened, focused once its page is drawn. */
-let searchTarget: Found | null = null;
+let searchTarget: Found | null = linkedRow;
 /** What the pages list from data, for search: each agent, API provider and species, by its shown name. */
 function listSearchRows(): void {
   setListedRows([
@@ -3425,7 +3423,8 @@ listSearchRows();
 const narrowSettings = typeof window.matchMedia === "function" ? window.matchMedia("(max-width: 650px)") : null;
 narrowSettings?.addEventListener("change", () => render());
 
-const settingsSearch = createSettingsSearch(placeName, (row: Found) => {
+/** Opens the page a row sits on and lands on the row: a search result, or the palette's link. */
+function goToRow(row: Found): void {
   searchTarget = row;
   // An agent found opens its detail: choosing one only changes what is shown.
   const agent = AGENTS.find(a => row.key === `agent:${a.kind}`);
@@ -3433,7 +3432,8 @@ const settingsSearch = createSettingsSearch(placeName, (row: Found) => {
   const section = DICTATION_SETTINGS.find(s => `dictation${s.id}` === row.place);
   if (section) chooseDictation(section.id);
   else choosePage(row.place as Page);
-}, () => render());
+}
+const settingsSearch = createSettingsSearch(placeName, goToRow, () => render());
 
 const dictationNavigation = createDictationNavigation("dictationstyles", id => void Bridge.openNest(`dictation-${id}`), chooseDictation, () => chooseDictation("voice"));
 
@@ -3747,6 +3747,11 @@ const refreshMonitors = () =>
 void refreshMonitors();
 // The tray asks an open window for one page (Set up agents…).
 Bridge.onSettingsSection((section) => {
+  const row = settingsRow(section);
+  if (row) {
+    goToRow(row);
+    return;
+  }
   const p = asked(section);
   if (p) {
     focusDestination = true;

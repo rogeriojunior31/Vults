@@ -943,6 +943,36 @@ mod label_tests {
     }
 }
 
+#[cfg(test)]
+mod settings_link_tests {
+    #[test]
+    fn settings_opens_at_a_page_or_one_of_its_rows_and_nothing_else() {
+        for ok in [
+            "chat",
+            "dictationvoice",
+            "chat-12",
+            "appearance-0",
+            "shortcuts-1234",
+        ] {
+            assert!(super::settings_link(ok), "{ok}");
+        }
+        for bad in [
+            "",
+            "-1",
+            "chat-",
+            "chat-1a",
+            "Chat",
+            "chat-12345",
+            "chat-1-2",
+            "../x",
+            "chat#1",
+            "chat 1",
+        ] {
+            assert!(!super::settings_link(bad), "{bad}");
+        }
+    }
+}
+
 #[cfg(all(test, target_os = "linux"))]
 mod tests {
     #[test]
@@ -2269,9 +2299,18 @@ pub(crate) fn size_to(app: &AppHandle, size: &str, tab: Option<&str>) {
 /// Opens Settings, at `section` when given (a page id of `ui/src/surfaces/settings/main.ts`): a
 /// dialog over the Nest's window, which opens first if it was closed.
 pub(crate) fn open_settings(app: &AppHandle, section: Option<&str>) {
-    // A page id is a plain word: nothing else reaches the URL or the event.
-    let section = section.filter(|s| !s.is_empty() && s.chars().all(|c| c.is_ascii_lowercase()));
-    nest_window(app, None, section, None);
+    nest_window(app, None, section.filter(|s| settings_link(s)), None);
+}
+
+/// A page id, a plain word, or one row of it as the palette links it (`chat-12`, X3): nothing else
+/// reaches the URL or the event.
+fn settings_link(section: &str) -> bool {
+    let (page, row) = section.split_once('-').unwrap_or((section, "0"));
+    !page.is_empty()
+        && page.chars().all(|c| c.is_ascii_lowercase())
+        && !row.is_empty()
+        && row.len() <= 4
+        && row.chars().all(|c| c.is_ascii_digit())
 }
 
 #[tauri::command]
