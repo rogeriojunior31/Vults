@@ -31,6 +31,14 @@ What Vults promises:
   counts, never what was said. The sign-in of a distro's Claude Code crosses it only for Claude's
   banked resets, and this computer's Codex sign-in only for a clean Codex in a distro folder
   (both below).
+- **The preview window is a plain browser, walled off from Vults.** With the Lab *Preview window*
+  on, the [preview window](guide/preview.md) loads only `http` and `https` pages, never a `file:`,
+  `data:` or `javascript:` address nor Vults' own pages; every navigation of the page, its redirects
+  and the new windows it asks for pass that check (`app/src/preview.rs`). The page is a webview
+  that no capability names (`app/capabilities/`), so it can call nothing in the app, and its
+  window holds only the bar Vults draws above it. It keeps no cookies, storage or cache after it
+  closes, downloads nothing, and no agent drives it. It loads what you opened or typed, as your
+  browser would, and nothing by itself.
 - **Looking at a session's folder only reads it.** To see the files a session's commands wrote,
   at each turn's start and end the app lists its folder's repository with `git ls-files` and
   compares each file's size and modification time itself. Git reads no file's content and writes
@@ -164,7 +172,8 @@ What it keeps stays on this computer, is never sent anywhere, and is listed in
 Nothing else reaches the network. CI checks it: `scripts/check-network.sh` fails on a crate that
 depends on an HTTP client, or a file that names one or starts a network command, outside
 `scripts/network-allowlist.txt`, which names each one and why; and on a webview allowed to connect
-anywhere but the app.
+anywhere but the app. The one webview that does is the [preview window](guide/preview.md)'s page,
+a browser you point yourself (below), with no access to the app.
 
 | Request | Who starts it | What turns it on | Where |
 |---|---|---|---|
@@ -176,6 +185,7 @@ anywhere but the app.
 | The list of a provider's models | You, opening **Settings → Agents** with a key saved (or a local Ollama or LM Studio), or with **Try again** | The provider and key you chose | `crates/chat/src/providers.rs` |
 | A web search (Zeca's web, **Settings → Chat & voice**, off until you turn it on) | The API chat's model, during a turn you sent; through the network gate (200 a day, with page reads) | Brave Search or Tavily with your key, or your own SearXNG | `crates/chat/src/web.rs`, `app/src/web_tools.rs` |
 | A web page read (the same switch) | The API chat's model, during a turn you sent; through the network gate (the same 200) | The page's site, public addresses only; its text then goes to your API provider in a call of its own, with no tools | `crates/chat/src/web.rs`, `app/src/web_tools.rs` |
+| A page in the preview window (the Lab *Preview window*, off until you turn it on) | You: a link you opened there (with **Settings → General → Open links in** set to it), an address you typed, or a link the page itself follows | `http` and `https` only, never Vults' own pages; the page is a browser view with no access to the app, keeps nothing after it closes and is not driven by any agent | `app/src/preview.rs` |
 | A paired phone's cards and answers (**Settings → Phone**, off until you turn it on) | The app: each card it sends, and a read of each phone's box every 25 s; through the network gate (10,000 a day) | The relay you chose, which sees only sealed messages; in **Straight**, this computer listens on the address you gave instead | `crates/relay/src/client.rs`, `app/src/phone.rs` |
 | Codex's list of models | You, opening the chat's model picker with Codex (once per run) | The `codex` you logged into, through `codex app-server`'s `model/list` | `crates/chat/src/codex_server.rs` |
 | A chat turn through `claude` or `codex` | You, with each message | The engine you chose; the CLI talks to its own service on your login | `crates/chat/src/claude.rs`, `codex.rs`, `codex_server.rs` |

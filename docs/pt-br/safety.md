@@ -1,5 +1,5 @@
 # Segurança
-<!-- source: b6590ffc7bb4 -->
+<!-- source: 998b6325b521 -->
 
 O que o Vults promete:
 
@@ -32,6 +32,15 @@ O que o Vults promete:
   app mostra, os fluxos do chat e, dos logs, contagens de tokens, nunca o que foi dito. O login do
   Claude Code de uma distro só o atravessa para os reinícios guardados do Claude, e o login do
   Codex deste computador só para um Codex limpo numa pasta da distro (os dois abaixo).
+- **A janela de pré-visualização é um navegador comum, isolado do Vults.** Com o Lab *Janela de
+  pré-visualização* ligado, a [janela de pré-visualização](guide/preview.md) carrega só páginas
+  `http` e `https`, nunca um endereço `file:`, `data:` ou `javascript:` nem as páginas do próprio
+  Vults; cada navegação da página, seus redirecionamentos e as novas janelas que ela pede passam
+  por essa verificação (`app/src/preview.rs`). A página é um webview que nenhuma capability nomeia
+  (`app/capabilities/`), então ela não pode chamar nada no app, e a janela dela só tem a barra que o
+  Vults desenha acima. Ela não guarda cookies, armazenamento nem cache depois de fechada, não baixa
+  nada, e nenhum agente a controla. Ela carrega o que você abriu ou digitou, como o seu navegador
+  faria, e nada por conta própria.
 - **Olhar a pasta de uma sessão só a lê.** Para ver os arquivos que os comandos de uma sessão
   escreveram, no início e no fim de cada turno o app lista o repositório da pasta dela com
   `git ls-files` e ele mesmo compara o tamanho e a data de modificação de cada arquivo. O git não lê
@@ -180,7 +189,9 @@ O que ele guarda fica neste computador, nunca é enviado para lugar nenhum e est
 Nada mais chega à rede. O CI confere: o `scripts/check-network.sh` falha num crate que depende de um
 cliente HTTP, ou num arquivo que nomeia um ou inicia um comando de rede, fora do
 `scripts/network-allowlist.txt`, que nomeia cada um e o motivo; e num webview que possa se conectar a
-qualquer lugar além do próprio app.
+qualquer lugar além do próprio app. O único webview que se conecta é a página da
+[janela de pré-visualização](guide/preview.md), um navegador que você mesmo aponta (abaixo), sem
+acesso ao app.
 
 | Requisição | Quem inicia | O que a liga | Onde |
 |---|---|---|---|
@@ -192,6 +203,7 @@ qualquer lugar além do próprio app.
 | A lista de modelos de um provedor | Você, ao abrir **Settings → Agents** com uma chave salva (ou um Ollama ou LM Studio local), ou com **Try again** | O provedor e a chave que você escolheu | `crates/chat/src/providers.rs` |
 | Uma busca na web (a web do Zeca, **Settings → Chat & voice**, desligada até você ligar) | O modelo do chat por API, num turno que você mandou; pelo portão de rede (200 por dia, com as leituras de página) | Brave Search ou Tavily com a sua chave, ou o seu SearXNG | `crates/chat/src/web.rs`, `app/src/web_tools.rs` |
 | A leitura de uma página (o mesmo interruptor) | O modelo do chat por API, num turno que você mandou; pelo portão de rede (os mesmos 200) | O site da página, só endereços públicos; o texto dela então vai para o seu provedor de API numa chamada própria, sem ferramentas | `crates/chat/src/web.rs`, `app/src/web_tools.rs` |
+| Uma página na janela de pré-visualização (o Lab *Janela de pré-visualização*, desligado até você ligar) | Você: um link que abriu ali (com **Configurações → Geral → Abrir links em** apontando para ela), um endereço que digitou, ou um link que a própria página segue | Só `http` e `https`, nunca as páginas do próprio Vults; a página é uma vista de navegador sem acesso ao app, não guarda nada depois de fechada e nenhum agente a controla | `app/src/preview.rs` |
 | Os cards e as respostas de um telefone pareado (**Settings → Phone**, desligado até você ligar) | O app: cada card que ele manda, e uma leitura da caixa de cada telefone a cada 25 s; pelo portão de rede (10.000 por dia) | O relay que você escolheu, que só vê mensagens seladas; em **Direto**, este computador escuta no endereço que você deu | `crates/relay/src/client.rs`, `app/src/phone.rs` |
 | A lista de modelos do Codex | Você, abrindo o seletor de modelo do chat com o Codex (uma vez por execução) | O `codex` em que você fez login, pelo `model/list` do `codex app-server` | `crates/chat/src/codex_server.rs` |
 | Um turno do chat pelo `claude` ou pelo `codex` | Você, a cada mensagem | O motor que você escolheu; a CLI fala com o próprio serviço no seu login | `crates/chat/src/claude.rs`, `codex.rs`, `codex_server.rs` |

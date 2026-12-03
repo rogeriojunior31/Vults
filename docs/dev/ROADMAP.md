@@ -100,9 +100,10 @@ end as *finished* on the island and die in the chat)
 - [ ] Section 4 · Code: the project record's remaining fields (title, default engine, model and effort; instructions, actions and the per-folder picks folded in from `settings.json`); one live turn each for Codex and an ACP engine to confirm `conversation_read` through Zeca's MCP server (every CLI engine gets it now; Codex's approval form is from its schema, not yet from a real call) · P2 · L
 - [x] X7 · Steer a running turn: *Send now* on a queued message, Claude only (stream-json `priority: next`, read back by `--replay-user-messages`) · P2 · M
 - [ ] X11 · Zeca hands a task to a specialist (Labs) · P2 · M
-- [x] B2 · A session's local servers on its card, *Open* in the system browser (a Vults preview window waits for B3) · P2 · M
-- [ ] B1 · Open links in the system browser or a Vults window (needs B3's window) · P2 · S
-- [ ] B3, T7 · Preview window; resume after a usage limit (Lab) · P3 · L
+- [x] B2 · A session's local servers on its card, *Open* where links open (B1) · P2 · M
+- [x] B1 · *Open links in* (Settings → General): the system browser or the preview window, Ctrl+click always the system one; cards' and alerts' links, an issue's *Open in GitHub* and B2's *Open* follow it. Built 2026-12-02, tested without a desktop (`scripts/check-preview.mjs`, the settings' Rust tests). Open: the walk in the running app · P2 · S
+- [ ] B3 · Preview window behind the Lab `preview`: address bar, back and forward, reload, *Open in browser*, *Screenshot into the chat*; http(s) only, never the app's own origin, the page in no capability (no IPC), incognito, no downloads, no agent. Built 2026-12-02, its URL filter and bar tested without a desktop. Open: the walk in the running app (the two webviews' layout on KWin, the screenshot on WebKitGTK and WebView2), macOS's screenshot · P3 · L
+- [ ] T7 · Resume after a usage limit (Lab) · P3 · L
 
 **G. Icons across the whole app** (section 13, after A to F so each surface is redrawn once)
 - [x] I1 · Inventory and a check against new hand-drawn icons and glyphs (`scripts/check-icons.mjs`, its floor in `icons-baseline.json`) · P1 · S
@@ -223,8 +224,8 @@ CHANGELOG line. Every config write follows rule 3.
 - [ ] Z6f · OpenAI Responses API with native compaction, once testable with a key · P3 · M
 - [ ] T1-T6 · Conversations like t3code's Threads: new-conversation defaults in Settings, pin and archive, titles by a model, fork from a reply, search every conversation, copy as Markdown (docs/dev/t3-parity.md §7) · P2 · M
 - [ ] T7 · Resume after a usage limit resets; settle idle conversations (Lab first) · P3 · L
-- [ ] B1-B2 · Open links in the system browser or a Vults window; a session's local server on its card with Open (t3-parity §8) · P2 · S-M
-- [ ] B3-B4 · A preview window, then agent access to it through the `vults-zeca` MCP, each act a card (Lab first) · P3 · L
+- [x] B1-B2 · Open links in the system browser or a Vults window; a session's local server on its card with Open (t3-parity §8) · P2 · S-M
+- [ ] B3-B4 · A preview window (built behind its Lab, see above), then agent access to it through the `vults-zeca` MCP, each act a card (Lab first) · P3 · L
 - [ ] LATER · Each needs a design pass first: routines (K4), proposals from repeated denials (K5), skills (K6), Zeca as an ACP agent (K10), Studio library (UX9), scoped investigations (UX10) · P3
 
 ## Dictation

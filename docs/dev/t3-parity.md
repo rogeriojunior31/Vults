@@ -338,14 +338,15 @@ t3code: Settings → Browser (`IntegrationsSettings.tsx:1695`) and a built-in pr
 drives (`apps/server/src/mcp/toolkits/preview/tools.ts`: navigate, snapshot, act, record), with
 profiles, a mini-player and local servers found by port.
 
-What Vults already has: links open in the system browser (`app/src/runtime.rs:1383`); Zeca's web
-(search engine choice: Brave, Tavily or your SearXNG, and page reads, through the gate, 200 a day).
+What Vults already has: links open in the system browser or, with the Lab `preview` on and chosen
+in Settings → General, the preview window (`app/src/preview.rs`, B1 and B3 built 2026-12-02); Zeca's
+web (search engine choice: Brave, Tavily or your SearXNG, and page reads, through the gate, 200 a day).
 
 | Step | What | Where | Size |
 |---|---|---|---|
-| B1 | **Open links in**: the system browser (now) or a Vults window; Ctrl+click always the system one | `app/src/runtime.rs`, Settings → General | S |
+| B1 (built) | **Open links in**: the system browser (the default) or the preview window; Ctrl+click always the system one | `app/src/preview.rs` (`open_link`), `ui/src/links.ts`, Settings → General | S |
 | B2 | **Local servers**: a session's `localhost:port` shown on its card, **Open** in a preview window | `crates/core` (from tool output), `ui/` | M |
-| B3 | **Preview window**: a Tauri webview with address bar, back/forward, reload, open in system browser, screenshot into the chat | `app/`, `ui/src/surfaces/preview/` | L |
+| B3 (built, Lab) | **Preview window**: a Tauri webview with address bar, back/forward, reload, open in system browser, screenshot into the chat. The page loads http(s) only, never the app's origin, sits in no capability (no IPC), is incognito and downloads nothing | `app/src/preview.rs`, `ui/src/surfaces/preview/` | L |
 | B4 | **Agent access to the preview** (off by default, per project): navigate, snapshot, click, type, through the `vults-zeca` MCP; each act a card unless a policy covers it | `crates/zeca`, MCP, Labs first | L |
 | B5 | Profiles, recording, device sizes, cookie import | after B4, only if asked | — |
 
