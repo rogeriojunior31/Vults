@@ -26,6 +26,8 @@ pub enum Dock {
 #[serde(rename_all = "lowercase")]
 pub enum Align {
     Center,
+    // Only the Windows taskbar's status spot sits at an edge.
+    #[cfg_attr(not(windows), allow(dead_code))]
     End,
 }
 
