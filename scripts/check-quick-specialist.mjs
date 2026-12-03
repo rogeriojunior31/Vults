@@ -214,6 +214,93 @@ assert.match(main, /Bridge\.onChat\(\(d\) => island\.companion\.receive\(d\)\)/,
 assert.match(main, /Bridge\.onSpecialistChat\(\(e\) => island\.receiveSpecialist\(e\.profile, e\.delta\)\)/);
 assert.match(main, /dictation\.context\(view, island\.chats\(\)\.some\(chat => chat\.hasWaitingApproval\(\)\)\)/);
 
+// A drop goes to the chat shown when it was dropped, and to no other (the app tags it).
+assert.equal(recipients.takes("custom-3"), true, "dropped while this specialist was shown");
+assert.equal(recipients.takes(null), false, "dropped for Zeca: never handed to a specialist");
+assert.equal(recipients.takes("custom-9"), false, "dropped for another profile");
+assert.equal(recipients.takes(undefined), true, "a refusal the page said itself goes to whoever shows");
+assert.match(render, /dropped: \(d\) => \{\s*\/\/[^\n]*\n\s*if \(recipients\.takes\(d\.recipient\)\) chat\.attach\(d\.copied, d\.refused, d\.folders\);/);
+assert.match(main, /Bridge\.onFiles\(\(d\) => \(d\.to === "island" \|\| !nestShown\) && island\.dropped\(d\)\)/);
+
+// With Zeca off his chat is off, and Quick's chat tab stays for the specialists (only them listed).
+const offCalls = [];
+let offDraft = { text: "", files: [], folder: null, provider: "claude", mentions: [] };
+const offApi = {
+  ...api,
+  current: async id => { offCalls.push(["current", id]); return { generation: 7, profileTitle: "Writer", profileRevision: 1, profileSpecies: "gypaetus", profileLook: "crown", conversation: null, draft: offDraft }; },
+  saveDraft: async (id, value) => { offDraft = value; },
+  send: async (...args) => { offCalls.push(["send", ...args]); },
+};
+const writer = { ...reviewer, id: "custom-5", title: "Writer" };
+const archived = { ...reviewer, id: "custom-6", title: "Old", state: { archived: true, version: 1 } };
+const offCompanion = new ChatPanel({ current: async () => null, draft: async () => ({ text: "", files: [], folder: null, provider: "claude", generation: 1 }),
+  saveDraft: async () => {}, models: async () => [], pick: async () => ({}), setPick: async () => {}, conversations: async () => [], keyboard() {},
+  ...Object.fromEntries(["send", "reset", "open", "decide", "stop"].map(name => [name, async () => { throw new Error("Zeca's chat is off"); }])) }, () => {});
+offCompanion.setEnabled(false);
+const offHost = new Element("main"); offHost.append(offCompanion.element);
+const off = quickRecipients({
+  companion: offCompanion, profiles: async () => [archived, writer], api: offApi,
+  panel: (backend, identity) => new ChatPanel(backend, () => {}, { window: "island", specialist: identity }),
+  swap: (_previous, next) => { offHost.replaceChildren(next.element); next.toggle(true); },
+  zecaOn: () => false,
+});
+assert.equal(off.available(), false, "no tab before the profiles are read");
+await off.load();
+assert.equal(off.available(), true, "a specialist to talk to: the Chat tab shows");
+assert.equal(await off.ready(), true, "opening the chat with Zeca off shows a specialist");
+assert.equal(off.profile(), "custom-5", "the first one not archived");
+const offPicker = off.element.querySelector("select");
+assert.deepEqual(offPicker.options.map(o => o.value), ["custom-5"], "the picker lists only specialists");
+assert.equal(await off.select(null), false, "Zeca's own chat stays off");
+assert.equal(off.profile(), "custom-5");
+assert.match(render, /\.\.\.\(zecaShown\(\) \|\| recipients\.available\(\)\s*\? \[\s*tab\("chat", "chat", t\("Chat"\), \(\) => \{[^}]*openChat\(\);/, "the tab is there while a specialist is");
+
+// A file dropped on the island while this specialist is shown is its explicit attachment, sent
+// with its own command (the app checks it is an inbox copy, as for its paperclip).
+const writerPanel = off.active();
+writerPanel.attach(["/inbox/notes.txt"], [{ name: "src", reason: "folder" }], []);
+const writerInput = writerPanel.element.querySelector("textarea");
+writerInput.value = "Use these notes"; writerInput.fire("input");
+writerInput.fire("keydown", { key: "Enter", preventDefault() {}, stopPropagation() {} }); await tick();
+assert.deepEqual(offCalls.find(c => c[0] === "send"), ["send", "custom-5", "Use these notes", 7, null, ["/inbox/notes.txt"]]);
+assert.ok(writerPanel.element.textContent.includes("src"), "a dropped folder is named as refused, never given to it");
+
+// A hand-off (X11) ends while the user had words in this specialist's composer: the `opened`
+// sync that brings the conversation back keeps them, and only that one does.
+const handPanel = await (async () => {
+  const r = quickRecipients({ companion: offCompanion, profiles: async () => [writer], api: { ...offApi, current: async () => ({ generation: 8, profileTitle: "Writer", profileRevision: 1, profileSpecies: "gypaetus", profileLook: "crown", conversation: null, draft: { text: "", files: [], folder: null, provider: "claude", mentions: [] } }) },
+    panel: (backend, identity) => new ChatPanel(backend, () => {}, { window: "island", specialist: identity }), swap: () => {}, zecaOn: () => false });
+  await r.ready();
+  return r.active();
+})();
+const handInput = handPanel.element.querySelector("textarea");
+handInput.value = "Half a thought"; handInput.fire("input");
+const conversation = { generation: 9, busy: false, partial: "", waiting: [], provider: "claude", label: "Claude", folder: null, started: true,
+  model: null, effort: null, lines: [{ who: "you", text: "Earlier", files: [] }, { who: "zeca", text: "Done before.", files: [] }] };
+const kept = { text: "Half a thought", files: ["/inbox/a.png"], folder: null, provider: "claude", mentions: [] };
+handPanel.sync({ kind: "opened", from: "app", conversation, draft: kept });
+await tick();
+assert.equal(handInput.value, "Half a thought", "the draft survives the hand-off's opened sync");
+assert.ok(handPanel.element.textContent.includes("a.png"), "and its attachment");
+handPanel.sync({ kind: "opened", from: "nest", conversation: { ...conversation, generation: 10 } });
+await tick();
+assert.equal(handInput.value, "", "any other open starts clean");
+
+// S8: a specialist's bird opens its chat (Quick on the island, the Nest's there), never Jump or
+// Rename; dismissing its ended run tells the app; each window says what its chat shows.
+assert.match(render, /const tapBird = \(s: SessionView, tap = true\) => \{\s*const profile = s\.specialist\?\.profile;\s*if \(!profile\) return pick\(s, tap\);/);
+assert.match(render, /void recipients\.select\(profile\)\.finally\(\(\) => chat\.toggle\(true\)\);/);
+assert.match(render, /class: `habitat-bird [^`]*`, onclick: \(\) => tapBird\(s\) \}/, "the open island's bird");
+assert.match(render, /if \(s\?\.specialist\) return tapBird\(s\);\s*if \(s\) pick\(s, false\);/, "Mini's bird");
+assert.match(render, /function toSession\(s: SessionView\): void \{\s*if \(s\.specialist\) return tapBird\(s\);/, "its tag when it failed");
+assert.match(render, /if \(s\.specialist\) actions\.specialistSeen\?\.\(s\.specialist\.profile\);/);
+assert.match(render, /raw = view;\s*Sound\.setHushed\(!!view\.dnd\);\s*tellShown\(\);/);
+const nestFlock = readFileSync(new URL("../ui/src/surfaces/nest/flock.ts", import.meta.url), "utf8");
+assert.match(nestFlock, /onclick: \(\) => s\.specialist && on\.openSpecialist \? on\.openSpecialist\(s\) : on\.focus\(s\)/);
+const nest = readFileSync(new URL("../ui/src/surfaces/nest/render.ts", import.meta.url), "utf8");
+assert.match(nest, /openSpecialist: \(s\) => \{ if \(s\.specialist\) void openProfileChat\(s\.specialist\.profile\); \}/);
+assert.match(nest, /paintPortrait\(\);\s*tellShown\(\);\s*\}/, "the Nest says when its chat comes in or out of view");
+
 // A specialist's run on the wire (UX8-PROJ): its profile names it and dresses its bird.
 const run = { id: "vults-specialist/custom-3", agent: "claude", machine: "local", project: "vults", named: null, roost: "vults",
   species: "gypaetus", specialist: { profile: "custom-3", name: "Reviewer", look: "crown" } };
@@ -221,4 +308,4 @@ assert.equal(sessionName(run), "Reviewer");
 assignSpecies([run, { ...run, id: "plain", specialist: null }]);
 assert.equal(speciesOf("claude:vults-specialist/custom-3"), dress(speciesSet("gypaetus"), "crown"), "the run wears its profile's look");
 assert.equal(speciesOf("claude:plain"), speciesSet("gypaetus"), "any other bird wears none");
-console.log("check-quick-specialist: Quick picks Zeca or a profile through the Nest's commands, keeps one owner, lets a card keep the island, and dresses the run's bird");
+console.log("check-quick-specialist: Quick picks Zeca or a profile through the Nest's commands, keeps one owner, lets a card keep the island, dresses the run's bird, opens its chat from it, offers specialists with Zeca off, routes drops to the chat shown and keeps a draft through a hand-off");

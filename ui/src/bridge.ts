@@ -624,6 +624,9 @@ export interface Dropped {
   /** Folders dropped, by absolute path: named in the draft, never copied. */
   folders?: string[];
   to: "island" | "nest";
+  /** A drop on the island: the specialist whose chat it showed, null for Zeca's. Attached only
+   *  while the island still shows that one. */
+  recipient?: string | null;
 }
 
 /** A setting that changed somewhere (the island, the tray, Settings); only those present changed. */
@@ -869,6 +872,10 @@ export const Bridge = {
   /** "While you were away" read: it goes. */
   digestDismiss: () => invoke<void>("digest_dismiss"),
   recapDismiss: () => invoke<void>("recap_dismiss"),
+  /** This window shows that specialist's chat (null: Zeca's), in view or not (S8-S9). */
+  specialistShown: (profile: string | null, inView: boolean) => invoke<void>("specialist_shown", { profile, inView }),
+  /** A specialist's ended run dismissed: its bird leaves. */
+  specialistSeen: (profile: string) => invoke<void>("specialist_seen", { profile }),
   /** Do not disturb for this many minutes, or off with null: no sounds or notifications; cards still show. */
   setDnd: (minutes: number | null) => invoke<void>("set_dnd", { minutes }),
   /** Desktop notifications (finished, failed, a card waiting): on or off. */

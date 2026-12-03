@@ -21,6 +21,8 @@ export interface FlockActions {
   savePlace?: (place: FlockPlace) => Promise<void>;
   /** Puts the session in front of the flock (core's focus); null gives the choice back. */
   focus: (s: SessionView | null) => void;
+  /** A specialist's run: its bird opens that profile's chat instead (S8). */
+  openSpecialist?: (s: SessionView) => void;
   /** Its terminal, where `raise` says it can be brought forward. */
   jump: (s: SessionView) => void;
   /** The Flock, on the card this session waits on. */
@@ -669,7 +671,7 @@ export function createFlock(on: FlockActions & FlockAsk): {
         const destructive = ask?.why === "destructive" && !ask.questions.length;
         const returned = !!s.returned;
         const label = [sessionName(s), agentName(s), machineLabel(s), stateText(s), destructive ? t("Destructive: no policy ever allows it") : null].filter(Boolean).join(" · ");
-        const b = fid(el("button", { class: `habitat-bird${front && key(front) === slot.key ? " front" : ""}`, onclick: () => on.focus(s) }), `bird:${slot.key}`);
+        const b = fid(el("button", { class: `habitat-bird${front && key(front) === slot.key ? " front" : ""}`, onclick: () => s.specialist && on.openSpecialist ? on.openSpecialist(s) : on.focus(s) }), `bird:${slot.key}`);
         menuOn(b, s);
         b.style.left = `${slot.x - 4}px`;
         b.style.width = `${slot.width + 8}px`;

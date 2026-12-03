@@ -3665,4 +3665,5 @@ export default {
   "Settle idle conversations": "Asentar conversaciones inactivas",
   "A conversation left this long releases its engine's process. Nothing is deleted: your next message there resumes it.": "Una conversación inactiva durante ese tiempo libera el proceso de su motor. No se borra nada: tu próximo mensaje en ella la reanuda.",
   "Never": "Nunca",
+  "The recipient changed while the files were dropped. Drop them again.": "El destinatario cambió mientras se soltaban los archivos. Suéltalos de nuevo.",
 } satisfies Record<string, string>;
