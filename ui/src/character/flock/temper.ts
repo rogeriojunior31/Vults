@@ -16,7 +16,8 @@ export interface Behavior {
   lap: number;
   /** Bounds, in ms, of the wait between two things it does on its own while idle on the wire. */
   fidget: [number, number];
-  /** What it does then, in turn: a clip of its set (one it lacks is skipped). */
+  /** What it does then, in turn: a clip of its set (one it lacks is skipped), or `glance`: it and
+   *  its neighbor on the wire look at each other a moment. */
   gestures: string[];
   /** When the pointer comes over it: whether it looks at you, and what it does (a clip), if anything. */
   noticed: { look: boolean; clip: string | null };
@@ -28,12 +29,12 @@ export const TEMPERS: Record<Temper, Behavior> = {
   // Busy and social (the black vulture, the Egyptian's stone tools, the palm-nut's foraging):
   // late to sleep, quick back into the air, tight fast laps, always at something; noticed, it
   // fusses with its feathers.
-  restless: { nap: 1.6, rest: 0.6, lap: 0.85, fidget: [20_000, 40_000], gestures: ["preen", "signature"], noticed: { look: true, clip: "preen" }, petted: "preen" },
+  restless: { nap: 1.6, rest: 0.6, lap: 0.85, fidget: [20_000, 40_000], gestures: ["preen", "glance", "signature"], noticed: { look: true, clip: "preen" }, petted: "preen" },
   // Wary foragers that keep to themselves (the Cathartes, the hooded vulture): little display,
   // and a start when you come close.
-  timid: { nap: 1, rest: 0.8, lap: 1, fidget: [45_000, 75_000], gestures: ["preen"], noticed: { look: true, clip: "startle" }, petted: "preen" },
+  timid: { nap: 1, rest: 0.8, lap: 1, fidget: [45_000, 75_000], gestures: ["preen", "glance"], noticed: { look: true, clip: "startle" }, petted: "preen" },
   // The griffons' crowds, quick to squabble and show off at a carcass: noticed, they show off.
-  bold: { nap: 1.2, rest: 1, lap: 0.95, fidget: [35_000, 60_000], gestures: ["signature", "preen"], noticed: { look: true, clip: "signature" }, petted: "preen" },
+  bold: { nap: 1.2, rest: 1, lap: 0.95, fidget: [35_000, 60_000], gestures: ["signature", "glance", "preen"], noticed: { look: true, clip: "signature" }, petted: "preen" },
   // The condors wait on the perch for a thermal strong enough, then glide for hours: they doze
   // soon, rest long, and their laps are slow and wide; a pointer is beneath their notice.
   lazy: { nap: 0.5, rest: 1.8, lap: 1.35, fidget: [90_000, 150_000], gestures: ["preen"], noticed: { look: false, clip: null }, petted: "doze" },

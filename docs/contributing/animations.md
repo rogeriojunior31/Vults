@@ -99,6 +99,10 @@ one plays its signature, a regal one holds your look and a condor does not even 
 pointer on it and it preens; a condor nods off. Each reaction comes at most every 8 s (petting,
 every 6 s), never with reduced motion, and never over work, a flight or a card.
 
+And the birds notice each other: now and then a restless, bold or timid bird and its neighbor on
+the wire look at each other a moment (one turns its head back over its shoulder), and when a new
+session's bird flies in, its neighbors turn their heads to watch it land.
+
 ## Marks over the head
 
 A small pixel mark over a bird's head says its state at a glance, in the island's state colors. It

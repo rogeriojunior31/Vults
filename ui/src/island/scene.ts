@@ -19,6 +19,9 @@ import { behaviorOf, fidgetDelay, gestureOf } from "../character/flock/temper";
 const NOTICED_EVERY_MS = 8_000;
 /** And to being petted (the pointer resting on it), at most this often, as Zeca preens. */
 const PETTED_EVERY_MS = 6_000;
+/** Two neighbors look at each other this long; the wire watches a newcomer land this long. */
+const GLANCE_MS = 1_400;
+const WATCH_ARRIVAL_MS = 2_400;
 import { jitter, speciesOf, zecaSet } from "./flock";
 import { dayPart } from "./daypart";
 
@@ -205,6 +208,8 @@ interface Flock {
   /** When it last reacted to the pointer coming over it, and to the pointer resting on it. */
   noticedAt?: number;
   pettedAt?: number;
+  /** Looking at a neighbor until then (`glance`, a newcomer landing). */
+  glanceUntil?: number;
 }
 
 /** Milliseconds until a looping clip shows its next frame. */
@@ -405,6 +410,7 @@ export class Scene {
       if (fly) v.bird.leave(now);
       else this.vults.delete(k);
     }
+    const arriving: number[] = [];
     others.forEach((s, index) => {
       const k = key(s);
       const set = speciesOf(k);
@@ -420,7 +426,10 @@ export class Scene {
           skyTop,
         });
         // A moving session keeps its place; only a new one flies in.
-        if (fly && !v) bird.arrive(now);
+        if (fly && !v) {
+          bird.arrive(now);
+          arriving.push(slot);
+        }
         v = {
           bird,
           set,
@@ -440,7 +449,18 @@ export class Scene {
       this.want(v, clipFor(s), now);
       v.emote = emoteFor(s);
     });
+    // The wire watches a newcomer fly in: its neighbors turn their heads to it.
+    if (!calm()) for (const slot of arriving) for (const n of this.vults.values()) {
+      if (n.leaving || Math.abs(n.slot - slot) !== 1) continue;
+      this.glanceAt(n, slot < n.slot ? "left" : "right", now, WATCH_ARRIVAL_MS);
+    }
     this.schedule(0);
+  }
+
+  /** A bird looks to a side for `ms`, unless asleep or the pointer holds its look. */
+  private glanceAt(v: Vult, side: "left" | "right", now: number, ms: number): void {
+    if (v.roosting || v.key === this.hovered) return;
+    if (v.bird.lookAt(side, now)) v.glanceUntil = now + ms;
   }
 
   private want(f: Flock, clip: string, now: number, immediate = false): void {
@@ -590,7 +610,16 @@ export class Scene {
       let gesture = gestureOf(v.species, n);
       // A signature that needs the air or the ground is not played on the wire.
       if (gesture === "signature" && !perchedSignature(v.set)) gesture = "preen";
-      v.bird.react(gesture, now);
+      if (gesture === "glance") {
+        // It and its neighbor on the wire look at each other a moment (none: nothing).
+        const side = n % 4 < 2 ? 1 : -1;
+        const near = [...this.vults.values()].find((n) => !n.leaving && n.slot === v.slot + side)
+          ?? [...this.vults.values()].find((n) => !n.leaving && n.slot === v.slot - side);
+        if (near && near.idleSince !== null && !near.roosting) {
+          this.glanceAt(v, near.slot < v.slot ? "left" : "right", now, GLANCE_MS);
+          this.glanceAt(near, v.slot < near.slot ? "left" : "right", now, GLANCE_MS);
+        }
+      } else v.bird.react(gesture, now);
       v.fidgets = n + 1;
       v.fidgetAt = now + fidgetDelay(v.species, v.key, n + 1);
     }
@@ -685,6 +714,12 @@ export class Scene {
       if (inSky(v)) continue;
       rest(v);
       next = Math.min(next, this.fidget(v, now, paused));
+      if (v.glanceUntil !== undefined) {
+        if (now >= v.glanceUntil || v.roosting) {
+          v.glanceUntil = undefined;
+          if (v.key !== this.hovered) v.bird.lookAt(null, now);
+        } else next = Math.min(next, v.glanceUntil - now);
+      }
       const s = v.bird.shot(now);
       this.cache(v.set).drawShot(ctx, s, vults.scale * this.dpr, accent(v.agent));
       next = Math.min(next, this.emote(v, s, vults.scale, paused ? 0 : now, -Infinity));

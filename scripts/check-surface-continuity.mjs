@@ -1615,7 +1615,7 @@ console.log('check-surface-continuity: static state poses under reduced motion/m
   assert.equal(d0, temper.fidgetDelay('atratus', 'a', 0), 'The wait is stable for a bird');
   assert.notEqual(d0, d1, 'Two birds of a wire do not fidget in step');
   for (const d of [d0, d1]) assert.ok(d >= black.fidget[0] && d <= black.fidget[1]);
-  assert.deepEqual([0, 1, 2].map(n => temper.gestureOf('atratus', n)), ['preen', 'signature', 'preen']);
+  assert.deepEqual([0, 1, 2, 3].map(n => temper.gestureOf('atratus', n)), ['preen', 'glance', 'signature', 'preen']);
 
   const media = window.matchMedia, timeout = window.setTimeout;
   let reduce = false;
@@ -1687,6 +1687,37 @@ console.log('check-surface-continuity: each species flicks a shoulder of its own
   window.matchMedia = media; window.setTimeout = timeout; Clock.freeze(null);
 }
 console.log('check-surface-continuity: the pointer over a bird: a timid one starts, a condor takes no notice, petted it preens or nods off, once in a while, never with less motion');
+// Neighbors on the wire look at each other now and then, and watch a newcomer fly in.
+{
+  const media = window.matchMedia, timeout = window.setTimeout;
+  window.matchMedia = query => query.includes('prefers-reduced-motion') ? { matches: false, addEventListener() {} } : media(query);
+  window.setTimeout = () => 0;
+  setDayPart('day'); setMusic(false); Clock.freeze(4_000_000);
+  const layout = flights => ({ width: 300, height: 108, wire: 100, zeca: null, vults: { max: 4, scale: 1, at: i => ({ x: i * 40, wire: 100 }) }, skyTop: 0, flights, reflow: false, emotes: false });
+  const make = flights => { const sc = new Scene(layout(flights)); sc.colors = { wire: '#000', claude: '#000', codex: '#000' }; sc.cache = () => ({ drawShot() {} }); return sc; };
+  const bird = id => ({ ...skipSession, id, status: 'idle', attention: 'quiet', waiting: false, card: false, rested: false, species: 'atratus' });
+  const look = (sc, k) => sc.vults.get(k).bird.look;
+  const scene = make(false);
+  scene.update([bird('left'), bird('right')], null, null);
+  const k = 'codex:left', first = temper.fidgetDelay('atratus', k, 0), second = temper.fidgetDelay('atratus', k, 1);
+  const other = temper.fidgetDelay('atratus', 'codex:right', 0);
+  // Keep the right one's own turn out of the way: only the left one's second gesture, a glance.
+  scene.vults.get('codex:right').fidgetAt = Infinity;
+  Clock.freeze(4_000_000 + first + 10); scene.draw();
+  Clock.freeze(4_000_000 + first + 10 + second + 10); scene.draw();
+  assert.equal(look(scene, 'codex:left'), 'right', 'The left one looks at its neighbor');
+  assert.equal(look(scene, 'codex:right'), 'left', 'and the neighbor looks back over its shoulder');
+  Clock.freeze(4_000_000 + first + second + 20 + 1_500); scene.draw();
+  assert.equal(look(scene, 'codex:left'), null, 'A glance is a moment');
+  assert.ok(other > 0);
+  const wire = make(true);
+  wire.update([bird('a')], null, null);
+  wire.update([bird('a'), bird('b')], null, null);
+  assert.equal(look(wire, 'codex:a'), 'right', 'The wire watches a newcomer fly in');
+  window.matchMedia = media; window.setTimeout = timeout; Clock.freeze(null);
+}
+console.log('check-surface-continuity: neighbors glance at each other and watch a newcomer fly in');
+
 
 
 
