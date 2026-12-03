@@ -1196,15 +1196,17 @@ export class ChatPanel {
     const ring = el("span", { class: "usage-ring" });
     ring.style.setProperty("--used", `${percent}%`);
     this.planUsage.className = `model-usage ${usageLevel(percent)}`;
-    this.planUsage.replaceChildren(ring, el("span", { text: `${percent}%` }));
-    this.modelButton.setAttribute("aria-label", t("{selection}. {usage}", { selection: this.selectionLabel, usage: summary }));
+    // The pace word beside the figure, as the Nest's plans show it (X13): 60% means little alone.
+    const p = pace(fullest, now);
+    this.planUsage.replaceChildren(ring, el("span", { text: `${percent}%` }),
+      ...(p ? [el("span", { class: `usage-pace ${p}`, text: paceLabel(p) })] : []));
+    this.modelButton.setAttribute("aria-label", t("{selection}. {usage}", { selection: this.selectionLabel, usage: p ? `${summary}. ${paceLabel(p)}` : summary }));
     const windows = live.map(w => {
       const vars = { window: usageWindowLabel(w), percent: w.used_percent };
       return w.resets_at === null
         ? t("{window}: {percent}% used", vars)
         : t("{window}: {percent}% used. Resets {when}.", { ...vars, when: new Date(w.resets_at * 1000).toLocaleString(locale(), { weekday: "short", hour: "2-digit", minute: "2-digit" }) });
     });
-    const p = pace(fullest);
     this.modelButton.title = [hint, summary, ...windows, p ? paceLabel(p) : ""].filter(Boolean).join("\n");
     const next = Math.min(...live.flatMap(w => w.resets_at === null ? [] : [w.resets_at]));
     if (Number.isFinite(next) && this.enabled && this.open && !document.hidden) {
