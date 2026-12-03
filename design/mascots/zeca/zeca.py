@@ -786,6 +786,16 @@ CLIPS = {
     f(140, perch("head", dy=-1, extra=[["wing_up", 1, -6]])),
     f(110, crouch(1)), f(500, perch()),
   ]},
+  # Sunning at dawn, seen from the side: the wing held half open and raised to the low sun, the
+  # head lifted toward it, long still holds with a slow settle. Never the frontal spread of
+  # `approval`: an idle bird warming up must not read as one that needs you.
+  "sun": {"loop": True, "frames": [
+    f(1800, perch("head_up", hy=-1, extra=[["wing_up", 2, -3]])),
+    f(140, perch("head_up:blink", hy=-1, extra=[["wing_up", 2, -3]])),
+    f(1400, perch("head_up", hy=-1, extra=[["wing_up", 2, -2]])),
+    f(900, perch("head", hx=0, hy=0, sink=1, extra=[["wing_up", 2, -2]])),
+    f(1600, perch("head_up", hy=-1, extra=[["wing_up", 2, -3]])),
+  ]},
   # Threat: the display a vulture makes to keep its place on a perch or at a carcass. Feathers up,
   # the shoulders raised (mantling), the neck thrust low and forward with the bill open in a hiss,
   # a short lunge, then it settles. A dispute, never a failure: no slump, no hung head.

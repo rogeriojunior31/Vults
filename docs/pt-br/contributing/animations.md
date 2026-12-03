@@ -1,5 +1,5 @@
 # Animações
-<!-- source: 1f08d4df0dba -->
+<!-- source: 18b405dffd72 -->
 
 O Zeca e os vults são urubus-de-cabeça-preta (*Coragyps atratus*). Cada clipe nasce de algo que um
 urubu-de-cabeça-preta de verdade faz, para que a ave seja lida como urubu antes de ser lida como luz de status.
@@ -167,8 +167,9 @@ compacta não tem espaço sobre as cabeças e mantém os selos dela.
   O bando circula sem parar enquanto está ocioso, de dia. Trabalho traz para baixo só a ave daquela
   sessão; abrir a ilha deixa as outras aves voando. Sem sessões, não há bando decorativo.
 - **O dia de um urubu**, pelo relógio local: sem sol, sem térmica. Ao amanhecer (6 às 9) as aves
-  ociosas ficam no fio com as asas abertas ao sol (a pose de asas abertas como um clipe `sun` próprio,
-  sem marca em cima, para nunca agir como um card); das 9
+  ociosas ficam no fio se aquecendo ao sol, vistas de lado com uma asa meio erguida e a cabeça
+  levantada (um clipe `sun` próprio, nunca a abertura de frente da `approval`, para nunca parecer um
+  card que precisa de você); das 9
   às 17 elas planam; ao entardecer (17 às 19) descem, e à noite dormem no fio, cochilando poucos
   segundos depois de parar. O Zeca sozinho também toma sol ao amanhecer. Os visitantes raros só vêm
   de dia, acima dos mais altos do bando.

@@ -78,9 +78,8 @@ export function speciesSet(id: string): Rig {
   }
   // Built last, from the finished frames: dozing off, waking up, courtship, a full crop.
   moments(set, s.id);
-  // Sunning at dawn: the spread-wing pose under a name of its own, so it never reads as a card
-  // that needs the user (the director lets those cut in and refuses reactions over them).
-  set.clips.sun = set.clips.approval;
+  // Sunning at dawn is its own clip (zeca.py `sun`: side-on, one wing half raised), never the
+  // frontal spread of `approval`: an idle bird warming up must not read as one that needs you.
   built.set(s.id, set);
   return set;
 }

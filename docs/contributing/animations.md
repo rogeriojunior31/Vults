@@ -151,8 +151,9 @@ pill has no room over the heads and keeps its badges.
   The flock circles indefinitely while idle, by day. Work brings only that session's bird down;
   opening the island leaves the other birds in flight. No sessions means no decorative flock.
 - **A vulture's day**, by the local clock: no sun, no thermal. At dawn (6 to 9) the idle birds stay
-  on the wire with their wings open to the sun (the spread-wing pose as its own `sun` clip, with no
-  mark over it, so it never acts as a card); from 9
+  on the wire warming up in the sun, seen from the side with one wing half raised and the head lifted
+  (its own `sun` clip, never the frontal spread of `approval`, so it never reads as a card that needs
+  you); from 9
   to 5 p.m. they soar; at dusk (5 to 7 p.m.) they come down, and at night they sleep on the wire,
   nodding off within seconds of resting. Zeca on his own suns himself at dawn too. The rare visitors
   come only by day, above the flock's highest.

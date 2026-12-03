@@ -1,5 +1,5 @@
 # A ilha
-<!-- source: 878d242c9b3d -->
+<!-- source: db91fa213be4 -->
 
 A ilha fica pendurada na borda de cima da tela. No KDE Plasma, Hyprland, Sway e outros compositores
 com layer-shell, ela fica acima de todas as janelas, como um painel; no GNOME, é uma janela comum
@@ -33,7 +33,7 @@ lugar dele. Toda outra sessão é um **vult**.
 
 As aves encenam o que as sessões fazem: leem, bicam o fio enquanto editam, levantam voo para a web e
 abrem as asas quando uma permissão espera (com uma marca sobre a cabeça; ao amanhecer as aves
-em descanso abrem as delas ao sol, sem marca). Sessões novas chegam voando; as que terminam vão embora.
+em descanso se aquecem de lado com uma asa meio erguida, nunca viradas para você, para nunca parecerem um card). Sessões novas chegam voando; as que terminam vão embora.
 Com movimento reduzido, elas ficam nos poleiros. **Settings → Flock** escolhe o conjunto de espécies e
 os visitantes raros; **Settings → Zeca**, a espécie e o visual dele. [Animações](../contributing/animations.md) lista cada clipe.
 

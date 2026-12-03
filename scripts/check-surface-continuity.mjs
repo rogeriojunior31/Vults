@@ -1703,6 +1703,14 @@ console.log('check-surface-continuity: each species flicks a shoulder of its own
   assert.ok(width('neophron').every((w, y) => w < width('atratus')[y]), 'The Egyptian vulture has a slimmer back than Zeca');
 }
 console.log('check-surface-continuity: the Egyptian vulture is slimmer than Zeca');
+// Sunning at dawn is never the "needs you" pose: side-on, no frontal spread, for every species.
+for (const sp of SPECIES) {
+  const set = speciesSet(sp.id);
+  assert.ok(set.clips.sun && set.clips.sun !== set.clips.approval, `${sp.id} suns in a pose of its own`);
+  assert.ok(set.clips.sun.frames.every(f => !f.layers.some(([p]) => p.startsWith('sunning'))), `${sp.id} suns side-on, not spread to you`);
+}
+console.log('check-surface-continuity: sunning at dawn never looks like a card that needs you');
+
 
 // The pointer over a session's bird: its temper says what it makes of it.
 {
