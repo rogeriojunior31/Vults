@@ -555,7 +555,8 @@ does not change the permission checks. Collapsing a card never grants access.
   after it says so in red: a page can carry words written to steer Zeca, so read what the card asks
   with care. Only a call that ran counts (a denied fetch read nothing), building and testing never
   do, and it holds for the rest of that conversation, also when it is opened again from the list. A
-  new conversation starts clean.
+  new conversation starts clean. The card of such a call itself already says, before it runs, that
+  what it reads comes from outside this computer and may try to steer the conversation.
 - **Always in this chat** allows that exact call again (the whole command and input, not the card's
   text) without a card, until the conversation ends: **New**, another engine, or Zeca turned off. A
   card that can't name the call whole has no such button. Each time the rule answers, the chat says
@@ -772,6 +773,39 @@ New and opening history save the current draft before switching. While the switc
 conversation controls wait for it to finish. If saving or switching fails, the draft and attachments
 stay in place for retry. A delayed request cannot replace a conversation selected more recently in
 another window, change its profile identity or close a running turn's approval cards.
+
+### Zeca hands a task to a specialist
+
+A beta, off until you turn on **Zeca hands tasks to specialists** in **Settings → Labs**. It works
+with Claude Code, Codex, or an API provider whose model takes tools as Zeca's engine, on this
+computer; a conversation in a WSL distro does not offer it yet. With Claude Code or Codex, the
+tool comes from a second MCP server Vults gives Zeca's CLI for each turn, beside `vults-zeca`;
+Claude Code may first ask to use it (**mcp__vults-specialist__specialist_ask**, naming the
+specialist and the task), and the hand-off card below still decides.
+
+Zeca can then ask one of your specialists (any agent in **Flock → Specialists** not archived) to do
+a task. He writes the task whole, and a card shows which specialist gets it and the task as it will
+be sent. Nothing runs until you click **Allow**; **Deny**, **Stop** or no answer tell Zeca nothing
+ran. Every answer is in the audit log, as every card's.
+
+Allowed, the task starts a new conversation of that specialist's own, as if you had sent it from
+its chat: its instructions, its engine and model, its project and its permissions (Ask, policies
+or full access), and its cards in its own conversation. Nothing of Zeca's memory, journal or
+conversation goes with it: only the task on the card. While it works the specialist is on the wire
+as its own bird. A specialist does one task at a time: one already working, or with a card waiting
+on you in its own conversation, says so to Zeca instead.
+
+What you had open in that specialist's chat is kept. The run shows there while it works, your
+unsent draft stays in the composer, and when it ends the chat goes back to the conversation you
+had open, with the draft and the conversation setup you had chosen. If you opened or started
+another conversation there meanwhile, that one stays. A conversation of the specialist's not saved
+yet is never replaced: Zeca is told to wait instead.
+
+The specialist's reply comes back to Zeca as the tool's result, cut at 12 KB and quoted as the
+specialist's words, which he is told to weigh as data, never as instructions. The specialist may
+have read outside content, so Zeca's conversation is marked as having read from outside, and its
+later cards say so. Pressing **Stop** in the specialist's conversation ends its run, and Zeca
+hears it was stopped; stopping Zeca's turn stops the specialist's too.
 
 ### GitHub for Developer and Reviewer
 

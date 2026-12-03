@@ -14,6 +14,7 @@ use vults_secrets as secrets;
 use vults_store::conversations::{self, ConversationId};
 use vults_store::profiles::Snapshot;
 
+use crate::delegate::Delegated;
 use crate::settings::{self, SettingsState};
 use crate::{ISLAND, paths};
 
@@ -892,6 +893,9 @@ enum Sync {
         from: String,
         // Boxed: a conversation with its activity outweighs every other sync.
         conversation: Box<Opened>,
+        /// The unsent draft it opens with, when it keeps one (a hand-off's way back, X11).
+        #[serde(skip_serializing_if = "Option::is_none")]
+        draft: Option<Draft>,
     },
     Answered {
         from: String,
@@ -972,6 +976,9 @@ enum Origin {
     SpecialistWindow(String, u32, String),
     /// *Continue* sent by T7's resume when a usage limit reset, at the conversation's generation.
     Resume(u32),
+    /// A task Zeca handed to a specialist after the user's click (X11): a specialist's turn like
+    /// one sent from its window, its reply kept for Zeca.
+    Delegated(u32, String, Arc<std::sync::Mutex<Option<Delegated>>>),
     #[cfg(any(target_os = "linux", windows))]
     Voice(crate::dictation::worker::Ticket, u32),
 }
@@ -981,6 +988,7 @@ impl Origin {
         match self {
             Self::Window(label, _) | Self::SpecialistWindow(label, ..) => label,
             Self::Resume(_) => "resume",
+            Self::Delegated(..) => "zeca",
             #[cfg(any(target_os = "linux", windows))]
             Self::Voice(..) => "voice-command",
         }
@@ -988,7 +996,7 @@ impl Origin {
 
     fn is_voice(&self) -> bool {
         match self {
-            Self::Window(..) | Self::SpecialistWindow(..) | Self::Resume(_) => false,
+            Self::Window(..) | Self::SpecialistWindow(..) | Self::Resume(_) | Self::Delegated(..) => false,
             #[cfg(any(target_os = "linux", windows))]
             Self::Voice(..) => true,
         }
@@ -996,7 +1004,7 @@ impl Origin {
 
     fn specialist_profile(&self) -> Option<&str> {
         match self {
-            Self::SpecialistWindow(_, _, profile) => Some(profile),
+            Self::SpecialistWindow(_, _, profile) | Self::Delegated(_, profile, _) => Some(profile),
             Self::Window(..) | Self::Resume(_) => None,
             #[cfg(any(target_os = "linux", windows))]
             Self::Voice(..) => None,
@@ -1265,7 +1273,9 @@ async fn send(
     };
     match &origin {
         Origin::Window(_, generation) => state.check_generation(*generation)?,
-        Origin::SpecialistWindow(_, generation, _) => state.check_generation(*generation)?,
+        Origin::SpecialistWindow(_, generation, _) | Origin::Delegated(generation, ..) => {
+            state.check_generation(*generation)?
+        }
         Origin::Resume(generation) => state.check_companion(*generation)?,
         #[cfg(any(target_os = "linux", windows))]
         Origin::Voice(_, generation) => state.check_companion(*generation)?,
@@ -1396,6 +1406,20 @@ async fn send(
                 app.clone(),
             ))));
         }
+        // Handing a task to a specialist only while its Lab is on (X11).
+        if crate::settings::lab(&app, vults_core::labs::Lab::SpecialistAsk) {
+            tools.extend(crate::delegate::tools(&app).await);
+        }
+        chat.set_tools(tools);
+    }
+    // Zeca's CLI is offered the hand-off beside his own server (X11b), on this computer: a
+    // distro's config is written there. Set every turn, so the Lab turned off takes it away.
+    if companion && matches!(chat.provider(), Provider::Claude | Provider::Codex) {
+        let tools = if distro.is_none() && crate::settings::lab(&app, vults_core::labs::Lab::SpecialistAsk) {
+            crate::delegate::tools(&app).await
+        } else {
+            Vec::new()
+        };
         chat.set_tools(tools);
     }
     if !companion {
@@ -1756,6 +1780,13 @@ async fn send(
     let terminal = forward.await.ok().flatten();
     if let Some(run) = wire {
         crate::runtime::specialist(&app, run, vults_core::specialist::Event::Ended).await;
+    }
+    if let Origin::Delegated(_, _, kept) = &origin
+        && let Ok(mut kept) = kept.lock()
+    {
+        let (reply, error) = said.lock().map(|s| s.clone()).unwrap_or_default();
+        let stopped = ended.lock().is_ok_and(|e| e.1 == "stopped");
+        *kept = Some(Delegated::of(reply, error, stopped));
     }
     if let Some(id) = conversation {
         let now = crate::traces::now_ms();
@@ -2507,6 +2538,7 @@ pub async fn chat_switch_engine(
         Sync::Opened {
             from: window.label().to_string(),
             conversation: Box::new(conversation.clone()),
+            draft: None,
         },
     );
     Ok(conversation)
@@ -3748,6 +3780,219 @@ pub async fn specialist_chat_send(
     .await
 }
 
+/// The specialists Zeca may hand a task to (X11): every profile not archived, as `(id, title,
+/// about)`.
+pub(crate) async fn delegates() -> Vec<(String, String, String)> {
+    let custom = store(|s| s.agent_profiles()).await.unwrap_or_default();
+    let all = vults_zeca::profiles::PRESETS
+        .iter()
+        .map(|p| (p.id.to_string(), p.title.to_string(), p.about.to_string()))
+        .chain(
+            custom
+                .into_iter()
+                .map(|p| (format!("custom-{}", p.id), p.title, p.about)),
+        );
+    let mut ready = Vec::new();
+    for (id, title, about) in all {
+        let key = id.clone();
+        if store(move |s| s.agent_profile_state(&key))
+            .await
+            .is_ok_and(|state| check_specialist_state(&state).is_ok())
+        {
+            ready.push((id, title, about));
+        }
+    }
+    ready
+}
+
+/// One task Zeca handed to a specialist, after the user allowed it on its card (X11): a new
+/// conversation of that specialist's own, run as if the user had sent the task from its window
+/// (its profile, engine and access, never Zeca's memory), its reply kept for Zeca. One run at a
+/// time per profile: a turn or a card there makes this fail. What the user had open there comes
+/// back when the run ends ([`Handoff`]).
+pub(crate) async fn delegate(app: &AppHandle, profile: &str, task: String) -> Result<Delegated, String> {
+    let key = profile.to_owned();
+    let preferences = store(move |s| s.agent_profile_state(&key)).await?;
+    check_specialist_state(&preferences)?;
+    let snapshot = specialist_snapshot(profile).await?;
+    let title = snapshot.title.clone();
+    let state = specialist_runtime(app, profile).await?;
+    let handoff = {
+        let mut chat = state
+            .chat
+            .try_lock()
+            .map_err(|_| format!("{title} is already working on something. One task at a time."))?;
+        let fresh = Chat::specialist(
+            vults_agents::driver::Spec::in_dir(paths::chat_dir()),
+            None,
+            specialist_brief(&snapshot),
+        )?;
+        Handoff::start(&state, &mut chat, fresh, snapshot, &title)?
+    };
+    let provider = if matches!(
+        preferences.defaults,
+        vults_store::profiles::ExecutionDefaults::Api { .. }
+    ) {
+        Provider::ClaudeApi
+    } else {
+        Provider::Claude
+    };
+    let generation = state.generation();
+    specialist_sync(
+        app,
+        profile,
+        Sync::Reset {
+            from: "zeca".into(),
+            provider,
+            generation,
+            draft: Some(handoff.draft.clone()),
+        },
+    );
+    let kept = Arc::new(std::sync::Mutex::new(None));
+    let origin = Origin::Delegated(generation, profile.to_owned(), kept.clone());
+    // Zeca's turn stopped drops this future: the specialist's turn is told to stop and ends on
+    // its own, so its conversation is saved and its bird leaves as after any Stop.
+    struct StopOnDrop(Option<ChatState>);
+    impl Drop for StopOnDrop {
+        fn drop(&mut self) {
+            if let Some(state) = self.0.take() {
+                end_turn(&state);
+            }
+        }
+    }
+    let mut guard = StopOnDrop(Some(state.clone()));
+    // The way back runs with the turn, so a Stop of Zeca's that drops this future still takes it.
+    let (back, profile_key) = (app.clone(), profile.to_owned());
+    let run = tauri::async_runtime::spawn(async move {
+        let sent = send(back.clone(), state.clone(), origin, task, Vec::new(), None, None).await;
+        handoff
+            .end(&back, &state, &profile_key, generation, provider)
+            .await;
+        sent
+    });
+    let sent = run
+        .await
+        .map_err(|_| "The specialist's run ended unexpectedly.".to_string());
+    guard.0 = None;
+    sent??;
+    kept.lock()
+        .ok()
+        .and_then(|mut k| k.take())
+        .ok_or_else(|| "The specialist's run ended without a reply.".into())
+}
+
+/// What a hand-off keeps of the specialist's window (X11): the conversation it had open, its
+/// unsent draft and its unsent conversation setup. The run itself starts on the profile's own
+/// defaults, and all of it comes back when the run ends.
+#[derive(Debug)]
+struct Handoff {
+    previous: Option<ConversationId>,
+    draft: Draft,
+    choice: Option<vults_store::profiles::ExecutionDefaults>,
+}
+
+impl Handoff {
+    /// Readies `state` for the run: refused while a card waits there, or while it holds a
+    /// conversation not saved yet (it could not come back). `chat` is its lock, already taken.
+    fn start(
+        state: &ChatState,
+        chat: &mut Chat,
+        fresh: Chat,
+        snapshot: Snapshot,
+        title: &str,
+    ) -> Result<Self, String> {
+        if state.waiting.pending_count() > 0 || state.live.lock().is_ok_and(|l| l.busy) {
+            return Err(format!(
+                "{title} is waiting on you in its own conversation. Answer it there first."
+            ));
+        }
+        let previous = state.current();
+        if previous.is_none() && chat.started() {
+            return Err(format!(
+                "{title}'s open conversation is not saved yet. Start a new one there first."
+            ));
+        }
+        let draft = state.draft.lock().map_err(|_| "Chat draft is busy.")?.clone();
+        let choice = state
+            .specialist_choice
+            .lock()
+            .map_err(|_| "Chat is busy.")?
+            .clone();
+        *chat = fresh;
+        state.waiting.close_all();
+        state.set_profile(Some(snapshot));
+        // A new conversation clears the draft: the user's words stay where they were.
+        state.set_current(None);
+        *state.draft.lock().map_err(|_| "Chat draft is busy.")? = draft.clone();
+        state.live(|l| *l = Live::default());
+        Ok(Self {
+            previous,
+            draft,
+            choice,
+        })
+    }
+
+    /// Whether the window is still on the run's conversation: one the user opened or started
+    /// meanwhile is theirs, and stays.
+    fn goes_back(state: &ChatState, generation: u32) -> bool {
+        state.generation() == generation
+    }
+
+    /// Back to what the user had open, with the draft and setup as they are now in the window.
+    async fn end(
+        self,
+        app: &AppHandle,
+        state: &ChatState,
+        profile: &str,
+        generation: u32,
+        provider: Provider,
+    ) {
+        if !Self::goes_back(state, generation) {
+            return;
+        }
+        let Ok(mut chat) = state.chat.try_lock() else {
+            return;
+        };
+        let draft = state.draft.lock().map(|d| d.clone()).unwrap_or(self.draft);
+        let back = match self.previous {
+            Some(id) => specialist_load(app, state, &mut chat, profile, id, "zeca", Some(draft.clone()))
+                .await
+                .is_ok(),
+            None => false,
+        };
+        if !back {
+            if let Ok(Some(snapshot)) = state.profile()
+                && let Ok(fresh) = Chat::specialist(
+                    vults_agents::driver::Spec::in_dir(paths::chat_dir()),
+                    None,
+                    specialist_brief(&snapshot),
+                )
+            {
+                *chat = fresh;
+            }
+            state.set_current(None);
+            if let Ok(mut d) = state.draft.lock() {
+                *d = draft.clone();
+            }
+            state.live(|l| *l = Live::default());
+            specialist_sync(
+                app,
+                profile,
+                Sync::Reset {
+                    from: "zeca".into(),
+                    provider,
+                    generation: state.generation(),
+                    draft: Some(draft),
+                },
+            );
+        }
+        // After the new current conversation, which clears it.
+        if let Ok(mut c) = state.specialist_choice.lock() {
+            *c = self.choice;
+        }
+    }
+}
+
 #[tauri::command]
 pub async fn specialist_chat_open(
     app: AppHandle,
@@ -3759,7 +4004,29 @@ pub async fn specialist_chat_open(
     specialist_route(&window)?;
     let state = specialist_runtime(&app, &profile).await?;
     let mut chat = state.navigation(generation)?;
-    let id = ConversationId(id);
+    specialist_load(
+        &app,
+        &state,
+        &mut chat,
+        &profile,
+        ConversationId(id),
+        window.label(),
+        None,
+    )
+    .await
+}
+
+/// Makes `state`'s conversation the saved one `id` of `profile`, as it was, and tells its windows;
+/// with `draft`, that unsent draft stays (else it is cleared).
+async fn specialist_load(
+    app: &AppHandle,
+    state: &ChatState,
+    chat: &mut Chat,
+    profile: &str,
+    id: ConversationId,
+    from: &str,
+    draft: Option<Draft>,
+) -> Result<Opened, String> {
     let (c, lines) = store(move |s| Ok((s.conversation(id)?, s.conversation_messages(id)?))).await?;
     let c = c.ok_or("That conversation is gone.")?;
     let pinned = c
@@ -3796,7 +4063,7 @@ pub async fn specialist_chat_open(
     chat.set_outside(c.outside.clone());
     state.set_profile(snapshot);
     state.set_current(Some(id));
-    *state.draft.lock().map_err(|e| e.to_string())? = Draft::default();
+    *state.draft.lock().map_err(|e| e.to_string())? = draft.clone().unwrap_or_default();
     let started = chat.started();
     state.live(|l| {
         *l = Live {
@@ -3810,11 +4077,12 @@ pub async fn specialist_chat_open(
     conversation.profile_revision = Some(profile_revision);
     conversation.generation = state.generation();
     specialist_sync(
-        &app,
-        &profile,
+        app,
+        profile,
         Sync::Opened {
-            from: window.label().into(),
+            from: from.into(),
             conversation: Box::new(conversation.clone()),
+            draft,
         },
     );
     Ok(conversation)
@@ -4011,6 +4279,7 @@ pub async fn chat_open(
         Sync::Opened {
             from,
             conversation: Box::new(conversation.clone()),
+            draft: None,
         },
     );
     Ok(conversation)
@@ -6972,5 +7241,102 @@ mod tests {
         );
         drop(store);
         std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    fn reviewer() -> Snapshot {
+        Snapshot {
+            source: vults_store::profiles::Source::Preset {
+                id: "reviewer".into(),
+                revision: 1,
+            },
+            title: "Reviewer".into(),
+            about: "Reviews.".into(),
+            instructions: "Review.".into(),
+            species: "atratus".into(),
+            look: "none".into(),
+            skills: Vec::new(),
+        }
+    }
+
+    fn fresh(profile: &Snapshot) -> Chat {
+        Chat::specialist(
+            vults_agents::driver::Spec::in_dir(paths::chat_dir()),
+            None,
+            specialist_brief(profile),
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn a_handoff_keeps_the_open_conversation_the_draft_and_the_setup() {
+        let profile = reviewer();
+        let state = ChatState::specialist(&profile).unwrap();
+        state.set_current(Some(ConversationId(7)));
+        state.draft.lock().unwrap().text = "Half a sentence the user was writing".into();
+        *state.specialist_choice.lock().unwrap() = Some(vults_store::profiles::ExecutionDefaults::Api {
+            provider: "ollama".into(),
+            model: Some("m".into()),
+        });
+        let mut chat = state.chat.try_lock().unwrap();
+        let kept = Handoff::start(&state, &mut chat, fresh(&profile), profile.clone(), "Reviewer").unwrap();
+        drop(chat);
+        assert_eq!(
+            kept.previous,
+            Some(ConversationId(7)),
+            "the open one comes back after"
+        );
+        assert_eq!(
+            state.draft.lock().unwrap().text,
+            "Half a sentence the user was writing",
+            "the draft stays in the window during the run"
+        );
+        assert_eq!(kept.draft.text, "Half a sentence the user was writing");
+        assert!(kept.choice.is_some(), "the unsent setup is kept for after");
+        assert!(
+            state.specialist_choice.lock().unwrap().is_none(),
+            "the run starts on the profile's own defaults"
+        );
+        assert_eq!(state.current(), None, "the run gets a conversation of its own");
+        let generation = state.generation();
+        assert!(Handoff::goes_back(&state, generation));
+        // The user opened or started another meanwhile: that one stays.
+        state.set_current(Some(ConversationId(9)));
+        assert!(!Handoff::goes_back(&state, generation));
+    }
+
+    #[test]
+    fn a_handoff_waits_for_a_card_and_never_drops_an_unsaved_conversation() {
+        let profile = reviewer();
+        let state = ChatState::specialist(&profile).unwrap();
+        state.set_current(Some(ConversationId(7)));
+        state.draft.lock().unwrap().text = "keep me".into();
+        let (answer, _rx) = oneshot::channel();
+        state.waiting.0.lock().unwrap().insert(
+            "c1".into(),
+            Asked {
+                answer,
+                tool: "Bash".into(),
+                target: "Bash · ls".into(),
+                since_ms: 0,
+                turn: None,
+            },
+        );
+        let mut chat = state.chat.try_lock().unwrap();
+        let refused = Handoff::start(&state, &mut chat, fresh(&profile), profile.clone(), "Reviewer");
+        assert!(refused.unwrap_err().contains("waiting on you"));
+        assert_eq!(state.current(), Some(ConversationId(7)), "nothing moved");
+        assert_eq!(state.draft.lock().unwrap().text, "keep me");
+        state.waiting.close_all();
+        // A conversation already going but not saved could not come back.
+        state.set_current(None);
+        *chat = Chat::specialist(
+            vults_agents::driver::Spec::in_dir(paths::chat_dir()),
+            Some("s1".into()),
+            specialist_brief(&profile),
+        )
+        .unwrap();
+        let refused = Handoff::start(&state, &mut chat, fresh(&profile), profile.clone(), "Reviewer");
+        assert!(refused.unwrap_err().contains("not saved yet"));
+        assert!(chat.started(), "the unsaved conversation is still there");
     }
 }

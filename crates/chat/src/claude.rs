@@ -198,6 +198,11 @@ const ZECA_TOOLS: &str = "mcp__vults-zeca__";
 /// What a card shows for `tool`: for Zeca's own tools, what the call would do in words (a memory
 /// proposal says add, replace or remove, and where); for any other, [`detail_of`].
 fn detail(tool: &str, input: &Value) -> Option<String> {
+    // Claude Code's own card for a hand-off (X11b) names who gets which task, as the host's does.
+    if tool == "mcp__vults-specialist__specialist_ask" {
+        let s = |k: &str| input[k].as_str().unwrap_or_default();
+        return Some(format!("{}: {}", s("profile"), s("task")));
+    }
     let Some(zeca) = tool.strip_prefix(ZECA_TOOLS) else {
         return detail_of(input).map(str::to_string);
     };
@@ -1484,6 +1489,11 @@ mod tests {
         assert_eq!(
             detail(tool, &change).as_deref(),
             Some("replace (user): zsh -> Uses fish.")
+        );
+        let handoff = serde_json::json!({ "profile": "reviewer", "task": "Review the diff." });
+        assert_eq!(
+            detail("mcp__vults-specialist__specialist_ask", &handoff).as_deref(),
+            Some("reviewer: Review the diff.")
         );
         // Another tool's query stays as it was: no card text for it.
         assert_eq!(

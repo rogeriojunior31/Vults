@@ -100,7 +100,9 @@ end as *finished* on the island and die in the chat)
 - [x] Section 4 · Code: the project record's remaining fields (store migration 39: title, default engine, model and effort, instructions, actions and the per-folder picks, folded in once from `settings.json`); the Project tab edits the defaults and a new conversation in the project starts with them · P2 · L
 - [ ] Section 4 · One live turn each for Codex and an ACP engine to confirm `conversation_read` through Zeca's MCP server (every CLI engine gets it now; Codex's approval form is from its schema, not yet from a real call; needs real accounts) · P2 · S
 - [x] X7 · Steer a running turn: *Send now* on a queued message, Claude only (stream-json `priority: next`, read back by `--replay-user-messages`) · P2 · M
-- [ ] X11 · Zeca hands a task to a specialist (Labs) · P2 · M
+- [x] X11 · Zeca hands a task to a specialist (Labs): `specialist_ask` · P2 · M
+- [x] X11b · `specialist_ask` for Zeca on Claude Code and Codex (the host tool relay beside `vults-zeca`) · P2 · M
+- [ ] X11c · `specialist_ask` for Zeca in a WSL distro's folder (the relay published there), then out of Labs · P3 · S · Needs: X11b
 - [x] B2 · A session's local servers on its card, *Open* where links open (B1) · P2 · M
 - [x] B1 · *Open links in* (Settings → General): the system browser or the preview window, Ctrl+click always the system one; cards' and alerts' links, an issue's *Open in GitHub* and B2's *Open* follow it. Built 2026-12-02, tested without a desktop (`scripts/check-preview.mjs`, the settings' Rust tests). Open: the walk in the running app · P2 · S
 - [ ] B3 · Preview window behind the Lab `preview`: address bar, back and forward, reload, *Open in browser*, *Screenshot into the chat*; http(s) only, never the app's own origin, the page in no capability (no IPC), incognito, no downloads, no agent. Built 2026-12-02, its URL filter and bar tested without a desktop. Open: the walk in the running app (the two webviews' layout on KWin, the screenshot on WebKitGTK and WebView2), macOS's screenshot · P3 · L
@@ -221,7 +223,7 @@ CHANGELOG line. Every config write follows rule 3.
 - [ ] K1 · When Zeca speaks unasked: now, debrief or never; at most 4 lines an hour; silent in full screen; a card still opens the island with the budget spent · P1 · M
 - [ ] K2 · Debrief on return in Quick's reserved slot · P2 · M · Needs: K1
 - [ ] K3 · A risk line and out-of-scope warning per card; obvious reads batched, still one click · P2 · M · Needs: W2
-- [ ] Z8 · Warn on a fetch's own card before the call · P2 · S
+- [x] Z8 · Warn on a fetch's own card before the call · P2 · S
 - [ ] M7f · The broader `vults-zeca` MCP for Codex through the installer · P2 · M
 - [ ] Z6f · OpenAI Responses API with native compaction, once testable with a key · P3 · M
 - [ ] T1-T6 · Conversations like t3code's Threads: new-conversation defaults in Settings, pin and archive, titles by a model, fork from a reply, search every conversation, copy as Markdown (docs/dev/t3-parity.md §7) · P2 · M

@@ -1015,10 +1015,18 @@ fn zeca_mcp(spec: &Spec) -> Vec<String> {
     zeca_servers(spec)
         .into_iter()
         .flat_map(|(name, command, args)| {
+            // The host's tools (X11b) answer after a card and maybe a specialist's whole run:
+            // Codex's own minute would end the call first.
+            let wait = (name == "vults-specialist").then(|| {
+                let secs = (crate::DECISION_TIMEOUT + crate::HANDOFF).as_secs();
+                format!("mcp_servers.{name}.tool_timeout_sec={secs}")
+            });
             [
                 format!("mcp_servers.{name}.command={}", json!(command)),
                 format!("mcp_servers.{name}.args={}", json!(args)),
             ]
+            .into_iter()
+            .chain(wait)
         })
         .collect()
 }
@@ -1228,6 +1236,21 @@ mod tests {
                 r#"mcp_servers.vults-zeca.command="C:\\Program Files\\Vults\\vults.exe""#.to_string(),
                 r#"mcp_servers.vults-zeca.args=["--zeca-mcp","--conversation","7"]"#.to_string(),
             ]
+        );
+        // The host's tools beside his (X11b) wait past Codex's minute: a card, then a run.
+        std::fs::write(
+            &file,
+            json!({ "mcpServers": {
+            "vults-specialist": { "command": "vults", "args": ["--specialist-mcp", "p"] } } })
+            .to_string(),
+        )
+        .unwrap();
+        assert_eq!(
+            zeca_mcp(&spec)[2],
+            format!(
+                "mcp_servers.vults-specialist.tool_timeout_sec={}",
+                (crate::DECISION_TIMEOUT + crate::HANDOFF).as_secs()
+            )
         );
         spec.role = Role::Specialist;
         assert!(

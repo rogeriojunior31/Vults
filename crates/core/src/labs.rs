@@ -21,6 +21,9 @@ pub enum Lab {
     /// After a usage limit (T7): *Resume when it resets* on a conversation, and settling idle
     /// conversations. Off, nothing waits and nothing is released.
     ResumeAfterLimit,
+    /// Zeca hands a task to a specialist profile (`specialist_ask`, X11), after the user's click.
+    /// Off, the tool is never offered.
+    SpecialistAsk,
 }
 
 /// One row of Settings → Labs.
@@ -84,6 +87,14 @@ pub const LABS: &[Entry] = &[
         id: "resume-after-limit",
         name: "Resume after a usage limit",
         about: "When Claude Code or Codex stops a chat turn at its usage limit, offer to send continue in the same conversation once the limit resets, at the reset time the engine reported. Also lets idle conversations release their engine after the days you choose in Settings, Chat & voice. The Chat guide says how it works.",
+        restart: false,
+        requires: None,
+    },
+    Entry {
+        lab: Lab::SpecialistAsk,
+        id: "specialist-ask",
+        name: "Zeca hands tasks to specialists",
+        about: "Let Zeca ask one of your specialist profiles to do a task. A card shows which specialist gets which task, and nothing runs until you allow it. The specialist works with its own engine and access, without Zeca's memory, and its answer comes back to Zeca. The guide's Chat page says how it works.",
         restart: false,
         requires: None,
     },
@@ -185,5 +196,8 @@ mod tests {
         assert_eq!(Lab::of("preview"), Some(Lab::Preview));
         // Nothing waits for a reset until chosen.
         assert!(!on(&chosen, Lab::ResumeAfterLimit));
+        // Zeca hands nothing to a specialist until chosen.
+        assert!(!on(&chosen, Lab::SpecialistAsk));
+        assert_eq!(Lab::of("specialist-ask"), Some(Lab::SpecialistAsk));
     }
 }

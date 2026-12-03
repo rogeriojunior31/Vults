@@ -279,6 +279,8 @@ type Ask = {
   always: boolean;
   /** The conversation read content from outside (through this tool) before this card. */
   outside: string | null;
+  /** This very call reads content from outside: its own card warns before it runs (Z8). */
+  fetches?: boolean;
   answer?: ChatAnswer;
   cancelled?: boolean;
   /** The agent's questions (AskUserQuestion), the options picked so far, and the words sent back. */
@@ -2385,6 +2387,7 @@ export class ChatPanel {
         removed,
         always,
         outside,
+        fetches: d.fetches ?? false,
         questions: d.questions?.length ? d.questions : undefined,
       });
       this.announce(t("{name} needs your permission for {tool}.", { name: this.recipientName(), tool }));
@@ -2481,7 +2484,11 @@ export class ChatPanel {
       this.toEnd();
       this.changed();
     } else if (s.kind === "reset") this.cleared(s.provider, s.draft);
-    else if (s.kind === "opened") this.load(s.conversation, true);
+    else if (s.kind === "opened") {
+      // Back from a hand-off (X11): the unsent words stay; any other open starts clean.
+      this.load(s.conversation, !s.draft);
+      if (s.draft) this.restoreDraft(s.draft);
+    }
     else {
       const m = this.messages.find((m): m is Ask => m.who === "ask" && m.id === s.id);
       if (!m || m.answer) return;
@@ -3403,6 +3410,14 @@ export class ChatPanel {
             }),
           ]
         : []),
+      ...(m.fetches
+        ? [
+            el("div", {
+              class: "ask-outside ask-fetches",
+              text: t("{tool} reads content from outside this computer. What it reads may try to steer this conversation: check the requests that follow carefully.", { tool: m.tool }),
+            }),
+          ]
+        : []),
       ...(description && !asking
         ? [el("div", { class: "ask-what", text: description })]
         : []),
@@ -3554,7 +3569,7 @@ export class ChatPanel {
       if (c.activity) this.messages.push({ who: "activity", data: readActivity(JSON.stringify(c.activity)), ended: false });
       if (c.partial) this.messages.push({ who: "zeca", text: c.partial });
       for (const w of c.waiting)
-        this.messages.push({ who: "ask", id: w.id, tool: w.tool, target: w.target, description: w.description ?? null, full: w.full ?? null, added: w.added ?? 0, removed: w.removed ?? 0, always: w.always ?? false, outside: w.outside });
+        this.messages.push({ who: "ask", id: w.id, tool: w.tool, target: w.target, description: w.description ?? null, full: w.full ?? null, added: w.added ?? 0, removed: w.removed ?? 0, always: w.always ?? false, outside: w.outside, fetches: w.fetches ?? false });
     }
     if (clearDraft) this.keepDraft();
     for (const message of this.messages) this.appeared.add(message);
