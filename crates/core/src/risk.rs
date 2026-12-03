@@ -141,8 +141,16 @@ mod tests {
 
     #[test]
     fn outside_the_project_only_when_both_folders_are_known() {
+        /// Project folder, the folder it runs in, tool, target, and the warning's path.
+        type Case<'a> = (
+            Option<&'a str>,
+            Option<&'a str>,
+            &'a str,
+            &'a str,
+            Option<&'a str>,
+        );
         let root = Some("/home/me/site");
-        let cases: [(Option<&str>, Option<&str>, &str, &str, Option<&str>); 12] = [
+        let cases: [Case; 12] = [
             // A file tool's own path.
             (
                 root,

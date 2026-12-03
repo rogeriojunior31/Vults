@@ -334,6 +334,7 @@ pub fn run() {
             runtime::session_project_bird,
             runtime::session_hush,
             runtime::digest_dismiss,
+            runtime::debrief_dismiss,
             runtime::recap_dismiss,
             profiles::agent_profiles,
             profiles::agent_profile_save,
@@ -463,6 +464,7 @@ pub fn run() {
             settings::set_local_embeddings,
             settings::set_memory_suggest,
             settings::set_sleep,
+            settings::set_zeca_speaks,
             settings::set_antigravity_approvals,
             settings::set_lab,
             machines::page::machines_list,
@@ -665,6 +667,8 @@ pub fn run() {
                 // widget; it comes back on top when they leave.
                 let app = handle.clone();
                 vults_platform::windows_displays::on_full_screen_changed(move |full| {
+                    // Zeca keeps his unasked lines meanwhile (K1); cards still come.
+                    runtime::set_full_screen(&app, full);
                     if let Some(win) = app.get_webview_window(WIDGET) {
                         let _ = app.run_on_main_thread(move || {
                             let _ = win.set_always_on_top(!full);
