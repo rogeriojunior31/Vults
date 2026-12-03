@@ -97,12 +97,15 @@ end as *finished* on the island and die in the chat)
 - [x] Section 4 step 7 · Commit from Changes: message, confirmation over a fresh read, mark-checked (push and PR stay with the forge bar) · P2 · S
 - [x] Section 4 step 3 · Recent by project: a group per folder, *+* for a new conversation there (by folder; the project record of step 1 later) · P2 · S
 - [x] Section 4 review fixes · Commit from Changes refuses a diff that left files out; the handoff quotes text so it cannot close itself or speak as the user; continued and forked conversations keep the outside taint; a reopened conversation keeps its project instructions with the memory off; a worktree is not removed with ignored files or another conversation in it; worktrees share their repository's instructions and actions, and Recent groups them under it; Push offered for commits ahead, beside an open pull request; *Continue in a new conversation* in the Nest's Recent; the Project tab cannot erase unread instructions; a compact workspace bar under 600 px; quick actions named for screen readers · P2 · M
-- [ ] Section 4 · Code: the project record's remaining fields (title, default engine, model and effort; instructions, actions and the per-folder picks folded in from `settings.json`); one live turn each for Codex and an ACP engine to confirm `conversation_read` through Zeca's MCP server (every CLI engine gets it now; Codex's approval form is from its schema, not yet from a real call) · P2 · L
+- [x] Section 4 · Code: the project record's remaining fields (store migration 39: title, default engine, model and effort, instructions, actions and the per-folder picks, folded in once from `settings.json`); the Project tab edits the defaults and a new conversation in the project starts with them · P2 · L
+- [ ] Section 4 · One live turn each for Codex and an ACP engine to confirm `conversation_read` through Zeca's MCP server (every CLI engine gets it now; Codex's approval form is from its schema, not yet from a real call; needs real accounts) · P2 · S
 - [x] X7 · Steer a running turn: *Send now* on a queued message, Claude only (stream-json `priority: next`, read back by `--replay-user-messages`) · P2 · M
 - [ ] X11 · Zeca hands a task to a specialist (Labs) · P2 · M
 - [x] B2 · A session's local servers on its card, *Open* in the system browser (a Vults preview window waits for B3) · P2 · M
 - [ ] B1 · Open links in the system browser or a Vults window (needs B3's window) · P2 · S
-- [ ] B3, T7 · Preview window; resume after a usage limit (Lab) · P3 · L
+- [ ] B3 · Preview window · P3 · L
+- [x] T7 · Resume after a usage limit (Lab `resume-after-limit`): *Resume when it resets* at the engine's own reset, one wait per conversation, cancelled by Stop, quitting or Zeca off; settling idle conversations after the days chosen · P3 · L
+- [ ] T7 · One live limit with each engine to confirm the words it fails with and the reset it reports (Claude Code's `|<epoch>` form, Codex's `usageLimitExceeded`); a reset only in words ("resets 3pm") is not read · P3 · S
 
 **G. Icons across the whole app** (section 13, after A to F so each surface is redrawn once)
 - [x] I1 · Inventory and a check against new hand-drawn icons and glyphs (`scripts/check-icons.mjs`, its floor in `icons-baseline.json`) · P1 · S
@@ -222,7 +225,7 @@ CHANGELOG line. Every config write follows rule 3.
 - [ ] M7f · The broader `vults-zeca` MCP for Codex through the installer · P2 · M
 - [ ] Z6f · OpenAI Responses API with native compaction, once testable with a key · P3 · M
 - [ ] T1-T6 · Conversations like t3code's Threads: new-conversation defaults in Settings, pin and archive, titles by a model, fork from a reply, search every conversation, copy as Markdown (docs/dev/t3-parity.md §7) · P2 · M
-- [ ] T7 · Resume after a usage limit resets; settle idle conversations (Lab first) · P3 · L
+- [x] T7 · Resume after a usage limit resets; settle idle conversations (Lab first) · P3 · L
 - [ ] B1-B2 · Open links in the system browser or a Vults window; a session's local server on its card with Open (t3-parity §8) · P2 · S-M
 - [ ] B3-B4 · A preview window, then agent access to it through the `vults-zeca` MCP, each act a card (Lab first) · P3 · L
 - [ ] LATER · Each needs a design pass first: routines (K4), proposals from repeated denials (K5), skills (K6), Zeca as an ACP agent (K10), Studio library (UX9), scoped investigations (UX10) · P3

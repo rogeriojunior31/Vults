@@ -1,5 +1,5 @@
 # Conversando com o Zeca
-<!-- source: 3b59efc33325 -->
+<!-- source: 062f73bdf48b -->
 
 Os painéis laterais redimensionáveis seguem o ponteiro que iniciou o arraste, ignoram toques adicionais e encerram o arraste quando a janela perde o foco. O cancelamento preserva a largura atual e mantém os rascunhos. Quando o espaço limita um painel, o arraste e o redimensionamento pelo teclado partem da largura visível; reduzir apenas o espaço disponível não sobrescreve a largura salva. Os controles de redimensionar e recolher usam a mesma cor de foco de teclado que o restante do tema selecionado.
 
@@ -171,8 +171,10 @@ Se uma CLI não conseguir listar os modelos, o seletor mostra uma explicação e
 mantém seu rascunho e sua escolha de modelo. Feche e reabra o seletor para tentar
 de novo; digitar ou atualizar o chat não repete continuamente a consulta que falhou.
 
-A escolha é lembrada por pasta e por motor: uma conversa nova naquela pasta começa com ela. Ela
-também pode mudar no meio da conversa: o próximo turno roda com o novo modelo e esforço, e a
+A escolha é lembrada por pasta e por motor: uma conversa nova naquela pasta começa com ela. Os
+padrões de um projeto, definidos na aba Projeto do painel lateral, vêm antes dela: uma conversa nova
+no projeto começa com o motor dele, e com o modelo e o esforço dele quando nenhuma escolha foi feita
+para aquela pasta e aquele motor. Ela também pode mudar no meio da conversa: o próximo turno roda com o novo modelo e esforço, e a
 conversa continua; uma resposta que já está chegando mantém o que começou usando. O modelo do chat por API é escolhido em **Settings → Agents → API providers**.
 
 <a id="referencing-the-flock"></a>
@@ -232,9 +234,12 @@ de fora (um arquivo binário, um arquivo grande demais para mostrar, ou mais do 
 listar), Commitar tudo espera e diz para commitar num terminal, então nada entra sem ser visto.
 Depois de um commit, o aviso diz para enviá-lo pelo botão do GitHub quando o repositório está no
 GitHub), ou, em **Branch**, o que a branch commitou desde que saiu da base (`origin/HEAD`, senão
-`main` ou `master`), com quantos commits à frente; **Arquivos** acha arquivos e pastas na pasta da conversa; **Projeto** guarda as suas
-instruções para o Zeca naquela pasta (até 4.000 caracteres), que ele lê em toda conversa ali como
-palavras suas, a partir da próxima. Uma worktree compartilha as instruções e as ações do projeto do
+`main` ou `master`), com quantos commits à frente; **Arquivos** acha arquivos e pastas na pasta da conversa; **Projeto** guarda os
+padrões do projeto e as suas instruções para o Zeca naquela pasta. Os padrões são um título, que o
+*Por projeto* de Recentes mostra no lugar do nome da pasta, e o motor, o modelo e o esforço com que
+uma conversa nova no projeto começa (Claude Code ou Codex; um modelo e um esforço pertencem ao motor
+escolhido ao lado deles); uma que já começou mantém os seus. As instruções (até 4.000 caracteres) o
+Zeca lê em toda conversa ali como palavras suas, a partir da próxima. Uma worktree compartilha as instruções e as ações do projeto do
 seu repositório: elas ficam guardadas para a cópia principal, que a aba nomeia. Em Mudanças e
 Arquivos um clique põe o caminho no rascunho, como o **@** faz. No diff de uma mudança, clique numa
 linha (Shift+clique em outra para um intervalo) e **Perguntar sobre estas linhas** põe o arquivo, os
@@ -394,6 +399,28 @@ resposta, e a de um especialista, esperam a resposta terminar.
 Sair do Vults pela bandeja enquanto um turno roda, no chat do Zeca ou de um especialista, pergunta antes:
 sair interrompe o turno; o que ele disse até aqui fica na conversa, marcado como interrompido, e uma
 mensagem continua dali.
+
+<a id="after-a-usage-limit"></a>
+
+### Depois de um limite de uso
+
+Com **Resume after a usage limit** ligado em **Settings → Labs** (desligado até você ligar), um turno
+do chat do Zeca que o Claude Code ou o Codex para no limite de uso do seu plano diz quando o limite
+volta e oferece **Resume when it resets**. O horário é o do próprio motor: o que a mensagem dele
+traz, senão o da janela do plano que está esgotada, como Activity → Plans a leu por último. Quando
+nenhum dos dois diz, o chat avisa e nada é retomado sozinho; o Vults nunca adivinha um horário.
+
+Um clique marca a espera: um minuto depois que o limite volta, o Vults envia *continue* uma vez
+naquela conversa, na sessão dela, como se você tivesse digitado, e a resposta segue ali (por trás da
+conversa em que você está, se abriu outra). Só uma espera por conversa; o Quick e o Ninho mostram a
+mesma, e **Cancel** a encerra. Parar, enviar uma mensagem você mesmo, desligar o Zeca ou o Lab e
+sair do Vults também a encerram. Ela só existe enquanto o Vults roda: reiniciar a esquece. Uma
+conversa que estiver respondendo quando o limite voltar fica como está.
+
+O mesmo Lab acrescenta **Settle idle conversations** em **Settings → Chat & voice** (*Never* até você
+escolher 1, 3, 7, 14 ou 30 dias): uma conversa parada por esse tempo, sem turno rodando, libera o
+processo do motor dela, como o app-server do Codex que ela mantém. Nada é apagado, e a sua próxima
+mensagem ali retoma a sessão dela, como reabrir uma conversa faz.
 
 <a id="what-zeca-knows"></a>
 <a id="memory"></a>
