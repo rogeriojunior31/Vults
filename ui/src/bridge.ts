@@ -5,7 +5,7 @@ import { emitTo } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { listenEvent, onEvent, watchSnapshot, type Dispose } from "./watch";
 export type { Dispose } from "./watch";
-import type { AgentKind, Diff, RowView, SessionView, ViewModel } from "./view.gen";
+import type { AgentKind, Diff, Outfit, RowView, SessionView, ViewModel } from "./view.gen";
 import type { InstallAgent } from "./agents.gen";
 import { sessionRef, type SessionId } from "./session-key";
 import { installWindowsDrop, type FileDropTransport } from "./windows-drop";
@@ -20,6 +20,7 @@ import type {
   ChatProvider,
   Corner,
   CreatePr,
+  DictationCommandsKey, DictationGestureKey, DictationProcessingKey,
   DictationMusic,
   DictationOutputLanguage,
   DictationStyle,
@@ -45,7 +46,7 @@ import type {
   ResumeView,
   ReviewEvent,
   RoutineList,
-  SettingsChange,
+  SettingsChange, SettingsPatch,
   Theme,
   Workspace,
   WorktreeRow,
@@ -61,6 +62,7 @@ export type {
   ChatProvider,
   Corner,
   CreatePr,
+  DictationCommandsKey, DictationGestureKey, DictationProcessingKey,
   DictationMusic,
   DictationOutputLanguage,
   DictationStyle,
@@ -86,7 +88,7 @@ export type {
   ResumeView,
   ReviewEvent,
   RoutineList,
-  SettingsChange,
+  SettingsChange, SettingsPatch,
   Theme,
   Workspace,
   WorktreeRow,
@@ -871,7 +873,7 @@ export const Bridge = {
   /** The first-run setup, in its own window (Settings' "Run the setup again"). */
   openSetup: () => invoke<void>("open_setup"),
   closeSetup: () => invoke<void>("close_setup"),
-  setSetupDone: (done: boolean) => invoke<void>("set_setup_done", { done }),
+  setSetupDone: (done: boolean) => Bridge.applySettingsPatch({ field: "setupDone", value: done }),
   closeSettings: () => invoke<void>("close_settings"),
   /** What broke on a failing branch's newest commit, read on GitHub for its detail. */
   githubBranchFailure: (repository: string, branch: string) =>
@@ -912,7 +914,7 @@ export const Bridge = {
     return onEvent("settings-modal", cb);
   },
   /** Zeca on or off: off, no chat, mic or talk shortcut; the flock keeps working. */
-  setZeca: (on: boolean) => invoke<void>("set_zeca", { on }),
+  setZeca: (on: boolean) => Bridge.applySettingsPatch({ field: "zeca", value: on }),
   /** Build capability only; this does not inspect model files or microphone readiness. */
   voiceConversationOptions: () => invoke<{ available: boolean; semantic: boolean }>("voice_conversation_options"),
   voiceConversationRoutes: () => invoke<VoiceRoutes>("voice_conversation_routes"),
@@ -924,6 +926,7 @@ export const Bridge = {
     typeof limitMicrousd === "string" && /^(0|[1-9]\d{0,18})$/.test(limitMicrousd) && BigInt(limitMicrousd) <= 9223372036854775807n
       ? invoke<void>("set_voice_realtime", { on, limitMicrousd, model })
       : Promise.reject(new Error("Invalid realtime voice budget.")),
+  applySettingsPatch: (patch: SettingsPatch) => invoke<void>("settings_apply", { patch }),
   settingsDefaults: () => invoke<AppSettings>("settings_defaults"),
   appSettings: () => invoke<AppSettings>("app_settings"),
   /** "While you were away" read: it goes. */
@@ -935,13 +938,13 @@ export const Bridge = {
   /** A specialist's ended run dismissed: its bird leaves. */
   specialistSeen: (profile: string) => invoke<void>("specialist_seen", { profile }),
   /** Do not disturb for this many minutes, or off with null: no sounds or notifications; cards still show. */
-  setDnd: (minutes: number | null) => invoke<void>("set_dnd", { minutes }),
+  setDnd: (minutes: number | null) => Bridge.applySettingsPatch({ field: "dnd", value: minutes }),
   /** Desktop notifications (finished, failed, a card waiting): on or off. */
-  setNotifications: (on: boolean) => invoke<void>("set_notifications", { on }),
-  setQuietWhenWatching: (on: boolean) => invoke<void>("set_quiet_when_watching", { on }),
-  setKeepAwake: (on: boolean) => invoke<void>("set_keep_awake", { on }),
+  setNotifications: (on: boolean) => Bridge.applySettingsPatch({ field: "notifications", value: on }),
+  setQuietWhenWatching: (on: boolean) => Bridge.applySettingsPatch({ field: "quietWhenWatching", value: on }),
+  setKeepAwake: (on: boolean) => Bridge.applySettingsPatch({ field: "keepAwake", value: on }),
   /** Where links open: the system browser, or the preview window (its Lab on). */
-  setOpenLinks: (to: OpenLinks) => invoke<void>("set_open_links", { to }),
+  setOpenLinks: (to: OpenLinks) => Bridge.applySettingsPatch({ field: "openLinks", value: to }),
   /** The preview window's bar (its own webview; the page it shows has no IPC). */
   previewState: () => invoke<string>("preview_state"),
   previewGo: (url: string) => invoke<string>("preview_go", { url }),
@@ -961,25 +964,25 @@ export const Bridge = {
     return onEvent("preview-refused", cb);
   },
   /** The presence preset: Island, Panel (by the tray), Quiet or Paused. Switches at once. */
-  setPresence: (presence: Presence) => invoke<void>("set_presence", { presence }),
+  setPresence: (presence: Presence) => Bridge.applySettingsPatch({ field: "presence", value: presence }),
   /** Where the island is now, for its page on load. */
   islandPlace: () => invoke<Place>("island_place"),
   onPlace(cb: (p: Place) => void): Dispose {
     return onEvent("place", cb);
   },
   /** Rare visitors crossing the sky: on or off. */
-  setVisitors: (on: boolean) => invoke<void>("set_visitors", { on }),
+  setVisitors: (on: boolean) => Bridge.applySettingsPatch({ field: "visitors", value: on }),
   /** Zeca's species, by id (ui/src/character/flock/species.ts). */
-  setZecaSpecies: (id: string) => invoke<void>("set_zeca_species", { id }),
+  setZecaSpecies: (id: string) => Bridge.applySettingsPatch({ field: "zecaSpecies", value: id }),
   /** Zeca's look: "auto" (the calendar), "none", or a look id. The island gets it in the view. */
-  setZecaLook: (look: string) => invoke<void>("set_zeca_look", { look }),
+  setZecaLook: (look: string) => Bridge.applySettingsPatch({ field: "zecaLook", value: look as Outfit }),
   /** Where the other sessions' birds are drawn from; their birds are drawn again at once. */
-  setFlock: (flock: Flock) => invoke<void>("set_flock", { flock }),
-  setNowPlaying: (on: boolean) => invoke<void>("set_now_playing", { on }),
-  setCodexUsage: (on: boolean) => invoke<void>("set_codex_usage", { on }),
-  setClaudeUsage: (on: boolean) => invoke<void>("set_claude_usage", { on }),
-  setClaudeResets: (on: boolean) => invoke<void>("set_claude_resets", { on }),
-  setPriceUpdates: (on: boolean) => invoke<void>("set_price_updates", { on }),
+  setFlock: (flock: Flock) => Bridge.applySettingsPatch({ field: "flock", value: flock }),
+  setNowPlaying: (on: boolean) => Bridge.applySettingsPatch({ field: "nowPlaying", value: on }),
+  setCodexUsage: (on: boolean) => Bridge.applySettingsPatch({ field: "codexUsage", value: on }),
+  setClaudeUsage: (on: boolean) => Bridge.applySettingsPatch({ field: "claudeUsage", value: on }),
+  setClaudeResets: (on: boolean) => Bridge.applySettingsPatch({ field: "claudeResets", value: on }),
+  setPriceUpdates: (on: boolean) => Bridge.applySettingsPatch({ field: "priceUpdates", value: on }),
   modelPriceStatus: () => invoke<ModelPriceStatus>("model_price_status"),
   refreshModelPrices: () => invoke<ModelPriceStatus>("refresh_model_prices"),
   onModelPrices: (cb: (status: ModelPriceStatus) => void): Dispose => onEvent("model-prices", cb),
@@ -999,7 +1002,7 @@ export const Bridge = {
   meetingSummaryStatus: (id: number) => invoke<MeetingSummaryStatus>("meeting_summary_status", { id }),
   meetingSummaryBegin: (id: number) => invoke<MeetingSummaryStatus>("meeting_summary_begin", { id }),
   meetingSummaryCancel: (id: number) => invoke<void>("meeting_summary_cancel", { id }),
-  setMeetingSummary: (on: boolean) => invoke<void>("set_meeting_summary", { on }),
+  setMeetingSummary: (on: boolean) => Bridge.applySettingsPatch({ field: "meetingSummary", value: on }),
   meetingTranscript: (id: number) => invoke<MeetingTranscript | null>("meeting_transcript", { id }),
   meetingSave: (id: number, title: string) => invoke<string>("meeting_save", { id, title }),
   meetingArchiveList: () => invoke<{ epoch: number; rows: MeetingEntry[] }>("meeting_archive_list", { limit: 500 }),
@@ -1022,47 +1025,47 @@ export const Bridge = {
   dictationDelete: (id: number) => invoke<void>("dictation_delete", { id }),
   dictationClear: () => invoke<void>("dictation_clear"),
   dictationPasteAgain: (id: number) => invoke<void>("dictation_paste_again", { id }),
-  setDictationKeep: (value: string) => invoke<void>("set_dictation_keep", { value }),
+  setDictationKeep: (value: string) => Bridge.applySettingsPatch({ field: "dictationKeep", value }),
   onDictationHistory(cb: (erased: boolean) => void): Dispose { return onEvent("dictation-history", cb); },
   dictationDoctor: () => invoke<DictationDiagnostics>("dictation_doctor"),
   dictationMicStart: () => invoke<number>("dictation_mic_start"),
   dictationMicStatus: (id: number) => invoke<DictationMicTest>("dictation_mic_status", { id }),
   dictationMicStop: (id: number) => invoke<void>("dictation_mic_stop", { id }),
   dictationMicrophones: () => invoke<string[]>("dictation_microphones"),
-  setDictationMicrophone: (device: string | null) => invoke<void>("set_dictation_microphone", { device }),
-  setDictationMusic: (mode: DictationMusic) => invoke<void>("set_dictation_music", { mode }),
-  setDictationProcessing: (key: "cutRepeats" | "retryBase" | "spokenCode" | "cancelByVoice" | "vocabulary" | "projectVocabulary", on: boolean) => invoke<void>("set_dictation_processing", { key, on }),
-  setDictationGesture: (key: "doubleTap" | "spaceLock" | "escapeCancel", on: boolean) => invoke<void>("set_dictation_gesture", { key, on }),
+  setDictationMicrophone: (device: string | null) => Bridge.applySettingsPatch({ field: "dictationMicrophone", value: device }),
+  setDictationMusic: (mode: DictationMusic) => Bridge.applySettingsPatch({ field: "dictationMusic", value: mode }),
+  setDictationProcessing: (key: DictationProcessingKey, on: boolean) => Bridge.applySettingsPatch({ field: "dictationProcessing", value: { key, on } }),
+  setDictationGesture: (key: DictationGestureKey, on: boolean) => Bridge.applySettingsPatch({ field: "dictationGesture", value: { key, on } }),
   dictationStyles: () => invoke<Record<string, string>>("dictation_styles"),
-  setDictationStyleOptions: (style: DictationStyle, writeIn: DictationOutputLanguage | null, sessionsEnglish: boolean) => invoke<void>("set_dictation_style_options", { style, writeIn, sessionsEnglish }),
+  setDictationStyleOptions: (style: DictationStyle, writeIn: DictationOutputLanguage | null, sessionsEnglish: boolean) => Bridge.applySettingsPatch({ field: "dictationStyleOptions", value: { style, writeIn, sessionsEnglish } }),
   setDictationAppStyle: (identity: string, style: DictationStyle | null) => invoke<void>("set_dictation_app_style", { identity, style }),
   onDictationStyles: (cb: () => void): Dispose => onEvent("dictation-styles", () => cb()),
-  setDictationCleanup: (on: boolean) => invoke<void>("set_dictation_cleanup", { on }),
+  setDictationCleanup: (on: boolean) => Bridge.applySettingsPatch({ field: "dictationCleanup", value: on }),
   mediaAudioChoices: () => invoke<AudioChoice[]>("media_audio_choices"),
   mediaAudioStatus: () => invoke<AudioChoice | null>("media_audio_status"),
   mediaAudioSelect: (token: string | null) => invoke<void>("media_audio_select", { token }),
-  setDictationCommands: (key: "enabled" | "chat" | "media" | "applications" | "output", on: boolean) => invoke<void>("set_dictation_commands", { key, on }),
-  setDictationSound: (on: boolean) => invoke<void>("set_dictation_sound", { on }),
-  setDictationCaption: (on: boolean) => invoke<void>("set_dictation_caption", { on }),
+  setDictationCommands: (key: DictationCommandsKey, on: boolean) => Bridge.applySettingsPatch({ field: "dictationCommands", value: { key, on } }),
+  setDictationSound: (on: boolean) => Bridge.applySettingsPatch({ field: "dictationSound", value: on }),
+  setDictationCaption: (on: boolean) => Bridge.applySettingsPatch({ field: "dictationCaption", value: on }),
   setDictationInsert: (on: boolean) => invoke<string | null>("set_dictation_insert", { on }),
-  setNativeChat: (on: boolean) => invoke<void>("set_native_chat", { on }),
-  setChatFallback: (engine: ChatProvider | null) => invoke<void>("set_chat_fallback", { engine }),
-  setChatEngine: (engine: ChatProvider | null) => invoke<void>("set_chat_engine", { engine }),
+  setNativeChat: (on: boolean) => Bridge.applySettingsPatch({ field: "nativeChat", value: on }),
+  setChatFallback: (engine: ChatProvider | null) => Bridge.applySettingsPatch({ field: "chatFallback", value: engine }),
+  setChatEngine: (engine: ChatProvider | null) => Bridge.applySettingsPatch({ field: "chatEngine", value: engine }),
   /** More access only from Settings; the chat's picker only gives some back. */
-  setChatAccess: (access: ChatAccess) => invoke<void>("set_chat_access", { access }),
-  setMemory: (on: boolean) => invoke<void>("set_memory", { on }),
-  setJournalSummary: (on: boolean) => invoke<void>("set_journal_summary", { on }),
-  setLocalEmbeddings: (on: boolean) => invoke<void>("set_local_embeddings", { on }),
-  setMemorySuggest: (on: boolean) => invoke<void>("set_memory_suggest", { on }),
-  setSleep: (on: boolean) => invoke<void>("set_sleep", { on }),
-  setZecaSpeaks: (speaks: ZecaSpeaks) => invoke<void>("set_zeca_speaks", { speaks }),
-  setAntigravityApprovals: (on: boolean) => invoke<void>("set_antigravity_approvals", { on }),
+  setChatAccess: (access: ChatAccess) => Bridge.applySettingsPatch({ field: "chatAccess", value: access }),
+  setMemory: (on: boolean) => Bridge.applySettingsPatch({ field: "memory", value: on }),
+  setJournalSummary: (on: boolean) => Bridge.applySettingsPatch({ field: "journalSummary", value: on }),
+  setLocalEmbeddings: (on: boolean) => Bridge.applySettingsPatch({ field: "localEmbeddings", value: on }),
+  setMemorySuggest: (on: boolean) => Bridge.applySettingsPatch({ field: "memorySuggest", value: on }),
+  setSleep: (on: boolean) => Bridge.applySettingsPatch({ field: "sleep", value: on }),
+  setZecaSpeaks: (speaks: ZecaSpeaks) => Bridge.applySettingsPatch({ field: "zecaSpeaks", value: speaks }),
+  setAntigravityApprovals: (on: boolean) => Bridge.applySettingsPatch({ field: "antigravityApprovals", value: on }),
   /** A Labs feature on or off (Settings → Labs only). */
-  setLab: (id: string, on: boolean) => invoke<void>("set_lab", { id, on }),
+  setLab: (id: string, on: boolean) => Bridge.applySettingsPatch({ field: "lab", value: { id, on } }),
   webSettings: () => invoke<WebSettings>("web_settings"),
-  setWeb: (on: boolean) => invoke<void>("set_web", { on }),
-  setWebEngine: (engine: WebEngine) => invoke<void>("set_web_engine", { engine }),
-  setSearxngUrl: (url: string) => invoke<void>("set_searxng_url", { url }),
+  setWeb: (on: boolean) => Bridge.applySettingsPatch({ field: "web", value: on }),
+  setWebEngine: (engine: WebEngine) => Bridge.applySettingsPatch({ field: "webEngine", value: engine }),
+  setSearxngUrl: (url: string) => Bridge.applySettingsPatch({ field: "searxngUrl", value: url }),
   setWebKey: (engine: WebEngine, key: string) => invoke<void>("set_web_key", { engine, key }),
   clearWebKey: (engine: WebEngine) => invoke<void>("clear_web_key", { engine }),
   phoneSettings: () => invoke<PhoneSettings>("phone_settings"),
@@ -1091,12 +1094,8 @@ export const Bridge = {
   /** The agent CLIs a connected distro has, by its login shell's PATH; `fresh` asks the shell again. */
   /** `unavailable`: the agents with no Linux build, which a distro can never have. */
   machineAgents: (machine: string, fresh: boolean) => invoke<{ present: string[]; login: boolean; unavailable?: string[] }>("machine_agents", { machine, fresh }),
-  onMachines(cb: (view: MachinesView) => void): Dispose {
-    return onEvent("machines", cb);
-  },
-  onPhone(cb: (e: PhoneEvent) => void): Dispose {
-    return onEvent("phone", cb);
-  },
+  onMachines: (cb: (view: MachinesView) => void): Dispose => onEvent("machines", cb),
+  onPhone: (cb: (e: PhoneEvent) => void): Dispose => onEvent("phone", cb),
   mediaControl: (action: MediaAction) => invoke<void>("media_control", { action }),
   /** The song on screen now, for an island that loads after it was sent. */
   mediaNow: () => invoke<NowPlaying | null>("media_now"),
@@ -1130,29 +1129,27 @@ export const Bridge = {
   /** Connected monitors, by maker and model. */
   monitors: () => invoke<{ name: string; label: string }[]>("monitors"),
   /** A screen was plugged in or removed. */
-  onMonitors(cb: () => void): Dispose {
-    return onEvent("monitors", () => cb());
-  },
+  onMonitors: (cb: () => void): Dispose => onEvent("monitors", () => cb()),
   /** `null` lets the desktop choose. */
-  setMonitor: (name: string | null) => invoke<void>("set_monitor", { name }),
-  setIslandSpot: (spot: IslandSpot) => invoke<void>("set_island_spot", { spot }),
-  setFoldAfter: (seconds: number) => invoke<void>("set_fold_after", { seconds }),
-  setOpenOnHover: (on: boolean) => invoke<void>("set_open_on_hover", { on }),
-  setTheme: (theme: Theme) => invoke<void>("set_theme", { theme }),
+  setMonitor: (name: string | null) => Bridge.applySettingsPatch({ field: "monitor", value: name }),
+  setIslandSpot: (spot: IslandSpot) => Bridge.applySettingsPatch({ field: "islandSpot", value: spot }),
+  setFoldAfter: (seconds: number) => Bridge.applySettingsPatch({ field: "foldAfter", value: seconds }),
+  setOpenOnHover: (on: boolean) => Bridge.applySettingsPatch({ field: "openOnHover", value: on }),
+  setTheme: (theme: Theme) => Bridge.applySettingsPatch({ field: "theme", value: theme }),
   /** `en`, `pt-BR`, `es`, `zh`, or null to follow the system. */
-  setLanguage: (language: string | null) => invoke<void>("set_language", { language }),
+  setLanguage: (language: string | null) => Bridge.applySettingsPatch({ field: "language", value: language }),
   /** Settings → Activity: the week of `monday` (this week's when null), the weeks, the grid. */
   activity: (monday: string | null) => invoke<SettingsActivity>("activity", { monday }),
-  setHistory: (on: boolean) => invoke<void>("set_history", { on }),
+  setHistory: (on: boolean) => Bridge.applySettingsPatch({ field: "history", value: on }),
   clearHistory: () => invoke<void>("clear_history"),
   /** The user's GitHub contribution calendar, only with the GitHub connector on (kept an hour). */
   githubCalendar: () => invoke<GithubGrid>("github_calendar"),
   /** Writes the week's PNG where the user picks (the desktop's dialog); where it went, or null if cancelled. */
   saveRecapImage: (name: string, png: Uint8Array) => invoke<string | null>("save_recap_image", { name, png: Array.from(png) }),
   setAutostart: (on: boolean) => invoke<void>("set_autostart", { on }),
-  setSounds: (on: boolean) => invoke<void>("set_sounds", { on }),
+  setSounds: (on: boolean) => Bridge.applySettingsPatch({ field: "sounds", value: on }),
   /** Percent, 0 to 100. */
-  setVolume: (percent: number) => invoke<void>("set_volume", { percent }),
+  setVolume: (percent: number) => Bridge.applySettingsPatch({ field: "volume", value: percent }),
   /** `open_nest` asked the open Nest for a tab. */
   onNestTab: (cb: (tab: string) => void): Promise<Dispose> => listenEvent("nest-tab", cb),
   nestTabReady: () => invoke<string | null>("nest_tab_ready"),
@@ -1311,12 +1308,12 @@ export const Bridge = {
   planUseReset: (agent: "claude" | "codex", kind?: string, machine?: string) =>
     invoke<string>("plan_use_reset", { agent, kind: kind ?? null, machine: machine ?? null }),
   chatRetitle: (id: number) => invoke<string>("chat_retitle", { id }),
-  setUsageKeep: (days: number) => invoke<void>("set_usage_keep", { days }),
+  setUsageKeep: (days: number) => Bridge.applySettingsPatch({ field: "usageKeep", value: days }),
   setPriceOverride: (model: string, price: PriceOverride | null) =>
     invoke<void>("set_price_override", { model, price }),
-  setChatTitles: (on: boolean) => invoke<void>("set_chat_titles", { on }),
+  setChatTitles: (on: boolean) => Bridge.applySettingsPatch({ field: "chatTitles", value: on }),
   /** Scheduled runs (the network gate's switch for scheduled tasks, with their Lab). */
-  setRoutines: (on: boolean) => invoke<void>("set_routines", { on }),
+  setRoutines: (on: boolean) => Bridge.applySettingsPatch({ field: "routines", value: on }),
   routinesList: () => invoke<RoutineList>("routines_list"),
   routineAdd: (task: NewRoutine) => invoke<number>("routine_add", { task: { ...task, cardWaitMin: null } }),
   routineEnable: (id: number, on: boolean) => invoke<void>("routine_enable", { id, on }),
@@ -1349,7 +1346,7 @@ export const Bridge = {
   chatResumeState: () => invoke<ResumeView | null>("chat_resume_state"),
   chatResumeWait: () => invoke<ResumeView>("chat_resume_wait"),
   chatResumeCancel: () => invoke<void>("chat_resume_cancel"),
-  setChatSettleDays: (days: number | null) => invoke<void>("set_chat_settle_days", { days }),
+  setChatSettleDays: (days: number | null) => Bridge.applySettingsPatch({ field: "chatSettleDays", value: days }),
   onChat(cb: (d: ChatDelta) => void): Dispose {
     return onEvent("chat", cb);
   },
@@ -1433,7 +1430,7 @@ export const Bridge = {
     return onEvent("open-island", () => cb());
   },
   /** The corner widget in a corner, or none. It comes, moves or goes at once. */
-  setWidget: (corner: Corner | null) => invoke<void>("set_widget", { corner }),
+  setWidget: (corner: Corner | null) => Bridge.applySettingsPatch({ field: "widget", value: corner }),
   /** Settings was clicked: the island hears `onAway` ("island" is `ISLAND` in app/src/lib.rs). */
   away: () => emitTo("island", "away"),
   onShortcut(cb: (id: string) => void): Dispose {

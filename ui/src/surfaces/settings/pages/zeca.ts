@@ -1,0 +1,266 @@
+import { Bridge, type ZecaSpeaks } from "../../../bridge";
+import { SPECIES, speciesSet } from "../../../character/flock";
+import { LOOK_GROUPS, dress } from "../../../character/looks";
+import { drawFrame, frameAt, type Frame } from "../../../character/sprites";
+import { perchOf } from "../../../character/zeca";
+import { el } from "../../../dom";
+import { t } from "../../../i18n";
+import { button, disclosure, row, saveSetting, toggle, withDefault } from "../pieces";
+import type { SettingsPageContext } from "./context";
+import { dropdown, segmented } from "./controls";
+
+/** Zeca's looks, as crates/core/src/looks.rs names them. */
+const LOOKS = LOOK_GROUPS.flatMap((g) => g.looks);
+
+/** What Zeca remembers, and what may work on it: the Zeca page's last section (deep link
+ *  `chatmemory`, from the Nest's Memory). */
+function memorySection(ctx: SettingsPageContext): HTMLElement[] {
+  const { state } = ctx;
+  const memoryTitle = el("h2", { class: "settings-group-title", text: t("Memory") });
+  memoryTitle.dataset.chatSection = "memory";
+  memoryTitle.dataset.setting = "chat-memory-heading";
+  memoryTitle.tabIndex = -1;
+  return [
+    memoryTitle,
+    ...(state.chatSection === "memory" ? [button(t("Back to Chat"), () => void Bridge.openNest("memory"))] : []),
+    el(
+      "section",
+      { class: "card rows" },
+      row(
+        t("Zeca's memory"),
+        t("Keeps a local journal, secrets redacted. What Zeca recalls reaches the chat's model. Off, both stop."),
+        toggle(state.memory, async (on) => {
+          await Bridge.setMemory(on);
+          state.memory = on;
+          ctx.render();
+        }),
+        t("Logs each turn's time and changes, each card's answer and the chat on this computer, secrets redacted. Only what Zeca recalls reaches a model; Clear history, on the History and budget page, deletes the journal."),
+      ),
+      ...(state.memory
+        ? [
+            row(
+              t("A summary of each day"),
+              t("Sends yesterday's journal to Claude Code's Haiku, on your subscription, for a summary. Up to 8 requests a day, logged locally."),
+              toggle(withDefault("journalSummary", state.journalSummary), async (on) => {
+                await Bridge.setJournalSummary(on);
+                state.journalSummary = on;
+              }),
+              t("Once a day, Haiku (no tools) writes a short summary of the previous day for Zeca to recall. Only days since you turned this on; at most 8 requests a day, logged locally."),
+            ),
+            row(
+              t("Suggest what to remember"),
+              t("Sends the conversation you leave to Claude Code's Haiku, on your subscription, to suggest memories. Up to 20 requests a day; skips ones with outside content."),
+              toggle(withDefault("memorySuggest", state.memorySuggest), async (on) => {
+                await Bridge.setMemorySuggest(on);
+                state.memorySuggest = on;
+              }),
+              t("Haiku (no tools) proposes up to three facts from it; accept or decline each in the Memory beside the Nest's Chat. At most 20 requests a day, logged locally."),
+            ),
+            row(
+              t("Let Zeca sleep on it"),
+              t("At night, while idle, Claude Code's Haiku, on your subscription, proposes memory merges in the Nest. Up to 4 requests a day, logged locally."),
+              toggle(withDefault("sleep", state.sleep), async (on) => {
+                await Bridge.setSleep(on);
+                state.sleep = on;
+              }),
+              t("Each night from 2 a.m., while idle, Zeca proposes removing duplicate facts. With this on, Haiku (no tools) also reads his memories and last week's summaries to propose merges, which wait in the Nest, and writes a short debrief."),
+            ),
+            row(
+              t("Recall by meaning"),
+              t("Recall by meaning, not only words, with a local Ollama (nomic-embed-text). Nothing leaves this computer."),
+              toggle(withDefault("localEmbeddings", state.localEmbeddings), async (on) => {
+                await Bridge.setLocalEmbeddings(on);
+                state.localEmbeddings = on;
+              }),
+            ),
+          ]
+        : []),
+    ),
+  ];
+}
+
+/** Now, on your return, or never: the core holds the budget, this only says the choice. */
+function speakingChoice(ctx: SettingsPageContext): HTMLElement {
+  const { state } = ctx;
+  const box = segmented<ZecaSpeaks>(
+    [
+      { value: "now", label: t("Now") },
+      { value: "debrief", label: t("On your return") },
+      { value: "never", label: t("Never") },
+    ],
+    state.zecaSpeaks,
+    async (speaks) => {
+      await Bridge.setZecaSpeaks(speaks);
+      state.zecaSpeaks = speaks;
+    },
+  );
+  box.setAttribute("aria-label", t("When Zeca speaks unasked"));
+  box.classList.add("zeca-speaks");
+  return box;
+}
+
+export function zecaPage(ctx: SettingsPageContext): HTMLElement[] {
+  const { state } = ctx;
+  const canvases: { id: string; canvas: HTMLCanvasElement }[] = [];
+  // Each preview perches on the same wire line, so their sizes compare at a glance.
+  const SCALE = 2;
+  const W = 44;
+  const WIRE = 36;
+  const card = (id: string, name: string, latin: string): HTMLElement => {
+    const canvas = document.createElement("canvas");
+    canvas.width = W * SCALE;
+    canvas.height = (WIRE + 4) * SCALE;
+    canvas.setAttribute("aria-hidden", "true");
+    canvases.push({ id, canvas });
+    const b = el(
+      "button",
+      {
+        class: `species${id === state.zecaSpecies ? " on" : ""}`,
+        onclick: () => {
+          if (id === state.zecaSpecies) return;
+          saveSetting(
+            b,
+            async () => {
+              await Bridge.setZecaSpecies(id);
+              state.zecaSpecies = id;
+              ctx.render();
+            },
+            () => ctx.render(),
+          );
+        },
+      },
+      canvas,
+      el("span", { class: "species-name", text: name }),
+      el("span", { class: "species-latin", text: latin }),
+    );
+    b.setAttribute("aria-pressed", String(id === state.zecaSpecies));
+    b.dataset.setting = `species:${id}`;
+    return b;
+  };
+  const group = (family: string, title: string) => [
+    el("h3", { class: "species-family", text: title }),
+    el("div", { class: "species-grid" }, ...SPECIES.filter((s) => s.family === family).map((s) => card(s.id, t(s.name), s.latin))),
+  ];
+  // Zeca in his own feathers, or in the look picked (Auto shows his feathers: the season decides).
+  const zecaCanvas = document.createElement("canvas");
+  zecaCanvas.className = "zeca-preview";
+  // His portrait leads the page: twice the species' scale, still whole pixels.
+  const HERO = SCALE * 2;
+  zecaCanvas.width = W * HERO;
+  zecaCanvas.height = (WIRE + 10) * HERO;
+  zecaCanvas.setAttribute("role", "img");
+  const labelPreview = () =>
+    zecaCanvas.setAttribute(
+      "aria-label",
+      !state.zecaLook || state.zecaLook === "auto" || state.zecaLook === "none" ? t("Zeca, in his own feathers") : t("Zeca, in the look you picked"),
+    );
+  labelPreview();
+  zecaCanvas.hidden = !state.zeca;
+  const shown = new WeakMap<HTMLCanvasElement, Frame>();
+  const paint = () => {
+    // A hidden window draws nothing; the next tick catches up.
+    if (document.hidden) return;
+    const now = performance.now();
+    for (const { id, canvas } of canvases) {
+      const set = speciesSet(id);
+      // Idle frames last hundreds of ms: most ticks change nothing, and a repaint is a rect per cell.
+      const frame = frameAt(set.clips.idle, now);
+      if (shown.get(canvas) === frame) continue;
+      shown.set(canvas, frame);
+      const c = canvas.getContext("2d")!;
+      c.clearRect(0, 0, canvas.width, canvas.height);
+      drawFrame(c, set, frame, 10, WIRE - perchOf(set), SCALE);
+    }
+    if (state.zeca) {
+      const set = dress(speciesSet(state.zecaSpecies), !state.zecaLook || state.zecaLook === "auto" ? null : state.zecaLook);
+      const frame = frameAt(set.clips.idle, performance.now());
+      if (shown.get(zecaCanvas) !== frame) {
+        shown.set(zecaCanvas, frame);
+        const c = zecaCanvas.getContext("2d")!;
+        c.clearRect(0, 0, zecaCanvas.width, zecaCanvas.height);
+        drawFrame(c, set, frame, 10, WIRE + 6 - perchOf(set), HERO);
+      }
+    }
+  };
+  // One timer at a time: every render of this page replaces it.
+  window.clearInterval(state.previews);
+  state.previews = undefined;
+  paint();
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) state.previews = window.setInterval(paint, 100);
+  const species = SPECIES.find((x) => x.id === state.zecaSpecies);
+  return [
+    el("h1", { text: "Zeca" }),
+    el("p", { class: "lede", text: t("The bird who chats, listens and remembers. Choose who he is and how he looks.") }),
+    el(
+      "section",
+      { class: "card zeca-hero" },
+      zecaCanvas,
+      el(
+        "div",
+        { class: "zeca-hero-body" },
+        el("div", { class: "zeca-hero-name" }, el("span", { text: "Zeca" }), species ? el("span", { class: "zeca-hero-species", text: t(species.name) }) : null),
+        el("p", {
+          class: "row-about",
+          text: state.zeca
+            ? t("Zeca is the bird in front: the session that needs you, or the one you picked.")
+            : t("Zeca is off: the session in front keeps its own bird."),
+        }),
+        el(
+          "div",
+          { class: "rows" },
+          row(
+            t("Zeca on"),
+            t("Chats and listens. Off, Chat stops; the flock, cards and dictation keep working."),
+            toggle(state.zeca, async (on) => {
+              await Bridge.setZeca(on);
+              state.zeca = on;
+              ctx.render();
+            }),
+          ),
+        ),
+      ),
+    ),
+    el(
+      "div",
+      { class: state.zeca ? "zeca-details" : "zeca-details zeca-inactive" },
+      el("h2", { class: "settings-group-title", text: t("Look") }),
+      el(
+        "section",
+        { class: "card rows" },
+        row(
+          t("What he wears"),
+          t("Only Zeca wears it; the flock keeps its feathers."),
+          // The looks are labelled with tk(): translated here, where they are shown.
+          dropdown(
+            LOOKS.map((l) => ({ ...l, label: t(l.label) })),
+            withDefault("zecaLook", state.zecaLook),
+            async (look) => {
+              await Bridge.setZecaLook(look);
+              state.zecaLook = look;
+              shown.delete(zecaCanvas);
+              labelPreview();
+              paint();
+            },
+          ),
+          t("Auto picks a seasonal hat: witch (Oct 1 to Nov 1), Santa (Dec 1 to 26), party (Dec 31 to Jan 2), bunny ears (Good Friday to Easter Monday). Other outfits only when you pick them."),
+        ),
+      ),
+      el("h2", { class: "settings-group-title", text: t("Speaking") }),
+      el(
+        "section",
+        { class: "card rows" },
+        row(
+          t("When Zeca speaks unasked"),
+          t("News he brings on his own: what happened while you were away, last week's recap, a connection's alert. Cards always open the island."),
+          speakingChoice(ctx),
+          t("Now opens the island for at most 4 of these an hour, and never while a full-screen app is in front (on Windows; Linux can't tell). On your return keeps them for when you unlock the screen or end a pause, with last night's debrief. Never leaves them waiting in the island."),
+        ),
+      ),
+      ...memorySection(ctx),
+      el("h2", { class: "settings-group-title", text: t("Species") }),
+      el("p", { class: "note", text: t("The one you pick is Zeca on the island and in Chat.") }),
+      ...group("new-world", t("Vultures of the Americas")),
+      disclosure(t("Vultures of Africa, Europe and Asia"), ...group("old-world", t("Vultures of Africa, Europe and Asia")).slice(1)),
+    ),
+  ];
+}

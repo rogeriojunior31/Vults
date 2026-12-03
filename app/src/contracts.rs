@@ -131,7 +131,9 @@ pub(crate) mod ts {
 
     use super::events;
     use crate::chat::ApiStatus;
-    use crate::settings::{ChatAccess, Public};
+    use crate::settings::{
+        ChatAccess, DictationCommandsKey, DictationGestureKey, DictationProcessingKey, Public, SettingsPatch,
+    };
     use crate::widget::Corner;
 
     const PATH: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../ui/src/contracts.gen.ts");
@@ -653,6 +655,10 @@ pub(crate) mod ts {
             ApiStatus::decl(&cfg),
             Public::decl(&cfg),
             SettingsChange::decl(&cfg),
+            DictationProcessingKey::decl(&cfg),
+            DictationGestureKey::decl(&cfg),
+            DictationCommandsKey::decl(&cfg),
+            SettingsPatch::decl(&cfg),
         ];
         let mut out = format!(
             "// Generated from app/src/contracts.rs by `{REGEN}`. Do not edit.\n\

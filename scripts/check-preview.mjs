@@ -173,7 +173,7 @@ const tick = () => new Promise(resolve => setImmediate(resolve));
   assert.ok(listened.includes("preview-history"), "the bar listens for the page's history");
   invoked.length = 0;
   await Bridge.setOpenLinks("preview");
-  assert.deepEqual(invoked[0], ["set_open_links", { to: "preview" }]);
+  assert.deepEqual(invoked[0], ["settings_apply", { patch: { field: "openLinks", value: "preview" } }]);
 }
 
 // Settings → General: the preview is a choice only while its Lab is on.
