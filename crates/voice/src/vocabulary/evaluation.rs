@@ -1,10 +1,14 @@
 //! Opt-in, offline WER comparison. Never records a microphone or downloads a model.
 
+#[cfg(feature = "whisper")]
 use std::path::{Path, PathBuf};
+#[cfg(feature = "whisper")]
 use std::sync::atomic::AtomicBool;
 
+#[cfg(feature = "whisper")]
 use serde::Deserialize;
 
+#[cfg(feature = "whisper")]
 #[derive(Deserialize)]
 struct Clip {
     id: String,
@@ -36,6 +40,7 @@ fn distance(reference: &[String], heard: &[String]) -> usize {
     row[heard.len()]
 }
 
+#[cfg(feature = "whisper")]
 fn audio(path: &Path) -> Vec<f32> {
     let bytes = std::fs::read(path).expect("local WAV fixture");
     assert_eq!(&bytes[..4], b"RIFF");
@@ -69,6 +74,7 @@ fn audio(path: &Path) -> Vec<f32> {
     panic!("WAV data chunk missing");
 }
 
+#[cfg(feature = "whisper")]
 fn synthesize(dir: &Path, clip: &Clip) -> PathBuf {
     use std::io::Write;
     use std::process::{Command, Stdio};
@@ -126,6 +132,7 @@ fn word_error_distance_counts_substitution_insertion_deletion_and_empty_audio() 
     assert_eq!(distance(&[], &normalized("invented")), 1);
 }
 
+#[cfg(feature = "whisper")]
 #[test]
 #[ignore = "offline vocabulary WER; requires VOICE_WER_MODELS and VOICE_WER_CORPUS, no downloads"]
 fn vocabulary_wer_on_twenty_sentences_per_language() {

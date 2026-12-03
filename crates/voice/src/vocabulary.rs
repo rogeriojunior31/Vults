@@ -1,9 +1,11 @@
 //! Per-recording Whisper context. The tokenizer measures the complete seed plus whole entries.
 
+#[cfg(any(feature = "whisper", test))]
 use std::collections::HashSet;
 
 pub const TOKENS: usize = 224;
 
+#[cfg(any(feature = "whisper", test))]
 pub(crate) fn build<T>(
     seed: Option<&str>,
     words: &[String],

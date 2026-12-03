@@ -59,3 +59,10 @@ lto = true
 codegen-units = 1
 panic = "abort"
 strip = true
+
+# Dependencies need line numbers for backtraces, not full variable DWARF/PDB (~65% smaller target/).
+[profile.dev.package."*"]
+debug = "line-tables-only"
+
+[profile.test.package."*"]
+debug = "line-tables-only"

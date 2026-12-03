@@ -26,7 +26,7 @@ vults-workspace.workspace = true
 vults-platform.workspace = true
 vults-chat.workspace = true
 vults-media.workspace = true
-vults-voice = { workspace = true, features = ["meeting-assets"] }
+vults-voice = { workspace = true, default-features = false, features = ["meeting-assets"] }
 vults-audio.workspace = true
 vults-dictation.workspace = true
 vults-store.workspace = true
@@ -56,7 +56,7 @@ tokio = { workspace = true, features = ["process"] }
 # Linux enables Vulkan by default; Windows developers can opt in with voice-vulkan.
 [target.'cfg(target_os = "linux")'.dependencies]
 vults-audio = { workspace = true, features = ["meeting-capture"] }
-vults-voice = { workspace = true, features = ["vulkan"] }
+vults-voice-vulkan = { package = "vults-voice", path = "../crates/voice", default-features = false, features = ["vulkan"], optional = true }
 # Desktop notifications (org.freedesktop.Notifications): the zbus already in the tree, no new crate.
 zbus = { version = "5", default-features = false, features = ["tokio"] }
 futures-util = { version = "0.3", default-features = false }
@@ -73,8 +73,9 @@ windows = { version = "0.62", features = ["Win32_System_Com_StructuredStorage"] 
 
 [features]
 # The update notice (FF4, ADR 0004). Distro packages (AUR) build with --no-default-features.
-default = ["update-notice"]
+default = ["update-notice", "voice-whisper"]
 update-notice = ["vults-chat/releases"]
+voice-whisper = ["vults-voice/whisper", "dep:vults-voice-vulkan"]
 voice-vulkan = ["vults-voice/vulkan"]
 # Developer preview only; normal builds retain the diarization quality gate.
 meeting-speakers = ["vults-voice/diarization"]

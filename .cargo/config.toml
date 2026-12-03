@@ -4,3 +4,6 @@
 # that only runs where it was made.
 [env]
 GGML_NATIVE = "OFF"
+
+[target.x86_64-pc-windows-msvc]
+linker = "rust-lld.exe"

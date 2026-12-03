@@ -2,7 +2,9 @@
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Condvar, Mutex};
-use std::time::{Duration, Instant};
+use std::time::Duration;
+#[cfg(any(feature = "whisper", feature = "diarization", feature = "semantic-turn", test))]
+use std::time::Instant;
 
 #[derive(Debug, Default)]
 struct State {
@@ -14,6 +16,7 @@ struct State {
 pub(crate) struct Scheduler {
     state: Mutex<State>,
     wake: Condvar,
+    #[cfg(any(feature = "whisper", feature = "diarization", feature = "semantic-turn", test))]
     foreground: AtomicBool,
 }
 
@@ -25,10 +28,12 @@ impl Scheduler {
                 waiting: 0,
             }),
             wake: Condvar::new(),
+            #[cfg(any(feature = "whisper", feature = "diarization", feature = "semantic-turn", test))]
             foreground: AtomicBool::new(false),
         }
     }
 
+    #[cfg(any(feature = "whisper", feature = "diarization", feature = "semantic-turn", test))]
     pub fn lock(&self) -> Guard<'_> {
         self.foreground(None, None)
             .expect("unbounded foreground admission")
@@ -37,6 +42,7 @@ impl Scheduler {
     pub fn interactive(&self, stop: &AtomicBool, deadline: Option<Instant>) -> Option<Guard<'_>> {
         self.foreground(Some(stop), deadline)
     }
+    #[cfg(any(feature = "whisper", feature = "diarization", feature = "semantic-turn", test))]
     fn foreground(&self, stop: Option<&AtomicBool>, deadline: Option<Instant>) -> Option<Guard<'_>> {
         let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
         state.waiting += 1;
@@ -86,6 +92,7 @@ impl Scheduler {
         }
     }
 
+    #[cfg(any(feature = "whisper", feature = "diarization", test))]
     pub fn foreground_waiting(&self) -> bool {
         self.foreground.load(Ordering::SeqCst)
     }

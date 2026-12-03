@@ -1,6 +1,7 @@
 //! Local speech with an explicitly downloaded whisper.cpp model. Chat and dictation keep audio
 //! in memory; the meeting API reads already-open WAVs owned by its caller. No audio is sent anywhere.
 
+#[cfg(any(feature = "whisper", test))]
 mod gate;
 pub mod meeting;
 mod model_file;
@@ -14,6 +15,7 @@ pub mod turn;
 mod vad;
 pub mod vocabulary;
 
+#[cfg(feature = "whisper")]
 use std::mem::ManuallyDrop;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -27,6 +29,9 @@ pub use vad::Vad;
 
 /// What whisper takes: 16 kHz, mono, f32.
 pub use vults_audio::SAMPLE_RATE;
+
+#[cfg(not(feature = "whisper"))]
+pub(crate) const NO_WHISPER: &str = "Speech recognition is not compiled into this dev build.";
 
 /// Whether Silero heard speech, for a caller deciding whether an empty transcript needs a retry.
 pub fn has_speech(pcm: &[f32], model: &Path) -> Result<bool, String> {
@@ -42,10 +47,14 @@ pub struct Transcript {
 
 /// A loaded model, kept between recordings: loading takes longer than a short transcription.
 pub struct Transcriber {
+    #[cfg(feature = "whisper")]
     /// Freed under [`WHISPER`] too (see `Drop`).
     ctx: ManuallyDrop<whisper_rs::WhisperContext>,
+    #[cfg(feature = "whisper")]
     /// Give whisper the coding vocabulary (see [`Model::prompt`]).
     prompt: bool,
+    #[cfg(not(feature = "whisper"))]
+    _private: (),
 }
 
 /// Held while a model (or the VAD) loads, while a model decodes or is freed, and while the GPUs are
@@ -55,6 +64,7 @@ pub struct Transcriber {
 /// two models after a Settings change during a recording.
 static WHISPER: scheduler::Scheduler = scheduler::Scheduler::new();
 
+#[cfg(feature = "whisper")]
 impl Drop for Transcriber {
     fn drop(&mut self) {
         let _busy = WHISPER.lock();
@@ -71,11 +81,19 @@ impl std::fmt::Debug for Transcriber {
 
 impl Transcriber {
     pub fn load(model: &Path, prompt: bool) -> Result<Self, String> {
-        let _busy = WHISPER.lock();
-        Ok(Self {
-            ctx: ManuallyDrop::new(Self::context(model)?),
-            prompt,
-        })
+        #[cfg(feature = "whisper")]
+        {
+            let _busy = WHISPER.lock();
+            Ok(Self {
+                ctx: ManuallyDrop::new(Self::context(model)?),
+                prompt,
+            })
+        }
+        #[cfg(not(feature = "whisper"))]
+        {
+            let _ = (model, prompt);
+            Err(NO_WHISPER.into())
+        }
     }
 
     /// Cold meeting loads wait behind interactive work. A native load already in progress
@@ -84,16 +102,25 @@ impl Transcriber {
         let Some(_busy) = WHISPER.background(stop) else {
             return Ok(None);
         };
-        let ctx = Self::context(model)?;
-        if stop.load(Ordering::SeqCst) {
-            return Ok(None);
+        #[cfg(feature = "whisper")]
+        {
+            let ctx = Self::context(model)?;
+            if stop.load(Ordering::SeqCst) {
+                return Ok(None);
+            }
+            Ok(Some(Self {
+                ctx: ManuallyDrop::new(ctx),
+                prompt: false,
+            }))
         }
-        Ok(Some(Self {
-            ctx: ManuallyDrop::new(ctx),
-            prompt: false,
-        }))
+        #[cfg(not(feature = "whisper"))]
+        {
+            let _ = model;
+            Err(NO_WHISPER.into())
+        }
     }
 
+    #[cfg(feature = "whisper")]
     fn context(model: &Path) -> Result<whisper_rs::WhisperContext, String> {
         // whisper.cpp logs every layer it loads to stderr; through `tracing` it stays quiet.
         whisper_rs::install_logging_hooks();
@@ -197,66 +224,77 @@ impl Transcriber {
         cut_repeats: bool,
         words: Option<&[String]>,
     ) -> Result<Option<Transcript>, String> {
-        let stopped = || stop.is_some_and(|s| s.load(Ordering::SeqCst));
-        if pcm.len() < SAMPLE_RATE as usize / 2 {
-            return Ok(Some(Transcript::default()));
-        }
-        let _busy = WHISPER.lock();
-        if stopped() {
-            return Ok(None);
-        }
-        let mut state = self.ctx.create_state().map_err(|e| e.to_string())?;
-        let mut params = whisper_rs::FullParams::new(whisper_rs::SamplingStrategy::Greedy { best_of: 1 });
-        params.set_language(Some(language.unwrap_or("auto")));
-        // The words a coding chat uses, so they come out as written, not as they sound.
-        let seed = language.filter(|_| self.prompt).and_then(vocabulary);
-        let prompt = if let Some(words) = words.filter(|words| !words.is_empty()) {
-            vocabulary::build(language.and_then(vocabulary), words, |text| {
-                // Byte-level BPE needs no more tokens than input bytes plus its leading space.
-                self.ctx
-                    .tokenize(text, text.len() + 16)
-                    .map_err(|e| e.to_string())
-            })?
-        } else {
-            None
-        };
-        if let Some(prompt) = &prompt {
-            params.set_tokens(prompt);
-        } else if let Some(seed) = seed {
-            params.set_initial_prompt(seed);
-        }
-        params.set_no_speech_thold(NO_SPEECH);
-        params.set_n_threads(threads());
-        params.set_print_special(false);
-        params.set_print_progress(false);
-        params.set_print_realtime(false);
-        params.set_print_timestamps(false);
-        params.set_no_context(true);
-        params.set_suppress_blank(true);
-        if let Some(stop) = stop {
-            // whisper-rs' safe setter hands whisper.cpp a pointer of another type than the one its
-            // trampoline reads, so a plain function over the flag instead.
-            unsafe extern "C" fn aborted(flag: *mut std::ffi::c_void) -> bool {
-                // SAFETY: the `&AtomicBool` set below, borrowed until `full` returns.
-                unsafe { &*flag.cast::<AtomicBool>() }.load(Ordering::SeqCst)
+        #[cfg(feature = "whisper")]
+        {
+            let stopped = || stop.is_some_and(|s| s.load(Ordering::SeqCst));
+            if pcm.len() < SAMPLE_RATE as usize / 2 {
+                return Ok(Some(Transcript::default()));
             }
-            // SAFETY: whisper.cpp calls it only inside `full`, while `stop` is borrowed here.
-            unsafe {
-                params.set_abort_callback(Some(aborted));
-                params.set_abort_callback_user_data(std::ptr::from_ref(stop).cast_mut().cast());
+            let _busy = WHISPER.lock();
+            if stopped() {
+                return Ok(None);
             }
+            let mut state = self.ctx.create_state().map_err(|e| e.to_string())?;
+            let mut params = whisper_rs::FullParams::new(whisper_rs::SamplingStrategy::Greedy { best_of: 1 });
+            params.set_language(Some(language.unwrap_or("auto")));
+            // The words a coding chat uses, so they come out as written, not as they sound.
+            let seed = language.filter(|_| self.prompt).and_then(vocabulary);
+            let prompt = if let Some(words) = words.filter(|words| !words.is_empty()) {
+                vocabulary::build(language.and_then(vocabulary), words, |text| {
+                    // Byte-level BPE needs no more tokens than input bytes plus its leading space.
+                    self.ctx
+                        .tokenize(text, text.len() + 16)
+                        .map_err(|e| e.to_string())
+                })?
+            } else {
+                None
+            };
+            if let Some(prompt) = &prompt {
+                params.set_tokens(prompt);
+            } else if let Some(seed) = seed {
+                params.set_initial_prompt(seed);
+            }
+            params.set_no_speech_thold(NO_SPEECH);
+            params.set_n_threads(threads());
+            params.set_print_special(false);
+            params.set_print_progress(false);
+            params.set_print_realtime(false);
+            params.set_print_timestamps(false);
+            params.set_no_context(true);
+            params.set_suppress_blank(true);
+            if let Some(stop) = stop {
+                // whisper-rs' safe setter hands whisper.cpp a pointer of another type than the one its
+                // trampoline reads, so a plain function over the flag instead.
+                unsafe extern "C" fn aborted(flag: *mut std::ffi::c_void) -> bool {
+                    // SAFETY: the `&AtomicBool` set below, borrowed until `full` returns.
+                    unsafe { &*flag.cast::<AtomicBool>() }.load(Ordering::SeqCst)
+                }
+                // SAFETY: whisper.cpp calls it only inside `full`, while `stop` is borrowed here.
+                unsafe {
+                    params.set_abort_callback(Some(aborted));
+                    params.set_abort_callback_user_data(std::ptr::from_ref(stop).cast_mut().cast());
+                }
+            }
+            let result = state.full(params, pcm);
+            if stopped() {
+                return Ok(None);
+            }
+            result.map_err(|e| format!("transcription failed: {e}"))?;
+            let text: Vec<String> = state
+                .as_iter()
+                .filter(|s| s.no_speech_probability() < NO_SPEECH)
+                .map(|s| s.to_string().trim().to_string())
+                .collect();
+            Ok(Some(gate::measured(&text.join(" "), cut_repeats)))
         }
-        let result = state.full(params, pcm);
-        if stopped() {
-            return Ok(None);
+        #[cfg(not(feature = "whisper"))]
+        {
+            let _ = (pcm, language, cut_repeats, words);
+            if stop.is_some_and(|s| s.load(Ordering::SeqCst)) {
+                return Ok(None);
+            }
+            Err(NO_WHISPER.into())
         }
-        result.map_err(|e| format!("transcription failed: {e}"))?;
-        let text: Vec<String> = state
-            .as_iter()
-            .filter(|s| s.no_speech_probability() < NO_SPEECH)
-            .map(|s| s.to_string().trim().to_string())
-            .collect();
-        Ok(Some(gate::measured(&text.join(" "), cut_repeats)))
     }
 }
 
@@ -286,11 +324,14 @@ pub fn gpu() -> bool {
 }
 
 /// Whisper's own guess that a stretch held no speech; above it the stretch is dropped.
+#[cfg(feature = "whisper")]
 const NO_SPEECH: f32 = 0.6;
 
 /// A prompt for whisper in the language spoken, so it has to be in Portuguese.
+#[cfg(any(feature = "whisper", test))]
 const VOCABULARY_PT: &str = "Conversa com um assistente de programação sobre o código: commit, branch, merge, pull request, deploy, build, testes, terminal, Rust, TypeScript, Claude Code, Codex."; // check-english:allow
 
+#[cfg(any(feature = "whisper", test))]
 fn vocabulary(language: &str) -> Option<&'static str> {
     match language {
         "pt" => Some(VOCABULARY_PT),
@@ -345,6 +386,7 @@ fn trim_silence(pcm: &[f32]) -> &[f32] {
     &pcm[start..end]
 }
 
+#[cfg(feature = "whisper")]
 fn threads() -> i32 {
     let n = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4);
     // Half the cores: the agents and the desktop keep running meanwhile.
