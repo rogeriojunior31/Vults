@@ -6,6 +6,14 @@ What changed in each release, newest first. Each release's notes on GitHub come 
 
 ### Fixed
 
+- **Agents**: the hook no longer holds an agent that never closes its input (at most two seconds); with a space in the user folder, the hook command keeps `vults-hook.exe`'s own name, so an update no longer breaks every hook.
+
+- **The flock**: a session whose process Vults never saw running (none given, or one that ended at once) leaves after a day with no event, instead of staying forever; its next event brings it back.
+
+- **Windows**: a second launch of Vults no longer moves folders or writes into the running app's log; a stopped or timed-out `git` push or commit, `gh` or `glab` call ends what it started (ssh, a credential helper) too.
+
+- **Connections, GitHub**: switching `gh` accounts no longer floods the island with the other account's news; a refusal (a missing permission, an organization's SAML sign-in) waits for you instead of being retried; a spent rate limit waits until GitHub says it resets; a new issue is never sent twice, even across a restart mid-send; a tool's raw error is said inside a sentence in your language.
+
 - **Agents**: CLIs installed with mise (agy, opencode, codex, claude) are found when Vults starts from its shortcut, the tray or the Start menu, without `mise activate` in a shell: mise's shims folder (`MISE_DATA_DIR`, or mise's data folder) joins the end of Vults' `PATH` on Windows and Linux, and `~/.cargo/bin` does on Windows too.
 
 - **Chat, code work**: *Commit all* in Changes no longer commits files the list could not show (a binary, a large file, past its limit): it waits and says to commit from a terminal, and after a commit says to push it from the GitHub button. The GitHub button offers *Push to GitHub* again for commits made after the first push, beside an open pull request too. A worktree shares its repository's project instructions and actions, and Recent's *By project* lists it under its repository. Deleting a conversation no longer removes its worktree while it holds ignored files (a `.env`) or another conversation works in it. *Continue in a new conversation* is in the Nest's Recent menu too, and keeps the old conversation's outside-content mark, as a fork does. A reopened conversation keeps its project instructions with the memory off. Text carried to another engine can no longer pose as your words. The Project tab can no longer save over instructions it has not read yet, offers *Try again* when it cannot read them, and keeps a draft when the language changes. A narrow Nest keeps a compact workspace bar with the GitHub button, and quick actions are named for screen readers.
@@ -55,6 +63,10 @@ What changed in each release, newest first. Each release's notes on GitHub come 
 - **Phone relay**: plain `http://` only for a relay on this computer, a LAN or a tailnet; one address holds at most 64 connections (`VULTS_RELAY_PER_ADDRESS`, 0 behind a proxy).
 
 ### Added
+
+- **Windows**: the island can sit on the taskbar, at the top or the bottom of the screen, in its middle or beside the status icons (**Settings → Island → Island position**). It stays above the taskbar, goes under a full-screen app, and follows the taskbar when it moves or resizes.
+
+- **Chat**: the model button names the model and effort that run (*Opus 5.5 · Medium*), never a vague *Default*, for every engine: Claude Code's default model, your Codex config's `model` and `model_reasoning_effort`, the model an ACP agent starts with. Vults sends them, so what you see is what runs. Settings and a specialist's choice name them too.
 
 - **Specialists on the island**: a specialist's bird no longer vanishes when its turn ends: it shows done for a few seconds, or stays failed until you open its chat or dismiss it, and a click on it opens that specialist's chat (Quick on the island, the Nest's Chat there). Its end notifies like a session's, with no sound or notification while its chat is in front of you. With Zeca off, Quick's Chat tab stays for your specialists, and files dropped on the island go to the specialist Quick shows, as its own attachments (folders refused).
 - **Zeca**: **When Zeca speaks unasked**, on his Settings page: *Now* (the away line, last week's recap and a connection's alert open the island at most 4 times an hour, and not while a full-screen app is in front, on Windows), *On your return* or *Never*. Cards always open the island.
