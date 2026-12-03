@@ -246,6 +246,19 @@ pub struct SessionView {
     pub branch: Option<String>,
     /// Local servers its tool output named, the latest first, to open from its card (B2).
     pub servers: Vec<String>,
+    /// A specialist conversation's run (`crate::specialist`): its profile, named and dressed as
+    /// the profile is. Its `species` is the profile's too.
+    #[cfg_attr(test, ts(optional = nullable))]
+    pub specialist: Option<SpecialistView>,
+}
+
+/// Who a specialist's run on the wire is.
+#[derive(Serialize, Clone, Debug, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct SpecialistView {
+    pub profile: String,
+    pub name: String,
+    pub look: crate::looks::Outfit,
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
@@ -445,7 +458,7 @@ impl State {
             self.season,
             &self.breeds,
             &self.projects,
-            self.sessions.values(),
+            self.sessions.values().filter(|s| s.specialist.is_none()),
         );
         let card = self.card_session();
         let sessions: Vec<SessionView> = sessions
@@ -461,7 +474,7 @@ impl State {
                     machine: s.key.machine.clone(),
                     machine_name: s.key.machine.distro().map(str::to_owned),
                     agent: s.key.agent,
-                    agent_name: (s.key.agent == AgentKind::Other)
+                    agent_name: (s.key.agent == AgentKind::Other && s.specialist.is_none())
                         .then(|| s.key.session_id.split_once('/').map(|(name, _)| name.to_string()))
                         .flatten(),
                     project: s.project.clone(),
@@ -542,7 +555,15 @@ impl State {
                     context_tokens: s.context_tokens,
                     note: s.note.clone(),
                     editor: editor(&s.terminal),
-                    species: species[&s.key],
+                    species: s
+                        .specialist
+                        .as_ref()
+                        .map_or_else(|| species[&s.key], |p| p.species),
+                    specialist: s.specialist.as_ref().map(|p| SpecialistView {
+                        profile: p.profile.clone(),
+                        name: p.name.clone(),
+                        look: p.look,
+                    }),
                     bird_chosen: self
                         .prefs(s)
                         .species
@@ -819,6 +840,7 @@ pub(crate) mod ts {
             crate::metrics::CostSource::decl(&cfg),
             crate::metrics::MetricInfo::decl(&cfg),
             SessionView::decl(&cfg),
+            SpecialistView::decl(&cfg),
             DiffSummary::decl(&cfg),
             ChangeView::decl(&cfg),
             TouchedView::decl(&cfg),

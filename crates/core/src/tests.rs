@@ -5785,6 +5785,163 @@ fn the_chats_own_events_never_make_a_session_or_a_card() {
     assert!(s.pending.is_empty());
 }
 
+fn reviewer() -> specialist::Run {
+    specialist::Run {
+        profile: "custom-3".into(),
+        name: "Reviewer".into(),
+        species: "gypaetus".into(),
+        look: looks::Outfit::Crown,
+        engine: AgentKind::Claude,
+        cwd: Some("/home/me/vults".into()),
+    }
+}
+
+fn specialist_said(s: &mut State, event: specialist::Event, now: Instant) -> Vec<Effect> {
+    visible(
+        s,
+        Input::Specialist {
+            run: reviewer(),
+            event,
+        },
+        now,
+    )
+}
+
+#[test]
+fn a_specialists_run_is_one_bird_with_its_profiles_identity() {
+    let mut s = State::default();
+    let now = Instant::now();
+    assert!(specialist_said(&mut s, specialist::Event::Started, now).is_empty());
+    let views = s.view().sessions;
+    assert_eq!(views.len(), 1);
+    let bird = &views[0];
+    assert_eq!(
+        bird.species, "gypaetus",
+        "the profile's species, never the pool's draw"
+    );
+    assert_eq!(bird.title.as_deref(), Some("Reviewer"));
+    assert_eq!(bird.project, "vults");
+    assert_eq!(bird.status, Status::Thinking);
+    let identity = bird.specialist.as_ref().expect("a specialist's identity");
+    assert_eq!(
+        (identity.profile.as_str(), identity.name.as_str()),
+        ("custom-3", "Reviewer")
+    );
+    assert_eq!(identity.look, looks::Outfit::Crown);
+
+    specialist_said(
+        &mut s,
+        specialist::Event::Step {
+            tool: "Read".into(),
+            detail: Some("main.rs".into()),
+        },
+        now,
+    );
+    let bird = s.view().sessions.remove(0);
+    assert_eq!(
+        (bird.status, bird.activity),
+        (Status::Working, Some(Activity::Read))
+    );
+    specialist_said(&mut s, specialist::Event::Waiting, now);
+    assert_eq!(s.view().sessions[0].status, Status::Approval);
+    assert!(
+        s.pending.is_empty(),
+        "its permission is the chat's card, never the island's"
+    );
+
+    specialist_said(&mut s, specialist::Event::Ended, now);
+    assert!(s.sessions.is_empty(), "the bird leaves when its turn ends");
+    specialist_said(&mut s, specialist::Event::Thinking, now);
+    assert!(s.sessions.is_empty(), "late news brings no bird back");
+}
+
+#[test]
+fn a_specialists_own_cli_never_adds_a_second_bird() {
+    let mut s = State::default();
+    let now = Instant::now();
+    specialist_said(&mut s, specialist::Event::Started, now);
+    // Its CLI runs with the chat's marker: whatever its hooks say, in the same folder, is the chat's.
+    let chat = |i: Input| match i {
+        Input::Agent(u) => Input::Chat(u),
+        other => other,
+    };
+    for event in [
+        AgentEvent::SessionStarted,
+        AgentEvent::PromptSubmitted,
+        AgentEvent::ToolStarted(Step {
+            activity: Activity::Run,
+            tool: "Bash".into(),
+            detail: Some("cargo test".into()),
+        }),
+    ] {
+        visible(&mut s, chat(agent("cli", event)), now);
+    }
+    visible(&mut s, chat(requested("cli", "r1")), now);
+    assert_eq!(s.view().sessions.len(), 1, "one bird for one run");
+    assert!(s.view().sessions[0].specialist.is_some());
+    assert!(s.pending.is_empty());
+
+    // The same profile under another engine replaces its bird; it never stands beside it.
+    let mut codex = reviewer();
+    codex.engine = AgentKind::Codex;
+    visible(
+        &mut s,
+        Input::Specialist {
+            run: codex,
+            event: specialist::Event::Started,
+        },
+        now,
+    );
+    let views = s.view().sessions;
+    assert_eq!(views.len(), 1);
+    assert_eq!(views[0].agent, AgentKind::Codex);
+}
+
+#[test]
+fn a_specialists_bird_keeps_out_of_the_projects_flock() {
+    let mut s = State::default();
+    let now = Instant::now();
+    for (i, id) in ["a", "b", "c"].into_iter().enumerate() {
+        visible(
+            &mut s,
+            agent(id, AgentEvent::SessionStarted),
+            now + Duration::from_secs(i as u64 + 1),
+        );
+    }
+    let king = |s: &State| {
+        s.view()
+            .sessions
+            .into_iter()
+            .find(|v| v.species == flock::KING)
+            .map(|v| v.id)
+    };
+    assert_eq!(king(&s).as_deref(), Some("a"));
+    // Older than all of them, in their folder: still neither the king nor a breed of theirs.
+    specialist_said(&mut s, specialist::Event::Started, now);
+    assert_eq!(king(&s).as_deref(), Some("a"));
+    let bird = s
+        .view()
+        .sessions
+        .into_iter()
+        .find(|v| v.specialist.is_some())
+        .unwrap();
+    assert_eq!(bird.species, "gypaetus");
+    // It has no terminal to raise and no agent session to name.
+    let key = specialist::key(&reviewer());
+    assert!(visible(&mut s, Input::User(Intent::Jump { session: key.clone() }), now).is_empty());
+    assert!(
+        visible(
+            &mut s,
+            Input::User(Intent::Rename {
+                session: key,
+                name: "x".into()
+            }),
+            now
+        )
+        .is_empty()
+    );
+}
+
 fn policy(consent: i64, text: &str) -> policies::Active {
     policies::Active {
         consent,
