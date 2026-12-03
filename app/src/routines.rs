@@ -297,20 +297,31 @@ pub async fn routines_list(app: AppHandle, window: tauri::Webview) -> Result<Lis
     })
 }
 
-/// A new task, from Settings' form. Never with full access: that is a separate click on a diff.
-#[tauri::command]
-pub async fn routine_add(
-    app: AppHandle,
-    window: tauri::Webview,
+/// What Settings' form sends.
+#[derive(Debug, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NewRoutine {
     name: String,
     profile: String,
     prompt: String,
     folder: Option<String>,
     schedule: String,
     card_wait_min: Option<u32>,
-) -> Result<i64, String> {
+}
+
+/// A new task, from Settings' form. Never with full access: that is a separate click on a diff.
+#[tauri::command]
+pub async fn routine_add(app: AppHandle, window: tauri::Webview, task: NewRoutine) -> Result<i64, String> {
     crate::settings_page(&window)?;
     lab_on(&app)?;
+    let NewRoutine {
+        name,
+        profile,
+        prompt,
+        folder,
+        schedule,
+        card_wait_min,
+    } = task;
     let schedule = Schedule::parse(&schedule).ok_or("Choose when the task runs.")?;
     if !crate::chat::delegates()
         .await

@@ -1249,7 +1249,7 @@ export const Bridge = {
   /** Scheduled runs (the network gate's switch for scheduled tasks, with their Lab). */
   setRoutines: (on: boolean) => invoke<void>("set_routines", { on }),
   routinesList: () => invoke<RoutineList>("routines_list"),
-  routineAdd: (task: NewRoutine) => invoke<number>("routine_add", { ...task, cardWaitMin: null }),
+  routineAdd: (task: NewRoutine) => invoke<number>("routine_add", { task: { ...task, cardWaitMin: null } }),
   routineEnable: (id: number, on: boolean) => invoke<void>("routine_enable", { id, on }),
   routineRunNow: (id: number) => invoke<void>("routine_run_now", { id }),
   routineDelete: (id: number) => invoke<void>("routine_delete", { id }),
