@@ -453,7 +453,7 @@ export type AgentRow = {
 };
 
 /** A saved conversation in the chat's list. */
-export type ConversationView = { id: number; title: string; provider: ChatProvider; label: string; folder: string | null; updatedMs: number; current: boolean; running?: boolean; pinned?: boolean; archived?: boolean; worktree?: boolean; /** A worktree's repository (its main checkout), which Recent groups it under. */ project?: string };
+export type ConversationView = { id: number; title: string; provider: ChatProvider; label: string; folder: string | null; updatedMs: number; current: boolean; running?: boolean; /** Replying behind the one shown with a card that waits for an answer (R7). */ waiting?: boolean; pinned?: boolean; archived?: boolean; worktree?: boolean; /** A worktree's repository (its main checkout), which Recent groups it under. */ project?: string };
 /** A new worktree, as the chat shows it before it is made. */
 export type WorktreePlan = { path: string; branch: string; base: string | null };
 export type SpecialistConversationView = ConversationView & { profileTitle: string; profileRevision: number };

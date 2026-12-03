@@ -1,5 +1,5 @@
 # Conversando com o Zeca
-<!-- source: b1f5211dd13c -->
+<!-- source: bd8b683a8b6b -->
 
 Os painéis laterais redimensionáveis seguem o ponteiro que iniciou o arraste, ignoram toques adicionais e encerram o arraste quando a janela perde o foco. O cancelamento preserva a largura atual e mantém os rascunhos. Quando o espaço limita um painel, o arraste e o redimensionamento pelo teclado partem da largura visível; reduzir apenas o espaço disponível não sobrescreve a largura salva. Os controles de redimensionar e recolher usam a mesma cor de foco de teclado que o restante do tema selecionado.
 
@@ -375,8 +375,9 @@ põe em *archived projects* no fim, de onde **Bring back** o traz de volta. Nenh
 conversas dele, e uma busca continua achando-as.
 
 Enquanto o Zeca responde, você pode abrir outra conversa ou começar uma nova: a resposta dele continua
-por trás, com *Replying…* ao lado dela em Recentes, e reabrir a conversa mostra a resposta enquanto
-ela vem, com o card que ela estiver esperando. Uma conversa com mensagens na fila para depois da
+por trás, com *Replying…* ao lado dela em Recentes (*Waiting for you* enquanto um card dela espera a sua
+resposta), e reabrir a conversa mostra a resposta enquanto ela vem, com esse card para você responder
+ali; nada o responde por você. Uma conversa com mensagens na fila para depois da
 resposta, e a de um especialista, esperam a resposta terminar.
 
 Sair do Vults pela bandeja enquanto um turno roda, no chat do Zeca ou de um especialista, pergunta antes:
@@ -407,7 +408,8 @@ Com a memória ligada, o que o Zeca lembra e o que ele recupera também entram: 
   palavras da fila voltam para o rascunho. A fila fica guardada com o rascunho: fechar o Quick ou a
   Sala e voltar, ou abrir a outra, ainda a mostra, e cada mensagem da fila sai uma vez. Com o Claude,
   **Send now** numa mensagem da fila a põe na resposta em andamento: o Claude lê antes do próximo
-  passo e responde ali, com a sua mensagem aparecendo onde ele a leu. **↑** com o campo vazio traz
+  passo e responde ali, com a sua mensagem aparecendo onde ele a leu; uma que o Claude não leu meio
+  minuto depois do fim da resposta volta para o início da fila. **↑** com o campo vazio traz
   de volta a sua última mensagem, e cada **↑** seguinte uma anterior; **↓** volta para frente, até
   um rascunho vazio depois da mais nova. A sua última mensagem também oferece **Edit and send
   again** enquanto nenhum turno roda, e toda mensagem sua pode ser copiada. **/** no começo do rascunho

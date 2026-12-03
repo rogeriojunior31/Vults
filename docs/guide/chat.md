@@ -353,8 +353,8 @@ projects* at the end, where **Bring back** returns it. Neither touches its conve
 search still finds them.
 
 While Zeca replies you can open another conversation or start a new one: his reply goes on behind
-it, *Replying…* beside it in Recent, and opening it again shows the reply as it goes, with any card
-it waits on. A conversation with messages queued for after its reply, and a specialist's, wait for
+it, *Replying…* beside it in Recent (*Waiting for you* while a card of its waits for your answer), and
+opening it again shows the reply as it goes, with that card to answer there; nothing answers it for you. A conversation with messages queued for after its reply, and a specialist's, wait for
 the reply to end.
 
 Quitting Vults from the tray while a turn runs, in Zeca's chat or a specialist's, asks first: quitting
@@ -381,7 +381,8 @@ With the memory on, what Zeca remembers and recalls joins as well: see [Zeca's m
   the draft. The queue is kept with the draft: closing Quick or the Room and coming back, or opening
   the other, still shows it, and each queued message goes once. With Claude, **Send now** on a queued
   message puts it into the reply running now: Claude reads it before its next step and answers it
-  there, your message showing where it did. **↑** in an empty composer brings back your last message, and each **↑** after it an
+  there, your message showing where it did; one Claude has not read half a minute after its reply
+  ended comes back to the head of the queue. **↑** in an empty composer brings back your last message, and each **↑** after it an
   earlier one; **↓** comes forward again, past the newest to an empty draft. Your last message also
   offers **Edit and send again** while no turn runs, and every message of yours can be copied. **/** at the start of the draft lists the chat's commands:
   `/remember`, `/forget`, `/continue` and `/new`, which starts a new conversation at once. With Claude

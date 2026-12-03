@@ -662,6 +662,20 @@ impl ChatHost {
             })
             .unwrap_or_default()
     }
+
+    /// Those of them a card waits on: shown in Recent, so the user can open it and answer
+    /// before the card times out (no one answers it for them).
+    pub(crate) fn waiting(&self) -> Vec<ConversationId> {
+        self.behind
+            .lock()
+            .map(|b| {
+                b.iter()
+                    .filter(|s| replying(s) && s.waiting.pending_count() > 0)
+                    .filter_map(ChatState::current)
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
 }
 
 /// Said word for word when a turn would start in a checkout another turn works in: the chat offers
@@ -2659,6 +2673,8 @@ pub struct ConversationView {
     current: bool,
     /// Still replying behind the one shown (R7).
     running: bool,
+    /// Replying behind with a card waiting for the user's answer.
+    waiting: bool,
     /// Kept at the top of the list (T2).
     pinned: bool,
     /// Put away: shown only under Archived (T2).
@@ -3167,6 +3183,7 @@ pub async fn chat_conversations(
     let state = host.front();
     let current = state.current();
     let running = host.running();
+    let waiting = host.waiting();
     let made = crate::worktree::worktrees(&app);
     // Every one kept (at most KEEP, plus the pinned): Archived and search need the older ones too.
     let list = store(|s| s.conversations(u32::MAX)).await?;
@@ -3208,6 +3225,7 @@ pub async fn chat_conversations(
                 label: engine_label(&c.engine),
                 current: current == Some(c.id),
                 running: running.contains(&c.id),
+                waiting: waiting.contains(&c.id),
                 id: c.id.0,
                 title: c.title,
                 worktree: made.contains(&crate::worktree::key(Path::new(&c.folder))),
@@ -5897,6 +5915,32 @@ mod tests {
         assert_eq!(continued_from(&[m("you", "hi"), m("continued", &link)]), None);
         assert_eq!(continued_from(&[m("continued", "4")]), None);
         assert_eq!(continued_from(&[]), None);
+    }
+
+    /// R7: a card a conversation behind the front waits on is shown in Recent, and opening that
+    /// conversation brings the card back to the front, still open for the user's answer.
+    #[test]
+    fn a_card_behind_the_front_is_marked_and_comes_back_answerable() {
+        let host = ChatHost::new();
+        let first = host.front();
+        first.set_current(Some(ConversationId(7)));
+        first.live(|l| l.busy = true);
+        let mut answer = first.waiting.wait("r1", "Bash", "Bash · rm -rf build");
+        let fresh = host.ready(first.generation()).unwrap();
+        assert!(fresh.waiting.shown().is_empty(), "the front shows none of it");
+        assert_eq!(host.waiting(), vec![ConversationId(7)]);
+        assert_eq!(host.running(), vec![ConversationId(7)]);
+        let back = host.bring(ConversationId(7)).unwrap();
+        assert!(host.is_front(&back));
+        let shown = host.front().waiting.shown();
+        assert_eq!(shown.len(), 1);
+        assert_eq!((shown[0].id.as_str(), shown[0].tool.as_str()), ("r1", "Bash"));
+        // Nothing answered it on the way: the user still can.
+        assert!(matches!(
+            answer.try_recv(),
+            Err(tokio::sync::oneshot::error::TryRecvError::Empty)
+        ));
+        assert!(host.waiting().is_empty(), "in front, it is no longer behind");
     }
 
     /// R7: a conversation still replying goes on behind the next one, comes back as it is, and
