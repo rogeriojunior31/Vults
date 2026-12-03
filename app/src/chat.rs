@@ -3373,7 +3373,39 @@ fn new_specialist(
     } else {
         None
     };
+    // As in the chat: nothing chosen runs the CLI's default by the name its picker shows.
+    let defaults = &filled_defaults(defaults);
     specialist_from_defaults(profile, defaults, dir, model.as_deref())
+}
+
+/// A specialist's executor defaults with what they leave out taken from the models already read
+/// on this computer (see [`filled`]); an API executor, or a list not read yet, is kept as it is.
+fn filled_defaults(
+    defaults: &vults_store::profiles::ExecutionDefaults,
+) -> vults_store::profiles::ExecutionDefaults {
+    use vults_store::profiles::ExecutionDefaults as D;
+    let (models, model, effort) = match defaults {
+        D::Claude { model, effort } => (CLAUDE_MODELS.lock().ok().and_then(|m| m.clone()), model, effort),
+        D::Codex { model, effort } => (CODEX_MODELS.lock().ok().and_then(|m| m.clone()), model, effort),
+        D::Api { .. } => return defaults.clone(),
+    };
+    let pick = filled(
+        settings::Pick {
+            model: model.clone(),
+            effort: effort.clone(),
+        },
+        models.as_deref(),
+    );
+    match defaults {
+        D::Claude { .. } => D::Claude {
+            model: pick.model,
+            effort: pick.effort,
+        },
+        _ => D::Codex {
+            model: pick.model,
+            effort: pick.effort,
+        },
+    }
 }
 
 fn profile_access_key(profile: &Snapshot) -> String {

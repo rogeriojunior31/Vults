@@ -3872,8 +3872,12 @@ export class ChatPanel {
         : { executor: executor.value === "codex" ? "codex" : "claude", model: null, effort: null };
       this.paintHead();
     });
+    // Empty runs the executor's own default: named here, as the chat's picker names it.
+    if (draft.executor !== "api") this.loadModels(draft.executor);
+    const real = draft.executor === "api" ? null : running({ model: draft.model, effort: draft.effort }, this.models[draft.executor] ?? []);
     const model = el("input"); model.dataset.choice = "specialist:model"; model.type = "text"; model.value = draft.model ?? ""; model.maxLength = 100;
-    model.setAttribute("aria-label", t("Model")); model.placeholder = t("Use the executor default");
+    model.setAttribute("aria-label", t("Model"));
+    model.placeholder = real?.model && !draft.model ? modelName(real.model.label) : t("Use the executor default");
     model.disabled = this.specialistUseDefaults || this.specialistChoiceSaving;
     model.addEventListener("input", () => { draft.model = model.value.trim() || null; });
     const fields = el("div", { class: "specialist-choice-fields" },
@@ -3881,10 +3885,11 @@ export class ChatPanel {
       el("label", {}, el("span", { text: t("Model") }), model));
     if (draft.executor !== "api") {
       const effort = el("select"); effort.dataset.choice = "specialist:effort"; effort.setAttribute("aria-label", t("Effort"));
-      for (const [value, label] of [["", t("Default effort")], ...Object.entries(EFFORTS).map(([value, label]) => [value, t(label)])]) {
+      const own = real?.model?.defaultEffort;
+      for (const [value, label] of [["", own ? t(EFFORTS[own] ?? own) : t("Default effort")], ...Object.entries(EFFORTS).filter(([value]) => value !== own).map(([value, label]) => [value, t(label)])]) {
         const option = el("option", { text: label }); option.value = value; effort.append(option);
       }
-      effort.value = draft.effort ?? ""; effort.disabled = this.specialistUseDefaults || this.specialistChoiceSaving;
+      effort.value = draft.effort && draft.effort !== own ? draft.effort : ""; effort.disabled = this.specialistUseDefaults || this.specialistChoiceSaving;
       effort.addEventListener("change", () => { draft.effort = effort.value || null; });
       fields.append(el("label", {}, el("span", { text: t("Effort") }), effort));
     }
