@@ -670,6 +670,12 @@ failure never falls back to another executor or an unqualified CLI path.
 Choose permissions directly in Chat; each profile's Ask, policies or full access is independent
 of Zeca. Copies and new agents start with Ask.
 
+A specialist whose defaults leave the model open runs the most capable one: Claude Code's Opus, or
+Codex's own recommended model, at high effort when the profile names no effort. A profile on the
+default engine (Claude Code, no model) whose Claude Code is missing or signed out where the
+conversation runs starts on Codex instead, when Codex is signed in there. A model, effort or engine
+the profile names is always kept.
+
 Before the first message, click the specialist's executor control to open **Conversation setup**.
 Keep **Use agent defaults** checked, or clear it to choose Claude Code, Codex or a configured API/local
 provider, model and CLI effort for this conversation. **Apply to this conversation** preserves your

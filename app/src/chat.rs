@@ -1268,7 +1268,17 @@ async fn send(
             chat.folder(),
         )?;
         if record.is_none() && !chat.started() {
-            *chat = new_specialist(&app, profile, &preferences.defaults, selected)?;
+            let ready = if matches!(
+                preferences.defaults,
+                vults_store::profiles::ExecutionDefaults::Claude { model: None, .. }
+            ) {
+                let place = selected.to_str().map(str::to_owned);
+                Some(chat_engines(app.clone(), place).await.unwrap_or_default())
+            } else {
+                None
+            };
+            let defaults = best_defaults(&preferences.defaults, ready.as_ref());
+            *chat = new_specialist(&app, profile, &defaults, selected)?;
         }
     }
     if !companion && (origin.is_voice() || !mentions.is_empty()) {
@@ -2956,6 +2966,52 @@ fn specialist_from_defaults(
     Chat::specialist_for(provider, spec, None, None, api, specialist_brief(profile))
 }
 
+/// The model a specialist runs when its profile names none: the most capable of each engine.
+const BEST_CLAUDE: &str = "opus";
+/// The effort a specialist runs at when its profile names none.
+const BEST_EFFORT: vults_chat::Effort = vults_chat::Effort::High;
+
+/// What a specialist runs on when its profile leaves a choice open: Claude's most capable model
+/// (Codex's default is already the one it recommends), at a high effort. A profile on the default engine (Claude with no
+/// model) whose Claude Code is not ready (missing or signed out) where it works goes to Codex
+/// when that one is: a specialist starts on the best engine there is instead of failing. What
+/// the profile names is kept as it is.
+fn best_defaults(
+    defaults: &vults_store::profiles::ExecutionDefaults,
+    ready: Option<&Engines>,
+) -> vults_store::profiles::ExecutionDefaults {
+    use vults_store::profiles::ExecutionDefaults;
+    let effort = |provider: Provider, model: Option<&str>, effort: &Option<String>| {
+        effort
+            .clone()
+            .or_else(|| effort_fits(provider, model, BEST_EFFORT).then(|| BEST_EFFORT.name().to_string()))
+    };
+    match defaults {
+        ExecutionDefaults::Claude {
+            model: None,
+            effort: e,
+        } if ready.is_some_and(|r| r.claude != "signed-in" && r.codex == "signed-in") => {
+            // No model: Codex's own default, which is the one it recommends.
+            ExecutionDefaults::Codex {
+                effort: effort(Provider::Codex, None, e),
+                model: None,
+            }
+        }
+        ExecutionDefaults::Claude { model, effort: e } => {
+            let model = model.clone().or_else(|| Some(BEST_CLAUDE.to_string()));
+            ExecutionDefaults::Claude {
+                effort: effort(Provider::Claude, model.as_deref(), e),
+                model,
+            }
+        }
+        ExecutionDefaults::Codex { model, effort: e } => ExecutionDefaults::Codex {
+            effort: effort(Provider::Codex, model.as_deref(), e),
+            model: model.clone(),
+        },
+        api @ ExecutionDefaults::Api { .. } => api.clone(),
+    }
+}
+
 fn new_specialist(
     app: &AppHandle,
     profile: &Snapshot,
@@ -4247,7 +4303,7 @@ pub async fn api_key_status(app: AppHandle) -> ApiStatus {
 /// How each CLI engine of the chat stands, for its menu: `missing` off the PATH the chat starts
 /// it with, `signed-in` with its login file there (only looked for, never read), else
 /// `installed`.
-#[derive(serde::Serialize, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, Debug, Default, PartialEq, Eq)]
 pub struct Engines {
     claude: &'static str,
     codex: &'static str,
@@ -5254,6 +5310,65 @@ mod tests {
         state.archived = false;
         assert!(super::check_specialist_state(&state).is_ok());
     }
+    #[test]
+    fn a_specialist_with_no_model_runs_the_best_one_and_moves_to_codex_when_claude_is_not_ready() {
+        use vults_store::profiles::ExecutionDefaults;
+        let engines = |claude, codex| Engines {
+            claude,
+            codex,
+            ..Engines::default()
+        };
+        let open = ExecutionDefaults::Claude {
+            model: None,
+            effort: None,
+        };
+        // Claude ready, or nothing known: Claude's most capable model at a high effort.
+        for ready in [None, Some(engines("signed-in", "signed-in"))] {
+            assert_eq!(
+                best_defaults(&open, ready.as_ref()),
+                ExecutionDefaults::Claude {
+                    model: Some("opus".into()),
+                    effort: Some("high".into())
+                }
+            );
+        }
+        // Claude missing or signed out, Codex signed in: Codex, on its recommended model.
+        for claude in ["missing", "installed"] {
+            assert_eq!(
+                best_defaults(&open, Some(&engines(claude, "signed-in"))),
+                ExecutionDefaults::Codex {
+                    model: None,
+                    effort: Some("high".into())
+                }
+            );
+        }
+        // Neither ready: Claude stays, and says why in its own words.
+        assert!(matches!(
+            best_defaults(&open, Some(&engines("missing", "missing"))),
+            ExecutionDefaults::Claude { .. }
+        ));
+        // What the profile names is kept, the engine included.
+        let named = ExecutionDefaults::Claude {
+            model: Some("sonnet".into()),
+            effort: Some("low".into()),
+        };
+        assert_eq!(
+            best_defaults(&named, Some(&engines("missing", "signed-in"))),
+            named
+        );
+        let codex = ExecutionDefaults::Codex {
+            model: Some("gpt-x".into()),
+            effort: None,
+        };
+        assert_eq!(
+            best_defaults(&codex, None),
+            ExecutionDefaults::Codex {
+                model: Some("gpt-x".into()),
+                effort: Some("high".into())
+            }
+        );
+    }
+
     #[test]
     fn specialist_api_resume_pins_provider_model_messages_and_profile() {
         use vults_store::profiles::ExecutionDefaults;

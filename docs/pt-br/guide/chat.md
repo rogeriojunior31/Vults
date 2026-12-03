@@ -1,5 +1,5 @@
 # Conversando com o Zeca
-<!-- source: f90f654fb49e -->
+<!-- source: b1f5211dd13c -->
 
 Os painéis laterais redimensionáveis seguem o ponteiro que iniciou o arraste, ignoram toques adicionais e encerram o arraste quando a janela perde o foco. O cancelamento preserva a largura atual e mantém os rascunhos. Quando o espaço limita um painel, o arraste e o redimensionamento pelo teclado partem da largura visível; reduzir apenas o espaço disponível não sobrescreve a largura salva. Os controles de redimensionar e recolher usam a mesma cor de foco de teclado que o restante do tema selecionado.
 
@@ -733,6 +733,12 @@ identidade. Apenas metadados de propriedade em hash são salvos. Não herdam ins
 do usuário/projeto. Credenciais são passadas apenas em memória; a CLI existente renova os tokens.
 Uma falha ao iniciar isoladamente nunca usa outro executor ou um caminho CLI sem qualificação. Escolha permissões diretamente no Chat; Ask, políticas ou acesso total de cada perfil
 são independentes do Zeca. Cópias e agentes novos começam com Ask.
+
+Um especialista cujos padrões deixam o modelo em aberto usa o mais capaz: o Opus do Claude Code, ou o
+modelo recomendado pelo próprio Codex, com esforço alto quando o perfil não define esforço. Um perfil
+no motor padrão (Claude Code, sem modelo) cujo Claude Code não está instalado ou está sem login onde a
+conversa roda começa no Codex, quando o Codex tem login ali. Modelo, esforço ou motor definidos no
+perfil são sempre mantidos.
 
 Antes da primeira mensagem, clique no controle de executor do especialista para abrir
 **Configuração da conversa**. Mantenha **Usar padrões do agente** marcado ou desmarque para escolher
