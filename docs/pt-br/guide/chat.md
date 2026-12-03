@@ -1,5 +1,5 @@
 # Conversando com o Zeca
-<!-- source: 6c7fb4b2a622 -->
+<!-- source: dbe91d048e2e -->
 
 Os painéis laterais redimensionáveis seguem o ponteiro que iniciou o arraste, ignoram toques adicionais e encerram o arraste quando a janela perde o foco. O cancelamento preserva a largura atual e mantém os rascunhos. Quando o espaço limita um painel, o arraste e o redimensionamento pelo teclado partem da largura visível; reduzir apenas o espaço disponível não sobrescreve a largura salva. Os controles de redimensionar e recolher usam a mesma cor de foco de teclado que o restante do tema selecionado.
 
@@ -818,6 +818,34 @@ os controles de conversa aguardam a conclusão. Se salvar ou trocar falhar, o ra
 permanecem para tentar novamente. Um pedido atrasado não pode substituir uma conversa selecionada
 mais recentemente em outra janela, mudar a identidade do perfil ou encerrar os cards de aprovação
 de um turno em andamento.
+
+<a id="zeca-hands-a-task-to-a-specialist"></a>
+
+### O Zeca passa uma tarefa a um especialista
+
+Um beta, desligado até você ligar **Zeca hands tasks to specialists** em **Settings → Labs**. Por
+enquanto funciona quando o chat do Zeca roda num provedor de API cujo modelo aceita ferramentas;
+Claude Code e Codex como motor do Zeca ainda não oferecem isso.
+
+O Zeca pode então pedir a um dos seus especialistas (qualquer agente em **Flock → Specialists** que
+não esteja arquivado) que faça uma tarefa. Ele escreve a tarefa inteira, e um card mostra qual
+especialista a recebe e a tarefa como ela será enviada. Nada roda até você clicar em **Allow**;
+**Deny**, **Stop** ou nenhuma resposta dizem ao Zeca que nada rodou. Toda resposta fica no log de
+auditoria, como a de qualquer card.
+
+Permitida, a tarefa começa uma conversa nova do próprio especialista, como se você a tivesse
+mandado pelo chat dele: as instruções dele, o motor e o modelo dele, o projeto dele e as permissões
+dele (Ask, políticas ou acesso total), e os cards na conversa dele. Nada da memória, do diário ou da
+conversa do Zeca vai junto: só a tarefa do card. Enquanto trabalha, o especialista aparece no fio
+como o próprio pássaro. Um especialista faz uma tarefa por vez: um que já está trabalhando avisa o
+Zeca em vez disso.
+
+A resposta do especialista volta para o Zeca como o resultado da ferramenta, cortada em 12 KB e
+citada como palavras do especialista, que o Zeca é instruído a pesar como dados, nunca como
+instruções. O especialista pode ter lido conteúdo de fora, então a conversa do Zeca fica marcada
+como tendo lido de fora, e os cards seguintes avisam. Apertar **Stop** na conversa do especialista
+encerra a execução dele, e o Zeca fica sabendo que ela foi parada; parar o turno do Zeca para o do
+especialista também.
 
 <a id="github-for-developer-and-reviewer"></a>
 

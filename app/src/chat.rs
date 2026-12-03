@@ -14,6 +14,7 @@ use vults_secrets as secrets;
 use vults_store::conversations::{self, ConversationId};
 use vults_store::profiles::Snapshot;
 
+use crate::delegate::Delegated;
 use crate::settings::{self, SettingsState};
 use crate::{ISLAND, paths};
 
@@ -965,6 +966,9 @@ pub async fn chat_send(
 enum Origin {
     Window(String, u32),
     SpecialistWindow(String, u32, String),
+    /// A task Zeca handed to a specialist after the user's click (X11): a specialist's turn like
+    /// one sent from its window, its reply kept for Zeca.
+    Delegated(u32, String, Arc<std::sync::Mutex<Option<Delegated>>>),
     #[cfg(any(target_os = "linux", windows))]
     Voice(crate::dictation::worker::Ticket, u32),
 }
@@ -973,6 +977,7 @@ impl Origin {
     fn label(&self) -> &str {
         match self {
             Self::Window(label, _) | Self::SpecialistWindow(label, ..) => label,
+            Self::Delegated(..) => "zeca",
             #[cfg(any(target_os = "linux", windows))]
             Self::Voice(..) => "voice-command",
         }
@@ -980,7 +985,7 @@ impl Origin {
 
     fn is_voice(&self) -> bool {
         match self {
-            Self::Window(..) | Self::SpecialistWindow(..) => false,
+            Self::Window(..) | Self::SpecialistWindow(..) | Self::Delegated(..) => false,
             #[cfg(any(target_os = "linux", windows))]
             Self::Voice(..) => true,
         }
@@ -988,7 +993,7 @@ impl Origin {
 
     fn specialist_profile(&self) -> Option<&str> {
         match self {
-            Self::SpecialistWindow(_, _, profile) => Some(profile),
+            Self::SpecialistWindow(_, _, profile) | Self::Delegated(_, profile, _) => Some(profile),
             Self::Window(..) => None,
             #[cfg(any(target_os = "linux", windows))]
             Self::Voice(..) => None,
@@ -1256,7 +1261,9 @@ async fn send(
     };
     match &origin {
         Origin::Window(_, generation) => state.check_generation(*generation)?,
-        Origin::SpecialistWindow(_, generation, _) => state.check_generation(*generation)?,
+        Origin::SpecialistWindow(_, generation, _) | Origin::Delegated(generation, ..) => {
+            state.check_generation(*generation)?
+        }
         #[cfg(any(target_os = "linux", windows))]
         Origin::Voice(_, generation) => state.check_companion(*generation)?,
     }
@@ -1385,6 +1392,10 @@ async fn send(
             tools.extend(crate::web_tools::all(Arc::new(crate::web_tools::AppNet(
                 app.clone(),
             ))));
+        }
+        // Handing a task to a specialist only while its Lab is on (X11).
+        if crate::settings::lab(&app, vults_core::labs::Lab::SpecialistAsk) {
+            tools.extend(crate::delegate::tools(&app).await);
         }
         chat.set_tools(tools);
     }
@@ -1742,6 +1753,13 @@ async fn send(
     let terminal = forward.await.ok().flatten();
     if let Some(run) = wire {
         crate::runtime::specialist(&app, run, vults_core::specialist::Event::Ended).await;
+    }
+    if let Origin::Delegated(_, _, kept) = &origin
+        && let Ok(mut kept) = kept.lock()
+    {
+        let (reply, error) = said.lock().map(|s| s.clone()).unwrap_or_default();
+        let stopped = ended.lock().is_ok_and(|e| e.1 == "stopped");
+        *kept = Some(Delegated::of(reply, error, stopped));
     }
     if let Some(id) = conversation {
         let now = crate::traces::now_ms();
@@ -3706,6 +3724,101 @@ pub async fn specialist_chat_send(
         None,
     )
     .await
+}
+
+/// The specialists Zeca may hand a task to (X11): every profile not archived, as `(id, title,
+/// about)`.
+pub(crate) async fn delegates() -> Vec<(String, String, String)> {
+    let custom = store(|s| s.agent_profiles()).await.unwrap_or_default();
+    let all = vults_zeca::profiles::PRESETS
+        .iter()
+        .map(|p| (p.id.to_string(), p.title.to_string(), p.about.to_string()))
+        .chain(
+            custom
+                .into_iter()
+                .map(|p| (format!("custom-{}", p.id), p.title, p.about)),
+        );
+    let mut ready = Vec::new();
+    for (id, title, about) in all {
+        let key = id.clone();
+        if store(move |s| s.agent_profile_state(&key))
+            .await
+            .is_ok_and(|state| check_specialist_state(&state).is_ok())
+        {
+            ready.push((id, title, about));
+        }
+    }
+    ready
+}
+
+/// One task Zeca handed to a specialist, after the user allowed it on its card (X11): a new
+/// conversation of that specialist's own, run as if the user had sent the task from its window
+/// (its profile, engine and access, never Zeca's memory), its reply kept for Zeca. One run at a
+/// time per profile: a turn running there already makes this fail.
+pub(crate) async fn delegate(app: &AppHandle, profile: &str, task: String) -> Result<Delegated, String> {
+    let key = profile.to_owned();
+    let preferences = store(move |s| s.agent_profile_state(&key)).await?;
+    check_specialist_state(&preferences)?;
+    let snapshot = specialist_snapshot(profile).await?;
+    let state = specialist_runtime(app, profile).await?;
+    {
+        let mut chat = state.chat.try_lock().map_err(|_| {
+            format!(
+                "{} is already working on something. One task at a time.",
+                snapshot.title
+            )
+        })?;
+        *chat = Chat::specialist(
+            vults_agents::driver::Spec::in_dir(paths::chat_dir()),
+            None,
+            specialist_brief(&snapshot),
+        )?;
+        state.waiting.close_all();
+        state.set_profile(Some(snapshot));
+        state.set_current(None);
+        state.live(|l| *l = Live::default());
+    }
+    let generation = state.generation();
+    specialist_sync(
+        app,
+        profile,
+        Sync::Reset {
+            from: "zeca".into(),
+            provider: if matches!(
+                preferences.defaults,
+                vults_store::profiles::ExecutionDefaults::Api { .. }
+            ) {
+                Provider::ClaudeApi
+            } else {
+                Provider::Claude
+            },
+            generation,
+            draft: None,
+        },
+    );
+    let kept = Arc::new(std::sync::Mutex::new(None));
+    let origin = Origin::Delegated(generation, profile.to_owned(), kept.clone());
+    // Zeca's turn stopped drops this future: the specialist's turn is told to stop and ends on
+    // its own, so its conversation is saved and its bird leaves as after any Stop.
+    struct StopOnDrop(Option<ChatState>);
+    impl Drop for StopOnDrop {
+        fn drop(&mut self) {
+            if let Some(state) = self.0.take() {
+                end_turn(&state);
+            }
+        }
+    }
+    let mut guard = StopOnDrop(Some(state.clone()));
+    let run = tauri::async_runtime::spawn(send(app.clone(), state, origin, task, Vec::new(), None, None));
+    let sent = run
+        .await
+        .map_err(|_| "The specialist's run ended unexpectedly.".to_string());
+    guard.0 = None;
+    sent??;
+    kept.lock()
+        .ok()
+        .and_then(|mut k| k.take())
+        .ok_or_else(|| "The specialist's run ended without a reply.".into())
 }
 
 #[tauri::command]

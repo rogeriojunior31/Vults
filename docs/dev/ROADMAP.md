@@ -99,7 +99,8 @@ end as *finished* on the island and die in the chat)
 - [x] Section 4 review fixes · Commit from Changes refuses a diff that left files out; the handoff quotes text so it cannot close itself or speak as the user; continued and forked conversations keep the outside taint; a reopened conversation keeps its project instructions with the memory off; a worktree is not removed with ignored files or another conversation in it; worktrees share their repository's instructions and actions, and Recent groups them under it; Push offered for commits ahead, beside an open pull request; *Continue in a new conversation* in the Nest's Recent; the Project tab cannot erase unread instructions; a compact workspace bar under 600 px; quick actions named for screen readers · P2 · M
 - [ ] Section 4 · Code: the project record's remaining fields (title, default engine, model and effort; instructions, actions and the per-folder picks folded in from `settings.json`); one live turn each for Codex and an ACP engine to confirm `conversation_read` through Zeca's MCP server (every CLI engine gets it now; Codex's approval form is from its schema, not yet from a real call) · P2 · L
 - [x] X7 · Steer a running turn: *Send now* on a queued message, Claude only (stream-json `priority: next`, read back by `--replay-user-messages`) · P2 · M
-- [ ] X11 · Zeca hands a task to a specialist (Labs) · P2 · M
+- [x] X11 · Zeca hands a task to a specialist (Labs): `specialist_ask` on Zeca's API chat · P2 · M
+- [ ] X11b · `specialist_ask` for Zeca on Claude Code and Codex (the host tool relay beside `vults-zeca`), then out of Labs · P2 · M · Needs: X11
 - [x] B2 · A session's local servers on its card, *Open* in the system browser (a Vults preview window waits for B3) · P2 · M
 - [ ] B1 · Open links in the system browser or a Vults window (needs B3's window) · P2 · S
 - [ ] B3, T7 · Preview window; resume after a usage limit (Lab) · P3 · L
