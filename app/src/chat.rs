@@ -1672,23 +1672,15 @@ async fn send(
     }
     // A resumed session its CLI may have lost: what was said so far, kept for a fresh one.
     if chat.session().is_some()
-        && !chat.is_specialist()
         && let Some(id) = conversation
     {
         let from = engine_label(&engine_name(&chat));
-        let lines = store(move |s| s.conversation_messages(id))
+        let record = store(move |s| Ok((s.conversation(id)?, s.conversation_messages(id)?)))
             .await
-            .unwrap_or_default();
-        let mut said: Vec<(String, String)> = lines.iter().map(|l| (l.who.clone(), l.text.clone())).collect();
-        // This turn's own message may be saved already: it goes as the turn, not twice.
-        if said
-            .last()
-            .is_some_and(|(who, said)| who == "you" && *said == text)
-        {
-            said.pop();
-        }
+            .ok();
+        let said = record.and_then(|(c, lines)| fallback_said(profile.as_ref(), c.as_ref(), &lines, &text));
         let budget = vults_chat::handoff_budget(chat.provider(), chat.spec().model.as_deref());
-        chat.set_fallback(vults_chat::handoff(&from, &said, budget));
+        chat.set_fallback(said.and_then(|said| vults_chat::handoff(&from, &said, budget)));
     }
     if let Ok(mut steer) = state.steer.lock() {
         *steer = chat.interrupter().map(Steer);
@@ -2405,6 +2397,29 @@ fn nothing_since(lines: &[(String, String)]) -> bool {
     lines
         .iter()
         .all(|(who, text)| !matches!(who.as_str(), "you" | "zeca" | "activity") || text.trim().is_empty())
+}
+
+/// What a fresh session starts with when the CLI lost the one it resumes: the record's lines,
+/// only when the record is the running conversation's own kind (a specialist's carries the very
+/// profile it runs, Zeca's none), so a specialist never hears Zeca's words or another's.
+fn fallback_said(
+    profile: Option<&Snapshot>,
+    record: Option<&conversations::Conversation>,
+    lines: &[conversations::Message],
+    text: &str,
+) -> Option<Vec<(String, String)>> {
+    if record?.profile.as_ref() != profile {
+        return None;
+    }
+    let mut said: Vec<(String, String)> = lines.iter().map(|l| (l.who.clone(), l.text.clone())).collect();
+    // This turn's own message may be saved already: it goes as the turn, not twice.
+    if said
+        .last()
+        .is_some_and(|(who, said)| who == "you" && said == text)
+    {
+        said.pop();
+    }
+    Some(said)
 }
 
 /// True when the engine came back to its own session with nothing said since it left.
@@ -5367,6 +5382,65 @@ mod tests {
                 effort: Some("high".into())
             }
         );
+    }
+
+    #[test]
+    fn a_lost_specialist_session_goes_on_only_from_its_own_record() {
+        let profile = Snapshot {
+            source: vults_store::profiles::Source::Preset {
+                id: "developer".into(),
+                revision: 1,
+            },
+            title: "Developer".into(),
+            about: "Description".into(),
+            instructions: "PINNED_ONLY".into(),
+            species: "atratus".into(),
+            look: "none".into(),
+            skills: Vec::new(),
+        };
+        let chat = Chat::new(Provider::Claude, paths::chat_dir());
+        let directory = std::env::temp_dir().join(format!("vults-lost-specialist-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&directory);
+        let mut store = vults_store::Store::open(&directory).unwrap();
+        let own = store
+            .conversation_new(&new_conversation(&chat, "Review", &[], Some(profile.clone())), 1)
+            .unwrap();
+        let zeca = store
+            .conversation_new(&new_conversation(&chat, "Hello", &[], None), 1)
+            .unwrap();
+        let line = |who: &str, text: &str| conversations::Message {
+            who: who.into(),
+            text: text.into(),
+            files: Vec::new(),
+            ms: 1,
+        };
+        let lines = [
+            line("you", "Review"),
+            line("zeca", "Looks fine"),
+            line("you", "And now?"),
+        ];
+        let record = store.conversation(own).unwrap().unwrap();
+        // The specialist's own record: its words, without this turn's message twice.
+        assert_eq!(
+            fallback_said(Some(&profile), Some(&record), &lines, "And now?"),
+            Some(vec![
+                ("you".into(), "Review".into()),
+                ("zeca".into(), "Looks fine".into())
+            ])
+        );
+        // Zeca's record, or another specialist's, never reaches a specialist; nor the other way.
+        let companion = store.conversation(zeca).unwrap().unwrap();
+        assert_eq!(fallback_said(Some(&profile), Some(&companion), &lines, ""), None);
+        let other = Snapshot {
+            instructions: "OTHER".into(),
+            ..profile.clone()
+        };
+        assert_eq!(fallback_said(Some(&other), Some(&record), &lines, ""), None);
+        assert_eq!(fallback_said(None, Some(&record), &lines, ""), None);
+        assert_eq!(fallback_said(Some(&profile), None, &lines, ""), None);
+        assert!(fallback_said(None, Some(&companion), &lines, "").is_some());
+        drop(store);
+        let _ = std::fs::remove_dir_all(&directory);
     }
 
     #[test]
