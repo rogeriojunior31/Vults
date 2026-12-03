@@ -912,7 +912,7 @@ export function neck(
     for (const f of clip.frames) {
       const onBody = f.layers.some(([p]) => p.startsWith("body"));
       if (!onBody && !f.layers.some(([p]) => p.startsWith("sunning"))) continue;
-      const kk = ["idle", "sleep", "read", "edit", "run", "preen"].includes(
+      const kk = ["idle", "sleep", "read", "edit", "run", "preen", "threat"].includes(
         name,
       )
         ? Math.min(1, k)

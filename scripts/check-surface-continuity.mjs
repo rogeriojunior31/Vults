@@ -1715,6 +1715,18 @@ console.log('check-surface-continuity: the Egyptian vulture is slimmer than Zeca
   assert.ok(speciesSet('gyps-coprotheres').parts.body.some(r => r.includes('w')), 'The Cape vulture shows its blue breast patches');
 }
 console.log('check-surface-continuity: dark species keep their outline, and the griffons are told apart');
+// A species whose skin flushes when agitated flushes in a threat; a long neck stays low in it.
+{
+  const heads = (id, clip) => speciesSet(id).clips[clip].frames.flatMap(f => f.layers.filter(([p]) => p.startsWith('head')));
+  for (const id of ['vultur', 'gymnogyps', 'necrosyrtes']) assert.ok(heads(id, 'threat').some(([p]) => p.includes('R')), `${id} flushes red in a threat`);
+  assert.ok(!heads('gyps-fulvus', 'threat').some(([p]) => /^head[a-z_]*R/.test(p)), 'a griffon does not');
+  // The griffon's neck rises a full k when alert; in a threat it stays as short as at rest,
+  // thrust low as when it feeds.
+  const neckRows = (id, clip) => Math.max(0, ...speciesSet(id).clips[clip].frames.flatMap(f => f.layers.filter(([p]) => p.startsWith('neck_')).map(([p]) => Number(p.slice(5)))));
+  assert.ok(neckRows('gyps-fulvus', 'threat') <= neckRows('gyps-fulvus', 'idle'), 'A long neck is thrust low in a threat, not stretched up');
+}
+console.log('check-surface-continuity: a flushing species flushes in its threat, and a long neck stays low');
+
 
 // Sunning at dawn is never the "needs you" pose: side-on, no frontal spread, for every species.
 for (const sp of SPECIES) {

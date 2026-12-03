@@ -110,7 +110,9 @@ the same lap, a little behind it, at its own height, as vultures find a thermal 
 other. The timid, the condors and the regal ones circle on their own.
 Now and then a bold or regal bird threatens the neighbor it faces (`threat`): a timid or restless
 one starts, a bold or regal one turns and stares back, a condor takes no notice. A regal bird also
-threatens a bird that lands right beside it, once it has landed.
+threatens a bird that lands right beside it, once it has landed. A species whose bare skin
+flushes red when agitated (the condors, the hooded vulture) flushes in its threat, and a long neck
+stays low in it, thrust forward as when it feeds, never stretched up.
 
 ## Marks over the head
 

@@ -54,6 +54,21 @@ export function speciesSet(id: string): Rig {
   s.build?.(set);
   shoulderFlick(set);
   set.clips.signature = s.signature.clip(set);
+  // A species whose bare skin flushes red when agitated (its signature drew the red heads: the
+  // condors, the hooded vulture) flushes in a threat too.
+  if (set.parts.head_hissR) {
+    set.clips.threat = {
+      ...set.clips.threat,
+      frames: set.clips.threat.frames.map((f) => ({
+        ...f,
+        layers: f.layers.map(([p, x, y]) => {
+          const [base, blink] = p.split(":");
+          const red = `${base}R${blink ? `:${blink}` : ""}`;
+          return [base.startsWith("head") && set.parts[red] ? red : p, x, y];
+        }),
+      })),
+    };
+  }
   let size = sizeOf(s);
   spreadPose(set, 20 + (size.rows ?? 0), { panel: s.panel });
   // The tall body already carries TALL rows of the height.

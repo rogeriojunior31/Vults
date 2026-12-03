@@ -1,5 +1,5 @@
 # Animações
-<!-- source: 16f08108fab8 -->
+<!-- source: 4276a111f1e7 -->
 
 O Zeca e os vults são urubus-de-cabeça-preta (*Coragyps atratus*). Cada clipe nasce de algo que um
 urubu-de-cabeça-preta de verdade faz, para que a ave seja lida como urubu antes de ser lida como luz de status.
@@ -122,7 +122,10 @@ mesma volta, um pouco atrás, na sua própria altura, como os urubus acham uma t
 aos outros. As tímidas, os condores e as imponentes circulam sozinhas.
 De vez em quando uma ave ousada ou imponente ameaça a vizinha para quem está virada (`threat`):
 uma tímida ou inquieta se assusta, uma ousada ou imponente vira e encara de volta, um condor nem
-liga. Uma ave imponente também ameaça a que pousa logo ao lado dela, depois que ela pousou.
+liga. Uma ave imponente também ameaça a que pousa logo ao lado dela, depois que ela pousou. Uma
+espécie cuja pele nua fica vermelha quando agitada (os condores, o abutre-de-capuz) fica vermelha na
+sua ameaça, e um pescoço longo fica baixo nela, projetado para frente como quando come, nunca esticado
+para cima.
 
 <a id="marks-over-the-head"></a>
 
