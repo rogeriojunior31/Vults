@@ -27,6 +27,7 @@ pub mod policy;
 pub mod questions;
 pub mod recap;
 pub mod redact;
+pub mod routines;
 mod safe_url;
 pub mod silence;
 pub mod specialist;

@@ -3665,4 +3665,6 @@ export default {
   "Settle idle conversations": "Asentar conversaciones inactivas",
   "A conversation left this long releases its engine's process. Nothing is deleted: your next message there resumes it.": "Una conversación inactiva durante ese tiempo libera el proceso de su motor. No se borra nada: tu próximo mensaje en ella la reanuda.",
   "Never": "Nunca",
+  "Scheduled tasks": "Tareas programadas",
+  "Let a specialist run a prompt on a schedule, with no window open. A run answers only what your policies cover; anything else waits for you as a card, and a card nobody answers in time stops the run. Runs also need Scheduled runs on in Settings, Privacy. The guide's Scheduled tasks page says how it works.": "Deja que un especialista ejecute un prompt según un horario, sin ninguna ventana abierta. Una ejecución solo responde lo que cubren tus políticas; lo demás te espera como una tarjeta, y una tarjeta que nadie responde a tiempo detiene la ejecución. Las ejecuciones también necesitan Ejecuciones programadas activado en Ajustes, Privacidad. La página Tareas programadas de la guía explica cómo funciona.",
 } satisfies Record<string, string>;

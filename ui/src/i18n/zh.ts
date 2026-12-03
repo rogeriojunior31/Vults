@@ -3665,4 +3665,6 @@ export default {
   "Settle idle conversations": "安顿闲置的对话",
   "A conversation left this long releases its engine's process. Nothing is deleted: your next message there resumes it.": "闲置这么久的对话会释放其引擎进程。不会删除任何内容：你在其中发送下一条消息时会继续它。",
   "Never": "从不",
+  "Scheduled tasks": "定时任务",
+  "Let a specialist run a prompt on a schedule, with no window open. A run answers only what your policies cover; anything else waits for you as a card, and a card nobody answers in time stops the run. Runs also need Scheduled runs on in Settings, Privacy. The guide's Scheduled tasks page says how it works.": "让专家按计划运行一个提示词，无需打开任何窗口。一次运行只回答你的策略所涵盖的内容；其余的会作为卡片等你处理，没人按时回答的卡片会停止这次运行。运行还需要在“设置 → 隐私”中打开“定时运行”。指南的“定时任务”页面说明了它的工作方式。",
 } satisfies Record<string, string>;
