@@ -1,5 +1,5 @@
 # Conectores
-<!-- source: 3cd231e03e42 -->
+<!-- source: ee274ecb4f77 -->
 
 No Nest, Connections mostra uma lista de triagem ao lado do detalhe selecionado. Marcas de
 repositório identificam as linhas, o detalhe mostra a barra de alterações e cada check, e
@@ -363,7 +363,11 @@ repete as verificações e recusa destinos desatualizados ou alterações na sol
 aprovação inclui os IDs imutáveis da conta, do repositório, da issue e do comentário. Essas
 ferramentas não alteram pull requests. As escritas exigem acesso push ao repositório e um
 repositório não arquivado. A busca de duplicatas lê até 1.000 issues ou comentários; se a
-cobertura for incompleta, faça a alteração no GitHub.
+cobertura for incompleta, faça a alteração no GitHub. Uma issue nova também guarda um recibo
+durável no log de auditoria local, por conta, repositório e conteúdo exato, já que a busca do
+GitHub só mostra uma issue nova algum tempo depois: a mesma issue não é enviada de novo, nem depois
+de reiniciar, a não ser que o GitHub a tenha recusado ou que um envio incerto tenha 15 minutos (até
+lá a busca acima a encontra, se ela chegou).
 
 Após uma escrita, Vults lê o destino novamente e só informa um resultado verificado. Se uma
 solicitação falhar ou expirar, lê o destino e nunca repete a escrita às cegas. Comentários já

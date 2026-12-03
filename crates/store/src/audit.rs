@@ -74,7 +74,7 @@ pub(crate) fn insert_audit(conn: &rusqlite::Connection, at: i64, a: &Audit) -> R
 }
 
 /// The audit lines that are GitHub control receipts (`reserve_github_control`).
-const RECEIPTS: &str = "act='external-write' AND tool IN ('github_actions_rerun_failed','github_actions_rerun_run','github_actions_rerun_job','github_actions_cancel','github_pull_request_merge','github_pull_request_delete_branch')
+const RECEIPTS: &str = "act='external-write' AND tool IN ('github_actions_rerun_failed','github_actions_rerun_run','github_actions_rerun_job','github_actions_cancel','github_pull_request_merge','github_pull_request_delete_branch','github_issue_create')
         AND json_extract(CASE WHEN json_valid(target) THEN target ELSE '{}' END,'$.receipt')=1";
 
 /// Every receipt outcome blocks a new control except a definite refusal or a reread that found
@@ -124,6 +124,7 @@ impl Store {
                     | "github_actions_cancel"
                     | "github_pull_request_merge"
                     | "github_pull_request_delete_branch"
+                    | "github_issue_create"
             )
         {
             return Err(Error::Invalid("Invalid GitHub control reservation."));

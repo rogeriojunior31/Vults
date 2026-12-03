@@ -58,10 +58,16 @@ export function withCode(text: string): Node[] {
   return text.split("`").map((part, i) => (i % 2 ? el("code", { text: part }) : document.createTextNode(part)));
 }
 
+/** A connector's read error, in the user's language. */
 export function connectorError(error: string): string {
+  const known = connectorMessage(error);
+  // A tool's own words (gh, glab, the network), not one of ours: said inside a sentence of ours.
+  return known ?? t("It could not be read: {error}", { error });
+}
+
+/** One of the app's own connector sentences, translated; none for a tool's own words. */
+export function connectorMessage(error: string): string | null {
   if (ERRORS.includes(error)) return t(error);
   const limited = /^rate limited, retrying in (\d+)s$/.exec(error);
-  if (limited) return t("Rate limited. Retrying in {seconds} seconds.", { seconds: limited[1] });
-  // A tool's own words (gh, glab, the network), not one of ours: said inside a sentence of ours.
-  return t("It could not be read: {error}", { error });
+  return limited ? t("Rate limited. Retrying in {seconds} seconds.", { seconds: limited[1] }) : null;
 }
