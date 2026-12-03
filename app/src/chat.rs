@@ -1779,7 +1779,10 @@ async fn send(
     }
     let terminal = forward.await.ok().flatten();
     if let Some(run) = wire {
-        crate::runtime::specialist(&app, run, vults_core::specialist::Event::Ended).await;
+        let stopped = ended.lock().is_ok_and(|e| e.1 == "stopped");
+        let error = said.lock().ok().and_then(|s| s.1.clone());
+        let end = wire_end(stopped, error);
+        crate::runtime::specialist(&app, run, vults_core::specialist::Event::Ended(end)).await;
     }
     if let Origin::Delegated(_, _, kept) = &origin
         && let Ok(mut kept) = kept.lock()
@@ -1878,6 +1881,18 @@ fn wire_run(
         },
         // The chat's own empty folder is no project: the bird then takes the profile's name.
         cwd: Some(folder_key(Some(folder))).filter(|f| !f.is_empty()),
+    }
+}
+
+/// How a specialist's turn ended, for its bird (S8): Stop is the user's own, an error a failure.
+fn wire_end(stopped: bool, error: Option<String>) -> vults_core::specialist::End {
+    use vults_core::specialist::End;
+    if stopped {
+        End::Stopped
+    } else if let Some(error) = error {
+        End::Failed(Some(error))
+    } else {
+        End::Done
     }
 }
 
@@ -5326,6 +5341,27 @@ struct Dropped {
     /// The page whose chat takes them: the island's drop and paperclip, or the Nest's paperclip.
     /// Every page hears the event; only that one attaches them, so nothing waits twice.
     to: &'static str,
+    /// The specialist whose chat the island showed when they were dropped; none for Zeca's. The
+    /// island attaches them only while it still shows that one: a switch never hands them on.
+    recipient: Option<String>,
+}
+
+/// The specialist Quick's chat shows, as the island last said (`specialist_shown`); none: Zeca.
+static ISLAND_RECIPIENT: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+
+pub(crate) fn set_island_recipient(profile: Option<String>) {
+    if let Ok(mut r) = ISLAND_RECIPIENT.lock() {
+        *r = profile;
+    }
+}
+
+/// Who takes a drop on the island now: a specialist shown there (its files are its own explicit
+/// attachments, as its paperclip's), Zeca on or off; or Zeca's chat, with him on.
+fn island_takes_drops(zeca: bool) -> Option<Option<String>> {
+    match ISLAND_RECIPIENT.lock().ok().and_then(|r| r.clone()) {
+        Some(profile) => Some(Some(profile)),
+        None => zeca.then_some(None),
+    }
 }
 
 #[derive(serde::Serialize)]
@@ -5342,14 +5378,45 @@ pub fn on_drop(app: &AppHandle, dropped: &[PathBuf], to: &'static str) {
     if !crate::settings::zeca(app) {
         return;
     }
+    send_files(app, dropped, to, None);
+}
+
+/// Files dropped on the island go to the chat it shows, Zeca's or a specialist's; with neither
+/// (Zeca off, no specialist shown) nothing is copied.
+pub fn on_island_drop(app: &AppHandle, dropped: &[PathBuf]) {
+    if let Some(recipient) = island_takes_drops(crate::settings::zeca(app)) {
+        send_files(app, dropped, ISLAND, recipient);
+    }
+}
+
+fn send_files(app: &AppHandle, dropped: &[PathBuf], to: &'static str, recipient: Option<String>) {
     // Up to MAX_FILE each, maybe from a slow disk: never on the main thread, where the island
     // would freeze until the last copy.
     let app = app.clone();
     let dropped = dropped.to_vec();
     tauri::async_runtime::spawn_blocking(move || {
-        let out = copy_dropped(&dropped, to);
+        let out = for_recipient(copy_dropped(&dropped, to), recipient);
         let _ = app.emit("files", &out);
     });
+}
+
+/// A specialist takes files, never folders: its project is the one its folder control chose, so a
+/// dropped folder is refused, named, rather than given to it by its path.
+fn for_recipient(mut out: Dropped, recipient: Option<String>) -> Dropped {
+    if recipient.is_some() {
+        for folder in std::mem::take(&mut out.folders) {
+            let name = Path::new(&folder)
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or(folder);
+            out.refused.push(Refused {
+                name,
+                reason: "folder",
+            });
+        }
+    }
+    out.recipient = recipient;
+    out
 }
 
 /// A file chooser is open (the paperclip's).
@@ -5642,6 +5709,7 @@ fn copy_dropped(paths: &[PathBuf], to: &'static str) -> Dropped {
         refused: Vec::new(),
         folders: Vec::new(),
         to,
+        recipient: None,
     };
     for path in paths {
         // A folder goes in by its path: the agent reads what it needs there, nothing is copied.
@@ -5665,7 +5733,7 @@ fn copy_dropped(paths: &[PathBuf], to: &'static str) -> Dropped {
 
 /// Something is being dragged over the island (true) or left it (false).
 pub fn on_drag(app: &AppHandle, over: bool) {
-    if !crate::settings::zeca(app) {
+    if island_takes_drops(crate::settings::zeca(app)).is_none() {
         return;
     }
     let _ = app.emit_to(ISLAND, "drag", over);
@@ -5780,6 +5848,66 @@ pub fn clean_inbox() {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_specialists_turn_ends_as_its_stream_said() {
+        use vults_core::specialist::End;
+        assert_eq!(
+            super::wire_end(true, Some("x".into())),
+            End::Stopped,
+            "Stop is the user's own"
+        );
+        assert_eq!(
+            super::wire_end(false, Some("Overloaded".into())),
+            End::Failed(Some("Overloaded".into()))
+        );
+        assert_eq!(super::wire_end(false, None), End::Done);
+    }
+
+    #[test]
+    fn an_island_drop_goes_to_the_chat_it_shows() {
+        // One test owns the island's recipient: tests run in parallel.
+        super::set_island_recipient(None);
+        assert_eq!(super::island_takes_drops(true), Some(None), "Zeca's chat");
+        assert_eq!(
+            super::island_takes_drops(false),
+            None,
+            "Zeca off and no specialist: nothing copied"
+        );
+        super::set_island_recipient(Some("custom-3".into()));
+        assert_eq!(
+            super::island_takes_drops(false),
+            Some(Some("custom-3".into())),
+            "a specialist, Zeca off"
+        );
+        assert_eq!(super::island_takes_drops(true), Some(Some("custom-3".into())));
+        super::set_island_recipient(None);
+        // A specialist gets files, never a folder by its path: its project is its folder control's.
+        let dropped = |folders: Vec<String>| super::Dropped {
+            copied: vec!["/inbox/a.txt".into()],
+            refused: Vec::new(),
+            folders,
+            to: crate::ISLAND,
+            recipient: None,
+        };
+        let out = super::for_recipient(dropped(vec!["/home/me/src".into()]), Some("custom-3".into()));
+        assert!(out.folders.is_empty());
+        assert_eq!(
+            out.refused
+                .iter()
+                .map(|r| (r.name.as_str(), r.reason))
+                .collect::<Vec<_>>(),
+            [("src", "folder")]
+        );
+        assert_eq!(out.copied, ["/inbox/a.txt"]);
+        assert_eq!(out.recipient.as_deref(), Some("custom-3"));
+        let zeca = super::for_recipient(dropped(vec!["/home/me/src".into()]), None);
+        assert_eq!(
+            zeca.folders,
+            ["/home/me/src"],
+            "Zeca's chat still takes a folder by its path"
+        );
+    }
+
     #[test]
     fn coming_back_with_nothing_said_since_is_the_same_session() {
         let line = |who: &str, text: &str| (who.to_string(), text.to_string());
