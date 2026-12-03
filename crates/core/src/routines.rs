@@ -51,9 +51,7 @@ impl Schedule {
             "weekdays" => clock(rest).map(|minute| Self::Weekdays { minute }),
             "every" => {
                 let hours: u8 = rest.strip_suffix('h')?.parse().ok()?;
-                HOURS_RANGE
-                    .contains(&hours)
-                    .then_some(Self::EveryHours { hours })
+                HOURS_RANGE.contains(&hours).then_some(Self::EveryHours { hours })
             }
             _ => None,
         }
@@ -214,7 +212,11 @@ mod tests {
     /// jumps to 03:00) to 2026-11-01 06:00 UTC (02:00 local falls back to 01:00).
     fn new_york(u: i64) -> i32 {
         let (spring, fall) = (at(2026, 3, 8, 7, 0), at(2026, 11, 1, 6, 0));
-        if (spring..fall).contains(&u) { -4 * 3600 } else { -5 * 3600 }
+        if (spring..fall).contains(&u) {
+            -4 * 3600
+        } else {
+            -5 * 3600
+        }
     }
 
     fn utc(_: i64) -> i32 {
@@ -235,7 +237,14 @@ mod tests {
         ] {
             assert_eq!(Schedule::parse(&s.text()), Some(s));
         }
-        for bad in ["daily 24:00", "daily 9:00", "every 0h", "every 25h", "monthly 10:00", ""] {
+        for bad in [
+            "daily 24:00",
+            "daily 9:00",
+            "every 0h",
+            "every 25h",
+            "monthly 10:00",
+            "",
+        ] {
             assert_eq!(Schedule::parse(bad), None, "{bad}");
         }
     }
@@ -245,13 +254,22 @@ mod tests {
         let daily = Schedule::Daily { minute: 18 * 60 };
         // 2026-12-02 15:00 in New York (20:00 UTC): today at 18:00 local, 23:00 UTC.
         let now = at(2026, 12, 2, 20, 0) * 1000;
-        assert_eq!(next(daily, now, 0, &new_york), Some(at(2026, 12, 2, 23, 0) * 1000));
+        assert_eq!(
+            next(daily, now, 0, &new_york),
+            Some(at(2026, 12, 2, 23, 0) * 1000)
+        );
         // 19:00 local: tomorrow.
         let now = at(2026, 12, 3, 0, 0) * 1000;
-        assert_eq!(next(daily, now, 0, &new_york), Some(at(2026, 12, 3, 23, 0) * 1000));
+        assert_eq!(
+            next(daily, now, 0, &new_york),
+            Some(at(2026, 12, 3, 23, 0) * 1000)
+        );
         // Exactly at the time: strictly after, so not the run that just started.
         let now = at(2026, 12, 2, 23, 0) * 1000;
-        assert_eq!(next(daily, now, 0, &new_york), Some(at(2026, 12, 3, 23, 0) * 1000));
+        assert_eq!(
+            next(daily, now, 0, &new_york),
+            Some(at(2026, 12, 3, 23, 0) * 1000)
+        );
     }
 
     #[test]
@@ -298,7 +316,10 @@ mod tests {
         let s = Schedule::EveryHours { hours: 6 };
         let anchor = at(2026, 12, 1, 0, 0) * 1000;
         assert_eq!(next(s, anchor, anchor, &utc), Some(anchor + 6 * HOUR_MS));
-        assert_eq!(next(s, anchor + 7 * HOUR_MS, anchor, &utc), Some(anchor + 12 * HOUR_MS));
+        assert_eq!(
+            next(s, anchor + 7 * HOUR_MS, anchor, &utc),
+            Some(anchor + 12 * HOUR_MS)
+        );
         // Before the anchor: the anchor itself.
         assert_eq!(next(s, anchor - 1, anchor, &utc), Some(anchor));
         // Elapsed hours: a DST change moves no run (six hours are six hours).
@@ -312,7 +333,11 @@ mod tests {
         let planned = at(2026, 12, 1, 9, 0) * 1000;
         assert_eq!(due(planned, planned - 1), Due::NotYet);
         assert_eq!(due(planned, planned), Due::Run);
-        assert_eq!(due(planned, planned + LATE_MS), Due::Run, "ten minutes late still runs");
+        assert_eq!(
+            due(planned, planned + LATE_MS),
+            Due::Run,
+            "ten minutes late still runs"
+        );
         // The computer slept three days: one missed, not three, and the next is planned from now.
         let woke = at(2026, 12, 4, 14, 0) * 1000;
         assert_eq!(due(planned, woke), Due::Missed);

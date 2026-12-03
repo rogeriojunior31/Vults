@@ -133,8 +133,13 @@ fn run(r: &Row<'_>) -> rusqlite::Result<Run> {
 }
 
 fn detail(text: Option<&str>) -> Option<String> {
-    text.map(|t| vults_core::redact::secrets(t.trim()).chars().take(MAX_DETAIL).collect())
-        .filter(|t: &String| !t.is_empty())
+    text.map(|t| {
+        vults_core::redact::secrets(t.trim())
+            .chars()
+            .take(MAX_DETAIL)
+            .collect()
+    })
+    .filter(|t: &String| !t.is_empty())
 }
 
 impl NewTask {
@@ -145,7 +150,9 @@ impl NewTask {
         }
         let prompt = self.prompt.trim();
         if prompt.is_empty() || prompt.chars().count() > MAX_PROMPT || prompt.contains('\0') {
-            return Err(Error::Invalid("A task needs a prompt of at most 8000 characters."));
+            return Err(Error::Invalid(
+                "A task needs a prompt of at most 8000 characters.",
+            ));
         }
         if self.profile.trim().is_empty() {
             return Err(Error::Invalid("A task needs a specialist."));
@@ -184,9 +191,9 @@ impl Store {
 
     /// Every task, by name.
     pub fn scheduled_tasks(&self) -> Result<Vec<Task>, Error> {
-        let mut q = self
-            .conn
-            .prepare(&format!("SELECT {TASK_COLUMNS} FROM scheduled_tasks ORDER BY name COLLATE NOCASE, id"))?;
+        let mut q = self.conn.prepare(&format!(
+            "SELECT {TASK_COLUMNS} FROM scheduled_tasks ORDER BY name COLLATE NOCASE, id"
+        ))?;
         let rows = q.query_map([], task)?;
         Ok(rows.collect::<Result<_, _>>()?)
     }
@@ -203,7 +210,13 @@ impl Store {
     }
 
     /// On or off; on, its next run is planned again (from now, so nothing runs late).
-    pub fn scheduled_task_enable(&mut self, id: i64, on: bool, next_ms: Option<i64>, now_ms: i64) -> Result<bool, Error> {
+    pub fn scheduled_task_enable(
+        &mut self,
+        id: i64,
+        on: bool,
+        next_ms: Option<i64>,
+        now_ms: i64,
+    ) -> Result<bool, Error> {
         Ok(self.conn.execute(
             "UPDATE scheduled_tasks SET enabled = ?2, next_ms = ?3, updated_ms = ?4 WHERE id = ?1",
             params![id, on, next_ms, now_ms],
@@ -237,7 +250,12 @@ impl Store {
     }
 
     /// A run starts: its row, and the task's last run.
-    pub fn scheduled_run_start(&mut self, task: i64, planned_ms: Option<i64>, now_ms: i64) -> Result<i64, Error> {
+    pub fn scheduled_run_start(
+        &mut self,
+        task: i64,
+        planned_ms: Option<i64>,
+        now_ms: i64,
+    ) -> Result<i64, Error> {
         self.scheduled_run_record(task, planned_ms, now_ms, Outcome::Running, None)
     }
 
@@ -343,19 +361,36 @@ mod tests {
     #[test]
     fn a_task_is_kept_checked_and_never_starts_with_full_access() {
         let mut s = Store::open(&crate::temp("routines-tasks")).unwrap();
-        let id = s.scheduled_task_add(&new("  Daily review "), 1_000, 5_000).unwrap();
+        let id = s
+            .scheduled_task_add(&new("  Daily review "), 1_000, 5_000)
+            .unwrap();
         let t = s.scheduled_task(id).unwrap().unwrap();
         assert_eq!(t.name, "Daily review");
         assert_eq!(t.schedule, Schedule::Daily { minute: 18 * 60 });
         assert!(t.enabled);
         assert!(!t.full_access, "full access only by a click on its diff");
-        assert_eq!((t.anchor_ms, t.next_ms, t.last_outcome), (1_000, Some(5_000), None));
+        assert_eq!(
+            (t.anchor_ms, t.next_ms, t.last_outcome),
+            (1_000, Some(5_000), None)
+        );
         // Bad input never reaches the table.
         for bad in [
-            NewTask { name: " ".into(), ..new("x") },
-            NewTask { prompt: "y".repeat(MAX_PROMPT + 1), ..new("x") },
-            NewTask { profile: "".into(), ..new("x") },
-            NewTask { card_wait_min: 0, ..new("x") },
+            NewTask {
+                name: " ".into(),
+                ..new("x")
+            },
+            NewTask {
+                prompt: "y".repeat(MAX_PROMPT + 1),
+                ..new("x")
+            },
+            NewTask {
+                profile: "".into(),
+                ..new("x")
+            },
+            NewTask {
+                card_wait_min: 0,
+                ..new("x")
+            },
         ] {
             assert!(s.scheduled_task_add(&bad, 1, 2).is_err());
         }
@@ -374,7 +409,10 @@ mod tests {
         s.scheduled_run_record(id, Some(5_000), 9_000, Outcome::Missed, None)
             .unwrap();
         let run = s.scheduled_run_start(id, Some(10_000), 10_001).unwrap();
-        assert_eq!(s.scheduled_task(id).unwrap().unwrap().last_outcome, Some(Outcome::Running));
+        assert_eq!(
+            s.scheduled_task(id).unwrap().unwrap().last_outcome,
+            Some(Outcome::Running)
+        );
         let long = "e".repeat(MAX_DETAIL + 100);
         s.scheduled_run_end(run, 20_000, Outcome::Failed, Some(&long), Some(7))
             .unwrap();
@@ -384,12 +422,22 @@ mod tests {
         assert_eq!(runs[0].detail.as_ref().map(String::len), Some(MAX_DETAIL));
         assert_eq!(runs[0].conversation, Some(7));
         assert_eq!(runs[1].outcome, Outcome::Missed);
-        assert_eq!(s.scheduled_task(id).unwrap().unwrap().last_outcome, Some(Outcome::Failed));
+        assert_eq!(
+            s.scheduled_task(id).unwrap().unwrap().last_outcome,
+            Some(Outcome::Failed)
+        );
         // A run left running by a crash ends as failed at the next start.
         s.scheduled_run_start(id, None, 30_000).unwrap();
-        assert_eq!(s.scheduled_runs_recover(40_000, "Vults closed during the run.").unwrap(), 1);
+        assert_eq!(
+            s.scheduled_runs_recover(40_000, "Vults closed during the run.")
+                .unwrap(),
+            1
+        );
         let runs = s.scheduled_runs(id, 1).unwrap();
-        assert_eq!((runs[0].outcome, runs[0].ended_ms), (Outcome::Failed, Some(40_000)));
+        assert_eq!(
+            (runs[0].outcome, runs[0].ended_ms),
+            (Outcome::Failed, Some(40_000))
+        );
         assert_eq!(s.scheduled_runs_recover(50_000, "x").unwrap(), 0);
         // Deleting the task takes its runs.
         assert!(s.scheduled_task_delete(id).unwrap());
