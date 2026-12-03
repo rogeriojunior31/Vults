@@ -243,7 +243,11 @@ impl Memory {
             }
         }
         let mut index = self.repo.index_from_tree(&tree).map_err(err)?;
-        index.write(gix::index::write::Options::default()).map_err(err)?;
+        // Zeca's memory is the app's own private repository: the umask's permissions, as before
+        // gix asked for them.
+        index
+            .write(gix::index::write::Options::default(), Default::default())
+            .map_err(err)?;
         Ok(())
     }
 
