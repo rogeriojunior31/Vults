@@ -293,6 +293,10 @@ card; the front session's bird has its temper too.
 | Lazy | The condors | Dozes soon, rests long, slow wide laps, a preen every 90 to 150 s |
 | Regal | The king, cinereous and lappet-faced vultures | Unhurried, rests longer, plays its signature every 60 to 100 s |
 
+Within a temper a species keeps its own ways (`TWEAKS`): the solitary bearded vulture neither
+squabbles nor follows another's thermal, the Himalayan griffon is the slowest and sleepiest of the
+griffons, and Rüppell's, the highest flier, circles quicker.
+
 ## Looks
 
 Zeca alone wears a look, for the season or for good; the vults keep their species' feathers. The

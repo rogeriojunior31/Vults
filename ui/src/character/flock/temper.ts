@@ -86,8 +86,24 @@ export function temperOf(species: string | null | undefined): Temper {
   return (species && TEMPER_OF[species]) || "timid";
 }
 
+/** Where one species departs from its temper, from the real bird: the same temper, its own ways. */
+export const TWEAKS: Record<string, Partial<Behavior>> = {
+  // The bearded vulture is solitary: no squabbles at a carcass, its own thermal.
+  gypaetus: { gestures: ["signature", "preen"], follows: false },
+  // The Himalayan, the biggest griffon, is the slowest and the sleepiest of them.
+  "gyps-himalayensis": { nap: 0.8, rest: 1.3, lap: 1.2 },
+  // Rüppell's flies higher than any bird: wide, quick laps.
+  "gyps-rueppelli": { lap: 0.85 },
+};
+
+const tuned = new Map<string, Behavior>();
 export function behaviorOf(species: string | null | undefined): Behavior {
-  return TEMPERS[temperOf(species)];
+  const base = TEMPERS[temperOf(species)];
+  const tweak = species ? TWEAKS[species] : undefined;
+  if (!tweak || !species) return base;
+  let b = tuned.get(species);
+  if (!b) tuned.set(species, (b = { ...base, ...tweak }));
+  return b;
 }
 
 /** A small stable number from a bird's key, so a wire's birds never fidget in step. */

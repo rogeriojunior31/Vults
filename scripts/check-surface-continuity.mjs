@@ -1726,6 +1726,15 @@ console.log('check-surface-continuity: dark species keep their outline, and the 
   assert.ok(neckRows('gyps-fulvus', 'threat') <= neckRows('gyps-fulvus', 'idle'), 'A long neck is thrust low in a threat, not stretched up');
 }
 console.log('check-surface-continuity: a flushing species flushes in its threat, and a long neck stays low');
+// Within a temper, a species keeps its own ways.
+{
+  assert.ok(!temper.behaviorOf('gypaetus').gestures.includes('squabble') && !temper.behaviorOf('gypaetus').follows, 'The solitary bearded vulture neither squabbles nor follows');
+  assert.ok(temper.behaviorOf('gyps-himalayensis').lap > temper.behaviorOf('gyps-fulvus').lap, 'The Himalayan griffon circles slower than the Eurasian');
+  assert.ok(temper.behaviorOf('gyps-rueppelli').lap < temper.behaviorOf('gyps-fulvus').lap, 'Rueppell circles quicker');
+  assert.equal(temper.temperOf('gypaetus'), 'bold', 'with the same temper');
+}
+console.log('check-surface-continuity: species keep their own ways within a temper');
+
 
 
 // Sunning at dawn is never the "needs you" pose: side-on, no frontal spread, for every species.

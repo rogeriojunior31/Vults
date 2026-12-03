@@ -1,5 +1,5 @@
 # Animações
-<!-- source: 4276a111f1e7 -->
+<!-- source: 6431e6f4b84b -->
 
 O Zeca e os vults são urubus-de-cabeça-preta (*Coragyps atratus*). Cada clipe nasce de algo que um
 urubu-de-cabeça-preta de verdade faz, para que a ave seja lida como urubu antes de ser lida como luz de status.
@@ -317,6 +317,10 @@ frente também tem temperamento.
 | Ousado | Os grifos, o quebra-ossos e o abutre-real | Mostra a assinatura e alisa as penas a cada 35 a 60 s |
 | Preguiçoso | Os condores | Cochila cedo, descansa muito, voltas lentas e largas, alisa as penas a cada 90 a 150 s |
 | Imponente | O urubu-rei, o abutre-preto e o abutre-orelhudo | Sem pressa, descansa mais, faz a assinatura a cada 60 a 100 s |
+
+Dentro de um temperamento, uma espécie mantém os seus próprios jeitos (`TWEAKS`): o quebra-ossos,
+solitário, não briga nem segue a térmica de outra ave, o grifo-do-himalaia é o mais lento e
+dorminhoco dos grifos, e o grifo-de-rüppell, o que voa mais alto, circula mais rápido.
 
 <a id="looks"></a>
 
