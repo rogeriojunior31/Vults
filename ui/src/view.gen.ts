@@ -73,7 +73,11 @@ digest?: DigestView | null,
 /**
  * Last week's recap, on Monday morning, until read.
  */
-recap?: CardView | null, };
+recap?: CardView | null,
+/**
+ * What Zeca kept for the user's return, in Quick's news, until read (K2).
+ */
+debrief?: DebriefView | null, };
 
 export type ChatView = { greeting: string, caption: string, suggestions: Array<ChatSuggestion>, followups: Array<ChatFollowup>, };
 
@@ -319,6 +323,18 @@ queue: number,
  */
 why?: AskWhy | null,
 /**
+ * The worst the call can do, by the policies' fixed rules (K3); none for a question or a plan.
+ */
+risk?: Risk | null,
+/**
+ * That risk as one whole sentence for the card.
+ */
+risk_line?: string | null,
+/**
+ * What it acts on outside the session's project folder, when both are known; never a guess.
+ */
+outside?: string | null,
+/**
  * The reminders it has earned by waiting (the attention ladder): one more sound each.
  */
 reminders?: number,
@@ -343,11 +359,17 @@ export type Silence = "quiet" | "loud";
 
 export type AskWhy = "destructive" | "policy";
 
+export type Risk = "destructive" | "external" | "network" | "spend" | "writes" | "runs" | "unknown" | "reads";
+
 export type DigestView = { seq: number,
 /**
  * The whole sentence ("While you were away: 2 finished, 1 failed.").
  */
-text: string, finished: number, failed: number, waiting: number, };
+text: string, finished: number, failed: number, waiting: number,
+/**
+ * It may open the island by itself (Settings → Zeca, *When Zeca speaks unasked*).
+ */
+speak: boolean, };
 
 export type WeekView = {
 /**
@@ -395,7 +417,21 @@ export type CardView = { seq: number, monday: string,
 /**
  * "Last week: 41 turns, 6 h 20 min with your agents, most on site."
  */
-text: string, };
+text: string,
+/**
+ * It may open the island by itself (Settings → Zeca, *When Zeca speaks unasked*).
+ */
+speak: boolean, };
+
+export type DebriefView = { seq: number,
+/**
+ * The held news, each a whole sentence ("While you were away: 2 finished.").
+ */
+lines: Array<string>,
+/**
+ * Last night's debrief: a model's reading of the days' summaries, in the user's language.
+ */
+night?: string | null, };
 
 export type Question = { question: string,
 /**
@@ -417,7 +453,11 @@ seq: number, connector: string, level: AlertLevel, title: string, detail: string
 /**
  * The alert opens something when clicked.
  */
-link: boolean, };
+link: boolean,
+/**
+ * It may open the island by itself (Settings → Zeca, *When Zeca speaks unasked*).
+ */
+speak?: boolean, };
 
 export type BoardView = { connector: string, rows: Array<RowView>, };
 

@@ -356,6 +356,13 @@ pub struct Settings {
     /// and write a debrief (M8): a request on the user's behalf (ADR 0004), off until turned on.
     #[serde(default)]
     pub sleep: bool,
+    /// When Zeca's unasked lines come forward: `now` (at most 4 an hour), `debrief` (on the
+    /// user's return) or `never` (K1).
+    #[serde(default)]
+    pub zeca_speaks: vults_core::speech::Speak,
+    /// The day of the last nightly debrief told and read on the island, so it never comes back.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub debrief_told: Option<String>,
     /// The search engine: `brave`, `tavily` or `searxng`.
     #[serde(default = "web_engine")]
     pub web_engine: String,
@@ -658,6 +665,8 @@ impl Default for Settings {
             local_embeddings: false,
             memory_suggest: false,
             sleep: false,
+            zeca_speaks: Default::default(),
+            debrief_told: None,
             web_engine: web_engine(),
             searxng_url: None,
             phone: false,
@@ -779,6 +788,8 @@ pub struct Public {
     #[serde(rename = "memorySuggest")]
     pub memory_suggest: bool,
     pub sleep: bool,
+    #[serde(rename = "zecaSpeaks")]
+    pub zeca_speaks: vults_core::speech::Speak,
     #[serde(rename = "zecaSpecies")]
     pub zeca_species: String,
     #[serde(rename = "zecaLook")]
@@ -882,6 +893,7 @@ fn public(s: Settings, autostart: bool) -> Public {
         local_embeddings: s.local_embeddings,
         memory_suggest: s.memory_suggest,
         sleep: s.sleep,
+        zeca_speaks: s.zeca_speaks,
         fold_after: s.fold_after.clamp(*FOLD_AFTER.start(), *FOLD_AFTER.end()),
         open_on_hover: s.open_on_hover,
         zeca_species: s.zeca_species,
@@ -2507,6 +2519,33 @@ pub fn set_sleep(window: tauri::Webview, app: AppHandle, on: bool) -> Result<(),
     Ok(())
 }
 
+/// When Zeca's unasked lines come forward (K1): the core and the file change together, or
+/// neither does (as `set_presence`).
+#[tauri::command]
+pub fn set_zeca_speaks(
+    window: tauri::Webview,
+    app: AppHandle,
+    speaks: vults_core::speech::Speak,
+) -> Result<(), String> {
+    crate::settings_page(&window)?;
+    let mut sent = Ok(());
+    edit(&app, |s| {
+        sent = crate::runtime::set_speech(&app, speaks);
+        if sent.is_ok() {
+            s.zeca_speaks = speaks;
+        }
+    })?;
+    sent?;
+    let _ = app.emit("settings", serde_json::json!({ "zecaSpeaks": speaks }));
+    Ok(())
+}
+
+/// The day of the last nightly debrief told, if any.
+pub fn debrief_told(app: &AppHandle) -> Option<String> {
+    let state = app.state::<SettingsState>();
+    state.0.lock().ok().and_then(|s| s.debrief_told.clone())
+}
+
 /// Recall by meaning on or off.
 #[tauri::command]
 pub fn set_local_embeddings(window: tauri::Webview, app: AppHandle, on: bool) -> Result<(), String> {
@@ -3572,6 +3611,8 @@ rm -rf ~"}]}"#,
             local_embeddings: false,
             memory_suggest: false,
             sleep: false,
+            zeca_speaks: Default::default(),
+            debrief_told: None,
             web_engine: web_engine(),
             searxng_url: None,
             phone: false,

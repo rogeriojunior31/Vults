@@ -1,5 +1,5 @@
 # A ilha
-<!-- source: 490c0ad2a5f9 -->
+<!-- source: 5f31f15e086e -->
 
 A ilha fica pendurada na borda de cima da tela. No KDE Plasma, Hyprland, Sway e outros compositores
 com layer-shell, ela fica acima de todas as janelas, como um painel; no GNOME, é uma janela comum
@@ -445,6 +445,32 @@ cards seguem como sempre.
 Quando você desbloqueia, ou sai do *Paused*, uma linha diz o que aconteceu nesse meio-tempo: *While
 you were away: 2 finished, 1 failed, 1 waits for you for 12 min.* No *Island* ela abre a ilha uma vez;
 fica até você dispensá-la com **×**. Projetos escondidos e silenciados ficam de fora.
+
+<a id="when-zeca-speaks-unasked"></a>
+
+### Quando o Zeca fala sem você pedir
+
+Algumas novidades vêm à frente sozinhas: a linha acima, o resumo da semana passada na segunda de
+manhã e o alerta de uma conexão. **Settings → Zeca → Speaking → When Zeca speaks unasked** decide
+quando:
+
+- **Now** (o padrão): ela abre a ilha na hora, no máximo **4 vezes por hora**. Passado isso, e
+  enquanto um app em tela cheia estiver na frente (um jogo, um vídeo, uma apresentação), ela espera
+  na ilha sem abri-la nem tocar som. O Windows avisa quando um app está em tela cheia; no Linux o
+  compositor não conta isso a outros apps, então lá nada conta como tela cheia.
+- **On your return**: a linha de quando você estava fora e o resumo da semana ficam guardados e são
+  contados juntos quando você volta (desbloqueia a tela, ou sai do *Paused*). O alerta de uma conexão
+  continua esperando na ilha, sem abri-la.
+- **Never**: nada abre a ilha sozinho; as novidades esperam lá até você abri-la.
+
+Um card de permissão ou de pergunta nunca é guardado: ele abre a ilha com o som dele, seja qual for
+a sua escolha, com as quatro da hora gastas ou em tela cheia.
+
+Quando você volta, o que foi guardado aparece uma vez no topo do Quick, sob *While you were away*,
+com o resumo que o sono do Zeca escreveu na noite anterior ([a memória do Zeca](memory.md#what-he-does-on-his-own)),
+marcado como a leitura dele. Ele não abre a ilha: espera você abrir o Quick. O **×** o dispensa, e
+recolher o Quick depois que ele apareceu também conta como lido; ele nunca volta, nem depois de
+reiniciar. Com **Never**, o resumo da noite fica só na **Memory** do Nest.
 
 <a id="a-quiet-bird"></a>
 

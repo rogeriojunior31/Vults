@@ -1,5 +1,5 @@
 # Configurações e arquivos
-<!-- source: 92320398d9c5 -->
+<!-- source: 42fc45e246f6 -->
 
 **Search settings**, no topo da barra lateral das Configurações, acha uma linha ou uma página pelo
 começo de qualquer palavra do título ou das palavras que as pessoas usam para ela ("github",
@@ -248,6 +248,8 @@ para destinos compatíveis, comportamento da área de transferência e limites d
 | `local_embeddings` | `false` | Com `memory` ligada, **Recall by meaning**, por um Ollama em `127.0.0.1` ([A memória do Zeca](../guide/memory.md)) (a partir da versão 18) |
 | `memory_suggest` | `false` | Com `memory` ligada, **Suggest what to remember** a partir da conversa que você deixou ([A memória do Zeca](../guide/memory.md)) (a partir da versão 18) |
 | `sleep` | `false` | Com `memory` ligada, **Let Zeca sleep on it**: o sono noturno dele também pede a um modelo junções e um resumo da volta ([A memória do Zeca](../guide/memory.md)) (a partir da versão 18) |
+| `zeca_speaks` | `"now"` | **Settings → Zeca → When Zeca speaks unasked**: `now` (no máximo 4 falas sem pedir por hora, nenhuma enquanto um app em tela cheia estiver na frente), `debrief` (guardadas para a sua volta) ou `never` ([a ilha](../guide/island.md#when-zeca-speaks-unasked)) |
+| `debrief_told` | ausente | O dia (`YYYY-MM-DD`) do último resumo da noite contado e lido na ilha: ele não é contado de novo |
 | `journal_summary_since` | ausente | O dia em que `journal_summary` foi ligado (`YYYY-MM-DD`): o diário guardado antes nunca vai para o modelo (a partir da versão 18) |
 | `fold_after` | `15` | Segundos que a ilha aberta espera, depois que o ponteiro sai, antes de se recolher (5 a 120) |
 | `open_on_hover` | `false` | Deixar o ponteiro parado sobre a pílula abre a ilha, sem clique; aberta assim, ela se recolhe assim que o ponteiro sai, a não ser que você tenha clicado nela. Não vale no painel. Definido em **Settings → General** (a partir da versão 11) |

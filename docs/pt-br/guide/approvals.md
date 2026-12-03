@@ -1,5 +1,5 @@
 # Aprovando pela ilha
-<!-- source: 6b82f57c90da -->
+<!-- source: db2e045ba57a -->
 
 Quando o Claude Code, o Codex, o OpenCode, o Qwen Code ou o Copilot CLI pede permissão para uma chamada de
 ferramenta, a ilha abre num card que mostra exatamente o que **Allow** autoriza (o
@@ -38,6 +38,17 @@ o retorno normal ao terminal continua valendo.
 - Embaixo do comando, uma linha diz por que ele pergunta quando há mais a dizer do que "nada
   permite": *Destructive: no policy ever allows it* ou *Your policy asks first for
   this*.
+- Mais uma linha diz o que pode dar errado, lida da ferramenta e do comando pelas mesmas regras
+  fixas que as políticas usam, sem modelo: *It runs a command on this computer, which may change
+  files.*, *It reaches the network, and what comes back can't be trusted.*, *It only reads; nothing
+  changes.* Um card destrutivo mantém a própria linha laranja no lugar dela.
+- Quando aquilo em que ele age fica fora da pasta do projeto da sessão (a pasta em que a sessão
+  começou), uma linha laranja diz isso com o caminho: *Outside the project folder: /etc/hosts*. Ela
+  compara a pasta da própria ferramenta (o `workdir` do Codex, o `directory` do Qwen Code, o `cwd` do
+  OpenCode, senão onde o agente trabalha) e, numa ferramenta de arquivo, o arquivo. Onde uma das
+  pastas é desconhecida (uma sessão que o Vults viu pela primeira vez no meio, um caminho relativo
+  que sobe com `..`, um caminho com `~`) não há aviso, em vez de um palpite. Caminhos dentro de um
+  comando de shell não são lidos. Nenhuma das linhas responde nada.
 - **Ctrl+Alt+Y** e **Ctrl+Alt+N** fazem o mesmo de qualquer lugar, sem sair da sua janela
   ([atalhos](island.md#getting-to-a-session)). Os botões mostram as teclas de fato associadas. Um
   atalho só responde a um card que está na tela; sem nada esperando, ele não faz nada.
@@ -173,7 +184,9 @@ que é destrutivo, e **Deny**, **Allow**, **Always allow** e **Later**, enquanto
 guarda o contexto da sessão. Clique em outra linha, ou aperte **J** e **K**, para trazer aquele
 pedido para a frente; os atalhos globais respondem o da frente. Numa janela estreita o card
 responde, já que a fila não fica ao lado dele. **Answer several** marca pedidos comuns, e
-**Allow selected** permite só esses; o resto continua esperando. Um pedido destrutivo, ou um cujo
+**Allow selected** permite só esses; o resto continua esperando. Leituras óbvias (uma chamada que
+as regras dizem que só lê, dentro do projeto) já vêm marcadas, então um clique em **Allow selected**
+as responde; você pode desmarcar qualquer uma. Um pedido destrutivo, ou um cujo
 comando foi cortado, não tem marcação: é respondido sozinho, onde ele aparece inteiro.
 
 Uma pergunta respondida pela metade recomeça quando outro card vem para a frente dela. Um card cujo

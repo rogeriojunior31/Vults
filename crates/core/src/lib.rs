@@ -27,9 +27,11 @@ pub mod policy;
 pub mod questions;
 pub mod recap;
 pub mod redact;
+pub mod risk;
 mod safe_url;
 pub mod silence;
 pub mod specialist;
+pub mod speech;
 pub mod turns;
 mod view;
 
@@ -623,6 +625,8 @@ pub enum Intent {
     DismissDigest,
     /// Last week's recap card read (or opened in Settings): it goes, for good.
     DismissRecap,
+    /// The debrief on return read (or seen and folded away): it goes, for good.
+    DismissDebrief,
     /// A quick action: mute, pin or hide the session's project (its folder), or undo it.
     SetProjectPref {
         session: SessionKey,
@@ -684,6 +688,7 @@ impl Intent {
             | Self::Hush { .. }
             | Self::DismissDigest
             | Self::DismissRecap
+            | Self::DismissDebrief
             | Self::SetProjectBird { .. }
             | Self::Rename { .. }
             | Self::SpecialistShown { .. }
@@ -830,6 +835,16 @@ pub enum Input {
     SetProjects(BTreeMap<ProjectKey, ProjectPrefs>),
     /// The language the user reads (Settings → General, or the system's).
     SetLang(i18n::Lang),
+    /// When Zeca's unasked lines may come forward (Settings → Zeca).
+    SetSpeech(speech::Speak),
+    /// A full-screen app is in front, or left: no unasked line comes forward meanwhile. Only
+    /// where the system says so (Windows); elsewhere it never comes and nothing is full screen.
+    FullScreen(bool),
+    /// The debrief Zeca's last sleep wrote, not told yet (the app sends none it saved as told).
+    Night {
+        day: String,
+        text: String,
+    },
     /// Last week's recap is due (Monday morning, not shown yet, with turns): the island tells it.
     Recap {
         monday: String,
@@ -936,6 +951,8 @@ pub enum Effect {
     },
     /// Last week's recap card was read: the app saves its Monday so it never comes back.
     RecapSeen(String),
+    /// The night's debrief was told and read: the app saves its day so it never comes back.
+    NightTold(String),
     /// A card was answered (or left): the app adds it to the audit log. Beside every answer.
     Audit(audit::Audit),
     /// A paired device used this counter: the app saves it, so none lower is taken after a restart.
@@ -1263,6 +1280,8 @@ pub struct State {
     pub specialist_shown: BTreeMap<String, String>,
     /// Specialists' finished runs not seen yet, by profile, after their birds left (`notify`).
     pub specialist_news: BTreeMap<String, specialist::News>,
+    /// When Zeca's unasked lines come forward, their hour's budget and the debrief on return.
+    pub speech: speech::Speech,
 }
 
 impl State {
@@ -1379,8 +1398,10 @@ fn apply(state: &mut State, input: Input, now: Instant) -> Vec<Effect> {
                 .retain(|a| a.key != alert.key && (alert.topic.is_none() || a.topic != alert.topic));
             state.alert_seq += 1;
             alert.seq = state.alert_seq;
+            let seq = alert.seq;
             state.alerts.push_front(alert);
             state.alerts.truncate(MAX_ALERTS);
+            speech::alert(state, seq, now);
             Vec::new()
         }
         Input::Board { connector, rows } => {
@@ -1723,6 +1744,7 @@ fn apply(state: &mut State, input: Input, now: Instant) -> Vec<Effect> {
                 // Still paused: the digest waits for the pause to end too.
                 if state.presence != Presence::Paused {
                     away::back(state, &missed, now);
+                    speech::returned(state);
                 }
             }
             state.locked = locked;
@@ -1751,13 +1773,35 @@ fn apply(state: &mut State, input: Input, now: Instant) -> Vec<Effect> {
         Input::Recap { monday, headline } => {
             if state.recap_card.as_ref().is_none_or(|c| c.monday != monday) {
                 state.recap_seq += 1;
-                state.recap_card = Some(recap::Card {
+                let card = recap::Card {
                     seq: state.recap_seq,
                     monday,
                     headline,
-                });
+                    speak: false,
+                };
+                speech::recap(state, card, now);
             }
             Vec::new()
+        }
+        Input::SetSpeech(mode) => {
+            speech::set_mode(state, mode);
+            Vec::new()
+        }
+        Input::FullScreen(full) => {
+            state.speech.full_screen = full;
+            Vec::new()
+        }
+        Input::Night { day, text } => {
+            speech::night(state, day, text);
+            Vec::new()
+        }
+        Input::User(Intent::DismissDebrief) => {
+            let (monday, night) = speech::dismiss(state);
+            monday
+                .map(Effect::RecapSeen)
+                .into_iter()
+                .chain(night.map(Effect::NightTold))
+                .collect()
         }
         Input::User(Intent::DismissRecap) => state
             .recap_card
@@ -1809,6 +1853,7 @@ fn apply(state: &mut State, input: Input, now: Instant) -> Vec<Effect> {
                 away::leave(state, now);
             } else if state.presence == Presence::Paused && !state.locked {
                 away::back(state, &[], now);
+                speech::returned(state);
             }
             state.presence = presence;
             let mut effects = Vec::new();

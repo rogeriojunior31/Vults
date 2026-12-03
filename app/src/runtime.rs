@@ -124,6 +124,15 @@ enum Msg {
     Flock(core::flock::Flock),
     Outfit(core::looks::Outfit),
     Presence(core::Presence),
+    Speech(core::speech::Speak),
+    /// A full-screen app came to the front or left (Windows only: see `set_full_screen`).
+    #[cfg_attr(not(windows), allow(dead_code))]
+    FullScreen(bool),
+    /// The last night's debrief, not told yet.
+    Night {
+        day: String,
+        text: String,
+    },
     Lang(core::i18n::Lang),
     Dnd(Option<Instant>),
     #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
@@ -497,6 +506,7 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
         state.flock = s.flock;
         state.outfit = s.zeca_look;
         state.presence = s.presence;
+        state.speech.mode = s.zeca_speaks;
         state.projects = s.project_prefs();
         state.session_names = s.session_names.clone();
         state.dnd_until = crate::settings::dnd_instant(s.dnd_until);
@@ -1210,6 +1220,9 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
             Msg::Flock(flock) => Some(Input::SetFlock(flock)),
             Msg::Outfit(outfit) => Some(Input::SetOutfit(outfit)),
             Msg::Presence(presence) => Some(Input::SetPresence(presence)),
+            Msg::Speech(speaks) => Some(Input::SetSpeech(speaks)),
+            Msg::FullScreen(full) => Some(Input::FullScreen(full)),
+            Msg::Night { day, text } => Some(Input::Night { day, text }),
             Msg::Lang(lang) => Some(Input::SetLang(lang)),
             Msg::Dnd(until) => Some(Input::SetDnd(until)),
             // Back at the screen: the news the notifications held back joins the digest.
@@ -1651,6 +1664,11 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
                 Effect::RecapSeen(monday) => {
                     if let Err(e) = crate::settings::edit(&app, |s| s.recap_shown_week = Some(monday)) {
                         tracing::warn!(error = %e, "recap card not saved as read");
+                    }
+                }
+                Effect::NightTold(day) => {
+                    if let Err(e) = crate::settings::edit(&app, |s| s.debrief_told = Some(day)) {
+                        tracing::warn!(error = %e, "nightly debrief not saved as told");
                     }
                 }
                 Effect::JumpToTerminal(terminal) => {
@@ -2654,6 +2672,61 @@ pub async fn recap_dismiss(inbox: tauri::State<'_, Inbox>) -> Result<(), ()> {
         .send(Msg::User(Intent::DismissRecap))
         .await
         .map_err(|_| ())
+}
+
+/// The debrief on return read, or seen and folded away: it goes for good (K2).
+#[tauri::command]
+pub async fn debrief_dismiss(inbox: tauri::State<'_, Inbox>) -> Result<(), ()> {
+    inbox
+        .0
+        .send(Msg::User(Intent::DismissDebrief))
+        .await
+        .map_err(|_| ())
+}
+
+/// When Zeca's unasked lines come forward, for the core (`settings::set_zeca_speaks`).
+pub fn set_speech(app: &AppHandle, speaks: core::speech::Speak) -> Result<(), String> {
+    app.state::<Inbox>()
+        .0
+        .try_send(Msg::Speech(speaks))
+        .map_err(|_| "the app is busy".to_string())
+}
+
+/// A full-screen app is in front, or left. Only Windows says so (its notification state); on
+/// Linux the compositor tells no app, so nothing there is ever full screen to Zeca.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub fn set_full_screen(app: &AppHandle, full: bool) {
+    if let Some(inbox) = app.try_state::<Inbox>() {
+        let _ = inbox.0.try_send(Msg::FullScreen(full));
+    }
+}
+
+/// The last night's debrief, for the island to tell on the user's return: only with the memory
+/// on, and only a night not told before (`debrief_told`). At start-up and after each sleep.
+pub async fn tell_night(app: &AppHandle) {
+    if !crate::settings::memory(app) {
+        return;
+    }
+    let told = crate::settings::debrief_told(app);
+    let last = tauri::async_runtime::spawn_blocking(|| {
+        vults_store::Store::open(&crate::history::dir()).and_then(|s| s.sleep_last())
+    })
+    .await;
+    let Ok(Ok(Some(run))) = last else {
+        return;
+    };
+    if run.debrief.trim().is_empty() || told.as_deref() >= Some(run.day.as_str()) {
+        return;
+    }
+    if let Some(inbox) = app.try_state::<Inbox>() {
+        let _ = inbox
+            .0
+            .send(Msg::Night {
+                day: run.day,
+                text: run.debrief,
+            })
+            .await;
+    }
 }
 
 /// The digest ("While you were away") read and closed on the island.

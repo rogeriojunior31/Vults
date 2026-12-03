@@ -220,9 +220,9 @@ CHANGELOG line. Every config write follows rule 3.
 
 - [x] UX8-QS · Agent profiles in Quick, reusing the Nest's owner; cards keep priority · P1 · M · Needs: ACC-UX8
 - [x] UX8-PROJ · Specialist runs on the wire with their profile identity, never two birds · P1 · M · Needs: UX8-QS
-- [ ] K1 · When Zeca speaks unasked: now, debrief or never; at most 4 lines an hour; silent in full screen; a card still opens the island with the budget spent · P1 · M
-- [ ] K2 · Debrief on return in Quick's reserved slot · P2 · M · Needs: K1
-- [ ] K3 · A risk line and out-of-scope warning per card; obvious reads batched, still one click · P2 · M · Needs: W2
+- [x] K1 · When Zeca speaks unasked: now, debrief or never; at most 4 lines an hour; silent in full screen; a card still opens the island with the budget spent · P1 · M. Built 2026-12-02 (`crates/core/src/speech.rs`): the lines are the away digest, the Monday recap and a connector's alert (the start-up hello is not one: the user just started the app); over the budget, in full screen or under *never* a line waits in the island without opening it. Full screen is read on Windows only (`SHQueryUserNotificationState`); Linux compositors don't tell, so there nothing is full screen. Open: the walk in the running app
+- [x] K2 · Debrief on return in Quick's reserved slot · P2 · M · Needs: K1. Built 2026-12-02: away is the existing locked screen or *Paused* (Windows has no lock signal yet, so only *Paused* there); the held lines and the night's debrief (`debrief_told` keeps it from coming back) show once in Quick's news, until × or Quick folds after showing them. Open: the walk in the running app
+- [x] K3 · A risk line and out-of-scope warning per card; obvious reads batched, still one click · P2 · M · Needs: W2. Built 2026-12-02 (`crates/core/src/risk.rs`): the risk from `policy::classify`; the warning compares the session's start folder with the tool's folder (W2's `workdir`, parsed for Codex, Qwen and OpenCode) and a file tool's path, and says nothing when either is unknown; paths inside a shell command are not read. Obvious reads start ticked in the Nest's *Answer several* (the existing batch), still one click on *Allow selected*. Open: the walk in the running app
 - [x] Z8 · Warn on a fetch's own card before the call · P2 · S
 - [ ] M7f · The broader `vults-zeca` MCP for Codex through the installer · P2 · M
 - [ ] Z6f · OpenAI Responses API with native compaction, once testable with a key · P3 · M

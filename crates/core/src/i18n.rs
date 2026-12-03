@@ -425,6 +425,54 @@ pub fn news(lang: Lang, news: News, name: &str, branch: Option<&str>) -> String 
 }
 
 /// The Monday card: last week's headline.
+/// A card's risk line (K3): what could go wrong, in one sentence.
+pub fn risk(lang: Lang, risk: crate::risk::Risk) -> String {
+    use crate::risk::Risk as R;
+    match lang {
+        Lang::En => match risk {
+            R::Destructive => "It can't be undone: it deletes or overwrites for good.",
+            R::External => "It acts beyond this computer: a push, a message or a deploy.",
+            R::Network => "It reaches the network, and what comes back can't be trusted.",
+            R::Spend => "It costs money or quota.",
+            R::Writes => "It changes files on this computer.",
+            R::Runs => "It runs a command on this computer, which may change files.",
+            R::Unknown => "An unknown tool: it may change anything it reaches.",
+            R::Reads => "It only reads; nothing changes.",
+        },
+        Lang::PtBr => match risk {
+            R::Destructive => "Não tem volta: apaga ou sobrescreve para sempre.",
+            R::External => "Age fora deste computador: um push, uma mensagem ou um deploy.",
+            R::Network => "Acessa a rede, e o que volta não é confiável.",
+            R::Spend => "Custa dinheiro ou cota.",
+            R::Writes => "Altera arquivos neste computador.",
+            R::Runs => "Roda um comando neste computador, que pode alterar arquivos.",
+            R::Unknown => "Uma ferramenta desconhecida: pode alterar tudo o que alcança.",
+            R::Reads => "Só lê; nada muda.",
+        },
+        Lang::Es => match risk {
+            R::Destructive => "No se puede deshacer: borra o sobrescribe para siempre.",
+            R::External => "Actúa fuera de este equipo: un push, un mensaje o un despliegue.",
+            R::Network => "Accede a la red, y lo que vuelve no es de fiar.",
+            R::Spend => "Cuesta dinero o cuota.",
+            R::Writes => "Cambia archivos en este equipo.",
+            R::Runs => "Ejecuta un comando en este equipo, que puede cambiar archivos.",
+            R::Unknown => "Una herramienta desconocida: puede cambiar todo lo que alcance.",
+            R::Reads => "Solo lee; nada cambia.",
+        },
+        Lang::Zh => match risk {
+            R::Destructive => "无法撤销：会永久删除或覆盖。",
+            R::External => "会作用于这台电脑之外：推送、发消息或部署。",
+            R::Network => "会访问网络，返回的内容不可信。",
+            R::Spend => "会花费金钱或额度。",
+            R::Writes => "会修改这台电脑上的文件。",
+            R::Runs => "会在这台电脑上运行命令，可能修改文件。",
+            R::Unknown => "未知工具：可能修改它能触及的任何东西。",
+            R::Reads => "只读取，不做任何修改。",
+        },
+    }
+    .to_owned()
+}
+
 pub fn recap_card(lang: Lang, headline: &str) -> String {
     match lang {
         Lang::En => format!("Last week: {headline}"),
@@ -627,6 +675,7 @@ mod tests {
             failed: x,
             waiting: w,
             waited: std::time::Duration::from_secs(12 * 60),
+            speak: true,
         };
         assert_eq!(
             digest(Lang::PtBr, &d(1, 2, 0)),

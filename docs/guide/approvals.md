@@ -32,6 +32,16 @@ the request to its terminal. On timeout, the normal terminal fallback still appl
 - **Allow** and **Deny** answer the agent directly; it carries on at once.
 - Under the command, one line says why it asks when there is more to it than "nothing allows it":
   *Destructive: no policy ever allows it*, or *Your policy asks first for this*.
+- One more line says what could go wrong, read from the tool and its command by the same fixed
+  rules the policies use, with no model: *It runs a command on this computer, which may change
+  files.*, *It reaches the network, and what comes back can't be trusted.*, *It only reads; nothing
+  changes.* A destructive card keeps its own orange line instead.
+- When what it acts on lies outside the session's project folder (the folder its session started
+  in), an orange line says so with the path: *Outside the project folder: /etc/hosts*. It compares
+  the tool's own folder (Codex's `workdir`, Qwen Code's `directory`, OpenCode's `cwd`, else where
+  the agent works) and, for a file tool, the file. Where either folder is unknown (a session Vults
+  first saw mid-run, a relative path that climbs with `..`, a `~` path) there is no warning rather
+  than a guess. Paths inside a shell command are not read. Neither line answers anything.
 - **Ctrl+Alt+Y** and **Ctrl+Alt+N** do the same from anywhere, without leaving your window
   ([shortcuts](island.md#getting-to-a-session)). The buttons show the keys actually bound. A
   shortcut only answers a card on screen; with nothing waiting, it does nothing.
@@ -152,7 +162,9 @@ why it is destructive, and **Deny**, **Allow**, **Always allow** and **Later**, 
 beside it keeps the session's context. Click another row, or press **J** and **K**, to bring that
 request to the front; the global keys answer the one in front. In a narrow window the card answers
 instead, since the line is not beside it. **Answer several** ticks plain requests, and
-**Allow selected** allows just those; the rest keep waiting. A destructive request or one whose
+**Allow selected** allows just those; the rest keep waiting. Obvious reads (a call the rules say
+only reads, inside its project) start ticked, so one click on **Allow selected** answers them; you
+can untick any. A destructive request or one whose
 command was cut has no tick: it is answered on its own, where the whole of it shows.
 
 A question half answered starts over when another card comes in front of it. A card whose agent

@@ -43,6 +43,8 @@ fn debrief_language(lang: vults_core::i18n::Lang) -> &'static str {
 
 pub fn start(app: AppHandle) {
     tauri::async_runtime::spawn(async move {
+        // A night written before this start, not told yet, waits for the user's return (K2).
+        crate::runtime::tell_night(&app).await;
         tokio::time::sleep(FIRST).await;
         loop {
             night(&app).await;
@@ -117,6 +119,7 @@ async fn night(app: &AppHandle) {
         vults_store::Store::open(&crate::history::dir()).and_then(|mut s| s.sleep_record(&run))
     })
     .await;
+    crate::runtime::tell_night(app).await;
     crate::memory::changed(app);
 }
 

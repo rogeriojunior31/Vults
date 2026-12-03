@@ -727,10 +727,11 @@ fn quiet_index(intent: &Intent) -> Option<usize> {
         Intent::Rename { .. } => Some(18),
         Intent::SpecialistShown { .. } => Some(19),
         Intent::SpecialistSeen { .. } => Some(20),
+        Intent::DismissDebrief => Some(21),
     }
 }
 
-const QUIET_INTENTS: usize = 21;
+const QUIET_INTENTS: usize = 22;
 
 /// Every quiet intent, aimed at the waiting permission, the waiting question, and things gone.
 fn quiet_intents() -> Vec<Intent> {
@@ -799,6 +800,7 @@ fn quiet_intents() -> Vec<Intent> {
     });
     intents.push(Intent::DismissDigest);
     intents.push(Intent::DismissRecap);
+    intents.push(Intent::DismissDebrief);
     intents.push(Intent::FocusNext);
     intents.push(Intent::FocusPrevious);
     for k in ["k1", "gone"] {
@@ -4564,6 +4566,7 @@ fn the_digest_is_one_whole_sentence_per_case() {
         failed,
         waiting,
         waited: Duration::from_secs(5 * 60),
+        speak: true,
     };
     let say = |d: Digest| i18n::digest(i18n::Lang::En, &d);
     assert_eq!(say(d(1, 0, 0)), "While you were away: 1 finished.");
@@ -7573,4 +7576,243 @@ fn a_rule_saved_before_machines_is_this_computers() {
     assert_eq!(serde_json::from_str::<Rule>(&text).expect("a rule"), there);
     // A machine this version cannot name is refused, never read as this computer.
     assert!(serde_json::from_str::<Rule>(&text.replace("wsl:Ubuntu", "elsewhere")).is_err());
+}
+
+// ── When Zeca speaks unasked (K1) and the debrief on return (K2) ───────
+
+/// One finished turn while the screen was locked, then back: the digest is the unasked line.
+fn away_and_back(s: &mut State, id: &str, at: Instant) {
+    working(s, id, at);
+    visible(s, lock(true, &[]), at);
+    visible(
+        s,
+        agent(id, AgentEvent::Stopped { message: None }),
+        at + Duration::from_secs(1),
+    );
+    visible(s, lock(false, &[]), at + Duration::from_secs(2));
+}
+
+#[test]
+fn at_most_four_unasked_lines_come_forward_in_any_hour() {
+    let secs = Duration::from_secs;
+    let mut s = State::default();
+    let t = Instant::now();
+    let mut spoke = Vec::new();
+    for i in 0..6u64 {
+        visible(&mut s, news(&format!("k{i}"), None, ""), t + secs(i * 60));
+        spoke.push(s.view().alerts[0].speak);
+    }
+    assert_eq!(spoke, [true, true, true, true, false, false]);
+    // Quiet is not lost: the alerts still wait in the island.
+    assert_eq!(s.view().alerts.len(), MAX_ALERTS);
+    // The window slides: an hour after the first line, one more may come forward.
+    visible(&mut s, news("late", None, ""), t + secs(3600));
+    assert!(s.view().alerts[0].speak, "the first line left the hour");
+    visible(&mut s, news("later", None, ""), t + secs(3601));
+    assert!(!s.view().alerts[0].speak, "the second is still within it");
+    // The digest and the recap draw from the same budget.
+    let mut d = State::default();
+    for i in 0..4 {
+        visible(&mut d, news(&format!("k{i}"), None, ""), t);
+    }
+    away_and_back(&mut d, "a", t + secs(5));
+    assert!(!d.view().digest.expect("the digest still waits").speak);
+    visible(&mut d, recap_due("2026-10-05"), t + secs(10));
+    assert!(!d.view().recap.expect("the recap still waits").speak);
+    visible(&mut d, Input::User(Intent::DismissRecap), t + secs(11));
+    visible(&mut d, recap_due("2026-10-12"), t + secs(3600));
+    assert!(d.view().recap.expect("a new week").speak, "an hour on, it speaks");
+}
+
+#[test]
+fn nothing_comes_forward_in_full_screen_and_the_budget_is_kept() {
+    let secs = Duration::from_secs;
+    let mut s = State::default();
+    let t = Instant::now();
+    visible(&mut s, Input::FullScreen(true), t);
+    for i in 0..3u64 {
+        visible(&mut s, news(&format!("k{i}"), None, ""), t + secs(i));
+    }
+    assert!(s.view().alerts.iter().all(|a| !a.speak));
+    away_and_back(&mut s, "a", t + secs(5));
+    assert!(!s.view().digest.expect("the digest waits").speak);
+    // Silence spent nothing: out of full screen, the hour's four are all there.
+    assert_eq!(s.speech.left(t + secs(10)), speech::PER_HOUR);
+    visible(&mut s, Input::FullScreen(false), t + secs(10));
+    visible(&mut s, news("after", None, ""), t + secs(11));
+    assert!(s.view().alerts[0].speak);
+}
+
+#[test]
+fn a_card_still_opens_the_island_with_the_budget_spent_or_in_full_screen() {
+    let secs = Duration::from_secs;
+    let mut s = State::default();
+    let t = Instant::now();
+    for i in 0..5u64 {
+        visible(&mut s, news(&format!("k{i}"), None, ""), t + secs(i));
+    }
+    assert_eq!(s.speech.left(t + secs(6)), 0);
+    visible(&mut s, Input::FullScreen(true), t + secs(6));
+    let effects = visible(&mut s, requested("a", "r1"), t + secs(7));
+    assert!(
+        effects.contains(&Effect::AckPermission(rid("r1"))),
+        "the card is offered: a human may answer it"
+    );
+    let view = s.view();
+    assert_eq!(view.approval.map(|a| a.request).as_deref(), Some("r1"));
+    assert!(view.sessions.iter().any(|v| v.card), "the card is on screen");
+    // The budget answers nothing.
+    assert!(
+        !effects
+            .iter()
+            .any(|e| matches!(e, Effect::RespondPermission { .. }))
+    );
+    // Nor does *never*: the next card comes as well.
+    visible(&mut s, Input::SetSpeech(speech::Speak::Never), t + secs(8));
+    visible(&mut s, decide("r1", Decision::Deny), t + secs(9));
+    let effects = visible(&mut s, requested("a", "r2"), t + secs(10));
+    assert!(effects.contains(&Effect::AckPermission(rid("r2"))));
+    assert_eq!(s.view().approval.map(|a| a.request).as_deref(), Some("r2"));
+}
+
+#[test]
+fn never_keeps_every_line_quiet_and_debrief_holds_them_for_the_return() {
+    let secs = Duration::from_secs;
+    let t = Instant::now();
+    let mut never = State::default();
+    visible(&mut never, Input::SetSpeech(speech::Speak::Never), t);
+    away_and_back(&mut never, "a", t);
+    assert!(!never.view().digest.expect("still there, quietly").speak);
+    assert!(never.view().debrief.is_none());
+
+    let mut held = State::default();
+    visible(&mut held, Input::SetSpeech(speech::Speak::Debrief), t);
+    visible(&mut held, recap_due("2026-10-05"), t);
+    assert!(held.view().recap.is_none(), "held, not told now");
+    away_and_back(&mut held, "a", t + secs(5));
+    let view = held.view();
+    assert!(view.digest.is_none());
+    let debrief = view.debrief.expect("told on return");
+    assert_eq!(
+        debrief.lines,
+        [
+            "While you were away: 1 finished.",
+            "Last week: 41 turns, 6 h 20 min with your agents, most on site."
+        ]
+    );
+    // Read, it goes for good, and the recap's Monday is saved.
+    let effects = visible(&mut held, Input::User(Intent::DismissDebrief), t + secs(9));
+    assert_eq!(effects, [Effect::RecapSeen("2026-10-05".into())]);
+    assert!(held.view().debrief.is_none());
+    assert!(visible(&mut held, Input::User(Intent::DismissDebrief), t + secs(9)).is_empty());
+    // A change of mind loses nothing held: it waits in the island quietly.
+    visible(&mut held, recap_due("2026-10-12"), t + secs(10));
+    visible(&mut held, Input::SetSpeech(speech::Speak::Now), t + secs(11));
+    let recap = held.view().recap.expect("given back");
+    assert!(!recap.speak && recap.monday == "2026-10-12");
+}
+
+#[test]
+fn the_nights_debrief_is_told_once_on_return() {
+    let secs = Duration::from_secs;
+    let mut s = State::default();
+    let t = Instant::now();
+    let night = |day: &str| Input::Night {
+        day: day.into(),
+        text: " Finished M7; M8 is open. ".into(),
+    };
+    visible(&mut s, night("2026-12-02"), t);
+    assert!(s.view().debrief.is_none(), "only on return");
+    visible(&mut s, lock(true, &[]), t);
+    visible(&mut s, lock(false, &[]), t + secs(60));
+    let d = s.view().debrief.expect("told on return");
+    assert_eq!(d.night.as_deref(), Some("Finished M7; M8 is open."));
+    assert!(d.lines.is_empty());
+    // Shown until read; read, its day is saved and the same night is not told again.
+    let effects = visible(&mut s, Input::User(Intent::DismissDebrief), t + secs(61));
+    assert_eq!(effects, [Effect::NightTold("2026-12-02".into())]);
+    visible(&mut s, night("2026-12-02"), t + secs(62));
+    visible(&mut s, lock(true, &[]), t + secs(63));
+    visible(&mut s, lock(false, &[]), t + secs(64));
+    assert!(s.view().debrief.is_none(), "never repeated");
+    // A pause is away too; an empty night is nothing.
+    visible(&mut s, night("2026-12-03"), t + secs(65));
+    let empty = Input::Night {
+        day: "2026-12-04".into(),
+        text: "  ".into(),
+    };
+    visible(&mut s, empty, t + secs(65));
+    visible(&mut s, Input::SetPresence(Presence::Paused), t + secs(66));
+    visible(&mut s, Input::SetPresence(Presence::Island), t + secs(67));
+    let d = s.view().debrief.expect("back from the pause");
+    assert_eq!(d.night.as_deref(), Some("Finished M7; M8 is open."));
+    // With *never*, the night stays in the Nest's memory only.
+    let mut quiet = State::default();
+    visible(&mut quiet, Input::SetSpeech(speech::Speak::Never), t);
+    visible(&mut quiet, night("2026-12-02"), t);
+    visible(&mut quiet, lock(true, &[]), t);
+    visible(&mut quiet, lock(false, &[]), t + secs(1));
+    assert!(quiet.view().debrief.is_none());
+}
+
+#[test]
+fn a_card_says_its_risk_and_warns_outside_the_project() {
+    let mut s = State::default();
+    let t = Instant::now();
+    let ask_in = |id: &str, tool: &str, target: &str, workdir: Option<&str>| {
+        agent(
+            "a",
+            AgentEvent::PermissionRequested {
+                request: RequestId(id.into()),
+                tool: tool.into(),
+                target: target.into(),
+                ask: Ask {
+                    workdir: workdir.map(Into::into),
+                    ..Ask::default()
+                },
+            },
+        )
+    };
+    // A session first seen mid-run has no known project folder: no warning, never a guess.
+    visible(&mut s, ask_in("r0", "Read", "Read · /etc/hosts", None), t);
+    let card = s.view().approval.expect("a card");
+    assert_eq!((card.risk, card.outside), (Some(risk::Risk::Reads), None));
+    visible(&mut s, decide("r0", Decision::Deny), t);
+    s.sessions.clear();
+    visible(&mut s, agent("a", AgentEvent::SessionStarted), t);
+    visible(
+        &mut s,
+        ask_in("r1", "Bash", "Bash · rm -rf build", Some("/tmp/scratch")),
+        t,
+    );
+    let card = s.view().approval.expect("a card");
+    assert_eq!(card.risk, Some(risk::Risk::Destructive));
+    assert_eq!(
+        card.risk_line.as_deref(),
+        Some("It can't be undone: it deletes or overwrites for good.")
+    );
+    assert_eq!(
+        card.outside.as_deref(),
+        Some("/tmp/scratch"),
+        "the tool's own folder"
+    );
+    visible(&mut s, decide("r1", Decision::Deny), t);
+    // Inside the project: a risk, no warning.
+    visible(
+        &mut s,
+        ask_in("r2", "Edit", "Edit · /home/me/vults/src/a.rs", None),
+        t,
+    );
+    let card = s.view().approval.expect("a card");
+    assert_eq!(card.risk, Some(risk::Risk::Writes));
+    assert_eq!(card.outside, None);
+    visible(&mut s, decide("r2", Decision::Deny), t);
+    // A file outside, through the agent's own folder.
+    visible(&mut s, ask_in("r3", "Read", "Read · /etc/hosts", None), t);
+    assert_eq!(
+        s.view().approval.and_then(|c| c.outside).as_deref(),
+        Some("/etc/hosts")
+    );
+    // The line informs only: nothing answered.
+    assert_eq!(s.pending.len(), 1);
 }

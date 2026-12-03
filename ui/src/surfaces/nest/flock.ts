@@ -10,7 +10,7 @@ import { AGENTS } from "../../agents.gen";
 import { assignSpecies } from "../../island/flock";
 import { BIRD_W, NEST_HABITAT_SCENE, NEST_HABITAT_WIRE, Scene } from "../../island/scene";
 import { tickerSteps } from "../../island/ticker";
-import { approvalFolder, approvalRuleFolder, isPlan, shortPath, agentName, sessionName, badgeOf, lastDiff, needsYou, questionBody, laterButton, statusText } from "../../island/views";
+import { approvalFolder, approvalRuleFolder, isPlan, riskLines, shortPath, agentName, sessionName, badgeOf, lastDiff, needsYou, questionBody, laterButton, statusText } from "../../island/views";
 import { allowsByKey, clickOnly, refuseAllowKey } from "../../island/allow-key";
 import { icon } from "../../island/icons";
 import { usageLabel, usageLevel } from "../../cost";
@@ -954,6 +954,7 @@ export function createFlock(on: FlockActions & FlockAsk): {
       Object.assign(el("p", { class: "rule-scope", text: t("Working folder: {path}", { path: folder ? shortPath(folder) : t("Not reported") }) }), { title: folder ?? "" }),
       // Where the command will run, when it is not this computer.
       machineSentence(permission) ? el("p", { class: "rule-scope ask-machine", text: machineSentence(permission)! }) : null,
+      ...riskLines(permission, "p"),
       permissionActions(s, permission, at),
     ];
   };
@@ -1476,7 +1477,15 @@ export function createFlock(on: FlockActions & FlockAsk): {
       laneBatch = false;
       draw();
     };
-    const toggle = canBatch ? fid(el("button", { class: "ghost lane-mode", text: laneBatch ? t("Cancel") : t("Answer several"), onclick: () => { laneBatch = !laneBatch; laneTicked.clear(); draw(); } }), "lane:mode") : null;
+    // Obvious reads (K3: the rules say it only reads, inside the project) start ticked; still one
+    // click on Allow selected, with every row in view, answers them.
+    const obviousRead = (w: ApprovalView) => batchable(w) && w.risk === "reads" && !w.outside;
+    const toggle = canBatch ? fid(el("button", { class: "ghost lane-mode", text: laneBatch ? t("Cancel") : t("Answer several"), onclick: () => {
+      laneBatch = !laneBatch;
+      laneTicked.clear();
+      if (laneBatch) for (const w of rows.filter(obviousRead)) laneTicked.add(w.request);
+      draw();
+    } }), "lane:mode") : null;
     const foot = laneBatch
       ? el("footer", { class: "lane-foot" },
           Object.assign(fid(el("button", { class: "primary", text: ticked.length ? t("Allow selected ({n})", { n: ticked.length }) : t("Allow selected"), onclick: () => { if (ticked.length) allowTicked(); } }), "lane:allow-selected"), { disabled: !ticked.length }),

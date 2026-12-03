@@ -2,6 +2,7 @@
 export const SETTINGS_INDEX: { place: string; title: string }[] = [
   { place: "zeca", title: "Zeca on" },
   { place: "zeca", title: "What he wears" },
+  { place: "zeca", title: "When Zeca speaks unasked" },
   { place: "zeca", title: "Zeca's memory" },
   { place: "zeca", title: "A summary of each day" },
   { place: "zeca", title: "Suggest what to remember" },

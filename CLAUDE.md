@@ -167,6 +167,7 @@ node scripts/check-item-detail.mjs  # Connections: an item's reading, Issues, Co
 node scripts/check-workspace-bar.mjs  # the Chat's repository, branch, worktrees and Open in
 node scripts/check-session-machine.mjs  # a distro's session has its own key, row and name, and its machine in every command
 node scripts/check-quick-specialist.mjs  # Quick's specialists: one owner, bird click opens its chat, Zeca off, drops, hand-off draft
+node scripts/check-zeca-speech.mjs  # Zeca's unasked lines follow the core's budget; the debrief shows once in Quick; a card's risk line
 node scripts/check-preview.mjs  # the preview window's bar, Ctrl+click to the system browser, Open links in only with its Lab
 cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings

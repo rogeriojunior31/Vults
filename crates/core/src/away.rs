@@ -27,6 +27,8 @@ pub struct Digest {
     /// Cards still waiting for the user, and the longest wait among them.
     pub waiting: u32,
     pub waited: Duration,
+    /// It may bring the island forward (`speech`): otherwise it waits there quietly.
+    pub speak: bool,
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
@@ -38,6 +40,8 @@ pub struct DigestView {
     pub finished: u32,
     pub failed: u32,
     pub waiting: u32,
+    /// It may open the island by itself (Settings → Zeca, *When Zeca speaks unasked*).
+    pub speak: bool,
 }
 
 /// The user left: keep what happens from now (an earlier start is kept).
@@ -114,13 +118,15 @@ pub(crate) fn back(state: &mut State, missed: &[SessionKey], now: Instant) {
         return;
     }
     state.digest_seq += 1;
-    state.digest = Some(Digest {
+    let digest = Digest {
         seq: state.digest_seq,
         finished,
         failed,
         waiting,
         waited,
-    });
+        speak: false,
+    };
+    crate::speech::digest(state, digest, now);
 }
 
 pub(crate) fn view(state: &State) -> Option<DigestView> {
@@ -131,5 +137,6 @@ pub(crate) fn view(state: &State) -> Option<DigestView> {
         finished: d.finished,
         failed: d.failed,
         waiting: d.waiting,
+        speak: d.speak,
     })
 }

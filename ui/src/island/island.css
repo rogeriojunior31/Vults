@@ -267,6 +267,21 @@ body.still .compact.needs::after {
   flex: 1;
   min-width: 0;
 }
+/* The debrief on return (K2): a title, the held lines, then the night's reading, said as his. */
+.debrief { align-items: flex-start; border-radius: 14px; }
+.debrief > svg { margin-top: 2px; }
+.debrief-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.debrief-title { font-weight: 600; }
+.debrief-night-label {
+  font-size: var(--text-s);
+  color: var(--fg-muted);
+}
 /* The update question and notice: a title, one line of why, then their two chips. */
 .update-ask .digest-text,
 .update-notice .digest-text {
@@ -870,6 +885,20 @@ body.still .compact.needs::after {
   color: var(--warn);
 }
 .ask-why > svg { flex: none; }
+/* What could go wrong (K3), and a target outside the project folder, which warns. */
+.ask-risk {
+  font-size: var(--text-s);
+  color: var(--fg-muted);
+}
+.ask-outside {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-s);
+  color: var(--warn);
+  overflow-wrap: anywhere;
+}
+.ask-outside > svg { flex: none; }
 .diff {
   display: inline-flex;
   gap: 5px;

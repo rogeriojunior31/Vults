@@ -16,6 +16,7 @@ import { isLocal, machineLabel, sessionKey } from "../session-key";
 import { el } from "../dom";
 import { updateBox, updateShown, type UpdateActions } from "./update";
 import { settledCue } from "./cues";
+import { DebriefOnce, debriefBox, speaks } from "./debrief";
 import { Sound, type Cue } from "../sound";
 import { Tracked } from "./anim";
 import { DICTATION_HEIGHT, OPEN_ZOOM, miniHeight, miniSessions, miniWidth, quickBounds, quickPixels, restoreWidth, saveWidth, watchWidth, type IslandWidth } from "./geometry";
@@ -106,6 +107,8 @@ export interface Actions extends UpdateActions {
   specialistShown?(profile: string | null, inView: boolean): void;
   /** A specialist's ended run dismissed on its card (absent in tests). */
   specialistSeen?(profile: string): void;
+  /** The debrief on return read, or shown and folded away (absent in tests). */
+  dismissDebrief?(): void;
   openActivity?(): void;
   /** Ends do not disturb (the moon in the header; absent in tests). */
   endDnd?(): void;
@@ -418,7 +421,7 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
     if (presenceNow() !== "paused") return v;
     if (v !== pausedFrom) {
       pausedFrom = v;
-      pausedAs = { ...v, sessions: [], approval: null, alerts: [], boards: [], attention: "quiet", focus: null, front: null, digest: null };
+      pausedAs = { ...v, sessions: [], approval: null, alerts: [], boards: [], attention: "quiet", focus: null, front: null, digest: null, debrief: null };
     }
     return pausedAs;
   }
@@ -963,7 +966,8 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
     const alertsNow = new Set<number>();
     for (const a of v.alerts) {
       alertsNow.add(a.seq);
-      if (primed && !alertsSeen.has(a.seq) && presenceNow() !== "quiet") {
+      // A line Zeca may not say now (K1: the hour's budget, full screen, held) waits unannounced.
+      if (primed && !alertsSeen.has(a.seq) && speaks(a) && presenceNow() !== "quiet") {
         Sound.play(
           a.level === "ok" || a.level === "info" ? "alertOk" : "alert",
         );
@@ -1256,6 +1260,9 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
   let primedDigest = false;
   /** The Monday card already shown: it opens the island once. */
   let recapSeen: number | null = null;
+  /** The debrief on return: shown in Quick's news, read once Quick folds after showing it. */
+  const debriefOnce = new DebriefOnce();
+  let debriefOnScreen = false;
   /** The reminders the card on screen has sounded, by request (the attention ladder). */
   let reminded: { request: string; n: number } | null = null;
 
@@ -1353,12 +1360,13 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
       fsm.unpin(now);
       if (pending) fsm.fold(now);
     }
-    fsm.setOccupied(v.sessions.length > 0 || v.alerts.length > 0 || !!v.digest || !!v.recap, now);
-    // Back from away: the digest opens the island once; it folds as usual after.
+    fsm.setOccupied(v.sessions.length > 0 || v.alerts.length > 0 || !!v.digest || !!v.recap || !!v.debrief, now);
+    // Back from away: the digest opens the island once; it folds as usual after. Only when Zeca
+    // may speak now (`speak`, K1): over the hour's budget, in full screen or held, it waits.
     if (v.digest && v.digest.seq !== digestSeen) {
       // Only the top island opens for news at rest: by the panel or in Quiet it waits there.
       // The chat would hide it: back from away, the news comes first (the chat keeps its place).
-      if ((digestSeen !== null || primedDigest) && presenceNow() === "island" && !nestIsOpen()) {
+      if ((digestSeen !== null || primedDigest) && speaks(v.digest) && presenceNow() === "island" && !nestIsOpen()) {
         if (chat.isOpen()) chat.toggle(false);
         fsm.open(now);
       }
@@ -1367,7 +1375,7 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
     primedDigest = true;
     // Monday morning: last week's recap opens the top island once, as the digest does.
     if (v.recap && v.recap.seq !== recapSeen) {
-      if (presenceNow() === "island" && !chat.isOpen() && !nestIsOpen()) fsm.open(now);
+      if (speaks(v.recap) && presenceNow() === "island" && !chat.isOpen() && !nestIsOpen()) fsm.open(now);
       recapSeen = v.recap.seq;
     }
     if (chat.isOpen() && fsm.mode !== "open") fsm.open(now);
@@ -1602,14 +1610,19 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
       }
       // The looks fill the island: news waits under the overview, so it never grows past its surface.
       const news = !textQuestion && !chat.isOpen() && !picking;
+      debriefOnScreen = news && !!v.debrief;
       alertsSlot.replaceChildren(
         ...(keysMode && !chat.isOpen() ? [keysHint()] : []),
+        ...(news && v.debrief ? [debriefBox(v.debrief, () => actions.dismissDebrief?.())] : []),
         ...(news && v.recap ? [recapBox(v.recap)] : []),
         ...(news && v.digest ? [digestBox(v.digest)] : []),
         ...(news && v.alerts.length ? [alertsBox(v.alerts)] : []),
         ...(news && update && updateVisible(v) ? [updateBox(updateNow()!, actions, () => { if (!questionShown) { questionShown = true; actions.updateQuestionShown?.(); } })] : []),
       );
     }
+    // Shown once (K2): Quick folded after showing the debrief, so it was read.
+    if (mode !== "open") debriefOnScreen = false;
+    if (debriefOnce.step(v.debrief, debriefOnScreen)) actions.dismissDebrief?.();
     compact.classList.toggle("on", mode === "compact");
     inner.classList.toggle("on", mode === "open");
     root.classList.toggle("is-open", mode === "open");
