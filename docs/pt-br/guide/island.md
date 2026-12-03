@@ -1,5 +1,5 @@
 # A ilha
-<!-- source: ad887ded2b41 -->
+<!-- source: 84199bbe9ad5 -->
 
 A ilha fica pendurada na borda de cima da tela. No KDE Plasma, Hyprland, Sway e outros compositores
 com layer-shell, ela fica acima de todas as janelas, como um painel; no GNOME, é uma janela comum
@@ -23,7 +23,9 @@ O tamanho do layout e a sessão selecionada permanecem iguais, inclusive com a a
 Cada sessão de agente é uma ave, um urubu. Um projeto é uma espécie: todas as sessões dele a
 compartilham, e ele a mantém toda vez que o app inicia. Uma pequena faixa na base de cada pescoço
 mostra o agente: laranja para Claude Code, verde-azulado para Codex, rosa para
-OpenCode, índigo para Qwen Code, azul para Copilot CLI, e violeta para qualquer outra ferramenta (Antigravity, Pi, Cursor…).
+OpenCode, índigo para Qwen Code, azul para Copilot CLI, dourado para Antigravity, prateado para Cursor,
+verde-limão para Factory Droid, ciano para Kimi Code, vermelho para Hermes Agent, e violeta para qualquer
+outra ferramenta (Pi…).
 
 O **Zeca** não é uma sessão: ele fica no fio quando nada roda, e é com ele que você fala no chat. A
 sessão da frente (a que precisa de você, a que você clicou ou, senão, a primeira a chegar) ocupa o

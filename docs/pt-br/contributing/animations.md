@@ -1,5 +1,5 @@
 # Animações
-<!-- source: 6431e6f4b84b -->
+<!-- source: 7c6f56244160 -->
 
 O Zeca e os vults são urubus-de-cabeça-preta (*Coragyps atratus*). Cada clipe nasce de algo que um
 urubu-de-cabeça-preta de verdade faz, para que a ave seja lida como urubu antes de ser lida como luz de status.
@@ -196,7 +196,7 @@ compacta não tem espaço sobre as cabeças e mantém os selos dela.
   próprio. As fases e velocidades de volta variam por sessão. Chamar uma ave voando para baixo a mantém
   pousada pelo repouso do seu temperamento sem mudar o prazo do core. Cenas escondidas
   param os timers de desenho.
-- O agente aparece como uma pequena faixa na base do pescoço (laranja Claude, verde-azulado Codex, rosa OpenCode, índigo Qwen, azul Copilot, violeta para qualquer outra ferramenta, o Antigravity incluído), nunca como a
+- O agente aparece como uma pequena faixa na base do pescoço (laranja Claude, verde-azulado Codex, rosa OpenCode, índigo Qwen, azul Copilot, dourado Antigravity, prateado Cursor, verde-limão Droid, ciano Kimi, vermelho Hermes, violeta para qualquer outra ferramenta: `agent-tint.ts`), nunca como a
   cor da ave.
 - Um clipe toca pelo menos 600 ms antes que um mais calmo o substitua; aprovação, pergunta e falha entram
   na hora. Um voo sempre pousa antes de o próximo clipe começar.

@@ -133,13 +133,14 @@ const bundles = await build({ configFile: false, root, logLevel: "silent",
       export { SPECIES } from ${source("character/flock/species.ts")};
       export * as temper from ${source("character/flock/temper.ts")};
       export { birdTouch } from ${source("island/bird-touch.ts")};
+      export { TINTS, tintOf } from ${source("agent-tint.ts")};
       export { savedClose, savedTransition } from ${source("surfaces/nest/close.ts")};
       export * as fsm from ${source("island/fsm.ts")};
       export * as dock from ${source("island/dock.ts")};` : null }],
   build: { write: false, minify: false, lib: { entry: "continuity-entry", formats: ["es"] } },
 });
 const chunk = bundles[0].output.find(part => part.type === "chunk");
-const { specialistBackend, createAgentPreview, toggle, speciesSet, dress, createProfiles, settingsQuick, createMeetings, setDayPart, setMusic, emoteFor, badgeOf, createNow, focusCard, questionBody, applyTheme, sidePanel, paletteItems, settingsRow, settingsRowLink, SETTINGS_INDEX, NEST_TABS, tabByKey, createWeek, createMemory, createConnections, createRecent, createNest, ChatPanel, Scene, Sky, Clock, SPECIES, temper, birdTouch, savedClose, savedTransition, fsm, dock } = await import(`data:text/javascript;base64,${Buffer.from(chunk.code).toString("base64")}`);
+const { specialistBackend, createAgentPreview, toggle, speciesSet, dress, createProfiles, settingsQuick, createMeetings, setDayPart, setMusic, emoteFor, badgeOf, createNow, focusCard, questionBody, applyTheme, sidePanel, paletteItems, settingsRow, settingsRowLink, SETTINGS_INDEX, NEST_TABS, tabByKey, createWeek, createMemory, createConnections, createRecent, createNest, ChatPanel, Scene, Sky, Clock, SPECIES, temper, birdTouch, TINTS, tintOf, savedClose, savedTransition, fsm, dock } = await import(`data:text/javascript;base64,${Buffer.from(chunk.code).toString("base64")}`);
 const scenes = new WeakMap(), active = new WeakMap();
 const updateScene = Scene.prototype.update, activateScene = Scene.prototype.setActive;
 Scene.prototype.update = function (...args) { scenes.set(this.canvas, this); return updateScene.apply(this, args); };
@@ -1734,6 +1735,21 @@ console.log('check-surface-continuity: a flushing species flushes in its threat,
   assert.equal(temper.temperOf('gypaetus'), 'bold', 'with the same temper');
 }
 console.log('check-surface-continuity: species keep their own ways within a temper');
+// Each tool a session is wears its own band: the six the core names, the others by their name.
+{
+  assert.equal(tintOf({ agent: 'claude', agent_name: null }), 'claude');
+  assert.equal(tintOf({ agent: 'other', agent_name: 'cursor' }), 'cursor', 'A Cursor bird wears its own color');
+  assert.equal(tintOf({ agent: 'other', agent_name: 'pi' }), 'other', 'an unknown tool the violet of any other');
+  const { readFileSync } = await import('node:fs');
+  const themes = readFileSync(new URL('../ui/src/themes.css', import.meta.url), 'utf8');
+  for (const tint of TINTS) assert.equal(themes.match(new RegExp(`--agent-${tint}:`, 'g'))?.length, 2, `${tint} has a color in the dark and the light theme`);
+  const named = ['antigravity', 'cursor', 'droid', 'kimi', 'hermes'];
+  const colors = TINTS.map(tint => themes.match(new RegExp(`--agent-${tint}: (#[0-9a-f]+)`))[1]);
+  assert.equal(new Set(colors).size, colors.length, 'No two agents share a color');
+  assert.ok(named.every(n => TINTS.includes(n)));
+}
+console.log('check-surface-continuity: every tool wears its own band, in both themes');
+
 
 
 

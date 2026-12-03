@@ -4,6 +4,7 @@
 // flying in and leave by flying off where there is room; idle ones doze. A scene redraws only when
 // a frame changes, and not at all while it is off screen. The shared sky owns idle flights. Timers,
 // not requestAnimationFrame: WebKit pauses rAF while it believes the layer-shell surface is hidden.
+import { TINTS, tintOf, type Tint } from "../agent-tint";
 import { pixelRatio, watchPixelRatio } from "../pixel-ratio";
 import { Clock } from "../clock";
 import type { SessionView } from "../bridge";
@@ -201,6 +202,8 @@ interface Flock {
   signatureAt?: number;
   /** A session's bird: its species, whose temper sets its naps and what it does on its own. */
   species?: string;
+  /** Its band's color: its agent, or the other tool it is by name (`agent-tint.ts`). */
+  tint?: Tint;
   /** A session's bird idle on the wire: when it next does something of its own, and how many
    *  it has done since it started resting. */
   fidgetAt?: number;
@@ -254,7 +257,7 @@ export class Scene {
   /** One frame cache per species: frames are cached by object, and each set has its own. */
   private readonly caches = new Map<SpriteSet, FrameCache>();
   /** Cached between theme changes; style reads on every frame are expensive. */
-  private colors: ({ wire: string } & Record<SessionView["agent"], string>) | null = null;
+  private colors: ({ wire: string } & Record<Tint, string>) | null = null;
   /** Off screen: birds still follow their sessions, but nothing is drawn. */
   private active = true;
 
@@ -403,6 +406,7 @@ export class Scene {
         // Its temper too: the front session's species, or Zeca's own.
         this.zeca.species = focus ? focus.species : zecaSpecies();
         this.zeca.agent = who.agent;
+        this.zeca.tint = focus ? tintOf(focus) : undefined;
         this.want(this.zeca, focus ? clipFor(focus) : talking!.clip, now, !focus && !!talking?.immediate);
         this.zeca.emote = focus ? emoteFor(focus) : talkingEmote(talking!.clip);
       }
@@ -454,6 +458,7 @@ export class Scene {
         this.vults.set(k, v);
       }
       v.agent = s.agent;
+      v.tint = tintOf(s);
       v.species = s.species;
       this.want(v, clipFor(s), now);
       v.emote = emoteFor(s);
@@ -719,16 +724,12 @@ export class Scene {
         css.getPropertyValue(name).trim() || fallback;
       this.colors = {
         wire: v("--wire", "#3a3a40"),
-        claude: v("--agent-claude", "#d97757"),
-        codex: v("--agent-codex", "#19b48a"),
-        opencode: v("--agent-opencode", "#f472b6"),
-        qwen: v("--agent-qwen", "#615ced"),
-        copilot: v("--agent-copilot", "#4796e3"),
-        other: v("--agent-other", "#a78bfa"),
+        ...(Object.fromEntries(TINTS.map((tint) => [tint, v(`--agent-${tint}`, "")])) as Record<Tint, string>),
       };
     }
     const colors = this.colors;
-    const accent = (agent: SessionView["agent"]) => ({ A: colors[agent] });
+    // Each bird's band in its agent's color; a tool the theme has no color for, "other"'s.
+    const accent = (f: Flock) => ({ A: colors[f.tint ?? f.agent] || colors.other });
     const { wire, vults, zeca } = this.layout;
     ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
     ctx.fillStyle = colors.wire;
@@ -786,7 +787,7 @@ export class Scene {
         } else next = Math.min(next, v.glanceUntil - now);
       }
       const s = v.bird.shot(now);
-      this.cache(v.set).drawShot(ctx, s, vults.scale * this.dpr, accent(v.agent));
+      this.cache(v.set).drawShot(ctx, s, vults.scale * this.dpr, accent(v));
       next = Math.min(next, this.emote(v, s, vults.scale, paused ? 0 : now, -Infinity));
       next = Math.min(next, v.bird.nextChange(now));
     }
@@ -806,7 +807,7 @@ export class Scene {
         next = Math.min(next, z0.signatureAt - now);
       }
       const z = this.zeca.bird.shot(now);
-      this.cache(this.zeca.set).drawShot(ctx, z, zeca.scale * this.dpr, accent(this.zeca.agent));
+      this.cache(this.zeca.set).drawShot(ctx, z, zeca.scale * this.dpr, accent(this.zeca));
       // A hat lifts the top of his head: with no room over it, the mark goes beside it.
       next = Math.min(next, this.emote(this.zeca, z, zeca.scale, paused ? 0 : now, 0));
       next = Math.min(next, this.zeca.bird.nextChange(now));

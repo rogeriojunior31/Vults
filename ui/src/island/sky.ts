@@ -1,5 +1,6 @@
 // One persistent bird per resting session (idle, or finished and waiting for the next prompt),
 // shared by the compact and open island.
+import { TINTS, tintOf } from "../agent-tint";
 import { behaviorOf } from "../character/flock/temper";
 import { pixelRatio, watchPixelRatio } from "../pixel-ratio";
 import { Bird, type Perch, type Thermal } from "../character/director";
@@ -345,8 +346,7 @@ export class Sky {
     let changed = false, next = 1000;
     if (!this.colors) {
       const css = getComputedStyle(this.canvas);
-      this.colors = Object.fromEntries(["claude", "codex", "opencode", "qwen", "copilot", "other"].map(agent =>
-        [agent, css.getPropertyValue(`--agent-${agent}`).trim()]));
+      this.colors = Object.fromEntries(TINTS.map(tint => [tint, css.getPropertyValue(`--agent-${tint}`).trim()]));
     }
     // Nothing is drawn outside the island, whatever a flight's path.
     const b = this.box;
@@ -420,7 +420,7 @@ export class Sky {
       ctx.save();
       ctx.translate((shot.x + cx) * this.dpr, (shot.y + cy) * this.dpr);
       ctx.scale(scale, scale);
-      const accent = this.colors[f.session.agent];
+      const accent = this.colors[tintOf(f.session)] || this.colors.other;
       this.cache(f.set).drawShot(ctx, { ...shot, x: -cx, y: -cy }, this.dpr, accent ? { A: accent } : undefined);
       this.painted = paintBox;
       ctx.restore();

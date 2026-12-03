@@ -1,4 +1,5 @@
 // Flock keeps core's selected session and permission owner across its wire, list and details.
+import { tintOf } from "../../agent-tint";
 import type { Answer, Diff, FlockPlace, Hush, ProjectPref, UsageWindow } from "../../bridge";
 import type { AgentKind, ApprovalView, SessionView, TouchedView, ViewModel } from "../../view.gen";
 import { el } from "../../dom";
@@ -89,6 +90,8 @@ const AGENT_COLOR: Record<AgentKind, string> = {
   other: "var(--agent-other)",
 };
 const colorOf = (agent: AgentKind) => AGENT_COLOR[agent] ?? AGENT_COLOR.other;
+/** A session's color: its agent, or the other tool it is by name, as its bird's band. */
+const sessionColor = (s: SessionView) => `var(--agent-${tintOf(s)}, var(--agent-other))`;
 /** The plans whose usage windows the app reads. */
 const PLAN_NAME: Partial<Record<AgentKind, string>> = { claude: "Claude", codex: "Codex" };
 
@@ -740,7 +743,7 @@ export function createFlock(on: FlockActions & FlockAsk): {
       choosing = false; element.classList.remove("choosing-session"); back.focus(); on.focus(s);
     } }), `roost:${key(s)}`);
     menuOn(b, s);
-    b.style.setProperty("--bird-color", colorOf(s.agent));
+    b.style.setProperty("--bird-color", sessionColor(s));
     b.setAttribute("aria-pressed", String(front));
     b.title = [sessionName(s), s.title, s.branch, agentName(s), machineSentence(s), stateText(s)].filter(Boolean).join(" · ");
     // Two lines: the name and its state, then what it has done. What the agent did not report is
@@ -1004,7 +1007,7 @@ export function createFlock(on: FlockActions & FlockAsk): {
     // line is out of sight beside the card, the card keeps it (CSS shows one of the two).
     const laneOwns = !!permission && laneDecides === permission.request;
     const tag = el("span", { class: "agent-tag" }, el("span", { class: "agent-dot" }), el("span", { text: agentName(s) }));
-    tag.style.color = colorOf(s.agent);
+    tag.style.color = sessionColor(s);
     tag.title = agentName(s);
     return el(
       "div",

@@ -178,7 +178,7 @@ pill has no room over the heads and keeps its badges.
   stays exact; a slow temper (a condor, a king) stays on the wire past it for the rest of its own.
   Flight phases and lap speeds vary per session. Calling a soaring bird down keeps it perched for
   its temper's rest without changing core's deadline. Hidden scenes stop their drawing timers.
-- The agent shows as a small band at the base of the neck (Claude orange, Codex teal, OpenCode pink, Qwen indigo, Copilot blue, any other tool, Antigravity included, violet), never as the
+- The agent shows as a small band at the base of the neck (Claude orange, Codex teal, OpenCode pink, Qwen indigo, Copilot blue, Antigravity gold, Cursor silver, Droid lime, Kimi cyan, Hermes red, any other tool violet: `agent-tint.ts`), never as the
   bird's color.
 - A clip plays at least 600 ms before a calmer one replaces it; approval, question and failure cut in
   at once. A flight always lands before the next clip starts.

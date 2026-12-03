@@ -1,5 +1,5 @@
 # Outros agentes
-<!-- source: cdb90cbf6db5 -->
+<!-- source: 58af1090a146 -->
 
 Claude Code, Codex, Antigravity, OpenCode, Hermes Agent, Qwen Code, Copilot CLI, Cursor, Factory Droid e Kimi Code já vêm integrados (**Settings →
 Agents**). Qualquer outra ferramenta também pode colocar suas sessões no fio, se ela rodar um
@@ -24,7 +24,7 @@ Aponte os hooks da ferramenta para o relay, com um nome à sua escolha (no Windo
 - O nome do evento vem de `hook_event_name` no JSON, ou do último argumento. Os nomes de evento do
   Claude Code são lidos, e os do Cursor também.
 - Cada sessão precisa de um id: `session_id`, ou `conversation_id`, `sessionId` ou `conversationId`.
-  Um evento sem id é descartado. As sessões aparecem com o nome da ferramenta, em violeta.
+  Um evento sem id é descartado. As sessões aparecem com o nome da ferramenta, em violeta (uma ferramenta que o Vults conhece pelo nome, como Cursor ou Kimi Code, na sua própria cor).
 
 Os campos que ela lê estão em [Protocolo do hook](../reference/protocol.md). Para essas
 ferramentas, o relay sempre sai com 0 e não imprime nada, mas um relay ausente faz o comando falhar:
