@@ -23,6 +23,10 @@ const EXIT_GRACE: Duration = Duration::from_secs(2);
 /// Once the last background task ended after the turn's result, how long Claude Code may take to
 /// start the turn it begins on its own (to report it) before the process is closed.
 const WAKE_GRACE: Duration = Duration::from_secs(30);
+/// After the turn's result, how long words sent mid-turn may wait to be read back (their own turn
+/// starting) when no background task holds the process: past it the turn ends, and the app gives
+/// the words that were never read back to the user.
+const STEER_GRACE: Duration = Duration::from_secs(30);
 
 /// What one stdout line means.
 #[derive(Debug, PartialEq)]
@@ -631,6 +635,12 @@ async fn run(
     // Words sent mid-turn (X7) not read back yet: a result before they are is not the end, their
     // own turn comes after it.
     let mut unread = std::collections::HashMap::<String, String>::new();
+    // When those words stop being waited for (see [`STEER_GRACE`]).
+    let mut unread_wait: Option<tokio::time::Instant> = None;
+    // A task with a row of its own runs in the background; a foreground one ended with its call,
+    // so a notification it never sends holds nothing up.
+    let background =
+        |tasks: &std::collections::HashMap<String, Option<String>>| tasks.values().any(Option::is_some);
     let mut sent = 0u32;
     let mut cut = false;
     stop.take_steers(true);
@@ -645,6 +655,7 @@ async fn run(
             }
             () = sleep_until(deadline) => break EndReason::Interrupted,
             () = sleep_until(wake), if deadline.is_none() => break EndReason::Done,
+            () = sleep_until(unread_wait), if deadline.is_none() => break EndReason::Done,
             text = stop.next_steer(), if deadline.is_none() => {
                 sent += 1;
                 let id = format!("00000000-0000-4000-8000-{sent:012}");
@@ -652,8 +663,11 @@ async fn run(
                     "message": { "role": "user", "content": text } });
                 if write(&mut stdin, &message).await.is_ok() {
                     unread.insert(id, text);
-                    // A reply that had ended waits for this one's turn.
+                    // A reply that had ended waits for this one's turn, for a while.
                     wake = None;
+                    if waiting && !background(&tasks) {
+                        unread_wait = Some(tokio::time::Instant::now() + STEER_GRACE);
+                    }
                 }
                 continue;
             }
@@ -676,6 +690,13 @@ async fn run(
         // Anything after the last task ended is the turn Claude Code began to report it.
         if wake.is_some() && !matches!(line, Line::Other) {
             wake = None;
+        }
+        // A turn runs again (the words' own, most likely): its result decides whether to wait more.
+        if matches!(
+            line,
+            Line::Replayed(_) | Line::Text(_) | Line::Reasoning(_) | Line::Tools(_) | Line::Permission { .. }
+        ) {
+            unread_wait = None;
         }
         match line {
             Line::Session(s) => {
@@ -732,7 +753,7 @@ async fn run(
                 if let Some(Some(row)) = tasks.remove(&id) {
                     sink.event(Event::ToolEnd { id: row, ok }).await;
                 }
-                if waiting && tasks.is_empty() && deadline.is_none() {
+                if waiting && !background(&tasks) && deadline.is_none() {
                     wake = Some(tokio::time::Instant::now() + WAKE_GRACE);
                 }
             }
@@ -802,9 +823,12 @@ async fn run(
                 }
                 // Its subagents still run in this process: closing it would end them. Words sent
                 // mid-turn and not read yet get a turn of their own after this one.
-                if (!tasks.is_empty() || !unread.is_empty()) && deadline.is_none() {
+                let held = background(&tasks);
+                if (held || !unread.is_empty()) && deadline.is_none() {
                     waiting = true;
                     woke = false;
+                    // Only words to wait for: Claude reads them at once or never will.
+                    unread_wait = (!held).then(|| tokio::time::Instant::now() + STEER_GRACE);
                     continue;
                 }
                 break if deadline.is_some() {

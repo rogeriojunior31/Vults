@@ -154,6 +154,9 @@ mod owned_child_tests;
 
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
+mod engine_tests;
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
 mod launch_tests;
 
 /// A system prompt in a file of its own, for as long as its CLI runs. On Windows it can't go on the

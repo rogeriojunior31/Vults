@@ -1,0 +1,24 @@
+# codex-cli 0.160.1 `codex app-server`, trimmed: the root turn spawns a subagent, whose own
+# thread streams its words and completes its own turn before the root turn goes on and completes.
+# `> x` is what the app wrote (a request of method x); the lines under it, the server's answer.
+# An answer's `id` is the request's.
+> initialize
+{"id":0,"result":{"userAgent":"codex_cli_rs/0.160.1 (Ubuntu 24.4.0; x86_64) xterm-256color"}}
+> thread/start
+{"id":0,"result":{"thread":{"id":"019b3f2a-6c1d-7e80-9a4b-2d5e8f1c0a37","preview":"","modelProvider":"openai","createdAt":1764670000,"path":"/home/ana/.codex/sessions/2026/12/02/rollout-root.jsonl","cwd":"/home/ana/site","cliVersion":"0.160.1","source":"vscode","gitInfo":null},"model":"gpt-5.3-codex","modelProvider":"openai","cwd":"/home/ana/site","approvalPolicy":"on-request","sandbox":{"type":"workspaceWrite"},"reasoningEffort":"medium"}}
+{"method":"thread/started","params":{"thread":{"id":"019b3f2a-6c1d-7e80-9a4b-2d5e8f1c0a37"}}}
+> turn/start
+{"id":0,"result":{"turn":{"id":"1","items":[],"status":"inProgress","error":null}}}
+{"method":"turn/started","params":{"threadId":"019b3f2a-6c1d-7e80-9a4b-2d5e8f1c0a37","turn":{"id":"1","items":[],"status":"inProgress","error":null}}}
+{"method":"item/agentMessage/delta","params":{"threadId":"019b3f2a-6c1d-7e80-9a4b-2d5e8f1c0a37","turnId":"1","itemId":"msg_root_1","delta":"Asking a helper to run the tests."}}
+{"method":"item/started","params":{"threadId":"019b3f2a-6c1d-7e80-9a4b-2d5e8f1c0a37","turnId":"1","item":{"type":"collabAgentToolCall","id":"call_spawn_1","tool":"spawnAgent","status":"inProgress","senderThreadId":"019b3f2a-6c1d-7e80-9a4b-2d5e8f1c0a37","receiverThreadIds":["019b3f2b-0e4a-7c21-8d6f-5a9e3b7c1f02"],"prompt":"Run the test suite and report failures."}}}
+{"method":"thread/started","params":{"thread":{"id":"019b3f2b-0e4a-7c21-8d6f-5a9e3b7c1f02"}}}
+{"method":"turn/started","params":{"threadId":"019b3f2b-0e4a-7c21-8d6f-5a9e3b7c1f02","turn":{"id":"1","items":[],"status":"inProgress","error":null}}}
+{"method":"item/reasoning/summaryTextDelta","params":{"threadId":"019b3f2b-0e4a-7c21-8d6f-5a9e3b7c1f02","turnId":"1","itemId":"rs_child_1","delta":"The helper plans its run.","summaryIndex":0}}
+{"method":"item/agentMessage/delta","params":{"threadId":"019b3f2b-0e4a-7c21-8d6f-5a9e3b7c1f02","turnId":"1","itemId":"msg_child_1","delta":"The helper's own words."}}
+{"method":"thread/tokenUsage/updated","params":{"threadId":"019b3f2b-0e4a-7c21-8d6f-5a9e3b7c1f02","turnId":"1","tokenUsage":{"total":{"inputTokens":5200,"cachedInputTokens":0,"outputTokens":140,"reasoningOutputTokens":60,"totalTokens":5340},"last":{"inputTokens":5200,"cachedInputTokens":0,"outputTokens":140,"reasoningOutputTokens":60,"totalTokens":5340},"modelContextWindow":272000}}}
+{"method":"turn/completed","params":{"threadId":"019b3f2b-0e4a-7c21-8d6f-5a9e3b7c1f02","turn":{"id":"1","items":[],"status":"completed","error":null}}}
+{"method":"item/completed","params":{"threadId":"019b3f2a-6c1d-7e80-9a4b-2d5e8f1c0a37","turnId":"1","item":{"type":"collabAgentToolCall","id":"call_spawn_1","tool":"spawnAgent","status":"completed","senderThreadId":"019b3f2a-6c1d-7e80-9a4b-2d5e8f1c0a37","receiverThreadIds":["019b3f2b-0e4a-7c21-8d6f-5a9e3b7c1f02"]}}}
+{"method":"item/agentMessage/delta","params":{"threadId":"019b3f2a-6c1d-7e80-9a4b-2d5e8f1c0a37","turnId":"1","itemId":"msg_root_2","delta":" All 212 tests pass."}}
+{"method":"thread/tokenUsage/updated","params":{"threadId":"019b3f2a-6c1d-7e80-9a4b-2d5e8f1c0a37","turnId":"1","tokenUsage":{"total":{"inputTokens":9100,"cachedInputTokens":4096,"outputTokens":210,"reasoningOutputTokens":80,"totalTokens":9310},"last":{"inputTokens":9100,"cachedInputTokens":4096,"outputTokens":210,"reasoningOutputTokens":80,"totalTokens":9310},"modelContextWindow":272000}}}
+{"method":"turn/completed","params":{"threadId":"019b3f2a-6c1d-7e80-9a4b-2d5e8f1c0a37","turn":{"id":"1","items":[],"status":"completed","error":null}}}
