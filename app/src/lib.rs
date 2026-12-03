@@ -20,6 +20,7 @@ mod dictation_history;
 mod dictation_overlay;
 mod dictation_words;
 mod doctor;
+mod flight;
 mod flock_tools;
 mod gate;
 mod handoff;

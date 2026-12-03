@@ -77,3 +77,281 @@ pub struct Caps {
     /// Vults can run it itself (Chat and continued sessions).
     pub starts: bool,
 }
+
+/// What Vults' own Chat driver can do with an engine.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChatCaps {
+    /// Can run a dedicated read-only/plan mode in Chat.
+    pub plan_mode: bool,
+    /// Can switch a session to auto-accept file edits.
+    pub accept_edits: bool,
+    /// Can inject a user message mid-turn.
+    pub steer: bool,
+    /// Can deny or answer a waiting card with user feedback text.
+    pub reply_with_text: bool,
+    /// Supports Vults' MCP tool servers.
+    pub mcp_tools: bool,
+    /// Can resume an existing session (`claude`, `codex`, ACP `session/resume` or `session/load`).
+    pub session_resume: bool,
+    /// Supports nested subagents visible in Chat.
+    pub subagents: bool,
+    /// Supports model-generated conversation titles (`app/src/titles.rs`).
+    pub titles: bool,
+}
+
+impl ChatCaps {
+    pub const NONE: Self = Self {
+        plan_mode: false,
+        accept_edits: false,
+        steer: false,
+        reply_with_text: false,
+        mcp_tools: false,
+        session_resume: false,
+        subagents: false,
+        titles: false,
+    };
+
+    const ACP_BASE: Self = Self {
+        plan_mode: false,
+        accept_edits: false,
+        steer: false,
+        reply_with_text: false,
+        mcp_tools: true,
+        session_resume: true,
+        subagents: false,
+        titles: false,
+    };
+}
+
+const fn bytes_eq(a: &[u8], b: &[u8]) -> bool {
+    if a.len() != b.len() {
+        return false;
+    }
+    let mut i = 0;
+    while i < a.len() {
+        if a[i] != b[i] {
+            return false;
+        }
+        i += 1;
+    }
+    true
+}
+
+const fn starts_with(haystack: &[u8], prefix: &[u8]) -> bool {
+    if haystack.len() < prefix.len() {
+        return false;
+    }
+    let mut i = 0;
+    while i < prefix.len() {
+        if haystack[i] != prefix[i] {
+            return false;
+        }
+        i += 1;
+    }
+    true
+}
+
+/// Capabilities of Vults' Chat driver for `provider` (`"claude"`, `"codex"`, `"api"`, `"api:<id>"`,
+/// an ACP engine id, or `"acp:<id>"`). Unknown providers fail closed with all `false`.
+pub const fn chat_caps(provider: &str) -> ChatCaps {
+    let raw = provider.as_bytes();
+    if bytes_eq(raw, b"claude") {
+        return ChatCaps {
+            plan_mode: false,
+            accept_edits: false,
+            steer: true,
+            reply_with_text: true,
+            mcp_tools: true,
+            session_resume: true,
+            subagents: true,
+            titles: true,
+        };
+    }
+    if bytes_eq(raw, b"codex") {
+        return ChatCaps {
+            plan_mode: false,
+            accept_edits: false,
+            steer: false,
+            reply_with_text: false,
+            mcp_tools: true,
+            session_resume: true,
+            subagents: true,
+            titles: true,
+        };
+    }
+    if bytes_eq(raw, b"api") || starts_with(raw, b"api:") {
+        return ChatCaps {
+            titles: true,
+            ..ChatCaps::NONE
+        };
+    }
+    let acp = if starts_with(raw, b"acp:") {
+        let (_, rest) = raw.split_at(4);
+        Some(rest)
+    } else {
+        None
+    };
+    let key = match acp {
+        Some(rest) => rest,
+        None => raw,
+    };
+    if bytes_eq(key, b"opencode") {
+        return ChatCaps {
+            subagents: true,
+            ..ChatCaps::ACP_BASE
+        };
+    }
+    if bytes_eq(key, b"antigravity")
+        || bytes_eq(key, b"qwen")
+        || bytes_eq(key, b"copilot")
+        || bytes_eq(key, b"kimi")
+        || acp.is_some()
+    {
+        return ChatCaps::ACP_BASE;
+    }
+    ChatCaps::NONE
+}
+
+/// What one Vults surface can render or do today.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SurfaceCaps {
+    /// Displays and decides permission approval cards.
+    pub approvals: bool,
+    /// Displays and answers agent question cards.
+    pub questions: bool,
+    /// Allows typing a free-text reply onto a waiting card.
+    pub text_reply: bool,
+    /// Supports `1-9` keyboard hotkeys for question options.
+    pub option_hotkeys: bool,
+    /// Supports *Change plan...* feedback revision on plan cards.
+    pub plan_revision: bool,
+    /// Accepts drag-and-drop file attachments.
+    pub file_drop: bool,
+    /// Hosts an interactive Chat composer and thread.
+    pub chat: bool,
+}
+
+/// One surface in [`ALL_SURFACES`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SurfaceEntry {
+    pub id: &'static str,
+    pub name: &'static str,
+    pub caps: SurfaceCaps,
+}
+
+/// Every Vults surface and its implemented capabilities on `main`, so cross-surface asymmetries
+/// stay visible.
+pub static ALL_SURFACES: [SurfaceEntry; 8] = [
+    SurfaceEntry {
+        id: "mini",
+        name: "Mini Island",
+        caps: SurfaceCaps {
+            approvals: false,
+            questions: false,
+            text_reply: false,
+            option_hotkeys: false,
+            plan_revision: false,
+            file_drop: false,
+            chat: false,
+        },
+    },
+    SurfaceEntry {
+        id: "quick",
+        name: "Quick Island",
+        caps: SurfaceCaps {
+            approvals: true,
+            questions: true,
+            text_reply: true,
+            option_hotkeys: true,
+            plan_revision: true,
+            file_drop: true,
+            chat: true,
+        },
+    },
+    SurfaceEntry {
+        id: "nest",
+        name: "Nest",
+        caps: SurfaceCaps {
+            approvals: true,
+            questions: true,
+            text_reply: true,
+            option_hotkeys: false,
+            plan_revision: false,
+            file_drop: true,
+            chat: true,
+        },
+    },
+    SurfaceEntry {
+        id: "settings",
+        name: "Settings",
+        caps: SurfaceCaps {
+            approvals: false,
+            questions: false,
+            text_reply: false,
+            option_hotkeys: false,
+            plan_revision: false,
+            file_drop: false,
+            chat: false,
+        },
+    },
+    SurfaceEntry {
+        id: "widget",
+        name: "Widget",
+        caps: SurfaceCaps {
+            approvals: false,
+            questions: false,
+            text_reply: false,
+            option_hotkeys: false,
+            plan_revision: false,
+            file_drop: false,
+            chat: false,
+        },
+    },
+    SurfaceEntry {
+        id: "preview",
+        name: "Preview",
+        caps: SurfaceCaps {
+            approvals: false,
+            questions: false,
+            text_reply: false,
+            option_hotkeys: false,
+            plan_revision: false,
+            file_drop: false,
+            chat: false,
+        },
+    },
+    SurfaceEntry {
+        id: "wsl",
+        name: "WSL Bridge",
+        caps: SurfaceCaps {
+            approvals: true,
+            questions: true,
+            text_reply: false,
+            option_hotkeys: false,
+            plan_revision: false,
+            file_drop: true,
+            chat: true,
+        },
+    },
+    SurfaceEntry {
+        id: "phone",
+        name: "Paired Phone",
+        caps: SurfaceCaps {
+            approvals: true,
+            questions: true,
+            text_reply: false,
+            option_hotkeys: false,
+            plan_revision: false,
+            file_drop: false,
+            chat: false,
+        },
+    },
+];
+
+/// Capabilities of the named surface, if known.
+pub fn surface_caps(id: &str) -> Option<SurfaceCaps> {
+    ALL_SURFACES.iter().find(|s| s.id == id).map(|s| s.caps)
+}

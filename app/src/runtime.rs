@@ -38,6 +38,21 @@ pub fn publish_view<R: tauri::Runtime>(app: &AppHandle<R>, view: &ViewModel) {
     if let Ok(mut slot) = app.state::<LastView>().0.lock() {
         *slot = Some(view.clone());
     }
+    let attention = view
+        .sessions
+        .iter()
+        .map(|s| s.attention)
+        .max()
+        .unwrap_or(core::Attention::Quiet);
+    crate::flight::record(
+        crate::flight::Kind::State,
+        "publish_view",
+        format!(
+            "sessions={} attention={attention:?} approval={}",
+            view.sessions.len(),
+            view.approval.is_some()
+        ),
+    );
     crate::mcp::keep_flock(view);
     let _ = app.emit("view", view);
 }
@@ -1112,6 +1127,11 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
                 received,
             }) => {
                 if !request_live(&reply, received, now) {
+                    crate::flight::record(
+                        crate::flight::Kind::Hook,
+                        event.agent.name(),
+                        format!("declined stale {}", event.event),
+                    );
                     reply.decline();
                     continue;
                 }
@@ -1151,6 +1171,11 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
                     update.received = Some(received);
                 }
                 if is_card(&input) {
+                    crate::flight::record(
+                        crate::flight::Kind::Hook,
+                        event.agent.name(),
+                        format!("card {}", event.event),
+                    );
                     let id = RequestId(event.id.clone());
                     let monitor = reply.clone();
                     if let Some(old) = waiting.insert(id.clone(), reply) {
@@ -1163,6 +1188,11 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
                     });
                 } else {
                     // Nothing here can decide it (a question, an unknown event): the terminal asks now.
+                    crate::flight::record(
+                        crate::flight::Kind::Hook,
+                        event.agent.name(),
+                        format!("declined {}", event.event),
+                    );
                     reply.decline();
                 }
                 input
@@ -1196,7 +1226,10 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
                 });
                 Some(Input::Board { connector, rows })
             }
-            Msg::User(intent) => Some(Input::User(intent)),
+            Msg::User(intent) => {
+                crate::flight::record(crate::flight::Kind::Command, "intent", intent_label(&intent));
+                Some(Input::User(intent))
+            }
             // Its counter is saved before core sees it, so nothing it does (an Always's rule
             // included) can outlive a counter that was not kept. A counter spent on an answer the
             // ledger then refuses costs nothing.
@@ -1543,30 +1576,43 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
                 }
                 Effect::RespondPermission { request, decision } => {
                     tracing::info!(?decision, "permission answered");
+                    crate::flight::record(
+                        crate::flight::Kind::Effect,
+                        "respond_permission",
+                        format!("{decision:?}"),
+                    );
                     if let Some(h) = waiting.remove(&request) {
                         h.decide(decision);
                     }
                 }
                 Effect::RespondPlan { request } => {
                     tracing::info!("plan allowed, accepting edits");
+                    crate::flight::record(crate::flight::Kind::Effect, "respond_plan", "allow_accept_edits");
                     if let Some(h) = waiting.remove(&request) {
                         h.allow_accepting_edits();
                     }
                 }
                 Effect::RevisePlan { request, feedback } => {
                     tracing::info!("plan sent back with what to change");
+                    crate::flight::record(crate::flight::Kind::Effect, "revise_plan", "deny_with_feedback");
                     if let Some(h) = waiting.remove(&request) {
                         h.deny_with(feedback);
                     }
                 }
                 Effect::AnswerQuestion { request, answers } => {
                     tracing::info!(count = answers.len(), "question answered");
+                    crate::flight::record(
+                        crate::flight::Kind::Effect,
+                        "answer_question",
+                        format!("answers={}", answers.len()),
+                    );
                     if let Some(h) = waiting.remove(&request) {
                         h.answer(answers);
                     }
                 }
                 Effect::ReleasePermission(id) => {
                     tracing::debug!("permission released to the terminal");
+                    crate::flight::record(crate::flight::Kind::Effect, "release_permission", "terminal");
                     if let Some(h) = waiting.remove(&id) {
                         h.decline();
                     }
@@ -1950,6 +1996,45 @@ fn facts(f: vults_connectors::Facts) -> core::board::Facts {
             c::Release::Draft => Release::Draft,
         }),
         command: f.command,
+    }
+}
+
+fn intent_label(intent: &Intent) -> &'static str {
+    match intent {
+        Intent::Decide {
+            decision: Decision::Allow,
+            ..
+        } => "decide:allow",
+        Intent::Decide {
+            decision: Decision::Deny,
+            ..
+        } => "decide:deny",
+        Intent::DecideAlways { .. } => "decide_always",
+        Intent::DecidePlan { .. } => "decide_plan",
+        Intent::RevisePlan { .. } => "revise_plan",
+        Intent::Answer { .. } => "answer",
+        Intent::Skip { .. } => "skip",
+        Intent::Review { .. } => "review",
+        Intent::Release { .. } => "release",
+        Intent::OpenAlert { .. } => "open_alert",
+        Intent::Jump { .. } => "jump",
+        Intent::DismissAlert { .. } => "dismiss_alert",
+        Intent::OpenRow { .. } => "open_row",
+        Intent::MergeRow { .. } => "merge_row",
+        Intent::Focus { .. } => "focus",
+        Intent::FocusNext => "focus_next",
+        Intent::FocusPrevious => "focus_previous",
+        Intent::OpenFolder { .. } => "open_folder",
+        Intent::OpenFile { .. } => "open_file",
+        Intent::Hush { .. } => "hush",
+        Intent::DismissDigest => "dismiss_digest",
+        Intent::DismissRecap => "dismiss_recap",
+        Intent::DismissDebrief => "dismiss_debrief",
+        Intent::SetProjectPref { .. } => "set_project_pref",
+        Intent::SetProjectBird { .. } => "set_project_bird",
+        Intent::Rename { .. } => "rename",
+        Intent::SpecialistShown { .. } => "specialist_shown",
+        Intent::SpecialistSeen { .. } => "specialist_seen",
     }
 }
 

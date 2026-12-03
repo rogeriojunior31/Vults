@@ -328,9 +328,11 @@ impl NetGate {
 
     fn allow_at(&self, connector: &str, now: Instant) -> bool {
         if !(self.switch)(connector) {
+            crate::flight::record(crate::flight::Kind::Gate, connector, "denied switch=off");
             return false;
         }
         let Ok(mut sent) = self.sent.lock() else {
+            crate::flight::record(crate::flight::Kind::Gate, connector, "denied lock");
             return false;
         };
         let times = self.times(&mut sent, connector);
@@ -339,9 +341,19 @@ impl NetGate {
         let budget = (self.budget)(connector);
         if times.len() >= budget {
             tracing::warn!(connector, budget, "daily request budget spent");
+            crate::flight::record(
+                crate::flight::Kind::Gate,
+                connector,
+                format!("denied budget={budget}"),
+            );
             return false;
         }
         times.push_back(now);
+        crate::flight::record(
+            crate::flight::Kind::Gate,
+            connector,
+            format!("admitted count={}/{budget}", times.len()),
+        );
         true
     }
 }

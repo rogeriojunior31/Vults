@@ -8,6 +8,7 @@ import type { AgentGithubGrant, AgentSnapshotGrant, SpecialistFiles, AgentDefaul
 import { Clock } from "../clock";
 import type { ChatDraft, ChatMention, UsageWindow, SessionView, ChatView } from "../bridge";
 import { NAME_BY_KIND } from "../agents";
+import { chatCaps } from "../capabilities.gen";
 import { sameSession } from "../session-key";
 import { dress } from "../character/looks";
 import { speciesSet } from "../character/flock";
@@ -2632,7 +2633,7 @@ export class ChatPanel {
       remove.title = t("Remove from the queue");
       remove.setAttribute("aria-label", remove.title);
       // Into the reply running now, for an engine that reads words mid-turn (X7).
-      const now = this.backend.steer && this.busy && q.text && !q.files.length && !q.mentions.length && this.provider === "claude"
+      const now = this.backend.steer && this.busy && q.text && !q.files.length && !q.mentions.length && chatCaps(this.provider).steer
         ? el("button", { class: "queue-now", text: t("Send now"), onclick: () => void this.steerQueued(i) })
         : null;
       if (now) now.title = t("Zeca reads it before his next step, without waiting for the reply to end.");

@@ -295,6 +295,7 @@ pub async fn diagnostic_report(app: tauri::AppHandle, window: tauri::Webview) ->
     }
     // A section per WSL distro turned on: its state, versions, kernel, git and agents.
     lines.extend(crate::machines::doctor::report(&app).await);
+    lines.push(crate::flight::format_report());
     Ok(lines.join("\n") + "\n")
 }
 
