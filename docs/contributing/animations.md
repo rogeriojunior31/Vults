@@ -45,6 +45,7 @@ real black vulture does, so the bird reads as a vulture before it reads as a sta
 | `gape` | a file dragged over the island | Head up, bill open, waiting for it to drop in |
 | `preen` | the pointer resting on Zeca | A bout of grooming, head into the wing |
 | `startle` | a click on Zeca | A jump with the wings flung up, head high |
+| `threat` | a squabble on the wire | The perch dispute: feathers up, the shoulders raised, the neck thrust low and forward with the bill open in a hiss, a short lunge, then it settles; never a slump, so it never reads as a failure |
 | `hello` | the app starting | A landing squash, a bounce up stretched tall and a softer landing; then he turns his head to you and waves a wing |
 | `speak` | new reply text arriving in Chat, briefly again when the turn completes | Facing the chat, the bill opening and shutting in an uneven beat, a blink between phrases |
 | `fly` | web | A full sortie: take off, flap-flap-flap-glide out, glide home, flare, land, turn; each downstroke lifts the body a row |
@@ -105,6 +106,9 @@ session's bird flies in, its neighbors turn their heads to watch it land.
 In the air, a restless or bold bird that takes off while another circles joins that one's thermal:
 the same lap, a little behind it, at its own height, as vultures find a thermal by watching each
 other. The timid, the condors and the regal ones circle on their own.
+Now and then a bold or regal bird threatens the neighbor it faces (`threat`): a timid or restless
+one starts, a bold or regal one turns and stares back, a condor takes no notice. A regal bird also
+threatens a bird that lands right beside it, once it has landed.
 
 ## Marks over the head
 

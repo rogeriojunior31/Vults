@@ -13,7 +13,7 @@ import { FrameCache, frameAt, type Clip, type Frame, type SpriteSet } from "../c
 import { perchOf } from "../character/zeca";
 import { clipFor, emoteFor } from "./behavior";
 import { perchedSignature } from "../character/flock";
-import { behaviorOf, fidgetDelay, gestureOf } from "../character/flock/temper";
+import { behaviorOf, fidgetDelay, gestureOf, temperOf } from "../character/flock/temper";
 
 /** A bird reacts to the pointer coming over it at most this often. */
 const NOTICED_EVERY_MS = 8_000;
@@ -210,6 +210,8 @@ interface Flock {
   pettedAt?: number;
   /** Looking at a neighbor until then (`glance`, a newcomer landing). */
   glanceUntil?: number;
+  /** Its next thing of its own, when something made it due (a newcomer landing by a regal bird). */
+  nextGesture?: string;
 }
 
 /** Milliseconds until a looping clip shows its next frame. */
@@ -453,6 +455,12 @@ export class Scene {
     if (!calm()) for (const slot of arriving) for (const n of this.vults.values()) {
       if (n.leaving || Math.abs(n.slot - slot) !== 1) continue;
       this.glanceAt(n, slot < n.slot ? "left" : "right", now, WATCH_ARRIVAL_MS);
+      // A regal bird does not share its perch quietly: once the newcomer on its right has landed,
+      // it threatens it.
+      if (slot === n.slot + 1 && n.fidgetAt !== undefined && temperOf(n.species) === "regal") {
+        n.nextGesture = "squabble";
+        n.fidgetAt = now + WATCH_ARRIVAL_MS + 200;
+      }
     }
     this.schedule(0);
   }
@@ -607,7 +615,8 @@ export class Scene {
       v.fidgetAt = now + fidgetDelay(v.species, v.key, v.fidgets ?? 0);
     } else if (now >= v.fidgetAt) {
       const n = v.fidgets ?? 0;
-      let gesture = gestureOf(v.species, n);
+      let gesture = v.nextGesture ?? gestureOf(v.species, n);
+      v.nextGesture = undefined;
       // A signature that needs the air or the ground is not played on the wire.
       if (gesture === "signature" && !perchedSignature(v.set)) gesture = "preen";
       if (gesture === "glance") {
@@ -618,6 +627,14 @@ export class Scene {
         if (near && near.idleSince !== null && !near.roosting) {
           this.glanceAt(v, near.slot < v.slot ? "left" : "right", now, GLANCE_MS);
           this.glanceAt(near, v.slot < near.slot ? "left" : "right", now, GLANCE_MS);
+        }
+      } else if (gesture === "squabble") {
+        // It faces right: it threatens the neighbor on its right, who answers as its temper says.
+        const near = [...this.vults.values()].find((o) => !o.leaving && o.slot === v.slot + 1);
+        if (near && near.idleSince !== null && !near.roosting && v.bird.react("threat", now)) {
+          const answer = behaviorOf(near.species).answers;
+          if (answer === "startle") near.bird.react("startle", now);
+          else if (answer === "stare") this.glanceAt(near, "left", now, GLANCE_MS);
         }
       } else v.bird.react(gesture, now);
       v.fidgets = n + 1;

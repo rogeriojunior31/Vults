@@ -1742,6 +1742,42 @@ console.log('check-surface-continuity: the pointer over a bird: a timid one star
   window.matchMedia = media; window.setTimeout = timeout; Clock.freeze(null);
 }
 console.log('check-surface-continuity: neighbors glance at each other and watch a newcomer fly in');
+// A squabble on the wire: a bird threatens the neighbor it faces, who answers by its temper; a
+// regal bird threatens a newcomer that lands on its right.
+{
+  const media = window.matchMedia, timeout = window.setTimeout;
+  window.matchMedia = query => query.includes('prefers-reduced-motion') ? { matches: false, addEventListener() {} } : media(query);
+  window.setTimeout = () => 0;
+  setDayPart('day'); setMusic(false); Clock.freeze(5_000_000);
+  const layout = flights => ({ width: 300, height: 108, wire: 100, zeca: null, vults: { max: 4, scale: 1, at: i => ({ x: i * 40, wire: 100 }) }, skyTop: 0, flights, reflow: false, emotes: false });
+  const make = flights => { const sc = new Scene(layout(flights)); sc.colors = { wire: '#000', claude: '#000', codex: '#000' }; sc.cache = () => ({ drawShot() {} }); return sc; };
+  const bird = (id, species) => ({ ...skipSession, id, status: 'idle', attention: 'quiet', waiting: false, card: false, rested: false, species });
+  const squabble = (left, right) => {
+    const sc = make(false);
+    sc.update([bird('l', left), bird('r', right)], null, null);
+    const l = sc.vults.get('codex:l');
+    l.nextGesture = 'squabble'; l.fidgetAt = Clock.now(); sc.vults.get('codex:r').fidgetAt = Infinity;
+    sc.draw();
+    return sc;
+  };
+  let sc = squabble('gyps-fulvus', 'aura');
+  assert.equal(sc.playing('codex:l'), 'threat', 'A griffon threatens the neighbor it faces');
+  assert.equal(sc.playing('codex:r'), 'startle', 'a timid one starts');
+  sc = squabble('gyps-fulvus', 'vultur');
+  assert.equal(sc.playing('codex:r'), 'idle', 'a condor takes no notice');
+  sc = squabble('gyps-fulvus', 'papa');
+  assert.equal(sc.vults.get('codex:r').bird.look, 'left', 'a king turns and stares back');
+  const wire = make(true);
+  wire.update([bird('king', 'papa')], null, null);
+  // The king flies in first and settles on the wire.
+  Clock.freeze(5_030_000); wire.draw(); assert.equal(wire.playing('codex:king'), 'idle');
+  wire.update([bird('king', 'papa'), bird('new', 'atratus')], null, null);
+  Clock.freeze(5_030_000 + 2_700); wire.draw();
+  assert.equal(wire.playing('codex:king'), 'threat', 'A king threatens a bird that lands beside it');
+  window.matchMedia = media; window.setTimeout = timeout; Clock.freeze(null);
+}
+console.log('check-surface-continuity: a squabble on the wire answered by temper, and a king threatens a bird that lands beside it');
+
 
 
 

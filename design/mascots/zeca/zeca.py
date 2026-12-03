@@ -786,6 +786,18 @@ CLIPS = {
     f(140, perch("head", dy=-1, extra=[["wing_up", 1, -6]])),
     f(110, crouch(1)), f(500, perch()),
   ]},
+  # Threat: the display a vulture makes to keep its place on a perch or at a carcass. Feathers up,
+  # the shoulders raised (mantling), the neck thrust low and forward with the bill open in a hiss,
+  # a short lunge, then it settles. A dispute, never a failure: no slump, no hung head.
+  "threat": {"loop": False, "frames": [
+    f(120, perch("head", body="body_puff", hy=1)),
+    f(90, perch("head_hiss", body="body_puff", hx=1, hy=2, extra=[["wing_flick", 3, 1]])),
+    f(260, perch("head_hiss", body="body_lean", hx=1, hy=2, dy=1, legs="legs_grip", extra=[["wing_flick", 4, 0]])),
+    f(90, perch("head_hiss", body="body_puff", hx=1, hy=2, extra=[["wing_flick", 3, 1]])),
+    f(220, perch("head_hiss", body="body_puff", hx=1, hy=1, extra=[["wing_flick", 3, 2]])),
+    f(160, perch("head", body="body_puff", hy=1)),
+    f(400, perch()),
+  ]},
   # Hello: he lands with a squash, bounces up stretched tall, lands again softer, then turns his
   # head to you and waves a wing.
   "hello": {"loop": False, "frames": [

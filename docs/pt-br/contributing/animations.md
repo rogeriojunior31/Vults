@@ -1,5 +1,5 @@
 # Animações
-<!-- source: 65ab587c1896 -->
+<!-- source: 7e3cfc55d2e9 -->
 
 O Zeca e os vults são urubus-de-cabeça-preta (*Coragyps atratus*). Cada clipe nasce de algo que um
 urubu-de-cabeça-preta de verdade faz, para que a ave seja lida como urubu antes de ser lida como luz de status.
@@ -52,6 +52,7 @@ urubu-de-cabeça-preta de verdade faz, para que a ave seja lida como urubu antes
 | `gape` | um arquivo arrastado sobre a ilha | Cabeça para cima, bico aberto, esperando ele cair dentro |
 | `preen` | o ponteiro parado sobre o Zeca | Uma sessão de limpeza das penas, cabeça na asa |
 | `startle` | um clique no Zeca | Um pulo com as asas jogadas para cima, cabeça erguida |
+| `threat` | uma briga no fio | A disputa pelo poleiro: penas eriçadas, os ombros erguidos, o pescoço baixo e para frente com o bico aberto num chiado, um bote curto, e ele se acomoda; nunca cai, então nunca parece uma falha |
 | `hello` | o app abrindo | Um pouso com achatamento, um quique para cima bem esticado e um pouso mais suave; depois ele vira a cabeça para você e acena com uma asa |
 | `speak` | texto novo chegando ao Chat e, brevemente, o turno concluído | De frente para o chat, o bico abrindo e fechando num ritmo irregular, uma piscada entre as frases |
 | `fly` | web | Uma saída completa: decola, bate-bate-bate-plana para longe, plana de volta, freia, pousa, vira; cada batida para baixo levanta o corpo uma linha |
@@ -117,6 +118,9 @@ nova sessão chega voando, as vizinhas viram a cabeça para vê-la pousar.
 No ar, uma ave inquieta ou ousada que decola enquanto outra circula entra na térmica dela: a
 mesma volta, um pouco atrás, na sua própria altura, como os urubus acham uma térmica observando uns
 aos outros. As tímidas, os condores e as imponentes circulam sozinhas.
+De vez em quando uma ave ousada ou imponente ameaça a vizinha para quem está virada (`threat`):
+uma tímida ou inquieta se assusta, uma ousada ou imponente vira e encara de volta, um condor nem
+liga. Uma ave imponente também ameaça a que pousa logo ao lado dela, depois que ela pousou.
 
 <a id="marks-over-the-head"></a>
 
