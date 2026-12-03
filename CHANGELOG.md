@@ -56,6 +56,8 @@ What changed in each release, newest first. Each release's notes on GitHub come 
 
 ### Added
 
+- **Specialists on the island**: a specialist's bird no longer vanishes when its turn ends: it shows done for a few seconds, or stays failed until you open its chat or dismiss it, and a click on it opens that specialist's chat (Quick on the island, the Nest's Chat there). Its end notifies like a session's, with no sound or notification while its chat is in front of you. With Zeca off, Quick's Chat tab stays for your specialists, and files dropped on the island go to the specialist Quick shows, as its own attachments (folders refused).
+
 - **Labs**: *Zeca hands tasks to specialists*. With Claude Code, Codex or an API provider, Zeca can ask one of your specialist profiles to do a task: a card shows which specialist gets which task, and only your click runs it, in a new conversation of that specialist's own (its engine, project and permissions, never Zeca's memory). Its answer comes back to Zeca quoted as untrusted text; Deny or Stop tell him nothing ran. What you had open in that specialist's chat, and your unsent draft there, come back when the run ends.
 - **Chat**: the card of a call that reads from outside (a web fetch or search, a command that runs `curl`, another MCP server's tool) says so before it runs: what it reads may try to steer the conversation.
 - **Quick**: the chat's header picks who you talk to, Zeca or a specialist profile, with the same conversation, draft and approval cards the Nest shows. A card waiting in the conversation stays in front until you answer it.
