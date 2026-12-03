@@ -18,9 +18,15 @@ A **Ctrl+click** (Cmd+click on macOS) always opens the system browser, whatever 
 the Lab off closes the preview window and sends links back to the system browser; your choice is
 kept for when you turn it on again.
 
+On Linux the island does not take the keyboard while you only point at it, and on Wayland a window
+without the keyboard is not told that Ctrl is held. A Ctrl+click on the island's cards can then
+read as a plain click and open where you chose. In the Nest, or once the page is in the preview,
+**Open in browser** takes it to the system browser.
+
 ## The bar
 
-- **Back**, **Forward** and **Reload** act on the page.
+- **Back**, **Forward** and **Reload** act on the page. Back and Forward are greyed out while the
+  page has no history that way, and follow every step it takes, its own in-page ones too.
 - The **address**: type one and press Enter. A bare local address (`localhost:5173`,
   `127.0.0.1:8080`) opens on `http`, anything else without a scheme on `https`. Esc puts back the
   page's own address.

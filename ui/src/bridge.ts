@@ -886,6 +886,9 @@ export const Bridge = {
   onPreviewPage(cb: (page: { url: string; loading: boolean }) => void): void {
     void listen<{ url: string; loading: boolean }>("preview-page", (e) => cb(e.payload));
   },
+  onPreviewHistory(cb: (history: { back: boolean; forward: boolean }) => void): void {
+    void listen<{ back: boolean; forward: boolean }>("preview-history", (e) => cb(e.payload));
+  },
   onPreviewTitle(cb: (title: string) => void): void {
     void listen<string>("preview-title", (e) => cb(e.payload));
   },

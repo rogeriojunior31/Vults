@@ -76,6 +76,18 @@ const tick = () => new Promise(resolve => setImmediate(resolve));
     assert.ok(b.children.some(c => c.tag === "svg"), `${label} draws its icon from icons.ts`);
   }
   assert.equal(buttons.length, 5, "nothing else on the bar acts");
+  // Back and forward are greyed out until the page says it has history that way, and follow it.
+  const greyed = label => [named(label).disabled, named(label).attributes["aria-disabled"]];
+  assert.deepEqual(greyed("Back"), [true, "true"], "a fresh page has nowhere to go back to");
+  assert.deepEqual(greyed("Forward"), [true, "true"]);
+  bar.history(true, false);
+  assert.deepEqual(greyed("Back"), [false, "false"], "a page went before it: Back works");
+  assert.deepEqual(greyed("Forward"), [true, "true"]);
+  bar.history(false, true);
+  assert.deepEqual(greyed("Back"), [true, "true"], "back at the first page");
+  assert.deepEqual(greyed("Forward"), [false, "false"]);
+  bar.history(true, true);
+  assert.deepEqual([greyed("Reload")[0], named("Reload").attributes["aria-disabled"]], [false, undefined], "Reload is never greyed");
   named("Back").listeners.click();
   named("Forward").listeners.click();
   named("Reload").listeners.click();
@@ -153,6 +165,12 @@ const tick = () => new Promise(resolve => setImmediate(resolve));
   await Bridge.boardOpen("github", "a");
   await Bridge.boardOpen("github", "b");
   assert.equal(invoked.at(-1)[1].system, false, "a Ctrl+click is spent on the link it opened");
+  // The page's history reaches the bar as the app tells it.
+  const listened = [];
+  globalThis.__TAURI_INTERNALS__.invoke = async (cmd, args) => { invoked.push([cmd, args]); if (cmd === "plugin:event|listen") listened.push(args.event); return null; };
+  Bridge.onPreviewHistory(() => {});
+  await tick();
+  assert.ok(listened.includes("preview-history"), "the bar listens for the page's history");
   invoked.length = 0;
   await Bridge.setOpenLinks("preview");
   assert.deepEqual(invoked[0], ["set_open_links", { to: "preview" }]);
@@ -186,4 +204,4 @@ const tick = () => new Promise(resolve => setImmediate(resolve));
   assert.equal(onChoices.system.attributes["aria-pressed"], "false");
 }
 
-console.log("check-preview: ok (bar controls, typed address, refusals said, screenshot once, Ctrl+click to the system browser, the preview only with its Lab)");
+console.log("check-preview: ok (bar controls, back and forward greyed without history, typed address, refusals said, screenshot once, Ctrl+click to the system browser, the preview only with its Lab)");

@@ -14,6 +14,7 @@ document.getElementById("preview")!.append(bar.element);
 Bridge.onPreviewPage(page => bar.page(page.url, page.loading));
 Bridge.onPreviewTitle(title => { document.title = title || "Vults preview"; });
 Bridge.onPreviewRefused(url => bar.refused(url));
+Bridge.onPreviewHistory(h => bar.history(h.back, h.forward));
 void Bridge.previewState().then(url => bar.page(url, false), () => {});
 void Bridge.appSettings().then(s => {
   applyTheme(s.theme ?? DEFAULT_THEME, true);

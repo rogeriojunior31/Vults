@@ -181,6 +181,7 @@ fn build(app: &AppHandle, url: Url) {
         }
     };
     fit_bar(app);
+    watch_history(app, &page);
     let app2 = app.clone();
     window.on_window_event(move |e| {
         if let tauri::WindowEvent::Resized(_) = e {
@@ -232,7 +233,111 @@ fn page_builder(app: &AppHandle, url: Url) -> tauri::webview::WebviewBuilder<tau
                 loading,
             };
             let _ = loaded.emit_to(BAR, "preview-page", shown);
+            if !loading {
+                report_history(&loaded);
+            }
         })
+}
+
+/// Whether the page has history each way: the bar greys out back and forward without it.
+#[derive(Serialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
+struct History {
+    back: bool,
+    forward: bool,
+}
+
+fn emit_history(app: &AppHandle, history: History) {
+    let _ = app.emit_to(BAR, "preview-history", history);
+}
+
+/// Tells the bar the page's history as the engine holds it now.
+fn report_history(app: &AppHandle) {
+    let Some(page) = app.get_webview(PAGE) else {
+        return;
+    };
+    let app = app.clone();
+    let _ = page.with_webview(move |p| emit_history(&app, history_of(&p)));
+}
+
+#[cfg(target_os = "linux")]
+fn history_of(p: &tauri::webview::PlatformWebview) -> History {
+    use webkit2gtk::WebViewExt;
+    let view = p.inner();
+    History {
+        back: view.can_go_back(),
+        forward: view.can_go_forward(),
+    }
+}
+
+#[cfg(windows)]
+fn history_of(p: &tauri::webview::PlatformWebview) -> History {
+    unsafe { p.controller().CoreWebView2() }
+        .map(|core| core_history(&core))
+        .unwrap_or_default()
+}
+
+#[cfg(windows)]
+fn core_history(core: &webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2) -> History {
+    let (mut back, mut forward) = (windows_core::BOOL::default(), windows_core::BOOL::default());
+    // SAFETY: both point to live BOOLs for the call.
+    let read = unsafe {
+        core.CanGoBack(&raw mut back)
+            .and_then(|()| core.CanGoForward(&raw mut forward))
+    };
+    if read.is_err() {
+        return History::default();
+    }
+    History {
+        back: back.as_bool(),
+        forward: forward.as_bool(),
+    }
+}
+
+#[cfg(not(any(target_os = "linux", windows)))]
+fn history_of(_: &tauri::webview::PlatformWebview) -> History {
+    // Unknown here: both stay usable, as before.
+    History {
+        back: true,
+        forward: true,
+    }
+}
+
+/// Follows every change of the page's history, a page's own `pushState` and `history.back()`
+/// too, which load no page: WebKitGTK's address change, WebView2's `HistoryChanged`.
+fn watch_history(app: &AppHandle, page: &tauri::Webview) {
+    let app = app.clone();
+    let _ = page.with_webview(move |p| {
+        #[cfg(target_os = "linux")]
+        {
+            use webkit2gtk::WebViewExt;
+            p.inner().connect_uri_notify(move |view| {
+                emit_history(
+                    &app,
+                    History {
+                        back: view.can_go_back(),
+                        forward: view.can_go_forward(),
+                    },
+                );
+            });
+        }
+        #[cfg(windows)]
+        {
+            use webview2_com::HistoryChangedEventHandler;
+            if let Ok(core) = unsafe { p.controller().CoreWebView2() } {
+                let handler = HistoryChangedEventHandler::create(Box::new(move |sender, _| {
+                    if let Some(core) = sender {
+                        emit_history(&app, core_history(&core));
+                    }
+                    Ok(())
+                }));
+                let mut token = 0i64;
+                // SAFETY: the token outlives the call; the handler lives as long as the page.
+                let _ = unsafe { core.add_HistoryChanged(&handler, &raw mut token) };
+            }
+        }
+        #[cfg(not(any(target_os = "linux", windows)))]
+        let _ = (app, p);
+    });
 }
 
 /// Places the bar on top and the page under it. On Linux both sit in the window's vertical box,
@@ -315,7 +420,10 @@ fn page(app: &AppHandle) -> Result<tauri::Webview, String> {
 #[tauri::command]
 pub fn preview_state(app: AppHandle, webview: tauri::Webview) -> Result<String, String> {
     bar_only(&webview)?;
-    Ok(page(&app)?.url().map_err(|e| e.to_string())?.to_string())
+    let url = page(&app)?.url().map_err(|e| e.to_string())?.to_string();
+    // A bar that loads after the page's first events still learns its history.
+    report_history(&app);
+    Ok(url)
 }
 
 /// The address bar's Enter.
@@ -531,6 +639,23 @@ mod tests {
         assert!(
             allowed(&url("http://127.0.0.1:1420/"), None),
             "a released app has no dev server: a project's own 1420 opens"
+        );
+    }
+
+    #[test]
+    fn the_bar_is_told_each_way_by_name() {
+        let told = serde_json::to_value(History {
+            back: true,
+            forward: false,
+        })
+        .unwrap();
+        assert_eq!(told, serde_json::json!({ "back": true, "forward": false }));
+        assert_eq!(
+            History::default(),
+            History {
+                back: false,
+                forward: false
+            }
         );
     }
 
