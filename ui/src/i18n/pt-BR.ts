@@ -3187,6 +3187,7 @@ export default {
   "Could not read GitLab. Check glab and try again.": "Não foi possível consultar o GitLab. Verifique o glab e tente novamente.",
   "GitLab returned incomplete or invalid data. The previous snapshot is kept.": "O GitLab retornou dados incompletos ou inválidos. Os dados anteriores foram mantidos.",
   "GitLab returned more than 50 items in a group. The previous snapshot is kept.": "O GitLab retornou mais de 50 itens em um grupo. Os dados anteriores foram mantidos.",
+  "It could not be read: {error}": "Não foi possível ler: {error}",
   "Rate limited. Retrying in {seconds} seconds.": "Limite de consultas atingido. Nova tentativa em {seconds} segundos.",
   "Your merge requests": "Seus merge requests",
   "Merge requests": "Merge requests",

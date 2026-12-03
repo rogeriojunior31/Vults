@@ -3187,6 +3187,7 @@ export default {
   "Could not read GitLab. Check glab and try again.": "无法读取 GitLab。请检查 glab 后重试。",
   "GitLab returned incomplete or invalid data. The previous snapshot is kept.": "GitLab 返回了不完整或无效的数据。已保留上一次快照。",
   "GitLab returned more than 50 items in a group. The previous snapshot is kept.": "GitLab 返回的某组超过 50 项。已保留上一次快照。",
+  "It could not be read: {error}": "无法读取：{error}",
   "Rate limited. Retrying in {seconds} seconds.": "已达到请求速率限制。将在 {seconds} 秒后重试。",
   "Your merge requests": "你的合并请求",
   "Merge requests": "合并请求",
