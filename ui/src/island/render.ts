@@ -8,6 +8,7 @@
 // focus card (the session in front, or Zeca), and connector news; a connector's tab swaps the
 // overview for its card (what is open on GitHub).
 // The two layers cross-fade; the black shape springs when it grows and eases when it shrinks.
+import { foldsOnDoubleClick } from "./fold-gesture";
 import { Clock } from "../clock";
 import { DEADLINE_SOON_S, DEADLINE_URGENT_S, REQUEST_MS as EXPIRES_MS, deadlineText, paintClock, secondsLeft } from "../deadline";
 import type { AlertView, Answer, CardView, DigestView, Hush, ProjectPref, ApprovalView, Attention, ConnectorStatus, Diff, MediaAction, NowPlaying, Size, Presence, Flock, Outcome, SessionRef, SessionView, UpdateStatus, UsageWindow, ViewModel } from "../bridge";
@@ -350,6 +351,11 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
   });
   // The open layer is built once; its parts are refilled on each render.
   const headerSlot = el("div", { class: "header-slot" });
+  headerSlot.addEventListener("dblclick", (e) => {
+    if (!foldsOnDoubleClick(e.target as Element | null, fsm.mode === "open", fsm.pinned)) return;
+    e.preventDefault();
+    foldNow();
+  });
   const focusHost = el("div", { class: "focus-host" });
   // Quick as the prototype draws it: at rest the flock alone, each name under its bird, and a chip
   // for each session that needs you; a bird (or a card that comes) opens its session, with the way

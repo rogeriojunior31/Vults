@@ -1,5 +1,5 @@
 # A ilha
-<!-- source: 033a39f3171f -->
+<!-- source: 878d242c9b3d -->
 
 A ilha fica pendurada na borda de cima da tela. No KDE Plasma, Hyprland, Sway e outros compositores
 com layer-shell, ela fica acima de todas as janelas, como um painel; no GNOME, é uma janela comum
@@ -99,7 +99,7 @@ ficam no fio enquanto toca música. A resposta concluída continua disponível d
 verde some.
 
 **Clique** em qualquer outro ponto da pílula para abrir a ilha. Ela se recolhe 15 segundos depois que o ponteiro sai (uma
-linha fina embaixo faz a contagem; voltar com o ponteiro cancela). O menu de apresentação no canto
+linha fina embaixo faz a contagem; voltar com o ponteiro cancela); dê **dois cliques** no topo da ilha aberta para recolhê-la na hora (não enquanto um card espera). O menu de apresentação no canto
 superior direito (ele mostra o tamanho em uso, como **Quick**) muda o quanto você vê, mantendo o que
 você olhava: **Mini** recolhe na hora para a pílula, **Quick** é a ilha, **Room** abre o
 [Nest](nest.md) no que a ilha mostra (o bando, o chat, as suas conexões ou esta semana; as Settings a

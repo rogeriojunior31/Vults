@@ -169,6 +169,7 @@ node scripts/check-quick-specialist.mjs  # Quick's specialists: one owner, bird 
 node scripts/check-zeca-speech.mjs  # Zeca's unasked lines follow the core's budget; the debrief shows once in Quick; a card's risk line
 node scripts/check-scheduled-tasks.mjs  # Scheduled tasks behind their Lab: the list, add, pause, Run now, delete
 node scripts/check-preview.mjs  # the preview window's bar, Ctrl+click to the system browser, Open links in only with its Lab
+node scripts/check-quick-fold.mjs  # two clicks on Quick's top fold it to the island, never over its controls or with a card waiting
 cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace

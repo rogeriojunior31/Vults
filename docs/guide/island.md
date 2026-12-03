@@ -87,7 +87,8 @@ with reduced motion or paused animation, birds stay perched; idle birds also sta
 music plays. The finished reply remains available after the green mark goes.
 
 **Click** anywhere else on the pill to open the island. It folds back 15 seconds after the pointer leaves (a thin line
-at the bottom counts down; coming back cancels it). The presentation menu at the top right
+at the bottom counts down; coming back cancels it); **double-click** the top of the open island to fold
+it at once (not while a card waits). The presentation menu at the top right
 (it names the size in use, such as **Quick**) changes how much you see, keeping what you were looking
 at: **Mini** folds it to the pill at once, **Quick** is the island, **Room** opens the [Nest](nest.md)
 on what the island shows (the flock, the chat, your connections or this week; Settings from the
