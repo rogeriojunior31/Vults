@@ -1,5 +1,5 @@
 # A ilha
-<!-- source: 84199bbe9ad5 -->
+<!-- source: b74828dc03f8 -->
 
 A ilha fica pendurada na borda de cima da tela. No KDE Plasma, Hyprland, Sway e outros compositores
 com layer-shell, ela fica acima de todas as janelas, como um painel; no GNOME, é uma janela comum
@@ -94,7 +94,7 @@ urubu-de-cabeça-vermelha se assusta, um grifo se exibe, um condor nem liga; um 
 desce); deixe o ponteiro ali e ele alisa as penas (um condor cochila); um que está dormindo acorda. O
 Zeca e a sessão da frente percebem você do mesmo jeito. A ilha aberta e o bando do Ninho também, e lá
 o foco do teclado conta como o ponteiro. Um toque só abre a sessão. **Clique** nele para abrir a ilha
-na sessão dele, ou **clique com o botão direito** (ou, na ilha aberta, foque nele e aperte a tecla de
+na sessão dele (lá na frente, ele percebe você), ou **clique com o botão direito** (ou, na ilha aberta, foque nele e aperte a tecla de
 menu ou Shift+F10) para as ações rápidas dele. As novidades de conectores esperam na ilha aberta.
 
 Uma sessão ociosa ou concluída com sucesso mantém seu círculo verde por 30 segundos. Depois a marca

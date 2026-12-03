@@ -177,7 +177,8 @@ const PREEN_AFTER_MS = 1900;
 const PREEN_EVERY_MS = 6000;
 /** Clicks on Zeca this close together add up: the third annoys him. */
 const CLICKS_MS = 1700;
-/** A click on the pill calls soaring birds down; the island opens this much later, mid-swoop. */
+/** A bird clicked in the pill looks at you from the open island this long (its temper allowing). */
+const CLICKED_LOOK_MS = 1400;
 /** Corner radius of the bottom corners, compact and open. */
 const RADIUS = { compact: 14, open: 24 };
 /** Hidden: the shape retracts into the top edge, this wide. */
@@ -815,6 +816,8 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
     const s = k ? order.find((o) => key(o) === k) : undefined;
     if (s?.specialist) return tapBird(s);
     if (s) pick(s, false);
+    // The pill opens at once, so the bird cannot react there: it does on the open island.
+    if (s) clicked = { key: key(s), until: Clock.now() + 2000 };
     fsm.click();
   });
   // Any press inside the open island: one a hover opened stays open like any other.
@@ -1440,6 +1443,14 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
     compactScene.update(shown, front, front ? null : idle);
     if (chatShown) focusScene.update([], null, { clip: chat.clip(now), agent: chat.agent() });
     else focusScene.update([], front, front ? null : idle);
+    if (clicked && (mode !== "open" || chatShown || Clock.now() > clicked.until)) clicked = null;
+    else if (clicked && front && key(front) === clicked.key) {
+      // In front now: it notices you as its temper says (a condor does not even look).
+      clicked = null;
+      focusScene.hover("zeca");
+      window.clearTimeout(clickedTimer);
+      clickedTimer = window.setTimeout(() => { if (!overZeca) focusScene.hover(null); }, CLICKED_LOOK_MS);
+    }
     // Locked, nobody is looking: the scene and the sky rest (no frames, no timers).
     const awake = !v.locked;
     compactScene.setActive(awake && mode === "compact");
@@ -1733,6 +1744,9 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
   const habitatTouch = birdTouch(habitatScene, PREEN_AFTER_MS, (k) => sky.call(k));
   let lastPreen = 0;
   let clicks: number[] = [];
+  /** A bird clicked in the pill, until it is in front of the open island (core brings it). */
+  let clicked: { key: string; until: number } | null = null;
+  let clickedTimer: number | undefined;
   /** Until when the start-up hello shows. */
   let greetUntil = 0;
   let greetName: string | null = null;
@@ -1878,7 +1892,6 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
     sessionBar.replaceChildren(back, dots);
   }
 
-  /** The vult in the pill at this x, by its key. */
   /** The bird under the pointer in the pill, the front spot included ("zeca"). */
   function birdAt(clientX: number): string | null {
     const r = compactScene.canvas.getBoundingClientRect();

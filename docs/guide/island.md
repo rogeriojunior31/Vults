@@ -81,7 +81,7 @@ waits for you behind it. Rest the pointer on a vult and it reacts as its species
 shows off, a condor takes no notice; one in the air comes down); leave it there and it preens (a
 condor nods off); one asleep wakes up. Zeca and the session in front notice you the same way. The
 open island and the Nest's flock do too, and there the keyboard's focus counts as the pointer. A
-touch only opens the session. **Click** it to open the island on its session, **right-click** it (or,
+touch only opens the session. **Click** it to open the island on its session (in front there, it notices you), **right-click** it (or,
 on the open island, focus it and press the menu key or Shift+F10) for its quick actions. Connector
 news waits in the open island.
 
