@@ -119,7 +119,7 @@ pub fn install(app: &AppHandle) {
                 }
                 crate::chat::on_drag(&receiver, false);
                 match unsafe { paths(&args) } {
-                    Ok(paths) => crate::chat::on_drop(&receiver, &paths, crate::ISLAND),
+                    Ok(paths) => crate::chat::on_island_drop(&receiver, &paths),
                     Err(_) => tracing::warn!("rejected invalid native file drop"),
                 }
                 Ok(())

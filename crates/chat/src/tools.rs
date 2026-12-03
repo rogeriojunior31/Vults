@@ -58,6 +58,15 @@ pub trait Tool: Send + Sync + std::fmt::Debug {
     fn activity_mode(&self) -> Option<&'static str> {
         None
     }
+    /// What the model reads when a card's call did not run: a policy denied it, or the user did
+    /// not allow it (Deny, Stop, no answer). Each tool names what did not happen.
+    fn refusal(&self, by_policy: bool) -> String {
+        if by_policy {
+            "This GitHub write is denied by the active policy.".into()
+        } else {
+            "The user did not approve this GitHub write.".into()
+        }
+    }
 }
 
 pub(crate) fn activity_detail(tools: &Tools, name: &str, input: &Value) -> String {
@@ -142,7 +151,7 @@ pub(crate) async fn run_with_approval(
         && !settled.answer.allows()
     {
         approver.settled(name, &prepared.target, settled);
-        return ("This GitHub write is denied by the active policy.".into(), true);
+        return (tool.refusal(true), true);
     }
     let answer = approver.wait(&permission_id, name, &prepared.target);
     let detail = super::Detail {
@@ -150,6 +159,7 @@ pub(crate) async fn run_with_approval(
         full: Some(prepared.full),
         always: false,
         outside: outside.lock().ok().and_then(|value| value.clone()),
+        fetches: tool.reads_outside(),
         ..super::Detail::default()
     };
     if out
@@ -168,11 +178,34 @@ pub(crate) async fn run_with_approval(
         );
     }
     match tokio::time::timeout(super::DECISION_TIMEOUT, answer).await {
-        Ok(Ok(super::Answer::Allow)) => match tool.call_approved(input, &prepared.context).await {
-            Ok(text) => (cut(text), false),
-            Err(error) => (cut(error), true),
-        },
-        _ => ("The user did not approve this GitHub write.".into(), true),
+        Ok(Ok(super::Answer::Allow)) => {
+            match alive(tool.call_approved(input, &prepared.context), out).await {
+                Ok(text) => (cut(text), false),
+                Err(error) => (cut(error), true),
+            }
+        }
+        _ => (tool.refusal(false), true),
+    }
+}
+
+/// How often a long approved call says it still runs.
+const BEAT: std::time::Duration = std::time::Duration::from_secs(60);
+
+/// Awaits `call`, saying every [`BEAT`] that a tool still runs: a long approved call (a
+/// specialist's whole run, X11) is no silent turn for the chat's idle watch.
+async fn alive<T>(
+    call: impl std::future::Future<Output = T>,
+    out: &tokio::sync::mpsc::Sender<super::Delta>,
+) -> T {
+    tokio::pin!(call);
+    let mut beat = tokio::time::interval_at(tokio::time::Instant::now() + BEAT, BEAT);
+    loop {
+        tokio::select! {
+            result = &mut call => return result,
+            _ = beat.tick() => {
+                let _ = out.send(super::Delta::ToolState { active: true }).await;
+            }
+        }
     }
 }
 
@@ -276,7 +309,7 @@ pub(crate) mod tests {
     use std::sync::atomic::{AtomicUsize, Ordering};
 
     #[derive(Debug)]
-    struct ApprovedWrite(Arc<AtomicUsize>);
+    pub(crate) struct ApprovedWrite(pub(crate) Arc<AtomicUsize>);
     impl Tool for ApprovedWrite {
         fn name(&self) -> &str {
             "github_issue_close"
@@ -346,12 +379,98 @@ pub(crate) mod tests {
                 seen.insert(id),
                 "repeated model call IDs must never reuse a human card"
             );
+            assert!(!detail.fetches, "a GitHub write reads nothing from outside");
             assert_eq!(target, "org/repo · issue #7");
             assert_eq!(detail.full.as_deref(), Some("close issue #7"));
             assert!(!detail.always);
             assert_eq!(result.1, !should_run);
             assert_eq!(calls.load(Ordering::SeqCst), usize::from(should_run));
         }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_long_approved_call_keeps_the_turn_alive() {
+        let (tx, mut rx) = tokio::sync::mpsc::channel(8);
+        let long = async {
+            tokio::time::sleep(BEAT * 2 + BEAT / 2).await;
+            "done"
+        };
+        assert_eq!(alive(long, &tx).await, "done");
+        let mut beats = 0;
+        while let Ok(d) = rx.try_recv() {
+            assert_eq!(d, crate::Delta::ToolState { active: true });
+            beats += 1;
+        }
+        assert_eq!(beats, 2, "one sign of life a minute");
+        // A quick call says nothing more.
+        assert_eq!(alive(async { 1 }, &tx).await, 1);
+        assert!(rx.try_recv().is_err());
+    }
+
+    #[tokio::test]
+    async fn a_card_not_allowed_returns_the_tools_own_refusal() {
+        #[derive(Debug)]
+        struct Handoff(Arc<AtomicUsize>);
+        impl Tool for Handoff {
+            fn name(&self) -> &str {
+                "specialist_ask"
+            }
+            fn description(&self) -> &str {
+                "hand a task over"
+            }
+            fn schema(&self) -> Value {
+                json!({"type":"object"})
+            }
+            fn call<'a>(&'a self, _: &'a Value) -> BoxFuture<'a, Result<String, String>> {
+                Box::pin(async { Err("card required".into()) })
+            }
+            fn approval<'a>(&'a self, _: &'a Value) -> Option<BoxFuture<'a, Result<ToolApproval, String>>> {
+                Some(Box::pin(async {
+                    Ok(ToolApproval {
+                        target: "Reviewer · Review".into(),
+                        description: "Hand it over".into(),
+                        full: "Review".into(),
+                        context: json!({}),
+                    })
+                }))
+            }
+            fn call_approved<'a>(
+                &'a self,
+                _: &'a Value,
+                _: &'a Value,
+            ) -> BoxFuture<'a, Result<String, String>> {
+                self.0.fetch_add(1, Ordering::SeqCst);
+                Box::pin(async { Ok("answer".into()) })
+            }
+            fn refusal(&self, _: bool) -> String {
+                "Nothing ran.".into()
+            }
+        }
+        /// Stop closes every card: its answer never comes.
+        struct Stopped;
+        impl crate::Approver for Stopped {
+            fn wait(&self, _: &str, _: &str, _: &str) -> tokio::sync::oneshot::Receiver<crate::Answer> {
+                tokio::sync::oneshot::channel().1
+            }
+        }
+        let calls = Arc::new(AtomicUsize::new(0));
+        let tools: Tools = vec![Arc::new(Handoff(calls.clone()))];
+        let deny = FixedAnswer(crate::Answer::Deny);
+        for approver in [&deny as &dyn crate::Approver, &Stopped] {
+            let (tx, _rx) = tokio::sync::mpsc::channel(4);
+            let result = run_with_approval(
+                &tools,
+                "specialist_ask",
+                "call",
+                &json!({}),
+                approver,
+                &std::sync::Mutex::new(None),
+                &tx,
+            )
+            .await;
+            assert_eq!(result, ("Nothing ran.".to_string(), true));
+        }
+        assert_eq!(calls.load(Ordering::SeqCst), 0);
     }
 
     #[tokio::test]

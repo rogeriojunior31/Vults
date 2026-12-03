@@ -110,12 +110,20 @@ impl Stop {
     pub(crate) fn release(&self) {
         self.pressed.store(false, Ordering::SeqCst);
         self.steerable.store(false, Ordering::SeqCst);
+        if let Ok(mut q) = self.steers.lock() {
+            q.clear();
+        }
     }
 
     /// The running turn takes words mid-turn from now (true) or no longer (false). Words queued
     /// for a turn that could not take them stay with the app, which sends them after it.
     pub(crate) fn take_steers(&self, on: bool) {
         self.steerable.store(on, Ordering::SeqCst);
+        // Words accepted for a turn that ended before sending them never go into the next one:
+        // the app, which saw no echo of them, hands them back to the draft.
+        if let Ok(mut q) = self.steers.lock() {
+            q.clear();
+        }
     }
 
     /// The next words sent mid-turn; pending until some come.

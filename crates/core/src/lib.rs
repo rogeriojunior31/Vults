@@ -27,8 +27,12 @@ pub mod policy;
 pub mod questions;
 pub mod recap;
 pub mod redact;
+pub mod risk;
+pub mod routines;
 mod safe_url;
 pub mod silence;
+pub mod specialist;
+pub mod speech;
 pub mod turns;
 mod view;
 
@@ -39,8 +43,8 @@ pub use attention::{AttentionItem, AttentionSource};
 pub use safe_url::SafeUrl;
 use serde::{Deserialize, Serialize};
 pub use view::{
-    AlertView, ApprovalView, ChangeView, DiffSummary, EndedView, SessionRef, SessionView, TouchedView,
-    ViewModel,
+    AlertView, ApprovalView, ChangeView, DiffSummary, EndedView, SessionRef, SessionView, SpecialistView,
+    TouchedView, ViewModel,
 };
 pub use vults_protocol::{AgentKind, Answer, Decision, MachineId, Terminal};
 
@@ -569,6 +573,8 @@ pub enum Intent {
     },
     OpenAlert {
         key: String,
+        /// Ctrl+click: the system browser, whatever Settings → General chose.
+        system: bool,
     },
     /// A click on a session: bring its terminal forward.
     Jump {
@@ -581,6 +587,8 @@ pub enum Intent {
     OpenRow {
         connector: String,
         item: String,
+        /// Ctrl+click: the system browser, whatever Settings → General chose.
+        system: bool,
     },
     /// The user confirmed *Squash and merge* on a row of a connector's card: their own pull
     /// request, approved and green (`board::merge`). The app runs it through their login.
@@ -618,6 +626,8 @@ pub enum Intent {
     DismissDigest,
     /// Last week's recap card read (or opened in Settings): it goes, for good.
     DismissRecap,
+    /// The debrief on return read (or seen and folded away): it goes, for good.
+    DismissDebrief,
     /// A quick action: mute, pin or hide the session's project (its folder), or undo it.
     SetProjectPref {
         session: SessionKey,
@@ -634,6 +644,16 @@ pub enum Intent {
     Rename {
         session: SessionKey,
         name: String,
+    },
+    /// A window (`island`, `nest`) shows this specialist's chat now, or none (S8-S9). Shown is
+    /// seen: the profile's ended run leaves, and an end while shown is no news.
+    SpecialistShown {
+        window: String,
+        profile: Option<String>,
+    },
+    /// The user dismissed a specialist's ended run on its card: it leaves.
+    SpecialistSeen {
+        profile: String,
     },
 }
 
@@ -669,8 +689,11 @@ impl Intent {
             | Self::Hush { .. }
             | Self::DismissDigest
             | Self::DismissRecap
+            | Self::DismissDebrief
             | Self::SetProjectBird { .. }
-            | Self::Rename { .. } => false,
+            | Self::Rename { .. }
+            | Self::SpecialistShown { .. }
+            | Self::SpecialistSeen { .. } => false,
         }
     }
 }
@@ -692,8 +715,15 @@ pub enum Input {
     RunEnded(AgentUpdate),
     Agent(AgentUpdate),
     /// An event from the chat's own CLI (marked by the hook, Z1's native mode): Zeca's work, never
-    /// a session, a card or a bird.
+    /// a session, a card or a bird. A specialist's CLI is marked the same way: its run's one bird
+    /// comes from [`Input::Specialist`].
     Chat(AgentUpdate),
+    /// A specialist conversation's turn, as its chat streams it: one session with the profile's
+    /// identity while it runs (`specialist`). Never a card: its permissions are the chat's own.
+    Specialist {
+        run: specialist::Run,
+        event: specialist::Event,
+    },
     Connector(Alert),
     /// The session whose terminal is in front, read by the app from the active window when a
     /// turn ends (FF3); `None` when it is another window, unknown or the setting is off. It only
@@ -806,6 +836,16 @@ pub enum Input {
     SetProjects(BTreeMap<ProjectKey, ProjectPrefs>),
     /// The language the user reads (Settings → General, or the system's).
     SetLang(i18n::Lang),
+    /// When Zeca's unasked lines may come forward (Settings → Zeca).
+    SetSpeech(speech::Speak),
+    /// A full-screen app is in front, or left: no unasked line comes forward meanwhile. Only
+    /// where the system says so (Windows); elsewhere it never comes and nothing is full screen.
+    FullScreen(bool),
+    /// The debrief Zeca's last sleep wrote, not told yet (the app sends none it saved as told).
+    Night {
+        day: String,
+        text: String,
+    },
     /// Last week's recap is due (Monday morning, not shown yet, with turns): the island tells it.
     Recap {
         monday: String,
@@ -854,7 +894,12 @@ pub enum Effect {
     },
     /// Nobody will decide this one here: the agent asks in its terminal.
     ReleasePermission(RequestId),
-    OpenUrl(SafeUrl),
+    /// Opens a link where Settings → General says (the system browser, or the preview window
+    /// while its Lab is on); `system` forces the system browser.
+    OpenUrl {
+        url: SafeUrl,
+        system: bool,
+    },
     /// Merges this row of a connector's card on the user's behalf: only from their confirmed
     /// click on a row the card offers it for ([`Intent::MergeRow`]).
     MergeRow {
@@ -907,6 +952,8 @@ pub enum Effect {
     },
     /// Last week's recap card was read: the app saves its Monday so it never comes back.
     RecapSeen(String),
+    /// The night's debrief was told and read: the app saves its day so it never comes back.
+    NightTold(String),
     /// A card was answered (or left): the app adds it to the audit log. Beside every answer.
     Audit(audit::Audit),
     /// A paired device used this counter: the app saves it, so none lower is taken after a restart.
@@ -1009,9 +1056,72 @@ pub struct Session {
     pub servers: Vec<String>,
     /// A request that went back to its terminal unanswered: the agent asks there now.
     pub returned: Option<Returned>,
+    /// A specialist's run (`specialist`): its profile's name, species and look.
+    pub specialist: Option<specialist::Identity>,
 }
 
 impl Session {
+    /// A session first heard now, its last event at `since`.
+    pub(crate) fn new(
+        key: SessionKey,
+        machine: MachineId,
+        named: Option<String>,
+        now: Instant,
+        since: Instant,
+    ) -> Self {
+        Self {
+            key,
+            machine,
+            project: String::new(),
+            title: None,
+            named,
+            cwd: None,
+            status: Status::Idle,
+            activity: None,
+            steps: VecDeque::new(),
+            step_at: VecDeque::new(),
+            step_count: 0,
+            subagents: 0,
+            held: false,
+            delegating: Vec::new(),
+            delegates: Vec::new(),
+            updated: now,
+            event_at: since,
+            process_gone: false,
+            metrics_at: None,
+            cost_at: None,
+            elapsed_at: None,
+            context_at: None,
+            metric_info: Default::default(),
+            metrics_checked_at: None,
+            metrics_failed: false,
+            cost_failed: false,
+            rest_since: None,
+            started: now,
+            terminal: Terminal::default(),
+            note: None,
+            ruled: VecDeque::new(),
+            policed: VecDeque::new(),
+            root: None,
+            open_edits: VecDeque::new(),
+            diffs: VecDeque::new(),
+            touched: Vec::new(),
+            watch: silence::Watch::default(),
+            turn: None,
+            cost_usd: None,
+            cost_estimated: false,
+            price_checked_at: None,
+            elapsed_ms: None,
+            context_percent: None,
+            context_tokens: None,
+            repo: None,
+            project_at: None,
+            servers: Vec::new(),
+            returned: None,
+            specialist: None,
+        }
+    }
+
     /// What its state asks of the user: a request gone back to its terminal still waits on them.
     pub fn attention(&self) -> Attention {
         if self.returned.is_some() {
@@ -1167,6 +1277,12 @@ pub struct State {
     /// Last week's recap on the island, until it is read.
     pub recap_card: Option<recap::Card>,
     pub recap_seq: u64,
+    /// The specialist chat each window shows, by window (`Intent::SpecialistShown`).
+    pub specialist_shown: BTreeMap<String, String>,
+    /// Specialists' finished runs not seen yet, by profile, after their birds left (`notify`).
+    pub specialist_news: BTreeMap<String, specialist::News>,
+    /// When Zeca's unasked lines come forward, their hour's budget and the debrief on return.
+    pub speech: speech::Speech,
 }
 
 impl State {
@@ -1248,11 +1364,12 @@ pub fn reduce(state: &mut State, input: Input, now: Instant) -> Vec<Effect> {
             s.rest_since = None;
         }
     }
+    // A specialist's bird is its profile's: it never takes or shapes a project's breed.
     flock::keep(
         &mut state.breeds,
         state.flock,
         &state.projects,
-        state.sessions.values(),
+        state.sessions.values().filter(|s| s.specialist.is_none()),
     );
     // A session that left, or that the user hid, is no longer in front.
     if state
@@ -1272,14 +1389,20 @@ fn apply(state: &mut State, input: Input, now: Instant) -> Vec<Effect> {
         // What the chat read is told by its own stream, whole (`chat`), not by these events,
         // whose details are cut.
         Input::Chat(_) => Vec::new(),
+        Input::Specialist { run, event } => {
+            specialist::apply(state, run, event, now);
+            Vec::new()
+        }
         Input::Connector(mut alert) => {
             state
                 .alerts
                 .retain(|a| a.key != alert.key && (alert.topic.is_none() || a.topic != alert.topic));
             state.alert_seq += 1;
             alert.seq = state.alert_seq;
+            let seq = alert.seq;
             state.alerts.push_front(alert);
             state.alerts.truncate(MAX_ALERTS);
+            speech::alert(state, seq, now);
             Vec::new()
         }
         Input::Board { connector, rows } => {
@@ -1496,8 +1619,12 @@ fn apply(state: &mut State, input: Input, now: Instant) -> Vec<Effect> {
             }
             Vec::new()
         }
-        Input::User(Intent::OpenRow { connector, item }) => board::url(state, &connector, &item)
-            .map(Effect::OpenUrl)
+        Input::User(Intent::OpenRow {
+            connector,
+            item,
+            system,
+        }) => board::url(state, &connector, &item)
+            .map(|url| Effect::OpenUrl { url, system })
             .into_iter()
             .collect(),
         Input::User(Intent::MergeRow { connector, item }) => board::merge(state, &connector, &item)
@@ -1508,7 +1635,7 @@ fn apply(state: &mut State, input: Input, now: Instant) -> Vec<Effect> {
             })
             .into_iter()
             .collect(),
-        Input::User(Intent::OpenAlert { key }) => {
+        Input::User(Intent::OpenAlert { key, system }) => {
             let Some(i) = state.alerts.iter().position(|a| a.key == key) else {
                 return Vec::new();
             };
@@ -1516,7 +1643,7 @@ fn apply(state: &mut State, input: Input, now: Instant) -> Vec<Effect> {
             let alert = state.alerts.remove(i);
             alert
                 .and_then(|a| a.url)
-                .map(Effect::OpenUrl)
+                .map(|url| Effect::OpenUrl { url, system })
                 .into_iter()
                 .collect()
         }
@@ -1565,7 +1692,12 @@ fn apply(state: &mut State, input: Input, now: Instant) -> Vec<Effect> {
             set_project(state, project, prefs)
         }
         Input::User(Intent::Rename { session, name }) => {
-            let Some(s) = state.sessions.get_mut(&session) else {
+            // A specialist's run is named by its profile, and has no agent session to name.
+            let Some(s) = state
+                .sessions
+                .get_mut(&session)
+                .filter(|s| s.specialist.is_none())
+            else {
                 return Vec::new();
             };
             let name: String = name.split_whitespace().collect::<Vec<_>>().join(" ");
@@ -1613,6 +1745,7 @@ fn apply(state: &mut State, input: Input, now: Instant) -> Vec<Effect> {
                 // Still paused: the digest waits for the pause to end too.
                 if state.presence != Presence::Paused {
                     away::back(state, &missed, now);
+                    speech::returned(state);
                 }
             }
             state.locked = locked;
@@ -1620,6 +1753,14 @@ fn apply(state: &mut State, input: Input, now: Instant) -> Vec<Effect> {
         }
         Input::User(Intent::DismissDigest) => {
             state.digest = None;
+            Vec::new()
+        }
+        Input::User(Intent::SpecialistShown { window, profile }) => {
+            specialist::shown(state, window, profile);
+            Vec::new()
+        }
+        Input::User(Intent::SpecialistSeen { profile }) => {
+            specialist::seen(state, &profile);
             Vec::new()
         }
         Input::LocalHour(hour) => {
@@ -1633,13 +1774,35 @@ fn apply(state: &mut State, input: Input, now: Instant) -> Vec<Effect> {
         Input::Recap { monday, headline } => {
             if state.recap_card.as_ref().is_none_or(|c| c.monday != monday) {
                 state.recap_seq += 1;
-                state.recap_card = Some(recap::Card {
+                let card = recap::Card {
                     seq: state.recap_seq,
                     monday,
                     headline,
-                });
+                    speak: false,
+                };
+                speech::recap(state, card, now);
             }
             Vec::new()
+        }
+        Input::SetSpeech(mode) => {
+            speech::set_mode(state, mode);
+            Vec::new()
+        }
+        Input::FullScreen(full) => {
+            state.speech.full_screen = full;
+            Vec::new()
+        }
+        Input::Night { day, text } => {
+            speech::night(state, day, text);
+            Vec::new()
+        }
+        Input::User(Intent::DismissDebrief) => {
+            let (monday, night) = speech::dismiss(state);
+            monday
+                .map(Effect::RecapSeen)
+                .into_iter()
+                .chain(night.map(Effect::NightTold))
+                .collect()
         }
         Input::User(Intent::DismissRecap) => state
             .recap_card
@@ -1691,6 +1854,7 @@ fn apply(state: &mut State, input: Input, now: Instant) -> Vec<Effect> {
                 away::leave(state, now);
             } else if state.presence == Presence::Paused && !state.locked {
                 away::back(state, &[], now);
+                speech::returned(state);
             }
             state.presence = presence;
             let mut effects = Vec::new();
@@ -1740,7 +1904,7 @@ fn apply(state: &mut State, input: Input, now: Instant) -> Vec<Effect> {
             .get(&session)
             // A distro's terminal holds a Linux pid: on this computer it would name an unrelated
             // process, so nothing is brought forward for it (docs/dev/wsl.md, B16).
-            .filter(|s| s.key.machine.is_local())
+            .filter(|s| s.key.machine.is_local() && s.specialist.is_none())
             .map(|s| vec![Effect::JumpToTerminal(s.terminal.clone())])
             .unwrap_or_default(),
         Input::User(Intent::Focus { session }) => {
@@ -1902,6 +2066,7 @@ fn apply(state: &mut State, input: Input, now: Instant) -> Vec<Effect> {
             if state.dnd_until.is_some_and(|t| now >= t) {
                 state.dnd_until = None;
             }
+            specialist::sweep(state, now);
             effects
         }
     }
@@ -2008,56 +2173,10 @@ fn on_agent(state: &mut State, update: AgentUpdate, now: Instant, run_ended: boo
         .iter()
         .find(|(named, _)| *named == key)
         .map(|(_, name)| name.clone());
-    let session = state.sessions.entry(key.clone()).or_insert_with(|| Session {
-        key: key.clone(),
-        machine: machine.clone(),
-        project: String::new(),
-        title: None,
-        named,
-        cwd: None,
-        status: Status::Idle,
-        activity: None,
-        steps: VecDeque::new(),
-        step_at: VecDeque::new(),
-        step_count: 0,
-        subagents: 0,
-        held: false,
-        delegating: Vec::new(),
-        delegates: Vec::new(),
-        updated: now,
-        event_at: since,
-        process_gone: false,
-        metrics_at: None,
-        cost_at: None,
-        elapsed_at: None,
-        context_at: None,
-        metric_info: Default::default(),
-        metrics_checked_at: None,
-        metrics_failed: false,
-        cost_failed: false,
-        rest_since: None,
-        started: now,
-        terminal: Terminal::default(),
-        note: None,
-        ruled: VecDeque::new(),
-        policed: VecDeque::new(),
-        root: None,
-        open_edits: VecDeque::new(),
-        diffs: VecDeque::new(),
-        touched: Vec::new(),
-        watch: silence::Watch::default(),
-        turn: None,
-        cost_usd: None,
-        cost_estimated: false,
-        price_checked_at: None,
-        elapsed_ms: None,
-        context_percent: None,
-        context_tokens: None,
-        repo: None,
-        project_at: None,
-        servers: Vec::new(),
-        returned: None,
-    });
+    let session = state
+        .sessions
+        .entry(key.clone())
+        .or_insert_with(|| Session::new(key.clone(), machine.clone(), named, now, since));
     session.process_gone = false;
     // The latest event knows best where the agent runs (it may have moved to another pane).
     if terminal != Terminal::default() {

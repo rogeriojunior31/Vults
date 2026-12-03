@@ -40,6 +40,7 @@ jobs:
           node scripts/check-record-search.mjs
           node scripts/check-nest-close.mjs
           node scripts/check-chat-models.mjs
+          node scripts/check-resume-offer.mjs
           node scripts/check-flock-place.mjs
           node scripts/check-settings-ui.mjs
           node scripts/check-meeting-summary.mjs
@@ -56,10 +57,14 @@ jobs:
           node scripts/check-meeting-assets.mjs
           node scripts/check-project-search.mjs
           node scripts/check-surface-continuity.mjs
+          node scripts/check-quick-specialist.mjs
           node scripts/check-github-access.mjs
           node scripts/check-item-detail.mjs
           node scripts/check-workspace-bar.mjs
           node scripts/check-session-machine.mjs
+          node scripts/check-zeca-speech.mjs
+          node scripts/check-preview.mjs
+          node scripts/check-scheduled-tasks.mjs
           node scripts/check-update-notice.mjs
           node scripts/check-quiet-finish.mjs
           node scripts/check-text-questions.mjs

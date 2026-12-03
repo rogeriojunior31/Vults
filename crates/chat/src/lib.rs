@@ -39,6 +39,7 @@ pub mod drivers;
 pub mod embed;
 pub mod filter;
 pub mod launch;
+mod lines;
 pub mod meeting_summary;
 #[cfg(test)]
 mod mock;
@@ -48,6 +49,7 @@ pub mod providers;
 pub mod realtime;
 #[cfg(feature = "releases")]
 pub mod releases;
+pub mod resume;
 pub mod summary;
 pub mod tools;
 pub mod user;
@@ -153,6 +155,9 @@ mod owned_child_tests;
 
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
+mod engine_tests;
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
 mod launch_tests;
 
 /// A system prompt in a file of its own, for as long as its CLI runs. On Windows it can't go on the
@@ -198,6 +203,8 @@ impl Drop for PromptFile {
 const TURN_IDLE: Duration = Duration::from_secs(900);
 /// A permission nobody answers is a no.
 const DECISION_TIMEOUT: Duration = Duration::from_secs(600);
+/// Longest a host tool's call may wait past its card: a specialist's whole run (X11).
+pub(crate) const HANDOFF: Duration = Duration::from_secs(3600);
 /// A usage read that takes longer is an app-server in trouble; the next poll tries again.
 const USAGE_TIMEOUT: Duration = Duration::from_secs(20);
 
@@ -381,17 +388,23 @@ pub async fn claude_models_live(dir: &Path) -> Vec<ModelChoice> {
 /// [`claude_models_live`], asked of the Claude Code on `launcher`'s machine; `dir` is a folder
 /// there.
 pub async fn claude_models_live_on(launcher: &dyn launch::Launcher, dir: &Path) -> Vec<ModelChoice> {
-    let read = tokio::time::timeout(USAGE_TIMEOUT, claude_account::initialize(launcher, dir)).await;
-    let listed = read
-        .ok()
-        .and_then(Result::ok)
-        .map(|init| claude_choices(&init))
-        .unwrap_or_default();
+    let listed = claude_models_listed_on(launcher, dir).await;
     if listed.is_empty() {
         claude_models()
     } else {
         listed
     }
+}
+
+/// What the Claude Code on `launcher`'s machine lists, empty when it did not answer (not
+/// installed, signed out, too slow): a caller that keeps the list keeps only a real one, so a
+/// later ask, after an install or a sign-in, reads it again.
+pub async fn claude_models_listed_on(launcher: &dyn launch::Launcher, dir: &Path) -> Vec<ModelChoice> {
+    let read = tokio::time::timeout(USAGE_TIMEOUT, claude_account::initialize(launcher, dir)).await;
+    read.ok()
+        .and_then(Result::ok)
+        .map(|init| claude_choices(&init))
+        .unwrap_or_default()
 }
 
 /// `initialize`'s `models`: `value` is what `--model` takes, `displayName` its name; efforts from
@@ -769,6 +782,9 @@ pub struct Detail {
     pub always: bool,
     /// The conversation read content from outside (the tool that did): the card warns (Z8).
     pub outside: Option<String>,
+    /// This very call brings outside content in (a fetch, a search, an MCP server's tool): its own
+    /// card warns before it runs, not only the cards after it (Z8).
+    pub fetches: bool,
     /// The agent asks the user (`AskUserQuestion`): each question with the options it offers.
     pub questions: Vec<Question>,
 }
@@ -817,6 +833,7 @@ impl Detail {
             removed: a.removed,
             always: false,
             outside: None,
+            fetches: false,
             questions: questions(tool, input),
         }
     }
@@ -1305,6 +1322,15 @@ impl Sink for TurnSink<'_> {
             let detail = Detail {
                 always: InConversation::takes(&a),
                 outside,
+                fetches: brings_outside(
+                    &a.tool,
+                    a.input
+                        .get("command")
+                        .and_then(serde_json::Value::as_str)
+                        .or(a.full.as_deref())
+                        .unwrap_or(&a.target),
+                    self.zeca_mcp,
+                ),
                 ..Detail::of(&a.tool, &a.input)
             };
             let answer = ask(
@@ -1719,6 +1745,19 @@ impl Chat {
         }
     }
 
+    /// Lets go of the engine's process this conversation may keep (Codex's app-server, an ACP
+    /// agent), keeping its session: the next turn resumes it as a reopened conversation does.
+    /// Whether there was a session to keep (T7's settling).
+    pub fn settle(&mut self) -> bool {
+        let Some(session) = self.session() else {
+            return false;
+        };
+        // The old driver goes first: dropping it ends its process.
+        self.driver = None;
+        self.driver = self.make_driver(Some(session));
+        true
+    }
+
     /// What resumes this conversation's CLI, once it replied.
     pub fn session(&self) -> Option<String> {
         self.driver.as_ref().and_then(|d| d.session()).map(str::to_string)
@@ -2026,8 +2065,13 @@ impl Chat {
                 let Some(driver) = self.driver.as_mut() else {
                     return Err("This chat has no agent to run.".into());
                 };
+                // Zeca's own host tools (X11b) join his CLI beside `vults-zeca`. In a distro
+                // (X11c) both are written there by its bridge, each its own relay word.
+                let companion_tools = !specialist
+                    && !self.tools.is_empty()
+                    && matches!(self.provider, Provider::Claude | Provider::Codex);
                 #[cfg(any(target_os = "linux", windows))]
-                let service = if specialist {
+                let service = if specialist || companion_tools {
                     Some(mcp_tools::Service::bind()?)
                 } else {
                     None
@@ -2036,16 +2080,27 @@ impl Chat {
                 // its launcher, kept so for this turn only.
                 #[cfg(any(target_os = "linux", windows))]
                 let _published = match &service {
+                    Some(service) if companion_tools && self.launcher.is_local() => {
+                        // One config with both servers, for this turn; his own comes back after it.
+                        service.include(self.spec.mcp_config.as_deref())?;
+                        driver.set_tool_service(Some(service.config.clone()))?;
+                        None
+                    }
                     Some(service) => {
+                        let own = self.spec.mcp_config.as_deref().filter(|_| companion_tools);
                         let published = self
                             .launcher
-                            .tool_service(service.path(), &service.config)
+                            .tool_service(service.path(), &service.config, own)
                             .await?;
                         driver.set_tool_servers(Some(published.config.clone()), published.servers.clone())?;
                         Some(published)
                     }
                     None => None,
                 };
+                // His own config and, in a distro, the servers it names: what the next turn reads.
+                #[cfg(any(target_os = "linux", windows))]
+                let own_config = (service.is_some() && companion_tools)
+                    .then(|| (self.spec.mcp_config.clone(), self.spec.mcp_servers.clone()));
                 #[cfg(not(any(target_os = "linux", windows)))]
                 if specialist && !self.tools.is_empty() {
                     return Err("Specialist GitHub tools currently require Linux.".into());
@@ -2062,31 +2117,40 @@ impl Chat {
                     zeca_mcp: matches!(self.provider, Provider::Claude | Provider::Codex)
                         && self.spec.mcp_config.is_some(),
                 };
+                let fallback = self.fallback.take();
+                let attempt = async {
+                    let result = driver.send(turn, &sink).await;
+                    // The session to resume is gone: a fresh one goes on from what was said, once.
+                    // A specialist's words are its own conversation's, so it stays isolated.
+                    match (result, fallback) {
+                        (Err(e), Some(said)) if driver.session().is_some() && lost_session(&e) => {
+                            // The same driver, so Stop still reaches it.
+                            driver.forget_session();
+                            let again = Turn {
+                                context: Some(match &turn.context {
+                                    Some(context) => format!("{said}\n{context}"),
+                                    None => said,
+                                }),
+                                ..turn.clone()
+                            };
+                            driver.send(&again, &sink).await
+                        }
+                        (result, _) => result,
+                    }
+                };
                 #[cfg(any(target_os = "linux", windows))]
                 if let Some(service) = service {
-                    return tokio::select! {
-                        result = driver.send(turn,&sink) => result,
+                    let result = tokio::select! {
+                        result = attempt => result,
                         () = service.serve(&self.tools,approver,&self.outside,out) => Err("The specialist tool service stopped.".into()),
                     };
-                }
-                let fallback = self.fallback.take();
-                let result = driver.send(turn, &sink).await;
-                // The session to resume is gone: a fresh one goes on from what was said, once.
-                match (result, fallback) {
-                    (Err(e), Some(said)) if driver.session().is_some() && lost_session(&e) => {
-                        // The same driver, so Stop still reaches it.
-                        driver.forget_session();
-                        let again = Turn {
-                            context: Some(match &turn.context {
-                                Some(context) => format!("{said}\n{context}"),
-                                None => said,
-                            }),
-                            ..turn.clone()
-                        };
-                        driver.send(&again, &sink).await
+                    // The merged config goes with the service: Zeca's own serves the next turn.
+                    if let (Some((own, servers)), Some(driver)) = (own_config, self.driver.as_mut()) {
+                        let _ = driver.set_tool_servers(own, servers);
                     }
-                    (result, _) => result,
+                    return result;
                 }
+                attempt.await
             }
             Provider::ClaudeApi => {
                 let (provider, model) = (self.api.0, self.api.1.clone());
@@ -2257,6 +2321,200 @@ mod tests {
         ));
         assert!(lost_session("no rollout found for thread id 019a"));
         assert!(!lost_session("Claude stopped: rate limited"));
+    }
+
+    /// A CLI whose resumed session is gone: each turn with a session fails as Claude Code does;
+    /// one without goes, or hangs until Stop when `hang`.
+    #[derive(Debug)]
+    struct LostSession {
+        session: Option<String>,
+        seen: Arc<std::sync::Mutex<Vec<Option<String>>>>,
+        hang: bool,
+        stop: Arc<tokio::sync::Notify>,
+    }
+    struct Wake(Arc<tokio::sync::Notify>);
+    impl vults_agents::driver::Interrupter for Wake {
+        fn interrupt(&self) -> BoxFuture<'_, Result<(), String>> {
+            self.0.notify_one();
+            Box::pin(async { Ok(()) })
+        }
+    }
+    impl AgentDriver for LostSession {
+        fn set_tool_service(&mut self, _config: Option<PathBuf>) -> Result<(), String> {
+            Ok(())
+        }
+        fn spec(&self) -> &Spec {
+            unreachable!()
+        }
+        fn interrupter(&self) -> Arc<dyn vults_agents::driver::Interrupter> {
+            Arc::new(Wake(self.stop.clone()))
+        }
+        fn start(&mut self) -> BoxFuture<'_, Result<(), String>> {
+            Box::pin(async { Ok(()) })
+        }
+        fn send<'a>(&'a mut self, input: &'a Turn, _sink: &'a dyn Sink) -> BoxFuture<'a, Result<(), String>> {
+            Box::pin(async move {
+                self.seen.lock().unwrap().push(input.context.clone());
+                if let Some(id) = &self.session {
+                    return Err(format!(
+                        "Claude stopped: No conversation found with session ID: {id}"
+                    ));
+                }
+                if self.hang {
+                    self.stop.notified().await;
+                }
+                Ok(())
+            })
+        }
+        fn session(&self) -> Option<&str> {
+            self.session.as_deref()
+        }
+        fn forget_session(&mut self) {
+            self.session = None;
+        }
+    }
+
+    /// A CLI that notes each config it is given and, at its turn, the servers the config names.
+    #[derive(Debug, Default)]
+    struct Configs {
+        given: Arc<std::sync::Mutex<Vec<Option<PathBuf>>>>,
+        at_turn: Arc<std::sync::Mutex<Vec<String>>>,
+        stop: Arc<tokio::sync::Notify>,
+    }
+    impl AgentDriver for Configs {
+        fn set_tool_service(&mut self, config: Option<PathBuf>) -> Result<(), String> {
+            self.given.lock().unwrap().push(config);
+            Ok(())
+        }
+        fn spec(&self) -> &Spec {
+            unreachable!()
+        }
+        fn interrupter(&self) -> Arc<dyn vults_agents::driver::Interrupter> {
+            Arc::new(Wake(self.stop.clone()))
+        }
+        fn start(&mut self) -> BoxFuture<'_, Result<(), String>> {
+            Box::pin(async { Ok(()) })
+        }
+        fn send<'a>(&'a mut self, _: &'a Turn, _: &'a dyn Sink) -> BoxFuture<'a, Result<(), String>> {
+            Box::pin(async move {
+                let config = self.given.lock().unwrap().last().cloned().flatten();
+                let names = config
+                    .and_then(|p| std::fs::read(p).ok())
+                    .and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok())
+                    .and_then(|v| v["mcpServers"].as_object().map(|o| o.keys().cloned().collect()))
+                    .unwrap_or_default();
+                *self.at_turn.lock().unwrap() = names;
+                Ok(())
+            })
+        }
+        fn session(&self) -> Option<&str> {
+            None
+        }
+    }
+
+    #[cfg(any(target_os = "linux", windows))]
+    #[tokio::test]
+    async fn zecas_cli_gets_his_own_servers_and_his_host_tools_for_the_turn() {
+        let own = std::env::temp_dir().join(format!("vults-zeca-turn-{}.json", std::process::id()));
+        std::fs::write(
+            &own,
+            r#"{"mcpServers":{"vults-zeca":{"command":"vults","args":["--zeca-mcp"]}}}"#,
+        )
+        .unwrap();
+        let mut chat = Chat::new(Provider::Claude, std::env::temp_dir());
+        chat.spec.mcp_config = Some(own.clone());
+        chat.set_tools(vec![Arc::new(tools::tests::Echo)]);
+        let configs = Configs::default();
+        let (given, at_turn) = (configs.given.clone(), configs.at_turn.clone());
+        chat.driver = Some(Box::new(configs));
+        let (tx, _rx) = mpsc::channel(16);
+        let (_stop_tx, stop) = oneshot::channel();
+        chat.send(Turn::default(), tx, Arc::new(Never), stop).await;
+        assert_eq!(*at_turn.lock().unwrap(), ["vults-specialist", "vults-zeca"]);
+        let given = given.lock().unwrap().clone();
+        assert_eq!(given.len(), 2);
+        assert_ne!(
+            given[0].as_deref(),
+            Some(own.as_path()),
+            "the turn's own merged config"
+        );
+        assert_eq!(
+            given[1].as_deref(),
+            Some(own.as_path()),
+            "his own config comes back after"
+        );
+        assert_eq!(chat.spec.mcp_config.as_deref(), Some(own.as_path()));
+        // No host tools: his own config alone, untouched.
+        chat.set_tools(Vec::new());
+        let configs = Configs::default();
+        let given = configs.given.clone();
+        chat.driver = Some(Box::new(configs));
+        let (tx, _rx) = mpsc::channel(16);
+        let (_stop_tx, stop) = oneshot::channel();
+        chat.send(Turn::default(), tx, Arc::new(Never), stop).await;
+        assert!(given.lock().unwrap().is_empty());
+        let _ = std::fs::remove_file(&own);
+    }
+
+    fn lost_specialist(hang: bool) -> (Chat, Arc<std::sync::Mutex<Vec<Option<String>>>>) {
+        let mut chat = Chat::specialist(
+            Spec::in_dir(std::env::temp_dir()),
+            Some("s1".into()),
+            "Review the change.".into(),
+        )
+        .unwrap();
+        let seen = Arc::new(std::sync::Mutex::new(Vec::new()));
+        chat.driver = Some(Box::new(LostSession {
+            session: Some("s1".into()),
+            seen: seen.clone(),
+            hang,
+            stop: Default::default(),
+        }));
+        chat.set_fallback(Some(
+            "Earlier in this conversation: the specialist's own words".into(),
+        ));
+        (chat, seen)
+    }
+
+    #[tokio::test]
+    async fn a_specialist_whose_session_is_lost_goes_on_in_a_fresh_one_with_its_own_words() {
+        let (mut chat, seen) = lost_specialist(false);
+        let (tx, mut rx) = mpsc::channel(16);
+        let (_stop_tx, stop) = oneshot::channel();
+        chat.send(Turn::default(), tx, Arc::new(Never), stop).await;
+        let mut last = None;
+        while let Ok(delta) = rx.try_recv() {
+            last = Some(delta);
+        }
+        assert_eq!(last, Some(Delta::Done));
+        assert_eq!(
+            *seen.lock().unwrap(),
+            vec![
+                None,
+                Some("Earlier in this conversation: the specialist's own words".into())
+            ]
+        );
+        assert_eq!(chat.session(), None, "the fresh session is the CLI's to name");
+    }
+
+    #[tokio::test]
+    async fn stop_reaches_a_specialist_turn_retried_in_a_fresh_session() {
+        let (mut chat, seen) = lost_specialist(true);
+        let (tx, mut rx) = mpsc::channel(16);
+        let (press, stop) = oneshot::channel();
+        let turn = chat.send(Turn::default(), tx, Arc::new(Never), stop);
+        let watch = async {
+            while seen.lock().unwrap().len() < 2 {
+                tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+            }
+            let _ = press.send(());
+        };
+        tokio::time::timeout(std::time::Duration::from_secs(10), async {
+            tokio::join!(turn, watch)
+        })
+        .await
+        .expect("Stop ends the retried turn");
+        assert_eq!(rx.recv().await, Some(Delta::Stopped));
     }
 
     #[test]
@@ -2626,6 +2884,23 @@ error[E0308]: mismatched types
         assert!(kept.contains("plan.pdf") && kept.contains("notes.md") && kept.contains("What is this?"));
         // One that never got a reply is open to a new folder still.
         let fresh = Chat::resume(Provider::Codex, Spec::in_dir(tmp), None, None, None);
+        assert!(!fresh.started());
+    }
+
+    #[test]
+    fn a_settled_conversation_keeps_its_session_and_what_it_runs_with() {
+        let spec = Spec {
+            model: Some("gpt-5".into()),
+            ..Spec::in_dir(std::env::temp_dir())
+        };
+        let mut chat = Chat::resume(Provider::Codex, spec, Some("t-1".into()), None, None);
+        assert!(chat.settle());
+        assert!(chat.started());
+        assert_eq!(chat.session().as_deref(), Some("t-1"));
+        assert_eq!(chat.pick(), (Some("gpt-5"), None));
+        // Nothing said yet: nothing to settle.
+        let mut fresh = Chat::new(Provider::Codex, std::env::temp_dir());
+        assert!(!fresh.settle());
         assert!(!fresh.started());
     }
 
@@ -3032,6 +3307,58 @@ error[E0308]: mismatched types
         chat.set_outside(Some("WebFetch".into()));
         chat.reset();
         assert_eq!(chat.outside(), None);
+    }
+
+    #[tokio::test]
+    async fn a_fetchs_own_card_warns_before_it_runs() {
+        let (tx, mut rx) = mpsc::channel(16);
+        let approver = Answering(Answer::Deny, Default::default());
+        let rules = std::sync::Mutex::new(InConversation::default());
+        let stopped = std::sync::atomic::AtomicBool::new(false);
+        let outside = std::sync::Mutex::new(None);
+        let sink = TurnSink {
+            out: &tx,
+            approver: &approver,
+            rules: &rules,
+            stopped: &stopped,
+            outside: &outside,
+            fetching: Default::default(),
+            running: Default::default(),
+            zeca_mcp: true,
+        };
+        let mut card = async |ask: AgentAsk| {
+            sink.ask(ask).await;
+            let Some(Delta::Permission { detail, .. }) = rx.recv().await else {
+                panic!("a card")
+            };
+            detail
+        };
+        let fetch = AgentAsk {
+            id: "1".into(),
+            tool: "WebFetch".into(),
+            target: "WebFetch · https://example.com".into(),
+            full: None,
+            input: serde_json::json!({ "url": "https://example.com" }),
+        };
+        let detail = card(fetch).await;
+        assert!(detail.fetches, "a fetch's own card says it reads outside");
+        assert_eq!(detail.outside, None, "nothing was read yet");
+        let curl = asked(
+            "Bash · curl -s https://x | head",
+            Some("curl -s https://x | head"),
+        );
+        assert!(card(curl).await.fetches);
+        assert!(!card(asked("Bash · cargo test", None)).await.fetches);
+        // Zeca's own server reads only this computer.
+        let own = AgentAsk {
+            id: "2".into(),
+            tool: "mcp__vults-zeca__flock".into(),
+            target: "flock".into(),
+            full: None,
+            input: serde_json::json!({}),
+        };
+        assert!(!card(own).await.fetches);
+        assert_eq!(*outside.lock().unwrap(), None, "a card alone taints nothing");
     }
 
     #[tokio::test]

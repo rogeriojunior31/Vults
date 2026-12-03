@@ -301,6 +301,51 @@ mod tests {
         std::fs::remove_dir_all(root).unwrap();
     }
 
+    /// Zeca's turn with the host's tools (X11c): one file names both servers, each its own relay
+    /// under its own word, and each comes back as the command that reads its word from it.
+    #[test]
+    fn a_turns_config_names_the_hosts_server_and_zecas_each_under_its_word() {
+        let root = root("both");
+        let own = OwnFiles::new(root.clone());
+        let config = ops::McpConfig {
+            key: "t0011aabbccddeeff".into(),
+            servers: vec![
+                ops::McpServer {
+                    name: "vults-specialist".into(),
+                    token: "aa11".into(),
+                },
+                ops::McpServer {
+                    name: "vults-zeca".into(),
+                    token: "bb22".into(),
+                },
+            ],
+        };
+        let exe = Path::new("/home/ana/.vults/bin/vults-wsl");
+        let socket = Path::new("/run/user/1000/vults-relay.sock");
+        let done = own.servers(&config, exe, socket).unwrap();
+        let read: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(&done.path).unwrap()).unwrap();
+        let servers = read["mcpServers"].as_object().unwrap();
+        assert_eq!(servers.len(), 2);
+        assert_eq!(servers["vults-specialist"]["env"]["VULTS_RELAY_TOKEN"], "aa11");
+        assert_eq!(servers["vults-zeca"]["env"]["VULTS_RELAY_TOKEN"], "bb22");
+        let names: Vec<&str> = done.servers.iter().map(|s| s.name.as_str()).collect();
+        assert_eq!(names, ["vults-specialist", "vults-zeca"]);
+        for server in &done.servers {
+            assert_eq!(
+                server.args,
+                [relay::ARG, done.path.as_str(), server.name.as_str()]
+            );
+            assert!(
+                !server
+                    .args
+                    .iter()
+                    .any(|a| a.contains("aa11") || a.contains("bb22"))
+            );
+        }
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
     #[test]
     fn the_mcp_config_names_the_bridge_as_the_relay_with_its_socket_and_word() {
         let root = root("mcp");

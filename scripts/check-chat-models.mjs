@@ -704,8 +704,17 @@ try {
     const choices = [...menu.querySelectorAll('button')]; choices[0].focus();
     const focused = document.activeElement, reads = modelReads;
     chat.setUsage([windowOf('claude', 99, 1999), windowOf('claude', 69, 2010), windowOf('claude', 88, 2020, 10080), windowOf('codex', 97, 2030)]);
-    assert.equal(badge.hidden, false); assert.equal(badge.textContent, '88%');
+    assert.equal(badge.hidden, false); assert.equal(badge.textContent, '88%Under pace');
     assert.equal(badge.classList.contains('warning'), true);
+    // X13: the pace word sits beside the figure, not only in the tooltip.
+    assert.equal(badge.querySelector('.usage-pace').textContent, 'Under pace');
+    assert.ok(trigger.attributes['aria-label'].includes('Under pace'));
+    chat.setUsage([windowOf('claude', 50, 2000 + 4.5 * 3600)]);
+    assert.equal(badge.textContent, '50%Ahead of pace', 'half used a tenth into the window is ahead');
+    assert.equal(badge.querySelector('.usage-pace').classList.contains('ahead'), true);
+    chat.setUsage([windowOf('claude', 52, 2000 + 2.5 * 3600)]);
+    assert.equal(badge.querySelector('.usage-pace').textContent, 'On pace');
+    chat.setUsage([windowOf('claude', 99, 1999), windowOf('claude', 69, 2010), windowOf('claude', 88, 2020, 10080), windowOf('codex', 97, 2030)]);
     assert.ok(trigger.attributes['aria-label'].includes('88% used · Warning'));
     assert.ok(trigger.title.includes('5 hours: 69% used') && trigger.title.includes('A week: 88% used'));
     assert.equal(document.activeElement, focused); assert.deepEqual(menu.querySelectorAll('button'), choices);
@@ -730,7 +739,7 @@ try {
     window.clearTimeout = id => planTimers.delete(id);
     chat.toggle(true); chat.setUsage([windowOf('claude', 91, 2001), windowOf('claude', 40, 2002)]);
     const next = [...planTimers.values()].find(t => t.ms === 1000); assert.ok(next, 'One deadline wakes the badge at reset');
-    planNow = 2_001_000; next.fn(); assert.equal(badge.textContent, '40%');
+    planNow = 2_001_000; next.fn(); assert.equal(badge.textContent, '40%Under pace');
     const last = [...planTimers.values()].find(t => t.ms === 1000); assert.ok(last);
     planNow = 2_002_000; last.fn(); assert.equal(badge.hidden, true, 'A window can expire without any new hook');
     planNow = 2_000_000; chat.setUsage([windowOf('claude', 80, 2010)]); assert.ok(chat.usageTimer);

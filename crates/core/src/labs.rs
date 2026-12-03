@@ -15,6 +15,18 @@ pub enum Lab {
     /// Agents inside a WSL distro, through a bridge in the distro (docs/dev/wsl.md). Off, no
     /// `wsl.exe` is ever started.
     Wsl,
+    /// The preview window: a plain browser view of Vults for local servers and links (B3). Off,
+    /// no preview window is ever built and links open in the system browser.
+    Preview,
+    /// After a usage limit (T7): *Resume when it resets* on a conversation, and settling idle
+    /// conversations. Off, nothing waits and nothing is released.
+    ResumeAfterLimit,
+    /// Zeca hands a task to a specialist profile (`specialist_ask`, X11), after the user's click.
+    /// Off, the tool is never offered.
+    SpecialistAsk,
+    /// Scheduled tasks (section 5): a specialist runs a prompt on a schedule, with no window.
+    /// Off, the scheduler starts nothing and the list is not shown.
+    ScheduledTasks,
 }
 
 /// One row of Settings → Labs.
@@ -62,6 +74,38 @@ pub const LABS: &[Entry] = &[
         id: "wsl",
         name: "Agents in WSL",
         about: "Show the sessions of agents that run inside a WSL distro, answer their cards, and chat in a distro's folder with the agents installed there. Each distro is turned on in Settings, under Machines. It is still being tested: the guide says what does not reach a distro yet.",
+        restart: false,
+        requires: None,
+    },
+    Entry {
+        lab: Lab::Preview,
+        id: "preview",
+        name: "Preview window",
+        about: "A browser window of Vults for local servers and links: address bar, back and forward, reload, open in your browser, and a screenshot into Zeca's chat. Pages in it get nothing of Vults, and it keeps no cookies after it closes. Choose it in Settings → General, under Open links in.",
+        restart: false,
+        requires: None,
+    },
+    Entry {
+        lab: Lab::ResumeAfterLimit,
+        id: "resume-after-limit",
+        name: "Resume after a usage limit",
+        about: "When Claude Code or Codex stops a chat turn at its usage limit, offer to send continue in the same conversation once the limit resets, at the reset time the engine reported. Also lets idle conversations release their engine after the days you choose in Settings, Chat & voice. The Chat guide says how it works.",
+        restart: false,
+        requires: None,
+    },
+    Entry {
+        lab: Lab::SpecialistAsk,
+        id: "specialist-ask",
+        name: "Zeca hands tasks to specialists",
+        about: "Let Zeca ask one of your specialist profiles to do a task. A card shows which specialist gets which task, and nothing runs until you allow it. The specialist works with its own engine and access, without Zeca's memory, and its answer comes back to Zeca. The guide's Chat page says how it works.",
+        restart: false,
+        requires: None,
+    },
+    Entry {
+        lab: Lab::ScheduledTasks,
+        id: "scheduled-tasks",
+        name: "Scheduled tasks",
+        about: "Let a specialist run a prompt on a schedule, with no window open. A run answers only what your policies cover; anything else waits for you as a card, and a card nobody answers in time stops the run. Runs also need Scheduled runs on in Settings, Privacy. The guide's Scheduled tasks page says how it works.",
         restart: false,
         requires: None,
     },
@@ -158,5 +202,16 @@ mod tests {
         // WSL is off until chosen: nothing of it starts by itself.
         assert!(!on(&chosen, Lab::Wsl));
         assert_eq!(Lab::of("wsl"), Some(Lab::Wsl));
+        // The preview window too: links keep opening in the system browser.
+        assert!(!on(&chosen, Lab::Preview));
+        assert_eq!(Lab::of("preview"), Some(Lab::Preview));
+        // Nothing waits for a reset until chosen.
+        assert!(!on(&chosen, Lab::ResumeAfterLimit));
+        // Zeca hands nothing to a specialist until chosen.
+        assert!(!on(&chosen, Lab::SpecialistAsk));
+        assert_eq!(Lab::of("specialist-ask"), Some(Lab::SpecialistAsk));
+        // No scheduled task runs until chosen.
+        assert!(!on(&chosen, Lab::ScheduledTasks));
+        assert_eq!(Lab::of("scheduled-tasks"), Some(Lab::ScheduledTasks));
     }
 }

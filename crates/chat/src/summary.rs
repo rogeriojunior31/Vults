@@ -107,6 +107,63 @@ pub async fn question_on(
     let prompt = file.as_ref().map(|file| file.path());
     run(launcher, command_on(launcher, system, dir, prompt), text, cancel).await
 }
+
+/// The same kind of tool-free question, asked of the user's own Codex on `launcher`'s machine,
+/// for a conversation that already talks to Codex (its title). Read-only, no hooks (the island
+/// must not see it), no MCP servers, no project docs, and not kept among Codex's sessions.
+pub async fn codex_question_on(
+    launcher: &dyn Launcher,
+    system: &str,
+    text: &str,
+    dir: &Path,
+    cancel: &mut watch::Receiver<bool>,
+) -> Result<String, String> {
+    let raw = run(
+        launcher,
+        codex_command_on(launcher, dir),
+        &format!("{system}\n\n{text}"),
+        cancel,
+    )
+    .await?;
+    codex_answer(&raw)
+}
+
+fn codex_command_on(launcher: &dyn Launcher, dir: &Path) -> Command {
+    let mut cmd = launcher.command("codex");
+    cmd.args(["exec", "--json", "--skip-git-repo-check", "--ephemeral"]);
+    for setting in [
+        "sandbox_mode=\"read-only\"",
+        "approval_policy=\"never\"",
+        "features.hooks=false",
+        "mcp_servers={}",
+        "project_doc_max_bytes=0",
+        "web_search=\"disabled\"",
+        "model_reasoning_effort=\"low\"",
+    ] {
+        cmd.args(["-c", setting]);
+    }
+    // The prompt on standard input: a Windows `codex.cmd` takes no argument with a line break.
+    cmd.args(["--", "-"])
+        .env(vults_protocol::ZECA_ENV, "1")
+        .current_dir(dir);
+    cmd
+}
+
+/// The first message Codex said, or why there is none.
+fn codex_answer(raw: &str) -> Result<String, String> {
+    let mut answer = None;
+    for line in raw.lines() {
+        match crate::codex::parse(line) {
+            crate::codex::Line::Text(text) if answer.is_none() => answer = Some(text),
+            crate::codex::Line::Failed(message) => return Err(format!("Codex: {message}")),
+            _ => {}
+        }
+    }
+    answer
+        .filter(|a| !a.trim().is_empty())
+        .ok_or_else(|| "Codex returned no answer. Is it logged in?".into())
+}
+
 fn supported(version: &str) -> bool {
     let Some(version) = version.split_whitespace().next() else {
         return false;
@@ -229,6 +286,54 @@ mod tests {
         for version in ["", "2.1.298", "2.1.299-dev", "3.0.0", "2.2.0", "other"] {
             assert!(!supported(version));
         }
+    }
+
+    #[test]
+    fn codex_is_asked_read_only_without_hooks_or_a_kept_session() {
+        let cmd = codex_command_on(&crate::launch::Local, Path::new("/w"));
+        let args: Vec<String> = cmd
+            .as_std()
+            .get_args()
+            .map(|a| a.to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(&args[..2], ["exec", "--json"]);
+        assert!(args.contains(&"--ephemeral".to_string()));
+        for setting in [
+            "sandbox_mode=\"read-only\"",
+            "features.hooks=false",
+            "mcp_servers={}",
+            "project_doc_max_bytes=0",
+        ] {
+            assert!(
+                args.windows(2).any(|w| w == ["-c", setting]),
+                "{setting} in {args:?}"
+            );
+        }
+        assert_eq!(&args[args.len() - 2..], ["--", "-"]);
+        assert!(
+            cmd.as_std()
+                .get_envs()
+                .any(|(k, v)| k == vults_protocol::ZECA_ENV && v == Some(std::ffi::OsStr::new("1")))
+        );
+    }
+
+    #[test]
+    fn codex_answers_with_its_first_message_or_why_not() {
+        let said = r#"{"type":"thread.started","thread_id":"t1"}
+{"type":"item.completed","item":{"type":"reasoning","text":"thinking"}}
+{"type":"item.completed","item":{"type":"agent_message","text":"Fix the updater"}}
+{"type":"item.completed","item":{"type":"agent_message","text":"more"}}
+{"type":"turn.completed","usage":{"input_tokens":3,"output_tokens":2}}"#;
+        assert_eq!(codex_answer(said).as_deref(), Ok("Fix the updater"));
+        assert!(
+            codex_answer(r#"{"type":"turn.failed","error":{"message":"not signed in"}}"#)
+                .unwrap_err()
+                .contains("not signed in")
+        );
+        assert!(codex_answer("").is_err());
+        assert!(
+            codex_answer(r#"{"type":"item.completed","item":{"type":"agent_message","text":"  "}}"#).is_err()
+        );
     }
 
     #[cfg(target_os = "linux")]

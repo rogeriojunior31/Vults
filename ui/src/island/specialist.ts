@@ -1,6 +1,6 @@
-import type { AgentProfile, Bridge, ChatDraft } from "../../bridge";
-import type { ChatBackend, ChatPanelOptions } from "../../island/chat";
-import { t } from "../../i18n";
+import type { AgentProfile, Bridge, ChatDraft } from "../bridge";
+import type { ChatBackend, ChatPanelOptions } from "./chat";
+import { t } from "../i18n";
 
 export interface SpecialistChatBackend {
   current: typeof Bridge.specialistChatCurrent;

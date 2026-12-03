@@ -6,12 +6,23 @@ import { t } from "./i18n";
 import type { SessionView } from "./view.gen";
 import { sessionName } from "./island/views";
 import { PAGES, pageShown } from "./surfaces/settings/pages";
+import { SETTINGS_INDEX } from "./surfaces/settings/search-index.gen";
+import { settingsRowLink } from "./surfaces/settings/search";
+import { THEMES } from "./theme";
+import type { Theme } from "./bridge";
 
 export interface PaletteItem {
   label: string;
   hint: string;
   run: () => void;
+  /** More words it is found by (a setting's English title, under the user's language). */
+  terms?: string;
+  /** Listed only once something is typed: a hundred Settings rows would bury the rest. */
+  searchOnly?: boolean;
 }
+
+/** A Settings place's page, for the row's hint: a Dictation section reads as Dictation. */
+const placePage = (place: string) => PAGES.find(p => p.id === place) ?? (place.startsWith("dictation") ? PAGES.find(p => p.id === "dictation") : undefined);
 
 /** What the palette can do where it opens. */
 export interface PaletteContext {
@@ -33,6 +44,8 @@ export interface PaletteContext {
   settings?: (page: string) => void;
   /** The Labs that are on: a Settings page behind one is offered only then. */
   labs?: Record<string, boolean>;
+  /** Switches the theme, and the one in use (not offered again). */
+  theme?: { set: (theme: Theme) => void; current: Theme };
 }
 
 /** Each palette's list gets its own id, for its input's `aria-controls`. */
@@ -67,7 +80,19 @@ export function paletteItems(c: PaletteContext): PaletteItem[] {
   const saved = run && open ? (c.conversations ?? []).slice(0, 50).map((conv) => ({ label: conv.title, hint: t("Conversation · {engine}", { engine: conv.label }), run: () => open(conv.id) })) : [];
   const settings = c.settings;
   const pages = settings ? PAGES.filter((p) => pageShown(p.id, c.labs ?? {})).map((p) => ({ label: t(p.label), hint: t("Settings"), run: () => settings(p.id) })) : [];
-  return [...sessions, ...commands, ...create, ...tabs.map(([id, label]) => ({ label, hint: t("In the Nest"), run: () => c.tab(id) })), ...saved, ...pages];
+  // Every row Settings' own search finds, by the same generated index: it opens at that row.
+  const rows: PaletteItem[] = settings
+    ? SETTINGS_INDEX.flatMap((row, i) => {
+        const page = placePage(row.place);
+        if (!page || !pageShown(page.id, c.labs ?? {})) return [];
+        return [{ label: t(row.title), hint: t("Settings · {page}", { page: t(page.label) }), terms: row.title, searchOnly: true, run: () => settings(settingsRowLink(i)) }];
+      })
+    : [];
+  const theme = c.theme;
+  const themes: PaletteItem[] = theme
+    ? THEMES.filter(([id]) => id !== theme.current).map(([id, name]) => ({ label: t("Theme: {name}", { name: t(name) }), hint: t("Switch theme"), run: () => theme.set(id) }))
+    : [];
+  return [...sessions, ...commands, ...create, ...tabs.map(([id, label]) => ({ label, hint: t("In the Nest"), run: () => c.tab(id) })), ...saved, ...pages, ...themes, ...rows];
 }
 
 /** `close` runs on a choice or Esc; `resized` after the list is drawn again (the island measures). */
@@ -94,7 +119,7 @@ export function createPalette(close: () => void, resized: () => void = () => {})
   let at = 0;
   const draw = () => {
     const q = input.value.trim().toLowerCase();
-    shown = items.filter((i) => !q || `${i.label} ${i.hint}`.toLowerCase().includes(q));
+    shown = items.filter((i) => (q ? `${i.label} ${i.hint} ${i.terms ?? ""}`.toLowerCase().includes(q) : !i.searchOnly));
     at = Math.min(at, Math.max(0, shown.length - 1));
     list.replaceChildren(
       ...shown.map((item, i) => {

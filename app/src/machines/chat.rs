@@ -287,10 +287,14 @@ impl Launcher for DistroLauncher {
         &'a self,
         service: &'a Path,
         _config: &'a Path,
+        own: Option<&'a Path>,
     ) -> Pin<Box<dyn Future<Output = Result<Published, String>> + Send + 'a>> {
         Box::pin(async move {
             let requests = (self.ask)().map_err(|why| workspace::sentence(why).to_string())?;
             let words = (self.words)().ok_or(TOOLS_NOT_PREPARED)?;
+            // Zeca's own word, as the app gave it for the config his CLI reads there (X11c):
+            // never read back from the distro, so nothing there can choose whom it serves.
+            let zeca = own.and_then(|own| words.written(&self.machine, own));
             let token = words
                 .give_tools(super::relay::Tools {
                     machine: self.machine.clone(),
@@ -310,19 +314,13 @@ impl Launcher for DistroLauncher {
                 requests: requests.clone(),
                 key: key.clone(),
             };
-            let asked = ops::McpConfig {
-                key,
-                servers: vec![ops::McpServer {
-                    name: SPECIALIST.into(),
-                    token,
-                }],
-            };
+            let asked = tools_config(key, token, zeca);
             let done: ops::McpServers =
                 call(&requests, ops::CHAT_SERVERS, &asked, super::agents::CALL_TIMEOUT)
                     .await
                     .map_err(|_| TOOLS_NOT_PREPARED.to_string())?;
-            let servers = specialist_servers(done.servers);
-            if servers.is_empty() || !ops::is_distro_path(&done.path) {
+            let servers = specialist_servers(done.servers, asked.servers.len() > 1);
+            if !servers.iter().any(|s| s.name == SPECIALIST) || !ops::is_distro_path(&done.path) {
                 return Err(TOOLS_NOT_PREPARED.into());
             }
             Ok(Published::new(
@@ -337,12 +335,29 @@ impl Launcher for DistroLauncher {
 /// The specialist's server, as its CLI is told it.
 const SPECIALIST: &str = "vults-specialist";
 
-/// What a bridge answered, held to the specialist's own server run by an absolute file of the
-/// distro, as for Zeca's ([`servers_of`]).
-fn specialist_servers(servers: Vec<ops::McpCommand>) -> Vec<vults_agents::driver::McpServer> {
+/// The config a turn's tools are written in: the host's server under the turn's word and, for
+/// Zeca's CLI, his own beside it under his conversation's word (X11c).
+fn tools_config(key: String, token: String, zeca: Option<String>) -> ops::McpConfig {
+    let mut servers = vec![ops::McpServer {
+        name: SPECIALIST.into(),
+        token,
+    }];
+    servers.extend(zeca.map(|token| ops::McpServer {
+        name: crate::mcp::NAME.into(),
+        token,
+    }));
+    ops::McpConfig { key, servers }
+}
+
+/// What a bridge answered, held to the specialist's own server (and Zeca's, when `zeca`: he
+/// asked for both) run by an absolute file of the distro, as for Zeca's ([`servers_of`]).
+fn specialist_servers(servers: Vec<ops::McpCommand>, zeca: bool) -> Vec<vults_agents::driver::McpServer> {
     servers
         .into_iter()
-        .filter(|server| server.name == SPECIALIST && ops::is_distro_path(&server.command))
+        .filter(|server| {
+            (server.name == SPECIALIST || (zeca && server.name == crate::mcp::NAME))
+                && ops::is_distro_path(&server.command)
+        })
         .map(|server| vults_agents::driver::McpServer {
             name: server.name,
             command: server.command,
@@ -535,7 +550,8 @@ pub async fn mcp_config(
 ) -> Option<PathBuf> {
     let requests = reach(app, machine).ok()?;
     let machines = app.try_state::<super::page::Machines>()?;
-    let token = machines.bridges().words().give(super::relay::Served {
+    let words = machines.bridges().words();
+    let token = words.give(super::relay::Served {
         machine: machine.clone(),
         conversation,
         folder: folder.to_path_buf(),
@@ -544,13 +560,15 @@ pub async fn mcp_config(
         key: key(conversation),
         servers: vec![ops::McpServer {
             name: crate::mcp::NAME.into(),
-            token,
+            token: token.clone(),
         }],
     };
     let done: ops::PutDone = call(&requests, ops::CHAT_MCP, &asked, super::agents::CALL_TIMEOUT)
         .await
         .ok()?;
-    Some(PathBuf::from(done.path))
+    let path = PathBuf::from(done.path);
+    words.wrote(machine, &path, &token);
+    Some(path)
 }
 
 /// [`mcp_config`], for an engine that is told its MCP servers one by one (Codex, the ACP
@@ -565,7 +583,8 @@ pub async fn mcp_servers(
 ) -> Option<(PathBuf, Vec<vults_agents::driver::McpServer>)> {
     let requests = reach(app, machine).ok()?;
     let machines = app.try_state::<super::page::Machines>()?;
-    let token = machines.bridges().words().give(super::relay::Served {
+    let words = machines.bridges().words();
+    let token = words.give(super::relay::Served {
         machine: machine.clone(),
         conversation,
         folder: folder.to_path_buf(),
@@ -574,13 +593,15 @@ pub async fn mcp_servers(
         key: key(conversation),
         servers: vec![ops::McpServer {
             name: crate::mcp::NAME.into(),
-            token,
+            token: token.clone(),
         }],
     };
     let done: ops::McpServers = call(&requests, ops::CHAT_SERVERS, &asked, super::agents::CALL_TIMEOUT)
         .await
         .ok()?;
-    Some((PathBuf::from(&done.path), servers_of(done)))
+    let path = PathBuf::from(&done.path);
+    words.wrote(machine, &path, &token);
+    Some((path, servers_of(done)))
 }
 
 /// What the bridge answered, as the servers a driver is given. Only Zeca's own, by the name the
@@ -981,14 +1002,39 @@ mod tests {
                 name.into(),
             ],
         };
-        let kept = specialist_servers(vec![
-            server(SPECIALIST, "/home/ana/.vults/bin/vults-wsl"),
-            server(crate::mcp::NAME, "/home/ana/.vults/bin/vults-wsl"),
-            server(SPECIALIST, "vults-wsl"),
-        ]);
+        let answered = || {
+            vec![
+                server(SPECIALIST, "/home/ana/.vults/bin/vults-wsl"),
+                server(crate::mcp::NAME, "/home/ana/.vults/bin/vults-wsl"),
+                server(SPECIALIST, "vults-wsl"),
+            ]
+        };
+        let kept = specialist_servers(answered(), false);
         assert_eq!(kept.len(), 1);
         assert_eq!(kept[0].name, SPECIALIST);
         assert_eq!(kept[0].command, "/home/ana/.vults/bin/vults-wsl");
+        // Zeca's turn asked for his own beside it (X11c): both, and still nothing else.
+        let both = specialist_servers(answered(), true);
+        let names: Vec<&str> = both.iter().map(|s| s.name.as_str()).collect();
+        assert_eq!(names, [SPECIALIST, crate::mcp::NAME]);
+    }
+
+    #[test]
+    fn zecas_turn_names_his_own_server_beside_the_hosts_each_under_its_own_word() {
+        let alone = tools_config("t1".into(), "aa".into(), None);
+        assert_eq!(alone.servers.len(), 1);
+        assert_eq!(
+            (alone.servers[0].name.as_str(), alone.servers[0].token.as_str()),
+            (SPECIALIST, "aa")
+        );
+        let both = tools_config("t1".into(), "aa".into(), Some("bb".into()));
+        let named: Vec<(&str, &str)> = both
+            .servers
+            .iter()
+            .map(|s| (s.name.as_str(), s.token.as_str()))
+            .collect();
+        assert_eq!(named, [(SPECIALIST, "aa"), (crate::mcp::NAME, "bb")]);
+        assert_eq!(both.key, "t1");
     }
 
     #[tokio::test]
@@ -1009,7 +1055,7 @@ mod tests {
             ))
         );
         let refused = launcher
-            .tool_service(Path::new("/run/tools.sock"), Path::new("/run/tools.json"))
+            .tool_service(Path::new("/run/tools.sock"), Path::new("/run/tools.json"), None)
             .await
             .unwrap_err();
         assert_eq!(refused, workspace::sentence(Unreachable::NotConnected));

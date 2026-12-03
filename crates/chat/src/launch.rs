@@ -323,12 +323,15 @@ pub trait Launcher: Send + Sync + std::fmt::Debug {
     }
 
     /// A specialist's tool service of one turn (`service`: its socket or pipe on this computer,
-    /// `config`: the MCP config naming it here), made reachable from a CLI on that machine. On
-    /// this computer, the config as it is.
+    /// `config`: the MCP config naming it here), made reachable from a CLI on that machine.
+    /// `own` is the config Zeca's CLI already reads there (X11c): its servers are named beside
+    /// the host's in the published one, since a CLI is given one config per turn. On this
+    /// computer, the config as it is: the caller joins `own` into it itself.
     fn tool_service<'a>(
         &'a self,
         _service: &'a std::path::Path,
         config: &'a std::path::Path,
+        _own: Option<&'a std::path::Path>,
     ) -> Pin<Box<dyn Future<Output = Result<Published, String>> + Send + 'a>> {
         let published = Published::new(config.to_path_buf(), Vec::new(), None);
         Box::pin(async move { Ok(published) })
@@ -445,6 +448,8 @@ pub(crate) mod fake {
         pub homes: Mutex<Vec<HomeAsk>>,
         /// The specialist tool services published, by their service path.
         pub published: Mutex<Vec<PathBuf>>,
+        /// The config each publish was asked to name beside the host's (Zeca's own), in order.
+        pub beside: Mutex<Vec<Option<PathBuf>>>,
     }
 
     impl std::fmt::Debug for Fake {
@@ -471,6 +476,7 @@ pub(crate) mod fake {
                 killed: Arc::default(),
                 homes: Mutex::default(),
                 published: Mutex::default(),
+                beside: Mutex::default(),
             })
         }
 
@@ -544,23 +550,33 @@ pub(crate) mod fake {
             Box::pin(async move { Ok(Home { root, home }) })
         }
 
-        /// The relay's config in the distro, naming the specialist's server.
+        /// The relay's config in the distro, naming the specialist's server, and Zeca's beside
+        /// it when `own` is given.
         fn tool_service<'a>(
             &'a self,
             service: &'a std::path::Path,
             _config: &'a std::path::Path,
+            own: Option<&'a std::path::Path>,
         ) -> Pin<Box<dyn Future<Output = Result<Published, String>> + Send + 'a>> {
             self.published.lock().unwrap().push(service.to_path_buf());
+            self.beside
+                .lock()
+                .unwrap()
+                .push(own.map(std::path::Path::to_path_buf));
             let config = PathBuf::from("/home/ana/.vults/chat/s1/mcp.json");
-            let servers = vec![vults_agents::driver::McpServer {
-                name: "vults-specialist".into(),
+            let server = |name: &str| vults_agents::driver::McpServer {
+                name: name.into(),
                 command: "/home/ana/.vults/bin/vults-wsl".into(),
                 args: vec![
                     "--mcp-relay".into(),
                     "/home/ana/.vults/chat/s1/mcp.json".into(),
-                    "vults-specialist".into(),
+                    name.into(),
                 ],
-            }];
+            };
+            let mut servers = vec![server("vults-specialist")];
+            if own.is_some() {
+                servers.push(server("vults-zeca"));
+            }
             Box::pin(async move { Ok(Published::new(config, servers, None)) })
         }
 

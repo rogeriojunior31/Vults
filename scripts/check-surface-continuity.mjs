@@ -119,12 +119,14 @@ const bundles = await build({ configFile: false, root, logLevel: "silent",
       export { createWeek } from ${source("surfaces/nest/week.ts")};
       export { toggle } from ${source("surfaces/settings/pieces.ts")};
       export { paletteItems } from ${source("palette.ts")};
+      export { settingsRow, settingsRowLink } from ${source("surfaces/settings/search.ts")};
+      export { SETTINGS_INDEX } from ${source("surfaces/settings/search-index.gen.ts")};
       export { NEST_TABS, tabByKey } from ${source("surfaces/nest/head.ts")};
       export { createNest } from ${source("surfaces/nest/render.ts")};
       export { speciesSet } from ${source("character/flock/index.ts")};
       export { dress } from ${source("character/looks.ts")};
       export { ChatPanel } from ${source("island/chat.ts")};
-      export { specialistBackend } from ${source("surfaces/nest/specialist.ts")};
+      export { specialistBackend } from ${source("island/specialist.ts")};
       export { Sky } from ${source("island/sky.ts")};
       export { Scene } from ${source("island/scene.ts")};
       export { Clock } from ${source("clock.ts")};
@@ -134,7 +136,7 @@ const bundles = await build({ configFile: false, root, logLevel: "silent",
   build: { write: false, minify: false, lib: { entry: "continuity-entry", formats: ["es"] } },
 });
 const chunk = bundles[0].output.find(part => part.type === "chunk");
-const { specialistBackend, createAgentPreview, toggle, speciesSet, dress, createProfiles, settingsQuick, createMeetings, setDayPart, setMusic, emoteFor, badgeOf, createNow, focusCard, questionBody, applyTheme, sidePanel, paletteItems, NEST_TABS, tabByKey, createWeek, createMemory, createConnections, createRecent, createNest, ChatPanel, Scene, Sky, Clock, savedClose, savedTransition, fsm, dock } = await import(`data:text/javascript;base64,${Buffer.from(chunk.code).toString("base64")}`);
+const { specialistBackend, createAgentPreview, toggle, speciesSet, dress, createProfiles, settingsQuick, createMeetings, setDayPart, setMusic, emoteFor, badgeOf, createNow, focusCard, questionBody, applyTheme, sidePanel, paletteItems, settingsRow, settingsRowLink, SETTINGS_INDEX, NEST_TABS, tabByKey, createWeek, createMemory, createConnections, createRecent, createNest, ChatPanel, Scene, Sky, Clock, savedClose, savedTransition, fsm, dock } = await import(`data:text/javascript;base64,${Buffer.from(chunk.code).toString("base64")}`);
 const scenes = new WeakMap(), active = new WeakMap();
 const updateScene = Scene.prototype.update, activateScene = Scene.prototype.setActive;
 Scene.prototype.update = function (...args) { scenes.set(this.canvas, this); return updateScene.apply(this, args); };
@@ -581,6 +583,17 @@ for (const width of [480, 760, 900, 1180]) {
       page.querySelector(".recent-toggle").fire("click");
       assert.equal(page.querySelector(".nest-chat").classList.contains("no-recent"), false);
     }
+    // X15: Ctrl+B shows and folds the same panel as its header button, from anywhere in the Chat.
+    const recentShown = () => width < 900 ? page.querySelector(".nest-chat").classList.contains("recent-open")
+      : !page.querySelector(".nest-chat").classList.contains("no-recent");
+    const ctrlB = () => {
+      const event = { key: "b", ctrlKey: true, target: page, preventDefault() { this.defaultPrevented = true; } };
+      for (const fn of windowEvents.keydown ?? []) fn(event);
+      return event.defaultPrevented;
+    };
+    const shownBefore = recentShown();
+    assert.equal(ctrlB(), true); assert.equal(recentShown(), !shownBefore, "Ctrl+B toggles the Chat's conversations panel");
+    assert.equal(ctrlB(), true); assert.equal(recentShown(), shownBefore);
     assert.deepEqual(draft, beforeHistory, "History navigation never rewrites the draft or files");
     const expectedDraft = { ...draft, text: "Unsent\n\nMore context" };
     for (const full of [true, false, true, false]) {
@@ -885,6 +898,18 @@ assert.equal(recentBusyNotice.hidden,true);assert.equal(recent.element.querySele
   await tick(); await tick();
   assert.deepEqual(removed, [1, 5]);
   assert.ok(r.element.textContent.includes("The worktree has uncommitted changes, so it stays."), "a worktree with changes is kept, and said");
+  // T3: *Name again* for every engine a title is asked of (Claude Code, Codex, an API provider),
+  // never for an ACP agent's conversation.
+  const engines = ["claude", "codex", "api", "acp:opencode"];
+  const n = createRecent({ list: async () => engines.map((provider, i) => ({ id: i + 1, title: provider, label: provider, provider, folder: "/w/named", updatedMs: now - i, current: false })),
+    open() {}, fresh() {}, busy: () => false, rename: async () => true, retitle: async () => "Named" });
+  document.body.replaceChildren(n.element);
+  n.refresh(); await tick();
+  const offered = engines.filter((_, i) => { const id = i + 1;
+    n.element.querySelector(`[data-recent-focus="menu:${id}"]`).fire("click");
+    return !!n.element.querySelector(`[data-recent-focus="retitle:${id}"]`);
+  });
+  assert.deepEqual(offered, ["claude", "codex", "api"], "Name again follows the engines titles are asked of");
   document.body.replaceChildren(recent.element);
 }
 let showMore = recent.element.querySelectorAll("button").find(n => n.textContent === "Show more");
@@ -1277,13 +1302,31 @@ for (const zeca of [true, false]) {
     conversations: [{ id: 7, title: "Build fix", label: "Claude Code" }], open: id => opened.push(id),
     fresh: () => freshCount++, settings: page => pages.push(page) });
   more.find(i => i.label === "Build fix")?.run();
-  more.find(i => i.label === "New conversation")?.run();
+  more.find(i => i.label === "New conversation" && i.hint === "In the Chat")?.run();
   more.find(i => i.label === "Agents" && i.hint === "Settings")?.run();
   assert.deepEqual([opened, freshCount, pages], zeca ? [[7], 1, ["agents"]] : [[], 0, ["agents"]], "conversations and New only with Zeca on; Settings pages always");
   // A Settings page behind a Lab is offered only while that Lab is on.
   const withLabs = labs => paletteItems({ sessions: [], focus() {}, review() {}, command: null, tab() {}, settings() {}, labs });
   assert.ok(!more.some(i => i.label === "Machines") && !withLabs({}).some(i => i.label === "Machines"), "Machines is not in the palette with its Lab off");
   assert.ok(withLabs({ wsl: true }).some(i => i.label === "Machines" && i.hint === "Settings"), "and is with it on");
+  // X3: every Settings row of the search index, found by typing, opens Settings at that row.
+  const rows = more.filter(i => i.hint.startsWith("Settings · "));
+  assert.equal(rows.length, SETTINGS_INDEX.filter(r => r.place !== "machines").length, "each indexed row once, Machines' behind its Lab");
+  assert.ok(rows.every(i => i.searchOnly), "rows wait for a query instead of burying the list");
+  pages.length = 0;
+  rows.find(i => i.label === "Name conversations with a model").run();
+  const found = settingsRow(pages[0]);
+  assert.deepEqual(found, { place: "chat", title: "Name conversations with a model" }, "the link names the row on its page");
+  assert.equal(settingsRow(settingsRowLink(0)), SETTINGS_INDEX[0]);
+  for (const bad of ["chat", "general-0", "chat-99999", "chat-1x"]) assert.equal(settingsRow(bad), null, bad);
+  assert.ok(withLabs({ wsl: true }).some(i => i.hint === "Settings · Machines"));
+  // X3: the themes, but not the one in use.
+  const switched = [];
+  const themed = paletteItems({ sessions: [], focus() {}, review() {}, command: null, tab() {}, theme: { current: "dark", set: id => switched.push(id) } });
+  const themes = themed.filter(i => i.hint === "Switch theme");
+  assert.deepEqual(themes.map(i => i.label), ["Theme: Light", "Theme: SP Night: Noite Paulista", "Theme: SP Night: Garoa", "Theme: SP Night: Pico do Jaraguá"]); // check-english:allow
+  themes[0].run(); assert.deepEqual(switched, ["light"]);
+  assert.ok(!items.some(i => i.hint === "Switch theme"), "the island's palette has no theme switch");
 }
 console.log("check-surface-continuity: five tabs, keyboard order with Zeca on/off, palette removal, retained continuation/memory, conversations and Settings pages");
 

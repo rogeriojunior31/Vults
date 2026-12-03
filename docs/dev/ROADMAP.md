@@ -54,7 +54,9 @@ Agents page and shorter copy (3).
 - [x] W4, W5 · Create PR from the chat (prepared-write card); Open PR, checks dot (*Open issue* waits for an issue linked to the conversation) · P1 · M · Needs: C4
 - [x] T2 · Pin, archive (list and Unarchive), confirm delete (always asks; no setting to turn it off) · P1 · M · Needs: C2
 - [x] X5, X6 · Ask about lines in Changes, quote a reply; *Work on this* from an issue or PR · P2 · M · Needs: C2
-- [x] T3, T4, T5 · Titles by a model (Claude Code conversations; live naming not yet run against the model); fork from a reply; search every conversation · P2 · M
+- [x] T3, T4, T5 · Titles by a model (Claude Code, Codex and API-provider conversations, each by the engine it talks to; live naming not yet run against a model); fork from a reply; search every conversation · P2 · M
+- [x] X3, X13, X15 · The palette's themes and every Settings row (opened at that row); the pace word beside the % in the chat's model picker; Ctrl+B for the Chat's conversations panel and the Nest's keys in Keyboard shortcuts · P2 · S
+- [x] X4, X9, X10, X12, X14 · Fallback when a plan is at its limit; *Open logs folder* and *Copy a report*; Quit asks while a turn runs; skills in the `/` menu; favorite models · P2 · S
 - [x] W6 · Docs and checks for the bar · P1 · S
 
 **D. Usage like t3code's** (section 11)
@@ -73,13 +75,13 @@ end as *finished* on the island and die in the chat)
 - [x] R5 · Codex and ACP: a subagent's thread or session no longer ends the turn or speaks in the reply; Codex's spawned agents show as *Agent* rows · P1 · M
 - [x] R3 · The island and the Nest show each subagent and what it does · P1 · M
 - [x] R7 · Conversations run side by side: opening another leaves the running one going (Zeca's chat; a specialist's still waits) · P1 · L
-- [ ] R8 · Engine fixtures (Claude background subagent after the root result, Codex child thread, OpenCode child session) and the guide · P1 · M
+- [x] R8 · Engine fixtures (Claude background subagent after the root result, Codex child thread, OpenCode child session) and the guide · P1 · M
 
 **E. Scheduled tasks** (section 5: the vultures that fly in, work and leave)
-- [ ] S1-S4 · Design and rule 2, the Lab, the store, the gate feature `ROUTINES` · P1 · M
-- [ ] S5 · A specialist's run on the wire with its own bird (closes UX8-PROJ) · P1 · M
-- [ ] S6-S7 · A run with no window, access capped; the scheduler · P1 · L
-- [ ] S8-S9 · The flight in and out on the island; notifications · P1 · M
+- [x] S1-S4 · Design (t3-parity section 5, *Design*), the Lab `scheduled-tasks`, the store (migration 40), the gate feature `ROUTINES` (48 runs a day). Open: CLAUDE.md rule 2 and 4's sentences, the owner's edit · P1 · M
+- [x] S5 · A specialist's run on the wire with its own bird (closes UX8-PROJ) · P1 · M
+- [x] S6-S7 · A run with no window (the hand-off's runtime, `Unattended`: access capped, destructive calls and questions wait, a card past its deadline fails the run), the scheduler (`app/src/routines.rs`: local time, DST, one missed run after a sleep, a busy specialist waited for), a minimal list in Settings → Chat & voice. Open: the walk in the running app with a real engine · P1 · L
+- [x] S8-S9 · The flight in and out on the island (a run's bird stays done a few seconds, failed until seen; a click opens its chat); notifications, quiet while its chat is in view. Quick's Chat tab stays for specialists with Zeca off; island drops go to the specialist shown (folders refused). Built 2026-12-02, tested without a desktop (core tests, `scripts/check-quick-specialist.mjs`). Open: the walk in the running app (the done pose and the notification on KDE Wayland and X11), and a notification's click opening the specialist's chat (it brings the island up today) · P1 · M
 - [ ] S10-S12 · Specialists, Scheduled tasks (editor with the vulture), the *Scheduled* mark, docs · P1 · L · Needs: C2
 
 **F. Deeper work**
@@ -95,12 +97,17 @@ end as *finished* on the island and die in the chat)
 - [x] Section 4 step 7 · Commit from Changes: message, confirmation over a fresh read, mark-checked (push and PR stay with the forge bar) · P2 · S
 - [x] Section 4 step 3 · Recent by project: a group per folder, *+* for a new conversation there (by folder; the project record of step 1 later) · P2 · S
 - [x] Section 4 review fixes · Commit from Changes refuses a diff that left files out; the handoff quotes text so it cannot close itself or speak as the user; continued and forked conversations keep the outside taint; a reopened conversation keeps its project instructions with the memory off; a worktree is not removed with ignored files or another conversation in it; worktrees share their repository's instructions and actions, and Recent groups them under it; Push offered for commits ahead, beside an open pull request; *Continue in a new conversation* in the Nest's Recent; the Project tab cannot erase unread instructions; a compact workspace bar under 600 px; quick actions named for screen readers · P2 · M
-- [ ] Section 4 · Code: the project record's remaining fields (title, default engine, model and effort; instructions, actions and the per-folder picks folded in from `settings.json`); one live turn each for Codex and an ACP engine to confirm `conversation_read` through Zeca's MCP server (every CLI engine gets it now; Codex's approval form is from its schema, not yet from a real call) · P2 · L
+- [x] Section 4 · Code: the project record's remaining fields (store migration 39: title, default engine, model and effort, instructions, actions and the per-folder picks, folded in once from `settings.json`); the Project tab edits the defaults and a new conversation in the project starts with them · P2 · L
+- [ ] Section 4 · One live turn each for Codex and an ACP engine to confirm `conversation_read` through Zeca's MCP server (every CLI engine gets it now; Codex's approval form is from its schema, not yet from a real call; needs real accounts) · P2 · S
 - [x] X7 · Steer a running turn: *Send now* on a queued message, Claude only (stream-json `priority: next`, read back by `--replay-user-messages`) · P2 · M
-- [ ] X11 · Zeca hands a task to a specialist (Labs) · P2 · M
-- [x] B2 · A session's local servers on its card, *Open* in the system browser (a Vults preview window waits for B3) · P2 · M
-- [ ] B1 · Open links in the system browser or a Vults window (needs B3's window) · P2 · S
-- [ ] B3, T7 · Preview window; resume after a usage limit (Lab) · P3 · L
+- [x] X11 · Zeca hands a task to a specialist (Labs): `specialist_ask` · P2 · M
+- [x] X11b · `specialist_ask` for Zeca on Claude Code and Codex (the host tool relay beside `vults-zeca`) · P2 · M
+- [ ] X11c · `specialist_ask` for Zeca in a WSL distro's folder (the relay published there), then out of Labs. Built 2026-12-02: his turn's config in the distro names `vults-zeca` and `vults-specialist`, each under its own relay word (no protocol change), and Claude Code's idle limit on a silent MCP call is raised for his turns to the card plus the run. Open, and why the Lab stays: the walk in the running app, a real Claude Code and Codex turn through the relay in a distro (only fakes and the stand-in were run), and a hand-off longer than 30 minutes on a real Claude Code · P3 · S · Needs: X11b
+- [x] B2 · A session's local servers on its card, *Open* where links open (B1) · P2 · M
+- [x] B1 · *Open links in* (Settings → General): the system browser or the preview window, Ctrl+click always the system one; cards' and alerts' links, an issue's *Open in GitHub* and B2's *Open* follow it. Built 2026-12-02, tested without a desktop (`scripts/check-preview.mjs`, the settings' Rust tests). Open: the walk in the running app · P2 · S
+- [ ] B3 · Preview window behind the Lab `preview`: address bar, back and forward, reload, *Open in browser*, *Screenshot into the chat*; http(s) only, never the app's own origin, the page in no capability (no IPC), incognito, no downloads, no agent. Built 2026-12-02, its URL filter and bar tested without a desktop; back and forward greyed out without history, from WebKitGTK's and WebView2's own history (`check-preview.mjs`). A Ctrl+click on the island reads as a plain click on Wayland while the island has no keyboard (documented in the guide). Open: the walk in the running app (the two webviews' layout on KWin, the screenshot on WebKitGTK and WebView2), macOS's screenshot · P3 · L
+- [x] T7 · Resume after a usage limit (Lab `resume-after-limit`): *Resume when it resets* at the engine's own reset, one wait per conversation, cancelled by Stop, quitting or Zeca off; settling idle conversations after the days chosen · P3 · L
+- [ ] T7 · One live limit with each engine to confirm the words it fails with and the reset it reports (Claude Code's `|<epoch>` form, Codex's `usageLimitExceeded`); a reset only in words ("resets 3pm") is not read · P3 · S
 
 **G. Icons across the whole app** (section 13, after A to F so each surface is redrawn once)
 - [x] I1 · Inventory and a check against new hand-drawn icons and glyphs (`scripts/check-icons.mjs`, its floor in `icons-baseline.json`) · P1 · S
@@ -211,18 +218,18 @@ CHANGELOG line. Every config write follows rule 3.
 
 ## Chat and Zeca
 
-- [ ] UX8-QS · Agent profiles in Quick, reusing the Nest's owner; cards keep priority · P1 · M · Needs: ACC-UX8
-- [ ] UX8-PROJ · Specialist runs on the wire with their profile identity, never two birds · P1 · M · Needs: UX8-QS
-- [ ] K1 · When Zeca speaks unasked: now, debrief or never; at most 4 lines an hour; silent in full screen; a card still opens the island with the budget spent · P1 · M
-- [ ] K2 · Debrief on return in Quick's reserved slot · P2 · M · Needs: K1
-- [ ] K3 · A risk line and out-of-scope warning per card; obvious reads batched, still one click · P2 · M · Needs: W2
-- [ ] Z8 · Warn on a fetch's own card before the call · P2 · S
+- [x] UX8-QS · Agent profiles in Quick, reusing the Nest's owner; cards keep priority · P1 · M · Needs: ACC-UX8
+- [x] UX8-PROJ · Specialist runs on the wire with their profile identity, never two birds · P1 · M · Needs: UX8-QS
+- [x] K1 · When Zeca speaks unasked: now, debrief or never; at most 4 lines an hour; silent in full screen; a card still opens the island with the budget spent · P1 · M. Built 2026-12-02 (`crates/core/src/speech.rs`): the lines are the away digest, the Monday recap and a connector's alert (the start-up hello is not one: the user just started the app); over the budget, in full screen or under *never* a line waits in the island without opening it. Full screen is read on Windows only (`SHQueryUserNotificationState`); Linux compositors don't tell, so there nothing is full screen. Open: the walk in the running app
+- [x] K2 · Debrief on return in Quick's reserved slot · P2 · M · Needs: K1. Built 2026-12-02: away is the existing locked screen or *Paused* (Windows has no lock signal yet, so only *Paused* there); the held lines and the night's debrief (`debrief_told` keeps it from coming back) show once in Quick's news, until × or Quick folds after showing them. Open: the walk in the running app
+- [x] K3 · A risk line and out-of-scope warning per card; obvious reads batched, still one click · P2 · M · Needs: W2. Built 2026-12-02 (`crates/core/src/risk.rs`): the risk from `policy::classify`; the warning compares the session's start folder with the tool's folder (W2's `workdir`, parsed for Codex, Qwen and OpenCode) and a file tool's path, and says nothing when either is unknown; paths inside a shell command are not read. Obvious reads start ticked in the Nest's *Answer several* (the existing batch), still one click on *Allow selected*. Open: the walk in the running app
+- [x] Z8 · Warn on a fetch's own card before the call · P2 · S
 - [ ] M7f · The broader `vults-zeca` MCP for Codex through the installer · P2 · M
 - [ ] Z6f · OpenAI Responses API with native compaction, once testable with a key · P3 · M
 - [ ] T1-T6 · Conversations like t3code's Threads: new-conversation defaults in Settings, pin and archive, titles by a model, fork from a reply, search every conversation, copy as Markdown (docs/dev/t3-parity.md §7) · P2 · M
-- [ ] T7 · Resume after a usage limit resets; settle idle conversations (Lab first) · P3 · L
-- [ ] B1-B2 · Open links in the system browser or a Vults window; a session's local server on its card with Open (t3-parity §8) · P2 · S-M
-- [ ] B3-B4 · A preview window, then agent access to it through the `vults-zeca` MCP, each act a card (Lab first) · P3 · L
+- [x] T7 · Resume after a usage limit resets; settle idle conversations (Lab first) · P3 · L
+- [x] B1-B2 · Open links in the system browser or a Vults window; a session's local server on its card with Open (t3-parity §8) · P2 · S-M
+- [ ] B3-B4 · A preview window (built behind its Lab, see above), then agent access to it through the `vults-zeca` MCP, each act a card (Lab first) · P3 · L
 - [ ] LATER · Each needs a design pass first: routines (K4), proposals from repeated denials (K5), skills (K6), Zeca as an ACP agent (K10), Studio library (UX9), scoped investigations (UX10) · P3
 
 ## Dictation

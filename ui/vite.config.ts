@@ -18,6 +18,7 @@ export default defineConfig({
         widget: resolve(here, "widget.html"),
         nest: resolve(here, "nest.html"),
         setup: resolve(here, "setup.html"),
+        preview: resolve(here, "preview.html"),
       },
     },
   },

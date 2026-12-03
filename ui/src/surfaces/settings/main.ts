@@ -4,12 +4,12 @@ import { failure } from "../../errors";
 import { dictationStatus } from "../../island/dictation";
 import { sidePanel } from "../nest/panels";
 import { createRecentAnswers } from "../nest/records";
-import { applyTheme, DEFAULT_THEME } from "../../theme";
+import { applyTheme, DEFAULT_THEME, THEMES } from "../../theme";
 import { ISLAND_WIDTHS, restoreWidth, saveWidth, watchWidth } from "../../island/geometry";
 // Settings, a webview of the Nest's window (ADR 0006): a sidebar and one page per section. Installing hooks always goes through a
 // diff the user reviews first.
 import { getVersion } from "@tauri-apps/api/app";
-import { Bridge, type WebEngine, type WebSettings, type ApiProvider, type ConnectorStatus, type Flock, type InstallAgent, type InstallPreview, type InstallStatus, type Corner, type Presence, type ProjectPrefs, type Rule, type VoiceStatus, type ChatAccess, type ChatProvider, type ModelChoice, type UpdateStatus, type DictationPermission, type DictationMusic, type Theme, type MachineRow, type MachineProject } from "../../bridge";
+import { Bridge, type WebEngine, type WebSettings, type ApiProvider, type ConnectorStatus, type Flock, type InstallAgent, type InstallPreview, type InstallStatus, type Corner, type Presence, type ZecaSpeaks, type ProjectPrefs, type Rule, type VoiceStatus, type ChatAccess, type ChatProvider, type ModelChoice, type UpdateStatus, type DictationPermission, type DictationMusic, type Theme, type MachineRow, type MachineProject } from "../../bridge";
 import { SPECIES, speciesSet } from "../../character/flock";
 import { LOOK_GROUPS, dress } from "../../character/looks";
 import { drawFrame, frameAt, type Frame } from "../../character/sprites";
@@ -17,13 +17,14 @@ import { perchOf } from "../../character/zeca";
 import { AGENTS as REGISTRY } from "../../agents";
 import { acpSummary, apiSummary, dot, engineSummary } from "./provider-status";
 import { brandMark } from "../../brands";
-import { setPlaceShown, createSettingsSearch, setListedRows, type Found } from "./search";
+import { setPlaceShown, createSettingsSearch, setListedRows, settingsRow, type Found } from "./search";
 import { LABS, labOn } from "../../labs";
 import { CONNECTORS, connectorError } from "../../connectors";
 import { FLOCK_POOLS, FLOCKS } from "./flock-pools";
 import { el } from "../../dom";
 import { button, confirmed, diff, disclosure, row, saveSetting, setDefaults, takeDefault, toggle, withDefault } from "./pieces";
 import { policiesSection, policyCount, policyEditing, refreshPolicies } from "./policies";
+import { routinesSection } from "./routines";
 import { createDoctor } from "./doctor";
 import { createMeetingAssets } from "./meeting-assets";
 import { createRealtimeSettings } from "./realtime";
@@ -45,6 +46,8 @@ import { Sound } from "../../sound";
 import { icon } from "../../island/icons";
 import { GROUPS, PAGES, pageShown, type Page } from "./pages";
 import { tabByKey } from "../nest/head";
+import { openLinksRow } from "./open-links";
+import type { OpenLinks } from "../../links";
 
 /** The agents Settings installs, from the registry; a retired one shows only while its hooks are still there, to remove
  *  them. */
@@ -166,10 +169,13 @@ window.addEventListener("keydown", (e) => {
 const asked = (section: string): Page | null => section === "chatmemory" ? "zeca" : section === "dictationdiagnostics" ? "about" : dictationSetting(section) ? "dictation" : PAGES.find((p) => p.id === section)?.id ?? null;
 /** The page the app asked for (the tray's Set up agents…), else General until the agents are read:
  *  Agents when one has no hooks yet or older ones (`chooseStart`). */
-let focusDestination = dictationSetting(location.hash.slice(1)) !== null || location.hash.slice(1) === "chatmemory";
-let chatSection: "memory" | null = location.hash.slice(1) === "chatmemory" ? "memory" : null;
-let dictationSection: DictationSetting = dictationSetting(location.hash.slice(1)) ?? "voice";
-const linked = asked(location.hash.slice(1));
+/** Opened from the palette at one row (X3): its page, and the row is landed on once drawn. */
+const linkedRow = settingsRow(location.hash.slice(1));
+const linkedPlace = linkedRow?.place ?? location.hash.slice(1);
+let focusDestination = dictationSetting(linkedPlace) !== null || linkedPlace === "chatmemory";
+let chatSection: "memory" | null = linkedPlace === "chatmemory" ? "memory" : null;
+let dictationSection: DictationSetting = dictationSetting(linkedPlace) ?? "voice";
+const linked = asked(linkedPlace);
 let page: Page = linked ?? "general";
 /** The user went to a page: the start page no longer moves. */
 let navigated = linked !== null;
@@ -220,6 +226,8 @@ let chatFallback: ChatProvider | null = null;
 let chatEngine: ChatProvider | null = null;
 /** Conversations named by a small model after their first reply (T3). */
 let chatTitles = false;
+/** Days without activity before a conversation's engine is released (T7's Lab); null, never. */
+let chatSettleDays: number | null = null;
 /** Each engine's models in Settings → Agents, read on a click (an ACP engine starts a session to list them). */
 const engineModels = new Map<string, { models: ModelChoice[] | null; failed: boolean; filter: string; def: string | null }>();
 let newModels: { engine: ChatProvider; models: ModelChoice[] | null; model: string | null } | null = null;
@@ -297,6 +305,11 @@ let journalSummary = false;
 let localEmbeddings = false;
 let memorySuggest = false;
 let sleep = false;
+/** When Zeca's unasked lines come forward (K1). */
+let zecaSpeaks: ZecaSpeaks = "now";
+let routinesSwitch = false;
+/** Built once and kept across repaints: it loads its own list. */
+let routinesList: ReturnType<typeof routinesSection> | null = null;
 let antigravityApprovals = false;
 /** Settings → Labs: the beta features turned on, by key. */
 let labs: Record<string, boolean> = {};
@@ -306,6 +319,7 @@ const downloading = new Map<string, number>();
 let voiceError: string | null = null;
 let autostart = false;
 let keepAwake = true;
+let openLinks: OpenLinks = "system";
 let foldAfter = 15;
 let openOnHover = false;
 /** The language chosen, or null to follow the system. */
@@ -315,14 +329,6 @@ let theme: Theme = DEFAULT_THEME;
 let themeNote: string | null = null;
 /** A theme being saved: the tiles wait, so two clicks never race. */
 let themeSaving = false;
-/** SP Night's flavors keep their names in every language. */
-const THEMES: [Theme, string][] = [
-  ["dark", tk("Dark")],
-  ["light", tk("Light")],
-  ["sp-night-paulista", "SP Night: Noite Paulista"],
-  ["sp-night-garoa", "SP Night: Garoa"],
-  ["sp-night-jaragua", "SP Night: Pico do Jaraguá"], // check-english:allow
-];
 /** Seconds the open island waits before folding, as the settings offer them. */
 const FOLD_CHOICES = [5, 10, 15, 30, 60];
 let zecaSpecies = "atratus";
@@ -1689,7 +1695,7 @@ function themeTiles(): HTMLElement {
 function generalPage(): HTMLElement[] {
   return [
     el("h1", { text: t("General") }),
-    el("p", { class: "lede", text: t("Startup, plan usage and the price list Vults uses for cost estimates.") }),
+    el("p", { class: "lede", text: t("Startup, where links open, plan usage and the price list Vults uses for cost estimates.") }),
     el("h2", { class: "settings-group-title", text: t("Startup") }),
     el("section", { class: "card rows" },
       row(
@@ -1713,6 +1719,13 @@ function generalPage(): HTMLElement[] {
         t("Your agents, Zeca and the flock, dictation and connections, one step each."),
         button(t("Run the setup again"), () => void Bridge.openSetup()),
       ),
+    ),
+    el("h2", { class: "settings-group-title", text: t("Links") }),
+    el("section", { class: "card rows" },
+      openLinksRow(openLinks, labOn(labs, "preview"), async to => {
+        await Bridge.setOpenLinks(to);
+        openLinks = to;
+      }),
     ),
     el("h2", { class: "settings-group-title", text: t("Usage and prices") }),
     el("section", { class: "card rows" },
@@ -2061,6 +2074,9 @@ function shortcutsPage(): HTMLElement[] {
       row(t("Command palette"), t("Find a session, open a tab or prepare a chat command in Quick or Room."), keycaps("Ctrl+K")),
       row(t("New conversation"), t("Starts a new chat conversation in the Room, as /new does."), keycaps("Ctrl+N")),
       row(t("The Nest's tabs"), t("Choose Flock, Chat, Dictation, Connections or Activity. Esc leaves Full."), keycaps("Alt+1–5")),
+      row(t("Conversations panel"), t("Shows or folds the list of conversations beside the Room's Chat."), keycaps("Ctrl+B")),
+      row(t("Find in the conversation"), t("Searches what was said in the open conversation."), keycaps("Ctrl+F")),
+      row(t("Earlier messages"), t("In an empty message box, brings back what you sent before."), keycaps("↑ ↓")),
     ),
     el("h2", { class: "settings-group-title", text: t("Dictation") }),
     ...dictation,
@@ -2518,6 +2534,22 @@ function newConversationRows(): HTMLElement[] {
       chatTitles = on;
     }),
   ));
+  // Settling idle conversations comes with its Lab (T7): off, nothing is released.
+  if (labOn(labs, "resume-after-limit")) {
+    const days = (n: number) => n === 1 ? t("After 1 day") : t("After {n} days", { n });
+    rows.push(row(
+      t("Settle idle conversations"),
+      t("A conversation left this long releases its engine's process. Nothing is deleted: your next message there resumes it."),
+      dropdown<number | null>(
+        [{ value: null, label: t("Never") }, ...[1, 3, 7, 14, 30].map(n => ({ value: n, label: days(n) }))],
+        chatSettleDays,
+        async (v) => {
+          await Bridge.setChatSettleDays(v);
+          chatSettleDays = v;
+        },
+      ),
+    ));
+  }
   return rows;
 }
 
@@ -2614,6 +2646,7 @@ function chatPage(): HTMLElement[] {
         ),
       ),
     ),
+    ...(labOn(labs, "scheduled-tasks") ? scheduledRows() : []),
     el("h2", { class: "settings-group-title", text: t("Setup") }),
     el("section", { class: "card rows" },
       row(
@@ -2632,6 +2665,33 @@ function chatPage(): HTMLElement[] {
   ];
 }
 
+
+/** Scheduled tasks (Lab): the gate's switch for their runs, and the minimal list (S10 comes later). */
+function scheduledRows(): HTMLElement[] {
+  routinesList ??= routinesSection({
+    list: Bridge.routinesList,
+    add: Bridge.routineAdd,
+    enable: Bridge.routineEnable,
+    runNow: Bridge.routineRunNow,
+    remove: Bridge.routineDelete,
+  });
+  return [
+    el("h2", { class: "settings-group-title", text: t("Scheduled tasks") }),
+    el("section", { class: "card rows" },
+      row(
+        t("Scheduled runs"),
+        t("Let scheduled tasks start on their own. Each run calls its specialist's engine on your behalf, at most 48 runs a day, each kept in the local trace."),
+        toggle(withDefault("routines", routinesSwitch), async (on) => {
+          await Bridge.setRoutines(on);
+          routinesSwitch = on;
+          routinesList?.reload();
+        }),
+        t("A run answers only what your policies cover, never with full access unless you chose it for that task. Anything else waits for you as a card, and a card nobody answers in time stops the run. Run now works with this off."),
+      ),
+      routinesList,
+    ),
+  ];
+}
 
 function testButton(id: string): HTMLElement {
   const busy = !!voiceTest && (voiceTest.phase === "recording" || voiceTest.phase === "transcribing");
@@ -3151,6 +3211,25 @@ function memorySection(): HTMLElement[] {
   ];
 }
 
+/** Now, on your return, or never: the core holds the budget, this only says the choice. */
+function speakingChoice(): HTMLElement {
+  const box = segmented<ZecaSpeaks>(
+    [
+      { value: "now", label: t("Now") },
+      { value: "debrief", label: t("On your return") },
+      { value: "never", label: t("Never") },
+    ],
+    zecaSpeaks,
+    async (speaks) => {
+      await Bridge.setZecaSpeaks(speaks);
+      zecaSpeaks = speaks;
+    },
+  );
+  box.setAttribute("aria-label", t("When Zeca speaks unasked"));
+  box.classList.add("zeca-speaks");
+  return box;
+}
+
 function zecaPage(): HTMLElement[] {
   const canvases: { id: string; canvas: HTMLCanvasElement }[] = [];
   // Each preview perches on the same wire line, so their sizes compare at a glance.
@@ -3271,6 +3350,15 @@ function zecaPage(): HTMLElement[] {
             paint();
           }),
           t("Auto picks a seasonal hat: witch (Oct 1 to Nov 1), Santa (Dec 1 to 26), party (Dec 31 to Jan 2), bunny ears (Good Friday to Easter Monday). Other outfits only when you pick them."),
+        ),
+      ),
+      el("h2", { class: "settings-group-title", text: t("Speaking") }),
+      el("section", { class: "card rows" },
+        row(
+          t("When Zeca speaks unasked"),
+          t("News he brings on his own: what happened while you were away, last week's recap, a connection's alert. Cards always open the island."),
+          speakingChoice(),
+          t("Now opens the island for at most 4 of these an hour, and never while a full-screen app is in front (on Windows; Linux can't tell). On your return keeps them for when you unlock the screen or end a pause, with last night's debrief. Never leaves them waiting in the island."),
         ),
       ),
       ...memorySection(),
@@ -3409,7 +3497,7 @@ function placeName(place: string): string {
 }
 
 /** The row a search result opened, focused once its page is drawn. */
-let searchTarget: Found | null = null;
+let searchTarget: Found | null = linkedRow;
 /** What the pages list from data, for search: each agent, API provider and species, by its shown name. */
 function listSearchRows(): void {
   setListedRows([
@@ -3425,7 +3513,8 @@ listSearchRows();
 const narrowSettings = typeof window.matchMedia === "function" ? window.matchMedia("(max-width: 650px)") : null;
 narrowSettings?.addEventListener("change", () => render());
 
-const settingsSearch = createSettingsSearch(placeName, (row: Found) => {
+/** Opens the page a row sits on and lands on the row: a search result, or the palette's link. */
+function goToRow(row: Found): void {
   searchTarget = row;
   // An agent found opens its detail: choosing one only changes what is shown.
   const agent = AGENTS.find(a => row.key === `agent:${a.kind}`);
@@ -3433,7 +3522,8 @@ const settingsSearch = createSettingsSearch(placeName, (row: Found) => {
   const section = DICTATION_SETTINGS.find(s => `dictation${s.id}` === row.place);
   if (section) chooseDictation(section.id);
   else choosePage(row.place as Page);
-}, () => render());
+}
+const settingsSearch = createSettingsSearch(placeName, goToRow, () => render());
 
 const dictationNavigation = createDictationNavigation("dictationstyles", id => void Bridge.openNest(`dictation-${id}`), chooseDictation, () => chooseDictation("voice"));
 
@@ -3681,6 +3771,7 @@ void Bridge.appSettings().then((s) => {
   volume = savedVolume = s.volume;
   autostart = s.autostart;
   keepAwake = s.keepAwake ?? true;
+  openLinks = s.openLinks ?? "system";
   // The nearest choice: the file may hold any number in range.
   foldAfter = FOLD_CHOICES.reduce((a, b) => (Math.abs(b - s.foldAfter) < Math.abs(a - s.foldAfter) ? b : a));
   openOnHover = s.openOnHover;
@@ -3702,6 +3793,7 @@ void Bridge.appSettings().then((s) => {
   chatFallback = s.chatFallback ?? null;
   chatEngine = s.chatEngine ?? null;
   chatTitles = s.chatTitles ?? false;
+  chatSettleDays = s.chatSettleDays ?? null;
   if (!dictationInsertChanged) dictationInsert = s.dictationInsert;
   dictationInsertAvailable = s.dictationInsertAvailable;
   dictationWayland = s.dictationWayland;
@@ -3711,6 +3803,8 @@ void Bridge.appSettings().then((s) => {
   localEmbeddings = s.localEmbeddings;
   memorySuggest = s.memorySuggest;
   sleep = s.sleep;
+  zecaSpeaks = s.zecaSpeaks ?? "now";
+  routinesSwitch = s.routines ?? false;
   antigravityApprovals = s.antigravityApprovals;
   labs = s.labs ?? {};
   // Opened straight on Machines, or on a page that names a distro: it reads once the Labs are known.
@@ -3747,6 +3841,11 @@ const refreshMonitors = () =>
 void refreshMonitors();
 // The tray asks an open window for one page (Set up agents…).
 Bridge.onSettingsSection((section) => {
+  const row = settingsRow(section);
+  if (row) {
+    goToRow(row);
+    return;
+  }
   const p = asked(section);
   if (p) {
     focusDestination = true;
@@ -3755,13 +3854,16 @@ Bridge.onSettingsSection((section) => {
   }
 });
 // The island's speaker button changes the sounds too: keep the toggle and the slider in step.
+Bridge.onRoutines(() => routinesList?.reload());
 Bridge.onSettings((s) => {
+  if (s.routines !== undefined) routinesSwitch = s.routines;
   if (s.labs !== undefined) {
     labs = s.labs;
     // A Lab brings or takes a page: the sidebar follows, and Machines reads once it exists.
     if (usesMachines(page) && pageShown("machines", labs)) void refreshMachines(renderMachines);
     render();
   }
+  if (s.openLinks !== undefined) { openLinks = s.openLinks; if (page === "general") render(); }
   if (s.questionAgents !== undefined) questionAgents.changed(s.questionAgents);
   cleanupSettings.update(s);
   meetingSettings.update(s);

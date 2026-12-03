@@ -124,6 +124,15 @@ enum Msg {
     Flock(core::flock::Flock),
     Outfit(core::looks::Outfit),
     Presence(core::Presence),
+    Speech(core::speech::Speak),
+    /// A full-screen app came to the front or left (Windows only: see `set_full_screen`).
+    #[cfg_attr(not(windows), allow(dead_code))]
+    FullScreen(bool),
+    /// The last night's debrief, not told yet.
+    Night {
+        day: String,
+        text: String,
+    },
     Lang(core::i18n::Lang),
     Dnd(Option<Instant>),
     #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
@@ -141,6 +150,8 @@ enum Msg {
         card: bool,
     },
     RunEnded(core::AgentUpdate),
+    /// A specialist conversation's turn, from its chat's stream (`core::specialist`).
+    Specialist(core::specialist::Run, core::specialist::Event),
     Connector(vults_connectors::Update),
     /// A paired phone's answer, its signature and key already checked (`phone`).
     Phone(vults_link::answer::Verified),
@@ -495,6 +506,7 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
         state.flock = s.flock;
         state.outfit = s.zeca_look;
         state.presence = s.presence;
+        state.speech.mode = s.zeca_speaks;
         state.projects = s.project_prefs();
         state.session_names = s.session_names.clone();
         state.dnd_until = crate::settings::dnd_instant(s.dnd_until);
@@ -1168,6 +1180,7 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
                 Some(Input::Connector(alert(e, state.lang)))
             }
             Msg::RunEnded(update) => Some(Input::RunEnded(update)),
+            Msg::Specialist(run, event) => Some(Input::Specialist { run, event }),
             Msg::Connector(vults_connectors::Update::Board { connector, rows }) => {
                 let rows = rows.map(|rows| {
                     rows.into_iter()
@@ -1207,6 +1220,9 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
             Msg::Flock(flock) => Some(Input::SetFlock(flock)),
             Msg::Outfit(outfit) => Some(Input::SetOutfit(outfit)),
             Msg::Presence(presence) => Some(Input::SetPresence(presence)),
+            Msg::Speech(speaks) => Some(Input::SetSpeech(speaks)),
+            Msg::FullScreen(full) => Some(Input::FullScreen(full)),
+            Msg::Night { day, text } => Some(Input::Night { day, text }),
             Msg::Lang(lang) => Some(Input::SetLang(lang)),
             Msg::Dnd(until) => Some(Input::SetDnd(until)),
             // Back at the screen: the news the notifications held back joins the digest.
@@ -1650,6 +1666,11 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
                         tracing::warn!(error = %e, "recap card not saved as read");
                     }
                 }
+                Effect::NightTold(day) => {
+                    if let Err(e) = crate::settings::edit(&app, |s| s.debrief_told = Some(day)) {
+                        tracing::warn!(error = %e, "nightly debrief not saved as told");
+                    }
+                }
                 Effect::JumpToTerminal(terminal) => {
                     #[cfg(windows)]
                     let windows_anchor = windows_terminals.anchor(&terminal);
@@ -1741,9 +1762,8 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
                         }
                     });
                 }
-                Effect::OpenUrl(url) => {
-                    use tauri_plugin_opener::OpenerExt;
-                    let _ = app.opener().open_url(url.as_str(), None::<&str>);
+                Effect::OpenUrl { url, system } => {
+                    let _ = crate::preview::open_link(&app, url.as_str(), system);
                 }
                 Effect::MergeRow {
                     connector,
@@ -2196,6 +2216,82 @@ pub async fn run_ended(app: &AppHandle, update: core::AgentUpdate) {
     let _ = app.state::<Inbox>().0.send(Msg::RunEnded(update)).await;
 }
 
+/// A specialist's turn started or ended: awaited, so its bird arrives before any step and leaves
+/// after the last.
+pub async fn specialist(app: &AppHandle, run: core::specialist::Run, event: core::specialist::Event) {
+    // An ended run's bird shows its pose for a while: a tick when it is over lets it leave on time.
+    let pose = matches!(event, core::specialist::Event::Ended(ref e) if *e != core::specialist::End::Stopped);
+    let inbox = app.state::<Inbox>().0.clone();
+    let _ = inbox.send(Msg::Specialist(run, event)).await;
+    if pose {
+        tauri::async_runtime::spawn(async move {
+            tokio::time::sleep(core::specialist::DONE_FOR).await;
+            let _ = inbox.send(Msg::Tick).await;
+        });
+    }
+}
+
+/// Longest profile id a window may name: ids are short (`custom-3`), and nothing longer is kept.
+const PROFILE_ID: usize = 64;
+
+/// A window shows a specialist's chat (`profile`), in view or not (folded, another tab), or Zeca's
+/// (none). The island's also says where its drops go; in view is seen (S8-S9).
+#[tauri::command]
+pub async fn specialist_shown(
+    window: tauri::Webview,
+    profile: Option<String>,
+    in_view: bool,
+    inbox: tauri::State<'_, Inbox>,
+) -> Result<(), ()> {
+    if !card_host(&window) || profile.as_ref().is_some_and(|p| p.len() > PROFILE_ID) {
+        return Err(());
+    }
+    if window.label() == crate::ISLAND {
+        crate::chat::set_island_recipient(profile.clone());
+    }
+    inbox
+        .0
+        .send(Msg::User(Intent::SpecialistShown {
+            window: window.label().to_owned(),
+            profile: profile.filter(|_| in_view),
+        }))
+        .await
+        .map_err(|_| ())
+}
+
+/// A window that shows no chat any more (the Nest closed).
+pub fn specialist_hidden(app: &AppHandle, window: &str) {
+    if let Some(inbox) = app.try_state::<Inbox>() {
+        let _ = inbox.0.try_send(Msg::User(Intent::SpecialistShown {
+            window: window.to_owned(),
+            profile: None,
+        }));
+    }
+}
+
+/// A specialist's ended run dismissed on its card: its bird leaves.
+#[tauri::command]
+pub async fn specialist_seen(
+    window: tauri::Webview,
+    profile: String,
+    inbox: tauri::State<'_, Inbox>,
+) -> Result<(), ()> {
+    if !card_host(&window) || profile.len() > PROFILE_ID {
+        return Err(());
+    }
+    inbox
+        .0
+        .send(Msg::User(Intent::SpecialistSeen { profile }))
+        .await
+        .map_err(|_| ())
+}
+
+/// A specialist's step, from the chat's stream without waiting: a step lost to a full queue only
+/// leaves the bird's last one showing.
+pub fn specialist_step(app: &AppHandle, run: core::specialist::Run, event: core::specialist::Event) {
+    let _ = app.state::<Inbox>().0.try_send(Msg::Specialist(run, event));
+}
+
 /// Request context without doing process IO on the domain loop.
 #[cfg(any(target_os = "linux", windows))]
 /// The sessions whose terminal is a process of this computer, for whatever matches one to a
@@ -2578,6 +2674,61 @@ pub async fn recap_dismiss(inbox: tauri::State<'_, Inbox>) -> Result<(), ()> {
         .map_err(|_| ())
 }
 
+/// The debrief on return read, or seen and folded away: it goes for good (K2).
+#[tauri::command]
+pub async fn debrief_dismiss(inbox: tauri::State<'_, Inbox>) -> Result<(), ()> {
+    inbox
+        .0
+        .send(Msg::User(Intent::DismissDebrief))
+        .await
+        .map_err(|_| ())
+}
+
+/// When Zeca's unasked lines come forward, for the core (`settings::set_zeca_speaks`).
+pub fn set_speech(app: &AppHandle, speaks: core::speech::Speak) -> Result<(), String> {
+    app.state::<Inbox>()
+        .0
+        .try_send(Msg::Speech(speaks))
+        .map_err(|_| "the app is busy".to_string())
+}
+
+/// A full-screen app is in front, or left. Only Windows says so (its notification state); on
+/// Linux the compositor tells no app, so nothing there is ever full screen to Zeca.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub fn set_full_screen(app: &AppHandle, full: bool) {
+    if let Some(inbox) = app.try_state::<Inbox>() {
+        let _ = inbox.0.try_send(Msg::FullScreen(full));
+    }
+}
+
+/// The last night's debrief, for the island to tell on the user's return: only with the memory
+/// on, and only a night not told before (`debrief_told`). At start-up and after each sleep.
+pub async fn tell_night(app: &AppHandle) {
+    if !crate::settings::memory(app) {
+        return;
+    }
+    let told = crate::settings::debrief_told(app);
+    let last = tauri::async_runtime::spawn_blocking(|| {
+        vults_store::Store::open(&crate::history::dir()).and_then(|s| s.sleep_last())
+    })
+    .await;
+    let Ok(Ok(Some(run))) = last else {
+        return;
+    };
+    if run.debrief.trim().is_empty() || told.as_deref() >= Some(run.day.as_str()) {
+        return;
+    }
+    if let Some(inbox) = app.try_state::<Inbox>() {
+        let _ = inbox
+            .0
+            .send(Msg::Night {
+                day: run.day,
+                text: run.debrief,
+            })
+            .await;
+    }
+}
+
 /// The digest ("While you were away") read and closed on the island.
 #[tauri::command]
 pub async fn digest_dismiss(inbox: tauri::State<'_, Inbox>) -> Result<(), ()> {
@@ -2800,7 +2951,8 @@ fn local_origin(url: &str) -> bool {
         && port.parse::<u32>().is_ok_and(|p| (1..=65535).contains(&p))
 }
 
-/// *Open* on a session's local server (B2): in the system browser, from the Nest only.
+/// *Open* on a session's local server (B2): where Settings → General opens links (the system
+/// browser, or the preview window), from the Nest only; `system` is a Ctrl+click.
 /// `machine` is the session's when it runs in a WSL distro: the server is then tried from this
 /// computer first, and a code says why it does not open (`machines::servers`).
 #[tauri::command]
@@ -2809,17 +2961,15 @@ pub async fn open_local_server(
     window: tauri::Webview,
     url: String,
     machine: Option<vults_core::MachineId>,
+    system: Option<bool>,
 ) -> Result<(), String> {
-    use tauri_plugin_opener::OpenerExt;
     if window.label() != crate::NEST || !local_origin(&url) {
         return Err("Only a local server's address opens here.".into());
     }
     if let Some(machine) = machine.filter(|machine| !machine.is_local()) {
         crate::machines::servers::check(&app, &machine, &url).await?;
     }
-    app.opener()
-        .open_url(url, None::<&str>)
-        .map_err(|e| e.to_string())
+    crate::preview::open_link(&app, &url, system.unwrap_or(false))
 }
 
 #[cfg(test)]
@@ -2899,20 +3049,33 @@ pub async fn step_diff(
 }
 
 #[tauri::command]
-pub async fn alert_open(key: String, inbox: tauri::State<'_, Inbox>) -> Result<(), ()> {
+pub async fn alert_open(key: String, system: Option<bool>, inbox: tauri::State<'_, Inbox>) -> Result<(), ()> {
     inbox
         .0
-        .send(Msg::User(Intent::OpenAlert { key }))
+        .send(Msg::User(Intent::OpenAlert {
+            key,
+            system: system.unwrap_or(false),
+        }))
         .await
         .map_err(|_| ())
 }
 
 /// A click on a row of a connector's card: the core opens its link, if it has a safe one.
 #[tauri::command]
-pub async fn board_open(connector: String, item: String, inbox: tauri::State<'_, Inbox>) -> Result<(), ()> {
+pub async fn board_open(
+    connector: String,
+    item: String,
+    system: Option<bool>,
+    inbox: tauri::State<'_, Inbox>,
+) -> Result<(), ()> {
+    let system = system.unwrap_or(false);
     inbox
         .0
-        .send(Msg::User(Intent::OpenRow { connector, item }))
+        .send(Msg::User(Intent::OpenRow {
+            connector,
+            item,
+            system,
+        }))
         .await
         .map_err(|_| ())
 }

@@ -95,8 +95,8 @@ git and the chat's agents run there.*
   also ask you a text question, as it can on Windows; your reply is text and never answers a card.
 - The `/` list offers the distro's Claude Code skills: yours in the distro's `~/.claude/skills` and
   the folder's `.claude/skills`.
-- With titles by a model on, a conversation is named by the distro's Claude Code, the one it talks
-  to.
+- With titles by a model on, a conversation is named by the distro's Claude Code or Codex, the one
+  it talks to.
 - A project action runs in a terminal of the distro, after you saw its command.
 - `/continue` picks among that distro's sessions and continues one there.
 - **Clean setup** works there too. Claude Code reads none of your setup in the distro. Codex gets
@@ -106,6 +106,9 @@ git and the chat's agents run there.*
   command line in the distro.
 - A specialist whose project is a distro folder runs the distro's Claude Code or a clean Codex
   there, as above. Its tools reach it through the bridge, and each write still asks you first.
+- With **Zeca hands tasks to specialists** on in **Settings → Labs**, Zeca's Claude Code or Codex in
+  a distro folder is offered the hand-off beside his own tools, through the bridge. The card is on
+  this computer, and the specialist runs where its own project is.
 
 ## Git, changes and worktrees
 

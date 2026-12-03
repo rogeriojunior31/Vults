@@ -267,6 +267,21 @@ body.still .compact.needs::after {
   flex: 1;
   min-width: 0;
 }
+/* The debrief on return (K2): a title, the held lines, then the night's reading, said as his. */
+.debrief { align-items: flex-start; border-radius: 14px; }
+.debrief > svg { margin-top: 2px; }
+.debrief-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.debrief-title { font-weight: 600; }
+.debrief-night-label {
+  font-size: var(--text-s);
+  color: var(--fg-muted);
+}
 /* The update question and notice: a title, one line of why, then their two chips. */
 .update-ask .digest-text,
 .update-notice .digest-text {
@@ -870,6 +885,20 @@ body.still .compact.needs::after {
   color: var(--warn);
 }
 .ask-why > svg { flex: none; }
+/* What could go wrong (K3), and a target outside the project folder, which warns. */
+.ask-risk {
+  font-size: var(--text-s);
+  color: var(--fg-muted);
+}
+.ask-outside {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-s);
+  color: var(--warn);
+  overflow-wrap: anywhere;
+}
+.ask-outside > svg { flex: none; }
 .diff {
   display: inline-flex;
   gap: 5px;
@@ -4082,6 +4111,10 @@ body.still :is(.message-enter, .attachment-enter, .menu.on, .typing i,
 .model-usage.critical { color: var(--error-text); }
 .usage-ring { display: inline-block; width: 14px; height: 14px; flex: none; border-radius: 50%; background: conic-gradient(currentColor var(--used), var(--control-border) 0); mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 0); }
 #island .model-usage { flex-direction: column; gap: 2px; font-size: 11px; line-height: 12px; }
+.model-usage .usage-pace { color: var(--fg-muted); font-size: 11px; white-space: nowrap; }
+.model-usage .usage-pace.ahead { color: var(--warn); }
+/* Quick's stacked figure has no room for a word: the tooltip keeps the pace there. */
+#island .model-usage .usage-pace { display: none; }
 
 .composer { position: relative; }
 .composer > .mention-menu { top: auto; bottom: calc(100% + 6px); left: 0; right: 0; min-width: 0; max-width: none; max-height: min(240px, 35vh); overflow-y: auto; box-sizing: border-box; z-index: 5; }
@@ -4143,6 +4176,16 @@ body.still .chat .approval-enter { animation: none; }
   color: var(--fg-dim);
   font-size: var(--text-s);
 }
+
+/* Quick's recipient (UX8-QS): the picker names who you talk to, in place of the name. */
+.chat-head:has(> .quick-recipient) > .chat-recipient { display: none; }
+.quick-recipient { position: relative; flex: none; display: flex; align-items: center; min-width: 0; }
+.quick-recipient > svg { position: absolute; right: 8px; pointer-events: none; color: var(--fg-dim); }
+.quick-recipient > .chat-recipient-picker { appearance: none; -webkit-appearance: none; height: 28px; max-width: 132px; min-width: 64px; box-sizing: border-box; padding: 4px 24px 4px 8px; border: 0; border-radius: var(--radius-control); background: var(--float); color: var(--fg); font: 500 var(--text-s)/18px var(--font); cursor: pointer; text-overflow: ellipsis; }
+.quick-recipient > .chat-recipient-picker:hover { background: var(--raised); }
+.quick-recipient > .chat-recipient-picker:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.quick-recipient > .chat-recipient-note { position: absolute; z-index: 5; top: calc(100% + 4px); left: 0; width: max-content; max-width: 260px; margin: 0; padding: 6px 8px; border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--float); color: var(--error-text); font-size: var(--text-s); }
+.quick-recipient > .chat-recipient-note[hidden] { display: none; }
 
 .specialist-choice { display: grid; gap: 12px; width: 300px; max-width: calc(100vw - 40px); max-height: max(100px, calc(100dvh - 180px)); overflow-y: auto; padding: 10px; }
 .specialist-choice-fields { display: grid; gap: 10px; }

@@ -725,10 +725,13 @@ fn quiet_index(intent: &Intent) -> Option<usize> {
         Intent::Skip { .. } => Some(16),
         Intent::Review { .. } => Some(17),
         Intent::Rename { .. } => Some(18),
+        Intent::SpecialistShown { .. } => Some(19),
+        Intent::SpecialistSeen { .. } => Some(20),
+        Intent::DismissDebrief => Some(21),
     }
 }
 
-const QUIET_INTENTS: usize = 19;
+const QUIET_INTENTS: usize = 22;
 
 /// Every quiet intent, aimed at the waiting permission, the waiting question, and things gone.
 fn quiet_intents() -> Vec<Intent> {
@@ -786,18 +789,32 @@ fn quiet_intents() -> Vec<Intent> {
         }
     }
     intents.push(Intent::Focus { session: None });
+    for profile in [Some("custom-3"), None] {
+        intents.push(Intent::SpecialistShown {
+            window: "island".into(),
+            profile: profile.map(str::to_owned),
+        });
+    }
+    intents.push(Intent::SpecialistSeen {
+        profile: "custom-3".into(),
+    });
     intents.push(Intent::DismissDigest);
     intents.push(Intent::DismissRecap);
+    intents.push(Intent::DismissDebrief);
     intents.push(Intent::FocusNext);
     intents.push(Intent::FocusPrevious);
     for k in ["k1", "gone"] {
-        intents.push(Intent::OpenAlert { key: k.into() });
+        intents.push(Intent::OpenAlert {
+            key: k.into(),
+            system: false,
+        });
         intents.push(Intent::DismissAlert { key: k.into() });
     }
     for item in ["i1", "gone"] {
         intents.push(Intent::OpenRow {
             connector: "github".into(),
             item: item.into(),
+            system: false,
         });
         intents.push(Intent::MergeRow {
             connector: "github".into(),
@@ -1664,12 +1681,18 @@ fn opening_an_alert_opens_only_a_safe_link() {
     visible(&mut s, alert("good", "https://github.com/me/app/pull/12"), now);
     visible(&mut s, alert("bad", "https://github.com.evil.example/x"), now);
     assert!(!s.view().alerts.iter().find(|a| a.key == "bad").unwrap().link);
-    let open = |k: &str| Input::User(Intent::OpenAlert { key: k.into() });
+    let open = |k: &str| {
+        Input::User(Intent::OpenAlert {
+            key: k.into(),
+            system: false,
+        })
+    };
     assert_eq!(
         visible(&mut s, open("good"), now),
-        vec![Effect::OpenUrl(
-            SafeUrl::parse("https://github.com/me/app/pull/12").unwrap()
-        )]
+        vec![Effect::OpenUrl {
+            url: SafeUrl::parse("https://github.com/me/app/pull/12").unwrap(),
+            system: false,
+        }]
     );
     assert!(visible(&mut s, open("bad"), now).is_empty());
     assert!(s.alerts.is_empty(), "opened alerts are done");
@@ -1742,13 +1765,31 @@ fn opening_a_row_opens_only_a_safe_link() {
         Input::User(Intent::OpenRow {
             connector: connector.into(),
             item: item.into(),
+            system: false,
         })
     };
     assert_eq!(
         visible(&mut s, open("github", "pr:me/app#12"), now),
-        vec![Effect::OpenUrl(
-            SafeUrl::parse("https://github.com/me/app/pull/12").unwrap()
-        )]
+        vec![Effect::OpenUrl {
+            url: SafeUrl::parse("https://github.com/me/app/pull/12").unwrap(),
+            system: false,
+        }]
+    );
+    // Ctrl+click carries through: the system browser, whatever the setting.
+    assert_eq!(
+        visible(
+            &mut s,
+            Input::User(Intent::OpenRow {
+                connector: "github".into(),
+                item: "pr:me/app#12".into(),
+                system: true,
+            }),
+            now
+        ),
+        vec![Effect::OpenUrl {
+            url: SafeUrl::parse("https://github.com/me/app/pull/12").unwrap(),
+            system: true,
+        }]
     );
     assert!(visible(&mut s, open("github", "pr:me/app#13"), now).is_empty());
     assert!(visible(&mut s, open("github", "pr:me/app#99"), now).is_empty());
@@ -4025,6 +4066,66 @@ fn at_the_top_of_the_screen_nothing_goes_to_the_desktop() {
 }
 
 #[test]
+fn a_specialists_end_notifies_unless_its_chat_is_in_view() {
+    let now = Instant::now();
+    let run = || specialist::key(&reviewer()).session_id;
+    let mut s = in_preset(Presence::Panel);
+    let mut n = Notifier::default();
+    specialist_said(&mut s, specialist::Event::Started, now);
+    assert!(n.update(&s, ON).is_empty(), "a run at work is no news");
+    specialist_said(&mut s, specialist::Event::Ended(specialist::End::Done), now);
+    let shown = n.update(&s, ON);
+    let Some(Change::Show { notice, .. }) = shown.first() else {
+        panic!("no notification");
+    };
+    assert_eq!(
+        (notice.kind, notice.title.as_str()),
+        (Kind::Finished, "Reviewer finished")
+    );
+    // The bird leaves after its pose; the notification stays until the chat is seen.
+    visible(&mut s, Input::Tick, now + specialist::DONE_FOR);
+    assert!(s.sessions.is_empty());
+    assert!(n.update(&s, ON).is_empty(), "still shown");
+    visible(
+        &mut s,
+        Input::User(Intent::SpecialistShown {
+            window: "island".into(),
+            profile: Some("custom-3".into()),
+        }),
+        now,
+    );
+    assert_eq!(
+        notes(n.update(&s, ON)),
+        vec![(run(), None)],
+        "its chat opened: withdrawn"
+    );
+
+    // A failure with its chat in view tells nothing; out of view, it does.
+    specialist_said(&mut s, specialist::Event::Started, now);
+    specialist_said(
+        &mut s,
+        specialist::Event::Ended(specialist::End::Failed(None)),
+        now,
+    );
+    assert!(n.update(&s, ON).is_empty(), "the user is looking at it");
+    visible(
+        &mut s,
+        Input::User(Intent::SpecialistShown {
+            window: "island".into(),
+            profile: None,
+        }),
+        now,
+    );
+    specialist_said(&mut s, specialist::Event::Started, now);
+    specialist_said(
+        &mut s,
+        specialist::Event::Ended(specialist::End::Failed(None)),
+        now,
+    );
+    assert_eq!(notes(n.update(&s, ON)), vec![(run(), Some(Kind::Failed))]);
+}
+
+#[test]
 fn one_notification_per_session_replaced_and_withdrawn() {
     let mut s = in_preset(Presence::Panel);
     let mut n = Notifier::default();
@@ -4465,6 +4566,7 @@ fn the_digest_is_one_whole_sentence_per_case() {
         failed,
         waiting,
         waited: Duration::from_secs(5 * 60),
+        speak: true,
     };
     let say = |d: Digest| i18n::digest(i18n::Lang::En, &d);
     assert_eq!(say(d(1, 0, 0)), "While you were away: 1 finished.");
@@ -5783,6 +5885,267 @@ fn the_chats_own_events_never_make_a_session_or_a_card() {
     assert!(visible(&mut s, chat(requested("z", "r1")), now).is_empty());
     assert!(s.sessions.is_empty());
     assert!(s.pending.is_empty());
+}
+
+fn reviewer() -> specialist::Run {
+    specialist::Run {
+        profile: "custom-3".into(),
+        name: "Reviewer".into(),
+        species: "gypaetus".into(),
+        look: looks::Outfit::Crown,
+        engine: AgentKind::Claude,
+        cwd: Some("/home/me/vults".into()),
+    }
+}
+
+fn specialist_said(s: &mut State, event: specialist::Event, now: Instant) -> Vec<Effect> {
+    visible(
+        s,
+        Input::Specialist {
+            run: reviewer(),
+            event,
+        },
+        now,
+    )
+}
+
+#[test]
+fn a_specialists_run_is_one_bird_with_its_profiles_identity() {
+    let mut s = State::default();
+    let now = Instant::now();
+    assert!(specialist_said(&mut s, specialist::Event::Started, now).is_empty());
+    let views = s.view().sessions;
+    assert_eq!(views.len(), 1);
+    let bird = &views[0];
+    assert_eq!(
+        bird.species, "gypaetus",
+        "the profile's species, never the pool's draw"
+    );
+    assert_eq!(bird.title.as_deref(), Some("Reviewer"));
+    assert_eq!(bird.project, "vults");
+    assert_eq!(bird.status, Status::Thinking);
+    let identity = bird.specialist.as_ref().expect("a specialist's identity");
+    assert_eq!(
+        (identity.profile.as_str(), identity.name.as_str()),
+        ("custom-3", "Reviewer")
+    );
+    assert_eq!(identity.look, looks::Outfit::Crown);
+
+    specialist_said(
+        &mut s,
+        specialist::Event::Step {
+            tool: "Read".into(),
+            detail: Some("main.rs".into()),
+        },
+        now,
+    );
+    let bird = s.view().sessions.remove(0);
+    assert_eq!(
+        (bird.status, bird.activity),
+        (Status::Working, Some(Activity::Read))
+    );
+    specialist_said(&mut s, specialist::Event::Waiting, now);
+    assert_eq!(s.view().sessions[0].status, Status::Approval);
+    assert!(
+        s.pending.is_empty(),
+        "its permission is the chat's card, never the island's"
+    );
+
+    specialist_said(&mut s, specialist::Event::Ended(specialist::End::Stopped), now);
+    assert!(s.sessions.is_empty(), "a run the user stopped leaves at once");
+    specialist_said(&mut s, specialist::Event::Thinking, now);
+    assert!(s.sessions.is_empty(), "late news brings no bird back");
+}
+
+#[test]
+fn a_specialists_finished_run_shows_done_for_a_moment_then_leaves() {
+    let mut s = State::default();
+    let now = Instant::now();
+    specialist_said(&mut s, specialist::Event::Started, now);
+    specialist_said(&mut s, specialist::Event::Ended(specialist::End::Done), now);
+    let bird = s.view().sessions.remove(0);
+    assert_eq!(
+        bird.status,
+        Status::Finished,
+        "the done pose, as a session's Done"
+    );
+    assert_eq!(bird.attention, Attention::Done);
+    assert!(!bird.watched, "its chat was not in view: the finish is news");
+    // What a click on it opens: its profile's chat, never a terminal or a rename.
+    assert_eq!(
+        bird.specialist.as_ref().map(|p| p.profile.as_str()),
+        Some("custom-3")
+    );
+    let key = specialist::key(&reviewer());
+    assert!(visible(&mut s, Input::User(Intent::Jump { session: key.clone() }), now).is_empty());
+    // Late steps of the ended turn bring it back to work no more.
+    specialist_said(&mut s, specialist::Event::Thinking, now);
+    assert_eq!(s.sessions[&key].status, Status::Finished);
+    visible(&mut s, Input::Tick, now + specialist::DONE_FOR / 2);
+    assert!(s.sessions.contains_key(&key), "still done a few seconds on");
+    visible(&mut s, Input::Tick, now + specialist::DONE_FOR);
+    assert!(s.sessions.is_empty(), "then the bird leaves");
+    // A new turn brings it back working.
+    specialist_said(&mut s, specialist::Event::Started, now + specialist::DONE_FOR * 2);
+    assert_eq!(s.view().sessions[0].status, Status::Thinking);
+}
+
+#[test]
+fn a_specialists_failed_run_stays_until_seen() {
+    let mut s = State::default();
+    let now = Instant::now();
+    let failed =
+        || specialist::Event::Ended(specialist::End::Failed(Some(" The model is overloaded. ".into())));
+    specialist_said(&mut s, specialist::Event::Started, now);
+    specialist_said(&mut s, failed(), now);
+    let bird = s.view().sessions.remove(0);
+    assert_eq!((bird.status, bird.attention), (Status::Failed, Attention::Failed));
+    assert_eq!(bird.note.as_deref(), Some("The model is overloaded."));
+    visible(&mut s, Input::Tick, now + specialist::DONE_FOR * 30);
+    assert_eq!(s.sessions.len(), 1, "a failure waits for the user");
+    // Dismissed on its card: it goes.
+    visible(
+        &mut s,
+        Input::User(Intent::SpecialistSeen {
+            profile: "custom-3".into(),
+        }),
+        now,
+    );
+    assert!(s.sessions.is_empty());
+
+    // Or its chat opened in a window: seen too.
+    specialist_said(&mut s, specialist::Event::Started, now);
+    specialist_said(&mut s, failed(), now);
+    let shown = |p: Option<&str>| {
+        Input::User(Intent::SpecialistShown {
+            window: "island".into(),
+            profile: p.map(str::to_owned),
+        })
+    };
+    visible(&mut s, shown(Some("custom-9")), now);
+    assert_eq!(s.sessions.len(), 1, "another profile's chat is not this one's");
+    visible(&mut s, shown(Some("custom-3")), now);
+    assert!(s.sessions.is_empty(), "opening its chat is seeing it");
+    // Never a running turn: seeing a chat only clears an ended one.
+    specialist_said(&mut s, specialist::Event::Started, now);
+    visible(&mut s, shown(None), now);
+    visible(&mut s, shown(Some("custom-3")), now);
+    assert_eq!(s.view().sessions[0].status, Status::Thinking);
+}
+
+#[test]
+fn a_specialists_end_in_view_is_no_news() {
+    let mut s = State::default();
+    let now = Instant::now();
+    visible(
+        &mut s,
+        Input::User(Intent::SpecialistShown {
+            window: "nest".into(),
+            profile: Some("custom-3".into()),
+        }),
+        now,
+    );
+    specialist_said(&mut s, specialist::Event::Started, now);
+    specialist_said(
+        &mut s,
+        specialist::Event::Ended(specialist::End::Failed(None)),
+        now,
+    );
+    let bird = s.view().sessions.remove(0);
+    assert_eq!(bird.status, Status::Failed, "the pose still shows");
+    assert!(bird.watched, "but no sound or reveal: its chat is in view");
+    visible(&mut s, Input::Tick, now + specialist::DONE_FOR);
+    assert!(
+        s.sessions.is_empty(),
+        "seen as it happened, it leaves as a finish does"
+    );
+}
+
+#[test]
+fn a_specialists_own_cli_never_adds_a_second_bird() {
+    let mut s = State::default();
+    let now = Instant::now();
+    specialist_said(&mut s, specialist::Event::Started, now);
+    // Its CLI runs with the chat's marker: whatever its hooks say, in the same folder, is the chat's.
+    let chat = |i: Input| match i {
+        Input::Agent(u) => Input::Chat(u),
+        other => other,
+    };
+    for event in [
+        AgentEvent::SessionStarted,
+        AgentEvent::PromptSubmitted,
+        AgentEvent::ToolStarted(Step {
+            activity: Activity::Run,
+            tool: "Bash".into(),
+            detail: Some("cargo test".into()),
+        }),
+    ] {
+        visible(&mut s, chat(agent("cli", event)), now);
+    }
+    visible(&mut s, chat(requested("cli", "r1")), now);
+    assert_eq!(s.view().sessions.len(), 1, "one bird for one run");
+    assert!(s.view().sessions[0].specialist.is_some());
+    assert!(s.pending.is_empty());
+
+    // The same profile under another engine replaces its bird; it never stands beside it.
+    let mut codex = reviewer();
+    codex.engine = AgentKind::Codex;
+    visible(
+        &mut s,
+        Input::Specialist {
+            run: codex,
+            event: specialist::Event::Started,
+        },
+        now,
+    );
+    let views = s.view().sessions;
+    assert_eq!(views.len(), 1);
+    assert_eq!(views[0].agent, AgentKind::Codex);
+}
+
+#[test]
+fn a_specialists_bird_keeps_out_of_the_projects_flock() {
+    let mut s = State::default();
+    let now = Instant::now();
+    for (i, id) in ["a", "b", "c"].into_iter().enumerate() {
+        visible(
+            &mut s,
+            agent(id, AgentEvent::SessionStarted),
+            now + Duration::from_secs(i as u64 + 1),
+        );
+    }
+    let king = |s: &State| {
+        s.view()
+            .sessions
+            .into_iter()
+            .find(|v| v.species == flock::KING)
+            .map(|v| v.id)
+    };
+    assert_eq!(king(&s).as_deref(), Some("a"));
+    // Older than all of them, in their folder: still neither the king nor a breed of theirs.
+    specialist_said(&mut s, specialist::Event::Started, now);
+    assert_eq!(king(&s).as_deref(), Some("a"));
+    let bird = s
+        .view()
+        .sessions
+        .into_iter()
+        .find(|v| v.specialist.is_some())
+        .unwrap();
+    assert_eq!(bird.species, "gypaetus");
+    // It has no terminal to raise and no agent session to name.
+    let key = specialist::key(&reviewer());
+    assert!(visible(&mut s, Input::User(Intent::Jump { session: key.clone() }), now).is_empty());
+    assert!(
+        visible(
+            &mut s,
+            Input::User(Intent::Rename {
+                session: key,
+                name: "x".into()
+            }),
+            now
+        )
+        .is_empty()
+    );
 }
 
 fn policy(consent: i64, text: &str) -> policies::Active {
@@ -7213,4 +7576,243 @@ fn a_rule_saved_before_machines_is_this_computers() {
     assert_eq!(serde_json::from_str::<Rule>(&text).expect("a rule"), there);
     // A machine this version cannot name is refused, never read as this computer.
     assert!(serde_json::from_str::<Rule>(&text.replace("wsl:Ubuntu", "elsewhere")).is_err());
+}
+
+// ── When Zeca speaks unasked (K1) and the debrief on return (K2) ───────
+
+/// One finished turn while the screen was locked, then back: the digest is the unasked line.
+fn away_and_back(s: &mut State, id: &str, at: Instant) {
+    working(s, id, at);
+    visible(s, lock(true, &[]), at);
+    visible(
+        s,
+        agent(id, AgentEvent::Stopped { message: None }),
+        at + Duration::from_secs(1),
+    );
+    visible(s, lock(false, &[]), at + Duration::from_secs(2));
+}
+
+#[test]
+fn at_most_four_unasked_lines_come_forward_in_any_hour() {
+    let secs = Duration::from_secs;
+    let mut s = State::default();
+    let t = Instant::now();
+    let mut spoke = Vec::new();
+    for i in 0..6u64 {
+        visible(&mut s, news(&format!("k{i}"), None, ""), t + secs(i * 60));
+        spoke.push(s.view().alerts[0].speak);
+    }
+    assert_eq!(spoke, [true, true, true, true, false, false]);
+    // Quiet is not lost: the alerts still wait in the island.
+    assert_eq!(s.view().alerts.len(), MAX_ALERTS);
+    // The window slides: an hour after the first line, one more may come forward.
+    visible(&mut s, news("late", None, ""), t + secs(3600));
+    assert!(s.view().alerts[0].speak, "the first line left the hour");
+    visible(&mut s, news("later", None, ""), t + secs(3601));
+    assert!(!s.view().alerts[0].speak, "the second is still within it");
+    // The digest and the recap draw from the same budget.
+    let mut d = State::default();
+    for i in 0..4 {
+        visible(&mut d, news(&format!("k{i}"), None, ""), t);
+    }
+    away_and_back(&mut d, "a", t + secs(5));
+    assert!(!d.view().digest.expect("the digest still waits").speak);
+    visible(&mut d, recap_due("2026-10-05"), t + secs(10));
+    assert!(!d.view().recap.expect("the recap still waits").speak);
+    visible(&mut d, Input::User(Intent::DismissRecap), t + secs(11));
+    visible(&mut d, recap_due("2026-10-12"), t + secs(3600));
+    assert!(d.view().recap.expect("a new week").speak, "an hour on, it speaks");
+}
+
+#[test]
+fn nothing_comes_forward_in_full_screen_and_the_budget_is_kept() {
+    let secs = Duration::from_secs;
+    let mut s = State::default();
+    let t = Instant::now();
+    visible(&mut s, Input::FullScreen(true), t);
+    for i in 0..3u64 {
+        visible(&mut s, news(&format!("k{i}"), None, ""), t + secs(i));
+    }
+    assert!(s.view().alerts.iter().all(|a| !a.speak));
+    away_and_back(&mut s, "a", t + secs(5));
+    assert!(!s.view().digest.expect("the digest waits").speak);
+    // Silence spent nothing: out of full screen, the hour's four are all there.
+    assert_eq!(s.speech.left(t + secs(10)), speech::PER_HOUR);
+    visible(&mut s, Input::FullScreen(false), t + secs(10));
+    visible(&mut s, news("after", None, ""), t + secs(11));
+    assert!(s.view().alerts[0].speak);
+}
+
+#[test]
+fn a_card_still_opens_the_island_with_the_budget_spent_or_in_full_screen() {
+    let secs = Duration::from_secs;
+    let mut s = State::default();
+    let t = Instant::now();
+    for i in 0..5u64 {
+        visible(&mut s, news(&format!("k{i}"), None, ""), t + secs(i));
+    }
+    assert_eq!(s.speech.left(t + secs(6)), 0);
+    visible(&mut s, Input::FullScreen(true), t + secs(6));
+    let effects = visible(&mut s, requested("a", "r1"), t + secs(7));
+    assert!(
+        effects.contains(&Effect::AckPermission(rid("r1"))),
+        "the card is offered: a human may answer it"
+    );
+    let view = s.view();
+    assert_eq!(view.approval.map(|a| a.request).as_deref(), Some("r1"));
+    assert!(view.sessions.iter().any(|v| v.card), "the card is on screen");
+    // The budget answers nothing.
+    assert!(
+        !effects
+            .iter()
+            .any(|e| matches!(e, Effect::RespondPermission { .. }))
+    );
+    // Nor does *never*: the next card comes as well.
+    visible(&mut s, Input::SetSpeech(speech::Speak::Never), t + secs(8));
+    visible(&mut s, decide("r1", Decision::Deny), t + secs(9));
+    let effects = visible(&mut s, requested("a", "r2"), t + secs(10));
+    assert!(effects.contains(&Effect::AckPermission(rid("r2"))));
+    assert_eq!(s.view().approval.map(|a| a.request).as_deref(), Some("r2"));
+}
+
+#[test]
+fn never_keeps_every_line_quiet_and_debrief_holds_them_for_the_return() {
+    let secs = Duration::from_secs;
+    let t = Instant::now();
+    let mut never = State::default();
+    visible(&mut never, Input::SetSpeech(speech::Speak::Never), t);
+    away_and_back(&mut never, "a", t);
+    assert!(!never.view().digest.expect("still there, quietly").speak);
+    assert!(never.view().debrief.is_none());
+
+    let mut held = State::default();
+    visible(&mut held, Input::SetSpeech(speech::Speak::Debrief), t);
+    visible(&mut held, recap_due("2026-10-05"), t);
+    assert!(held.view().recap.is_none(), "held, not told now");
+    away_and_back(&mut held, "a", t + secs(5));
+    let view = held.view();
+    assert!(view.digest.is_none());
+    let debrief = view.debrief.expect("told on return");
+    assert_eq!(
+        debrief.lines,
+        [
+            "While you were away: 1 finished.",
+            "Last week: 41 turns, 6 h 20 min with your agents, most on site."
+        ]
+    );
+    // Read, it goes for good, and the recap's Monday is saved.
+    let effects = visible(&mut held, Input::User(Intent::DismissDebrief), t + secs(9));
+    assert_eq!(effects, [Effect::RecapSeen("2026-10-05".into())]);
+    assert!(held.view().debrief.is_none());
+    assert!(visible(&mut held, Input::User(Intent::DismissDebrief), t + secs(9)).is_empty());
+    // A change of mind loses nothing held: it waits in the island quietly.
+    visible(&mut held, recap_due("2026-10-12"), t + secs(10));
+    visible(&mut held, Input::SetSpeech(speech::Speak::Now), t + secs(11));
+    let recap = held.view().recap.expect("given back");
+    assert!(!recap.speak && recap.monday == "2026-10-12");
+}
+
+#[test]
+fn the_nights_debrief_is_told_once_on_return() {
+    let secs = Duration::from_secs;
+    let mut s = State::default();
+    let t = Instant::now();
+    let night = |day: &str| Input::Night {
+        day: day.into(),
+        text: " Finished M7; M8 is open. ".into(),
+    };
+    visible(&mut s, night("2026-12-02"), t);
+    assert!(s.view().debrief.is_none(), "only on return");
+    visible(&mut s, lock(true, &[]), t);
+    visible(&mut s, lock(false, &[]), t + secs(60));
+    let d = s.view().debrief.expect("told on return");
+    assert_eq!(d.night.as_deref(), Some("Finished M7; M8 is open."));
+    assert!(d.lines.is_empty());
+    // Shown until read; read, its day is saved and the same night is not told again.
+    let effects = visible(&mut s, Input::User(Intent::DismissDebrief), t + secs(61));
+    assert_eq!(effects, [Effect::NightTold("2026-12-02".into())]);
+    visible(&mut s, night("2026-12-02"), t + secs(62));
+    visible(&mut s, lock(true, &[]), t + secs(63));
+    visible(&mut s, lock(false, &[]), t + secs(64));
+    assert!(s.view().debrief.is_none(), "never repeated");
+    // A pause is away too; an empty night is nothing.
+    visible(&mut s, night("2026-12-03"), t + secs(65));
+    let empty = Input::Night {
+        day: "2026-12-04".into(),
+        text: "  ".into(),
+    };
+    visible(&mut s, empty, t + secs(65));
+    visible(&mut s, Input::SetPresence(Presence::Paused), t + secs(66));
+    visible(&mut s, Input::SetPresence(Presence::Island), t + secs(67));
+    let d = s.view().debrief.expect("back from the pause");
+    assert_eq!(d.night.as_deref(), Some("Finished M7; M8 is open."));
+    // With *never*, the night stays in the Nest's memory only.
+    let mut quiet = State::default();
+    visible(&mut quiet, Input::SetSpeech(speech::Speak::Never), t);
+    visible(&mut quiet, night("2026-12-02"), t);
+    visible(&mut quiet, lock(true, &[]), t);
+    visible(&mut quiet, lock(false, &[]), t + secs(1));
+    assert!(quiet.view().debrief.is_none());
+}
+
+#[test]
+fn a_card_says_its_risk_and_warns_outside_the_project() {
+    let mut s = State::default();
+    let t = Instant::now();
+    let ask_in = |id: &str, tool: &str, target: &str, workdir: Option<&str>| {
+        agent(
+            "a",
+            AgentEvent::PermissionRequested {
+                request: RequestId(id.into()),
+                tool: tool.into(),
+                target: target.into(),
+                ask: Ask {
+                    workdir: workdir.map(Into::into),
+                    ..Ask::default()
+                },
+            },
+        )
+    };
+    // A session first seen mid-run has no known project folder: no warning, never a guess.
+    visible(&mut s, ask_in("r0", "Read", "Read · /etc/hosts", None), t);
+    let card = s.view().approval.expect("a card");
+    assert_eq!((card.risk, card.outside), (Some(risk::Risk::Reads), None));
+    visible(&mut s, decide("r0", Decision::Deny), t);
+    s.sessions.clear();
+    visible(&mut s, agent("a", AgentEvent::SessionStarted), t);
+    visible(
+        &mut s,
+        ask_in("r1", "Bash", "Bash · rm -rf build", Some("/tmp/scratch")),
+        t,
+    );
+    let card = s.view().approval.expect("a card");
+    assert_eq!(card.risk, Some(risk::Risk::Destructive));
+    assert_eq!(
+        card.risk_line.as_deref(),
+        Some("It can't be undone: it deletes or overwrites for good.")
+    );
+    assert_eq!(
+        card.outside.as_deref(),
+        Some("/tmp/scratch"),
+        "the tool's own folder"
+    );
+    visible(&mut s, decide("r1", Decision::Deny), t);
+    // Inside the project: a risk, no warning.
+    visible(
+        &mut s,
+        ask_in("r2", "Edit", "Edit · /home/me/vults/src/a.rs", None),
+        t,
+    );
+    let card = s.view().approval.expect("a card");
+    assert_eq!(card.risk, Some(risk::Risk::Writes));
+    assert_eq!(card.outside, None);
+    visible(&mut s, decide("r2", Decision::Deny), t);
+    // A file outside, through the agent's own folder.
+    visible(&mut s, ask_in("r3", "Read", "Read · /etc/hosts", None), t);
+    assert_eq!(
+        s.view().approval.and_then(|c| c.outside).as_deref(),
+        Some("/etc/hosts")
+    );
+    // The line informs only: nothing answered.
+    assert_eq!(s.pending.len(), 1);
 }

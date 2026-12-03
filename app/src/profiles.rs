@@ -83,6 +83,16 @@ fn page(window: &tauri::Webview) -> Result<(), String> {
     Ok(())
 }
 
+/// Quick lists the profiles it can talk to and sets a conversation's access, as the Nest's chat
+/// does (UX8-QS); editing a profile stays in the Nest.
+fn chat_page(window: &tauri::Webview) -> Result<(), String> {
+    if crate::runtime::card_host(window) {
+        Ok(())
+    } else {
+        Err("Agent profiles are available in the Nest only.".into())
+    }
+}
+
 fn skills(ids: Vec<String>) -> Result<Vec<SkillSnapshot>, String> {
     if ids.len() > 8 {
         return Err("invalid".into());
@@ -119,7 +129,7 @@ fn error(e: vults_store::Error) -> String {
 
 #[tauri::command]
 pub async fn agent_profiles(app: tauri::AppHandle, window: tauri::Webview) -> Result<Vec<View>, String> {
-    page(&window)?;
+    chat_page(&window)?;
     tauri::async_runtime::spawn_blocking(move || {
         let app_for_access = app.clone();
         let store = Store::open(&crate::history::dir()).map_err(error)?;
@@ -168,7 +178,7 @@ pub async fn set_specialist_chat_access(
     profile: String,
     access: crate::settings::ChatAccess,
 ) -> Result<(), String> {
-    page(&window)?;
+    chat_page(&window)?;
     let preset = vults_zeca::profiles::PRESETS.iter().any(|p| p.id == profile);
     let valid = if let Some(id) = profile
         .strip_prefix("custom-")

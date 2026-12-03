@@ -403,6 +403,29 @@ When you unlock, or leave *Paused*, a line says what happened meanwhile: *While 
 finished, 1 failed, 1 waits for you for 12 min.* In *Island* it opens the island once; it stays until
 you dismiss it with **×**. Hidden and muted projects are left out.
 
+### When Zeca speaks unasked
+
+Some news comes forward on its own: the line above, last week's recap on Monday morning, and a
+connection's alert. **Settings → Zeca → Speaking → When Zeca speaks unasked** decides when:
+
+- **Now** (the default): it opens the island as it happens, at most **4 times an hour**. Past that,
+  and while a full-screen app is in front (a game, a video, a presentation), it waits in the island
+  without opening it or playing a sound. Windows says when an app is full screen; on Linux the
+  compositor does not tell other apps, so there nothing counts as full screen.
+- **On your return**: the away line and the recap are kept and told together when you come back
+  (you unlock the screen, or leave *Paused*). A connection's alert still waits in the island,
+  without opening it.
+- **Never**: nothing opens the island by itself; the news waits there for when you open it.
+
+A permission or question card is never held: it opens the island with its sound whatever you chose,
+with the hour's four spent or in full screen.
+
+When you come back, what was kept shows once at the top of Quick under *While you were away*,
+with the debrief Zeca's sleep wrote last night ([Zeca's memory](memory.md#what-he-does-on-his-own)),
+marked as his reading. It does not open the island: it waits for you to open Quick. **×**
+dismisses it, and folding Quick after it showed reads it too; it never comes back, not even after a
+restart. With **Never**, the night's debrief stays in the Nest's **Memory** only.
+
 ### A quiet bird
 
 A session that is working and sends nothing for **5 minutes** may be stuck (a command waiting for

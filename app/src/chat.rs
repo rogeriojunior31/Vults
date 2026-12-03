@@ -14,6 +14,7 @@ use vults_secrets as secrets;
 use vults_store::conversations::{self, ConversationId};
 use vults_store::profiles::Snapshot;
 
+use crate::delegate::Delegated;
 use crate::settings::{self, SettingsState};
 use crate::{ISLAND, paths};
 
@@ -124,11 +125,13 @@ async fn specialist_snapshot(profile: &str) -> Result<Snapshot, String> {
         .ok_or_else(|| "That profile is unavailable.".into())
 }
 
+/// Quick and the Nest talk to a specialist through the same runtime (UX8-QS): one owner of its
+/// conversation, draft and cards, whichever window shows it.
 fn specialist_route(window: &tauri::Webview) -> Result<(), String> {
-    if window.label() == crate::NEST {
+    if crate::runtime::card_host(window) {
         Ok(())
     } else {
-        Err("Specialist Chat is available in the Nest only.".into())
+        Err("Specialist Chat is available in the island and the Nest only.".into())
     }
 }
 
@@ -375,7 +378,61 @@ struct Waiting(
     std::sync::Mutex<HashMap<String, Asked>>,
     std::sync::Mutex<Option<Arc<crate::traces::Turn>>>,
     std::sync::Mutex<Option<Scope>>,
+    std::sync::Mutex<Option<Unattended>>,
 );
+
+/// A scheduled task's run (S6): nobody is at the window. Its access is capped
+/// ([`vults_core::routines::cap`]) and each card it raises waits for a person until its deadline,
+/// then is refused and the run stops. Nothing here ever answers a card yes.
+#[derive(Clone)]
+struct Unattended {
+    /// The user chose full access for this task, on a diff they clicked.
+    full_access: bool,
+    card_wait: std::time::Duration,
+    /// A card waited past the deadline (its id): refuse it and end the turn.
+    expired: Arc<dyn Fn(&str) + Send + std::marker::Sync>,
+}
+
+impl std::fmt::Debug for Unattended {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Unattended")
+            .field("full_access", &self.full_access)
+            .field("card_wait", &self.card_wait)
+            .finish()
+    }
+}
+
+/// In an unattended run a destructive call waits for a person whatever the access: only a deny
+/// is answered without one.
+fn unattended_settled(
+    settled: Option<vults_chat::Settled>,
+    destructive: bool,
+) -> Option<vults_chat::Settled> {
+    match settled {
+        Some(s) if destructive && s.answer.allows() => None,
+        other => other,
+    }
+}
+
+/// What a specialist's access becomes in an unattended run: never more than it has, and full
+/// access only when the task has it too. `full`: none in a run with a person at the window.
+fn unattended_access(access: settings::ChatAccess, full: Option<bool>) -> settings::ChatAccess {
+    use settings::ChatAccess as A;
+    use vults_core::routines::Access as R;
+    let Some(full) = full else {
+        return access;
+    };
+    let of = match access {
+        A::Ask => R::Ask,
+        A::Policies => R::Policies,
+        A::Full => R::Full,
+    };
+    match vults_core::routines::cap(of, full) {
+        R::Ask => A::Ask,
+        R::Policies => A::Policies,
+        R::Full => A::Full,
+    }
+}
 
 /// Where the turn running now works, and which agent the chat's CLI is.
 #[derive(Debug)]
@@ -391,6 +448,32 @@ struct Scope {
 }
 
 impl Waiting {
+    /// In an unattended run, whether its task has full access; none with a person at the window.
+    fn unattended(&self) -> Option<bool> {
+        self.3.lock().ok().and_then(|u| u.as_ref().map(|u| u.full_access))
+    }
+
+    fn set_unattended(&self, unattended: Option<Unattended>) {
+        if let Ok(mut u) = self.3.lock() {
+            *u = unattended;
+        }
+    }
+
+    /// A card still waiting past its deadline: taken out and dropped, which the CLI reads as a
+    /// no. None when a person answered it in time (or it is gone).
+    fn expire(&self, id: &str) -> Option<(String, String)> {
+        let asked = self.0.lock().ok().and_then(|mut m| {
+            m.get(id)
+                .is_some_and(|a| !a.answer.is_closed())
+                .then(|| m.remove(id))
+                .flatten()
+        })?;
+        if let Some(turn) = &asked.turn {
+            crate::traces::tool(turn, &asked.tool, &asked.target, asked.since_ms, "expired");
+        }
+        Some((asked.tool, asked.target))
+    }
+
     /// The machine the turn running now works on, for the audit's lines.
     fn machine(&self) -> vults_core::MachineId {
         self.2
@@ -459,6 +542,14 @@ impl Approver for Waiting {
             };
             map.insert(id.to_string(), asked);
         }
+        // Unattended, the card waits for a person until its deadline, never longer.
+        if let Some(u) = self.3.lock().ok().and_then(|u| u.clone()) {
+            let id = id.to_owned();
+            tauri::async_runtime::spawn(async move {
+                tokio::time::sleep(u.card_wait).await;
+                (u.expired)(&id);
+            });
+        }
         rx
     }
 
@@ -483,7 +574,11 @@ impl Approver for Waiting {
             .as_deref()
             .map(|key| settings::specialist_chat_access(&scope.app, key))
             .or(scope.profile_access);
-        settle_in_route(
+        // An unattended run never has more than its specialist, nor full access unless its task
+        // has it too.
+        let unattended = self.unattended();
+        let profile_access = Some(unattended_access(profile_access.unwrap_or(access), unattended));
+        let settled = settle_in_route(
             profile_access,
             &crate::policies::active(),
             access,
@@ -491,6 +586,14 @@ impl Approver for Waiting {
             scope.agent,
             ask,
             outside,
+        );
+        if unattended.is_none() {
+            return settled;
+        }
+        let core_ask = vults_agents::ask(&ask.tool, &ask.input);
+        unattended_settled(
+            settled,
+            vults_core::policies::destructive(&ask.tool, &ask.target, &core_ask),
         )
     }
 
@@ -662,6 +765,20 @@ impl ChatHost {
             })
             .unwrap_or_default()
     }
+
+    /// Those of them a card waits on: shown in Recent, so the user can open it and answer
+    /// before the card times out (no one answers it for them).
+    pub(crate) fn waiting(&self) -> Vec<ConversationId> {
+        self.behind
+            .lock()
+            .map(|b| {
+                b.iter()
+                    .filter(|s| replying(s) && s.waiting.pending_count() > 0)
+                    .filter_map(ChatState::current)
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
 }
 
 /// Said word for word when a turn would start in a checkout another turn works in: the chat offers
@@ -742,6 +859,11 @@ impl ChatState {
 
     fn current(&self) -> Option<ConversationId> {
         self.current.lock().ok().and_then(|c| *c)
+    }
+
+    /// The saved conversation it is in, by id, for code outside the chat (T7's resume).
+    pub(crate) fn current_id(&self) -> Option<i64> {
+        self.current().map(|c| c.0)
     }
 
     fn profile(&self) -> Result<Option<Snapshot>, String> {
@@ -871,6 +993,9 @@ enum Sync {
         from: String,
         // Boxed: a conversation with its activity outweighs every other sync.
         conversation: Box<Opened>,
+        /// The unsent draft it opens with, when it keeps one (a hand-off's way back, X11).
+        #[serde(skip_serializing_if = "Option::is_none")]
+        draft: Option<Draft>,
     },
     Answered {
         from: String,
@@ -891,7 +1016,8 @@ fn specialist_sync(app: &AppHandle, profile: &str, s: Sync) {
         crate::runtime::recheck(app);
     }
     let payload = serde_json::json!({ "profile": profile, "sync": s });
-    let _ = app.emit_to(crate::NEST, "specialist-chat-sync", payload);
+    // Once, to every page: the island and the Nest each show the profile's conversation.
+    let _ = app.emit("specialist-chat-sync", payload);
 }
 
 fn route_sync(app: &AppHandle, profile: Option<&str>, s: Sync) {
@@ -912,8 +1038,7 @@ fn route_delta(app: &AppHandle, state: &ChatState, profile: Option<&str>, delta:
         return;
     }
     if let Some(profile) = profile {
-        let _ = app.emit_to(
-            crate::NEST,
+        let _ = app.emit(
             "specialist-chat",
             serde_json::json!({ "profile": profile, "delta": delta }),
         );
@@ -949,6 +1074,11 @@ pub async fn chat_send(
 enum Origin {
     Window(String, u32),
     SpecialistWindow(String, u32, String),
+    /// *Continue* sent by T7's resume when a usage limit reset, at the conversation's generation.
+    Resume(u32),
+    /// A task Zeca handed to a specialist after the user's click (X11): a specialist's turn like
+    /// one sent from its window, its reply kept for Zeca.
+    Delegated(u32, String, Arc<std::sync::Mutex<Option<Delegated>>>),
     #[cfg(any(target_os = "linux", windows))]
     Voice(crate::dictation::worker::Ticket, u32),
 }
@@ -957,6 +1087,8 @@ impl Origin {
     fn label(&self) -> &str {
         match self {
             Self::Window(label, _) | Self::SpecialistWindow(label, ..) => label,
+            Self::Resume(_) => "resume",
+            Self::Delegated(..) => "zeca",
             #[cfg(any(target_os = "linux", windows))]
             Self::Voice(..) => "voice-command",
         }
@@ -964,7 +1096,7 @@ impl Origin {
 
     fn is_voice(&self) -> bool {
         match self {
-            Self::Window(..) | Self::SpecialistWindow(..) => false,
+            Self::Window(..) | Self::SpecialistWindow(..) | Self::Resume(_) | Self::Delegated(..) => false,
             #[cfg(any(target_os = "linux", windows))]
             Self::Voice(..) => true,
         }
@@ -972,15 +1104,16 @@ impl Origin {
 
     fn specialist_profile(&self) -> Option<&str> {
         match self {
-            Self::SpecialistWindow(_, _, profile) => Some(profile),
-            Self::Window(..) => None,
+            Self::SpecialistWindow(_, _, profile) | Self::Delegated(_, profile, _) => Some(profile),
+            Self::Window(..) | Self::Resume(_) => None,
             #[cfg(any(target_os = "linux", windows))]
             Self::Voice(..) => None,
         }
     }
 
     fn reserve<'a>(&self, state: &'a ChatState) -> Result<Option<tokio::sync::MutexGuard<'a, Chat>>, String> {
-        if self.is_voice() || self.specialist_profile().is_some() {
+        // A resume never queues behind a turn either: the user went on, and it has nothing to add.
+        if self.is_voice() || self.specialist_profile().is_some() || matches!(self, Self::Resume(_)) {
             state
                 .chat
                 .try_lock()
@@ -996,7 +1129,7 @@ impl Origin {
         let saved = settings.0.lock().map_err(|_| "settings are busy")?;
         // Window sends resolve their recipient before checking the Zeca switch: profile Chat has
         // its own availability. Voice commands always target the companion.
-        if !saved.zeca && self.is_voice() {
+        if !saved.zeca && (self.is_voice() || matches!(self, Self::Resume(_))) {
             return Err("Zeca is off (Settings → Flock & Zeca).".into());
         }
         #[cfg(any(target_os = "linux", windows))]
@@ -1120,15 +1253,23 @@ async fn send(
     let ended = Arc::new(std::sync::Mutex::new((None::<vults_chat::Usage>, "ok")));
     // What Zeca said, and the error if one came, for the saved conversation.
     let said = Arc::new(std::sync::Mutex::new((String::new(), None::<String>)));
+    // A specialist's run on the wire (UX8-PROJ), known once the turn starts: its steps follow.
+    let on_wire = Arc::new(std::sync::Mutex::new(None::<vults_core::specialist::Run>));
     let forward = {
         let app = app.clone();
         let ended = ended.clone();
         let said = said.clone();
         let state = state.clone();
         let specialist = origin.specialist_profile().map(str::to_owned);
+        let on_wire = on_wire.clone();
         tauri::async_runtime::spawn(async move {
             let mut terminal = None;
             while let Some(delta) = rx.recv().await {
+                if let Some(event) = wire_event(&delta)
+                    && let Some(run) = on_wire.lock().ok().and_then(|r| r.clone())
+                {
+                    crate::runtime::specialist_step(&app, run, event);
+                }
                 // Words the user sent mid-turn reached the engine (X7): what was said so far is
                 // saved, then their message, and the reply goes on after it.
                 if let Delta::Steered { text } = &delta
@@ -1232,7 +1373,10 @@ async fn send(
     };
     match &origin {
         Origin::Window(_, generation) => state.check_generation(*generation)?,
-        Origin::SpecialistWindow(_, generation, _) => state.check_generation(*generation)?,
+        Origin::SpecialistWindow(_, generation, _) | Origin::Delegated(generation, ..) => {
+            state.check_generation(*generation)?
+        }
+        Origin::Resume(generation) => state.check_companion(*generation)?,
         #[cfg(any(target_os = "linux", windows))]
         Origin::Voice(_, generation) => state.check_companion(*generation)?,
     }
@@ -1268,7 +1412,17 @@ async fn send(
             chat.folder(),
         )?;
         if record.is_none() && !chat.started() {
-            *chat = new_specialist(&app, profile, &preferences.defaults, selected)?;
+            let ready = if matches!(
+                preferences.defaults,
+                vults_store::profiles::ExecutionDefaults::Claude { model: None, .. }
+            ) {
+                let place = selected.to_str().map(str::to_owned);
+                Some(chat_engines(app.clone(), place).await.unwrap_or_default())
+            } else {
+                None
+            };
+            let defaults = best_defaults(&preferences.defaults, ready.as_ref());
+            *chat = new_specialist(&app, profile, &defaults, selected)?;
         }
     }
     if !companion && (origin.is_voice() || !mentions.is_empty()) {
@@ -1352,6 +1506,21 @@ async fn send(
                 app.clone(),
             ))));
         }
+        // Handing a task to a specialist only while its Lab is on (X11).
+        if crate::settings::lab(&app, vults_core::labs::Lab::SpecialistAsk) {
+            tools.extend(crate::delegate::tools(&app).await);
+        }
+        chat.set_tools(tools);
+    }
+    // Zeca's CLI is offered the hand-off beside his own server (X11b); in a distro's folder
+    // through its bridge's relay, the card still on this computer (X11c). Set every turn, so the
+    // Lab turned off takes it away.
+    if companion && matches!(chat.provider(), Provider::Claude | Provider::Codex) {
+        let tools = if crate::settings::lab(&app, vults_core::labs::Lab::SpecialistAsk) {
+            crate::delegate::tools(&app).await
+        } else {
+            Vec::new()
+        };
         chat.set_tools(tools);
     }
     if !companion {
@@ -1378,16 +1547,20 @@ async fn send(
         Some(p) => settings::specialist_chat_access(&app, &profile_access_key(p)),
         None => settings::chat_access(&app),
     };
+    // A scheduled run's CLI never gets its ask-nothing mode unless its task has full access.
+    // Nor any run with no person: the app answers each call, so a destructive one still waits.
+    let unattended = state.waiting.unattended();
+    let access = unattended_access(access, unattended);
     let denies = crate::policies::active().iter().any(|a| {
         a.policy
             .lines
             .iter()
             .any(|l| l.verb == vults_core::policies::Verb::Deny)
     });
-    chat.set_full_access(access == settings::ChatAccess::Full && !denies);
+    chat.set_full_access(access == settings::ChatAccess::Full && !denies && unattended.is_none());
     // The model and effort picked for this folder, every turn: changed midway, the next turn uses them.
     if companion {
-        let pick = pick_for(&app, chat.folder(), chat.provider());
+        let pick = pick_for(&app, chat.folder(), chat.provider()).await;
         let effort = pick.effort.as_deref().and_then(vults_chat::Effort::parse);
         let effort = effort.filter(|e| effort_fits(chat.provider(), pick.model.as_deref(), *e));
         chat.set_pick(pick.model, effort);
@@ -1541,6 +1714,9 @@ async fn send(
     if !matches!(stop.try_recv(), Err(oneshot::error::TryRecvError::Empty)) {
         return Err("Chat turn was stopped before sending.".into());
     }
+    // Refused before the turn is marked started: past that point an early return would leave the
+    // conversation busy, its folder held and the other window spinning.
+    engine_allowed(&app, chat.provider())?;
     state.live(|l| {
         l.busy = true;
         l.started = true;
@@ -1548,28 +1724,43 @@ async fn send(
         l.sent = Some((text.clone(), shown.clone()));
         l.text.clear();
     });
+    // From here the turn always reaches its end below, where the bird leaves.
+    let wire = origin
+        .specialist_profile()
+        .zip(profile.as_ref())
+        .map(|(id, p)| wire_run(id, p, chat.provider(), chat.folder()));
+    if let Some(run) = &wire {
+        crate::runtime::specialist(&app, run.clone(), vults_core::specialist::Event::Started).await;
+        if let Ok(mut r) = on_wire.lock() {
+            *r = Some(run.clone());
+        }
+    }
     if let Some(id) = conversation {
         let now = crate::traces::now_ms();
         crate::writer::send(crate::writer::Job::Say(id, "you", text.clone(), names, now));
     }
-    route_sync(
-        &app,
-        origin.specialist_profile(),
-        Sync::Sent {
-            from: origin.label().to_string(),
-            text: text.clone(),
-            files: shown,
-            provider: chat.provider(),
-            folder: Some(folder_key(Some(chat.folder()))).filter(|f| !f.is_empty()),
-            model: if chat.provider() == Provider::ClaudeApi {
-                Some(chat.api().1.to_string())
-            } else {
-                model.map(str::to_string)
+    // A resume into a conversation behind the front is not what the windows show.
+    let to_windows = !matches!(origin, Origin::Resume(_)) || app.state::<ChatHost>().is_front(&state);
+    if to_windows {
+        route_sync(
+            &app,
+            origin.specialist_profile(),
+            Sync::Sent {
+                from: origin.label().to_string(),
+                text: text.clone(),
+                files: shown,
+                provider: chat.provider(),
+                folder: Some(folder_key(Some(chat.folder()))).filter(|f| !f.is_empty()),
+                model: if chat.provider() == Provider::ClaudeApi {
+                    Some(chat.api().1.to_string())
+                } else {
+                    model.map(str::to_string)
+                },
+                effort: effort.map(|e| e.name().to_string()),
+                mentions: mentions.clone(),
             },
-            effort: effort.map(|e| e.name().to_string()),
-            mentions: mentions.clone(),
-        },
-    );
+        );
+    }
     if let Ok(mut scope) = state.waiting.2.lock() {
         let agent = match chat.provider() {
             Provider::Codex => vults_core::AgentKind::Codex,
@@ -1657,26 +1848,17 @@ async fn send(
     if let Origin::Voice(ticket, _) = &origin {
         voice_result(&app, ticket, &text, vults_core::i18n::VoiceFeedback::SentToChat);
     }
-    engine_allowed(&app, chat.provider())?;
     // A resumed session its CLI may have lost: what was said so far, kept for a fresh one.
     if chat.session().is_some()
-        && !chat.is_specialist()
         && let Some(id) = conversation
     {
         let from = engine_label(&engine_name(&chat));
-        let lines = store(move |s| s.conversation_messages(id))
+        let record = store(move |s| Ok((s.conversation(id)?, s.conversation_messages(id)?)))
             .await
-            .unwrap_or_default();
-        let mut said: Vec<(String, String)> = lines.iter().map(|l| (l.who.clone(), l.text.clone())).collect();
-        // This turn's own message may be saved already: it goes as the turn, not twice.
-        if said
-            .last()
-            .is_some_and(|(who, said)| who == "you" && *said == text)
-        {
-            said.pop();
-        }
+            .ok();
+        let said = record.and_then(|(c, lines)| fallback_said(profile.as_ref(), c.as_ref(), &lines, &text));
         let budget = vults_chat::handoff_budget(chat.provider(), chat.spec().model.as_deref());
-        chat.set_fallback(vults_chat::handoff(&from, &said, budget));
+        chat.set_fallback(said.and_then(|said| vults_chat::handoff(&from, &said, budget)));
     }
     if let Ok(mut steer) = state.steer.lock() {
         *steer = chat.interrupter().map(Steer);
@@ -1701,6 +1883,19 @@ async fn send(
         crate::memory::changed(&app);
     }
     let terminal = forward.await.ok().flatten();
+    if let Some(run) = wire {
+        let stopped = ended.lock().is_ok_and(|e| e.1 == "stopped");
+        let error = said.lock().ok().and_then(|s| s.1.clone());
+        let end = wire_end(stopped, error);
+        crate::runtime::specialist(&app, run, vults_core::specialist::Event::Ended(end)).await;
+    }
+    if let Origin::Delegated(_, _, kept) = &origin
+        && let Ok(mut kept) = kept.lock()
+    {
+        let (reply, error) = said.lock().map(|s| s.clone()).unwrap_or_default();
+        let stopped = ended.lock().is_ok_and(|e| e.1 == "stopped");
+        *kept = Some(Delegated::of(reply, error, stopped));
+    }
     if let Some(id) = conversation {
         let now = crate::traces::now_ms();
         let (reply, error) = said.lock().map(|s| s.clone()).unwrap_or_default();
@@ -1714,6 +1909,7 @@ async fn send(
         if lines.is_empty() && !reply.is_empty() {
             lines.push(("zeca", reply));
         }
+        let error_text = error.clone();
         lines.extend(error.map(|e| ("error", e)));
         if stopped {
             lines.push(("stopped", String::new()));
@@ -1722,8 +1918,14 @@ async fn send(
             crate::writer::send(crate::writer::Job::Say(id, who, text, Vec::new(), now));
         }
         crate::writer::send(crate::writer::Job::Save(id, session, history, outside, now));
-        // Its first reply names it, when the user turned titles by a model on (T3).
-        if companion && claude && replied {
+        // A usage limit offers *Resume when it resets*; any other ending clears the offer (T7).
+        if companion {
+            let failed = error_text.as_deref().filter(|_| !stopped);
+            crate::resume::turn_ended(&app, id, agent_kind(chat.provider()), failed);
+        }
+        // Its first reply names it, when the user turned titles by a model on (T3); the engine
+        // it talks to is chosen in titles.rs.
+        if companion && replied {
             crate::titles::after_reply(&app, id);
         }
     }
@@ -1762,6 +1964,64 @@ async fn send(
     crate::runtime::recheck(&app);
     drop(chat);
     Ok(())
+}
+
+/// A specialist's run as the wire shows it: the profile pinned for the turn, where it works.
+fn wire_run(
+    profile: &str,
+    snapshot: &Snapshot,
+    provider: Provider,
+    folder: &Path,
+) -> vults_core::specialist::Run {
+    vults_core::specialist::Run {
+        profile: profile.to_owned(),
+        name: snapshot.title.clone(),
+        species: snapshot.species.clone(),
+        look: serde_json::from_value(serde_json::Value::String(snapshot.look.clone())).unwrap_or_default(),
+        engine: match provider {
+            Provider::Codex => vults_core::AgentKind::Codex,
+            Provider::Acp(key) => serde_json::from_value(serde_json::Value::String(key.into()))
+                .unwrap_or(vults_core::AgentKind::Other),
+            Provider::Claude | Provider::ClaudeApi => vults_core::AgentKind::Claude,
+        },
+        // The chat's own empty folder is no project: the bird then takes the profile's name.
+        cwd: Some(folder_key(Some(folder))).filter(|f| !f.is_empty()),
+    }
+}
+
+/// How a specialist's turn ended, for its bird (S8): Stop is the user's own, an error a failure.
+fn wire_end(stopped: bool, error: Option<String>) -> vults_core::specialist::End {
+    use vults_core::specialist::End;
+    if stopped {
+        End::Stopped
+    } else if let Some(error) = error {
+        End::Failed(Some(error))
+    } else {
+        End::Done
+    }
+}
+
+/// What a delta of a specialist's turn says its bird does; most say nothing new.
+fn wire_event(delta: &Delta) -> Option<vults_core::specialist::Event> {
+    use vults_chat::activity::Event as Seen;
+    use vults_core::specialist::Event;
+    match delta {
+        Delta::Activity {
+            event: Seen::Start { tool, detail, .. },
+        } => Some(Event::Step {
+            tool: tool.clone(),
+            detail: Some(detail.clone()),
+        }),
+        Delta::Tool { tool } => Some(Event::Step {
+            tool: tool.clone(),
+            detail: None,
+        }),
+        Delta::Permission { .. } => Some(Event::Waiting),
+        Delta::Activity {
+            event: Seen::End { .. } | Seen::Decision { .. },
+        } => Some(Event::Thinking),
+        _ => None,
+    }
 }
 
 /// What the chat's CLI reads: nothing of the user's, their own setup, or with it the project's
@@ -1812,18 +2072,32 @@ fn new_engine(app: &AppHandle) -> Option<Provider> {
     }
 }
 
-/// The model and effort a new conversation in `dir` starts with.
-fn pick_for(app: &AppHandle, dir: &Path, provider: Provider) -> settings::Pick {
+/// The model and effort a new conversation in `dir` starts with: the one picked for this folder,
+/// else its project's default when that is for this engine.
+async fn pick_for(app: &AppHandle, dir: &Path, provider: Provider) -> settings::Pick {
     let Some(engine) = engine_key(provider) else {
         return settings::Pick::default();
     };
-    let state = app.state::<SettingsState>();
-    let picks = state.0.lock().map(|s| s.chat_picks.clone()).unwrap_or_default();
-    picks
-        .get(&folder_key(Some(dir)))
-        .and_then(|p| p.get(engine))
-        .cloned()
+    folder_picks(app, folder_key(Some(dir)))
+        .await
+        .remove(engine)
         .unwrap_or_default()
+}
+
+/// The picks for a folder by engine, each engine its project's default lacks a pick of its own.
+async fn folder_picks(app: &AppHandle, key: String) -> std::collections::BTreeMap<String, settings::Pick> {
+    let mut picks = crate::projects::picks(crate::projects::record_of(key.clone()).await.as_ref());
+    // The chat's own folder belongs to no project.
+    if !key.is_empty() {
+        let root = settings::project_key_of(app, key).await;
+        let defaults = crate::projects::Defaults::of(crate::projects::record_of(root).await.as_ref());
+        if let Some(engine) = defaults.engine.clone()
+            && let Some(pick) = defaults.pick_for(&engine)
+        {
+            picks.entry(engine).or_insert(pick);
+        }
+    }
+    picks
 }
 
 /// Whether the model takes the effort, as far as its list says (a hand-edited or stale pick would
@@ -1878,7 +2152,12 @@ pub async fn chat_models(
             if let Some(known) = KNOWN.lock().ok().and_then(|m| m.clone()) {
                 return Ok(known);
             }
-            let models = vults_chat::claude_models_live(&paths::chat_dir()).await;
+            let models =
+                vults_chat::claude_models_listed_on(&vults_chat::launch::Local, &paths::chat_dir()).await;
+            // A read that failed shows the aliases now and is asked again next time.
+            if models.is_empty() {
+                return Ok(vults_chat::claude_models());
+            }
             if let Ok(mut m) = KNOWN.lock() {
                 *m = Some(models.clone());
             }
@@ -1946,7 +2225,13 @@ async fn distro_models(
     let launcher = crate::machines::chat::DistroLauncher::new(app, machine);
     let dir = Path::new(&dir);
     let models = match provider {
-        Provider::Claude => vults_chat::claude_models_live_on(&launcher, dir).await,
+        Provider::Claude => {
+            let listed = vults_chat::claude_models_listed_on(&launcher, dir).await;
+            if listed.is_empty() {
+                return Ok(vults_chat::claude_models());
+            }
+            listed
+        }
         Provider::Codex => vults_chat::codex_models_on(&launcher, dir).await?,
         Provider::Acp(key) => vults_chat::acp_models_on(&launcher, key, dir).await?,
         Provider::ClaudeApi => Vec::new(),
@@ -1957,26 +2242,19 @@ async fn distro_models(
     Ok(models)
 }
 
-/// The picks for a folder (none: the chat's own), by engine.
+/// The picks for a folder (none: the chat's own), by engine, its project's default among them.
 #[tauri::command]
-pub fn chat_pick(
+pub async fn chat_pick(
     app: AppHandle,
     folder: Option<String>,
-) -> std::collections::BTreeMap<String, settings::Pick> {
+) -> Result<std::collections::BTreeMap<String, settings::Pick>, String> {
     let key = folder_key(folder.as_deref().map(Path::new));
-    let state = app.state::<SettingsState>();
-    state
-        .0
-        .lock()
-        .ok()
-        .and_then(|s| s.chat_picks.get(&key).cloned())
-        .unwrap_or_default()
+    Ok(folder_picks(&app, key).await)
 }
 
 /// Remembers the model and effort for new conversations in `folder` with `provider`.
 #[tauri::command]
-pub fn set_chat_pick(
-    app: AppHandle,
+pub async fn set_chat_pick(
     folder: Option<String>,
     provider: Provider,
     model: Option<String>,
@@ -1985,17 +2263,21 @@ pub fn set_chat_pick(
     let engine = engine_key(provider).ok_or("The API chat's model is chosen in Settings → Chat & voice.")?;
     check_pick(folder.as_deref(), model.as_deref(), effort.as_deref())?;
     let key = folder_key(folder.as_deref().map(Path::new));
-    settings::edit(&app, |s| {
-        let picks = s.chat_picks.entry(key.clone()).or_default();
+    store(move |s| {
+        let mut picks = crate::projects::picks(s.project(&key)?.as_ref());
         if model.is_none() && effort.is_none() {
             picks.remove(engine);
         } else {
             picks.insert(engine.to_string(), settings::Pick { model, effort });
         }
-        if picks.is_empty() {
-            s.chat_picks.remove(&key);
-        }
+        let json = crate::projects::picks_json(&picks);
+        s.project_set(
+            &key,
+            &[(vults_store::projects::Field::Picks, json.as_deref())],
+            crate::traces::now_ms(),
+        )
     })
+    .await
 }
 
 /// A click on the chat's card.
@@ -2132,14 +2414,19 @@ pub fn chat_running(host: tauri::State<'_, ChatHost>) -> Vec<i64> {
 
 /// Stop on the chat: ends the turn running now. Whatever it was waiting on is a no.
 #[tauri::command]
-pub fn chat_stop(host: tauri::State<'_, ChatHost>) {
+pub fn chat_stop(app: AppHandle, host: tauri::State<'_, ChatHost>) {
     let state = host.front();
     end_turn(&state);
+    // Stop also ends a wait for the limit's reset (T7).
+    if let Some(id) = state.current_id() {
+        crate::resume::cancel(&app, id);
+    }
 }
 
 /// Zeca switched off: ends the turn running now, then drops the conversation, and with it the
 /// Codex app-server a chat may keep alive.
 pub fn stop(app: &AppHandle) {
+    crate::resume::cancel_all(app);
     // Every conversation's turn, those replying behind the front too.
     for state in app.state::<ChatHost>().all() {
         end_turn(&state);
@@ -2198,6 +2485,10 @@ pub fn busy(app: &AppHandle) -> bool {
 /// Quitting while a turn runs: what it said so far is kept in its conversation, marked as stopped,
 /// so reopening it shows where it was cut and a message carries on from there. Waits until written.
 pub async fn keep_cut_turns(app: &AppHandle) {
+    // A wait for a limit's reset lives only while Vults runs: quitting ends it (T7).
+    if app.try_state::<crate::resume::ResumeState>().is_some() {
+        crate::resume::cancel_all(app);
+    }
     let mut states: Vec<ChatState> = app.try_state::<ChatHost>().map(|h| h.all()).unwrap_or_default();
     if let Some(specialists) = app.try_state::<SpecialistChatState>()
         && let Ok(runtimes) = specialists.0.lock()
@@ -2367,6 +2658,7 @@ pub async fn chat_switch_engine(
         Sync::Opened {
             from: window.label().to_string(),
             conversation: Box::new(conversation.clone()),
+            draft: None,
         },
     );
     Ok(conversation)
@@ -2382,6 +2674,29 @@ fn nothing_since(lines: &[(String, String)]) -> bool {
     lines
         .iter()
         .all(|(who, text)| !matches!(who.as_str(), "you" | "zeca" | "activity") || text.trim().is_empty())
+}
+
+/// What a fresh session starts with when the CLI lost the one it resumes: the record's lines,
+/// only when the record is the running conversation's own kind (a specialist's carries the very
+/// profile it runs, Zeca's none), so a specialist never hears Zeca's words or another's.
+fn fallback_said(
+    profile: Option<&Snapshot>,
+    record: Option<&conversations::Conversation>,
+    lines: &[conversations::Message],
+    text: &str,
+) -> Option<Vec<(String, String)>> {
+    if record?.profile.as_ref() != profile {
+        return None;
+    }
+    let mut said: Vec<(String, String)> = lines.iter().map(|l| (l.who.clone(), l.text.clone())).collect();
+    // This turn's own message may be saved already: it goes as the turn, not twice.
+    if said
+        .last()
+        .is_some_and(|(who, said)| who == "you" && said == text)
+    {
+        said.pop();
+    }
+    Some(said)
 }
 
 /// True when the engine came back to its own session with nothing said since it left.
@@ -2621,6 +2936,8 @@ pub struct ConversationView {
     current: bool,
     /// Still replying behind the one shown (R7).
     running: bool,
+    /// Replying behind with a card waiting for the user's answer.
+    waiting: bool,
     /// Kept at the top of the list (T2).
     pinned: bool,
     /// Put away: shown only under Archived (T2).
@@ -2943,6 +3260,52 @@ fn specialist_from_defaults(
     Chat::specialist_for(provider, spec, None, None, api, specialist_brief(profile))
 }
 
+/// The model a specialist runs when its profile names none: the most capable of each engine.
+const BEST_CLAUDE: &str = "opus";
+/// The effort a specialist runs at when its profile names none.
+const BEST_EFFORT: vults_chat::Effort = vults_chat::Effort::High;
+
+/// What a specialist runs on when its profile leaves a choice open: Claude's most capable model
+/// (Codex's default is already the one it recommends), at a high effort. A profile on the default engine (Claude with no
+/// model) whose Claude Code is not ready (missing or signed out) where it works goes to Codex
+/// when that one is: a specialist starts on the best engine there is instead of failing. What
+/// the profile names is kept as it is.
+fn best_defaults(
+    defaults: &vults_store::profiles::ExecutionDefaults,
+    ready: Option<&Engines>,
+) -> vults_store::profiles::ExecutionDefaults {
+    use vults_store::profiles::ExecutionDefaults;
+    let effort = |provider: Provider, model: Option<&str>, effort: &Option<String>| {
+        effort
+            .clone()
+            .or_else(|| effort_fits(provider, model, BEST_EFFORT).then(|| BEST_EFFORT.name().to_string()))
+    };
+    match defaults {
+        ExecutionDefaults::Claude {
+            model: None,
+            effort: e,
+        } if ready.is_some_and(|r| r.claude != "signed-in" && r.codex == "signed-in") => {
+            // No model: Codex's own default, which is the one it recommends.
+            ExecutionDefaults::Codex {
+                effort: effort(Provider::Codex, None, e),
+                model: None,
+            }
+        }
+        ExecutionDefaults::Claude { model, effort: e } => {
+            let model = model.clone().or_else(|| Some(BEST_CLAUDE.to_string()));
+            ExecutionDefaults::Claude {
+                effort: effort(Provider::Claude, model.as_deref(), e),
+                model,
+            }
+        }
+        ExecutionDefaults::Codex { model, effort: e } => ExecutionDefaults::Codex {
+            effort: effort(Provider::Codex, model.as_deref(), e),
+            model: model.clone(),
+        },
+        api @ ExecutionDefaults::Api { .. } => api.clone(),
+    }
+}
+
 fn new_specialist(
     app: &AppHandle,
     profile: &Snapshot,
@@ -3083,6 +3446,7 @@ pub async fn chat_conversations(
     let state = host.front();
     let current = state.current();
     let running = host.running();
+    let waiting = host.waiting();
     let made = crate::worktree::worktrees(&app);
     // Every one kept (at most KEEP, plus the pinned): Archived and search need the older ones too.
     let list = store(|s| s.conversations(u32::MAX)).await?;
@@ -3124,6 +3488,7 @@ pub async fn chat_conversations(
                 label: engine_label(&c.engine),
                 current: current == Some(c.id),
                 running: running.contains(&c.id),
+                waiting: waiting.contains(&c.id),
                 id: c.id.0,
                 title: c.title,
                 worktree: made.contains(&crate::worktree::key(Path::new(&c.folder))),
@@ -3136,16 +3501,14 @@ pub async fn chat_conversations(
         .collect())
 }
 
-/// Specialist history is read only in the Nest and only for the selected profile.
+/// Specialist history is read only where its chat shows, and only for the selected profile.
 #[tauri::command]
 pub async fn specialist_chat_conversations(
     app: AppHandle,
     window: tauri::Webview,
     profile: String,
 ) -> Result<Vec<SpecialistConversationView>, String> {
-    if window.label() != crate::NEST {
-        return Err("Specialist conversations are available in the Nest only.".into());
-    }
+    specialist_route(&window)?;
     let preset = vults_zeca::profiles::PRESETS
         .iter()
         .any(|entry| entry.id == profile);
@@ -3537,6 +3900,296 @@ pub async fn specialist_chat_send(
     .await
 }
 
+/// The specialists Zeca may hand a task to (X11): every profile not archived, as `(id, title,
+/// about)`.
+pub(crate) async fn delegates() -> Vec<(String, String, String)> {
+    let custom = store(|s| s.agent_profiles()).await.unwrap_or_default();
+    let all = vults_zeca::profiles::PRESETS
+        .iter()
+        .map(|p| (p.id.to_string(), p.title.to_string(), p.about.to_string()))
+        .chain(
+            custom
+                .into_iter()
+                .map(|p| (format!("custom-{}", p.id), p.title, p.about)),
+        );
+    let mut ready = Vec::new();
+    for (id, title, about) in all {
+        let key = id.clone();
+        if store(move |s| s.agent_profile_state(&key))
+            .await
+            .is_ok_and(|state| check_specialist_state(&state).is_ok())
+        {
+            ready.push((id, title, about));
+        }
+    }
+    ready
+}
+
+/// One task Zeca handed to a specialist, after the user allowed it on its card (X11): a new
+/// conversation of that specialist's own, run as if the user had sent the task from its window
+/// (its profile, engine and access, never Zeca's memory), its reply kept for Zeca. One run at a
+/// time per profile: a turn or a card there makes this fail. What the user had open there comes
+/// back when the run ends ([`Handoff`]).
+pub(crate) async fn delegate(app: &AppHandle, profile: &str, task: String) -> Result<Delegated, String> {
+    hand_off(app, profile, task, None, None).await.map(|(run, _)| run)
+}
+
+/// What a scheduled task's run is given (S6): its access on the task, its card deadline, and a
+/// flag the run sets when a card waited past it.
+pub(crate) struct Scheduled {
+    pub full_access: bool,
+    pub card_wait: std::time::Duration,
+    pub timed_out: Arc<std::sync::atomic::AtomicBool>,
+}
+
+/// Whether a specialist runs a turn or waits on a card now: a scheduled run waits for it.
+pub(crate) fn specialist_busy(app: &AppHandle, profile: &str) -> bool {
+    app.state::<SpecialistChatState>()
+        .existing(profile)
+        .ok()
+        .flatten()
+        .is_some_and(|state| {
+            state.waiting.pending_count() > 0
+                || state.live.lock().is_ok_and(|l| l.busy)
+                || state.chat.try_lock().is_err()
+        })
+}
+
+/// A scheduled task's run (S6): the specialist's turn as a hand-off is, with no window. Its access
+/// is capped and its cards wait until the task's deadline, then the run stops. Returns how it
+/// ended and the conversation it ran in.
+pub(crate) async fn scheduled(
+    app: &AppHandle,
+    profile: &str,
+    prompt: String,
+    folder: Option<String>,
+    run: Scheduled,
+) -> Result<(Delegated, Option<i64>), String> {
+    hand_off(app, profile, prompt, folder, Some(run)).await
+}
+
+async fn hand_off(
+    app: &AppHandle,
+    profile: &str,
+    task: String,
+    folder: Option<String>,
+    scheduled: Option<Scheduled>,
+) -> Result<(Delegated, Option<i64>), String> {
+    let key = profile.to_owned();
+    let preferences = store(move |s| s.agent_profile_state(&key)).await?;
+    check_specialist_state(&preferences)?;
+    let snapshot = specialist_snapshot(profile).await?;
+    let title = snapshot.title.clone();
+    let state = specialist_runtime(app, profile).await?;
+    let handoff = {
+        let mut chat = state
+            .chat
+            .try_lock()
+            .map_err(|_| format!("{title} is already working on something. One task at a time."))?;
+        let fresh = Chat::specialist(
+            vults_agents::driver::Spec::in_dir(paths::chat_dir()),
+            None,
+            specialist_brief(&snapshot),
+        )?;
+        Handoff::start(&state, &mut chat, fresh, snapshot, &title)?
+    };
+    // Set before the turn's first call can ask, cleared when it ends however it ends.
+    if let Some(run) = scheduled {
+        let (expired_state, timed_out) = (state.clone(), run.timed_out);
+        state.waiting.set_unattended(Some(Unattended {
+            full_access: run.full_access,
+            card_wait: run.card_wait,
+            expired: Arc::new(move |id| {
+                if let Some((tool, target)) = expired_state.waiting.expire(id) {
+                    timed_out.store(true, std::sync::atomic::Ordering::SeqCst);
+                    // On the record as the app's: nobody answered, and the call was refused.
+                    let waiting = &expired_state.waiting;
+                    crate::audit::keep(
+                        Audit::new(Actor::System, Act::Expire, &waiting.subject(), "", &tool, &target)
+                            .on(&waiting.machine()),
+                    );
+                    end_turn(&expired_state);
+                }
+            }),
+        }));
+    }
+    let provider = if matches!(
+        preferences.defaults,
+        vults_store::profiles::ExecutionDefaults::Api { .. }
+    ) {
+        Provider::ClaudeApi
+    } else {
+        Provider::Claude
+    };
+    let generation = state.generation();
+    specialist_sync(
+        app,
+        profile,
+        Sync::Reset {
+            from: "zeca".into(),
+            provider,
+            generation,
+            draft: Some(handoff.draft.clone()),
+        },
+    );
+    let kept = Arc::new(std::sync::Mutex::new(None));
+    let origin = Origin::Delegated(generation, profile.to_owned(), kept.clone());
+    // Zeca's turn stopped drops this future: the specialist's turn is told to stop and ends on
+    // its own, so its conversation is saved and its bird leaves as after any Stop.
+    struct StopOnDrop(Option<ChatState>);
+    impl Drop for StopOnDrop {
+        fn drop(&mut self) {
+            if let Some(state) = self.0.take() {
+                state.waiting.set_unattended(None);
+                end_turn(&state);
+            }
+        }
+    }
+    let mut guard = StopOnDrop(Some(state.clone()));
+    // The way back runs with the turn, so a Stop of Zeca's that drops this future still takes it.
+    let (back, profile_key) = (app.clone(), profile.to_owned());
+    let run = tauri::async_runtime::spawn(async move {
+        let sent = send(
+            back.clone(),
+            state.clone(),
+            origin,
+            task,
+            Vec::new(),
+            folder,
+            None,
+        )
+        .await;
+        state.waiting.set_unattended(None);
+        let conversation = state.current().map(|c| c.0);
+        handoff
+            .end(&back, &state, &profile_key, generation, provider)
+            .await;
+        sent.map(|()| conversation)
+    });
+    let sent = run
+        .await
+        .map_err(|_| "The specialist's run ended unexpectedly.".to_string());
+    guard.0 = None;
+    let conversation = sent??;
+    kept.lock()
+        .ok()
+        .and_then(|mut k| k.take())
+        .map(|run| (run, conversation))
+        .ok_or_else(|| "The specialist's run ended without a reply.".into())
+}
+
+/// What a hand-off keeps of the specialist's window (X11): the conversation it had open, its
+/// unsent draft and its unsent conversation setup. The run itself starts on the profile's own
+/// defaults, and all of it comes back when the run ends.
+#[derive(Debug)]
+struct Handoff {
+    previous: Option<ConversationId>,
+    draft: Draft,
+    choice: Option<vults_store::profiles::ExecutionDefaults>,
+}
+
+impl Handoff {
+    /// Readies `state` for the run: refused while a card waits there, or while it holds a
+    /// conversation not saved yet (it could not come back). `chat` is its lock, already taken.
+    fn start(
+        state: &ChatState,
+        chat: &mut Chat,
+        fresh: Chat,
+        snapshot: Snapshot,
+        title: &str,
+    ) -> Result<Self, String> {
+        if state.waiting.pending_count() > 0 || state.live.lock().is_ok_and(|l| l.busy) {
+            return Err(format!(
+                "{title} is waiting on you in its own conversation. Answer it there first."
+            ));
+        }
+        let previous = state.current();
+        if previous.is_none() && chat.started() {
+            return Err(format!(
+                "{title}'s open conversation is not saved yet. Start a new one there first."
+            ));
+        }
+        let draft = state.draft.lock().map_err(|_| "Chat draft is busy.")?.clone();
+        let choice = state
+            .specialist_choice
+            .lock()
+            .map_err(|_| "Chat is busy.")?
+            .clone();
+        *chat = fresh;
+        state.waiting.close_all();
+        state.set_profile(Some(snapshot));
+        // A new conversation clears the draft: the user's words stay where they were.
+        state.set_current(None);
+        *state.draft.lock().map_err(|_| "Chat draft is busy.")? = draft.clone();
+        state.live(|l| *l = Live::default());
+        Ok(Self {
+            previous,
+            draft,
+            choice,
+        })
+    }
+
+    /// Whether the window is still on the run's conversation: one the user opened or started
+    /// meanwhile is theirs, and stays.
+    fn goes_back(state: &ChatState, generation: u32) -> bool {
+        state.generation() == generation
+    }
+
+    /// Back to what the user had open, with the draft and setup as they are now in the window.
+    async fn end(
+        self,
+        app: &AppHandle,
+        state: &ChatState,
+        profile: &str,
+        generation: u32,
+        provider: Provider,
+    ) {
+        if !Self::goes_back(state, generation) {
+            return;
+        }
+        let Ok(mut chat) = state.chat.try_lock() else {
+            return;
+        };
+        let draft = state.draft.lock().map(|d| d.clone()).unwrap_or(self.draft);
+        let back = match self.previous {
+            Some(id) => specialist_load(app, state, &mut chat, profile, id, "zeca", Some(draft.clone()))
+                .await
+                .is_ok(),
+            None => false,
+        };
+        if !back {
+            if let Ok(Some(snapshot)) = state.profile()
+                && let Ok(fresh) = Chat::specialist(
+                    vults_agents::driver::Spec::in_dir(paths::chat_dir()),
+                    None,
+                    specialist_brief(&snapshot),
+                )
+            {
+                *chat = fresh;
+            }
+            state.set_current(None);
+            if let Ok(mut d) = state.draft.lock() {
+                *d = draft.clone();
+            }
+            state.live(|l| *l = Live::default());
+            specialist_sync(
+                app,
+                profile,
+                Sync::Reset {
+                    from: "zeca".into(),
+                    provider,
+                    generation: state.generation(),
+                    draft: Some(draft),
+                },
+            );
+        }
+        // After the new current conversation, which clears it.
+        if let Ok(mut c) = state.specialist_choice.lock() {
+            *c = self.choice;
+        }
+    }
+}
+
 #[tauri::command]
 pub async fn specialist_chat_open(
     app: AppHandle,
@@ -3548,7 +4201,29 @@ pub async fn specialist_chat_open(
     specialist_route(&window)?;
     let state = specialist_runtime(&app, &profile).await?;
     let mut chat = state.navigation(generation)?;
-    let id = ConversationId(id);
+    specialist_load(
+        &app,
+        &state,
+        &mut chat,
+        &profile,
+        ConversationId(id),
+        window.label(),
+        None,
+    )
+    .await
+}
+
+/// Makes `state`'s conversation the saved one `id` of `profile`, as it was, and tells its windows;
+/// with `draft`, that unsent draft stays (else it is cleared).
+async fn specialist_load(
+    app: &AppHandle,
+    state: &ChatState,
+    chat: &mut Chat,
+    profile: &str,
+    id: ConversationId,
+    from: &str,
+    draft: Option<Draft>,
+) -> Result<Opened, String> {
     let (c, lines) = store(move |s| Ok((s.conversation(id)?, s.conversation_messages(id)?))).await?;
     let c = c.ok_or("That conversation is gone.")?;
     let pinned = c
@@ -3585,7 +4260,7 @@ pub async fn specialist_chat_open(
     chat.set_outside(c.outside.clone());
     state.set_profile(snapshot);
     state.set_current(Some(id));
-    *state.draft.lock().map_err(|e| e.to_string())? = Draft::default();
+    *state.draft.lock().map_err(|e| e.to_string())? = draft.clone().unwrap_or_default();
     let started = chat.started();
     state.live(|l| {
         *l = Live {
@@ -3599,11 +4274,12 @@ pub async fn specialist_chat_open(
     conversation.profile_revision = Some(profile_revision);
     conversation.generation = state.generation();
     specialist_sync(
-        &app,
-        &profile,
+        app,
+        profile,
         Sync::Opened {
-            from: window.label().into(),
+            from: from.into(),
             conversation: Box::new(conversation.clone()),
+            draft,
         },
     );
     Ok(conversation)
@@ -3800,6 +4476,7 @@ pub async fn chat_open(
         Sync::Opened {
             from,
             conversation: Box::new(conversation.clone()),
+            draft: None,
         },
     );
     Ok(conversation)
@@ -4077,15 +4754,150 @@ pub async fn chat_mark(
     .await
 }
 
+/// The agent a chat engine's plan windows are kept under, for a limit's reset (T7).
+fn agent_kind(provider: Provider) -> Option<vults_core::AgentKind> {
+    match provider {
+        Provider::Claude => Some(vults_core::AgentKind::Claude),
+        Provider::Codex => Some(vults_core::AgentKind::Codex),
+        Provider::ClaudeApi | Provider::Acp(_) => None,
+    }
+}
+
+/// T7: sends `text` into Zeca's conversation `id`, in its own session, when its limit reset. The
+/// conversation shown goes on in place; one the user left is opened behind the front, as a
+/// conversation replying there is, and leaves it when the turn ends. Never one replying already,
+/// nor one whose engine no longer runs here (that would hand it to another).
+pub(crate) async fn resume_turn(app: &AppHandle, id: ConversationId, text: &str) -> Result<(), String> {
+    let host = app.state::<ChatHost>();
+    let record = store(move |s| s.conversation(id))
+        .await?
+        .ok_or("That conversation is gone.")?;
+    if record.profile.is_some() {
+        return Err("Specialist conversations are not resumed.".into());
+    }
+    let folder = Some(record.folder.clone()).filter(|f| !f.is_empty());
+    let state = match host.all().into_iter().find(|s| s.current() == Some(id)) {
+        Some(s) if replying(&s) => return Err("That conversation is replying already.".into()),
+        Some(s) => s,
+        None => {
+            let state = behind_state(app, &record).await?;
+            host.behind
+                .lock()
+                .map_err(|_| "Chat is busy.")?
+                .push(state.clone());
+            state
+        }
+    };
+    let generation = state.generation();
+    let sent = send(
+        app.clone(),
+        state.clone(),
+        Origin::Resume(generation),
+        text.to_string(),
+        Vec::new(),
+        folder,
+        None,
+    )
+    .await;
+    // Refused before its turn ran: a state opened for it goes.
+    if sent.is_err() && !host.is_front(&state) && !replying(&state) {
+        host.settle(&state);
+    }
+    sent
+}
+
+/// A saved conversation of Zeca's, ready to go on, apart from the windows' (as `chat_open` makes
+/// one, without handing it to another engine).
+async fn behind_state(app: &AppHandle, c: &conversations::Conversation) -> Result<ChatState, String> {
+    let provider = engine_provider(&c.engine).ok_or("That conversation's engine is unknown.")?;
+    if reopen_engine(app, provider, &c.folder).await.is_some() {
+        return Err("That conversation's engine is not available here.".into());
+    }
+    let dir = if c.folder.is_empty() {
+        paths::chat_dir()
+    } else {
+        PathBuf::from(&c.folder)
+    };
+    if !c.folder.is_empty() && !dir.is_dir() {
+        return Err(format!("That conversation's folder is gone: {}", c.folder));
+    }
+    let api = c
+        .engine
+        .strip_prefix("api:")
+        .map(|p| {
+            self::provider(p).map(|p| (p, c.model.clone().unwrap_or_else(|| p.default_model.to_string())))
+        })
+        .transpose()?;
+    let spec = conversation_spec(
+        app,
+        c,
+        provider,
+        dir,
+        c.model.clone().filter(|_| api.is_none()),
+        c.effort.as_deref(),
+    );
+    let (mut chat, _) = restore_conversation(c, spec, api)?;
+    chat.set_outside(c.outside.clone());
+    let started = chat.started();
+    let state = ChatState::new();
+    *state.chat.try_lock().map_err(|_| "Chat is busy.")? = chat;
+    state.set_current(Some(c.id));
+    state.live(|l| {
+        *l = Live {
+            started,
+            ..Live::default()
+        }
+    });
+    Ok(state)
+}
+
+/// Zeca's conversations with a live state and no turn running, with when each was last used.
+pub(crate) async fn idle_conversations(app: &AppHandle) -> Vec<(ConversationId, i64)> {
+    let ids: Vec<ConversationId> = app
+        .state::<ChatHost>()
+        .all()
+        .iter()
+        .filter(|s| !replying(s))
+        .filter_map(ChatState::current)
+        .collect();
+    let mut out = Vec::new();
+    for id in ids {
+        if let Ok(Some(c)) = store(move |s| s.conversation(id)).await {
+            out.push((id, c.updated_ms));
+        }
+    }
+    out
+}
+
+/// Settles conversation `id`: its engine's process is released, its session kept. Never while a
+/// turn runs or the chat is in use; whether it was settled.
+pub(crate) async fn settle_idle(app: &AppHandle, id: ConversationId) -> bool {
+    let Some(state) = app
+        .state::<ChatHost>()
+        .all()
+        .into_iter()
+        .find(|s| s.current() == Some(id) && !replying(s))
+    else {
+        return false;
+    };
+    let Ok(mut chat) = state.chat.try_lock() else {
+        return false;
+    };
+    chat.settle()
+}
+
 /// A Chat project's marks in the conversation list (section 4, steps 1 and 3).
 #[derive(serde::Serialize)]
 pub struct ProjectMark {
     root: String,
     pinned: bool,
     archived: bool,
+    /// The name the user gave it in the Project tab; none shows its folder's name.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    title: Option<String>,
 }
 
-/// The projects the user pinned or archived, for *By project* in the conversation list.
+/// The projects the user pinned, archived or named, for *By project* in the conversation list.
 #[tauri::command]
 pub async fn chat_projects(window: tauri::Webview) -> Result<Vec<ProjectMark>, String> {
     if window.label() != crate::NEST {
@@ -4097,6 +4909,7 @@ pub async fn chat_projects(window: tauri::Webview) -> Result<Vec<ProjectMark>, S
                 root: p.root,
                 pinned: p.pinned,
                 archived: p.archived,
+                title: p.title,
             })
             .collect()
     })
@@ -4234,7 +5047,7 @@ pub async fn api_key_status(app: AppHandle) -> ApiStatus {
 /// How each CLI engine of the chat stands, for its menu: `missing` off the PATH the chat starts
 /// it with, `signed-in` with its login file there (only looked for, never read), else
 /// `installed`.
-#[derive(serde::Serialize, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, Debug, Default, PartialEq, Eq)]
 pub struct Engines {
     claude: &'static str,
     codex: &'static str,
@@ -4710,6 +5523,27 @@ struct Dropped {
     /// The page whose chat takes them: the island's drop and paperclip, or the Nest's paperclip.
     /// Every page hears the event; only that one attaches them, so nothing waits twice.
     to: &'static str,
+    /// The specialist whose chat the island showed when they were dropped; none for Zeca's. The
+    /// island attaches them only while it still shows that one: a switch never hands them on.
+    recipient: Option<String>,
+}
+
+/// The specialist Quick's chat shows, as the island last said (`specialist_shown`); none: Zeca.
+static ISLAND_RECIPIENT: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+
+pub(crate) fn set_island_recipient(profile: Option<String>) {
+    if let Ok(mut r) = ISLAND_RECIPIENT.lock() {
+        *r = profile;
+    }
+}
+
+/// Who takes a drop on the island now: a specialist shown there (its files are its own explicit
+/// attachments, as its paperclip's), Zeca on or off; or Zeca's chat, with him on.
+fn island_takes_drops(zeca: bool) -> Option<Option<String>> {
+    match ISLAND_RECIPIENT.lock().ok().and_then(|r| r.clone()) {
+        Some(profile) => Some(Some(profile)),
+        None => zeca.then_some(None),
+    }
 }
 
 #[derive(serde::Serialize)]
@@ -4726,14 +5560,45 @@ pub fn on_drop(app: &AppHandle, dropped: &[PathBuf], to: &'static str) {
     if !crate::settings::zeca(app) {
         return;
     }
+    send_files(app, dropped, to, None);
+}
+
+/// Files dropped on the island go to the chat it shows, Zeca's or a specialist's; with neither
+/// (Zeca off, no specialist shown) nothing is copied.
+pub fn on_island_drop(app: &AppHandle, dropped: &[PathBuf]) {
+    if let Some(recipient) = island_takes_drops(crate::settings::zeca(app)) {
+        send_files(app, dropped, ISLAND, recipient);
+    }
+}
+
+fn send_files(app: &AppHandle, dropped: &[PathBuf], to: &'static str, recipient: Option<String>) {
     // Up to MAX_FILE each, maybe from a slow disk: never on the main thread, where the island
     // would freeze until the last copy.
     let app = app.clone();
     let dropped = dropped.to_vec();
     tauri::async_runtime::spawn_blocking(move || {
-        let out = copy_dropped(&dropped, to);
+        let out = for_recipient(copy_dropped(&dropped, to), recipient);
         let _ = app.emit("files", &out);
     });
+}
+
+/// A specialist takes files, never folders: its project is the one its folder control chose, so a
+/// dropped folder is refused, named, rather than given to it by its path.
+fn for_recipient(mut out: Dropped, recipient: Option<String>) -> Dropped {
+    if recipient.is_some() {
+        for folder in std::mem::take(&mut out.folders) {
+            let name = Path::new(&folder)
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or(folder);
+            out.refused.push(Refused {
+                name,
+                reason: "folder",
+            });
+        }
+    }
+    out.recipient = recipient;
+    out
 }
 
 /// A file chooser is open (the paperclip's).
@@ -5026,6 +5891,7 @@ fn copy_dropped(paths: &[PathBuf], to: &'static str) -> Dropped {
         refused: Vec::new(),
         folders: Vec::new(),
         to,
+        recipient: None,
     };
     for path in paths {
         // A folder goes in by its path: the agent reads what it needs there, nothing is copied.
@@ -5049,7 +5915,7 @@ fn copy_dropped(paths: &[PathBuf], to: &'static str) -> Dropped {
 
 /// Something is being dragged over the island (true) or left it (false).
 pub fn on_drag(app: &AppHandle, over: bool) {
-    if !crate::settings::zeca(app) {
+    if island_takes_drops(crate::settings::zeca(app)).is_none() {
         return;
     }
     let _ = app.emit_to(ISLAND, "drag", over);
@@ -5165,6 +6031,66 @@ pub fn clean_inbox() {
 #[cfg(test)]
 mod tests {
     #[test]
+    fn a_specialists_turn_ends_as_its_stream_said() {
+        use vults_core::specialist::End;
+        assert_eq!(
+            super::wire_end(true, Some("x".into())),
+            End::Stopped,
+            "Stop is the user's own"
+        );
+        assert_eq!(
+            super::wire_end(false, Some("Overloaded".into())),
+            End::Failed(Some("Overloaded".into()))
+        );
+        assert_eq!(super::wire_end(false, None), End::Done);
+    }
+
+    #[test]
+    fn an_island_drop_goes_to_the_chat_it_shows() {
+        // One test owns the island's recipient: tests run in parallel.
+        super::set_island_recipient(None);
+        assert_eq!(super::island_takes_drops(true), Some(None), "Zeca's chat");
+        assert_eq!(
+            super::island_takes_drops(false),
+            None,
+            "Zeca off and no specialist: nothing copied"
+        );
+        super::set_island_recipient(Some("custom-3".into()));
+        assert_eq!(
+            super::island_takes_drops(false),
+            Some(Some("custom-3".into())),
+            "a specialist, Zeca off"
+        );
+        assert_eq!(super::island_takes_drops(true), Some(Some("custom-3".into())));
+        super::set_island_recipient(None);
+        // A specialist gets files, never a folder by its path: its project is its folder control's.
+        let dropped = |folders: Vec<String>| super::Dropped {
+            copied: vec!["/inbox/a.txt".into()],
+            refused: Vec::new(),
+            folders,
+            to: crate::ISLAND,
+            recipient: None,
+        };
+        let out = super::for_recipient(dropped(vec!["/home/me/src".into()]), Some("custom-3".into()));
+        assert!(out.folders.is_empty());
+        assert_eq!(
+            out.refused
+                .iter()
+                .map(|r| (r.name.as_str(), r.reason))
+                .collect::<Vec<_>>(),
+            [("src", "folder")]
+        );
+        assert_eq!(out.copied, ["/inbox/a.txt"]);
+        assert_eq!(out.recipient.as_deref(), Some("custom-3"));
+        let zeca = super::for_recipient(dropped(vec!["/home/me/src".into()]), None);
+        assert_eq!(
+            zeca.folders,
+            ["/home/me/src"],
+            "Zeca's chat still takes a folder by its path"
+        );
+    }
+
+    #[test]
     fn coming_back_with_nothing_said_since_is_the_same_session() {
         let line = |who: &str, text: &str| (who.to_string(), text.to_string());
         assert!(super::nothing_since(&[]));
@@ -5241,6 +6167,124 @@ mod tests {
         state.archived = false;
         assert!(super::check_specialist_state(&state).is_ok());
     }
+    #[test]
+    fn a_specialist_with_no_model_runs_the_best_one_and_moves_to_codex_when_claude_is_not_ready() {
+        use vults_store::profiles::ExecutionDefaults;
+        let engines = |claude, codex| Engines {
+            claude,
+            codex,
+            ..Engines::default()
+        };
+        let open = ExecutionDefaults::Claude {
+            model: None,
+            effort: None,
+        };
+        // Claude ready, or nothing known: Claude's most capable model at a high effort.
+        for ready in [None, Some(engines("signed-in", "signed-in"))] {
+            assert_eq!(
+                best_defaults(&open, ready.as_ref()),
+                ExecutionDefaults::Claude {
+                    model: Some("opus".into()),
+                    effort: Some("high".into())
+                }
+            );
+        }
+        // Claude missing or signed out, Codex signed in: Codex, on its recommended model.
+        for claude in ["missing", "installed"] {
+            assert_eq!(
+                best_defaults(&open, Some(&engines(claude, "signed-in"))),
+                ExecutionDefaults::Codex {
+                    model: None,
+                    effort: Some("high".into())
+                }
+            );
+        }
+        // Neither ready: Claude stays, and says why in its own words.
+        assert!(matches!(
+            best_defaults(&open, Some(&engines("missing", "missing"))),
+            ExecutionDefaults::Claude { .. }
+        ));
+        // What the profile names is kept, the engine included.
+        let named = ExecutionDefaults::Claude {
+            model: Some("sonnet".into()),
+            effort: Some("low".into()),
+        };
+        assert_eq!(
+            best_defaults(&named, Some(&engines("missing", "signed-in"))),
+            named
+        );
+        let codex = ExecutionDefaults::Codex {
+            model: Some("gpt-x".into()),
+            effort: None,
+        };
+        assert_eq!(
+            best_defaults(&codex, None),
+            ExecutionDefaults::Codex {
+                model: Some("gpt-x".into()),
+                effort: Some("high".into())
+            }
+        );
+    }
+
+    #[test]
+    fn a_lost_specialist_session_goes_on_only_from_its_own_record() {
+        let profile = Snapshot {
+            source: vults_store::profiles::Source::Preset {
+                id: "developer".into(),
+                revision: 1,
+            },
+            title: "Developer".into(),
+            about: "Description".into(),
+            instructions: "PINNED_ONLY".into(),
+            species: "atratus".into(),
+            look: "none".into(),
+            skills: Vec::new(),
+        };
+        let chat = Chat::new(Provider::Claude, paths::chat_dir());
+        let directory = std::env::temp_dir().join(format!("vults-lost-specialist-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&directory);
+        let mut store = vults_store::Store::open(&directory).unwrap();
+        let own = store
+            .conversation_new(&new_conversation(&chat, "Review", &[], Some(profile.clone())), 1)
+            .unwrap();
+        let zeca = store
+            .conversation_new(&new_conversation(&chat, "Hello", &[], None), 1)
+            .unwrap();
+        let line = |who: &str, text: &str| conversations::Message {
+            who: who.into(),
+            text: text.into(),
+            files: Vec::new(),
+            ms: 1,
+        };
+        let lines = [
+            line("you", "Review"),
+            line("zeca", "Looks fine"),
+            line("you", "And now?"),
+        ];
+        let record = store.conversation(own).unwrap().unwrap();
+        // The specialist's own record: its words, without this turn's message twice.
+        assert_eq!(
+            fallback_said(Some(&profile), Some(&record), &lines, "And now?"),
+            Some(vec![
+                ("you".into(), "Review".into()),
+                ("zeca".into(), "Looks fine".into())
+            ])
+        );
+        // Zeca's record, or another specialist's, never reaches a specialist; nor the other way.
+        let companion = store.conversation(zeca).unwrap().unwrap();
+        assert_eq!(fallback_said(Some(&profile), Some(&companion), &lines, ""), None);
+        let other = Snapshot {
+            instructions: "OTHER".into(),
+            ..profile.clone()
+        };
+        assert_eq!(fallback_said(Some(&other), Some(&record), &lines, ""), None);
+        assert_eq!(fallback_said(None, Some(&record), &lines, ""), None);
+        assert_eq!(fallback_said(Some(&profile), None, &lines, ""), None);
+        assert!(fallback_said(None, Some(&companion), &lines, "").is_some());
+        drop(store);
+        let _ = std::fs::remove_dir_all(&directory);
+    }
+
     #[test]
     fn specialist_api_resume_pins_provider_model_messages_and_profile() {
         use vults_store::profiles::ExecutionDefaults;
@@ -5697,6 +6741,32 @@ mod tests {
         assert_eq!(continued_from(&[]), None);
     }
 
+    /// R7: a card a conversation behind the front waits on is shown in Recent, and opening that
+    /// conversation brings the card back to the front, still open for the user's answer.
+    #[test]
+    fn a_card_behind_the_front_is_marked_and_comes_back_answerable() {
+        let host = ChatHost::new();
+        let first = host.front();
+        first.set_current(Some(ConversationId(7)));
+        first.live(|l| l.busy = true);
+        let mut answer = first.waiting.wait("r1", "Bash", "Bash · rm -rf build");
+        let fresh = host.ready(first.generation()).unwrap();
+        assert!(fresh.waiting.shown().is_empty(), "the front shows none of it");
+        assert_eq!(host.waiting(), vec![ConversationId(7)]);
+        assert_eq!(host.running(), vec![ConversationId(7)]);
+        let back = host.bring(ConversationId(7)).unwrap();
+        assert!(host.is_front(&back));
+        let shown = host.front().waiting.shown();
+        assert_eq!(shown.len(), 1);
+        assert_eq!((shown[0].id.as_str(), shown[0].tool.as_str()), ("r1", "Bash"));
+        // Nothing answered it on the way: the user still can.
+        assert!(matches!(
+            answer.try_recv(),
+            Err(tokio::sync::oneshot::error::TryRecvError::Empty)
+        ));
+        assert!(host.waiting().is_empty(), "in front, it is no longer behind");
+    }
+
     /// R7: a conversation still replying goes on behind the next one, comes back as it is, and
     /// leaves once its turn ended; a first message not saved yet still waits.
     #[test]
@@ -6070,6 +7140,89 @@ mod tests {
         assert_eq!(settled(&[], Full, Claude, &wipe, false), Some((true, true)));
         let gh = call("PowerShell", "command", "gh run list -R me/repo -L 3");
         assert_eq!(settled(&[], Full, Claude, &gh, true), Some((true, true)));
+    }
+
+    /// What an unattended run's approver settles, through the same path as a window's: the
+    /// specialist's access capped by the task's choice, and a destructive call never allowed.
+    fn unattended(
+        p: &[vults_core::policies::Active],
+        specialist: settings::ChatAccess,
+        task_full: bool,
+        ask: &vults_agents::driver::Ask,
+    ) -> Option<(bool, bool)> {
+        let access = unattended_access(specialist, Some(task_full));
+        let settled = settle_in_route(
+            Some(access),
+            p,
+            settings::ChatAccess::Ask,
+            (&vults_core::MachineId::local(), "/home/u/site"),
+            vults_core::AgentKind::Claude,
+            ask,
+            false,
+        );
+        let core_ask = vults_agents::ask(&ask.tool, &ask.input);
+        unattended_settled(
+            settled,
+            vults_core::policies::destructive(&ask.tool, &ask.target, &core_ask),
+        )
+        .map(|s| (s.answer.allows(), s.by == vults_chat::SettledBy::FullAccess))
+    }
+
+    #[test]
+    fn an_unattended_run_answers_only_what_the_user_chose_and_never_a_card() {
+        use settings::ChatAccess::{Ask, Full, Policies};
+        let p = policy(
+            "allow read
+deny command curl",
+        );
+        let read = call("Read", "file_path", "/home/u/site/src/main.rs");
+        let ls = call("Bash", "command", "ls");
+        let fetch = call("Bash", "command", "curl https://example.com");
+        let wipe = call("Bash", "command", "rm -rf build");
+        let question = call(vults_protocol::QUESTION_TOOL, "questions", "Which branch?");
+        // A specialist with full access, the task without it: only the policies answer; the
+        // rest waits as a card.
+        assert_eq!(unattended(&p, Full, false, &read), Some((true, false)));
+        assert_eq!(unattended(&p, Full, false, &fetch), Some((false, false)));
+        assert_eq!(unattended(&p, Full, false, &ls), None, "waits for a person");
+        // Full access chosen on the task too: what it covers runs, but a destructive call and
+        // the agent's question still wait, and a policy's deny still denies.
+        assert_eq!(unattended(&p, Full, true, &ls), Some((true, true)));
+        assert_eq!(unattended(&p, Full, true, &wipe), None);
+        assert_eq!(unattended(&p, Full, true, &question), None);
+        assert_eq!(unattended(&p, Full, true, &fetch), Some((false, false)));
+        // The task's choice never raises a specialist that has less.
+        assert_eq!(unattended(&p, Policies, true, &ls), None);
+        assert_eq!(unattended(&p, Ask, true, &read), None);
+        // With a person at the window nothing changes.
+        assert_eq!(unattended_access(Full, None), Full);
+    }
+
+    #[test]
+    fn a_card_in_an_unattended_run_expires_refused_and_an_answered_one_does_not() {
+        let waiting = Waiting::default();
+        let mut card = waiting.wait("c1", "Bash", "Bash · ls");
+        // The deadline passes with nobody there: the card is taken out, and its answer is a
+        // closed channel (the CLI reads a no), never an allow.
+        assert_eq!(waiting.expire("c1"), Some(("Bash".into(), "Bash · ls".into())));
+        assert!(card.try_recv().is_err());
+        assert_eq!(waiting.pending_count(), 0);
+        assert_eq!(waiting.expire("c1"), None, "once");
+        // A card a person answered in time is not expired afterwards.
+        let _answered = waiting.wait("c2", "Read", "Read · a");
+        let asked = waiting.0.lock().unwrap().remove("c2").unwrap();
+        asked.answer.send(vults_chat::Answer::Allow).unwrap();
+        assert_eq!(waiting.expire("c2"), None);
+        // Set and cleared with the run.
+        assert_eq!(waiting.unattended(), None);
+        waiting.set_unattended(Some(Unattended {
+            full_access: false,
+            card_wait: Duration::from_secs(60),
+            expired: Arc::new(|_| {}),
+        }));
+        assert_eq!(waiting.unattended(), Some(false));
+        waiting.set_unattended(None);
+        assert_eq!(waiting.unattended(), None);
     }
 
     #[test]
@@ -6481,5 +7634,102 @@ mod tests {
         );
         drop(store);
         std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    fn reviewer() -> Snapshot {
+        Snapshot {
+            source: vults_store::profiles::Source::Preset {
+                id: "reviewer".into(),
+                revision: 1,
+            },
+            title: "Reviewer".into(),
+            about: "Reviews.".into(),
+            instructions: "Review.".into(),
+            species: "atratus".into(),
+            look: "none".into(),
+            skills: Vec::new(),
+        }
+    }
+
+    fn fresh(profile: &Snapshot) -> Chat {
+        Chat::specialist(
+            vults_agents::driver::Spec::in_dir(paths::chat_dir()),
+            None,
+            specialist_brief(profile),
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn a_handoff_keeps_the_open_conversation_the_draft_and_the_setup() {
+        let profile = reviewer();
+        let state = ChatState::specialist(&profile).unwrap();
+        state.set_current(Some(ConversationId(7)));
+        state.draft.lock().unwrap().text = "Half a sentence the user was writing".into();
+        *state.specialist_choice.lock().unwrap() = Some(vults_store::profiles::ExecutionDefaults::Api {
+            provider: "ollama".into(),
+            model: Some("m".into()),
+        });
+        let mut chat = state.chat.try_lock().unwrap();
+        let kept = Handoff::start(&state, &mut chat, fresh(&profile), profile.clone(), "Reviewer").unwrap();
+        drop(chat);
+        assert_eq!(
+            kept.previous,
+            Some(ConversationId(7)),
+            "the open one comes back after"
+        );
+        assert_eq!(
+            state.draft.lock().unwrap().text,
+            "Half a sentence the user was writing",
+            "the draft stays in the window during the run"
+        );
+        assert_eq!(kept.draft.text, "Half a sentence the user was writing");
+        assert!(kept.choice.is_some(), "the unsent setup is kept for after");
+        assert!(
+            state.specialist_choice.lock().unwrap().is_none(),
+            "the run starts on the profile's own defaults"
+        );
+        assert_eq!(state.current(), None, "the run gets a conversation of its own");
+        let generation = state.generation();
+        assert!(Handoff::goes_back(&state, generation));
+        // The user opened or started another meanwhile: that one stays.
+        state.set_current(Some(ConversationId(9)));
+        assert!(!Handoff::goes_back(&state, generation));
+    }
+
+    #[test]
+    fn a_handoff_waits_for_a_card_and_never_drops_an_unsaved_conversation() {
+        let profile = reviewer();
+        let state = ChatState::specialist(&profile).unwrap();
+        state.set_current(Some(ConversationId(7)));
+        state.draft.lock().unwrap().text = "keep me".into();
+        let (answer, _rx) = oneshot::channel();
+        state.waiting.0.lock().unwrap().insert(
+            "c1".into(),
+            Asked {
+                answer,
+                tool: "Bash".into(),
+                target: "Bash · ls".into(),
+                since_ms: 0,
+                turn: None,
+            },
+        );
+        let mut chat = state.chat.try_lock().unwrap();
+        let refused = Handoff::start(&state, &mut chat, fresh(&profile), profile.clone(), "Reviewer");
+        assert!(refused.unwrap_err().contains("waiting on you"));
+        assert_eq!(state.current(), Some(ConversationId(7)), "nothing moved");
+        assert_eq!(state.draft.lock().unwrap().text, "keep me");
+        state.waiting.close_all();
+        // A conversation already going but not saved could not come back.
+        state.set_current(None);
+        *chat = Chat::specialist(
+            vults_agents::driver::Spec::in_dir(paths::chat_dir()),
+            Some("s1".into()),
+            specialist_brief(&profile),
+        )
+        .unwrap();
+        let refused = Handoff::start(&state, &mut chat, fresh(&profile), profile.clone(), "Reviewer");
+        assert!(refused.unwrap_err().contains("not saved yet"));
+        assert!(chat.started(), "the unsaved conversation is still there");
     }
 }

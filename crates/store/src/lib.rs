@@ -19,6 +19,7 @@ pub mod proposals;
 pub mod recall;
 pub mod requests;
 mod retired_tasks;
+pub mod routines;
 pub mod sleep;
 pub mod spend;
 pub mod styles;
@@ -185,6 +186,10 @@ const MIGRATIONS: &[&str] = &[
     MACHINE,
     // 38: the project record: what the user set on a Chat project (section 4, step 1).
     projects::TABLE,
+    // 39: the project record's other fields: title, defaults, instructions, actions, picks.
+    projects::FIELDS,
+    // 40: scheduled tasks and their runs (section 5, S3).
+    routines::TABLE,
 ];
 
 /// Migration 37: where each row came from, `local` (this computer) for all there was. The usage
@@ -353,7 +358,8 @@ impl Store {
             "DELETE FROM turns; DELETE FROM days; DELETE FROM traces;
              DELETE FROM chat_messages; DELETE FROM conversation_engines; DELETE FROM conversations;
              DELETE FROM journal; DELETE FROM journal_days; DELETE FROM recall_vectors;
-             DELETE FROM meetings; DELETE FROM memory_proposals; DELETE FROM sleep_runs; DELETE FROM dictations;",
+             DELETE FROM meetings; DELETE FROM memory_proposals; DELETE FROM sleep_runs; DELETE FROM dictations;
+             DELETE FROM scheduled_runs;",
         )?;
         audit::clear_audit_in(&tx)?;
         tx.commit()?;
@@ -443,6 +449,38 @@ mod tests {
         assert_eq!(store.schema_version().unwrap(), MIGRATIONS.len() as i64);
         assert_eq!(store.spend_day("2026-10-16").unwrap().usd, 1.25);
         assert_eq!(store.spend_roosts("2026-10-16").unwrap()[0].today, 1.25);
+    }
+
+    /// A database at schema 39, with a project in it, gains the scheduled tasks and keeps the rest.
+    #[test]
+    fn a_database_before_scheduled_tasks_gains_them_and_keeps_its_rows() {
+        const BEFORE: usize = 39;
+        let dir = temp("routines-upgrade");
+        std::fs::create_dir_all(&dir).unwrap();
+        let conn = Connection::open(path(&dir)).unwrap();
+        for sql in &MIGRATIONS[..BEFORE] {
+            conn.execute_batch(sql).unwrap();
+        }
+        conn.execute_batch(
+            "INSERT INTO projects (root, pinned, updated_ms, title) VALUES ('/home/me/site', 1, 1, 'Site');",
+        )
+        .unwrap();
+        conn.pragma_update(None, "user_version", BEFORE as i64).unwrap();
+        drop(conn);
+        let mut store = Store::open(&dir).unwrap();
+        assert_eq!(store.schema_version().unwrap(), MIGRATIONS.len() as i64);
+        assert_eq!(store.projects().unwrap()[0].title.as_deref(), Some("Site"));
+        assert!(store.scheduled_tasks().unwrap().is_empty());
+        let task = routines::NewTask {
+            name: "Review".into(),
+            profile: "custom-1".into(),
+            prompt: "Look.".into(),
+            folder: None,
+            schedule: vults_core::routines::Schedule::EveryHours { hours: 2 },
+            card_wait_min: 15,
+        };
+        let id = store.scheduled_task_add(&task, 1, 2).unwrap();
+        assert_eq!(store.scheduled_task(id).unwrap().unwrap().name, "Review");
     }
 
     /// A database as release 0.1.9 left it (schema 36), with a row in every table that gains a

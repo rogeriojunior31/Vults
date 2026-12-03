@@ -1394,8 +1394,9 @@ started there and no real Claude Code turn was spent**; **not walked in the runn
 - **E11, titles.** `titles::name` asks `machines::chat::machine_of` for the conversation's folder
   and, for a distro's, runs `summary::question_on` with the `DistroLauncher` in the folder as the
   distro names it: the same tool-free client, the same gate (`chat-titles`). A distro that cannot
-  be asked fails before the gate, so it spends nothing. Only Claude Code conversations are named,
-  as before.
+  be asked fails before the gate, so it spends nothing. A Codex conversation there is named by the
+  distro's Codex the same way (`summary::codex_question_on`); an API conversation by its provider,
+  wherever its folder is.
 - **D13, a roost's shared instructions file.** What the Nest calls *sharing `AGENTS.md`*: a
   repository with an `AGENTS.md` its `CLAUDE.md` does not import is offered the import, shown as
   a diff, written on a click (rule 3). The code moved to `vults_workspace::share`; the bridge runs
@@ -1513,6 +1514,20 @@ handing its login to a real Codex in a distro (the stand-in proves the frame and
 files, not Codex's own handling of `ephemeral`, which the local ignored test
 `installed_cli_ignores_external_and_untrusted_project_configuration` checks on this computer); a
 specialist's Claude Code in a distro was run by the unit tests' launcher only.
+
+**X11c, Zeca's hand-off in a distro folder** (2026-12-02, no protocol change). Zeca's Claude Code
+or Codex there is offered `specialist_ask` as on this computer: each turn with the Lab on binds the
+host tool service here, and `Launcher::tool_service` is given the config his CLI already reads.
+The app does not read that file back from the distro: it keeps the word it wrote there
+(`relay::Words::wrote`, `written`, by machine and path, none once the conversation has a newer
+word) and asks `chat.servers` for one config of the turn naming `vults-specialist` under the
+turn's word and `vults-zeca` under his. Each relay connection is routed by its own word as
+before, so the hand-off's lines reach the turn's service and its card on this computer, and his
+own lines reach `mcp::relayed`. After the turn his own config (and, for Codex, its servers) comes
+back. A distro Codex's app server restarts on such turns, as a specialist's does. Proven by unit
+tests on both sides (the bridge writing both servers, the app keeping both, a whole Claude Code
+turn through the test launcher whose MCP call goes through the turn's service, denied then
+allowed); **no real CLI in a distro and no walk in the running app**, so the Lab stays.
 
 ## 2. Protocol sketch: app and bridge
 

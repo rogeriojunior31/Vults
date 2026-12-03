@@ -2,7 +2,7 @@
 //! per reply, no stream, and read-only, because nothing in exec mode can ask the user.
 
 use serde_json::Value;
-use tokio::io::{AsyncBufReadExt, BufReader};
+use tokio::io::BufReader;
 use tokio::process::Command;
 
 use vults_agents::driver::{EndReason, Event, Settings, Sink, Spec};
@@ -72,7 +72,7 @@ async fn run(
         // Closed, so Codex reads to the end and starts.
         drop(stdin);
     }
-    let mut lines = BufReader::new(child.stdout.take().ok_or("no stdout")?).lines();
+    let mut lines = crate::lines::Lines::new(BufReader::new(child.stdout.take().ok_or("no stdout")?));
     let mut said = false;
     loop {
         let next = tokio::select! {

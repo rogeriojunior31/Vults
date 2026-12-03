@@ -9,6 +9,7 @@ mod connector_snapshots;
 mod connectors;
 mod context;
 mod continuation;
+mod delegate;
 #[cfg(target_os = "linux")]
 mod dictation;
 #[cfg(windows)]
@@ -40,15 +41,19 @@ mod panel;
 mod paths;
 mod phone;
 mod policies;
+mod preview;
 mod pricing;
 mod profiles;
+mod projects;
 #[cfg(any(target_os = "linux", windows))]
 mod questions;
 pub mod realtime;
 mod recall;
 mod records;
 mod resets;
+mod resume;
 mod roosts;
+mod routines;
 mod runtime;
 mod session_presence;
 mod session_transcript;
@@ -209,6 +214,12 @@ pub fn run() {
             runtime::step_diff,
             runtime::workspace_diff,
             runtime::open_local_server,
+            preview::preview_state,
+            preview::preview_go,
+            preview::preview_step,
+            preview::preview_external,
+            preview::preview_screenshot,
+            settings::set_open_links,
             runtime::decide,
             runtime::layout,
             runtime::surface_keyboard,
@@ -282,11 +293,17 @@ pub fn run() {
             titles::chat_retitle,
             usage_scan::usage_local,
             settings::set_chat_titles,
+            settings::set_chat_settle_days,
+            resume::chat_resume_state,
+            resume::chat_resume_wait,
+            resume::chat_resume_cancel,
             settings::set_usage_keep,
             settings::settings_defaults,
             settings::set_price_override,
             chat::chat_pick,
             chat::set_chat_pick,
+            projects::chat_project_defaults,
+            projects::set_chat_project_defaults,
             chat::chat_decide,
             chat::chat_stop,
             chat::chat_running,
@@ -315,9 +332,12 @@ pub fn run() {
             runtime::session_open_file,
             runtime::session_project_pref,
             runtime::session_rename,
+            runtime::specialist_shown,
+            runtime::specialist_seen,
             runtime::session_project_bird,
             runtime::session_hush,
             runtime::digest_dismiss,
+            runtime::debrief_dismiss,
             runtime::recap_dismiss,
             profiles::agent_profiles,
             profiles::agent_profile_save,
@@ -447,6 +467,13 @@ pub fn run() {
             settings::set_local_embeddings,
             settings::set_memory_suggest,
             settings::set_sleep,
+            settings::set_zeca_speaks,
+            settings::set_routines,
+            routines::routines_list,
+            routines::routine_add,
+            routines::routine_enable,
+            routines::routine_run_now,
+            routines::routine_delete,
             settings::set_antigravity_approvals,
             settings::set_lab,
             machines::page::machines_list,
@@ -570,6 +597,10 @@ pub fn run() {
             if matches!(event, tauri::WindowEvent::Destroyed) && win.label() == dictation_overlay::LABEL {
                 dictation_overlay::reset(win.app_handle());
             }
+            // A closed Nest shows no specialist's chat: its ends are news again (S9).
+            if matches!(event, tauri::WindowEvent::Destroyed) && win.label() == NEST_WINDOW {
+                runtime::specialist_hidden(win.app_handle(), NEST);
+            }
             if let tauri::WindowEvent::CloseRequested { api, .. } = event
                 && SURFACES.contains(&win.label())
             {
@@ -605,7 +636,7 @@ pub fn run() {
                     tauri::DragDropEvent::Leave => chat::on_drag(win.app_handle(), false),
                     tauri::DragDropEvent::Drop { paths, .. } => {
                         chat::on_drag(win.app_handle(), false);
-                        chat::on_drop(win.app_handle(), paths, ISLAND);
+                        chat::on_island_drop(win.app_handle(), paths);
                     }
                     _ => {}
                 }
@@ -614,6 +645,8 @@ pub fn run() {
         .setup(|app| {
             let handle = app.handle().clone();
             handle.manage(settings::SettingsState(std::sync::Mutex::new(settings::load())));
+            // Older settings files kept per-folder picks, instructions and actions: into the store, once.
+            projects::fold_on_start(&handle);
             handle.manage(std::sync::Arc::new(realtime::State::default()));
             handle.manage(realtime::controls::Controls::default());
             handle.manage(realtime::routes::Routes::default());
@@ -647,6 +680,8 @@ pub fn run() {
                 // widget; it comes back on top when they leave.
                 let app = handle.clone();
                 vults_platform::windows_displays::on_full_screen_changed(move |full| {
+                    // Zeca keeps his unasked lines meanwhile (K1); cards still come.
+                    runtime::set_full_screen(&app, full);
                     if let Some(win) = app.get_webview_window(WIDGET) {
                         let _ = app.run_on_main_thread(move || {
                             let _ = win.set_always_on_top(!full);
@@ -678,6 +713,8 @@ pub fn run() {
             #[cfg(target_os = "linux")]
             settings::move_legacy_autostart(&handle);
             handle.manage(chat::ChatHost::new());
+            handle.manage(resume::ResumeState::default());
+            resume::start_settling(&handle);
             handle.manage(chat::SpecialistChatState::default());
             chat::clean_inbox();
             tray::start(&handle)?;
@@ -699,6 +736,7 @@ pub fn run() {
             journal::start(handle.clone());
             usage_scan::start(handle.clone());
             sleep::start(handle.clone());
+            routines::start(handle.clone());
             Ok(())
         })
         .build(context)
@@ -940,6 +978,36 @@ mod label_tests {
         assert!(kept.only_needs);
         assert_eq!(kept.detail, "context");
         assert_eq!(kept.change.unwrap().step, 1);
+    }
+}
+
+#[cfg(test)]
+mod settings_link_tests {
+    #[test]
+    fn settings_opens_at_a_page_or_one_of_its_rows_and_nothing_else() {
+        for ok in [
+            "chat",
+            "dictationvoice",
+            "chat-12",
+            "appearance-0",
+            "shortcuts-1234",
+        ] {
+            assert!(super::settings_link(ok), "{ok}");
+        }
+        for bad in [
+            "",
+            "-1",
+            "chat-",
+            "chat-1a",
+            "Chat",
+            "chat-12345",
+            "chat-1-2",
+            "../x",
+            "chat#1",
+            "chat 1",
+        ] {
+            assert!(!super::settings_link(bad), "{bad}");
+        }
     }
 }
 
@@ -2269,9 +2337,18 @@ pub(crate) fn size_to(app: &AppHandle, size: &str, tab: Option<&str>) {
 /// Opens Settings, at `section` when given (a page id of `ui/src/surfaces/settings/main.ts`): a
 /// dialog over the Nest's window, which opens first if it was closed.
 pub(crate) fn open_settings(app: &AppHandle, section: Option<&str>) {
-    // A page id is a plain word: nothing else reaches the URL or the event.
-    let section = section.filter(|s| !s.is_empty() && s.chars().all(|c| c.is_ascii_lowercase()));
-    nest_window(app, None, section, None);
+    nest_window(app, None, section.filter(|s| settings_link(s)), None);
+}
+
+/// A page id, a plain word, or one row of it as the palette links it (`chat-12`, X3): nothing else
+/// reaches the URL or the event.
+fn settings_link(section: &str) -> bool {
+    let (page, row) = section.split_once('-').unwrap_or((section, "0"));
+    !page.is_empty()
+        && page.chars().all(|c| c.is_ascii_lowercase())
+        && !row.is_empty()
+        && row.len() <= 4
+        && row.chars().all(|c| c.is_ascii_digit())
 }
 
 #[tauri::command]

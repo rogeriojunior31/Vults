@@ -24,7 +24,7 @@ export interface RecentActions {
   mark?: (id: number, change: { pinned?: boolean; archived?: boolean }) => Promise<void>;
   /** Projects pinned or archived in *By project* (section 4, steps 1 and 3), by root folder. */
   projects?: {
-    read: () => Promise<{ root: string; pinned: boolean; archived: boolean }[]>;
+    read: () => Promise<{ root: string; pinned: boolean; archived: boolean; title?: string }[]>;
     mark: (root: string, change: { pinned?: boolean; archived?: boolean }) => Promise<void>;
   };
   /** *Name again* (T3): a model names it; the new title, or why not. */
@@ -34,6 +34,9 @@ export interface RecentActions {
   /** What was said in every conversation (T5): ids with a line around the match. */
   searchText?: (query: string) => Promise<{ id: number; excerpt: string }[]>;
 }
+
+/** The engines a title by a model is asked of (app/src/titles.rs): the one each talks to. */
+const NAMED_BY_A_MODEL = new Set(["claude", "codex", "api"]);
 
 /** Keep the initial list short; filtering searches every loaded conversation. */
 const SHOWN = 30;
@@ -97,12 +100,12 @@ export function createRecent(on: RecentActions): { element: HTMLElement; refresh
   /** What became of a worktree removed with its conversation. */
   let worktreeSaid = "";
   /** Each project's marks by root folder, and whether the archived ones are shown. */
-  let marks = new Map<string, { pinned: boolean; archived: boolean }>();
+  let marks = new Map<string, { pinned: boolean; archived: boolean; title?: string }>();
   let showArchivedProjects = false;
   const readMarks = () => {
     if (!on.projects) return;
     void on.projects.read().then(list => {
-      marks = new Map(list.map(p => [p.root.replace(/[\/]+$/, ""), { pinned: p.pinned, archived: p.archived }]));
+      marks = new Map(list.map(p => [p.root.replace(/[\/]+$/, ""), { pinned: p.pinned, archived: p.archived, title: p.title }]));
       paint();
     }, () => { /* Without them the list is as it was: nothing pinned, nothing archived. */ });
   };
@@ -230,7 +233,8 @@ export function createRecent(on: RecentActions): { element: HTMLElement; refresh
         return b;
       };
       const group = ([folder, list]: [string, ConversationView[]], archived: boolean) => {
-        const name = folder ? folder.split(/[\\/]/).filter(Boolean).at(-1) ?? folder : t("Zeca's own folder");
+        // The title the user gave the project in its Project tab, else its folder's name.
+        const name = folder ? markOf(folder)?.title ?? folder.split(/[\\/]/).filter(Boolean).at(-1) ?? folder : t("Zeca's own folder");
         const start = folder && on.freshIn
           ? el("button", { class: "nest-recent-project-new", onclick: () => { if (!on.busy()) on.freshIn!(folder); } }, icon("plus", 12, 2))
           : null;
@@ -383,8 +387,10 @@ export function createRecent(on: RecentActions): { element: HTMLElement; refresh
     const project = c.folder?.split(/[\\/]/).filter(Boolean).at(-1);
     const button = el("button", { class: `nest-recent-row${c.current ? " current" : ""}`, onclick: () => { if (!on.busy() || c.current) on.open(c.id); } },
       el("span", { class: "nest-recent-title" }, c.pinned && !c.archived ? icon("pin", 11, 2) : null, document.createTextNode(name),
-        // Still replying behind the one shown (R7): opening it shows the reply as it goes.
-        c.running ? el("span", { class: "nest-recent-running", text: t("Replying…") }) : null),
+        // Still replying behind the one shown (R7): opening it shows the reply as it goes, and a
+        // card it waits on, answerable there (a card behind is never answered for the user).
+        c.waiting ? el("span", { class: "nest-recent-running waiting", text: t("Waiting for you") })
+          : c.running ? el("span", { class: "nest-recent-running", text: t("Replying…") }) : null),
       el("span", { class: "nest-recent-meta", text: [project, c.label].filter(Boolean).join(" · ") }),
       el("time", { class: "nest-recent-time", text: new Date(c.updatedMs).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" }) }),
       // Markdown marks read as noise in a one-line excerpt.
@@ -417,7 +423,7 @@ export function createRecent(on: RecentActions): { element: HTMLElement; refresh
         })()
         : null,
       on.rename ? entry(t("Rename"), "pencil", () => { renaming = { id: c.id, text: c.title }; menuFor = null; paint(); }, "rename-start") : null,
-      on.retitle && c.provider === "claude" && !c.archived ? entry(t("Name again"), "retry", () => void act(() => on.retitle!(c.id).then(() => true, (error: unknown) => {
+      on.retitle && NAMED_BY_A_MODEL.has(c.provider) && !c.archived ? entry(t("Name again"), "retry", () => void act(() => on.retitle!(c.id).then(() => true, (error: unknown) => {
         // The app says why in English for the logs; here, what to do about it.
         throw new Error(/off/i.test(String(error)) ? "off" : "failed");
       }), `menu:${c.id}`), "retitle") : null,

@@ -149,6 +149,7 @@ node scripts/check-island-geometry.mjs  # dock anchors and initial input region,
 node scripts/check-record-search.mjs  # local records search, no browser server
 node scripts/check-nest-close.mjs  # saved close, failure and retry, no desktop server
 node scripts/check-chat-models.mjs  # model read failure and explicit retry, no browser server
+node scripts/check-resume-offer.mjs  # Resume when it resets: never guessed, one wait, cancel, island/Nest handoff
 node scripts/check-flock-place.mjs  # retained flock navigation, no browser server
 node scripts/check-project-search.mjs  # retained project search, no browser server
 node scripts/check-surface-continuity.mjs  # Nest/Quick handoff, drafts, owners and card visibility
@@ -164,6 +165,10 @@ node scripts/check-icons.mjs  # one icon language: no glyph icons or new hand-dr
 node scripts/check-item-detail.mjs  # Connections: an item's reading, Issues, Code, every GitHub change previewed then clicked
 node scripts/check-workspace-bar.mjs  # the Chat's repository, branch, worktrees and Open in
 node scripts/check-session-machine.mjs  # a distro's session has its own key, row and name, and its machine in every command
+node scripts/check-quick-specialist.mjs  # Quick's specialists: one owner, bird click opens its chat, Zeca off, drops, hand-off draft
+node scripts/check-zeca-speech.mjs  # Zeca's unasked lines follow the core's budget; the debrief shows once in Quick; a card's risk line
+node scripts/check-scheduled-tasks.mjs  # Scheduled tasks behind their Lab: the list, add, pause, Run now, delete
+node scripts/check-preview.mjs  # the preview window's bar, Ctrl+click to the system browser, Open links in only with its Lab
 cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace

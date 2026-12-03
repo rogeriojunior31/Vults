@@ -215,6 +215,9 @@ pub struct Settings {
     /// The corner widget's corner; none (the default) for no widget.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub widget: Option<crate::widget::Corner>,
+    /// Where links open (B1): the system browser, or the preview window while its Lab is on.
+    #[serde(default, skip_serializing_if = "OpenLinks::is_system")]
+    pub open_links: OpenLinks,
     /// Mute, pin or hide, per project folder (from version 8), and its bird (from version 12).
     /// The user's own names for sessions, the latest last (`core::State::session_names`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -292,6 +295,10 @@ pub struct Settings {
     /// behalf, off until they turn it on.
     #[serde(default)]
     pub chat_titles: bool,
+    /// After this many days without activity a conversation's engine process is released (T7's
+    /// settling, with its Lab on); none keeps it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chat_settle_days: Option<u32>,
     /// Who answers the chat's permissions (ADR 0002, from version 22): a card every time until
     /// the user chooses their policies or full access.
     #[serde(default, skip_serializing_if = "ChatAccess::is_ask")]
@@ -302,15 +309,15 @@ pub struct Settings {
     #[serde(default)]
     pub specialist_github: BTreeMap<String, crate::specialist_github::Grant>,
     /// The chat's model and effort per folder (`""` for its own empty one), then per engine
-    /// (`claude`, `codex`): what a new conversation there starts with.
+    /// (`claude`, `codex`). Read only to move it into the project record (`projects.rs`), once.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub chat_picks: BTreeMap<String, BTreeMap<String, Pick>>,
-    /// The user's instructions for Zeca per project folder (section 4, step 2): they join his
-    /// fixed context, as the user's own words, in every conversation in that folder.
+    /// The user's instructions for Zeca per project folder (section 4, step 2). Read only to move
+    /// them into the project record (`projects.rs`), once.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub project_instructions: BTreeMap<String, String>,
-    /// The user's actions per project folder (section 4, step 7): a name and a command, each run
-    /// only on a click, in a terminal opened in that folder.
+    /// The user's actions per project folder (section 4, step 7). Read only to move them into the
+    /// project record (`projects.rs`), once.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub project_actions: BTreeMap<String, Vec<ProjectAction>>,
     /// The worktrees Vults made for conversations (section 4, step 8), by folder: only these are
@@ -349,6 +356,17 @@ pub struct Settings {
     /// and write a debrief (M8): a request on the user's behalf (ADR 0004), off until turned on.
     #[serde(default)]
     pub sleep: bool,
+    /// When Zeca's unasked lines come forward: `now` (at most 4 an hour), `debrief` (on the
+    /// user's return) or `never` (K1).
+    #[serde(default)]
+    pub zeca_speaks: vults_core::speech::Speak,
+    /// The day of the last nightly debrief told and read on the island, so it never comes back.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub debrief_told: Option<String>,
+    /// Scheduled tasks run (section 5, with their Lab): each run calls an engine on the user's
+    /// behalf with no click at that moment, so it is a gate feature of its own, off until turned on.
+    #[serde(default)]
+    pub routines: bool,
     /// The search engine: `brave`, `tavily` or `searxng`.
     #[serde(default = "web_engine")]
     pub web_engine: String,
@@ -615,6 +633,7 @@ impl Default for Settings {
             keep_awake: true,
             zeca: true,
             widget: None,
+            open_links: OpenLinks::System,
             session_names: Vec::new(),
             projects: BTreeMap::new(),
             machine_projects: BTreeMap::new(),
@@ -634,6 +653,7 @@ impl Default for Settings {
             chat_fallback: None,
             chat_engine: None,
             chat_titles: false,
+            chat_settle_days: None,
             chat_access: ChatAccess::Ask,
             specialist_access: BTreeMap::new(),
             specialist_github: BTreeMap::new(),
@@ -649,6 +669,9 @@ impl Default for Settings {
             local_embeddings: false,
             memory_suggest: false,
             sleep: false,
+            zeca_speaks: Default::default(),
+            debrief_told: None,
+            routines: false,
             web_engine: web_engine(),
             searxng_url: None,
             phone: false,
@@ -758,6 +781,8 @@ pub struct Public {
     pub chat_engine: Option<String>,
     #[serde(rename = "chatTitles")]
     pub chat_titles: bool,
+    #[serde(rename = "chatSettleDays")]
+    pub chat_settle_days: Option<u32>,
     #[serde(rename = "chatAccess")]
     pub chat_access: ChatAccess,
     pub memory: bool,
@@ -768,6 +793,9 @@ pub struct Public {
     #[serde(rename = "memorySuggest")]
     pub memory_suggest: bool,
     pub sleep: bool,
+    #[serde(rename = "zecaSpeaks")]
+    pub zeca_speaks: vults_core::speech::Speak,
+    pub routines: bool,
     #[serde(rename = "zecaSpecies")]
     pub zeca_species: String,
     #[serde(rename = "zecaLook")]
@@ -784,6 +812,8 @@ pub struct Public {
     /// Activity's local history (the island's gear reads it here, without the history itself).
     pub history: bool,
     pub widget: Option<crate::widget::Corner>,
+    #[serde(rename = "openLinks")]
+    pub open_links: OpenLinks,
     /// Do not disturb until then (epoch seconds), while it lasts.
     #[serde(rename = "dndUntil")]
     pub dnd_until: Option<u64>,
@@ -862,12 +892,15 @@ fn public(s: Settings, autostart: bool) -> Public {
         chat_fallback: s.chat_fallback.clone(),
         chat_engine: s.chat_engine.clone(),
         chat_titles: s.chat_titles,
+        chat_settle_days: s.chat_settle_days,
         chat_access: s.chat_access,
         memory: s.memory,
         journal_summary: s.journal_summary,
         local_embeddings: s.local_embeddings,
         memory_suggest: s.memory_suggest,
         sleep: s.sleep,
+        zeca_speaks: s.zeca_speaks,
+        routines: s.routines,
         fold_after: s.fold_after.clamp(*FOLD_AFTER.start(), *FOLD_AFTER.end()),
         open_on_hover: s.open_on_hover,
         zeca_species: s.zeca_species,
@@ -881,6 +914,7 @@ fn public(s: Settings, autostart: bool) -> Public {
         zeca: s.zeca,
         history: s.history,
         widget: s.widget,
+        open_links: s.open_links,
         dnd_until: s.dnd_until.filter(|t| *t > epoch_now()),
         lang: resolve(s.language.as_deref()).code().to_string(),
         setup_done: s.setup_done,
@@ -1001,6 +1035,50 @@ pub fn set_zeca(app: AppHandle, on: bool) -> Result<(), String> {
     Ok(())
 }
 
+/// Where links open (Settings → General, B1).
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+pub enum OpenLinks {
+    /// Vults' preview window, only while its Lab is on.
+    Preview,
+    /// The system's browser: as before, and what a value this version does not know reads as.
+    #[default]
+    #[serde(other)]
+    System,
+}
+
+impl OpenLinks {
+    fn is_system(&self) -> bool {
+        *self == OpenLinks::System
+    }
+}
+
+impl Settings {
+    /// Whether a link opens in the preview window: chosen, and its Lab on. Turning the Lab off
+    /// sends links back to the system browser without forgetting the choice.
+    pub fn links_in_preview(&self) -> bool {
+        self.open_links == OpenLinks::Preview
+            && vults_core::labs::on(&self.labs, vults_core::labs::Lab::Preview)
+    }
+}
+
+pub fn links_in_preview(app: &AppHandle) -> bool {
+    app.try_state::<SettingsState>()
+        .is_some_and(|st| st.0.lock().is_ok_and(|s| s.links_in_preview()))
+}
+
+/// Settings → General's *Open links in*. The preview is offered only while its Lab is on.
+#[tauri::command]
+pub fn set_open_links(app: AppHandle, window: tauri::Webview, to: OpenLinks) -> Result<(), String> {
+    crate::settings_page(&window)?;
+    if to == OpenLinks::Preview && !lab(&app, vults_core::labs::Lab::Preview) {
+        return Err("Turn on the preview window in Settings → Labs first.".into());
+    }
+    edit(&app, |s| s.open_links = to)?;
+    let _ = app.emit("settings", serde_json::json!({ "openLinks": to }));
+    Ok(())
+}
+
 pub fn zeca(app: &AppHandle) -> bool {
     let state = app.state::<SettingsState>();
     state.0.lock().map(|s| s.zeca).unwrap_or(true)
@@ -1080,7 +1158,10 @@ pub fn lang(app: &AppHandle) -> vults_core::i18n::Lang {
 
 #[tauri::command]
 pub fn set_theme(app: AppHandle, window: tauri::Webview, theme: Theme) -> Result<(), String> {
-    crate::settings_page(&window)?;
+    // The Nest's palette switches it too (X3): a theme grants nothing.
+    if window.label() != crate::NEST {
+        crate::settings_page(&window)?;
+    }
     edit(&app, |s| s.theme = theme)?;
     let _ = app.emit("settings", serde_json::json!({ "theme": theme }));
     Ok(())
@@ -2064,21 +2145,22 @@ pub async fn project_key_of(app: &AppHandle, folder: String) -> String {
         .unwrap_or(fallback)
 }
 
-/// The user's instructions for Zeca under a [`project_key`], when they wrote some.
-pub fn project_instructions_at(app: &AppHandle, key: &str) -> Option<String> {
-    let state = app.state::<SettingsState>();
-    let s = state.0.lock().ok()?;
-    s.project_instructions
-        .get(key)
+/// The user's instructions for Zeca under a [`project_key`], when they wrote some. Reads the
+/// project record (blocking).
+pub fn project_instructions_at(_app: &AppHandle, key: &str) -> Option<String> {
+    crate::projects::record(key)?
+        .instructions
         .filter(|t| !t.trim().is_empty())
-        .cloned()
 }
 
 /// The user's instructions for Zeca in `folder`, when they wrote some. Runs git, where the folder
 /// is.
 pub async fn project_instructions(app: &AppHandle, folder: &str) -> Option<String> {
     let key = project_key_of(app, folder.to_string()).await;
-    project_instructions_at(app, &key)
+    crate::projects::record_of(key)
+        .await?
+        .instructions
+        .filter(|t| !t.trim().is_empty())
 }
 
 /// [`project_instructions`] from code that is not async (a conversation being reopened). Runs
@@ -2112,10 +2194,11 @@ pub async fn chat_project_instructions(
         return Err("Project instructions are read from the Nest.".into());
     }
     let root = project_key_of(&app, folder).await;
-    Ok(ProjectNotes {
-        text: project_instructions_at(&app, &root).unwrap_or_default(),
-        root,
-    })
+    let text = crate::projects::record_of(root.clone())
+        .await
+        .and_then(|r| r.instructions)
+        .unwrap_or_default();
+    Ok(ProjectNotes { text, root })
 }
 
 /// Saves a folder's instructions for Zeca; empty forgets them. They apply from the next
@@ -2140,13 +2223,11 @@ pub async fn set_chat_project_instructions(
             "Keep the instructions under {INSTRUCTIONS_MAX} characters."
         ));
     }
-    edit(&app, |s| {
-        if text.is_empty() {
-            s.project_instructions.remove(&folder);
-        } else {
-            s.project_instructions.insert(folder, text);
-        }
-    })
+    crate::projects::set(
+        folder,
+        vec![(vults_store::projects::Field::Instructions, Some(text))],
+    )
+    .await
 }
 
 /// One of a project's actions: what the button says, and the shell line it runs in a terminal.
@@ -2201,15 +2282,9 @@ pub fn check_actions(actions: Vec<ProjectAction>) -> Result<Vec<ProjectAction>, 
     Ok(out)
 }
 
-/// The actions kept under a [`project_key`].
-fn project_actions(app: &AppHandle, key: &str) -> Vec<ProjectAction> {
-    let state = app.state::<SettingsState>();
-    state
-        .0
-        .lock()
-        .ok()
-        .and_then(|s| s.project_actions.get(key).cloned())
-        .unwrap_or_default()
+/// The actions kept under a [`project_key`], in its project record.
+async fn project_actions(key: String) -> Vec<ProjectAction> {
+    crate::projects::actions(crate::projects::record_of(key).await.as_ref())
 }
 
 /// The Nest's Project tab and the Chat's bar: a folder's actions.
@@ -2222,7 +2297,7 @@ pub async fn chat_project_actions(
     if window.label() != crate::NEST {
         return Err("Project actions are read from the Nest.".into());
     }
-    Ok(project_actions(&app, &project_key_of(&app, folder).await))
+    Ok(project_actions(project_key_of(&app, folder).await).await)
 }
 
 /// What `.vults/actions.json` says, checked as kept actions are: `{"actions":[{name, command,
@@ -2294,13 +2369,12 @@ pub async fn set_chat_project_actions(
         return Err("Choose the conversation's folder first.".into());
     }
     let actions = check_actions(actions)?;
-    edit(&app, |s| {
-        if actions.is_empty() {
-            s.project_actions.remove(&folder);
-        } else {
-            s.project_actions.insert(folder, actions);
-        }
-    })
+    let json = if actions.is_empty() {
+        None
+    } else {
+        Some(serde_json::to_string(&actions).map_err(|e| e.to_string())?)
+    };
+    crate::projects::set(folder, vec![(vults_store::projects::Field::Actions, json)]).await
 }
 
 /// The kept action named `name`, if it still runs exactly the line the user was shown.
@@ -2334,7 +2408,7 @@ pub async fn chat_project_action_run(
     }
     // Kept under the repository's main checkout, run where the conversation works (its worktree).
     let dir = folder.trim_end_matches(['/', '\\']).to_string();
-    let kept = project_actions(&app, &project_key_of(&app, folder).await);
+    let kept = project_actions(project_key_of(&app, folder).await).await;
     let action = action_to_run(&kept, &name, &command)?;
     // A folder inside a WSL distro: a terminal of that distro, in the folder as the distro
     // names it, on the same click after the same line was shown (docs/dev/wsl.md, E10). A
@@ -2426,6 +2500,14 @@ pub fn set_lab(window: tauri::Webview, app: AppHandle, id: String, on: bool) -> 
     if id == vults_core::labs::Lab::Wsl.id() {
         crate::machines::page::lab_changed(&app);
     }
+    // Off, the preview window goes and links open in the system browser again.
+    if id == vults_core::labs::Lab::Preview.id() && !on {
+        crate::preview::close(&app);
+    }
+    // Off, no wait for a limit's reset goes on (T7).
+    if id == vults_core::labs::Lab::ResumeAfterLimit.id() && !on {
+        crate::resume::cancel_all(&app);
+    }
     Ok(())
 }
 
@@ -2441,6 +2523,48 @@ pub fn set_sleep(window: tauri::Webview, app: AppHandle, on: bool) -> Result<(),
     crate::settings_page(&window)?;
     edit(&app, |s| s.sleep = on)?;
     let _ = app.emit("settings", serde_json::json!({ "sleep": on }));
+    Ok(())
+}
+
+/// When Zeca's unasked lines come forward (K1): the core and the file change together, or
+/// neither does (as `set_presence`).
+#[tauri::command]
+pub fn set_zeca_speaks(
+    window: tauri::Webview,
+    app: AppHandle,
+    speaks: vults_core::speech::Speak,
+) -> Result<(), String> {
+    crate::settings_page(&window)?;
+    let mut sent = Ok(());
+    edit(&app, |s| {
+        sent = crate::runtime::set_speech(&app, speaks);
+        if sent.is_ok() {
+            s.zeca_speaks = speaks;
+        }
+    })?;
+    sent?;
+    let _ = app.emit("settings", serde_json::json!({ "zecaSpeaks": speaks }));
+    Ok(())
+}
+
+/// The day of the last nightly debrief told, if any.
+pub fn debrief_told(app: &AppHandle) -> Option<String> {
+    let state = app.state::<SettingsState>();
+    state.0.lock().ok().and_then(|s| s.debrief_told.clone())
+}
+
+/// Scheduled runs (with their Lab): the switch the network gate reads for each run.
+pub fn routines(app: &AppHandle) -> bool {
+    let state = app.state::<SettingsState>();
+    state.0.lock().is_ok_and(|s| s.routines)
+}
+
+/// Scheduled runs on or off; a request on the user's behalf, so only their switch, in Settings.
+#[tauri::command]
+pub fn set_routines(window: tauri::Webview, app: AppHandle, on: bool) -> Result<(), String> {
+    crate::settings_page(&window)?;
+    edit(&app, |s| s.routines = on)?;
+    let _ = app.emit("settings", serde_json::json!({ "routines": on }));
     Ok(())
 }
 
@@ -2475,6 +2599,24 @@ pub fn set_chat_titles(window: tauri::Webview, app: AppHandle, on: bool) -> Resu
 pub fn chat_titles(app: &AppHandle) -> bool {
     let state = app.state::<SettingsState>();
     state.0.lock().map(|s| s.chat_titles).unwrap_or(false)
+}
+
+/// The days after which an idle conversation is settled (T7); none, off.
+pub fn chat_settle_days(app: &AppHandle) -> Option<u32> {
+    let state = app.state::<SettingsState>();
+    state.0.lock().ok().and_then(|s| s.chat_settle_days)
+}
+
+/// Settling idle conversations after `days` (1 to 90), or off.
+#[tauri::command]
+pub fn set_chat_settle_days(window: tauri::Webview, app: AppHandle, days: Option<u32>) -> Result<(), String> {
+    crate::settings_page(&window)?;
+    if days.is_some_and(|d| !(1..=90).contains(&d)) {
+        return Err("Choose between 1 and 90 days.".into());
+    }
+    edit(&app, |s| s.chat_settle_days = days)?;
+    let _ = app.emit("settings", serde_json::json!({ "chatSettleDays": days }));
+    Ok(())
 }
 
 /// The daily summary on or off; a request on the user's behalf, so only their switch turns it on.
@@ -2734,7 +2876,7 @@ fn before_usage(text: &str) -> bool {
 /// file from a newer version (a save would drop its new keys), `bad` for one we can't fully read.
 /// An older file becomes ours, so the next save tells an older release it has keys to keep.
 /// A newer one's version stays as read: only a kept copy lets it become ours.
-fn read(text: &str) -> (Settings, Option<String>) {
+pub(crate) fn read(text: &str) -> (Settings, Option<String>) {
     let (mut settings, clean) = parse(text);
     let aside = if settings.version > VERSION {
         Some(format!("v{}", settings.version))
@@ -3455,6 +3597,7 @@ rm -rf ~"}]}"#,
             keep_awake: true,
             zeca: true,
             widget: None,
+            open_links: OpenLinks::System,
             session_names: Vec::new(),
             projects: BTreeMap::new(),
             machine_projects: BTreeMap::new(),
@@ -3474,6 +3617,7 @@ rm -rf ~"}]}"#,
             chat_fallback: None,
             chat_engine: None,
             chat_titles: false,
+            chat_settle_days: None,
             chat_access: ChatAccess::Ask,
             specialist_access: BTreeMap::new(),
             specialist_github: BTreeMap::new(),
@@ -3489,6 +3633,9 @@ rm -rf ~"}]}"#,
             local_embeddings: false,
             memory_suggest: false,
             sleep: false,
+            zeca_speaks: Default::default(),
+            debrief_told: None,
+            routines: false,
             web_engine: web_engine(),
             searxng_url: None,
             phone: false,
@@ -3759,6 +3906,38 @@ rm -rf ~"}]}"#,
         assert!(s.zeca && aside.is_none(), "a file from before the switch has him");
         let (s, clean) = parse(r#"{ "version": 6, "zeca": false }"#);
         assert!(clean && !s.zeca);
+    }
+
+    #[test]
+    fn links_open_in_the_system_browser_until_the_preview_is_chosen_and_its_lab_is_on() {
+        let mut s = Settings::default();
+        assert_eq!(s.open_links, OpenLinks::System);
+        assert!(!s.links_in_preview());
+        s.open_links = OpenLinks::Preview;
+        assert!(!s.links_in_preview(), "chosen, but the Lab is off");
+        s.labs.insert(vults_core::labs::Lab::Preview.id().into(), true);
+        assert!(s.links_in_preview());
+        s.labs.clear();
+        assert!(
+            !s.links_in_preview(),
+            "the Lab off sends links back to the system browser"
+        );
+        assert_eq!(
+            s.open_links,
+            OpenLinks::Preview,
+            "and the choice is kept for when it is on"
+        );
+        // Read and written: the default is not written, the preview is.
+        let (s, clean) = parse(r#"{ "version": 54, "open_links": "preview", "labs": { "preview": true } }"#);
+        assert!(clean && s.links_in_preview());
+        assert!(
+            !serde_json::to_string(&Settings::default())
+                .unwrap()
+                .contains("open_links")
+        );
+        // A value this version does not know: the system browser.
+        let (s, _) = parse(r#"{ "version": 54, "open_links": "elsewhere" }"#);
+        assert_eq!(s.open_links, OpenLinks::System);
     }
 
     #[test]

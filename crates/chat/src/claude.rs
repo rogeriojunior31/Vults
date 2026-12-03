@@ -23,6 +23,10 @@ const EXIT_GRACE: Duration = Duration::from_secs(2);
 /// Once the last background task ended after the turn's result, how long Claude Code may take to
 /// start the turn it begins on its own (to report it) before the process is closed.
 const WAKE_GRACE: Duration = Duration::from_secs(30);
+/// After the turn's result, how long words sent mid-turn may wait to be read back (their own turn
+/// starting) when no background task holds the process: past it the turn ends, and the app gives
+/// the words that were never read back to the user.
+const STEER_GRACE: Duration = Duration::from_secs(30);
 
 /// What one stdout line means.
 #[derive(Debug, PartialEq)]
@@ -63,7 +67,8 @@ pub(crate) enum Line {
     Replayed(String),
     Done(Option<Reported>),
     /// The turn ended early (`error_during_execution`): what an interrupt brings.
-    Stopped(Option<Reported>),
+    /// Its usage, and the reason it gave (`errors`), if any.
+    Stopped(Option<Reported>, Option<String>),
     Failed(String),
     Other,
 }
@@ -176,8 +181,23 @@ pub(crate) fn command_on(
         cmd.args(["--resume", id]);
     }
     cmd.envs(spec.env.iter().map(|(k, v)| (k, v)));
+    if spec.role == vults_agents::driver::Role::Chat {
+        // A hand-off (X11) answers its MCP call only after the card and the specialist's whole
+        // run, with no progress on the way. Claude Code ends a stdio call silent for 30 minutes;
+        // its wall clock (`MCP_TOOL_TIMEOUT`, about 28 hours) never comes near. A minute past
+        // the host's own bound, so its own error reaches Zeca first.
+        cmd.env(MCP_IDLE_ENV, mcp_idle_ms().to_string());
+    }
     cmd.current_dir(&spec.dir);
     cmd
+}
+
+/// Claude Code's idle limit on an MCP tool call, in milliseconds (v2.1.187 and later).
+const MCP_IDLE_ENV: &str = "CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT";
+
+/// How long Zeca's CLI waits on a silent MCP call: the card, the run, and a minute.
+fn mcp_idle_ms() -> u128 {
+    (crate::DECISION_TIMEOUT + crate::HANDOFF + Duration::from_secs(60)).as_millis()
 }
 
 /// The part of a tool's input a card shows: its command, path, URL or pattern.
@@ -193,6 +213,11 @@ const ZECA_TOOLS: &str = "mcp__vults-zeca__";
 /// What a card shows for `tool`: for Zeca's own tools, what the call would do in words (a memory
 /// proposal says add, replace or remove, and where); for any other, [`detail_of`].
 fn detail(tool: &str, input: &Value) -> Option<String> {
+    // Claude Code's own card for a hand-off (X11b) names who gets which task, as the host's does.
+    if tool == "mcp__vults-specialist__specialist_ask" {
+        let s = |k: &str| input[k].as_str().unwrap_or_default();
+        return Some(format!("{}: {}", s("profile"), s("task")));
+    }
     let Some(zeca) = tool.strip_prefix(ZECA_TOOLS) else {
         return detail_of(input).map(str::to_string);
     };
@@ -383,7 +408,14 @@ pub(crate) fn parse(raw: &str) -> Line {
             }
         }
         // How Claude Code ends an interrupted turn (2.1.295); its usage still counts.
-        Some("result") if v["subtype"] == "error_during_execution" => Line::Stopped(usage_of(&v)),
+        Some("result") if v["subtype"] == "error_during_execution" => {
+            let reason = v["errors"][0]
+                .as_str()
+                .or_else(|| v["result"].as_str())
+                .map(|r| r.trim().chars().take(300).collect::<String>())
+                .filter(|r| !r.is_empty());
+            Line::Stopped(usage_of(&v), reason)
+        }
         Some("result") if v["is_error"] == true => {
             Line::Failed(v["result"].as_str().unwrap_or("the turn failed").to_string())
         }
@@ -606,7 +638,7 @@ async fn run(
     let message = json!({ "type": "user", "message": { "role": "user", "content": prompt(turn, None) } });
     write(&mut stdin, &message).await?;
 
-    let mut lines = BufReader::new(child.stdout.take().ok_or("no stdout")?).lines();
+    let mut lines = crate::lines::Lines::new(BufReader::new(child.stdout.take().ok_or("no stdout")?));
     // Once Stop was pressed and the interrupt sent: Claude Code has this long to end the turn.
     let mut deadline: Option<tokio::time::Instant> = None;
     // Work the turn started that runs on its own (background subagents and commands), by task id:
@@ -623,7 +655,14 @@ async fn run(
     // Words sent mid-turn (X7) not read back yet: a result before they are is not the end, their
     // own turn comes after it.
     let mut unread = std::collections::HashMap::<String, String>::new();
+    // When those words stop being waited for (see [`STEER_GRACE`]).
+    let mut unread_wait: Option<tokio::time::Instant> = None;
+    // A task with a row of its own runs in the background; a foreground one ended with its call,
+    // so a notification it never sends holds nothing up.
+    let background =
+        |tasks: &std::collections::HashMap<String, Option<String>>| tasks.values().any(Option::is_some);
     let mut sent = 0u32;
+    let mut cut = false;
     stop.take_steers(true);
     let end = loop {
         let next = tokio::select! {
@@ -636,6 +675,7 @@ async fn run(
             }
             () = sleep_until(deadline) => break EndReason::Interrupted,
             () = sleep_until(wake), if deadline.is_none() => break EndReason::Done,
+            () = sleep_until(unread_wait), if deadline.is_none() => break EndReason::Done,
             text = stop.next_steer(), if deadline.is_none() => {
                 sent += 1;
                 let id = format!("00000000-0000-4000-8000-{sent:012}");
@@ -643,14 +683,20 @@ async fn run(
                     "message": { "role": "user", "content": text } });
                 if write(&mut stdin, &message).await.is_ok() {
                     unread.insert(id, text);
-                    // A reply that had ended waits for this one's turn.
+                    // A reply that had ended waits for this one's turn, for a while.
                     wake = None;
+                    if waiting && !background(&tasks) {
+                        unread_wait = Some(tokio::time::Instant::now() + STEER_GRACE);
+                    }
                 }
                 continue;
             }
             line = lines.next_line() => line,
         };
         let Ok(Some(raw)) = next else {
+            // Output ended with no result and no Stop: the CLI died mid-turn (a crash, a kill, its
+            // distro gone). After a result it only ends work that was already reported.
+            cut = deadline.is_none() && !waiting;
             break if deadline.is_some() {
                 EndReason::Interrupted
             } else {
@@ -664,6 +710,13 @@ async fn run(
         // Anything after the last task ended is the turn Claude Code began to report it.
         if wake.is_some() && !matches!(line, Line::Other) {
             wake = None;
+        }
+        // A turn runs again (the words' own, most likely): its result decides whether to wait more.
+        if matches!(
+            line,
+            Line::Replayed(_) | Line::Text(_) | Line::Reasoning(_) | Line::Tools(_) | Line::Permission { .. }
+        ) {
+            unread_wait = None;
         }
         match line {
             Line::Session(s) => {
@@ -720,7 +773,7 @@ async fn run(
                 if let Some(Some(row)) = tasks.remove(&id) {
                     sink.event(Event::ToolEnd { id: row, ok }).await;
                 }
-                if waiting && tasks.is_empty() && deadline.is_none() {
+                if waiting && !background(&tasks) && deadline.is_none() {
                     wake = Some(tokio::time::Instant::now() + WAKE_GRACE);
                 }
             }
@@ -765,7 +818,7 @@ async fn run(
                     written?;
                 }
             }
-            Line::Stopped(reported) if deadline.is_some() => {
+            Line::Stopped(reported, _) if deadline.is_some() => {
                 if let Some(r) = reported {
                     let usage = share(&r, seen.as_ref(), fresh);
                     *seen = Some(r.total);
@@ -773,7 +826,13 @@ async fn run(
                 }
                 break EndReason::Interrupted;
             }
-            Line::Stopped(_) => return Err("Claude: the turn stopped".into()),
+            // Not after a Stop: Claude Code ended the turn itself, and says why when it can.
+            Line::Stopped(_, reason) => {
+                return Err(match reason {
+                    Some(reason) => format!("Claude: {reason}"),
+                    None => "Claude: the turn stopped".into(),
+                });
+            }
             Line::Failed(_) if deadline.is_some() => break EndReason::Interrupted,
             Line::Failed(m) => return Err(format!("Claude: {m}")),
             Line::Done(reported) => {
@@ -784,9 +843,12 @@ async fn run(
                 }
                 // Its subagents still run in this process: closing it would end them. Words sent
                 // mid-turn and not read yet get a turn of their own after this one.
-                if (!tasks.is_empty() || !unread.is_empty()) && deadline.is_none() {
+                let held = background(&tasks);
+                if (held || !unread.is_empty()) && deadline.is_none() {
                     waiting = true;
                     woke = false;
+                    // Only words to wait for: Claude reads them at once or never will.
+                    unread_wait = (!held).then(|| tokio::time::Instant::now() + STEER_GRACE);
                     continue;
                 }
                 break if deadline.is_some() {
@@ -801,8 +863,31 @@ async fn run(
     stop.take_steers(false);
     // Closing stdin ends the process; one that won't is ended.
     drop(stdin);
-    if tokio::time::timeout(EXIT_GRACE, child.wait()).await.is_err() {
+    let exit = tokio::time::timeout(EXIT_GRACE, child.wait()).await;
+    // A process whose end could not be read: its distro stopped under it, say so.
+    let lost = match &exit {
+        Ok(Err(e)) => Some(e.to_string()),
+        _ => None,
+    };
+    if exit.is_err() {
         let _ = child.kill().await;
+    }
+    if cut {
+        if let Some(lost) = lost {
+            return Err(lost);
+        }
+        let said = match last_error {
+            Some(task) => match tokio::time::timeout(EXIT_GRACE, task).await {
+                Ok(Ok(said)) => said,
+                _ => String::new(),
+            },
+            None => String::new(),
+        };
+        return Err(if said.is_empty() {
+            "Claude stopped before finishing its reply.".to_string()
+        } else {
+            format!("Claude stopped: {said}")
+        });
     }
     // No session means Claude Code never started the turn: what it said is the reason (a missing
     // Git Bash on Windows, a command line too long, a bad flag), not a login hint.
@@ -1071,7 +1156,7 @@ mod tests {
         // Claude Code 2.1.295 after an interrupt: an error result, read as the end of the turn.
         assert!(matches!(
             parse(r#"{"type":"result","subtype":"error_during_execution","is_error":true,"session_id":"s"}"#),
-            Line::Stopped(None)
+            Line::Stopped(None, None)
         ));
     }
 
@@ -1166,6 +1251,30 @@ mod tests {
             Some(std::ffi::OsStr::new("1"))
         )));
         assert_eq!(cmd.as_std().get_current_dir(), Some(std::path::Path::new("/w")));
+    }
+
+    #[test]
+    fn zecas_turns_wait_on_a_silent_mcp_call_as_long_as_a_hand_off_may_run() {
+        let idle = |spec: &Spec| {
+            command(spec, &Turn::default(), None)
+                .as_std()
+                .get_envs()
+                .find(|(k, _)| *k == MCP_IDLE_ENV)
+                .and_then(|(_, v)| v.map(|v| v.to_string_lossy().into_owned()))
+        };
+        let zeca = Spec::in_dir("/w".into());
+        // Ten minutes for the card, an hour for the run, a minute past the host's own end.
+        assert_eq!(idle(&zeca).as_deref(), Some("4260000"));
+        assert!(
+            mcp_idle_ms() > 30 * 60 * 1000,
+            "past Claude Code's own 30 minutes"
+        );
+        // A specialist's own tools answer after a card at most: its CLI keeps the default.
+        let specialist = Spec {
+            role: vults_agents::driver::Role::Specialist,
+            ..Spec::in_dir("/w".into())
+        };
+        assert_eq!(idle(&specialist), None);
     }
 
     #[test]
@@ -1419,6 +1528,11 @@ mod tests {
         assert_eq!(
             detail(tool, &change).as_deref(),
             Some("replace (user): zsh -> Uses fish.")
+        );
+        let handoff = serde_json::json!({ "profile": "reviewer", "task": "Review the diff." });
+        assert_eq!(
+            detail("mcp__vults-specialist__specialist_ask", &handoff).as_deref(),
+            Some("reviewer: Review the diff.")
         );
         // Another tool's query stays as it was: no card text for it.
         assert_eq!(

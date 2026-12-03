@@ -148,7 +148,7 @@ pub fn open(session: &SessionKey) -> Intent {
 }
 
 fn wanted(state: &State) -> BTreeMap<SessionKey, Notice> {
-    state
+    let mut all: BTreeMap<SessionKey, Notice> = state
         .sessions
         .values()
         .filter_map(|s| {
@@ -157,8 +157,18 @@ fn wanted(state: &State) -> BTreeMap<SessionKey, Notice> {
             if !state.visible(s) {
                 return None;
             }
+            // A specialist's end is told by its news below once its bird leaves; one whose chat
+            // the user was looking at is no news at all (S9).
+            if let Some(p) = &s.specialist
+                && (p.seen || crate::specialist::in_view(state, &p.profile) || s.status == Status::Finished)
+            {
+                return None;
+            }
             let quiet = state.prefs(s).mute;
-            let who = who(state.lang, &s.key, &s.project);
+            let who = s
+                .specialist
+                .as_ref()
+                .map_or_else(|| who(state.lang, &s.key, &s.project), |p| p.name.clone());
             let card = state.pending.iter().find(|p| p.session == s.key && !p.skipped);
             let (kind, body) = match (card, s.status) {
                 (Some(p), _) => (Kind::NeedsYou, ask(p)),
@@ -176,7 +186,21 @@ fn wanted(state: &State) -> BTreeMap<SessionKey, Notice> {
             };
             Some((s.key.clone(), notice))
         })
-        .collect()
+        .collect();
+    // A specialist's finished run, until its chat is seen or it runs again: its bird left after a
+    // few seconds, the news did not.
+    for news in state.specialist_news.values() {
+        let kind = Kind::Finished;
+        all.insert(
+            news.key.clone(),
+            Notice {
+                kind,
+                title: i18n::notice_title(state.lang, kind, &news.name),
+                body: String::new(),
+            },
+        );
+    }
+    all
 }
 
 /// What the card asks: the question, or the agent's words for the action, or what it would run.

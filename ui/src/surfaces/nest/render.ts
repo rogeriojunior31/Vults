@@ -1,4 +1,4 @@
-import { specialistBackend } from "./specialist";
+import { specialistBackend } from "../../island/specialist";
 import { createProfiles } from "./profiles";
 import { DICTATION_WORK_PAGES } from "./dictation/navigation";
 import { createDictationArea, type DictationAreaBackend } from "./dictation/area";
@@ -14,7 +14,8 @@ import { createPlans } from "./plans";
 // The Nest's page takes its backend: four tabs and the gear (ADR 0006). Chat keeps
 // Memory beside it; Activity holds Week, By project, History, Cost, Traces and Audit.
 // Specialist recipients remain available with Zeca off.
-import type { AgentProfileState, AgentProfile, MediaAction, NowPlaying, Size, SpendToday } from "../../bridge";
+import type { AgentProfileState, AgentProfile, MediaAction, NowPlaying, Size, SpendToday, Theme } from "../../bridge";
+import { currentTheme } from "../../theme";
 import { el } from "../../dom";
 import { createPalette, paletteItems } from "../../palette";
 import { t } from "../../i18n";
@@ -100,7 +101,9 @@ export interface NestBackend {
   profileGithub?: typeof import("../../bridge").Bridge.setSpecialistGithub;
   profileSnapshot?: typeof import("../../bridge").Bridge.setSpecialistSnapshot;
   profileAccess?: typeof import("../../bridge").Bridge.setSpecialistChatAccess;
-  profileChat?: import("./specialist").SpecialistChatBackend;
+  profileChat?: import("../../island/specialist").SpecialistChatBackend;
+  /** The Nest's chat shows this specialist (null: Zeca's), in view or not (S8-S9). */
+  specialistShown?: (profile: string | null, inView: boolean) => void;
   chat: ChatBackend;
   dictation: DictationAreaBackend;
   roosts: RoostsBackend;
@@ -125,6 +128,8 @@ export interface NestBackend {
   chatProjects?: NonNullable<import("./recent").RecentActions["projects"]>;
   /** A project folder's instructions for Zeca (the side panel's Project tab). */
   projectNotes?: import("./workspace").ProjectNotes;
+  /** A project's defaults: title, and the engine, model and effort a new conversation starts with. */
+  projectDefaults?: import("./project-defaults").ProjectDefaultsBackend;
   /** A project folder's actions: kept per folder, each run on a click in a terminal. */
   projectActions?: import("./project-actions").ProjectActionsBackend;
   /** A clone of a GitHub repository on this computer, for *Work on this*. */
@@ -141,6 +146,8 @@ export interface NestBackend {
   connections: ConnectionsActions;
   /** The gear: Settings. */
   settings: (section?: string) => void;
+  /** The palette's *Theme* items; the app announces the change to every window. */
+  setTheme?: (theme: Theme) => void;
   /** The footer's switch. */
   setZeca: (on: boolean) => void;
   /** The footer's way back. */
@@ -267,6 +274,8 @@ export function createNest(
   chat.element.querySelector(".log-box")?.prepend(chat.perchSlot);
   const flock = createFlock({
     ...backend.flock,
+    // A specialist's bird opens its chat here, the Nest's (S8).
+    openSpecialist: (s) => { if (s.specialist) void openProfileChat(s.specialist.profile); },
     setup: () => backend.settings("agents"),
     // Ask Zeca about a session: the Chat, with the question ready to finish or send.
     ask: (s) => {
@@ -321,7 +330,8 @@ export function createNest(
     ? { ...backend.folderDiff, onGitHub: () => workspaceBar?.github() ?? false, committed: () => workspaceBar?.refresh(true) }
     : null;
   const workspace = createWorkspace(memory.element, () => chat, openIn, gitWork, backend.projectNotes ?? null,
-    backend.projectActions ? { backend: backend.projectActions, saved: () => workspaceBar?.refresh(true) } : null);
+    backend.projectActions ? { backend: backend.projectActions, saved: () => workspaceBar?.refresh(true) } : null,
+    backend.projectDefaults ?? null);
   const memoryPane = el("aside", { class: "nest-memory" }, memoryBack, workspace.element);
   const memoryPanel = sidePanel(memoryPane, "memory", "Side panel", 340, "right", 220, 440);
   memoryPane.hidden = true;
@@ -566,6 +576,25 @@ export function createNest(
     recipientError,
   );
   arrangeChatHeader();
+
+  /** A specialist's chat from its bird or tag: its profile read first if it was not yet. */
+  async function openProfileChat(id: string): Promise<void> {
+    if (!recipientProfiles.has(id)) await loadRecipients();
+    const profile = recipientProfiles.get(id);
+    if (profile) await selectRecipient(profile);
+  }
+
+  /** What the Nest last told the app its chat shows, so it is said once per change. */
+  let toldShown = "";
+  /** In view is seen: a specialist's run ending then is no news (S8-S9). */
+  function tellShown(): void {
+    const profile = activeProfile?.id ?? null;
+    const inView = !!profile && tab === "chat" && !document.hidden;
+    const said = JSON.stringify([profile, inView]);
+    if (said === toldShown) return;
+    toldShown = said;
+    backend.specialistShown?.(profile, inView);
+  }
 
   async function selectRecipient(profile: AgentProfile | null): Promise<boolean> {
     const mine = ++recipientRequest;
@@ -860,6 +889,7 @@ export function createNest(
       refreshRecent();
     } else chat.toggle(false);
     paintPortrait();
+    tellShown();
   }
   const relabel = () => {
     recipientPicker.setAttribute("aria-label", t("Recipient"));
@@ -937,6 +967,7 @@ export function createNest(
           {
             class: `need-tag${failed ? " failed" : ""}`,
             onclick: () => {
+              if (s.specialist) return void openProfileChat(s.specialist.profile);
               backend.flock.focus(s);
               chooseTab("flock");
             },
@@ -976,6 +1007,7 @@ export function createNest(
     dictationArea.visible(!document.hidden);
     flock.setActive(tab === "flock" && !profilesShown && !document.hidden && !last?.locked);
     paintPortrait();
+    tellShown();
   });
   let waiting: number | null = null;
   const view = (v: ViewModel) => {
@@ -1064,6 +1096,7 @@ export function createNest(
       fresh: () => { chooseTab("chat"); chat.newConversation(); },
       settings: page => backend.settings(page),
       labs,
+      theme: backend.setTheme ? { set: backend.setTheme, current: currentTheme() } : undefined,
     });
     palette.open(items());
     // The saved conversations come a moment later; what was typed stays.
@@ -1080,6 +1113,10 @@ export function createNest(
       e.preventDefault();
       chooseTab("chat");
       chat.newConversation();
+    } else if (key === "b" && !e.shiftKey && tab === "chat") {
+      // The Chat's side panel of conversations, as its header button folds it (X15).
+      e.preventDefault();
+      recentButton.click();
     }
   });
   // Alt+1 to 5 pick a tab by the key's place, whatever the layout (a hidden Chat is skipped); Esc

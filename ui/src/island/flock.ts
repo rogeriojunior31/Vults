@@ -41,14 +41,19 @@ export function hash(text: string): number {
 /** 0.88 to 1.12, the same for a key every time: long waits that differ from bird to bird. */
 export const jitter = (key: string): number => 0.88 + (hash(key) % 25) / 100;
 
-let assigned = new Map<string, string>();
+let assigned = new Map<string, { species: string; look: string | null }>();
 
-/** Every session's species for this render. */
+/** Every session's species for this render, and a specialist's run its profile's look. */
 export function assignSpecies(shown: SessionView[]): void {
-  assigned = new Map(shown.map((s) => [key(s), s.species]));
+  assigned = new Map(shown.map((s) => [key(s), { species: s.species, look: s.specialist?.look ?? null }]));
 }
 
 /** Zeca's own sprite set: the chat and the empty wire. */
 export const zecaSet = (): Rig => dress(speciesSet(zecaSpecies()), look);
-/** The sprite set of a session's bird, by its key ("agent:id"). Only Zeca wears a look. */
-export const speciesOf = (k: string): Rig => speciesSet(assigned.get(k) ?? zecaSpecies());
+/** The sprite set of a session's bird, by its key ("agent:id"). Zeca wears a look, and a
+ *  specialist's run its profile's (UX8-PROJ); every other bird none. */
+export const speciesOf = (k: string): Rig => {
+  const bird = assigned.get(k);
+  if (!bird) return speciesSet(zecaSpecies());
+  return bird.look ? dress(speciesSet(bird.species), bird.look) : speciesSet(bird.species);
+};

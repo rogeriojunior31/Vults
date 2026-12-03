@@ -17,6 +17,18 @@ export interface Found {
   terms?: string;
 }
 
+/** The Settings link to one row of the index, as the palette opens it (X3): its page, then its
+ *  place in the index, which Settings reads back from the same generated list (`settingsRow`).
+ *  app/src/lib.rs `settings_link` lets only this shape through. */
+export const settingsRowLink = (index: number): string => `${SETTINGS_INDEX[index]!.place}-${index}`;
+
+/** The row a link from `settingsRowLink` names, if it still names one. */
+export function settingsRow(link: string): Found | null {
+  const m = /^([a-z]+)-(\d+)$/.exec(link);
+  const row = m ? SETTINGS_INDEX[Number(m[2])] : undefined;
+  return row && m && row.place === m[1] ? row : null;
+}
+
 /** Items the pages list from data (agents, providers, species), named as they are shown. */
 let listed: Found[] = [];
 export function setListedRows(rows: Found[]): void { listed = rows; }

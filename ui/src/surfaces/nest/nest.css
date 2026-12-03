@@ -1434,6 +1434,21 @@ body.dictation-caption-open #nest { padding-bottom: var(--dictation-caption-spac
 .app-card .ask-why {
   margin: 10px 0 0;
 }
+/* A card's risk line and out-of-project warning (K3), as the island shows them. */
+.nest-flock-tab :is(.ask-risk, .ask-outside) {
+  margin: 6px 0 0;
+  font-size: var(--text-s);
+  color: var(--fg-muted);
+  overflow-wrap: anywhere;
+}
+.nest-flock-tab .ask-outside {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--warn);
+}
+.nest-flock-tab .ask-outside > svg { flex: none; }
+.lane-decide :is(.ask-risk, .ask-outside) { margin: 0; }
 /* A question on the card in front: the card's own head already names the session. */
 .nest-question {
   margin-top: 12px;
@@ -1838,6 +1853,7 @@ button.touched-row:hover,
 .nest-recent-archived-projects { display: block; margin-top: 10px; }
 /* A conversation still replying behind the one shown. */
 .nest-recent-running { margin-left: 6px; font-size: 11px; font-weight: 500; color: var(--fg-dim); }
+.nest-recent-running.waiting { color: var(--warn); }
 .nest-recent-row.current .nest-recent-title { font-weight: 600; }
 .nest-recent-title { grid-column: 1 / -1; color: var(--fg); }
 .nest-recent-title, .nest-recent-meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -3663,6 +3679,11 @@ button.conn-rail-head:hover:not(.on), .conn-repo-pick:hover:not(.on) { backgroun
 .card-server { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 0 10px; font: var(--text-s) var(--mono); }
 /* Project: the folder's instructions for Zeca, a plain editor with its count and Save. */
 .workspace-project { display: grid; gap: 8px; align-content: start; }
+.workspace-defaults { display: grid; gap: 8px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+.workspace-default { display: grid; grid-template-columns: minmax(64px, 30%) 1fr; align-items: center; gap: 8px; font-size: var(--text-s); color: var(--fg-dim); }
+.workspace-default-input { box-sizing: border-box; min-width: 0; width: 100%; min-height: 30px; padding: 5px 8px; color: var(--fg); background-color: var(--input); border: 1px solid var(--control-border); border-radius: var(--radius-control); font: var(--text-m) var(--font); }
+.workspace-default-input:disabled { opacity: 0.55; }
+.workspace-default-input:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 .workspace-notes-head { margin: 0; font-size: var(--text-m); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .workspace-notes { width: 100%; box-sizing: border-box; min-height: 140px; resize: vertical; padding: 8px 10px; border: 1px solid var(--control-border); border-radius: var(--radius-control); background: var(--input); color: var(--fg); font: var(--text-m)/1.5 var(--font); }
 .workspace-notes::placeholder { color: var(--fg-muted); }

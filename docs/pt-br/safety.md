@@ -1,5 +1,5 @@
 # Segurança
-<!-- source: 4188995d9d83 -->
+<!-- source: 1f2af53f9a73 -->
 
 O que o Vults promete:
 
@@ -17,6 +17,12 @@ O que o Vults promete:
   destrutiva (`rm -rf`, um push forçado) sempre pergunta: o card dela não oferece **Always**, e
   nenhuma regra, política ou acesso total a responde. Uma pergunta do Claude Code só é respondida com
   a escolha ou as palavras que você deu no card dela.
+- **Uma tarefa agendada nunca responde por você.** Com o Lab *Tarefas agendadas* ligado, uma
+  [tarefa agendada](guide/scheduled-tasks.md) roda o especialista dela sem janela aberta. A execução
+  tem o acesso do especialista, nunca mais, e acesso total só quando você o deu também àquela
+  tarefa; fora isso, só as suas políticas respondem. Uma chamada destrutiva e uma pergunta do agente
+  sempre esperam por você como um card, e um card que ninguém responde a tempo (15 minutos) é
+  recusado e para a execução.
 - **Só a sua conta de usuário fala com ele.** O socket fica na sua pasta de runtime privada, com modo
   `0600`, e os dois lados verificam se o outro processo roda como você (no Windows, pelo SID).
 - **Uma distro do WSL não abre nenhuma entrada.** Com o Lab *Agents in WSL* ligado, uma distro que
@@ -32,6 +38,15 @@ O que o Vults promete:
   app mostra, os fluxos do chat e, dos logs, contagens de tokens, nunca o que foi dito. O login do
   Claude Code de uma distro só o atravessa para os reinícios guardados do Claude, e o login do
   Codex deste computador só para um Codex limpo numa pasta da distro (os dois abaixo).
+- **A janela de pré-visualização é um navegador comum, isolado do Vults.** Com o Lab *Janela de
+  pré-visualização* ligado, a [janela de pré-visualização](guide/preview.md) carrega só páginas
+  `http` e `https`, nunca um endereço `file:`, `data:` ou `javascript:` nem as páginas do próprio
+  Vults; cada navegação da página, seus redirecionamentos e as novas janelas que ela pede passam
+  por essa verificação (`app/src/preview.rs`). A página é um webview que nenhuma capability nomeia
+  (`app/capabilities/`), então ela não pode chamar nada no app, e a janela dela só tem a barra que o
+  Vults desenha acima. Ela não guarda cookies, armazenamento nem cache depois de fechada, não baixa
+  nada, e nenhum agente a controla. Ela carrega o que você abriu ou digitou, como o seu navegador
+  faria, e nada por conta própria.
 - **Olhar a pasta de uma sessão só a lê.** Para ver os arquivos que os comandos de uma sessão
   escreveram, no início e no fim de cada turno o app lista o repositório da pasta dela com
   `git ls-files` e ele mesmo compara o tamanho e a data de modificação de cada arquivo. O git não lê
@@ -127,7 +142,7 @@ O que o Vults promete:
 - **O que o app pede por conta própria passa por um portão só.** Uma requisição feita sem um
   clique naquele momento (a verificação de um conector, a leitura de uso do Codex, os cards e as
   respostas de um telefone pareado, as ferramentas da web, o resumo do diário, as sugestões de
-  memória e o sono do Zeca) pergunta antes ao portão de rede do app: só um recurso que você ligou,
+  memória, o sono do Zeca e as execuções das tarefas agendadas) pergunta antes ao portão de rede do app: só um recurso que você ligou,
   cada um com o próprio limite diário (veja a tabela), cada requisição guardada como uma linha no
   `vults.sqlite` (quando, qual recurso, se respondeu; 30 dias). Um conector que passa do limite
   espera e diz isso em Settings → Connectors.
@@ -180,7 +195,9 @@ O que ele guarda fica neste computador, nunca é enviado para lugar nenhum e est
 Nada mais chega à rede. O CI confere: o `scripts/check-network.sh` falha num crate que depende de um
 cliente HTTP, ou num arquivo que nomeia um ou inicia um comando de rede, fora do
 `scripts/network-allowlist.txt`, que nomeia cada um e o motivo; e num webview que possa se conectar a
-qualquer lugar além do próprio app.
+qualquer lugar além do próprio app. O único webview que se conecta é a página da
+[janela de pré-visualização](guide/preview.md), um navegador que você mesmo aponta (abaixo), sem
+acesso ao app.
 
 | Requisição | Quem inicia | O que a liga | Onde |
 |---|---|---|---|
@@ -191,7 +208,9 @@ qualquer lugar além do próprio app.
 | Backend de voz realtime (V6; sem entrada do renderer) | Apenas o responsável nativo de voz após consentimento independente desligado por padrão; escrita só em Configurações, limite móvel padrão de US$1, zero desativa | WebSocket TLS fixo da OpenAI; reserva monetária persistente antes de chaveiro/conexão/PCM, sem proxy/redirecionamento/repetição; PCM/filas/prazos limitados e revogação por escolha/bloqueio/encerramento. Custos desconhecidos mantêm o teto; posse exclusiva no Linux permite conciliação atômica de reservas órfãs pelo custo desconhecido integral, e cada worker desacoplado mantém a trava. Turnos completos que falham ficam em memória para recuperação local revisável pelo Whisper, sem download ou envio automático ao Chat/outro provedor; uma resposta de ferramenta consumida libera a entrada original. As leituras em cache do bando e dos serviços continuam sem escritas, com permissões independentes; cada continuação tem reserva própria, identidades/resultados limitados e nenhuma repetição. Testes sintéticos duplex/de processos não chamam o provedor | `crates/chat/src/realtime/transport.rs`, `app/src/realtime.rs`, `app/src/realtime/local.rs`, `app/src/gate/realtime.rs` |
 | A lista de modelos de um provedor | Você, ao abrir **Settings → Agents** com uma chave salva (ou um Ollama ou LM Studio local), ou com **Try again** | O provedor e a chave que você escolheu | `crates/chat/src/providers.rs` |
 | Uma busca na web (a web do Zeca, **Settings → Chat & voice**, desligada até você ligar) | O modelo do chat por API, num turno que você mandou; pelo portão de rede (200 por dia, com as leituras de página) | Brave Search ou Tavily com a sua chave, ou o seu SearXNG | `crates/chat/src/web.rs`, `app/src/web_tools.rs` |
+| Uma tarefa que o Zeca passa a um especialista (**Settings → Labs → Zeca passa tarefas a especialistas**, desligado até você ligar) | O modelo do Zeca pede (Claude Code ou Codex por um servidor MCP do app a cada turno, ou o chat por API); só roda depois do seu clique no card | A tarefa do card, e nada da memória ou da conversa do Zeca, vai para o motor do próprio especialista (a CLI ou o provedor de API dele) numa conversa nova dele, com as permissões dele; a resposta, cortada em 12 KB e citada como não confiável, volta para o motor do Zeca | `app/src/delegate.rs`, `app/src/chat.rs` |
 | A leitura de uma página (o mesmo interruptor) | O modelo do chat por API, num turno que você mandou; pelo portão de rede (os mesmos 200) | O site da página, só endereços públicos; o texto dela então vai para o seu provedor de API numa chamada própria, sem ferramentas | `crates/chat/src/web.rs`, `app/src/web_tools.rs` |
+| Uma página na janela de pré-visualização (o Lab *Janela de pré-visualização*, desligado até você ligar) | Você: um link que abriu ali (com **Configurações → Geral → Abrir links em** apontando para ela), um endereço que digitou, ou um link que a própria página segue | Só `http` e `https`, nunca as páginas do próprio Vults; a página é uma vista de navegador sem acesso ao app, não guarda nada depois de fechada e nenhum agente a controla | `app/src/preview.rs` |
 | Os cards e as respostas de um telefone pareado (**Settings → Phone**, desligado até você ligar) | O app: cada card que ele manda, e uma leitura da caixa de cada telefone a cada 25 s; pelo portão de rede (10.000 por dia) | O relay que você escolheu, que só vê mensagens seladas; em **Direto**, este computador escuta no endereço que você deu | `crates/relay/src/client.rs`, `app/src/phone.rs` |
 | A lista de modelos do Codex | Você, abrindo o seletor de modelo do chat com o Codex (uma vez por execução) | O `codex` em que você fez login, pelo `model/list` do `codex app-server` | `crates/chat/src/codex_server.rs` |
 | Um turno do chat pelo `claude` ou pelo `codex` | Você, a cada mensagem | O motor que você escolheu; a CLI fala com o próprio serviço no seu login | `crates/chat/src/claude.rs`, `codex.rs`, `codex_server.rs` |
@@ -203,9 +222,10 @@ qualquer lugar além do próprio app.
 | Aviso de atualização | O app, cerca de 30 segundos após abrir e depois no máximo uma vez por dia; ou você, com **Check now** em **Settings → General → Updates** (4 por dia) | Perguntado uma vez na ilha ("May Vults look at its releases on GitHub?") e ligado ou desligado em **Settings → General → Updates**, nada antes do seu sim; um único `GET` sem autenticação da lista fixa `https://api.github.com/repos/rogeriojunior31/Vults/releases`, sem credenciais, cookies ou dados de sessão, proxies ou redirecionamentos, limite de 2 MiB e 4 requisições por dia. Ele só avisa que existe uma versão mais nova: nada é baixado nem instalado. Os pacotes de distribuição (AUR) são compilados sem ele | `app/src/update.rs`, `crates/chat/src/releases.rs` |
 | Catálogo público de preços dos modelos | O app, a cada 15 minutos ou quando você escolhe atualizar os preços | **Settings → General → Automatic model prices**, independente e desligado por padrão; endereço fixo `https://models.dev/api.json`, requisições condicionais, sem credenciais/dados de sessão, proxies ou redirecionamentos, limite de 16 MiB e 120 requisições por dia. O cache expira após 24 horas. Estimativas pelos preços atuais de API padrão são separadas do gasto nativo e das cobranças da assinatura | `app/src/pricing.rs`, `crates/chat/src/model_prices.rs` |
 | Um dia passado do diário do Zeca resumido (**Settings → Zeca → Memory → A summary of each day**, desligado até você ligar) | O app, numa passada de hora em hora: cada dia passado sem resumo desde que você ligou, até 3 por passada; pelo portão de rede (8 por dia) | O `claude` em que você entrou, o menor modelo dele, sem ferramentas e sem nenhuma das suas configurações | `crates/chat/src/summary.rs`, `app/src/journal.rs` |
-| O título de uma conversa (**Settings → Chat & voice → Name conversations with a model**, desligado até você ligar) | O app, depois da primeira resposta de uma conversa no Claude Code, e você com *Name again*; pelo portão de rede (40 por dia). Só conversas no Claude Code: as palavras delas não vão para nenhum lugar novo | O `claude` em que você entrou, o menor modelo dele, sem ferramentas e sem nenhuma das suas configurações, lendo a primeira mensagem e a resposta (1.500 caracteres cada) | `crates/chat/src/summary.rs`, `app/src/titles.rs` |
+| O título de uma conversa (**Settings → Chat & voice → Name conversations with a model**, desligado até você ligar) | O app, depois da primeira resposta de uma conversa no Claude Code, no Codex ou pela API, e você com *Name again*; pelo portão de rede (40 por dia). Só pelo motor com que a conversa já fala: as palavras dela não vão para nenhum lugar novo | O motor da conversa, lendo a primeira mensagem e a resposta (1.500 caracteres cada): o `claude` em que você entrou, o menor modelo dele, sem ferramentas e sem nenhuma das suas configurações; o seu `codex`, só leitura, sem hooks nem servidores MCP, sem ficar entre as sessões dele; ou o provedor e o modelo da API, com a chave do chaveiro | `crates/chat/src/summary.rs`, `app/src/titles.rs` |
 | Um embedding de um resumo do diário ou da sua mensagem, para lembrar (**Recall by meaning**, desligado até você ligar) | O app, na passada de hora em hora do diário para cada resumo sem um, e antes de cada mensagem do chat | Um Ollama em `127.0.0.1` com o `nomic-embed-text`, nunca por um proxy; nada sai do computador | `crates/chat/src/embed.rs`, `app/src/recall.rs` |
 | Sugestões de memória de uma conversa que você deixou (**Suggest what to remember**, desligado até você ligar) | O app, quando você começa uma conversa nova ou abre outra; pelo portão de rede (20 por dia), só com pelo menos 2 mensagens suas, nunca para uma que leu conteúdo de fora | O `claude` em que você entrou, o menor modelo dele, sem ferramentas e sem nenhuma das suas configurações; o que ele propõe espera o seu sim | `crates/chat/src/summary.rs`, `app/src/memory.rs` |
+| A execução de uma tarefa agendada (**Settings → Labs → Tarefas agendadas** e **Settings → Chat e voz → Execuções agendadas**, os dois desligados até você ligar) | O app, no horário da tarefa; ou você, com **Executar agora** | O prompt da tarefa vai para o próprio motor do especialista (a CLI dele ou o provedor de API), como se você o enviasse pela janela do especialista, com o acesso dele limitado como [Tarefas agendadas](guide/scheduled-tasks.md#what-a-run-may-do-without-you) explica; pelo portão de rede (48 execuções por dia), cada execução no rastro; **Executar agora** é o seu clique e não precisa de chave | `app/src/routines.rs`, `app/src/chat.rs` |
 | O sono do Zeca (**Let Zeca sleep on it**, desligado até você ligar): o que ele lembra sobre você e entre projetos, e os resumos dos últimos 7 dias | O app, uma vez por dia a partir das 2h enquanto nada trabalha; pelo portão de rede (4 por dia) | O `claude` em que você entrou, o menor modelo dele, sem ferramentas e sem nenhuma das suas configurações; as junções dele esperam o seu sim | `app/src/sleep.rs`, `crates/chat/src/summary.rs` |
 | A verificação de um conector (GitHub, pelo `gh`) | O app, no seu próprio ritmo | O interruptor de cada conector em **Settings → Connectors**, pelo portão de rede (3.000 por dia). Com o Lab *Agents in WSL* ligado e a CLI do GitHub de uma distro escolhida em **Settings → Machines**, esta e todas as outras requisições pelo `gh` abaixo rodam o mesmo comando dentro dessa distro, no login que o `gh` tem lá; o portão, os limites e o rastro são os mesmos, e nenhum token é lido em nenhum dos lados | `crates/connectors/src/github.rs`, `app/src/machines/gh.rs` |
 | Consulta do conector GitLab.com (pelo `glab`) | O app, na própria agenda | Opção independente do GitLab em **Settings > Connection setup**, gate de rede (3.000 por dia), uma consulta limitada e somente leitura; autenticação pela CLI, sem leitura de tokens nem escritas remotas | `crates/connectors/src/gitlab.rs` |

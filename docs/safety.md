@@ -16,6 +16,11 @@ What Vults promises:
   a forced push) always asks: its card offers no **Always**, and no rule, policy or full access ever
   answers it. A question from Claude Code is answered only with the choice or the words you gave on
   its card.
+- **A scheduled task never answers for you.** With the Lab *Scheduled tasks* on, a
+  [scheduled task](guide/scheduled-tasks.md) runs its specialist with no window open. Its run has
+  the specialist's access, never more, and full access only when you gave it to that task too;
+  otherwise only your policies answer. A destructive call and an agent's question always wait for
+  you as a card, and a card nobody answers in time (15 minutes) is refused and stops the run.
 - **Only your user account can talk to it.** The socket lives in your private runtime folder with mode
   `0600`, and both ends check the other process runs as you (on Windows, by SID).
 - **A WSL distro adds no way in.** With the Lab *Agents in WSL* on, a distro you turn on gets two
@@ -31,6 +36,14 @@ What Vults promises:
   counts, never what was said. The sign-in of a distro's Claude Code crosses it only for Claude's
   banked resets, and this computer's Codex sign-in only for a clean Codex in a distro folder
   (both below).
+- **The preview window is a plain browser, walled off from Vults.** With the Lab *Preview window*
+  on, the [preview window](guide/preview.md) loads only `http` and `https` pages, never a `file:`,
+  `data:` or `javascript:` address nor Vults' own pages; every navigation of the page, its redirects
+  and the new windows it asks for pass that check (`app/src/preview.rs`). The page is a webview
+  that no capability names (`app/capabilities/`), so it can call nothing in the app, and its
+  window holds only the bar Vults draws above it. It keeps no cookies, storage or cache after it
+  closes, downloads nothing, and no agent drives it. It loads what you opened or typed, as your
+  browser would, and nothing by itself.
 - **Looking at a session's folder only reads it.** To see the files a session's commands wrote,
   at each turn's start and end the app lists its folder's repository with `git ls-files` and
   compares each file's size and modification time itself. Git reads no file's content and writes
@@ -115,7 +128,7 @@ What Vults promises:
   session bus (MPRIS on Linux) to show the song; it is never stored or sent anywhere.
 - **What the app asks on its own goes through one gate.** A request made without a click at that
   moment (a connector's check, the Codex usage read, a paired phone's cards and answers, the web
-  tools, the journal summary, memory suggestions and Zeca's sleep) asks the app's network gate
+  tools, the journal summary, memory suggestions, Zeca's sleep and scheduled tasks' runs) asks the app's network gate
   first: only a feature you switched on, each with its own daily cap (see the table), each request
   kept as a line in `vults.sqlite` (when, which feature, whether it answered; 30 days). A connector
   over its cap waits and says so in Settings → Connectors.
@@ -164,7 +177,8 @@ What it keeps stays on this computer, is never sent anywhere, and is listed in
 Nothing else reaches the network. CI checks it: `scripts/check-network.sh` fails on a crate that
 depends on an HTTP client, or a file that names one or starts a network command, outside
 `scripts/network-allowlist.txt`, which names each one and why; and on a webview allowed to connect
-anywhere but the app.
+anywhere but the app. The one webview that does is the [preview window](guide/preview.md)'s page,
+a browser you point yourself (below), with no access to the app.
 
 | Request | Who starts it | What turns it on | Where |
 |---|---|---|---|
@@ -175,7 +189,9 @@ anywhere but the app.
 | Realtime voice backend (V6; no renderer entry) | Only the native voice owner after independent default-off consent; Settings-only writes, US$1 default rolling limit, zero disables | Fixed OpenAI TLS WebSocket; durable monetary reservation before keyring/connect/PCM, no proxy/redirect/retry; bounded PCM/queues/deadlines and revocation on settings/lock/shutdown. Unknown costs keep the ceiling; Linux exclusive ownership permits atomic orphan reconciliation at full unknown cost, with every detached worker retaining the lock. Complete failed turns stay in memory for review-only local Whisper recovery, with no download or automatic Chat/provider handoff; a consumed tool response releases that original input. Cached flock and service reads stay read-only, with independent service permissions; every continuation gets its own reservation, bounded identities/results and no replay. Synthetic duplex/process tests make no provider calls | `crates/chat/src/realtime/transport.rs`, `app/src/realtime.rs`, `app/src/realtime/local.rs`, `app/src/gate/realtime.rs` |
 | The list of a provider's models | You, opening **Settings → Agents** with a key saved (or a local Ollama or LM Studio), or with **Try again** | The provider and key you chose | `crates/chat/src/providers.rs` |
 | A web search (Zeca's web, **Settings → Chat & voice**, off until you turn it on) | The API chat's model, during a turn you sent; through the network gate (200 a day, with page reads) | Brave Search or Tavily with your key, or your own SearXNG | `crates/chat/src/web.rs`, `app/src/web_tools.rs` |
+| A task Zeca hands to a specialist (**Settings → Labs → Zeca hands tasks to specialists**, off until you turn it on) | Zeca's model asks (Claude Code or Codex through a per-turn MCP server of the app's, or the API chat); it runs only after your click on its card | The task on the card, and nothing of Zeca's memory or conversation, goes to that specialist's own engine (its CLI or API provider) in a new conversation of its own, with its own permissions; its answer, cut at 12 KB and quoted as untrusted, goes back to Zeca's engine | `app/src/delegate.rs`, `app/src/chat.rs` |
 | A web page read (the same switch) | The API chat's model, during a turn you sent; through the network gate (the same 200) | The page's site, public addresses only; its text then goes to your API provider in a call of its own, with no tools | `crates/chat/src/web.rs`, `app/src/web_tools.rs` |
+| A page in the preview window (the Lab *Preview window*, off until you turn it on) | You: a link you opened there (with **Settings → General → Open links in** set to it), an address you typed, or a link the page itself follows | `http` and `https` only, never Vults' own pages; the page is a browser view with no access to the app, keeps nothing after it closes and is not driven by any agent | `app/src/preview.rs` |
 | A paired phone's cards and answers (**Settings → Phone**, off until you turn it on) | The app: each card it sends, and a read of each phone's box every 25 s; through the network gate (10,000 a day) | The relay you chose, which sees only sealed messages; in **Straight**, this computer listens on the address you gave instead | `crates/relay/src/client.rs`, `app/src/phone.rs` |
 | Codex's list of models | You, opening the chat's model picker with Codex (once per run) | The `codex` you logged into, through `codex app-server`'s `model/list` | `crates/chat/src/codex_server.rs` |
 | A chat turn through `claude` or `codex` | You, with each message | The engine you chose; the CLI talks to its own service on your login | `crates/chat/src/claude.rs`, `codex.rs`, `codex_server.rs` |
@@ -187,9 +203,10 @@ anywhere but the app.
 | Update notice | The app, about 30 seconds after launch and then at most once a day; or you, with **Check now** in **Settings → General → Updates** (4 a day) | Asked once in the island ("May Vults look at its releases on GitHub?") and switched in **Settings → General → Updates**, nothing before you say yes; one unauthenticated `GET` of the fixed `https://api.github.com/repos/rogeriojunior31/Vults/releases` list, no credentials, cookies or session data, no proxy/redirects, 2 MiB limit and 4 requests/day. It only tells you a newer version exists: nothing is downloaded or installed. Distro packages (AUR) are built without it | `app/src/update.rs`, `crates/chat/src/releases.rs` |
 | Public model-price catalog | The app, every 15 minutes or when you choose Refresh prices | Independent **Settings → General → Automatic model prices**, off by default; fixed `https://models.dev/api.json`, conditional requests, no credentials/session data, no proxy/redirects, 16 MiB limit and 120 requests/day. Cached prices expire after 24 hours. Estimates at current standard API prices are separate from native spend and subscription charges | `app/src/pricing.rs`, `crates/chat/src/model_prices.rs` |
 | A past day of Zeca's journal summed up (**Settings → Zeca → Memory → A summary of each day**, off until you turn it on) | The app, in an hourly pass: each past day without a summary since you turned it on, up to 3 a pass; through the network gate (8 a day) | The `claude` you logged into, its smallest model, with no tools and none of your settings | `crates/chat/src/summary.rs`, `app/src/journal.rs` |
-| A conversation's title (**Settings → Chat & voice → Name conversations with a model**, off until you turn it on) | The app, after the first reply of a Claude Code conversation, and you with *Name again*; through the network gate (40 a day). Only Claude Code conversations: their words go nowhere new | The `claude` you logged into, its smallest model, with no tools and none of your settings, reading the first message and reply (1,500 characters each) | `crates/chat/src/summary.rs`, `app/src/titles.rs` |
+| A conversation's title (**Settings → Chat & voice → Name conversations with a model**, off until you turn it on) | The app, after the first reply of a Claude Code, Codex or API conversation, and you with *Name again*; through the network gate (40 a day). Only by the engine the conversation already talks to: its words go nowhere new | The engine of the conversation, reading the first message and reply (1,500 characters each): the `claude` you logged into, its smallest model, with no tools and none of your settings; your `codex`, read-only, without hooks or MCP servers, not kept among its sessions; or the API provider and model, with its key from the keyring | `crates/chat/src/summary.rs`, `app/src/titles.rs` |
 | An embedding of a journal summary or of your message, for recall (**Recall by meaning**, off until you turn it on) | The app, in the hourly journal pass for each summary without one, and before each chat message | An Ollama on `127.0.0.1` with `nomic-embed-text`, never through a proxy; nothing leaves the computer | `crates/chat/src/embed.rs`, `app/src/recall.rs` |
 | Memory suggestions from a conversation you left (**Suggest what to remember**, off until you turn it on) | The app, when you start a new conversation or open another; through the network gate (20 a day), only with at least 2 of your messages, never for one that read outside content | The `claude` you logged into, its smallest model, with no tools and none of your settings; what it proposes waits for your yes | `crates/chat/src/summary.rs`, `app/src/memory.rs` |
+| A scheduled task's run (**Settings → Labs → Scheduled tasks** and **Settings → Chat & voice → Scheduled runs**, both off until you turn them on) | The app, at the task's time; or you, with **Run now** | The task's prompt goes to its specialist's own engine (its CLI or API provider), as if you sent it from the specialist's window, with that specialist's access capped as [Scheduled tasks](guide/scheduled-tasks.md#what-a-run-may-do-without-you) says; through the network gate (48 runs a day), each run traced; **Run now** is your click and needs no switch | `app/src/routines.rs`, `app/src/chat.rs` |
 | Zeca's sleep (**Let Zeca sleep on it**, off until you turn it on): what he remembers about you and across projects, and the last 7 days' summaries | The app, once a day from 2 a.m. while nothing works; through the network gate (4 a day) | The `claude` you logged into, its smallest model, with no tools and none of your settings; its merges wait for your yes | `app/src/sleep.rs`, `crates/chat/src/summary.rs` |
 | A connector's check (GitHub, through `gh`) | The app, on its own schedule | Each connector's switch in **Settings → Connectors**, through the network gate (3,000 a day). With the Lab *Agents in WSL* on and a distro's GitHub CLI chosen in **Settings → Machines**, this and every other `gh` request below runs the same command inside that distro, on the login `gh` has there; the gate, the limits and the trace are the same, and no token is read on either side | `crates/connectors/src/github.rs`, `app/src/machines/gh.rs` |
 | GitLab.com connector check (through `glab`) | The app, on its own schedule | Independent GitLab switch in **Settings > Connection setup**, network gate (3,000 a day), one bounded read-only query; CLI authentication, no token reads or remote writes | `crates/connectors/src/gitlab.rs` |

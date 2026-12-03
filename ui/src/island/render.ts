@@ -16,12 +16,15 @@ import { isLocal, machineLabel, sessionKey } from "../session-key";
 import { el } from "../dom";
 import { updateBox, updateShown, type UpdateActions } from "./update";
 import { settledCue } from "./cues";
+import { DebriefOnce, debriefBox, speaks } from "./debrief";
 import { Sound, type Cue } from "../sound";
 import { Tracked } from "./anim";
 import { DICTATION_HEIGHT, OPEN_ZOOM, miniHeight, miniSessions, miniWidth, quickBounds, quickPixels, restoreWidth, saveWidth, watchWidth, type IslandWidth } from "./geometry";
 import { idleClip, setMusic } from "./behavior";
 import { onDayPart } from "./daypart";
 import { ChatPanel, type ChatBackend } from "./chat";
+import { quickRecipients, type QuickRecipientDeps } from "./recipient";
+import type { AgentProfile, ChatAccess, ChatDelta, ChatSync, Dropped } from "../bridge";
 import { IslandMachine, nestHoldsCards, nestIsOpen, presenceNow, type Mode } from "./fsm";
 import { icon, type IconName } from "./icons";
 import {
@@ -56,6 +59,10 @@ import { currentLang, t } from "../i18n";
 export interface Actions extends UpdateActions {
   textQuestionDepart?(): void;
   chat: ChatBackend;
+  /** Quick's specialists (UX8-QS): the Nest's profile list, chat commands and access. */
+  profiles?(): Promise<AgentProfile[]>;
+  profileChat?: QuickRecipientDeps["api"];
+  profileAccess?(profile: string, access: ChatAccess): Promise<void>;
   decide(request: string, decision: "allow" | "deny"): void;
   decideAlways(request: string): void;
   decidePlan(request: string): void;
@@ -96,6 +103,12 @@ export interface Actions extends UpdateActions {
   dismissDigest?(): void;
   /** Last week's recap read, or opened in Settings → Activity (absent in tests). */
   dismissRecap?(): void;
+  /** Quick's chat shows this specialist (null: Zeca), in view or not (absent in tests). */
+  specialistShown?(profile: string | null, inView: boolean): void;
+  /** A specialist's ended run dismissed on its card (absent in tests). */
+  specialistSeen?(profile: string): void;
+  /** The debrief on return read, or shown and folded away (absent in tests). */
+  dismissDebrief?(): void;
   openActivity?(): void;
   /** Ends do not disturb (the moon in the header; absent in tests). */
   endDnd?(): void;
@@ -281,7 +294,16 @@ export interface Island {
   setUpdate(status: UpdateStatus | null): void;
   /** The subscriptions' usage windows, from the last read. */
   setUsage(windows: UsageWindow[]): void;
-  chat: ChatPanel;
+  /** The chat Quick shows: Zeca's, or the specialist picked as its recipient. */
+  readonly chat: ChatPanel;
+  /** Zeca's own chat, whatever Quick shows: his stream and settings go to it. */
+  companion: ChatPanel;
+  /** Every chat panel Quick holds, for what each must hear (the language). */
+  chats(): ChatPanel[];
+  receiveSpecialist(profile: string, delta: ChatDelta): void;
+  syncSpecialist(profile: string, sync: ChatSync): void;
+  /** Files dropped on the island (or picked with Zeca's paperclip): into the chat shown. */
+  dropped(d: Dropped): void;
 }
 
 export function createIsland(root: HTMLElement, actions: Actions): Island {
@@ -399,7 +421,7 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
     if (presenceNow() !== "paused") return v;
     if (v !== pausedFrom) {
       pausedFrom = v;
-      pausedAs = { ...v, sessions: [], approval: null, alerts: [], boards: [], attention: "quiet", focus: null, front: null, digest: null };
+      pausedAs = { ...v, sessions: [], approval: null, alerts: [], boards: [], attention: "quiet", focus: null, front: null, digest: null, debrief: null };
     }
     return pausedAs;
   }
@@ -419,7 +441,47 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
     // whole (exclusive) while its keys are on, and only then.
     if (before !== `${holding.size > 0}|${holding.has("keys")}`) actions.chat.keyboard(holding.size > 0, holding.has("keys"));
   };
-  const chat = new ChatPanel({ ...actions.chat, keyboard: (on) => holdKeys("chat", on) }, () => render(raw));
+  const companionChat = new ChatPanel({ ...actions.chat, keyboard: (on) => holdKeys("chat", on) }, () => render(raw));
+  /** The chat shown: Zeca's or a specialist's, each its own panel (the Nest's, in Quick's size). */
+  let chat = companionChat;
+  const recipients = quickRecipients({
+    companion: companionChat,
+    ...(actions.profiles ? { profiles: actions.profiles } : {}),
+    ...(actions.profileChat ? { api: actions.profileChat } : {}),
+    ...(actions.profileAccess ? { setAccess: actions.profileAccess } : {}),
+    panel: (backend, identity) => {
+      const panel = new ChatPanel({ ...backend, keyboard: (on) => holdKeys("chat", on) }, () => render(raw), { window: "island", specialist: identity });
+      panel.setKeys(keys);
+      panel.setUsage(usage);
+      return panel;
+    },
+    swap: (previous, next) => {
+      // The chat stays open across the change; only who it talks to changes.
+      const open = previous.isOpen();
+      if (open) previous.toggle(false);
+      chat = next;
+      if (open) chat.toggle(true);
+      render(raw);
+    },
+    zecaOn: () => zecaShown(),
+    loaded: () => render(raw),
+  });
+  /** Opens Quick's chat: Zeca's, or with him off the specialist shown (or the first one). */
+  const openChat = () => {
+    void recipients.ready().then((ok) => { if (ok) chat.toggle(true); });
+  };
+  /** What Quick's chat last told the app it shows, so it is said once per change. */
+  let toldShown = "";
+  /** The app hears who Quick's chat shows (where a drop goes) and whether it is in view now: a
+   *  specialist's run ending then is no news, and coming into view is seeing it (S8-S9). */
+  const tellShown = () => {
+    const profile = recipients.profile();
+    const inView = !!profile && chat.isOpen() && fsm.mode === "open" && !nestIsOpen() && presenceNow() !== "paused";
+    const said = JSON.stringify([profile, inView]);
+    if (said === toldShown) return;
+    toldShown = said;
+    actions.specialistShown?.(profile, inView);
+  };
   /** Opened from the keyboard (the open shortcut): the island takes the keys until it folds. */
   let keysMode = false;
   const keysOff = () => {
@@ -744,6 +806,7 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
     // A click on a vult opens the island on its session; a waiting card keeps the front.
     const k = cardWaits || !onFlock ? null : vultAt(e.clientX);
     const s = k ? order.find((o) => key(o) === k) : undefined;
+    if (s?.specialist) return tapBird(s);
     if (s) pick(s, false);
     fsm.click();
   });
@@ -789,6 +852,22 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
     jumpNoteUntil = 0;
     if (tap) Sound.play("tap");
     render(raw);
+  };
+
+  /** A specialist's bird opens its chat (S8): that profile's conversation in Quick, never a
+   *  terminal or a rename. Opening it is seeing its ended run. Any other bird comes to the front. */
+  const tapBird = (s: SessionView, tap = true) => {
+    const profile = s.specialist?.profile;
+    if (!profile) return pick(s, tap);
+    boardOpen = null;
+    quickOpen = null;
+    menuOpen = activityOpen = birdsOpen = null;
+    diffOpen = null;
+    drilled = null;
+    if (tap) Sound.play("tap");
+    if (fsm.mode !== "open") fsm.open(Clock.now());
+    // Refused (a card waits in the chat shown), the chat still opens: its note says why.
+    void recipients.select(profile).finally(() => chat.toggle(true));
   };
 
   // ── News ───────────────────────────────────────────────────────────────────
@@ -887,7 +966,8 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
     const alertsNow = new Set<number>();
     for (const a of v.alerts) {
       alertsNow.add(a.seq);
-      if (primed && !alertsSeen.has(a.seq) && presenceNow() !== "quiet") {
+      // A line Zeca may not say now (K1: the hour's budget, full screen, held) waits unannounced.
+      if (primed && !alertsSeen.has(a.seq) && speaks(a) && presenceNow() !== "quiet") {
         Sound.play(
           a.level === "ok" || a.level === "info" ? "alertOk" : "alert",
         );
@@ -907,7 +987,7 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
     const nowSecs = Date.now() / 1000;
     const live = usage.filter((w) => w.resets_at === null || w.resets_at > nowSecs);
     const boards = (last.boards ?? []).map((b) => [b.connector, unseen(b).length]);
-    return JSON.stringify([view, boardShown, quickShown, boards, last.inbox, seenSig(), order.filter(needsYou).length, cardWaits, media, live, Sound.isEnabled(), fsm.pinned && !held, zecaShown(), !!raw.dnd]);
+    return JSON.stringify([view, boardShown, quickShown, boards, last.inbox, seenSig(), order.filter(needsYou).length, cardWaits, media, live, Sound.isEnabled(), fsm.pinned && !held, zecaShown(), recipients.available(), !!raw.dnd]);
   }
 
   const connectorName = (id: string) => CONNECTORS.find((c) => c.id === id)?.name ?? id;
@@ -1017,13 +1097,14 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
         needs,
         needs === 1 ? t("Flock, 1 session needs you") : t("Flock, {n} sessions need you", { n: needs }),
       ),
-      // The chat and its drop zone are Zeca's (ADR 0005).
-      ...(zecaShown()
+      // The chat and its drop zone are Zeca's (ADR 0005), or a specialist's: with Zeca off the
+      // tab stays for the specialists, his own chat off.
+      ...(zecaShown() || recipients.available()
         ? [
             tab("chat", "chat", t("Chat"), () => {
               boardOpen = null;
               quickOpen = null;
-              chat.toggle(true);
+              openChat();
             }),
           ]
         : []),
@@ -1179,12 +1260,16 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
   let primedDigest = false;
   /** The Monday card already shown: it opens the island once. */
   let recapSeen: number | null = null;
+  /** The debrief on return: shown in Quick's news, read once Quick folds after showing it. */
+  const debriefOnce = new DebriefOnce();
+  let debriefOnScreen = false;
   /** The reminders the card on screen has sounded, by request (the attention ladder). */
   let reminded: { request: string; n: number } | null = null;
 
   function render(view: ViewModel): void {
     raw = view;
     Sound.setHushed(!!view.dnd);
+    tellShown();
     // The chat, a connector's card or a permission took the island: the looks close, so an
     // unpicked preview is never worn elsewhere nor comes back by itself.
     if (looksOpen && (chat.isOpen() || boardOpen || quickOpen || view.approval)) {
@@ -1275,12 +1360,13 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
       fsm.unpin(now);
       if (pending) fsm.fold(now);
     }
-    fsm.setOccupied(v.sessions.length > 0 || v.alerts.length > 0 || !!v.digest || !!v.recap, now);
-    // Back from away: the digest opens the island once; it folds as usual after.
+    fsm.setOccupied(v.sessions.length > 0 || v.alerts.length > 0 || !!v.digest || !!v.recap || !!v.debrief, now);
+    // Back from away: the digest opens the island once; it folds as usual after. Only when Zeca
+    // may speak now (`speak`, K1): over the hour's budget, in full screen or held, it waits.
     if (v.digest && v.digest.seq !== digestSeen) {
       // Only the top island opens for news at rest: by the panel or in Quiet it waits there.
       // The chat would hide it: back from away, the news comes first (the chat keeps its place).
-      if ((digestSeen !== null || primedDigest) && presenceNow() === "island" && !nestIsOpen()) {
+      if ((digestSeen !== null || primedDigest) && speaks(v.digest) && presenceNow() === "island" && !nestIsOpen()) {
         if (chat.isOpen()) chat.toggle(false);
         fsm.open(now);
       }
@@ -1289,7 +1375,7 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
     primedDigest = true;
     // Monday morning: last week's recap opens the top island once, as the digest does.
     if (v.recap && v.recap.seq !== recapSeen) {
-      if (presenceNow() === "island" && !chat.isOpen() && !nestIsOpen()) fsm.open(now);
+      if (speaks(v.recap) && presenceNow() === "island" && !chat.isOpen() && !nestIsOpen()) fsm.open(now);
       recapSeen = v.recap.seq;
     }
     if (chat.isOpen() && fsm.mode !== "open") fsm.open(now);
@@ -1524,14 +1610,19 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
       }
       // The looks fill the island: news waits under the overview, so it never grows past its surface.
       const news = !textQuestion && !chat.isOpen() && !picking;
+      debriefOnScreen = news && !!v.debrief;
       alertsSlot.replaceChildren(
         ...(keysMode && !chat.isOpen() ? [keysHint()] : []),
+        ...(news && v.debrief ? [debriefBox(v.debrief, () => actions.dismissDebrief?.())] : []),
         ...(news && v.recap ? [recapBox(v.recap)] : []),
         ...(news && v.digest ? [digestBox(v.digest)] : []),
         ...(news && v.alerts.length ? [alertsBox(v.alerts)] : []),
         ...(news && update && updateVisible(v) ? [updateBox(updateNow()!, actions, () => { if (!questionShown) { questionShown = true; actions.updateQuestionShown?.(); } })] : []),
       );
     }
+    // Shown once (K2): Quick folded after showing the debrief, so it was read.
+    if (mode !== "open") debriefOnScreen = false;
+    if (debriefOnce.step(v.debrief, debriefOnScreen)) actions.dismissDebrief?.();
     compact.classList.toggle("on", mode === "compact");
     inner.classList.toggle("on", mode === "open");
     root.classList.toggle("is-open", mode === "open");
@@ -1667,7 +1758,7 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
         // The prototype's roost: the bird, and its name under it; "!" when it needs you.
         const mark = el("span", { class: "marker", text: needsYou(s) ? "!" : "" });
         mark.setAttribute("aria-hidden", "true");
-        const b = el("button", { class: `habitat-bird ${s.status}${chosen && key(chosen) === key(s) ? " chosen" : ""}`, onclick: () => pick(s) }, el("span", { class: "label" }, el("span", { class: "name", text: name }), mark));
+        const b = el("button", { class: `habitat-bird ${s.status}${chosen && key(chosen) === key(s) ? " chosen" : ""}`, onclick: () => tapBird(s) }, el("span", { class: "label" }, el("span", { class: "name", text: name }), mark));
         b.dataset.key = slot.key;
         const column = habitatWidth / habitatColumns;
         const x = slot.x / OPEN_ZOOM;
@@ -1693,6 +1784,7 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
   /** At rest, a chip for each session that needs you, as the prototype's: a click opens it. */
   /** From any tab, to that session on the flock's tab. */
   function toSession(s: SessionView): void {
+    if (s.specialist) return tapBird(s);
     boardOpen = null;
     quickOpen = null;
     if (chat.isOpen()) chat.toggle(false);
@@ -1997,6 +2089,8 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
     jump: actions.jump,
     dismiss: (s: SessionView) => {
       seen.set(key(s), s.status);
+      // A specialist's ended run has no session to go back to: dismissed, its bird leaves.
+      if (s.specialist) actions.specialistSeen?.(s.specialist.profile);
       render(raw);
     },
     openChat: () => { chat.toggle(true); void chat.askZeca(); },
@@ -2208,7 +2302,7 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
   };
   const setKeys = (bound: Record<string, string>) => {
     keys = shownKeys(bound);
-    chat.setKeys(keys);
+    for (const panel of recipients.all()) panel.setKeys(keys);
     render(raw);
   };
   /** A change the app refused: the gear shows what is saved again. */
@@ -2257,7 +2351,7 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
       cardOnScreen = null;
       cardActions.decide(request, k === "y" ? "allow" : "deny");
     } else if (choice) choice.click();
-    else if (k === "c" && zecaShown()) chat.toggle(true);
+    else if (k === "c" && (zecaShown() || recipients.available())) openChat();
     else return;
     e.preventDefault();
   });
@@ -2372,7 +2466,7 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
   };
   const setUsage = (windows: UsageWindow[]) => {
     usage = windows;
-    chat.setUsage(windows);
+    for (const panel of recipients.all()) panel.setUsage(windows);
     render(raw);
   };
   const setVisitors = (on: boolean) => sky.setVisitors(on);
@@ -2380,10 +2474,12 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
   const setZeca = (on: boolean) => {
     setZecaShown(on);
     quickSettingsChanged({ zeca: on });
-    chat.setEnabled(on);
+    companionChat.setEnabled(on);
     if (!on) {
       greetUntil = 0;
       closeLooks();
+      // His chat goes; the specialists' stays, so the Chat tab needs to know there are some.
+      void recipients.load();
     }
     render(raw);
   };
@@ -2410,7 +2506,16 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
       textQuestion = card;
       render(raw);
     },
-    render, openNow: () => { fsm.open(Clock.now()); openQuick("now"); }, last: () => raw, hold, shortcut, setKeys, setFoldAfter, setOpenOnHover, setPresence, setVisitors, setZeca, setLookSetting, openLooks, visitNow, jumpFailed, merged, settingsChanged: quickSettingsChanged, greet, chat, pointer, away, setMedia, setUsage, setUpdate,
+    render, openNow: () => { fsm.open(Clock.now()); openQuick("now"); }, last: () => raw, hold, shortcut, setKeys, setFoldAfter, setOpenOnHover, setPresence, setVisitors, setZeca, setLookSetting, openLooks, visitNow, jumpFailed, merged, settingsChanged: quickSettingsChanged, greet, get chat() { return chat; }, companion: companionChat,
+    chats: () => recipients.all(),
+    receiveSpecialist: (profile, delta) => recipients.receive(profile, delta),
+    syncSpecialist: (profile, sync) => recipients.sync(profile, sync),
+    dropped: (d) => {
+      // Only into the chat shown when they were dropped: a recipient changed since never gets them.
+      if (recipients.takes(d.recipient)) chat.attach(d.copied, d.refused, d.folders);
+      else chat.receive({ kind: "error", message: t("The recipient changed while the files were dropped. Drop them again.") });
+    },
+    pointer, away, setMedia, setUsage, setUpdate,
     openMenu: (agent, id) => openMenu(`${agent}:${id}`),
     setEditor,
   };

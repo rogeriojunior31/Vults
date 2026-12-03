@@ -10,7 +10,7 @@ import { AGENTS } from "../../agents.gen";
 import { assignSpecies } from "../../island/flock";
 import { BIRD_W, NEST_HABITAT_SCENE, NEST_HABITAT_WIRE, Scene } from "../../island/scene";
 import { tickerSteps } from "../../island/ticker";
-import { approvalFolder, approvalRuleFolder, isPlan, shortPath, agentName, sessionName, badgeOf, lastDiff, needsYou, questionBody, laterButton, statusText } from "../../island/views";
+import { approvalFolder, approvalRuleFolder, isPlan, riskLines, shortPath, agentName, sessionName, badgeOf, lastDiff, needsYou, questionBody, laterButton, statusText } from "../../island/views";
 import { allowsByKey, clickOnly, refuseAllowKey } from "../../island/allow-key";
 import { icon } from "../../island/icons";
 import { usageLabel, usageLevel } from "../../cost";
@@ -21,6 +21,8 @@ export interface FlockActions {
   savePlace?: (place: FlockPlace) => Promise<void>;
   /** Puts the session in front of the flock (core's focus); null gives the choice back. */
   focus: (s: SessionView | null) => void;
+  /** A specialist's run: its bird opens that profile's chat instead (S8). */
+  openSpecialist?: (s: SessionView) => void;
   /** Its terminal, where `raise` says it can be brought forward. */
   jump: (s: SessionView) => void;
   /** The Flock, on the card this session waits on. */
@@ -669,7 +671,7 @@ export function createFlock(on: FlockActions & FlockAsk): {
         const destructive = ask?.why === "destructive" && !ask.questions.length;
         const returned = !!s.returned;
         const label = [sessionName(s), agentName(s), machineLabel(s), stateText(s), destructive ? t("Destructive: no policy ever allows it") : null].filter(Boolean).join(" · ");
-        const b = fid(el("button", { class: `habitat-bird${front && key(front) === slot.key ? " front" : ""}`, onclick: () => on.focus(s) }), `bird:${slot.key}`);
+        const b = fid(el("button", { class: `habitat-bird${front && key(front) === slot.key ? " front" : ""}`, onclick: () => s.specialist && on.openSpecialist ? on.openSpecialist(s) : on.focus(s) }), `bird:${slot.key}`);
         menuOn(b, s);
         b.style.left = `${slot.x - 4}px`;
         b.style.width = `${slot.width + 8}px`;
@@ -952,6 +954,7 @@ export function createFlock(on: FlockActions & FlockAsk): {
       Object.assign(el("p", { class: "rule-scope", text: t("Working folder: {path}", { path: folder ? shortPath(folder) : t("Not reported") }) }), { title: folder ?? "" }),
       // Where the command will run, when it is not this computer.
       machineSentence(permission) ? el("p", { class: "rule-scope ask-machine", text: machineSentence(permission)! }) : null,
+      ...riskLines(permission, "p"),
       permissionActions(s, permission, at),
     ];
   };
@@ -1474,7 +1477,15 @@ export function createFlock(on: FlockActions & FlockAsk): {
       laneBatch = false;
       draw();
     };
-    const toggle = canBatch ? fid(el("button", { class: "ghost lane-mode", text: laneBatch ? t("Cancel") : t("Answer several"), onclick: () => { laneBatch = !laneBatch; laneTicked.clear(); draw(); } }), "lane:mode") : null;
+    // Obvious reads (K3: the rules say it only reads, inside the project) start ticked; still one
+    // click on Allow selected, with every row in view, answers them.
+    const obviousRead = (w: ApprovalView) => batchable(w) && w.risk === "reads" && !w.outside;
+    const toggle = canBatch ? fid(el("button", { class: "ghost lane-mode", text: laneBatch ? t("Cancel") : t("Answer several"), onclick: () => {
+      laneBatch = !laneBatch;
+      laneTicked.clear();
+      if (laneBatch) for (const w of rows.filter(obviousRead)) laneTicked.add(w.request);
+      draw();
+    } }), "lane:mode") : null;
     const foot = laneBatch
       ? el("footer", { class: "lane-foot" },
           Object.assign(fid(el("button", { class: "primary", text: ticked.length ? t("Allow selected ({n})", { n: ticked.length }) : t("Allow selected"), onclick: () => { if (ticked.length) allowTicked(); } }), "lane:allow-selected"), { disabled: !ticked.length }),

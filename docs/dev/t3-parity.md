@@ -183,7 +183,11 @@ Changes tab reads only the agent's reported diffs.
 
 1. Project record: `crates/store` migration, `projects(root UNIQUE, title, default engine, model,
    effort, instructions, actions, pinned, archived)`, seeded from conversations and roosts; the
-   per-folder picks fold in. M
+   per-folder picks fold in. M. Done: migrations 38 and 39 (`machine, root` keyed; `picks` and
+   `actions` as JSON), the settings file's `chat_picks`, `project_instructions` and
+   `project_actions` folded in once at start (a value already in the store wins), the Project tab
+   editing the title and defaults, Recent showing the title. Not seeded from conversations or
+   roosts: a project nothing was set on has no row.
 2. A new conversation takes its project's engine and model; project instructions join the frozen
    context as the user's words. S
 3. Recent grouped by project (pinned first, *New conversation in this project*, pin and archive). M
@@ -226,8 +230,9 @@ for the time, a project picker, run now, pause and the last runs.
 - looks for every species (`crates/core/src/looks.rs`), notifications (`crates/core/src/notify.rs`),
   the audit log and the network gate.
 
-What is missing: a specialist's run is not on the wire yet (UX8-PROJ), so it has no bird on the
-island; nothing runs without a window; there is no task, schedule or run in the store.
+A specialist's run is on the wire (S5, UX8-PROJ): `Input::Specialist` makes its turn one session
+with the profile's name, species and look (`crates/core/src/specialist.rs`), fed by the chat's own
+stream. What is missing: nothing runs without a window; there is no task, schedule or run in the store.
 
 ### How it works for the person
 
@@ -258,13 +263,44 @@ island; nothing runs without a window; there is no task, schedule or run in the 
 - A run unattended uses only what was chosen for that specialist beforehand: its access (*asks
   first*, *your policies*, *full access*), never more. Destructive actions and an agent's questions
   still wait for a person; a card nobody answers by its deadline stops the run. CLAUDE.md rule 2 says
-  so before the code lands.
+  so before the code lands (the owner's edit: see *Design* below).
 - One run at a time per specialist; a run that would start over a running one waits for it.
 - A run more than 10 minutes late (computer asleep or off) is **missed**: recorded, notified once,
   not run late. *Run now* runs it at once.
 - A run that reaches the network is a gate feature (`ROUTINES`): its own switch, budget and trace.
   Off by default; the whole feature starts in Labs.
 - Every run is audited; the task, its prompt and its runs stay local (the store).
+
+### Design (S1, decided 2026-12-02)
+
+**What a run may do with nobody at the window.** Only what the user chose beforehand, and less
+than in a window:
+
+1. **The access is capped** (`vults_core::routines::cap`): the specialist's own (*asks first*, *your
+   policies*, *full access*), never more. *Full access* falls to *your policies* unless the task has
+   full access too, set only by the user's click on a diff that shows the change (S10's editor; the
+   store column starts at no). The task's choice never raises a specialist that has less.
+2. **The app answers every call** (`app/src/chat.rs`, `Unattended`): the CLI's own ask-nothing mode
+   is never used in an unattended run, so a policy's deny and the next two points always hold.
+3. **A destructive call and an agent's question wait for a person**, whatever the access. Only a
+   policy's deny is answered without one.
+4. **A card waits, then fails the run**: it is a card in the specialist's conversation (the bird on
+   the island shows it waiting) until its deadline (15 minutes by default, 1 minute to a day per
+   task); then it is refused (its channel closed: the CLI reads a no), the turn is stopped, the run
+   ends as *timed out*, and the audit keeps a `system`/`expire` line. Nothing ever answers a card
+   yes for the user.
+5. **The network gate** (`ROUTINES`): its own switch (*Scheduled runs*, off), only with the Lab on,
+   48 runs a day, one `request routines` span per run. *Run now* is the user's click: it needs the
+   Lab, not the switch.
+6. **Missed, not late**: a run found more than 10 minutes after its time is one *missed* run,
+   however many slots the sleep covered; the next is planned from now. A run due while its
+   specialist is busy is held and runs when it is free. Runs left *running* by a quit or a crash end
+   as *failed* at the next start.
+7. **Local time**: daily and weekdays at a local time (a skipped DST time runs after the jump, a
+   doubled one once); every N hours counts elapsed hours from the task's anchor.
+
+Still to do for CLAUDE.md (the owner's edit): rule 2 gains the sentence of points 1 to 4, and rule
+4's list of requests on the user's behalf gains *scheduled tasks' runs*.
 
 ### Steps
 
@@ -284,6 +320,13 @@ island; nothing runs without a window; there is no task, schedule or run in the 
 | S12 | Docs (guide in English and Portuguese), checks for the scheduler and the flight | `docs/guide/`, `scripts/` | M |
 
 Order: S1-S4, then S5 (it also closes UX8-PROJ), S6-S7, S8-S9, S10-S11, S12.
+
+Done (2026-12-02): S1 (the design above; CLAUDE.md's lines wait for the owner), S2 (Lab
+`scheduled-tasks`), S3 (migration 40: `scheduled_tasks` with species, look and run mode for S10, and
+`scheduled_runs`), S4 (`ROUTINES`), S6 (`chat::scheduled`, through the hand-off's runtime) and S7
+(`app/src/routines.rs`), with a minimal list in **Settings → Chat & voice** (add, switch, *Run now*,
+delete). Left in S6: the first message's *Scheduled* mark (S11) and the task's own card wait and
+full access in a form (S10).
 
 ## 6. Environments
 
@@ -325,11 +368,11 @@ a lost session resumed by handoff. Settings has nothing for them yet.
 |---|---|---|---|
 | T1 | A **Conversations** section in Settings → Chat & voice: the engine and model a new one starts with, and who answers its cards (moves there) | `settings/main.ts`, `app/src/settings.rs` | S |
 | T2 | **Pin** and **Archive** in each conversation's menu; archived ones in a list with **Unarchive**; Delete asks first (setting, on) | `crates/store` migration, `app/src/chat.rs`, `chat.ts` | M |
-| T3 | **Titles by a model**: the first turn names the conversation, **Regenerate title** in its menu; off without an engine; Claude/Codex CLI or the API provider, through the gate | `crates/chat`, `app/src/chat.rs` | M |
+| T3 (done) | **Titles by a model**: the first turn names the conversation, **Regenerate title** (*Name again*) in its menu; off without an engine; Claude/Codex CLI or the API provider, through the gate. Built: each conversation is named by the engine it talks to (Claude Code's smallest model, the user's `codex exec` read-only, ephemeral and without hooks, or the API provider and model with its key from the keyring), a WSL folder's by the distro's CLI; ACP agents and specialists are not named | `app/src/titles.rs`, `crates/chat/src/summary.rs`, `nest/recent.ts` | M |
 | T4 | **Fork from this reply**: a new conversation with the turns up to it (handoff text, as `lost_session`) | `crates/chat/src/lib.rs`, `chat.ts` | M |
 | T5 | **Search every conversation** from the Nest (titles and text, from the store) | `crates/store`, `nest/` | M |
 | T6 (done) | **Copy conversation** as Markdown | `chat.ts` | S |
-| T7 | **After a usage limit**: wait and resume when it resets (the agent's reset time, never guessed); **settle** idle ones after N days | `app/src/chat.rs`, Labs first | L |
+| T7 (done, Lab) | **After a usage limit**: wait and resume when it resets (the agent's reset time, never guessed); **settle** idle ones after N days. Built behind the `resume-after-limit` Lab: a turn failing on the plan's usage limit (`vults_chat::resume::usage_limit`) offers *Resume when it resets* when the reset is known (the message's `|<epoch>`, else the spent plan window as last read); one wait per conversation in memory (`app/src/resume.rs`), *continue* sent once a minute after the reset in the same session, behind the front if the user moved on; Cancel, Stop, a message of the user's, Zeca or the Lab off and quitting end it, a restart drops it. **Settle idle conversations** (Settings → Chat & voice, 1-30 days) drops the engine's process and keeps the session. Left: a live limit with each engine to confirm its words | `app/src/resume.rs`, `crates/chat/src/resume.rs`, `chat.ts` | L |
 
 ## 8. Browser: what agents open
 
@@ -337,14 +380,15 @@ t3code: Settings → Browser (`IntegrationsSettings.tsx:1695`) and a built-in pr
 drives (`apps/server/src/mcp/toolkits/preview/tools.ts`: navigate, snapshot, act, record), with
 profiles, a mini-player and local servers found by port.
 
-What Vults already has: links open in the system browser (`app/src/runtime.rs:1383`); Zeca's web
-(search engine choice: Brave, Tavily or your SearXNG, and page reads, through the gate, 200 a day).
+What Vults already has: links open in the system browser or, with the Lab `preview` on and chosen
+in Settings → General, the preview window (`app/src/preview.rs`, B1 and B3 built 2026-12-02); Zeca's
+web (search engine choice: Brave, Tavily or your SearXNG, and page reads, through the gate, 200 a day).
 
 | Step | What | Where | Size |
 |---|---|---|---|
-| B1 | **Open links in**: the system browser (now) or a Vults window; Ctrl+click always the system one | `app/src/runtime.rs`, Settings → General | S |
+| B1 (built) | **Open links in**: the system browser (the default) or the preview window; Ctrl+click always the system one | `app/src/preview.rs` (`open_link`), `ui/src/links.ts`, Settings → General | S |
 | B2 | **Local servers**: a session's `localhost:port` shown on its card, **Open** in a preview window | `crates/core` (from tool output), `ui/` | M |
-| B3 | **Preview window**: a Tauri webview with address bar, back/forward, reload, open in system browser, screenshot into the chat | `app/`, `ui/src/surfaces/preview/` | L |
+| B3 (built, Lab) | **Preview window**: a Tauri webview with address bar, back/forward, reload, open in system browser, screenshot into the chat. The page loads http(s) only, never the app's origin, sits in no capability (no IPC), is incognito and downloads nothing | `app/src/preview.rs`, `ui/src/surfaces/preview/` | L |
 | B4 | **Agent access to the preview** (off by default, per project): navigate, snapshot, click, type, through the `vults-zeca` MCP; each act a card unless a policy covers it | `crates/zeca`, MCP, Labs first | L |
 | B5 | Profiles, recording, device sizes, cookie import | after B4, only if asked | — |
 
@@ -408,19 +452,19 @@ Checked against Vults by grep; each says what Vults has today.
 |---|---|---|---|---|
 | X1 (done) | **Keeps the computer awake while agents work** (`systemd-inhibit`, on by default; `server/src/background/KeepAwake.ts:66`) | nothing | A logind `Inhibit("sleep:idle")` over the existing zbus connection while a session or chat turn works; a switch in General; local only | S |
 | X2 | **Open in** any of ~25 editors, a preferred one remembered (`packages/contracts/src/editor.ts`) | only `code`, else the file manager (`app/src/open.rs`) | Merged into W3: a table of editors (code, codium, code-insiders, cursor, zed, JetBrains launchers) with their go-to-line argument; one absolute path argument, never a shell | S-M |
-| X3 | **Command palette** over threads, projects, settings, themes and actions; **Settings search** (~200 titles, `settingsSearch.ts`) | Ctrl+K in the Nest: sessions, `/continue`, `/remember`, five tabs (`ui/src/palette.ts`); no Settings search | Add New conversation, every Settings page (opened at its anchor) and the themes to the palette; a filter over Settings row titles with the same strings | S-M |
-| X4 | **Fallback model** when the default is out of usage (`settings.ts:1480`) | reads Claude's and Codex's usage windows (`app/src/usage.rs`), no fallback | *When {engine} is at its limit, start new conversations with...*; only at 100 % with a reset in the future; never switches a running conversation | S |
+| X3 (done) | **Command palette** over threads, projects, settings, themes and actions; **Settings search** (~200 titles, `settingsSearch.ts`) | Ctrl+K in the Nest: sessions, `/continue`, `/remember`, five tabs, New conversation, conversations, Settings pages, the themes and, once something is typed, every Settings row of the search index, opened at that row (`ui/src/palette.ts`, `settings/search.ts`) | Add New conversation, every Settings page (opened at its anchor) and the themes to the palette; a filter over Settings row titles with the same strings | S-M |
+| X4 (done) | **Fallback model** when the default is out of usage (`settings.ts:1480`) | *When a plan is at its limit* in Settings → Chat & voice (`chat_fallback` in `app/src/settings.rs`) | *When {engine} is at its limit, start new conversations with...*; only at 100 % with a reset in the future; never switches a running conversation | S |
 | X5 | **Ask about lines**: a diff range becomes a context chip; *Cite* selected reply text (`composerContext.ts:182`, `AssistantSelectionToolbar.tsx`) | Changes is read-only; nothing quotes a reply | Select lines in Changes, *Ask Zeca*: path, lines and hunk (bounded) in the draft; *Quote* on selected reply text | M |
 | X6 | **Threads linked to issues** (`issue/IssueThreadLinks.tsx`) | Connections rows: *Ask Zeca* questions, *Open in*, *Seen* | *Work on this* on an issue or PR row: a chat in its roost's folder with the item as quoted, untrusted context | M |
 | X7 | **Steer a running turn** with a queued message; queue or steer by default | messages mid-turn only queue (`chat.ts`) | *Send now* on a queued item for drivers that take input mid-turn (Claude stream-json, ACP), hidden elsewhere; Lab first | M |
 | X8 | **Storage** page with cleanup (`StorageSettings.tsx`) | voice model sizes and Download; no Remove | *Remove* on an installed model not in use; one *Space used* line (models, meeting assets, `vults.sqlite`, logs) | S |
-| X9 | **Diagnostics** (`DiagnosticsSettings.tsx`) | agent and dictation doctors; no logs or report | *Open logs folder* and *Copy a report* in About (version, desktop, agent versions, doctor results, redacted, to the clipboard only) | S |
-| X10 | **Continue threads after restarts**, hold to quit | quitting mid-turn ends it silently | *Zeca is still working. Quit?* while a turn runs; the cut turn marked with *Continue* (a click, never automatic) | S |
-| X11 | **Delegate a task** to a child agent (`mcp/toolkits/orchestrator/tools.ts`) | Zeca cannot start a specialist | A `specialist_ask` tool: a card, the user approves, the run uses that specialist's own access, the answer returns to Zeca; Lab first | M |
-| X12 | **Skills in the `/` menu** (`ClaudeSkills.ts`) | `/` has remember, forget, continue, new | In *your setup* mode, the names in `~/.claude/skills/*/SKILL.md` and the project's `.claude/skills` as `/` entries; local read only | S |
-| X13 | **Pace** on quota windows (ahead, on, under) | % and reset time | The pace word beside the % | S |
-| X14 | **Favorite models** in the picker | *hide* planned (section 3) | A star on a model; favorites first | S |
-| X15 | **Nest hotkeys** and a cheat sheet (~70 bindable commands) | Ctrl+K, j/k, Esc | New conversation, tab switch, side panel; the list in Keyboard shortcuts | S |
+| X9 (done) | **Diagnostics** (`DiagnosticsSettings.tsx`) | *Open logs folder* and *Copy a report* in Settings → About (`settings/main.ts`), beside the agent and dictation doctors | *Open logs folder* and *Copy a report* in About (version, desktop, agent versions, doctor results, redacted, to the clipboard only) | S |
+| X10 (done) | **Continue threads after restarts**, hold to quit | Quit asks first while a chat turn runs (`app/src/tray.rs`, `chat.rs`; its words in `crates/core/src/i18n.rs`) | *Zeca is still working. Quit?* while a turn runs; the cut turn marked with *Continue* (a click, never automatic) | S |
+| X11 (done) | **Delegate a task** to a child agent (`mcp/toolkits/orchestrator/tools.ts`) | `specialist_ask` for Zeca on Claude Code, Codex and the API chat behind the `specialist-ask` Lab (`app/src/delegate.rs`, the host relay beside `vults-zeca`); not yet in a WSL distro (X11c) | A `specialist_ask` tool: a card, the user approves, the run uses that specialist's own access, the answer returns to Zeca; Lab first | M |
+| X12 (done) | **Skills in the `/` menu** (`ClaudeSkills.ts`) | `~/.claude/skills/*/SKILL.md` and the folder's `.claude/skills` in the `/` menu (`app/src/chat.rs`) | In *your setup* mode, the names in `~/.claude/skills/*/SKILL.md` and the project's `.claude/skills` as `/` entries; local read only | S |
+| X13 (done) | **Pace** on quota windows (ahead, on, under) | the pace word beside the % in Activity → Plans (`nest/plans.ts`) and in the chat's model picker (`island/chat.ts`; Quick's stacked figure keeps it in the tooltip) | The pace word beside the % | S |
+| X14 (done) | **Favorite models** in the picker | a star on each model, favorites first, kept on this computer (`island/chat.ts`); *hide* in Settings → Agents | A star on a model; favorites first | S |
+| X15 (done) | **Nest hotkeys** and a cheat sheet (~70 bindable commands) | Ctrl+K palette, Ctrl+N new conversation, Alt+1-5 tabs, Ctrl+B the Chat's conversations panel (`nest/render.ts`), Ctrl+F and ↑/↓ in the chat; all listed in Settings → Keyboard shortcuts. Not rebindable: no mechanism for the Nest's keys yet | New conversation, tab switch, side panel; the list in Keyboard shortcuts | S |
 
 Skipped, with the reason: an integrated terminal (Vults jumps to the agent's own), a file tree (not
 an IDE; `@` lists paths), guest share links and tunnels (they expose the machine; the phone and its

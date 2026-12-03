@@ -55,6 +55,9 @@ pub struct ViewModel {
     /// Last week's recap, on Monday morning, until read.
     #[cfg_attr(test, ts(optional = nullable))]
     pub recap: Option<crate::recap::CardView>,
+    /// What Zeca kept for the user's return, in Quick's news, until read (K2).
+    #[cfg_attr(test, ts(optional = nullable))]
+    pub debrief: Option<crate::speech::DebriefView>,
 }
 
 /// One session, by its key on the wire (`SessionView`'s `agent`, `id` and `machine`).
@@ -103,6 +106,9 @@ pub struct AlertView {
     pub detail: String,
     /// The alert opens something when clicked.
     pub link: bool,
+    /// It may open the island by itself (Settings → Zeca, *When Zeca speaks unasked*).
+    #[cfg_attr(test, ts(as = "Option<bool>", optional))]
+    pub speak: bool,
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
@@ -246,6 +252,19 @@ pub struct SessionView {
     pub branch: Option<String>,
     /// Local servers its tool output named, the latest first, to open from its card (B2).
     pub servers: Vec<String>,
+    /// A specialist conversation's run (`crate::specialist`): its profile, named and dressed as
+    /// the profile is. Its `species` is the profile's too.
+    #[cfg_attr(test, ts(optional = nullable))]
+    pub specialist: Option<SpecialistView>,
+}
+
+/// Who a specialist's run on the wire is.
+#[derive(Serialize, Clone, Debug, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct SpecialistView {
+    pub profile: String,
+    pub name: String,
+    pub look: crate::looks::Outfit,
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
@@ -324,6 +343,15 @@ pub struct ApprovalView {
     /// Why it asks, when there is more to say: destructive, or a policy asks first.
     #[cfg_attr(test, ts(optional = nullable))]
     pub why: Option<crate::policies::AskWhy>,
+    /// The worst the call can do, by the policies' fixed rules (K3); none for a question or a plan.
+    #[cfg_attr(test, ts(optional = nullable))]
+    pub risk: Option<crate::risk::Risk>,
+    /// That risk as one whole sentence for the card.
+    #[cfg_attr(test, ts(optional = nullable))]
+    pub risk_line: Option<String>,
+    /// What it acts on outside the session's project folder, when both are known; never a guess.
+    #[cfg_attr(test, ts(optional = nullable))]
+    pub outside: Option<String>,
     /// The reminders it has earned by waiting (the attention ladder): one more sound each.
     #[cfg_attr(test, ts(as = "Option<u32>", optional))]
     pub reminders: u32,
@@ -386,6 +414,9 @@ impl State {
 
     /// A waiting card as the surfaces draw it.
     fn approval_view(&self, p: &crate::Pending) -> ApprovalView {
+        // A plan is read, not run: its card says what the plan does, not a tool's risk.
+        let risk = (p.questions.is_empty() && p.tool != "ExitPlanMode")
+            .then(|| crate::risk::of(&p.tool, &p.target, &p.ask));
         ApprovalView {
             request: p.request.0.clone(),
             agent: p.session.agent,
@@ -426,6 +457,16 @@ impl State {
                     )
                 })
                 .flatten(),
+            risk,
+            risk_line: risk.map(|r| i18n::risk(self.lang, r)),
+            outside: p
+                .questions
+                .is_empty()
+                .then(|| {
+                    let root = self.sessions.get(&p.session).and_then(|s| s.root.as_deref());
+                    crate::risk::outside(root, p.cwd.as_deref(), &p.tool, &p.target, &p.ask)
+                })
+                .flatten(),
             reminders: p.reminders,
             expires_at: self.clock.map(|(at, unix)| {
                 let deadline = p.since + crate::PENDING_TTL;
@@ -445,7 +486,7 @@ impl State {
             self.season,
             &self.breeds,
             &self.projects,
-            self.sessions.values(),
+            self.sessions.values().filter(|s| s.specialist.is_none()),
         );
         let card = self.card_session();
         let sessions: Vec<SessionView> = sessions
@@ -461,7 +502,7 @@ impl State {
                     machine: s.key.machine.clone(),
                     machine_name: s.key.machine.distro().map(str::to_owned),
                     agent: s.key.agent,
-                    agent_name: (s.key.agent == AgentKind::Other)
+                    agent_name: (s.key.agent == AgentKind::Other && s.specialist.is_none())
                         .then(|| s.key.session_id.split_once('/').map(|(name, _)| name.to_string()))
                         .flatten(),
                     project: s.project.clone(),
@@ -490,7 +531,12 @@ impl State {
                     // A distro's terminal is not a window this computer can find by its pid (B16).
                     raise: s.key.machine.is_local() && raises(&s.terminal),
                     muted: self.prefs(s).mute,
-                    watched: self.watched.as_ref() == Some(&s.key) && pending.is_empty(),
+                    // A specialist's chat in view is its terminal in front: its end is no news.
+                    watched: (self.watched.as_ref() == Some(&s.key)
+                        || s.specialist
+                            .as_ref()
+                            .is_some_and(|p| p.seen || crate::specialist::in_view(self, &p.profile)))
+                        && pending.is_empty(),
                     pinned: self.prefs(s).pin,
                     silent: s.watch.level.filter(|_| s.status == Status::Working),
                     activity: s.activity,
@@ -542,7 +588,15 @@ impl State {
                     context_tokens: s.context_tokens,
                     note: s.note.clone(),
                     editor: editor(&s.terminal),
-                    species: species[&s.key],
+                    species: s
+                        .specialist
+                        .as_ref()
+                        .map_or_else(|| species[&s.key], |p| p.species),
+                    specialist: s.specialist.as_ref().map(|p| SpecialistView {
+                        profile: p.profile.clone(),
+                        name: p.name.clone(),
+                        look: p.look,
+                    }),
                     bird_chosen: self
                         .prefs(s)
                         .species
@@ -595,6 +649,7 @@ impl State {
                     title: a.title.clone(),
                     detail: a.detail.clone(),
                     link: a.url.is_some(),
+                    speak: self.speech.alert_speaks(a.seq),
                 })
                 .collect(),
             boards,
@@ -605,6 +660,7 @@ impl State {
             locked: self.locked,
             digest: crate::away::view(self),
             recap: crate::recap::card_view(self),
+            debrief: crate::speech::view(self),
         }
     }
 }
@@ -819,6 +875,7 @@ pub(crate) mod ts {
             crate::metrics::CostSource::decl(&cfg),
             crate::metrics::MetricInfo::decl(&cfg),
             SessionView::decl(&cfg),
+            SpecialistView::decl(&cfg),
             DiffSummary::decl(&cfg),
             ChangeView::decl(&cfg),
             TouchedView::decl(&cfg),
@@ -828,11 +885,13 @@ pub(crate) mod ts {
             Outcome::decl(&cfg),
             crate::silence::Silence::decl(&cfg),
             crate::policies::AskWhy::decl(&cfg),
+            crate::risk::Risk::decl(&cfg),
             crate::away::DigestView::decl(&cfg),
             crate::recap::WeekView::decl(&cfg),
             crate::recap::ProjectWeek::decl(&cfg),
             crate::recap::GridDay::decl(&cfg),
             crate::recap::CardView::decl(&cfg),
+            crate::speech::DebriefView::decl(&cfg),
             Question::decl(&cfg),
             Choice::decl(&cfg),
             AlertView::decl(&cfg),
