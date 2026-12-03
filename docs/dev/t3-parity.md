@@ -263,13 +263,44 @@ stream. What is missing: nothing runs without a window; there is no task, schedu
 - A run unattended uses only what was chosen for that specialist beforehand: its access (*asks
   first*, *your policies*, *full access*), never more. Destructive actions and an agent's questions
   still wait for a person; a card nobody answers by its deadline stops the run. CLAUDE.md rule 2 says
-  so before the code lands.
+  so before the code lands (the owner's edit: see *Design* below).
 - One run at a time per specialist; a run that would start over a running one waits for it.
 - A run more than 10 minutes late (computer asleep or off) is **missed**: recorded, notified once,
   not run late. *Run now* runs it at once.
 - A run that reaches the network is a gate feature (`ROUTINES`): its own switch, budget and trace.
   Off by default; the whole feature starts in Labs.
 - Every run is audited; the task, its prompt and its runs stay local (the store).
+
+### Design (S1, decided 2026-12-02)
+
+**What a run may do with nobody at the window.** Only what the user chose beforehand, and less
+than in a window:
+
+1. **The access is capped** (`vults_core::routines::cap`): the specialist's own (*asks first*, *your
+   policies*, *full access*), never more. *Full access* falls to *your policies* unless the task has
+   full access too, set only by the user's click on a diff that shows the change (S10's editor; the
+   store column starts at no). The task's choice never raises a specialist that has less.
+2. **The app answers every call** (`app/src/chat.rs`, `Unattended`): the CLI's own ask-nothing mode
+   is never used in an unattended run, so a policy's deny and the next two points always hold.
+3. **A destructive call and an agent's question wait for a person**, whatever the access. Only a
+   policy's deny is answered without one.
+4. **A card waits, then fails the run**: it is a card in the specialist's conversation (the bird on
+   the island shows it waiting) until its deadline (15 minutes by default, 1 minute to a day per
+   task); then it is refused (its channel closed: the CLI reads a no), the turn is stopped, the run
+   ends as *timed out*, and the audit keeps a `system`/`expire` line. Nothing ever answers a card
+   yes for the user.
+5. **The network gate** (`ROUTINES`): its own switch (*Scheduled runs*, off), only with the Lab on,
+   48 runs a day, one `request routines` span per run. *Run now* is the user's click: it needs the
+   Lab, not the switch.
+6. **Missed, not late**: a run found more than 10 minutes after its time is one *missed* run,
+   however many slots the sleep covered; the next is planned from now. A run due while its
+   specialist is busy is held and runs when it is free. Runs left *running* by a quit or a crash end
+   as *failed* at the next start.
+7. **Local time**: daily and weekdays at a local time (a skipped DST time runs after the jump, a
+   doubled one once); every N hours counts elapsed hours from the task's anchor.
+
+Still to do for CLAUDE.md (the owner's edit): rule 2 gains the sentence of points 1 to 4, and rule
+4's list of requests on the user's behalf gains *scheduled tasks' runs*.
 
 ### Steps
 
@@ -289,6 +320,13 @@ stream. What is missing: nothing runs without a window; there is no task, schedu
 | S12 | Docs (guide in English and Portuguese), checks for the scheduler and the flight | `docs/guide/`, `scripts/` | M |
 
 Order: S1-S4, then S5 (it also closes UX8-PROJ), S6-S7, S8-S9, S10-S11, S12.
+
+Done (2026-12-02): S1 (the design above; CLAUDE.md's lines wait for the owner), S2 (Lab
+`scheduled-tasks`), S3 (migration 40: `scheduled_tasks` with species, look and run mode for S10, and
+`scheduled_runs`), S4 (`ROUTINES`), S6 (`chat::scheduled`, through the hand-off's runtime) and S7
+(`app/src/routines.rs`), with a minimal list in **Settings → Chat & voice** (add, switch, *Run now*,
+delete). Left in S6: the first message's *Scheduled* mark (S11) and the task's own card wait and
+full access in a form (S10).
 
 ## 6. Environments
 

@@ -88,6 +88,8 @@ export const SETTINGS_INDEX: { place: string; title: string }[] = [
   { place: "labs", title: "Agents in WSL" },
   { place: "labs", title: "Preview window" },
   { place: "labs", title: "Resume after a usage limit" },
+  { place: "labs", title: "Zeca hands tasks to specialists" },
+  { place: "labs", title: "Scheduled tasks" },
   { place: "about", title: "Settings file" },
   { place: "about", title: "Data folder" },
   { place: "about", title: "Space used" },

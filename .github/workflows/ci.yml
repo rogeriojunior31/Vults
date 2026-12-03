@@ -63,6 +63,7 @@ jobs:
           node scripts/check-workspace-bar.mjs
           node scripts/check-session-machine.mjs
           node scripts/check-preview.mjs
+          node scripts/check-scheduled-tasks.mjs
           node scripts/check-update-notice.mjs
           node scripts/check-quiet-finish.mjs
           node scripts/check-text-questions.mjs
