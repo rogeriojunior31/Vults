@@ -54,6 +54,20 @@ export function shortPath(path: string): string {
   const parts = home.split(/[\\/]/).filter((part, i) => part || i === 0);
   return parts.length <= 4 ? home : [parts[0], "…", ...parts.slice(-2)].join(sep);
 }
+/** A card's risk line and its out-of-project warning (K3), from the core's fixed rules. The risk
+ *  line yields to the destructive one, which already says the worst; the warning shows only where
+ *  both folders were known. They inform: nothing here answers. */
+export function riskLines(ask: ApprovalView, tag: "div" | "p" = "div"): HTMLElement[] {
+  const out: HTMLElement[] = [];
+  if (ask.outside) {
+    const warn = el(tag, { class: "ask-outside" }, icon("warning", 13, 2),
+      el("span", { text: t("Outside the project folder: {path}", { path: shortPath(ask.outside) }) }));
+    warn.title = ask.outside;
+    out.push(warn);
+  }
+  if (ask.risk_line && ask.why !== "destructive") out.push(el(tag, { class: "ask-risk", text: ask.risk_line }));
+  return out;
+}
 export const approvalRuleFolder = (s: SessionView, ask: ApprovalView): boolean => {
   const folder = approvalFolder(s, ask);
   return folder != null && (folder.startsWith("/") || /^[A-Za-z]:[\\/]/.test(folder));
@@ -474,6 +488,7 @@ function sessionBody(
         Object.assign(el("div", { class: "ask-what ask-scope", text: t("Working folder: {path}", { path: operationFolder ? shortPath(operationFolder) : t("Not reported") }) }), { title: operationFolder ?? "" }),
         // Where the command will run, when it is not this computer.
         machineSentence(approval) ? el("div", { class: "ask-what ask-scope ask-machine", text: machineSentence(approval)! }) : null,
+        ...riskLines(approval),
         // One line on why it asks, when there is more to say (ADR 0006); the buttons stay put.
         approval.why
           ? el("div", { class: `ask-why ${approval.why}` },

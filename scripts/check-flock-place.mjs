@@ -488,7 +488,18 @@ console.log('check-flock-place: metric provenance, separate read ages and cumula
   assert.deepEqual(laneDecisions, [["b", "allow"], ["a", "allow"]], "The row in front answers its own request with a click");
   lanePart.update({ ...view, sessions: [session], waiting: [ask("a")] }); await tick();
   assert.equal(lane().hidden, true, "One waiting request is the card itself: no line");
-  console.log("check-flock-place: waiting line as a queue, its row in front answers, explicit Answer several for plain requests only");
+  // K3: obvious reads (the rules say they only read, inside the project) start ticked; one click
+  // on Allow selected answers them, and a read outside the project or a write is left to the user.
+  const reads = [ask("r1", { risk: "reads" }), ask("r2", { session: "two", project: "Beta", risk: "reads" }),
+    ask("r3", { session: "three", project: "Gamma", risk: "reads", outside: "/etc/hosts" }), ask("w1", { session: "four", project: "Delta", risk: "writes" })];
+  lanePart.update({ ...view, approval: reads[0], sessions: [session, two, three, four], waiting: reads }); await tick();
+  nodes(lane()).find(node => node.tag === "button" && node.textContent === "Answer several").listeners.click();
+  const ticked = nodes(lane()).filter(node => node.className === "lane-tick").map(node => node.checked);
+  assert.deepEqual(ticked, [true, true, false, false], "Only obvious reads start ticked");
+  assert.equal(laneDecisions.length, 2, "Ticking answers nothing");
+  allowSelected().listeners.click();
+  assert.deepEqual(laneDecisions.slice(2), [["r1", "allow"], ["r2", "allow"]], "One click allows the obvious reads, the rest keep waiting");
+  console.log("check-flock-place: waiting line as a queue, its row in front answers, explicit Answer several for plain requests only, obvious reads ticked first");
 }
 {
   // A running command is not a status: the row says what kind of work it is, and search still finds the command.

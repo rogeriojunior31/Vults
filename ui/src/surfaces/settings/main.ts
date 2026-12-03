@@ -9,7 +9,7 @@ import { ISLAND_WIDTHS, restoreWidth, saveWidth, watchWidth } from "../../island
 // Settings, a webview of the Nest's window (ADR 0006): a sidebar and one page per section. Installing hooks always goes through a
 // diff the user reviews first.
 import { getVersion } from "@tauri-apps/api/app";
-import { Bridge, type WebEngine, type WebSettings, type ApiProvider, type ConnectorStatus, type Flock, type InstallAgent, type InstallPreview, type InstallStatus, type Corner, type Presence, type ProjectPrefs, type Rule, type VoiceStatus, type ChatAccess, type ChatProvider, type ModelChoice, type UpdateStatus, type DictationPermission, type DictationMusic, type Theme, type MachineRow, type MachineProject } from "../../bridge";
+import { Bridge, type WebEngine, type WebSettings, type ApiProvider, type ConnectorStatus, type Flock, type InstallAgent, type InstallPreview, type InstallStatus, type Corner, type Presence, type ZecaSpeaks, type ProjectPrefs, type Rule, type VoiceStatus, type ChatAccess, type ChatProvider, type ModelChoice, type UpdateStatus, type DictationPermission, type DictationMusic, type Theme, type MachineRow, type MachineProject } from "../../bridge";
 import { SPECIES, speciesSet } from "../../character/flock";
 import { LOOK_GROUPS, dress } from "../../character/looks";
 import { drawFrame, frameAt, type Frame } from "../../character/sprites";
@@ -304,6 +304,8 @@ let journalSummary = false;
 let localEmbeddings = false;
 let memorySuggest = false;
 let sleep = false;
+/** When Zeca's unasked lines come forward (K1). */
+let zecaSpeaks: ZecaSpeaks = "now";
 let antigravityApprovals = false;
 /** Settings → Labs: the beta features turned on, by key. */
 let labs: Record<string, boolean> = {};
@@ -3177,6 +3179,25 @@ function memorySection(): HTMLElement[] {
   ];
 }
 
+/** Now, on your return, or never: the core holds the budget, this only says the choice. */
+function speakingChoice(): HTMLElement {
+  const box = segmented<ZecaSpeaks>(
+    [
+      { value: "now", label: t("Now") },
+      { value: "debrief", label: t("On your return") },
+      { value: "never", label: t("Never") },
+    ],
+    zecaSpeaks,
+    async (speaks) => {
+      await Bridge.setZecaSpeaks(speaks);
+      zecaSpeaks = speaks;
+    },
+  );
+  box.setAttribute("aria-label", t("When Zeca speaks unasked"));
+  box.classList.add("zeca-speaks");
+  return box;
+}
+
 function zecaPage(): HTMLElement[] {
   const canvases: { id: string; canvas: HTMLCanvasElement }[] = [];
   // Each preview perches on the same wire line, so their sizes compare at a glance.
@@ -3297,6 +3318,15 @@ function zecaPage(): HTMLElement[] {
             paint();
           }),
           t("Auto picks a seasonal hat: witch (Oct 1 to Nov 1), Santa (Dec 1 to 26), party (Dec 31 to Jan 2), bunny ears (Good Friday to Easter Monday). Other outfits only when you pick them."),
+        ),
+      ),
+      el("h2", { class: "settings-group-title", text: t("Speaking") }),
+      el("section", { class: "card rows" },
+        row(
+          t("When Zeca speaks unasked"),
+          t("News he brings on his own: what happened while you were away, last week's recap, a connection's alert. Cards always open the island."),
+          speakingChoice(),
+          t("Now opens the island for at most 4 of these an hour, and never while a full-screen app is in front (on Windows; Linux can't tell). On your return keeps them for when you unlock the screen or end a pause, with last night's debrief. Never leaves them waiting in the island."),
         ),
       ),
       ...memorySection(),
@@ -3741,6 +3771,7 @@ void Bridge.appSettings().then((s) => {
   localEmbeddings = s.localEmbeddings;
   memorySuggest = s.memorySuggest;
   sleep = s.sleep;
+  zecaSpeaks = s.zecaSpeaks ?? "now";
   antigravityApprovals = s.antigravityApprovals;
   labs = s.labs ?? {};
   // Opened straight on Machines, or on a page that names a distro: it reads once the Labs are known.

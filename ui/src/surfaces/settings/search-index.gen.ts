@@ -2,6 +2,7 @@
 export const SETTINGS_INDEX: { place: string; title: string }[] = [
   { place: "zeca", title: "Zeca on" },
   { place: "zeca", title: "What he wears" },
+  { place: "zeca", title: "When Zeca speaks unasked" },
   { place: "zeca", title: "Zeca's memory" },
   { place: "zeca", title: "A summary of each day" },
   { place: "zeca", title: "Suggest what to remember" },
@@ -88,6 +89,7 @@ export const SETTINGS_INDEX: { place: string; title: string }[] = [
   { place: "labs", title: "Agents in WSL" },
   { place: "labs", title: "Preview window" },
   { place: "labs", title: "Resume after a usage limit" },
+  { place: "labs", title: "Zeca hands tasks to specialists" },
   { place: "about", title: "Settings file" },
   { place: "about", title: "Data folder" },
   { place: "about", title: "Space used" },

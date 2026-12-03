@@ -3665,4 +3665,11 @@ export default {
   "Settle idle conversations": "安顿闲置的对话",
   "A conversation left this long releases its engine's process. Nothing is deleted: your next message there resumes it.": "闲置这么久的对话会释放其引擎进程。不会删除任何内容：你在其中发送下一条消息时会继续它。",
   "Never": "从不",
+  "Speaking": "说话",
+  "When Zeca speaks unasked": "Zeca 主动说话的时机",
+  "News he brings on his own: what happened while you were away, last week's recap, a connection's alert. Cards always open the island.": "他主动带来的消息：你离开期间发生的事、上周回顾、某个连接的提醒。卡片总会打开岛。",
+  "Now opens the island for at most 4 of these an hour, and never while a full-screen app is in front (on Windows; Linux can't tell). On your return keeps them for when you unlock the screen or end a pause, with last night's debrief. Never leaves them waiting in the island.": "“立即”每小时最多为其中 4 条打开岛，且全屏应用在前台时从不打开（Windows 上；Linux 无法判断）。“你回来时”会把它们留到你解锁屏幕或结束暂停时，连同昨晚的简报一起。“从不”让它们在岛里等着。",
+  "On your return": "你回来时",
+  "Dismiss the debrief": "关闭简报",
+  "Outside the project folder: {path}": "在项目文件夹之外：{path}",
 } satisfies Record<string, string>;

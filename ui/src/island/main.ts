@@ -39,6 +39,7 @@ const island = createIsland(document.getElementById("island")!, {
   hush: (agent, id, hush, machine) => void Bridge.sessionHush({ agent, id, machine }, hush),
   endDnd: () => void Bridge.setDnd(null),
   dismissDigest: () => void Bridge.digestDismiss(),
+  dismissDebrief: () => void Bridge.debriefDismiss(),
   dismissRecap: () => void Bridge.recapDismiss(),
   updateChecks: (on) => void Bridge.setUpdateChecks(on).then(island.setUpdate, () => {}),
   updateQuestionShown: () => void Bridge.updateQuestionShown().catch(() => {}),

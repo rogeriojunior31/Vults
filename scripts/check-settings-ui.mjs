@@ -1500,6 +1500,21 @@ console.log('check-settings-ui: a removal asks first, cancels by button or Escap
   console.log(`check-settings-ui: settings search over ${rows.length} rows; a result opens its page and row; a palette link lands on its row`);
 }
 
+// K1: when Zeca speaks unasked, three choices on his page; the click saves it, and Now is the default.
+{
+  await go("Zeca");
+  const choice = page().querySelectorAll("div.segmented").find(n => n.attributes["aria-label"] === "When Zeca speaks unasked");
+  assert.ok(choice, "Zeca's page offers when he speaks unasked");
+  const options = choice.children.map(b => [b.textContent, b.getAttribute("aria-pressed")]);
+  assert.deepEqual(options, [["Now", "true"], ["On your return", "false"], ["Never", "false"]], "Now until the user picks another");
+  assert.ok(page().textContent.includes("Cards always open the island."), "the row says cards are never held");
+  const before = writes.length;
+  choice.children[1].fire("click"); await tick(); await tick();
+  assert.deepEqual(writes.slice(before), [["setZecaSpeaks", "debrief"]], "On your return is saved through the app");
+  assert.equal(choice.children[1].getAttribute("aria-pressed"), "true");
+  console.log("check-settings-ui: when Zeca speaks unasked, now, on your return or never, saved on a click");
+}
+
 // About: a report for help goes to the clipboard, and says so.
 {
   let copied = null;

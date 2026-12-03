@@ -3665,4 +3665,11 @@ export default {
   "Settle idle conversations": "Asentar conversaciones inactivas",
   "A conversation left this long releases its engine's process. Nothing is deleted: your next message there resumes it.": "Una conversación inactiva durante ese tiempo libera el proceso de su motor. No se borra nada: tu próximo mensaje en ella la reanuda.",
   "Never": "Nunca",
+  "Speaking": "Habla",
+  "When Zeca speaks unasked": "Cuando Zeca habla sin que se lo pidas",
+  "News he brings on his own: what happened while you were away, last week's recap, a connection's alert. Cards always open the island.": "Noticias que trae por su cuenta: lo que pasó mientras no estabas, el resumen de la semana pasada, una alerta de una conexión. Las tarjetas siempre abren la isla.",
+  "Now opens the island for at most 4 of these an hour, and never while a full-screen app is in front (on Windows; Linux can't tell). On your return keeps them for when you unlock the screen or end a pause, with last night's debrief. Never leaves them waiting in the island.": "Ahora abre la isla para como mucho 4 de estas por hora, y nunca mientras una app a pantalla completa esté delante (en Windows; Linux no lo dice). A tu regreso las guarda para cuando desbloquees la pantalla o termines una pausa, con el informe de la noche. Nunca las deja esperando en la isla.",
+  "On your return": "A tu regreso",
+  "Dismiss the debrief": "Descartar el informe",
+  "Outside the project folder: {path}": "Fuera de la carpeta del proyecto: {path}",
 } satisfies Record<string, string>;

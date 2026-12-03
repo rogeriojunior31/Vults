@@ -1434,6 +1434,21 @@ body.dictation-caption-open #nest { padding-bottom: var(--dictation-caption-spac
 .app-card .ask-why {
   margin: 10px 0 0;
 }
+/* A card's risk line and out-of-project warning (K3), as the island shows them. */
+.nest-flock-tab :is(.ask-risk, .ask-outside) {
+  margin: 6px 0 0;
+  font-size: var(--text-s);
+  color: var(--fg-muted);
+  overflow-wrap: anywhere;
+}
+.nest-flock-tab .ask-outside {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--warn);
+}
+.nest-flock-tab .ask-outside > svg { flex: none; }
+.lane-decide :is(.ask-risk, .ask-outside) { margin: 0; }
 /* A question on the card in front: the card's own head already names the session. */
 .nest-question {
   margin-top: 12px;
