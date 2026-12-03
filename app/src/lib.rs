@@ -166,13 +166,10 @@ pub fn serve_mcp_if_asked() -> bool {
 }
 
 pub fn run() {
-    paths::move_legacy();
-    let _log = log::init();
-    tracing::info!(
-        version = env!("CARGO_PKG_VERSION"),
-        "{} starting",
-        vults_brand::NAME
-    );
+    // Filled in setup, past the single-instance check: a second launch must not move folders or
+    // write the log of the one already running. Held here so the log flushes when the app quits.
+    let log_guard = std::sync::Arc::new(std::sync::Mutex::new(None));
+    let first = log_guard.clone();
     let context = tauri::generate_context!();
     #[cfg(windows)]
     let context = {
@@ -643,7 +640,16 @@ pub fn run() {
                 }
             }
         })
-        .setup(|app| {
+        .setup(move |app| {
+            paths::move_legacy();
+            if let Ok(mut guard) = first.lock() {
+                *guard = log::init();
+            }
+            tracing::info!(
+                version = env!("CARGO_PKG_VERSION"),
+                "{} starting",
+                vults_brand::NAME
+            );
             let handle = app.handle().clone();
             handle.manage(settings::SettingsState(std::sync::Mutex::new(settings::load())));
             // Older settings files kept per-folder picks, instructions and actions: into the store, once.
@@ -788,7 +794,11 @@ pub fn run() {
                 }
             })
         })
-        .unwrap_or_else(|err| tracing::error!("{} stopped: {err}", vults_brand::NAME));
+        .unwrap_or_else(|err| {
+            // Failed before setup: the log was not started yet.
+            let _late = log_guard.lock().ok().filter(|g| g.is_none()).map(|_| log::init());
+            tracing::error!("{} stopped: {err}", vults_brand::NAME)
+        });
 }
 
 /// Layer-shell has to be chosen before a surface is first mapped, which is why
