@@ -1265,8 +1265,11 @@ mod tests {
             ),
             (
                 ops::CHAT_SERVERS,
-                json!({ "key": "c7", "servers": [{ "name": "vults-zeca", "token": "abc" }] }),
-                json!({ "path": "/home/ana/.vults/chat/c7/mcp.json", "servers": [{ "name": "vults-zeca", "command": "/home/ana/.vults/bin/vults-wsl", "args": ["--mcp-relay", "/home/ana/.vults/chat/c7/mcp.json", "vults-zeca"] }] }),
+                // Zeca's turn with the host's tools (X11c): two servers, each under its word.
+                json!({ "key": "t1", "servers": [{ "name": "vults-specialist", "token": "abc" }, { "name": "vults-zeca", "token": "def" }] }),
+                json!({ "path": "/home/ana/.vults/chat/t1/mcp.json", "servers": [
+                    { "name": "vults-specialist", "command": "/home/ana/.vults/bin/vults-wsl", "args": ["--mcp-relay", "/home/ana/.vults/chat/t1/mcp.json", "vults-specialist"] },
+                    { "name": "vults-zeca", "command": "/home/ana/.vults/bin/vults-wsl", "args": ["--mcp-relay", "/home/ana/.vults/chat/t1/mcp.json", "vults-zeca"] }] }),
             ),
             (
                 ops::FILES_WORDS,

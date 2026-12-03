@@ -21,6 +21,8 @@ export interface Bar {
   page(url: string, loading: boolean): void;
   /** The page refused to go to `url`: not http or https, or one of Vults' own pages. */
   refused(url: string): void;
+  /** Whether the page has history to go back or forward to, as its engine said. */
+  history(back: boolean, forward: boolean): void;
 }
 
 export function createBar(actions: BarActions): Bar {
@@ -67,9 +69,18 @@ export function createBar(actions: BarActions): Bar {
       err => say(failure(t("The screenshot could not be taken."), err)),
     ).finally(() => { shot.disabled = false; });
   });
+  const back = control("arrowLeft", t("Back"), () => { say(""); void actions.step("back"); });
+  const forward = control("arrowRight", t("Forward"), () => { say(""); void actions.step("forward"); });
+  // Greyed out until the page says it has history that way: a fresh page has none.
+  const able = (b: HTMLButtonElement, on: boolean) => {
+    b.disabled = !on;
+    b.setAttribute("aria-disabled", String(!on));
+  };
+  able(back, false);
+  able(forward, false);
   const element = el("header", { class: "preview-bar" },
-    control("arrowLeft", t("Back"), () => { say(""); void actions.step("back"); }),
-    control("arrowRight", t("Forward"), () => { say(""); void actions.step("forward"); }),
+    back,
+    forward,
     reload,
     address,
     control("openOut", t("Open in browser"), () => {
@@ -87,6 +98,10 @@ export function createBar(actions: BarActions): Bar {
       if (document.activeElement !== address) address.value = url;
       reload.classList.toggle("loading", loading);
       reload.setAttribute("aria-busy", String(loading));
+    },
+    history(canBack, canForward) {
+      able(back, canBack);
+      able(forward, canForward);
     },
     refused(url) {
       say(t("The preview opens only http and https pages, never Vults' own: {url} did not open.", { url }));

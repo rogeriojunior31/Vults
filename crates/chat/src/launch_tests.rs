@@ -140,10 +140,16 @@ async fn claude_in_a_distro_is_asked_for_by_name_with_linux_forms_and_plays_a_wh
     assert!(asked.has(["--mcp-config", "/home/ana/.vults/chat/c7/mcp.json"]));
     assert!(asked.has(["--add-dir", "/home/ana/.vults/inbox/c7"]));
     // Nothing of this computer's environment is sent: only what marks the chat's own CLI, so the
-    // distro's hook reports it as Zeca's and never as a session.
+    // distro's hook reports it as Zeca's and never as a session, and how long a hand-off may wait.
     assert_eq!(
         asked.env,
-        [(vults_protocol::ZECA_ENV.to_string(), Some("1".to_string()))]
+        [
+            (
+                "CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT".to_string(),
+                Some("4260000".to_string())
+            ),
+            (vults_protocol::ZECA_ENV.to_string(), Some("1".to_string())),
+        ]
     );
     assert_eq!(asked.pipes, Pipes::IN_ERR);
 
@@ -831,4 +837,79 @@ async fn a_conversation_on_another_machine_gives_its_cli_that_machines_folder_an
     };
     assert!(specialist(Some("brief")).is_some());
     assert!(specialist(None).is_none());
+}
+
+/// The user's answer to every card, as given.
+struct Said(Answer);
+
+impl crate::Approver for Said {
+    fn wait(&self, _: &str, _: &str, _: &str) -> tokio::sync::oneshot::Receiver<Answer> {
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        let _ = tx.send(self.0.clone());
+        rx
+    }
+}
+
+/// Zeca's Claude Code in a distro's folder (X11c): his turn's config there names his own server
+/// and the host's, and a host tool its relay calls runs only after the card on this computer.
+#[cfg(any(target_os = "linux", windows))]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn zecas_claude_code_in_a_distro_gets_the_host_tools_beside_his_own_through_the_relay() {
+    let own = PathBuf::from("/home/ana/.vults/chat/c7/mcp.json");
+    for (answer, runs) in [(Answer::Deny, 0), (Answer::Allow, 1)] {
+        let fake_at = Arc::new(std::sync::OnceLock::<Arc<Fake>>::new());
+        let called = Arc::new(Mutex::new(None::<Value>));
+        let script = {
+            let (fake_at, called) = (fake_at.clone(), called.clone());
+            move |line: &str| {
+                let v: Value = serde_json::from_str(line).unwrap();
+                if v["type"] != "user" {
+                    return Vec::new();
+                }
+                // What the app runs for a line the bridge's relay hands it under the turn's tools
+                // word (`machines::relay`): the turn's own service answers, its card first.
+                let published = fake_at.get().unwrap().published.lock().unwrap().clone();
+                if let Some(service) = published.first() {
+                    let call = json!({"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"github_issue_close","arguments":{}}});
+                    *called.lock().unwrap() =
+                        crate::specialist_mcp_answer(service, call.to_string().as_bytes());
+                }
+                vec![
+                    json!({"type":"system","subtype":"init","session_id":"s-1"}).to_string(),
+                    json!({"type":"result","subtype":"success","is_error":false,"result":"ok","usage":{"input_tokens":1,"output_tokens":1}}).to_string(),
+                    "<exit>".into(),
+                ]
+            }
+        };
+        let fake = Fake::remote(Os::Linux, script);
+        fake_at.set(fake.clone()).unwrap();
+        let mut chat = crate::Chat::new(Provider::Claude, std::env::temp_dir());
+        assert!(chat.set_machine(Some((fake.clone(), PathBuf::from("/home/ana/site")))));
+        chat.replace_mcp_config(Some(own.clone()));
+        let calls = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        chat.set_tools(vec![Arc::new(crate::tools::tests::ApprovedWrite(calls.clone()))]);
+        let (out, mut deltas) = tokio::sync::mpsc::channel(64);
+        let (_stop, stopped) = tokio::sync::oneshot::channel();
+        chat.send(Input::default(), out, Arc::new(Said(answer)), stopped)
+            .await;
+        // Published once, asked to name his own config beside the host's.
+        assert_eq!(*fake.beside.lock().unwrap(), [Some(own.clone())]);
+        assert!(fake.asked()[0].has(["--mcp-config", "/home/ana/.vults/chat/s1/mcp.json"]));
+        // One card on this computer, and the tool ran only when it was allowed.
+        let mut cards = 0;
+        while let Ok(delta) = deltas.try_recv() {
+            cards += usize::from(matches!(delta, crate::Delta::Permission { .. }));
+        }
+        assert_eq!(cards, 1);
+        assert_eq!(calls.load(std::sync::atomic::Ordering::SeqCst), runs);
+        let reply = called.lock().unwrap().clone().unwrap();
+        assert_eq!(reply["result"]["isError"], runs == 0);
+        // The next turn without host tools reads his own config again.
+        chat.set_tools(Vec::new());
+        let (out, _deltas) = tokio::sync::mpsc::channel(64);
+        let (_stop, stopped) = tokio::sync::oneshot::channel();
+        chat.send(Input::default(), out, Arc::new(Yes), stopped).await;
+        assert!(fake.asked()[1].has(["--mcp-config", "/home/ana/.vults/chat/c7/mcp.json"]));
+        assert_eq!(fake.beside.lock().unwrap().len(), 1);
+    }
 }

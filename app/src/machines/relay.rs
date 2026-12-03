@@ -41,6 +41,9 @@ pub struct Served {
 pub struct Words(
     Arc<Mutex<HashMap<String, Served>>>,
     Arc<Mutex<HashMap<String, Tools>>>,
+    /// The word each conversation's config in a distro was written with, by machine and path:
+    /// what a turn's tools name beside the host's for Zeca's CLI (X11c).
+    Arc<Mutex<HashMap<(MachineId, PathBuf), String>>>,
 );
 
 /// A specialist turn's tools in a distro (docs/dev/wsl.md, E13): its service on this computer.
@@ -93,6 +96,25 @@ impl Words {
             .get(word)
             .filter(|served| served.machine == *machine)
             .cloned()
+    }
+
+    /// `word` was written in the config at `path` of `machine`.
+    pub fn wrote(&self, machine: &MachineId, path: &std::path::Path, word: &str) {
+        if let Ok(mut written) = self.2.lock() {
+            written.insert((machine.clone(), path.to_path_buf()), word.to_owned());
+        }
+    }
+
+    /// The word written at `path` of `machine`, while it still serves its conversation: a word
+    /// given again since, or forgotten, is none.
+    pub fn written(&self, machine: &MachineId, path: &std::path::Path) -> Option<String> {
+        let word = self
+            .2
+            .lock()
+            .ok()?
+            .get(&(machine.clone(), path.to_path_buf()))
+            .cloned()?;
+        self.served(machine, &word).map(|_| word)
     }
 
     /// A conversation is gone: so is its word.
@@ -288,6 +310,26 @@ mod tests {
         assert_eq!(words.served(&ubuntu, &word), None);
         words.take(&word);
         assert_eq!(words.tools(&ubuntu, &word), None);
+    }
+
+    #[test]
+    fn the_word_written_in_a_conversations_config_is_found_by_its_path_while_it_serves() {
+        let words = Words::default();
+        let ubuntu = MachineId::wsl("Ubuntu").unwrap();
+        let path = PathBuf::from("/home/ana/.vults/chat/c7/mcp.json");
+        let first = words.give(served("Ubuntu", Some(7))).unwrap();
+        words.wrote(&ubuntu, &path, &first);
+        assert_eq!(words.written(&ubuntu, &path), Some(first.clone()));
+        // The same path of another distro is not this one's.
+        assert_eq!(words.written(&MachineId::wsl("Debian").unwrap(), &path), None);
+        assert_eq!(words.written(&ubuntu, &PathBuf::from("/tmp/mcp.json")), None);
+        // A new word for the conversation, not yet written: the old one serves nobody.
+        let second = words.give(served("Ubuntu", Some(7))).unwrap();
+        assert_eq!(words.written(&ubuntu, &path), None);
+        words.wrote(&ubuntu, &path, &second);
+        assert_eq!(words.written(&ubuntu, &path), Some(second));
+        words.forget(7);
+        assert_eq!(words.written(&ubuntu, &path), None);
     }
 
     /// A relayed specialist connection whose turn has ended (its service is gone) still answers:

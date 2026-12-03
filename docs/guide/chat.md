@@ -778,10 +778,18 @@ another window, change its profile identity or close a running turn's approval c
 
 A beta, off until you turn on **Zeca hands tasks to specialists** in **Settings → Labs**. It works
 with Claude Code, Codex, or an API provider whose model takes tools as Zeca's engine, on this
-computer; a conversation in a WSL distro does not offer it yet. With Claude Code or Codex, the
+computer or in a WSL distro's folder. With Claude Code or Codex, the
 tool comes from a second MCP server Vults gives Zeca's CLI for each turn, beside `vults-zeca`;
 Claude Code may first ask to use it (**mcp__vults-specialist__specialist_ask**, naming the
-specialist and the task), and the hand-off card below still decides.
+specialist and the task), and the hand-off card below still decides. In a distro's folder the
+distro's CLI reaches that server through the WSL bridge, as it reaches `vults-zeca`: the card, and
+the specialist's run, stay on this computer.
+
+A hand-off answers Zeca only when the specialist's run ends, and nothing is said on the way.
+Claude Code ends a call that stays silent for 30 minutes, so Vults sets its idle limit
+(`CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT`) for Zeca's turns to 71 minutes: ten for the card, an hour for
+the run, and a minute so Vults' own answer comes first. Codex is given the same wait for that
+server.
 
 Zeca can then ask one of your specialists (any agent in **Flock → Specialists** not archived) to do
 a task. He writes the task whole, and a card shows which specialist gets it and the task as it will

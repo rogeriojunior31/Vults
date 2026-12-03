@@ -1,5 +1,5 @@
 # A janela de pré-visualização
-<!-- source: 7023095bf844 -->
+<!-- source: 1e61d1acec5a -->
 
 Uma janela de navegador do Vults para as páginas que você abre por ele: o servidor local de uma
 sessão, uma linha do GitHub, o link de um alerta. Ela tem barra de endereço, voltar e avançar,
@@ -22,11 +22,18 @@ Um **Ctrl+clique** (Cmd+clique no macOS) sempre abre o navegador do sistema, sej
 escolha. Desligar o Lab fecha a janela de pré-visualização e manda os links de volta para o
 navegador do sistema; a sua escolha fica guardada para quando você ligá-lo de novo.
 
+No Linux a ilha não toma o teclado enquanto você só aponta para ela, e no Wayland uma janela sem o
+teclado não fica sabendo que o Ctrl está apertado. Um Ctrl+clique nos cards da ilha pode então
+valer como um clique simples e abrir onde você escolheu. No Ninho, ou depois que a página está na
+pré-visualização, **Abrir no navegador** a leva ao navegador do sistema.
+
 <a id="the-bar"></a>
 
 ## A barra
 
-- **Voltar**, **Avançar** e **Recarregar** agem na página.
+- **Voltar**, **Avançar** e **Recarregar** agem na página. Voltar e Avançar ficam esmaecidos
+  enquanto a página não tem histórico naquele sentido, e acompanham cada passo dela, inclusive os
+  de dentro da própria página.
 - O **endereço**: digite um e aperte Enter. Um endereço local sem esquema (`localhost:5173`,
   `127.0.0.1:8080`) abre em `http`, qualquer outro sem esquema em `https`. Esc devolve o endereço
   da própria página.

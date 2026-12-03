@@ -106,6 +106,9 @@ git and the chat's agents run there.*
   command line in the distro.
 - A specialist whose project is a distro folder runs the distro's Claude Code or a clean Codex
   there, as above. Its tools reach it through the bridge, and each write still asks you first.
+- With **Zeca hands tasks to specialists** on in **Settings → Labs**, Zeca's Claude Code or Codex in
+  a distro folder is offered the hand-off beside his own tools, through the bridge. The card is on
+  this computer, and the specialist runs where its own project is.
 
 ## Git, changes and worktrees
 

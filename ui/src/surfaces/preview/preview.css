@@ -34,7 +34,7 @@ body {
   color: var(--fg-dim);
   cursor: pointer;
 }
-.preview-button:hover { background: var(--raised); color: var(--fg); }
+.preview-button:hover:not(:disabled) { background: var(--raised); color: var(--fg); }
 .preview-button:disabled { opacity: 0.5; cursor: default; }
 .preview-button.loading { color: var(--fg); }
 .preview-button:focus-visible,
