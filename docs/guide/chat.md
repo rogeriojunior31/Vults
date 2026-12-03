@@ -720,12 +720,25 @@ Quick talks to specialists too. The picker in its chat header chooses Zeca or a 
 that profile's own conversation, draft and approval cards: the same ones the Nest shows, kept by one
 owner whichever window you use. A card waiting in the shown conversation stays in front; the
 recipient changes only after you answer it, and a card from a session still takes the chat's place.
-Editing a profile stays in the Nest.
+Editing a profile stays in the Nest. With Zeca off, Quick's **Chat** tab stays while you have a
+specialist: it opens on the one you talked to last, or the first one, and the picker lists only
+specialists, since Zeca's own chat is off.
 
 While a specialist's turn runs, the profile is on the wire as one bird of its own species, wearing
-its accessory and named after it, thinking, working or waiting on you as the turn does. It leaves when
-the turn ends. The specialist's CLI is marked as the chat's, so its own hook events never add a second
-bird, and its approval cards are the conversation's, never the island's.
+its accessory and named after it, thinking, working or waiting on you as the turn does. The
+specialist's CLI is marked as the chat's, so its own hook events never add a second bird, and its
+approval cards are the conversation's, never the island's.
+
+When the turn ends, the bird shows it as a session does: a turn that went well shows done for a few
+seconds, then the bird leaves; a failed turn stays, failed, with the error on its card, until you
+have seen it, by opening its chat or dismissing it. **Stop** makes it leave at once. Clicking the
+bird, or its tag when it failed, opens that specialist's chat (in Quick on the island, in the Nest's
+Chat there) rather than a terminal; it has no terminal to open and no name to change.
+
+An end is news like a session's: a sound on the island and, by the panel, a desktop notification,
+which stays until you open that chat or the specialist runs again. When its chat is in front of you
+(open in Quick or in the Nest's Chat tab) the end makes no sound and no notification, and a failure
+leaves after the same few seconds, since you saw it happen.
 
 A specialist whose defaults leave the model open runs the most capable one: Claude Code's Opus, or
 Codex's own recommended model, at high effort when the profile names no effort. A profile on the
@@ -751,7 +764,13 @@ The existing API file formats still apply: supported images/text, and PDFs on th
 Unsupported files or text larger than 512 KB are named rather than inlined. Saved API history keeps
 attachment names, never their bytes. Attached content is outside input: with **Asks first** or
 **Your policies** the cards say so; full access still asks nothing. Files do not enable API tools, GitHub
-or project access. Specialist drag-and-drop is not added in this slice; use its paperclip.
+or project access.
+
+Files dropped on the island go to the chat Quick shows: with a specialist shown, they are its
+attachments, as if picked with its paperclip, Zeca on or off. The same rules apply: copies in the
+private inbox, the same limits, and only the files you dropped. A dropped folder is refused and
+named: a specialist's project is the one its folder control chose, never one given by a drop. Files
+dropped while you switched recipients are not attached to the new one; drop them again.
 
 The unsent choice stays with that profile while the app runs and survives closing the Nest or
 switching recipients. After the first send, the saved executor/model/source stay fixed, including

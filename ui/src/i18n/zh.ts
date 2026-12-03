@@ -3665,4 +3665,5 @@ export default {
   "Settle idle conversations": "安顿闲置的对话",
   "A conversation left this long releases its engine's process. Nothing is deleted: your next message there resumes it.": "闲置这么久的对话会释放其引擎进程。不会删除任何内容：你在其中发送下一条消息时会继续它。",
   "Never": "从不",
+  "The recipient changed while the files were dropped. Drop them again.": "拖放文件时收件人已更改。请重新拖放。",
 } satisfies Record<string, string>;

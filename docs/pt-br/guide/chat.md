@@ -1,5 +1,5 @@
 # Conversando com o Zeca
-<!-- source: c1b7efce430d -->
+<!-- source: dedd1fa3ee93 -->
 
 Os painéis laterais redimensionáveis seguem o ponteiro que iniciou o arraste, ignoram toques adicionais e encerram o arraste quando a janela perde o foco. O cancelamento preserva a largura atual e mantém os rascunhos. Quando o espaço limita um painel, o arraste e o redimensionamento pelo teclado partem da largura visível; reduzir apenas o espaço disponível não sobrescreve a largura salva. Os controles de redimensionar e recolher usam a mesma cor de foco de teclado que o restante do tema selecionado.
 
@@ -787,12 +787,25 @@ O Quick também conversa com especialistas. O seletor no cabeçalho do chat esco
 e mostra a conversa, o rascunho e os cartões de aprovação desse perfil: os mesmos que o Nest mostra,
 mantidos por um único dono em qualquer janela. Um cartão esperando na conversa mostrada fica à frente;
 o destinatário só muda depois que você responde, e um cartão de uma sessão continua tomando o lugar
-do chat. Editar um perfil continua no Nest.
+do chat. Editar um perfil continua no Nest. Com o Zeca desligado, a aba **Chat** do Quick continua
+enquanto você tiver um especialista: ela abre no último com quem você falou, ou no primeiro, e o
+seletor lista só especialistas, já que o chat do próprio Zeca está desligado.
 
 Enquanto o turno de um especialista roda, o perfil fica no fio como uma única ave da sua espécie, com
-o seu acessório e o seu nome, pensando, trabalhando ou esperando por você conforme o turno. Ela sai
-quando o turno termina. A CLI do especialista é marcada como a do chat, então os eventos dos hooks dela
-nunca criam uma segunda ave, e os cartões de aprovação são da conversa, nunca da ilha.
+o seu acessório e o seu nome, pensando, trabalhando ou esperando por você conforme o turno. A CLI do
+especialista é marcada como a do chat, então os eventos dos hooks dela nunca criam uma segunda ave, e
+os cartões de aprovação são da conversa, nunca da ilha.
+
+Quando o turno termina, a ave mostra como uma sessão mostra: um turno que deu certo aparece como
+concluído por alguns segundos, e então a ave sai; um turno que falhou fica, com o visual de falha e o
+erro no seu cartão, até você ter visto, abrindo o chat dele ou dispensando. **Stop** faz a ave sair na
+hora. Clicar na ave, ou na etiqueta dela quando falhou, abre o chat daquele especialista (no Quick, na
+ilha; no Chat do Nest, lá) em vez de um terminal; ela não tem terminal para abrir nem nome para mudar.
+
+O fim é notícia como o de uma sessão: um som na ilha e, pelo painel, uma notificação na área de
+trabalho, que fica até você abrir aquele chat ou o especialista rodar de novo. Quando o chat dele está
+na sua frente (aberto no Quick ou na aba Chat do Nest), o fim não faz som nem notificação, e uma falha
+sai depois dos mesmos poucos segundos, já que você viu acontecer.
 
 Um especialista cujos padrões deixam o modelo em aberto usa o mais capaz: o Opus do Claude Code, ou o
 modelo recomendado pelo próprio Codex, com esforço alto quando o perfil não define esforço. Um perfil
@@ -819,8 +832,14 @@ Valem os formatos de arquivo já suportados pela API: imagens/texto compatíveis
 Anthropic. Arquivos incompatíveis ou textos maiores que 512 KB são apenas nomeados, sem conteúdo
 embutido. O histórico salvo da API mantém nomes dos anexos, nunca seus bytes. Anexos são conteúdo
 externo: com **Asks first** ou **Your policies** os cards avisam; o acesso total continua sem perguntar nada. Arquivos
-não habilitam ferramentas da API, GitHub ou acesso ao projeto. Arrastar arquivos para especialistas
-não é adicionado nesta etapa; use seu clipe.
+não habilitam ferramentas da API, GitHub ou acesso ao projeto.
+
+Arquivos soltos na ilha vão para o chat que o Quick mostra: com um especialista na tela, eles viram
+anexos dele, como se escolhidos pelo clipe, com o Zeca ligado ou não. Valem as mesmas regras: cópias
+na caixa de entrada privada, os mesmos limites, e só os arquivos que você soltou. Uma pasta solta é
+recusada e nomeada: o projeto de um especialista é o que o controle de pasta dele escolheu, nunca um
+dado por um arraste. Arquivos soltos enquanto você trocava de destinatário não são anexados ao novo;
+solte-os de novo.
 
 A escolha ainda não enviada permanece no perfil enquanto o app está aberto e sobrevive ao fechamento
 do Nest ou à troca de destinatário. Após o primeiro envio, executor/modelo/fonte salvos ficam fixados,

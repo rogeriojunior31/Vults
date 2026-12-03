@@ -3665,4 +3665,5 @@ export default {
   "Settle idle conversations": "Acomodar conversas paradas",
   "A conversation left this long releases its engine's process. Nothing is deleted: your next message there resumes it.": "Uma conversa parada por esse tempo libera o processo do motor. Nada é apagado: sua próxima mensagem nela a retoma.",
   "Never": "Nunca",
+  "The recipient changed while the files were dropped. Drop them again.": "O destinatário mudou enquanto os arquivos eram soltos. Solte-os de novo.",
 } satisfies Record<string, string>;

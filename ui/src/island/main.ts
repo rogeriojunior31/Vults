@@ -40,6 +40,8 @@ const island = createIsland(document.getElementById("island")!, {
   endDnd: () => void Bridge.setDnd(null),
   dismissDigest: () => void Bridge.digestDismiss(),
   dismissRecap: () => void Bridge.recapDismiss(),
+  specialistShown: (profile, inView) => void Bridge.specialistShown(profile, inView).catch(() => {}),
+  specialistSeen: (profile) => void Bridge.specialistSeen(profile).catch(() => {}),
   updateChecks: (on) => void Bridge.setUpdateChecks(on).then(island.setUpdate, () => {}),
   updateQuestionShown: () => void Bridge.updateQuestionShown().catch(() => {}),
   updateLater: () => void Bridge.updateLater().catch(() => {}),
@@ -213,7 +215,7 @@ Bridge.onSpecialistChatSync((e) => island.syncSpecialist(e.profile, e.sync));
 // Every page hears it; the island takes its own drop and paperclip, and the Nest's files when the
 // Nest closed while its chooser was open (they would wait for nobody).
 let nestShown = false;
-Bridge.onFiles((d) => (d.to === "island" || !nestShown) && island.chat.attach(d.copied, d.refused, d.folders));
+Bridge.onFiles((d) => (d.to === "island" || !nestShown) && island.dropped(d));
 Bridge.onDrag((over) => island.chat.setDragOver(over));
 Bridge.onOpenChat(() => island.chat.toggle(true));
 Bridge.onOpenNow(() => island.openNow());

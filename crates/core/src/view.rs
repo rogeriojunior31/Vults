@@ -503,7 +503,12 @@ impl State {
                     // A distro's terminal is not a window this computer can find by its pid (B16).
                     raise: s.key.machine.is_local() && raises(&s.terminal),
                     muted: self.prefs(s).mute,
-                    watched: self.watched.as_ref() == Some(&s.key) && pending.is_empty(),
+                    // A specialist's chat in view is its terminal in front: its end is no news.
+                    watched: (self.watched.as_ref() == Some(&s.key)
+                        || s.specialist
+                            .as_ref()
+                            .is_some_and(|p| p.seen || crate::specialist::in_view(self, &p.profile)))
+                        && pending.is_empty(),
                     pinned: self.prefs(s).pin,
                     silent: s.watch.level.filter(|_| s.status == Status::Working),
                     activity: s.activity,

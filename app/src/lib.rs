@@ -331,6 +331,8 @@ pub fn run() {
             runtime::session_open_file,
             runtime::session_project_pref,
             runtime::session_rename,
+            runtime::specialist_shown,
+            runtime::specialist_seen,
             runtime::session_project_bird,
             runtime::session_hush,
             runtime::digest_dismiss,
@@ -586,6 +588,10 @@ pub fn run() {
             if matches!(event, tauri::WindowEvent::Destroyed) && win.label() == dictation_overlay::LABEL {
                 dictation_overlay::reset(win.app_handle());
             }
+            // A closed Nest shows no specialist's chat: its ends are news again (S9).
+            if matches!(event, tauri::WindowEvent::Destroyed) && win.label() == NEST_WINDOW {
+                runtime::specialist_hidden(win.app_handle(), NEST);
+            }
             if let tauri::WindowEvent::CloseRequested { api, .. } = event
                 && SURFACES.contains(&win.label())
             {
@@ -621,7 +627,7 @@ pub fn run() {
                     tauri::DragDropEvent::Leave => chat::on_drag(win.app_handle(), false),
                     tauri::DragDropEvent::Drop { paths, .. } => {
                         chat::on_drag(win.app_handle(), false);
-                        chat::on_drop(win.app_handle(), paths, ISLAND);
+                        chat::on_island_drop(win.app_handle(), paths);
                     }
                     _ => {}
                 }

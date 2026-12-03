@@ -725,10 +725,12 @@ fn quiet_index(intent: &Intent) -> Option<usize> {
         Intent::Skip { .. } => Some(16),
         Intent::Review { .. } => Some(17),
         Intent::Rename { .. } => Some(18),
+        Intent::SpecialistShown { .. } => Some(19),
+        Intent::SpecialistSeen { .. } => Some(20),
     }
 }
 
-const QUIET_INTENTS: usize = 19;
+const QUIET_INTENTS: usize = 21;
 
 /// Every quiet intent, aimed at the waiting permission, the waiting question, and things gone.
 fn quiet_intents() -> Vec<Intent> {
@@ -786,6 +788,15 @@ fn quiet_intents() -> Vec<Intent> {
         }
     }
     intents.push(Intent::Focus { session: None });
+    for profile in [Some("custom-3"), None] {
+        intents.push(Intent::SpecialistShown {
+            window: "island".into(),
+            profile: profile.map(str::to_owned),
+        });
+    }
+    intents.push(Intent::SpecialistSeen {
+        profile: "custom-3".into(),
+    });
     intents.push(Intent::DismissDigest);
     intents.push(Intent::DismissRecap);
     intents.push(Intent::FocusNext);
@@ -4053,6 +4064,66 @@ fn at_the_top_of_the_screen_nothing_goes_to_the_desktop() {
 }
 
 #[test]
+fn a_specialists_end_notifies_unless_its_chat_is_in_view() {
+    let now = Instant::now();
+    let run = || specialist::key(&reviewer()).session_id;
+    let mut s = in_preset(Presence::Panel);
+    let mut n = Notifier::default();
+    specialist_said(&mut s, specialist::Event::Started, now);
+    assert!(n.update(&s, ON).is_empty(), "a run at work is no news");
+    specialist_said(&mut s, specialist::Event::Ended(specialist::End::Done), now);
+    let shown = n.update(&s, ON);
+    let Some(Change::Show { notice, .. }) = shown.first() else {
+        panic!("no notification");
+    };
+    assert_eq!(
+        (notice.kind, notice.title.as_str()),
+        (Kind::Finished, "Reviewer finished")
+    );
+    // The bird leaves after its pose; the notification stays until the chat is seen.
+    visible(&mut s, Input::Tick, now + specialist::DONE_FOR);
+    assert!(s.sessions.is_empty());
+    assert!(n.update(&s, ON).is_empty(), "still shown");
+    visible(
+        &mut s,
+        Input::User(Intent::SpecialistShown {
+            window: "island".into(),
+            profile: Some("custom-3".into()),
+        }),
+        now,
+    );
+    assert_eq!(
+        notes(n.update(&s, ON)),
+        vec![(run(), None)],
+        "its chat opened: withdrawn"
+    );
+
+    // A failure with its chat in view tells nothing; out of view, it does.
+    specialist_said(&mut s, specialist::Event::Started, now);
+    specialist_said(
+        &mut s,
+        specialist::Event::Ended(specialist::End::Failed(None)),
+        now,
+    );
+    assert!(n.update(&s, ON).is_empty(), "the user is looking at it");
+    visible(
+        &mut s,
+        Input::User(Intent::SpecialistShown {
+            window: "island".into(),
+            profile: None,
+        }),
+        now,
+    );
+    specialist_said(&mut s, specialist::Event::Started, now);
+    specialist_said(
+        &mut s,
+        specialist::Event::Ended(specialist::End::Failed(None)),
+        now,
+    );
+    assert_eq!(notes(n.update(&s, ON)), vec![(run(), Some(Kind::Failed))]);
+}
+
+#[test]
 fn one_notification_per_session_replaced_and_withdrawn() {
     let mut s = in_preset(Presence::Panel);
     let mut n = Notifier::default();
@@ -5877,10 +5948,114 @@ fn a_specialists_run_is_one_bird_with_its_profiles_identity() {
         "its permission is the chat's card, never the island's"
     );
 
-    specialist_said(&mut s, specialist::Event::Ended, now);
-    assert!(s.sessions.is_empty(), "the bird leaves when its turn ends");
+    specialist_said(&mut s, specialist::Event::Ended(specialist::End::Stopped), now);
+    assert!(s.sessions.is_empty(), "a run the user stopped leaves at once");
     specialist_said(&mut s, specialist::Event::Thinking, now);
     assert!(s.sessions.is_empty(), "late news brings no bird back");
+}
+
+#[test]
+fn a_specialists_finished_run_shows_done_for_a_moment_then_leaves() {
+    let mut s = State::default();
+    let now = Instant::now();
+    specialist_said(&mut s, specialist::Event::Started, now);
+    specialist_said(&mut s, specialist::Event::Ended(specialist::End::Done), now);
+    let bird = s.view().sessions.remove(0);
+    assert_eq!(
+        bird.status,
+        Status::Finished,
+        "the done pose, as a session's Done"
+    );
+    assert_eq!(bird.attention, Attention::Done);
+    assert!(!bird.watched, "its chat was not in view: the finish is news");
+    // What a click on it opens: its profile's chat, never a terminal or a rename.
+    assert_eq!(
+        bird.specialist.as_ref().map(|p| p.profile.as_str()),
+        Some("custom-3")
+    );
+    let key = specialist::key(&reviewer());
+    assert!(visible(&mut s, Input::User(Intent::Jump { session: key.clone() }), now).is_empty());
+    // Late steps of the ended turn bring it back to work no more.
+    specialist_said(&mut s, specialist::Event::Thinking, now);
+    assert_eq!(s.sessions[&key].status, Status::Finished);
+    visible(&mut s, Input::Tick, now + specialist::DONE_FOR / 2);
+    assert!(s.sessions.contains_key(&key), "still done a few seconds on");
+    visible(&mut s, Input::Tick, now + specialist::DONE_FOR);
+    assert!(s.sessions.is_empty(), "then the bird leaves");
+    // A new turn brings it back working.
+    specialist_said(&mut s, specialist::Event::Started, now + specialist::DONE_FOR * 2);
+    assert_eq!(s.view().sessions[0].status, Status::Thinking);
+}
+
+#[test]
+fn a_specialists_failed_run_stays_until_seen() {
+    let mut s = State::default();
+    let now = Instant::now();
+    let failed =
+        || specialist::Event::Ended(specialist::End::Failed(Some(" The model is overloaded. ".into())));
+    specialist_said(&mut s, specialist::Event::Started, now);
+    specialist_said(&mut s, failed(), now);
+    let bird = s.view().sessions.remove(0);
+    assert_eq!((bird.status, bird.attention), (Status::Failed, Attention::Failed));
+    assert_eq!(bird.note.as_deref(), Some("The model is overloaded."));
+    visible(&mut s, Input::Tick, now + specialist::DONE_FOR * 30);
+    assert_eq!(s.sessions.len(), 1, "a failure waits for the user");
+    // Dismissed on its card: it goes.
+    visible(
+        &mut s,
+        Input::User(Intent::SpecialistSeen {
+            profile: "custom-3".into(),
+        }),
+        now,
+    );
+    assert!(s.sessions.is_empty());
+
+    // Or its chat opened in a window: seen too.
+    specialist_said(&mut s, specialist::Event::Started, now);
+    specialist_said(&mut s, failed(), now);
+    let shown = |p: Option<&str>| {
+        Input::User(Intent::SpecialistShown {
+            window: "island".into(),
+            profile: p.map(str::to_owned),
+        })
+    };
+    visible(&mut s, shown(Some("custom-9")), now);
+    assert_eq!(s.sessions.len(), 1, "another profile's chat is not this one's");
+    visible(&mut s, shown(Some("custom-3")), now);
+    assert!(s.sessions.is_empty(), "opening its chat is seeing it");
+    // Never a running turn: seeing a chat only clears an ended one.
+    specialist_said(&mut s, specialist::Event::Started, now);
+    visible(&mut s, shown(None), now);
+    visible(&mut s, shown(Some("custom-3")), now);
+    assert_eq!(s.view().sessions[0].status, Status::Thinking);
+}
+
+#[test]
+fn a_specialists_end_in_view_is_no_news() {
+    let mut s = State::default();
+    let now = Instant::now();
+    visible(
+        &mut s,
+        Input::User(Intent::SpecialistShown {
+            window: "nest".into(),
+            profile: Some("custom-3".into()),
+        }),
+        now,
+    );
+    specialist_said(&mut s, specialist::Event::Started, now);
+    specialist_said(
+        &mut s,
+        specialist::Event::Ended(specialist::End::Failed(None)),
+        now,
+    );
+    let bird = s.view().sessions.remove(0);
+    assert_eq!(bird.status, Status::Failed, "the pose still shows");
+    assert!(bird.watched, "but no sound or reveal: its chat is in view");
+    visible(&mut s, Input::Tick, now + specialist::DONE_FOR);
+    assert!(
+        s.sessions.is_empty(),
+        "seen as it happened, it leaves as a finish does"
+    );
 }
 
 #[test]

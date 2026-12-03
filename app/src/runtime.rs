@@ -2201,7 +2201,71 @@ pub async fn run_ended(app: &AppHandle, update: core::AgentUpdate) {
 /// A specialist's turn started or ended: awaited, so its bird arrives before any step and leaves
 /// after the last.
 pub async fn specialist(app: &AppHandle, run: core::specialist::Run, event: core::specialist::Event) {
-    let _ = app.state::<Inbox>().0.send(Msg::Specialist(run, event)).await;
+    // An ended run's bird shows its pose for a while: a tick when it is over lets it leave on time.
+    let pose = matches!(event, core::specialist::Event::Ended(ref e) if *e != core::specialist::End::Stopped);
+    let inbox = app.state::<Inbox>().0.clone();
+    let _ = inbox.send(Msg::Specialist(run, event)).await;
+    if pose {
+        tauri::async_runtime::spawn(async move {
+            tokio::time::sleep(core::specialist::DONE_FOR).await;
+            let _ = inbox.send(Msg::Tick).await;
+        });
+    }
+}
+
+/// Longest profile id a window may name: ids are short (`custom-3`), and nothing longer is kept.
+const PROFILE_ID: usize = 64;
+
+/// A window shows a specialist's chat (`profile`), in view or not (folded, another tab), or Zeca's
+/// (none). The island's also says where its drops go; in view is seen (S8-S9).
+#[tauri::command]
+pub async fn specialist_shown(
+    window: tauri::Webview,
+    profile: Option<String>,
+    in_view: bool,
+    inbox: tauri::State<'_, Inbox>,
+) -> Result<(), ()> {
+    if !card_host(&window) || profile.as_ref().is_some_and(|p| p.len() > PROFILE_ID) {
+        return Err(());
+    }
+    if window.label() == crate::ISLAND {
+        crate::chat::set_island_recipient(profile.clone());
+    }
+    inbox
+        .0
+        .send(Msg::User(Intent::SpecialistShown {
+            window: window.label().to_owned(),
+            profile: profile.filter(|_| in_view),
+        }))
+        .await
+        .map_err(|_| ())
+}
+
+/// A window that shows no chat any more (the Nest closed).
+pub fn specialist_hidden(app: &AppHandle, window: &str) {
+    if let Some(inbox) = app.try_state::<Inbox>() {
+        let _ = inbox.0.try_send(Msg::User(Intent::SpecialistShown {
+            window: window.to_owned(),
+            profile: None,
+        }));
+    }
+}
+
+/// A specialist's ended run dismissed on its card: its bird leaves.
+#[tauri::command]
+pub async fn specialist_seen(
+    window: tauri::Webview,
+    profile: String,
+    inbox: tauri::State<'_, Inbox>,
+) -> Result<(), ()> {
+    if !card_host(&window) || profile.len() > PROFILE_ID {
+        return Err(());
+    }
+    inbox
+        .0
+        .send(Msg::User(Intent::SpecialistSeen { profile }))
+        .await
+        .map_err(|_| ())
 }
 
 /// A specialist's step, from the chat's stream without waiting: a step lost to a full queue only

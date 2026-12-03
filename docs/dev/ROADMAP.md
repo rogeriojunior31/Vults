@@ -81,7 +81,7 @@ end as *finished* on the island and die in the chat)
 - [ ] S1-S4 · Design and rule 2, the Lab, the store, the gate feature `ROUTINES` · P1 · M
 - [x] S5 · A specialist's run on the wire with its own bird (closes UX8-PROJ) · P1 · M
 - [ ] S6-S7 · A run with no window, access capped; the scheduler · P1 · L
-- [ ] S8-S9 · The flight in and out on the island (a run's bird stays done a few seconds, failed until seen; a click opens its chat); notifications · P1 · M
+- [x] S8-S9 · The flight in and out on the island (a run's bird stays done a few seconds, failed until seen; a click opens its chat); notifications, quiet while its chat is in view. Quick's Chat tab stays for specialists with Zeca off; island drops go to the specialist shown (folders refused). Built 2026-12-02, tested without a desktop (core tests, `scripts/check-quick-specialist.mjs`). Open: the walk in the running app (the done pose and the notification on KDE Wayland and X11), and a notification's click opening the specialist's chat (it brings the island up today) · P1 · M
 - [ ] S10-S12 · Specialists, Scheduled tasks (editor with the vulture), the *Scheduled* mark, docs · P1 · L · Needs: C2
 
 **F. Deeper work**
