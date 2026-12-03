@@ -1749,6 +1749,23 @@ console.log('check-surface-continuity: species keep their own ways within a temp
   assert.ok(named.every(n => TINTS.includes(n)));
 }
 console.log('check-surface-continuity: every tool wears its own band, in both themes');
+// A distro's session wears a small dot by its feet on the wire; this computer's does not.
+{
+  const media = window.matchMedia, timeout = window.setTimeout;
+  window.matchMedia = query => query.includes('prefers-reduced-motion') ? { matches: true, addEventListener() {} } : media(query);
+  window.setTimeout = () => 0;
+  const sc = new Scene({ width: 300, height: 108, wire: 100, zeca: null, vults: { max: 4, scale: 1, at: i => ({ x: i * 40, wire: 100 }) }, skyTop: 0, flights: false, reflow: false, emotes: false });
+  sc.colors = { wire: '#000', remote: '#abcdef', claude: '#000', codex: '#000' }; sc.cache = () => ({ drawShot() {} });
+  const dots = []; let fill = '';
+  sc.ctx = new Proxy({}, { get: (_t, k) => k === 'fillRect' ? (...a) => { if (fill === '#abcdef') dots.push(a); } : () => {}, set: (_t, k, v) => { if (k === 'fillStyle') fill = v; return true; } });
+  const bird = (id, machine) => ({ ...skipSession, id, machine, status: 'idle', attention: 'quiet', waiting: false, card: false, rested: false, species: 'atratus' });
+  sc.update([bird('here', 'local'), bird('there', 'wsl:Arch')], null, null);
+  sc.draw();
+  assert.equal(dots.length, 1, 'Only the distro session gets the dot');
+  window.matchMedia = media; window.setTimeout = timeout;
+}
+console.log('check-surface-continuity: a distro session wears a dot by its feet on the wire');
+
 
 
 

@@ -8,7 +8,7 @@ import { TINTS, tintOf, type Tint } from "../agent-tint";
 import { pixelRatio, watchPixelRatio } from "../pixel-ratio";
 import { Clock } from "../clock";
 import type { SessionView } from "../bridge";
-import { sessionKey } from "../session-key";
+import { isLocal, sessionKey } from "../session-key";
 import { Bird, type Shot } from "../character/director";
 import { FrameCache, frameAt, type Clip, type Frame, type SpriteSet } from "../character/sprites";
 import { perchOf } from "../character/zeca";
@@ -204,6 +204,8 @@ interface Flock {
   species?: string;
   /** Its band's color: its agent, or the other tool it is by name (`agent-tint.ts`). */
   tint?: Tint;
+  /** Its session runs on another machine (a WSL distro): a small dot by its feet says so. */
+  remote?: boolean;
   /** A session's bird idle on the wire: when it next does something of its own, and how many
    *  it has done since it started resting. */
   fidgetAt?: number;
@@ -257,7 +259,7 @@ export class Scene {
   /** One frame cache per species: frames are cached by object, and each set has its own. */
   private readonly caches = new Map<SpriteSet, FrameCache>();
   /** Cached between theme changes; style reads on every frame are expensive. */
-  private colors: ({ wire: string } & Record<Tint, string>) | null = null;
+  private colors: ({ wire: string; remote: string } & Record<Tint, string>) | null = null;
   /** Off screen: birds still follow their sessions, but nothing is drawn. */
   private active = true;
 
@@ -459,6 +461,7 @@ export class Scene {
       }
       v.agent = s.agent;
       v.tint = tintOf(s);
+      v.remote = !isLocal(s.machine);
       v.species = s.species;
       this.want(v, clipFor(s), now);
       v.emote = emoteFor(s);
@@ -724,6 +727,7 @@ export class Scene {
         css.getPropertyValue(name).trim() || fallback;
       this.colors = {
         wire: v("--wire", "#3a3a40"),
+        remote: v("--fg-dim", "#9aa0aa"),
         ...(Object.fromEntries(TINTS.map((tint) => [tint, v(`--agent-${tint}`, "")])) as Record<Tint, string>),
       };
     }
@@ -788,6 +792,13 @@ export class Scene {
       }
       const s = v.bird.shot(now);
       this.cache(v.set).drawShot(ctx, s, vults.scale * this.dpr, accent(v));
+      // A distro's session: a small dot on the wire by its feet, so the pill tells it from this
+      // computer's (the open island and the Nest also name its machine).
+      if (v.remote && !v.bird.isFlying()) {
+        const at = vults.at(v.slot), d = this.dpr;
+        ctx.fillStyle = colors.remote;
+        ctx.fillRect(Math.round((at.x + BIRD_W * vults.scale - 3) * d), Math.round((at.wire - 3) * d), Math.max(2, Math.round(2 * d)), Math.max(2, Math.round(2 * d)));
+      }
       next = Math.min(next, this.emote(v, s, vults.scale, paused ? 0 : now, -Infinity));
       next = Math.min(next, v.bird.nextChange(now));
     }

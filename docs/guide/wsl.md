@@ -54,7 +54,8 @@ each agent can do in {name}* shows each CLI's version there and the state of its
 
 ## The flock
 
-A session from a distro perches like any other. Its card, its row in the Nest and the permission
+A session from a distro perches like any other, with a small dot on the wire by its feet that tells
+it from this computer's. Its card, its row in the Nest and the permission
 card say *Runs in the WSL distro {name}*. Two sessions with the same id on Windows and in the
 distro stay two. When an agent in the distro exits, its bird leaves; when the distro or its
 bridge stops, all of its birds leave and their cards go back to the agents' terminals.

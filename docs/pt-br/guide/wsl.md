@@ -1,5 +1,5 @@
 # Agentes no WSL
-<!-- source: a6c4ca75cf12 -->
+<!-- source: 4c9761f63203 -->
 
 No Windows, o Vults também mostra os agentes que rodam dentro de uma distro do WSL 2: as sessões
 deles pousam na ilha com o nome da distro, os cards deles são respondidos pelo Windows, e o chat
@@ -65,7 +65,8 @@ agent can do in {name}* mostra a versão de cada CLI lá e o estado dos hooks de
 
 ## O bando
 
-Uma sessão de uma distro pousa como qualquer outra. O cartão dela, a linha dela no Nest e o card de
+Uma sessão de uma distro pousa como qualquer outra, com um pontinho no fio junto aos pés que a
+distingue das deste computador. O cartão dela, a linha dela no Nest e o card de
 permissão dizem *Runs in the WSL distro {name}*. Duas sessões com o mesmo id no Windows e na distro
 continuam sendo duas. Quando um agente na distro termina, o pássaro dele vai embora; quando a
 distro ou a ponte dela para, todos os pássaros dela vão embora e os cards deles voltam para os
