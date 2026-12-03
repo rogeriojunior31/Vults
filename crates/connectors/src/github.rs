@@ -2138,7 +2138,7 @@ fn gh_error(success: bool, stderr: &[u8]) -> Error {
     let lower = said.to_lowercase();
     if !success {
         // "HTTP 401", never a bare 401: a pull request's number can be one.
-        return if lower.contains("rate limit") {
+        return if lower.contains("rate limit") || lower.contains("abuse detection") {
             Error::RateLimited {
                 retry_after: Duration::from_secs(15 * 60),
             }
@@ -2147,6 +2147,10 @@ fn gh_error(success: bool, stderr: &[u8]) -> Error {
             || lower.contains("not logged")
         {
             Error::Auth("gh isn't logged in: run `gh auth login` in a terminal".into())
+        } else if lower.contains("http 403") || lower.contains("saml") {
+            // Refused, not failing: an organization's SAML sign-in or a missing permission waits
+            // for the user, as a sign-in does, instead of being retried ever more slowly.
+            Error::Auth(first_line(&said))
         } else {
             Error::Other(first_line(&said))
         };
@@ -2770,6 +2774,24 @@ fn diff(before: &Snapshot, after: &Snapshot) -> Vec<Event> {
 mod tests {
     use super::{IssueWrite as W, duplicate_write, write_is_present};
     use serde_json::json;
+
+    #[test]
+    fn a_refusal_waits_for_the_user_and_a_slow_down_is_a_rate_limit() {
+        use crate::Error;
+        let saml = b"GraphQL: Resource protected by organization SAML enforcement. You must grant your OAuth token access to this organization. (repository)";
+        assert!(matches!(super::gh_error(false, saml), Error::Auth(_)));
+        let forbidden = b"HTTP 403: Must have admin rights to Repository. (https://api.github.com/repos/o/r/actions/runs/1/rerun)";
+        assert!(matches!(super::gh_error(false, forbidden), Error::Auth(_)));
+        let abuse = b"HTTP 403: You have triggered an abuse detection mechanism. Please wait a few minutes.";
+        assert!(matches!(super::gh_error(false, abuse), Error::RateLimited { .. }));
+        let secondary = b"HTTP 403: You have exceeded a secondary rate limit.";
+        assert!(matches!(
+            super::gh_error(false, secondary),
+            Error::RateLimited { .. }
+        ));
+        let missing = b"HTTP 404: Not Found (https://api.github.com/repos/o/gone)";
+        assert!(matches!(super::gh_error(false, missing), Error::Other(_)));
+    }
 
     #[test]
     fn issue_writes_are_validated_typed_and_bound_to_the_exact_content() {
