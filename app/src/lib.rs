@@ -53,6 +53,7 @@ mod records;
 mod resets;
 mod resume;
 mod roosts;
+mod routines;
 mod runtime;
 mod session_presence;
 mod session_transcript;
@@ -463,6 +464,12 @@ pub fn run() {
             settings::set_local_embeddings,
             settings::set_memory_suggest,
             settings::set_sleep,
+            settings::set_routines,
+            routines::routines_list,
+            routines::routine_add,
+            routines::routine_enable,
+            routines::routine_run_now,
+            routines::routine_delete,
             settings::set_antigravity_approvals,
             settings::set_lab,
             machines::page::machines_list,
@@ -719,6 +726,7 @@ pub fn run() {
             journal::start(handle.clone());
             usage_scan::start(handle.clone());
             sleep::start(handle.clone());
+            routines::start(handle.clone());
             Ok(())
         })
         .build(context)

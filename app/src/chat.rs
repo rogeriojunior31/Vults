@@ -378,7 +378,61 @@ struct Waiting(
     std::sync::Mutex<HashMap<String, Asked>>,
     std::sync::Mutex<Option<Arc<crate::traces::Turn>>>,
     std::sync::Mutex<Option<Scope>>,
+    std::sync::Mutex<Option<Unattended>>,
 );
+
+/// A scheduled task's run (S6): nobody is at the window. Its access is capped
+/// ([`vults_core::routines::cap`]) and each card it raises waits for a person until its deadline,
+/// then is refused and the run stops. Nothing here ever answers a card yes.
+#[derive(Clone)]
+struct Unattended {
+    /// The user chose full access for this task, on a diff they clicked.
+    full_access: bool,
+    card_wait: std::time::Duration,
+    /// A card waited past the deadline (its id): refuse it and end the turn.
+    expired: Arc<dyn Fn(&str) + Send + std::marker::Sync>,
+}
+
+impl std::fmt::Debug for Unattended {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Unattended")
+            .field("full_access", &self.full_access)
+            .field("card_wait", &self.card_wait)
+            .finish()
+    }
+}
+
+/// In an unattended run a destructive call waits for a person whatever the access: only a deny
+/// is answered without one.
+fn unattended_settled(
+    settled: Option<vults_chat::Settled>,
+    destructive: bool,
+) -> Option<vults_chat::Settled> {
+    match settled {
+        Some(s) if destructive && s.answer.allows() => None,
+        other => other,
+    }
+}
+
+/// What a specialist's access becomes in an unattended run: never more than it has, and full
+/// access only when the task has it too. `full`: none in a run with a person at the window.
+fn unattended_access(access: settings::ChatAccess, full: Option<bool>) -> settings::ChatAccess {
+    use settings::ChatAccess as A;
+    use vults_core::routines::Access as R;
+    let Some(full) = full else {
+        return access;
+    };
+    let of = match access {
+        A::Ask => R::Ask,
+        A::Policies => R::Policies,
+        A::Full => R::Full,
+    };
+    match vults_core::routines::cap(of, full) {
+        R::Ask => A::Ask,
+        R::Policies => A::Policies,
+        R::Full => A::Full,
+    }
+}
 
 /// Where the turn running now works, and which agent the chat's CLI is.
 #[derive(Debug)]
@@ -394,6 +448,32 @@ struct Scope {
 }
 
 impl Waiting {
+    /// In an unattended run, whether its task has full access; none with a person at the window.
+    fn unattended(&self) -> Option<bool> {
+        self.3.lock().ok().and_then(|u| u.as_ref().map(|u| u.full_access))
+    }
+
+    fn set_unattended(&self, unattended: Option<Unattended>) {
+        if let Ok(mut u) = self.3.lock() {
+            *u = unattended;
+        }
+    }
+
+    /// A card still waiting past its deadline: taken out and dropped, which the CLI reads as a
+    /// no. None when a person answered it in time (or it is gone).
+    fn expire(&self, id: &str) -> Option<(String, String)> {
+        let asked = self.0.lock().ok().and_then(|mut m| {
+            m.get(id)
+                .is_some_and(|a| !a.answer.is_closed())
+                .then(|| m.remove(id))
+                .flatten()
+        })?;
+        if let Some(turn) = &asked.turn {
+            crate::traces::tool(turn, &asked.tool, &asked.target, asked.since_ms, "expired");
+        }
+        Some((asked.tool, asked.target))
+    }
+
     /// The machine the turn running now works on, for the audit's lines.
     fn machine(&self) -> vults_core::MachineId {
         self.2
@@ -462,6 +542,14 @@ impl Approver for Waiting {
             };
             map.insert(id.to_string(), asked);
         }
+        // Unattended, the card waits for a person until its deadline, never longer.
+        if let Some(u) = self.3.lock().ok().and_then(|u| u.clone()) {
+            let id = id.to_owned();
+            tauri::async_runtime::spawn(async move {
+                tokio::time::sleep(u.card_wait).await;
+                (u.expired)(&id);
+            });
+        }
         rx
     }
 
@@ -486,7 +574,11 @@ impl Approver for Waiting {
             .as_deref()
             .map(|key| settings::specialist_chat_access(&scope.app, key))
             .or(scope.profile_access);
-        settle_in_route(
+        // An unattended run never has more than its specialist, nor full access unless its task
+        // has it too.
+        let unattended = self.unattended();
+        let profile_access = Some(unattended_access(profile_access.unwrap_or(access), unattended));
+        let settled = settle_in_route(
             profile_access,
             &crate::policies::active(),
             access,
@@ -494,6 +586,14 @@ impl Approver for Waiting {
             scope.agent,
             ask,
             outside,
+        );
+        if unattended.is_none() {
+            return settled;
+        }
+        let core_ask = vults_agents::ask(&ask.tool, &ask.input);
+        unattended_settled(
+            settled,
+            vults_core::policies::destructive(&ask.tool, &ask.target, &core_ask),
         )
     }
 
@@ -1446,13 +1546,17 @@ async fn send(
         Some(p) => settings::specialist_chat_access(&app, &profile_access_key(p)),
         None => settings::chat_access(&app),
     };
+    // A scheduled run's CLI never gets its ask-nothing mode unless its task has full access.
+    // Nor any run with no person: the app answers each call, so a destructive one still waits.
+    let unattended = state.waiting.unattended();
+    let access = unattended_access(access, unattended);
     let denies = crate::policies::active().iter().any(|a| {
         a.policy
             .lines
             .iter()
             .any(|l| l.verb == vults_core::policies::Verb::Deny)
     });
-    chat.set_full_access(access == settings::ChatAccess::Full && !denies);
+    chat.set_full_access(access == settings::ChatAccess::Full && !denies && unattended.is_none());
     // The model and effort picked for this folder, every turn: changed midway, the next turn uses them.
     if companion {
         let pick = pick_for(&app, chat.folder(), chat.provider()).await;
@@ -3811,6 +3915,50 @@ pub(crate) async fn delegates() -> Vec<(String, String, String)> {
 /// time per profile: a turn or a card there makes this fail. What the user had open there comes
 /// back when the run ends ([`Handoff`]).
 pub(crate) async fn delegate(app: &AppHandle, profile: &str, task: String) -> Result<Delegated, String> {
+    hand_off(app, profile, task, None, None).await.map(|(run, _)| run)
+}
+
+/// What a scheduled task's run is given (S6): its access on the task, its card deadline, and a
+/// flag the run sets when a card waited past it.
+pub(crate) struct Scheduled {
+    pub full_access: bool,
+    pub card_wait: std::time::Duration,
+    pub timed_out: Arc<std::sync::atomic::AtomicBool>,
+}
+
+/// Whether a specialist runs a turn or waits on a card now: a scheduled run waits for it.
+pub(crate) fn specialist_busy(app: &AppHandle, profile: &str) -> bool {
+    app.state::<SpecialistChatState>()
+        .existing(profile)
+        .ok()
+        .flatten()
+        .is_some_and(|state| {
+            state.waiting.pending_count() > 0
+                || state.live.lock().is_ok_and(|l| l.busy)
+                || state.chat.try_lock().is_err()
+        })
+}
+
+/// A scheduled task's run (S6): the specialist's turn as a hand-off is, with no window. Its access
+/// is capped and its cards wait until the task's deadline, then the run stops. Returns how it
+/// ended and the conversation it ran in.
+pub(crate) async fn scheduled(
+    app: &AppHandle,
+    profile: &str,
+    prompt: String,
+    folder: Option<String>,
+    run: Scheduled,
+) -> Result<(Delegated, Option<i64>), String> {
+    hand_off(app, profile, prompt, folder, Some(run)).await
+}
+
+async fn hand_off(
+    app: &AppHandle,
+    profile: &str,
+    task: String,
+    folder: Option<String>,
+    scheduled: Option<Scheduled>,
+) -> Result<(Delegated, Option<i64>), String> {
     let key = profile.to_owned();
     let preferences = store(move |s| s.agent_profile_state(&key)).await?;
     check_specialist_state(&preferences)?;
@@ -3829,6 +3977,26 @@ pub(crate) async fn delegate(app: &AppHandle, profile: &str, task: String) -> Re
         )?;
         Handoff::start(&state, &mut chat, fresh, snapshot, &title)?
     };
+    // Set before the turn's first call can ask, cleared when it ends however it ends.
+    if let Some(run) = scheduled {
+        let (expired_state, timed_out) = (state.clone(), run.timed_out);
+        state.waiting.set_unattended(Some(Unattended {
+            full_access: run.full_access,
+            card_wait: run.card_wait,
+            expired: Arc::new(move |id| {
+                if let Some((tool, target)) = expired_state.waiting.expire(id) {
+                    timed_out.store(true, std::sync::atomic::Ordering::SeqCst);
+                    // On the record as the app's: nobody answered, and the call was refused.
+                    let waiting = &expired_state.waiting;
+                    crate::audit::keep(
+                        Audit::new(Actor::System, Act::Expire, &waiting.subject(), "", &tool, &target)
+                            .on(&waiting.machine()),
+                    );
+                    end_turn(&expired_state);
+                }
+            }),
+        }));
+    }
     let provider = if matches!(
         preferences.defaults,
         vults_store::profiles::ExecutionDefaults::Api { .. }
@@ -3856,6 +4024,7 @@ pub(crate) async fn delegate(app: &AppHandle, profile: &str, task: String) -> Re
     impl Drop for StopOnDrop {
         fn drop(&mut self) {
             if let Some(state) = self.0.take() {
+                state.waiting.set_unattended(None);
                 end_turn(&state);
             }
         }
@@ -3864,20 +4033,32 @@ pub(crate) async fn delegate(app: &AppHandle, profile: &str, task: String) -> Re
     // The way back runs with the turn, so a Stop of Zeca's that drops this future still takes it.
     let (back, profile_key) = (app.clone(), profile.to_owned());
     let run = tauri::async_runtime::spawn(async move {
-        let sent = send(back.clone(), state.clone(), origin, task, Vec::new(), None, None).await;
+        let sent = send(
+            back.clone(),
+            state.clone(),
+            origin,
+            task,
+            Vec::new(),
+            folder,
+            None,
+        )
+        .await;
+        state.waiting.set_unattended(None);
+        let conversation = state.current().map(|c| c.0);
         handoff
             .end(&back, &state, &profile_key, generation, provider)
             .await;
-        sent
+        sent.map(|()| conversation)
     });
     let sent = run
         .await
         .map_err(|_| "The specialist's run ended unexpectedly.".to_string());
     guard.0 = None;
-    sent??;
+    let conversation = sent??;
     kept.lock()
         .ok()
         .and_then(|mut k| k.take())
+        .map(|run| (run, conversation))
         .ok_or_else(|| "The specialist's run ended without a reply.".into())
 }
 
@@ -6830,6 +7011,89 @@ mod tests {
         assert_eq!(settled(&[], Full, Claude, &wipe, false), Some((true, true)));
         let gh = call("PowerShell", "command", "gh run list -R me/repo -L 3");
         assert_eq!(settled(&[], Full, Claude, &gh, true), Some((true, true)));
+    }
+
+    /// What an unattended run's approver settles, through the same path as a window's: the
+    /// specialist's access capped by the task's choice, and a destructive call never allowed.
+    fn unattended(
+        p: &[vults_core::policies::Active],
+        specialist: settings::ChatAccess,
+        task_full: bool,
+        ask: &vults_agents::driver::Ask,
+    ) -> Option<(bool, bool)> {
+        let access = unattended_access(specialist, Some(task_full));
+        let settled = settle_in_route(
+            Some(access),
+            p,
+            settings::ChatAccess::Ask,
+            (&vults_core::MachineId::local(), "/home/u/site"),
+            vults_core::AgentKind::Claude,
+            ask,
+            false,
+        );
+        let core_ask = vults_agents::ask(&ask.tool, &ask.input);
+        unattended_settled(
+            settled,
+            vults_core::policies::destructive(&ask.tool, &ask.target, &core_ask),
+        )
+        .map(|s| (s.answer.allows(), s.by == vults_chat::SettledBy::FullAccess))
+    }
+
+    #[test]
+    fn an_unattended_run_answers_only_what_the_user_chose_and_never_a_card() {
+        use settings::ChatAccess::{Ask, Full, Policies};
+        let p = policy(
+            "allow read
+deny command curl",
+        );
+        let read = call("Read", "file_path", "/home/u/site/src/main.rs");
+        let ls = call("Bash", "command", "ls");
+        let fetch = call("Bash", "command", "curl https://example.com");
+        let wipe = call("Bash", "command", "rm -rf build");
+        let question = call(vults_protocol::QUESTION_TOOL, "questions", "Which branch?");
+        // A specialist with full access, the task without it: only the policies answer; the
+        // rest waits as a card.
+        assert_eq!(unattended(&p, Full, false, &read), Some((true, false)));
+        assert_eq!(unattended(&p, Full, false, &fetch), Some((false, false)));
+        assert_eq!(unattended(&p, Full, false, &ls), None, "waits for a person");
+        // Full access chosen on the task too: what it covers runs, but a destructive call and
+        // the agent's question still wait, and a policy's deny still denies.
+        assert_eq!(unattended(&p, Full, true, &ls), Some((true, true)));
+        assert_eq!(unattended(&p, Full, true, &wipe), None);
+        assert_eq!(unattended(&p, Full, true, &question), None);
+        assert_eq!(unattended(&p, Full, true, &fetch), Some((false, false)));
+        // The task's choice never raises a specialist that has less.
+        assert_eq!(unattended(&p, Policies, true, &ls), None);
+        assert_eq!(unattended(&p, Ask, true, &read), None);
+        // With a person at the window nothing changes.
+        assert_eq!(unattended_access(Full, None), Full);
+    }
+
+    #[test]
+    fn a_card_in_an_unattended_run_expires_refused_and_an_answered_one_does_not() {
+        let waiting = Waiting::default();
+        let mut card = waiting.wait("c1", "Bash", "Bash · ls");
+        // The deadline passes with nobody there: the card is taken out, and its answer is a
+        // closed channel (the CLI reads a no), never an allow.
+        assert_eq!(waiting.expire("c1"), Some(("Bash".into(), "Bash · ls".into())));
+        assert!(card.try_recv().is_err());
+        assert_eq!(waiting.pending_count(), 0);
+        assert_eq!(waiting.expire("c1"), None, "once");
+        // A card a person answered in time is not expired afterwards.
+        let _answered = waiting.wait("c2", "Read", "Read · a");
+        let asked = waiting.0.lock().unwrap().remove("c2").unwrap();
+        asked.answer.send(vults_chat::Answer::Allow).unwrap();
+        assert_eq!(waiting.expire("c2"), None);
+        // Set and cleared with the run.
+        assert_eq!(waiting.unattended(), None);
+        waiting.set_unattended(Some(Unattended {
+            full_access: false,
+            card_wait: Duration::from_secs(60),
+            expired: Arc::new(|_| {}),
+        }));
+        assert_eq!(waiting.unattended(), Some(false));
+        waiting.set_unattended(None);
+        assert_eq!(waiting.unattended(), None);
     }
 
     #[test]
