@@ -1641,6 +1641,17 @@ console.log('check-surface-continuity: static state poses under reduced motion/m
   window.matchMedia = media; window.setTimeout = timeout; Clock.freeze(null);
 }
 console.log('check-surface-continuity: a temper per species, a condor slower than a black vulture, gestures on their own time and never with less motion');
+// A species whose build repaints its body flicks its own shoulder: the wing-flick's feathers are
+// its body's, not Zeca's (a palette-only species, the king, already shows its own).
+for (const id of ['gyps-fulvus', 'gyps-rueppelli', 'torgos']) {
+  const set = speciesSet(id);
+  const flick = set.parts.wing_flick, inside = flick.flatMap(r => [...r]).filter(c => c !== '.' && c !== 'K');
+  const zeca = speciesSet('atratus').parts.wing_flick.flatMap(r => [...r]).filter(c => c !== '.' && c !== 'K');
+  const colors = cs => cs.map(c => set.palette[c]).join();
+  assert.notEqual(colors(inside), colors(zeca), `${id} flicks its own shoulder, not Zeca's feathers`);
+}
+console.log('check-surface-continuity: each species flicks a shoulder of its own colors');
+
 
 
 // Recording is an explicit, page-owned action; stale completions cannot restart a hidden check.

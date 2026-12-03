@@ -848,9 +848,10 @@ function tallGrid(puff: boolean, lean = false): Grid {
   );
 }
 export function tallBody(set: Rig): void {
-  set.parts.body = tallGrid(false);
-  set.parts.body_puff = tallGrid(true);
-  set.parts.body_lean = tallGrid(false, true);
+  // Drawn in zeca.py (`tall_body`), with the computed body as the fallback for a set without it.
+  set.parts.body = set.parts.tall_body ?? tallGrid(false);
+  set.parts.body_puff = set.parts.tall_body_puff ?? tallGrid(true);
+  set.parts.body_lean = set.parts.tall_body_lean ?? tallGrid(false, true);
   set.tall = TALL;
 }
 export function tallLegs(set: Rig): void {

@@ -177,7 +177,11 @@ clips work on every bird.
   vulture's white primaries, the Cathartes' silver), spread, raised or in flight, and the Andean
   condor shows its white panel. The body length is compressed so the biggest birds still fit the island. Griffons, condors,
   the cinereous, lappet-faced and bearded vultures have a tall body of their own, with shoulders
-  and a long neck that sinks into the ruff at rest and stretches when alert.
+  and a long neck that sinks into the ruff at rest and stretches when alert. Its outline is drawn in
+  `zeca.py` (`TALL_OUTLINE`: the folded wrists hunched high behind the neck, the primaries hanging
+  past the tail); the shading inside follows fixed rules, because the species paint on it (the
+  condor's white bars on the feather rows, a chest down the right side). The shoulder's wing-flick
+  takes each species' own feathers from its body.
 - **Heads**: every species wears Zeca's head with its own skin, eye and bill. Facing you, the eyes
   sit at the edges of the face with the bill between them. The eight biggest (a perch of 26 rows or
   more: both condors, the bearded, griffon, Cape, Himalayan, cinereous and lappet-faced vultures)

@@ -51,6 +51,7 @@ export function speciesSet(id: string): Rig {
   [set.palette.j, set.palette.z] = s.paleHand ? [set.palette.W, set.palette.v] : ["#2a282e", "#141317"];
   if (s.tall) tallBody(set);
   s.build?.(set);
+  shoulderFlick(set);
   set.clips.signature = s.signature.clip(set);
   let size = sizeOf(s);
   spreadPose(set, 20 + (size.rows ?? 0), { panel: s.panel });
@@ -82,6 +83,21 @@ export function speciesSet(id: string): Rig {
   set.clips.sun = set.clips.approval;
   built.set(s.id, set);
   return set;
+}
+
+/** The shoulder's wing-flick, a small piece drawn in Zeca's feathers, takes the species' own: each
+ *  cell inside its outline is the body's cell under it where the clips lay it (two rows down,
+ *  three across), so a griffon flicks a beige shoulder and a king vulture a white one. */
+function shoulderFlick(set: Rig): void {
+  const flick = set.parts.wing_flick, body = set.parts.body;
+  if (!flick || !body) return;
+  set.parts.wing_flick = flick.map((r, j) =>
+    [...r].map((c, i) => {
+      if (c === "." || c === "K") return c;
+      const under = body[2 + j]?.[3 + i];
+      return under && under !== "." && under !== "K" ? under : c;
+    }).join(""),
+  );
 }
 
 // The lit edge and the wing's shadow come from the body's color: a species without them would

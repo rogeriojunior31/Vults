@@ -1,5 +1,5 @@
 # Animações
-<!-- source: 887b715d3f8d -->
+<!-- source: 823e00be7227 -->
 
 O Zeca e os vults são urubus-de-cabeça-preta (*Coragyps atratus*). Cada clipe nasce de algo que um
 urubu-de-cabeça-preta de verdade faz, para que a ave seja lida como urubu antes de ser lida como luz de status.
@@ -196,7 +196,11 @@ clipes do Zeca funcionam em todas as aves.
   da ave real são (as primárias brancas do urubu-de-cabeça-preta, o prateado dos Cathartes), com as
   asas abertas, erguidas ou em voo, e o condor-dos-andes mostra o seu painel branco. O comprimento do corpo é comprimido para que as maiores aves ainda caibam na ilha. Os grifos, os condores,
   o abutre-preto, o abutre-orelhudo e o quebra-ossos têm um corpo alto próprio, com ombros
-  e um pescoço longo que afunda no colar de penas em repouso e se estica quando alerta.
+  e um pescoço longo que afunda no colar de penas em repouso e se estica quando alerta. O contorno
+  dele é desenhado no `zeca.py` (`TALL_OUTLINE`: os punhos dobrados erguidos atrás do pescoço, as
+  primárias caindo além da cauda); a sombra por dentro segue regras fixas, porque as espécies pintam
+  sobre ela (as faixas brancas do condor nas fileiras de penas, um peito pelo lado direito). O bater
+  de ombro pega as penas de cada espécie do próprio corpo dela.
 - **Cabeças**: toda espécie usa a cabeça do Zeca com a sua pele, o seu olho e o seu bico. De frente,
   os olhos ficam nas bordas do rosto, com o bico entre eles. As oito maiores (poleiro de 26 linhas ou
   mais: os dois condores, o quebra-ossos, o grifo, o grifo-do-cabo, o grifo-do-himalaia, o

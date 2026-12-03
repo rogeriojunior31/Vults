@@ -247,6 +247,89 @@ PARTS = {
   ],
 }
 
+# The big vultures' body (the condors, the griffons, the cinereous, the lappet-faced, the bearded):
+# tall and upright, the folded wrists hunched high behind the neck, long primaries hanging past the
+# tail, a narrow chest. Only its outline is drawn: the shading inside follows the same rules as the
+# body it replaces (flock/rig.ts `tallGrid`), because the species paint on them (the condor's white
+# bars on the feather rows of 4 to 11, a chest down the right side, the griffons' dark flight
+# feathers from row 16). Same anchors as Zeca's body (the neck socket at (14, 1)); the legs go TALL
+# rows lower (`tallBody`).
+TALL_OUTLINE = [
+  ".......#####............",
+  ".....#########..........",
+  "....############........",
+  "...##############.......",
+  "..################......",
+  "..################......",
+  ".##################.....",
+  ".##################.....",
+  ".##################.....",
+  ".##################.....",
+  ".##################.....",
+  "..#################.....",
+  "..################......",
+  "..################......",
+  "...###############......",
+  "...##############.......",
+  "...##############.......",
+  "...#############........",
+  "....############........",
+  "....###########.........",
+  "...###########..........",
+  "..############..........",
+  "..#####.######..........",
+  ".#####..#####...........",
+  ".####...................",
+  "####....................",
+  "###.....................",
+]
+# The wing fold's diagonal (x + y), as on the computed body.
+TALL_FOLD = 17
+
+def _tall_shade(outline, lean=False):
+    """Outline to body: the dark edge, the ring lit along the back, the fold's shadowed diagonal and
+    the feather rows above it, as `tallGrid` shades its own."""
+    inside = lambda x, y: 0 <= y < len(outline) and 0 <= x < len(outline[y]) and outline[y][x] == "#"
+    rows = []
+    for y, r in enumerate(outline):
+        out = ""
+        for x in range(len(r)):
+            if not inside(x, y):
+                out += "."
+            elif not (inside(x - 1, y) and inside(x + 1, y) and inside(x, y - 1) and inside(x, y + 1)):
+                out += "K"
+            elif not (inside(x - 2, y) and inside(x + 2, y) and inside(x, y - 2)):
+                out += "i" if x <= 11 and y < 14 and inside(x + 2, y) else "B"
+            else:
+                fold = TALL_FOLD + (1 if lean and y < 14 else 0)
+                if x + y == fold and 4 <= y <= 14 and x < 14 + (1 if lean else 0):
+                    out += "d"
+                elif x < 14 and 2 < y < 19 and x + y < fold and (x - y + 40) % 5 == 0:
+                    out += "s"
+                else:
+                    out += "b"
+        rows.append(out)
+    return rows
+
+def _tall_puff(outline, top=1, bottom=21):
+    """Fluffed: each row from `top` to `bottom` one cell wider on both sides."""
+    out = []
+    for y, r in enumerate(outline):
+        if top <= y < bottom and "#" in r:
+            a = r.index("#"); b = r.rindex("#")
+            r = r[:max(0, a - 1)] + "#" * (min(len(r), b + 2) - max(0, a - 1)) + r[b + 2:]
+        out.append(r)
+    return out
+
+def _tall_lean(outline, above=14):
+    """Leaning over the wire: the rows above `above` one cell forward, the feet where they were."""
+    return [("." + r[:-1]) if y < above else r for y, r in enumerate(outline)]
+
+PARTS["tall_body"] = _tall_shade(TALL_OUTLINE)
+PARTS["tall_body_puff"] = _tall_shade(_tall_puff(TALL_OUTLINE))
+PARTS["tall_body_lean"] = _tall_shade(_tall_lean(TALL_OUTLINE), lean=True)
+
+
 # Flight, seen from below and slightly behind, heading right: how a vulture looks in the sky.
 # Broad wings with the pale underside of the primaries and splayed "fingers"; a short square tail.
 def _sym(left, center):
