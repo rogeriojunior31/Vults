@@ -1,0 +1,139 @@
+//! Chat from the island, and the files dropped on it.
+//!
+//! Consolidated under [`ActorId`] and [`SessionSlot`] with focused submodules.
+
+mod actor;
+mod api_ops;
+mod drop_ops;
+mod engine_ops;
+mod handoff_ops;
+mod history_ops;
+mod models_ops;
+mod routing;
+mod specialist_defaults;
+mod specialist_ops;
+mod turn;
+mod turn_stream;
+mod waiting;
+mod workspace_ops;
+
+#[cfg(test)]
+mod tests_actor;
+#[cfg(test)]
+mod tests_specialist;
+#[cfg(test)]
+mod tests_turns;
+#[cfg(test)]
+mod tests_waiting;
+
+pub use actor::{ChatHost, SpecialistChatState};
+#[cfg(test)]
+pub use api_ops::ApiStatus;
+pub(crate) use api_ops::api_choice;
+pub(crate) use drop_ops::set_island_recipient;
+pub use drop_ops::{chat_paste, clean_inbox, on_drag, on_island_drop};
+pub(crate) use engine_ops::{idle_conversations, resume_turn, settle_idle, valid_session};
+pub(crate) use handoff_ops::{Scheduled, delegate, delegates, scheduled, specialist_busy};
+#[cfg(any(target_os = "linux", windows))]
+pub(crate) use routing::voice_command;
+pub(crate) use routing::{busy_in, cli_settings, front};
+pub(crate) use specialist_defaults::specialist_brief;
+pub use turn::{any_busy, busy, forget_current, keep_cut_turns, stop};
+pub(crate) use waiting::attention;
+pub use workspace_ops::chat_recent_folders;
+
+macro_rules! chat_commands {
+    ($($mod_name:ident :: $fn_name:ident),* $(,)?) => {
+        pub(crate) fn is_command(name: &str) -> bool {
+            matches!(name, $(stringify!($fn_name))|*)
+        }
+
+        fn run_handler(
+            handler: impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool,
+            invoke: tauri::ipc::Invoke<tauri::Wry>,
+        ) -> bool {
+            handler(invoke)
+        }
+
+        pub(crate) fn handle_command(invoke: tauri::ipc::Invoke<tauri::Wry>) -> bool {
+            run_handler(tauri::generate_handler![$($mod_name :: $fn_name),*], invoke)
+        }
+    };
+}
+
+chat_commands![
+    actor::chat_draft,
+    actor::chat_draft_set,
+    actor::chat_prepare_zeca,
+    actor::chat_running,
+    actor::chat_take_queued,
+    api_ops::api_key_clear,
+    api_ops::api_key_set,
+    api_ops::api_key_status,
+    api_ops::api_model_set,
+    api_ops::api_models,
+    api_ops::api_provider_set,
+    api_ops::api_providers,
+    drop_ops::chat_paste,
+    drop_ops::chat_pick_files,
+    engine_ops::chat_reset,
+    engine_ops::chat_switch_engine,
+    history_ops::chat_continue,
+    history_ops::chat_conversations,
+    history_ops::chat_current,
+    history_ops::chat_delete,
+    history_ops::chat_fork,
+    history_ops::chat_mark,
+    history_ops::chat_open,
+    history_ops::chat_project_mark,
+    history_ops::chat_projects,
+    history_ops::chat_rename,
+    history_ops::chat_search,
+    models_ops::chat_engines,
+    models_ops::chat_models,
+    models_ops::chat_pick,
+    models_ops::chat_sign_in,
+    models_ops::set_chat_pick,
+    specialist_ops::specialist_chat_choice_set,
+    specialist_ops::specialist_chat_conversations,
+    specialist_ops::specialist_chat_current,
+    specialist_ops::specialist_chat_decide,
+    specialist_ops::specialist_chat_delete,
+    specialist_ops::specialist_chat_draft_set,
+    specialist_ops::specialist_chat_open,
+    specialist_ops::specialist_chat_pick_files,
+    specialist_ops::specialist_chat_rename,
+    specialist_ops::specialist_chat_reply,
+    specialist_ops::specialist_chat_reset,
+    specialist_ops::specialist_chat_send,
+    specialist_ops::specialist_chat_stop,
+    turn::chat_send,
+    turn::chat_steer,
+    turn::chat_stop,
+    waiting::chat_decide,
+    waiting::chat_reply,
+    waiting::conversation_decide,
+    waiting::conversation_reply,
+    waiting::conversation_snapshot,
+    workspace_ops::chat_branch_diff,
+    workspace_ops::chat_check_folder,
+    workspace_ops::chat_commit,
+    workspace_ops::chat_folder_diff,
+    workspace_ops::chat_paths,
+    workspace_ops::chat_pick_folder,
+    workspace_ops::chat_push,
+    workspace_ops::chat_recent_folders,
+    workspace_ops::chat_skills,
+];
+
+/// One thing done with the database, off the async runtime.
+pub(crate) async fn store<T: Send + 'static>(
+    work: impl FnOnce(&mut vults_store::Store) -> Result<T, vults_store::Error> + Send + 'static,
+) -> Result<T, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        vults_store::Store::open(&crate::history::dir()).and_then(|mut s| work(&mut s))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+    .map_err(|e| e.to_string())
+}

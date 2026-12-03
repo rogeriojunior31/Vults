@@ -140,6 +140,7 @@ const island = createIsland(document.getElementById("island")!, {
     reset: Bridge.specialistChatReset,
     stop: Bridge.specialistChatStop,
     decide: Bridge.specialistChatDecide,
+    reply: Bridge.specialistChatReply,
     saveDraft: Bridge.specialistChatDraftSet,
     rename: Bridge.specialistChatRename,
     remove: Bridge.specialistChatDelete,

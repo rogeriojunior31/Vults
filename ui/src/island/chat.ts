@@ -4,10 +4,9 @@
 // message. No Tauri here: the backend comes in.
 import { applyActivity, emptyActivity, readActivity } from "./chat-activity";
 import { brandMark } from "../brands";
-import type { AgentGithubGrant, AgentSnapshotGrant, SpecialistFiles, AgentDefaults, AgentProfileState, AgentProvider, ChatActivity, ChatActivityEvent, ResumeView } from "../bridge";
+import type { AgentGithubGrant, AgentSnapshotGrant, AgentDefaults, AgentProfileState, ChatActivityEvent } from "../bridge";
 import { Clock } from "../clock";
 import type { ChatDraft, ChatMention, UsageWindow, SessionView, ChatView } from "../bridge";
-import { NAME_BY_KIND } from "../agents";
 import { chatCaps } from "../capabilities.gen";
 import { sameSession } from "../session-key";
 import { dress } from "../character/looks";
@@ -27,117 +26,28 @@ import { failure } from "../errors";
 import { distroOf } from "../distro-folder";
 import { SHARED_CHECKOUT } from "../worktree";
 import { pace, paceLabel, tokens, usageLabel, usageLevel, usageWindowLabel } from "../cost";
+import { brief, doing, duration, renderActivityNode, shortName, type ActivityNodeEntry } from "../chat/activity-view";
+import { capTables, conversationCopyButton, conversationMarkdown, replyCopyButton } from "../chat/export-markdown";
+import { ChatFindBar } from "../chat/find-bar";
+import { ChatMentionsController, referencePathIntoInput, sessionMention } from "../chat/mentions-paths";
+import {
+  GITHUB_CONTROL_EFFECT,
+  MEMORY_SAID,
+  REFERENCE_ERRORS,
+  RESUME_SAID,
+  type ActivityMessage,
+  type Ask,
+  type ChatBackend,
+  type ChatPanelOptions,
+  type Folder,
+  type MemorySaid,
+  type Message,
+  type Refused,
+  type ResumeView,
+  type VoiceBackend,
+} from "../chat/types";
 
-const GITHUB_CONTROL_EFFECT: Record<string, string> = {
-  "github_pull_request_merge": tk("Merge the exact commit below using the selected method and all branch rules. A required merge queue is not a completed merge. Keep the branch."),
-  "github_pull_request_delete_branch": tk("Delete only the unchanged branch of the merged pull request below. This is a separate action from merging."),
-  "github_actions_rerun_failed": tk("Rerun all failed jobs and their dependent jobs for the exact attempt and commit below. This may consume Actions minutes."),
-  "github_actions_rerun_run": tk("Rerun the entire workflow, including jobs that already passed, for the exact attempt and commit below. This may consume Actions minutes."),
-  "github_actions_rerun_job": tk("Rerun the selected failed job and its dependent jobs for the exact attempt and commit below. This may consume Actions minutes."),
-  "github_actions_cancel": tk("Request cancellation of the exact active run attempt and commit below. Acceptance does not mean cancellation has completed."),
-
-  "github_pull_request_create": tk("Create the pull request shown below. Check its draft choice, branches and commits before allowing."),
-  "github_pull_request_edit": tk("Change the pull request fields shown below. The current refs and commits will be checked again."),
-  "github_pull_request_ready": tk("Mark this draft ready for review. GitHub may request reviews from code owners."),
-  "github_pull_request_draft": tk("Convert this pull request to a draft. It cannot be merged until it is marked ready again."),
-  "github_pull_request_request_reviewers": tk("Request reviews from the exact people and teams shown below. GitHub will notify them."),
-  "github_pull_request_review_comment": tk("Publish this comment review and its inline comments on the exact commit shown below."),
-  "github_pull_request_review_approve": tk("Publish this approval review and its inline comments on the exact commit shown below."),
-  "github_pull_request_review_request_changes": tk("Publish this request for changes and its inline comments on the exact commit shown below."),
-};
-
-/** A conversation stopped at its engine's usage limit (T7): the reset, if the engine said, and
- *  whether a resume waits for it. */
-export type { ResumeView };
-
-type ChatReset = { provider: ChatProvider; generation: number } & Pick<OpenedConversation, "profileTitle" | "profileRevision" | "profileSpecies" | "profileLook">;
-
-export interface ChatBackend {
-  setSpecialistChoice?: (choice: AgentDefaults | null, generation?: number) => Promise<{generation:number;choice?:AgentDefaults|null}>;
-  draft?: () => Promise<ChatDraft>;
-  prepareZeca?: (generation?: number) => Promise<void>;
-  current?: () => Promise<OpenedConversation | null>;
-  saveDraft?: (draft: ChatDraft, generation?: number) => Promise<void>;
-  /** Takes the next queued message out of the saved draft; only the window that gets it sends it. */
-  takeQueued?: (generation?: number) => Promise<{ text: string; files: string[]; mentions: ChatMention[] } | null>;
-  send(text: string, files: string[], folder: string | null, mentions?: ChatMention[], generation?: number): Promise<void>;
-  decide(id: string, answer: ChatAnswer): void | Promise<void>;
-  /** Stops the turn running now. */
-  stop(): void | Promise<void>;
-  /** Sends a message into the reply running now (X7): true when the engine took it. */
-  steer?(text: string, generation?: number): Promise<boolean>;
-  reset(provider: ChatProvider | null, generation?: number): Promise<ChatProvider | ChatReset>;
-  /** The models the provider's CLI offers. */
-  /** The models `provider`'s CLI offers on the machine `folder` is on (a WSL distro's CLI for a folder inside it). */
-  models(provider: ChatProvider, folder?: string | null): Promise<ModelChoice[]>;
-  /** The model and effort a new conversation in `folder` (null: the chat's own) starts with, by engine. */
-  pick(folder: string | null): Promise<Record<string, ChatPick>>;
-  setPick(folder: string | null, provider: ChatProvider, pick: ChatPick): Promise<void>;
-  /** *Resume when it resets* (T7, a Lab): the shown conversation's offer, null with none. */
-  resumeState?(): Promise<ResumeView | null>;
-  /** Waits for the reset, then sends continue once in this conversation; only a click calls it. */
-  resumeWait?(): Promise<ResumeView>;
-  resumeCancel?(): Promise<void>;
-  /** The engine a new conversation in `folder` starts with, from its project's defaults; null for none. */
-  projectEngine?(folder: string): Promise<ChatProvider | null>;
-  /** The saved conversations, the latest used first. */
-  conversations(): Promise<ConversationView[]>;
-  /** Goes on with a saved conversation. */
-  open(id: number, generation?: number): Promise<OpenedConversation>;
-  /** Another engine takes this conversation over, with what was said so far. */
-  switchEngine?(provider: ChatProvider, generation?: number): Promise<OpenedConversation>;
-  /** *Fork from this reply* (T4): a new conversation with the first `keep` messages of this one. */
-  fork?(keep: number, generation?: number): Promise<OpenedConversation>;
-  /** *Continue in a new conversation* (section 4, step 5): same folder and engine, its first turn
-   *  carrying what was said in this one; nothing is sent until the user sends. */
-  continueNew?(generation?: number): Promise<OpenedConversation>;
-  rename(id: number, title: string): Promise<void>;
-  /** Deletes one; true when the chat was in it (and now starts a new one). */
-  remove(id: number): Promise<boolean | (ChatReset & { current: boolean })>;
-  /** Pins or unpins one, archives it or brings it back (T2); null leaves that as it is. */
-  mark?(id: number, pinned: boolean | null, archived: boolean | null): Promise<void>;
-  keyboard(on: boolean, exclusive?: boolean): void;
-  /** Speech to text; absent while no engine is set up, and then there is no mic button. */
-  voice?: VoiceBackend;
-  /** Opens the conversation in the Nest; absent in the Nest itself. */
-  openNest?: () => void;
-  /** Opens the existing Flock without answering or starting anything. */
-  openFlock?: () => void;
-  /** The paperclip: the system's file chooser, titled in the user's language; what it picks comes
-   *  back as a drop does. */
-  pickFiles?: (title: string) => void;
-  chooseFiles?: (title: string, generation?: number) => Promise<SpecialistFiles>;
-  /** `/remember` and `/forget` (M6): what the memory says back, or null for any other text. */
-  memory?: (text: string, folder: string | null, generation?: number) => Promise<MemorySaid | null>;
-  /** `/continue` (W7): words for a stopped session in the folder, or null for any other text. */
-  handoff?: (text: string, folder: string | null, generation?: number) => Promise<MemorySaid | null>;
-  /** Who answers the chat's cards (ADR 0002); the app takes only less access from here. */
-  setAccess?: (access: ChatAccess) => Promise<void>;
-  /** Settings' Chat page, where more access is given. */
-  openSettings?: () => void;
-  /** Where the chat works: the system's folder chooser, a typed path checked, the recent ones. */
-  pickFolder?: (title: string) => Promise<string | null>;
-  checkFolder?: (path: string) => Promise<string>;
-  recentFolders?: () => Promise<string[]>;
-  /** *In a new worktree* (section 4, step 8): where one of the folder's repository would go, then
-   *  made on the user's click; its folder. */
-  worktreePlan?: (folder: string) => Promise<WorktreePlan>;
-  worktreeAdd?: (folder: string, path: string, branch: string) => Promise<string>;
-  /** Claude Code's skills for this folder, read locally. */
-  skills?: (folder: string | null) => Promise<{ name: string; about: string }[]>;
-  /** A no with the user's own words, for the card waiting: why not, or what they chose. */
-  reply?: (id: string, text: string) => Promise<void>;
-  /** Writes something pasted (an image, long text) to the inbox; its copy's path. */
-  paste?: (name: string, bytes: number[]) => Promise<string>;
-  /** Files and folders of the conversation's folder matching `query`, by relative path. */
-  paths?: (folder: string | null, query: string) => Promise<{ path: string; dir: boolean }[]>;
-  /** Opens a terminal running the engine's own sign-in, on the machine `folder` is on. */
-  signIn?: (provider: ChatProvider, folder?: string | null) => Promise<void>;
-  /** The environment new conversations start in: the user's own setup, or a clean one. */
-  setNative?: (on: boolean) => Promise<void>;
-  /** Whether each CLI engine is installed and signed in on the machine `folder` is on, for the engine menu. */
-  engines?: (folder?: string | null) => Promise<ChatEngines>;
-}
+export type { ChatBackend, ChatPanelOptions, Folder, MemorySaid, Refused, ResumeView, VoiceBackend };
 
 /** The first line of a continued conversation: the one it continues, by id and title then. */
 function continuedLink(text: string): { id: number; title: string } | undefined {
@@ -149,177 +59,11 @@ function continuedLink(text: string): { id: number; title: string } | undefined 
   }
 }
 
-/** Every sentence a `/remember` or `/forget` may say back (app/src/memory.rs). */
-const MEMORY_SAID = new Set([
-  tk("Turn on Zeca's memory in Settings, Chat & voice, first."),
-  tk("Say what to remember: /remember followed by the fact."),
-  tk("This conversation is not in a repository."),
-  tk("Remembered."),
-  tk("Remembered for the project:"),
-  tk("Not remembered:"),
-  tk("Say what to forget: /forget followed by words of the fact."),
-  tk("Nothing is remembered yet."),
-  tk("Not forgotten:"),
-  tk("Nothing remembered holds that."),
-  tk("Forgotten."),
-  tk("More than one fact holds that; say more:"),
-  // `/continue` (app/src/handoff.rs, continuation.rs).
-  tk("No session in this folder stopped in the last ten minutes."),
-  tk("That session is still open in its terminal: tell it there."),
-  tk("Vults can't tell whether that session is still open: tell it in its terminal."),
-  tk("That session can't be continued from here."),
-  tk("On Windows, Vults can't continue a Claude Code session: it runs one only in Claude Code's sandbox, which Windows lacks. Tell it in its terminal."),
-  tk("Another session is being continued: wait for it, or /continue stop."),
-  tk("Today's budget is spent: Vults starts no new session until tomorrow."),
-  tk("Continuing this session; it shows in the flock:"),
-  tk("Stopped."),
-  tk("No session is being continued."),
-  tk("Say what to tell it: /continue followed by your words."),
-  tk("This conversation has no folder: pick one first."),
-  tk("That session couldn't be resumed:"),
-  tk("It is still starting: try again in a moment."),
-  tk("This conversation's folder is in a WSL distro that cannot be reached now. Turn the distro on in Settings → Machines, then try again."),
-]);
-
-/** Every reason the app gives for not waiting on a limit's reset (app/src/resume.rs). */
-const RESUME_SAID = new Set([
-  tk("Turn on Resume after a usage limit in Settings, Labs."),
-  tk("This conversation has no limit to wait for."),
-  tk("The engine did not say when its limit resets, so Vults cannot wait for it."),
-  tk("That limit has reset already: send your message now."),
-  tk("The chat's resume belongs to the island or the Nest."),
-]);
-
-const REFERENCE_ERRORS = new Set([
-  tk("That folder doesn't exist."),
-  tk("That folder no longer exists. Choose another one."),
-  tk("This Codex conversation belongs to another login or its local runtime is missing. Start a new conversation."),
-  tk("Sign in to Codex with ChatGPT in your terminal, then try again."),
-  tk("Could not use the Codex subscription in the isolated runtime. Sign in again in your terminal."),
-  tk("The managed Codex runtime contains external configuration."),
-  tk("A clean Codex runs on this computer only."),
-
-  tk("That conversation is gone."),
-  tk("That conversation belongs to another profile."),
-  tk("Chat is busy."),
-  tk("Attach at most 16 files and 20 MB in total."),
-  tk("An attachment is unavailable. Remove it and choose the file again."),
-  tk("Only files selected through Vults can be attached. Choose the file again."),
-  tk("Choose each attachment only once."),
-  tk("A file chooser is already open."),
-  tk("Could not choose files. Your draft stays here."),
-  tk("This agent is archived. Restore it before sending a new message."),
-  tk("The selected executor is saved but is not available for new specialist conversations yet."),
-  tk("The saved effort is not supported by this model."),
-  tk("API specialists cannot access projects. Start a new conversation to clear the project."),
-  tk("That project is unavailable."),
-  tk("The conversation project changed. Start a new conversation to choose another project."),
-  tk("Choose a model in this agent's conversation defaults."),
-  tk("Specialist conversations do not accept voice commands or flock mentions."),
-  tk("This action belongs to Zeca's conversation. Open Zeca before trying again."),
-  tk("The conversation changed before sending. Review your draft and try again."),
-  tk("Chat references are invalid or too large."),
-  tk("A referenced session or project is no longer in the flock. Remove its reference and choose again."),
-  tk("Choose flock references from the @ suggestions again before sending."),
-  tk("Could not prepare the chat's flock references. Try again."),
-]);
-
-/** What a `/remember` or `/forget` says back: an English sentence to translate, and the memory's
- * own detail (why it refused, the facts to choose from). */
-export interface MemorySaid {
-  said: string;
-  detail: string | null;
-}
-
-/** Where a chat panel lives: the island or the Nest. Both answer its cards (ADR 0006). */
-export interface ChatPanelOptions {
-  /** The window's label, to tell its own actions from the other window's. */
-  window: "island" | "nest";
-  specialist?: { github?: AgentGithubGrant; snapshots?: Record<string, AgentSnapshotGrant>; name: string; builtIn?: boolean; revision: number; latestRevision?: number; state?: AgentProfileState; choice?: AgentDefaults | null; providers?: AgentProvider[]; species: string; look: string };
-  /** How a reply is drawn: the island's light Markdown, or the Nest's full one. */
-  render?: (text: string) => DocumentFragment;
-}
-
-export interface VoiceBackend {
-  /** Starts recording; levels come back through `ChatPanel.voiceLevel`. `tap`: started by a click,
-   *  so `ChatPanel.voiceSilence` comes when the user stops talking (if the app can tell). */
-  start(tap: boolean, generation?: number): Promise<void>;
-  /** Stops recording and resolves with the transcript. */
-  stop(): Promise<string>;
-  /** Drops the recording. */
-  cancel(): void;
-}
-
 type Voice = "off" | "listening" | "transcribing";
 /** Bars in the waveform: the last levels, newest on the right. */
 const WAVE_BARS = 32;
 /** Bars beside the words heard so far. */
 const WAVE_BARS_HEARD = 10;
-
-/** A folder the chat could work in: the project of a session on the wire. */
-export interface Folder {
-  cwd: string;
-  project: string;
-}
-
-/** A file the island would not take, and why. */
-export interface Refused {
-  name: string;
-  reason: "folder" | "too-big" | "unreadable";
-}
-
-type Ask = {
-  who: "ask";
-  id: string;
-  tool: string;
-  target: string;
-  description: string | null;
-  full: string | null;
-  added: number;
-  removed: number;
-  always: boolean;
-  /** The conversation read content from outside (through this tool) before this card. */
-  outside: string | null;
-  /** This very call reads content from outside: its own card warns before it runs (Z8). */
-  fetches?: boolean;
-  answer?: ChatAnswer;
-  cancelled?: boolean;
-  /** The agent's questions (AskUserQuestion), the options picked so far, and the words sent back. */
-  questions?: { question: string; options: string[] }[];
-  picks?: string[];
-  replied?: string;
-};
-
-/** A turn's activity; `took` is how long the turn ran, when this window saw it run. */
-type ActivityMessage = { who: "activity"; data: ChatActivity; ended: boolean; took?: number };
-
-type ToolNode = { node: HTMLDetailsElement; status: HTMLElement; detail: HTMLElement; output: HTMLElement; diff: HTMLElement; counts: HTMLElement; target: HTMLElement; kids: HTMLElement; shown: string | undefined };
-
-/** A tool's argument as one short line, for its row and the status line. */
-function brief(detail: string, max = 72): string {
-  const line = detail.trim().split("\n")[0] ?? "";
-  return line.length > max ? `${line.slice(0, max - 1)}…` : line;
-}
-
-/** A duration as the chat says it: seconds, then minutes and seconds. */
-function duration(ms: number): string {
-  const s = Math.max(0, Math.floor(ms / 1000));
-  return s < 60 ? t("{seconds} s", { seconds: s }) : t("{minutes} min {seconds} s", { minutes: Math.floor(s / 60), seconds: s % 60 });
-}
-
-/** What a running tool is doing, as the status line says it. */
-function doing(tool: string, detail: string): string {
-  const what = brief(detail, 56);
-  const name = tool.replace(/^mcp__[^_]+__/, "");
-  if (!what) return t("Using {tool}…", { tool: name });
-  if (/^(Agent|Task|spawn_agent|delegate_task)$/i.test(tool)) return t("Delegating: {what}…", { what });
-  if (tool === "Background") return t("In the background: {what}…", { what });
-  if (/^(Bash|shell|exec|execute|run_shell_command|commandExecution)$/i.test(tool)) return t("Running {what}…", { what });
-  if (/^(Edit|MultiEdit|Write|NotebookEdit|apply_patch|edit|write_file|replace)$/i.test(tool)) return t("Editing {what}…", { what: shortName(what) });
-  if (/^(Read|read_file|view|cat)$/i.test(tool)) return t("Reading {what}…", { what: shortName(what) });
-  if (/^(Grep|Glob|search|grep|glob|web_search|WebSearch|find)$/i.test(tool)) return t("Searching for {what}…", { what });
-  return t("Using {tool}…", { tool: name });
-}
 
 /** When a message was said: the time today, the day and time before; its whole date on hover. */
 function stamp(at: number | undefined): HTMLElement | null {
@@ -333,26 +77,6 @@ function stamp(at: number | undefined): HTMLElement | null {
   time.title = when.toLocaleString();
   return time;
 }
-
-/** A diff's lines, colored: added, removed, a file or hunk header, context. */
-function diffNode(diff: string): { node: HTMLElement; added: number; removed: number } {
-  let added = 0, removed = 0;
-  const lines = diff.split("\n").map(line => {
-    const kind = line.startsWith("@@") ? "hunk" : line.startsWith("+") ? "add" : line.startsWith("-") ? "del" : "ctx";
-    if (kind === "add") added++;
-    if (kind === "del") removed++;
-    return el("span", { class: `d-line d-${kind}`, text: kind === "hunk" ? line.replace(/^@@\s?/, "") : line || " " });
-  });
-  return { node: el("div", { class: "diff-lines" }, ...lines), added, removed };
-}
-
-type Message =
-  | ActivityMessage
-  | { who: "you"; text: string; files: string[]; mentions?: ChatMention[]; at?: number }
-  | { who: "zeca"; text: string; error?: boolean; retry?: boolean; at?: number }
-  /** `worktree`: the folder a *Continue in a new worktree* beside the note starts from. */
-  | { who: "note"; text: string; worktree?: string; continues?: { id: number; title: string } }
-  | Ask;
 
 /** Every effort the CLIs share, as the picker names them. */
 /** How a CLI engine stands, as its menu row says it. */
@@ -408,8 +132,6 @@ const SHOW_ELAPSED_MS = 3000;
 const FOLLOW_PX = 28;
 /** Quick's transcript height when it opens, and while a footer menu is open (CSS px). */
 const QUICK_REST = 200;
-/** Rows a markdown table shows in Quick before handing the rest to the Room. */
-const QUICK_TABLE_ROWS = 6;
 /** A model's provider when its label reads "provider/Name" (OpenCode's), else null. */
 const modelGroup = (label: string): string | null => /^[\w.-]+\/./.test(label) ? label.slice(0, label.indexOf("/")) : null;
 /** A model's label without its provider prefix. */
@@ -438,14 +160,6 @@ function readFavorites(): Set<string> {
 function saveFavorites(favorites: Set<string>): void {
   try { localStorage.setItem(FAVORITES_KEY, JSON.stringify([...favorites])); } catch { /* private mode: kept for this window */ }
 }
-
-/** The chat's own commands, for the `/` menu: what each does, in a few words. */
-const COMMANDS: { name: string; about: string }[] = [
-  { name: "remember", about: tk("Zeca keeps a fact in his memory") },
-  { name: "forget", about: tk("Zeca drops a fact from his memory") },
-  { name: "continue", about: tk("Go on with a session that stopped in this folder") },
-  { name: "new", about: tk("Start a new conversation") },
-];
 
 /** What a permission asks for, in a few words. */
 function asks(tool: string, name?: string): string {
@@ -557,15 +271,13 @@ export class ChatPanel {
   private selectedAsk: string | null = null;
   private approvalQueueKey = "";
   private askNodes = new WeakMap<Ask, HTMLElement>();
-  private readonly activityNodes = new WeakMap<ActivityMessage, { node: HTMLDetailsElement; summary: HTMLElement; reasoning: HTMLElement; tools: HTMLElement; decisions: HTMLElement; warning: HTMLElement; plan: HTMLElement; toolNodes: Map<string, ToolNode> }>();
+  private readonly activityNodes = new WeakMap<ActivityMessage, ActivityNodeEntry>();
   /** Each message's node, kept while what it shows stays the same: a repaint rebuilds none of them. */
   private rendered = new WeakMap<Message, { key: string; node: HTMLElement }>();
   /** Where a new conversation asked for from outside (a project's *Chat here*) works. */
   private pendingPlace: string | null = null;
   /** The folders the chat last worked in, read when the place menu opens. */
   private recentFolders: string[] = [];
-  /** Claude Code's skills, for the `/` menu while the conversation uses your setup; by folder. */
-  private skills: { folder: string | null; list: { name: string; about: string }[] } | null = null;
   /** What the place menu's path field says went wrong, until the next try. */
   private placeError = "";
   /** A new worktree shown in the place menu before it is made: where, on which branch, or why not. */
@@ -577,11 +289,7 @@ export class ChatPanel {
   /** Where ↑ and ↓ are in the user's earlier messages; none while writing a new one. */
   private recallAt: number | null = null;
   /** Find in the conversation: its words, and which match is current. */
-  private findOpen = false;
-  private findAt = 0;
-  private readonly findInput = el("input", { class: "find-input" }) as HTMLInputElement;
-  private readonly findCount = el("span", { class: "find-count" });
-  private readonly findBar = el("div", { class: "chat-find" });
+  private readonly find = new ChatFindBar(go => this.paintFind(go), () => this.input.focus());
   private activityTimer: number | undefined;
   private replyBreak = false;
   private readonly approvalQueue = el("div", { class: "approval-queue" });
@@ -726,14 +434,7 @@ export class ChatPanel {
   private readonly input = document.createElement("textarea");
   private mentions: ChatMention[] = [];
   private sessions: SessionView[] = [];
-  private readonly mentionMenu = el("div", { class: "menu mention-menu" });
-  /** A row is a flock reference (`mention`) or a path of the folder, which goes in as plain text. */
-  private mentionRows: { label: string; detail: string; mention: ChatMention; path?: string; command?: string }[] = [];
-  /** The folder's paths for the last query asked, so the menu repaints when they arrive. */
-  private pathHits: { folder: string | null; query: string; hits: { path: string; dir: boolean }[] } | null = null;
-  private pathsAsked = 0;
-  private mentionIndex = 0;
-  private mentionStart = 0;
+  private readonly mentionsMenu: ChatMentionsController;
   private readonly send = el("button", {
     class: "send",
     onclick: () => this.sendOrStop(),
@@ -765,12 +466,24 @@ export class ChatPanel {
     private readonly opts: ChatPanelOptions = { window: "island" },
   ) {
     this.input.rows = 1;
-    this.mentionMenu.id = `${this.menuId}-mentions`;
-    this.mentionMenu.setAttribute("role", "listbox");
-    this.mentionMenu.setAttribute("aria-label", t("Sessions and projects"));
-    this.input.setAttribute("aria-autocomplete", "list");
-    this.input.setAttribute("aria-controls", this.mentionMenu.id);
-    this.closeMentions();
+    const self = this;
+    this.mentionsMenu = new ChatMentionsController(`${this.menuId}-mentions`, {
+      element: this.element,
+      input: this.input,
+      specialist: !!this.opts.specialist,
+      get enabled() { return self.enabled; },
+      get provider() { return self.provider; },
+      get native() { return self.native; },
+      get folder() { return self.folder; },
+      get sessions() { return self.sessions; },
+      get mentions() { return self.mentions; },
+      hasMenuOpen: () => this.menuOpen || this.modelOpen || this.accessOpen || this.historyOpen,
+      closeMenus: () => this.closeMenus(),
+      fetchSkills: this.backend.skills ? folder => this.backend.skills!(folder) : undefined,
+      fetchPaths: this.backend.paths ? (folder, query) => this.backend.paths!(folder, query) : undefined,
+      onNewCommand: () => this.ask("new"),
+      onDraftEdited: () => { this.grow(); this.paintSend(); this.keepDraft(); },
+    });
     this.planUsage.setAttribute("aria-hidden", "true");
     document.addEventListener("visibilitychange", () => {
       if (document.hidden) this.clearReaction();
@@ -804,17 +517,7 @@ export class ChatPanel {
     this.setupClean.addEventListener("click", environment(false));
     this.input.addEventListener("keydown", (e) => {
       if (e.isComposing || e.keyCode === 229) return;
-      if (e.shiftKey && (e.key === "Enter" || e.key === "Tab")) { this.closeMentions(); return; }
-      if (this.mentionMenu.classList.contains("on") && ["ArrowDown", "ArrowUp", "Enter", "Tab", "Escape"].includes(e.key)) {
-        e.preventDefault(); e.stopPropagation();
-        if (e.key === "Escape") this.closeMentions();
-        else if (e.key === "Enter" || e.key === "Tab") this.pickMention();
-        else {
-          this.mentionIndex = (this.mentionIndex + (e.key === "ArrowDown" ? 1 : -1) + this.mentionRows.length) % this.mentionRows.length;
-          this.paintMentions();
-        }
-        return;
-      }
+      if (this.mentionsMenu.handleKey(e)) return;
       // Escape is the island's: it closes the chat from anywhere.
       if (e.key === "Enter" && !e.shiftKey) {
         e.preventDefault();
@@ -955,33 +658,12 @@ export class ChatPanel {
         buttons[next].focus();
       });
     }
-    // Ctrl+F (⌘F) finds in the conversation; Enter steps through, Escape closes.
-    const step = (dir: 1 | -1) => () => { this.findAt += dir; this.paintFind(true); };
-    const findButton = (label: string, glyph: "chevronUp" | "chevronDown" | "close", onclick: () => void) => {
-      const b = el("button", { class: "ghost find-step", onclick }, icon(glyph, 14, 2));
-      b.setAttribute("aria-label", label);
-      b.title = label;
-      return b;
-    };
     this.element.classList.add(`window-${this.opts.window ?? "quick"}`);
-    this.findCount.setAttribute("aria-live", "polite");
-    this.findBar.append(this.findInput, this.findCount,
-      findButton(t("Previous match"), "chevronUp", step(-1)), findButton(t("Next match"), "chevronDown", step(1)),
-      findButton(t("Close search"), "close", () => this.closeFind()));
-    this.findInput.addEventListener("input", () => { this.findAt = 0; this.paintFind(true); });
-    this.findInput.addEventListener("keydown", event => {
-      if (event.isComposing || event.keyCode === 229) return;
-      if (event.key === "Enter") { event.preventDefault(); step(event.shiftKey ? -1 : 1)(); }
-      else if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); this.closeFind(); }
-    });
     this.element.addEventListener("keydown", event => {
       if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === "f" && this.messages.length) {
         event.preventDefault();
         event.stopPropagation();
-        this.findOpen = true;
-        this.paintFind(true);
-        this.findInput.focus();
-        this.findInput.select?.();
+        this.find.open();
         return;
       }
       if (event.key !== "Escape" || event.isComposing || event.keyCode === 229 || event.defaultPrevented || this.voice !== "off") return;
@@ -990,7 +672,7 @@ export class ChatPanel {
     document.addEventListener("pointerdown", event => {
       if (!this.element.isConnected) return;
       const target = event.target as Node | null;
-      if (this.mentionMenu.contains(target) || target === this.input) return;
+      if (this.mentionsMenu.menu.contains(target) || target === this.input) return;
       this.closeMentions();
       if (this.menuPanels().some(({ menu, trigger }) => menu.contains(target) || trigger.contains(target))) return;
       this.closeMenus();
@@ -1049,9 +731,9 @@ export class ChatPanel {
       head,
       this.approvalQueue,
       this.profileNotice,
-      el("div", { class: "log-box" }, this.findBar, this.log, this.jump, this.quoteButton),
+      el("div", { class: "log-box" }, this.find.element, this.log, this.jump, this.quoteButton),
       el("div", { class: "composer" },
-        this.mentionMenu,
+        this.mentionsMenu.menu,
         this.queueBox,
         this.chips,
         el("div", { class: "composer-row" }, this.input, this.wave),
@@ -1082,8 +764,7 @@ export class ChatPanel {
     this.askNodes = new WeakMap();
     this.rendered = new WeakMap();
     this.paintContext();
-    this.findInput.placeholder = t("Find in conversation");
-    this.findInput.setAttribute("aria-label", this.findInput.placeholder);
+    this.find.applyLocale();
     // Quick is for asking fast: no name, no introduction.
     this.input.placeholder = this.opts.specialist ? t("Message {name}…", { name: this.recipientName() }) : this.compact ? t("Ask anything…") : t("Ask Zeca…");
     this.input.setAttribute("aria-label", this.input.placeholder);
@@ -1322,7 +1003,7 @@ export class ChatPanel {
 
   setSessions(sessions: SessionView[]): void {
     this.sessions = sessions;
-    if (this.mentionMenu.classList.contains("on")) this.findMentions();
+    if (this.mentionsMenu.isOpen()) this.findMentions();
   }
 
   /** Core offers are presentation only: no model call, notification, sound or turn. */
@@ -1330,16 +1011,6 @@ export class ChatPanel {
     if (JSON.stringify(offers) === JSON.stringify(this.offers)) return;
     this.offers = offers;
     this.paintOffers();
-  }
-
-  private sessionMention(s: SessionView): { label: string; mention: ChatMention } {
-    const agent = s.agent_name ?? (s.agent === "other" ? t("Agent") : NAME_BY_KIND[s.agent]);
-    const duplicates = this.sessions.filter(other => other.agent === s.agent && other.project === s.project).length > 1;
-    // Two sessions in one project: the agent's own title tells which.
-    const name = duplicates && s.title ? `${s.project} · ${s.title}` : s.project;
-    const label = t("Session: {session}", { session: `${agent} · ${name}` });
-    const tokenLabel = duplicates ? `${label} · ${s.id}` : label;
-    return { label, mention: { token: `@${JSON.stringify(tokenLabel)}`, target: { kind: "session", agent: s.agent, id: s.id } } };
   }
 
   private chooseSuggestion(id: string): void {
@@ -1357,7 +1028,7 @@ export class ChatPanel {
       let reference = this.mentions.find(m => m.target.kind === "session" && m.target.agent === session.agent && m.target.id === session.id);
       if (!reference) {
         if (this.mentions.length >= 8) return;
-        reference = this.sessionMention(session).mention;
+        reference = sessionMention(session, this.sessions).mention;
         this.mentions.push(reference);
       }
       if (!this.input.value.includes(reference.token)) text += `\n${reference.token}`;
@@ -1492,156 +1163,11 @@ export class ChatPanel {
     }
   }
 
-  private closeMentions(): void {
-    this.mentionMenu.classList.remove("on");
-    this.input.setAttribute("aria-expanded", "false");
-    this.input.setAttribute("aria-activedescendant", "");
-    this.mentionRows = [];
-    this.mentionIndex = 0;
-  }
+  private closeMentions(): void { this.mentionsMenu.close(); }
 
-  private findMentions(): void {
-    if (this.opts.specialist) return;
-    if (!this.enabled) { this.closeMentions(); return; }
-    const end = this.input.selectionStart ?? this.input.value.length;
-    const before = this.input.value.slice(0, end);
-    // `/` at the start of the draft: the chat's own commands.
-    const slash = /^\/([a-z0-9_:-]*)$/u.exec(before)?.[1];
-    if (slash !== undefined && !this.opts.specialist) {
-      if (this.menuOpen || this.modelOpen || this.accessOpen || this.historyOpen) this.closeMenus();
-      this.mentionStart = 0;
-      // With your Claude Code setup, its skills run as `/name` too (t3code's skills in the menu).
-      const skilled = this.provider === "claude" && this.native && !!this.backend.skills;
-      if (skilled && this.skills?.folder !== this.folder) {
-        const folder = this.folder;
-        this.skills = { folder, list: [] };
-        void this.backend.skills!(folder).then(list => {
-          if (this.skills?.folder !== folder) return;
-          this.skills = { folder, list };
-          if (/^\/[a-z0-9_:-]*$/u.test(this.input.value)) this.findMentions();
-        }, () => {});
-      }
-      const skills = skilled ? (this.skills?.list ?? []).filter(s => !COMMANDS.some(c => c.name === s.name)) : [];
-      this.mentionRows = [
-        ...COMMANDS.filter(c => c.name.startsWith(slash)).map(c => ({ name: c.name, about: t(c.about) })),
-        ...skills.filter(s => s.name.startsWith(slash)).map(s => ({ name: s.name, about: s.about || t("A Claude Code skill") })),
-      ].slice(0, 30).map(c => ({
-        label: `/${c.name}`, detail: c.about, command: c.name,
-        mention: { token: `/${c.name}`, target: { kind: "project", cwd: "" } },
-      }));
-      if (!this.mentionRows.length) { this.closeMentions(); return; }
-      this.mentionIndex = Math.min(this.mentionIndex, this.mentionRows.length - 1);
-      this.paintMentions();
-      return;
-    }
-    const typed = /(?:^|\s)@([^@"\n]*)$/u.exec(before)?.[1];
-    if (typed === undefined || this.mentions.length >= 8 || this.input.selectionEnd !== null && this.input.selectionEnd !== undefined && this.input.selectionEnd !== end) {
-      this.closeMentions(); return;
-    }
-    const query = typed.toLocaleLowerCase();
-    if (this.menuOpen || this.modelOpen || this.accessOpen || this.historyOpen) this.closeMenus();
-    const previous = this.mentionRows[this.mentionIndex]?.mention.token;
-    const rows: typeof this.mentionRows = [];
-    const projects = new Map(this.sessions.filter(s => s.cwd).map(s => [s.cwd!, s.project]));
-    for (const [cwd, project] of projects) {
-      const duplicates = [...projects.values()].filter(p => p === project).length > 1;
-      const label = t("Project: {project}", { project });
-      const tokenLabel = duplicates ? t("Project: {project}", { project: cwd }) : label;
-      rows.push({ label, detail: cwd, mention: { token: `@${JSON.stringify(tokenLabel)}`, target: { kind: "project", cwd } } });
-    }
-    for (const s of this.sessions) {
-      rows.push({ ...this.sessionMention(s), detail: [s.cwd, s.id].filter(Boolean).join(" · ") });
-    }
-    this.mentionStart = end - (typed.length + 1);
-    // The conversation folder's files and folders first once something is typed: what the agent
-    // works on. They come from the app; the menu paints again when they arrive.
-    const pathRows: typeof this.mentionRows = [];
-    if (query && this.folder && this.backend.paths) {
-      const hits = this.pathHits;
-      if (hits && hits.folder === this.folder && hits.query === query) {
-        for (const hit of hits.hits) {
-          const token = /[\s"]/u.test(hit.path) ? `@${JSON.stringify(hit.path)}` : `@${hit.path}`;
-          pathRows.push({
-            label: hit.dir ? t("Folder: {path}", { path: hit.path }) : t("File: {path}", { path: hit.path }),
-            detail: this.folder,
-            mention: { token, target: { kind: "project", cwd: this.folder } },
-            path: token,
-          });
-        }
-      } else {
-        const asked = ++this.pathsAsked;
-        const folder = this.folder;
-        void this.backend.paths(folder, query).then(found => {
-          if (asked !== this.pathsAsked) return;
-          this.pathHits = { folder, query, hits: Array.isArray(found) ? found : [] };
-          this.findMentions();
-        }, () => {});
-      }
-    }
-    const flock = rows.filter(r => `${r.label} ${r.detail}`.toLocaleLowerCase().includes(query)
-      && !this.mentions.some(m => m.token === r.mention.token));
-    this.mentionRows = [...pathRows, ...flock].slice(0, 8);
-    if (!this.mentionRows.length) { this.closeMentions(); return; }
-    this.mentionIndex = Math.max(0, this.mentionRows.findIndex(r => r.mention.token === previous));
-    this.paintMentions();
-  }
+  private findMentions(): void { this.mentionsMenu.refresh(); }
 
-  private paintMentions(): void {
-    this.mentionMenu.replaceChildren(...this.mentionRows.map((row, i) => {
-      const button = el("button", { class: `menu-item${i === this.mentionIndex ? " on" : ""}`, onclick: () => { this.mentionIndex = i; this.pickMention(); } },
-        el("strong", { text: row.label }), el("small", { text: row.detail }));
-      button.id = `${this.mentionMenu.id}-${i}`;
-      button.setAttribute("role", "option");
-      button.tabIndex = -1;
-      button.setAttribute("aria-selected", String(i === this.mentionIndex));
-      button.addEventListener("pointerdown", event => event.preventDefault());
-      return button;
-    }));
-    this.mentionMenu.classList.add("on");
-    this.sizeMentions();
-    this.input.setAttribute("aria-expanded", "true");
-    this.input.setAttribute("aria-activedescendant", `${this.mentionMenu.id}-${this.mentionIndex}`);
-    this.mentionMenu.children[this.mentionIndex]?.scrollIntoView?.({ block: "nearest" });
-  }
-
-  private sizeMentions(): void {
-    if (!this.mentionMenu.classList.contains("on")) return;
-    const box = this.element.getBoundingClientRect();
-    const composer = this.mentionMenu.parentElement?.getBoundingClientRect();
-    const zoom = box.height / this.element.offsetHeight || 1;
-    if (composer && Number.isFinite(composer.top - box.top)) {
-      this.mentionMenu.style.maxHeight = `${Math.max(40, Math.min(240, (composer.top - box.top) / zoom - 6))}px`;
-    }
-  }
-
-  private pickMention(): void {
-    const row = this.mentionRows[this.mentionIndex];
-    if (!row) return;
-    if (row.command) {
-      this.closeMentions();
-      // /new acts at once; the others wait for their words.
-      if (row.command === "new") {
-        this.input.value = "";
-        this.grow(); this.paintSend(); this.keepDraft();
-        this.ask("new");
-        return;
-      }
-      this.input.value = `/${row.command} `;
-      const caret = this.input.value.length;
-      this.input.setSelectionRange(caret, caret);
-      this.grow(); this.paintSend(); this.keepDraft(); this.input.focus();
-      return;
-    }
-    const end = this.input.selectionStart ?? this.input.value.length;
-    const inserted = `${row.path ?? row.mention.token} `;
-    this.input.value = this.input.value.slice(0, this.mentionStart) + inserted + this.input.value.slice(end);
-    // A path is plain text for the agent, which opens it in the folder; a flock reference is kept.
-    if (!row.path) this.mentions.push(row.mention);
-    const caret = this.mentionStart + inserted.length;
-    this.input.setSelectionRange(caret, caret);
-    this.closeMentions();
-    this.grow(); this.paintSend(); this.keepDraft(); this.input.focus();
-  }
+  private sizeMentions(): void { this.mentionsMenu.size(); }
 
   /** What Zeca does while the chat is open. */
   clip(now: number): string {
@@ -2090,13 +1616,7 @@ export class ChatPanel {
 
   /** A path into the draft at the caret, as @ puts it: plain text the agent opens in the folder. */
   reference(path: string): void {
-    const token = /[\s"]/u.test(path) ? `@${JSON.stringify(path)}` : `@${path}`;
-    const at = this.input.selectionStart ?? this.input.value.length;
-    const before = this.input.value.slice(0, at);
-    const inserted = `${before && !/\s$/.test(before) ? " " : ""}${token} `;
-    this.input.value = before + inserted + this.input.value.slice(this.input.selectionEnd ?? at);
-    const caret = at + inserted.length;
-    this.input.setSelectionRange(caret, caret);
+    referencePathIntoInput(this.input, path);
     this.grow(); this.paintSend(); this.keepDraft(); this.input.focus();
   }
 
@@ -2716,7 +2236,7 @@ export class ChatPanel {
     const text = this.input.value.trim();
     // A card waits: what is typed now is the answer to it, a no with these words for the agent.
     const waiting = this.pendingAsk();
-    if (waiting && text && !this.opts.specialist && this.backend.reply) {
+    if (waiting && text && this.backend.reply && chatCaps(this.provider).replyWithText) {
       this.input.value = "";
       this.grow(); this.keepDraft();
       this.reply(waiting, text);
@@ -3087,8 +2607,8 @@ export class ChatPanel {
       // In the Nest's wide column a turn's reply is signed, so each one reads apart from the next.
       if (this.opts.window === "nest" && this.messages[this.messages.indexOf(m) - 1]?.who !== "zeca") b.append(this.signature());
       const body = (this.opts.render ?? renderFull)(m.text);
-      if (this.compact) this.capTables(body);
-      const tools = el("div", { class: "msg-tools" }, this.copyButton(m.text), stamp(m.at));
+      if (this.compact) capTables(body, this.backend.openNest);
+      const tools = el("div", { class: "msg-tools" }, replyCopyButton(m.text), stamp(m.at));
       // A saved conversation, between turns: a new one goes on from this reply, this one stays.
       if (this.backend.fork && this.started && !this.busy && !this.opts.specialist && m.text.trim()) {
         const fork = el("button", { class: "msg-tool", onclick: () => void this.forkFrom(m) }, icon("branch", 12, 2), el("span", { text: t("Fork from here") }));
@@ -3170,134 +2690,7 @@ export class ChatPanel {
   }
 
   private activityNode(m: ActivityMessage): HTMLElement {
-    let kept = this.activityNodes.get(m);
-    if (!kept) {
-      const summary = el("summary");
-      const reasoning = el("pre", { class: "activity-reasoning" });
-      reasoning.tabIndex = 0;
-      reasoning.setAttribute("role", "region");
-      reasoning.setAttribute("aria-label", t("Thinking details"));
-      const tools = el("div", { class: "activity-tools" });
-      const decisions = el("div", { class: "activity-decisions" });
-      const warning = el("p", { class: "activity-warning" });
-      const plan = el("ol", { class: "activity-plan" });
-      plan.setAttribute("aria-label", t("Plan"));
-      const node = el("details", { class: "chat-activity" }, summary,
-        el("div", { class: "activity-body" }, plan, el("h4", { text: t("Thinking details") }), reasoning, tools, decisions, warning));
-      node.addEventListener("toggle", () => this.changed());
-      kept = { node, summary, reasoning, tools, decisions, warning, plan, toolNodes: new Map() };
-      this.activityNodes.set(m, kept);
-    }
-    const { data } = m;
-    // An ended stretch with nothing in it (an engine's empty thinking) is not saved, so it does not
-    // show either: the conversation reads the same live and reopened.
-    kept.node.hidden = m.ended && !data.reasoning.trim() && !data.tools.length && !data.decisions.length && !data.plan?.length;
-    // How the turn worked, in one line: how long, how many tools, and while it runs, what it runs.
-    // A subagent's steps (`sub:<call>:<id>`) sit inside the row of the call that launched it.
-    const ids = new Set(data.tools.map(tool => tool.id));
-    const parentOf = (id: string): string | undefined => {
-      const call = /^sub:(.+?):/.exec(id)?.[1];
-      if (!call) return undefined;
-      return ids.has(`task:${call}`) ? `task:${call}` : ids.has(call) ? call : undefined;
-    };
-    const top = data.tools.filter(tool => !parentOf(tool.id)).length;
-    const count = top === 1 ? t("1 tool") : top ? t("{n} tools", { n: top }) : "";
-    const running = !m.ended ? [...data.tools].reverse().find(tool => tool.ok === null) : undefined;
-    // Work the agent left running past its reply (background subagents, commands): the turn waits.
-    const held = !m.ended ? data.tools.filter(tool => tool.id.startsWith("task:") && tool.ok === null) : [];
-    const agents = held.filter(tool => tool.tool === "Agent").length;
-    const headline = !m.ended
-      ? agents === 1 && held.length === 1 ? t("Waiting on a subagent…")
-        : agents === held.length && agents > 1 ? t("Waiting on {n} subagents…", { n: agents })
-        : held.length ? t("Waiting on background work…")
-        : t("Working…")
-      : m.took !== undefined ? t("Worked for {time}", { time: duration(m.took) }) : t("Activity");
-    kept.summary.replaceChildren(
-      icon("chevron", 12, 2),
-      el("span", { class: "activity-headline", text: headline }),
-      ...(count ? [el("span", { class: "activity-took", text: count })] : []),
-      ...(running ? [el("span", { class: "activity-now", text: `${running.tool} ${brief(running.detail)}`.trim() })] : []),
-      // How far its plan is, on the closed line too.
-      ...(data.plan?.length ? [el("span", { class: "activity-took", text: t("Plan {done} of {total}", { done: data.plan.filter(s => s.status === "completed").length, total: data.plan.length }) })] : []),
-    );
-    const steps = data.plan ?? [];
-    kept.plan.hidden = !steps.length;
-    const planKey = JSON.stringify(steps);
-    if (kept.plan.dataset.key !== planKey) {
-      kept.plan.dataset.key = planKey;
-      kept.plan.replaceChildren(...steps.map(s => el("li", { class: `plan-step ${s.status}` },
-        el("span", { class: "plan-mark" }, ...(s.status === "completed" ? [icon("check", 10, 3)] : [])),
-        el("span", { text: s.text }))));
-    }
-    const reasoning = data.reasoning.trim() ? data.reasoning : t("This engine has not provided thinking details.");
-    if (kept.reasoning.textContent !== reasoning) kept.reasoning.textContent = reasoning;
-    const toolNodes = data.tools.map(tool => {
-      const status = tool.ok === true ? t("Completed") : tool.ok === false ? t("Failed") : m.ended ? t("No result reported") : t("Running");
-      let entry = kept!.toolNodes.get(tool.id);
-      if (!entry) {
-        const label = el("span", { class: "tool-status" });
-        const target = el("span", { class: "tool-target", text: brief(tool.detail) });
-        const counts = el("span", { class: "tool-counts" });
-        // The change an edit makes, above what it returned.
-        const diff = el("div", { class: "activity-diff" });
-        diff.tabIndex = 0;
-        diff.setAttribute("role", "region");
-        diff.setAttribute("aria-label", t("Changes"));
-        const detail = el("pre", { text: tool.detail || t("No arguments reported.") });
-        detail.tabIndex = 0;
-        detail.setAttribute("role", "region");
-        detail.setAttribute("aria-label", tool.tool);
-        // What it printed or returned, under its arguments, once it reports any.
-        const output = el("pre", { class: "activity-output" });
-        output.tabIndex = 0;
-        output.setAttribute("role", "region");
-        output.setAttribute("aria-label", t("Output"));
-        // A subagent's own steps, when this row launched one.
-        const kids = el("div", { class: "activity-children" });
-        kids.setAttribute("role", "group");
-        kids.setAttribute("aria-label", t("Its steps"));
-        kids.hidden = true;
-        const node = el("details", { class: "activity-tool" }, el("summary", {}, el("span", { class: "tool-name", text: tool.tool }), target, counts, label), detail, diff, output, kids);
-        node.addEventListener("toggle", () => this.changed());
-        entry = { node, status: label, detail, output, diff, counts, target, kids, shown: undefined };
-        kept!.toolNodes.set(tool.id, entry);
-      }
-      entry.status.textContent = status;
-      entry.status.classList.toggle("failed", tool.ok === false);
-      entry.output.hidden = !tool.output;
-      entry.diff.hidden = !tool.diff;
-      if (tool.diff !== entry.shown) {
-        entry.shown = tool.diff;
-        const drawn = tool.diff ? diffNode(tool.diff) : null;
-        entry.diff.replaceChildren(...(drawn ? [drawn.node] : []));
-        entry.counts.replaceChildren(...(drawn ? [el("span", { class: "d-add", text: `+${drawn.added}` }), el("span", { class: "d-del", text: `−${drawn.removed}` })] : []));
-        if (drawn) entry.counts.setAttribute("aria-label", t("{added} lines added, {removed} removed", { added: drawn.added, removed: drawn.removed }));
-      }
-      if (tool.output && entry.output.textContent !== tool.output) entry.output.textContent = tool.output;
-      return { id: tool.id, node: entry.node };
-    });
-    const children = new Map<string, HTMLElement[]>();
-    for (const { id, node } of toolNodes) {
-      const parent = parentOf(id);
-      if (parent) children.set(parent, [...(children.get(parent) ?? []), node]);
-    }
-    for (const [id, entry] of kept.toolNodes) {
-      const mine = children.get(id) ?? [];
-      entry.kids.hidden = !mine.length;
-      if (entry.kids.children.length !== mine.length) entry.kids.replaceChildren(...mine);
-    }
-    const topNodes = toolNodes.filter(({ id }) => !parentOf(id)).map(({ node }) => node);
-    if (kept.tools.children.length !== topNodes.length) kept.tools.replaceChildren(...topNodes);
-    kept.decisions.replaceChildren(...data.decisions.map(d => {
-      const text = d.by === "full-access" ? t("Ran with full access: {target}", { target: d.target })
-        : d.by === "agent" ? t("Ran by the agent's own settings, without asking: {target}", { target: d.target })
-        : d.by === "policy" ? (d.answer === "deny" ? t("Denied by your policy: {target}", { target: d.target }) : t("Allowed by your policy: {target}", { target: d.target }))
-        : d.by === "conversation" || d.answer === "always" ? t("Allowed for this conversation: {target}", { target: d.target })
-        : d.answer === "deny" ? t("You denied: {target}", { target: d.target }) : t("You allowed: {target}", { target: d.target });
-      return el("p", { text });
-    }));
-    kept.warning.textContent = data.truncated ? t("Activity details were shortened to keep this conversation responsive.") : "";
-    return kept.node;
+    return renderActivityNode(this.activityNodes, m, () => this.changed());
   }
 
   hasWaitingApproval(): boolean {
@@ -3694,8 +3087,7 @@ export class ChatPanel {
     this.historyMenu.setAttribute("aria-busy", String(!!this.historyPending));
     // t3code's *Copy thread*: the open conversation as Markdown, what was said, not how it is drawn.
     const said = this.messages.some(m => (m.who === "you" || m.who === "zeca") && m.text.trim());
-    const copy = said ? copyTextButton(() => this.markdown(), "saved-copy", t("Copy this conversation as Markdown"), t("Copy as Markdown")) : null;
-    copy?.prepend(icon("copy", 12, 2));
+    const copy = said ? conversationCopyButton(() => conversationMarkdown(this.saved.find(c => c.current)?.title, this.messages, this.recipientName())) : null;
     // A long conversation goes on in a fresh one that starts from what was said (section 4, step 5).
     const goOn = this.canContinueNew()
       ? el("button", { class: "saved-copy saved-continue", onclick: () => void this.continueNew() }, icon("branch", 12, 2), el("span", { text: t("Continue in a new conversation") }))
@@ -3720,41 +3112,6 @@ export class ChatPanel {
     face.src = faceImage(this.specialistAppearance() ?? ZECA);
     face.classList.toggle("msg-face-profile", !!this.opts.specialist);
     return el("div", { class: "msg-who" }, face, el("span", { class: "msg-name", text: this.recipientName() }), el("span", { class: "msg-engine", text: this.opts.specialist ? this.specialistEngineLabel() : this.name(this.provider) }));
-  }
-
-  /** The open conversation as Markdown: its title, then each turn under who said it. Notes,
-   *  tools and questions stay out; a reply is copied as written. */
-  private markdown(): string {
-    const title = this.saved.find(c => c.current)?.title;
-    const parts = title ? [`# ${title}`] : [];
-    for (const m of this.messages) {
-      if ((m.who !== "you" && m.who !== "zeca") || !m.text.trim()) continue;
-      parts.push(`**${m.who === "you" ? t("You") : this.recipientName()}**`, m.text.trim());
-    }
-    return parts.join("\n\n") + "\n";
-  }
-
-  /** Quick is for short answers: a table past QUICK_TABLE_ROWS rows shows its first ones and offers
-   *  the whole of it in the Room, where there is room to read it. */
-  private capTables(body: DocumentFragment | HTMLElement): void {
-    for (const table of body.querySelectorAll<HTMLTableElement>("table")) {
-      const rows = [...table.querySelectorAll<HTMLElement>("tr")].filter(row => row.parentElement?.tagName === "TBODY");
-      if (rows.length <= QUICK_TABLE_ROWS) continue;
-      for (const row of rows.slice(QUICK_TABLE_ROWS)) row.hidden = true;
-      const more = el("button", { class: "ghost table-more", onclick: () => this.backend.openNest?.() },
-        el("span", { text: t("See all {n} rows in the Nest", { n: rows.length }) }), icon("openOut", 12, 2));
-      if (!this.backend.openNest) more.hidden = true;
-      // The table sits in its scrolling region (`.table`); the action goes after that region.
-      const region = table.parentElement?.classList.contains("table") ? table.parentElement : table;
-      region.after(more);
-    }
-  }
-
-  /** Copies a whole reply, as Markdown: what was written, not how it is drawn. */
-  private copyButton(text: string): HTMLElement {
-    const button = copyTextButton(text, "msg-tool", t("Copy reply"));
-    button.prepend(icon("copy", 12, 2));
-    return button;
   }
 
   /** The paperclip: the file chooser, the files then swallowed as a drop's. */
@@ -4199,7 +3556,7 @@ export class ChatPanel {
   dismissMenus(returnFocus = false): boolean { return this.closeMenus(returnFocus); }
 
   private closeMenus(returnFocus = false): boolean {
-    if (this.mentionMenu.classList.contains("on")) {
+    if (this.mentionsMenu.isOpen()) {
       this.closeMentions();
       if (returnFocus) this.input.focus();
       return true;
@@ -4415,58 +3772,9 @@ export class ChatPanel {
     meter.setAttribute("role", "img");
   }
 
-  /** What a message says, as find reads it. */
-  private findText(m: Message): string {
-    if (m.who === "you" || m.who === "zeca" || m.who === "note") return m.text;
-    if (m.who === "ask") return `${m.target}\n${m.description ?? ""}\n${m.replied ?? ""}`;
-    return m.data.tools.map(tool => `${tool.tool} ${tool.detail}`).join("\n");
-  }
-
-  private closeFind(): void {
-    this.findOpen = false;
-    this.findInput.value = "";
-    this.paintFind(false);
-    this.input.focus();
-  }
-
   /** Marks the messages that match; `go` brings the current one into view. */
   private paintFind(go: boolean): void {
-    this.findBar.classList.toggle("on", this.findOpen);
-    const query = this.findOpen ? this.findInput.value.trim().toLowerCase() : "";
-    const hits = query ? this.messages.flatMap((m, i) => this.findText(m).toLowerCase().includes(query) ? [i] : []) : [];
-    if (hits.length) this.findAt = ((this.findAt % hits.length) + hits.length) % hits.length;
-    this.nodes.forEach((node, i) => {
-      node.classList.toggle("found", hits.includes(i));
-      node.classList.toggle("found-current", hits[this.findAt] === i);
-    });
-    this.findCount.textContent = !query ? "" : hits.length ? t("{n} of {total}", { n: this.findAt + 1, total: hits.length }) : t("No matches");
-    // The words themselves, marked where the webview can (CSS highlights); the message is marked anyway.
-    const highlights = (globalThis as { CSS?: { highlights?: Map<string, unknown> } }).CSS?.highlights;
-    const Highlight = (globalThis as { Highlight?: new (...ranges: Range[]) => unknown }).Highlight;
-    if (highlights && Highlight) {
-      const ranges: Range[] = [];
-      for (const i of hits) {
-        const walker = document.createTreeWalker(this.nodes[i], NodeFilter.SHOW_TEXT);
-        for (let text = walker.nextNode(); text; text = walker.nextNode()) {
-          const raw = text.textContent ?? "";
-          const value = raw.toLowerCase();
-          // Lowercasing that changes the length (İ) would put the ranges off: such text is marked by its message only.
-          if (value.length !== raw.length) continue;
-          for (let at = value.indexOf(query); at >= 0; at = value.indexOf(query, at + query.length)) {
-            const range = document.createRange();
-            range.setStart(text, at);
-            range.setEnd(text, at + query.length);
-            ranges.push(range);
-          }
-        }
-      }
-      if (ranges.length) highlights.set("chat-find", new Highlight(...ranges));
-      else highlights.delete("chat-find" as never);
-    }
-    if (go && hits.length) {
-      this.following = false;
-      this.nodes[hits[this.findAt]]?.scrollIntoView?.({ block: "center" });
-    }
+    this.find.paint(this.messages, this.nodes, go, () => { this.following = false; });
   }
 
   /** The step the turn's plan is on, the latest plan's. */
@@ -4631,10 +3939,6 @@ function dashes(): SVGSVGElement {
   svg.append(rect);
   return svg;
 }
-
-/** Inbox copies are named `<millis>-<original name>`. */
-const shortName = (path: string) =>
-  (path.split(/[\\/]/).pop() ?? path).replace(/^\d+-/, "");
 
 /** Zeca's flight frames side by side (wings up, gliding, down), drawn once, for the carrying bird. */
 let strip: string | null = null;

@@ -12,12 +12,21 @@ import { installWindowsDrop, type FileDropTransport } from "./windows-drop";
 import { followLinkClicks, systemBrowser } from "./links";
 import type {
   Activity as SettingsActivity,
+  ActorId,
+  AgentDefaults,
   ApiStatus,
   AppSettings,
   BranchFailure,
   BranchState,
   ChatAccess,
+  ChatActivity,
+  ChatActivityEvent,
+  ChatAnswer,
+  ChatDraft,
+  ChatMention,
   ChatProvider,
+  ChatQueued,
+  ConversationSnapshot,
   Corner,
   CreatePr,
   DictationCommandsKey, DictationGestureKey, DictationProcessingKey,
@@ -46,20 +55,32 @@ import type {
   ResumeView,
   ReviewEvent,
   RoutineList,
-  SettingsChange, SettingsPatch,
+  SettingsChange,
+  SettingsPatch,
+  SpecialistProfileView,
   Theme,
+  WaitingView,
   Workspace,
   WorktreeRow,
   ZecaSpeaks,
 } from "./contracts";
 
 export type {
+  ActorId,
+  AgentDefaults,
   ApiStatus,
   AppSettings,
   BranchFailure,
   BranchState,
   ChatAccess,
+  ChatActivity,
+  ChatActivityEvent,
+  ChatAnswer,
+  ChatDraft,
+  ChatMention,
   ChatProvider,
+  ChatQueued,
+  ConversationSnapshot,
   Corner,
   CreatePr,
   DictationCommandsKey, DictationGestureKey, DictationProcessingKey,
@@ -88,8 +109,11 @@ export type {
   ResumeView,
   ReviewEvent,
   RoutineList,
-  SettingsChange, SettingsPatch,
+  SettingsChange,
+  SettingsPatch,
+  SpecialistProfileView,
   Theme,
+  WaitingView,
   Workspace,
   WorktreeRow,
   ZecaSpeaks,
@@ -610,9 +634,6 @@ export interface MachinesView {
   build: string;
   distros: MachineRow[];
 }
-export type ChatMention = { token: string; target: { kind: "session"; agent: string; id: string } | { kind: "project"; cwd: string } };
-export type ChatQueued = { text: string; files: string[]; mentions: ChatMention[] };
-export type ChatDraft = { generation?: number; text: string; files: string[]; folder: string | null; provider: ChatProvider | null; mentions?: ChatMention[]; queued?: ChatQueued[] };
 export type ConnectionsPlace = {
   chosen: string | null;
   picked: string | null;
@@ -627,31 +648,6 @@ export type ChatSync =
   | { kind: "reset"; from: string; provider: ChatProvider; generation?: number; draft?: ChatDraft | null }
   | { kind: "opened"; from: string; conversation: OpenedConversation; draft?: ChatDraft | null }
   | { kind: "answered"; from: string; id: string; answer: ChatAnswer };
-
-/** A click on the chat's card; `always` allows the same whole command until the conversation ends. */
-export type ChatAnswer = "allow" | "deny" | "always";
-
-/** Who answers the chat's cards (ADR 0002): a card, the user's policies, or full access. */
-
-export type ChatActivityEvent =
-  | { type: "reasoning"; text: string }
-  | { type: "start"; id: string; tool: string; detail: string }
-  | { type: "end"; id: string; ok: boolean }
-  /** What the tool printed or returned: its tail, secrets redacted. */
-  | { type: "output"; id: string; text: string }
-  /** The change an editing tool makes, as diff lines (`-`, `+`, ` `, `@@ path`). */
-  | { type: "diff"; id: string; diff: string }
-  | { type: "decision"; tool: string; target: string; answer: string; by: string }
-  /** The agent's plan, the whole list each time. */
-  | { type: "plan"; steps: { text: string; status: string }[] };
-export type ChatActivity = {
-  reasoning: string;
-  tools: { id: string; tool: string; detail: string; ok: boolean | null; output?: string; diff?: string }[];
-  decisions: { tool: string; target: string; answer: string; by: string }[];
-  truncated: boolean;
-  /** `pending`, `in_progress` or `completed` each. */
-  plan?: { text: string; status: string }[];
-};
 
 export type ChatDelta =
   | { kind: "text"; text: string }
@@ -723,9 +719,6 @@ export type AgentProfileEdit =
   | { action: "copy"; preset: string; title: string; instructions: string; species: string; look: string; skill_ids: string[] }
   | { action: "update"; id: number; revision: number; title: string; instructions: string; species: string; look: string; skill_ids: string[] };
 
-export type AgentDefaults =
-  | { executor: "claude" | "codex"; model: string | null; effort: string | null }
-  | { executor: "api"; provider: string; model: string | null };
 export interface AgentProfileState { version: number; defaults: AgentDefaults; archived: boolean }
 export type AgentStateChange = { action: "defaults"; defaults: AgentDefaults } | { action: "archive"; archived: boolean };
 export interface AgentPreferenceEdit { version: number; defaults: AgentDefaults }
@@ -1270,6 +1263,10 @@ export const Bridge = {
   specialistChatDelete: (profile: string, id: number) => invoke<{ current: boolean; reset: (SpecialistCurrent & { provider: ChatProvider }) | null }>("specialist_chat_delete", { profile, id }),
   specialistChatStop: (profile: string) => invoke<void>("specialist_chat_stop", { profile }),
   specialistChatDecide: (profile: string, id: string, answer: ChatAnswer) => invoke<void>("specialist_chat_decide", { profile, id, answer }),
+  specialistChatReply: (profile: string, id: string, text: string) => invoke<void>("specialist_chat_reply", { profile, id, text }),
+  conversationDecide: (actor: ActorId, id: string, answer: ChatAnswer) => invoke<void>("conversation_decide", { actor, id, answer }),
+  conversationReply: (actor: ActorId, id: string, text: string) => invoke<void>("conversation_reply", { actor, id, text }),
+  conversationSnapshot: (actor: ActorId) => invoke<ConversationSnapshot>("conversation_snapshot", { actor }),
   roosts: () => invoke<RoostView[]>("roosts"),
   agentsDoctor: (fresh: boolean) => invoke<AgentRow[]>("agents_doctor", { fresh }),
   roostSharePreview: (key: string) => invoke<SharePreview>("roost_share_preview", { key }),

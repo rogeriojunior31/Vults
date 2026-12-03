@@ -12,6 +12,7 @@ export interface SpecialistChatBackend {
   reset: typeof Bridge.specialistChatReset;
   stop: typeof Bridge.specialistChatStop;
   decide: typeof Bridge.specialistChatDecide;
+  reply?: typeof Bridge.specialistChatReply;
   saveDraft: typeof Bridge.specialistChatDraftSet;
   rename: typeof Bridge.specialistChatRename;
   remove: typeof Bridge.specialistChatDelete;
@@ -44,6 +45,7 @@ export function specialistBackend(api: SpecialistChatBackend, profile: AgentProf
       return api.send(profile.id, text, generation(expected), folder, files);
     },
     decide: (id, answer) => api.decide(profile.id, id, answer),
+    reply: api.reply ? (id, text) => api.reply!(profile.id, id, text) : undefined,
     stop: () => api.stop(profile.id),
     reset: (_provider, expected) => api.reset(profile.id, generation(expected)),
     models: async () => [], pick: async () => ({}), setPick: async () => {},

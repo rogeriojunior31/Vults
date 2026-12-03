@@ -1,5 +1,6 @@
 // Shared wire contracts between Rust (`contracts.gen.ts`), `bridge.ts`, and UI surfaces.
 // `bridge.ts` imports exclusively from here and `./view.gen` — never from `./surfaces/` or `./island/`.
+import type { ChatProvider } from "./contracts.gen";
 import type { GridDay, WeekView } from "./view.gen";
 
 export type {
@@ -179,3 +180,58 @@ export type LocalUsage = { hours: UsageHour[]; keptFromMs: number };
 /** A conversation stopped at its engine's usage limit (T7): the reset, if the engine said, and
  *  whether a resume waits for it. */
 export type ResumeView = { conversation: number; at: number | null; waiting: boolean; gone?: boolean };
+
+/** Which conversation owner a command, state slot, or snapshot belongs to (`ARCH-4`). */
+export type ActorId = { kind: "zeca" } | { kind: "specialist"; profile: string };
+
+export type ChatAnswer = "allow" | "deny" | "always";
+export type ChatMention = { token: string; target: { kind: "session"; agent: string; id: string } | { kind: "project"; cwd: string } };
+export type ChatQueued = { text: string; files: string[]; mentions: ChatMention[] };
+export type ChatDraft = { generation?: number; text: string; files: string[]; folder: string | null; provider: ChatProvider | null; mentions?: ChatMention[]; queued?: ChatQueued[] };
+export type AgentDefaults =
+  | { executor: "claude" | "codex"; model: string | null; effort: string | null }
+  | { executor: "api"; provider: string; model: string | null };
+export type ChatActivityEvent =
+  | { type: "reasoning"; text: string }
+  | { type: "start"; id: string; tool: string; detail: string }
+  | { type: "end"; id: string; ok: boolean }
+  | { type: "output"; id: string; text: string }
+  | { type: "diff"; id: string; diff: string }
+  | { type: "decision"; tool: string; target: string; answer: string; by: string }
+  | { type: "plan"; steps: { text: string; status: string }[] };
+export type ChatActivity = {
+  reasoning: string;
+  tools: { id: string; tool: string; detail: string; ok: boolean | null; output?: string; diff?: string }[];
+  decisions: { tool: string; target: string; answer: string; by: string }[];
+  truncated: boolean;
+  plan?: { text: string; status: string }[];
+};
+export type WaitingView = {
+  id: string;
+  tool: string;
+  target: string;
+  outside: string | null;
+  fetches?: boolean;
+  description?: string | null;
+  full?: string | null;
+  added?: number;
+  removed?: number;
+  always?: boolean;
+  questions?: { question: string; options: string[] }[];
+};
+export type SpecialistProfileView = { title: string; revision: number; species: string; look: string };
+export type ConversationSnapshot = {
+  actor: ActorId;
+  seq: number;
+  generation: number;
+  current: number | null;
+  busy: boolean;
+  tools: boolean;
+  started: boolean;
+  partial: string;
+  activity: ChatActivity;
+  waiting: WaitingView[];
+  draft: ChatDraft;
+  choice: AgentDefaults | null;
+  profile: SpecialistProfileView | null;
+};

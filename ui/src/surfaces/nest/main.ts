@@ -176,6 +176,7 @@ const nest = createNest(
       reset: Bridge.specialistChatReset,
       stop: Bridge.specialistChatStop,
       decide: Bridge.specialistChatDecide,
+      reply: Bridge.specialistChatReply,
     },
     specialistShown: (profile, inView) => void Bridge.specialistShown(profile, inView).catch(() => {}),
     flock: {
