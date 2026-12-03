@@ -147,9 +147,13 @@ nothing; picking one of them switches to it.
 
 In Quick and the Nest, a ring and percentage beside the model show the selected CLI's
 fullest active plan window. **0%** is a reported zero; missing or expired windows show no
-indicator. **Warning** starts at 70%, and **Near limit** at 90%. Hover over the control for
-each reported window and its reset time, when known. The control's accessible name includes
-the usage and status. Windows disappear at their reset time without waiting for another read.
+indicator. **Warning** starts at 70%, and **Near limit** at 90%. In the Nest the pace follows the
+percentage, as Activity → Plans shows it: *Ahead of pace* when the window is being spent more than 5
+points faster than the time gone, *Under pace* when 5 points slower, *On pace* between; a window
+with no reset time has no pace. Quick's footer is too narrow for the word: it is in the tooltip
+there. Hover over the control for each reported window and its reset time, when known. The
+control's accessible name includes the usage, status and pace. Windows disappear at their reset
+time without waiting for another read.
 
 This reuses the existing Claude Code status-line readings and the optional Codex plan readings
 in Settings; opening Chat does not add provider requests. The API chat has no subscription
@@ -336,10 +340,18 @@ message then carries what was said in the old conversation, in short and up to a
 model's context, as an engine switch does. The old one stays as it was.
 
 A conversation is titled with its first message. With **Settings → Chat & voice → Name conversations
-with a model** on (off until you turn it on), a Claude Code conversation is named after its first
-reply by Claude's smallest model, which reads that first message and reply, and **Name again** in its
-menu asks again. Only Claude Code conversations are named this way, so their words go nowhere new;
-each request goes through the network gate (40 a day).
+with a model** on (off until you turn it on), a conversation is named after its first reply by the
+engine it already talks to, which reads that first message and reply (1,500 characters of each), and
+**Name again** in its menu asks again. So its words go nowhere new:
+
+- a Claude Code conversation, by Claude's smallest model;
+- a Codex conversation, by your own `codex`, read-only, without hooks, MCP servers or project
+  instructions, and not kept among Codex's sessions;
+- an API conversation, by its provider and model, with the key saved for it.
+
+A conversation in a WSL distro's folder is named by that distro's CLI. Conversations with an ACP
+agent (OpenCode, Qwen Code…) and with a specialist keep their first message as their title. Each
+request goes through the network gate (40 a day); with the switch off nothing is sent.
 
 What is saved is what the chat shows: your messages and the names of the files you sent, Zeca's
 replies, errors and stops; never a card's answer (the audit log keeps those) and never an
@@ -419,6 +431,13 @@ With the memory on, what Zeca remembers and recalls joins as well: see [Zeca's m
   It turns amber past 80%: time for a new conversation, or to let the engine compact it.
 - **Ctrl+F** (**⌘F**) finds in the conversation: it counts the messages that match, **Enter** and
   **Shift+Enter** step through them, **Escape** closes it.
+- In the Nest, **Ctrl+N** starts a new conversation and **Ctrl+B** shows or folds the list of
+  conversations beside the Chat, as the button at the left of its header does. **Settings →
+  Keyboard shortcuts** lists every key of the Nest and the chat.
+- **Ctrl+K** opens the palette: sessions, the Nest's tabs, **New conversation**, your saved
+  conversations, Settings pages and the themes (**Theme: Light**…, switched at once). Once you type,
+  it also finds every row of Settings, by its title in your language or in English, and opens
+  Settings at that row.
 - In the Nest the conversation reads in one column as wide as the composer, however wide the window.
   Each reply is signed with Zeca and the engine that wrote it, and a code block names its language.
 

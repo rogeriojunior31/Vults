@@ -1,5 +1,5 @@
 # Conversando com o Zeca
-<!-- source: b1f5211dd13c -->
+<!-- source: 1acb33a76b71 -->
 
 Os painéis laterais redimensionáveis seguem o ponteiro que iniciou o arraste, ignoram toques adicionais e encerram o arraste quando a janela perde o foco. O cancelamento preserva a largura atual e mantém os rascunhos. Quando o espaço limita um painel, o arraste e o redimensionamento pelo teclado partem da largura visível; reduzir apenas o espaço disponível não sobrescreve a largura salva. Os controles de redimensionar e recolher usam a mesma cor de foco de teclado que o restante do tema selecionado.
 
@@ -154,10 +154,13 @@ de outro motor não muda nada; escolher um deles troca para ele.
 
 No Quick e no Nest, um anel e a porcentagem ao lado do modelo mostram a janela ativa mais
 cheia do plano da CLI selecionada. **0%** é um zero informado; janelas ausentes ou expiradas
-ficam sem indicador. **Atenção** começa em 70%, e **Perto do limite** em 90%. Passe o mouse no
-controle para ver cada janela informada e seu horário de renovação, quando conhecido. O nome
-acessível do controle inclui o uso e o estado. As janelas somem no horário de renovação sem
-esperar outra leitura.
+ficam sem indicador. **Atenção** começa em 70%, e **Perto do limite** em 90%. No Nest o ritmo vem
+depois da porcentagem, como em Atividade → Planos: *Acima do ritmo* quando a janela está sendo
+gasta mais de 5 pontos à frente do tempo passado, *Abaixo do ritmo* quando 5 pontos atrás, *No
+ritmo* entre os dois; uma janela sem horário de renovação não tem ritmo. O rodapé do Quick é
+estreito demais para a palavra: ali ela fica na dica. Passe o mouse no controle para ver cada
+janela informada e seu horário de renovação, quando conhecido. O nome acessível do controle inclui
+o uso, o estado e o ritmo. As janelas somem no horário de renovação sem esperar outra leitura.
 
 Isso reaproveita as leituras existentes da linha de status do Claude Code e as leituras
 opcionais do plano do Codex nas configurações; abrir o Chat não adiciona consultas ao provedor.
@@ -358,10 +361,18 @@ modelo, como na troca de motor. A antiga continua como estava.
 
 Uma conversa recebe como título a primeira mensagem. Com **Configurações → Chat e voz → Nomear
 conversas com um modelo** ligado (desligado até você ligar), uma conversa no Claude Code ganha um
-nome depois da primeira resposta, dado pelo menor modelo do Claude, que lê essa primeira mensagem e a
-resposta; **Gerar título de novo** no menu dela pede outro. Só conversas no Claude Code são nomeadas
-assim, então as palavras delas não vão para nenhum lugar novo; cada pedido passa pelo portão de rede
-(40 por dia).
+nome depois da primeira resposta, dado pelo motor com que ela já fala, que lê essa primeira mensagem
+e a resposta (1.500 caracteres de cada); **Gerar título de novo** no menu dela pede outro. Assim as
+palavras dela não vão para nenhum lugar novo:
+
+- uma conversa no Claude Code, pelo menor modelo do Claude;
+- uma conversa no Codex, pelo seu próprio `codex`, só leitura, sem hooks, servidores MCP nem
+  instruções do projeto, e sem ficar entre as sessões do Codex;
+- uma conversa pela API, pelo provedor e modelo dela, com a chave salva para ele.
+
+Uma conversa na pasta de uma distro do WSL é nomeada pela CLI dessa distro. Conversas com um agente
+ACP (OpenCode, Qwen Code…) e com um especialista ficam com a primeira mensagem como título. Cada
+pedido passa pelo portão de rede (40 por dia); com a opção desligada nada é enviado.
 
 O que é salvo é o que o chat mostra: suas mensagens e os nomes dos arquivos que você mandou, as
 respostas do Zeca, erros e paradas; nunca a resposta a um card (o log de auditoria guarda essas) e
@@ -450,6 +461,13 @@ Com a memória ligada, o que o Zeca lembra e o que ele recupera também entram: 
   conhecida. Ele fica âmbar depois de 80%: hora de uma conversa nova, ou de deixar o motor compactá-la.
 - **Ctrl+F** (**⌘F**) busca na conversa: conta as mensagens que batem, **Enter** e
   **Shift+Enter** passam por elas, **Escape** fecha.
+- No Nest, **Ctrl+N** começa uma conversa nova e **Ctrl+B** mostra ou recolhe a lista de conversas
+  ao lado do Chat, como o botão à esquerda do cabeçalho dele. **Configurações → Atalhos de teclado**
+  lista todas as teclas do Nest e do chat.
+- **Ctrl+K** abre a paleta: sessões, as abas do Nest, **Nova conversa**, as suas conversas salvas,
+  as páginas das Configurações e os temas (**Tema: Claro**…, trocado na hora). Quando você digita,
+  ela também acha cada linha das Configurações, pelo título no seu idioma ou em inglês, e abre as
+  Configurações nessa linha.
 - No Nest a conversa é lida em uma coluna da largura do campo de texto, por mais larga que seja a
   janela. Cada resposta vem assinada pelo Zeca e pelo motor que a escreveu, e um bloco de código diz
   a sua linguagem.

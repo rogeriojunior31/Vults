@@ -54,7 +54,9 @@ Agents page and shorter copy (3).
 - [x] W4, W5 · Create PR from the chat (prepared-write card); Open PR, checks dot (*Open issue* waits for an issue linked to the conversation) · P1 · M · Needs: C4
 - [x] T2 · Pin, archive (list and Unarchive), confirm delete (always asks; no setting to turn it off) · P1 · M · Needs: C2
 - [x] X5, X6 · Ask about lines in Changes, quote a reply; *Work on this* from an issue or PR · P2 · M · Needs: C2
-- [x] T3, T4, T5 · Titles by a model (Claude Code conversations; live naming not yet run against the model); fork from a reply; search every conversation · P2 · M
+- [x] T3, T4, T5 · Titles by a model (Claude Code, Codex and API-provider conversations, each by the engine it talks to; live naming not yet run against a model); fork from a reply; search every conversation · P2 · M
+- [x] X3, X13, X15 · The palette's themes and every Settings row (opened at that row); the pace word beside the % in the chat's model picker; Ctrl+B for the Chat's conversations panel and the Nest's keys in Keyboard shortcuts · P2 · S
+- [x] X4, X9, X10, X12, X14 · Fallback when a plan is at its limit; *Open logs folder* and *Copy a report*; Quit asks while a turn runs; skills in the `/` menu; favorite models · P2 · S
 - [x] W6 · Docs and checks for the bar · P1 · S
 
 **D. Usage like t3code's** (section 11)
