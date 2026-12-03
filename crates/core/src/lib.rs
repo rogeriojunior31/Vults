@@ -640,6 +640,16 @@ pub enum Intent {
         session: SessionKey,
         name: String,
     },
+    /// A window (`island`, `nest`) shows this specialist's chat now, or none (S8-S9). Shown is
+    /// seen: the profile's ended run leaves, and an end while shown is no news.
+    SpecialistShown {
+        window: String,
+        profile: Option<String>,
+    },
+    /// The user dismissed a specialist's ended run on its card: it leaves.
+    SpecialistSeen {
+        profile: String,
+    },
 }
 
 /// The longest name a user gives a session, in characters.
@@ -675,7 +685,9 @@ impl Intent {
             | Self::DismissDigest
             | Self::DismissRecap
             | Self::SetProjectBird { .. }
-            | Self::Rename { .. } => false,
+            | Self::Rename { .. }
+            | Self::SpecialistShown { .. }
+            | Self::SpecialistSeen { .. } => false,
         }
     }
 }
@@ -1247,6 +1259,10 @@ pub struct State {
     /// Last week's recap on the island, until it is read.
     pub recap_card: Option<recap::Card>,
     pub recap_seq: u64,
+    /// The specialist chat each window shows, by window (`Intent::SpecialistShown`).
+    pub specialist_shown: BTreeMap<String, String>,
+    /// Specialists' finished runs not seen yet, by profile, after their birds left (`notify`).
+    pub specialist_news: BTreeMap<String, specialist::News>,
 }
 
 impl State {
@@ -1716,6 +1732,14 @@ fn apply(state: &mut State, input: Input, now: Instant) -> Vec<Effect> {
             state.digest = None;
             Vec::new()
         }
+        Input::User(Intent::SpecialistShown { window, profile }) => {
+            specialist::shown(state, window, profile);
+            Vec::new()
+        }
+        Input::User(Intent::SpecialistSeen { profile }) => {
+            specialist::seen(state, &profile);
+            Vec::new()
+        }
         Input::LocalHour(hour) => {
             state.local_hour = (hour < 24).then_some(hour);
             Vec::new()
@@ -1996,6 +2020,7 @@ fn apply(state: &mut State, input: Input, now: Instant) -> Vec<Effect> {
             if state.dnd_until.is_some_and(|t| now >= t) {
                 state.dnd_until = None;
             }
+            specialist::sweep(state, now);
             effects
         }
     }
