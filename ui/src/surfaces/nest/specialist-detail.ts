@@ -195,14 +195,11 @@ export function renderSpecialistDetail(ctx: SpecialistDetailContext): HTMLElemen
     }),
     el("p", {
       class: "note agent-detail-rev",
-      text: agent.built_in
-        ? t("Built-in profile · Revision {revision}", { revision: agent.revision })
-        : t("Custom profile · Revision {revision}", { revision: agent.revision }),
+      text: `${ctx.executorName(agent)} · ${agent.model || t("Default model")} · ${ctx.accessName(agent.access)} · ${agent.built_in ? t("Built-in profile · Revision {revision}", { revision: agent.revision }) : t("Custom profile · Revision {revision}", { revision: agent.revision })}`,
     }),
-    actionRow,
   );
 
-  const hero = el("header", { class: "specialist-hub-hero" }, ctx.portrait(agent), heroInfo);
+  const hero = el("header", { class: "specialist-hub-hero" }, ctx.portrait(agent), heroInfo, actionRow);
 
   // --- Tab Bar & Panel Switcher ---
   const panelMap = new Map<SpecialistDetailTab, HTMLElement>();
@@ -213,46 +210,6 @@ export function renderSpecialistDetail(ctx: SpecialistDetailContext): HTMLElemen
     for (const [id, panel] of panelMap) panel.hidden = id !== next;
     for (const [id, btn] of tabButtons) btn.setAttribute("aria-selected", String(id === next));
   };
-
-  // --- 4 Interactive Capability Summary Tiles ---
-  const mkTile = (
-    iconName: IconName,
-    label: string,
-    value: string,
-    targetTab: SpecialistDetailTab,
-    accent = false,
-  ) => {
-    const tile = el(
-      "button",
-      {
-        class: `specialist-stat-tile${accent ? " is-accent" : ""}`,
-        onclick: () => switchTab(targetTab),
-      },
-      el("span", { class: "specialist-stat-label" }, icon(iconName, 13, 2), el("span", { text: label })),
-      el("strong", { class: "specialist-stat-value", text: value }),
-    );
-    tile.type = "button";
-    return tile;
-  };
-
-  const summaryStrip = el(
-    "div",
-    { class: "specialist-stat-strip" },
-    mkTile("gear", t("Engine"), `${ctx.executorName(agent)}${agent.model ? ` · ${agent.model}` : ""}`, "access"),
-    mkTile("lock", t("Access"), ctx.accessName(agent.access), "access"),
-    mkTile("zap", t("Skills"), String(agent.skills.length), "skills", agent.skills.length > 0),
-    mkTile(
-      "plug",
-      t("Connections"),
-      hasConnectors
-        ? enabledConnectors > 0
-          ? t("{n} active", { n: enabledConnectors })
-          : t("None active")
-        : t("Isolated"),
-      "connections",
-      enabledConnectors > 0,
-    ),
-  );
 
   // --- Tab 1: Overview ---
   const liveCard = el(
@@ -327,10 +284,9 @@ export function renderSpecialistDetail(ctx: SpecialistDetailContext): HTMLElemen
 
   const overviewPanel = el(
     "div",
-    { class: "specialist-tab-panel" },
-    liveCard,
+    { class: "specialist-tab-panel specialist-overview-grid" },
     instructionsCard,
-    quickSkillsCard,
+    el("div", { class: "specialist-overview-side" }, liveCard, quickSkillsCard),
   );
 
   // --- Tab 2: Skills (Master-Detail Reader built for large SKILL.md files) ---
@@ -609,7 +565,7 @@ export function renderSpecialistDetail(ctx: SpecialistDetailContext): HTMLElemen
   }
 
   // --- Tab 4: Access & Engine ---
-  const accessPanel = el("div", { class: "specialist-tab-panel" });
+  const accessPanel = el("div", { class: "specialist-tab-panel specialist-access-grid" });
   const accessExplain = el("p", {
     class: "note specialist-access-explain",
     text: accessDescription(agent.access),
@@ -764,7 +720,6 @@ export function renderSpecialistDetail(ctx: SpecialistDetailContext): HTMLElemen
 
   return [
     hero,
-    summaryStrip,
     tabBar,
     overviewPanel,
     skillsPanel,

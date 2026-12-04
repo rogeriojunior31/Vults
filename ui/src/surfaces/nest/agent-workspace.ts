@@ -412,29 +412,34 @@ export function createAgentWorkspace(presets: AgentProfile[], back: () => void, 
     const matchesSearch = (a: Example) =>
       (executorFilter === "all" || a.executor === executorFilter) &&
       `${nameOf(a)} ${t(a.about)} ${executorName(a)}`.toLocaleLowerCase().includes(query.toLocaleLowerCase());
+    const filteredExamples = () =>
+      examples.filter(a => (filter === "archived" ? a.archived : !a.archived && (filter === "all" || (filter === "templates" ? a.built_in : !a.built_in))) && matchesSearch(a));
     const paintResults = () => {
       results.replaceChildren();
-      const matches = examples.filter(a => (filter === "archived" ? a.archived : !a.archived && (filter === "all" || (filter === "templates" ? a.built_in : !a.built_in))) && matchesSearch(a));
+      const matches = filteredExamples();
       if (!matches.some(a => a.id === selected)) selected = matches[0]?.id;
-      for (const builtIn of [false, true]) {
-        const group = matches.filter(a => a.built_in === builtIn); if (!group.length) continue;
-        const grid = el("div", { class: "agent-preview-grid" });
-        for (const agent of group) {
-          const choice = button("", () => { selected = agent.id; paintResults(); root.querySelector<HTMLButtonElement>(`[data-example="${agent.id}"]`)?.focus({ preventScroll: true }); });
-          choice.addEventListener("dblclick", () => { if (!agent.archived) openSpecialistChat(agent); });
-          choice.className = "agent-preview-card"; choice.dataset.example = agent.id; choice.setAttribute("aria-pressed", String(selected === agent.id));
-          const live = specialistLiveState(agent, sessions);
-          const dot = el("span", { class: `specialist-card-dot ${live.tone}` });
-          dot.setAttribute("title", live.label);
-          choice.append(dot, face(agent), el("strong", { text: nameOf(agent) }), el("span", { text: executorName(agent) }), el("small", { text: agent.archived ? t("Archived") : agent.built_in ? t("Template") : t("Skills: {n}", { n: agent.skills.length }) })); grid.append(choice);
-        }
-        results.append(el("h2", { text: builtIn ? t("Templates") : t("Your specialists") }), grid);
+      const grid = el("div", { class: "agent-preview-grid" });
+      for (const agent of matches) {
+        const choice = button("", () => { selected = agent.id; paintResults(); root.querySelector<HTMLButtonElement>(`[data-example="${agent.id}"]`)?.focus({ preventScroll: true }); });
+        choice.addEventListener("dblclick", () => { if (!agent.archived) openSpecialistChat(agent); });
+        choice.className = "agent-preview-card"; choice.dataset.example = agent.id; choice.setAttribute("aria-pressed", String(selected === agent.id));
+        const live = specialistLiveState(agent, sessions);
+        const dot = el("span", { class: `specialist-card-dot ${live.tone}` });
+        dot.setAttribute("title", live.label);
+        const meta = el("div", { class: "specialist-card-meta" },
+          el("strong", { text: nameOf(agent) }),
+          el("span", { text: executorName(agent) }),
+          el("small", { text: agent.archived ? t("Archived") : agent.built_in ? t("Template") : t("Skills: {n}", { n: agent.skills.length }) }),
+        );
+        choice.append(dot, face(agent), meta);
+        grid.append(choice);
       }
-      if (!matches.length) results.append(el("p", { class: "note", text: t("No matching specialists. Try another search or create one.") }));
+      if (matches.length) results.append(grid);
+      else results.append(el("p", { class: "note", text: t("No matching specialists. Try another search or create one.") }));
       paintDetail();
     };
     const paintBoard = () => {
-      const boardProfiles = examples.filter(a => !a.archived && matchesSearch(a));
+      const boardProfiles = filteredExamples();
       boardHost.replaceChildren(
         renderSpecialistBoard({
           profiles: boardProfiles,
@@ -447,7 +452,7 @@ export function createAgentWorkspace(presets: AgentProfile[], back: () => void, 
     };
     const tabs = el("div", { class: "agent-preview-filters" });
     const paintView = () => {
-      tabs.hidden = viewMode === "board";
+      tabs.hidden = false;
       if (viewMode === "board") {
         body.replaceChildren(boardHost);
         paintBoard();
@@ -456,19 +461,20 @@ export function createAgentWorkspace(presets: AgentProfile[], back: () => void, 
         paintResults();
       }
     };
+    const repaintActiveView = () => { if (viewMode === "board") paintBoard(); else paintResults(); };
     refreshBoard = () => { if (viewMode === "board") paintBoard(); };
     refreshCards = () => { if (viewMode === "cards") paintResults(); };
     const search = el("input"); search.type = "search"; search.value = query; search.placeholder = t("Search specialists"); search.setAttribute("aria-label", t("Search specialists"));
-    search.addEventListener("input", () => { query = search.value; if (viewMode === "board") paintBoard(); else paintResults(); });
+    search.addEventListener("input", () => { query = search.value; repaintActiveView(); });
     const execSelect = el("select", { class: "specialist-exec-filter" });
     execSelect.setAttribute("aria-label", t("Filter by executor"));
     for (const [id, label] of [["all", t("All executors")], ["claude", "Claude Code"], ["codex", "Codex"], ["api", "API"], ["local", t("Local model")]] as const) {
       const opt = el("option", { text: label }); opt.value = id; execSelect.append(opt);
     }
     execSelect.value = executorFilter;
-    execSelect.addEventListener("change", () => { executorFilter = execSelect.value; if (viewMode === "board") paintBoard(); else paintResults(); });
+    execSelect.addEventListener("change", () => { executorFilter = execSelect.value; repaintActiveView(); });
     for (const [id, label] of [["all", tk("All specialists")], ["mine", tk("Your specialists")], ["templates", tk("Templates")], ["archived", tk("Archived")]] as const) {
-      const choice = button(t(label), () => { filter = id; for (const child of tabs.querySelectorAll("button")) child.setAttribute("aria-pressed", String(child === choice)); paintResults(); });
+      const choice = button(t(label), () => { filter = id; for (const child of tabs.querySelectorAll("button")) child.setAttribute("aria-pressed", String(child === choice)); repaintActiveView(); });
       choice.setAttribute("aria-pressed", String(filter === id)); tabs.append(choice);
     }
     const viewToggle = el("div", { class: "agent-preview-view-toggle" });
