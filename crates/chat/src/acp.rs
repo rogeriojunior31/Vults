@@ -19,6 +19,7 @@ use vults_agents::driver::{
     AgentDriver, Ask, BoxFuture, EndReason, Event, Input, Interrupter, Sink, Spec, Usage,
 };
 
+use crate::acp_agy;
 use crate::drivers::{Release, Stop};
 use crate::{full, prompt, target};
 
@@ -230,26 +231,18 @@ fn update(u: &Value) -> Msg {
             let fields: &[&str] = if u["kind"] == "execute" {
                 &["command", "cmd", "CommandLine", "commandLine"]
             } else {
-                &[
-                    "AbsolutePath",
-                    "TargetFile",
-                    "filePath",
-                    "filepath",
-                    "file_path",
-                    "path",
-                    "url",
-                    "query",
-                    "pattern",
-                ]
+                &["AbsolutePath", "TargetFile", "filePath", "filepath", "file_path", "path", "url", "query", "pattern"]
             };
             let located = u["kind"] != "execute";
+            let tool = tool_name(u["kind"].as_str().unwrap_or_default(), &text("title"));
             let detail = fields
                 .iter()
                 .find_map(|k| raw[*k].as_str())
                 .or_else(|| located.then(|| u["locations"][0]["path"].as_str()).flatten())
                 .map(str::trim)
                 .filter(|d| !d.is_empty())
-                .map(str::to_string);
+                .map(str::to_string)
+                .or_else(|| acp_agy::extract_update_steps_summary(&tool, input.as_ref().unwrap_or(raw)));
             let end = match u["status"].as_str() {
                 Some("completed") => Some(true),
                 Some("failed") => Some(false),
@@ -260,7 +253,7 @@ fn update(u: &Value) -> Msg {
             }
             Msg::Tool {
                 id: text("toolCallId"),
-                tool: tool_name(u["kind"].as_str().unwrap_or_default(), &text("title")),
+                tool,
                 detail,
                 end,
                 mutates: matches!(u["kind"].as_str(), Some("edit" | "delete" | "move" | "execute")),
@@ -301,10 +294,7 @@ fn change_of(u: &Value) -> Option<String> {
             )
         })
         .collect();
-    crate::diff_bounded(&parts.join(
-        "
-",
-    ))
+    crate::diff_bounded(&parts.join("\n"))
 }
 
 /// A call's input: its `rawInput`, or else the arguments it streams as its text before it runs
@@ -401,17 +391,7 @@ fn shell_words(parts: &[Value]) -> Option<String> {
 
 /// The keys a command's input may hold besides its command and its folder: anything else could
 /// change what runs, unseen on the card.
-const COMMAND_KEYS: &[&str] = &[
-    "command",
-    "cmd",
-    "cwd",
-    "workdir",
-    "dir_path",
-    "directory",
-    "description",
-    "timeout",
-    "is_background",
-];
+const COMMAND_KEYS: &[&str] = &["command", "cmd", "cwd", "workdir", "dir_path", "directory", "description", "timeout", "is_background"];
 
 /// The card for a permission, named whole: the command, or the file and its change, or the address.
 /// None when it can't be (no command, input it doesn't know, no file or more than one, a path that
@@ -474,11 +454,7 @@ fn ask_of(call: &Value) -> Option<Ask> {
                     .filter_map(|l| l["path"].as_str().map(str::to_string)),
             );
             let named = paths.len();
-            paths.extend(
-                ["filePath", "filepath", "file_path", "path", "absolute_path"]
-                    .iter()
-                    .filter_map(|k| raw[*k].as_str().map(str::to_string)),
-            );
+            paths.extend(["filePath", "filepath", "file_path", "path", "absolute_path"].iter().filter_map(|k| raw[*k].as_str().map(str::to_string)));
             if paths.iter().any(|p| p.contains('\n')) {
                 return None;
             }
@@ -602,6 +578,10 @@ struct Conn {
     /// The config option its session takes a model by (`configOptions`, category `model`):
     /// newer agents' way (OpenCode); without it, `session/set_model`.
     model_option: Option<String>,
+    /// The config option and allowed values for `thought_level`, when offered.
+    thought_option: Option<(String, Vec<String>)>,
+    /// Whether `initialize` advertises `_meta.antigravity.systemPrompt.append`.
+    system_prompt_append: bool,
     /// The end of what it said on stderr, for the error when it stops.
     said: Arc<std::sync::Mutex<String>>,
 }
@@ -627,9 +607,7 @@ fn tail_stderr(stderr: Stdout) -> Arc<std::sync::Mutex<String>> {
 /// A refusal that means the agent wants its user signed in first.
 fn wants_sign_in(error: &str) -> bool {
     let e = error.to_lowercase();
-    ["auth", "sign in", "log in", "login", "credential"]
-        .iter()
-        .any(|w| e.contains(w))
+    ["auth", "sign in", "log in", "login", "credential"].iter().any(|w| e.contains(w))
 }
 
 impl Drop for Conn {
@@ -683,6 +661,8 @@ impl Conn {
             auth: Vec::new(),
             close: false,
             model_option: None,
+            thought_option: None,
+            system_prompt_append: false,
             said,
         };
         let init = conn
@@ -705,6 +685,7 @@ impl Conn {
         conn.load = init["agentCapabilities"]["loadSession"] == true;
         conn.resume = init["agentCapabilities"]["sessionCapabilities"]["resume"].is_object();
         conn.close = init["agentCapabilities"]["sessionCapabilities"]["close"].is_object();
+        conn.system_prompt_append = acp_agy::supports_system_prompt_append(&init);
         conn.auth = init["authMethods"]
             .as_array()
             .into_iter()
@@ -714,11 +695,34 @@ impl Conn {
         Ok(conn)
     }
 
-    /// Notes how a session it opened takes a model.
+    /// Notes how a session it opened takes a model and thinking level.
     fn opened(&mut self, session: &Value) {
         if let Some(id) = model_option(session) {
             self.model_option = Some(id);
         }
+        if let Some(options) = session["configOptions"].as_array() {
+            self.thought_option = acp_agy::parse_thought_level_options(options);
+        }
+    }
+
+    /// Sets the session's `thought_level` config option when supported and mapped.
+    async fn set_thought_level(
+        &mut self,
+        session: &str,
+        effort: vults_agents::driver::Effort,
+    ) -> Result<(), String> {
+        let Some((config_id, allowed)) = &self.thought_option else {
+            return Ok(());
+        };
+        let Some(value) = acp_agy::resolve_thought_level(effort, allowed) else {
+            return Ok(());
+        };
+        self.call(
+            "session/set_config_option",
+            json!({ "sessionId": session, "configId": config_id, "value": value }),
+        )
+        .await
+        .map(|_| ())
     }
 
     /// The session's model: by its config option when it has one, else `session/set_model`.
@@ -867,40 +871,28 @@ pub async fn models_on(
     Ok(models)
 }
 
+fn config_option<'a>(v: &'a Value, category: &str) -> Option<&'a Value> {
+    v["configOptions"].as_array()?.iter().find(|o| o["category"] == category)
+}
+
 /// The id of a session's model option (`configOptions`, category `model`), if it has one.
 fn model_option(session: &Value) -> Option<String> {
-    session["configOptions"]
-        .as_array()?
-        .iter()
-        .find(|o| o["category"] == "model")?["id"]
-        .as_str()
-        .map(str::to_string)
+    config_option(session, "model")?["id"].as_str().map(str::to_string)
 }
 
 /// The model a new session runs: its model option's value (newer agents), else
 /// `models.currentModelId`.
 fn current_model(made: &Value) -> Option<String> {
-    let option = made["configOptions"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .find(|o| o["category"] == "model");
-    match option {
-        Some(o) => o["currentValue"].as_str(),
-        None => made["models"]["currentModelId"].as_str(),
-    }
-    .map(str::to_string)
+    config_option(made, "model")
+        .and_then(|o| o["currentValue"].as_str())
+        .or_else(|| made["models"]["currentModelId"].as_str())
+        .map(str::to_string)
 }
 
 /// A new session's models, `(id, name)` each: its model option's choices (newer agents), else
 /// `models.availableModels`.
 fn model_list(made: &Value) -> Vec<(String, String)> {
-    let option = made["configOptions"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .find(|o| o["category"] == "model");
-    let (list, id, name) = match option {
+    let (list, id, name) = match config_option(made, "model") {
         Some(o) => (&o["options"], "value", "name"),
         None => (&made["models"]["availableModels"], "modelId", "name"),
     };
@@ -990,11 +982,15 @@ impl AcpDriver {
                     .map(|v| conn.opened(&v))
             }
             None => {
-                let params = json!({ "cwd": cwd, "mcpServers": mcp_servers(&self.spec) });
+                let mut params = json!({ "cwd": cwd, "mcpServers": mcp_servers(&self.spec) });
+                let instructions = crate::instructions(&self.spec);
+                if let Some(meta) = acp_agy::session_new_meta(Some(instructions.as_str()), conn.system_prompt_append) {
+                    params["_meta"] = meta;
+                }
                 let mut made = conn.call("session/new", params.clone()).await;
                 // Signed in already (its own login), it may still want to be told which way.
                 if made.as_ref().is_err_and(|e| wants_sign_in(e)) && conn.sign_in().await {
-                    made = conn.call("session/new", params).await;
+                    made = conn.call("session/new", params.clone()).await;
                 }
                 let made = made.map_err(|e| {
                     if wants_sign_in(&e) {
@@ -1012,7 +1008,7 @@ impl AcpDriver {
                     .filter(|s| !s.is_empty())
                     .ok_or("no session id")?;
                 self.session = Some(id.to_string());
-                self.primed = false;
+                self.primed = params.get("_meta").is_some();
                 self.fresh = true;
                 Ok(())
             }
@@ -1028,6 +1024,9 @@ impl AcpDriver {
             // One it no longer has (removed since it was picked): its own default then.
             let _ = conn.set_model(&id, &model).await;
         }
+        if let (Some(effort), Some(id)) = (self.spec.effort, self.session.clone()) {
+            let _ = conn.set_thought_level(&id, effort).await;
+        }
         self.conn = Some(conn);
         self.repick = false;
         Ok(())
@@ -1042,13 +1041,18 @@ impl AcpDriver {
             connected = self.connect() => connected?,
         }
         let session = self.session.clone().ok_or("no session")?;
-        // A model picked in the middle of the conversation: this session takes it now.
+        // A model or effort picked in the middle of the conversation: this session takes it now.
         if std::mem::take(&mut self.repick)
-            && let (Some(model), Some(conn)) = (self.spec.model.clone(), self.conn.as_mut())
+            && let Some(conn) = self.conn.as_mut()
         {
-            conn.set_model(&session, &model)
-                .await
-                .map_err(|e| format!("{} won't take that model: {e}", self.agent.title))?;
+            if let Some(model) = self.spec.model.clone() {
+                conn.set_model(&session, &model)
+                    .await
+                    .map_err(|e| format!("{} won't take that model: {e}", self.agent.title))?;
+            }
+            if let Some(effort) = self.spec.effort {
+                let _ = conn.set_thought_level(&session, effort).await;
+            }
         }
         let instructions = crate::instructions(&self.spec);
         let system = (!self.primed && !instructions.trim().is_empty()).then_some(instructions);
@@ -1074,6 +1078,7 @@ impl AcpDriver {
         // A change an agent shows only in its permission request (OpenCode), kept until its call
         // is told.
         let mut changes: std::collections::HashMap<String, String> = std::collections::HashMap::new();
+        let mut after_tool = false;
         loop {
             let line = tokio::select! {
                 biased;
@@ -1158,7 +1163,13 @@ impl AcpDriver {
                     conn.answer(&req, answer).await?;
                 }
                 Msg::Request { id: req } => conn.refuse(&req).await?,
-                Msg::Text(t) => sink.event(Event::Text(t)).await,
+                Msg::Text(t) => {
+                    let clean = acp_agy::strip_agy_chunk_artifact(&t, after_tool);
+                    if !clean.is_empty() {
+                        after_tool = false;
+                        sink.event(Event::Text(clean.to_string())).await;
+                    }
+                }
                 Msg::Thought(t) => sink.event(Event::Reasoning(t)).await,
                 Msg::Plan(steps) => sink.event(Event::Plan(steps)).await,
                 Msg::Tool {
@@ -1171,6 +1182,14 @@ impl AcpDriver {
                     input,
                     diff,
                 } => {
+                    after_tool = true;
+                    let effective_tool = tools.get(&id).map(|(t, _)| t.as_str()).unwrap_or(&tool);
+                    let detail = detail.or_else(|| {
+                        input.as_ref().and_then(|v| acp_agy::extract_update_steps_summary(effective_tool, v))
+                    });
+                    let plan_steps = (!foreign)
+                        .then(|| input.as_ref().and_then(|v| acp_agy::extract_update_steps(effective_tool, v)))
+                        .flatten();
                     said.note(&id, kind, input);
                     // What its own settings allow it runs unasked, as in its terminal: the
                     // activity says so, and the turn goes on.
@@ -1195,6 +1214,9 @@ impl AcpDriver {
                         })
                         .await;
                         tools.insert(id.clone(), (tool, true));
+                    }
+                    if let Some(steps) = plan_steps {
+                        sink.event(Event::Plan(steps)).await;
                     }
                     // Its change, once told: the update or the request that carries it may come
                     // before or after.
@@ -1274,7 +1296,7 @@ impl AgentDriver for AcpDriver {
     }
 
     fn set_pick(&mut self, model: Option<String>, effort: Option<vults_agents::driver::Effort>) {
-        if model.is_some() && model != self.spec.model {
+        if (model.is_some() && model != self.spec.model) || effort != self.spec.effort {
             self.repick = true;
         }
         self.spec.model = model;
@@ -1400,13 +1422,7 @@ mod tests {
         assert_eq!(model_option(&newer).as_deref(), Some("model"));
         assert_eq!(
             model_list(&made),
-            [
-                (
-                    "gemini-4-hydrogen-high".to_string(),
-                    "Gemini 4 Hydrogen (High)".to_string()
-                ),
-                ("bare".to_string(), "bare".to_string())
-            ]
+            [("gemini-4-hydrogen-high".into(), "Gemini 4 Hydrogen (High)".into()), ("bare".into(), "bare".into())]
         );
     }
 
@@ -1419,13 +1435,7 @@ mod tests {
     #[test]
     fn an_edit_call_brings_its_diff() {
         let call = r#"{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s","update":{"sessionUpdate":"tool_call","toolCallId":"c","kind":"edit","title":"Edit","rawInput":{"filePath":"/w/a.txt"},"content":[{"type":"diff","path":"/w/a.txt","oldText":"old","newText":"new"}]}}}"#;
-        assert!(
-            matches!(classify(call), Msg::Tool { diff: Some(ref d), .. } if d == "@@ /w/a.txt
--old
-+new"),
-            "{:?}",
-            classify(call)
-        );
+        assert!(matches!(classify(call), Msg::Tool { diff: Some(ref d), .. } if d == "@@ /w/a.txt\n-old\n+new"), "{:?}", classify(call));
     }
 
     #[cfg(unix)]
@@ -1481,12 +1491,7 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn a_permission_is_named_whole() {
-        let Msg::Permission {
-            ask: Some(ask),
-            options,
-            ..
-        } = classify(OPENCODE_EDIT)
-        else {
+        let Msg::Permission { ask: Some(ask), options, .. } = classify(OPENCODE_EDIT) else {
             panic!("not a permission");
         };
         assert_eq!(
@@ -1603,22 +1608,15 @@ mod tests {
         assert_eq!(classify(chunk), Msg::Text("done".into()));
         // OpenCode names the call first, and what it runs a moment later.
         let call = r#"{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s","update":{"sessionUpdate":"tool_call","toolCallId":"t1","title":"bash","kind":"execute","status":"pending","rawInput":{}}}}"#;
-        assert!(
-            matches!(classify(call), Msg::Tool { ref tool, detail: None, end: None, .. } if tool == "Bash")
-        );
+        assert!(matches!(classify(call), Msg::Tool { ref tool, detail: None, end: None, .. } if tool == "Bash"));
+        let steps = r#"{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s","update":{"sessionUpdate":"tool_call","toolCallId":"t2","title":"Run update_steps","kind":"other","status":"in_progress","rawInput":{"steps":[{"title":"A","status":"completed"},{"title":"B","status":"in_progress"}]}}}}"#;
+        assert!(matches!(classify(steps), Msg::Tool { detail: Some(ref d), .. } if d == "Plan (2/2): B"));
         let going = r#"{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s","update":{"sessionUpdate":"tool_call_update","toolCallId":"t1","status":"in_progress","kind":"execute","title":"cat hello.txt","rawInput":{"command":"cat hello.txt"}}}}"#;
         assert!(matches!(classify(going), Msg::Tool { detail: Some(ref d), .. } if d == "cat hello.txt"));
         let done = r#"{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s","update":{"sessionUpdate":"tool_call_update","toolCallId":"t1","status":"failed"}}}"#;
         assert!(matches!(classify(done), Msg::Tool { end: Some(false), .. }));
         let cost = r#"{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s","update":{"sessionUpdate":"usage_update","used":11766,"size":200000,"cost":{"amount":0.25,"currency":"USD"}}}}"#;
-        assert_eq!(
-            classify(cost),
-            Msg::Usage {
-                cost: Some(0.25),
-                used: Some(11766),
-                size: Some(200000)
-            }
-        );
+        assert_eq!(classify(cost), Msg::Usage { cost: Some(0.25), used: Some(11766), size: Some(200000) });
         // Anything else asked of us (we offered no file system) is refused.
         let fs = r#"{"jsonrpc":"2.0","id":1,"method":"fs/write_text_file","params":{"path":"/w/a","content":"x"}}"#;
         assert!(matches!(classify(fs), Msg::Request { .. }));
@@ -1646,10 +1644,7 @@ mod tests {
         assert!(inside(&dir, &p("src/a.rs")));
         assert!(inside(&dir, &p("new/deep/file.txt")), "a file not made yet");
         assert!(!inside(&dir, &p(".git/hooks/pre-commit")));
-        assert!(
-            !inside(&dir, &p("vendor/lib/.GIT/config")),
-            "any .git, in any case"
-        );
+        assert!(!inside(&dir, &p("vendor/lib/.GIT/config")), "any .git, in any case");
         assert!(!inside(&dir, &p("../other/a.rs")));
         assert!(!inside(&dir, "src/a.rs"), "a relative path is not trusted");
         assert!(!inside(&dir, "/etc/passwd"));
@@ -1671,8 +1666,6 @@ mod tests {
         let keys: Vec<&str> = agents().iter().map(|a| a.name).collect();
         assert_eq!(keys, ["antigravity", "opencode", "qwen", "copilot", "kimi"]);
         // OpenCode asks before each tool only through the config handed to its process.
-        assert!(
-            agent("opencode").is_some_and(|a| a.env.iter().any(|(k, _)| *k == "OPENCODE_CONFIG_CONTENT"))
-        );
+        assert!(agent("opencode").is_some_and(|a| a.env.iter().any(|(k, _)| *k == "OPENCODE_CONFIG_CONTENT")));
     }
 }

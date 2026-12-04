@@ -19,6 +19,7 @@ macro_rules! persona {
 }
 
 pub mod acp;
+mod acp_agy;
 pub mod activity;
 mod api;
 pub mod btw;
@@ -31,9 +32,7 @@ mod codex_isolation;
 mod mcp_tools;
 pub mod model_prices;
 #[cfg(any(target_os = "linux", windows))]
-pub use mcp_tools::answer as specialist_mcp_answer;
-#[cfg(any(target_os = "linux", windows))]
-pub use mcp_tools::stdio as specialist_mcp_main;
+pub use mcp_tools::{answer as specialist_mcp_answer, stdio as specialist_mcp_main};
 mod codex_server;
 pub mod consult_codex;
 pub mod drivers;
