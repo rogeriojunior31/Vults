@@ -3,6 +3,7 @@ import type {
   ChatAccess,
   ChatEngines,
   ChatProvider,
+  ChatWorkLog,
   ConnectorStatus,
   ConnectorZecaTools,
   Corner,
@@ -170,6 +171,7 @@ export interface SettingsState {
   permissionEvents: number;
   dictationPermission: DictationPermission;
   chatAccess: ChatAccess;
+  chatWorkLog: ChatWorkLog;
   memory: boolean;
   journalSummary: boolean;
   localEmbeddings: boolean;

@@ -264,6 +264,7 @@ void settings.then((s) => {
   island.companion.setNative(s.nativeChat);
   island.companion.setFallback(s.chatFallback ?? null);
   island.companion.setAccess(s.chatAccess);
+  island.setWorkLog(s.chatWorkLog ?? "all");
   island.setLookSetting(s.zecaLook);
   island.render(island.last());
 });
@@ -293,6 +294,7 @@ Bridge.onSettings((s) => {
   if (s.nativeChat !== undefined) island.companion.setNative(s.nativeChat);
   if (s.chatFallback !== undefined) island.companion.setFallback(s.chatFallback);
   if (s.chatAccess !== undefined) island.companion.setAccess(s.chatAccess);
+  if (s.chatWorkLog !== undefined) island.setWorkLog(s.chatWorkLog);
   if (s.zecaLook !== undefined) island.setLookSetting(s.zecaLook);
   island.render(island.last());
 });

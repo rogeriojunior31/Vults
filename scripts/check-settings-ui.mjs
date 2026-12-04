@@ -113,7 +113,7 @@ globalThis.Option = class extends Element {
   constructor(label, value, _default, selected) { super("option"); this.textContent = label; this.value = value; this.selected = selected; }
 };
 const settings = { dictationCommands: true, dictationCommandChat: false, dictationVocabulary: true, dictationProjectVocabulary: true, dictationMusic: "lower", dictationCancelByVoice: true, dictationSpokenCode: true, dictationCutRepeats: true, dictationRetryBase: true, dictationMicrophone: null, dictationInsert: false, dictationInsertAvailable: true, dictationWayland: true, dictationKeep: "30", dictationCaption: true, dictationSound: true, dictationDoubleTap: true, dictationSpaceLock: true, dictationEscapeCancel: true, sounds: true, volume: 50, foldAfter: 15, lang: "en", language: null, zeca: true,
-  zecaSpecies: "atratus", zecaLook: "auto", flock: "brazil", nativeChat: true, chatAccess: "ask", memory: true,
+  zecaSpecies: "atratus", zecaLook: "auto", flock: "brazil", nativeChat: true, chatAccess: "ask", chatWorkLog: "all", memory: true,
   presence: "island", settingsPath: "/home/example/settings.json", dataPath: "/home/example/vults" };
 globalThis.settingsTestBridge = new Proxy({}, { get: (_obj, name) => {
   if (name.startsWith("on")) return cb => { events[name] = cb; };
@@ -679,6 +679,12 @@ root.parentElement.querySelectorAll("button").find(b => b.className === "dialog-
 assert.equal(routes.at(-1), "closed", "The dialog's close button returns to the Nest");
 await go("Chat & voice");
 assert.equal(rowNamed("Language you speak"),undefined,"Chat links to the shared voice editor instead of duplicating it");
+const workLogSelect = rowNamed("Work log")?.querySelector("select");
+assert.ok(workLogSelect, "Chat & voice includes the Work log visibility control");
+workLogSelect.value = "2"; workLogSelect.fire("change"); await tick();
+assert.deepEqual(writes.at(-1), ["setChatWorkLog", "errors"]);
+events.onSettings({ chatWorkLog: "zen" }); await tick();
+assert.equal(rowNamed("Work log")?.querySelector("select")?.value, "3", "Live settings delta updates Work log selection");
 button("Dictation settings").fire("click"); assert.equal(page().querySelector("h1").textContent, "Dictation");
 assert.ok(root.querySelector(".settings-page-picker"), "Global Settings navigation stays available");
 await go("Keyboard shortcuts");

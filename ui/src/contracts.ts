@@ -8,6 +8,7 @@ export type {
   AppSettings,
   ChatAccess,
   ChatProvider,
+  ChatWorkLog,
   Corner,
   DictationCommandsKey,
   DictationGestureKey,

@@ -12,6 +12,7 @@ import type {
   ChatMention,
   ChatPick,
   ChatProvider,
+  ChatWorkLog,
   ConversationView,
   Diff,
   ModelChoice,
@@ -144,6 +145,8 @@ export interface ChatPanelOptions {
     species: string;
     look: string;
   };
+  /** Initial work log visibility mode (defaults to `"all"`). */
+  workLog?: ChatWorkLog;
   /** How a reply is drawn: the island's light Markdown, or the Nest's full one. */
   render?: (text: string) => DocumentFragment;
 }
@@ -194,7 +197,7 @@ export type Ask = {
 };
 
 /** A turn's activity; `took` is how long the turn ran, when this window saw it run. */
-export type ActivityMessage = { who: "activity"; data: ChatActivity; ended: boolean; took?: number };
+export type ActivityMessage = { who: "activity"; data: ChatActivity; ended: boolean; took?: number; superseded?: boolean };
 
 export type Message =
   | ActivityMessage

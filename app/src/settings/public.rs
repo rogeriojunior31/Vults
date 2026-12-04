@@ -8,7 +8,9 @@ use tauri::AppHandle;
 use super::dictation::{dictation_insert_available, dictation_wayland};
 use super::general::{epoch_now, resolve};
 use super::storage::path;
-use super::{ChatAccess, FOLD_AFTER, IslandSpot, OpenLinks, Settings, SettingsState, Theme, VOLUME_MAX};
+use super::{
+    ChatAccess, ChatWorkLog, FOLD_AFTER, IslandSpot, OpenLinks, Settings, SettingsState, Theme, VOLUME_MAX,
+};
 
 /// What the windows may read.
 #[derive(Serialize, Clone)]
@@ -119,6 +121,9 @@ pub struct Public {
     pub chat_settle_days: Option<u32>,
     #[serde(rename = "chatAccess")]
     pub chat_access: ChatAccess,
+    #[serde(rename = "chatWorkLog")]
+    #[cfg_attr(test, ts(as = "crate::contracts::ts::ChatWorkLog"))]
+    pub chat_work_log: ChatWorkLog,
     pub memory: bool,
     #[serde(rename = "journalSummary")]
     pub journal_summary: bool,
@@ -235,6 +240,7 @@ fn public(s: Settings, autostart: bool) -> Public {
         chat_titles: s.chat_titles,
         chat_settle_days: s.chat_settle_days,
         chat_access: s.chat_access,
+        chat_work_log: s.chat_work_log,
         memory: s.memory,
         journal_summary: s.journal_summary,
         local_embeddings: s.local_embeddings,

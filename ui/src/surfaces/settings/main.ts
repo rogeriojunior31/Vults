@@ -147,7 +147,7 @@ const state: SettingsState = {
   dictationWayland: false,
   permissionEvents: 0,
   dictationPermission: "off",
-  chatAccess: "ask",
+  chatAccess: "ask", chatWorkLog: "all",
   memory: false,
   journalSummary: false,
   localEmbeddings: false,
@@ -972,7 +972,7 @@ void Bridge.appSettings().then((s) => {
   if (!state.dictationInsertChanged) state.dictationInsert = s.dictationInsert;
   state.dictationInsertAvailable = s.dictationInsertAvailable;
   state.dictationWayland = s.dictationWayland;
-  state.chatAccess = s.chatAccess;
+  state.chatAccess = s.chatAccess; state.chatWorkLog = s.chatWorkLog ?? "all";
   state.memory = s.memory;
   state.journalSummary = s.journalSummary;
   state.localEmbeddings = s.localEmbeddings;
@@ -1172,10 +1172,8 @@ Bridge.onSettings((s) => {
     state.presence = s.presence;
     render();
   }
-  if (s.chatAccess !== undefined && s.chatAccess !== state.chatAccess) {
-    state.chatAccess = s.chatAccess;
-    if (state.page === "chat" || state.page === "approvals") render();
-  }
+  if (s.chatAccess !== undefined && s.chatAccess !== state.chatAccess) { state.chatAccess = s.chatAccess; if (state.page === "chat" || state.page === "approvals") render(); }
+  if (s.chatWorkLog !== undefined && s.chatWorkLog !== state.chatWorkLog) { state.chatWorkLog = s.chatWorkLog; if (state.page === "chat") render(); }
   if (s.dndUntil !== undefined) {
     state.dndUntil = s.dndUntil;
     if (state.page === "sound") render();

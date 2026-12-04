@@ -29,7 +29,7 @@ pub use storage::*;
 
 /// Bump when a key is added or changes meaning: from 0.1.1 on, an older release then keeps a
 /// copy of the file before it writes back only the keys it knows. 0.1.0 does not read it.
-pub(crate) const VERSION: u32 = 55;
+pub(crate) const VERSION: u32 = 56;
 
 /// The `data-theme` of every window. The three SP Night themes come from the sp-night palette.
 #[derive(Serialize, Deserialize, Debug, Clone, Copy, Default, PartialEq)]
@@ -101,6 +101,28 @@ pub enum ChatAccess {
 impl ChatAccess {
     fn is_ask(&self) -> bool {
         *self == Self::Ask
+    }
+}
+
+/// What the chat's work log shows (`CHAT-3`).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum ChatWorkLog {
+    /// Hide succeeded tool rows, keeping running and failed rows visible.
+    HideSucceeded,
+    /// Show only failed tool rows and denials.
+    Errors,
+    /// Hide the work log completely (final replies and active decision cards only).
+    Zen,
+    /// Show all steps (folded once a turn finishes).
+    #[default]
+    #[serde(other)]
+    All,
+}
+
+impl ChatWorkLog {
+    fn is_all(&self) -> bool {
+        *self == Self::All
     }
 }
 
@@ -403,6 +425,9 @@ pub struct Settings {
     /// the user chooses their policies or full access.
     #[serde(default, skip_serializing_if = "ChatAccess::is_ask")]
     pub chat_access: ChatAccess,
+    /// What the chat's work log shows (`all`, `hide-succeeded`, `errors`, `zen`, from version 56).
+    #[serde(default, skip_serializing_if = "ChatWorkLog::is_all")]
+    pub chat_work_log: ChatWorkLog,
     /// Permission level selected separately for each built-in or custom specialist profile.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub specialist_access: BTreeMap<String, ChatAccess>,
@@ -731,6 +756,7 @@ impl Default for Settings {
             chat_titles: false,
             chat_settle_days: None,
             chat_access: ChatAccess::Ask,
+            chat_work_log: ChatWorkLog::All,
             specialist_access: BTreeMap::new(),
             specialist_github: BTreeMap::new(),
             chat_picks: BTreeMap::new(),

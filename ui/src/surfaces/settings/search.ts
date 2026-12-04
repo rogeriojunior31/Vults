@@ -66,6 +66,7 @@ const ROW_TERMS: Record<string, string> = {
   "Search key": tk("API key, Brave"),
   "Web for Zeca": tk("internet, browse, web search"),
   "Name conversations with a model": tk("titles, conversation names"),
+  "Work log": tk("activity, tool calls, zen, errors, hide succeeded"),
   "Keep usage for": tk("retention, days"),
   "Your prices": tk("price override, alias, custom price"),
   "Always allowed": tk("rules, always, allow"),

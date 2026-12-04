@@ -97,6 +97,21 @@ fn settings_patch_scope_enforces_security_sensitive_boundaries() {
         assert!(!patch.scope().allows("untrusted"));
     }
     assert_eq!(SettingsPatch::Theme(Theme::Light).scope(), SurfaceScope::CardHost);
+    for mode in [
+        ChatWorkLog::All,
+        ChatWorkLog::HideSucceeded,
+        ChatWorkLog::Errors,
+        ChatWorkLog::Zen,
+    ] {
+        let patch = SettingsPatch::ChatWorkLog(mode);
+        assert_eq!(patch.scope(), SurfaceScope::CardHost);
+        assert!(patch.scope().allows(crate::SETTINGS));
+        assert!(patch.scope().allows(crate::ISLAND));
+        assert!(patch.scope().allows(crate::NEST));
+        assert!(!patch.scope().allows(crate::SETUP));
+        assert!(!patch.scope().allows(crate::WIDGET));
+        assert!(!patch.scope().allows("untrusted"));
+    }
 
     // UI/display preferences without privilege escalation stay Any.
     for patch in [
@@ -139,6 +154,8 @@ fn settings_patch_round_trips_wire_json() {
         r#"{"field":"sounds","value":false}"#,
         r#"{"field":"openLinks","value":"preview"}"#,
         r#"{"field":"chatAccess","value":"full"}"#,
+        r#"{"field":"chatWorkLog","value":"hide-succeeded"}"#,
+        r#"{"field":"chatWorkLog","value":"zen"}"#,
         r#"{"field":"lab","value":{"id":"wsl","on":true}}"#,
         r#"{"field":"dictationProcessing","value":{"key":"projectVocabulary","on":true}}"#,
         r#"{"field":"dictationGesture","value":{"key":"doubleTap","on":false}}"#,

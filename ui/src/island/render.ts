@@ -29,18 +29,7 @@ import { quickRecipients, type QuickRecipientDeps } from "./recipient";
 import type { AgentProfile, ChatAccess, ChatDelta, ChatSync, Dropped } from "../bridge";
 import { IslandMachine, nestHoldsCards, nestIsOpen, presenceNow, type Mode } from "./fsm";
 import { icon, type IconName } from "./icons";
-import {
-  BIRD_W,
-  COMPACT_H,
-  COMPACT_SCENE,
-  COMPACT_W,
-  FOCUS_SCENE,
-  compactAt,
-  HABITAT_PLACES,
-  HABITAT_SCENE,
-  HABITAT_W,
-  Scene,
-} from "./scene";
+import { BIRD_W, COMPACT_H, COMPACT_SCENE, COMPACT_W, FOCUS_SCENE, compactAt, HABITAT_PLACES, HABITAT_SCENE, HABITAT_W, Scene } from "./scene";
 import { Ticker, tickerSteps } from "./ticker";
 import { Sky, type SkyBox, type SkyPerch } from "./sky";
 import { assignSpecies, setZeca as setZecaShown, setZecaLook, zecaLook, zecaShown, zecaSpecies } from "./flock";
@@ -301,6 +290,7 @@ export interface Island {
   readonly chat: ChatPanel;
   /** Zeca's own chat, whatever Quick shows: his stream and settings go to it. */
   companion: ChatPanel;
+  setWorkLog(mode: import("../bridge").ChatWorkLog): void;
   /** Every chat panel Quick holds, for what each must hear (the language). */
   chats(): ChatPanel[];
   receiveSpecialist(profile: string, delta: ChatDelta): void;
@@ -449,6 +439,7 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
     // whole (exclusive) while its keys are on, and only then.
     if (before !== `${holding.size > 0}|${holding.has("keys")}`) actions.chat.keyboard(holding.size > 0, holding.has("keys"));
   };
+  let chatWorkLog: import("../bridge").ChatWorkLog = "all";
   const companionChat = new ChatPanel({ ...actions.chat, keyboard: (on) => holdKeys("chat", on) }, () => render(raw));
   /** The chat shown: Zeca's or a specialist's, each its own panel (the Nest's, in Quick's size). */
   let chat = companionChat;
@@ -458,7 +449,7 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
     ...(actions.profileChat ? { api: actions.profileChat } : {}),
     ...(actions.profileAccess ? { setAccess: actions.profileAccess } : {}),
     panel: (backend, identity) => {
-      const panel = new ChatPanel({ ...backend, keyboard: (on) => holdKeys("chat", on) }, () => render(raw), { window: "island", specialist: identity });
+      const panel = new ChatPanel({ ...backend, keyboard: (on) => holdKeys("chat", on) }, () => render(raw), { window: "island", specialist: identity, workLog: chatWorkLog });
       panel.setKeys(keys);
       panel.setUsage(usage);
       return panel;
@@ -2503,10 +2494,8 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
       render(raw);
     }, GREET_MS);
   };
-  const away = () => {
-    if (held) return;
-    fsm.away(Clock.now());
-  };
+  const away = () => { if (held) return; fsm.away(Clock.now()); };
+  window.addEventListener("pagehide", () => { for (const panel of recipients.all()) panel.destroy(); });
   const pointer = (inside: boolean) => {
     windowPointer = true;
     if (inside === fsm.pointerInside) return;
@@ -2574,6 +2563,7 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
       render(raw);
     },
     render, openNow: () => { fsm.open(Clock.now()); openQuick("now"); }, last: () => raw, hold, shortcut, setKeys, setFoldAfter, setOpenOnHover, setPresence, setVisitors, setZeca, setLookSetting, openLooks, visitNow, jumpFailed, merged, settingsChanged: quickSettingsChanged, greet, get chat() { return chat; }, companion: companionChat,
+    setWorkLog: (mode: import("../bridge").ChatWorkLog) => { chatWorkLog = mode; for (const p of recipients.all()) p.setWorkLog(mode); },
     chats: () => recipients.all(),
     receiveSpecialist: (profile, delta) => recipients.receive(profile, delta),
     syncSpecialist: (profile, sync) => recipients.sync(profile, sync),

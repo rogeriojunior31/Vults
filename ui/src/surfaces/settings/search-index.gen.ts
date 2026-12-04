@@ -13,6 +13,7 @@ export const SETTINGS_INDEX: { place: string; title: string }[] = [
   { place: "chat", title: "Name conversations with a model" },
   { place: "chat", title: "Who answers Zeca's cards" },
   { place: "chat", title: "When a plan is at its limit" },
+  { place: "chat", title: "Work log" },
   { place: "chat", title: "Your Claude Code and Codex setup" },
   { place: "chat", title: "Web for Zeca" },
   { place: "chat", title: "Search engine" },

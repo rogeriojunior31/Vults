@@ -1,4 +1,4 @@
-import { Bridge, type ChatAccess, type ChatProvider, type WebEngine } from "../../../bridge";
+import { Bridge, type ChatAccess, type ChatProvider, type ChatWorkLog, type WebEngine } from "../../../bridge";
 import { el } from "../../../dom";
 import { failure } from "../../../errors";
 import { t } from "../../../i18n";
@@ -345,6 +345,24 @@ export function chatPage(ctx: SettingsPageContext): HTMLElement[] {
             state.chatFallback = v;
           },
         ),
+      ),
+      row(
+        t("Work log"),
+        t("How tool calls and activity appear in Chat."),
+        dropdown<ChatWorkLog>(
+          [
+            { value: "all", label: t("All steps") },
+            { value: "hide-succeeded", label: t("Hide succeeded") },
+            { value: "errors", label: t("Errors only") },
+            { value: "zen", label: t("Zen") },
+          ],
+          withDefault("chatWorkLog", state.chatWorkLog),
+          async (v) => {
+            await Bridge.setChatWorkLog(v);
+            state.chatWorkLog = v;
+          },
+        ),
+        t("All steps: shows every step, folded once a turn finishes. Hide succeeded: hides finished steps that succeeded, keeping running and failed steps visible. Errors only: shows failed steps and denials only. Zen: hides the work log, leaving replies and active decision cards."),
       ),
     ),
     ...(labOn(state.labs, "scheduled-tasks") ? scheduledRows(ctx) : []),

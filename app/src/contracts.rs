@@ -168,6 +168,15 @@ pub(crate) mod ts {
     }
 
     #[derive(Serialize, TS)]
+    #[serde(rename_all = "kebab-case")]
+    pub(crate) enum ChatWorkLog {
+        All,
+        HideSucceeded,
+        Errors,
+        Zen,
+    }
+
+    #[derive(Serialize, TS)]
     #[serde(rename_all = "lowercase")]
     pub(crate) enum DictationStyle {
         Verbatim,
@@ -362,6 +371,8 @@ pub(crate) mod ts {
         #[ts(optional)]
         chat_access: Option<ChatAccess>,
         #[ts(optional)]
+        chat_work_log: Option<ChatWorkLog>,
+        #[ts(optional)]
         memory: Option<bool>,
         #[ts(optional)]
         journal_summary: Option<bool>,
@@ -445,6 +456,23 @@ pub(crate) mod ts {
             };
             assert_eq!(
                 serde_json::to_string(&real).expect("open links"),
+                serde_json::to_string(&twin).expect("twin")
+            );
+        }
+    }
+
+    #[test]
+    fn chat_work_log_twin_serializes_the_same() {
+        use crate::settings::ChatWorkLog as Real;
+        for real in [Real::All, Real::HideSucceeded, Real::Errors, Real::Zen] {
+            let twin = match real {
+                Real::All => ChatWorkLog::All,
+                Real::HideSucceeded => ChatWorkLog::HideSucceeded,
+                Real::Errors => ChatWorkLog::Errors,
+                Real::Zen => ChatWorkLog::Zen,
+            };
+            assert_eq!(
+                serde_json::to_string(&real).expect("chat work log"),
                 serde_json::to_string(&twin).expect("twin")
             );
         }
@@ -642,6 +670,7 @@ pub(crate) mod ts {
             Theme::decl(&cfg),
             IslandSpot::decl(&cfg),
             ChatAccess::decl(&cfg),
+            ChatWorkLog::decl(&cfg),
             OpenLinks::decl(&cfg),
             Corner::decl(&cfg),
             DictationStyle::decl(&cfg),

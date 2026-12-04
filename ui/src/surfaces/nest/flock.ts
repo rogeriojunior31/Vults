@@ -18,6 +18,7 @@ import { allowsByKey, refuseAllowKey } from "../../island/allow-key";
 import { icon } from "../../island/icons";
 import { usageLabel, usageLevel } from "../../cost";
 import { DEADLINE_SOON_S, DEADLINE_URGENT_S, REQUEST_MS, paintClock, secondsLeft } from "../../deadline";
+import { createSessionStatusHolds } from "../../chat/status-hold";
 
 /** As on the island: the pointer resting on a bird this long pets it. */
 const PET_AFTER_MS = 1900;
@@ -276,6 +277,8 @@ export function createFlock(on: FlockActions & FlockAsk): {
   setKeys: (keys: Record<string, string>) => void;
   /** Allow or Deny's key: answers the permission card on screen, if one is. */
   shortcut: (allow: boolean) => boolean;
+  /** Disposes live status-hold and polling timers. */
+  destroy: () => void;
 } {
   const scene = new Scene(NEST_HABITAT_SCENE);
   // Opening the Nest finds the flock already perched; only a session that starts later flies in.
@@ -367,7 +370,8 @@ export function createFlock(on: FlockActions & FlockAsk): {
   // session moves on, so a tab opened later says the same. A note dismissed here stays dismissed.
   const dismissed = new Set<string>();
   const returnedKey = (s: SessionView) => s.returned ? `${key(s)}:${s.returned.tool}:${s.returned.target}` : "";
-  const stateText = (s: SessionView): string => statusText(s);
+  const statusHolds = createSessionStatusHolds(5000, () => draw());
+  const stateText = (s: SessionView): string => statusHolds.get(key(s)) ?? statusText(s);
   const expiredBox = el("section", { class: "expired-notes" });
   expiredBox.hidden = true;
   const list = el("section", { class: "flock-list" }, toolbar, expiredBox, lane, roosts);
@@ -876,22 +880,13 @@ export function createFlock(on: FlockActions & FlockAsk): {
     on.skip(request);
   }
 
+  const noop = () => {};
   const questionActions = {
-    skip: skipCard,
-    review: (s: SessionView) => on.focus(s),
-    keys: {},
-    decide: () => {},
-    decideAlways: () => {},
-    decidePlan: () => {},
-    revisePlan: () => {},
+    skip: skipCard, review: (s: SessionView) => on.focus(s), keys: {},
+    decide: noop, decideAlways: noop, decidePlan: noop, revisePlan: noop,
     answer: (request: string, answers: Answer[]) => on.answer(request, answers),
     release: (request: string) => on.release(request),
-    keyboard: () => {},
-    relayout: () => {},
-    jump: () => {},
-    dismiss: () => {},
-    hush: () => {},
-    openChat: () => {},
+    keyboard: noop, relayout: noop, jump: noop, dismiss: noop, hush: noop, openChat: noop,
   };
 
   /** The question on screen, kept across views: drawn anew, its *Other…* field would lose what is
@@ -959,7 +954,7 @@ export function createFlock(on: FlockActions & FlockAsk): {
     // A finished or failed turn says how it ended (its last reply, its error), as the island does.
     const ended = s.status === "finished" || s.status === "failed";
     const ticker = ask || detail === "session" ? null : tickerOf(s);
-    const words = s.skipped || (detail === "session" && !ask && !ended) ? null : ask?.description ?? (ended ? s.note : null) ?? (ticker ? null : (s.step ?? statusText(s)));
+    const words = s.skipped || (detail === "session" && !ask && !ended) ? null : ask?.description ?? (ended ? s.note : null) ?? (ticker ? null : stateText(s));
     const question = ask && ask.questions.length ? ask : null;
     const permission = ask && !question ? ask : null;
     // With two or more waiting, the line answers the one in front; on a narrow window, where the
@@ -1603,13 +1598,12 @@ export function createFlock(on: FlockActions & FlockAsk): {
         if (v.approval) { choosing = false; selected.scrollTop = 0; }
       }
       view = v;
+      statusHolds.sync(v.sessions.map((s) => ({ key: key(s), phrase: statusText(s), busy: (s.status === "working" || s.status === "thinking") && !s.returned && !s.waiting, hold: !!(s.step || s.silent) })));
       relabel();
       draw();
     },
-    setZeca: (shown) => {
-      zeca = shown;
-      draw();
-    },
+    destroy: () => { if (ticking !== null) { clearInterval(ticking); ticking = null; } window.clearTimeout(workspaceTimer); workspaceTimer = undefined; statusHolds.dispose(); },
+    setZeca: (shown) => { zeca = shown; draw(); },
     setActive: (shown) => {
       if (!shown) closeMenu(false);
       active = shown;

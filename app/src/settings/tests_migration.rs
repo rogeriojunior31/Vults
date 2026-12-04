@@ -117,6 +117,7 @@ fn the_file_0_1_0_writes_loads_with_every_field() {
         chat_titles: false,
         chat_settle_days: None,
         chat_access: ChatAccess::Ask,
+        chat_work_log: ChatWorkLog::All,
         specialist_access: BTreeMap::new(),
         specialist_github: BTreeMap::new(),
         chat_picks: BTreeMap::new(),
@@ -143,6 +144,25 @@ fn the_file_0_1_0_writes_loads_with_every_field() {
         setup_done: true,
     };
     assert_eq!(s, expected);
+}
+
+#[test]
+fn the_chat_work_log_defaults_to_all_and_ignores_unknown_values() {
+    assert_eq!(Settings::default().chat_work_log, ChatWorkLog::All);
+    for (raw, expected) in [
+        ("all", ChatWorkLog::All),
+        ("hide-succeeded", ChatWorkLog::HideSucceeded),
+        ("errors", ChatWorkLog::Errors),
+        ("zen", ChatWorkLog::Zen),
+    ] {
+        let (s, clean) = parse(&format!(r#"{{ "version": 56, "chat_work_log": "{raw}" }}"#));
+        assert!(clean);
+        assert_eq!(s.chat_work_log, expected);
+    }
+    let (s, clean) = parse(r#"{ "version": 56, "chat_work_log": "future-mode" }"#);
+    assert!(clean);
+    assert_eq!(s.chat_work_log, ChatWorkLog::All);
+    assert!(serde_json::to_value(&s).unwrap().get("chat_work_log").is_none());
 }
 
 #[test]

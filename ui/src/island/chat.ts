@@ -11,9 +11,10 @@ import { chatCaps } from "../capabilities.gen";
 import { sameSession } from "../session-key";
 import { dress } from "../character/looks";
 import { speciesSet } from "../character/flock";
-import { drawFrame, type SpriteSet } from "../character/sprites";
+import { type SpriteSet } from "../character/sprites";
 import { ZECA } from "../character/zeca";
-import type { AgentKind, ApiStatus, ChatAccess, ChatEngines, ChatAnswer, ChatDelta, ChatPick, ChatProvider, ChatSync, ConversationView, ModelChoice, OpenedConversation, WorktreePlan } from "../bridge";
+import { dashes, faceImage, flightStrip } from "../chat/perch-art";
+import type { AgentKind, ApiStatus, ChatAccess, ChatEngines, ChatAnswer, ChatDelta, ChatPick, ChatProvider, ChatSync, ChatWorkLog, ConversationView, ModelChoice, OpenedConversation, WorktreePlan } from "../bridge";
 import { el } from "../dom";
 import { Sound } from "../sound";
 import { icon } from "./icons";
@@ -27,7 +28,8 @@ import { failure } from "../errors";
 import { distroOf } from "../distro-folder";
 import { SHARED_CHECKOUT } from "../worktree";
 import { pace, paceLabel, tokens, usageLabel, usageLevel, usageWindowLabel } from "../cost";
-import { brief, doing, duration, renderActivityNode, shortName, type ActivityNodeEntry } from "../chat/activity-view";
+import { arrangeLogChildren, brief, duration, liveTurnStatus, renderActivityNode, shortName, type ActivityNodeEntry } from "../chat/work-log";
+import { createStatusHold } from "../chat/status-hold";
 import { capTables, conversationCopyButton, conversationMarkdown, replyCopyButton } from "../chat/export-markdown";
 import { ChatFindBar } from "../chat/find-bar";
 import { ChatMentionsController, referencePathIntoInput, sessionMention } from "../chat/mentions-paths";
@@ -274,6 +276,8 @@ export class ChatPanel {
   private approvalQueueKey = "";
   private askNodes = new WeakMap<Ask, HTMLElement>();
   private readonly activityNodes = new WeakMap<ActivityMessage, ActivityNodeEntry>();
+  private readonly supersededNodes = new WeakMap<Message, HTMLDetailsElement>();
+  private workLog: ChatWorkLog = "all";
   /** Each message's node, kept while what it shows stays the same: a repaint rebuilds none of them. */
   private rendered = new WeakMap<Message, { key: string; node: HTMLElement }>();
   /** Where a new conversation asked for from outside (a project's *Chat here*) works. */
@@ -309,6 +313,12 @@ export class ChatPanel {
   /** The thinking line while a turn runs, and the timer that counts its seconds. */
   private thinking: HTMLElement | null = null;
   private ticking: number | undefined;
+  private readonly statusHold = createStatusHold(5000, {
+    onChange: (phrase) => {
+      const words = this.thinking?.children[1] as HTMLElement | undefined;
+      if (words && phrase && words.textContent !== phrase) words.textContent = phrase;
+    },
+  });
   /** Where the conversation works, fixed once it starts. */
   private folder: string | null = null;
   /** The user chose the folder; otherwise it follows the session in front. */
@@ -468,6 +478,7 @@ export class ChatPanel {
     private readonly opts: ChatPanelOptions = { window: "island" },
   ) {
     this.input.rows = 1;
+    this.workLog = this.opts.workLog ?? "all";
     const self = this;
     this.mentionsMenu = new ChatMentionsController(`${this.menuId}-mentions`, {
       element: this.element,
@@ -949,6 +960,14 @@ export class ChatPanel {
     if (access === this.access) return;
     this.access = access;
     this.paintHead();
+    this.changed();
+  }
+
+  /** Settings → Chat's work log visibility mode: holds at once across open turns. */
+  setWorkLog(workLog: ChatWorkLog): void {
+    if (workLog === this.workLog) return;
+    this.workLog = workLog;
+    this.paint();
     this.changed();
   }
 
@@ -1689,10 +1708,23 @@ export class ChatPanel {
   setEnabled(on: boolean): void {
     this.enabled = on;
     if (!on) {
+      this.statusHold.clear();
       this.cancelVoice();
       this.toggle(false);
     }
     this.paintUsage();
+  }
+
+  destroy(): void {
+    this.statusHold.dispose();
+    window.clearInterval(this.ticking);
+    this.ticking = undefined;
+    window.clearTimeout(this.activityTimer);
+    window.clearTimeout(this.streaming);
+    window.clearTimeout(this.usageTimer);
+    window.clearTimeout(this.reactionTimer);
+    window.clearTimeout(this.announcementTimer);
+    window.clearTimeout(this.followTimer);
   }
   private enabled = true;
 
@@ -1913,6 +1945,7 @@ export class ChatPanel {
       this.replyBreak = false;
       this.messages.push({ who: "zeca", text: d.text, at: Date.now() });
     } else if (d.kind === "permission") {
+      this.statusHold.clear();
       this.clearReaction();
       const { id, tool, target, description, full, added, removed, always, outside } = d;
       this.messages.push({
@@ -1948,6 +1981,7 @@ export class ChatPanel {
     } else {
       // Only a turn's failure can be sent again; a mic that would not open has nothing to resend.
       const turn = this.busy;
+      this.statusHold.clear();
       this.clearReaction();
       this.searching = false;
       if (d.kind === "done" && turn && last?.who === "zeca" && !last.error && last.text.trim()) this.react("speak");
@@ -2685,7 +2719,7 @@ export class ChatPanel {
   }
 
   private activityNode(m: ActivityMessage): HTMLElement {
-    return renderActivityNode(this.activityNodes, m, () => this.changed());
+    return renderActivityNode(this.activityNodes, m, () => this.changed(), this.workLog);
   }
 
   hasWaitingApproval(): boolean {
@@ -2839,6 +2873,7 @@ export class ChatPanel {
     this.generation = c.generation;
     this.identify(c);
     if (!preserveLive) {
+      this.statusHold.clear();
       this.clearReaction();
       this.searching = c.busy && !!c.tools;
     }
@@ -3650,6 +3685,7 @@ export class ChatPanel {
   /** The thinking line: its dots, and how long the turn has run once that is worth saying. */
   private paintThinking(on: boolean): void {
     if (!on) {
+      this.statusHold.update(null, false);
       window.clearInterval(this.ticking);
       this.ticking = undefined;
       this.thinking = null;
@@ -3662,9 +3698,8 @@ export class ChatPanel {
         el("span", { class: "typing-words" }), el("span", { class: "typing-time" }));
     }
     const [, words, time] = Array.from(this.thinking.children) as HTMLElement[];
-    const running = this.runningTool();
-    const step = running ? undefined : this.currentStep();
-    const said = running ? doing(running.tool, running.detail) : step ? `${step}…` : this.searching ? t("Using tools…") : t("Working…");
+    const raw = liveTurnStatus(this.messages, this.searching);
+    const said = this.statusHold.update(raw.text, true, { hold: raw.hold }) ?? raw.text;
     if (words.textContent !== said) words.textContent = said;
     const tick = () => {
       const ms = Clock.now() - this.turnSince;
@@ -3697,28 +3732,6 @@ export class ChatPanel {
   /** Marks the messages that match; `go` brings the current one into view. */
   private paintFind(go: boolean): void {
     this.find.paint(this.messages, this.nodes, go, () => { this.following = false; });
-  }
-
-  /** The step the turn's plan is on, the latest plan's. */
-  private currentStep(): string | undefined {
-    for (let i = this.messages.length - 1; i >= 0; i--) {
-      const m = this.messages[i];
-      if (m.who === "you") return undefined;
-      const step = m.who === "activity" ? m.data.plan?.find(s => s.status === "in_progress") : undefined;
-      if (m.who === "activity" && m.data.plan?.length) return step ? brief(step.text, 72) : undefined;
-    }
-    return undefined;
-  }
-
-  /** The tool the turn is running now: the latest one started and not ended. */
-  private runningTool(): { tool: string; detail: string } | undefined {
-    for (let i = this.messages.length - 1; i >= 0; i--) {
-      const m = this.messages[i];
-      if (m.who === "you") return undefined;
-      const running = m.who === "activity" ? [...m.data.tools].reverse().find(tool => tool.ok === null) : undefined;
-      if (running) return running;
-    }
-    return undefined;
   }
 
   /** The app said the usage-limit offer changed (`chat-resume`), or the conversation did: the
@@ -3799,13 +3812,14 @@ export class ChatPanel {
     this.paintApprovalQueue();
     const focused = document.activeElement && this.log.contains(document.activeElement) ? document.activeElement as HTMLElement : null;
     this.nodes = this.messages.map((m) => this.node(m));
+    const arranged = this.messages.length
+      ? arrangeLogChildren(this.messages, this.nodes, this.workLog, this.supersededNodes, () => this.changed())
+      : [
+          ...(this.compact ? (this.provider === "api" ? [el("div", { class: "hint" }, this.apiNotice)] : []) : [el("div", { class: "hint" }, this.intro, this.apiNotice)]),
+          this.suggestions,
+        ];
     const children = [
-      ...(this.messages.length
-        ? this.nodes
-        : [
-            ...(this.compact ? (this.provider === "api" ? [el("div", { class: "hint" }, this.apiNotice)] : []) : [el("div", { class: "hint" }, this.intro, this.apiNotice)]),
-            this.suggestions,
-          ]),
+      ...arranged,
       ...(waiting && this.thinking ? [this.thinking] : []),
       ...(this.busy ? [] : this.resumeOffer()),
     ];
@@ -3846,53 +3860,4 @@ export class ChatPanel {
     }
     this.paintSend();
   }
-}
-
-/** The drop zone's border: a dashed rounded rectangle that marches. */
-function dashes(): SVGSVGElement {
-  const ns = "http://www.w3.org/2000/svg";
-  const svg = document.createElementNS(ns, "svg");
-  svg.setAttribute("class", "drop-dashes");
-  svg.setAttribute("aria-hidden", "true");
-  const rect = document.createElementNS(ns, "rect");
-  // Its size comes from the CSS (calc() is no SVG attribute).
-  for (const [k, v] of Object.entries({ x: "1", y: "1", rx: "16" }))
-    rect.setAttribute(k, v);
-  svg.append(rect);
-  return svg;
-}
-
-/** Zeca's flight frames side by side (wings up, gliding, down), drawn once, for the carrying bird. */
-let strip: string | null = null;
-function flightStrip(): string {
-  if (strip) return strip;
-  const parts = ["fly_up", "glide", "fly_down"];
-  const w = 37;
-  const h = 17;
-  const canvas = document.createElement("canvas");
-  canvas.width = w * parts.length;
-  canvas.height = h;
-  const ctx = canvas.getContext("2d")!;
-  parts.forEach((part, i) => drawFrame(ctx, ZECA, { ms: 0, dx: 0, dy: 0, layers: [[part, 0, 0]] }, i * w, 0, 1));
-  strip = canvas.toDataURL();
-  return strip;
-}
-
-/** Cache the complete resting sprite, including accessories above or beside its body. */
-const faces = new WeakMap<SpriteSet, string>();
-function faceImage(set: SpriteSet): string {
-  const cached = faces.get(set);
-  if (cached) return cached;
-  const frame = set.clips.idle?.frames[0] ?? Object.values(set.clips)[0].frames[0];
-  const minX = Math.min(...frame.layers.map(([, x]) => x));
-  const minY = Math.min(...frame.layers.map(([, , y]) => y));
-  const maxX = Math.max(...frame.layers.map(([part, x]) => x + Math.max(...set.parts[part].map(row => row.length))));
-  const maxY = Math.max(...frame.layers.map(([part, , y]) => y + set.parts[part].length));
-  const canvas = document.createElement("canvas");
-  canvas.width = maxX - minX;
-  canvas.height = maxY - minY;
-  drawFrame(canvas.getContext("2d")!, set, { ...frame, dx: 0, dy: 0 }, -minX, -minY, 1);
-  const image = canvas.toDataURL();
-  faces.set(set, image);
-  return image;
 }

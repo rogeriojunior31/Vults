@@ -12,8 +12,8 @@ use super::dictation::{
 };
 use super::general::{epoch_now, resolve};
 use super::{
-    ChatAccess, FOLD_AFTER, IslandSpot, OpenLinks, SettingsState, Theme, USAGE_KEEP_CHOICES, VOLUME_MAX,
-    edit, save,
+    ChatAccess, ChatWorkLog, FOLD_AFTER, IslandSpot, OpenLinks, SettingsState, Theme, USAGE_KEEP_CHOICES,
+    VOLUME_MAX, edit, save,
 };
 
 /// Which webview surfaces are permitted to apply a given [`SettingsPatch`].
@@ -150,6 +150,7 @@ pub enum SettingsPatch {
     ChatFallback(#[cfg_attr(test, ts(type = "ChatProvider | null"))] Option<String>),
     ChatEngine(#[cfg_attr(test, ts(type = "ChatProvider | null"))] Option<String>),
     ChatAccess(ChatAccess),
+    ChatWorkLog(#[cfg_attr(test, ts(as = "crate::contracts::ts::ChatWorkLog"))] ChatWorkLog),
     ChatTitles(bool),
     ChatSettleDays(Option<u32>),
     UsageKeep(u32),
@@ -234,6 +235,7 @@ impl SettingsPatch {
             Self::ChatFallback(_) => "chatFallback",
             Self::ChatEngine(_) => "chatEngine",
             Self::ChatAccess(_) => "chatAccess",
+            Self::ChatWorkLog(_) => "chatWorkLog",
             Self::ChatTitles(_) => "chatTitles",
             Self::ChatSettleDays(_) => "chatSettleDays",
             Self::UsageKeep(_) => "usageKeep",
@@ -296,7 +298,7 @@ impl SettingsPatch {
             | Self::Web(_)
             | Self::WebEngine(_)
             | Self::SearxngUrl(_) => SurfaceScope::SettingsOnly,
-            Self::ChatAccess(_) | Self::Theme(_) => SurfaceScope::CardHost,
+            Self::ChatAccess(_) | Self::ChatWorkLog(_) | Self::Theme(_) => SurfaceScope::CardHost,
             Self::Sounds(_)
             | Self::Volume(_)
             | Self::Dnd(_)
@@ -548,6 +550,10 @@ fn apply_sync_inner(app: &AppHandle, patch: SettingsPatch) -> Result<Option<serd
             drop(saved);
             tracing::info!(?access, "chat access changed");
             Ok(Some(serde_json::json!({ "chatAccess": access })))
+        }
+        SettingsPatch::ChatWorkLog(mode) => {
+            edit(app, |s| s.chat_work_log = mode)?;
+            Ok(Some(serde_json::json!({ "chatWorkLog": mode })))
         }
         SettingsPatch::ChatTitles(on) => {
             edit(app, |s| s.chat_titles = on)?;

@@ -82,6 +82,7 @@ export interface Nest {
   usageChanged: () => void;
   /** The keys the desktop bound for the shortcuts, for the cards' buttons. */
   setKeys: (keys: Record<string, string>) => void;
+  setWorkLog: (mode: import("../../bridge").ChatWorkLog) => void;
   /** Allow or Deny's key while the user is in the Nest: answers the card on screen, if one is
    *  (the Chat's in its tab, the session in front's on the Flock). */
   shortcut: (id: string) => void;
@@ -248,6 +249,7 @@ export function createNest(
   const companionChat = chat;
   let activeProfile: AgentProfile | null = null;
   const profilePanels = new Map<string, ChatPanel>();
+  window.addEventListener("pagehide", () => { flock.destroy(); companionChat.destroy(); for (const p of profilePanels.values()) p.destroy(); });
   const panelHeads = new Map<ChatPanel, HTMLElement>();
   const recipientProfiles = new Map<string, AgentProfile>();
   const rememberProfile = (profile: AgentProfile) => {
@@ -258,6 +260,7 @@ export function createNest(
   };
   let recipientRequest = 0;
   let chatKeys: Record<string, string> = {};
+  let chatWorkLog: import("../../bridge").ChatWorkLog = "all";
   const portraitButton = el("button", { class: "chat-character", onclick: () => {
     if (chat.clip(Clock.now()) === "idle" && !window.matchMedia("(prefers-reduced-motion: reduce)").matches
       && !document.body.classList.contains("still")) portrait.react("hello");
@@ -628,7 +631,7 @@ export function createNest(
           const adapter = specialistBackend(backend.profileChat, selectedProfile, identity);
           adapter.setAccess = async access => { await backend.profileAccess?.(selectedProfile.id, access); selectedProfile.access = access; profiles.updateAccess(selectedProfile.id, access); };
           adapter.openSettings = () => { profilesShown = true; profiles.select(selectedProfile.id); show("flock"); };
-          panel = new ChatPanel(adapter, () => { if (panel && chat === panel) chatChanged(); }, { window: "nest", render: renderFull, specialist: identity });
+          panel = new ChatPanel(adapter, () => { if (panel && chat === panel) chatChanged(); }, { window: "nest", render: renderFull, specialist: identity, workLog: chatWorkLog });
           panel.setKeys(chatKeys);
           panel.setAccess(selectedProfile.access);
           profilePanels.set(selectedProfile.id, panel);
@@ -1193,13 +1196,8 @@ export function createNest(
       flock.usageChanged();
       if (tab === "activity" && (sub === "cost" || sub === "plans")) parts[sub].refresh();
     },
-    setKeys: (keys) => {
-      chatKeys = keys;
-      companionChat.setKeys(keys);
-      for (const panel of profilePanels.values()) panel.setKeys(keys);
-      flock.setKeys(keys);
-      dictationArea.setKeys(keys);
-    },
+    setKeys: (k) => { chatKeys = k; companionChat.setKeys(k); for (const p of profilePanels.values()) p.setKeys(k); flock.setKeys(k); dictationArea.setKeys(k); },
+    setWorkLog: (mode: import("../../bridge").ChatWorkLog) => { chatWorkLog = mode; companionChat.setWorkLog(mode); for (const p of profilePanels.values()) p.setWorkLog(mode); },
     shortcut: (id) => {
       if (id === "talk-cancel") {
         chat.cancelVoice();
