@@ -350,7 +350,8 @@ assert.ok(summaryUI.element.textContent.includes('Local session metrics could no
 assert.ok(summaryUI.element.querySelector('.session-metrics').textContent.includes('≈$0.13'), 'Failed reads retain the last value, visibly marked');
 summaryUI.update(withHealth({ ...healthy, metrics_checked_age_secs: 16 }));
 assert.ok(summaryUI.element.textContent.includes('Metrics checks are delayed.'));
-summaryUI.update(withHealth({ ...reported, status: 'working', metrics_checked_age_secs: 31 }));
+// Its transcript is read every few seconds; only the status line's cost going stale warns.
+summaryUI.update(withHealth({ ...reported, status: 'working', metrics_checked_age_secs: 0, cost_age_secs: 31 }));
 assert.ok(summaryUI.element.textContent.includes('No recent metrics. Check the Claude status line'));
 summaryUI.update(withHealth({ ...reported, status: 'idle', metrics_age_secs: 31, metrics_checked_age_secs: 31 }));
 assert.ok(!summaryUI.element.textContent.includes('No recent metrics.'), 'A quiet agent is not a disconnected agent');

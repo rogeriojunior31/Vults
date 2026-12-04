@@ -1,5 +1,5 @@
 # A ilha
-<!-- source: 191ef98a210f -->
+<!-- source: 4c55636fcda8 -->
 
 A ilha fica pendurada na borda de cima da tela. No KDE Plasma, Hyprland, Sway e outros compositores
 com layer-shell, ela fica acima de todas as janelas, como um painel; no GNOME, é uma janela comum
@@ -290,7 +290,7 @@ abrir e trazer qualquer card adiado de volta pela sua solicitação. Os cards ma
 e o rascunho da pergunta. **Activity** e **Connections** no rodapé do Now abrem as telas completas no
 [Nest](nest.md). Voltar dessas telas para o Quick abre o Now; o Chat volta para o Chat.
 Os chips das sessões que precisam de você ficam abaixo das abas sobre o Chat e as Settings.
-A música e o uso dos seus planos ficam numa linha abaixo das abas.
+A música fica numa linha abaixo das abas, e um plano só aparece ali quando uma janela passa de 80% de uso. Todas as janelas dos planos ficam em **Planos**, no **Now**, e no Nest.
 Embaixo, na largura toda da ilha (cerca de 500 px na tela, o **Quick** do menu de apresentação):
 
 - **em repouso, o bando**: o vult de cada sessão num fio, com o dobro do tamanho, o nome do projeto
@@ -336,11 +336,10 @@ para as últimas 32 edições da sessão, até 400 linhas cada; um mais longo av
 
 **OK** diz que você viu: a sessão aparece como ociosa. Para uma conclusão bem-sucedida, o prazo
 original de repouso continua valendo. Sem ninguém no fio, o card
-oferece **Ask Zeca**.
+oferece **Ask Zeca**, sem um pássaro próprio: o Zeca é encontrado no chat dele.
 
 O Zeca repara em você: olha para o ponteiro, ajeita as penas se você o deixa sobre ele e se assusta
-com um clique. Na inicialização ele diz olá, pelo seu primeiro nome quando a sua conta de usuário tem
-um nome completo (nunca tirado da rede).
+com um clique. A ilha começa em silêncio, sem olá.
 
 <a id="now-playing"></a>
 

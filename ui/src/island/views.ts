@@ -496,8 +496,8 @@ function span(minutes: number): string {
  * How much of each subscription window is used, in the header: the agent's dot and "7d 12%".
  * A window past its reset is gone: the next read brings the new one.
  */
-export function usageMeters(windows: UsageWindow[], nowSecs: number): HTMLElement | null {
-  const live = windows.filter((w) => w.resets_at === null || w.resets_at > nowSecs);
+export function usageMeters(windows: UsageWindow[], nowSecs: number, low = 0): HTMLElement | null {
+  const live = windows.filter((w) => (w.resets_at === null || w.resets_at > nowSecs) && w.used_percent >= low);
   if (live.length === 0) return null;
   const agents = [...new Set(live.map((w) => w.agent))];
   return el(

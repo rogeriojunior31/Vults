@@ -261,7 +261,7 @@ bring any deferred card back by its request. Cards keep their original deadline 
 **Activity** and **Connections** at the bottom of Now open the full views in the
 [Nest](nest.md). Returning from those views to Quick opens Now; Chat returns to Chat.
 The chips of sessions that need you stay under the tabs over Chat and Settings.
-The song and your plans' usage take a line under the tabs.
+The song takes a line under the tabs, and a plan joins it only when a window passes 80% used. Every plan window is listed under **Plans** in **Now**, and in the Nest.
 Below, the island's whole width (about 500 px on screen, the presentation menu's **Quick**):
 
 - **at rest, the flock**: every session's vult on one wire, twice its size, its project's name under
@@ -305,11 +305,10 @@ session's last 32 edits, up to 400 lines each; a longer one says it stops short.
 
 **OK** says you have seen it: the session shows as idle. For a successful completion, the original
 rest deadline still holds. With nobody on the wire,
-the card offers **Ask Zeca**.
+the card offers **Ask Zeca**, with no bird of its own: Zeca is met in his chat.
 
 Zeca notices you: he looks toward the pointer, preens if you rest it on him, and startles at a click.
-At start he says hello, by your first name when your user account has a full name (never taken from
-the network).
+The island starts quietly, with no hello.
 
 ## Now playing
 

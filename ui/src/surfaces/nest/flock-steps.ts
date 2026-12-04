@@ -36,7 +36,8 @@ export function metricsHealth(s: SessionView): string {
   if (s.cost_failed) return t("The local cost could not be read. Context and time retain their last reports.");
   if (s.metrics_failed) return t("Local session metrics could not be read. Check Settings → Agents.");
   const busy = !s.returned && (s.status === "working" || s.status === "thinking");
-  if (s.agent === "claude" && busy && (s.metrics_checked_age_secs ?? s.event_age_secs ?? 0) > 30)
+  // The transcript is read locally every few seconds: only the status line's own cost says it still reports.
+  if (s.agent === "claude" && busy && (s.cost_age_secs ?? s.event_age_secs ?? 0) > 30)
     return t("No recent metrics. Check the Claude status line in Settings → Agents.");
   if (!["hermes","cursor","antigravity"].includes(s.agent_name ?? "") && s.agent !== "claude" && (s.metrics_checked_age_secs ?? 0) > 15)
     return t("Metrics checks are delayed. The last readings are shown.");

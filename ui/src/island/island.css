@@ -687,9 +687,8 @@ body.still .compact.needs::after {
   min-height: 18px;
   padding: 0 4px;
 }
-.header-sub .usage {
-  margin-right: 0;
-}
+.header-sub .usage, .header-sub .usage .agent-usage { margin-right: 0; min-width: 0; flex-wrap: wrap; justify-content: flex-end; row-gap: 2px; } /* plans wrap, never clip */
+.now-plans h3 { margin: 0 0 4px; font-size: var(--text-s); color: var(--fg-dim); font-weight: 600; } .now-plans .usage, .now-plans .agent-usage { flex-wrap: wrap; row-gap: 4px; margin: 0; }
 .focus-host {
   position: relative;
   flex: 1;
@@ -813,6 +812,7 @@ body.still .compact.needs::after {
   --glow: var(--ok);
   --glow-on: 0.5;
 }
+/* An empty wire shows only its words: Zeca is met in his chat. */ .card.focus > .perch.empty { display: none; }
 .perch.greeting {
   --glow: var(--warn);
   --glow-on: 0.35;
