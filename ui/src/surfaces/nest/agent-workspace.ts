@@ -11,6 +11,7 @@ import { ChatPanel } from "../../island/chat";
 import { icon } from "../../island/icons";
 import { renderSpecialistBoard, specialistLiveState } from "./specialist-board";
 import { renderSpecialistDetail, type SpecialistDetailTab } from "./specialist-detail";
+import { openPromptPreviewModal, openTestSpecialistModal, renderCapsMatrix } from "./specialist-modals";
 
 type SpecialistsViewMode = "cards" | "board";
 const VIEW_STORAGE_KEY = "vults:specialists-view";
@@ -95,6 +96,7 @@ export function createAgentWorkspace(presets: AgentProfile[], back: () => void, 
   let selected = examples[0]?.id;
   let serial = 1;
   let filter = "all";
+  let executorFilter = "all";
   let query = "";
   let viewMode: SpecialistsViewMode = readViewMode();
   let sessions: SessionView[] = [];
@@ -165,11 +167,13 @@ export function createAgentWorkspace(presets: AgentProfile[], back: () => void, 
   };
   const defaults = (agent: Example, modelField: HTMLLabelElement) => {
     const provider = el("div");
+    const capsHost = el("div", { class: "specialist-caps-slot" });
     const effort = select(t("Default effort"), [["",t("Use the executor default")],["low",t("Low")],["medium",t("Medium")],["high",t("High")],["xhigh",t("Extra high")],["max",t("Maximum")]], agent.effort, value=>{agent.effort=value;});
     const paintProvider = () => {
       provider.replaceChildren(); effort.hidden=agent.executor==="api"||agent.executor==="local";
       if (agent.executor === "api" || agent.executor === "local") provider.append(select(t("Provider"),
         (agent.providers??sampleProviders).filter(p=>p.local===(agent.executor==="local")).map(p=>[p.id,p.label]), agent.provider, value => { agent.provider = value; }));
+      capsHost.replaceChildren(renderCapsMatrix(agent.executor));
     };
     paintProvider();
     return el("fieldset", { class: "agent-preview-defaults" }, el("legend", { class: "agent-studio-title" }, icon("gear", 14, 2), el("span", { text: t("Conversation defaults") })),
@@ -179,6 +183,7 @@ export function createAgentWorkspace(presets: AgentProfile[], back: () => void, 
       }), provider,
       modelField,
       effort,
+      capsHost,
       el("p", { class: "note", text: backend?t("Defaults apply to new conversations. GitHub access is selected separately for each specialist."):t("Use these defaults for new conversations. You can choose another executor or model in Chat.") }));
   };
   // Keep each model field with its defaults form rather than a shared mutable selection.
@@ -240,7 +245,34 @@ export function createAgentWorkspace(presets: AgentProfile[], back: () => void, 
     const error = el("p", { class: "agent-preview-error", text: saveError }); error.setAttribute("role", "alert");
     const form = el("form", { class: "agent-preview-editor" });
     const name = field(t("Specialist name"), agent.title, value => { agent.title = value; }); name.querySelector("input")!.required = true;
-    const instructions = field(t("Instructions"), agent.instructions, value => { agent.instructions = value; }, true); instructions.querySelector("textarea")!.required = true;
+    const instructions = field(t("Instructions"), agent.instructions, value => { agent.instructions = value; }, true);
+    const instrArea = instructions.querySelector("textarea")!; instrArea.required = true;
+    const styleState: Record<string, string> = {};
+    const styleRows: Array<[string, string, Array<[string, string]>]> = [
+      ["tone", t("Tone"), [["direct", t("Direct")], ["didactic", t("Didactic")], ["rigorous", t("Rigorous")]]],
+      ["length", t("Length"), [["concise", t("Concise")], ["balanced", t("Balanced")], ["detailed", t("Detailed")]]],
+      ["lang", t("Language"), [["pt-BR", "PT-BR"], ["en", "English"], ["auto", t("Match user")]]],
+    ];
+    const applyStyleLine = () => {
+      const base = agent.instructions.replace(/\n*Style:[^\n]*$/m, "").trimEnd();
+      const parts = styleRows.map(([k, lbl, opts]) => styleState[k] ? `${lbl}: ${opts.find(([id]) => id === styleState[k])?.[1] ?? styleState[k]}` : "").filter(Boolean);
+      agent.instructions = parts.length ? `${base}${base ? "\n\n" : ""}Style: ${parts.join(" · ")}` : base;
+      instrArea.value = agent.instructions;
+    };
+    const styleChips = el("div", { class: "specialist-style-chips" });
+    for (const [key, label, opts] of styleRows) {
+      const chipRow = el("div", { class: "specialist-style-row" }, el("span", { class: "specialist-style-label", text: label }));
+      for (const [optId, optLabel] of opts) {
+        const chip = button(optLabel, () => {
+          styleState[key] = styleState[key] === optId ? "" : optId;
+          for (const b of chipRow.querySelectorAll("button")) b.setAttribute("aria-pressed", String(b.dataset.opt === styleState[key]));
+          applyStyleLine();
+        });
+        chip.className = "specialist-style-chip"; chip.dataset.opt = optId; chip.setAttribute("aria-pressed", "false");
+        chipRow.append(chip);
+      }
+      styleChips.append(chipRow);
+    }
     const appearance = el("section", { class: "agent-preview-appearance" }, portrait(agent),
       select(t("Species"), SPECIES.map(s => [s.id, t(s.name)]), agent.species, value => { agent.species = value; scene.update([], null, { clip: "idle", agent: "other", set: dress(speciesSet(value), agent.look) }); }),
       select(t("Accessory"), LOOK_GROUPS.flatMap(g => g.looks).filter(l => l.value !== "auto").map(l => [l.value, t(l.label)]), agent.look, value => { agent.look = value; scene.update([], null, { clip: "idle", agent: "other", set: dress(speciesSet(agent.species), value) }); }));
@@ -266,10 +298,14 @@ export function createAgentWorkspace(presets: AgentProfile[], back: () => void, 
         root.querySelector<HTMLButtonElement>("[data-preview-edit]")?.focus();
       }, failure => { pending = false; saveError = errorText(failure); draw(); });
     });
+    const previewPromptBtn = el("button", { class: "btn secondary agent-cancel-btn", onclick: () => openPromptPreviewModal(agent, { name: agent.title.trim() || t("Untitled specialist"), executorLabel: executorName(agent), accessLabel: accessName(agent.access) }) }, icon("file", 13, 2), el("span", { text: t("Preview prompt") }));
+    previewPromptBtn.type = "button";
+    const testBtn = el("button", { class: "btn secondary agent-cancel-btn", onclick: () => openTestSpecialistModal(agent, { name: agent.title.trim(), executorLabel: executorName(agent), access: agent.access }) }, icon("flask", 13, 2), el("span", { text: t("Test") }));
+    testBtn.type = "button";
     form.append(el("div", { class: "agent-preview-editor-grid" },
-      el("div", { class: "agent-preview-fields" }, el("h2", { class: "agent-studio-title" }, icon("pencil", 15, 2), el("span", { text: defaultsOnly?t("Conversation defaults"):t("Make this specialist yours") })), ...(defaultsOnly?[portrait(agent),el("h3",{text:agent.built_in?t(agent.title):agent.title})]:[name,instructions,skills(agent)])),
+      el("div", { class: "agent-preview-fields" }, el("h2", { class: "agent-studio-title" }, icon("pencil", 15, 2), el("span", { text: defaultsOnly?t("Conversation defaults"):t("Make this specialist yours") })), ...(defaultsOnly?[portrait(agent),el("h3",{text:agent.built_in?t(agent.title):agent.title})]:[name,instructions,styleChips,skills(agent)])),
       el("aside", { class: "agent-preview-aside" }, ...(defaultsOnly?[]:[appearance]), defaultFields(agent), ...(backend?[el("p",{class:"note agent-perm-note"},icon("info",14,1.9),el("span",{text:t("Permissions are managed separately in Chat.")}))]:[access]))),
-      el("footer", { class: "agent-preview-save" }, error, save, (() => { const c = button(t("Cancel"), () => { if(pending)return; draft = null; saveError=""; draw(); backend?.reload(); }); c.className = "btn secondary agent-cancel-btn"; return c; })()));
+      el("footer", { class: "agent-preview-save" }, error, save, (() => { const c = button(t("Cancel"), () => { if(pending)return; draft = null; saveError=""; draw(); backend?.reload(); }); c.className = "btn secondary agent-cancel-btn"; return c; })(), el("div", { class: "specialist-save-tools" }, previewPromptBtn, testBtn)));
     return form;
   };
   const chat = (agent: Example) => {
@@ -373,7 +409,9 @@ export function createAgentWorkspace(presets: AgentProfile[], back: () => void, 
       }));
       motion();
     };
-    const matchesSearch = (a: Example) => `${nameOf(a)} ${t(a.about)} ${executorName(a)}`.toLocaleLowerCase().includes(query.toLocaleLowerCase());
+    const matchesSearch = (a: Example) =>
+      (executorFilter === "all" || a.executor === executorFilter) &&
+      `${nameOf(a)} ${t(a.about)} ${executorName(a)}`.toLocaleLowerCase().includes(query.toLocaleLowerCase());
     const paintResults = () => {
       results.replaceChildren();
       const matches = examples.filter(a => (filter === "archived" ? a.archived : !a.archived && (filter === "all" || (filter === "templates" ? a.built_in : !a.built_in))) && matchesSearch(a));
@@ -422,6 +460,13 @@ export function createAgentWorkspace(presets: AgentProfile[], back: () => void, 
     refreshCards = () => { if (viewMode === "cards") paintResults(); };
     const search = el("input"); search.type = "search"; search.value = query; search.placeholder = t("Search specialists"); search.setAttribute("aria-label", t("Search specialists"));
     search.addEventListener("input", () => { query = search.value; if (viewMode === "board") paintBoard(); else paintResults(); });
+    const execSelect = el("select", { class: "specialist-exec-filter" });
+    execSelect.setAttribute("aria-label", t("Filter by executor"));
+    for (const [id, label] of [["all", t("All executors")], ["claude", "Claude Code"], ["codex", "Codex"], ["api", "API"], ["local", t("Local model")]] as const) {
+      const opt = el("option", { text: label }); opt.value = id; execSelect.append(opt);
+    }
+    execSelect.value = executorFilter;
+    execSelect.addEventListener("change", () => { executorFilter = execSelect.value; if (viewMode === "board") paintBoard(); else paintResults(); });
     for (const [id, label] of [["all", tk("All specialists")], ["mine", tk("Your specialists")], ["templates", tk("Templates")], ["archived", tk("Archived")]] as const) {
       const choice = button(t(label), () => { filter = id; for (const child of tabs.querySelectorAll("button")) child.setAttribute("aria-pressed", String(child === choice)); paintResults(); });
       choice.setAttribute("aria-pressed", String(filter === id)); tabs.append(choice);
@@ -442,7 +487,7 @@ export function createAgentWorkspace(presets: AgentProfile[], back: () => void, 
       viewToggle.append(choice);
     }
     paintView();
-    return el("div", {}, el("div", { class: "agent-preview-toolbar" }, search, tabs, viewToggle), body);
+    return el("div", {}, el("div", { class: "agent-preview-toolbar" }, search, execSelect, tabs, viewToggle), body);
   };
   function draw() {
     scene.setActive(false);

@@ -6,6 +6,7 @@ import { el } from "../../dom";
 import { t, tk } from "../../i18n";
 import { icon, type IconName } from "../../island/icons";
 import { specialistLiveState } from "./specialist-board";
+import { exportSpecialistProfile, openPromptPreviewModal, renderCapsMatrix } from "./specialist-modals";
 import type { AgentWorkspaceBackend } from "./agent-workspace";
 
 export type SpecialistDetailTab = "overview" | "skills" | "connections" | "access";
@@ -45,56 +46,31 @@ function mkButton(text: string, action: () => void, primary = false): HTMLButton
   return node;
 }
 
-function mkSelect(
-  label: string,
-  options: [string, string][],
-  value: string,
-  change: (value: string) => void,
-): HTMLLabelElement {
-  const input = el("select");
-  input.setAttribute("aria-label", label);
-  for (const [val, text] of options) {
-    const option = el("option", { text });
-    option.value = val;
-    input.append(option);
-  }
-  input.value = value;
-  input.addEventListener("change", () => change(input.value));
+function mkSelect(label: string, options: [string, string][], value: string, change: (value: string) => void): HTMLLabelElement {
+  const input = el("select"); input.setAttribute("aria-label", label);
+  for (const [val, text] of options) { const option = el("option", { text }); option.value = val; input.append(option); }
+  input.value = value; input.addEventListener("change", () => change(input.value));
   return el("label", { class: "agent-preview-select" }, el("span", { text: label }), input);
 }
 
 function accessDescription(access: ChatAccess): string {
-  switch (access) {
-    case "ask":
-      return t("Asks for your approval before editing files or running commands.");
-    case "accept-edits":
-      return t("Applies file edits in the workspace automatically; asks before running commands.");
-    case "policies":
-      return t("Follows your saved allow and deny rules automatically.");
-    case "full":
-      return t("Runs edits and commands without asking first.");
-  }
+  if (access === "ask") return t("Asks for your approval before editing files or running commands.");
+  if (access === "accept-edits") return t("Applies file edits in the workspace automatically; asks before running commands.");
+  if (access === "policies") return t("Follows your saved allow and deny rules automatically.");
+  return t("Runs edits and commands without asking first.");
 }
 
 function formatByteSize(text: string): string {
   const bytes = new TextEncoder().encode(text).length;
-  if (bytes < 1024) return `${bytes} B`;
-  return `${(bytes / 1024).toFixed(1)} KB`;
+  return bytes < 1024 ? `${bytes} B` : `${(bytes / 1024).toFixed(1)} KB`;
 }
 
-function countLines(text: string): number {
-  if (!text) return 0;
-  return text.split(/\r?\n/).length;
-}
+const countLines = (text: string): number => (text ? text.split(/\r?\n/).length : 0);
 
 function downloadMarkdown(filename: string, content: string): void {
   if (typeof Blob === "undefined" || typeof URL?.createObjectURL !== "function") return;
-  const blob = new Blob([content], { type: "text/markdown;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const link = el("a");
-  link.href = url;
-  link.download = filename;
-  link.click();
+  const url = URL.createObjectURL(new Blob([content], { type: "text/markdown;charset=utf-8" }));
+  const link = el("a"); link.href = url; link.download = filename; link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
@@ -102,19 +78,12 @@ function copyText(text: string, buttonEl: HTMLButtonElement): void {
   const original = buttonEl.textContent ?? "";
   void globalThis.navigator?.clipboard?.writeText?.(text)?.then(() => {
     const label = buttonEl.querySelector("span");
-    if (label) {
-      label.textContent = t("Copied");
-      setTimeout(() => { label.textContent = original; }, 1400);
-    }
+    if (label) { label.textContent = t("Copied"); setTimeout(() => { label.textContent = original; }, 1400); }
   });
 }
 
 function activeConnectorCount(agent: SpecialistDetailAgent): number {
-  let count = 0;
-  if (agent.github?.enabled) count += 1;
-  if (agent.connector_snapshots?.gitlab?.enabled) count += 1;
-  if (agent.connector_snapshots?.gitea?.enabled) count += 1;
-  return count;
+  return (agent.github?.enabled ? 1 : 0) + (agent.connector_snapshots?.gitlab?.enabled ? 1 : 0) + (agent.connector_snapshots?.gitea?.enabled ? 1 : 0);
 }
 
 export function renderSpecialistDetail(ctx: SpecialistDetailContext): HTMLElement[] {
@@ -189,6 +158,19 @@ export function renderSpecialistDetail(ctx: SpecialistDetailContext): HTMLElemen
     viewBtn.replaceChildren(icon("chat", 13, 2), el("span", { text: t("View conversations") }));
     actionRow.append(viewBtn);
   }
+  const previewBtn = mkButton(t("Preview prompt"), () =>
+    openPromptPreviewModal(agent, {
+      name: ctx.nameOf(agent),
+      executorLabel: ctx.executorName(agent),
+      accessLabel: ctx.accessName(agent.access),
+    }),
+  );
+  previewBtn.className = "btn secondary agent-detail-act";
+  previewBtn.replaceChildren(icon("file", 13, 2), el("span", { text: t("Preview prompt") }));
+  const exportJsonBtn = mkButton(t("Export"), () => exportSpecialistProfile(agent, ctx.nameOf(agent)));
+  exportJsonBtn.className = "btn secondary agent-detail-act";
+  exportJsonBtn.replaceChildren(icon("openOut", 13, 2), el("span", { text: t("Export") }));
+  actionRow.append(previewBtn, exportJsonBtn);
 
   // --- Horizontal Hero Header ---
   const statusPill = el(
@@ -731,6 +713,7 @@ export function renderSpecialistDetail(ctx: SpecialistDetailContext): HTMLElemen
       el("h3", { class: "agent-studio-title" }, icon("gear", 14, 2), el("span", { text: t("Runtime defaults") })),
     ),
     runtimeList,
+    renderCapsMatrix(agent.executor),
     ...(backend && agent.executor !== "claude"
       ? [
           el(
