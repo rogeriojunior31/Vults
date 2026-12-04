@@ -42,6 +42,8 @@ export type ChatReset = { provider: ChatProvider; generation: number } & Pick<
 
 export interface ChatBackend {
   /** A started specialist conversation's model and effort, for its next turn. */
+  /** A started specialist conversation going on with another executor. */
+  switchSpecialist?: (executor: AgentDefaults, generation?: number) => Promise<OpenedConversation>;
   setSpecialistPick?: (model: string | null, effort: string | null, generation?: number) => Promise<void>;
   setSpecialistChoice?: (choice: AgentDefaults | null, generation?: number) => Promise<{ generation: number; choice?: AgentDefaults | null }>;
   draft?: () => Promise<ChatDraft>;
@@ -286,6 +288,9 @@ export const RESUME_SAID = new Set([
 
 export const REFERENCE_ERRORS = new Set([
   tk("That folder doesn't exist."),
+  tk("An API specialist works without a project. Start a new conversation to use it."),
+  tk("This conversation already runs there."),
+  tk("Antigravity is not available on this computer."),
   tk("That folder no longer exists. Choose another one."),
   tk("This Codex conversation belongs to another login or its local runtime is missing. Start a new conversation."),
   tk("Sign in to Codex with ChatGPT in your terminal, then try again."),

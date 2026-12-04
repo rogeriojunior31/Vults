@@ -27,6 +27,7 @@ export interface SpecialistChatBackend {
   continueNew?: (profile: string, generation?: number) => ReturnType<typeof Bridge.chatContinue>;
   paste?: typeof Bridge.chatPaste;
   pick?: typeof Bridge.specialistChatPick;
+  switchTo?: typeof Bridge.specialistChatSwitch;
   voice?: { start: (profile: string, tap: boolean, generation?: number) => Promise<void>; stop: () => Promise<string>; cancel: () => void };
 }
 
@@ -73,6 +74,7 @@ export function specialistBackend(api: SpecialistChatBackend, profile: AgentProf
     fork: api.fork ? (keep, expected) => api.fork!(profile.id, keep, generation(expected)) : undefined,
     continueNew: api.continueNew ? expected => api.continueNew!(profile.id, generation(expected)) : undefined,
     paste: api.paste,
+    switchSpecialist: api.switchTo ? (executor, expected) => api.switchTo!(profile.id, executor, generation(expected)) : undefined,
     setSpecialistPick: api.pick ? (model, effort, expected) => api.pick!(profile.id, model, effort, generation(expected)) : undefined,
     voice: api.voice ? { start: (tap, expected) => api.voice!.start(profile.id, tap, generation(expected)), stop: api.voice.stop, cancel: api.voice.cancel } : undefined,
     rename: (id, title) => api.rename(profile.id, id, title),

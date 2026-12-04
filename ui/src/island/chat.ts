@@ -835,9 +835,7 @@ export class ChatPanel {
     return !!this.opts.specialist.state?.archived || this.specialistChoiceSaving || (!this.started && defaults.executor === "api" && !!this.folder);
   }
 
-  private specialistEngineLabel(): string {
-    return this.provider === "claude" ? t("Claude Code · isolated") : t("{engine} · isolated", { engine: this.provider === "acp:antigravity" ? "Antigravity" : this.engineName(this.provider) });
-  }
+  private specialistEngineLabel = (): string => this.provider === "claude" ? t("Claude Code · isolated") : t("{engine} · isolated", { engine: this.provider === "acp:antigravity" ? "Antigravity" : this.engineName(this.provider) });
 
   specialistAppearance(): SpriteSet | null {
     const profile = this.opts.specialist;
@@ -3255,7 +3253,8 @@ export class ChatPanel {
       this.modelButton.setAttribute("aria-label", label); this.modelButton.title = fallsBackToCodex(defaults, this.engines) ? t("Claude Code is not signed in here, so this conversation runs on Codex.") : "";
       this.modelButton.setAttribute("aria-expanded", String(this.modelOpen && (!this.started || midway)));
       this.modelMenu.classList.toggle("on", this.modelOpen && (!this.started || midway));
-      if (this.modelOpen && !this.started) this.paintSpecialistChoice(); else if (this.modelOpen && midway) this.modelMenu.replaceChildren(specialistPickForm({ model: this.picks[this.provider]?.model ?? null, effort: this.picks[this.provider]?.effort ?? null, defaultModel: running({}, this.models[this.provider] ?? []).model?.label ?? null, efforts: EFFORTS, apply: async (model, effort) => { await this.backend.setSpecialistPick!(model, effort, this.generation); this.picks = { ...this.picks, [this.provider]: { model, effort } }; this.modelOpen = false; this.paintHead(); this.changed(); } }));
+      if (this.modelOpen && !this.started) this.paintSpecialistChoice(); else if (this.modelOpen && midway) this.modelMenu.replaceChildren(specialistPickForm({ executor: this.provider === "acp:antigravity" ? "antigravity" : this.provider, providers: this.opts.specialist.providers ?? [], model: this.picks[this.provider]?.model ?? null, effort: this.picks[this.provider]?.effort ?? null, defaultModel: running({}, this.models[this.provider] ?? []).model?.label ?? null, efforts: EFFORTS, apply: async (model, effort) => { await this.backend.setSpecialistPick!(model, effort, this.generation); this.picks = { ...this.picks, [this.provider]: { model, effort } }; this.modelOpen = false; this.paintHead(); this.changed(); },
+        switchTo: async ex => { const opened = await this.backend.switchSpecialist!(ex, this.generation); this.modelOpen = false; this.load(opened); this.messages.push({ who: "note", text: t("{engine} continues this conversation from here, with what was said so far.", { engine: this.provider === "acp:antigravity" ? "Antigravity" : this.engineName(this.provider) }) }); this.paint(); this.paintHead(); this.changed(); } }));
       return;
     }
     // Read for every engine: the button names the model that runs, its CLI's default included.

@@ -1,5 +1,5 @@
 # Conversando com o Zeca
-<!-- source: faf74dfeaa01 -->
+<!-- source: 1389982284b8 -->
 
 Os painéis laterais redimensionáveis seguem o ponteiro que iniciou o arraste, ignoram toques adicionais e encerram o arraste quando a janela perde o foco. O cancelamento preserva a largura atual e mantém os rascunhos. Quando o espaço limita um painel, o arraste e o redimensionamento pelo teclado partem da largura visível; reduzir apenas o espaço disponível não sobrescreve a largura salva. Os controles de redimensionar e recolher usam a mesma cor de foco de teclado que o restante do tema selecionado.
 
@@ -809,9 +809,11 @@ Uma falha ao iniciar isoladamente nunca usa outro executor ou um caminho CLI sem
 Especialistas Antigravity rodam o agente Antigravity instalado via ACP, com o login dele. As instruções
 fixadas são as únicas instruções, a memória e as ferramentas do Zeca nunca são oferecidas, e a autorização
 de GitHub do perfil ainda não chega a ele.
-Depois que a conversa de um especialista começa, o botão do motor muda só o modelo e o esforço: a
-próxima mensagem roda com eles, com o mesmo motor, as mesmas instruções e a mesma sessão, e reabrir a
-conversa os mantém (um especialista via API mantém o modelo com que começou). Colar uma imagem, ou um
+Depois que a conversa de um especialista começa, o botão do motor abre **Motor, modelo e esforço**.
+Um novo modelo ou esforço vale para a próxima mensagem, com o mesmo motor, as mesmas instruções e a
+mesma sessão, e reabrir a conversa o mantém (um especialista via API mantém o modelo com que começou).
+Outro executor continua com as mesmas instruções e mensagens, a partir do que já foi dito, com o
+modelo padrão dele; um via API só numa conversa sem projeto. Colar uma imagem, ou um
 texto longo demais para o rascunho, vira anexo como no chat do Zeca. Cada perfil tem uma única configuração de acesso, independente do Zeca: **Especialistas → Acesso e motor**
 e o menu de acesso no Chat dele mudam o mesmo valor. Cópias e agentes novos começam com Ask.
 

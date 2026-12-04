@@ -138,6 +138,7 @@ chat_commands![
     specialist_ops::specialist_chat_draft_set,
     specialist_ops::specialist_chat_open,
     specialist_pick::specialist_chat_pick,
+    specialist_pick::specialist_chat_switch,
     specialist_ops::specialist_chat_pick_files,
     specialist_ops::specialist_chat_rename,
     specialist_ops::specialist_chat_reply,

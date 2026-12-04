@@ -1,9 +1,15 @@
-//! A specialist's model and effort, changed in a conversation already going.
+//! A specialist's engine, model and effort, changed in a conversation already going.
 
 use tauri::AppHandle;
 use vults_chat::Provider;
+use vults_store::profiles::ExecutionDefaults;
 
-use super::specialist_defaults::{specialist_route, specialist_runtime};
+use super::engine_ops::{engine_label, engine_name};
+use super::history_ops::Opened;
+use super::specialist_defaults::{
+    check_specialist_state, new_specialist, specialist_route, specialist_runtime,
+};
+use super::specialist_ops::specialist_load;
 
 /// A specialist's model and effort, changed midway as Zeca's are: its next turn runs with them,
 /// with the same engine, brief and session. An API specialist keeps the model it started with.
@@ -34,4 +40,60 @@ pub async fn specialist_chat_pick(
     let model = chat.spec().model.clone();
     let effort = effort.map(|e| e.name());
     super::store(move |s| s.conversation_set_pick(id, model.as_deref(), effort)).await
+}
+
+/// A specialist's conversation goes on with another executor, as Zeca's goes on with another
+/// engine: the same profile, brief, folder and messages; the new engine's first turn carries what
+/// was said. The new executor starts with its own default model.
+#[tauri::command]
+pub async fn specialist_chat_switch(
+    app: AppHandle,
+    window: tauri::Webview,
+    profile: String,
+    generation: u32,
+    executor: ExecutionDefaults,
+) -> Result<Opened, String> {
+    specialist_route(&window)?;
+    crate::profiles::validate_defaults(&executor)?;
+    let state = specialist_runtime(&app, &profile).await?;
+    let mut chat = state.navigation(generation)?;
+    let id = state.current().filter(|_| chat.is_specialist() && chat.started());
+    let id = id.ok_or("Start the conversation first.")?;
+    let snapshot = state
+        .profile()?
+        .ok_or("The conversation recipient is unavailable.")?;
+    let key = profile.clone();
+    check_specialist_state(&super::store(move |s| s.agent_profile_state(&key)).await?)?;
+    let (c, lines) = super::store(move |s| Ok((s.conversation(id)?, s.conversation_messages(id)?))).await?;
+    let c = c.ok_or("That conversation is gone.")?;
+    let api = matches!(executor, ExecutionDefaults::Api { .. });
+    if api && !c.folder.is_empty() {
+        return Err("An API specialist works without a project. Start a new conversation to use it.".into());
+    }
+    // Built only to learn what the record keeps: reopening it below makes the one that runs.
+    let next = new_specialist(&app, &snapshot, &executor, chat.folder().to_path_buf())?;
+    super::models_ops::engine_allowed(&app, next.provider())?;
+    let engine = engine_name(&next);
+    if engine == c.engine {
+        return Err("This conversation already runs there.".into());
+    }
+    let model = if api {
+        Some(next.api().1.to_owned())
+    } else {
+        next.spec().model.clone()
+    };
+    let effort = next.spec().effort.filter(|_| !api).map(|e| e.name());
+    let said: Vec<(String, String)> = lines.into_iter().map(|l| (l.who, l.text)).collect();
+    let handoff = vults_chat::handoff(
+        &engine_label(&c.engine),
+        &said,
+        vults_chat::handoff_budget(next.provider(), model.as_deref()),
+    );
+    state.waiting.close_all();
+    state.waiting.clear_session_accept_edits();
+    crate::voice::cancel(&app);
+    super::store(move |s| s.conversation_switch_engine(id, &engine, model.as_deref(), effort)).await?;
+    let opened = specialist_load(&app, &state, &mut chat, &profile, id, window.label(), None).await?;
+    chat.set_handoff(handoff);
+    Ok(opened)
 }

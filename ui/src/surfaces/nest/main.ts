@@ -224,6 +224,7 @@ const nest = createNest(
       continueNew: (profile, generation) => Bridge.chatContinue(generation, { kind: "specialist", profile }),
       paste: Bridge.chatPaste,
       pick: Bridge.specialistChatPick,
+      switchTo: Bridge.specialistChatSwitch,
       voice: { start: (profile, tap, generation) => Bridge.voiceStart(tap, generation, profile), stop: () => Bridge.voiceStop(), cancel: () => void Bridge.voiceCancel() },
     },
     specialistShown: (profile, inView) => void Bridge.specialistShown(profile, inView).catch(() => {}),

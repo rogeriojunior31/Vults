@@ -4097,7 +4097,12 @@ export default {
   "Repository connectors are granted to the built-in Developer and Reviewer only. This specialist works with its conversation messages and the files you attach or approve, and never inherits Zeca's connectors.": "仓库连接器仅授予内置的开发者和审阅者。此专家只使用对话消息以及你附加或批准的文件，并且从不继承 Zeca 的连接器。",
   "The access menu in this specialist's Chat changes this same setting.": "此专家聊天中的访问菜单会更改同一项设置。",
   "Claude Code is not signed in here, so this conversation runs on Codex.": "此处未登录 Claude Code，因此这个对话在 Codex 上运行。",
-  "Model and effort": "模型和推理强度",
   "Apply to the next message": "应用到下一条消息",
   "The conversation goes on with the same engine and instructions.": "对话将继续使用相同的引擎和指令。",
+  "Engine, model and effort": "引擎、模型和推理强度",
+  "Switch the engine": "切换引擎",
+  "The new engine starts with its default model, from what was said so far.": "新引擎将使用其默认模型，并从目前的对话继续。",
+  "An API specialist works without a project. Start a new conversation to use it.": "API 专家不使用项目。请开始新的对话来使用它。",
+  "This conversation already runs there.": "此对话已在该引擎上运行。",
+  "Antigravity is not available on this computer.": "此电脑上无法使用 Antigravity。",
 } satisfies Record<string, string>;

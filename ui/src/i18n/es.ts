@@ -4097,7 +4097,12 @@ export default {
   "Repository connectors are granted to the built-in Developer and Reviewer only. This specialist works with its conversation messages and the files you attach or approve, and never inherits Zeca's connectors.": "Los conectores de repositorio solo se conceden al Desarrollador y al Revisor integrados. Este especialista trabaja con los mensajes de la conversación y los archivos que adjuntas o apruebas, y nunca hereda los conectores de Zeca.",
   "The access menu in this specialist's Chat changes this same setting.": "El menú de acceso en el Chat de este especialista cambia esta misma configuración.",
   "Claude Code is not signed in here, so this conversation runs on Codex.": "Claude Code no ha iniciado sesión aquí, así que esta conversación usa Codex.",
-  "Model and effort": "Modelo y esfuerzo",
   "Apply to the next message": "Aplicar al próximo mensaje",
   "The conversation goes on with the same engine and instructions.": "La conversación sigue con el mismo motor y las mismas instrucciones.",
+  "Engine, model and effort": "Motor, modelo y esfuerzo",
+  "Switch the engine": "Cambiar el motor",
+  "The new engine starts with its default model, from what was said so far.": "El nuevo motor empieza con su modelo predeterminado, a partir de lo que se dijo hasta ahora.",
+  "An API specialist works without a project. Start a new conversation to use it.": "Un especialista por API trabaja sin proyecto. Inicia una conversación nueva para usarlo.",
+  "This conversation already runs there.": "Esta conversación ya usa ese motor.",
+  "Antigravity is not available on this computer.": "Antigravity no está disponible en este equipo.",
 } satisfies Record<string, string>;

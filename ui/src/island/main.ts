@@ -165,6 +165,7 @@ const island = createIsland(document.getElementById("island")!, {
     continueNew: (profile, generation) => Bridge.chatContinue(generation, { kind: "specialist", profile }),
     paste: Bridge.chatPaste,
     pick: Bridge.specialistChatPick,
+    switchTo: Bridge.specialistChatSwitch,
     voice: { start: (profile, tap, generation) => Bridge.voiceStart(tap, generation, profile), stop: () => Bridge.voiceStop(), cancel: () => void Bridge.voiceCancel() },
   },
 });
