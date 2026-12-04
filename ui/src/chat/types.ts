@@ -77,8 +77,9 @@ export interface ChatBackend {
   /** *Fork from this reply* (T4): a new conversation with the first `keep` messages of this one. */
   fork?(keep: number, generation?: number): Promise<OpenedConversation>;
   checkpoints?(): Promise<TurnCheckpointView[]>;
-  rewindPreview?(keepTurns: number): Promise<RewindPreview>;
-  rewind?(keepTurns: number, restoreFiles: boolean, seenMark: string | null, generation?: number): Promise<OpenedConversation>;
+  /** With `undo`, previews putting back the files saved right before the last file rewind. */
+  rewindPreview?(keepTurns: number, undo?: boolean): Promise<RewindPreview>;
+  rewind?(keepTurns: number, restoreFiles: boolean, seenMark: string | null, generation?: number, undo?: boolean): Promise<OpenedConversation>;
   btw?(question: string, folder: string | null, generation?: number): Promise<BtwAnswer>;
   btwFork?(question: string, answer: string, folder: string | null, generation?: number): Promise<OpenedConversation>;
   /** *Continue in a new conversation* (section 4, step 5): same folder and engine, its first turn

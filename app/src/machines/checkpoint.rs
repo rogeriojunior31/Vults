@@ -2,7 +2,7 @@
 
 use tauri::AppHandle;
 use vults_protocol::bridge::ops;
-use vults_workspace::{Checkpoint, CheckpointStage, RestoreSafety};
+use vults_workspace::{Checkpoint, CheckpointPreview, CheckpointStage, RestoreSafety};
 
 use super::workspace::{Place, READ, here, read, write};
 
@@ -66,8 +66,8 @@ pub async fn safety(
     }
 }
 
-/// Computes the diff between the current working tree and `ref_name`.
-pub async fn diff(app: &AppHandle, place: &Place, ref_name: &str) -> Result<vults_core::Diff, String> {
+/// Previews what restoring `ref_name` changes in the current working tree.
+pub async fn diff(app: &AppHandle, place: &Place, ref_name: &str) -> Result<CheckpointPreview, String> {
     match place {
         Place::Local(dir) => {
             let (dir, ref_name) = (dir.clone(), ref_name.to_string());
@@ -78,14 +78,15 @@ pub async fn diff(app: &AppHandle, place: &Place, ref_name: &str) -> Result<vult
                 cwd: d.path.clone(),
                 ref_name: ref_name.to_string(),
             };
-            let outcome: ops::Outcome<vults_core::Diff> =
+            let outcome: ops::Outcome<CheckpointPreview> =
                 read(app, d, ops::REPO_CHECKPOINT_DIFF, &asked, READ).await?;
             outcome.into_result()
         }
     }
 }
 
-/// Restores working-tree files at `place` to match `ref_name`.
+/// Restores working-tree files at `place` to match `ref_name`, saving the current ones first to
+/// the conversation's undo ref.
 pub async fn restore_files(app: &AppHandle, place: &Place, ref_name: &str) -> Result<(), String> {
     match place {
         Place::Local(dir) => {

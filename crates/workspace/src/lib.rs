@@ -22,8 +22,9 @@ pub mod wire;
 pub mod words;
 
 pub use checkpoint::{
-    Checkpoint, CheckpointStage, RestoreSafety, check_restore_safety, checkpoint_capture,
-    checkpoint_delete_conversation, checkpoint_diff, checkpoint_restore_files,
+    Checkpoint, CheckpointPreview, CheckpointStage, RestoreSafety, SkipReason, SkippedPath,
+    check_restore_safety, checkpoint_capture, checkpoint_delete_conversation, checkpoint_diff,
+    checkpoint_restore_files, checkpoint_undo_ref, preview_mark,
 };
 pub use git::*;
 pub use repo::Repo;

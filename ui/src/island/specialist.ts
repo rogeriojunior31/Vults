@@ -19,8 +19,8 @@ export interface SpecialistChatBackend {
   rename: typeof Bridge.specialistChatRename;
   remove: typeof Bridge.specialistChatDelete;
   checkpoints?: (profile: string) => ReturnType<typeof Bridge.chatCheckpoints>;
-  rewindPreview?: (profile: string, keepTurns: number) => ReturnType<typeof Bridge.chatRewindPreview>;
-  rewind?: (profile: string, keepTurns: number, restoreFiles: boolean, seenMark: string | null, generation?: number) => ReturnType<typeof Bridge.chatRewind>;
+  rewindPreview?: (profile: string, keepTurns: number, undo?: boolean) => ReturnType<typeof Bridge.chatRewindPreview>;
+  rewind?: (profile: string, keepTurns: number, restoreFiles: boolean, seenMark: string | null, generation?: number, undo?: boolean) => ReturnType<typeof Bridge.chatRewind>;
   btw?: (profile: string, question: string, folder: string | null, generation?: number) => ReturnType<typeof Bridge.chatBtw>;
   btwFork?: (profile: string, question: string, answer: string, folder: string | null, generation?: number) => ReturnType<typeof Bridge.chatBtwFork>;
 }
@@ -61,8 +61,8 @@ export function specialistBackend(api: SpecialistChatBackend, profile: AgentProf
     conversations: () => api.conversations(profile.id),
     open: (id, expected) => api.open(profile.id, id, generation(expected)),
     checkpoints: api.checkpoints ? () => api.checkpoints!(profile.id) : undefined,
-    rewindPreview: api.rewindPreview ? (keepTurns) => api.rewindPreview!(profile.id, keepTurns) : undefined,
-    rewind: api.rewind ? (keepTurns, restoreFiles, seenMark, expected) => api.rewind!(profile.id, keepTurns, restoreFiles, seenMark, generation(expected)) : undefined,
+    rewindPreview: api.rewindPreview ? (keepTurns, undo) => api.rewindPreview!(profile.id, keepTurns, undo) : undefined,
+    rewind: api.rewind ? (keepTurns, restoreFiles, seenMark, expected, undo) => api.rewind!(profile.id, keepTurns, restoreFiles, seenMark, generation(expected), undo) : undefined,
     btw: api.btw ? (question, folder, expected) => api.btw!(profile.id, question, folder, generation(expected)) : undefined,
     btwFork: api.btwFork ? (question, answer, folder, expected) => api.btwFork!(profile.id, question, answer, folder, generation(expected)) : undefined,
     rename: (id, title) => api.rename(profile.id, id, title),

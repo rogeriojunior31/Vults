@@ -273,12 +273,23 @@ export type RestoreSafety =
   | { kind: "conversationOnly"; reason: string }
   | { kind: "conversationAndFiles" };
 
+/** A path the restore changes that has no text diff. */
+export type SkippedPath = {
+  path: string;
+  reason: "binary" | "tooLarge" | "symlink" | "folder" | "notShown";
+  stamp: string;
+};
+
 export type RewindPreview = {
   safety: RestoreSafety;
   engineCanRollback: boolean;
   diff: Diff | null;
+  /** Paths the restore changes without a text diff; the seen mark covers them too. */
+  skipped: SkippedPath[];
   mark: string | null;
   checkpointRef: string | null;
+  /** The files from right before the last file rewind are saved and can be put back. */
+  undoAvailable: boolean;
 };
 
 export type ConversationSnapshot = {

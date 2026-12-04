@@ -1,5 +1,5 @@
 # Conversando com o Zeca
-<!-- source: bdf232ef93a3 -->
+<!-- source: f4fb979eb408 -->
 
 Os painéis laterais redimensionáveis seguem o ponteiro que iniciou o arraste, ignoram toques adicionais e encerram o arraste quando a janela perde o foco. O cancelamento preserva a largura atual e mantém os rascunhos. Quando o espaço limita um painel, o arraste e o redimensionamento pelo teclado partem da largura visível; reduzir apenas o espaço disponível não sobrescreve a largura salva. Os controles de redimensionar e recolher usam a mesma cor de foco de teclado que o restante do tema selecionado.
 
@@ -135,6 +135,27 @@ ela não tem arquivos ignorados (um `.env`, saída de build: o git os apagaria j
 roda ali e nenhuma outra conversa salva trabalha nela ou abaixo dela (senão ele avisa e a mantém), e
 a branch continua com o que foi commitado nela. O Vults registra as worktrees que criou, então uma worktree sua, ou uma em que outra conversa
 ainda trabalha, nunca é oferecida.
+
+<a id="rewind-to-here"></a>
+### Voltar para cá
+
+Numa pasta git, o Vults salva os arquivos antes e depois de cada turno, em refs ocultas do
+repositório (`refs/vults/checkpoints/…`): nenhum commit, nenhuma branch, e o índice nunca é tocado.
+**Voltar para cá** numa mensagem mantém a conversa até aquele turno. Também pode devolver os arquivos
+como estavam então, mas só numa worktree própria (veja acima) onde nenhuma outra conversa ou
+subagente está trabalhando; em qualquer outro lugar, volta só a conversa e diz por quê.
+
+Antes de qualquer mudança, o diálogo lista cada arquivo que a volta mudaria: um diff quando dá para
+mostrar, e uma linha para cada arquivo binário, arquivo grande demais para mostrar, link simbólico ou
+pasta, restaurados do mesmo jeito. Quando nem tudo cabe, ele avisa. Se os arquivos mudarem depois que
+você olhou, nada é restaurado até você abrir a volta de novo. Arquivos ignorados e submódulos nunca
+são tocados: quando uma pasta que a volta substituiria tem um arquivo ignorado, ela recusa e diz qual.
+
+Os arquivos como estavam logo antes da volta são salvos primeiro. Na próxima vez que você abrir a
+volta naquela conversa, **Revisar** mostra o que devolvê-los mudaria, e **Restaurar arquivos** faz
+isso, deixando a conversa como está. Restaurá-los salva os arquivos daquele momento, então dá para
+desfazer do mesmo jeito. Excluir a conversa, ou limpar o histórico em Atividade, apaga também os
+arquivos salvos dela do repositório.
 
 ![O Chat na ilha em Quick: a saudação do Zeca, o campo de mensagem e os seletores de modelo, pasta e acesso](../../assets/island-chat.png)
 

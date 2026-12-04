@@ -8,7 +8,7 @@ use vults_chat::{Chat, Provider};
 use vults_core::MachineId;
 use vults_store::checkpoints::TurnCheckpoint;
 use vults_store::conversations::{self, ConversationId};
-use vults_workspace::{CheckpointStage, RestoreSafety};
+use vults_workspace::{CheckpointStage, RestoreSafety, SkippedPath};
 
 use crate::flock_tools::Source as _;
 use crate::paths;
@@ -34,8 +34,32 @@ pub struct RewindPreview {
     pub safety: RestoreSafety,
     pub engine_can_rollback: bool,
     pub diff: Option<vults_core::Diff>,
+    /// Paths the restore changes that have no text diff (binary, large, symlink, folder).
+    pub skipped: Vec<SkippedPath>,
     pub mark: Option<String>,
     pub checkpoint_ref: Option<String>,
+    /// The files from right before this conversation's last file rewind are saved: Rewind can
+    /// put them back (`undo`).
+    pub undo_available: bool,
+}
+
+impl RewindPreview {
+    fn only(
+        reason: String,
+        engine_can_rollback: bool,
+        checkpoint_ref: Option<String>,
+        undo_available: bool,
+    ) -> Self {
+        Self {
+            safety: RestoreSafety::ConversationOnly { reason },
+            engine_can_rollback,
+            diff: None,
+            skipped: Vec::new(),
+            mark: None,
+            checkpoint_ref,
+            undo_available,
+        }
+    }
 }
 
 pub(crate) async fn resolve_actor(
@@ -152,6 +176,28 @@ pub(crate) async fn delete_conversation_checkpoints(app: &AppHandle, id: Convers
     }
 }
 
+/// Clear history's store part, with the conversations whose hidden refs go after it: read
+/// first, while their rows are still there.
+pub(crate) async fn clear_store() -> (
+    Vec<(ConversationId, String)>,
+    Result<std::io::Result<()>, tauri::Error>,
+) {
+    let checkpointed = super::store(|s| s.checkpointed_conversations())
+        .await
+        .unwrap_or_default();
+    let cleared =
+        tauri::async_runtime::spawn_blocking(|| crate::history::clear(&crate::history::dir())).await;
+    (checkpointed, cleared)
+}
+
+/// After clear history: each conversation's hidden refs go too, best effort, in each repository
+/// (here or through the WSL bridge), as a single conversation's delete does.
+pub(crate) async fn delete_checkpoint_refs(app: &AppHandle, list: Vec<(ConversationId, String)>) {
+    for (id, folder) in list {
+        delete_conversation_checkpoints(app, id, &folder).await;
+    }
+}
+
 async fn folder_activity(app: &AppHandle, state: &ChatState, folder: &Path) -> (bool, bool) {
     let mine = crate::machines::workspace::checkout(app, folder).await;
     let mut other_active = false;
@@ -232,7 +278,9 @@ pub async fn chat_rewind_preview(
     window: tauri::Webview,
     actor: ActorId,
     keep_turns: usize,
+    undo: Option<bool>,
 ) -> Result<RewindPreview, String> {
+    let undo = undo.unwrap_or(false);
     let state = resolve_actor(&app, &window, &actor).await?;
     let id = state.current().ok_or("Start the conversation first.")?;
     crate::writer::flush().await;
@@ -240,71 +288,67 @@ pub async fn chat_rewind_preview(
         state.read_slot(|s| s.live.busy).unwrap_or(true) || state.waiting.pending_count() > 0;
     let engine_can_rollback = if busy_or_waiting {
         false
+    } else if undo {
+        // Undo restores files only: the conversation stays as it is.
+        true
     } else if let Ok(chat) = state.chat.try_lock() {
         chat.can_rewind(keep_turns)
     } else {
         false
     };
     let folder = state.chat.try_lock().ok().map(|c| c.folder().to_path_buf());
-    let (record, checkpoints) = super::store(move |s| Ok((s.conversation(id)?, s.checkpoints(id)?))).await?;
+    let (record, checkpoints, undo_ref) =
+        super::store(move |s| Ok((s.conversation(id)?, s.checkpoints(id)?, s.checkpoint_undo(id)?))).await?;
     let record = record.ok_or("That conversation is gone.")?;
-    let checkpoint_ref = resolve_checkpoint_ref(&checkpoints, keep_turns).map(str::to_owned);
+    let undo_available = undo_ref.is_some() && !undo;
+    let checkpoint_ref = if undo {
+        undo_ref
+    } else {
+        resolve_checkpoint_ref(&checkpoints, keep_turns).map(str::to_owned)
+    };
 
     let Some(ref_name) = checkpoint_ref.clone() else {
-        return Ok(RewindPreview {
-            safety: RestoreSafety::ConversationOnly {
-                reason: "No file checkpoint was captured for this turn.".into(),
-            },
+        return Ok(RewindPreview::only(
+            "No file checkpoint was captured for this turn.".into(),
             engine_can_rollback,
-            diff: None,
-            mark: None,
-            checkpoint_ref: None,
-        });
+            None,
+            undo_available,
+        ));
     };
 
     let dir = folder.unwrap_or_else(|| Path::new(&record.folder).to_path_buf());
     if record.folder.is_empty() || dir == paths::chat_dir() {
-        return Ok(RewindPreview {
-            safety: RestoreSafety::ConversationOnly {
-                reason: "This conversation has no project folder. Only conversation history can be rewound."
-                    .into(),
-            },
+        return Ok(RewindPreview::only(
+            "This conversation has no project folder. Only conversation history can be rewound.".into(),
             engine_can_rollback,
-            diff: None,
-            mark: None,
-            checkpoint_ref: Some(ref_name),
-        });
+            Some(ref_name),
+            undo_available,
+        ));
     }
 
-    let place = match crate::machines::workspace::chat_place(
-        &app,
-        None,
-        Some(dir.to_string_lossy().into_owned()),
-    )
-    .await
-    {
-        Ok(Some(place)) => place,
-        Ok(None) => {
-            return Ok(RewindPreview {
-                safety: RestoreSafety::ConversationOnly {
-                    reason: "This conversation's folder is no longer available. Only conversation history can be rewound.".into(),
-                },
+    let place =
+        match crate::machines::workspace::chat_place(&app, None, Some(dir.to_string_lossy().into_owned()))
+            .await
+        {
+            Ok(Some(place)) => place,
+            Ok(None) => {
+                return Ok(RewindPreview::only(
+                "This conversation's folder is no longer available. Only conversation history can be rewound."
+                    .into(),
                 engine_can_rollback,
-                diff: None,
-                mark: None,
-                checkpoint_ref: Some(ref_name),
-            });
-        }
-        Err(reason) => {
-            return Ok(RewindPreview {
-                safety: RestoreSafety::ConversationOnly { reason },
-                engine_can_rollback,
-                diff: None,
-                mark: None,
-                checkpoint_ref: Some(ref_name),
-            });
-        }
-    };
+                Some(ref_name),
+                undo_available,
+            ));
+            }
+            Err(reason) => {
+                return Ok(RewindPreview::only(
+                    reason,
+                    engine_can_rollback,
+                    Some(ref_name),
+                    undo_available,
+                ));
+            }
+        };
 
     let (other_active, live_subagent) = folder_activity(&app, &state, &dir).await;
     let safety = match crate::machines::checkpoint::safety(&app, &place, other_active, live_subagent).await {
@@ -312,25 +356,67 @@ pub async fn chat_rewind_preview(
         Err(reason) => RestoreSafety::ConversationOnly { reason },
     };
 
-    let (diff, mark) = if safety == RestoreSafety::ConversationAndFiles {
+    let (safety, diff, skipped, mark) = if safety == RestoreSafety::ConversationAndFiles {
         match crate::machines::checkpoint::diff(&app, &place, &ref_name).await {
-            Ok(diff) => {
-                let mark = vults_workspace::mark(&diff);
-                (Some(diff), Some(mark))
+            Ok(preview) => {
+                let mark = vults_workspace::preview_mark(&preview);
+                (safety, Some(preview.diff), preview.skipped, Some(mark))
             }
-            Err(_) => (None, None),
+            // Without a preview nothing is restored: never read as "nothing would change".
+            Err(reason) => (RestoreSafety::ConversationOnly { reason }, None, Vec::new(), None),
         }
     } else {
-        (None, None)
+        (safety, None, Vec::new(), None)
     };
 
     Ok(RewindPreview {
         safety,
         engine_can_rollback,
         diff,
+        skipped,
         mark,
         checkpoint_ref: Some(ref_name),
+        undo_available,
     })
+}
+
+/// Restores `ref_name` in the conversation's folder, only when files may be restored there and
+/// the preview the user saw (`seen_mark`) still describes every path the restore touches. With
+/// `record_undo`, that conversation's undo ref is recorded once the checks pass.
+async fn restore_seen(
+    app: &AppHandle,
+    state: &ChatState,
+    dir: &Path,
+    ref_name: &str,
+    seen_mark: Option<&str>,
+    record_undo: Option<ConversationId>,
+) -> Result<(), String> {
+    let place = crate::machines::workspace::chat_place(app, None, Some(dir.to_string_lossy().into_owned()))
+        .await?
+        .ok_or_else(|| "This conversation's folder is no longer available.".to_string())?;
+
+    let (other_active, live_subagent) = folder_activity(app, state, dir).await;
+    match crate::machines::checkpoint::safety(app, &place, other_active, live_subagent).await? {
+        RestoreSafety::ConversationAndFiles => {}
+        RestoreSafety::ConversationOnly { reason } => return Err(reason),
+    }
+
+    let current = crate::machines::checkpoint::diff(app, &place, ref_name).await?;
+    if seen_mark != Some(vults_workspace::preview_mark(&current).as_str()) {
+        return Err(
+            "Files changed since the rewind preview. Open Rewind again to review the latest changes.".into(),
+        );
+    }
+    if let Some(id) = record_undo {
+        // Recorded before the restore, which saves the current files to this ref first: a
+        // restore that fails halfway is the one most worth undoing.
+        let (undo_ref, now_ms) = (
+            vults_workspace::checkpoint_undo_ref(id.0),
+            crate::traces::now_ms(),
+        );
+        super::store(move |s| s.checkpoint_set_undo(id, &undo_ref, now_ms)).await?;
+    }
+    crate::machines::checkpoint::restore_files(app, &place, ref_name).await
 }
 
 fn prepare_handoff(
@@ -348,6 +434,7 @@ fn prepare_handoff(
 }
 
 #[tauri::command]
+#[allow(clippy::too_many_arguments)]
 pub async fn chat_rewind(
     app: AppHandle,
     window: tauri::Webview,
@@ -356,7 +443,9 @@ pub async fn chat_rewind(
     restore_files: bool,
     seen_mark: Option<String>,
     generation: u32,
+    undo: Option<bool>,
 ) -> Result<Opened, String> {
+    let undo = undo.unwrap_or(false);
     let state = resolve_actor(&app, &window, &actor).await?;
     let mut chat = state.chat.try_lock().map_err(|_| "Chat is busy.")?;
     state.read_slot(|slot| {
@@ -372,15 +461,44 @@ pub async fn chat_rewind(
     let id = state.current().ok_or("Start the conversation first.")?;
     crate::writer::flush().await;
 
-    let (record, lines, checkpoints) = super::store(move |s| {
+    let (record, lines, checkpoints, undo_ref) = super::store(move |s| {
         Ok((
             s.conversation(id)?,
             s.conversation_messages(id)?,
             s.checkpoints(id)?,
+            s.checkpoint_undo(id)?,
         ))
     })
     .await?;
     let record = record.ok_or("That conversation is gone.")?;
+    let profile = match &actor {
+        ActorId::Zeca => None,
+        ActorId::Specialist(p) => Some(p.as_str()),
+    };
+
+    if undo {
+        // Puts back the files from right before the last file rewind; the conversation stays.
+        let ref_name = undo_ref.ok_or("No files were saved before the last rewind.")?;
+        if !restore_files || record.folder.is_empty() {
+            return Err("This conversation has no project folder.".into());
+        }
+        let dir = chat.folder().to_path_buf();
+        restore_seen(&app, &state, &dir, &ref_name, seen_mark.as_deref(), None).await?;
+        let started = chat.started();
+        let mut view = conversation_view(record, lines, started)?;
+        view.generation = generation;
+        route_sync(
+            &app,
+            profile,
+            Sync::Opened {
+                from: window.label().to_string(),
+                conversation: Box::new(view.clone()),
+                draft: None,
+            },
+        );
+        return Ok(view);
+    }
+
     let total_turns = lines.iter().filter(|l| l.who == "you").count();
     if keep_turns > total_turns {
         return Err("That turn is not in the conversation.".into());
@@ -401,29 +519,12 @@ pub async fn chat_rewind(
             return Err("This conversation has no project folder.".into());
         }
         let dir = chat.folder().to_path_buf();
-        let place =
-            crate::machines::workspace::chat_place(&app, None, Some(dir.to_string_lossy().into_owned()))
-                .await?
-                .ok_or_else(|| "This conversation's folder is no longer available.".to_string())?;
-
-        let (other_active, live_subagent) = folder_activity(&app, &state, &dir).await;
-        match crate::machines::checkpoint::safety(&app, &place, other_active, live_subagent).await? {
-            RestoreSafety::ConversationAndFiles => {}
-            RestoreSafety::ConversationOnly { reason } => return Err(reason),
-        }
-
-        let current_diff = crate::machines::checkpoint::diff(&app, &place, &ref_name).await?;
-        let current_mark = vults_workspace::mark(&current_diff);
-        if seen_mark.as_deref() != Some(current_mark.as_str()) {
-            return Err(
-                "Files changed since the rewind preview. Open Rewind again to review the latest changes."
-                    .into(),
-            );
-        }
-        crate::machines::checkpoint::restore_files(&app, &place, &ref_name).await?;
+        restore_seen(&app, &state, &dir, &ref_name, seen_mark.as_deref(), Some(id)).await?;
     }
 
     chat.apply_rewind(keep_turns, handoff)?;
+    // What the user allowed in the discarded turns does not carry into the rewound conversation.
+    state.waiting.clear_session_accept_edits();
     let (new_session, new_history) = (chat.session(), chat.history());
     let keep_engines = keep_turns > 0 && chat.provider() == Provider::ClaudeApi;
     let started = chat.started();
@@ -453,25 +554,9 @@ pub async fn chat_rewind(
         slot.generation
     })?;
 
-    let mut view = if let Some(pinned) = updated_record.profile.as_ref() {
-        let profile_title = pinned.title.clone();
-        let profile_revision = snapshot_revision(pinned);
-        let mut opened_view = opened_specialist(updated_record, updated_lines, started)
-            .ok_or("That conversation's engine is unknown.")?;
-        opened_view.profile_title = Some(profile_title);
-        opened_view.profile_revision = Some(profile_revision);
-        opened_view
-    } else {
-        let _ = engine_provider(&updated_record.engine)
-            .ok_or_else(|| "That conversation's engine is unknown.".to_string())?;
-        opened(updated_record, updated_lines, started).ok_or("That conversation's engine is unknown.")?
-    };
+    let mut view = conversation_view(updated_record, updated_lines, started)?;
     view.generation = new_gen;
 
-    let profile = match &actor {
-        ActorId::Zeca => None,
-        ActorId::Specialist(p) => Some(p.as_str()),
-    };
     route_sync(
         &app,
         profile,
@@ -482,6 +567,26 @@ pub async fn chat_rewind(
         },
     );
     Ok(view)
+}
+
+fn conversation_view(
+    record: conversations::Conversation,
+    lines: Vec<conversations::Message>,
+    started: bool,
+) -> Result<Opened, String> {
+    if let Some(pinned) = record.profile.as_ref() {
+        let profile_title = pinned.title.clone();
+        let profile_revision = snapshot_revision(pinned);
+        let mut opened_view =
+            opened_specialist(record, lines, started).ok_or("That conversation's engine is unknown.")?;
+        opened_view.profile_title = Some(profile_title);
+        opened_view.profile_revision = Some(profile_revision);
+        Ok(opened_view)
+    } else {
+        let _ = engine_provider(&record.engine)
+            .ok_or_else(|| "That conversation's engine is unknown.".to_string())?;
+        Ok(opened(record, lines, started).ok_or("That conversation's engine is unknown.")?)
+    }
 }
 
 #[cfg(test)]

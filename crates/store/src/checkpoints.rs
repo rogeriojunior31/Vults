@@ -20,6 +20,10 @@ pub(crate) const TABLE: &str = "
         DELETE FROM conversation_checkpoints WHERE conversation = OLD.id;
     END;";
 
+/// The row holding a conversation's undo checkpoint (its files right before the last file
+/// rewind): below every turn, so a rewind's `turn_index >= keep` sweep keeps it.
+const UNDO_TURN: i64 = -1;
+
 /// A stored checkpoint pair for one turn (`turn_index` 0-based).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TurnCheckpoint {
@@ -56,7 +60,7 @@ impl Store {
         let mut stmt = self.conn.prepare(
             "SELECT turn_index, before_ref, after_ref, created_ms
              FROM conversation_checkpoints
-             WHERE conversation = ?1
+             WHERE conversation = ?1 AND turn_index >= 0
              ORDER BY turn_index",
         )?;
         let rows = stmt.query_map([id.0], |r| {
@@ -67,6 +71,49 @@ impl Store {
                 created_ms: r.get(3)?,
             })
         })?;
+        Ok(rows.collect::<Result<_, _>>()?)
+    }
+
+    /// Records the ref holding conversation `id`'s files from right before its last file rewind.
+    pub fn checkpoint_set_undo(
+        &mut self,
+        id: ConversationId,
+        undo_ref: &str,
+        now_ms: i64,
+    ) -> Result<(), Error> {
+        self.conn.execute(
+            "INSERT INTO conversation_checkpoints (conversation, turn_index, before_ref, after_ref, created_ms)
+             SELECT ?1, ?2, ?3, NULL, ?4 WHERE EXISTS (SELECT 1 FROM conversations WHERE id = ?1)
+             ON CONFLICT(conversation, turn_index) DO UPDATE SET
+                 before_ref = excluded.before_ref, created_ms = excluded.created_ms",
+            params![id.0, UNDO_TURN, undo_ref, now_ms],
+        )?;
+        Ok(())
+    }
+
+    /// The ref [`Self::checkpoint_set_undo`] recorded for `id`, if any.
+    pub fn checkpoint_undo(&self, id: ConversationId) -> Result<Option<String>, Error> {
+        let found = self.conn.query_row(
+            "SELECT before_ref FROM conversation_checkpoints WHERE conversation = ?1 AND turn_index = ?2",
+            params![id.0, UNDO_TURN],
+            |r| r.get::<_, Option<String>>(0),
+        );
+        match found {
+            Ok(r) => Ok(r),
+            Err(rusqlite::Error::QueryReturnedNoRows) => Ok(None),
+            Err(e) => Err(e.into()),
+        }
+    }
+
+    /// Every conversation with a checkpoint row, and its folder: whose hidden refs to delete
+    /// when the history is cleared.
+    pub fn checkpointed_conversations(&self) -> Result<Vec<(ConversationId, String)>, Error> {
+        let mut stmt = self.conn.prepare(
+            "SELECT DISTINCT c.id, c.folder FROM conversations c
+             JOIN conversation_checkpoints k ON k.conversation = c.id
+             ORDER BY c.id",
+        )?;
+        let rows = stmt.query_map([], |r| Ok((ConversationId(r.get(0)?), r.get(1)?)))?;
         Ok(rows.collect::<Result<_, _>>()?)
     }
 
@@ -184,7 +231,19 @@ mod tests {
             Some("refs/vults/checkpoints/1/0-after")
         );
 
+        s.checkpoint_set_undo(id, "refs/vults/checkpoints/1/rewind-undo", 25)
+            .unwrap();
+        assert_eq!(s.checkpoints(id).unwrap().len(), 2);
+        assert_eq!(
+            s.checkpointed_conversations().unwrap(),
+            [(id, "/repo".to_string())]
+        );
+
         s.conversation_rewind(id, 1, None, None, false, 30).unwrap();
+        assert_eq!(
+            s.checkpoint_undo(id).unwrap().as_deref(),
+            Some("refs/vults/checkpoints/1/rewind-undo")
+        );
         let msgs = s.conversation_messages(id).unwrap();
         assert_eq!(msgs.len(), 2);
         assert_eq!(msgs[0].text, "turn 0");
@@ -194,5 +253,6 @@ mod tests {
 
         s.conversation_delete(id).unwrap();
         assert!(s.checkpoints(id).unwrap().is_empty());
+        assert_eq!(s.checkpoint_undo(id).unwrap(), None);
     }
 }

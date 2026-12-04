@@ -5,15 +5,13 @@
 //! intact), never writes `.git/index`, never creates commits on `HEAD` or user branches, and
 //! disables hooks, fsmonitor, prompts, and GPG signing.
 
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet};
 use std::io::Read;
 use std::path::{Component, Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant, SystemTime};
 
-use vults_core::{Diff, FileDiff, Hunk};
-
-use crate::git::{GIT_TIMEOUT, MAX_FILES, git, git_raw, program, top, worktrees};
+use crate::git::{GIT_TIMEOUT, MAX_FILES, git, program, top, worktrees};
 
 /// Folder inside `<git-common-dir>` holding temporary scratch index files.
 const CHECKPOINTS_DIR: &str = "vults-checkpoints";
@@ -23,10 +21,6 @@ const SCRATCH_PREFIX: &str = "idx-";
 const STALE_INDEX_AGE: Duration = Duration::from_secs(14 * 24 * 60 * 60);
 /// Ref namespace for hidden checkpoints.
 pub const REF_PREFIX: &str = "refs/vults/checkpoints/";
-
-const FILE_BYTES: usize = 256 * 1024;
-const TOTAL_BYTES: usize = 16 * 1024 * 1024;
-const DIFF_LINES: usize = 16_000;
 
 /// Which boundary of a chat turn a checkpoint captures.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -230,6 +224,33 @@ pub fn checkpoint_capture(
     let Some(top) = top(cwd) else {
         return Ok(None);
     };
+    let ref_name = format!("{REF_PREFIX}{conversation_id}/{turn_seq}-{}", stage.as_str());
+    capture_into(&top, ref_name, &conversation_id.to_string())
+}
+
+/// The ref holding the working tree as it was right before the last file rewind of
+/// `conversation_id`; restoring it undoes that rewind.
+pub fn checkpoint_undo_ref(conversation_id: i64) -> String {
+    format!("{REF_PREFIX}{conversation_id}/{UNDO_NAME}")
+}
+
+const UNDO_NAME: &str = "rewind-undo";
+
+/// The conversation a checkpoint ref belongs to (`refs/vults/checkpoints/<id>/…`).
+fn ref_conversation(ref_name: &str) -> Option<i64> {
+    let id: i64 = ref_name
+        .strip_prefix(REF_PREFIX)?
+        .split('/')
+        .next()?
+        .parse()
+        .ok()?;
+    (id > 0).then_some(id)
+}
+
+/// Writes a checkpoint of the worktree at `top` (tracked and non-ignored untracked files) to
+/// `ref_name`. `Ok(None)` past `MAX_FILES`.
+fn capture_into(top: &Path, ref_name: String, scratch: &str) -> Result<Option<Checkpoint>, String> {
+    let top = top.to_path_buf();
     let listed = git(
         &top,
         &["ls-files", "-z", "--cached", "--others", "--exclude-standard"],
@@ -243,7 +264,6 @@ pub fn checkpoint_capture(
         .map_err(|e| format!("Could not prepare checkpoint directory: {e}"))?;
     cleanup_stale_scratch_indexes(&checkpoints_dir, SystemTime::now(), STALE_INDEX_AGE);
 
-    let ref_name = format!("{REF_PREFIX}{conversation_id}/{turn_seq}-{}", stage.as_str());
     let status = run_git_env(&top, &["status", "--porcelain=v1", "-z"], None, &[])?;
     if status.is_empty()
         && let Some(tree_oid) = git(&top, &["rev-parse", "--verify", "--quiet", "HEAD^{tree}"])
@@ -259,10 +279,7 @@ pub fn checkpoint_capture(
         }
     }
 
-    let idx_path = checkpoints_dir.join(format!(
-        "{SCRATCH_PREFIX}{}-{conversation_id}",
-        std::process::id()
-    ));
+    let idx_path = checkpoints_dir.join(format!("{SCRATCH_PREFIX}{}-{scratch}", std::process::id()));
     let _ = std::fs::remove_file(&idx_path);
     let _guard = ScratchGuard(idx_path.clone());
 
@@ -350,10 +367,22 @@ pub fn check_restore_safety(
     RestoreSafety::ConversationAndFiles
 }
 
-fn read_tree_blobs(top: &Path, tree_oid: &str) -> Result<BTreeMap<String, String>, String> {
+/// One non-gitlink entry of a checkpoint tree.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct TreeEntry {
+    oid: String,
+    link: bool,
+}
+
+/// A checkpoint tree's blobs and symlinks by path, and its gitlinks (submodules) apart: a
+/// rewind never deletes, replaces or checks out a submodule.
+fn read_tree_entries(
+    top: &Path,
+    tree_oid: &str,
+) -> Result<(BTreeMap<String, TreeEntry>, BTreeSet<String>), String> {
     let raw = git(top, &["ls-tree", "-rz", "--full-tree", tree_oid])
         .ok_or_else(|| "Could not inspect checkpoint tree.".to_string())?;
-    let mut objects = BTreeMap::new();
+    let (mut entries, mut gitlinks) = (BTreeMap::new(), BTreeSet::new());
     for entry in raw.split('\0').filter(|e| !e.is_empty()) {
         let Some((meta, path)) = entry.split_once('\t') else {
             continue;
@@ -362,302 +391,57 @@ fn read_tree_blobs(top: &Path, tree_oid: &str) -> Result<BTreeMap<String, String
         let mode = parts.next().unwrap_or_default();
         let kind = parts.next().unwrap_or_default();
         let oid = parts.next().unwrap_or_default();
-        if kind == "blob" && mode != "120000" && oid.bytes().all(|b| b.is_ascii_hexdigit()) {
-            objects.insert(path.to_string(), oid.to_string());
+        if mode == "160000" || kind == "commit" {
+            gitlinks.insert(path.to_string());
+        } else if kind == "blob" && !oid.is_empty() && oid.bytes().all(|b| b.is_ascii_hexdigit()) {
+            entries.insert(
+                path.to_string(),
+                TreeEntry {
+                    oid: oid.to_string(),
+                    link: mode == "120000",
+                },
+            );
         }
     }
-    Ok(objects)
+    Ok((entries, gitlinks))
 }
 
-fn load_blobs(top: &Path, ids: &BTreeSet<String>) -> Result<HashMap<String, String>, String> {
-    if ids.is_empty() {
-        return Ok(HashMap::new());
-    }
-    let input = ids
-        .iter()
-        .map(|s| format!("{s}\n"))
-        .collect::<String>()
-        .into_bytes();
-    let sizes = git_raw(top, &["cat-file", "--batch-check"], Some(input), 16 * 1024 * 1024)
-        .ok_or_else(|| "Could not check checkpoint object sizes.".to_string())?;
-    let mut eligible = BTreeSet::new();
-    let mut budget = 0usize;
-    for line in std::str::from_utf8(&sizes)
-        .map_err(|_| "Invalid git object metadata.".to_string())?
-        .lines()
-    {
-        let p: Vec<_> = line.split_whitespace().collect();
-        if p.len() != 3 || p[1] != "blob" {
-            return Err("Unexpected git object type in checkpoint.".into());
-        }
-        let size: usize = p[2].parse().map_err(|_| "Invalid blob size.".to_string())?;
-        if size <= FILE_BYTES && budget.saturating_add(size) <= TOTAL_BYTES {
-            budget += size;
-            eligible.insert(p[0].to_string());
-        }
-    }
-    let mut blobs = HashMap::new();
-    if eligible.is_empty() {
-        return Ok(blobs);
-    }
-    let input = eligible
-        .iter()
-        .map(|s| format!("{s}\n"))
-        .collect::<String>()
-        .into_bytes();
-    let raw = git_raw(
+/// Tracked and non-ignored untracked paths of the worktree at `top`: what a checkpoint saves.
+fn listed_paths(top: &Path) -> Result<BTreeSet<String>, String> {
+    let listed = git(
         top,
-        &["cat-file", "--batch"],
-        Some(input),
-        TOTAL_BYTES + 16 * 1024 * 1024,
+        &["ls-files", "-z", "--cached", "--others", "--exclude-standard"],
     )
-    .ok_or_else(|| "Could not read checkpoint blobs.".to_string())?;
-    let mut at = 0;
-    while at < raw.len() {
-        let end = at
-            + raw[at..]
-                .iter()
-                .position(|b| *b == b'\n')
-                .ok_or_else(|| "Truncated git cat-file header.".to_string())?;
-        let meta: Vec<_> = std::str::from_utf8(&raw[at..end])
-            .map_err(|_| "Invalid git cat-file header.".to_string())?
-            .split_whitespace()
-            .collect();
-        if meta.len() != 3 || meta[1] != "blob" {
-            return Err("Unexpected git cat-file object.".into());
-        }
-        let size: usize = meta[2]
-            .parse()
-            .map_err(|_| "Invalid git blob size.".to_string())?;
-        at = end + 1;
-        let bytes = raw
-            .get(at..at.checked_add(size).ok_or("Blob offset overflow.")?)
-            .ok_or("Truncated git blob payload.")?;
-        if !bytes.contains(&0)
-            && let Ok(text) = std::str::from_utf8(bytes)
-        {
-            blobs.insert(meta[0].to_string(), text.to_string());
-        }
-        at = at.checked_add(size + 1).ok_or("Blob offset overflow.")?;
-    }
-    Ok(blobs)
+    .ok_or_else(|| "Could not list working-tree files.".to_string())?;
+    Ok(listed
+        .split('\0')
+        .filter(|n| !n.is_empty())
+        .map(str::to_owned)
+        .collect())
 }
 
-fn read_worktree_text(top: &Path, file: &Path, read: &mut usize) -> Result<Option<String>, String> {
-    let meta = match std::fs::symlink_metadata(file) {
-        Ok(m) => m,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Some(String::new())),
-        Err(_) => return Err("Could not inspect working-tree file.".into()),
-    };
-    if !meta.is_file()
-        || meta.len() > FILE_BYTES as u64
-        || !file.canonicalize().is_ok_and(|c| c.starts_with(top))
-    {
-        return Ok(None);
-    }
-    *read = read.saturating_add(meta.len() as usize);
-    if *read > TOTAL_BYTES {
-        return Err("budget".into());
-    }
-    let raw = std::fs::read(file).map_err(|_| "Could not read working-tree file.".to_string())?;
-    Ok((!raw.contains(&0)).then(|| String::from_utf8(raw).ok()).flatten())
-}
-
-fn build_file_diff(path: String, before: &str, after: &str, kept: &mut usize, cut: &mut bool) -> FileDiff {
-    let mut f = FileDiff {
-        path,
-        added: 0,
-        removed: 0,
-        hunks: Vec::new(),
-    };
-    for line in vults_agent_config::unified(before, after, "file").lines().skip(2) {
-        if let Some(header) = line.strip_prefix("@@ -") {
-            let Some((old, rest)) = header.split_once(" +") else {
-                continue;
-            };
-            let new = rest.split_once(" @@").map_or(rest, |(n, _)| n);
-            let start = |s: &str| s.split(',').next()?.parse::<u32>().ok();
-            f.hunks.push(Hunk {
-                old_start: start(old),
-                new_start: start(new),
-                lines: Vec::new(),
-            });
-        } else if !line.starts_with('\\')
-            && let Some(h) = f.hunks.last_mut()
-        {
-            if line.starts_with('+') {
-                f.added += 1;
-            }
-            if line.starts_with('-') {
-                f.removed += 1;
-            }
-            if *kept < DIFF_LINES {
-                if line.chars().count() > 5000 {
-                    *cut = true;
-                }
-                h.lines.push(line.chars().take(5000).collect());
-                *kept += 1;
-            } else {
-                *cut = true;
-            }
-        }
-    }
-    f
-}
-
-/// Previews what restoring files to `ref_name` would change against the current working tree.
-pub fn checkpoint_diff(cwd: &Path, ref_name: &str) -> Result<Diff, String> {
-    valid_checkpoint_ref(ref_name)?;
+/// The repository root of `cwd`, canonical.
+fn canonical_top(cwd: &Path) -> Result<PathBuf, String> {
     let top = top(cwd)
         .ok_or_else(|| "This folder is not in a Git repository.".to_string())?
         .canonicalize()
         .map_err(|_| "Could not resolve repository root.".to_string())?;
-    let tree_oid = resolve_tree_oid(&top, ref_name)?;
-    let listed = git(
-        &top,
-        &["ls-files", "-z", "--cached", "--others", "--exclude-standard"],
-    )
-    .ok_or_else(|| "Could not list working-tree files.".to_string())?;
-    let objects = read_tree_blobs(&top, &tree_oid)?;
-    let mut paths: BTreeSet<String> = listed
-        .split('\0')
-        .filter(|n| !n.is_empty())
-        .map(str::to_owned)
-        .collect();
-    paths.extend(objects.keys().cloned());
-    if paths.len() > MAX_FILES {
-        return Err("Repository has too many files to preview restore.".into());
-    }
-    let ids: BTreeSet<String> = objects.values().cloned().collect();
-    let blobs = load_blobs(&top, &ids)?;
-
-    let (mut result, mut kept, mut read) = (Diff::default(), 0usize, 0usize);
-    for path in paths {
-        if !safe_rel_path(&path) {
-            result.cut = true;
-            continue;
-        }
-        let after = match objects.get(&path) {
-            Some(oid) => match blobs.get(oid) {
-                Some(s) => s.as_str(),
-                None => {
-                    result.cut = true;
-                    continue;
-                }
-            },
-            None => "",
-        };
-        let before = match read_worktree_text(&top, &top.join(&path), &mut read) {
-            Ok(Some(text)) => text,
-            Ok(None) => {
-                result.cut = true;
-                continue;
-            }
-            Err(e) if e == "budget" => {
-                result.cut = true;
-                break;
-            }
-            Err(e) => return Err(e),
-        };
-        let before = if before.contains("\r\n") && !after.contains('\r') {
-            before.replace("\r\n", "\n")
-        } else {
-            before
-        };
-        if before == after {
-            continue;
-        }
-        result
-            .files
-            .push(build_file_diff(path, &before, after, &mut kept, &mut result.cut));
-        if kept >= DIFF_LINES {
-            result.cut = true;
-            break;
-        }
-    }
-    Ok(result)
-}
-
-fn prune_empty_parents(top: &Path, file: &Path) {
-    let mut cur = file.parent();
-    while let Some(dir) = cur {
-        if dir == top {
-            break;
-        }
-        if std::fs::remove_dir(dir).is_err() {
-            break;
-        }
-        cur = dir.parent();
-    }
-}
-
-/// Restores tracked and non-ignored untracked files in `cwd` to match `ref_name`'s tree without
-/// touching `.git/index` or ignored files.
-pub fn checkpoint_restore_files(cwd: &Path, ref_name: &str) -> Result<(), String> {
-    valid_checkpoint_ref(ref_name)?;
-    let top = top(cwd)
-        .ok_or_else(|| "This folder is not in a Git repository.".to_string())?
-        .canonicalize()
-        .map_err(|_| "Could not resolve repository root.".to_string())?;
-    let tree_oid = resolve_tree_oid(&top, ref_name)?;
-    let listed = git(
-        &top,
-        &["ls-files", "-z", "--cached", "--others", "--exclude-standard"],
-    )
-    .ok_or_else(|| "Could not list working-tree files.".to_string())?;
-    let tree_raw = git(&top, &["ls-tree", "-rz", "--full-tree", "--name-only", &tree_oid])
-        .ok_or_else(|| "Could not inspect checkpoint tree.".to_string())?;
-    let target_paths: BTreeSet<String> = tree_raw
-        .split('\0')
-        .filter(|n| !n.is_empty())
-        .map(str::to_owned)
-        .collect();
-
-    for rel in listed
-        .split('\0')
-        .filter(|n| !n.is_empty())
-        .filter(|r| safe_rel_path(r) && !target_paths.contains(*r))
+    // git cannot lock files under a verbatim `\\?\C:\` path (GIT_INDEX_FILE, the undo capture).
+    #[cfg(windows)]
+    if let Some(plain) = top.to_str().and_then(|s| s.strip_prefix(r"\\?\"))
+        && !plain.starts_with("UNC\\")
     {
-        let full = top.join(rel);
-        if std::fs::symlink_metadata(&full).is_ok_and(|m| m.is_file() || m.file_type().is_symlink()) {
-            let _ = std::fs::remove_file(&full);
-            prune_empty_parents(&top, &full);
-        }
+        return Ok(PathBuf::from(plain));
     }
-    // Clear path-type conflicts (e.g. a file where a directory is needed, or vice versa).
-    for rel in &target_paths {
-        if !safe_rel_path(rel) {
-            return Err("Checkpoint contains an unsafe path.".into());
-        }
-        let full = top.join(rel);
-        if std::fs::symlink_metadata(&full).is_ok_and(|m| m.is_dir()) {
-            std::fs::remove_dir_all(&full).map_err(|e| format!("Could not replace directory {rel}: {e}"))?;
-        }
-        let mut ancestor = full.parent();
-        while let Some(p) = ancestor {
-            if p == top {
-                break;
-            }
-            if std::fs::symlink_metadata(p).is_ok_and(|m| m.is_file() || m.file_type().is_symlink()) {
-                std::fs::remove_file(p)
-                    .map_err(|e| format!("Could not replace file at {}: {e}", p.display()))?;
-            }
-            ancestor = p.parent();
-        }
-    }
-
-    if !target_paths.is_empty() {
-        let checkpoints_dir = common_dir(&top)?.join(CHECKPOINTS_DIR);
-        std::fs::create_dir_all(&checkpoints_dir)
-            .map_err(|e| format!("Could not prepare checkpoint directory: {e}"))?;
-        let idx_path = checkpoints_dir.join(format!("idx-restore-{}", std::process::id()));
-        let _ = std::fs::remove_file(&idx_path);
-        let _guard = ScratchGuard(idx_path.clone());
-        run_git_env(&top, &["read-tree", &tree_oid], Some(&idx_path), &[])?;
-        run_git_env(&top, &["checkout-index", "-a", "-f"], Some(&idx_path), &[])?;
-    }
-    Ok(())
+    Ok(top)
 }
+
+#[path = "checkpoint_preview.rs"]
+mod preview;
+#[path = "checkpoint_restore.rs"]
+mod restore;
+pub use preview::{CheckpointPreview, SkipReason, SkippedPath, checkpoint_diff, preview_mark};
+pub use restore::checkpoint_restore_files;
 
 /// Deletes all hidden checkpoint refs under `refs/vults/checkpoints/<conversation_id>/`.
 pub fn checkpoint_delete_conversation(cwd: &Path, conversation_id: i64) -> Result<(), String> {

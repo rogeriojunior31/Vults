@@ -131,6 +131,26 @@ there and no other saved conversation works in it or below it (otherwise it says
 and its branch stays with what was committed on it. Vults records the worktrees it made, so a worktree of your own, or one another conversation
 still works in, is never offered.
 
+### Rewind to here
+
+In a git folder Vults saves the files before and after each turn, in hidden refs of the
+repository (`refs/vults/checkpoints/…`): no commit, no branch, and the index is never touched.
+**Rewind to here** on a message keeps the conversation up to that turn. It can also put the files
+back as they were then, but only in a worktree of its own (see above) where no other conversation or
+subagent is working; anywhere else it rewinds the conversation only, and says why.
+
+Before anything changes, the dialog lists every file the rewind would change: a diff where one can be
+shown, and a row for each binary file, file too large to show, symbolic link or folder, restored all
+the same. When not everything fits, it says so. If the files change after you looked, nothing is
+restored until you open Rewind again. Ignored files and submodules are never touched: when a folder
+the rewind would replace holds an ignored file, it refuses and names it.
+
+The files as they were right before the rewind are saved first. The next time you open Rewind in that
+conversation, **Review them** shows what putting them back would change, and **Restore files** does
+it, leaving the conversation as it is. Restoring them saves the files of that moment in turn, so it
+can be undone the same way. Deleting the conversation, or clearing the history in Activity, deletes
+its saved files from the repository too.
+
 ![Chat on the island in Quick: Zeca's greeting, the composer, and the model, folder and access pickers](../assets/island-chat.png)
 
 ## Model and effort

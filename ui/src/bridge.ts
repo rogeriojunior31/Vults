@@ -34,7 +34,7 @@ import type {
   LatestRelease,
   LineComment,
   LocalUsage, NewRoutine, OpenLinks, PrAct, Presence, PriceOverride, ProjectPrefs,
-  RestoreSafety, ResumeView, ReviewEvent, RewindPreview,
+  RestoreSafety, ResumeView, ReviewEvent, RewindPreview, SkippedPath,
   RoutineAccessPreview, RoutineList, RoutineRun, RoutineSpecialist, RoutineTask, ScheduleOrigin,
   SettingsChange, SettingsPatch, SpecialistProfileView, SteerOutcome, Theme, TurnCheckpointView, WaitingView, Workspace, WorktreeRow, ZecaSpeaks,
 } from "./contracts";
@@ -47,7 +47,7 @@ export type {
   DictationMusic, DictationOutputLanguage, DictationStyle,
   EditorFound, EventName, FilePage, Flock, GithubGrid,
   IslandSpot, IssueAct, IssuePage, IssueQuery, ItemDetail, LatestRelease, LineComment, LocalUsage,
-  NewRoutine, OpenLinks, PrAct, Presence, PriceOverride, ProjectPrefs, RestoreSafety, ResumeView, ReviewEvent, RewindPreview,
+  NewRoutine, OpenLinks, PrAct, Presence, PriceOverride, ProjectPrefs, RestoreSafety, ResumeView, ReviewEvent, RewindPreview, SkippedPath,
   RoutineAccessPreview, RoutineList, RoutineRun, RoutineSpecialist, RoutineTask, ScheduleOrigin,
   SettingsChange, SettingsPatch, SpecialistProfileView, SteerOutcome, Theme, TurnCheckpointView, WaitingView, Workspace, WorktreeRow, ZecaSpeaks,
 };
@@ -1131,8 +1131,8 @@ export const Bridge = {
   chatSwitchEngine: (provider: ChatProvider, generation?: number) => invoke<OpenedConversation>("chat_switch_engine", { provider, generation }),
   chatFork: (keep: number, generation?: number) => invoke<OpenedConversation>("chat_fork", { keep, generation }),
   chatCheckpoints: (actor: ActorId) => invoke<TurnCheckpointView[]>("chat_checkpoints", { actor }),
-  chatRewindPreview: (actor: ActorId, keepTurns: number) => invoke<RewindPreview>("chat_rewind_preview", { actor, keepTurns }),
-  chatRewind: (actor: ActorId, keepTurns: number, restoreFiles: boolean, seenMark: string | null, generation?: number) => invoke<OpenedConversation>("chat_rewind", { actor, keepTurns, restoreFiles, seenMark, generation }),
+  chatRewindPreview: (actor: ActorId, keepTurns: number, undo = false) => invoke<RewindPreview>("chat_rewind_preview", { actor, keepTurns, undo }),
+  chatRewind: (actor: ActorId, keepTurns: number, restoreFiles: boolean, seenMark: string | null, generation?: number, undo = false) => invoke<OpenedConversation>("chat_rewind", { actor, keepTurns, restoreFiles, seenMark, generation, undo }),
   chatBtw: (actor: ActorId, question: string, folder: string | null, generation?: number) => invoke<BtwAnswer>("chat_btw", { actor, question, folder, generation }),
   chatBtwFork: (actor: ActorId, question: string, answer: string, folder: string | null, generation?: number) => invoke<OpenedConversation>("chat_btw_fork", { actor, question, answer, folder, generation }),
   /** *Continue in a new conversation*: a new one whose first turn carries what was said in this one. */

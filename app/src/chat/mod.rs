@@ -34,6 +34,7 @@ pub use actor::{ChatHost, SpecialistChatState};
 #[cfg(test)]
 pub use api_ops::ApiStatus;
 pub(crate) use api_ops::api_choice;
+pub(crate) use checkpoint_ops::{clear_store, delete_checkpoint_refs};
 pub(crate) use drop_ops::set_island_recipient;
 pub use drop_ops::{chat_paste, clean_inbox, on_drag, on_island_drop};
 pub(crate) use engine_ops::{idle_conversations, resume_turn, settle_idle, valid_session};

@@ -223,4 +223,85 @@ const makeConversation = (generation) => ({
   assert.equal(byClass(panel.element, "rewind-dialog").length, 0);
 }
 
+// 3. Paths without a body (binary, too large) are listed, a cut preview never says "matches",
+//    and the files saved before the last rewind reopen in the same dialog to be put back.
+{
+  const previewCalls = [];
+  const rewindCalls = [];
+  let cutOnly = true;
+  const panel = new ChatPanel({
+    models: async () => [],
+    pick: async () => ({}),
+    saveDraft: async () => {},
+    keyboard() {},
+    send: async () => {},
+    decide: () => {},
+    stop: () => {},
+    reset: async p => p,
+    conversations: async () => [],
+    open: async () => makeConversation(1),
+    rename: async () => {},
+    remove: async () => false,
+    rewindPreview: async (keepTurns, undo) => {
+      previewCalls.push({ keepTurns, undo: !!undo });
+      if (cutOnly) {
+        cutOnly = false;
+        return {
+          safety: { kind: "conversationAndFiles" },
+          engineCanRollback: true,
+          diff: { files: [], cut: true },
+          skipped: [],
+          mark: "cut0000000000000",
+          checkpointRef: "refs/vults/checkpoints/1/0-after",
+          undoAvailable: false,
+        };
+      }
+      return {
+        safety: { kind: "conversationAndFiles" },
+        engineCanRollback: true,
+        diff: { files: [], cut: false },
+        skipped: [
+          { path: "assets/logo.png", reason: "binary", stamp: "a:b" },
+          { path: "data/big.json", reason: "tooLarge", stamp: "c:d" },
+        ],
+        mark: undo ? "undo000000000000" : "rows000000000000",
+        checkpointRef: undo ? "refs/vults/checkpoints/1/rewind-undo" : "refs/vults/checkpoints/1/0-after",
+        undoAvailable: !undo,
+      };
+    },
+    rewind: async (keepTurns, restoreFiles, seenMark, generation, undo) => {
+      rewindCalls.push({ keepTurns, restoreFiles, seenMark, undo: !!undo });
+      return makeConversation(generation);
+    },
+  }, () => {});
+  await tick();
+  panel.load(makeConversation(3));
+
+  byClass(panel.element, "msg-rewind")[1].click();
+  await tick();
+  let dialog = byClass(panel.element, "rewind-dialog")[0];
+  assert.ok(!dialog.textContent.includes("matches this checkpoint"), "a cut preview never claims the files match");
+  assert.ok(dialog.textContent.includes("Not every change could be listed"), "a cut preview says so");
+  byClass(dialog, "icon-btn")[0].click();
+
+  byClass(panel.element, "msg-rewind")[1].click();
+  await tick();
+  dialog = byClass(panel.element, "rewind-dialog")[0];
+  assert.ok(dialog.textContent.includes("assets/logo.png") && dialog.textContent.includes("Binary file"), "binary rows listed");
+  assert.ok(dialog.textContent.includes("data/big.json") && dialog.textContent.includes("Too large to show"), "large rows listed");
+  assert.ok(!dialog.textContent.includes("matches this checkpoint"));
+  assert.ok(dialog.textContent.includes("2 files"), "rows without a body count");
+
+  byClass(dialog, "rewind-undo")[0].click();
+  await tick();
+  dialog = byClass(panel.element, "rewind-dialog")[0];
+  assert.deepEqual(previewCalls.at(-1), { keepTurns: 1, undo: true }, "undo previews the saved files");
+  assert.equal(byClass(dialog, "rewind-conv-only").length, 0, "undo leaves the conversation alone");
+  assert.equal(byClass(dialog, "rewind-undo").length, 0);
+  byClass(dialog, "rewind-with-files")[0].click();
+  await tick();
+  assert.deepEqual(rewindCalls, [{ keepTurns: 1, restoreFiles: true, seenMark: "undo000000000000", undo: true }]);
+  assert.equal(byClass(panel.element, "rewind-dialog").length, 0);
+}
+
 console.log("check-checkpoints: ok");

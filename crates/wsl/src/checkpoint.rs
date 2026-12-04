@@ -43,9 +43,14 @@ pub(crate) fn answer(
     } else if op == ops::REPO_CHECKPOINT_DIFF {
         let asked: ops::CheckpointRef = args(asked)?;
         let cwd = folder(&asked.cwd)?;
-        let diff =
-            vults_workspace::checkpoint_diff(cwd, &asked.ref_name).map(|d| wire::fit(d, wire::ANSWER_BYTES));
-        ok(&ops::Outcome::of(diff))
+        let preview = vults_workspace::checkpoint_diff(cwd, &asked.ref_name).map(|mut p| {
+            // The rows without a body go whole (the seen mark covers them); the text diff gets
+            // what is left of the answer.
+            let rows = serde_json::to_vec(&p.skipped).map_or(0, |v| v.len());
+            p.diff = wire::fit(p.diff, wire::ANSWER_BYTES.saturating_sub(rows));
+            p
+        });
+        ok(&ops::Outcome::of(preview))
     } else if op == ops::REPO_CHECKPOINT_RESTORE {
         let asked: ops::CheckpointRef = args(asked)?;
         let cwd = folder(&asked.cwd)?;
@@ -142,7 +147,7 @@ mod tests {
         .unwrap();
         assert_eq!(safety, vults_workspace::RestoreSafety::ConversationAndFiles);
 
-        let diff: ops::Outcome<vults_core::Diff> = serde_json::from_value(
+        let diff: ops::Outcome<vults_workspace::CheckpointPreview> = serde_json::from_value(
             answer(
                 ops::REPO_CHECKPOINT_DIFF,
                 json!({ "cwd": wt.to_string_lossy(), "refName": ckpt.ref_name }),
@@ -151,7 +156,7 @@ mod tests {
             .unwrap(),
         )
         .unwrap();
-        assert_eq!(diff.into_result().unwrap().files[0].path, "a.txt");
+        assert_eq!(diff.into_result().unwrap().diff.files[0].path, "a.txt");
 
         let restored: ops::Outcome<ops::Nothing> = serde_json::from_value(
             answer(
@@ -164,6 +169,18 @@ mod tests {
         .unwrap();
         restored.into_result().unwrap();
         assert_eq!(std::fs::read_to_string(wt.join("a.txt")).unwrap(), "one\n");
+
+        // The files before the restore were saved, and the bridge previews them like any checkpoint.
+        let undo: ops::Outcome<vults_workspace::CheckpointPreview> = serde_json::from_value(
+            answer(
+                ops::REPO_CHECKPOINT_DIFF,
+                json!({ "cwd": wt.to_string_lossy(), "refName": vults_workspace::checkpoint_undo_ref(3) }),
+                &check,
+            )
+            .unwrap(),
+        )
+        .unwrap();
+        assert_eq!(undo.into_result().unwrap().diff.files[0].path, "a.txt");
 
         let deleted: ops::Outcome<ops::Nothing> = serde_json::from_value(
             answer(
