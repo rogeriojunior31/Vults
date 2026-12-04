@@ -5,6 +5,7 @@ import { clickOnly } from "../island/allow-key";
 import { icon } from "../island/icons";
 import type { Diff } from "../view.gen";
 import { renderDiffPreview } from "./diff-preview";
+import { isArmed, markArmed } from "./arming";
 
 export interface ChatAskQuestion {
   question: string;
@@ -30,6 +31,8 @@ export interface ChatAskCardModel {
   contextLabel: string;
   contextValue: string;
   headingLabel: string;
+  /** The request's id: answers in the card's first moments are ignored (rule 2). */
+  armKey?: string;
 }
 
 export interface ChatAskCardActions {
@@ -44,9 +47,10 @@ export function renderChatAskCard(model: ChatAskCardModel, actions: ChatAskCardA
   const diff = model.added || model.removed
     ? el("span", { class: "diff" }, el("span", { class: "add", text: `+${model.added ?? 0}` }), el("span", { class: "del", text: `−${model.removed ?? 0}` }))
     : null;
+  const armed = () => !model.armKey || isArmed(model.armKey, "chat");
   const kbd = (k: string | undefined) => (k ? el("span", { class: "kbd", text: k }) : null);
   const btn = (text: string, kind: string, answer: "allow" | "deny" | "always", keys: string | undefined) =>
-    el("button", { class: `btn ${kind}`, onclick: () => actions.onAnswer(answer) }, el("span", { text }), kbd(keys));
+    el("button", { class: `btn ${kind}`, onclick: () => { if (armed()) actions.onAnswer(answer); } }, el("span", { text }), kbd(keys));
   const always = btn(t("Always in this chat"), "secondary", "always", undefined);
   always.title = t("Allows this exact command again, without asking, until this conversation ends. A different command still asks.");
   const settled: Record<"allow" | "deny" | "always" | "accept-edits", string> = {
@@ -60,8 +64,8 @@ export function renderChatAskCard(model: ChatAskCardModel, actions: ChatAskCardA
     ? el(
         "div",
         { class: "ask-questions" },
-        ...model.questions!.map((q, i) =>
-          el(
+        ...model.questions!.map((q, i) => {
+          const node = el(
             "div",
             { class: "ask-question" },
             el("p", { class: "ask-question-text", text: q.question }),
@@ -70,14 +74,16 @@ export function renderChatAskCard(model: ChatAskCardModel, actions: ChatAskCardA
               { class: "ask-options" },
               ...q.options.map((option, optionIndex) => {
                 const picked = model.picks?.[i] === option;
-                const b = el("button", { class: `btn ${picked ? "primary" : "secondary"}`, text: option, onclick: () => actions.onPickOption(i, option) });
+                const b = el("button", { class: `btn ${picked ? "primary" : "secondary"}`, text: option, onclick: () => { if (armed()) actions.onPickOption(i, option); } });
                 b.disabled = !!model.answer;
                 const keycap = optionIndex < 9 ? el("kbd", { class: "ask-keycap", text: String(optionIndex + 1) }) : null;
                 return el("span", { class: "ask-option-row" }, b, keycap);
               }),
             ),
-          ),
-        ),
+          );
+          if (model.picks?.[i]) node.dataset.picked = "true";
+          return node;
+        }),
         model.answer ? null : el("p", { class: "ask-hint", text: t("Or type your own answer below and press Enter.") }),
       )
     : null;
@@ -135,6 +141,7 @@ export function renderChatAskCard(model: ChatAskCardModel, actions: ChatAskCardA
         ),
   );
 
+  if (!model.answer && model.armKey) markArmed(card, model.armKey, "chat");
   if (model.answer) {
     const receipt = el("details", { class: "approval-receipt" }, el("summary", { text: `${model.cancelled ? t("Cancelled") : settled[model.answer]} · ${model.tool}` }), card);
     if (actions.onToggle) receipt.addEventListener("toggle", () => actions.onToggle?.());

@@ -274,6 +274,17 @@ reducedMotion = true;
 revealSearchTarget(main, { place: "general", title: "With extra help", key: "With extra help more" });
 assert.equal(rowMoreTarget.querySelector("details.row-more").open, true, "Opens enclosing .row-more when targeted");
 assert.deepEqual(rowMoreTarget.scrolledIntoView, { block: "center", behavior: "instant" }, "Uses instant scroll under reduced motion");
+// With motion off no animation ends: a timer clears the highlight instead.
+{
+  const timers = [];
+  const realTimeout = window.setTimeout;
+  window.setTimeout = (fn, ms) => { timers.push([fn, ms]); return 1; };
+  revealSearchTarget(main, { place: "general", title: "Hidden preference" });
+  assert.equal(innerRow.classList.contains("row-search-pulse"), true);
+  for (const [fn] of timers) fn();
+  assert.equal(innerRow.classList.contains("row-search-pulse"), false, "the highlight clears under reduced motion");
+  window.setTimeout = realTimeout;
+}
 reducedMotion = false;
 
 // 2. Room empty-state greeting Zeca perch + suggested prompt arrows
@@ -299,6 +310,18 @@ assert.equal(roomPerch.hidden, false, "Room empty-state Zeca perch is visible wh
 const roomCanvas = roomPerch.querySelector("canvas.empty-greeting-canvas");
 assert.ok(roomCanvas && roomCanvas.width === 88 && roomCanvas.height === 84, "Pixel-art canvas uses exact 2x integer dimensions");
 
+// Hidden by CSS (display: none where the composer's Zeca stands in), the perch stops its timer.
+{
+  const perchTick = intervals.findLast((i) => i.ms === 120);
+  assert.ok(perchTick, "the shown perch animates on a timer");
+  const cleared = [];
+  window.clearInterval = (id) => cleared.push(id);
+  roomPerch.getClientRects = () => [];
+  perchTick.fn();
+  assert.ok(cleared.length > 0, "a perch hidden by CSS stops its 120 ms timer");
+  delete roomPerch.getClientRects;
+  window.clearInterval = () => {};
+}
 const drawsBeforeClick = globalThis.__canvasDraws ?? 0;
 roomPerch.click();
 assert.equal(roomPerch.querySelector(".empty-greeting-perch-inner").classList.contains("hopping"), true, "Click triggers friendly hop on inner wrapper");

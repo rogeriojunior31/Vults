@@ -140,7 +140,6 @@ export function createWorkspace(
   let committing: "idle" | "confirm" | "busy" = "idle";
   const gitShip = gitWork?.ship && gitWork.commit
     ? createGitShip({
-        readDiff: gitWork.read,
         commit: gitWork.commit,
         isDefaultBranch: gitWork.ship.isDefaultBranch,
         createBranch: gitWork.ship.createBranch,
@@ -154,6 +153,8 @@ export function createWorkspace(
           readUncommitted();
           readBranch();
         },
+        // Every change, whitespace included: a commit never takes what the list hid.
+        review: () => { source = "uncommitted"; ignoreWhitespace = false; readUncommitted(); shown = ""; paintChanges(); },
       })
     : null;
   const changes = el("div", { class: "workspace-changes" }, sources, diffToolbar, changeList, commitBox, gitShip?.element ?? null);
@@ -162,6 +163,8 @@ export function createWorkspace(
   // `cut`: the diff left files out (binary, too large, too many); the app refuses to commit them unseen.
   let git: { folder: string; list: Change[] | null; failed: boolean; why?: string | null; mark?: string; cut?: boolean } | null = null;
   let gitAsked = 0;
+  /** The uncommitted diff Changes last showed with its mark: what Commit, push & PR may commit. */
+  let seen: { folder: string; mark: string; files: string[] } | null = null;
   const search = el("input", { class: "workspace-search" }) as HTMLInputElement;
   const found = el("div", { class: "workspace-found" });
   const files = el("div", { class: "workspace-files" }, search, found);
@@ -413,7 +416,17 @@ export function createWorkspace(
       githubSignedIn,
       openPrNumber: repoMeta?.openPrNumber ?? null,
       changedFiles: chat().changes().map((c) => c.path),
+      ...shipSeen(folder),
     });
+  };
+
+  /** The seen mark while git still reads the folder as it, and otherwise why there is none. */
+  const shipSeen = (folder: string | null) => {
+    const ok = seen && seen.folder === folder && git?.folder === folder && (git.list === null || git.mark === seen.mark);
+    const seenWhy = ignoreWhitespace && source === "uncommitted"
+      ? t("Ignore whitespace hides some changes, so nothing is committed from this list. Review every change, then commit.")
+      : git?.list === null ? t("Reading the folder's changes…") : null;
+    return ok ? { seenMark: seen!.mark, seenFiles: seen!.files, seenWhy: null } : { seenMark: null, seenFiles: [], seenWhy };
   };
 
   const doCommit = async () => {
@@ -482,6 +495,9 @@ export function createWorkspace(
     const fromGitNow = source === "uncommitted";
     const rawList = fromGitNow ? git?.list ?? [] : chat().changes();
     const list = !fromGitNow && ignoreWhitespace ? filterWhitespaceChanges(rawList) : rawList;
+    // Shown with its mark (a whitespace-free read withholds it): this is the diff the user saw.
+    if (fromGitNow && tab === "changes" && git?.list && !git.failed && git.mark) seen = { folder: git.folder, mark: git.mark, files: git.list.map((c) => c.path) };
+    syncShip();
     paintCommit(fromGitNow ? list.length : 0);
     const key = JSON.stringify([source, list, [...open], git?.failed, git?.list === null, layout, ignoreWhitespace, locale()]);
     if (key === shown) return;

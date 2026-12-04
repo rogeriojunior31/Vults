@@ -526,6 +526,7 @@ const session = {
   flock.update({ sessions: [session], alerts: [], approval: planApproval, waiting: [planApproval] });
   await tick();
   assert.equal(flock.element.querySelector("textarea.plan-revise").value, "Split step 2");
+  now += 700; // past the card's first 600 ms (rule 2)
   flock.element.querySelector('[data-fid="act:revise-send"]').click();
   assert.deepEqual(nestRevise, [["r-plan-nest", "Split step 2"]]);
 }
@@ -712,7 +713,9 @@ const session = {
   assert.equal(handleOptionHotkey({ key: "1", target: fakeTextarea, ctrlKey: false, altKey: false, metaKey: false }, page), false, "1-9 hotkey is ignored while typing in a textarea");
   assert.equal(handleOptionHotkey({ key: "1", target: page, ctrlKey: true, altKey: false, metaKey: false }, page), false, "Ctrl+1 does not trigger option hotkey");
 
-  // Pressing "2" outside editable elements selects option 2 ("Beta") in Nest Flock.
+  // Pressing "2" outside editable elements selects option 2 ("Beta") in Nest Flock, once the
+  // card's first 600 ms are over (rule 2).
+  now += 700;
   document.activeElement = null;
   for (const fn of windowListeners.keydown) {
     fn({ key: "2", target: page, ctrlKey: false, altKey: false, metaKey: false, isComposing: false, defaultPrevented: false, preventDefault() { prevented = true; } });

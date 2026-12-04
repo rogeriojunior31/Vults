@@ -436,7 +436,7 @@ export function createNest(
   };
   const refreshRecent = () => {
     if (tab !== "chat") return;
-    refreshTitle(); if (recipientProfiles.size === 0) void loadRecipients(true);
+    refreshTitle(); void loadRecipients(true);
     workspaceBar?.refresh();
     if (wide.matches && !chatPane.classList.contains("no-recent") || !wide.matches && chatPane.classList.contains("recent-open")) recent.refresh();
   };
@@ -494,31 +494,31 @@ export function createNest(
     }));
     recipientPicker.value = activeProfile?.id ?? "zeca";
   };
-  let profilesRequest = 0;
+  // A user's Retry and the silent preload count apart: one never orphans the other's busy state.
+  let profilesRequest = 0, silentLoad = false, profilesLoaded = false;
   const loadRecipients = async (silent = false) => {
-    if (!backend.profiles) return;
-    const mine = ++profilesRequest;
-    const selection = recipientRequest;
-    const returnFocus = !silent && recipientError.contains(document.activeElement);
-    if (!silent) { recipientRetryButton.disabled = true; recipientError.setAttribute("aria-busy", "true"); }
+    if (!backend.profiles || (silent && (profilesLoaded || silentLoad))) return;
+    const mine = silent ? profilesRequest : ++profilesRequest;
+    const selection = recipientRequest, returnFocus = !silent && recipientError.contains(document.activeElement);
+    if (silent) silentLoad = true; else { recipientRetryButton.disabled = true; recipientError.setAttribute("aria-busy", "true"); }
     try {
-      const rows = await backend.profiles();
-      if (mine !== profilesRequest || selection !== recipientRequest) return;
+      const rows = await backend.profiles(); profilesLoaded = true;
+      if (selection !== recipientRequest || (!silent && mine !== profilesRequest)) return;
       for (const profile of rows) rememberProfile(profile);
       fillRecipients();
-      if (!silent) clearRecipientError();
+      if (!silent || (recipientErrorKind === "load" && mine === profilesRequest)) clearRecipientError();
     } catch (error) {
       if (silent || mine !== profilesRequest || selection !== recipientRequest) return;
       showRecipientError("load", error, () => { void loadRecipients(); });
     } finally {
-      if (!silent && mine === profilesRequest) {
-        recipientRetryButton.disabled = false;
-        recipientError.setAttribute("aria-busy", "false");
+      if (silent) silentLoad = false;
+      else if (mine === profilesRequest) {
+        recipientRetryButton.disabled = false; recipientError.setAttribute("aria-busy", "false");
         if (selection === recipientRequest) restoreRecipientFocus(returnFocus);
       }
     }
   };
-  recipientPicker.addEventListener("pointerenter", () => { if (recipientProfiles.size === 0) void loadRecipients(true); }); recipientPicker.addEventListener("focus", () => { void loadRecipients(); });
+  recipientPicker.addEventListener("pointerenter", () => { void loadRecipients(true); }); recipientPicker.addEventListener("focus", () => { void loadRecipients(); });
   recipientPicker.addEventListener("change", () => { void selectRecipient(recipientProfiles.get(recipientPicker.value) ?? null); });
   const companionHead = chat.element.querySelector<HTMLElement>(".chat-head")!;
   panelHeads.set(chat, companionHead);
@@ -1147,6 +1147,7 @@ export function createNest(
       else if (matched.id === "answer-allow") { if (tab === "chat") chat.answerWaiting(true); else if (tab === "flock" && !profilesShown) flock.shortcut(true); }
       else if (matched.id === "answer-deny") { if (tab === "chat") chat.answerWaiting(false); else if (tab === "flock" && !profilesShown) flock.shortcut(false); }
       else if (matched.id === "exit-full") backend.size("room", currentPlace());
+      else if (matched.id === "toggle-plan") chat.togglePlanMode();
       return;
     }
     if (typing) return;

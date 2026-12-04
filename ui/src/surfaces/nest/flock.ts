@@ -12,14 +12,14 @@ import { assignSpecies } from "../../island/flock";
 import { BIRD_W, NEST_HABITAT_SCENE, NEST_HABITAT_WIRE, Scene } from "../../island/scene";
 import { birdTouch } from "../../island/bird-touch";
 import { tickerSteps } from "../../island/ticker";
-import { agentName, sessionName, badgeOf, lastDiff, needsYou, questionBody, laterButton, statusText } from "../../island/views";
-import { renderNestDecision, shortPath } from "../../cards/decision-card";
+import { agentName, sessionName, badgeOf, childLines, lastDiff, needsYou, questionBody, laterButton, statusText } from "../../island/views";
+import { isArmed, renderNestDecision, shortPath } from "../../cards/decision-card";
 import { allowsByKey, refuseAllowKey } from "../../island/allow-key";
 import { icon } from "../../island/icons";
 import { usageLabel, usageLevel } from "../../cost";
 import { DEADLINE_SOON_S, DEADLINE_URGENT_S, REQUEST_MS, paintClock, secondsLeft } from "../../deadline";
 import { createSessionStatusHolds } from "../../chat/status-hold";
-import { ageLabel, contextUsed, integrationLimits, isHermes, metricSource, metricsHealth, renderActivitySteps, responseTime, runningTime, sessionCost } from "./flock-steps";
+import { ageLabel, contextUsed, fetchStepDiff, integrationLimits, isHermes, metricSource, metricsHealth, renderActivitySteps, responseTime, runningTime, sessionCost, STEP_DIFF_FAILED, type StepDiffCache } from "./flock-steps";
 
 /** As on the island: the pointer resting on a bird this long pets it. */
 const PET_AFTER_MS = 1900;
@@ -479,7 +479,7 @@ export function createFlock(on: FlockActions & FlockAsk): {
   const policyOpen = new Set<string>();
   const diffOpen = new Set<string>();
   const expandedSteps = new Set<string>();
-  const stepDiffCache = new Map<string, Diff | null | undefined>();
+  const stepDiffCache: StepDiffCache = new Map();
   let hoveredWireKey: string | null = null;
   let hoveredListKey: string | null = null;
   /** Reuse feedback nodes while session updates redraw the decision around them. */
@@ -873,7 +873,7 @@ export function createFlock(on: FlockActions & FlockAsk): {
   let asked: { request: string; node: HTMLElement } | null = null;
   const questionNode = (s: SessionView, question: NonNullable<ViewModel["approval"]>): HTMLElement => {
     if (asked?.request !== question.request)
-      asked = { request: question.request, node: el("div", { class: "nest-question" }, ...questionBody(s, question, questionActions)) };
+      asked = { request: question.request, node: el("div", { class: "nest-question" }, ...questionBody(s, question, questionActions, "nest")) };
     const skip = asked.node.querySelector<HTMLElement>(".card-skip");
     if (skip) skip.dataset.fid = "act:skip";
     return asked.node;
@@ -958,8 +958,8 @@ export function createFlock(on: FlockActions & FlockAsk): {
         s.status === "working" && s.subagents > 0
           ? (() => {
               const chip = el("span", { class: "card-verb", text: s.subagents === 1 ? t("+1 subagent") : t("+{n} subagents", { n: s.subagents }) });
-              // What each one does now, on hover and for screen readers.
-              const doing = s.delegates ?? [];
+              // What each one does now ("Explore · Reading main.rs"), on hover and for screen readers.
+              const doing = childLines(s);
               if (doing.length) {
                 chip.title = doing.join(" · ");
                 chip.setAttribute("aria-label", `${chip.textContent}: ${doing.join(", ")}`);
@@ -1101,20 +1101,12 @@ export function createFlock(on: FlockActions & FlockAsk): {
       diffRows,
       clock,
       onOpenDiff: (step) => showChange(s, step),
+      onRetryDiff: (step) => fetchStepDiff(stepDiffCache, `${key(s)}:${step}`, () => on.diff(s, step), draw),
       onToggle: (step, expand) => {
         const stepKey = `${key(s)}:${step.n}`;
         if (expand) expandedSteps.add(stepKey);
         else expandedSteps.delete(stepKey);
-        if (expand && step.diff && !stepDiffCache.has(stepKey)) {
-          stepDiffCache.set(stepKey, undefined);
-          void on.diff(s, step.n).then((d) => {
-            stepDiffCache.set(stepKey, d);
-            draw();
-          }, () => {
-            stepDiffCache.set(stepKey, null);
-            draw();
-          });
-        }
+        if (expand && step.diff && (!stepDiffCache.has(stepKey) || stepDiffCache.get(stepKey) === STEP_DIFF_FAILED)) fetchStepDiff(stepDiffCache, stepKey, () => on.diff(s, step.n), draw);
         draw();
         if (expand) {
           const btn = element.querySelector<HTMLElement>(`[data-fid="act:step:${step.n}"]`);
@@ -1567,6 +1559,7 @@ export function createFlock(on: FlockActions & FlockAsk): {
       const ask = view?.approval;
       if (!active || !element.isConnected || element.offsetParent === null || focusBlock.offsetParent === null || !ask || ask.request !== onScreen || ask.questions.length) return false;
       if (sent === ask.request) return true;
+      if (!isArmed(ask.request, "nest")) return true; // a key in the card's first moments is no answer (rule 2)
       if (allow && !allowsByKey(ask)) { refuseAllowKey(element); return true; }
       sent = ask.request;
       on.decide(ask.request, allow ? "allow" : "deny");

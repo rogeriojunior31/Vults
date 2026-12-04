@@ -133,6 +133,7 @@ const bundles = await build({
     name: "interactivity-entry",
     resolveId: (id) => (id.endsWith("interactivity-entry") ? "\0interactivity-entry" : null),
     load: (id) => (id === "\0interactivity-entry" ? `
+      export { wireZecaPortrait } from ${source("character/reactions.ts")};
       export { ZecaReactions, GAZE_LAG_MS, BLINK_DURATION_MS, DOUBLE_BLINK_OPEN_MS, HOVER_HEART_MS, CLICK_WINDOW_MS } from ${source("character/reactions.ts")};
       export { dress, splitLook, combineLooks, toggleLookSlot } from ${source("character/looks.ts")};
       export { ZECA } from ${source("character/zeca/index.ts")};
@@ -271,6 +272,24 @@ const {
   assert.equal(sc.clickZeca(), null, "body.still suppresses click reactions");
   bodyEl.classList.remove("still");
   Clock.freeze(null);
+}
+
+// 4b. The Nest portrait: its canvas sits inside its own button, and a click on Zeca still reacts.
+{
+  const listeners = {};
+  const button = { tag: "button", contains: () => true, addEventListener() {} };
+  const canvas = { closest: (sel) => (sel.includes("button") ? button : null), addEventListener: (ev, fn) => { listeners[ev] = fn; } };
+  const reacted = [];
+  let stopped = false;
+  const scene = { zecaPerched: () => true, clickZeca: () => "annoyed", zecaBox: () => null, canvas: { isConnected: false }, setZecaPointer() {} };
+  mod.wireZecaPortrait(scene, canvas, button, (kind) => reacted.push(kind));
+  listeners.click({ target: canvas, clientX: 0, clientY: 0, stopPropagation: () => { stopped = true; } });
+  assert.deepEqual(reacted, ["annoyed"], "a click on the portrait's canvas reaches Zeca");
+  assert.equal(stopped, true, "his reaction replaces the button's greeting for that click");
+  const other = { tag: "button" };
+  canvas.closest = (sel) => (sel.includes("button") ? other : null);
+  listeners.click({ target: canvas, clientX: 0, clientY: 0, stopPropagation() {} });
+  assert.equal(reacted.length, 1, "another control's click never does");
 }
 
 // 5. Combinable hat+face looks in UI renderer

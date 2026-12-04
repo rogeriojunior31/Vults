@@ -273,8 +273,12 @@ for (const surface of ["island", "nest"]) {
   assert.equal(card.answerWaiting(true), false);
   assert.deepEqual(decisions, []);
   card.setEnabled(true); card.toggle(true);
+  // Past the card's first 600 ms (rule 2): a key earlier is taken and answers nothing.
+  const armedNow = performance.now.bind(performance);
+  performance.now = () => armedNow() + 1000;
   assert.equal(card.answerWaiting(false), true);
   assert.equal(card.answerWaiting(false), false);
+  performance.now = armedNow;
   assert.deepEqual(decisions, [["visible-only", "deny"]], "One explicit decision answers the visible card once");
 }
 console.log("check-chat-models: hidden/minimized/detached/disabled card shortcuts rejected, visible decision once");
@@ -968,6 +972,10 @@ console.log('check-chat-models: live typing/IME/tool/stream/completion poses, co
 // Activity is display-only; exactly the selected pending request owns each decision.
 for (const surface of ["island", "nest"]) {
   const decisions = [], timers = [];
+  // Every read of the clock is 700 ms later: each card is past its first 600 ms (rule 2) when keyed.
+  const armedNow = performance.now.bind(performance);
+  let shift = 0;
+  performance.now = () => armedNow() + (shift += 700);
   const oldTimeout = window.setTimeout;
   window.setTimeout = fn => { timers.push(fn); return timers.length; };
   const chat = new ChatPanel({ models: async () => [], pick: async () => ({}), keyboard() {},
@@ -1038,6 +1046,7 @@ for (const surface of ["island", "nest"]) {
   assert.equal(chat.answerWaiting(true), false);
   assert.equal(decisions.length, 2);
   window.setTimeout = oldTimeout;
+  performance.now = armedNow;
 }
 console.log("check-chat-models: provider-only reasoning, stable tool disclosures/status, single selected approval, stale buttons/shortcuts, compact receipts, cancellation and display-only restored activity in both surfaces");
 

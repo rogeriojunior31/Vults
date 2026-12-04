@@ -117,10 +117,20 @@ export function createRoomEmptyPerch(onFocusComposer?: () => void): RoomEmptyPer
     drawFrame(ctx, set, frame, birdX, birdY, SCALE);
   };
 
+  /** Laid out at all: CSS hides the perch (display: none) where the composer's Zeca stands in. */
+  let rendered = true;
+  const measure = (): void => {
+    rendered = typeof button.getClientRects !== "function" || button.getClientRects().length > 0;
+  };
   const syncTimer = (): void => {
-    const shouldRun = state.visible && state.active && !isReducedMotion() && (typeof document === "undefined" || !document.hidden);
+    const shouldRun = state.visible && state.active && rendered && !isReducedMotion() && (typeof document === "undefined" || !document.hidden);
     if (shouldRun && timer === undefined) {
-      timer = window.setInterval(() => paint(false), TICK_MS);
+      timer = window.setInterval(() => {
+        // Hidden by CSS since the last frame: stop painting a canvas nobody sees.
+        measure();
+        if (rendered) paint(false);
+        else syncTimer();
+      }, TICK_MS);
     } else if (!shouldRun && timer !== undefined) {
       window.clearInterval(timer);
       timer = undefined;
@@ -176,6 +186,16 @@ export function createRoomEmptyPerch(onFocusComposer?: () => void): RoomEmptyPer
     document.addEventListener("visibilitychange", onVisibilityChange);
   }
   motionQuery?.addEventListener?.("change", onMotionChange);
+  // Shown or hidden by a media query, its box appears or goes to zero: the timer follows.
+  const layout = typeof ResizeObserver === "function"
+    ? new ResizeObserver(() => {
+        const was = rendered;
+        measure();
+        syncTimer();
+        if (rendered && !was) paint(true);
+      })
+    : null;
+  layout?.observe(button);
 
   const update = (next: EmptyPerchState): void => {
     const setChanged = next.set !== state.set;
@@ -190,6 +210,7 @@ export function createRoomEmptyPerch(onFocusComposer?: () => void): RoomEmptyPer
       reactionClip = null;
       reactionUntil = 0;
     }
+    if (next.visible) measure();
     syncTimer();
     if (next.visible && (becameVisible || setChanged || clipChanged)) paint(true);
   };
@@ -204,6 +225,7 @@ export function createRoomEmptyPerch(onFocusComposer?: () => void): RoomEmptyPer
       document.removeEventListener("visibilitychange", onVisibilityChange);
     }
     motionQuery?.removeEventListener?.("change", onMotionChange);
+    layout?.disconnect();
   };
 
   return { element: button, update, destroy };

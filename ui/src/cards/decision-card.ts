@@ -10,6 +10,7 @@ import { clickOnly } from "../island/allow-key";
 import { icon } from "../island/icons";
 import { machineLabel, machineSentence } from "../session-key";
 import { renderDiffPreview } from "./diff-preview";
+import { ARM_MS, armedAt, isArmed, markArmed, shownAt, type ArmSurface } from "./arming";
 
 export const AGENT_NAME: Readonly<Record<AgentKind, string>> = { ...NAME_BY_KIND, other: "Agent" };
 
@@ -29,20 +30,7 @@ export const sessionName = (s: SessionView): string =>
   || s.project
   || agentName(s);
 
-/** A card opens under a pointer that may be busy with another window: clicks in its first moments
- *  are ignored on Quick Island (rule 2). Keys are deliberate and stay instant. */
-export const ARM_MS = 600;
-const firstShown = new Map<string, number>();
-
-export function shownAt(request: string): number {
-  let at = firstShown.get(request);
-  if (at === undefined) {
-    at = performance.now();
-    firstShown.set(request, at);
-    if (firstShown.size > 64) firstShown.delete(firstShown.keys().next().value as string);
-  }
-  return at;
-}
+export { ARM_MS, shownAt, isArmed } from "./arming";
 
 /** The folder the offered action uses, shared by island and Nest approvals. */
 export const approvalFolder = (s: SessionView, ask: ApprovalView): string | null =>
@@ -96,6 +84,16 @@ export function riskLines(ask: ApprovalView, tag: "div" | "p" = "div"): HTMLElem
   }
   if (ask.risk_line && ask.why !== "destructive") out.push(el(tag, { class: "ask-risk", text: ask.risk_line }));
   return out;
+}
+
+/** Who asked, when a subagent did rather than the main agent ("" is one with no name). */
+export function subagentLine(ask: Pick<ApprovalView, "from_subagent">, tag: "div" | "p" = "div"): HTMLElement | null {
+  const who = ask.from_subagent;
+  if (who === null || who === undefined) return null;
+  return el(tag, {
+    class: "ask-subagent",
+    text: who.trim() ? t("{subagent} needs approval", { subagent: who.trim() }) : t("A subagent needs approval"),
+  });
 }
 
 /** Why the card asks, when destructive or triggered by user policy. */
@@ -301,7 +299,7 @@ export function renderIslandApprovalBody(
   let sent = false;
   const shown = shownAt(approval.request);
   const answer = (d: "allow" | "deny" | "always" | "plan") => () => {
-    if (sent || performance.now() - shown < ARM_MS) return;
+    if (sent || !isArmed(approval.request)) return;
     sent = true;
     if (d === "plan") actions.decidePlan(approval.request);
     else if (d === "always") actions.decideAlways(approval.request);
@@ -353,6 +351,7 @@ export function renderIslandApprovalBody(
     el("div", { class: "card-head" }, sessionWho(s, t("needs your permission"), diff), queue, laterButton(approval.request, (request) => {
       if (!sent) { sent = true; actions.skip(request); }
     })),
+    subagentLine(approval, "div"),
     approval.description ? el("div", { class: "ask-what", text: approval.description }) : null,
     el("pre", { class: "code", text: what }),
     renderDiffPreview(approval.diff, { onToggle: () => actions.relayout() }),
@@ -426,8 +425,9 @@ export function renderNestDecision(opts: NestDecisionOptions): (HTMLElement | nu
     opts.diffOpen.clear();
   }
 
+  const shown = shownAt(permission.request, "nest");
   const answer = (d: "allow" | "deny" | "always" | "plan") => () => {
-    if (opts.isSent(permission.request)) return;
+    if (opts.isSent(permission.request) || !isArmed(permission.request, "nest")) return;
     opts.markSent(permission.request);
     if (d === "plan") opts.onDecidePlan(permission.request);
     else if (d === "always") opts.onDecideAlways(permission.request);
@@ -450,7 +450,7 @@ export function renderNestDecision(opts: NestDecisionOptions): (HTMLElement | nu
             project: folder || t("this folder"),
           }),
         }),
-        fid(el("button", { class: "outline", text: t("Always allow"), onclick: answer("always") }), `${at}:always`),
+        fid(armButton(el("button", { class: "outline", text: t("Always allow"), onclick: answer("always") }), shown), `${at}:always`),
       ),
     ) as HTMLDetailsElement;
     always.open = opts.policyOpen.has(at);
@@ -468,6 +468,8 @@ export function renderNestDecision(opts: NestDecisionOptions): (HTMLElement | nu
         request: permission.request,
         surface: "nest",
         at,
+        armMs: ARM_MS,
+        shown,
         isSent: () => opts.isSent(permission.request),
         markSent: () => opts.markSent(permission.request),
         onBack: opts.onRepaint,
@@ -489,12 +491,12 @@ export function renderNestDecision(opts: NestDecisionOptions): (HTMLElement | nu
         { class: "app-card-actions decision-actions" },
         whyCompact,
         scope,
-        fid(el("button", { class: destructive ? "primary" : "outline", onclick: answer("deny") }, el("span", { text: t("Deny") }), kbd(keys.deny)), `${at}:deny`),
-        fid(el("button", { class: destructive ? "outline danger allow-by-click" : "primary", onclick: answer("allow") }, el("span", { text: t("Allow") }), destructive ? clickOnly() : kbd(keys.allow)), `${at}:allow`),
+        fid(armButton(el("button", { class: destructive ? "primary" : "outline", onclick: answer("deny") }, el("span", { text: t("Deny") }), kbd(keys.deny)), shown), `${at}:deny`),
+        fid(armButton(el("button", { class: destructive ? "outline danger allow-by-click" : "primary", onclick: answer("allow") }, el("span", { text: t("Allow") }), destructive ? clickOnly() : kbd(keys.allow)), shown), `${at}:allow`),
         plan
-          ? fid(Object.assign(el("button", { class: "outline", onclick: answer("plan") }, el("span", { text: t("Allow and accept edits") })), {
+          ? fid(armButton(Object.assign(el("button", { class: "outline", onclick: answer("plan") }, el("span", { text: t("Allow and accept edits") })), {
               title: t("Allow the plan, and this session edits files without asking until it ends, as Claude Code's own terminal offers. Its commands still come as cards."),
-            }), `${at}:plan`)
+            }), shown), `${at}:plan`)
           : null,
         plan
           ? fid(Object.assign(el("button", { class: "outline", onclick: () => {
@@ -520,6 +522,7 @@ export function renderNestDecision(opts: NestDecisionOptions): (HTMLElement | nu
   });
 
   return [
+    subagentLine(permission, "p"),
     el("div", { class: "command" }, el("code", { text: command }), opts.copyCommand(command, `${at}:copy`)),
     diffPreview,
     askWhyLine(permission, "p"),
@@ -537,7 +540,7 @@ interface Progress {
 const progress = new Map<string, Progress>();
 
 /** A question card's body, shared by Quick Island and Nest Flock. */
-export function questionBody(s: SessionView, approval: ApprovalView, actions: CardActions): HTMLElement[] {
+export function questionBody(s: SessionView, approval: ApprovalView, actions: CardActions, surface: ArmSurface = "island"): HTMLElement[] {
   const questions = approval.questions;
   const p = progress.get(approval.request) ?? { index: 0, picks: questions.map(() => []), other: null };
   progress.set(approval.request, p);
@@ -545,7 +548,7 @@ export function questionBody(s: SessionView, approval: ApprovalView, actions: Ca
   const last = p.index >= questions.length - 1;
   const repaint = () => {
     const body = card.parentElement;
-    if (body) body.replaceChildren(...questionBody(s, approval, actions));
+    if (body) body.replaceChildren(...questionBody(s, approval, actions, surface));
     actions.relayout();
   };
   let sent = false;
@@ -576,6 +579,7 @@ export function questionBody(s: SessionView, approval: ApprovalView, actions: Ca
         {
           class: `choice${on ? " on" : ""}`,
           onclick: () => {
+            if (sent || !isArmed(approval.request, surface)) return;
             if (!q.multi) return finish(o.label);
             p.picks[p.index] = on ? picked.filter((l) => l !== o.label) : [...picked, o.label];
             repaint();
@@ -664,6 +668,7 @@ export function questionBody(s: SessionView, approval: ApprovalView, actions: Ca
     ),
     el("div", { class: "expiry" }, el("span", { class: "expiry-text" }), el("span", { class: "expiry-bar" })),
   );
+  markArmed(card, approval.request, surface);
   if (q.multi && !picked.length) card.querySelector<HTMLButtonElement>(".actions .btn.primary")?.setAttribute("disabled", "");
   return [card];
 }
@@ -693,8 +698,16 @@ export function handleOptionHotkey(e: KeyboardEvent, root: ParentNode): boolean 
   if (isEditableNode(e.target)) return false;
   if (typeof document !== "undefined" && isEditableNode(document.activeElement)) return false;
 
+  // A chat card asks several questions at once: digits pick in the focused one, else the first
+  // still unanswered, never across them.
+  const questions = [...root.querySelectorAll<HTMLElement>(".ask-questions .ask-question")];
+  const active = typeof document !== "undefined" ? document.activeElement : null;
+  const focused = active && typeof active.closest === "function" ? active.closest<HTMLElement>(".ask-question") : null;
+  const scope: ParentNode = questions.length
+    ? (focused && questions.includes(focused) ? focused : questions.find((q) => !q.dataset.picked) ?? questions[0])
+    : root;
   const buttons = [
-    ...root.querySelectorAll<HTMLButtonElement>(".question-card .choice, .ask-questions .ask-options button"),
+    ...scope.querySelectorAll<HTMLButtonElement>(".question-card .choice, .ask-options button"),
   ].filter((b) => {
     if (b.disabled || b.hidden) return false;
     if (typeof b.closest === "function" && b.closest("[hidden]")) return false;
@@ -704,6 +717,8 @@ export function handleOptionHotkey(e: KeyboardEvent, root: ParentNode): boolean 
   const target = buttons[Number(e.key) - 1];
   if (!target) return false;
   e.preventDefault?.();
+  // In the card's first moments a key is swallowed, never an answer (rule 2).
+  if (!armedAt(target)) return true;
   const cap = target.querySelector?.(".ask-keycap") ?? target.parentElement?.querySelector?.(".ask-keycap");
   if (cap) {
     cap.classList.add("is-pressed");

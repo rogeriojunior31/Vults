@@ -44,6 +44,7 @@ import { sizeMenu } from "../sizes";
 import { CONNECTORS } from "../connectors";
 import { createNow, nowItems } from "./now";
 import { allowsByKey, refuseAllowKey } from "./allow-key";
+import { isArmed } from "../cards/arming";
 import { activityCard, agentName, sessionName, badgeOf, diffCard, focusCard, greetingCard, menuCard, needsYou, settledCard, shownKeys, skipButton, statusText, usageMeters, type MenuActions, type Settled } from "./views";
 import { currentLang, t } from "../i18n";
 
@@ -2354,8 +2355,8 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
     if (cardOnScreen && cardOnScreen.questions.length === 0) {
       if (allow && !allowsByKey(cardOnScreen)) { refuseAllowKey(card); return; }
       const { request } = cardOnScreen;
-      cardOnScreen = null;
-      cardActions.decide(request, allow ? "allow" : "deny");
+      if (!isArmed(request)) return; // a key in the card's first moments is no answer (rule 2)
+      cardOnScreen = null; cardActions.decide(request, allow ? "allow" : "deny");
     }
   };
   const setKeys = (bound: Record<string, string>) => {
@@ -2404,10 +2405,9 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
     else if (k === "Enter" && inFront && !cardOnScreen && isLocal(inFront.machine)) actions.jump(inFront.agent, inFront.id, inFront.machine);
     else if (k === "m" && inFront) openMenu(key(inFront));
     else if (k === "y" && cardOnScreen && cardOnScreen.questions.length === 0 && !allowsByKey(cardOnScreen)) refuseAllowKey(card);
-    else if ((k === "y" || k === "n") && cardOnScreen && cardOnScreen.questions.length === 0) {
+    else if ((k === "y" || k === "n") && cardOnScreen && cardOnScreen.questions.length === 0 && isArmed(cardOnScreen.request)) {
       const { request } = cardOnScreen;
-      cardOnScreen = null;
-      cardActions.decide(request, k === "y" ? "allow" : "deny");
+      cardOnScreen = null; cardActions.decide(request, k === "y" ? "allow" : "deny");
     } else if (choice) choice.click();
     else if (k === "c" && (zecaShown() || recipients.available())) openChat();
     else return;

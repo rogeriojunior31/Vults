@@ -64,6 +64,7 @@ export const SETTINGS_INDEX: { place: string; title: string }[] = [
   { place: "shortcuts", title: "Changes panel" },
   { place: "shortcuts", title: "Focus message box" },
   { place: "shortcuts", title: "Send message" },
+  { place: "shortcuts", title: "Plan mode" },
   { place: "shortcuts", title: "Allow pending card" },
   { place: "shortcuts", title: "Deny pending card" },
   { place: "shortcuts", title: "Exit Full view" },

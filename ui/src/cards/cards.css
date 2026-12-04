@@ -445,3 +445,11 @@ body.still .ask-options .btn:not(:disabled):active,
 body.still .proposed-plan-card button:not(:disabled):active {
   transform: none;
 }
+
+/* Who asked, when a subagent did: one quiet line above the operation. */
+.ask-subagent {
+  margin: 0;
+  color: var(--fg-dim);
+  font-size: 12px;
+  line-height: 1.35;
+}

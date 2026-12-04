@@ -296,7 +296,9 @@ export function revealSearchTarget(main: HTMLElement, targetRow: Found): boolean
   rowNode.classList.remove("row-search-pulse");
   void rowNode.offsetWidth;
   rowNode.classList.add("row-search-pulse");
-  rowNode.addEventListener("animationend", () => rowNode.classList.remove("row-search-pulse"), { once: true });
+  // With motion off there is no animation to end: the outline clears on a timer instead.
+  if (reduced) window.setTimeout(() => rowNode.classList.remove("row-search-pulse"), 1600);
+  else rowNode.addEventListener("animationend", () => rowNode.classList.remove("row-search-pulse"), { once: true });
   rowNode.addEventListener("focusout", (event) => {
     if (!rowNode!.contains(event.relatedTarget as Node | null)) rowNode!.classList.remove("found");
   });

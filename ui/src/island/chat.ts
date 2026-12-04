@@ -18,7 +18,7 @@ import { createRoomEmptyPerch, renderSuggestionContent, resolveGreetingSet, type
 import { el } from "../dom";
 import { Sound } from "../sound";
 import { icon } from "./icons";
-import { renderChatAskCard } from "../cards/decision-card";
+import { handleOptionHotkey, isArmed, renderChatAskCard, shownAt } from "../cards/decision-card";
 import { refuseAllowKey } from "./allow-key";
 import { renderFull } from "./markdown";
 import { copyTextButton } from "../clipboard";
@@ -528,7 +528,6 @@ export class ChatPanel {
       if (this.mentionsMenu.handleKey(e)) return;
       // Escape is the island's: it closes the chat from anywhere.
       if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void this.submit(); }
-      else if (e.key === "Tab" && e.shiftKey && !this.compact && !e.ctrlKey && !e.altKey && !e.metaKey && !this.busy && planCapability(this.provider, this.engineName(this.provider)).supported) { e.preventDefault(); this.togglePlanMode(); }
       else if (e.key === "ArrowUp" && !e.altKey && (!this.input.value || (this.recallAt !== null && !this.input.value.slice(0, this.input.selectionStart ?? 0).includes("\n"))) && this.recallStep(-1)) e.preventDefault();
       else if (e.key === "ArrowDown" && !e.altKey && this.recallAt !== null && !this.input.value.slice(this.input.selectionEnd ?? this.input.value.length).includes("\n") && this.recallStep(1)) e.preventDefault();
     });
@@ -674,6 +673,7 @@ export class ChatPanel {
         this.find.open();
         return;
       }
+      if (this.open && this.enabled && handleOptionHotkey(event, this.log)) { event.stopPropagation(); return; }
       if (event.key !== "Escape" || event.isComposing || event.keyCode === 229 || event.defaultPrevented || this.voice !== "off") return;
       if (this.closeMenus(true)) { event.preventDefault(); event.stopPropagation(); }
     });
@@ -2082,6 +2082,7 @@ export class ChatPanel {
       }
     }
     if (!waiting) return false;
+    if (!isArmed(waiting.id, "chat")) return true; // a key in the card's first moments is swallowed (rule 2)
     // Where Deny is the bright button (destructive, or steered by outside content), only a click allows.
     if (allow && (!waiting.always || waiting.outside)) { refuseAllowKey(node); return true; }
     this.answer(waiting, allow ? "allow" : "deny");
@@ -2504,7 +2505,7 @@ export class ChatPanel {
   /** An option picked for one of the agent's questions; once each has one, they go back together. */
   private pickOption(m: Ask, index: number, option: string): void {
     // Only a click the user can see answers, as with Allow and Deny.
-    if (m.answer || !m.questions || !this.enabled || !this.open || document.hidden) return;
+    if (m.answer || !m.questions || !this.enabled || !this.open || document.hidden || !isArmed(m.id, "chat")) return;
     m.picks = [...(m.picks ?? m.questions.map(() => ""))];
     m.picks[index] = option;
     this.askNodes.delete(m);
@@ -2517,7 +2518,7 @@ export class ChatPanel {
   }
 
   private answer(m: Ask, answer: ChatAnswer): void {
-    if (m.answer || this.pendingAsk() !== m || !this.messages.includes(m) || !this.enabled || !this.open || document.hidden || !this.element.isConnected || this.element.offsetParent === null) return;
+    if (m.answer || this.pendingAsk() !== m || !this.messages.includes(m) || !this.enabled || !this.open || document.hidden || !this.element.isConnected || this.element.offsetParent === null || !isArmed(m.id, "chat")) return;
     m.answer = answer;
     if (m.tool === "ExitPlanMode" && (answer === "allow" || answer === "accept-edits") && this.planMode) {
       this.planMode = false;
@@ -2762,6 +2763,7 @@ export class ChatPanel {
     if (!m.answer && this.pendingAsk() !== m) return el("span", { class: "chat-hidden" });
     const kept = this.askNodes.get(m);
     if (kept) return kept;
+    if (!m.answer) shownAt(m.id, "chat");
     const githubChange = this.provider === "api" && !this.opts.specialist && Object.hasOwn(GITHUB_CONTROL_EFFECT, m.tool);
     const description = githubChange ? t(GITHUB_CONTROL_EFFECT[m.tool]) : m.description;
     const node = m.tool === "ExitPlanMode"
@@ -2785,7 +2787,7 @@ export class ChatPanel {
         replied: m.replied ?? null,
         contextLabel: githubChange ? t("Repository") : t("Folder"),
         contextValue: githubChange ? m.target.split(" · ")[0] : this.folder ?? t("An empty folder"),
-        headingLabel: asks(m.tool, this.opts.specialist ? this.recipientName() : undefined),
+        headingLabel: asks(m.tool, this.opts.specialist ? this.recipientName() : undefined), armKey: m.id,
       },
       {
         keys: this.keys,
@@ -3455,7 +3457,7 @@ export class ChatPanel {
     return box;
   }
 
-  private togglePlanMode(): void {
+  togglePlanMode(): void { // menu, banner or the Room's shortcut; never Shift+Tab, which moves focus
     if (this.busy || !planCapability(this.provider, this.engineName(this.provider)).supported) return;
     this.planMode = !this.planMode;
     this.keepDraft(); this.paintHead(); this.changed();

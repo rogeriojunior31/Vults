@@ -28,6 +28,8 @@ globalThis.window = { addEventListener() {}, matchMedia: () => ({ matches: true,
 globalThis.matchMedia = window.matchMedia;
 globalThis.ResizeObserver = class { observe() {} };
 globalThis.CSS = { escape: value => value };
+let now = 1000;
+Object.defineProperty(globalThis, "performance", { configurable: true, value: { now: () => now } });
 const root = fileURLToPath(new URL("../ui/", import.meta.url));
 const bundles = await build({ configFile: false, root, logLevel: "silent", build: {
   write: false, minify: false, lib: { entry: `${root}src/surfaces/nest/flock.ts`, formats: ["es"] },
@@ -151,7 +153,9 @@ card.offsetParent = {};
 guarded.setActive(false);
 assert.equal(guarded.shortcut(true), false, "An inactive Flock tab must not accept a permission shortcut");
 guarded.setActive(true);
-assert.deepEqual(decisions, []);
+assert.equal(guarded.shortcut(false), true, "a key in the card's first 600 ms is taken");
+assert.deepEqual(decisions, [], "and answers nothing (rule 2)");
+now += 700;
 assert.equal(guarded.shortcut(false), true);
 assert.equal(guarded.shortcut(false), true);
 assert.deepEqual(decisions, [["permission", "deny"]], "A visible card accepts one explicit decision");
@@ -484,6 +488,7 @@ console.log('check-flock-place: metric provenance, separate read ages and cumula
   allowSelected().listeners.click();
   assert.deepEqual(laneDecisions, [["b", "allow"]], "Only the ticked request is allowed; the rest keep waiting");
   assert.equal(nodes(lane()).filter(node => node.className === "lane-tick").length, 0, "Allowing leaves the batch mode");
+  now += 700; // past the card's first 600 ms (rule 2)
   answers(rowsNow()[0]).find(node => node.textContent.startsWith("Allow")).listeners.click();
   assert.deepEqual(laneDecisions, [["b", "allow"], ["a", "allow"]], "The row in front answers its own request with a click");
   lanePart.update({ ...view, sessions: [session], waiting: [ask("a")] }); await tick();

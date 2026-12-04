@@ -1,9 +1,10 @@
 // Combined "Commit, push & PR" action bar and human-gated confirmation dialog
 // with explicit disabled reasons, seen-diff mark safety, and default-branch push guard.
+// It commits only against the mark of the diff the user last saw in Changes, never a fresh
+// read nobody looked at (an Ignore-whitespace read withholds its mark on purpose).
 import type { CreatePr } from "../../contracts";
 import { el } from "../../dom";
 import { t } from "../../i18n";
-import type { fromGit } from "./workspace";
 import { titleFromBranch } from "./workspace-forge";
 
 export type GitShipState = {
@@ -20,10 +21,14 @@ export type GitShipState = {
   openPrNumber?: number | null;
   suggestedTitle?: string;
   changedFiles?: string[];
+  /** The mark of the uncommitted diff last shown in Changes, and its files; null when none was. */
+  seenMark?: string | null;
+  seenFiles?: string[];
+  /** Why there is no seen mark (whitespace hidden, still reading, not reviewed). */
+  seenWhy?: string | null;
 };
 
 export type GitShipBackend = {
-  readDiff: (folder: string) => Promise<{ diff: Parameters<typeof fromGit>[0]; mark: string } | null>;
   commit: (folder: string, message: string, mark: string) => Promise<string>;
   isDefaultBranch: (folder: string, branch: string) => Promise<{ defaultBranch: string | null; isDefault: boolean }>;
   createBranch: (folder: string, branch: string) => Promise<string>;
@@ -33,6 +38,8 @@ export type GitShipBackend = {
   cancelPr?: (id: number) => Promise<void>;
   openPr?: (repository: string, number: number) => Promise<void>;
   onCompleted?: () => void;
+  /** Shows the uncommitted changes in Changes, every one of them, read afresh. */
+  review?: () => void;
 };
 
 /** Returns an explicit human-readable reason when "Commit, push & PR" is unavailable. */
@@ -71,47 +78,25 @@ function slugBranch(seed: string): string {
   return clean ? `feat/${clean}` : "feat/changes";
 }
 
+/** What every step carries forward: the words typed and the reviewed diff it commits against. */
+type Draft = {
+  message: string;
+  createPr: boolean;
+  prTitle: string;
+  prBase: string;
+  draftPr: boolean;
+  /** The seen diff's mark and files, taken when the dialog opened or the user reviewed again. */
+  mark: string | null;
+  files: string[];
+  busy: boolean;
+  error: string | null;
+};
+
 type DialogStage =
   | { kind: "closed" }
-  | {
-      kind: "form";
-      message: string;
-      createPr: boolean;
-      prTitle: string;
-      prBase: string;
-      draftPr: boolean;
-      mark: string | null;
-      isDefault: boolean;
-      defaultBranch: string | null;
-      busy: boolean;
-      error: string | null;
-    }
-  | {
-      kind: "guard";
-      branch: string;
-      defaultBranch: string;
-      newBranch: string;
-      message: string;
-      createPr: boolean;
-      prTitle: string;
-      prBase: string;
-      draftPr: boolean;
-      mark: string | null;
-      busy: boolean;
-      error: string | null;
-    }
-  | {
-      kind: "preview";
-      targetBranch: string;
-      message: string;
-      createPr: boolean;
-      prTitle: string;
-      prBase: string;
-      draftPr: boolean;
-      mark: string | null;
-      busy: boolean;
-      error: string | null;
-    }
+  | ({ kind: "form"; isDefault: boolean; defaultBranch: string | null } & Draft)
+  | ({ kind: "guard"; branch: string; defaultBranch: string; newBranch: string } & Draft)
+  | ({ kind: "preview"; targetBranch: string } & Draft)
   | {
       kind: "done";
       commitId: string | null;
@@ -120,6 +105,16 @@ type DialogStage =
       prError: string | null;
     };
 
+const filesLine = (n: number): string =>
+  n === 1 ? t("1 uncommitted file will be committed.") : t("{n} uncommitted files will be committed.", { n });
+
+const aheadLine = (n: number): string =>
+  n === 1
+    ? t("Working tree is clean; 1 commit ahead will be pushed.")
+    : t("Working tree is clean; {n} commits ahead will be pushed.", { n });
+
+const FOCUSABLE = "button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex='-1'])";
+
 export function createGitShip(backend: GitShipBackend): {
   element: HTMLElement;
   update: (next: GitShipState) => void;
@@ -127,6 +122,14 @@ export function createGitShip(backend: GitShipBackend): {
   relabel: () => void;
 } {
   const element = el("div", { class: "git-ship" });
+  const trigger = el("button", { class: "btn secondary git-ship-trigger", onclick: () => openDialog() }) as HTMLButtonElement;
+  const reason = el("span", { class: "git-ship-why" });
+  const bar = el("div", { class: "git-ship-bar" }, trigger, reason);
+  const dialog = el("div", { class: "git-ship-dialog" });
+  dialog.setAttribute("role", "dialog");
+  dialog.setAttribute("aria-modal", "true");
+  dialog.hidden = true;
+  element.append(bar, dialog);
   let state: GitShipState = {
     folder: null,
     isRepo: false,
@@ -139,10 +142,32 @@ export function createGitShip(backend: GitShipBackend): {
     githubSignedIn: null,
   };
   let stage: DialogStage = { kind: "closed" };
+  /** The dialog as last drawn: an update that changes nothing in it leaves its inputs alone. */
+  let drawn = "";
+
+  const needsCommit = () => state.uncommittedCount > 0;
+  /** Why the commit cannot run against what this dialog shows; null when it can. */
+  const commitBlock = (d: Draft): string | null => {
+    if (!needsCommit()) return null;
+    if (!d.mark) return state.seenWhy || t("Review the uncommitted changes in Changes first: only what you saw there is committed.");
+    if (state.seenMark && state.seenMark !== d.mark) return t("The files changed since you opened this. Review them again before committing.");
+    return null;
+  };
+  /** Takes the diff Changes shows now, which the dialog's list then shows too. */
+  const adopt = (d: Draft) => {
+    d.mark = state.seenMark ?? null;
+    d.files = state.seenFiles ?? [];
+  };
+  const close = () => {
+    const was = stage.kind !== "closed";
+    stage = { kind: "closed" };
+    paint();
+    if (was) trigger.focus();
+  };
 
   const openDialog = async () => {
     const why = gitShipDisabledReason(state);
-    if (why || !state.folder || !state.branch) return;
+    if (why || !state.folder || !state.branch || stage.kind !== "closed") return;
     const folder = state.folder;
     const branch = state.branch;
     const prReason = prStepDisabledReason(state);
@@ -155,26 +180,19 @@ export function createGitShip(backend: GitShipBackend): {
       prBase: "main",
       draftPr: true,
       mark: null,
+      files: [],
       isDefault: false,
       defaultBranch: null,
       busy: true,
       error: null,
     };
+    adopt(stage);
     paint();
     try {
-      const [diffRead, branchInfo] = await Promise.all([
-        state.uncommittedCount > 0 ? backend.readDiff(folder) : Promise.resolve(null),
-        backend.isDefaultBranch(folder, branch),
-      ]);
+      const branchInfo = await backend.isDefaultBranch(folder, branch);
       if (stage.kind !== "form") return;
-      if (state.uncommittedCount > 0 && diffRead?.diff.cut) {
-        stage = { kind: "closed" };
-        paint();
-        return;
-      }
       stage = {
         ...stage,
-        mark: diffRead?.mark ?? null,
         isDefault: branchInfo.isDefault,
         defaultBranch: branchInfo.defaultBranch,
         prBase: branchInfo.defaultBranch ?? "main",
@@ -187,18 +205,26 @@ export function createGitShip(backend: GitShipBackend): {
     paint();
   };
 
+  const draftOf = (d: Draft): Draft => ({
+    message: d.message,
+    createPr: d.createPr,
+    prTitle: d.prTitle,
+    prBase: d.prBase,
+    draftPr: d.draftPr,
+    mark: d.mark,
+    files: d.files,
+    busy: false,
+    error: null,
+  });
+
   const advanceFromForm = () => {
     if (stage.kind !== "form" || stage.busy || !state.branch) return;
-    if (state.uncommittedCount > 0 && !stage.message.trim()) {
+    if (needsCommit() && !stage.message.trim()) {
       stage.error = t("Write a commit message first.");
       paint();
       return;
     }
-    if (state.uncommittedCount > 0 && !stage.mark) {
-      stage.error = t("The folder's changes are still being read.");
-      paint();
-      return;
-    }
+    if (commitBlock(stage)) return;
     if (stage.createPr && (!stage.prTitle.trim() || !stage.prBase.trim())) {
       stage.error = t("A pull request needs a title and a base branch.");
       paint();
@@ -210,30 +236,12 @@ export function createGitShip(backend: GitShipBackend): {
         branch: state.branch,
         defaultBranch: stage.defaultBranch ?? state.branch,
         newBranch: slugBranch(stage.message || stage.prTitle),
-        message: stage.message,
-        createPr: stage.createPr,
-        prTitle: stage.prTitle,
-        prBase: stage.prBase,
-        draftPr: stage.draftPr,
-        mark: stage.mark,
-        busy: false,
-        error: null,
+        ...draftOf(stage),
       };
       paint();
       return;
     }
-    stage = {
-      kind: "preview",
-      targetBranch: state.branch,
-      message: stage.message,
-      createPr: stage.createPr,
-      prTitle: stage.prTitle,
-      prBase: stage.prBase,
-      draftPr: stage.draftPr,
-      mark: stage.mark,
-      busy: false,
-      error: null,
-    };
+    stage = { kind: "preview", targetBranch: state.branch, ...draftOf(stage) };
     paint();
   };
 
@@ -252,18 +260,7 @@ export function createGitShip(backend: GitShipBackend): {
       const created = await backend.createBranch(state.folder, name);
       if (stage.kind !== "guard") return;
       state = { ...state, branch: created };
-      stage = {
-        kind: "preview",
-        targetBranch: created,
-        message: stage.message,
-        createPr: stage.createPr,
-        prTitle: stage.prTitle,
-        prBase: stage.prBase,
-        draftPr: stage.draftPr,
-        mark: stage.mark,
-        busy: false,
-        error: null,
-      };
+      stage = { kind: "preview", targetBranch: created, ...draftOf(stage) };
       backend.onCompleted?.();
     } catch (error) {
       if (stage.kind !== "guard") return;
@@ -275,23 +272,12 @@ export function createGitShip(backend: GitShipBackend): {
 
   const pushDefaultAnyway = () => {
     if (stage.kind !== "guard" || stage.busy) return;
-    stage = {
-      kind: "preview",
-      targetBranch: stage.branch,
-      message: stage.message,
-      createPr: stage.createPr,
-      prTitle: stage.prTitle,
-      prBase: stage.prBase,
-      draftPr: stage.draftPr,
-      mark: stage.mark,
-      busy: false,
-      error: null,
-    };
+    stage = { kind: "preview", targetBranch: stage.branch, ...draftOf(stage) };
     paint();
   };
 
   const executePreview = async () => {
-    if (stage.kind !== "preview" || stage.busy || !state.folder) return;
+    if (stage.kind !== "preview" || stage.busy || !state.folder || commitBlock(stage)) return;
     const folder = state.folder;
     const s = stage;
     s.busy = true;
@@ -299,16 +285,16 @@ export function createGitShip(backend: GitShipBackend): {
     paint();
     let commitId: string | null = null;
     try {
-      if (state.uncommittedCount > 0) {
+      if (needsCommit()) {
         if (!s.mark) throw new Error("stale");
         commitId = await backend.commit(folder, s.message.trim(), s.mark);
       }
       await backend.push(folder, s.targetBranch);
     } catch (error) {
-      const why = String(error);
+      const why = String(error).replace(/^Error: /, "");
       s.busy = false;
       s.error = why === "stale"
-        ? t("The files changed since you looked: reopen Commit, push & PR to review them.")
+        ? t("The files changed since you looked: review them in Changes, then commit.")
         : why === "cut"
           ? t("Some changes are not shown here (binary, too large or too many), so they are not committed from here.")
           : why;
@@ -345,142 +331,159 @@ export function createGitShip(backend: GitShipBackend): {
     paint();
   };
 
-  function paint(): void {
-    const why = gitShipDisabledReason(state);
-    const trigger = el("button", {
-      class: "btn secondary git-ship-trigger",
-      text: t("Commit, push & PR…"),
-      onclick: () => void openDialog(),
-    }) as HTMLButtonElement;
-    trigger.disabled = Boolean(why);
-    if (why) trigger.title = why;
-    const reason = why ? el("span", { class: "git-ship-why", text: why }) : null;
-    const bar = el("div", { class: "git-ship-bar" }, trigger, reason);
-
-    if (stage.kind === "closed") {
-      element.replaceChildren(bar);
-      return;
+  /** The files the commit takes, as the user saw them, and what blocks it with a way out. */
+  const commitPart = (d: Draft): HTMLElement[] => {
+    if (!needsCommit()) return [el("p", { class: "workspace-hint", text: aheadLine(state.ahead) })];
+    const block = commitBlock(d);
+    const out: HTMLElement[] = [];
+    if (d.mark) {
+      out.push(el("p", { class: "workspace-hint", text: filesLine(d.files.length) }));
+      out.push(el("ul", { class: "git-ship-files" }, ...d.files.map((path) => el("li", { text: path }))));
     }
+    if (block) {
+      const again = el("button", {
+        class: "btn secondary",
+        text: t("Review the changes"),
+        onclick: () => {
+          // The newest read Changes shows replaces the list here; the user sees both.
+          adopt(d);
+          backend.review?.();
+          paint();
+        },
+      });
+      again.dataset.ship = "review";
+      const box = el("div", { class: "git-ship-block" }, el("p", { class: "git-ship-why", text: block }), backend.review ? again : null);
+      box.setAttribute("role", "status");
+      out.push(box);
+    }
+    return out;
+  };
 
-    const dialog = el("div", { class: "git-ship-dialog" });
-    dialog.setAttribute("role", "dialog");
-    dialog.setAttribute("aria-label", t("Commit, push & PR"));
+  const field = <E extends HTMLElement>(node: E, role: string): E => {
+    node.dataset.ship = role;
+    return node;
+  };
+
+  function drawDialog(): void {
+    const heading = el("strong", { class: "git-ship-title" });
+    heading.id = "git-ship-title";
+    dialog.setAttribute("aria-labelledby", heading.id);
+    const cancel = (disabled = false) => {
+      const b = field(el("button", { class: "btn secondary", text: t("Cancel"), onclick: close }) as HTMLButtonElement, "cancel");
+      b.disabled = disabled;
+      return b;
+    };
+    const errorLine = (d: { error: string | null }) => (d.error ? [el("p", { class: "note error", text: d.error })] : []);
 
     if (stage.kind === "form") {
       const s = stage;
+      heading.textContent = t("Commit, push & PR on {branch}", { branch: state.branch ?? "" });
       const prWhy = prStepDisabledReason(state);
-      const msg = el("textarea", { class: "workspace-commit-message" }) as HTMLTextAreaElement;
+      const msg = field(el("textarea", { class: "workspace-commit-message" }) as HTMLTextAreaElement, "message");
       msg.rows = 2;
       msg.placeholder = t("Commit message");
+      msg.setAttribute("aria-label", msg.placeholder);
       msg.value = s.message;
       msg.disabled = s.busy;
       msg.addEventListener("input", () => { s.message = msg.value; });
 
-      const prCheck = document.createElement("input");
+      const prCheck = field(document.createElement("input"), "create-pr");
       prCheck.type = "checkbox";
       prCheck.checked = s.createPr && !prWhy;
       prCheck.disabled = s.busy || Boolean(prWhy) || !backend.proposePr;
       prCheck.addEventListener("change", () => { s.createPr = prCheck.checked; paint(); });
 
-      const prTitle = el("input", { class: "field" }) as HTMLInputElement;
+      const prTitle = field(el("input", { class: "field" }) as HTMLInputElement, "pr-title");
       prTitle.value = s.prTitle;
       prTitle.placeholder = t("Pull request title");
+      prTitle.setAttribute("aria-label", prTitle.placeholder);
       prTitle.disabled = s.busy || !s.createPr || Boolean(prWhy);
       prTitle.addEventListener("input", () => { s.prTitle = prTitle.value; });
 
-      const next = el("button", {
+      const next = field(el("button", {
         class: "btn primary",
         text: s.busy ? t("Checking branch…") : t("Continue…"),
         onclick: advanceFromForm,
-      }) as HTMLButtonElement;
-      next.disabled = s.busy;
-      const cancel = el("button", {
-        class: "btn secondary",
-        text: t("Cancel"),
-        onclick: () => { stage = { kind: "closed" }; paint(); },
-      });
+      }) as HTMLButtonElement, "next");
+      next.disabled = s.busy || Boolean(commitBlock(s));
 
-      dialog.append(
-        el("strong", { text: t("Commit, push & PR on {branch}", { branch: state.branch ?? "" }) }),
-        state.uncommittedCount > 0
-          ? el("div", {}, el("p", { class: "workspace-hint", text: t("{n} uncommitted files will be committed.", { n: state.uncommittedCount }) }), msg)
-          : el("p", { class: "workspace-hint", text: t("Working tree is clean; {n} commit(s) ahead will be pushed.", { n: state.ahead }) }),
+      dialog.replaceChildren(
+        heading,
+        ...commitPart(s),
+        ...(needsCommit() && s.mark ? [msg] : []),
         el("label", { class: "forge-check" }, prCheck, el("span", { text: t("Also create a pull request") })),
         ...(prWhy ? [el("p", { class: "git-ship-why", text: prWhy })] : []),
         ...(s.createPr && !prWhy ? [prTitle] : []),
-        ...(s.error ? [el("p", { class: "note error", text: s.error })] : []),
-        el("div", { class: "git-ship-actions" }, next, cancel),
+        ...errorLine(s),
+        el("div", { class: "git-ship-actions" }, next, cancel()),
       );
     } else if (stage.kind === "guard") {
       const s = stage;
-      const branchInput = el("input", { class: "field git-ship-branch-input" }) as HTMLInputElement;
+      heading.textContent = t("Default-branch push guard");
+      const branchInput = field(el("input", { class: "field git-ship-branch-input" }) as HTMLInputElement, "branch");
       branchInput.value = s.newBranch;
       branchInput.placeholder = "feat/my-branch";
+      branchInput.setAttribute("aria-label", t("Enter a name for the new branch."));
       branchInput.disabled = s.busy;
       branchInput.addEventListener("input", () => { s.newBranch = branchInput.value; });
 
-      const createBtn = el("button", {
+      const createBtn = field(el("button", {
         class: "btn primary",
         text: s.busy ? t("Creating branch…") : t("Create a new branch…"),
         onclick: () => void createBranchAndPreview(),
-      }) as HTMLButtonElement;
+      }) as HTMLButtonElement, "create-branch");
       createBtn.disabled = s.busy;
 
-      const pushAnyway = el("button", {
+      const pushAnyway = field(el("button", {
         class: "btn danger",
         text: t("Push to {branch} anyway", { branch: s.branch }),
         onclick: pushDefaultAnyway,
-      }) as HTMLButtonElement;
+      }) as HTMLButtonElement, "push-anyway");
       pushAnyway.disabled = s.busy;
 
-      const cancel = el("button", {
-        class: "btn secondary",
-        text: t("Cancel"),
-        onclick: () => { stage = { kind: "closed" }; paint(); },
-      });
-
-      dialog.append(
+      dialog.replaceChildren(
         el(
           "div",
           { class: "git-ship-guard" },
-          el("strong", { text: t("Default-branch push guard") }),
+          heading,
           el("p", {
             class: "workspace-hint",
             text: t("{branch} is the repository's default branch. Creating a new branch is recommended before pushing.", { branch: s.branch }),
           }),
           branchInput,
-          s.error ? el("p", { class: "note error", text: s.error }) : null,
-          el("div", { class: "git-ship-actions" }, createBtn, pushAnyway, cancel),
+          ...errorLine(s),
+          el("div", { class: "git-ship-actions" }, createBtn, pushAnyway, cancel()),
         ),
       );
     } else if (stage.kind === "preview") {
       const s = stage;
+      heading.textContent = t("Preview actions");
       const steps: string[] = [];
-      if (state.uncommittedCount > 0) steps.push(t("Commit {n} files: {msg}", { n: state.uncommittedCount, msg: s.message.trim() }));
+      if (needsCommit()) {
+        steps.push(s.files.length === 1
+          ? t("Commit 1 file: {msg}", { msg: s.message.trim() })
+          : t("Commit {n} files: {msg}", { n: s.files.length, msg: s.message.trim() }));
+      }
       steps.push(t("Push {branch} to origin", { branch: s.targetBranch }));
       if (s.createPr && state.githubRepo) {
         steps.push(t("Open pull request into {base}: {title}", { base: s.prBase, title: s.prTitle.trim() }));
       }
-      const go = el("button", {
+      const go = field(el("button", {
         class: "btn primary",
         text: s.busy ? t("Running…") : t("Confirm & run"),
         onclick: () => void executePreview(),
-      }) as HTMLButtonElement;
-      go.disabled = s.busy;
-      const cancel = el("button", {
-        class: "btn secondary",
-        text: t("Cancel"),
-        onclick: () => { stage = { kind: "closed" }; paint(); },
-      }) as HTMLButtonElement;
-      cancel.disabled = s.busy;
-      dialog.append(
-        el("strong", { text: t("Preview actions") }),
+      }) as HTMLButtonElement, "run");
+      go.disabled = s.busy || Boolean(commitBlock(s));
+      dialog.replaceChildren(
+        heading,
         el("ul", {}, ...steps.map((line) => el("li", { text: line }))),
-        ...(s.error ? [el("p", { class: "note error", text: s.error })] : []),
-        el("div", { class: "git-ship-actions" }, go, cancel),
+        ...commitPart(s).slice(needsCommit() && s.mark ? 1 : 0),
+        ...errorLine(s),
+        el("div", { class: "git-ship-actions" }, go, cancel(s.busy)),
       );
-    } else {
+    } else if (stage.kind === "done") {
       const s = stage;
+      heading.textContent = t("Commit, push & PR");
       const summary = [
         s.commitId ? t("Committed {id}.", { id: s.commitId }) : null,
         t("Pushed {branch}.", { branch: s.branch }),
@@ -493,23 +496,82 @@ export function createGitShip(backend: GitShipBackend): {
             onclick: () => { void backend.openPr!(state.githubRepo!, s.prNumber!).catch(() => {}); },
           })
         : null;
-      dialog.append(
+      dialog.replaceChildren(
+        heading,
         el("p", { class: "note ok", text: summary }),
         ...(s.prError ? [el("p", { class: "note error", text: t("Push succeeded, but PR creation failed: {error}", { error: s.prError }) })] : []),
-        el("div", { class: "git-ship-actions" }, openBtn, buttonClose()),
+        el("div", { class: "git-ship-actions" }, openBtn, field(el("button", { class: "btn secondary", text: t("Done"), onclick: close }), "done")),
       );
     }
-
-    function buttonClose(): HTMLElement {
-      return el("button", {
-        class: "btn secondary",
-        text: t("Done"),
-        onclick: () => { stage = { kind: "closed" }; paint(); },
-      });
-    }
-
-    element.replaceChildren(bar, dialog);
   }
+
+  /** What the dialog shows, without the words being typed: those live in their own inputs. */
+  const dialogKey = (): string => {
+    if (stage.kind === "closed") return "";
+    const { message: _m, prTitle: _p, newBranch: _b, ...rest } = stage as Record<string, unknown>;
+    const d = stage.kind === "done" ? null : (stage as Draft);
+    return JSON.stringify([rest, d && commitBlock(d), prStepDisabledReason(state), state.branch, state.ahead, needsCommit(), state.githubRepo]);
+  };
+
+  function paint(force = false): void {
+    const why = gitShipDisabledReason(state);
+    trigger.textContent = t("Commit, push & PR…");
+    trigger.disabled = Boolean(why);
+    trigger.title = why ?? "";
+    trigger.setAttribute("aria-haspopup", "dialog");
+    reason.textContent = why ?? "";
+    reason.hidden = !why;
+
+    if (stage.kind === "closed") {
+      dialog.hidden = true;
+      dialog.replaceChildren();
+      drawn = "";
+      return;
+    }
+    const key = dialogKey();
+    if (!force && key === drawn) return;
+    const opening = drawn === "";
+    drawn = key;
+    // Redrawn, the dialog keeps the field the user was in and where the caret was.
+    const active = typeof document !== "undefined" ? document.activeElement as HTMLElement | null : null;
+    const role = active && dialog.contains(active) ? active.dataset?.ship : undefined;
+    const caret = active && "selectionStart" in active ? [(active as HTMLInputElement).selectionStart, (active as HTMLInputElement).selectionEnd] : null;
+    drawDialog();
+    dialog.hidden = false;
+    const back = role ? dialog.querySelector<HTMLElement>(`[data-ship="${role}"]`) : null;
+    if (back && !(back as HTMLButtonElement).disabled) {
+      back.focus();
+      if (caret && caret[0] !== null && "setSelectionRange" in back) (back as HTMLInputElement).setSelectionRange(caret[0], caret[1]);
+    } else if (opening || role) {
+      dialog.querySelector<HTMLElement>(FOCUSABLE)?.focus();
+    }
+  }
+
+  // A modal: Escape closes it (unless it is running), Tab stays inside it.
+  dialog.addEventListener("keydown", (event) => {
+    const e = event as KeyboardEvent;
+    if (e.key === "Escape") {
+      if (stage.kind !== "closed" && !("busy" in stage && stage.busy)) {
+        e.preventDefault();
+        e.stopPropagation();
+        close();
+      }
+      return;
+    }
+    if (e.key !== "Tab") return;
+    const items = [...dialog.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((n) => !n.hidden);
+    if (!items.length) return;
+    const first = items[0];
+    const last = items[items.length - 1];
+    const active = document.activeElement;
+    if (e.shiftKey && (active === first || !dialog.contains(active))) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && (active === last || !dialog.contains(active))) {
+      e.preventDefault();
+      first.focus();
+    }
+  });
 
   paint();
   return {
@@ -517,9 +579,11 @@ export function createGitShip(backend: GitShipBackend): {
     update: (next) => {
       state = next;
       if (stage.kind !== "closed" && !next.folder) stage = { kind: "closed" };
+      // Opened before Changes had shown the diff: the first one it shows is what the list here shows.
+      if (stage.kind !== "closed" && stage.kind !== "done" && !(stage as Draft).mark && next.seenMark) adopt(stage as Draft);
       paint();
     },
     open: () => void openDialog(),
-    relabel: paint,
+    relabel: () => paint(true),
   };
 }

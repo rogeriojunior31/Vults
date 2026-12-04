@@ -347,9 +347,16 @@ export function wireZecaPortrait(
   }
   canvasTarget.addEventListener("click", (e) => {
     const node = e.target as Element | null;
-    if (buttonTarget?.contains?.(canvasTarget) || node?.closest?.("button, input, textarea, select, [contenteditable]")) return;
-    if (!scene.zecaPerched()) return;
+    // The portrait's own button holds the canvas: a click there still reaches Zeca; another
+    // control's click never does.
+    const control = node?.closest?.("button, input, textarea, select, [contenteditable]");
+    if ((control && control !== buttonTarget) || !scene.zecaPerched()) return;
+    // Beside him the click stays the button's (its own greeting); on him it is his reaction.
+    const hit = zecaPointerAt(scene, e.clientX, e.clientY);
+    if (hit && !hit.over) return;
     const kind = scene.clickZeca();
-    if (kind) onReaction?.(kind);
+    if (!kind) return;
+    onReaction?.(kind);
+    if (control) e.stopPropagation();
   });
 }

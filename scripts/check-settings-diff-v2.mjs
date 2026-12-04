@@ -237,7 +237,18 @@ const tick = () => new Promise((r) => setImmediate(r));
   const rows = rd.element.querySelector(".restore-defaults-table")?.querySelector("tbody")?.querySelectorAll("tr") ?? [];
   assert.equal(rows.length, 4, "Diff preview table lists every differing setting");
   assert.ok(rd.element.textContent.includes("Play sounds"));
-  assert.ok(rd.element.textContent.includes("80"));
+  assert.ok(rd.element.textContent.includes("80%"), "volume reads with its unit");
+  // Values read as the Settings pages name them, never JSON or raw ids.
+  const shownDiff = diffSettings({ ...current, theme: "light", presence: "quiet", usageKeepDays: 90, dictationStyle: "polished", dictationWriteIn: "es" },
+    { ...defaults, presence: "island", usageKeepDays: 30 });
+  const shown = Object.fromEntries(shownDiff.map((e) => [e.id, [e.currentValue, e.defaultValue]]));
+  assert.deepEqual(shown.chatEngine, ["Codex", "The last one used"]);
+  assert.deepEqual(shown.theme, ["Light", "Dark"]);
+  assert.deepEqual(shown.presence, ["Quiet", "Island"]);
+  assert.deepEqual(shown.usageKeepDays, ["90 days", "30 days"]);
+  assert.ok(!shown.dictationStyleOptions[0].includes("polished") && !shown.dictationStyleOptions[0].includes("{"), "style options read as words");
+  const lab = shownDiff.find((e) => e.id === "lab:wsl");
+  assert.ok(lab && !lab.label.includes("wsl"), "a Lab reads with its own name");
   assert.equal(applied.length, 0, "Zero patches applied before clicking Restore defaults");
 
   rd.element.querySelectorAll("button").find((b) => b.textContent === "Restore defaults").click();
@@ -355,7 +366,7 @@ const tick = () => new Promise((r) => setImmediate(r));
   const calls = [];
   let branchNow = "main";
   const ship = createGitShip({
-    readDiff: async () => ({ diff: { files: [{ path: "a.ts", added: 1, removed: 0, hunks: [] }], cut: false }, mark: "mark-1" }),
+    review: () => calls.push(["review"]),
     commit: async (f, m, k) => { calls.push(["commit", f, m, k]); return "deadbee"; },
     isDefaultBranch: async (_f, b) => ({ defaultBranch: "main", isDefault: b === "main" }),
     createBranch: async (f, b) => { calls.push(["createBranch", f, b]); branchNow = b; return b; },
@@ -372,14 +383,41 @@ const tick = () => new Promise((r) => setImmediate(r));
   ship.update({ folder: "/repo", isRepo: true, branch: "main", githubRepo: "me/app", ahead: 0, uncommittedCount: 0, cut: false, replying: false, githubSignedIn: true });
   assert.ok(ship.element.querySelector(".git-ship-why").textContent.includes("Nothing uncommitted or ahead to push."));
 
-  // Enabled with uncommitted changes on default branch -> default-branch guard offers Create a new branch vs Push anyway.
-  ship.update({ folder: "/repo", isRepo: true, branch: branchNow, githubRepo: "me/app", ahead: 0, uncommittedCount: 1, cut: false, replying: false, githubSignedIn: false });
+  // Uncommitted changes nobody reviewed (Ignore whitespace withholds the mark): nothing to commit against.
+  const base = { folder: "/repo", isRepo: true, branch: branchNow, githubRepo: "me/app", ahead: 0, uncommittedCount: 1, cut: false, replying: false, githubSignedIn: false };
+  ship.update({ ...base, seenMark: null, seenWhy: "Ignore whitespace hides some changes, so nothing is committed from this list. Review every change, then commit." });
   ship.element.querySelector(".git-ship-trigger").click();
   await tick(); await tick();
+  const dialog = ship.element.querySelector(".git-ship-dialog");
+  assert.equal(dialog.getAttribute("aria-modal"), "true", "the dialog is modal");
+  assert.ok(ship.element.textContent.includes("Ignore whitespace hides some changes"), "no seen mark says why");
+  assert.equal(ship.element.querySelectorAll("button").find((b) => b.textContent === "Continue…").disabled, true, "Continue waits for a reviewed diff");
+  assert.equal(ship.element.querySelector("textarea"), null, "no message box before there is a reviewed list");
+  ship.element.querySelectorAll("button").find((b) => b.textContent === "Review the changes").click();
+  assert.deepEqual(calls, [["review"]], "Review the changes asks Changes to show every change");
+  calls.length = 0;
+
+  // Changes shows the uncommitted diff with its mark: the dialog lists those files and commits against it.
+  ship.update({ ...base, seenMark: "mark-1", seenFiles: ["a.ts"] });
+  assert.ok(ship.element.textContent.includes("1 uncommitted file will be committed."), "one file reads as one file");
+  assert.ok(ship.element.querySelector(".git-ship-files").textContent.includes("a.ts"), "the dialog lists the files it commits");
   assert.ok(ship.element.textContent.includes("gh is not signed in"), "PR step explicitly states why gh is unavailable");
   const msg = ship.element.querySelector("textarea");
+  msg.focus();
   msg.value = "Add feature";
   msg.fire("input");
+  // A view update while typing leaves the field in place, with the focus.
+  ship.update({ ...base, seenMark: "mark-1", seenFiles: ["a.ts"] });
+  assert.equal(ship.element.querySelector("textarea"), msg, "an update does not rebuild the message box");
+  assert.equal(document.activeElement, msg, "typing keeps focus across updates");
+  // Escape closes it, and a fresh open starts again.
+  dialog.fire("keydown", { key: "Escape" });
+  assert.equal(dialog.hidden, true, "Escape closes the dialog");
+  ship.element.querySelector(".git-ship-trigger").click();
+  await tick(); await tick();
+  const msg2 = ship.element.querySelector("textarea");
+  msg2.value = "Add feature";
+  msg2.fire("input");
   ship.element.querySelectorAll("button").find((b) => b.textContent === "Continue…").click();
   await tick();
 
@@ -395,6 +433,13 @@ const tick = () => new Promise((r) => setImmediate(r));
   ship.element.querySelectorAll("button").find((b) => b.textContent === "Create a new branch…").click();
   await tick(); await tick();
   assert.deepEqual(calls, [["createBranch", "/repo", "feat/add-feature"]]);
+
+  // Files changed since the dialog opened: Confirm waits for a new review.
+  ship.update({ ...base, branch: "feat/add-feature", seenMark: "mark-2", seenFiles: ["a.ts", "b.ts"] });
+  assert.equal(ship.element.querySelectorAll("button").find((b) => b.textContent === "Confirm & run").disabled, true, "a changed folder blocks the commit");
+  assert.ok(ship.element.textContent.includes("The files changed since you opened this."));
+  ship.update({ ...base, branch: "feat/add-feature", seenMark: "mark-1", seenFiles: ["a.ts"] });
+  assert.ok(ship.element.textContent.includes("Commit 1 file: Add feature"), "one file, one sentence");
 
   // Now Confirm & run executes commit (with seen mark) and push.
   ship.element.querySelectorAll("button").find((b) => b.textContent === "Confirm & run").click();
@@ -417,6 +462,7 @@ const tick = () => new Promise((r) => setImmediate(r));
     saveNestShortcuts,
     matchNestShortcut,
     createNestShortcutsSection,
+    needsModifier,
   } = await load("src/surfaces/nest/shortcuts.ts");
 
   assert.equal(evaluateWhen("composerFocus && !turnRunning", { composerFocus: true, turnRunning: false }), true);
@@ -452,10 +498,37 @@ const tick = () => new Promise((r) => setImmediate(r));
   const sec = createNestShortcutsSection(() => { repaints++; });
   const rows = sec.rows();
   const changesRow = rows.find((r) => r.textContent.includes("Changes panel"));
-  assert.ok(changesRow?.textContent.includes("when: chatTab && !modalOpen"));
+  assert.ok(!changesRow?.textContent.includes("when:"), "the raw `when` expression is not shown");
+
+  // A key that types needs Ctrl or Alt.
+  assert.equal(needsModifier("K"), true);
+  assert.equal(needsModifier("Shift+K"), true);
+  assert.equal(needsModifier("Enter"), true);
+  assert.equal(needsModifier("Tab"), true);
+  assert.equal(needsModifier("Alt+P"), false);
+  assert.equal(needsModifier("Escape"), false);
+
+  // While typing in a field, a binding the field uses itself never fires; Ctrl+Shift+C still does.
+  const typingHit = matchNestShortcut(
+    { key: "c", ctrlKey: true, metaKey: false, altKey: false, shiftKey: true },
+    { chatTab: true, modalOpen: false, inputFocus: true },
+  );
+  assert.equal(typingHit?.id, "toggle-changes");
+  assert.equal(saveNestShortcuts({ "toggle-changes": "Ctrl+Z" }).ok, true);
+  assert.equal(matchNestShortcut(
+    { key: "z", ctrlKey: true, metaKey: false, altKey: false, shiftKey: false },
+    { chatTab: true, modalOpen: false, inputFocus: true },
+  ), null, "Ctrl+Z in a field stays the field's undo");
+  saveNestShortcuts({ "toggle-changes": "Ctrl+Shift+C" });
   const resetBtn = changesRow?.querySelector(".reset-default");
   assert.ok(resetBtn && !resetBtn.hidden, "Customized Nest shortcut offers per-row Restore default");
   resetBtn.click();
   assert.equal(repaints, 1);
+
+  // Restoring a default another action took now says why.
+  assert.equal(saveNestShortcuts({ "toggle-changes": "Ctrl+Shift+C", palette: "Ctrl+Shift+D" }).ok, true);
+  const taken = sec.rows().find((r) => r.textContent.includes("Changes panel"));
+  taken.querySelector(".reset-default").click();
+  assert.ok(sec.rows().some((r) => r.textContent.includes("Could not restore Ctrl+Shift+D")), "a conflicting reset explains itself");
   console.log("check-settings-diff-v2: Nest shortcuts when-context evaluator, conflict detection, and rebinding verified");
 }

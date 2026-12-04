@@ -77,18 +77,31 @@ export function integrationLimits(s: SessionView): string[] {
   return limits;
 }
 
+/** A step's diff could not be read (the app or a distro did not answer): it may still be kept. */
+export const STEP_DIFF_FAILED = "failed";
+/** undefined: loading; null: no longer kept; failed: the read failed and can be retried. */
+export type StepDiffCache = Map<string, Diff | null | undefined | typeof STEP_DIFF_FAILED>;
+
+/** Reads one step's diff into the cache; a failure is cached as such, never as gone. */
+export function fetchStepDiff(cache: StepDiffCache, key: string, read: () => Promise<Diff | null>, redraw: () => void): void {
+  cache.set(key, undefined);
+  redraw();
+  void read().then((d) => { cache.set(key, d); redraw(); }, () => { cache.set(key, STEP_DIFF_FAILED); redraw(); });
+}
+
 export interface ActivityStepsOptions {
   steps: TickerStep[];
   expanded: Set<string>;
-  diffCache: Map<string, Diff | null | undefined>;
+  diffCache: StepDiffCache;
   diffRows: (d: Diff) => HTMLElement[];
   clock: (unix: number) => string;
   onToggle: (step: TickerStep, expand: boolean, detailNode: HTMLElement | null) => void;
   onOpenDiff: (step: number) => void;
+  onRetryDiff?: (step: number) => void;
 }
 
 export function renderActivitySteps(s: SessionView, opts: ActivityStepsOptions): HTMLElement[] {
-  const { steps, expanded, diffCache, diffRows, clock, onToggle, onOpenDiff } = opts;
+  const { steps, expanded, diffCache, diffRows, clock, onToggle, onOpenDiff, onRetryDiff } = opts;
   if (!steps.length) return [el("p", { class: "detail-footnote", text: t("No steps yet.") })];
   const owner = sessionKey(s);
   const first = s.step_count - s.steps.length + 1;
@@ -140,6 +153,13 @@ export function renderActivitySteps(s: SessionView, opts: ActivityStepsOptions):
           const cached = diffCache.get(stepKey);
           if (cached === undefined) {
             children.push(el("p", { class: "detail-footnote", text: t("Loading the changes…") }));
+          } else if (cached === STEP_DIFF_FAILED) {
+            const retry = el("button", { class: "outline activity-step-retry", text: t("Try again"), onclick: () => onRetryDiff?.(step.n) });
+            retry.type = "button";
+            retry.dataset.fid = `act:step-retry:${step.n}`;
+            const note = el("div", { class: "activity-step-failed" }, el("p", { class: "detail-footnote", text: t("The changes could not be read.") }), onRetryDiff ? retry : null);
+            note.setAttribute("role", "status");
+            children.push(note);
           } else if (cached === null) {
             children.push(el("p", { class: "detail-footnote", text: t("This change is no longer kept: the session has moved on.") }));
           } else {

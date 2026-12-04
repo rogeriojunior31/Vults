@@ -50,6 +50,8 @@ globalThis.window = globalThis;
 globalThis.addEventListener = () => {};
 globalThis.setTimeout = globalThis.setInterval = () => 0;
 globalThis.requestAnimationFrame = () => 0;
+let now = 1000;
+Object.defineProperty(globalThis, "performance", { configurable: true, value: { now: () => now } });
 globalThis.getComputedStyle = () => ({ lineHeight: "20", borderTopWidth: "1", borderBottomWidth: "1" });
 const root = fileURLToPath(new URL("../ui/", import.meta.url));
 const bundles = await build({ configFile: false, root, logLevel: "silent", build: {
@@ -78,6 +80,11 @@ assert.ok(panel.element.textContent.includes("Which database?"), "the question s
 const postgres = buttons().find(b => b.textContent === "Postgres");
 assert.ok(postgres, "each option is a button");
 assert.ok(!buttons().some(b => b.textContent.startsWith("Allow")), "a question has no Allow");
+now += 100;
+postgres.click();
+await tick();
+assert.deepEqual(replies, [], "a pick in the card's first 600 ms is ignored (rule 2)");
+now += 600;
 postgres.click();
 await tick();
 assert.deepEqual(replies, [["q1", "I chose: Postgres"]], "the pick goes back as the user's words");

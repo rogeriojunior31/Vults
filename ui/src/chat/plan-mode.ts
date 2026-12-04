@@ -77,17 +77,22 @@ export function createPlanModeButton(onToggle: () => void): HTMLButtonElement {
   return btn;
 }
 
+/** The key that turns Plan mode on and off where one is bound (the Room's shortcuts); Quick has none. */
+let planShortcut: () => string | null = () => null;
+
+export function setPlanShortcut(read: () => string | null): void {
+  planShortcut = read;
+}
+
 export function createPlanBanner(onExit: () => void): HTMLElement {
   const close = el("button", { class: "plan-banner-close", onclick: onExit }, icon("close", 11, 2.2)) as HTMLButtonElement;
   close.type = "button";
-  close.title = t("Close");
-  close.setAttribute("aria-label", t("Close"));
   const bar = el(
     "div",
     { class: "plan-mode-banner" },
     icon("list", 12, 2),
     el("span", { class: "plan-banner-text", text: t("Plan mode on") }),
-    el("kbd", { class: "plan-banner-kbd", text: "Shift+Tab" }),
+    el("kbd", { class: "plan-banner-kbd" }),
     close,
   );
   bar.hidden = true;
@@ -106,8 +111,21 @@ export function paintPlanBanner(
   bar.hidden = !on;
   const text = bar.querySelector(".plan-banner-text");
   if (text) text.textContent = t("Plan mode on");
+  const kbd = bar.querySelector<HTMLElement>(".plan-banner-kbd");
+  const keys = planShortcut();
+  if (kbd) {
+    kbd.textContent = keys ?? "";
+    kbd.hidden = !keys;
+    kbd.title = keys ? t("Turns Plan mode on or off") : "";
+  }
   const close = bar.querySelector<HTMLButtonElement>(".plan-banner-close");
-  if (close) close.disabled = busy;
+  if (close) {
+    close.disabled = busy;
+    // A disabled button still says why it waits.
+    const why = busy ? t("Plan mode can be turned off once the reply ends.") : t("Turn Plan mode off");
+    close.title = why;
+    close.setAttribute("aria-label", why);
+  }
   return on;
 }
 
@@ -230,10 +248,15 @@ export function paintAccessPicker(ctx: AccessPickerPaintContext): boolean {
             },
           },
           el("span", { class: "access-row-ico" }, icon("list", 14, 1.9)),
-          el("span", { class: "access-name", text: planOn ? t("Plan mode on") : t("Plan") }),
+          el(
+            "span",
+            { class: "access-text" },
+            el("span", { class: "access-name", text: planOn ? t("Plan mode on") : t("Plan") }),
+            el("span", { class: "access-about", text: ctx.planBusy && planCap.supported ? t("Plan mode can change once the reply ends.") : planCap.reason }),
+          ),
           planOn
             ? el("span", { class: "access-row-check" }, icon("check", 13, 2.2))
-            : el("kbd", { class: "access-row-kbd", text: "Shift+Tab" }),
+            : planShortcut() ? el("kbd", { class: "access-row-kbd", text: planShortcut()! }) : null,
         ) as HTMLButtonElement;
         item.type = "button";
         item.disabled = !!ctx.planBusy || !planCap.supported;
@@ -243,6 +266,8 @@ export function paintAccessPicker(ctx: AccessPickerPaintContext): boolean {
       })()
     : null;
   ctx.menu.replaceChildren(
+    // Why the button shows another choice than the one saved, in words, not only on hover.
+    ...(clamped ? [el("p", { class: "access-clamp", text: acceptCap.reason })] : []),
     ...(planItem
       ? [
           planItem,
@@ -264,7 +289,12 @@ export function paintAccessPicker(ctx: AccessPickerPaintContext): boolean {
           },
         },
         el("span", { class: "access-row-ico" }, accessIcon(a.id)),
-        el("span", { class: "access-name", text: t(a.label) }),
+        el(
+          "span",
+          { class: "access-text" },
+          el("span", { class: "access-name", text: t(a.label) }),
+          el("span", { class: "access-about", text: unsupported ? acceptCap.reason : t(a.about) }),
+        ),
         selected ? el("span", { class: "access-row-check" }, icon("check", 13, 2.2)) : null,
       );
       item.title = unsupported ? acceptCap.reason : t(a.about);

@@ -47,8 +47,8 @@ pub(crate) async fn read() -> Result<Vec<Window>, String> {
     if !output.status.success() {
         return Err(format!("agy usage exited with {}", output.status));
     }
-    let stdout = String::from_utf8(output.stdout)
-        .map_err(|_| "Antigravity returned invalid UTF-8".to_string())?;
+    let stdout =
+        String::from_utf8(output.stdout).map_err(|_| "Antigravity returned invalid UTF-8".to_string())?;
     vults_agents::usage::parse_antigravity_usage(&stdout)
         .ok_or_else(|| "Could not parse Antigravity usage".to_string())
 }

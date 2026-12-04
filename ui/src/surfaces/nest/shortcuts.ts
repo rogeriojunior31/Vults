@@ -3,6 +3,7 @@ import { el } from "../../dom";
 import { t, tk } from "../../i18n";
 import { row, type SettingsRowOptions } from "../settings/pieces";
 import { keycaps } from "../settings/pages/controls";
+import { setPlanShortcut } from "../../chat/plan-mode";
 
 export interface ShortcutContext {
   composerFocus: boolean;
@@ -67,6 +68,13 @@ export const NEST_SHORTCUTS: NestShortcutDef[] = [
     about: tk("Sends the draft when the composer is focused and no turn is running."),
     defaultBinding: "Ctrl+Enter",
     when: "composerFocus && !turnRunning && !modalOpen",
+  },
+  {
+    id: "toggle-plan",
+    label: tk("Plan mode"),
+    about: tk("Turns Plan mode on or off for the next message in the Room's Chat."),
+    defaultBinding: "Alt+P",
+    when: "chatTab && !modalOpen && !turnRunning",
   },
   {
     id: "answer-allow",
@@ -295,11 +303,43 @@ export function findShortcutConflicts(
   return conflicts;
 }
 
+/** A key that types (a letter, a digit, Space, Enter, Tab) needs Ctrl or Alt: alone, or with
+ *  Shift only, it would fire while the user writes. */
+export function needsModifier(combo: string): boolean {
+  const parts = normalizeCombo(combo).split("+");
+  const key = parts.at(-1) ?? "";
+  if (parts.includes("Ctrl") || parts.includes("Alt")) return false;
+  return key.length === 1 || key === "Space" || key === "Enter" || key === "Tab";
+}
+
+/** Combos a text field owns: while typing, a binding on one of them never fires. */
+const TEXT_EDITING = new Set(["Ctrl+A", "Ctrl+C", "Ctrl+V", "Ctrl+X", "Ctrl+Z", "Ctrl+Y", "Ctrl+Shift+Z", "Ctrl+Left", "Ctrl+Right",
+  "Ctrl+Shift+Left", "Ctrl+Shift+Right", "Ctrl+Backspace", "Ctrl+Delete", "Ctrl+Home", "Ctrl+End", "Ctrl+Shift+Home", "Ctrl+Shift+End"]);
+
+/** Whether a binding may fire while focus is in a field: only one that names typing in its
+ *  `when`, or one on Ctrl/Alt that the field does not use itself. */
+function firesWhileTyping(def: NestShortcutDef, combo: string): boolean {
+  const vars = extractWhenVars(def.when);
+  if (vars.includes("composerFocus") || vars.includes("inputFocus")) return true;
+  const c = normalizeCombo(combo);
+  return (c.startsWith("Ctrl+") || c.startsWith("Alt+")) && !TEXT_EDITING.has(c);
+}
+
 export function defaultNestBindings(): Record<string, string> {
   return Object.fromEntries(NEST_SHORTCUTS.map((d) => [d.id, d.defaultBinding]));
 }
 
+/** Parsed once, not on every key: a save here or in another window (storage event) renews it. */
+let cached: Record<string, string> | null = null;
+globalThis.addEventListener?.("storage", (e: StorageEvent) => { if (e.key === STORAGE_KEY || e.key === null) cached = null; });
+setPlanShortcut(() => loadNestShortcuts()["toggle-plan"] || null);
+
 export function loadNestShortcuts(): Record<string, string> {
+  if (!cached) cached = readNestShortcuts();
+  return { ...cached };
+}
+
+function readNestShortcuts(): Record<string, string> {
   const base = defaultNestBindings();
   try {
     const raw = globalThis.localStorage?.getItem(STORAGE_KEY);
@@ -307,7 +347,8 @@ export function loadNestShortcuts(): Record<string, string> {
     const parsed = JSON.parse(raw) as Record<string, unknown>;
     for (const def of NEST_SHORTCUTS) {
       const v = parsed[def.id];
-      if (typeof v === "string") {
+      // A stored key that would fire while typing (older builds allowed it) falls back to the default.
+      if (typeof v === "string" && !(v && needsModifier(v))) {
         base[def.id] = v ? normalizeCombo(v) : "";
       }
     }
@@ -330,7 +371,8 @@ export function saveNestShortcuts(next: Record<string, string>): { ok: true; bin
   } catch {
     // Ignore storage write errors in constrained environments.
   }
-  return { ok: true, bindings: normalized };
+  cached = normalized;
+  return { ok: true, bindings: { ...normalized } };
 }
 
 /** Finds the first matching shortcut whose binding and `when` context hold for `e`. */
@@ -344,6 +386,7 @@ export function matchNestShortcut(
     const combo = bindings[def.id] ?? def.defaultBinding;
     if (!combo) continue;
     if (!eventMatchesCombo(e, combo)) continue;
+    if (ctx.inputFocus && !firesWhileTyping(def, combo)) continue;
     if (evaluateWhen(def.when, ctx)) return def;
   }
   return null;
@@ -392,6 +435,12 @@ export function createNestShortcutsSection(onChanged: () => void): {
           }
           const combo = comboFromEvent(e);
           if (!combo) return;
+          if (needsModifier(combo)) {
+            errorText = t("{combo} needs Ctrl or Alt: alone, it would fire while you type.", { combo });
+            recordingId = null;
+            onChanged();
+            return;
+          }
           const res = saveNestShortcuts({ ...bindings, [def.id]: combo });
           if (!res.ok) {
             const clash = res.conflicts[0]!;
@@ -415,7 +464,6 @@ export function createNestShortcutsSection(onChanged: () => void): {
         { class: "shortcut-controls" },
         keycaps(current || t("Not bound")),
         recordBtn,
-        el("code", { class: "shortcut-when", text: `when: ${def.when}` }),
       );
 
       const resetOpt: SettingsRowOptions["reset"] = {
@@ -425,6 +473,15 @@ export function createNestShortcutsSection(onChanged: () => void): {
           const next = { ...bindings, [def.id]: def.defaultBinding };
           const res = saveNestShortcuts(next);
           if (res.ok) errorText = null;
+          else {
+            // The default is taken by another action now: say which, instead of doing nothing.
+            const clash = res.conflicts.find((c) => c.a === def.id || c.b === def.id) ?? res.conflicts[0]!;
+            const clashWith = NEST_SHORTCUTS.find((d) => d.id === (clash.a === def.id ? clash.b : clash.a));
+            errorText = t("Could not restore {combo}: {action} uses it now. Rebind that one first.", {
+              combo: clash.combo,
+              action: clashWith ? t(clashWith.label) : clash.b,
+            });
+          }
           onChanged();
         },
       };

@@ -131,9 +131,21 @@
     column-gap: 16px;
   }
 
-  .nest-flock-tab .app-card:not(:has(.decision-block, .question-box, .card-words, .skipped-card)) > .card-name,
+  /* Every child has its place: name and head on the left with the actions beside them, then
+     each other part (ticker, servers, silence, changes) a full-width row below, in DOM order.
+     Auto-placed, they zigzagged into the narrow right column. */
+  .nest-flock-tab .app-card:not(:has(.decision-block, .question-box, .card-words, .skipped-card)) > * {
+    grid-column: 1 / -1;
+  }
+
+  .nest-flock-tab .app-card:not(:has(.decision-block, .question-box, .card-words, .skipped-card)) > .card-name {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
   .nest-flock-tab .app-card:not(:has(.decision-block, .question-box, .card-words, .skipped-card)) > .app-card-head {
     grid-column: 1;
+    grid-row: 2;
   }
 
   .nest-flock-tab .app-card:not(:has(.decision-block, .question-box, .card-words, .skipped-card)) > .app-card-actions {

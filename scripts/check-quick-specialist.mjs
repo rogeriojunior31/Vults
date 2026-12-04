@@ -83,6 +83,8 @@ globalThis.matchMedia = window.matchMedia;
 globalThis.devicePixelRatio = 1;
 globalThis.localStorage = { getItem: () => null, setItem() {} };
 globalThis.requestAnimationFrame = () => 0;
+let now = 1000;
+Object.defineProperty(globalThis, "performance", { configurable: true, value: { now: () => now } });
 globalThis.ResizeObserver = class { observe() {} };
 globalThis.CSS = { escape: value => value };
 globalThis.HTMLElement = globalThis.Node = Element;
@@ -190,6 +192,10 @@ assert.equal(recipients.note.hidden, false);
 assert.equal(swaps.length, 1);
 
 // Answered (a human's own key on the visible card), the recipient may change.
+assert.equal(specialist.answerWaiting(false), true, "a key in the card's first 600 ms is taken");
+await tick();
+assert.equal(calls.find(c => c[0] === "decide"), undefined, "and answers nothing (rule 2)");
+now += 700;
 assert.equal(specialist.answerWaiting(false), true);
 await tick();
 assert.deepEqual(calls.find(c => c[0] === "decide"), ["decide", "custom-3", "p1", "deny"], "the card is answered through the profile's own command");
@@ -296,7 +302,7 @@ assert.match(render, /function toSession\(s: SessionView\): void \{\s*if \(s\.sp
 assert.match(render, /if \(s\.specialist\) actions\.specialistSeen\?\.\(s\.specialist\.profile\);/);
 assert.match(render, /raw = view;\s*Sound\.setHushed\(!!view\.dnd\);\s*tellShown\(\);/);
 const nestFlock = readFileSync(new URL("../ui/src/surfaces/nest/flock.ts", import.meta.url), "utf8");
-assert.match(nestFlock, /onclick: \(\) => s\.specialist && on\.openSpecialist \? on\.openSpecialist\(s\) : on\.focus\(s\)/);
+assert.match(nestFlock, /onclick: \(\) => \{\s*if \(s\.specialist && on\.openSpecialist\) \{ on\.openSpecialist\(s\); return; \}\s*on\.focus\(s\);/);
 const nest = readFileSync(new URL("../ui/src/surfaces/nest/render.ts", import.meta.url), "utf8");
 assert.match(nest, /openSpecialist: \(s\) => \{ if \(s\.specialist\) void openProfileChat\(s\.specialist\.profile\); \}/);
 assert.match(nest, /paintPortrait\(\);\s*tellShown\(\);\s*\}/, "the Nest says when its chat comes in or out of view");

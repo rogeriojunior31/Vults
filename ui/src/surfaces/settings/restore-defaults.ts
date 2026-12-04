@@ -1,7 +1,15 @@
 // Settings "Restore defaults…" diff preview and confirmation flow.
 import type { AppSettings, SettingsPatch } from "../../contracts";
 import { el } from "../../dom";
-import { t, tk } from "../../i18n";
+import { LANGUAGES, t, tk } from "../../i18n";
+import { NAME_BY_ID } from "../../agents";
+import { LOOK_GROUPS } from "../../character/looks";
+import { SPECIES } from "../../character/flock/species";
+import { ACCESS_OPTIONS } from "../../chat/plan-mode";
+import { LABS } from "../../labs";
+import { THEMES } from "../../theme";
+import { OUTPUT_LANGUAGES, STYLES } from "../../dictation-styles";
+import { FLOCKS } from "./flock-pools";
 import { button } from "./pieces";
 
 export interface SettingDiffEntry {
@@ -99,9 +107,67 @@ export function formatSettingValue(value: unknown): string {
   if (value === true) return t("On");
   if (value === false) return t("Off");
   if (value === null || value === undefined) return t("Default");
-  if (typeof value === "object") return JSON.stringify(value);
+  if (typeof value === "object") return t("Custom");
   return String(value);
 }
+
+/** A choice as the Settings page names it; an id it does not know shows as itself. */
+const named = (pairs: readonly (readonly [unknown, string])[], translate = true) => (value: unknown): string => {
+  const hit = pairs.find(([id]) => id === value);
+  return hit ? (translate ? t(hit[1]) : hit[1]) : String(value);
+};
+
+const engineName = (none: string) => (value: unknown): string => {
+  if (value === null) return t(none);
+  if (value === "claude") return "Claude Code";
+  if (value === "codex") return "Codex";
+  if (value === "api") return t("API provider");
+  const id = String(value).replace(/^acp:/, "");
+  return NAME_BY_ID[id] ?? id;
+};
+
+const LOOK_LABELS = LOOK_GROUPS.flatMap((g) => g.looks.map((l) => [l.value, l.label] as const));
+
+/** Each setting's value in the words and units its Settings page uses. */
+const FORMAT: Partial<Record<string, (value: never) => string>> = {
+  volume: (n: number) => `${n}%`,
+  foldAfter: (n: number) => `${n} s`,
+  usageKeepDays: (n: number) => t("{n} days", { n }),
+  chatSettleDays: (n: number | null) => (n === null ? t("Never") : n === 1 ? t("After 1 day") : t("After {n} days", { n })),
+  dictationKeep: named([["0", tk("Do not keep")], ["7", tk("7 days")], ["30", tk("30 days")], ["365", tk("1 year")], ["all", tk("Always")]]),
+  presence: named([["island", tk("Island")], ["panel", tk("Panel")], ["quiet", tk("Quiet")], ["paused", tk("Paused")]]),
+  openLinks: named([["system", tk("System browser")], ["preview", tk("Preview window")]]),
+  widget: named([[null, tk("Off")], ["top-left", tk("Top left")], ["top-right", tk("Top right")], ["bottom-left", tk("Bottom left")], ["bottom-right", tk("Bottom right")]]),
+  islandSpot: named([["top", tk("Top of the screen")], ["taskbar-center", tk("Taskbar, in the middle")], ["taskbar-status", tk("Taskbar, beside the status icons")]]),
+  monitor: (name: string | null) => name ?? t("Automatic"),
+  theme: named(THEMES),
+  language: (code: string | null) => (code === null ? t("System") : LANGUAGES.find((l) => l.code === code)?.name ?? code),
+  chatEngine: engineName(tk("The last one used")),
+  chatFallback: engineName(tk("Keep the chosen engine")),
+  chatAccess: named(ACCESS_OPTIONS.map((a) => [a.id, a.label] as const)),
+  zecaSpeaks: named([["now", tk("Now")], ["debrief", tk("On your return")], ["never", tk("Never")]]),
+  flock: named(FLOCKS.map((f) => [f.value, f.label] as const)),
+  // A combined look ("hat+glasses") reads as both of its names.
+  zecaLook: (look: string) => look.split("+").map(named(LOOK_LABELS)).join(" + "),
+  zecaSpecies: (id: string) => { const s = SPECIES.find((x) => x.id === id); return s ? t(s.name) : id; },
+  dictationMusic: named([["lower", tk("Lower to 25%")], ["pause", tk("Pause it")], ["leave", tk("Leave it")]]),
+  dictationMicrophone: (name: string | null) => name ?? t("System default microphone"),
+};
+
+function formatSetting(prop: string, value: unknown): string {
+  const format = FORMAT[prop];
+  return format && typeof value !== "boolean" ? (format as (v: unknown) => string)(value) : formatSettingValue(value);
+}
+
+const dictationStyleText = (s: AppSettings): string => {
+  const style = STYLES.find((x) => x.id === s.dictationStyle);
+  const language = OUTPUT_LANGUAGES.find((l) => l.id === s.dictationWriteIn);
+  return [
+    style ? t(style.name) : String(s.dictationStyle),
+    language ? t(language.name) : t("The spoken language"),
+    ...(s.dictationSessionsEnglish ? [t("Agent sessions in English")] : []),
+  ].join(" · ");
+};
 
 /** Computes every patchable setting in `current` that differs from `defaults`. */
 export function diffSettings(current: AppSettings, defaults: AppSettings): SettingDiffEntry[] {
@@ -114,8 +180,8 @@ export function diffSettings(current: AppSettings, defaults: AppSettings): Setti
       entries.push({
         id: String(spec.prop),
         label: t(spec.label),
-        currentValue: formatSettingValue(cur),
-        defaultValue: formatSettingValue(def),
+        currentValue: formatSetting(String(spec.prop), cur),
+        defaultValue: formatSetting(String(spec.prop), def),
         patch: spec.patch(def as never),
       });
     }
@@ -141,13 +207,11 @@ export function diffSettings(current: AppSettings, defaults: AppSettings): Setti
       current.dictationWriteIn !== defaults.dictationWriteIn ||
       current.dictationSessionsEnglish !== defaults.dictationSessionsEnglish)
   ) {
-    const fmtStyle = (s: AppSettings) =>
-      `${s.dictationStyle}${s.dictationWriteIn ? ` (${s.dictationWriteIn})` : ""}${s.dictationSessionsEnglish ? " · EN" : ""}`;
     entries.push({
       id: "dictationStyleOptions",
       label: t("Dictation style options"),
-      currentValue: fmtStyle(current),
-      defaultValue: fmtStyle(defaults),
+      currentValue: dictationStyleText(current),
+      defaultValue: dictationStyleText(defaults),
       patch: {
         field: "dictationStyleOptions",
         value: {
@@ -166,7 +230,7 @@ export function diffSettings(current: AppSettings, defaults: AppSettings): Setti
     if (cur !== def) {
       entries.push({
         id: `lab:${id}`,
-        label: t("Lab: {id}", { id }),
+        label: t("Lab: {name}", { name: (() => { const lab = LABS.find((l) => l.id === id); return lab ? t(lab.name) : id; })() }),
         currentValue: formatSettingValue(cur),
         defaultValue: formatSettingValue(def),
         patch: { field: "lab", value: { id, on: def } },

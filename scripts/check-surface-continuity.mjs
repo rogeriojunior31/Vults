@@ -275,7 +275,10 @@ for (const width of [480, 760, 900, 1180]) {
       assert.equal(specialistInput.readOnly,true);
       assert.equal(Boolean(sharedMain.querySelector(".send").disabled),false,"An archive retains the running turn Stop control");
       assert.ok(sharedMain.textContent.includes("This agent is archived."));
+      // Past the card's first 600 ms (rule 2); a key earlier answers nothing.
+      const armedNow = performance.now.bind(performance); performance.now = () => armedNow() + 1000;
       nest.shortcut("deny"); await tick();
+      performance.now = armedNow;
       assert.deepEqual(specialistCalls.at(-1), ["reviewer", "profile-card", "deny"]);
       nest.receiveSpecialistChat("reviewer", { kind: "text", text: "Profile-only answer" });
       nest.receiveSpecialistChat("reviewer", { kind: "done" });

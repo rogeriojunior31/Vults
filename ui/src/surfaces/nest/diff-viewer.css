@@ -230,3 +230,19 @@
   flex-wrap: wrap;
   gap: 6px;
 }
+
+.git-ship-files {
+  margin: 0;
+  padding-left: 18px;
+  max-height: 140px;
+  overflow: auto;
+  font-family: var(--mono, monospace);
+  font-size: 12px;
+}
+
+.git-ship-block {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}

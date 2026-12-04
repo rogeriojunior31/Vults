@@ -318,6 +318,7 @@ panel.receive({
 await tick();
 const exitCard = panel.element.querySelector(".proposed-plan-card");
 assert.ok(exitCard, "ExitPlanMode renders ProposedPlanCard inside ChatPanel");
+now += 700; // a card ignores answers in its first 600 ms (rule 2)
 exitCard.querySelector(".plan-allow-accept-edits").click();
 await tick();
 assert.deepEqual(decidedAnswers, [["plan-req-1", "accept-edits"]]);
@@ -336,6 +337,9 @@ assert.equal(planToggle.disabled, true, "Codex clamps and disables Plan mode tog
 assert.ok(planToggle.title.includes("unavailable"), "Plan mode option explains capability reason");
 const acceptEditsOption = panel.element.querySelectorAll(".access-item").find((b) => b.dataset.choice === "access:accept-edits");
 assert.ok(acceptEditsOption?.disabled, "Accept edits option is disabled on Codex");
+assert.ok(acceptEditsOption.querySelector(".access-about")?.textContent.includes("does not support Accept edits"), "the unsupported choice says why in visible text");
+assert.ok(panel.element.querySelector(".access-clamp")?.textContent.includes("does not support Accept edits"), "a clamped access says why in the menu, not only on hover");
+assert.ok(panel.element.querySelectorAll(".access-about").length >= 5, "the Plan row and every access choice keep their explanation visible");
 
 // Switch to API provider: access/plan picker hidden
 panel["cleared"]("api");
@@ -374,6 +378,14 @@ assert.deepEqual(chatKeycaps.map((k) => k.textContent), ["1", "2"]);
 
 const diffPreview = renderDiffPreview({ cut: false, files: [{ path: "a.ts", added: 1, removed: 0, hunks: [{ old_start: 1, new_start: 1, lines: ["+ok"] }] }] });
 assert.ok(diffPreview?.querySelector(".ask-diff-chevron svg"), "Diff preview includes chevron icon");
+
+// 5. Shift+Tab stays focus navigation; Plan mode has its own Room shortcut, never shown in Quick.
+const chatSource = fs.readFileSync(path.join(root, "src/island/chat.ts"), "utf8");
+assert.ok(!/key === "Tab" && e\.shiftKey/.test(chatSource), "Shift+Tab in the composer does not toggle Plan mode");
+const shortcutsSource = fs.readFileSync(path.join(root, "src/surfaces/nest/shortcuts.ts"), "utf8");
+assert.ok(shortcutsSource.includes('id: "toggle-plan"') && shortcutsSource.includes('defaultBinding: "Alt+P"'), "Plan mode is a rebindable Room shortcut");
+const planSource = fs.readFileSync(path.join(root, "src/chat/plan-mode.ts"), "utf8");
+assert.ok(!planSource.includes('"Shift+Tab"'), "the banner and menu no longer advertise Shift+Tab");
 
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log("check-plan-mode: ChatCaps clamping, Plan mode, Accept edits, ProposedPlanCard, arming sweep, and keycaps verified");

@@ -454,3 +454,49 @@ body.still :is(
 ) {
   transform: none;
 }
+
+/* The access picker keeps each choice's explanation in view, not only on hover. */
+.chat .access-box .menu {
+  min-width: 264px;
+}
+.chat .access-box .access-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.chat .access-box .access-text .access-about {
+  white-space: normal;
+}
+.chat .access-box .access-clamp {
+  margin: 2px 4px 4px;
+  color: var(--warn);
+  font-size: 11.5px;
+  line-height: 1.35;
+}
+.chat .plan-banner-kbd[hidden] {
+  display: none;
+}
+.chat .plan-banner-close:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+.chat .plan-banner-kbd[hidden] + .plan-banner-close {
+  margin-left: auto;
+}
+
+/* The engine keeps its whole short name ("Claude Code"); the model's text gives way first. */
+.chat .place.model.engine .engine-name {
+  flex-shrink: 0;
+}
+.chat .place.model.engine .engine-model {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nest-chat .composer-foot .place.model.engine {
+  max-width: min(320px, 100%);
+}
