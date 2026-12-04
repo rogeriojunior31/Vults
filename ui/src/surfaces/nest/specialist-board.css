@@ -1,0 +1,172 @@
+/* 4-column Live Specialist Status Board (POL-3). */
+.agent-preview-view-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--float);
+}
+.agent-preview-view-toggle button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: calc(var(--radius-control) - 2px);
+  background: transparent;
+  color: var(--fg-dim);
+  font: 500 var(--text-s)/1.3 var(--font);
+  cursor: pointer;
+  transition: background-color var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out);
+}
+.agent-preview-view-toggle button:hover { color: var(--fg); }
+.agent-preview-view-toggle button[aria-pressed="true"] {
+  background: var(--raised);
+  color: var(--fg);
+  box-shadow: inset 0 -2px 0 var(--mark);
+}
+
+.specialist-board-wrap { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.specialist-board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; align-items: start; }
+
+.specialist-board-col {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--panel);
+}
+.specialist-board-col-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+}
+.specialist-board-col-head > svg { flex: none; color: var(--fg-dim); }
+.specialist-board-col[data-column="waiting"] .specialist-board-col-head > svg { color: var(--warn); }
+.specialist-board-col[data-column="working"] .specialist-board-col-head > svg { color: var(--mark); }
+.specialist-board-col[data-column="done"] .specialist-board-col-head > svg { color: var(--ok); }
+.specialist-board-col[data-column="asleep"] .specialist-board-col-head > svg { color: var(--fg-dim); }
+.specialist-board-col-head > h3 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--text-m);
+  font-weight: 600;
+  color: var(--fg);
+  overflow-wrap: anywhere;
+}
+
+.specialist-board-count {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--raised);
+  color: var(--fg-dim);
+  font-size: var(--text-s);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.specialist-board-col[data-column="waiting"] .specialist-board-count {
+  background: color-mix(in srgb, var(--warn) 14%, var(--raised));
+  color: var(--warn);
+}
+.specialist-board-col[data-column="working"] .specialist-board-count {
+  background: color-mix(in srgb, var(--mark) 14%, var(--raised));
+  color: var(--mark);
+}
+.specialist-board-col[data-column="done"] .specialist-board-count {
+  background: color-mix(in srgb, var(--ok) 14%, var(--raised));
+  color: var(--ok);
+}
+
+.specialist-board-col-body { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.specialist-board-empty {
+  margin: 0;
+  padding: 18px 10px;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-control);
+  color: var(--fg-dim);
+  font-size: var(--text-s);
+  text-align: center;
+}
+
+.specialist-board-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--float);
+  color: var(--fg);
+  cursor: pointer;
+  transition: background-color var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out), transform var(--motion-fast) var(--ease-out);
+}
+.specialist-board-card:hover { background: var(--raised); border-color: var(--border-hover); transform: translateY(-1px); }
+.specialist-board-card.is-waiting { border-color: color-mix(in srgb, var(--warn) 38%, var(--border)); }
+.specialist-board-card.is-working { border-color: color-mix(in srgb, var(--mark) 34%, var(--border)); }
+.specialist-board-card.is-done { border-color: color-mix(in srgb, var(--ok) 30%, var(--border)); }
+.specialist-board-card.is-failed { border-color: color-mix(in srgb, var(--error-text) 34%, var(--border)); }
+
+.specialist-board-card-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.specialist-board-face { flex: none; width: 48px; height: 48px; border-radius: var(--radius-control); background: var(--panel); image-rendering: pixelated; }
+.specialist-board-card-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.specialist-board-name { font-size: var(--text-m); font-weight: 600; color: var(--fg-bright); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.specialist-board-status { font-size: var(--text-s); line-height: 1.4; color: var(--fg-dim); overflow-wrap: anywhere; }
+.specialist-board-status.is-waiting { color: var(--warn); }
+.specialist-board-status.is-working { color: var(--mark); }
+.specialist-board-status.is-done { color: var(--ok); }
+.specialist-board-status.is-failed { color: var(--error-text); }
+.specialist-board-status.is-asleep { color: var(--fg-dim); }
+.specialist-board-meta { font-size: 11px; color: var(--fg-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.specialist-board-card-actions { display: flex; align-items: center; justify-content: flex-end; }
+
+.specialist-board-chat-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 26px;
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--panel);
+  color: var(--fg);
+  font: 500 var(--text-s)/1.2 var(--font);
+  cursor: pointer;
+  transition: background-color var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out);
+}
+.specialist-board-chat-btn:hover { background: var(--raised); border-color: var(--border-hover); }
+
+@media (max-width: 1020px) {
+  .specialist-board { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 600px) {
+  .specialist-board { grid-template-columns: minmax(0, 1fr); }
+  .agent-preview-view-toggle { margin-left: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .agent-preview-view-toggle button,
+  .specialist-board-card,
+  .specialist-board-chat-btn { transition: none; }
+  .specialist-board-card:hover { transform: none; }
+}
+body.still .agent-preview-view-toggle button,
+body.still .specialist-board-card,
+body.still .specialist-board-chat-btn { transition: none; }
+body.still .specialist-board-card:hover { transform: none; }

@@ -234,10 +234,79 @@
 .chat .composer:has(.access.plan-on) {
   border-color: color-mix(in srgb, var(--mark) 48%, var(--border-hover));
 }
+.chat .access-box .menu {
+  min-width: 224px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.chat .access-box .menu:not(.on) {
+  display: none;
+}
 .chat .access-box .menu-sep {
+  flex: none;
   height: 1px;
-  margin: 6px 0;
+  margin: 4px 2px;
   background: var(--border);
+}
+.chat .access-box .access-item.access-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+  width: 100%;
+  height: auto;
+  min-height: 34px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  text-align: left;
+}
+.chat .access-box .access-item.access-row:hover:not(:disabled) {
+  background: var(--raised);
+}
+.chat .access-box .access-item.access-row.on {
+  background: color-mix(in srgb, var(--mark) 10%, var(--raised));
+  border-color: color-mix(in srgb, var(--mark) 28%, transparent);
+}
+.chat .access-box .access-item.access-row.full-opt .access-row-ico,
+.chat .access-box .access-item.access-row.full-opt.on .access-name {
+  color: var(--warn);
+}
+.chat .access-box .access-row-ico {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--fg-dim);
+}
+.chat .access-box .access-item.access-row.on .access-row-ico {
+  color: var(--mark);
+}
+.chat .access-box .access-item.access-row .access-name {
+  flex: 1;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--fg);
+  white-space: nowrap;
+}
+.chat .access-box .access-row-check {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  color: var(--mark);
+}
+.chat .access-box .access-row-kbd {
+  flex: none;
+  padding: 1px 5px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  color: var(--fg-muted);
+  font: 10px var(--mono);
 }
 
 /* 4. Refined message bubbles, composer pills & sidebar hierarchy in Nest Chat */

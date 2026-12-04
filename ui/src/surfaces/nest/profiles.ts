@@ -1,4 +1,5 @@
 import type { AgentProfile, AgentProfileState, ChatAccess } from "../../bridge";
+import type { SessionView } from "../../view.gen";
 import { el } from "../../dom";
 import { t } from "../../i18n";
 import { icon } from "../../island/icons";
@@ -21,6 +22,7 @@ export function createProfiles(
 ) {
   const element = el("section", { class: "agent-profiles" });
   let workspace: ReturnType<typeof createAgentWorkspace> | null = null;
+  let lastSessions: SessionView[] = [];
   let active = false;
   let failed = false;
   let pending = false;
@@ -100,7 +102,7 @@ export function createProfiles(
       pending = false;
       const first = workspace === null;
       if (workspace) workspace.update(rows);
-      else workspace = createAgentWorkspace(rows, back, backend);
+      else { workspace = createAgentWorkspace(rows, back, backend); workspace.updateSessions(lastSessions); }
       if (selected) { workspace.select(selected); selected = null; }
       rows.forEach(profile => changed?.(profile)); draw();
       refreshCount();
@@ -122,6 +124,7 @@ export function createProfiles(
     select(id: string) { if (workspace) workspace.select(id); else selected = id; },
     updateState(id: string, state: AgentProfileState) { workspace?.updateState(id, state); },
     updateAccess(id: string, access: ChatAccess) { workspace?.updateAccess(id, access); },
+    updateSessions(sessions: SessionView[]) { lastSessions = sessions; workspace?.updateSessions(sessions); },
     openRoutines,
     closeRoutines() { routinesOpen = false; routinesView?.visible(false); draw(); },
     routinesChanged() {

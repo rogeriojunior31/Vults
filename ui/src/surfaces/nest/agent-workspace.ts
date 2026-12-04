@@ -1,5 +1,6 @@
 // One agent workspace renders production data or an explicitly marked, local-only design preview.
 import type { AgentGithubGrant, AgentDefaults, AgentPreferenceEdit, AgentProfile, AgentProfileEdit, AgentProfileState, AgentProvider, AgentStateChange, ChatAccess } from "../../bridge";
+import type { SessionView } from "../../view.gen";
 import { chatCaps } from "../../capabilities.gen";
 import { el } from "../../dom";
 import { t, tk } from "../../i18n";
@@ -9,6 +10,16 @@ import { drawFrame, frameAt } from "../../character/sprites";
 import { Scene, FOCUS_SCENE } from "../../island/scene";
 import { ChatPanel } from "../../island/chat";
 import { icon } from "../../island/icons";
+import { renderSpecialistBoard } from "./specialist-board";
+
+type SpecialistsViewMode = "cards" | "board";
+const VIEW_STORAGE_KEY = "vults:specialists-view";
+const readViewMode = (): SpecialistsViewMode => {
+  try { return globalThis.localStorage?.getItem(VIEW_STORAGE_KEY) === "board" ? "board" : "cards"; } catch { return "cards"; }
+};
+const writeViewMode = (mode: SpecialistsViewMode): void => {
+  try { globalThis.localStorage?.setItem(VIEW_STORAGE_KEY, mode); } catch { /* private mode or non-browser test */ }
+};
 
 type Executor = "claude" | "codex" | "api" | "local";
 type Example = AgentProfile & { archived: boolean; executor: Executor; model: string; provider: string; effort: string };
@@ -85,6 +96,9 @@ export function createAgentWorkspace(presets: AgentProfile[], back: () => void, 
   let serial = 1;
   let filter = "all";
   let query = "";
+  let viewMode: SpecialistsViewMode = readViewMode();
+  let sessions: SessionView[] = [];
+  let refreshBoard: (() => void) | null = null;
   let draft: Example | null = null;
   let original: Example | null = null;
   let defaultsOnly = false;
@@ -284,9 +298,23 @@ export function createAgentWorkspace(presets: AgentProfile[], back: () => void, 
     const row = panel.element.querySelector(".composer-row")!; if (!row.querySelector(".attach")) row.prepend(attach);
     return el("div", { class: "nest-chat agent-preview-chat" }, panel.element);
   };
+  const openSpecialistChat = (agent: Example) => {
+    if (agent.archived) return;
+    selected = agent.id;
+    if (backend) {
+      if (pending) return;
+      busy(true); feedback.textContent = "";
+      void backend.open(agent).then(() => busy(false), error => { busy(false); feedback.textContent = String(error); });
+      return;
+    }
+    chatFor = agent.id; draw();
+  };
   const catalogue = () => {
     const results = el("div", { class: "agent-preview-results" });
     const detail = el("aside", { class: "agent-preview-detail" });
+    const cardsHost = el("div", { class: "agent-preview-catalogue" }, results, detail);
+    const boardHost = el("div", { class: "specialist-board-wrap" });
+    const body = el("div");
     const changeState = (agent:Example,change:AgentStateChange) => {
       if(pending)return;
       if(!backend){agent.archived=change.action==="archive"?change.archived:agent.archived;filter=agent.archived?"archived":"mine";paintResults();return;}
@@ -301,8 +329,7 @@ export function createAgentWorkspace(presets: AgentProfile[], back: () => void, 
         el("p", { class: "note", text: agent.built_in?t("Built-in profile · Revision {revision}",{revision:agent.revision}):t("Custom profile · Revision {revision}",{revision:agent.revision}) }),
         el("div", { class: "agent-preview-tags" }, el("span", { text: executorName(agent) }), el("span", { text: agent.model || t("Default model") }), el("span", { text: accessName(agent.access) })),
         button(agent.archived ? t("Restore specialist") : backend?t("Open specialist chat"):t("Open preview chat"), () => { if (agent.archived) {changeState(agent,{action:"archive",archived:false});return;}
-          if(backend){if(pending)return;busy(true);feedback.textContent="";void backend.open(agent).then(()=>busy(false),error=>{busy(false);feedback.textContent=String(error);});return;}
-          chatFor = agent.id; draw(); }, true), ...(agent.archived ? [] : [edit]));
+          openSpecialistChat(agent); }, true), ...(agent.archived ? [] : [edit]));
       detail.querySelectorAll<HTMLButtonElement>("button").forEach(control=>{if(control.textContent===t("Open specialist chat"))control.classList.add("agent-profile-chat-open");});
       if (!agent.built_in && !agent.archived) detail.append(button(t("Archive specialist"), () => changeState(agent,{action:"archive",archived:true})));
       if(backend && agent.archived) detail.append(button(t("View conversations"),()=>{if(!pending)void backend.open(agent).catch(error=>{feedback.textContent=String(error);});}));
@@ -374,9 +401,10 @@ export function createAgentWorkspace(presets: AgentProfile[], back: () => void, 
       detail.append(feedback);
       motion();
     };
+    const matchesSearch = (a: Example) => `${nameOf(a)} ${t(a.about)} ${executorName(a)}`.toLocaleLowerCase().includes(query.toLocaleLowerCase());
     const paintResults = () => {
       results.replaceChildren();
-      const matches = examples.filter(a => (filter === "archived" ? a.archived : !a.archived && (filter === "all" || (filter === "templates" ? a.built_in : !a.built_in))) && `${nameOf(a)} ${t(a.about)} ${executorName(a)}`.toLocaleLowerCase().includes(query.toLocaleLowerCase()));
+      const matches = examples.filter(a => (filter === "archived" ? a.archived : !a.archived && (filter === "all" || (filter === "templates" ? a.built_in : !a.built_in))) && matchesSearch(a));
       if (!matches.some(a => a.id === selected)) selected = matches[0]?.id;
       for (const builtIn of [false, true]) {
         const group = matches.filter(a => a.built_in === builtIn); if (!group.length) continue;
@@ -391,18 +419,57 @@ export function createAgentWorkspace(presets: AgentProfile[], back: () => void, 
       if (!matches.length) results.append(el("p", { class: "note", text: t("No matching specialists. Try another search or create one.") }));
       paintDetail();
     };
-    const search = el("input"); search.type = "search"; search.value = query; search.placeholder = t("Search specialists"); search.setAttribute("aria-label", t("Search specialists"));
-    search.addEventListener("input", () => { query = search.value; paintResults(); });
+    const paintBoard = () => {
+      const boardProfiles = examples.filter(a => !a.archived && matchesSearch(a));
+      boardHost.replaceChildren(
+        renderSpecialistBoard({
+          profiles: boardProfiles,
+          sessions,
+          onOpenChat: profile => openSpecialistChat(examples.find(a => a.id === profile.id) ?? (profile as Example)),
+          executorLabel: profile => executorName(examples.find(a => a.id === profile.id) ?? (profile as Example)),
+        }),
+        feedback,
+      );
+    };
     const tabs = el("div", { class: "agent-preview-filters" });
+    const paintView = () => {
+      tabs.hidden = viewMode === "board";
+      if (viewMode === "board") {
+        body.replaceChildren(boardHost);
+        paintBoard();
+      } else {
+        body.replaceChildren(cardsHost);
+        paintResults();
+      }
+    };
+    refreshBoard = () => { if (viewMode === "board") paintBoard(); };
+    const search = el("input"); search.type = "search"; search.value = query; search.placeholder = t("Search specialists"); search.setAttribute("aria-label", t("Search specialists"));
+    search.addEventListener("input", () => { query = search.value; if (viewMode === "board") paintBoard(); else paintResults(); });
     for (const [id, label] of [["all", tk("All specialists")], ["mine", tk("Your specialists")], ["templates", tk("Templates")], ["archived", tk("Archived")]] as const) {
       const choice = button(t(label), () => { filter = id; for (const child of tabs.querySelectorAll("button")) child.setAttribute("aria-pressed", String(child === choice)); paintResults(); });
       choice.setAttribute("aria-pressed", String(filter === id)); tabs.append(choice);
     }
-    paintResults();
-    return el("div", {}, el("div", { class: "agent-preview-toolbar" }, search, tabs), el("div", { class: "agent-preview-catalogue" }, results, detail));
+    const viewToggle = el("div", { class: "agent-preview-view-toggle" });
+    viewToggle.setAttribute("role", "group");
+    viewToggle.setAttribute("aria-label", t("Specialists view"));
+    for (const [id, label] of [["cards", tk("Cards")], ["board", tk("Board")]] as const) {
+      const choice = button(t(label), () => {
+        if (viewMode === id) return;
+        viewMode = id;
+        writeViewMode(id);
+        for (const child of viewToggle.querySelectorAll("button")) child.setAttribute("aria-pressed", String(child === choice));
+        paintView();
+      });
+      choice.dataset.view = id;
+      choice.setAttribute("aria-pressed", String(viewMode === id));
+      viewToggle.append(choice);
+    }
+    paintView();
+    return el("div", {}, el("div", { class: "agent-preview-toolbar" }, search, tabs, viewToggle), body);
   };
   function draw() {
     scene.setActive(false);
+    refreshBoard = null;
     const agent = examples.find(a => a.id === chatFor);
     root.replaceChildren(...(backend?[]:[el("div", { class: "agent-preview-banner" }, el("span", { text: t("Design preview. Examples stay here; your specialists and settings are unchanged.") }))]),
       el("header", { class: "agent-preview-heading" }, el("div", {}, el("h1", { text: draft ? t("Configure specialist") : chatFor ? t("Chat") : t("Specialists") }), el("p", { class: "note", text: t("Give each specialist a role, a look and its own way of working.") })),
@@ -443,6 +510,10 @@ export function createAgentWorkspace(presets: AgentProfile[], back: () => void, 
     updateAccess(id: string, access: ChatAccess) {
       const current = examples.find(a => a.id === id);
       if (current) { current.access = access; if (!draft && !pending) draw(); }
+    },
+    updateSessions(next: SessionView[]) {
+      sessions = next;
+      if (!pending && !draft && !chatFor) refreshBoard?.();
     },
   };
 }

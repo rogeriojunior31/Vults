@@ -10,6 +10,9 @@ use serde_json::{Value, json};
 use tauri::AppHandle;
 use vults_agents::driver::BoxFuture;
 use vults_chat::tools::{Tool, ToolApproval, Tools};
+use vults_core::assignments::{
+    AssignmentGuard, AssignmentMode, TurnEvidence, format_provenance_header,
+};
 use vults_core::i18n::Lang;
 
 pub(crate) const NAME: &str = "specialist_ask";
@@ -75,6 +78,9 @@ pub(crate) struct Ask {
     specialists: Vec<Specialist>,
     description: String,
     runner: Arc<dyn Runner>,
+    caller: String,
+    ancestors: Vec<String>,
+    depth: u8,
 }
 
 impl std::fmt::Debug for Ask {
@@ -115,14 +121,33 @@ impl Ask {
             specialists,
             description,
             runner,
+            caller: "zeca".into(),
+            ancestors: Vec::new(),
+            depth: 0,
         }
     }
 
-    /// The specialist and the task the input names, checked: nothing else is taken from it.
-    fn parse(&self, input: &Value) -> Result<(&Specialist, String), String> {
+    #[cfg(test)]
+    pub(crate) fn with_lineage(
+        mut self,
+        caller: impl Into<String>,
+        ancestors: Vec<String>,
+        depth: u8,
+    ) -> Self {
+        self.caller = caller.into();
+        self.ancestors = ancestors;
+        self.depth = depth;
+        self
+    }
+
+    /// The specialist, task, and mode the input names, checked: nothing else is taken from it.
+    fn parse(&self, input: &Value) -> Result<(&Specialist, String, AssignmentMode), String> {
         let fields = input.as_object().ok_or("Give a profile and a task.")?;
-        if fields.keys().any(|k| k != "profile" && k != "task") {
-            return Err("Only a profile and a task go to a specialist.".into());
+        if fields
+            .keys()
+            .any(|k| !matches!(k.as_str(), "profile" | "task" | "mode"))
+        {
+            return Err("Only a profile, task, and optional mode go to a specialist.".into());
         }
         let id = fields.get("profile").and_then(Value::as_str).unwrap_or_default();
         let specialist = self.specialists.iter().find(|s| s.id == id).ok_or_else(|| {
@@ -143,7 +168,14 @@ impl Ask {
         if task.chars().count() > TASK || task.contains('\0') {
             return Err(format!("A task is at most {TASK} characters of text."));
         }
-        Ok((specialist, task.to_owned()))
+        let mode = match fields.get("mode") {
+            None => AssignmentMode::Work,
+            Some(v) => v
+                .as_str()
+                .and_then(AssignmentMode::parse)
+                .ok_or("Assignment mode must be `work`, `consult`, or `notify`.")?,
+        };
+        Ok((specialist, task.to_owned(), mode))
     }
 }
 
@@ -162,7 +194,8 @@ impl Tool for Ask {
             "type": "object",
             "properties": {
                 "profile": { "type": "string", "enum": ids, "description": "The specialist's id." },
-                "task": { "type": "string", "minLength": 1, "maxLength": TASK, "description": "The whole task, with what the specialist needs to know." }
+                "task": { "type": "string", "minLength": 1, "maxLength": TASK, "description": "The whole task, with what the specialist needs to know." },
+                "mode": { "type": "string", "enum": ["work", "consult", "notify"], "description": "Optional assignment mode (default work; consult is strictly read-only)." }
             },
             "required": ["profile", "task"],
             "additionalProperties": false
@@ -176,7 +209,14 @@ impl Tool for Ask {
     fn approval<'a>(&'a self, input: &'a Value) -> Option<BoxFuture<'a, Result<ToolApproval, String>>> {
         let parsed = self.parse(input);
         Some(Box::pin(async move {
-            let (specialist, task) = parsed?;
+            let (specialist, task, mode) = parsed?;
+            AssignmentGuard::check_dispatch(
+                &self.caller,
+                &specialist.id,
+                &self.ancestors,
+                self.depth,
+            )
+            .map_err(|e| e.to_string())?;
             let first: String = task
                 .lines()
                 .next()
@@ -188,7 +228,11 @@ impl Tool for Ask {
                 target: format!("{} · {first}", specialist.title),
                 description: vults_core::i18n::specialist_ask(self.runner.lang(), &specialist.title),
                 full: task.clone(),
-                context: json!({ "profile": specialist.id, "task": task }),
+                context: json!({
+                    "profile": specialist.id,
+                    "task": task,
+                    "mode": mode.as_str(),
+                }),
             })
         }))
     }
@@ -199,12 +243,26 @@ impl Tool for Ask {
         context: &'a Value,
     ) -> BoxFuture<'a, Result<String, String>> {
         Box::pin(async move {
-            let (specialist, task) = self.parse(input)?;
+            let (specialist, task, mode) = self.parse(input)?;
+            let card_mode = context["mode"].as_str().unwrap_or("work");
             // Only what the card showed runs.
-            if context["profile"] != specialist.id.as_str() || context["task"] != task.as_str() {
+            if context["profile"] != specialist.id.as_str()
+                || context["task"] != task.as_str()
+                || card_mode != mode.as_str()
+            {
                 return Err("The task changed after the card. Ask again.".into());
             }
-            answer(&specialist.title, self.runner.run(&specialist.id, task).await?)
+            AssignmentGuard::check_dispatch(
+                &self.caller,
+                &specialist.id,
+                &self.ancestors,
+                self.depth,
+            )
+            .map_err(|e| e.to_string())?;
+            let prompt = format_provenance_header(&self.caller, mode, &task);
+            let run = self.runner.run(&specialist.id, prompt).await?;
+            let _evidence = record_execution_evidence(&specialist.id, mode, &run)?;
+            answer(&specialist.title, run)
         })
     }
 
@@ -221,6 +279,21 @@ impl Tool for Ask {
             "The user did not allow handing this task to a specialist. Nothing ran.".into()
         }
     }
+}
+
+/// Records turn evidence from a delegated run and enforces mode constraints.
+fn record_execution_evidence(
+    assignee: &str,
+    mode: AssignmentMode,
+    run: &Delegated,
+) -> Result<TurnEvidence, String> {
+    let mut evidence = TurnEvidence::default();
+    evidence.record_command(format!("specialist_ask:{assignee}:{}", mode.as_str()));
+    if let Delegated::Failed(err) = run {
+        evidence.record_tool_error(err.clone());
+    }
+    AssignmentGuard::check_evidence(mode, assignee, &evidence).map_err(|e| e.to_string())?;
+    Ok(evidence)
 }
 
 /// What Zeca reads of the run: the answer quoted as untrusted text, or why there is none.
@@ -323,10 +396,13 @@ mod tests {
         let input = json!({ "profile": "custom-3", "task": "  Write the release notes.  " });
         let card = tool.approval(&input).unwrap().await.unwrap();
         let text = tool.call_approved(&input, &card.context).await.unwrap();
-        // Nothing of Zeca's: the profile and the task as the card showed it, nothing else.
+        // Nothing of Zeca's: the profile and the provenance-wrapped task from the card, nothing else.
         assert_eq!(
             *fake.0.lock().unwrap(),
-            [("custom-3".to_string(), "Write the release notes.".to_string())]
+            [(
+                "custom-3".to_string(),
+                format_provenance_header("zeca", AssignmentMode::Work, "Write the release notes.")
+            )]
         );
         assert!(text.starts_with(
             "<specialist_answer from=\"Docs\" untrusted=\"true\">\nTwo risks.\n</specialist_answer>"
@@ -372,5 +448,33 @@ mod tests {
         assert!(text.contains("from=\"Reviewer\""));
         let long = quote("R", &"日".repeat(ANSWER));
         assert!(long.len() < ANSWER + 400 && long.contains("[cut: the answer was longer]"));
+    }
+
+    #[tokio::test]
+    async fn assignment_guard_blocks_depth_and_cycles_and_records_evidence() {
+        let (tool, fake) = ask(Delegated::Answered("Checked.".into()));
+        let deep = tool.with_lineage("planner", vec!["zeca".into()], AssignmentGuard::MAX_DEPTH);
+        let input = json!({ "profile": "reviewer", "task": "Check.", "mode": "consult" });
+        let err = deep.approval(&input).unwrap().await.unwrap_err();
+        assert!(err.contains("max depth"));
+
+        let (tool, _) = ask(Delegated::Answered("Checked.".into()));
+        let cyclic = tool.with_lineage("planner", vec!["zeca".into(), "reviewer".into()], 2);
+        let err = cyclic.approval(&input).unwrap().await.unwrap_err();
+        assert!(err.contains("cycle"));
+        let spoofed_ctx = json!({ "profile": "reviewer", "task": "Check.", "mode": "consult" });
+        assert!(cyclic.call_approved(&input, &spoofed_ctx).await.is_err());
+        assert!(fake.0.lock().unwrap().is_empty());
+
+        let (tool, fake) = ask(Delegated::Answered("Read-only ok.".into()));
+        let card = tool.approval(&input).unwrap().await.unwrap();
+        let reply = tool.call_approved(&input, &card.context).await.unwrap();
+        assert!(reply.contains("Read-only ok."));
+        let recorded = fake.0.lock().unwrap();
+        assert!(recorded[0].1.starts_with("[From zeca · mode=consult]"));
+
+        let ev = record_execution_evidence("reviewer", AssignmentMode::Consult, &Delegated::Failed("boom".into())).unwrap();
+        assert_eq!(ev.tool_errors, ["boom"]);
+        assert!(ev.may_replay_after_restart());
     }
 }

@@ -1,4 +1,50 @@
-/* Diff Viewer v2 & Commit, push & PR action styles. */
+/* Diff Viewer v2, Resizable/Expandable Side Panel & Commit, push & PR action styles. */
+
+.nest-memory.flexible:not(.panel-dragging) {
+  transition: width 160ms var(--ease-out), flex-basis 160ms var(--ease-out);
+}
+
+.panel-tools-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.panel-folded .panel-expand {
+  display: none;
+}
+
+.panel-expand.on {
+  color: var(--mark);
+  background: color-mix(in srgb, var(--mark) 14%, transparent);
+}
+
+.nest-memory .panel-handle {
+  width: 8px;
+  cursor: col-resize;
+}
+
+.nest-memory .panel-handle::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 3px;
+  width: 2px;
+  border-radius: 999px;
+  background: transparent;
+  transition: background-color var(--motion-fast) var(--ease-out);
+}
+
+.nest-memory .panel-handle:hover::after,
+.nest-memory .panel-handle.dragging::after {
+  background: color-mix(in srgb, var(--mark) 72%, var(--border-hover));
+}
+
+.nest-memory.panel-expanded .diff-split-cell {
+  white-space: pre-wrap;
+  word-break: break-word;
+}
 
 .workspace-diff-toolbar {
   display: flex;

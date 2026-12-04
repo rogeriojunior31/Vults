@@ -6,7 +6,7 @@
 //! decision to the agent's terminal.
 
 #![forbid(unsafe_code)]
-
+pub mod assignments;
 pub mod attention;
 pub mod audit;
 pub mod away;

@@ -211,20 +211,29 @@ export function paintAccessPicker(ctx: AccessPickerPaintContext): boolean {
           : t("Who answers Zeca's cards in this chat.");
   ctx.menu.classList.toggle("on", ctx.accessOpen && !ctx.api);
   if (!ctx.accessOpen) return false;
+  const accessIcon = (id: ChatAccess) => {
+    if (id === "ask") return icon("circleDot", 14, 1.9);
+    if (id === "accept-edits") return icon("pencil", 14, 1.9);
+    if (id === "policies") return icon("check", 14, 1.9);
+    return icon("warning", 14, 1.9);
+  };
   const planItem = ctx.onTogglePlan
     ? (() => {
         const item = el(
           "button",
           {
-            class: `menu-item access-item plan-mode-btn${planOn ? " on" : ""}${!planCap.supported ? " disabled" : ""}`,
+            class: `menu-item access-item access-row plan-mode-btn${planOn ? " on" : ""}${!planCap.supported ? " disabled" : ""}`,
             onclick: () => {
               if (ctx.planBusy || !planCap.supported) return;
               ctx.onTogglePlan!();
               ctx.onClose();
             },
           },
+          el("span", { class: "access-row-ico" }, icon("list", 14, 1.9)),
           el("span", { class: "access-name", text: planOn ? t("Plan mode on") : t("Plan") }),
-          el("span", { class: "access-about", text: planCap.reason }),
+          planOn
+            ? el("span", { class: "access-row-check" }, icon("check", 13, 2.2))
+            : el("kbd", { class: "access-row-kbd", text: "Shift+Tab" }),
         ) as HTMLButtonElement;
         item.type = "button";
         item.disabled = !!ctx.planBusy || !planCap.supported;
@@ -236,20 +245,17 @@ export function paintAccessPicker(ctx: AccessPickerPaintContext): boolean {
   ctx.menu.replaceChildren(
     ...(planItem
       ? [
-          el("span", { class: "menu-label", text: t("Plan") }),
           planItem,
           el("div", { class: "menu-sep" }),
         ]
       : []),
-    el("span", { class: "menu-label", text: t("Who answers the cards") }),
-    ...(clamped ? [el("p", { class: "menu-hint", text: acceptCap.reason })] : []),
     ...ACCESS_OPTIONS.map((a) => {
       const unsupported = a.id === "accept-edits" && !caps.acceptEdits;
       const selected = a.id === shown;
       const item = el(
         "button",
         {
-          class: `menu-item access-item${selected ? " on" : ""}${unsupported ? " disabled" : ""}`,
+          class: `menu-item access-item access-row${a.id === "full" ? " full-opt" : ""}${selected ? " on" : ""}${unsupported ? " disabled" : ""}`,
           onclick: () => {
             if (ctx.accessSaving || !ctx.hasSetAccess || unsupported) return;
             if (a.id === ctx.access) return ctx.onClose();
@@ -257,9 +263,11 @@ export function paintAccessPicker(ctx: AccessPickerPaintContext): boolean {
             ctx.onSelect(a.id);
           },
         },
+        el("span", { class: "access-row-ico" }, accessIcon(a.id)),
         el("span", { class: "access-name", text: t(a.label) }),
-        el("span", { class: "access-about", text: unsupported ? acceptCap.reason : t(a.about) }),
+        selected ? el("span", { class: "access-row-check" }, icon("check", 13, 2.2)) : null,
       );
+      item.title = unsupported ? acceptCap.reason : t(a.about);
       item.disabled = ctx.accessSaving || !ctx.hasSetAccess || unsupported;
       return ctx.choice(item, `access:${a.id}`, selected);
     }),

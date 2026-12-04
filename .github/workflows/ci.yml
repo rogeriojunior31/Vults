@@ -66,6 +66,7 @@ jobs:
           node scripts/check-preview.mjs
           node scripts/check-quick-fold.mjs
           node scripts/check-scheduled-tasks.mjs
+          node scripts/check-specialist-board.mjs
           node scripts/check-update-notice.mjs
           node scripts/check-quiet-finish.mjs
           node scripts/check-text-questions.mjs

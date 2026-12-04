@@ -60,6 +60,7 @@ impl Agent for Codex {
                     .then(|| crate::diff::codex(input.get("command")?.as_str()?))
                     .flatten(),
             },
+            "PermissionRequest" if resolved_by_auto_reviewer(p) => return None,
             "PermissionRequest" => AgentEvent::PermissionRequested {
                 request: RequestId(e.id.clone()),
                 target: request_target(&tool, &input),
@@ -260,6 +261,194 @@ fn request_target(tool: &str, input: &Value) -> String {
         None => target(tool, input),
     }
 }
+
+const REVIEW_OBJECTS: &[&str] = &[
+    "guardian",
+    "auto_review",
+    "automatic_review",
+    "review",
+    "approval",
+    "decision",
+    "turn_context",
+];
+
+const GUARDIAN_OBJECTS: &[&str] = &["guardian", "auto_review", "automatic_review"];
+
+// Top-level actor keys exclude generic `actor` and `source` (which SessionStart uses).
+const ACTOR_KEYS: &[&str] = &[
+    "approvals_reviewer",
+    "reviewer",
+    "resolved_by",
+    "reviewed_by",
+    "decided_by",
+    "decision_by",
+    "decision_source",
+    "approval_source",
+    "resolution_source",
+    "actor",
+    "source",
+];
+const TOP_ACTOR_KEYS_LEN: usize = 9;
+
+// Top-level outcome keys exclude generic `status`/`state`/`decision` unless scoped to review/guardian.
+const OUTCOME_KEYS: &[&str] = &[
+    "review_outcome",
+    "auto_review_outcome",
+    "guardian_outcome",
+    "guardian_decision",
+    "auto_review_decision",
+    "review_status",
+    "guardian_status",
+    "approval_status",
+    "outcome",
+    "status",
+    "state",
+    "resolution",
+    "decision",
+    "behavior",
+    "verdict",
+];
+const TOP_OUTCOME_KEYS_LEN: usize = 7;
+
+fn trimmed_lower_eq(value: &Value, expected: &[&str]) -> bool {
+    value.as_str().is_some_and(|raw| {
+        let trimmed = raw.trim();
+        expected.iter().any(|candidate| trimmed.eq_ignore_ascii_case(candidate))
+    })
+}
+
+fn is_auto_reviewer_actor(value: &Value) -> bool {
+    trimmed_lower_eq(
+        value,
+        &[
+            "auto_review", "strict_auto_review", "auto_reviewer", "automatic_reviewer",
+            "guardian", "guardian_subagent", "codex_guardian", "codex_auto_reviewer",
+        ],
+    )
+}
+
+fn is_human_actor(value: &Value) -> bool {
+    trimmed_lower_eq(value, &["user", "human", "manual"])
+}
+
+fn is_resolved_outcome(value: &Value) -> bool {
+    trimmed_lower_eq(
+        value,
+        &[
+            "allow", "allowed", "approve", "approved", "auto_approved",
+            "deny", "denied", "abort", "aborted", "reject", "rejected",
+            "resolved", "auto_resolved",
+        ],
+    )
+}
+
+fn is_human_escalation_outcome(value: &Value) -> bool {
+    trimmed_lower_eq(
+        value,
+        &[
+            "ask", "escalate", "escalated", "escalate_to_user",
+            "needs_human", "requires_human", "human", "user",
+            "pending", "pending_user", "pending_human", "defer_to_user", "unresolved",
+        ],
+    )
+}
+
+fn any_bool_is(obj: &Value, keys: &[&str], expected: bool) -> bool {
+    keys.iter()
+        .any(|k| obj.get(k).and_then(Value::as_bool) == Some(expected))
+}
+
+fn any_key_matches(obj: &Value, keys: &[&str], pred: fn(&Value) -> bool) -> bool {
+    keys.iter().any(|k| obj.get(k).is_some_and(pred))
+}
+
+fn review_sub_objects(p: &Value) -> impl Iterator<Item = &Value> {
+    REVIEW_OBJECTS
+        .iter()
+        .filter_map(|k| p.get(k).filter(|v| v.is_object()))
+}
+
+fn has_explicit_resolved_outcome(p: &Value) -> bool {
+    any_key_matches(p, &OUTCOME_KEYS[..TOP_OUTCOME_KEYS_LEN], is_resolved_outcome)
+        || review_sub_objects(p).any(|obj| {
+            any_bool_is(obj, &["denied"], true) || any_key_matches(obj, OUTCOME_KEYS, is_resolved_outcome)
+        })
+}
+
+fn requires_human_attention(p: &Value) -> bool {
+    const ESCALATION_BOOLS: &[&str] = &[
+        "needs_human", "requires_human", "human_required",
+        "escalated", "escalated_to_user", "escalate_to_user", "ask_user",
+    ];
+    let check_obj = |obj: &Value, actor_keys: &[&str]| {
+        any_bool_is(obj, ESCALATION_BOOLS, true)
+            || any_bool_is(obj, &["resolved"], false)
+            || any_key_matches(obj, OUTCOME_KEYS, is_human_escalation_outcome)
+            || any_key_matches(obj, actor_keys, is_human_actor)
+    };
+    if check_obj(p, &ACTOR_KEYS[..TOP_ACTOR_KEYS_LEN])
+        || review_sub_objects(p).any(|obj| check_obj(obj, ACTOR_KEYS))
+    {
+        return true;
+    }
+    // `auto_approved: false` / `auto_resolved: false` leaves the request for a human unless an
+    // explicit resolved outcome (for example `review_outcome: "denied"`) is also present.
+    let explicitly_not_auto = any_bool_is(p, &["auto_approved", "auto_resolved"], false)
+        || review_sub_objects(p).any(|obj| any_bool_is(obj, &["auto_approved", "auto_resolved"], false));
+    explicitly_not_auto && !has_explicit_resolved_outcome(p)
+}
+
+/// Whether Codex's own automatic reviewer (auto-review / guardian) already handles or resolved
+/// this `PermissionRequest`, so no card should open for a human. Only explicit automatic-reviewer
+/// signals suppress the card; missing, unknown, pending, or escalated requests always open one.
+fn resolved_by_auto_reviewer(p: &Value) -> bool {
+    if requires_human_attention(p) {
+        return false;
+    }
+    let top_auto_bools = &[
+        "auto_approved", "auto_resolved", "auto_reviewed",
+        "resolved_by_guardian", "handled_by_auto_reviewer", "auto_review",
+    ];
+    if any_bool_is(p, top_auto_bools, true)
+        || any_key_matches(p, &ACTOR_KEYS[..TOP_ACTOR_KEYS_LEN], is_auto_reviewer_actor)
+        || any_key_matches(p, &OUTCOME_KEYS[..TOP_OUTCOME_KEYS_LEN], is_resolved_outcome)
+    {
+        return true;
+    }
+    if GUARDIAN_OBJECTS.iter().any(|key| {
+        p.get(key).is_some_and(|obj| {
+            obj.is_object()
+                && (any_bool_is(obj, &["resolved", "auto_approved", "auto_resolved", "approved", "denied"], true)
+                    || any_key_matches(obj, OUTCOME_KEYS, is_resolved_outcome)
+                    || any_key_matches(obj, ACTOR_KEYS, is_auto_reviewer_actor))
+        })
+    }) {
+        return true;
+    }
+    if ["review", "approval", "decision"].iter().any(|key| {
+        p.get(key).is_some_and(|obj| {
+            obj.is_object()
+                && (any_bool_is(obj, &["auto", "automatic", "auto_approved", "auto_resolved"], true)
+                    || any_key_matches(obj, ACTOR_KEYS, is_auto_reviewer_actor))
+        })
+    }) {
+        return true;
+    }
+    if p.get("review").is_some_and(|obj| {
+        obj.is_object()
+            && (any_bool_is(obj, &["resolved"], true)
+                || any_key_matches(obj, OUTCOME_KEYS, is_resolved_outcome))
+    }) {
+        return true;
+    }
+    p.get("turn_context")
+        .and_then(|ctx| ctx.get("approvals_reviewer"))
+        .is_some_and(is_auto_reviewer_actor)
+}
+
+#[cfg(test)]
+#[path = "codex_auto_review_tests.rs"]
+mod auto_review_tests;
 
 #[cfg(test)]
 mod tests {

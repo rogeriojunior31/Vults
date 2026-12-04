@@ -6,6 +6,10 @@ What changed in each release, newest first. Each release's notes on GitHub come 
 
 ### Fixed
 
+- **Codex (`POL-1`)**: permission requests already resolved by Codex's own automatic reviewer or guardian are filtered out before opening a card on the island or Nest, while genuine human-needed and escalated requests still prompt as usual.
+- **Specialists (`SPEC-1` / `POL-3`)**: added the typed `Assignment` state machine (`work`, read-only `consult`, `notify`), `TurnEvidence` restart-replay protection, depth/cycle/stall/loop guards, `[From …]` provenance headers, SQLite `assignments` persistence, and the 4-column live Specialist status board (*Asleep / At work / Waiting for your OK / Done today*) with *Cards / Board* toggle.
+- **Nest Chat & Side Panel**: integrated Plan mode into a compact icon-led access menu (`Shift+Tab` + active composer banner), unlocked the right-hand side panel up to 72% width (`1120 px`) with a one-click Expand button, auto-widening for side-by-side diffs, and clean close behavior without a folded vertical strip.
+
 - **Agents**: the hook no longer holds an agent that never closes its input (at most two seconds); with a space in the user folder, the hook command keeps `vults-hook.exe`'s own name, so an update no longer breaks every hook.
 
 - **The flock**: a session whose process Vults never saw running (none given, or one that ended at once) leaves after a day with no event, instead of staying forever; its next event brings it back.

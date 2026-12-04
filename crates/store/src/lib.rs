@@ -4,6 +4,7 @@
 //! ([`consents`]), traces ([`traces`]), Zeca's conversations ([`conversations`]) and the
 //! text-only dictation history API ([`dictations`]).
 
+pub mod assignments;
 pub mod audit;
 pub mod checkpoints;
 pub mod consents;
@@ -193,6 +194,8 @@ const MIGRATIONS: &[&str] = &[
     routines::TABLE,
     // 41: per-turn hidden-ref Git checkpoints (CHAT-1).
     checkpoints::TABLE,
+    // 42: typed agent assignments and restart-recovery state (SPEC-1).
+    assignments::TABLE,
 ];
 
 /// Migration 37: where each row came from, `local` (this computer) for all there was. The usage

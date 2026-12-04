@@ -128,7 +128,7 @@ the Lab `wsl`.
 
 Specified in [next-foundation.md](next-foundation.md) §3. Strictly human-gated under Rules 1–4.
 
-- [ ] SPEC-1 · Typed `Assignment` state machine in `crates/core` + `crates/store`: modes (`work`, read-only `consult`, `notify`), `done_when`, app-observed `TurnEvidence` (preventing post-restart replay of `outward` actions), depth-4 / 5-failure / loop-guard caps, `[From …]` provenance headers, automatic caller resume, and flock wire chips · P1 · L · Needs: ARCH-4, ARCH-5
+- [x] SPEC-1 · Typed `Assignment` state machine in `crates/core` + `crates/store`: modes (`work`, read-only `consult`, `notify`), `done_when`, app-observed `TurnEvidence` (preventing post-restart replay of `outward` actions), depth-4 / 5-failure / loop-guard caps, `[From …]` provenance headers, automatic caller resume, and flock wire chips · P1 · L · Needs: ARCH-4, ARCH-5
 - [ ] SPEC-2 · *Check before done* (up to 3 review rounds with `Reviewer` or a second-opinion engine with `swapRefusal`; `"Not checked: <reason>"` fallback) and human-gated parallel *Burst* proposal card (runs only on clicking *Run*) · P1 · L · Needs: SPEC-1
 - [ ] SPEC-3 · Specialist teams with a lead (*one voice*: proposed mission plan card, sequential/fan-out run on click, lead-only reporting, folded team view, cross-team credential/folder/access isolation) and cascading *Pause* (specialist, team or all) · P2 · L · Needs: SPEC-1
 - [ ] SPEC-4 · Ready-made repository specialists (*Night Shift*, *CI Fixer*, *PR Reviewer*, *PR Triage*, *Deps & Security*, *Issue Triage*, *Ship Log*, *Release Prep*, zero-AI *Prod Watch*): isolated git worktree, network off, results waiting as prepared-write cards for one click · P2 · L · Needs: S10–S12, SPEC-1
@@ -141,11 +141,11 @@ Specified in [next-foundation.md](next-foundation.md) §3. Strictly human-gated 
 ## 6. Island, Flock and mascot
 
 - [ ] FF4.5 · What's new after an update: 1 to 4 items per version, four languages, a CI check · P2 · M
-- [ ] POL-1 · Hide Codex requests resolved by Codex's own automatic reviewer before opening a card ([next-foundation.md](next-foundation.md) §4) · P2 · S
+- [x] POL-1 · Hide Codex requests resolved by Codex's own automatic reviewer before opening a card ([next-foundation.md](next-foundation.md) §4) · P2 · S
 - [ ] FF2 · Measure a minimized Nest's idle CPU on KDE Wayland; fix only if not near idle · P2 · S
 - [ ] FB · Flock board animations, one PR each, matching the approved art: take-off/landing, turning, wire sag, per-species take-off, sex, age, bands, temperament, work animation, following, failure drop, visitors · P2 · L
 - [ ] K7 · Zeca's mood (calm, alert, worried, celebrating) from attention, with reduced-motion stills · P2 · M
-- [ ] POL-3 · Drop a file onto a specific live session from the island's drop card, and a 4-column live status board (*Asleep / At work / Waiting for your OK / Done today*) in Specialists · P2 · M
+- [ ] POL-3 · Drop a file onto a specific live session from the island's drop card (4-column live status board *Asleep / At work / Waiting for your OK / Done today* in Specialists is landed) · P2 · M
 - [ ] POL-4 · Desktop perch companion (flies back to the island on alerts) and, if `FF11` is approved, local machine mood via `crates/platform` (Linux + Windows, zero network) with hover tooltip · P3 · L
 - [ ] Z5 · Find who holds ~110 MiB after the Nest closes; fix only if ours · P3 · S
 - [ ] X9 · Open terminal on Hyprland, Sway, GNOME Wayland (needs a decision on a Shell extension), Ghostty and Alacritty tabs · P3 · M each

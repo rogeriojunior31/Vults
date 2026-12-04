@@ -347,8 +347,8 @@ export function createNest(
     backend.projectActions ? { backend: backend.projectActions, saved: () => workspaceBar?.refresh(true) } : null,
     backend.projectDefaults ?? null, addReviewChip);
   const memoryPane = el("aside", { class: "nest-memory" }, memoryBack, workspace.element);
-  const memoryPanel = sidePanel(memoryPane, "memory", "Side panel", 340, "right", 220, 440);
-  memoryPane.hidden = true;
+  const memoryPanel = sidePanel(memoryPane, "memory", "Side panel", 360, "right", 240, 1120, 0.72, () => setMemory(false, true));
+  memoryPane.hidden = true; memoryPane.addEventListener("click", (ev) => { if ((ev.target as HTMLElement | null)?.closest(".workspace-layout-toggle")) queueMicrotask(() => { if (memoryPane.querySelector(".diff-split")) memoryPanel.ensureWidth(780); }); });
   const memoryLabel = el("span", { class: "nest-memory-label", text: t("Side panel") });
   const memoryButton = el(
     "button",
@@ -1047,7 +1047,7 @@ export function createNest(
     flock.setActive(tab === "flock" && !profilesShown && !document.hidden && !v.locked);
     flock.update(v);
     if (mounted) paintPortrait();
-    connections.update(v);
+    connections.update(v); profiles.updateSessions(v.sessions);
     paintNeeds();
     // A moving flock may move By project; it reads the repositories, so not on every view.
     if (tab !== "activity" || sub !== "projects" || waiting !== null) return;
