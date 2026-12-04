@@ -10,9 +10,8 @@ use serde_json::{Value, json};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::process::Command;
 
-use vults_agents::driver::{Answer, Ask, EndReason, Event, Sandbox, Settings, Sink, Spec};
-
-use crate::drivers::Stop;
+use vults_agents::driver::{Answer, Ask, EndReason, Event, Sandbox, Settings, Sink, Spec, SteerOutcome};
+use crate::drivers::{Stop, TakeSteers};
 use crate::launch::{Launcher, Os, Pipes};
 use crate::{Turn, Usage, file_dirs, full, prompt, target};
 
@@ -663,12 +662,13 @@ async fn run(
         |tasks: &std::collections::HashMap<String, Option<String>>| tasks.values().any(Option::is_some);
     let mut sent = 0u32;
     let mut cut = false;
-    stop.take_steers(true);
+    let _steers = TakeSteers::new(stop);
     let end = loop {
         let next = tokio::select! {
             biased;
             () = stop.wait(), if deadline.is_none() => {
                 // A process already gone can't take it: the turn ends all the same.
+                stop.refuse_pending_steers();
                 let _ = write(&mut stdin, &interrupt_request()).await;
                 deadline = Some(tokio::time::Instant::now() + INTERRUPT_GRACE);
                 continue;
@@ -676,18 +676,17 @@ async fn run(
             () = sleep_until(deadline) => break EndReason::Interrupted,
             () = sleep_until(wake), if deadline.is_none() => break EndReason::Done,
             () = sleep_until(unread_wait), if deadline.is_none() => break EndReason::Done,
-            text = stop.next_steer(), if deadline.is_none() => {
+            req = stop.next_steer(), if deadline.is_none() => {
                 sent += 1;
                 let id = format!("00000000-0000-4000-8000-{sent:012}");
                 let message = json!({ "type": "user", "uuid": id, "priority": "next",
-                    "message": { "role": "user", "content": text } });
-                if write(&mut stdin, &message).await.is_ok() {
-                    unread.insert(id, text);
-                    // A reply that had ended waits for this one's turn, for a while.
+                    "message": { "role": "user", "content": req.text } });
+                let ok = write(&mut stdin, &message).await.is_ok();
+                let _ = req.reply.send(if ok { SteerOutcome::Steered } else { SteerOutcome::Indeterminate });
+                if ok {
+                    unread.insert(id, req.text);
                     wake = None;
-                    if waiting && !background(&tasks) {
-                        unread_wait = Some(tokio::time::Instant::now() + STEER_GRACE);
-                    }
+                    if waiting && !background(&tasks) { unread_wait = Some(tokio::time::Instant::now() + STEER_GRACE); }
                 }
                 continue;
             }
@@ -860,7 +859,7 @@ async fn run(
             Line::Other => {}
         }
     };
-    stop.take_steers(false);
+    drop(_steers);
     // Closing stdin ends the process; one that won't is ended.
     drop(stdin);
     let exit = tokio::time::timeout(EXIT_GRACE, child.wait()).await;

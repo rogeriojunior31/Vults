@@ -8,7 +8,7 @@ use std::path::PathBuf;
 use std::pin::Pin;
 use std::sync::Arc;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
@@ -316,15 +316,31 @@ pub trait Sink: Send + Sync {
     fn ask(&self, ask: Ask) -> BoxFuture<'_, Answer>;
 }
 
+/// Outcome of attempting to steer a message into an active turn.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum SteerOutcome {
+    /// The running driver confirmed/accepted the message into the active turn.
+    Steered,
+    /// No turn is running, the driver does not support mid-turn steer, or the turn cleanly
+    /// rejected steering before any bytes were sent (safe to keep or re-queue).
+    Refused,
+    /// Bytes were written or a steer request was in flight when the pipe closed or the turn
+    /// completed in a race: cannot prove whether the engine processed it (must never re-queue).
+    Indeterminate,
+}
+
 /// Interrupts a driver's turn from outside it.
 pub trait Interrupter: Send + Sync {
     /// Safe to call while a turn runs, and when none does; the driver stays usable, and the next
     /// turn resumes the same conversation. The turn ends with [`EndReason::Interrupted`].
     fn interrupt(&self) -> BoxFuture<'_, Result<(), String>>;
     /// More words for the turn running now, which the agent reads before its next step (X7).
-    /// False when this agent can't take them mid-turn, or no turn runs: they wait for the next.
-    fn steer(&self, _text: String) -> bool {
-        false
+    /// Returns [`SteerOutcome::Refused`] when this agent can't take them mid-turn or no turn runs,
+    /// [`SteerOutcome::Steered`] when accepted, or [`SteerOutcome::Indeterminate`] if the request
+    /// raced with pipe closure or turn completion.
+    fn steer(&self, _text: String) -> BoxFuture<'_, SteerOutcome> {
+        Box::pin(async { SteerOutcome::Refused })
     }
 }
 
@@ -362,6 +378,22 @@ pub trait AgentDriver: Send + std::fmt::Debug {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn steer_outcome_serializes_in_kebab_case() {
+        assert_eq!(
+            serde_json::to_string(&SteerOutcome::Steered).unwrap(),
+            "\"steered\""
+        );
+        assert_eq!(
+            serde_json::to_string(&SteerOutcome::Refused).unwrap(),
+            "\"refused\""
+        );
+        assert_eq!(
+            serde_json::to_string(&SteerOutcome::Indeterminate).unwrap(),
+            "\"indeterminate\""
+        );
+    }
 
     #[test]
     fn an_effort_reads_back_its_name() {

@@ -20,6 +20,7 @@ import type {
   ResumeView,
   RewindPreview,
   SpecialistFiles,
+  SteerOutcome,
   TurnCheckpointView,
   WorktreePlan,
 } from "../bridge";
@@ -51,8 +52,8 @@ export interface ChatBackend {
   decide(id: string, answer: ChatAnswer): void | Promise<void>;
   /** Stops the turn running now. */
   stop(): void | Promise<void>;
-  /** Sends a message into the reply running now (X7): true when the engine took it. */
-  steer?(text: string, generation?: number): Promise<boolean>;
+  /** Sends a message into the reply running now (X7). */
+  steer?(text: string, generation?: number): Promise<SteerOutcome>;
   reset(provider: ChatProvider | null, generation?: number): Promise<ChatProvider | ChatReset>;
   /** The models `provider`'s CLI offers on the machine `folder` is on (a WSL distro's CLI for a folder inside it). */
   models(provider: ChatProvider, folder?: string | null): Promise<ModelChoice[]>;

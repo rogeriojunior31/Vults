@@ -14,7 +14,7 @@ use std::collections::HashMap;
 
 use vults_agents::driver::{Ask, EndReason, Event, Role, Settings, Sink, Spec};
 
-use crate::drivers::Stop;
+use crate::drivers::{InFlightSteer, SteerRequest, Stop, TakeSteers};
 use crate::launch::{Launcher, Local, Pipes, Running, Stdin, Stdout};
 use crate::{Turn, Usage, full, is_image, prompt, target};
 
@@ -666,26 +666,35 @@ impl AppServer {
         let mut turn_id: Option<String> = None;
         let mut stopping = false;
         let mut interrupted = false;
+        let _steers = TakeSteers::new(stop);
+        let mut in_flight: Option<InFlightSteer> = None;
+        enum Pick { Stop, Steer(SteerRequest), Line(std::io::Result<Option<String>>) }
         loop {
-            // Stop pressed: interrupt once the turn has an id (the answer to `turn/start` brings it).
-            if stopping
-                && !interrupted
-                && let Some(t) = &turn_id
-            {
-                let params = json!({ "threadId": self.thread, "turnId": t });
-                self.send("turn/interrupt", params).await?;
+            if stopping && !interrupted && let Some(t) = &turn_id {
+                self.send("turn/interrupt", json!({ "threadId": self.thread, "turnId": t })).await?;
                 interrupted = true;
             }
-            // Only the line read is raced with Stop (it is cancel-safe); a refusal is written after.
-            let line = tokio::select! {
+            let picked = tokio::select! {
                 biased;
-                () = stop.wait(), if !stopping => {
-                    stopping = true;
-                    continue;
-                }
-                line = self.lines.next_line() => line,
+                () = stop.wait(), if !stopping => Pick::Stop,
+                req = stop.next_steer(), if !stopping && turn_id.is_some() && in_flight.is_none() => Pick::Steer(req),
+                line = self.lines.next_line() => Pick::Line(line),
             };
-            let raw = line.map_err(|e| e.to_string())?.ok_or("Codex stopped")?;
+            let line = match picked {
+                Pick::Stop => { stopping = true; stop.refuse_pending_steers(); continue; }
+                Pick::Steer(req) => {
+                    let params = json!({ "threadId": self.thread, "turnId": turn_id, "input": [{ "type": "text", "text": req.text }] });
+                    match self.send("turn/steer", params).await {
+                        Ok(sid) => { in_flight = Some(InFlightSteer::new(sid, req)); continue; }
+                        Err(e) => { let _ = req.reply.send(vults_agents::driver::SteerOutcome::Indeterminate); return Err(e); }
+                    }
+                }
+                Pick::Line(line) => line,
+            };
+            let raw = match line {
+                Ok(Some(raw)) => raw,
+                other => { in_flight.take().map(InFlightSteer::indeterminate); other.map_err(|e| e.to_string())?.ok_or("Codex stopped")? }
+            };
             // A subagent's thread: its steps show, its words and its turn's end are its own.
             let foreign = !self.thread.is_empty() && thread_of(&raw).is_some_and(|t| t != self.thread);
             let msg = match classify(&raw) {
@@ -709,6 +718,13 @@ impl AppServer {
                 msg => msg,
             };
             match msg {
+                Msg::Response { id: got, .. } if in_flight.as_ref().is_some_and(|s| s.matches(got)) => {
+                    let text = in_flight.take().expect("checked").accept();
+                    sink.event(Event::Steered(text)).await;
+                }
+                Msg::Failure { id: got, .. } if in_flight.as_ref().is_some_and(|s| s.matches(got)) => {
+                    in_flight.take().expect("checked").refuse();
+                }
                 Msg::Response { id: got, result } if got == id => {
                     turn_id = result["turn"]["id"].as_str().map(str::to_string);
                 }
@@ -753,21 +769,14 @@ impl AppServer {
                     self.seen = Some(total.clone());
                     tokens.note(total, &last);
                 }
-                Msg::TurnDone {
-                    interrupted: true, ..
-                } => return Ok(EndReason::Interrupted),
+                Msg::TurnDone { interrupted: true, .. } => { in_flight.take().map(InFlightSteer::indeterminate); return Ok(EndReason::Interrupted); }
                 Msg::TurnDone { error: None, .. } => {
-                    if let Some(u) = tokens.turn() {
-                        sink.event(Event::Usage(u)).await;
-                    }
-                    return Ok(if stopping {
-                        EndReason::Interrupted
-                    } else {
-                        EndReason::Done
-                    });
+                    in_flight.take().map(InFlightSteer::indeterminate);
+                    if let Some(u) = tokens.turn() { sink.event(Event::Usage(u)).await; }
+                    return Ok(if stopping { EndReason::Interrupted } else { EndReason::Done });
                 }
-                Msg::TurnDone { error: Some(e), .. } | Msg::Error(e) => return Err(e),
-                Msg::Failure { id: got, message } if got == id => return Err(message),
+                Msg::TurnDone { error: Some(e), .. } | Msg::Error(e) => { in_flight.take().map(InFlightSteer::indeterminate); return Err(e); }
+                Msg::Failure { id: got, message } if got == id => { in_flight.take().map(InFlightSteer::indeterminate); return Err(message); }
                 Msg::Changes { item, paths, changes } => {
                     let tool = "Edit".to_string();
                     let detail = paths.join(", ");
@@ -1443,43 +1452,11 @@ b.txt"
 
     #[test]
     fn tool_items_pair_up_and_an_interrupt_ends_the_turn() {
-        assert_eq!(
-            classify(
-                r#"{"method":"item/started","params":{"item":{"type":"commandExecution","id":"c1","command":"cargo test","status":"inProgress"}}}"#
-            ),
-            Msg::ToolStart {
-                id: "c1".into(),
-                tool: "Bash".into(),
-                target: "Bash · cargo test".into(),
-                detail: "cargo test".into(),
-            }
-        );
-        assert_eq!(
-            classify(
-                r#"{"method":"item/completed","params":{"item":{"type":"commandExecution","id":"c1","command":"cargo test","status":"failed"}}}"#
-            ),
-            Msg::ToolEnd {
-                id: "c1".into(),
-                ok: false,
-                output: None
-            }
-        );
-        assert_eq!(
-            classify(
-                r#"{"method":"item/started","params":{"item":{"type":"agentMessage","id":"m1","text":""}}}"#
-            ),
-            Msg::Other
-        );
+        assert_eq!(classify(r#"{"method":"item/started","params":{"item":{"type":"commandExecution","id":"c1","command":"cargo test","status":"inProgress"}}}"#), Msg::ToolStart { id: "c1".into(), tool: "Bash".into(), target: "Bash · cargo test".into(), detail: "cargo test".into() });
+        assert_eq!(classify(r#"{"method":"item/completed","params":{"item":{"type":"commandExecution","id":"c1","command":"cargo test","status":"failed"}}}"#), Msg::ToolEnd { id: "c1".into(), ok: false, output: None });
+        assert_eq!(classify(r#"{"method":"item/started","params":{"item":{"type":"agentMessage","id":"m1","text":""}}}"#), Msg::Other);
         // Recorded from codex-cli 0.160.1 after `turn/interrupt`.
-        assert_eq!(
-            classify(
-                r#"{"method":"turn/completed","params":{"threadId":"t","turn":{"id":"u","items":[],"status":"interrupted","error":null}}}"#
-            ),
-            Msg::TurnDone {
-                error: None,
-                interrupted: true
-            }
-        );
+        assert_eq!(classify(r#"{"method":"turn/completed","params":{"threadId":"t","turn":{"id":"u","items":[],"status":"interrupted","error":null}}}"#), Msg::TurnDone { error: None, interrupted: true });
     }
 
     #[test]

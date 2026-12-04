@@ -36,7 +36,7 @@ import type {
   LocalUsage, NewRoutine, OpenLinks, PrAct, Presence, PriceOverride, ProjectPrefs,
   RestoreSafety, ResumeView, ReviewEvent, RewindPreview,
   RoutineAccessPreview, RoutineList, RoutineRun, RoutineSpecialist, RoutineTask, ScheduleOrigin,
-  SettingsChange, SettingsPatch, SpecialistProfileView, Theme, TurnCheckpointView, WaitingView, Workspace, WorktreeRow, ZecaSpeaks,
+  SettingsChange, SettingsPatch, SpecialistProfileView, SteerOutcome, Theme, TurnCheckpointView, WaitingView, Workspace, WorktreeRow, ZecaSpeaks,
 } from "./contracts";
 
 export type {
@@ -49,14 +49,13 @@ export type {
   IslandSpot, IssueAct, IssuePage, IssueQuery, ItemDetail, LatestRelease, LineComment, LocalUsage,
   NewRoutine, OpenLinks, PrAct, Presence, PriceOverride, ProjectPrefs, RestoreSafety, ResumeView, ReviewEvent, RewindPreview,
   RoutineAccessPreview, RoutineList, RoutineRun, RoutineSpecialist, RoutineTask, ScheduleOrigin,
-  SettingsChange, SettingsPatch, SpecialistProfileView, Theme, TurnCheckpointView, WaitingView, Workspace, WorktreeRow, ZecaSpeaks,
+  SettingsChange, SettingsPatch, SpecialistProfileView, SteerOutcome, Theme, TurnCheckpointView, WaitingView, Workspace, WorktreeRow, ZecaSpeaks,
 };
 
 // Every page that opens a link notes whether its click was a Ctrl+click (links.ts).
 if (typeof window !== "undefined" && typeof window.addEventListener === "function") followLinkClicks(window);
-
 // The core's view, generated from crates/core (see `mod ts` in view.rs); the island imports it from here.
-/** The four sizes of attention (ADR 0006): the pill, the island, the Nest, the Nest on the whole screen. */
+  /** The four sizes of attention (ADR 0006): the pill, the island, the Nest, the Nest on the whole screen. */
 export type Size = "mini" | "quick" | "room" | "full";
 export interface VoiceConversation {
   id: string;
@@ -1101,8 +1100,7 @@ export const Bridge = {
   chatSend: (text: string, files: string[], folder: string | null, mentions: ChatMention[] = [], generation?: number) => invoke<void>("chat_send", { text, files, folder, mentions, generation }),
   chatDecide: (id: string, answer: ChatAnswer) => invoke<void>("chat_decide", { id, answer }),
   chatStop: () => invoke<void>("chat_stop"),
-  /** Sends a message into the reply running now (X7); false when the engine can't take it now. */
-  chatSteer: (text: string, generation: number) => invoke<boolean>("chat_steer", { text, generation }),
+  chatSteer: (text: string, generation: number) => invoke<SteerOutcome>("chat_steer", { text, generation }),
   chatReset: (provider: ChatProvider | null, generation?: number) => invoke<{ provider: ChatProvider; generation: number }>("chat_reset", { provider, generation }),
   chatReply: (id: string, text: string) => invoke<void>("chat_reply", { id, text }),
   /** The system's folder chooser for where the chat works; null when cancelled. */
@@ -1205,6 +1203,8 @@ export const Bridge = {
   specialistChatStop: (profile: string) => invoke<void>("specialist_chat_stop", { profile }),
   specialistChatDecide: (profile: string, id: string, answer: ChatAnswer) => invoke<void>("specialist_chat_decide", { profile, id, answer }),
   specialistChatReply: (profile: string, id: string, text: string) => invoke<void>("specialist_chat_reply", { profile, id, text }),
+  specialistChatSteer: (profile: string, text: string, generation: number) => invoke<SteerOutcome>("specialist_chat_steer", { profile, text, generation }),
+  conversationSteer: (actor: ActorId, text: string, generation: number) => invoke<SteerOutcome>("conversation_steer", { actor, text, generation }),
   conversationDecide: (actor: ActorId, id: string, answer: ChatAnswer) => invoke<void>("conversation_decide", { actor, id, answer }),
   conversationReply: (actor: ActorId, id: string, text: string) => invoke<void>("conversation_reply", { actor, id, text }),
   conversationSnapshot: (actor: ActorId) => invoke<ConversationSnapshot>("conversation_snapshot", { actor }),

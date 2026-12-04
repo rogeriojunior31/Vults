@@ -668,7 +668,7 @@ mod tests {
         assert!(!claude.accept_edits);
 
         let codex = chat_caps("codex");
-        assert!(!codex.steer);
+        assert!(codex.steer);
         assert!(!codex.reply_with_text);
         assert!(codex.mcp_tools);
         assert!(codex.session_resume);

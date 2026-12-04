@@ -12,6 +12,8 @@ export type ChatAccess = "ask" | "policies" | "full";
 
 export type ChatWorkLog = "all" | "hide-succeeded" | "errors" | "zen";
 
+export type SteerOutcome = "steered" | "refused" | "indeterminate";
+
 export type OpenLinks = "preview" | "system";
 
 export type Corner = "top-left" | "top-right" | "bottom-left" | "bottom-right";

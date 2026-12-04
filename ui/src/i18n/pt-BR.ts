@@ -1284,6 +1284,8 @@ export default {
   "Reading the folder's changes…": "Lendo as mudanças da pasta…",
   "Nothing uncommitted in this folder, or it is not a git repository.": "Nada por commitar nesta pasta, ou ela não é um repositório git.",
   "Send now": "Enviar agora",
+  "Press Enter again to send into this reply": "Pressione Enter novamente para enviar nesta resposta",
+  "Sent as the reply ended; check whether it was answered before sending again.": "Enviado quando a resposta terminou; verifique se foi respondido antes de enviar de novo.",
   "Zeca reads it before his next step, without waiting for the reply to end.": "O Zeca lê antes do próximo passo, sem esperar a resposta terminar.",
   "Zeca can't read it now: it stays queued for after his reply.": "O Zeca não consegue ler agora: ela fica na fila para depois da resposta.",
   "Replying…": "Respondendo…",

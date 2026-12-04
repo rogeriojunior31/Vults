@@ -25,6 +25,7 @@ export type {
   ProjectPrefs,
   SettingsChange,
   SettingsPatch,
+  SteerOutcome,
   Theme,
   ZecaSpeaks,
 } from "./contracts.gen";

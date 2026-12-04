@@ -36,6 +36,7 @@ import { openRewindDialog, rewindToolButton, turnCountUpTo } from "../chat/rewin
 import { BtwCardController, parseBtwInput } from "../chat/btw-card";
 import { scheduledBadge, scheduledBanner } from "../chat/scheduled-mark";
 import type { ScheduleOrigin } from "../contracts";
+import { createSteerController, isItemSteerable, STEER_HINT_SENTENCE, type QueuedChatItem } from "../chat/steer-controller";
 import {
   GITHUB_CONTROL_EFFECT, MEMORY_SAID, REFERENCE_ERRORS, RESUME_SAID,
   type ActivityMessage, type Ask, type ChatBackend, type ChatPanelOptions,
@@ -426,10 +427,22 @@ export class ChatPanel {
   private readonly jump = el("button", { class: "jump-end", text: t("↓ new text"), onclick: () => this.toEnd() });
   private readonly chips = el("div", { class: "chips" });
   /** Messages written while a turn runs: each goes, in order, when the one before ends well. */
-  private queued: { text: string; files: string[]; mentions: ChatMention[] }[] = [];
-  /** Sent with *Send now* and not read back by the engine yet: a turn that ends before it reads
-   *  them hands them back, so no message is lost. */
-  private steering: string[] = [];
+  private queued: QueuedChatItem[] = [];
+  private readonly steer = createSteerController({
+    getQueued: () => this.queued, setQueued: (items) => { this.queued = items; },
+    isBusy: () => this.busy, canSteer: () => !!(this.backend.steer && chatCaps(this.provider).steer),
+    getGeneration: () => this.generation, steer: (text, generation) => this.backend.steer!(text, generation),
+    onQueueChanged: () => { this.paintQueue(); this.keepDraft(); this.changed(); },
+    onIndeterminate: (sentence) => {
+      const follow = this.following && this.atEnd();
+      this.messages.push({ who: "note", text: t(sentence) }); this.announce(t(sentence));
+      this.paint(); this.after(follow); this.changed();
+    },
+    onRefused: (sentence) => { this.announce(t(sentence)); },
+    onLateRefused: (endKind) => {
+      if (this.queued.length) { if (endKind === "done") queueMicrotask(() => void this.sendQueued()); else void this.unqueue(); }
+    },
+  });
   private readonly queueBox = el("div", { class: "chat-queue" });
   /** The Nest has the room to say how the composer's keys work. */
   private readonly attachLabel = el("span");
@@ -525,6 +538,7 @@ export class ChatPanel {
     });
     this.input.addEventListener("input", (event) => {
       this.recallAt = null;
+      if (this.input.value.length > 0) this.steer.cancelDoubleEnter();
       this.grow();
       this.paintSend();
       this.keepDraft();
@@ -1704,6 +1718,7 @@ export class ChatPanel {
 
   destroy(): void {
     this.emptyPerch?.destroy();
+    this.steer.dispose();
     this.statusHold.dispose();
     window.clearInterval(this.ticking);
     this.ticking = undefined;
@@ -1896,8 +1911,7 @@ export class ChatPanel {
     const last = this.messages[this.messages.length - 1];
     const follow = this.following && this.atEnd();
     if (d.kind === "steered") {
-      const sent = this.steering.indexOf(d.text);
-      if (sent >= 0) this.steering.splice(sent, 1);
+      this.steer.handleSteeredEvent(d.text);
       // The user's message, read by the engine now: it follows the reply so far, which ends.
       this.messages.push({ who: "you", text: d.text, files: [], at: Date.now() });
       this.replyBreak = true;
@@ -1988,12 +2002,7 @@ export class ChatPanel {
       }
       for (const message of this.messages) if (message.who === "activity") message.ended = true;
       // Sent now but never read: back at the queue's head, as if never taken from it.
-      if (this.steering.length) {
-        this.queued = [...this.steering.map(text => ({ text, files: [], mentions: [] })), ...this.queued];
-        this.steering = [];
-        this.paintQueue();
-        this.keepDraft();
-      }
+      if (this.steer.handleTurnEnded(d.kind)) { this.paintQueue(); this.keepDraft(); }
       // The queue moves on after a turn that ended well; Stop or an error hands it back to the draft.
       if (this.queued.length) {
         if (d.kind === "done") queueMicrotask(() => void this.sendQueued());
@@ -2034,6 +2043,7 @@ export class ChatPanel {
         this.picks = { [s.provider]: { model: s.model, effort: s.effort } };
       }
       this.messages.push({ who: "you", at: Date.now(), text: s.text, files: s.files, mentions: s.mentions });
+      this.steer.noteTurnStarted();
       this.busy = true;
       this.turnSince = Clock.now();
       this.announce(t("{name} is replying.", { name: this.recipientName() }));
@@ -2178,37 +2188,20 @@ export class ChatPanel {
   private paintQueue(): void {
     this.queueBox.hidden = !this.queued.length;
     this.queueBox.setAttribute("aria-label", t("Queued messages"));
+    const nowMs = Clock.now();
     this.queueBox.replaceChildren(...this.queued.map((q, i) => {
       const words = q.text || t("{n} files", { n: q.files.length });
-      const remove = el("button", { class: "queue-remove", onclick: () => { this.queued.splice(i, 1); this.paintQueue(); this.keepDraft(); this.changed(); } });
+      const remove = el("button", { class: "queue-remove", onclick: () => { this.queued.splice(i, 1); this.steer.cancelDoubleEnter(); this.paintQueue(); this.keepDraft(); this.changed(); } });
       remove.replaceChildren(icon("close", 10, 2.2));
       remove.title = t("Remove from the queue");
       remove.setAttribute("aria-label", remove.title);
       // Into the reply running now, for an engine that reads words mid-turn (X7).
-      const now = this.backend.steer && this.busy && q.text && !q.files.length && !q.mentions.length && chatCaps(this.provider).steer
-        ? el("button", { class: "queue-now", text: t("Send now"), onclick: () => void this.steerQueued(i) })
-        : null;
+      const canSteer = !!(this.backend.steer && this.busy && isItemSteerable(q) && chatCaps(this.provider).steer);
+      const hint = canSteer && this.steer.isDoubleEnterArmed(q, nowMs) ? el("span", { class: "queue-hint", text: t(STEER_HINT_SENTENCE) }) : null;
+      const now = canSteer ? el("button", { class: "queue-now", text: t("Send now"), onclick: () => void this.steer.steerAt(i) }) : null;
       if (now) now.title = t("Zeca reads it before his next step, without waiting for the reply to end.");
-      return el("div", { class: "queue-item" }, el("span", { class: "queue-label", text: t("Queued") }), el("span", { class: "queue-text", text: words }), now, remove);
+      return el("div", { class: "queue-item" }, el("span", { class: "queue-label", text: t("Queued") }), el("span", { class: "queue-text", text: words }), hint, now, remove);
     }));
-  }
-
-  /** A queued message goes into the reply running now; it stays queued when the engine can't
-   *  take it (the reply ended meanwhile, or this engine reads no words mid-turn). */
-  private async steerQueued(i: number): Promise<void> {
-    const q = this.queued[i];
-    if (!q || !this.backend.steer || !this.busy) return;
-    const took = await this.backend.steer(q.text, this.generation).catch(() => false);
-    if (!took) {
-      this.announce(t("Zeca can't read it now: it stays queued for after his reply."));
-      return;
-    }
-    const at = this.queued.indexOf(q);
-    if (at >= 0) this.queued.splice(at, 1);
-    this.steering.push(q.text);
-    this.paintQueue();
-    this.keepDraft();
-    this.changed();
   }
 
   /** The next queued message goes, as if typed and sent now. With both windows open, the one that
@@ -2279,13 +2272,15 @@ export class ChatPanel {
       return;
     }
     // Written while a reply streams: it waits in the queue and goes when the turn ends well.
-    if (this.busy && !this.navigating && !this.historyPending && !this.opts.specialist && (text || this.files.length)) {
-      this.queued.push({ text, files: this.files, mentions: this.mentions.filter(m => text.includes(m.token)) });
-      this.input.value = "";
-      this.files = [];
-      this.mentions = [];
-      this.grow(); this.keepDraft();
-      this.paintQueue(); this.paintSend(); this.paint(); this.changed();
+    if (this.busy && !this.navigating && !this.historyPending && !this.profileBlocked()) {
+      if (text || this.files.length) {
+        const item: QueuedChatItem = { text, files: this.files, mentions: this.mentions.filter(m => text.includes(m.token)) };
+        this.queued.push(item); this.input.value = ""; this.files = []; this.mentions = [];
+        this.steer.noteEnqueued(item, Clock.now());
+        this.grow(); this.keepDraft(); this.paintQueue(); this.paintSend(); this.paint(); this.changed();
+        return;
+      }
+      await this.steer.tryDoubleEnter(this.input.value, this.files.length > 0, Clock.now());
       return;
     }
     // Typing ahead is fine while a reply streams; sending waits for it.
@@ -2336,6 +2331,7 @@ export class ChatPanel {
     this.keepDraft();
     this.clearReaction();
     this.searching = false;
+    this.steer.noteTurnStarted();
     this.busy = true;
     this.turnSince = Clock.now();
     this.announce(t("{name} is replying.", { name: this.recipientName() }));
@@ -2448,6 +2444,7 @@ export class ChatPanel {
     this.scheduleBannerNode = null;
     this.context = {};
     this.paintContext();
+    this.steer.reset();
     this.queued = [];
     this.paintQueue();
     this.setupOpen = false;
@@ -2878,7 +2875,7 @@ export class ChatPanel {
       this.files = [];
     }
     this.menuOpen = this.modelOpen = this.accessOpen = this.historyOpen = false;
-    if (!preserveLive) this.busy = false;
+    if (!preserveLive) { this.steer.reset(); this.busy = false; }
     this.provider = c.provider;
     // Pinned to its API provider, whatever Settings chose since.
     if (c.provider === "api") this.api = { ...this.api, label: c.label };

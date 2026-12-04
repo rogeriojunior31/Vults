@@ -669,6 +669,17 @@ pub fn specialist_chat_stop(app: AppHandle, window: tauri::Webview, profile: Str
 }
 
 #[tauri::command]
+pub async fn specialist_chat_steer(
+    window: tauri::Webview,
+    app: AppHandle,
+    profile: String,
+    text: String,
+    generation: u32,
+) -> Result<vults_agents::driver::SteerOutcome, String> {
+    super::waiting::conversation_steer(window, app, super::actor::ActorId::Specialist(profile), text, generation).await
+}
+
+#[tauri::command]
 pub fn specialist_chat_decide(
     app: AppHandle,
     window: tauri::Webview,

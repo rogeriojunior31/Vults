@@ -613,30 +613,6 @@ pub(crate) async fn send(
     Ok(())
 }
 
-/// A message the user sends while Zeca replies, read by his engine before its next step instead
-/// of waiting for the reply to end (X7). False when the engine can't take it now: it stays queued.
-#[tauri::command]
-pub fn chat_steer(
-    window: tauri::Webview,
-    host: tauri::State<'_, ChatHost>,
-    text: String,
-    generation: u32,
-) -> bool {
-    if !crate::runtime::card_host(&window) || text.trim().is_empty() {
-        return false;
-    }
-    let state = host.front();
-    let steer = state
-        .read_slot(|slot| {
-            slot.check_generation(generation)
-                .ok()
-                .and_then(|()| slot.steer.clone())
-        })
-        .ok()
-        .flatten();
-    steer.is_some_and(|s| s.0.steer(text))
-}
-
 /// Stop on the chat: ends the turn running now. Whatever it was waiting on is a no.
 #[tauri::command]
 pub fn chat_stop(app: AppHandle, host: tauri::State<'_, ChatHost>) {

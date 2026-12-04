@@ -1284,6 +1284,8 @@ export default {
   "Reading the folder's changes…": "正在读取文件夹的改动…",
   "Nothing uncommitted in this folder, or it is not a git repository.": "该文件夹没有未提交的改动，或它不是 git 仓库。",
   "Send now": "立即发送",
+  "Press Enter again to send into this reply": "再按一次 Enter 发送到此回复中",
+  "Sent as the reply ended; check whether it was answered before sending again.": "在回复结束时发送；再次发送前请确认是否已得到答复。",
   "Zeca reads it before his next step, without waiting for the reply to end.": "Zeca 会在下一步之前读到它，不用等回复结束。",
   "Zeca can't read it now: it stays queued for after his reply.": "Zeca 现在无法读取：它会留在队列中，等回复结束后发送。",
   "Replying…": "回复中…",

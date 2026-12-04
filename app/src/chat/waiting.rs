@@ -499,6 +499,63 @@ pub fn conversation_reply(
     Ok(())
 }
 
+pub(crate) async fn steer_for(
+    state: &ChatState,
+    text: String,
+    generation: u32,
+) -> vults_agents::driver::SteerOutcome {
+    use vults_agents::driver::SteerOutcome;
+    if text.trim().is_empty() || text.len() > 1_000_000 {
+        return SteerOutcome::Refused;
+    }
+    let steer = state
+        .read_slot(|slot| {
+            slot.check_generation(generation)
+                .ok()
+                .and_then(|()| slot.steer.clone())
+        })
+        .ok()
+        .flatten();
+    match steer {
+        Some(s) => s.0.steer(text).await,
+        None => SteerOutcome::Refused,
+    }
+}
+
+/// A message the user sends while Zeca replies, read by his engine before its next step instead
+/// of waiting for the reply to end (X7).
+#[tauri::command]
+pub async fn chat_steer(
+    window: tauri::Webview,
+    host: tauri::State<'_, ChatHost>,
+    text: String,
+    generation: u32,
+) -> Result<vults_agents::driver::SteerOutcome, String> {
+    if !crate::runtime::card_host(&window) {
+        return Ok(vults_agents::driver::SteerOutcome::Refused);
+    }
+    let state = host.front();
+    Ok(steer_for(&state, text, generation).await)
+}
+
+/// Unified mid-turn steer for either Zeca or a Specialist conversation (`ActorId` parity).
+#[tauri::command]
+pub async fn conversation_steer(
+    window: tauri::Webview,
+    app: AppHandle,
+    actor: ActorId,
+    text: String,
+    generation: u32,
+) -> Result<vults_agents::driver::SteerOutcome, String> {
+    if !crate::runtime::card_host(&window) {
+        return Ok(vults_agents::driver::SteerOutcome::Refused);
+    }
+    let Some(state) = resolve_existing(&app, &window, &actor)? else {
+        return Ok(vults_agents::driver::SteerOutcome::Refused);
+    };
+    Ok(steer_for(&state, text, generation).await)
+}
+
 #[tauri::command]
 pub async fn conversation_snapshot(
     window: tauri::Webview,

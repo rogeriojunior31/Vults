@@ -210,6 +210,7 @@ const nest = createNest(
       open: Bridge.specialistChatOpen,
       reset: Bridge.specialistChatReset,
       stop: Bridge.specialistChatStop,
+      steer: Bridge.specialistChatSteer,
       decide: Bridge.specialistChatDecide,
       reply: Bridge.specialistChatReply,
       checkpoints: (profile) => Bridge.chatCheckpoints({ kind: "specialist", profile }),

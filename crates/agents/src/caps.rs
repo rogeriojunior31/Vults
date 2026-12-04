@@ -172,7 +172,7 @@ pub const fn chat_caps(provider: &str) -> ChatCaps {
         return ChatCaps {
             plan_mode: false,
             accept_edits: false,
-            steer: false,
+            steer: true,
             reply_with_text: false,
             mcp_tools: true,
             session_resume: true,

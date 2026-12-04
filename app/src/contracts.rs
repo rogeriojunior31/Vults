@@ -177,6 +177,14 @@ pub(crate) mod ts {
     }
 
     #[derive(Serialize, TS)]
+    #[serde(rename_all = "kebab-case")]
+    pub(crate) enum SteerOutcome {
+        Steered,
+        Refused,
+        Indeterminate,
+    }
+
+    #[derive(Serialize, TS)]
     #[serde(rename_all = "lowercase")]
     pub(crate) enum DictationStyle {
         Verbatim,
@@ -650,6 +658,22 @@ pub(crate) mod ts {
     }
 
     #[test]
+    fn steer_outcome_twin_serializes_the_same() {
+        use vults_agents::driver::SteerOutcome as Real;
+        for real in [Real::Steered, Real::Refused, Real::Indeterminate] {
+            let twin = match real {
+                Real::Steered => SteerOutcome::Steered,
+                Real::Refused => SteerOutcome::Refused,
+                Real::Indeterminate => SteerOutcome::Indeterminate,
+            };
+            assert_eq!(
+                serde_json::to_string(&real).expect("steer outcome"),
+                serde_json::to_string(&twin).expect("twin")
+            );
+        }
+    }
+
+    #[test]
     fn chat_provider_matches_crate() {
         use vults_chat::Provider as Real;
         assert_eq!(Real::Claude.name(), "claude");
@@ -671,6 +695,7 @@ pub(crate) mod ts {
             IslandSpot::decl(&cfg),
             ChatAccess::decl(&cfg),
             ChatWorkLog::decl(&cfg),
+            SteerOutcome::decl(&cfg),
             OpenLinks::decl(&cfg),
             Corner::decl(&cfg),
             DictationStyle::decl(&cfg),
