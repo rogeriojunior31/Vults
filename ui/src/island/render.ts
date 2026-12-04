@@ -9,6 +9,7 @@
 // overview for its card (what is open on GitHub).
 // The two layers cross-fade; the black shape springs when it grows and eases when it shrinks.
 import { birdTouch } from "./bird-touch";
+import { zecaPointerAt } from "../character/reactions";
 import { foldsOnDoubleClick } from "./fold-gesture";
 import { Clock } from "../clock";
 import { DEADLINE_SOON_S, DEADLINE_URGENT_S, REQUEST_MS as EXPIRES_MS, deadlineText, paintClock, secondsLeft } from "../deadline";
@@ -1908,31 +1909,26 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
       petting = under;
       if (under) petTimer = window.setTimeout(() => { if (petting === under) compactScene.pet(under); }, PREEN_AFTER_MS);
     }
-    const box = fsm.mode === "open" && e ? focusScene.zecaBox() : null;
-    if (!box || !e || !focusScene.canvas.isConnected) {
-      if (overZeca || e === null) focusScene.lookAt(null);
-      overZeca = false;
-      window.clearTimeout(restTimer);
-      root.classList.remove("over-zeca");
+    const hit = fsm.mode === "open" && e ? zecaPointerAt(focusScene, e.clientX, e.clientY) : null;
+    if (!hit) {
+      if (overZeca || e === null) focusScene.zecaPerched() ? focusScene.setZecaPointer(null, false) : focusScene.lookAt(null);
+      overZeca = false; window.clearTimeout(restTimer); root.classList.remove("over-zeca");
       return;
     }
-    const r = focusScene.canvas.getBoundingClientRect();
-    // Quick shrinks the perch with a transform once the chat has messages: back to its own scale.
-    const scale = r.width / (focusScene.canvas.offsetWidth || r.width);
-    const x = (e.clientX - r.left) / scale;
-    const y = (e.clientY - r.top) / scale;
-    const over = x >= box.x && x <= box.x + box.w && y >= box.y && y <= box.y + box.h;
-    // His head is at the front (right) of his body: past its middle to the left, he looks back.
-    focusScene.lookAt(over ? "front" : x < box.x + box.w * 0.4 ? "left" : "right");
-    root.classList.toggle("over-zeca", over);
-    if (over && !overZeca) {
-      restTimer = window.setTimeout(() => {
-        if (!overZeca || Clock.now() - lastPreen < PREEN_EVERY_MS) return;
-        if (focusScene.react("preen")) lastPreen = Clock.now();
-      }, PREEN_AFTER_MS);
+    if (focusScene.zecaPerched()) {
+      window.clearTimeout(restTimer);
+      focusScene.setZecaPointer(hit.dir, hit.over);
+    } else {
+      focusScene.lookAt(hit.over ? "front" : hit.side);
+      if (hit.over && !overZeca) {
+        restTimer = window.setTimeout(() => {
+          if (overZeca && Clock.now() - lastPreen >= PREEN_EVERY_MS && focusScene.react("preen")) lastPreen = Clock.now();
+        }, PREEN_AFTER_MS);
+      }
+      if (!hit.over) window.clearTimeout(restTimer);
     }
-    if (!over) window.clearTimeout(restTimer);
-    overZeca = over;
+    root.classList.toggle("over-zeca", hit.over);
+    overZeca = hit.over;
   }
 
   /** A right-click on Zeca: his looks. Open, on his perch; folded, on his spot in the pill. */
@@ -1966,16 +1962,20 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
     openMenu(k);
   });
 
-  /** A click on Zeca startles him; the third in a row annoys him. */
+  /** A click on Zeca ruffles him; three within 1.7s leave him briefly dizzy. */
   root.addEventListener("click", (event) => {
     if (textQuestion && !textQuestion.contains(event.target as Node)) actions.textQuestionDepart?.();
     if (fsm.mode !== "open" || !overZeca) return;
+    if ((event.target as Element | null)?.closest?.("button, input, textarea, select, a, [contenteditable]")) return;
+    if (focusScene.zecaPerched()) {
+      const kind = focusScene.clickZeca();
+      if (kind) Sound.play(kind === "dizzy" ? "hiss" : "squawk");
+      return;
+    }
     const now = Clock.now();
     clicks = [...clicks.filter((t) => now - t < CLICKS_MS), now];
-    if (clicks.length >= 3) {
-      clicks = [];
-      if (focusScene.react("fail")) Sound.play("hiss");
-    } else if (focusScene.react("startle")) Sound.play("squawk");
+    if (clicks.length >= 3) { clicks = []; if (focusScene.react("fail")) Sound.play("hiss"); }
+    else if (focusScene.react("startle")) Sound.play("squawk");
   });
 
   // ── Focus card ─────────────────────────────────────────────────────────────

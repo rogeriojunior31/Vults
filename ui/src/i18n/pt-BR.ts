@@ -3936,4 +3936,6 @@ export default {
   "Continues last conversation": "Continua a última conversa",
   "Back to scheduled tasks": "Voltar para tarefas agendadas",
   "Prompts your specialists run on a schedule, with no window open.": "Prompts que seus especialistas rodam num horário, sem janela aberta.",
+  "Step #{n}": "Passo #{n}",
+  "Open in Changes": "Abrir em Mudanças",
 } satisfies Record<string, string>;

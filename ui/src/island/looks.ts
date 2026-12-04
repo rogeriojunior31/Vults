@@ -2,7 +2,7 @@
 // Zeca stays on his perch at the left and wears whatever the pointer rests on (the live preview);
 // a click picks it, the same setting as Settings → Flock → Look. No Tauri here: `on` says what to do.
 import { speciesSet } from "../character/flock";
-import { dress, LOOK_GROUPS } from "../character/looks";
+import { dress, LOOK_GROUPS, splitLook, toggleLookSlot } from "../character/looks";
 import { drawFrame, frameAt } from "../character/sprites";
 import { perchOf } from "../character/zeca";
 import { el } from "../dom";
@@ -24,6 +24,8 @@ const WIRE = 32;
 
 /** The picker, with `current` marked. `perch` is Zeca's canvas, moved here while it is open. */
 export function lookPicker(current: string, perch: HTMLElement, on: LookActions): HTMLElement {
+  const slots = splitLook(current);
+  const activeTile = (value: string) => value === current || slots.hat === value || slots.face === value;
   const tile = (value: string, label: string): HTMLElement => {
     const canvas = document.createElement("canvas");
     canvas.width = W * SCALE;
@@ -31,20 +33,27 @@ export function lookPicker(current: string, perch: HTMLElement, on: LookActions)
     const set = dress(speciesSet(zecaSpecies()), value);
     const ctx = canvas.getContext("2d")!;
     drawFrame(ctx, set, frameAt(set.clips.idle, 0), 4, WIRE - perchOf(set), SCALE);
+    const onTile = activeTile(value);
     const b = el(
       "button",
       {
-        class: `look${value === current ? " on" : ""}`,
-        onclick: () => on.pick(value),
+        class: `look${onTile ? " on" : ""}`,
+        onclick: () => {
+          const next = toggleLookSlot(current, value);
+          on.pick(next);
+        },
       },
       canvas,
     );
-    const show = () => on.preview(value === "auto" ? null : value);
+    const show = () => {
+      const preview = value === "auto" ? null : toggleLookSlot(current, value);
+      on.preview(preview === "none" ? value : preview);
+    };
     b.addEventListener("pointerenter", show);
     b.addEventListener("focus", show);
     b.title = label;
     b.setAttribute("aria-label", label);
-    b.setAttribute("aria-pressed", String(value === current));
+    b.setAttribute("aria-pressed", String(onTile));
     return b;
   };
   /** The calendar's choice and none, as words in the head: they have no look of their own. */

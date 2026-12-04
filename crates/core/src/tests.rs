@@ -3029,7 +3029,7 @@ fn every_look_has_one_place_in_the_pickers_groups() {
     let named = |o: Outfit| match o {
         Auto | None | WitchHat | SantaHat | PartyHat | BunnyEars | Sunglasses | WestCoast | FittedCap
         | MountainHat | Headband | Dreads | FrontKnot | Durag | Crown | BucketHat | ClockChain
-        | Headphones | ShutterShades | ChromeChain | EyePatch => o,
+        | Headphones | ShutterShades | ChromeChain | EyePatch | Combo(_, _) => o,
     };
     let all = [
         Auto,

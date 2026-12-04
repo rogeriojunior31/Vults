@@ -24,6 +24,7 @@ import { sameSession, sessionKey } from "../../session-key";
 import { ChatPanel, type ChatBackend } from "../../island/chat";
 import { Clock } from "../../clock";
 import { FOCUS_SCENE, Scene } from "../../island/scene";
+import { wireZecaPortrait } from "../../character/reactions";
 import { setZecaLook, setZecaSpecies } from "../../island/flock";
 import { icon } from "../../island/icons";
 import { sessionName, skipButton, statusText } from "../../island/views";
@@ -267,8 +268,7 @@ export function createNest(
     if (chat.clip(Clock.now()) === "idle" && !window.matchMedia("(prefers-reduced-motion: reduce)").matches
       && !document.body.classList.contains("still")) portrait.react("hello");
   } }, el("span", { class: "perch" }, portrait.canvas));
-  portraitButton.addEventListener("pointerenter", () => portrait.lookAt("front"));
-  portraitButton.addEventListener("pointerleave", () => portrait.lookAt(null));
+  wireZecaPortrait(portrait, portrait.canvas, portraitButton);
   portrait.canvas.setAttribute("aria-hidden", "true");
   chat.perchSlot.append(portraitButton);
   // Outside the scrolling log, the same scene introduces an empty chat and perches by its draft.

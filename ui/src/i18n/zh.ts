@@ -3936,4 +3936,6 @@ export default {
   "Continues last conversation": "继续上一次对话",
   "Back to scheduled tasks": "返回定时任务",
   "Prompts your specialists run on a schedule, with no window open.": "专家按计划在无窗口打开时运行的提示词。",
+  "Step #{n}": "第 {n} 步",
+  "Open in Changes": "在变更中打开",
 } satisfies Record<string, string>;

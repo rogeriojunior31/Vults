@@ -19,6 +19,7 @@ import { icon } from "../../island/icons";
 import { usageLabel, usageLevel } from "../../cost";
 import { DEADLINE_SOON_S, DEADLINE_URGENT_S, REQUEST_MS, paintClock, secondsLeft } from "../../deadline";
 import { createSessionStatusHolds } from "../../chat/status-hold";
+import { ageLabel, contextUsed, integrationLimits, isHermes, metricSource, metricsHealth, renderActivitySteps, responseTime, runningTime, sessionCost } from "./flock-steps";
 
 /** As on the island: the pointer resting on a bird this long pets it. */
 const PET_AFTER_MS = 1900;
@@ -135,78 +136,6 @@ function costChip(s: SessionView): HTMLElement | null {
   return span;
 }
 
-const isHermes = (s: SessionView): boolean => s.agent === "other" && s.agent_name === "hermes";
-const responseTime = (s: SessionView): boolean => s.metric_info?.time_kind === "model-response" || ["opencode","qwen","copilot"].includes(s.agent) || isHermes(s);
-
-function runningTime(s: SessionView): string {
-  if (s.elapsed_ms == null) return t("Not reported");
-  const seconds = Math.floor(s.elapsed_ms / 1000);
-  return seconds < 60 ? t("{n} s", { n: seconds }) : t("{n} min", { n: Math.floor(seconds / 60) });
-}
-
-function contextUsed(s: SessionView): string {
-  if (s.context_percent != null) return `${Math.round(s.context_percent)}%`;
-  return s.context_tokens == null ? t("Not reported") : t("{n} tokens", { n: s.context_tokens });
-}
-
-function sessionCost(s: SessionView): string {
-  if (s.cost_usd == null) return s.cost_estimated ? t("Price unavailable") : t("Not reported");
-  const value = s.cost_usd;
-  return `≈$${value > 0 && value < 0.01 ? value < 0.0001 ? "<0.0001" : value.toFixed(4) : value.toFixed(2)}`;
-}
-
-function ageLabel(seconds: number | null | undefined): string {
-  if (seconds == null) return t("Not received yet");
-  return seconds < 60 ? t("{n} s ago", { n: Math.floor(seconds) }) : t("{n} min ago", { n: Math.floor(seconds / 60) });
-}
-
-function metricsHealth(s: SessionView): string {
-  if (!isHermes(s) && !["claude", "codex", "opencode", "qwen", "copilot"].includes(s.agent) && !["kimi","droid","cursor","antigravity"].includes(s.agent_name ?? "")) return t("Metrics are not available for this agent yet.");
-  if (s.cost_failed) return t("The local cost could not be read. Context and time retain their last reports.");
-  if (s.metrics_failed) return t("Local session metrics could not be read. Check Settings → Agents.");
-  // Asking in its terminal, it reports nothing new: that is no fault of its status line.
-  const busy = !s.returned && (s.status === "working" || s.status === "thinking");
-  if (s.agent === "claude" && busy && (s.metrics_checked_age_secs ?? s.event_age_secs ?? 0) > 30)
-    return t("No recent metrics. Check the Claude status line in Settings → Agents.");
-  if (!["hermes","cursor","antigravity"].includes(s.agent_name ?? "") && s.agent !== "claude" && (s.metrics_checked_age_secs ?? 0) > 15)
-    return t("Metrics checks are delayed. The last readings are shown.");
-  if (s.metrics_age_secs == null) return t("Waiting for the first metrics report.");
-  return t("Metrics read {age}.", { age: ageLabel(s.metrics_age_secs) });
-}
-
-function metricSource(s: SessionView): string {
-  if (isHermes(s)) return t("Hermes plugin and local cost database");
-  if (s.agent_name === "kimi") return t("Local Kimi usage records");
-  if (s.agent_name === "droid") return t("Local Droid session summary");
-  if (s.agent_name === "cursor") return t("Cursor context before compaction");
-  if (s.agent_name === "antigravity") return t("Antigravity CLI status line");
-  switch (s.agent) {
-    case "copilot": return t("Local Copilot shutdown ledger");
-    case "claude": return t("Claude status line");
-    case "codex": return t("Local Codex session log");
-    case "opencode": return t("Local OpenCode database");
-    case "qwen": return t("Local Qwen chat log");
-    default: return t("Not reported");
-  }
-}
-
-function integrationLimits(s: SessionView): string[] {
-  const limits: string[] = [];
-  if (s.agent === "opencode") limits.push(t("In OpenCode 2, answer questions in its terminal."));
-  else if (s.agent !== "claude") limits.push(t("Answer questions in the agent's terminal."));
-  limits.push(s.agent === "claude" || s.agent === "codex"
-    ? t("Only turns started by Vults can be interrupted here.")
-    : t("Stopping this agent from Flock is not supported yet."));
-  if (s.agent === "qwen") limits.push(t("Qwen response time comes from its local usage ledger. API cost requires an unambiguous model price."));
-  if (s.agent === "opencode") limits.push(t("Response time counts completed model responses, excluding gaps and tool execution."));
-  if (s.agent === "copilot") limits.push(t("Copilot persists these totals at session shutdown. Premium requests are credits, not US dollars."));
-  if (s.agent_name === "droid") limits.push(t("Droid reports cumulative tokens. Its summary does not report current context or execution time."));
-  if (s.agent_name === "kimi") limits.push(t("Kimi usage covers the main agent wire records. Missing API duration stays unknown."));
-  if (s.agent_name === "cursor") limits.push(t("Cursor reports context before compaction. These hooks do not provide session cost or execution time."));
-  if (s.agent_name === "antigravity") limits.push(t("Antigravity metrics require its CLI status line. Desktop and IDE hooks alone do not report these numbers."));
-  return limits;
-}
-
 const inStatus = (s: SessionView, status: FlockPlace["status"]) =>
   status === "failed" ? s.status === "failed" || s.attention === "failed"
     : status === "working" ? (s.status === "working" || s.status === "thinking") && !s.silent && !s.returned
@@ -287,7 +216,10 @@ export function createFlock(on: FlockActions & FlockAsk): {
   // its temper says, and a pointer resting on it pets it, as on the island.
   const touch = birdTouch(scene, PET_AFTER_MS);
   const badges = el("div", { class: "badges" });
-  const sky = el("div", { class: "habitat-sky" }, scene.canvas, badges);
+  const hoverChip = el("div", { class: "habitat-hover-chip" });
+  hoverChip.hidden = true;
+  hoverChip.setAttribute("aria-hidden", "true");
+  const sky = el("div", { class: "habitat-sky" }, scene.canvas, badges, hoverChip);
   const heading = el("strong");
   const roosts = el("div", { class: "roost-cards" });
   // The count by the heading: how many sessions, and how many work.
@@ -546,6 +478,10 @@ export function createFlock(on: FlockActions & FlockAsk): {
   let policyRequest: string | null = null;
   const policyOpen = new Set<string>();
   const diffOpen = new Set<string>();
+  const expandedSteps = new Set<string>();
+  const stepDiffCache = new Map<string, Diff | null | undefined>();
+  let hoveredWireKey: string | null = null;
+  let hoveredListKey: string | null = null;
   /** Reuse feedback nodes while session updates redraw the decision around them. */
   const copyButtons = new Map<string, { text: string; action: string; name: string; button: HTMLButtonElement }>();
   const copyButton = (text: string, className: string, name: string, id: string, action = t("Copy")) => {
@@ -669,6 +605,27 @@ export function createFlock(on: FlockActions & FlockAsk): {
     return v.sessions.filter((s) => (!onlyNeeds || needsYou(s)) && inStatus(s, status) && (!q || said(s).includes(q)));
   };
 
+  const syncHighlight = () => {
+    for (const cardNode of roosts.querySelectorAll<HTMLElement>(".session-card")) {
+      const k = cardNode.dataset?.sessionKey;
+      cardNode.classList?.toggle("highlighted", !!k && k === hoveredWireKey);
+    }
+    for (const birdNode of badges.querySelectorAll<HTMLElement>(".habitat-bird")) {
+      const k = birdNode.dataset?.sessionKey;
+      birdNode.classList?.toggle("highlighted", !!k && k === hoveredListKey);
+    }
+    const hovered = hoveredWireKey && view ? view.sessions.find((s) => key(s) === hoveredWireKey) : null;
+    const slot = hoveredWireKey ? scene.slots().find((s) => s.key === hoveredWireKey) : null;
+    if (hovered && slot) {
+      hoverChip.textContent = [named(hovered), agentName(hovered), stateText(hovered)].join(" · ");
+      const skyW = sky.clientWidth || 440;
+      const center = Math.max(72, Math.min(skyW - 72, Math.round(slot.x + slot.width / 2)));
+      hoverChip.style.left = `${center}px`;
+      hoverChip.hidden = false;
+    } else hoverChip.hidden = true;
+  };
+  scene.onHoverSession = (k) => { hoveredWireKey = k; syncHighlight(); };
+
   /** Over each vult a button (its name and state on hover and for a screen reader; a click puts it
    *  in front) and its badge when its state asks for one. */
   const drawSky = () => {
@@ -688,8 +645,20 @@ export function createFlock(on: FlockActions & FlockAsk): {
         const ask = (v.waiting ?? []).find(w => askedBy(w, s)) ?? (v.approval && askedBy(v.approval, s) ? v.approval : null);
         const destructive = ask?.why === "destructive" && !ask.questions.length;
         const returned = !!s.returned;
+        const activeWork = (s.status === "working" || s.status === "thinking") && !s.returned && !s.waiting;
+        const attention = waits(s);
         const label = [sessionName(s), agentName(s), machineLabel(s), stateText(s), destructive ? t("Destructive: no policy ever allows it") : null].filter(Boolean).join(" · ");
-        const b = fid(el("button", { class: `habitat-bird${front && key(front) === slot.key ? " front" : ""}`, onclick: () => s.specialist && on.openSpecialist ? on.openSpecialist(s) : on.focus(s) }), `bird:${slot.key}`);
+        const b = fid(el("button", {
+          class: `habitat-bird${front && key(front) === slot.key ? " front" : ""}${activeWork ? " working" : ""}${attention ? " attention" : ""}${hoveredListKey === slot.key ? " highlighted" : ""}`,
+          onclick: () => {
+            if (s.specialist && on.openSpecialist) { on.openSpecialist(s); return; }
+            on.focus(s);
+            const target = [...roosts.querySelectorAll<HTMLElement>(".session-card")].find((node) => node.dataset?.sessionKey === slot.key);
+            target?.scrollIntoView?.({ block: "nearest", behavior: calmNow() ? "auto" : "smooth" });
+          },
+        }), `bird:${slot.key}`);
+        b.dataset.sessionKey = slot.key;
+        b.style.setProperty("--bird-color", sessionColor(s));
         menuOn(b, s);
         touch.wire(b, slot.key);
         b.style.left = `${slot.x - 4}px`;
@@ -716,6 +685,7 @@ export function createFlock(on: FlockActions & FlockAsk): {
         ? [el("span", { class: `habitat-more${v.sessions.slice(columns).some(needsYou) ? " needs" : ""}`, text: `+${v.sessions.length - columns}` })]
         : []),
     );
+    syncHighlight();
   };
 
   /** One column per bird the pane has room for, up to the habitat's eight; a bird over each card. */
@@ -747,9 +717,18 @@ export function createFlock(on: FlockActions & FlockAsk): {
     return chip;
   };
   const roost = (s: SessionView, front: boolean) => {
-    const b = fid(el("button", { class: "roost-card", onclick: () => {
+    const k = key(s);
+    const isRunning = (s.status === "working" || s.status === "thinking") && !s.returned && !s.waiting;
+    const b = fid(el("button", { class: `roost-card session-card${hoveredWireKey === k ? " highlighted" : ""}`, onclick: () => {
       choosing = false; element.classList.remove("choosing-session"); back.focus(); on.focus(s);
-    } }), `roost:${key(s)}`);
+    } }), `roost:${k}`);
+    b.dataset.sessionKey = k;
+    const enter = () => { hoveredListKey = k; scene.setHighlightedSession(k); syncHighlight(); };
+    const leave = () => { if (hoveredListKey === k) { hoveredListKey = null; scene.setHighlightedSession(null); syncHighlight(); } };
+    b.addEventListener("pointerenter", (e) => { if ((e as PointerEvent).pointerType !== "touch") enter(); });
+    b.addEventListener("pointerleave", leave);
+    b.addEventListener("focus", enter);
+    b.addEventListener("blur", leave);
     menuOn(b, s);
     b.style.setProperty("--bird-color", sessionColor(s));
     b.setAttribute("aria-pressed", String(front));
@@ -765,7 +744,7 @@ export function createFlock(on: FlockActions & FlockAsk): {
           : s.context_percent == null ? contextUsed(s) : t("Context used: {percent}%", { percent: Math.round(s.context_percent) })]
         .filter(Boolean).join(" · ");
     b.append(
-      el("div", { class: "roost-label" }, el("strong", { text: named(s) }), machineChip(s), el("span", { class: `roost-sub ${tone(s)}`, text: stateText(s) }), marker(needsYou(s))),
+      el("div", { class: "roost-label" }, el("strong", { text: named(s) }), machineChip(s), el("span", { class: `roost-sub ${tone(s)}${isRunning ? " running" : ""}`.trim(), text: stateText(s) }), marker(needsYou(s))),
       el("div", { class: "roost-agent", text: (s.named || s.title) && s.project ? `${s.project} · ${done}` : done }),
     );
     const meter = contextMeter(s);
@@ -960,7 +939,8 @@ export function createFlock(on: FlockActions & FlockAsk): {
     // With two or more waiting, the line answers the one in front; on a narrow window, where the
     // line is out of sight beside the card, the card keeps it (CSS shows one of the two).
     const laneOwns = !!permission && laneDecides === permission.request;
-    const tag = el("span", { class: "agent-tag" }, el("span", { class: "agent-dot" }), el("span", { text: agentName(s) }));
+    const isRunning = (s.status === "working" || s.status === "thinking") && !s.returned && !s.waiting;
+    const tag = el("span", { class: "agent-tag" }, el("span", { class: `agent-dot${isRunning ? " running" : ""}` }), el("span", { text: agentName(s) }));
     tag.style.color = sessionColor(s);
     tag.title = agentName(s);
     return el(
@@ -1113,32 +1093,35 @@ export function createFlock(on: FlockActions & FlockAsk): {
     return out;
   };
 
-  const activity = (s: SessionView): HTMLElement[] => {
-    const steps = tickerSteps(s);
-    if (!steps.length) return [el("p", { class: "detail-footnote", text: t("No steps yet.") })];
-    const first = s.step_count - s.steps.length + 1;
-    const latest = steps.at(-1)?.n;
-    return steps
-      .slice(-8)
-      .reverse()
-      .map((step) => {
-        // The wall-clock time it started, as the prototype writes it (14:21); its number before
-        // the app said the time.
-        const at = s.step_at?.[step.n - first] ?? null;
-        const time = el("time", { text: at === null ? `#${step.n}` : clock(at) });
-        if (at !== null) {
-          time.dateTime = new Date(at * 1000).toISOString();
-          time.title = `#${step.n}`;
+  const activity = (s: SessionView): HTMLElement[] =>
+    renderActivitySteps(s, {
+      steps: tickerSteps(s),
+      expanded: expandedSteps,
+      diffCache: stepDiffCache,
+      diffRows,
+      clock,
+      onOpenDiff: (step) => showChange(s, step),
+      onToggle: (step, expand) => {
+        const stepKey = `${key(s)}:${step.n}`;
+        if (expand) expandedSteps.add(stepKey);
+        else expandedSteps.delete(stepKey);
+        if (expand && step.diff && !stepDiffCache.has(stepKey)) {
+          stepDiffCache.set(stepKey, undefined);
+          void on.diff(s, step.n).then((d) => {
+            stepDiffCache.set(stepKey, d);
+            draw();
+          }, () => {
+            stepDiffCache.set(stepKey, null);
+            draw();
+          });
         }
-        // Its mark: what it changed, else the latest while the session is still at it (working, or
-        // waiting on a card), else done.
-        const busy = s.status === "working" || s.status === "approval" || s.status === "question";
-        // Its change, else whether it still runs or is done, as an icon with words for a reader.
-        const mark = step.diff ? el("span", { text: `+${step.diff.added}` })
-          : (() => { const running = step.n === latest && busy; const m = icon(running ? "chevron" : "check", 13, 2); m.setAttribute("role", "img"); m.setAttribute("aria-label", running ? t("Running") : t("Done")); return m; })();
-        return el("div", { class: "activity-row" }, time, el("div", {}, el("strong", { text: step.text })), mark);
-      });
-  };
+        draw();
+        if (expand) {
+          const btn = element.querySelector<HTMLElement>(`[data-fid="act:step:${step.n}"]`);
+          btn?.parentElement?.querySelector?.(".activity-step-detail")?.scrollIntoView?.({ block: "nearest", behavior: calmNow() ? "auto" : "smooth" });
+        }
+      },
+    });
 
   const context = (s: SessionView): HTMLElement[] => {
     const entry = AGENTS.find(a => a.id === (s.agent === "other" ? s.agent_name : s.agent));
@@ -1185,10 +1168,12 @@ export function createFlock(on: FlockActions & FlockAsk): {
 
   function contextMeter(s: SessionView): HTMLElement | null {
     if (s.context_percent == null) return null;
-    const meter = el("meter", { class: "session-context-meter" });
+    const pct = s.context_percent;
+    const level = pct >= 90 ? " critical" : pct >= 70 ? " warn" : "";
+    const meter = el("meter", { class: `session-context-meter${level}` });
     meter.setAttribute("min", "0"); meter.setAttribute("max", "100");
-    meter.setAttribute("value", String(s.context_percent));
-    meter.setAttribute("aria-label", t("Context used: {percent}%", { percent: Math.round(s.context_percent) }));
+    meter.setAttribute("value", String(pct));
+    meter.setAttribute("aria-label", t("Context used: {percent}%", { percent: Math.round(pct) }));
     return meter;
   }
 
@@ -1602,7 +1587,16 @@ export function createFlock(on: FlockActions & FlockAsk): {
       relabel();
       draw();
     },
-    destroy: () => { if (ticking !== null) { clearInterval(ticking); ticking = null; } window.clearTimeout(workspaceTimer); workspaceTimer = undefined; statusHolds.dispose(); },
+    destroy: () => {
+      if (ticking !== null) { clearInterval(ticking); ticking = null; }
+      window.clearTimeout(workspaceTimer);
+      workspaceTimer = undefined;
+      hoveredWireKey = null;
+      hoveredListKey = null;
+      expandedSteps.clear();
+      stepDiffCache.clear();
+      statusHolds.dispose();
+    },
     setZeca: (shown) => { zeca = shown; draw(); },
     setActive: (shown) => {
       if (!shown) closeMenu(false);

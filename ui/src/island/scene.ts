@@ -15,6 +15,7 @@ import { perchOf } from "../character/zeca";
 import { clipFor, emoteFor } from "./behavior";
 import { perchedSignature } from "../character/flock";
 import { behaviorOf, fidgetDelay, gestureOf, temperOf } from "../character/flock/temper";
+import { ZecaReactions, reactionEmoteClip, type GazeDirection, type ReactionKind } from "../character/reactions";
 
 /** A bird reacts to the pointer coming over it at most this often. */
 const NOTICED_EVERY_MS = 8_000;
@@ -31,145 +32,28 @@ import { dayPart } from "./daypart";
 /** The clips a human must see: they never wait behind a stretch. */
 const URGENT_CLIPS = new Set(["approval", "question", "fail"]);
 
-/** Where everything sits, in CSS pixels. */
-export interface SceneLayout {
-  width: number;
-  height: number;
-  /** A wire across the whole canvas at this row; null puts a short perch under each bird. */
-  wire: number | null;
-  zeca: { x: number; wire: number; scale: number } | null;
-  vults: {
-    scale: number;
-    max: number;
-    at: (slot: number) => { x: number; wire: number };
-  };
-  /** Highest row a flight may reach. */
-  skyTop: number;
-  /** Birds fly in and off (it needs room); otherwise they just appear and go. */
-  flights: boolean;
-  /** A vult sits at its place in the list, and moves up when one above it leaves. */
-  reflow: boolean;
-  /** A mark over each bird's head for its state (a bang, a thought bubble); off where it won't fit. */
-  emotes: boolean;
-}
+import { BIRD_W, onScreen, zoomed, type SceneLayout } from "./scene-layouts";
 
-/** A layout in CSS pixels, in screen pixels under `zoom`: the places and wire move, the scales stay.
- *  Whole pixels: a fraction would stretch a column of the canvas and smear the wire over two rows. */
-function onScreen(layout: SceneLayout, zoom: number): SceneLayout {
-  if (zoom === 1) return { ...layout };
-  const z = (n: number) => Math.round(n * zoom);
-  return {
-    ...layout,
-    width: z(layout.width),
-    height: z(layout.height),
-    wire: layout.wire === null ? null : z(layout.wire),
-    skyTop: z(layout.skyTop),
-    zeca: layout.zeca && { ...layout.zeca, x: z(layout.zeca.x), wire: z(layout.zeca.wire) },
-    vults: { ...layout.vults, at: zoomed(layout.vults.at, zoom) },
-  };
-}
-
-/** Places in CSS pixels, as whole screen pixels under `zoom`. */
-function zoomed(at: SceneLayout["vults"]["at"], zoom: number): SceneLayout["vults"]["at"] {
-  if (zoom === 1) return at;
-  return (slot) => {
-    const p = at(slot);
-    return { x: Math.round(p.x * zoom), wire: Math.round(p.wire * zoom) };
-  };
-}
-
-/** Width of a perched bird at 1x, in CSS pixels. */
-export const BIRD_W = 24;
-
-/** Mini, the pill (ADR 0006, the prototype's): no text, only the flock. Zeca on the left, up to
- *  eight vults spread along the wire after him. */
-export const COMPACT_W = 340;
-export const COMPACT_H = 38;
-export const COMPACT_SCENE: SceneLayout = {
-  width: COMPACT_W,
-  height: COMPACT_H,
-  wire: 33,
-  zeca: { x: 12, wire: 33, scale: 1 },
-  vults: {
-    scale: 1,
-    max: 8,
-    at: (slot) => ({ x: 52 + slot * 36, wire: 33 }),
-  },
-  skyTop: 0,
-  flights: true,
-  reflow: false,
-  // No room over their heads: the badges say it.
-  emotes: false,
-};
-
-/** The pill's places for `n` vults: spread evenly from after Zeca to the right end. */
-export function compactAt(n: number, width = COMPACT_W, reserved = 0): SceneLayout["vults"]["at"] {
-  const first = 52;
-  const last = Math.max(first, width - 14 - BIRD_W - reserved);
-  const step = n > 1 ? (last - first) / (n - 1) : 0;
-  return (slot) => ({ x: Math.round(first + slot * step), wire: 33 });
-}
-
-/** The focus card: Zeca large, on his own piece of wire. */
-/** Zeca large (3x) on his own piece of wire, with room over his head for a mark. */
-export const FOCUS_W = 112;
-export const FOCUS_H = 108;
-export const FOCUS_SCENE: SceneLayout = {
-  width: FOCUS_W,
-  height: FOCUS_H,
-  wire: 96,
-  zeca: { x: (FOCUS_W - 3 * 24) / 2, wire: 96, scale: 3 },
-  vults: { scale: 1, max: 0, at: () => ({ x: 0, wire: 0 }) },
-  skyTop: 0,
-  flights: false,
-  reflow: false,
-  emotes: true,
-};
-
-/** Quick's habitat (ADR 0006, the prototype's): every other session's vult at 2x on one wire across
- *  the island, its name under it; a click picks one. */
-export const HABITAT_W = 420;
-export const HABITAT_H = 84;
-/** Places on the wire, and each vult's column: its bird in the middle, its name under it. */
-export const HABITAT_PLACES = 6;
-export const HABITAT_COLUMN = HABITAT_W / HABITAT_PLACES;
-export const HABITAT_SCENE: SceneLayout = {
-  width: HABITAT_W,
-  height: HABITAT_H,
-  wire: 78,
-  zeca: null,
-  vults: {
-    scale: 2,
-    // Six places; past them the last is the island's +N, for the rest.
-    max: HABITAT_PLACES,
-    at: (slot) => ({ x: Math.round(slot * HABITAT_COLUMN + (HABITAT_COLUMN - BIRD_W * 2) / 2), wire: 78 }),
-  },
-  skyTop: 0,
-  flights: true,
-  reflow: true,
-  emotes: true,
-};
-
-/** The Nest's Flock (ADR 0006, the prototype's stage): the flock at 3x on one wire across the
- *  pane, one bird over each roost card (`Scene.resize` sets the width and the places). */
-export const NEST_HABITAT_W = 440;
-export const NEST_HABITAT_H = 126;
-export const NEST_HABITAT_WIRE = 116;
-export const NEST_HABITAT_SCENE: SceneLayout = {
-  width: NEST_HABITAT_W,
-  height: NEST_HABITAT_H,
-  wire: NEST_HABITAT_WIRE,
-  zeca: null,
-  vults: {
-    scale: 3,
-    max: 4,
-    at: (slot) => ({ x: slot * 110 + 19, wire: NEST_HABITAT_WIRE }),
-  },
-  skyTop: 0,
-  flights: true,
-  reflow: true,
-  emotes: true,
-};
+export {
+  BIRD_W,
+  COMPACT_H,
+  COMPACT_SCENE,
+  COMPACT_W,
+  compactAt,
+  FOCUS_H,
+  FOCUS_SCENE,
+  FOCUS_W,
+  HABITAT_COLUMN,
+  HABITAT_H,
+  HABITAT_PLACES,
+  HABITAT_SCENE,
+  HABITAT_W,
+  NEST_HABITAT_H,
+  NEST_HABITAT_SCENE,
+  NEST_HABITAT_W,
+  NEST_HABITAT_WIRE,
+  type SceneLayout,
+} from "./scene-layouts";
 
 /** No flights when the user asked for less motion (or the lab takes a still). */
 const calm = () =>
@@ -252,8 +136,13 @@ export class Scene {
   private dpr = pixelRatio();
   private readonly layout: SceneLayout;
   private zeca: Flock | null = null;
+  /** Called when the hovered session bird changes on the wire. */
+  onHoverSession?: (key: string | null) => void;
   /** The session whose bird the pointer is over (`hover`). */
   private hovered: string | null = null;
+  /** The session highlighted externally (e.g. hovering its `.session-card`). */
+  private highlighted: string | null = null;
+  private readonly zecaReactions = new ZecaReactions({ now: () => Clock.now(), reducedMotion: calm });
   /** The session in front at the last update, if any. */
   private frontKey: string | null = null;
   private readonly vults = new Map<string, Vult>();
@@ -261,7 +150,7 @@ export class Scene {
   /** One frame cache per species: frames are cached by object, and each set has its own. */
   private readonly caches = new Map<SpriteSet, FrameCache>();
   /** Cached between theme changes; style reads on every frame are expensive. */
-  private colors: ({ wire: string; remote: string } & Record<Tint, string>) | null = null;
+  private colors: ({ wire: string; remote: string; mark?: string } & Record<Tint, string>) | null = null;
   /** One accent map per color, so a frame at 30 fps allocates none for the bands. */
   private readonly accents = new Map<string, { A: string }>();
   private accentOf(color: string): { A: string } {
@@ -301,8 +190,6 @@ export class Scene {
     });
   }
 
-
-
   private size(height: number): void {
     this.canvas.width = this.layout.width * this.dpr;
     this.canvas.height = height * this.dpr;
@@ -337,7 +224,39 @@ export class Scene {
   setActive(on: boolean): void {
     if (on === this.active) return;
     this.active = on;
+    if (!on) this.zecaReactions.reset();
     this.schedule(on ? 0 : null);
+  }
+
+  /** Highlights a session's bird on the wire (subtle wake/glance) without moving hit targets. */
+  setHighlightedSession(key: string | null): void {
+    if (key === this.highlighted) return;
+    const now = Clock.now();
+    const before = this.highlighted;
+    this.highlighted = key;
+    let changed = false;
+    if (before && before !== this.hovered) {
+      const prev = this.vults.get(before);
+      if (prev && !prev.leaving && prev.glanceUntil === undefined) changed = prev.bird.lookAt(null, now) || changed;
+    }
+    if (key) {
+      const next = this.vults.get(key);
+      if (next && !next.leaving) {
+        if (next.roosting && !calm() && next.clip === "idle" && next.bird.react("wake", now)) {
+          next.roosting = false;
+          next.idleSince = now;
+          next.bird.want("idle", now);
+          changed = true;
+        } else if (!next.roosting) {
+          changed = next.bird.lookAt("front", now) || changed;
+        }
+      }
+    }
+    if (changed || this.active) this.schedule(0);
+  }
+
+  highlightedSession(): string | null {
+    return this.highlighted;
   }
 
   /** Where each perched bird is, in CSS pixels. The front spot's key is "zeca", whoever sits there. */
@@ -564,7 +483,7 @@ export class Scene {
     const birds: [string, Flock][] = [...this.vults.values()].filter((v) => !v.leaving).map((v) => [v.key, v]);
     if (this.zeca) birds.push(["zeca", this.zeca]);
     for (const [spot, v] of birds) {
-      const over = spot === k && !v.roosting;
+      const over = (spot === k || spot === this.highlighted) && !v.roosting;
       // Zeca on his own wire only looks at you (his clicks and preens are his own); a session's
       // bird does as its temper says: a condor does not even look.
       const zeca = v.key === "zeca";
@@ -575,7 +494,7 @@ export class Scene {
       // Coming over it, once in a while: a timid one starts, a restless one fusses, a bold one
       // shows off. Only idle on the wire and in sight (not working, up in the sky, or over a card),
       // never with less motion.
-      if (over && entered && noticed.clip && !calm() && this.idleHere(v) && now - (v.noticedAt ?? -Infinity) >= NOTICED_EVERY_MS) {
+      if (spot === k && !v.roosting && entered && noticed.clip && !calm() && this.idleHere(v) && now - (v.noticedAt ?? -Infinity) >= NOTICED_EVERY_MS) {
         let clip = noticed.clip;
         if (clip === "signature" && !perchedSignature(v.set)) clip = "preen";
         if (v.bird.react(clip, now)) {
@@ -584,6 +503,7 @@ export class Scene {
         }
       }
     }
+    if (entered) this.onHoverSession?.(k);
     if (changed) this.schedule(0);
   }
 
@@ -624,8 +544,35 @@ export class Scene {
     return true;
   }
 
+  /** Updates Zeca's pointer gaze target (delayed ~140ms) and hover-heart dwell state. */
+  setZecaPointer(dir: GazeDirection | null, hovering = dir === "center"): void {
+    const now = Clock.now();
+    this.zecaReactions.setPointer(dir, now);
+    this.zecaReactions.setHovering(hovering, now);
+    this.schedule(0);
+  }
+
+  /** Handles a click on Zeca's sprite (1 -> annoyed ruffle, 3 within 1.7s -> dizzy). */
+  clickZeca(): ReactionKind | null {
+    if (!this.zeca || this.zeca.key !== "zeca" || calm()) return null;
+    const now = Clock.now();
+    const kind = this.zecaReactions.onClick(now);
+    if (kind === "annoyed") this.zeca.bird.react("threat", now) || this.zeca.bird.react("startle", now);
+    else if (kind === "dizzy") this.zeca.bird.react("fail", now);
+    if (kind) this.schedule(0);
+    return kind;
+  }
+
+  zecaReactionState(now = Clock.now()) {
+    return this.zecaReactions.step(now);
+  }
+
   /** Where Zeca looks while resting (the pointer's side, or at you). */
   lookAt(look: "left" | "right" | "front" | null): void {
+    if (this.zeca?.key === "zeca") {
+      this.setZecaPointer(look === "front" ? "center" : look, false);
+      return;
+    }
     if (this.zeca?.bird.lookAt(look, Clock.now())) this.schedule(0);
   }
 
@@ -647,9 +594,9 @@ export class Scene {
    * Draws the mark over a bird's head for its state, centred over whatever head pose it is in
    * (in flight there is no head layer: no mark). Returns when it next changes.
    */
-  private emote(f: Flock, shot: Shot, scale: number, now: number, top = -Infinity): number {
-    const name = f.roosting ? "sleep" : f.emote;
-    const clip = name && this.layout.emotes ? f.set.emotes?.[name] : undefined;
+  private emote(f: Flock, shot: Shot, scale: number, now: number, top = -Infinity, extraEmote: string | null = null): number {
+    const name = f.roosting ? "sleep" : (f.emote ?? extraEmote);
+    const clip = name && this.layout.emotes ? (f.set.emotes?.[name] ?? reactionEmoteClip(f.set, name)) : undefined;
     // Asleep the head is turned back onto the back, its own part: the mark sits over its crown.
     const head = shot.frame.layers.find(([part]) => part.startsWith("head") || part === "sleep_head");
     if (!clip || !head || shot.flip) return Infinity;
@@ -746,6 +693,7 @@ export class Scene {
       this.colors = {
         wire: v("--wire", "#3a3a40"),
         remote: v("--fg-dim", "#9aa0aa"),
+        mark: v("--mark", "#e2e6da"),
         ...(Object.fromEntries(TINTS.map((tint) => [tint, v(`--agent-${tint}`, "")])) as Record<Tint, string>),
       };
     }
@@ -805,11 +753,16 @@ export class Scene {
       if (v.glanceUntil !== undefined) {
         if (now >= v.glanceUntil || v.roosting) {
           v.glanceUntil = undefined;
-          if (v.key !== this.hovered) v.bird.lookAt(null, now);
+          if (v.key !== this.hovered && v.key !== this.highlighted) v.bird.lookAt(null, now);
         } else next = Math.min(next, v.glanceUntil - now);
       }
       const s = v.bird.shot(now);
       this.cache(v.set).drawShot(ctx, s, vults.scale * this.dpr, accent(v));
+      if (v.key === this.highlighted && !v.bird.isFlying()) {
+        const at = vults.at(v.slot), d = this.dpr;
+        ctx.fillStyle = colors.mark ?? colors.wire;
+        ctx.fillRect(Math.round((at.x + 2) * d), Math.round(at.wire * d), Math.round((BIRD_W * vults.scale - 4) * d), Math.max(2, Math.round(2 * d)));
+      }
       // A distro's session: a small dot on the wire by its feet, so the pill tells it from this
       // computer's (the open island and the Nest also name its machine).
       if (v.remote && !v.bird.isFlying()) {
@@ -825,6 +778,12 @@ export class Scene {
       // The front session's bird has its temper too (Zeca on the empty wire keeps his signature).
       if (this.zeca.key !== "zeca") next = Math.min(next, this.fidget(this.zeca, now, paused));
       const z0 = this.zeca;
+      const zr = z0.key === "zeca" ? this.zecaReactions.step(now) : null;
+      if (zr) {
+        z0.bird.lookAt(zr.birdLook, now);
+        if (zr.triggeredPose === "preen" && !z0.roosting && !paused) z0.bird.react("preen", now);
+        next = Math.min(next, this.zecaReactions.nextChange(now));
+      }
       // With nobody on the wire, Zeca is all there is to watch: now and then he does his own thing.
       if (z0.alone && z0.signatureAt !== undefined && !z0.roosting && !calm() && perchedSignature(z0.set)) {
         // A slot missed while the scene was off screen is not played late: it starts over.
@@ -835,10 +794,10 @@ export class Scene {
         }
         next = Math.min(next, z0.signatureAt - now);
       }
-      const z = this.zeca.bird.shot(now);
+      const z = this.zeca.bird.shot(now, !!zr?.blinking && !z0.roosting && !paused);
       this.cache(this.zeca.set).drawShot(ctx, z, zeca.scale * this.dpr, accent(this.zeca));
       // A hat lifts the top of his head: with no room over it, the mark goes beside it.
-      next = Math.min(next, this.emote(this.zeca, z, zeca.scale, paused ? 0 : now, 0));
+      next = Math.min(next, this.emote(this.zeca, z, zeca.scale, paused ? 0 : now, 0, zr?.emote ?? null));
       next = Math.min(next, this.zeca.bird.nextChange(now));
     }
     ctx.globalAlpha = 1;
