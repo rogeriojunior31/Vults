@@ -109,17 +109,19 @@
   align-items: center;
   gap: 7px;
   min-height: 47px;
-  padding: 14px 0;
+  padding: 14px 4px;
   flex: none;
-  font-size: 12px;
+  font-size: 12.5px;
   white-space: nowrap;
   color: var(--soft);
+  transition: color var(--motion-fast) var(--ease-out);
 }
 .suite-tab:hover {
   color: var(--fg);
 }
 .suite-tab.on {
-  color: var(--fg);
+  color: var(--fg-bright);
+  font-weight: 550;
 }
 .suite-tab.on::after {
   content: "";
@@ -128,6 +130,7 @@
   bottom: 0;
   left: 0;
   height: 2px;
+  border-radius: 999px 999px 0 0;
   background: var(--mark);
 }
 .suite-tab .nav-count {

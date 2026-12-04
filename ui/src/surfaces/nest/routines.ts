@@ -308,7 +308,56 @@ export function createNestRoutines(api: NestRoutinesApi): {
       } else if (!specialists.length) {
         body.push(el("p", { class: "note", text: t("Create a specialist first: a scheduled task runs as one.") }));
       } else if (!tasks.length) {
-        body.push(el("p", { class: "note", text: t("No scheduled tasks yet.") }));
+        const templates = [
+          {
+            name: t("Morning PR brief"),
+            prompt: t("Summarize open pull requests, failing checks, and anything waiting for my review."),
+            when: t("Weekdays at 09:00"),
+            time: "09:00",
+          },
+          {
+            name: t("Midday test check"),
+            prompt: t("Review recent commits in the workspace and flag any broken tests or risky changes."),
+            when: t("Weekdays at 13:00"),
+            time: "13:00",
+          },
+          {
+            name: t("End-of-day wrap-up"),
+            prompt: t("List what shipped today, open TODOs, and suggested next steps for tomorrow."),
+            when: t("Weekdays at 18:00"),
+            time: "18:00",
+          },
+        ];
+        body.push(el("div", { class: "routine-empty-state" },
+          el("div", { class: "routine-empty-head" },
+            el("strong", { text: t("No scheduled tasks yet.") }),
+            el("p", { class: "note", text: t("Pick a starting template or create your own schedule.") }),
+          ),
+          el("div", { class: "routine-templates" }, ...templates.map((tpl) => {
+            const btn = el("button", {
+              class: "routine-template",
+              onclick: () => {
+                note = "";
+                confirmingDelete = null;
+                editing = {
+                  ...initialDraft(null, specialists),
+                  name: tpl.name,
+                  prompt: tpl.prompt,
+                  kind: "weekdays",
+                  time: tpl.time,
+                  days: ["mon", "tue", "wed", "thu", "fri"],
+                };
+                paint();
+              },
+            },
+              el("strong", { text: tpl.name }),
+              el("span", { text: tpl.prompt }),
+              el("small", { text: tpl.when }),
+            );
+            btn.type = "button";
+            return btn;
+          })),
+        ));
       } else {
         body.push(el("div", { class: "routine-list" }, ...tasks.map((task) => renderTask(task, specialists))));
       }

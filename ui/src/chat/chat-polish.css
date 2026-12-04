@@ -2,31 +2,31 @@
    clean single-line composer, refined message bubbles, and sidebar hierarchy. */
 
 /* 1. Room stage atmosphere & header polish */
-.nest-chat .chat-main {
+.nest-chat .chat .chat-main {
   background: radial-gradient(
-    ellipse 72% 38% at 50% 0%,
+    ellipse 74% 40% at 50% 0%,
+    color-mix(in srgb, var(--mark) 9%, transparent),
+    transparent 74%
+  );
+}
+[data-theme="light"] .nest-chat .chat .chat-main {
+  background: radial-gradient(
+    ellipse 74% 40% at 50% 0%,
     color-mix(in srgb, var(--mark) 6%, transparent),
     transparent 74%
   );
 }
-[data-theme="light"] .nest-chat .chat-main {
-  background: radial-gradient(
-    ellipse 72% 38% at 50% 0%,
-    color-mix(in srgb, var(--mark) 5%, transparent),
-    transparent 74%
-  );
-}
 
-.nest-chat .chat-intro {
-  gap: 6px;
+.nest-chat .chat .chat-intro {
+  gap: 8px;
 }
-.nest-chat .chat-greeting {
+.nest-chat .chat .chat-greeting {
   font-size: 24px;
   font-weight: 600;
   letter-spacing: -0.025em;
   color: var(--fg-bright);
 }
-.nest-chat .chat-caption {
+.nest-chat .chat .chat-caption {
   color: var(--fg-dim);
   font-size: 13.5px;
 }
@@ -84,19 +84,20 @@
 }
 
 /* 2. Interactive suggested prompt cards in Room's empty state */
-.nest-chat .suggestions {
+.nest-chat .chat .suggestions {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   gap: 10px;
   width: min(560px, 100%);
-  margin-top: 8px;
+  margin-top: 10px;
 }
-.nest-chat .suggestions .suggestion,
+.nest-chat .chat .suggestions .suggestion,
 .chat:not(.compact) .suggestions button {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  min-height: 46px;
   padding: 12px 14px;
   border-radius: 12px;
   border: 1px solid color-mix(in srgb, var(--border-hover) 65%, var(--border));
@@ -164,7 +165,7 @@
   box-shadow: none;
 }
 
-.nest-chat .composer-foot {
+.nest-chat .chat .composer-foot {
   border-top: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
   padding-top: 8px;
   margin-top: 4px;
@@ -199,7 +200,18 @@
   background: var(--border);
 }
 
-/* 4. Refined message bubbles & sidebar hierarchy in Nest Chat */
+/* 4. Refined message bubbles, composer pills & sidebar hierarchy in Nest Chat */
+.nest-chat .chat .composer-foot .place {
+  padding: 4px 8px;
+  border-radius: 8px;
+  transition: background-color 140ms var(--ease-out), color 140ms var(--ease-out);
+}
+.nest-chat .chat .composer-foot .place:hover {
+  background: var(--raised);
+}
+.nest-chat .chat .composer-foot .engine-box .place > span {
+  max-width: 150px;
+}
 .nest-chat .msg.me {
   border-radius: 14px 14px 4px 14px;
   background: color-mix(in srgb, var(--raised) 88%, var(--panel));
@@ -211,21 +223,31 @@
   border: 1px solid var(--border);
   background: color-mix(in srgb, var(--bg) 70%, var(--panel));
 }
+.nest-chat .nest-recent-new,
 .nest-chat .chat-rail .new-chat,
 .nest-chat .history-new {
-  font-weight: 500;
-  background: color-mix(in srgb, var(--raised) 90%, var(--panel));
-  border-color: color-mix(in srgb, var(--border-hover) 70%, var(--border));
+  font-weight: 600;
+  color: var(--fg-bright);
+  background: color-mix(in srgb, var(--raised) 92%, var(--float));
+  border-color: color-mix(in srgb, var(--border-hover) 80%, var(--border));
   transition: background-color 140ms var(--ease-out), border-color 140ms var(--ease-out), transform 100ms var(--ease-out);
 }
+.nest-chat .nest-recent-new:hover,
 .nest-chat .chat-rail .new-chat:hover,
 .nest-chat .history-new:hover {
   background: var(--float);
-  border-color: color-mix(in srgb, var(--mark) 35%, var(--border-hover));
+  border-color: color-mix(in srgb, var(--mark) 40%, var(--border-hover));
 }
+.nest-chat .nest-recent-new:active,
 .nest-chat .chat-rail .new-chat:active,
 .nest-chat .history-new:active {
   transform: scale(0.985);
+}
+.nest-chat .nest-recent .view-state {
+  border-color: transparent;
+  background: transparent;
+  padding-inline: 4px;
+  color: var(--fg-dim);
 }
 
 /* 5. Crisp popover, model picker, and attachment chip entrances + chevron rotation */
