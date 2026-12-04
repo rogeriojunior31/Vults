@@ -2,6 +2,7 @@
 section.agent-preview .agent-preview-catalogue {
   display: flex;
   flex-direction: column;
+  align-items: stretch; /* the roster spans the page, not one card */
   gap: 16px;
 }
 
@@ -87,11 +88,8 @@ section.agent-preview .specialist-hub-hero .agent-preview-hero {
   background: radial-gradient(circle at 50% 58%, color-mix(in srgb, var(--mark) 18%, transparent), transparent 70%);
 }
 
-section.agent-preview .specialist-hub-hero .agent-preview-hero canvas {
-  max-width: 100%;
-  max-height: 100%;
-  object-fit: contain;
-}
+/* The scene sizes its canvas inline (192x176): drawn at half size, ratio kept, the whole bird shows. */
+section.agent-preview .specialist-hub-hero .agent-preview-hero canvas { transform: scale(0.5); transform-origin: 0 0; place-self: start; }
 
 section.agent-preview .specialist-hub-hero-info {
   display: flex;
@@ -379,6 +377,8 @@ section.agent-preview .specialist-hub-card-tools {
 }
 
 section.agent-preview .specialist-hub-chip {
+  flex: none;
+  white-space: nowrap;
   padding: 2px 8px;
   border-radius: 999px;
   border: 1px solid var(--border);
@@ -701,6 +701,7 @@ section.agent-preview .specialist-skill-snippet {
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
+  max-height: calc(2 * 1.45em); /* a list rule makes it flow-root, where the clamp alone shows half a third line */
 }
 
 /* Live state on a roster card: an icon and its word, never a colour alone. */
@@ -736,8 +737,8 @@ section.agent-preview .specialist-card-state.is-failed { color: var(--error-text
 }
 
 /* More: the actions that read or export, out of the main row. */
-section.agent-preview .specialist-more { position: relative; }
-section.agent-preview .specialist-more > summary { list-style: none; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+section.agent-preview .specialist-more { position: relative; border: 0; padding: 0; }
+section.agent-preview .specialist-more > summary { box-sizing: border-box; list-style: none; display: flex; align-items: center; gap: 6px; cursor: pointer; }
 section.agent-preview .specialist-more > summary::-webkit-details-marker { display: none; }
 section.agent-preview .specialist-more-menu { position: absolute; z-index: 5; top: calc(100% + 4px); right: 0; display: grid; gap: 4px; min-width: 180px;
   padding: 6px; background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius-card); box-shadow: 0 8px 24px color-mix(in srgb, var(--bg) 60%, transparent); }

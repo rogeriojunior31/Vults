@@ -430,3 +430,9 @@ body.still section.agent-preview .agent-preview-card:hover { transform: none; }
 .zeca-card-actions [hidden] { display: none; }
 /* While a specialist is edited or chatted with, the page is about that specialist alone. */
 .nest-specialists-pane:has(.agent-preview-editor, .agent-preview-chat, .nest-routines) > .zeca-card { display: none; }
+
+/* Nothing picked is not a warning: the count stays quiet at zero. */
+section.agent-preview .agent-preview-count.is-zero { border-color: var(--border); background: transparent; color: var(--fg-dim); }
+.zeca-card-face { flex: none; width: 56px; height: 56px; border-radius: 12px; background: var(--float); display: grid; place-items: center; }
+.zeca-card-face canvas { width: 56px; height: 56px; image-rendering: pixelated; }
+.zeca-card-face.off { opacity: 0.45; filter: grayscale(1); }

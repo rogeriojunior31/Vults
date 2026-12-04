@@ -25,7 +25,7 @@ import { ChatPanel, type ChatBackend } from "../../island/chat";
 import { Clock } from "../../clock";
 import { FOCUS_SCENE, Scene } from "../../island/scene";
 import { wireZecaPortrait } from "../../character/reactions";
-import { setZecaLook, setZecaSpecies } from "../../island/flock";
+import { setZecaLook, setZecaSpecies, zecaLook } from "../../island/flock";
 import { icon } from "../../island/icons";
 import { sessionName, skipButton, statusText } from "../../island/views";
 import { handleOptionHotkey } from "../../cards/decision-card";
@@ -1031,7 +1031,7 @@ export function createNest(
     for (const panel of profilePanels.values()) panel.setFolders(v.sessions.flatMap(s => s.cwd ? [{cwd:s.cwd,project:s.project}] : []), null);
     dictationArea.setActive(tab === "dictation" && !v.locked);
     if (v.locked) chat.cancelVoice();
-    setZecaLook(v.look ?? null);
+    if ((v.look ?? null) !== zecaLook()) { setZecaLook(v.look ?? null); zecaCard.relabel(); }
     paintPortrait();
     head.setDnd(!!v.dnd);
     head.setCounts({
@@ -1188,7 +1188,7 @@ export function createNest(
     setZeca, setLabs: (on: Record<string, boolean>) => { labs = on; profiles.labsChanged(); },
     routinesChanged: () => profiles.routinesChanged(), open, current: currentPlace,
     setFull, setSound: head.setSound, setMedia: head.setMedia,
-    setSpecies: (id) => { setZecaSpecies(id); foot.setSpecies(id); paintPortrait(); },
+    setSpecies: (id) => { setZecaSpecies(id); foot.setSpecies(id); zecaCard.relabel(); paintPortrait(); },
     usageChanged: () => { flock.usageChanged(); if (tab === "activity" && (sub === "cost" || sub === "plans")) parts[sub].refresh(); },
     setKeys: (k) => { chatKeys = k; companionChat.setKeys(k); for (const p of profilePanels.values()) p.setKeys(k); flock.setKeys(k); dictationArea.setKeys(k); },
     setWorkLog: (mode: import("../../bridge").ChatWorkLog) => { chatWorkLog = mode; companionChat.setWorkLog(mode); for (const p of profilePanels.values()) p.setWorkLog(mode); },

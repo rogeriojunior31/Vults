@@ -247,3 +247,10 @@ section.agent-preview .specialist-exec-filter {
   min-width: 148px;
   max-width: 190px;
 }
+
+/* Leaving a changed specialist: the same pill buttons as the editor, discard in the error tone. */
+.specialist-leave-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.specialist-leave-dialog .btn { border-radius: 999px; padding: 7px 14px; }
+.specialist-leave-dialog .btn.danger { color: var(--error-text); border-color: color-mix(in srgb, var(--error-text) 40%, var(--border)); }
+.specialist-leave-dialog .btn.danger:hover { background: color-mix(in srgb, var(--error-text) 12%, transparent); }
+.specialist-leave-dialog .btn.secondary { margin-left: auto; }

@@ -176,6 +176,8 @@ export function renderSpecialistDetail(ctx: SpecialistDetailContext): HTMLElemen
     el("summary", { class: "btn secondary agent-detail-act" }, icon("chevronDown", 13, 2), moreLabel),
     el("div", { class: "specialist-more-menu" }, previewBtn, exportJsonBtn));
   more.addEventListener("keydown", (e) => { if (e.key === "Escape" && more.open) { more.open = false; more.querySelector("summary")?.focus(); } });
+  // A click or Tab anywhere else closes it, as a menu does.
+  more.addEventListener("focusout", (e) => { if (!more.contains(e.relatedTarget as Node | null)) more.open = false; });
   actionRow.append(more);
 
   // --- Horizontal Hero Header ---
@@ -283,7 +285,7 @@ export function renderSpecialistDetail(ctx: SpecialistDetailContext): HTMLElemen
       "div",
       { class: "specialist-hub-card-head" },
       el("h3", { class: "agent-studio-title" }, icon("zap", 14, 2), el("span", { text: t("Pinned skills") })),
-      el("span", { class: "agent-preview-count", text: String(agent.skills.length) }),
+      agent.skills.length ? el("span", { class: "agent-preview-count", text: String(agent.skills.length) }) : null,
     ),
     quickSkills,
   );

@@ -5,7 +5,6 @@ import { el } from "../../dom";
 import { t, tk } from "../../i18n";
 import { SPECIES, speciesSet } from "../../character/flock";
 import { dress, LOOK_GROUPS } from "../../character/looks";
-import { drawFrame, frameAt } from "../../character/sprites";
 import { Scene, FOCUS_SCENE } from "../../island/scene";
 import { ChatPanel } from "../../island/chat";
 import { icon } from "../../island/icons";
@@ -13,6 +12,7 @@ import { specialistLiveState } from "./specialist-board";
 import { renderSpecialistDetail, type SpecialistDetailTab } from "./specialist-detail";
 import { budgetText, formatBytes, openPromptPreviewModal, openTestSpecialistModal, renderCapsMatrix } from "./specialist-modals";
 import { askLeave } from "./specialist-leave";
+import { faceCanvas } from "./face";
 
 type Executor = "claude" | "codex" | "api" | "local";
 type Example = AgentProfile & { archived: boolean; executor: Executor; model: string; provider: string; effort: string };
@@ -68,18 +68,7 @@ function select(label: string, options: [string, string][], value: string, chang
   input.value = value; input.addEventListener("change", () => change(input.value));
   return el("label", { class: "agent-preview-select" }, el("span", { text: label }), input);
 }
-function face(agent: Example): HTMLCanvasElement {
-  const canvas = el("canvas", { class: "agent-preview-face" }); canvas.width = 112; canvas.height = 112;
-  const set = dress(speciesSet(agent.species), agent.look);
-  const frame = frameAt(set.clips.idle, 0);
-  const left = Math.min(...frame.layers.map(([, x]) => x));
-  const top = Math.min(...frame.layers.map(([, , y]) => y));
-  const right = Math.max(...frame.layers.map(([part, x]) => x + Math.max(...set.parts[part].map(row => row.length))));
-  const bottom = Math.max(...frame.layers.map(([part, , y]) => y + set.parts[part].length));
-  const scale = Math.max(1, Math.min(2, Math.floor(104 / Math.max(right - left, bottom - top))));
-  drawFrame(canvas.getContext("2d")!, set, frame, Math.floor((112 / scale - right + left) / 2) - left - frame.dx, Math.floor((112 / scale - bottom + top) / 2) - top - frame.dy, scale);
-  canvas.setAttribute("aria-hidden", "true"); return canvas;
-}
+const face = (agent: Example) => faceCanvas(dress(speciesSet(agent.species), agent.look));
 
 export function createAgentWorkspace(presets: AgentProfile[], back: () => void, backend?: AgentWorkspaceBackend, start: "catalogue" | "editor" | "chat" = "catalogue") {
   const root = el("section", { class: "agent-preview" });
@@ -91,6 +80,7 @@ export function createAgentWorkspace(presets: AgentProfile[], back: () => void, 
   let executorFilter = "all";
   let query = "";
   let sessions: SessionView[] = [];
+  let liveSeen = "";
   let refreshCards: (() => void) | null = null;
   let detailTab: SpecialistDetailTab = "overview";
   let selectedSkillId: string | null = null;
@@ -205,6 +195,7 @@ export function createAgentWorkspace(presets: AgentProfile[], back: () => void, 
     };
     const paint = () => {
       count.textContent = t("{n} selected", { n: agent.skills.length });
+      count.classList.toggle("is-zero", !agent.skills.length);
       paintBudget();
       picked.replaceChildren(...agent.skills.map(skill => {
         const remove = button(t("Remove {name}", { name: t(skill.title) }), () => { agent.skills = agent.skills.filter(s => s.id !== skill.id); paint(); });
@@ -527,6 +518,11 @@ export function createAgentWorkspace(presets: AgentProfile[], back: () => void, 
     },
     updateSessions(next: SessionView[]) {
       sessions = next;
+      // Every flock view lands here: repaint only when someone's state moved, or an open menu,
+      // the focus and a scroll would be lost several times a second.
+      const now = examples.map(a => { const l = specialistLiveState(a, next); return `${a.id}:${l.column}:${l.tone}:${l.statusLine}:${l.session?.project ?? ""}`; }).join("|");
+      if (now === liveSeen) return;
+      liveSeen = now;
       if (!pending && !draft && !chatFor) {
         refreshCards?.();
       }

@@ -3,6 +3,8 @@
 import { el } from "../../dom";
 import { t } from "../../i18n";
 import { icon } from "../../island/icons";
+import { zecaSet } from "../../island/flock";
+import { faceCanvas } from "./face";
 
 export interface ZecaCardActions {
   setOn: (on: boolean) => void;
@@ -15,7 +17,7 @@ export interface ZecaCardActions {
 export function createZecaCard(on: ZecaCardActions) {
   const title = el("h2", { class: "zeca-card-title" });
   const about = el("p", { class: "note" });
-  const toggle = el("button", { class: "btn" });
+  const toggle = el("button", { class: "btn secondary zeca-card-toggle" });
   const chat = el("button", { class: "btn primary" });
   const look = el("button", { class: "btn secondary" });
   const memory = el("button", { class: "btn secondary" });
@@ -27,11 +29,15 @@ export function createZecaCard(on: ZecaCardActions) {
   look.addEventListener("click", on.look);
   memory.addEventListener("click", on.memory);
   settings.addEventListener("click", on.settings);
-  const element = el("section", { class: "zeca-card" },
+  const portrait = el("div", { class: "zeca-card-face" });
+  const element = el("section", { class: "zeca-card" }, portrait,
     el("div", { class: "zeca-card-text" }, title, about),
     el("div", { class: "zeca-card-actions" }, chat, look, memory, settings, toggle));
   const paint = () => {
-    title.replaceChildren(icon("bird", 16, 1.9), el("span", { text: "Zeca" }));
+    // His species and look can change in Settings: drawn again with the words.
+    portrait.replaceChildren(faceCanvas(zecaSet(), 56));
+    portrait.classList.toggle("off", !zecaOn);
+    title.textContent = "Zeca";
     about.textContent = zecaOn
       ? t("Your companion. He reads the flock, remembers what you teach him and never answers a permission.")
       : t("Zeca is off. Turn him on to chat with him and see his lines on the island.");
