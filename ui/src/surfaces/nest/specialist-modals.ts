@@ -10,10 +10,13 @@ function byteLen(text: string): number {
   return new TextEncoder().encode(text).length;
 }
 
-function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  return `${(bytes / 1024).toFixed(1)} KB`;
+/** A size as the reader's language writes it: "512 B", "1.5 KB". */
+export function formatBytes(bytes: number): string {
+  if (bytes < 1024) return t("{n} B", { n: bytes });
+  return t("{n} KB", { n: (bytes / 1024).toFixed(1) });
 }
+/** How much of the brief's 32 KB budget is used. */
+export const budgetText = (used: number, pct: number) => t("{used} of {total} ({pct}%)", { used: formatBytes(used), total: formatBytes(32768), pct });
 
 function downloadFile(filename: string, content: string, mime: string): void {
   if (typeof Blob === "undefined" || typeof URL?.createObjectURL !== "function") return;
@@ -116,7 +119,7 @@ export function openPromptPreviewModal(agent: SpecialistDetailAgent, opts: Promp
       "div",
       { class: "specialist-budget-head" },
       el("span", { text: `${opts.name} · ${opts.executorLabel} · ${opts.accessLabel}` }),
-      el("span", { text: `${formatBytes(totalBytes)} / 32.0 KB (${pct}%)` }),
+      el("span", { text: budgetText(totalBytes, pct) }),
     ),
     el("div", { class: "specialist-budget-track" }, fill),
   );
@@ -222,7 +225,7 @@ export function openTestSpecialistModal(agent: SpecialistDetailAgent, opts: Test
     {
       ok: instructions.trim().length > 0 && briefBytes <= 32768,
       label: t("Brief budget (32 KB)"),
-      detail: `${formatBytes(briefBytes)} / 32.0 KB`,
+      detail: t("{used} of {total}", { used: formatBytes(briefBytes), total: formatBytes(32768) }),
     },
     {
       ok: !(opts.access === "accept-edits" && !caps.acceptEdits),
@@ -265,7 +268,7 @@ export function openTestSpecialistModal(agent: SpecialistDetailAgent, opts: Test
   closeBtn.type = "button";
 
   closeModal = openModalShell(
-    t("Test specialist"),
+    t("Check configuration"),
     "flask",
     [summary, list, el("section", { class: "specialist-hub-card" }, el("h3", { text: t("Executor capabilities") }), renderCapsMatrix(agent.executor))],
     [closeBtn],

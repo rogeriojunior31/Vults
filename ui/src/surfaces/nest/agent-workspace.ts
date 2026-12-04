@@ -9,19 +9,10 @@ import { drawFrame, frameAt } from "../../character/sprites";
 import { Scene, FOCUS_SCENE } from "../../island/scene";
 import { ChatPanel } from "../../island/chat";
 import { icon } from "../../island/icons";
-import { renderSpecialistBoard, specialistLiveState } from "./specialist-board";
+import { specialistLiveState } from "./specialist-board";
 import { renderSpecialistDetail, type SpecialistDetailTab } from "./specialist-detail";
-import { openPromptPreviewModal, openTestSpecialistModal, renderCapsMatrix } from "./specialist-modals";
+import { budgetText, formatBytes, openPromptPreviewModal, openTestSpecialistModal, renderCapsMatrix } from "./specialist-modals";
 import { askLeave } from "./specialist-leave";
-
-type SpecialistsViewMode = "cards" | "board";
-const VIEW_STORAGE_KEY = "vults:specialists-view";
-const readViewMode = (): SpecialistsViewMode => {
-  try { return globalThis.localStorage?.getItem(VIEW_STORAGE_KEY) === "board" ? "board" : "cards"; } catch { return "cards"; }
-};
-const writeViewMode = (mode: SpecialistsViewMode): void => {
-  try { globalThis.localStorage?.setItem(VIEW_STORAGE_KEY, mode); } catch { /* private mode or non-browser test */ }
-};
 
 type Executor = "claude" | "codex" | "api" | "local";
 type Example = AgentProfile & { archived: boolean; executor: Executor; model: string; provider: string; effort: string };
@@ -99,9 +90,7 @@ export function createAgentWorkspace(presets: AgentProfile[], back: () => void, 
   let filter = "all";
   let executorFilter = "all";
   let query = "";
-  let viewMode: SpecialistsViewMode = readViewMode();
   let sessions: SessionView[] = [];
-  let refreshBoard: (() => void) | null = null;
   let refreshCards: (() => void) | null = null;
   let detailTab: SpecialistDetailTab = "overview";
   let selectedSkillId: string | null = null;
@@ -210,7 +199,7 @@ export function createAgentWorkspace(presets: AgentProfile[], back: () => void, 
       budget.replaceChildren(
         el("div", { class: "specialist-budget-head" },
           el("span", { text: t("Brief size (instructions + skills)") }),
-          el("span", { text: `${(used / 1024).toFixed(1)} / 32.0 KB (${pct}%)` })),
+          el("span", { text: budgetText(used, pct) })),
         el("div", { class: "specialist-budget-track" }, fill),
       );
     };
@@ -230,7 +219,7 @@ export function createAgentWorkspace(presets: AgentProfile[], back: () => void, 
         check.addEventListener("change", () => { agent.skills = check.checked ? [...agent.skills.filter(s => s.id !== skill.id), structuredClone(skill)] : agent.skills.filter(s => s.id !== skill.id); paint(); });
         const fullText = t(skill.content);
         const bytes = new TextEncoder().encode(fullText).length;
-        const sizeText = bytes < 1024 ? `${bytes} B` : `${(bytes / 1024).toFixed(1)} KB`;
+        const sizeText = formatBytes(bytes);
         const snippet = fullText.replace(/\s+/g, " ").trim();
         return el("article", { class: checked ? "is-selected" : "" },
           el("div", { class: "specialist-skill-card-head" },
@@ -252,28 +241,36 @@ export function createAgentWorkspace(presets: AgentProfile[], back: () => void, 
     const name = field(t("Specialist name"), agent.title, value => { agent.title = value; }); name.querySelector("input")!.required = true;
     const instructions = field(t("Instructions"), agent.instructions, value => { agent.instructions = value; }, true);
     const instrArea = instructions.querySelector("textarea")!; instrArea.required = true;
-    const styleState: Record<string, string> = {};
-    const styleRows: Array<[string, string, Array<[string, string]>]> = [
-      ["tone", t("Tone"), [["direct", t("Direct")], ["didactic", t("Didactic")], ["rigorous", t("Rigorous")]]],
-      ["length", t("Length"), [["concise", t("Concise")], ["balanced", t("Balanced")], ["detailed", t("Detailed")]]],
-      ["lang", t("Language"), [["pt-BR", "PT-BR"], ["en", "English"], ["auto", t("Match user")]]],
+    // The style is one line of the instructions, in English for the model: read back on open, so a
+    // saved choice shows pressed and is never lost by editing again.
+    const styleRows: Array<[string, string, Array<[string, string, string]>]> = [
+      ["Tone", t("Tone"), [["Direct", t("Direct"), ""], ["Didactic", t("Didactic"), ""], ["Rigorous", t("Rigorous"), ""]]],
+      ["Length", t("Length"), [["Concise", t("Concise"), ""], ["Balanced", t("Balanced"), ""], ["Detailed", t("Detailed"), ""]]],
+      ["Language", t("Language"), [["English", "English", "en"], ["Brazilian Portuguese", "Portugu\u00eas", "pt-BR"], ["Spanish", "Espa\u00f1ol", "es"], ["Simplified Chinese", "\u4e2d\u6587", "zh"], ["the user's", t("Match user"), ""]]],
     ];
+    const styleLine = /\n*Style:([^\n]*)$/;
+    const styleState: Record<string, string> = {};
+    for (const part of (styleLine.exec(agent.instructions)?.[1] ?? "").split("·")) {
+      const [key, value] = part.split(":").map(x => x.trim());
+      if (key && value && styleRows.some(([k, , opts]) => k === key && opts.some(([id]) => id === value))) styleState[key] = value;
+    }
     const applyStyleLine = () => {
-      const base = agent.instructions.replace(/\n*Style:[^\n]*$/m, "").trimEnd();
-      const parts = styleRows.map(([k, lbl, opts]) => styleState[k] ? `${lbl}: ${opts.find(([id]) => id === styleState[k])?.[1] ?? styleState[k]}` : "").filter(Boolean);
+      const base = agent.instructions.replace(styleLine, "").trimEnd();
+      const parts = styleRows.flatMap(([k]) => styleState[k] ? [`${k}: ${styleState[k]}`] : []);
       agent.instructions = parts.length ? `${base}${base ? "\n\n" : ""}Style: ${parts.join(" · ")}` : base;
       instrArea.value = agent.instructions;
     };
     const styleChips = el("div", { class: "specialist-style-chips" });
     for (const [key, label, opts] of styleRows) {
       const chipRow = el("div", { class: "specialist-style-row" }, el("span", { class: "specialist-style-label", text: label }));
-      for (const [optId, optLabel] of opts) {
+      for (const [optId, optLabel, lang] of opts) {
         const chip = button(optLabel, () => {
           styleState[key] = styleState[key] === optId ? "" : optId;
           for (const b of chipRow.querySelectorAll("button")) b.setAttribute("aria-pressed", String(b.dataset.opt === styleState[key]));
           applyStyleLine();
         });
-        chip.className = "specialist-style-chip"; chip.dataset.opt = optId; chip.setAttribute("aria-pressed", "false");
+        chip.className = "specialist-style-chip"; chip.dataset.opt = optId; chip.setAttribute("aria-pressed", String(styleState[key] === optId));
+        if (lang) chip.lang = lang;
         chipRow.append(chip);
       }
       styleChips.append(chipRow);
@@ -307,10 +304,10 @@ export function createAgentWorkspace(presets: AgentProfile[], back: () => void, 
     form.addEventListener("submit", event => { event.preventDefault(); void commit(); });
     const previewPromptBtn = el("button", { class: "btn secondary agent-cancel-btn", onclick: () => openPromptPreviewModal(agent, { name: agent.title.trim() || t("Untitled specialist"), executorLabel: executorName(agent), accessLabel: accessName(agent.access) }) }, icon("file", 13, 2), el("span", { text: t("Preview prompt") }));
     previewPromptBtn.type = "button";
-    const testBtn = el("button", { class: "btn secondary agent-cancel-btn", onclick: () => openTestSpecialistModal(agent, { name: agent.title.trim(), executorLabel: executorName(agent), access: agent.access }) }, icon("flask", 13, 2), el("span", { text: t("Test") }));
+    const testBtn = el("button", { class: "btn secondary agent-cancel-btn", onclick: () => openTestSpecialistModal(agent, { name: agent.title.trim(), executorLabel: executorName(agent), access: agent.access }) }, icon("flask", 13, 2), el("span", { text: t("Check configuration") }));
     testBtn.type = "button";
     form.append(el("div", { class: "agent-preview-editor-grid" },
-      el("div", { class: "agent-preview-fields" }, el("h2", { class: "agent-studio-title" }, icon("pencil", 15, 2), el("span", { text: defaultsOnly?t("Conversation defaults"):t("Make this specialist yours") })), ...(defaultsOnly?[portrait(agent),el("h3",{text:agent.built_in?t(agent.title):agent.title})]:[name,instructions,styleChips,skills(agent)])),
+      el("div", { class: "agent-preview-fields" }, ...(defaultsOnly?[el("h2", { class: "agent-studio-title" }, icon("gear", 15, 2), el("span", { text: t("Conversation defaults") }))]:[]), ...(defaultsOnly?[portrait(agent),el("h3",{text:agent.built_in?t(agent.title):agent.title})]:[name,instructions,styleChips,skills(agent)])),
       el("aside", { class: "agent-preview-aside" }, ...(defaultsOnly?[]:[appearance]), defaultFields(agent), ...(backend?[el("p",{class:"note agent-perm-note"},icon("lock",14,1.9),el("span",{text:t("Access: {level}. Change it in this specialist's Access & engine tab, or in its Chat.",{level:accessName(agent.access)})}))]:[access]))),
       el("footer", { class: "agent-preview-save" }, error, save, (() => { const c = button(t("Cancel"), () => { if(!pending) leave(() => {}); }); c.className = "btn secondary agent-cancel-btn"; return c; })(), el("div", { class: "specialist-save-tools" }, previewPromptBtn, testBtn)));
     return form;
@@ -382,7 +379,6 @@ export function createAgentWorkspace(presets: AgentProfile[], back: () => void, 
     const results = el("div", { class: "agent-preview-results" });
     const detail = el("aside", { class: "agent-preview-detail" });
     const cardsHost = el("div", { class: "agent-preview-catalogue" }, results, detail);
-    const boardHost = el("div", { class: "specialist-board-wrap" });
     const body = el("div");
     const changeState = (agent:Example,change:AgentStateChange) => {
       if(pending)return;
@@ -448,32 +444,9 @@ export function createAgentWorkspace(presets: AgentProfile[], back: () => void, 
       else results.append(el("p", { class: "note", text: t("No matching specialists. Try another search or create one.") }));
       paintDetail();
     };
-    const paintBoard = () => {
-      const boardProfiles = filteredExamples();
-      boardHost.replaceChildren(
-        renderSpecialistBoard({
-          profiles: boardProfiles,
-          sessions,
-          onOpenChat: profile => openSpecialistChat(examples.find(a => a.id === profile.id) ?? (profile as Example)),
-          executorLabel: profile => executorName(examples.find(a => a.id === profile.id) ?? (profile as Example)),
-        }),
-        feedback,
-      );
-    };
     const tabs = el("div", { class: "agent-preview-filters" });
-    const paintView = () => {
-      tabs.hidden = false;
-      if (viewMode === "board") {
-        body.replaceChildren(boardHost);
-        paintBoard();
-      } else {
-        body.replaceChildren(cardsHost);
-        paintResults();
-      }
-    };
-    const repaintActiveView = () => { if (viewMode === "board") paintBoard(); else paintResults(); };
-    refreshBoard = () => { if (viewMode === "board") paintBoard(); };
-    refreshCards = () => { if (viewMode === "cards") paintResults(); };
+    const repaintActiveView = paintResults;
+    refreshCards = paintResults;
     const search = el("input"); search.type = "search"; search.value = query; search.placeholder = t("Search specialists"); search.setAttribute("aria-label", t("Search specialists"));
     search.addEventListener("input", () => { query = search.value; repaintActiveView(); });
     const execSelect = el("select", { class: "specialist-exec-filter" });
@@ -487,27 +460,11 @@ export function createAgentWorkspace(presets: AgentProfile[], back: () => void, 
       const choice = button(t(label), () => { filter = id; for (const child of tabs.querySelectorAll("button")) child.setAttribute("aria-pressed", String(child === choice)); repaintActiveView(); });
       choice.setAttribute("aria-pressed", String(filter === id)); tabs.append(choice);
     }
-    const viewToggle = el("div", { class: "agent-preview-view-toggle" });
-    viewToggle.setAttribute("role", "group");
-    viewToggle.setAttribute("aria-label", t("Specialists view"));
-    for (const [id, label] of [["cards", tk("Cards")], ["board", tk("Board")]] as const) {
-      const choice = button(t(label), () => {
-        if (viewMode === id) return;
-        viewMode = id;
-        writeViewMode(id);
-        for (const child of viewToggle.querySelectorAll("button")) child.setAttribute("aria-pressed", String(child === choice));
-        paintView();
-      });
-      choice.dataset.view = id;
-      choice.setAttribute("aria-pressed", String(viewMode === id));
-      viewToggle.append(choice);
-    }
-    paintView();
-    return el("div", {}, el("div", { class: "agent-preview-toolbar" }, search, execSelect, tabs, viewToggle), body);
+    body.replaceChildren(cardsHost); paintResults();
+    return el("div", {}, el("div", { class: "agent-preview-toolbar" }, search, execSelect, tabs), body);
   };
   function draw() {
     scene.setActive(false);
-    refreshBoard = null;
     refreshCards = null;
     const agent = examples.find(a => a.id === chatFor);
     const backText = chatFor || draft ? t("Back to specialists") : t("Close preview");
@@ -571,7 +528,6 @@ export function createAgentWorkspace(presets: AgentProfile[], back: () => void, 
     updateSessions(next: SessionView[]) {
       sessions = next;
       if (!pending && !draft && !chatFor) {
-        refreshBoard?.();
         refreshCards?.();
       }
     },

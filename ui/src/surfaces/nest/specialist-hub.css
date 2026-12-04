@@ -734,3 +734,11 @@ section.agent-preview .specialist-card-state.is-failed { color: var(--error-text
     justify-self: center;
   }
 }
+
+/* More: the actions that read or export, out of the main row. */
+section.agent-preview .specialist-more { position: relative; }
+section.agent-preview .specialist-more > summary { list-style: none; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+section.agent-preview .specialist-more > summary::-webkit-details-marker { display: none; }
+section.agent-preview .specialist-more-menu { position: absolute; z-index: 5; top: calc(100% + 4px); right: 0; display: grid; gap: 4px; min-width: 180px;
+  padding: 6px; background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius-card); box-shadow: 0 8px 24px color-mix(in srgb, var(--bg) 60%, transparent); }
+section.agent-preview .specialist-more-menu .btn { justify-content: flex-start; width: 100%; }

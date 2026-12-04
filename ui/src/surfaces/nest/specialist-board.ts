@@ -144,13 +144,16 @@ export function specialistLiveState(
 ): SpecialistLiveState {
   const { column, session } = pickSpecialistSession(profile, sessions, nowMs);
   const spec = COLUMNS.find((c) => c.id === column) ?? COLUMNS[3];
+  const tone = statusToneClass(column, session);
+  // A failed run is not "done": it says so, with its own icon.
+  const failed = tone === "is-failed";
   return {
     column,
     session,
-    label: t(spec.label),
+    label: failed ? t("Failed") : t(spec.label),
     statusLine: statusLineFor(column, session),
-    tone: statusToneClass(column, session),
-    iconName: spec.iconName,
+    tone,
+    iconName: failed ? "close" : spec.iconName,
   };
 }
 

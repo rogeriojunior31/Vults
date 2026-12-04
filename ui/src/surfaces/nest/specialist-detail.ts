@@ -6,7 +6,7 @@ import { el } from "../../dom";
 import { t, tk } from "../../i18n";
 import { icon, type IconName } from "../../island/icons";
 import { specialistLiveState } from "./specialist-board";
-import { exportSpecialistProfile, openPromptPreviewModal, renderCapsMatrix } from "./specialist-modals";
+import { exportSpecialistProfile, formatBytes, openPromptPreviewModal, renderCapsMatrix } from "./specialist-modals";
 import type { AgentWorkspaceBackend } from "./agent-workspace";
 
 export type SpecialistDetailTab = "overview" | "skills" | "connections" | "access";
@@ -62,7 +62,7 @@ function accessDescription(access: ChatAccess): string {
 
 function formatByteSize(text: string): string {
   const bytes = new TextEncoder().encode(text).length;
-  return bytes < 1024 ? `${bytes} B` : `${(bytes / 1024).toFixed(1)} KB`;
+  return formatBytes(bytes);
 }
 
 const countLines = (text: string): number => (text ? text.split(/\r?\n/).length : 0);
@@ -170,7 +170,13 @@ export function renderSpecialistDetail(ctx: SpecialistDetailContext): HTMLElemen
   const exportJsonBtn = mkButton(t("Export"), () => exportSpecialistProfile(agent, ctx.nameOf(agent)));
   exportJsonBtn.className = "btn secondary agent-detail-act";
   exportJsonBtn.replaceChildren(icon("openOut", 13, 2), el("span", { text: t("Export") }));
-  actionRow.append(previewBtn, exportJsonBtn);
+  // What is read rather than done sits behind More, so the row keeps one primary action.
+  const moreLabel = el("span", { text: t("More") });
+  const more = el("details", { class: "specialist-more" },
+    el("summary", { class: "btn secondary agent-detail-act" }, icon("chevronDown", 13, 2), moreLabel),
+    el("div", { class: "specialist-more-menu" }, previewBtn, exportJsonBtn));
+  more.addEventListener("keydown", (e) => { if (e.key === "Escape" && more.open) { more.open = false; more.querySelector("summary")?.focus(); } });
+  actionRow.append(more);
 
   // --- Horizontal Hero Header ---
   const statusPill = el(
@@ -208,7 +214,7 @@ export function renderSpecialistDetail(ctx: SpecialistDetailContext): HTMLElemen
   const switchTab = (next: SpecialistDetailTab) => {
     ctx.setActiveTab(next);
     for (const [id, panel] of panelMap) panel.hidden = id !== next;
-    for (const [id, btn] of tabButtons) btn.setAttribute("aria-selected", String(id === next));
+    for (const [id, btn] of tabButtons) { btn.setAttribute("aria-selected", String(id === next)); btn.tabIndex = id === next ? 0 : -1; }
   };
 
   // --- Tab 1: Overview ---
@@ -558,7 +564,7 @@ export function renderSpecialistDetail(ctx: SpecialistDetailContext): HTMLElemen
         el("h3", { text: t("No external repository connectors") }),
         el("p", {
           class: "note",
-          text: t("This specialist works only with its conversation messages and files you attach or approve. It does not inherit Zeca's connectors."),
+          text: t("Repository connectors are granted to the built-in Developer and Reviewer only. This specialist works with its conversation messages and the files you attach or approve, and never inherits Zeca's connectors."),
         }),
       ),
     );
@@ -700,11 +706,28 @@ export function renderSpecialistDetail(ctx: SpecialistDetailContext): HTMLElemen
 
   const tabBar = el("div", { class: "specialist-hub-tabs" });
   tabBar.setAttribute("role", "tablist");
+  tabBar.setAttribute("aria-label", ctx.nameOf(agent));
   for (const spec of tabSpecs) {
     const btn = mkButton(t(spec.label), () => switchTab(spec.id));
     btn.className = "specialist-hub-tab";
     btn.setAttribute("role", "tab");
     btn.setAttribute("aria-selected", String(ctx.activeTab === spec.id));
+    btn.tabIndex = ctx.activeTab === spec.id ? 0 : -1;
+    btn.id = `specialist-tab-${spec.id}`;
+    const panel = panelMap.get(spec.id);
+    if (panel) {
+      panel.id = `specialist-panel-${spec.id}`;
+      panel.setAttribute("role", "tabpanel");
+      panel.setAttribute("aria-labelledby", btn.id);
+      btn.setAttribute("aria-controls", panel.id);
+    }
+    btn.addEventListener("keydown", (e) => {
+      if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
+      e.preventDefault();
+      const ids = tabSpecs.map((x) => x.id), at = ids.indexOf(spec.id);
+      const next = e.key === "Home" ? ids[0] : e.key === "End" ? ids.at(-1)! : ids[(at + (e.key === "ArrowRight" ? 1 : -1) + ids.length) % ids.length];
+      switchTab(next); tabButtons.get(next)?.focus();
+    });
     btn.replaceChildren(
       icon(spec.iconName, 13, 2),
       el("span", { text: t(spec.label) }),

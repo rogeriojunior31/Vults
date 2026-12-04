@@ -1,5 +1,5 @@
 # O Nest
-<!-- source: 02920c6af756 -->
+<!-- source: a0d2acaa4da0 -->
 
 O Nest é a janela do próprio Vults, para quando a ilha fica pequena: o bando inteiro, o
 chat, o que aconteceu e as suas conexões. Abra pelo ícone da bandeja (**Nest…**) ou pela
@@ -368,7 +368,11 @@ Pesquisador. O Zeca vem primeiro: ligue ou desligue, abra o chat, o visual, a me
 nas Configurações. Depois vêm os especialistas, primeiro os que esperam por você, depois os que estão
 trabalhando, cada um com seu estado escrito. Sair de um especialista com mudanças não salvas
 (Cancelar, outra aba, outro tamanho) pergunta antes: **Salvar e sair**, **Descartar e sair** ou
-**Continuar editando**. Escolha um cartão para ler suas instruções e a revisão explícita. **Criar perfil** abre
+**Continuar editando**.
+Uma execução que falhou aparece como **Falhou**, nunca como **Concluído hoje**. **Mais** reúne
+**Ver prompt** e **Exportar**; **Verificar configuração** no editor confere o rascunho antes
+de salvar. Os chips de tom, tamanho e idioma do editor escrevem uma linha `Style:` no fim das
+instruções, em inglês para o modelo, e mostram sua escolha de novo quando você reabre. Escolha um cartão para ler suas instruções e a revisão explícita. **Criar perfil** abre
 um editor próprio em branco: informe seu nome e suas instruções sem escolher ou copiar um perfil
 integrado. **Criar uma cópia** continua disponível nos perfis integrados e preenche o mesmo editor
 com as instruções e a aparência desse perfil. O editor destaca nome e instruções, com aparência e

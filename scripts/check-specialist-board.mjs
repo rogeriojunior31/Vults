@@ -269,35 +269,16 @@ const yesterdaySec = Math.floor(new Date(2026, 5, 14, 22, 0, 0).getTime() / 1000
   new Element("root").append(ws.element);
   ws.visible(true);
 
-  assert.equal(ws.element.querySelectorAll(".agent-preview-card").length, 2, "defaults to Cards view");
-  assert.equal(ws.element.querySelector(".specialist-board"), null, "Board is not shown in default Cards view");
+  assert.equal(ws.element.querySelectorAll(".agent-preview-card").length, 2, "one roster of cards");
+  assert.equal(ws.element.querySelectorAll("button").find(b => b.dataset.view), undefined, "no Cards/Board toggle");
 
-  const boardBtn = ws.element.querySelectorAll("button").find(b => b.dataset.view === "board");
-  assert.ok(boardBtn, "view toggle includes Board button");
-  boardBtn.click();
+  ws.updateSessions([sessionFor("rev", { status: "working", step: "Running checks" })]);
+  const cards = ws.element.querySelectorAll(".agent-preview-card");
+  assert.equal(cards[0].dataset.example, "rev", "who works comes before who sleeps");
+  assert.ok(cards[0].querySelector(".specialist-card-state").textContent.length > 0, "the state is written, not only coloured");
 
-  assert.equal(store.get("vults:specialists-view"), "board", "persists board view in localStorage");
-  assert.ok(ws.element.querySelector(".specialist-board"), "renders Board view when toggled");
-  assert.equal(ws.element.querySelectorAll(".specialist-board-card").length, 2);
-
-  ws.updateSessions([sessionFor("dev", { status: "working", step: "Running checks" })]);
-  const workingCol = ws.element.querySelectorAll(".specialist-board-col").find(c => c.dataset.column === "working");
-  assert.equal(workingCol.querySelector(".specialist-board-count").textContent, "1", "live session updates move card into At work");
-
-  workingCol.querySelector(".specialist-board-card").click();
-  await new Promise(resolve => setTimeout(resolve, 0));
-  assert.deepEqual(opened, ["dev"], "clicking card on workspace board calls backend.open");
-
-  // Re-opening workspace restores Board from localStorage.
-  const ws2 = createAgentWorkspace([dev, rev], () => {}, backend);
-  assert.ok(ws2.element.querySelector(".specialist-board"), "restores persisted Board view from localStorage");
-
-  const cardsBtn = ws2.element.querySelectorAll("button").find(b => b.dataset.view === "cards");
-  cardsBtn.click();
-  assert.equal(store.get("vults:specialists-view"), "cards", "persists cards view in localStorage");
-  assert.equal(ws2.element.querySelectorAll(".agent-preview-card").length, 2, "switching back restores Cards view");
   ws.visible(false);
-  ws2.visible(false);
+
 }
 
-console.log("check-specialist-board: classifier, priority rules, DOM rendering, click handler, and workspace toggle ok");
+console.log("check-specialist-board: classifier, priority rules, DOM rendering, click handler, and sorted roster ok");
