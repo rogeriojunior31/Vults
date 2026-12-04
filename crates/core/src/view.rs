@@ -495,9 +495,7 @@ impl State {
                     machine: s.key.machine.clone(),
                     machine_name: s.key.machine.distro().map(str::to_owned),
                     agent: s.key.agent,
-                    agent_name: (s.key.agent == AgentKind::Other && s.specialist.is_none())
-                        .then(|| s.key.session_id.split_once('/').map(|(name, _)| name.to_string()))
-                        .flatten(),
+                    agent_name: crate::turns::session_agent_name(s),
                     project: s.project.clone(),
                     title: s.title.clone(),
                     named: s.named.clone(),
@@ -881,6 +879,7 @@ pub(crate) mod ts {
             crate::risk::Risk::decl(&cfg),
             crate::away::DigestView::decl(&cfg),
             crate::recap::WeekView::decl(&cfg),
+            crate::recap::AgentTurns::decl(&cfg),
             crate::recap::ProjectWeek::decl(&cfg),
             crate::recap::GridDay::decl(&cfg),
             crate::recap::CardView::decl(&cfg),

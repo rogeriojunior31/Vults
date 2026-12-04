@@ -261,6 +261,7 @@ mod tests {
     fn a_turn_in_numbers() {
         let t = core::turns::Turn {
             agent: vults_protocol::AgentKind::Claude,
+            agent_name: None,
             project: "vults".into(),
             secs: 61,
             ago: Duration::ZERO,

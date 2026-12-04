@@ -5,6 +5,7 @@
 use std::collections::BTreeSet;
 use std::time::{Duration, Instant};
 
+use serde::{Deserialize, Serialize};
 use vults_protocol::AgentKind;
 
 use crate::{Activity, AgentEvent, Outcome, Session};
@@ -49,9 +50,12 @@ impl Draft {
 }
 
 /// A finished turn, as the history keeps it.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Turn {
     pub agent: AgentKind,
+    /// Another tool's name (`AgentKind::Other`), taken from its session id: `<name>/<id>`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent_name: Option<String>,
     /// The project's folder name, never its path; empty without a folder.
     pub project: String,
     /// From its first event to its last.
@@ -131,11 +135,19 @@ pub fn decided(session: &mut Session, outcome: Outcome) {
     }
 }
 
+/// Another tool's name (`AgentKind::Other`), taken from its session id: `<name>/<id>`.
+pub(crate) fn session_agent_name(session: &Session) -> Option<String> {
+    (session.key.agent == AgentKind::Other && session.specialist.is_none())
+        .then(|| session.key.session_id.split_once('/').map(|(name, _)| name.to_string()))
+        .flatten()
+}
+
 /// Ends the session's turn, if one runs: at its last event.
 pub fn end(session: &mut Session, now: Instant, failed: bool) -> Option<Turn> {
     let t = session.turn.take()?;
     Some(Turn {
         agent: session.key.agent,
+        agent_name: session_agent_name(session),
         project: session.project.clone(),
         secs: t.last.saturating_duration_since(t.started).as_secs(),
         ago: now.saturating_duration_since(t.last),
@@ -159,4 +171,42 @@ pub fn silent(session: &Session, now: Instant) -> bool {
         .turn
         .as_ref()
         .is_some_and(|t| now.saturating_duration_since(t.last) >= SILENT_END)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{Input, SessionKey, State, Terminal, reduce};
+
+    #[test]
+    fn other_agent_turn_records_session_agent_name() {
+        let mut s = State::default();
+        let now = Instant::now();
+        let update = |id: &str, event| {
+            Input::Agent(crate::AgentUpdate {
+                session: SessionKey {
+                    agent: AgentKind::Other,
+                    session_id: id.into(),
+                    machine: crate::MachineId::local(),
+                },
+                cwd: Some("/home/me/vults".into()),
+                terminal: Terminal::default(),
+                agent_id: None,
+                call_id: None,
+                received: None,
+                event,
+            })
+        };
+        reduce(&mut s, update("antigravity/c1", AgentEvent::PromptSubmitted), now);
+        let effects = reduce(
+            &mut s,
+            update("antigravity/c1", AgentEvent::Stopped { message: None }),
+            now + Duration::from_secs(5),
+        );
+        let turn = effects.iter().find_map(|e| match e {
+            crate::Effect::Turn(t) => Some(t),
+            _ => None,
+        });
+        assert_eq!(turn.and_then(|t| t.agent_name.as_deref()), Some("antigravity"));
+    }
 }

@@ -4849,7 +4849,7 @@ fn a_turn_counts_what_its_prompt_set_going() {
     assert_eq!(
         turns_of(&effects),
         [&turns::Turn {
-            agent: AgentKind::Claude,
+            agent: AgentKind::Claude, agent_name: None,
             project: "vults".into(),
             secs: 90,
             ago: Duration::ZERO,

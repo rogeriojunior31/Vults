@@ -385,9 +385,13 @@ active_secs: number, turns: number, steps: number, commands: number, files: numb
  */
 top_agent: AgentKind | null,
 /**
+ * When `top_agent` is `AgentKind::Other`, the tool's own name (e.g. `"antigravity"`).
+ */
+top_agent_name?: string | null,
+/**
  * Recorded turns by agent in this week.
  */
-agents: Array<[AgentKind, number]>, top_project: string | null,
+agents: Array<AgentTurns>, top_project: string | null,
 /**
  * The day with the most active time.
  */
@@ -404,6 +408,8 @@ projects: Array<ProjectWeek>,
  * The week in one sentence.
  */
 headline: string, };
+
+export type AgentTurns = { agent: AgentKind, agent_name?: string | null, turns: number, };
 
 export type ProjectWeek = { name: string, secs: number, turns: number, };
 

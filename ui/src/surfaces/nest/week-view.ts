@@ -1,7 +1,7 @@
 // Weekly figures use only recorded activity on this computer.
 import { el } from "../../dom";
 import { locale, t } from "../../i18n";
-import { AGENT, duration, gridCard, weekday, weekdays, weekLabel, type Activity, type ActivityActions, type ActivityView } from "../settings/activity";
+import { agentDisplayName, duration, gridCard, weekday, weekdays, weekLabel, type Activity, type ActivityActions, type ActivityView } from "../settings/activity";
 import { button } from "../settings/pieces";
 import { viewState } from "./view-state";
 
@@ -124,11 +124,12 @@ export function nestWeek(a: Activity | null, view: ActivityView, on: Pick<Activi
   );
   chart.setAttribute("role", "group");
   chart.setAttribute("aria-label", t("Time with the flock"));
+  const topAgent = w.top_agent ? agentDisplayName(w.top_agent, w.top_agent_name) : null;
   const most = [
-    w.top_agent
+    topAgent
       ? w.top_project
-        ? t("Most turns: {agent} on {project}", { agent: t(AGENT[w.top_agent]), project: w.top_project })
-        : t("Most turns: {agent}", { agent: t(AGENT[w.top_agent]) })
+        ? t("Most turns: {agent} on {project}", { agent: topAgent, project: w.top_project })
+        : t("Most turns: {agent}", { agent: topAgent })
       : null,
     w.busiest_day ? t("Busiest: {day}", { day: weekday(w.busiest_day) }) : null,
     t("Longest turn: {time}", { time: duration(w.longest_secs) }),
@@ -184,10 +185,11 @@ export function nestWeek(a: Activity | null, view: ActivityView, on: Pick<Activi
     ),
     el("section", { class: "activity-card agent-turns" },
       el("h3", { text: t("Turns by agent") }),
-      ...(w.agents ?? []).map(([agent, count]) => {
-        const progress = el("progress"); progress.max = w.turns; progress.value = count;
-        progress.setAttribute("aria-label", t(AGENT[agent]));
-        return el("div", { class: "agent-turn" }, el("span", { text: t(AGENT[agent]) }), progress, el("strong", { text: String(count) }));
+      ...(w.agents ?? []).map((row) => {
+        const label = agentDisplayName(row.agent, row.agent_name);
+        const progress = el("progress"); progress.max = w.turns; progress.value = row.turns;
+        progress.setAttribute("aria-label", label);
+        return el("div", { class: "agent-turn" }, el("span", { text: label }), progress, el("strong", { text: String(row.turns) }));
       })),
     gridCard(a, view, on),
     lede,

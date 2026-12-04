@@ -196,6 +196,8 @@ const MIGRATIONS: &[&str] = &[
     checkpoints::TABLE,
     // 42: typed agent assignments and restart-recovery state (SPEC-1).
     assignments::TABLE,
+    // 43: real agent name for AgentKind::Other turns (e.g. antigravity, cursor).
+    "ALTER TABLE turns ADD COLUMN agent_name TEXT;",
 ];
 
 /// Migration 37: where each row came from, `local` (this computer) for all there was. The usage
