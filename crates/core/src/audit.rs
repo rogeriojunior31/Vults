@@ -22,6 +22,9 @@ pub enum Actor {
     /// The full access the user chose for Zeca's chat (ADR 0002).
     #[serde(rename = "full-access")]
     FullAccess,
+    /// Accept-edits tier chose for Chat: non-destructive file edits inside the project folder.
+    #[serde(rename = "accept-edits")]
+    AcceptEdits,
     /// The app itself: the card's time ran out.
     System,
 }
@@ -65,6 +68,7 @@ impl Actor {
             Self::Rule => "rule",
             Self::Policy => "policy",
             Self::FullAccess => "full-access",
+            Self::AcceptEdits => "accept-edits",
             Self::System => "system",
         }
     }

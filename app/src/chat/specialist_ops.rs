@@ -449,6 +449,7 @@ pub async fn specialist_chat_delete(
     let reset = if let Some((snapshot, fresh, provider)) = fresh {
         *chat = fresh;
         state.waiting.close_all();
+        state.waiting.clear_session_accept_edits();
         let generation = state.mutate_slot(|slot| {
             slot.profile = Some(snapshot);
             slot.set_current(None);
@@ -484,6 +485,7 @@ pub async fn specialist_chat_send(
     files: Vec<String>,
     generation: u32,
     folder: Option<String>,
+    plan_mode: Option<bool>,
 ) -> Result<(), String> {
     specialist_route(&window)?;
     if text.trim().is_empty() && files.is_empty() {
@@ -501,6 +503,7 @@ pub async fn specialist_chat_send(
         files,
         folder,
         None,
+        plan_mode.unwrap_or(false),
     )
     .await
 }
@@ -578,6 +581,7 @@ pub(crate) async fn specialist_load(
             .transpose()?,
     )?;
     state.waiting.close_all();
+    state.waiting.clear_session_accept_edits();
     *chat = restored;
     chat.set_outside(c.outside.clone());
     let started = chat.started();
@@ -637,6 +641,7 @@ pub async fn specialist_chat_reset(
         Provider::Claude
     };
     state.waiting.close_all();
+    state.waiting.clear_session_accept_edits();
     let next_generation = state.mutate_slot(|slot| {
         slot.profile = Some(snapshot);
         slot.set_current(None);

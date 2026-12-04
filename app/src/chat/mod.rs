@@ -12,6 +12,7 @@ mod engine_ops;
 mod handoff_ops;
 mod history_ops;
 mod models_ops;
+mod plan_ops;
 mod routing;
 mod specialist_defaults;
 mod specialist_ops;
@@ -107,6 +108,7 @@ chat_commands![
     models_ops::chat_pick,
     models_ops::chat_sign_in,
     models_ops::set_chat_pick,
+    plan_ops::chat_save_plan,
     specialist_ops::specialist_chat_choice_set,
     specialist_ops::specialist_chat_conversations,
     specialist_ops::specialist_chat_current,

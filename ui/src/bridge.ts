@@ -505,7 +505,7 @@ export type OpenedConversation = {
   partial: string;
   tools?: boolean;
   activity?: ChatActivity;
-  waiting: { id: string; tool: string; target: string; outside: string | null; fetches?: boolean; description?: string | null; full?: string | null; added?: number; removed?: number; always?: boolean }[];
+  waiting: { id: string; tool: string; target: string; outside: string | null; fetches?: boolean; description?: string | null; full?: string | null; plan?: string | null; added?: number; removed?: number; always?: boolean }[];
   provider: ChatProvider;
   /** Who it talks to: Claude, Codex, or the API provider it was pinned to. */
   label: string;
@@ -596,6 +596,7 @@ export type ChatDelta =
       target: string;
       description: string | null;
       full: string | null;
+      plan?: string | null;
       added: number;
       removed: number;
       diff?: Diff | null;
@@ -610,7 +611,7 @@ export type ChatDelta =
     }
   | { kind: "allowed"; tool: string; target: string }
   /** The user's own choice for the chat answered with no card (ADR 0002). */
-  | { kind: "settled"; tool: string; target: string; allow: boolean; by: "policy" | "full-access" }
+  | { kind: "settled"; tool: string; target: string; allow: boolean; by: "policy" | "accept-edits" | "full-access" }
   | { kind: "tool"; tool: string; outside: boolean }
   | { kind: "toolstate"; active: boolean }
   | { kind: "done" }
@@ -1095,11 +1096,10 @@ export const Bridge = {
   apiProviderSet: (provider: string) => invoke<void>("api_provider_set", { provider }),
   apiModels: (provider: string) => invoke<string[]>("api_models", { provider }),
   apiModelSet: (provider: string, model: string) => invoke<void>("api_model_set", { provider, model }),
-  /** The chat's paperclip: the system's file chooser; picked files arrive as `files`, like a drop. */
   chatPickFiles: (title: string) => void invoke<void>("chat_pick_files", { title }),
-  chatSend: (text: string, files: string[], folder: string | null, mentions: ChatMention[] = [], generation?: number) => invoke<void>("chat_send", { text, files, folder, mentions, generation }),
-  chatDecide: (id: string, answer: ChatAnswer) => invoke<void>("chat_decide", { id, answer }),
-  chatStop: () => invoke<void>("chat_stop"),
+  chatSend: (text: string, files: string[], folder: string | null, mentions: ChatMention[] = [], generation?: number, planMode?: boolean) => invoke<void>("chat_send", { text, files, folder, mentions, generation, planMode }),
+  chatSavePlan: (folder: string, filename: string, content: string, overwrite = false) => invoke<{ path: string; relativePath: string }>("chat_save_plan", { folder, filename, content, overwrite }),
+  chatDecide: (id: string, answer: ChatAnswer) => invoke<void>("chat_decide", { id, answer }), chatStop: () => invoke<void>("chat_stop"),
   chatSteer: (text: string, generation: number) => invoke<SteerOutcome>("chat_steer", { text, generation }),
   chatReset: (provider: ChatProvider | null, generation?: number) => invoke<{ provider: ChatProvider; generation: number }>("chat_reset", { provider, generation }),
   chatReply: (id: string, text: string) => invoke<void>("chat_reply", { id, text }),
@@ -1192,7 +1192,7 @@ export const Bridge = {
   chatConversations: () => invoke<ConversationView[]>("chat_conversations"),
   specialistChatConversations: (profile: string) => invoke<SpecialistConversationView[]>("specialist_chat_conversations", { profile }),
   specialistChatCurrent: (profile: string) => invoke<SpecialistCurrent>("specialist_chat_current", { profile }),
-  specialistChatSend: (profile: string, text: string, generation: number, folder?: string | null, files: string[] = []) => invoke<void>("specialist_chat_send", { profile, text, generation, folder: folder ?? null, files }),
+  specialistChatSend: (profile: string, text: string, generation: number, folder?: string | null, files: string[] = [], planMode?: boolean) => invoke<void>("specialist_chat_send", { profile, text, generation, folder: folder ?? null, files, planMode }),
   specialistChatOpen: (profile: string, id: number, generation: number) => invoke<OpenedConversation>("specialist_chat_open", { profile, id, generation }),
   specialistChatPickFiles: (profile: string, generation: number, title: string) => invoke<SpecialistFiles>("specialist_chat_pick_files", { profile, generation, title }),
   specialistChatChoiceSet: (profile: string, choice: AgentDefaults | null, generation: number) => invoke<SpecialistCurrent>("specialist_chat_choice_set", { profile, choice, generation }),

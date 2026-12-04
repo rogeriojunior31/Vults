@@ -243,6 +243,7 @@ fn draft_roundtrip_keeps_multiline_text_files_and_context() {
             text: "Then update the docs".into(),
             ..Queued::default()
         }],
+        ..Draft::default()
     };
     draft.validate().unwrap();
     let restored: Draft = serde_json::from_str(&serde_json::to_string(&draft).unwrap()).unwrap();

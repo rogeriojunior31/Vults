@@ -204,6 +204,7 @@ async fn hand_off(
             Vec::new(),
             effective_folder,
             None,
+            false,
         )
         .await;
         state.waiting.set_unattended(None);

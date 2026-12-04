@@ -21,6 +21,8 @@ pub struct Input {
     /// What the app tells the model before the words, each turn (M2's `<today>`, `<flock>`,
     /// `<memories>`): never shown as the user's.
     pub context: Option<String>,
+    /// Run this turn in read-only plan mode when the driver supports it (`ChatCaps::plan_mode`).
+    pub plan_mode: bool,
 }
 
 /// What a turn cost, as the agent reported it: a field it did not report stays 0 (or none).
@@ -194,6 +196,9 @@ pub struct Spec {
     /// The user chose full access: the agent runs in its own mode that asks nothing (Claude Code's
     /// `bypassPermissions`, Codex's `never` with no sandbox), so no request reaches a card.
     pub full_access: bool,
+    /// The user chose Accept edits (`ChatAccess::AcceptEdits`): non-destructive file-edit tools
+    /// inside the project folder run without asking when no deny/ask policy covers them.
+    pub accept_edits: bool,
 }
 
 impl Spec {
@@ -290,6 +295,8 @@ pub enum Answer {
     /// Allow, and the same whole command again in this conversation (Z2): bound to `full` (or
     /// `target` when nothing was cut), gone when the conversation ends.
     AllowInConversation,
+    /// Allow a proposed plan (`ExitPlanMode`), and switch the session to accept file edits.
+    AllowAcceptingEdits,
     /// No, with the user's own words for the agent: why not, or what they chose for a question
     /// it asked. An agent that takes no words reads it as a plain no.
     Reply(String),
@@ -297,7 +304,7 @@ pub enum Answer {
 
 impl Answer {
     pub fn allows(&self) -> bool {
-        matches!(self, Self::Allow | Self::AllowInConversation)
+        matches!(self, Self::Allow | Self::AllowInConversation | Self::AllowAcceptingEdits)
     }
 
     /// The user's words that go with a no, if any.
@@ -360,6 +367,8 @@ pub trait AgentDriver: Send + std::fmt::Debug {
     fn spec(&self) -> &Spec;
     /// Full access turned on or off: it takes effect from the next turn, the conversation going on.
     fn set_full_access(&mut self, _on: bool) {}
+    /// Accept-edits turned on or off: takes effect from the next turn.
+    fn set_accept_edits(&mut self, _on: bool) {}
     /// Another model or effort: from the next turn, the conversation going on.
     fn set_pick(&mut self, _model: Option<String>, _effort: Option<Effort>) {}
     /// A handle that can stop this driver's turns while `send` holds the driver.

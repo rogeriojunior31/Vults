@@ -319,6 +319,7 @@ pub async fn chat_open(
     );
     let restored = restore_conversation(&c, spec, api)?;
     state.waiting.close_all();
+    state.waiting.clear_session_accept_edits();
     if !chat.is_specialist()
         && let Some(left) = state.current().filter(|l| *l != c.id)
     {
@@ -699,6 +700,7 @@ pub async fn chat_delete(
     }
     if was_current {
         state.waiting.close_all();
+        state.waiting.clear_session_accept_edits();
         crate::voice::cancel(window.app_handle());
         let provider = chat.provider();
         *chat = Chat::new(provider, paths::chat_dir());

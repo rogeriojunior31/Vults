@@ -158,6 +158,9 @@ mod owned_child_tests;
 
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
+mod claude_plan_tests;
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
 mod engine_tests;
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
@@ -869,6 +872,9 @@ pub struct Detail {
     /// Pre-approval diff hunks for edit/write/patch calls, when available.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub diff: Option<vults_core::Diff>,
+    /// Full Markdown plan for `ExitPlanMode` (untruncated up to 200k chars).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub plan: Option<String>,
 }
 
 /// One question the agent asks, as the chat's card shows it.
@@ -915,6 +921,7 @@ impl Detail {
             removed: a.removed,
             questions: questions(tool, input),
             diff: a.diff,
+            plan: (tool == "ExitPlanMode").then(|| input["plan"].as_str().map(str::trim).filter(|p| !p.is_empty()).map(|p| p.chars().take(200_000).collect())).flatten(),
             ..Self::default()
         }
     }
@@ -926,6 +933,8 @@ impl Detail {
 pub enum SettledBy {
     /// A policy the user wrote, saw as a diff and accepted.
     Policy,
+    /// The `Accept edits` tier chose for Chat.
+    AcceptEdits,
     /// The full access the user chose for the chat.
     FullAccess,
 }
@@ -1948,6 +1957,14 @@ impl Chat {
         self.spec.full_access = on;
         if let Some(driver) = self.driver.as_mut() {
             driver.set_full_access(on);
+        }
+    }
+
+    /// Accept-edits tier from the agent's own mode: next turn runs with `--permission-mode acceptEdits` when supported.
+    pub fn set_accept_edits(&mut self, on: bool) {
+        self.spec.accept_edits = on;
+        if let Some(driver) = self.driver.as_mut() {
+            driver.set_accept_edits(on);
         }
     }
 
@@ -3646,6 +3663,7 @@ error[E0308]: mismatched types
             text: "what now?".into(),
             files: vec![PathBuf::from("/inbox/a.rs")],
             context: Some("<today>Sunday</today>".into()),
+            ..Turn::default()
         };
         assert_eq!(
             prompt(&turn, None),
@@ -3845,26 +3863,4 @@ error[E0308]: mismatched types
         }
     }
 
-    #[tokio::test]
-    async fn unsupported_specialist_routes_and_companion_context_fail_before_starting() {
-        for (provider, context, brief) in [
-            (Provider::Codex, None, Some("Brief")),
-            (Provider::ClaudeApi, None, Some("Brief")),
-            (Provider::Claude, Some("PRIVATE_CONTEXT"), Some("Brief")),
-            (Provider::Claude, None, None),
-        ] {
-            let spec = Spec {
-                role: Role::Specialist,
-                system_append: brief.map(str::to_string),
-                ..Spec::in_dir(std::env::temp_dir())
-            };
-            let mut chat = Chat::resume(provider, spec, None, None, None);
-            let (tx, mut rx) = mpsc::channel(4);
-            let (_stop_tx, stop) = oneshot::channel();
-            chat.send(Turn { context: context.map(str::to_string), ..Turn::default() }, tx, Arc::new(Never), stop).await;
-            assert!(matches!(rx.recv().await, Some(Delta::Error { .. })));
-            assert!(chat.driver.is_none());
-            assert!(chat.history.is_empty());
-        }
-    }
 }

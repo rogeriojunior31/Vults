@@ -245,6 +245,7 @@ pub(crate) fn voice_command(app: AppHandle, text: String, ticket: crate::dictati
             Vec::new(),
             None,
             None,
+            false,
         )
         .await
         .is_err()

@@ -98,6 +98,7 @@ pub(crate) fn spawn_delta_forwarder(
                     answer: if *allow { "allow" } else { "deny" }.into(),
                     by: match by {
                         vults_chat::SettledBy::Policy => "policy",
+                        vults_chat::SettledBy::AcceptEdits => "accept-edits",
                         vults_chat::SettledBy::FullAccess => "full-access",
                     }
                     .into(),

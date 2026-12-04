@@ -8,7 +8,7 @@ export type Theme = "light" | "sp-night-paulista" | "sp-night-garoa" | "sp-night
 
 export type IslandSpot = "taskbar-center" | "taskbar-status" | "top";
 
-export type ChatAccess = "ask" | "policies" | "full";
+export type ChatAccess = "ask" | "accept-edits" | "policies" | "full";
 
 export type ChatWorkLog = "all" | "hide-succeeded" | "errors" | "zen";
 

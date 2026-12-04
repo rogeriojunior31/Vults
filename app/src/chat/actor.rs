@@ -198,6 +198,9 @@ pub struct Draft {
     pub(crate) provider: Option<Provider>,
     #[serde(default)]
     pub(crate) mentions: Vec<crate::mentions::Mention>,
+    /// Per-turn Plan mode toggle preserved across Quick/Nest drafts.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) plan_mode: bool,
     /// Messages written while a turn ran, in order: kept with the draft so leaving a window or
     /// opening the other keeps them, and taken one at a time (`chat_take_queued`) so only one
     /// window sends each.
@@ -213,6 +216,9 @@ pub struct Queued {
     pub(crate) files: Vec<String>,
     #[serde(default)]
     pub(crate) mentions: Vec<crate::mentions::Mention>,
+    /// Per-turn Plan mode toggle preserved across Quick/Nest drafts.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) plan_mode: bool,
 }
 
 impl Draft {

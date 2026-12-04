@@ -40,6 +40,7 @@ pub async fn chat_send(
     files: Vec<String>,
     folder: Option<String>,
     mentions: Option<Vec<crate::mentions::Mention>>,
+    plan_mode: Option<bool>,
     generation: u32,
 ) -> Result<(), String> {
     send(
@@ -50,6 +51,7 @@ pub async fn chat_send(
         files,
         folder,
         mentions,
+        plan_mode.unwrap_or(false),
     )
     .await
 }
@@ -62,6 +64,7 @@ pub(crate) async fn send(
     files: Vec<String>,
     folder: Option<String>,
     mentions: Option<Vec<crate::mentions::Mention>>,
+    plan_mode: bool,
 ) -> Result<(), String> {
     origin.check(&app)?;
     let reserved = origin.reserve(&state)?;
@@ -225,13 +228,15 @@ pub(crate) async fn send(
     };
     let unattended = state.waiting.unattended();
     let access = unattended_access(access, unattended);
-    let denies = crate::policies::active().iter().any(|a| {
-        a.policy
-            .lines
-            .iter()
-            .any(|l| l.verb == vults_core::policies::Verb::Deny)
-    });
+    let policies = crate::policies::active();
+    let has_verb = |verb| policies.iter().any(|a| a.policy.lines.iter().any(|l| l.verb == verb));
+    let (denies, asks) = (has_verb(vults_core::policies::Verb::Deny), has_verb(vults_core::policies::Verb::Ask));
+    let caps = vults_agents::caps::chat_caps(&engine_name(&chat));
+    let plan_mode = plan_mode && caps.plan_mode;
+    let accept = access == settings::ChatAccess::AcceptEdits
+        || (access == settings::ChatAccess::Ask && state.waiting.session_accept_edits());
     chat.set_full_access(access == settings::ChatAccess::Full && !denies && unattended.is_none());
+    chat.set_accept_edits(caps.accept_edits && !plan_mode && !denies && !asks && unattended.is_none() && accept);
     if companion {
         let pick = pick_for(&app, chat.folder(), chat.provider()).await;
         let pick = filled(
@@ -444,6 +449,7 @@ pub(crate) async fn send(
             machine,
             folder,
             agent,
+            accept_edits_cap: caps.accept_edits,
             profile_key: profile.as_ref().map(profile_access_key),
             profile_access: profile
                 .as_ref()
@@ -502,11 +508,7 @@ pub(crate) async fn send(
         )
         .await;
     }
-    let sent = Turn {
-        text,
-        files: sent_files,
-        context,
-    };
+    let sent = Turn { text, files: sent_files, context, plan_mode };
     chat.send(sent, tx, approver, stop).await;
     let _ = state.mutate_slot(|slot| {
         slot.steer = None;

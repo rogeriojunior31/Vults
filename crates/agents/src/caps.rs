@@ -158,8 +158,8 @@ pub const fn chat_caps(provider: &str) -> ChatCaps {
     let raw = provider.as_bytes();
     if bytes_eq(raw, b"claude") {
         return ChatCaps {
-            plan_mode: false,
-            accept_edits: false,
+            plan_mode: true,
+            accept_edits: true,
             steer: true,
             reply_with_text: true,
             mcp_tools: true,

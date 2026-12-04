@@ -47,6 +47,8 @@ pub(crate) struct Waiting(
     pub(crate) std::sync::Mutex<Option<Arc<crate::traces::Turn>>>,
     pub(crate) std::sync::Mutex<Option<Scope>>,
     pub(crate) std::sync::Mutex<Option<Unattended>>,
+    /// User approved a proposed plan via `Allow and accept edits` for the active conversation.
+    pub(crate) std::sync::atomic::AtomicBool,
 );
 
 /// A scheduled task's run (S6): nobody is at the window. Its access is capped
@@ -97,11 +99,13 @@ pub(crate) fn unattended_access(access: settings::ChatAccess, full: Option<bool>
     };
     let of = match access {
         A::Ask => R::Ask,
+        A::AcceptEdits => R::AcceptEdits,
         A::Policies => R::Policies,
         A::Full => R::Full,
     };
     match vults_core::routines::cap(of, full) {
         R::Ask => A::Ask,
+        R::AcceptEdits => A::AcceptEdits,
         R::Policies => A::Policies,
         R::Full => A::Full,
     }
@@ -116,6 +120,8 @@ pub(crate) struct Scope {
     /// The folder as that machine names it: what a policy's root is compared with.
     pub(crate) folder: String,
     pub(crate) agent: vults_core::AgentKind,
+    /// Whether the active Chat provider supports Accept edits (`ChatCaps::accept_edits`).
+    pub(crate) accept_edits_cap: bool,
     pub(crate) profile_access: Option<settings::ChatAccess>,
     pub(crate) profile_key: Option<String>,
 }
@@ -132,7 +138,15 @@ impl Waiting {
         }
     }
 
-    /// Answers a waiting card by id, delivering `Allow`, `AllowInConversation`, `Deny`, or `Reply`.
+    pub(crate) fn clear_session_accept_edits(&self) {
+        self.4.store(false, std::sync::atomic::Ordering::Relaxed);
+    }
+
+    pub(crate) fn session_accept_edits(&self) -> bool {
+        self.4.load(std::sync::atomic::Ordering::Relaxed)
+    }
+
+    /// Answers a waiting card by id, delivering `Allow`, `AllowInConversation`, `AllowAcceptingEdits`, `Deny`, or `Reply`.
     #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) fn reply(&self, id: &str, answer: ChatAnswer, words: Option<String>) -> Option<Answered> {
         self.reply_with(id, answer, words, |_, _| {})
@@ -155,6 +169,10 @@ impl Waiting {
             ChatAnswer::Deny => (vults_chat::Answer::Deny, Act::Deny),
             ChatAnswer::Allow => (vults_chat::Answer::Allow, Act::Allow),
             ChatAnswer::Always => (vults_chat::Answer::AllowInConversation, Act::AllowInConversation),
+            ChatAnswer::AcceptEdits => {
+                self.4.store(true, std::sync::atomic::Ordering::Relaxed);
+                (vults_chat::Answer::AllowAcceptingEdits, Act::AllowAcceptingEdits)
+            }
         };
         let allow = reply.allows();
         before_send(&asked.tool, &asked.target);
@@ -284,15 +302,23 @@ impl Approver for Waiting {
     fn settle(&self, ask: &vults_agents::driver::Ask, outside: bool) -> Option<vults_chat::Settled> {
         let scope = self.2.lock().ok()?;
         let scope = scope.as_ref()?;
-        let access = settings::chat_access(&scope.app);
-        let profile_access = scope
+        let mut access = settings::chat_access(&scope.app);
+        let mut profile_access = scope
             .profile_key
             .as_deref()
             .map(|key| settings::specialist_chat_access(&scope.app, key))
             .or(scope.profile_access);
+        let unattended = self.unattended();
+        if unattended.is_none() && scope.accept_edits_cap && self.session_accept_edits() {
+            if access == settings::ChatAccess::Ask {
+                access = settings::ChatAccess::AcceptEdits;
+            }
+            if profile_access == Some(settings::ChatAccess::Ask) {
+                profile_access = Some(settings::ChatAccess::AcceptEdits);
+            }
+        }
         // An unattended run never has more than its specialist, nor full access unless its task
         // has it too.
-        let unattended = self.unattended();
         let profile_access = Some(unattended_access(profile_access.unwrap_or(access), unattended));
         let settled = settle_in_route(
             profile_access,
@@ -300,6 +326,7 @@ impl Approver for Waiting {
             access,
             (&scope.machine, &scope.folder),
             scope.agent,
+            scope.accept_edits_cap,
             ask,
             outside,
         );
@@ -317,6 +344,9 @@ impl Approver for Waiting {
         let (actor, act) = match (s.by, s.answer.allows()) {
             (vults_chat::SettledBy::Policy, true) => (Actor::Policy, Act::Allow),
             (vults_chat::SettledBy::Policy, false) => (Actor::Policy, Act::Deny),
+            (vults_chat::SettledBy::AcceptEdits, allow) => {
+                (Actor::AcceptEdits, if allow { Act::Allow } else { Act::Deny })
+            }
             (vults_chat::SettledBy::FullAccess, allow) => {
                 (Actor::FullAccess, if allow { Act::Allow } else { Act::Deny })
             }
@@ -339,34 +369,45 @@ pub(crate) fn settle_in_route(
     access: settings::ChatAccess,
     (machine, folder): (&vults_core::MachineId, &str),
     agent: vults_core::AgentKind,
+    accept_edits_cap: bool,
     ask: &vults_agents::driver::Ask,
     outside: bool,
 ) -> Option<vults_chat::Settled> {
-    // The agent asking the user something is for the user, whatever the access: never answered here.
-    if ask.tool == vults_protocol::QUESTION_TOOL {
+    // Questions and ExitPlanMode prompts are always answered by the human, never auto-settled.
+    if ask.tool == vults_protocol::QUESTION_TOOL || ask.tool == "ExitPlanMode" {
         return None;
     }
     let access = profile_access.unwrap_or(access);
     if access == settings::ChatAccess::Ask {
         return None;
     }
-    settle(policies, access, (machine, folder), agent, ask, outside)
+    settle(policies, access, (machine, folder), agent, accept_edits_cap, ask, outside)
+}
+
+fn edit_input_path(input: &serde_json::Value) -> Option<&str> {
+    ["file_path", "path", "notebook_path"]
+        .into_iter()
+        .find_map(|key| input.get(key).and_then(|v| v.as_str()))
 }
 
 /// What the user's choice answers before a card. Their policies speak first, as on the island: a
-/// deny denies, an allow allows. Full access is the user's choice to be asked nothing: it allows
-/// every other call, whatever it is and whatever the conversation read; only a policy of theirs
-/// that denies still denies.
+/// deny denies, an allow allows. Full access allows every other call; Accept edits (when supported
+/// by the active engine capability) auto-allows non-destructive in-project file edits while
+/// continuing to ask on shell/network/external/outside calls and honoring every deny/ask policy.
 pub(crate) fn settle(
     policies: &[vults_core::policies::Active],
     access: settings::ChatAccess,
     (machine, folder): (&vults_core::MachineId, &str),
     agent: vults_core::AgentKind,
+    accept_edits_cap: bool,
     ask: &vults_agents::driver::Ask,
-    _outside: bool,
+    outside: bool,
 ) -> Option<vults_chat::Settled> {
     use vults_chat::{Answer, Settled, SettledBy};
     use vults_core::policies::{self, Verdict};
+    if ask.tool == vults_protocol::QUESTION_TOOL || ask.tool == "ExitPlanMode" {
+        return None;
+    }
     // Read from the call's whole input, as the island reads an agent's: the whole command, and
     // whether the card's text cut it.
     let core_ask = vults_agents::ask(&ask.tool, &ask.input);
@@ -393,6 +434,25 @@ pub(crate) fn settle(
             by: SettledBy::FullAccess,
             consent: None,
         }),
+        Verdict::Ask
+            if access == settings::ChatAccess::AcceptEdits
+                && accept_edits_cap
+                && !outside
+                && policies::why_ask(policies, &call).is_none()
+                && vults_core::risk::is_safe_project_edit(
+                    folder,
+                    &ask.tool,
+                    edit_input_path(&ask.input),
+                    &ask.target,
+                    &core_ask,
+                ) =>
+        {
+            Some(Settled {
+                answer: Answer::Allow,
+                by: SettledBy::AcceptEdits,
+                consent: None,
+            })
+        }
         Verdict::Ask => None,
     }
 }
@@ -409,12 +469,14 @@ pub struct WaitingView {
 
 /// A click on the chat's card.
 #[derive(Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]
-#[serde(rename_all = "lowercase")]
+#[serde(rename_all = "kebab-case")]
 pub enum ChatAnswer {
     Deny,
     Allow,
     /// *Always in this conversation*: this whole command again, until the conversation ends.
     Always,
+    /// Approve (e.g. a proposed plan) and switch this session to accept-edits mode.
+    AcceptEdits,
 }
 
 /// The user's answer to a permission card. Only a click calls this.
@@ -632,6 +694,7 @@ pub(crate) fn decide_for(
         ChatAnswer::Deny => "deny",
         ChatAnswer::Allow => "allow",
         ChatAnswer::Always => "always",
+        ChatAnswer::AcceptEdits => "allow",
     };
     let answered = state.waiting.reply_with(id, answer, words, |tool, target| {
         let _ = state.mutate_slot(|slot| {

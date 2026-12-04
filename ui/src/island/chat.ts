@@ -7,6 +7,7 @@ import { brandMark } from "../brands";
 import type { AgentDefaults, AgentGithubGrant, AgentKind, AgentProfileState, AgentSnapshotGrant, ApiStatus, ChatAccess, ChatActivityEvent, ChatAnswer, ChatDelta, ChatDraft, ChatEngines, ChatMention, ChatPick, ChatProvider, ChatSync, ChatView, ChatWorkLog, ConversationView, ModelChoice, OpenedConversation, SessionView, UsageWindow, WorktreePlan } from "../bridge";
 import { Clock } from "../clock";
 import { chatCaps } from "../capabilities.gen";
+import { buildChatPlanCard, createPlanModeButton, paintAccessPicker, paintPlanModeButton, planCapability } from "../chat/plan-mode";
 import { sameSession } from "../session-key";
 import { dress } from "../character/looks";
 import { speciesSet } from "../character/flock";
@@ -98,13 +99,6 @@ function running(pick: ChatPick, models: ModelChoice[]): { model: ModelChoice | 
   const model = (pick.model ? models.find((m) => m.id === pick.model) : models.find((m) => m.default)) ?? null;
   return { model, id: pick.model ?? model?.id ?? null, effort: pick.effort ?? model?.defaultEffort ?? null };
 }
-
-/** Who answers the chat's cards, from the least access to the most (ADR 0002). */
-const ACCESS: { id: ChatAccess; label: string; about: string }[] = [
-  { id: "ask", label: tk("Asks first"), about: tk("A card before every command or edit.") },
-  { id: "policies", label: tk("Your policies"), about: tk("Your accepted policies answer what they cover; the rest asks.") },
-  { id: "full", label: tk("Full access"), about: tk("Everything runs without a card. Only what a policy of yours denies is refused.") },
-];
 
 /** How long Zeca takes to swallow a dropped file. */
 const SWALLOW_MS = 1500;
@@ -210,7 +204,7 @@ export class ChatPanel {
     if (!this.restored && this.backend.draft) return this.restore().then(() => this.flushDraft());
     this.draftEdited = true;
     this.mentions = this.mentions.filter(m => this.input.value.includes(m.token));
-    const draft = { text: this.input.value, files: [...this.files], folder: this.folder, provider: this.provider, ...(this.mentions.length ? { mentions: [...this.mentions] } : {}), ...(this.queued.length ? { queued: this.queued.map(q => ({ ...q, files: [...q.files], mentions: [...q.mentions] })) } : {}) };
+    const draft = { text: this.input.value, files: [...this.files], folder: this.folder, provider: this.provider, ...(this.planMode ? { plan_mode: true } : {}), ...(this.mentions.length ? { mentions: [...this.mentions] } : {}), ...(this.queued.length ? { queued: this.queued.map(q => ({ ...q, files: [...q.files], mentions: [...q.mentions] })) } : {}) };
     const generation = this.generation;
     this.draftSaved = this.draftSaved.catch(() => {}).then(() => this.backend.saveDraft?.(draft, generation));
     return this.draftSaved;
@@ -234,8 +228,9 @@ export class ChatPanel {
       this.picked = true;
     }
     if (!this.started && draft.provider) this.provider = draft.provider;
+    this.planMode = !!draft.plan_mode;
     // The queue comes with the draft: what was written mid-turn survives leaving and the other window.
-    this.queued = (draft.queued ?? []).map(q => ({ text: q.text, files: [...q.files], mentions: [...(q.mentions ?? [])] }));
+    this.queued = (draft.queued ?? []).map(q => ({ text: q.text, files: [...q.files], mentions: [...(q.mentions ?? [])], ...(q.plan_mode ? { plan_mode: q.plan_mode } : {}) }));
     this.paintQueue();
     this.grow();
     this.paint();
@@ -397,6 +392,8 @@ export class ChatPanel {
   private accessOpen = false;
   /** Full access was picked in the menu and waits for its explicit grant. */
   private accessConfirm = false;
+  private planMode = false;
+  private readonly planButton = createPlanModeButton(() => this.togglePlanMode());
   /** The picks for `picksFor`, by engine. */
   private picks: Record<string, ChatPick> = {};
   private picksFor: string | null | undefined = undefined;
@@ -745,7 +742,7 @@ export class ChatPanel {
           this.opts.specialist && !this.backend.chooseFiles ? null : this.attachButton(),
           el("div", { class: "model-box engine-box" }, this.modelButton, this.modelMenu),
           ...(compact ? [] : [el("div", { class: "place-box" }, this.place, this.menu), el("div", { class: "access-box" }, this.accessButton, this.accessMenu)]),
-          this.setupBox, el("div", { class: "composer-tools" }, this.contextMeter, this.mic, this.send))),
+          this.setupBox, el("div", { class: "composer-tools" }, this.planButton, this.contextMeter, this.mic, this.send))),
     );
     this.quoteButton.hidden = true;
     // Pressed before the click, the selection would be gone by then: keep it until the click.
@@ -1955,6 +1952,7 @@ export class ChatPanel {
         target,
         description,
         full,
+        plan: d.plan ?? null,
         added,
         removed,
         diff: d.diff ?? null,
@@ -2208,24 +2206,25 @@ export class ChatPanel {
    *  takes it from the saved draft sends it; the other only sees the queue shrink. */
   private async sendQueued(): Promise<void> {
     if (this.busy || !this.queued.length) return;
-    let next: { text: string; files: string[]; mentions: ChatMention[] } | undefined;
+    let next: { text: string; files: string[]; mentions: ChatMention[]; plan_mode?: boolean } | undefined;
     if (this.backend.takeQueued) {
       await this.flushDraft().catch(() => {});
       const taken = await this.backend.takeQueued(this.generation).catch(() => null);
       if (!taken) return;
-      next = { text: taken.text, files: [...taken.files], mentions: [...(taken.mentions ?? [])] };
+      next = { text: taken.text, files: [...taken.files], mentions: [...(taken.mentions ?? [])], ...(taken.plan_mode ? { plan_mode: taken.plan_mode } : {}) };
       this.queued.shift();
     } else next = this.queued.shift();
     this.paintQueue();
     if (!next || this.busy) { if (next) this.queued.unshift(next); this.paintQueue(); return; }
-    const draft = { text: this.input.value, files: this.files, mentions: this.mentions };
+    const draft = { text: this.input.value, files: this.files, mentions: this.mentions, planMode: this.planMode };
     this.input.value = next.text;
     this.files = next.files;
     this.mentions = next.mentions;
+    this.planMode = !!next.plan_mode;
     void this.submit().finally(() => {
       // Whatever the user typed meanwhile stays theirs.
       if (!this.input.value && (draft.text || draft.files.length)) {
-        this.input.value = draft.text; this.files = draft.files; this.mentions = draft.mentions;
+        this.input.value = draft.text; this.files = draft.files; this.mentions = draft.mentions; this.planMode = draft.planMode;
         this.grow(); this.keepDraft(); this.paint();
       }
     });
@@ -2274,7 +2273,8 @@ export class ChatPanel {
     // Written while a reply streams: it waits in the queue and goes when the turn ends well.
     if (this.busy && !this.navigating && !this.historyPending && !this.profileBlocked()) {
       if (text || this.files.length) {
-        const item: QueuedChatItem = { text, files: this.files, mentions: this.mentions.filter(m => text.includes(m.token)) };
+        const plan_mode = this.planMode && planCapability(this.provider, this.engineName(this.provider)).supported;
+        const item: QueuedChatItem = { text, files: this.files, mentions: this.mentions.filter(m => text.includes(m.token)), ...(plan_mode ? { plan_mode } : {}) };
         this.queued.push(item); this.input.value = ""; this.files = []; this.mentions = [];
         this.steer.noteEnqueued(item, Clock.now());
         this.grow(); this.keepDraft(); this.paintQueue(); this.paintSend(); this.paint(); this.changed();
@@ -2285,6 +2285,7 @@ export class ChatPanel {
     }
     // Typing ahead is fine while a reply streams; sending waits for it.
     if (this.busy || this.navigating || this.historyPending || this.profileBlocked() || (!text && !this.files.length)) return;
+    const sendPlanMode = this.planMode && planCapability(this.provider, this.engineName(this.provider)).supported;
     const files = this.files;
     const source = this.sourceVersion;
     const generation = this.generation;
@@ -2347,7 +2348,7 @@ export class ChatPanel {
     try {
       await this.draftSaved;
       if (source !== this.sourceVersion) return;
-      await this.backend.send(text, files, folder, mentions, generation);
+      await this.backend.send(text, files, folder, mentions, generation, sendPlanMode);
     } catch (e) {
       if (source !== this.sourceVersion) return;
       if (String(e) === SHARED_CHECKOUT) return this.heldBack(sentMessage, wasStarted, folder);
@@ -2462,6 +2463,7 @@ export class ChatPanel {
     this.files = [];
     this.provider = provider;
     this.busy = false;
+    this.planMode = false;
     this.menuOpen = this.accessOpen = this.historyOpen = false;
     // The folder's pick for new conversations, not the one just left.
     this.picksFor = undefined;
@@ -2518,6 +2520,10 @@ export class ChatPanel {
   private answer(m: Ask, answer: ChatAnswer): void {
     if (m.answer || this.pendingAsk() !== m || !this.messages.includes(m) || !this.enabled || !this.open || document.hidden || !this.element.isConnected || this.element.offsetParent === null) return;
     m.answer = answer;
+    if (m.tool === "ExitPlanMode" && (answer === "allow" || answer === "accept-edits") && this.planMode) {
+      this.planMode = false;
+      this.keepDraft();
+    }
     this.askNodes.delete(m);
     Sound.play(answer === "deny" ? "deny" : "allow");
     const version = this.sourceVersion;
@@ -2759,7 +2765,9 @@ export class ChatPanel {
     if (kept) return kept;
     const githubChange = this.provider === "api" && !this.opts.specialist && Object.hasOwn(GITHUB_CONTROL_EFFECT, m.tool);
     const description = githubChange ? t(GITHUB_CONTROL_EFFECT[m.tool]) : m.description;
-    const node = renderChatAskCard(
+    const node = m.tool === "ExitPlanMode"
+      ? buildChatPlanCard({ ask: m, messages: this.messages, provider: this.provider, engineLabel: this.engineName(this.provider), folder: this.folder, headingLabel: asks(m.tool, this.opts.specialist ? this.recipientName() : undefined), backend: this.backend, onAnswer: (ans) => this.answer(m, ans), onReply: (fb) => this.reply(m, fb), onToggle: () => this.changed() })
+      : renderChatAskCard(
       {
         tool: m.tool,
         target: m.target,
@@ -2916,7 +2924,7 @@ export class ChatPanel {
       if (c.activity) this.messages.push({ who: "activity", data: readActivity(JSON.stringify(c.activity)), ended: false });
       if (c.partial) this.messages.push({ who: "zeca", text: c.partial });
       for (const w of c.waiting)
-        this.messages.push({ who: "ask", id: w.id, tool: w.tool, target: w.target, description: w.description ?? null, full: w.full ?? null, added: w.added ?? 0, removed: w.removed ?? 0, always: w.always ?? false, outside: w.outside, fetches: w.fetches ?? false });
+        this.messages.push({ who: "ask", id: w.id, tool: w.tool, target: w.target, description: w.description ?? null, full: w.full ?? null, plan: w.plan ?? null, added: w.added ?? 0, removed: w.removed ?? 0, always: w.always ?? false, outside: w.outside, fetches: w.fetches ?? false });
     }
     if (clearDraft) this.keepDraft();
     for (const message of this.messages) this.appeared.add(message);
@@ -3448,44 +3456,32 @@ export class ChatPanel {
     return box;
   }
 
+  private togglePlanMode(): void {
+    if (this.busy || !planCapability(this.provider, this.engineName(this.provider)).supported) return;
+    this.planMode = !this.planMode;
+    this.keepDraft(); this.paintHead(); this.changed();
+  }
+
   private paintAccess(api: boolean): void {
-    const now = ACCESS.find((a) => a.id === this.access) ?? ACCESS[0];
-    // The API chat runs nothing: there is nothing to answer.
-    this.accessButton.hidden = api;
-    this.accessButton.disabled = this.accessSaving;
-    this.accessButton.classList.toggle("full", this.access === "full");
-    // Full access is a mode, not an error: it carries the warning shape and says what it means.
-    const full = this.access === "full";
-    this.accessButton.replaceChildren(...(full ? [icon("warning", 12, 2)] : []), el("span", { text: t(now.label) }), icon("chevronDown", 11, 2.2));
-    this.accessButton.title = full
-      ? t("Full access: commands and edits run without a card. Only what a policy of yours denies is refused.")
-      : this.opts.specialist ? t("Access for this profile") : t("Who answers Zeca's cards in this chat.");
-    this.accessMenu.classList.toggle("on", this.accessOpen && !api);
-    if (!this.accessOpen) { this.accessConfirm = false; return; }
-    this.accessMenu.replaceChildren(
-      el("span", { class: "menu-label", text: t("Who answers the cards") }),
-      ...ACCESS.map((a) => {
-        const button = el("button", {
-          class: `menu-item access-item${a.id === this.access ? " on" : ""}`,
-          onclick: () => {
-            if (this.accessSaving || !this.backend.setAccess) return;
-            if (a.id === this.access) { this.accessOpen = false; this.accessConfirm = false; this.paintHead(); return; }
-            // Full access stops the cards: it is asked first, as in Settings, and nothing is saved yet.
-            if (a.id === "full") {
-              this.accessConfirm = true; this.accessFailure = false; this.paintHead();
-              this.accessMenu.querySelector<HTMLElement>(".access-confirm .access-cancel")?.focus();
-              return;
-            }
-            this.saveAccess(a.id);
-          },
-        }, el("span", { class: "access-name", text: t(a.label) }), el("span", { class: "access-about", text: t(a.about) }));
-        button.disabled = this.accessSaving || !this.backend.setAccess;
-        return this.choice(button, `access:${a.id}`, a.id === this.access);
-      }),
-      ...(this.accessConfirm ? [this.accessConfirmBlock()] : []),
-      ...(this.accessFailure ? [el("p", { class: "access-save-error", text: t("Could not save access. Your previous choice is still active.") })] : []),
-    );
-    this.accessMenu.querySelector(".access-save-error")?.setAttribute("role", "alert");
+    this.accessConfirm = paintAccessPicker({
+      api,
+      provider: this.provider,
+      engineLabel: this.engineName(this.provider),
+      access: this.access,
+      accessSaving: this.accessSaving,
+      accessOpen: this.accessOpen,
+      accessConfirm: this.accessConfirm,
+      accessFailure: this.accessFailure,
+      hasSetAccess: !!this.backend.setAccess,
+      isSpecialist: !!this.opts.specialist,
+      button: this.accessButton,
+      menu: this.accessMenu,
+      onSelect: (id) => this.saveAccess(id),
+      onConfirmFull: () => { this.accessConfirm = true; this.accessFailure = false; this.paintHead(); this.accessMenu.querySelector<HTMLElement>(".access-confirm .access-cancel")?.focus(); },
+      onClose: () => { this.accessOpen = false; this.accessConfirm = false; this.paintHead(); },
+      choice: (node, key, selected) => this.choice(node, key, selected),
+      confirmBlock: () => this.accessConfirmBlock(),
+    });
   }
 
   private menuPanels(): { id: string; menu: HTMLElement; trigger: HTMLElement; name: string }[] {
@@ -3592,6 +3588,7 @@ export class ChatPanel {
     this.setupMenu.classList.toggle("on", this.setupOpen);
     this.paintModel(api);
     this.paintAccess(api);
+    paintPlanModeButton(this.planButton, this.planMode, this.provider, this.engineName(this.provider), this.busy);
     this.place.classList.remove("fixed");
     this.place.replaceChildren(
       icon("folder", 12, 2),

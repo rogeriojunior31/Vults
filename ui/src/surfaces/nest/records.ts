@@ -37,6 +37,7 @@ const ACTOR: Record<string, string> = {
   phone: tk("Your phone"),
   rule: tk("An Always rule"),
   policy: tk("A policy"),
+  "accept-edits": tk("Accept edits"),
   "full-access": tk("Full access"),
   system: tk("Vults"),
 };

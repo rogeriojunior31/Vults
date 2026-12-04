@@ -91,6 +91,8 @@ pub enum ChatAccess {
     /// A card for every call no Always rule covers.
     #[default]
     Ask,
+    /// Non-destructive file edits inside the project folder run without asking; commands and external calls still ask.
+    AcceptEdits,
     /// The user's accepted policies answer what they cover; the rest asks.
     Policies,
     /// Everything runs with no card, but a destructive call, what a policy denies or asks first,

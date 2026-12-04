@@ -1,6 +1,7 @@
 // Shared pre-approval and finished diff hunk rendering across Decision Card surfaces.
 import { el } from "../dom";
 import { t } from "../i18n";
+import { icon } from "../island/icons";
 import type { Diff, Hunk } from "../view.gen";
 
 export interface DiffPreviewOptions {
@@ -82,6 +83,7 @@ export function renderDiffPreview(
   const summary = el(
     "summary",
     { class: "ask-diff-summary" },
+    el("span", { class: "ask-diff-chevron" }, icon("chevron", 12, 2)),
     el("span", { class: "ask-diff-title", text: t("Changes") }),
     el(
       "span",

@@ -128,6 +128,7 @@ fn settled(
         access,
         (&vults_core::MachineId::local(), "/home/u/site"),
         agent,
+        true,
         ask,
         outside,
     )
@@ -147,6 +148,7 @@ fn settled_profile(
         settings::ChatAccess::Ask,
         (&vults_core::MachineId::local(), "/home/u/site"),
         agent,
+        true,
         ask,
         outside,
     )
@@ -167,6 +169,7 @@ fn specialist_actions_use_the_profile_access_choice() {
             Full,
             (&here, "/home/u/site"),
             Claude,
+            true,
             &read,
             false
         )
@@ -235,6 +238,7 @@ fn unattended(
         settings::ChatAccess::Ask,
         (&vults_core::MachineId::local(), "/home/u/site"),
         vults_core::AgentKind::Claude,
+        true,
         ask,
         false,
     );
@@ -428,4 +432,90 @@ fn attachments_are_private_inbox_copies_with_bounded_unambiguous_paths() {
         assert!(inbox_files(&inbox, &[link.to_string_lossy().into_owned()]).is_err());
     }
     std::fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn accept_edits_is_clamped_by_capability_and_never_allows_outside_shell_or_denies() {
+    use settings::ChatAccess::AcceptEdits;
+    use vults_chat::SettledBy;
+    use vults_core::AgentKind::{Claude, Codex};
+
+    let here = vults_core::MachineId::local();
+    let in_project_edit = call("Edit", "file_path", "/home/u/site/src/lib.rs");
+    let in_project_write = call("Write", "file_path", "/home/u/site/docs/plan.md");
+    let notebook = call("NotebookEdit", "notebook_path", "/home/u/site/nb.ipynb");
+    let git_write = call("Write", "file_path", "/home/u/site/.git/config");
+    let outside_edit = call("Edit", "file_path", "/etc/hosts");
+    let bash_ls = call("Bash", "command", "ls");
+    let exit_plan = call("ExitPlanMode", "plan", "# Plan");
+
+    // Auto-allows non-destructive in-project edits when capability is enabled.
+    for tool_call in [&in_project_edit, &in_project_write, &notebook] {
+        let s = settle(&[], AcceptEdits, (&here, "/home/u/site"), Claude, true, tool_call, false)
+            .expect("safe in-project edit should settle under accept-edits");
+        assert!(s.answer.allows());
+        assert_eq!(s.by, SettledBy::AcceptEdits);
+    }
+
+    // Never auto-allows when capability is false (clamped on non-supporting engines).
+    assert!(
+        settle(&[], AcceptEdits, (&here, "/home/u/site"), Codex, false, &in_project_edit, false)
+            .is_none()
+    );
+
+    // Never auto-allows .git writes, outside-folder paths, outside=true, shell calls, or ExitPlanMode.
+    for blocked in [&git_write, &outside_edit, &bash_ls, &exit_plan] {
+        assert!(
+            settle(&[], AcceptEdits, (&here, "/home/u/site"), Claude, true, blocked, false).is_none(),
+            "should still ask for {:?}",
+            blocked.tool
+        );
+    }
+    assert!(
+        settle(&[], AcceptEdits, (&here, "/home/u/site"), Claude, true, &in_project_edit, true)
+            .is_none()
+    );
+
+    // Explicit deny and ask policies override AcceptEdits (Rule 2).
+    let deny_and_ask = policy("deny tool Write\nask tool Edit");
+    let denied = settle(
+        &deny_and_ask,
+        AcceptEdits,
+        (&here, "/home/u/site"),
+        Claude,
+        true,
+        &call("Write", "file_path", "/home/u/site/secrets.txt"),
+        false,
+    )
+    .expect("deny policy settles to deny");
+    assert!(!denied.answer.allows());
+    assert_eq!(denied.by, SettledBy::Policy);
+    assert!(
+        settle(
+            &deny_and_ask,
+            AcceptEdits,
+            (&here, "/home/u/site"),
+            Claude,
+            true,
+            &call("Edit", "file_path", "/home/u/site/Cargo.toml"),
+            false,
+        )
+        .is_none(),
+        "ask policy must still prompt under AcceptEdits"
+    );
+}
+
+#[test]
+fn waiting_accept_edits_reply_sets_session_permission_mode_until_cleared() {
+    let state = ChatState::new();
+    let mut rx = state.waiting.wait("plan-1", "ExitPlanMode", "Plan");
+    let answered = state
+        .waiting
+        .reply("plan-1", ChatAnswer::AcceptEdits, None)
+        .expect("plan card answered");
+    assert!(answered.allow);
+    assert_eq!(rx.try_recv().unwrap(), vults_chat::Answer::AllowAcceptingEdits);
+    assert!(state.waiting.session_accept_edits());
+    state.waiting.clear_session_accept_edits();
+    assert!(!state.waiting.session_accept_edits());
 }

@@ -1,4 +1,5 @@
 import { Bridge, type ChatAccess, type ChatProvider, type ChatWorkLog, type WebEngine } from "../../../bridge";
+import { chatCaps } from "../../../capabilities.gen";
 import { el } from "../../../dom";
 import { failure } from "../../../errors";
 import { t } from "../../../i18n";
@@ -277,6 +278,7 @@ export function chatPage(ctx: SettingsPageContext): HTMLElement[] {
         segmented<ChatAccess>(
           [
             { value: "ask", label: t("Asks first") },
+            { value: "accept-edits", label: t("Accept edits") },
             { value: "policies", label: t("Your policies") },
             { value: "full", label: t("Full access") },
           ],
@@ -298,7 +300,7 @@ export function chatPage(ctx: SettingsPageContext): HTMLElement[] {
             return false;
           },
         ),
-        t("Asks first: a card for every command or edit. Your policies: your accepted policies answer, the rest asks. Full access: everything runs; only what a policy denies is refused."),
+        t("Asks first: a card for every command or edit. Accept edits: safe edits in the project run without asking on supported engines. Your policies: your accepted policies answer, the rest asks. Full access: everything runs; only what a policy denies is refused."),
         {
           reset: {
             field: "chatAccess",
@@ -314,7 +316,10 @@ export function chatPage(ctx: SettingsPageContext): HTMLElement[] {
           },
         },
       ),
-      // What full access does sits right under its control, not under the next row.
+      // What full access or engine clamping does sits right under its control, not under the next row.
+      ...(state.chatAccess === "accept-edits" && !chatCaps(state.chatEngine ?? "claude").acceptEdits
+        ? [el("p", { class: "note", text: t("{engine} does not support Accept edits; edits ask first.", { engine: state.chatEngine ?? "claude" }) })]
+        : []),
       ...(state.askingFull && state.chatAccess !== "full"
         ? [fullAccessConfirm(ctx, t("Full access runs commands, edits and network requests without asking, destructive ones too. Add deny lines to a policy for what must never run."))]
         : state.chatAccess === "full"

@@ -229,6 +229,8 @@ pub fn due(planned_ms: i64, now_ms: i64) -> Due {
 pub enum Access {
     /// A card for every call no rule covers.
     Ask,
+    /// Non-destructive file edits inside the project folder run without asking; commands ask.
+    AcceptEdits,
     /// The user's accepted policies answer what they cover; the rest asks.
     Policies,
     /// Everything runs but what a policy denies.

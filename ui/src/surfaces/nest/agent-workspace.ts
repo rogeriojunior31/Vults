@@ -1,5 +1,6 @@
 // One agent workspace renders production data or an explicitly marked, local-only design preview.
 import type { AgentGithubGrant, AgentDefaults, AgentPreferenceEdit, AgentProfile, AgentProfileEdit, AgentProfileState, AgentProvider, AgentStateChange, ChatAccess } from "../../bridge";
+import { chatCaps } from "../../capabilities.gen";
 import { el } from "../../dom";
 import { t, tk } from "../../i18n";
 import { SPECIES, speciesSet } from "../../character/flock";
@@ -47,7 +48,12 @@ const preferences = (agent: Example): AgentDefaults => agent.executor === "api" 
 const executors: [Executor, string][] = [["claude", "Claude Code"], ["codex", "Codex"], ["api", "API"], ["local", "Local model"]];
 const nameOf = (agent: Example) => agent.built_in ? t(agent.title) : agent.title;
 const executorName = (agent: Example) => agent.executor === "api" || agent.executor === "local" ? (agent.providers??sampleProviders).find(p=>p.id===agent.provider)?.label ?? agent.provider : executors.find(([id]) => id === agent.executor)![1];
-const accessName = (access: ChatAccess) => t(access === "ask" ? "Asks first" : access === "policies" ? "Your policies" : "Full access");
+const accessName = (access: ChatAccess) => t(
+  access === "ask" ? "Asks first"
+    : access === "accept-edits" ? "Accept edits"
+    : access === "policies" ? "Your policies"
+    : "Full access",
+);
 const button = (text: string, action: () => void, primary = false) => {
   const node = el("button", { class: `btn${primary ? " primary" : ""}`, text, onclick: action });
   node.type = "button"; return node;
@@ -302,9 +308,23 @@ export function createAgentWorkspace(presets: AgentProfile[], back: () => void, 
       if(backend && agent.archived) detail.append(button(t("View conversations"),()=>{if(!pending)void backend.open(agent).catch(error=>{feedback.textContent=String(error);});}));
       if(backend && agent.built_in)detail.append(button(t("Conversation defaults"),()=>begin(agent,true)));
       if(backend && !agent.archived){
-        const access=select(t("Access for this profile"),(["ask","policies","full"] as ChatAccess[]).map(a=>[a,accessName(a)]),agent.access,value=>{
-          if(pending)return;busy(true);feedback.textContent="";void backend.access(agent.id,value as ChatAccess).then(()=>{agent.access=value as ChatAccess;backend.changed(agent);busy(false);},()=>{busy(false);access.querySelector("select")!.value=agent.access;feedback.textContent=t("Could not save this profile's access level.");});
-        }); detail.append(access);
+        const caps = chatCaps(agent.executor);
+        const tiers: ChatAccess[] = caps.acceptEdits || agent.access === "accept-edits"
+          ? ["ask", "accept-edits", "policies", "full"]
+          : ["ask", "policies", "full"];
+        const access=select(t("Access for this profile"),tiers.map(a=>[a,accessName(a)]),agent.access,value=>{
+          if(pending)return;
+          if(value==="accept-edits"&&!caps.acceptEdits){access.querySelector("select")!.value=agent.access;feedback.textContent=t("{engine} does not support Accept edits; edits ask first.",{engine:executorName(agent)});return;}
+          busy(true);feedback.textContent="";void backend.access(agent.id,value as ChatAccess).then(()=>{agent.access=value as ChatAccess;backend.changed(agent);busy(false);},()=>{busy(false);access.querySelector("select")!.value=agent.access;feedback.textContent=t("Could not save this profile's access level.");});
+        });
+        if (!caps.acceptEdits) {
+          const opt = access.querySelector<HTMLOptionElement>('option[value="accept-edits"]');
+          if (opt) opt.disabled = true;
+        }
+        detail.append(access);
+        if (agent.access === "accept-edits" && !caps.acceptEdits) {
+          detail.append(el("p", { class: "note", text: t("{engine} does not support Accept edits; edits ask first.", { engine: executorName(agent) }) }));
+        }
       }
       if (backend?.github && ["developer","reviewer"].includes(agent.id)) {
         const grant=agent.github??{version:0,enabled:false,repository:"",host:"",account:""};

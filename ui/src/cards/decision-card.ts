@@ -178,6 +178,28 @@ function islandButton(
   return el("button", { class: `btn ${kind}`, onclick }, el("span", { text }), glyph);
 }
 
+function armButton<E extends HTMLElement>(btn: E, shown: number): E {
+  btn.classList.add("armable");
+  const remaining = Math.max(0, ARM_MS - (performance.now() - shown));
+  if (remaining <= 0) {
+    delete btn.dataset.arming;
+    btn.classList.remove("is-arming");
+    btn.classList.add("is-armed");
+    return btn;
+  }
+  btn.dataset.arming = "true";
+  btn.style.setProperty("--arm-remaining", `${Math.ceil(remaining)}ms`);
+  btn.classList.add("is-arming");
+  if (typeof window !== "undefined" && typeof window.setTimeout === "function") {
+    window.setTimeout(() => {
+      delete btn.dataset.arming;
+      btn.classList.remove("is-arming");
+      btn.classList.add("is-armed");
+    }, Math.ceil(remaining));
+  }
+  return btn;
+}
+
 const revising = new Map<string, string>();
 
 export function isRevisingPlan(request: string): boolean {
@@ -316,13 +338,16 @@ export function renderIslandApprovalBody(
   const queue = approval.queue > 1 ? el("span", { class: "queue", text: t("{n} requests waiting", { n: approval.queue }) }) : null;
   const what = approval.full ? `${approval.tool} · ${approval.full}` : approval.target;
 
-  const allowBtn = destructive
-    ? (() => {
-        const b = islandButton(t("Allow"), allowKind, answer("allow"), clickOnly());
-        b.classList.add("allow-by-click");
-        return b;
-      })()
-    : islandButton(t("Allow"), allowKind, answer("allow"), kbd(actions.keys.allow));
+  const allowBtn = armButton(
+    destructive
+      ? (() => {
+          const b = islandButton(t("Allow"), allowKind, answer("allow"), clickOnly());
+          b.classList.add("allow-by-click");
+          return b;
+        })()
+      : islandButton(t("Allow"), allowKind, answer("allow"), kbd(actions.keys.allow)),
+    shown,
+  );
 
   const parts: (HTMLElement | null)[] = [
     el("div", { class: "card-head" }, sessionWho(s, t("needs your permission"), diff), queue, laterButton(approval.request, (request) => {
@@ -337,13 +362,16 @@ export function renderIslandApprovalBody(
     revise ?? el(
       "div",
       { class: "actions" },
-      islandButton(t("Deny"), denyKind, answer("deny"), kbd(actions.keys.deny)),
+      armButton(islandButton(t("Deny"), denyKind, answer("deny"), kbd(actions.keys.deny)), shown),
       allowBtn,
-      ruleFolder && !approval.cut && !destructive ? always : null,
+      ruleFolder && !approval.cut && !destructive ? armButton(always, shown) : null,
       plan
-        ? Object.assign(el("button", { class: "btn ghost-btn", onclick: answer("plan") }, el("span", { text: t("Allow and accept edits") })), {
-            title: t("Allow the plan, and this session edits files without asking until it ends, as Claude Code's own terminal offers. Its commands still come as cards."),
-          })
+        ? armButton(
+            Object.assign(el("button", { class: "btn ghost-btn", onclick: answer("plan") }, el("span", { text: t("Allow and accept edits") })), {
+              title: t("Allow the plan, and this session edits files without asking until it ends, as Claude Code's own terminal offers. Its commands still come as cards."),
+            }),
+            shown,
+          )
         : null,
       plan
         ? Object.assign(el("button", { class: "btn ghost-btn", onclick: () => {
@@ -541,7 +569,7 @@ export function questionBody(s: SessionView, approval: ApprovalView, actions: Ca
   const choices = el(
     "div",
     { class: "choices" },
-    ...q.options.map((o) => {
+    ...q.options.map((o, idx) => {
       const on = picked.includes(o.label);
       const b = el(
         "button",
@@ -553,6 +581,7 @@ export function questionBody(s: SessionView, approval: ApprovalView, actions: Ca
             repaint();
           },
         },
+        idx < 9 ? el("kbd", { class: "ask-keycap", text: String(idx + 1) }) : null,
         q.multi ? el("span", { class: "choice-box" }, on ? icon("check", 10, 3) : null) : null,
         el("span", { class: "choice-label", text: o.label }),
         o.description ? el("span", { class: "choice-desc", text: o.description }) : null,
@@ -675,8 +704,19 @@ export function handleOptionHotkey(e: KeyboardEvent, root: ParentNode): boolean 
   const target = buttons[Number(e.key) - 1];
   if (!target) return false;
   e.preventDefault?.();
+  const cap = target.querySelector?.(".ask-keycap") ?? target.parentElement?.querySelector?.(".ask-keycap");
+  if (cap) {
+    cap.classList.add("is-pressed");
+    window.setTimeout?.(() => cap.classList.remove("is-pressed"), 140);
+  }
   target.click();
   return true;
 }
 
 export { renderChatAskCard, type ChatAskCardActions, type ChatAskCardModel, type ChatAskQuestion } from "./chat-ask-card";
+export {
+  renderProposedPlanCard,
+  suggestPlanFilename,
+  type ProposedPlanCardActions,
+  type ProposedPlanCardModel,
+} from "./proposed-plan-card";

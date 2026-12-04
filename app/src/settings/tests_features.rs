@@ -85,8 +85,13 @@ fn settings_patch_scope_enforces_security_sensitive_boundaries() {
         assert!(!patch.scope().allows("untrusted"), "{}", patch.name());
     }
 
-    // ChatAccess (including Full) and Theme are CardHost (SETTINGS, ISLAND, NEST only).
-    for access in [ChatAccess::Ask, ChatAccess::Policies, ChatAccess::Full] {
+    // ChatAccess (including AcceptEdits and Full) and Theme are CardHost (SETTINGS, ISLAND, NEST only).
+    for access in [
+        ChatAccess::Ask,
+        ChatAccess::AcceptEdits,
+        ChatAccess::Policies,
+        ChatAccess::Full,
+    ] {
         let patch = SettingsPatch::ChatAccess(access);
         assert_eq!(patch.scope(), SurfaceScope::CardHost);
         assert!(patch.scope().allows(crate::SETTINGS));
@@ -154,6 +159,7 @@ fn settings_patch_round_trips_wire_json() {
         r#"{"field":"sounds","value":false}"#,
         r#"{"field":"openLinks","value":"preview"}"#,
         r#"{"field":"chatAccess","value":"full"}"#,
+        r#"{"field":"chatAccess","value":"accept-edits"}"#,
         r#"{"field":"chatWorkLog","value":"hide-succeeded"}"#,
         r#"{"field":"chatWorkLog","value":"zen"}"#,
         r#"{"field":"lab","value":{"id":"wsl","on":true}}"#,

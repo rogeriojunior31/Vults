@@ -8,6 +8,7 @@ export interface SpecialistChatBackend {
   pickFiles?: typeof Bridge.specialistChatPickFiles;
   conversations: typeof Bridge.specialistChatConversations;
   send: typeof Bridge.specialistChatSend;
+  savePlan?: typeof Bridge.chatSavePlan;
   open: typeof Bridge.specialistChatOpen;
   reset: typeof Bridge.specialistChatReset;
   stop: typeof Bridge.specialistChatStop;
@@ -46,10 +47,11 @@ export function specialistBackend(api: SpecialistChatBackend, profile: AgentProf
     current: () => read().then(snapshot => snapshot.conversation),
     draft: () => read().then(snapshot => ({ ...snapshot.draft, generation: snapshot.generation })),
     saveDraft: (draft: ChatDraft, expected) => api.saveDraft(profile.id, draft, generation(expected)),
-    send: (text, files, folder, mentions, expected) => {
+    send: (text, files, folder, mentions, expected, planMode) => {
       if (mentions?.length) return Promise.reject("Specialist conversations do not accept voice commands or flock mentions.");
-      return api.send(profile.id, text, generation(expected), folder, files);
+      return api.send(profile.id, text, generation(expected), folder, files, planMode);
     },
+    savePlan: api.savePlan,
     decide: (id, answer) => api.decide(profile.id, id, answer),
     reply: api.reply ? (id, text) => api.reply!(profile.id, id, text) : undefined,
     stop: () => api.stop(profile.id),

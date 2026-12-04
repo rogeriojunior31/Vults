@@ -47,8 +47,9 @@ export interface ChatBackend {
   current?: () => Promise<OpenedConversation | null>;
   saveDraft?: (draft: ChatDraft, generation?: number) => Promise<void>;
   /** Takes the next queued message out of the saved draft; only the window that gets it sends it. */
-  takeQueued?: (generation?: number) => Promise<{ text: string; files: string[]; mentions: ChatMention[] } | null>;
-  send(text: string, files: string[], folder: string | null, mentions?: ChatMention[], generation?: number): Promise<void>;
+  takeQueued?: (generation?: number) => Promise<{ text: string; files: string[]; mentions: ChatMention[]; plan_mode?: boolean } | null>;
+  send(text: string, files: string[], folder: string | null, mentions?: ChatMention[], generation?: number, planMode?: boolean): Promise<void>;
+  savePlan?(folder: string, filename: string, content: string, overwrite?: boolean): Promise<{ path: string; relativePath: string }>;
   decide(id: string, answer: ChatAnswer): void | Promise<void>;
   /** Stops the turn running now. */
   stop(): void | Promise<void>;
@@ -192,6 +193,7 @@ export type Ask = {
   target: string;
   description: string | null;
   full: string | null;
+  plan?: string | null;
   added: number;
   removed: number;
   diff?: Diff | null;

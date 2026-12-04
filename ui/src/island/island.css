@@ -2,7 +2,7 @@
 @import "../themes.css";
 @import "../sizes.css";
 @import "../chat/scheduled.css";
-@import "../chat/chat-polish.css";
+@import "../chat/chat-polish.css"; @import "../cards/cards.css";
 html,
 body {
   position: relative;
@@ -3650,10 +3650,6 @@ body.still #island .inner:has(.main > .chat) .need-strip.top { animation: none; 
 .plan-step.in_progress .plan-mark { color: var(--accent, #d9a441); }
 .activity-output { margin: 6px 0 0; padding: 8px 10px; max-height: 220px; overflow: auto; border-left: 2px solid var(--line); background: var(--float); color: var(--fg-dim); font: 11px/1.5 var(--mono, monospace); white-space: pre-wrap; overflow-wrap: anywhere; }
 .activity-output[hidden] { display: none; }
-.ask-questions { display: flex; flex-direction: column; gap: 10px; margin: 8px 0; }
-.ask-question-text { margin: 0 0 6px; color: var(--fg); font: 600 var(--text-m)/1.4 var(--font); }
-.ask-options { display: flex; flex-wrap: wrap; gap: 6px; }
-.ask-hint { margin: 0; color: var(--fg-dim); font: var(--text-s)/1.4 var(--font); }
 .chat-queue { display: flex; flex-direction: column; gap: 4px; margin: 0 0 6px; }
 .chat-queue[hidden] { display: none; }
 .queue-item { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 5px 6px 5px 10px; border: 1px dashed var(--line); border-radius: 10px; background: var(--float); }

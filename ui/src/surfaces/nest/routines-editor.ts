@@ -53,6 +53,7 @@ function todayIso(): string {
 
 export function accessName(access: RoutineSpecialist["access"]): string {
   if (access === "ask") return t("Asks first");
+  if (access === "accept-edits") return t("Accept edits");
   if (access === "policies") return t("Your policies");
   return t("Full access");
 }

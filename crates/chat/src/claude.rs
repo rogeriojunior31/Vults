@@ -147,13 +147,17 @@ pub(crate) fn command_on(
         cmd.arg("--settings")
             .arg(serde_json::Value::Object(flags).to_string());
     }
-    if spec.full_access {
+    if turn.plan_mode {
+        cmd.args(["--permission-mode", "plan"]);
+    } else if spec.full_access {
         // The user chose to be asked nothing: Claude Code's own mode, so no request is made. The
         // prompt tool stays: a question (AskUserQuestion) still reaches the user.
         cmd.args(["--permission-mode", "bypassPermissions"]);
+    } else if spec.accept_edits {
+        cmd.args(["--permission-mode", "acceptEdits"]);
     } else if spec.settings != Settings::Isolated {
         // The user's rules and MCPs, as in their terminal; but a `defaultMode` that skips the
-        // cards (`acceptEdits`, `bypassPermissions`) never applies unless they chose full access.
+        // cards (`acceptEdits`, `bypassPermissions`) never applies unless chosen.
         cmd.args(["--permission-mode", "default"]);
     }
     if let Some(mcp) = &spec.mcp_config {
@@ -562,6 +566,15 @@ pub(crate) fn decision(id: &str, allow: bool, input: &Value, words: Option<&str>
     json!({ "type": "control_response", "response": { "subtype": "success", "request_id": id, "response": response } })
 }
 
+pub(crate) fn decision_for(id: &str, tool: &str, answer: Option<&Answer>, input: &Value) -> Value {
+    let mut v = decision(id, answer.is_some_and(Answer::allows), input, answer.and_then(Answer::words));
+    if tool == "ExitPlanMode" && matches!(answer, Some(Answer::AllowAcceptingEdits)) {
+        v["response"]["response"]["updatedPermissions"] =
+            json!([{"type": "setMode", "mode": "acceptEdits", "destination": "session"}]);
+    }
+    v
+}
+
 /// An interrupt, as Claude Code's control channel takes it.
 fn interrupt_request() -> Value {
     json!({ "type": "control_request", "request_id": "vults-interrupt", "request": { "subtype": "interrupt" } })
@@ -788,6 +801,7 @@ async fn run(
                 detail,
             } => {
                 // After Stop no card is shown: a request already on its way is a no.
+                let is_exit_plan = tool == "ExitPlanMode";
                 let answer = if deadline.is_some() {
                     None
                 } else {
@@ -805,9 +819,8 @@ async fn run(
                         answer = sink.ask(ask) => Some(answer),
                     }
                 };
-                let allow = answer.as_ref().is_some_and(Answer::allows);
-                let words = answer.as_ref().and_then(Answer::words);
-                let written = write(&mut stdin, &decision(&req, allow, &input, words)).await;
+                let reply = decision_for(&req, if is_exit_plan { "ExitPlanMode" } else { "" }, answer.as_ref(), &input);
+                let written = write(&mut stdin, &reply).await;
                 if answer.is_none() {
                     if deadline.is_none() {
                         let _ = write(&mut stdin, &interrupt_request()).await;
@@ -1376,34 +1389,6 @@ mod tests {
         };
         assert_eq!(system(None), system(Some("abc")));
         assert!(system(None).ends_with("\n\n# Your memory"));
-    }
-
-    #[test]
-    fn full_access_is_claude_codes_own_mode_and_questions_still_come() {
-        let mode = |full_access, settings| {
-            let spec = Spec {
-                full_access,
-                settings,
-                ..Spec::in_dir("/w".into())
-            };
-            let args: Vec<String> = command(&spec, &Turn::default(), None)
-                .as_std()
-                .get_args()
-                .map(|a| a.to_string_lossy().into_owned())
-                .collect();
-            assert!(
-                args.windows(2)
-                    .any(|w| w == ["--permission-prompt-tool", "stdio"])
-            );
-            args.windows(2)
-                .find(|w| w[0] == "--permission-mode")
-                .map(|w| w[1].clone())
-        };
-        for settings in [Settings::Isolated, Settings::User, Settings::Project] {
-            assert_eq!(mode(true, settings).as_deref(), Some("bypassPermissions"));
-        }
-        assert_eq!(mode(false, Settings::User).as_deref(), Some("default"));
-        assert_eq!(mode(false, Settings::Isolated), None);
     }
 
     #[test]

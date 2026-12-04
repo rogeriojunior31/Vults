@@ -34,6 +34,7 @@ pub async fn chat_reset(
     let state = host.ready(generation)?;
     let mut chat = state.navigation(state.generation())?;
     state.waiting.close_all();
+    state.waiting.clear_session_accept_edits();
     crate::voice::cancel(window.app_handle());
     // *New conversation* starts with the engine chosen in Settings, if any, else the one before.
     let provider = provider
@@ -92,6 +93,7 @@ pub async fn chat_switch_engine(
     }
     let id = state.current().ok_or("Start the conversation first.")?;
     state.waiting.close_all();
+    state.waiting.clear_session_accept_edits();
     crate::voice::cancel(&app);
     let same_session = hand_over(&app, &mut chat, id, provider).await?;
     let (c, lines) = super::store(move |s| Ok((s.conversation(id)?, s.conversation_messages(id)?))).await?;
@@ -491,6 +493,7 @@ pub(crate) async fn resume_turn(app: &AppHandle, id: ConversationId, text: &str)
         Vec::new(),
         folder,
         None,
+        false,
     )
     .await;
     if sent.is_err() && !host.is_front(&state) && !replying(&state) {

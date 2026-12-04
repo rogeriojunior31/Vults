@@ -664,8 +664,8 @@ mod tests {
         assert!(claude.session_resume);
         assert!(claude.subagents);
         assert!(claude.titles);
-        assert!(!claude.plan_mode);
-        assert!(!claude.accept_edits);
+        assert!(claude.plan_mode);
+        assert!(claude.accept_edits);
 
         let codex = chat_caps("codex");
         assert!(codex.steer);

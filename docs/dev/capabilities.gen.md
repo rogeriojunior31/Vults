@@ -23,7 +23,7 @@ Declarative capabilities generated from `crates/agents/src/caps.rs` and `crates/
 
 | ID | Driver | Plan mode | Accept edits | Steer | Reply with text | MCP tools | Session resume | Subagents | Titles |
 |---|---|---|---|---|---|---|---|---|---|
-| `claude` | Claude Code | - | - | yes | yes | yes | yes | yes | yes |
+| `claude` | Claude Code | yes | yes | yes | yes | yes | yes | yes | yes |
 | `codex` | Codex | - | - | yes | - | yes | yes | yes | yes |
 | `antigravity` | Antigravity | - | - | - | - | yes | yes | - | - |
 | `opencode` | OpenCode | - | - | - | - | yes | yes | yes | - |

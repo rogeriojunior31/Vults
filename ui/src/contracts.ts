@@ -1,6 +1,6 @@
 // Shared wire contracts between Rust (`contracts.gen.ts`), `bridge.ts`, and UI surfaces.
 // `bridge.ts` imports exclusively from here and `./view.gen` — never from `./surfaces/` or `./island/`.
-import type { ChatProvider } from "./contracts.gen";
+import type { ChatAccess, ChatProvider } from "./contracts.gen";
 import type { GridDay, WeekView, Diff } from "./view.gen";
 
 export type {
@@ -79,7 +79,7 @@ export interface RoutineSpecialist {
   species: string;
   look: string;
   engine: string;
-  access: "ask" | "policies" | "full";
+  access: ChatAccess;
 }
 
 export interface RoutineList {
@@ -225,10 +225,10 @@ export type ResumeView = { conversation: number; at: number | null; waiting: boo
 /** Which conversation owner a command, state slot, or snapshot belongs to (`ARCH-4`). */
 export type ActorId = { kind: "zeca" } | { kind: "specialist"; profile: string };
 
-export type ChatAnswer = "allow" | "deny" | "always";
+export type ChatAnswer = "allow" | "deny" | "always" | "accept-edits";
 export type ChatMention = { token: string; target: { kind: "session"; agent: string; id: string } | { kind: "project"; cwd: string } };
-export type ChatQueued = { text: string; files: string[]; mentions: ChatMention[] };
-export type ChatDraft = { generation?: number; text: string; files: string[]; folder: string | null; provider: ChatProvider | null; mentions?: ChatMention[]; queued?: ChatQueued[] };
+export type ChatQueued = { text: string; files: string[]; mentions: ChatMention[]; plan_mode?: boolean };
+export type ChatDraft = { generation?: number; text: string; files: string[]; folder: string | null; provider: ChatProvider | null; mentions?: ChatMention[]; plan_mode?: boolean; queued?: ChatQueued[] };
 export type AgentDefaults =
   | { executor: "claude" | "codex"; model: string | null; effort: string | null }
   | { executor: "api"; provider: string; model: string | null };
@@ -255,6 +255,7 @@ export type WaitingView = {
   fetches?: boolean;
   description?: string | null;
   full?: string | null;
+  plan?: string | null;
   added?: number;
   removed?: number;
   always?: boolean;

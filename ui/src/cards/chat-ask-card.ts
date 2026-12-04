@@ -24,7 +24,7 @@ export interface ChatAskCardModel {
   fetches?: boolean;
   questions?: ChatAskQuestion[];
   picks?: Record<number, string> | string[];
-  answer?: "allow" | "deny" | "always" | null;
+  answer?: "allow" | "deny" | "always" | "accept-edits" | null;
   cancelled?: boolean;
   replied?: string | null;
   contextLabel: string;
@@ -49,10 +49,11 @@ export function renderChatAskCard(model: ChatAskCardModel, actions: ChatAskCardA
     el("button", { class: `btn ${kind}`, onclick: () => actions.onAnswer(answer) }, el("span", { text }), kbd(keys));
   const always = btn(t("Always in this chat"), "secondary", "always", undefined);
   always.title = t("Allows this exact command again, without asking, until this conversation ends. A different command still asks.");
-  const settled: Record<"allow" | "deny" | "always", string> = {
+  const settled: Record<"allow" | "deny" | "always" | "accept-edits", string> = {
     allow: t("Allowed"),
     deny: t("Denied"),
     always: t("Allowed for this conversation"),
+    "accept-edits": t("Allowed and accepting edits"),
   };
   const asking = !!model.questions?.length;
   const questions = asking
@@ -67,11 +68,12 @@ export function renderChatAskCard(model: ChatAskCardModel, actions: ChatAskCardA
             el(
               "div",
               { class: "ask-options" },
-              ...q.options.map((option) => {
+              ...q.options.map((option, optionIndex) => {
                 const picked = model.picks?.[i] === option;
                 const b = el("button", { class: `btn ${picked ? "primary" : "secondary"}`, text: option, onclick: () => actions.onPickOption(i, option) });
                 b.disabled = !!model.answer;
-                return b;
+                const keycap = optionIndex < 9 ? el("kbd", { class: "ask-keycap", text: String(optionIndex + 1) }) : null;
+                return el("span", { class: "ask-option-row" }, b, keycap);
               }),
             ),
           ),
@@ -85,9 +87,10 @@ export function renderChatAskCard(model: ChatAskCardModel, actions: ChatAskCardA
   operation.setAttribute("role", "region");
   operation.setAttribute("aria-label", t("Code"));
 
+  const resolvedClass = model.answer === "always" || model.answer === "accept-edits" ? "allow" : model.answer;
   const card = el(
     "div",
-    { class: `ask${model.answer ? ` ${model.answer === "always" ? "allow" : model.answer}` : ""}` },
+    { class: `ask${resolvedClass ? ` ${resolvedClass}` : ""}` },
     el(
       "div",
       { class: "who" },
@@ -115,7 +118,7 @@ export function renderChatAskCard(model: ChatAskCardModel, actions: ChatAskCardA
     model.answer
       ? el(
           "div",
-          { class: `settled-label ${model.answer === "always" ? "allow" : model.answer}` },
+          { class: `settled-label ${resolvedClass}` },
           icon(model.answer === "deny" ? "close" : "check", 12, 2.6),
           el("span", { text: model.cancelled ? t("Cancelled") : model.replied ? t("Answered: {text}", { text: model.replied }) : settled[model.answer] }),
         )

@@ -273,6 +273,9 @@ impl AgentDriver for ClaudeDriver {
     fn set_full_access(&mut self, on: bool) {
         self.spec.full_access = on;
     }
+    fn set_accept_edits(&mut self, on: bool) {
+        self.spec.accept_edits = on;
+    }
     fn set_pick(&mut self, model: Option<String>, effort: Option<vults_agents::driver::Effort>) {
         self.spec.model = model;
         self.spec.effort = effort;

@@ -16,6 +16,7 @@ export interface QueuedChatItem {
   text: string;
   files: string[];
   mentions: ChatMention[];
+  plan_mode?: boolean;
 }
 
 export interface SteerControllerDeps {
