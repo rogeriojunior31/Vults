@@ -136,6 +136,9 @@ export interface AccessPickerPaintContext {
   accessFailure: boolean;
   hasSetAccess: boolean;
   isSpecialist: boolean;
+  planMode?: boolean;
+  planBusy?: boolean;
+  onTogglePlan?: () => void;
   button: HTMLButtonElement;
   menu: HTMLElement;
   onSelect: (id: ChatAccess) => void;
@@ -148,28 +151,62 @@ export interface AccessPickerPaintContext {
 export function paintAccessPicker(ctx: AccessPickerPaintContext): boolean {
   const caps = chatCaps(ctx.provider);
   const acceptCap = acceptEditsCapability(ctx.provider, ctx.engineLabel);
+  const planCap = planCapability(ctx.provider, ctx.engineLabel);
+  const planOn = !ctx.api && !!ctx.planMode && planCap.supported;
   const { access: shown, clamped } = effectiveAccessForProvider(ctx.access, ctx.provider);
   const now = ACCESS_OPTIONS.find((a) => a.id === shown) ?? ACCESS_OPTIONS[0];
   ctx.button.hidden = ctx.api;
   ctx.button.disabled = ctx.accessSaving;
   ctx.button.classList.toggle("full", shown === "full");
   ctx.button.classList.toggle("accept-edits", shown === "accept-edits");
+  ctx.button.classList.toggle("plan-on", planOn);
   const full = shown === "full";
   ctx.button.replaceChildren(
-    ...(full ? [icon("warning", 12, 2)] : []),
-    el("span", { text: t(now.label) }),
+    ...(planOn ? [icon("list", 12, 2)] : full ? [icon("warning", 12, 2)] : []),
+    el("span", { text: planOn ? `${t("Plan")} · ${t(now.label)}` : t(now.label) }),
     icon("chevronDown", 11, 2.2),
   );
-  ctx.button.title = clamped
-    ? acceptCap.reason
-    : full
-      ? t("Full access: commands and edits run without a card. Only what a policy of yours denies is refused.")
-      : ctx.isSpecialist
-        ? t("Access for this profile")
-        : t("Who answers Zeca's cards in this chat.");
+  ctx.button.title = planOn
+    ? planCap.reason
+    : clamped
+      ? acceptCap.reason
+      : full
+        ? t("Full access: commands and edits run without a card. Only what a policy of yours denies is refused.")
+        : ctx.isSpecialist
+          ? t("Access for this profile")
+          : t("Who answers Zeca's cards in this chat.");
   ctx.menu.classList.toggle("on", ctx.accessOpen && !ctx.api);
   if (!ctx.accessOpen) return false;
+  const planItem = ctx.onTogglePlan
+    ? (() => {
+        const item = el(
+          "button",
+          {
+            class: `menu-item access-item plan-mode-btn${planOn ? " on" : ""}${!planCap.supported ? " disabled" : ""}`,
+            onclick: () => {
+              if (ctx.planBusy || !planCap.supported) return;
+              ctx.onTogglePlan!();
+              ctx.onClose();
+            },
+          },
+          el("span", { class: "access-name", text: planOn ? t("Plan mode on") : t("Plan") }),
+          el("span", { class: "access-about", text: planCap.reason }),
+        ) as HTMLButtonElement;
+        item.type = "button";
+        item.disabled = !!ctx.planBusy || !planCap.supported;
+        item.setAttribute("aria-pressed", String(planOn));
+        item.title = planCap.reason;
+        return ctx.choice(item, "access:plan", planOn);
+      })()
+    : null;
   ctx.menu.replaceChildren(
+    ...(planItem
+      ? [
+          el("span", { class: "menu-label", text: t("Plan") }),
+          planItem,
+          el("div", { class: "menu-sep" }),
+        ]
+      : []),
     el("span", { class: "menu-label", text: t("Who answers the cards") }),
     ...(clamped ? [el("p", { class: "menu-hint", text: acceptCap.reason })] : []),
     ...ACCESS_OPTIONS.map((a) => {

@@ -289,10 +289,12 @@ document.body.append(panel.element);
 await tick();
 panel.toggle(true);
 
-const planToggle = panel.element.querySelector(".plan-mode-btn");
-assert.ok(planToggle && !planToggle.disabled, "Claude enables Plan mode button");
+const accessBtn = panel.element.querySelector(".access");
+accessBtn.click();
+let planToggle = panel.element.querySelector(".plan-mode-btn");
+assert.ok(planToggle && !planToggle.disabled, "Claude enables Plan mode inside the access menu");
 planToggle.click();
-assert.equal(planToggle.getAttribute("aria-pressed"), "true");
+assert.ok(accessBtn.classList.contains("plan-on"), "Access button shows active Plan state");
 const textarea = panel.element.querySelector("textarea");
 textarea.value = "Draft a migration plan";
 await panel["submit"]();
@@ -319,7 +321,7 @@ assert.ok(exitCard, "ExitPlanMode renders ProposedPlanCard inside ChatPanel");
 exitCard.querySelector(".plan-allow-accept-edits").click();
 await tick();
 assert.deepEqual(decidedAnswers, [["plan-req-1", "accept-edits"]]);
-assert.equal(planToggle.getAttribute("aria-pressed"), "false", "Accepting proposed plan exits Plan mode");
+assert.equal(accessBtn.classList.contains("plan-on"), false, "Accepting proposed plan exits Plan mode");
 
 // Switch to Codex (not supporting planMode or acceptEdits)
 panel.receive({ kind: "done" });
@@ -327,18 +329,18 @@ await tick();
 panel["cleared"]("codex");
 panel.setAccess("accept-edits");
 await tick();
-assert.equal(planToggle.disabled, true, "Codex clamps and disables Plan mode toggle");
-assert.ok(planToggle.title.includes("unavailable"), "Plan mode button explains capability reason");
-const accessBtn = panel.element.querySelector(".access");
 assert.ok(accessBtn.textContent.includes("Asks first"), "Saved accept-edits displays clamped to Asks first on Codex");
 accessBtn.click();
+planToggle = panel.element.querySelector(".plan-mode-btn");
+assert.equal(planToggle.disabled, true, "Codex clamps and disables Plan mode toggle");
+assert.ok(planToggle.title.includes("unavailable"), "Plan mode option explains capability reason");
 const acceptEditsOption = panel.element.querySelectorAll(".access-item").find((b) => b.dataset.choice === "access:accept-edits");
 assert.ok(acceptEditsOption?.disabled, "Accept edits option is disabled on Codex");
 
-// Switch to API provider: Plan button hidden
+// Switch to API provider: access/plan picker hidden
 panel["cleared"]("api");
 await tick();
-assert.equal(planToggle.hidden, true, "Plan toggle is hidden on API chat");
+assert.equal(accessBtn.hidden, true, "Access/Plan picker is hidden on API chat");
 
 // 4. Tactile Decision Cards: arming cue, <kbd> keycaps, diff-hunk chevron
 const session = { agent: "claude", id: "s1", status: "approval", cwd: "/work/api", project: "api", attention: "needs-you" };

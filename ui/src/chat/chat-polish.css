@@ -1,14 +1,45 @@
-/* Chat polish: Room empty-state Zeca perch, interactive suggestions, composer focus, and popover motion. */
+/* Chat polish: Room atmosphere, empty-state Zeca perch, interactive suggestion cards,
+   clean single-line composer, refined message bubbles, and sidebar hierarchy. */
+
+/* 1. Room stage atmosphere & header polish */
+.nest-chat .chat-main {
+  background: radial-gradient(
+    ellipse 72% 38% at 50% 0%,
+    color-mix(in srgb, var(--mark) 6%, transparent),
+    transparent 74%
+  );
+}
+[data-theme="light"] .nest-chat .chat-main {
+  background: radial-gradient(
+    ellipse 72% 38% at 50% 0%,
+    color-mix(in srgb, var(--mark) 5%, transparent),
+    transparent 74%
+  );
+}
+
+.nest-chat .chat-intro {
+  gap: 6px;
+}
+.nest-chat .chat-greeting {
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  color: var(--fg-bright);
+}
+.nest-chat .chat-caption {
+  color: var(--fg-dim);
+  font-size: 13.5px;
+}
 
 .empty-greeting-perch {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   margin: 0 auto 8px;
-  padding: 4px;
+  padding: 6px 10px;
   border: 0;
   border-radius: var(--radius-card);
-  background: transparent;
+  background: radial-gradient(circle at 50% 60%, color-mix(in srgb, var(--mark) 10%, transparent), transparent 72%);
   cursor: pointer;
 }
 .empty-greeting-perch[hidden] {
@@ -52,27 +83,43 @@
   }
 }
 
-/* Interactive suggested prompt pills in Room's empty state. */
+/* 2. Interactive suggested prompt cards in Room's empty state */
+.nest-chat .suggestions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+  width: min(560px, 100%);
+  margin-top: 8px;
+}
 .nest-chat .suggestions .suggestion,
 .chat:not(.compact) .suggestions button {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  border: 1px solid var(--border);
-  background: var(--panel);
-  color: var(--fg-dim);
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--border-hover) 65%, var(--border));
+  background: color-mix(in srgb, var(--panel) 86%, var(--raised));
+  color: var(--fg);
+  font-size: 13px;
+  line-height: 1.35;
+  text-align: left;
+  box-shadow: 0 2px 10px color-mix(in srgb, var(--bg) 35%, transparent);
   transition:
     background-color var(--motion-fast) var(--ease-out),
     border-color var(--motion-fast) var(--ease-out),
     color var(--motion-fast) var(--ease-out),
-    transform 100ms var(--ease-out);
+    box-shadow var(--motion-fast) var(--ease-out),
+    transform 120ms var(--ease-out);
 }
 .nest-chat .suggestions .suggestion:hover,
 .chat:not(.compact) .suggestions button:hover {
   background: var(--raised);
-  border-color: var(--border-hover);
+  border-color: color-mix(in srgb, var(--mark) 38%, var(--border-hover));
   color: var(--fg-bright);
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--bg) 45%, transparent);
+  transform: translateY(-1px);
 }
 .nest-chat .suggestions .suggestion:active,
 .chat:not(.compact) .suggestions button:active {
@@ -88,24 +135,28 @@
 }
 .nest-chat .suggestions .suggestion:hover > svg:last-child,
 .chat:not(.compact) .suggestions button:hover > svg:last-child {
-  transform: translateX(2px);
+  transform: translateX(3px);
   color: var(--fg-bright);
 }
 
-/* Refined composer focus-within: soft offset depth shadow instead of a harsh ring. */
+/* 3. Elevated, clean single-line composer & high-contrast send control */
 .chat .composer,
 #island .chat .composer,
 .nest-chat .composer {
-  transition: border-color 160ms var(--ease-out), box-shadow 160ms var(--ease-out);
+  border-radius: 16px;
+  border-color: color-mix(in srgb, var(--border-hover) 72%, var(--border));
+  background: color-mix(in srgb, var(--panel) 92%, var(--raised));
+  box-shadow: 0 4px 20px color-mix(in srgb, var(--bg) 40%, transparent);
+  transition: border-color 160ms var(--ease-out), box-shadow 160ms var(--ease-out), background-color 160ms var(--ease-out);
 }
 .chat .composer:focus-within,
 #island .chat .composer:focus-within,
 .nest-chat .composer:focus-within {
-  border-color: var(--focus-border);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.24);
+  border-color: color-mix(in srgb, var(--mark) 45%, var(--focus-border));
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.32), 0 0 0 1px color-mix(in srgb, var(--mark) 18%, transparent);
 }
 [data-theme="light"] :is(.chat .composer:focus-within, #island .chat .composer:focus-within, .nest-chat .composer:focus-within) {
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.08);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1), 0 0 0 1px color-mix(in srgb, var(--mark) 18%, transparent);
 }
 .chat .composer textarea:focus,
 .chat .composer textarea:focus-visible {
@@ -113,7 +164,71 @@
   box-shadow: none;
 }
 
-/* Crisp popover, model picker, and attachment chip entrances + chevron rotation. */
+.nest-chat .composer-foot {
+  border-top: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+  padding-top: 8px;
+  margin-top: 4px;
+}
+
+.chat .composer .send:not(:disabled) {
+  background: var(--fg-bright);
+  color: var(--bg);
+  border-color: transparent;
+  transition: transform 110ms var(--ease-out), opacity 140ms var(--ease-out), background-color 140ms var(--ease-out);
+}
+.chat .composer .send:not(:disabled):hover {
+  transform: scale(1.04);
+  opacity: 0.92;
+}
+.chat .composer .send:not(:disabled):active {
+  transform: scale(0.95);
+}
+
+/* Integrated Plan mode indicator on the access button & composer */
+.chat .access.plan-on {
+  color: var(--mark);
+  background: color-mix(in srgb, var(--mark) 12%, transparent);
+  border-color: color-mix(in srgb, var(--mark) 38%, var(--border));
+}
+.chat .composer:has(.access.plan-on) {
+  border-color: color-mix(in srgb, var(--mark) 48%, var(--border-hover));
+}
+.chat .access-box .menu-sep {
+  height: 1px;
+  margin: 6px 0;
+  background: var(--border);
+}
+
+/* 4. Refined message bubbles & sidebar hierarchy in Nest Chat */
+.nest-chat .msg.me {
+  border-radius: 14px 14px 4px 14px;
+  background: color-mix(in srgb, var(--raised) 88%, var(--panel));
+  border: 1px solid color-mix(in srgb, var(--border-hover) 55%, var(--border));
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--bg) 28%, transparent);
+}
+.nest-chat .msg pre {
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--bg) 70%, var(--panel));
+}
+.nest-chat .chat-rail .new-chat,
+.nest-chat .history-new {
+  font-weight: 500;
+  background: color-mix(in srgb, var(--raised) 90%, var(--panel));
+  border-color: color-mix(in srgb, var(--border-hover) 70%, var(--border));
+  transition: background-color 140ms var(--ease-out), border-color 140ms var(--ease-out), transform 100ms var(--ease-out);
+}
+.nest-chat .chat-rail .new-chat:hover,
+.nest-chat .history-new:hover {
+  background: var(--float);
+  border-color: color-mix(in srgb, var(--mark) 35%, var(--border-hover));
+}
+.nest-chat .chat-rail .new-chat:active,
+.nest-chat .history-new:active {
+  transform: scale(0.985);
+}
+
+/* 5. Crisp popover, model picker, and attachment chip entrances + chevron rotation */
 @keyframes chat-popover-in {
   from {
     opacity: 0;
@@ -147,6 +262,7 @@
   .chat .composer,
   #island .chat .composer,
   .nest-chat .composer,
+  .chat .composer .send,
   .chat .place > svg:last-child {
     transition: none;
   }
@@ -158,10 +274,14 @@
   }
   .empty-greeting-perch:hover .empty-greeting-perch-inner,
   .nest-chat .chat:not(.has-messages) .chat-character:hover .perch,
+  .nest-chat .suggestions .suggestion:hover,
+  .chat:not(.compact) .suggestions button:hover,
   .nest-chat .suggestions .suggestion:hover > svg:last-child,
   .chat:not(.compact) .suggestions button:hover > svg:last-child,
   .nest-chat .suggestions .suggestion:active,
-  .chat:not(.compact) .suggestions button:active {
+  .chat:not(.compact) .suggestions button:active,
+  .chat .composer .send:not(:disabled):hover,
+  .chat .composer .send:not(:disabled):active {
     transform: none;
   }
 }
@@ -176,6 +296,7 @@ body.still :is(
   .chat .composer,
   #island .chat .composer,
   .nest-chat .composer,
+  .chat .composer .send,
   .chat .place > svg:last-child
 ) {
   transition: none;
@@ -191,10 +312,14 @@ body.still :is(
 body.still :is(
   .empty-greeting-perch:hover .empty-greeting-perch-inner,
   .nest-chat .chat:not(.has-messages) .chat-character:hover .perch,
+  .nest-chat .suggestions .suggestion:hover,
+  .chat:not(.compact) .suggestions button:hover,
   .nest-chat .suggestions .suggestion:hover > svg:last-child,
   .chat:not(.compact) .suggestions button:hover > svg:last-child,
   .nest-chat .suggestions .suggestion:active,
-  .chat:not(.compact) .suggestions button:active
+  .chat:not(.compact) .suggestions button:active,
+  .chat .composer .send:not(:disabled):hover,
+  .chat .composer .send:not(:disabled):active
 ) {
   transform: none;
 }

@@ -7,7 +7,7 @@ import { brandMark } from "../brands";
 import type { AgentDefaults, AgentGithubGrant, AgentKind, AgentProfileState, AgentSnapshotGrant, ApiStatus, ChatAccess, ChatActivityEvent, ChatAnswer, ChatDelta, ChatDraft, ChatEngines, ChatMention, ChatPick, ChatProvider, ChatSync, ChatView, ChatWorkLog, ConversationView, ModelChoice, OpenedConversation, SessionView, UsageWindow, WorktreePlan } from "../bridge";
 import { Clock } from "../clock";
 import { chatCaps } from "../capabilities.gen";
-import { buildChatPlanCard, createPlanModeButton, paintAccessPicker, paintPlanModeButton, planCapability } from "../chat/plan-mode";
+import { buildChatPlanCard, paintAccessPicker, planCapability } from "../chat/plan-mode";
 import { sameSession } from "../session-key";
 import { dress } from "../character/looks";
 import { speciesSet } from "../character/flock";
@@ -393,7 +393,6 @@ export class ChatPanel {
   /** Full access was picked in the menu and waits for its explicit grant. */
   private accessConfirm = false;
   private planMode = false;
-  private readonly planButton = createPlanModeButton(() => this.togglePlanMode());
   /** The picks for `picksFor`, by engine. */
   private picks: Record<string, ChatPick> = {};
   private picksFor: string | null | undefined = undefined;
@@ -742,7 +741,7 @@ export class ChatPanel {
           this.opts.specialist && !this.backend.chooseFiles ? null : this.attachButton(),
           el("div", { class: "model-box engine-box" }, this.modelButton, this.modelMenu),
           ...(compact ? [] : [el("div", { class: "place-box" }, this.place, this.menu), el("div", { class: "access-box" }, this.accessButton, this.accessMenu)]),
-          this.setupBox, el("div", { class: "composer-tools" }, this.planButton, this.contextMeter, this.mic, this.send))),
+          this.setupBox, el("div", { class: "composer-tools" }, this.contextMeter, this.mic, this.send))),
     );
     this.quoteButton.hidden = true;
     // Pressed before the click, the selection would be gone by then: keep it until the click.
@@ -3473,7 +3472,7 @@ export class ChatPanel {
       accessConfirm: this.accessConfirm,
       accessFailure: this.accessFailure,
       hasSetAccess: !!this.backend.setAccess,
-      isSpecialist: !!this.opts.specialist,
+      isSpecialist: !!this.opts.specialist, planMode: this.planMode, planBusy: this.busy, onTogglePlan: () => this.togglePlanMode(),
       button: this.accessButton,
       menu: this.accessMenu,
       onSelect: (id) => this.saveAccess(id),
@@ -3588,7 +3587,6 @@ export class ChatPanel {
     this.setupMenu.classList.toggle("on", this.setupOpen);
     this.paintModel(api);
     this.paintAccess(api);
-    paintPlanModeButton(this.planButton, this.planMode, this.provider, this.engineName(this.provider), this.busy);
     this.place.classList.remove("fixed");
     this.place.replaceChildren(
       icon("folder", 12, 2),
