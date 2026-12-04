@@ -477,6 +477,7 @@ pub async fn specialist_chat_delete(
 }
 
 #[tauri::command]
+#[allow(clippy::too_many_arguments)]
 pub async fn specialist_chat_send(
     app: AppHandle,
     window: tauri::Webview,
@@ -681,7 +682,14 @@ pub async fn specialist_chat_steer(
     text: String,
     generation: u32,
 ) -> Result<vults_agents::driver::SteerOutcome, String> {
-    super::waiting::conversation_steer(window, app, super::actor::ActorId::Specialist(profile), text, generation).await
+    super::waiting::conversation_steer(
+        window,
+        app,
+        super::actor::ActorId::Specialist(profile),
+        text,
+        generation,
+    )
+    .await
 }
 
 #[tauri::command]

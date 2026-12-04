@@ -129,8 +129,13 @@ fn full_access_is_claude_codes_own_mode_and_questions_still_come() {
             ..Spec::in_dir("/w".into())
         };
         let args = args_of(&spec, &Turn::default());
-        assert!(args.windows(2).any(|w| w == ["--permission-prompt-tool", "stdio"]));
-        args.windows(2).find(|w| w[0] == "--permission-mode").map(|w| w[1].clone())
+        assert!(
+            args.windows(2)
+                .any(|w| w == ["--permission-prompt-tool", "stdio"])
+        );
+        args.windows(2)
+            .find(|w| w[0] == "--permission-mode")
+            .map(|w| w[1].clone())
     };
     for settings in [Settings::Isolated, Settings::User, Settings::Project] {
         assert_eq!(mode(true, settings).as_deref(), Some("bypassPermissions"));

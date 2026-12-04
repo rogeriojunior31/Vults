@@ -921,7 +921,15 @@ impl Detail {
             removed: a.removed,
             questions: questions(tool, input),
             diff: a.diff,
-            plan: (tool == "ExitPlanMode").then(|| input["plan"].as_str().map(str::trim).filter(|p| !p.is_empty()).map(|p| p.chars().take(200_000).collect())).flatten(),
+            plan: (tool == "ExitPlanMode")
+                .then(|| {
+                    input["plan"]
+                        .as_str()
+                        .map(str::trim)
+                        .filter(|p| !p.is_empty())
+                        .map(|p| p.chars().take(200_000).collect())
+                })
+                .flatten(),
             ..Self::default()
         }
     }
@@ -3862,5 +3870,4 @@ error[E0308]: mismatched types
             assert!(chat.history.is_empty());
         }
     }
-
 }

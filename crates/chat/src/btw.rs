@@ -82,11 +82,7 @@ fn take_tail_chars(text: &str, max_chars: usize) -> String {
 }
 
 /// Builds a bounded chronological `<conversation-context>` block from recent user/assistant turns.
-pub fn build_context_excerpt(
-    messages: &[(String, String)],
-    max_messages: usize,
-    max_chars: usize,
-) -> String {
+pub fn build_context_excerpt(messages: &[(String, String)], max_messages: usize, max_chars: usize) -> String {
     if max_messages == 0 || max_chars == 0 {
         return String::new();
     }
@@ -187,9 +183,7 @@ pub async fn ask_claude_on(
     let mut version = launcher.command("claude");
     version.arg("--version").current_dir(dir);
     if !supported(&run(launcher, version, "", cancel).await?) {
-        return Err(
-            "Side questions require Claude Code 2.1.299 or later in the 2.1 series.".into(),
-        );
+        return Err("Side questions require Claude Code 2.1.299 or later in the 2.1 series.".into());
     }
     let file = if launcher.os() == Os::Windows && launcher.is_local() {
         Some(crate::PromptFile::write(system)?)
@@ -296,7 +290,10 @@ mod tests {
 
     #[test]
     fn extract_question_handles_prefix_empty_and_too_long() {
-        assert_eq!(extract_question("/btw   what is RAII?  ").as_deref(), Ok("what is RAII?"));
+        assert_eq!(
+            extract_question("/btw   what is RAII?  ").as_deref(),
+            Ok("what is RAII?")
+        );
         assert_eq!(extract_question("what is RAII?").as_deref(), Ok("what is RAII?"));
         assert!(extract_question("/btw").is_err());
         assert!(extract_question("   ").is_err());

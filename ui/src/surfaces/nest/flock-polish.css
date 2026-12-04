@@ -18,16 +18,16 @@
     box-shadow var(--motion-fast) var(--ease-out);
 }
 
-/* Subtle agent-identity ground tint when actively working or awaiting input. */
+/* Subtle translucent agent-identity wash over the bird canvas when actively working or awaiting input. */
 .nest-flock-tab .habitat-sky .habitat-bird:is(.working, .attention) {
-  background: color-mix(in srgb, var(--bird-color, var(--agent-other)) 14%, var(--panel));
-  border-color: color-mix(in srgb, var(--bird-color, var(--agent-other)) 24%, var(--border));
+  background: color-mix(in srgb, var(--bird-color, var(--agent-other)) 10%, transparent);
+  border-color: color-mix(in srgb, var(--bird-color, var(--agent-other)) 28%, var(--border));
 }
 
 .nest-flock-tab .habitat-sky .habitat-bird.front {
-  background: color-mix(in srgb, var(--bird-color, var(--mark)) 12%, var(--panel));
-  border-color: color-mix(in srgb, var(--bird-color, var(--mark)) 48%, var(--border-hover));
-  box-shadow: 0 2px 8px color-mix(in srgb, var(--bg) 52%, transparent);
+  background: color-mix(in srgb, var(--bird-color, var(--mark)) 12%, transparent);
+  border-color: color-mix(in srgb, var(--bird-color, var(--mark)) 50%, var(--border-hover));
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--bg) 42%, transparent);
 }
 
 /* Crisp active perch ring centered under the selected session's bird on the wire. */
@@ -52,8 +52,8 @@
 /* 2. Two-Way Hover Sync (Wire <-> Session List) & Floating Bird Tooltip Chip */
 .nest-flock-tab .habitat-sky .habitat-bird:hover,
 .nest-flock-tab .habitat-sky .habitat-bird.highlighted {
-  background: color-mix(in srgb, var(--bird-color, var(--mark)) 18%, var(--panel));
-  border-color: color-mix(in srgb, var(--bird-color, var(--mark)) 40%, var(--border-hover));
+  background: color-mix(in srgb, var(--bird-color, var(--mark)) 16%, transparent);
+  border-color: color-mix(in srgb, var(--bird-color, var(--mark)) 44%, var(--border-hover));
 }
 
 .nest-flock-tab .habitat-sky .habitat-bird:hover .bird-name,

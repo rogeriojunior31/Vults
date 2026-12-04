@@ -34,7 +34,10 @@ fn validate_relative_plan_path(raw: &str) -> Result<(PathBuf, String), String> {
     }
     let normalized = trimmed.replace('\\', "/");
     let parts: Vec<&str> = normalized.split('/').collect();
-    if parts.iter().any(|p| p.is_empty() || *p == "." || *p == ".." || p.eq_ignore_ascii_case(".git")) {
+    if parts
+        .iter()
+        .any(|p| p.is_empty() || *p == "." || *p == ".." || p.eq_ignore_ascii_case(".git"))
+    {
         return Err("Plan file path must stay inside the project folder.".into());
     }
     let rel = Path::new(&normalized);
@@ -155,7 +158,10 @@ pub async fn chat_save_plan(
         return Err("Plans can only be saved from Chat.".into());
     }
     if crate::machines::workspace::in_a_distro(&app, None, folder.trim()) {
-        return Err("Saving plans directly to a WSL distro folder is not supported yet; copy the Markdown instead.".into());
+        return Err(
+            "Saving plans directly to a WSL distro folder is not supported yet; copy the Markdown instead."
+                .into(),
+        );
     }
     let resolved = checked_folder(&folder)?;
     let dir = PathBuf::from(&resolved);
@@ -182,7 +188,8 @@ mod tests {
     #[test]
     fn saves_plan_inside_project_and_refuses_overwrite_without_confirmation() {
         let project = temp_project("happy");
-        let saved = save_plan_to_folder(&project, "docs/plans/fix-auth.md", "# Plan\n\nStep 1\n", false).unwrap();
+        let saved =
+            save_plan_to_folder(&project, "docs/plans/fix-auth.md", "# Plan\n\nStep 1\n", false).unwrap();
         assert_eq!(saved.relative_path, "docs/plans/fix-auth.md");
         assert_eq!(
             std::fs::read_to_string(project.join("docs/plans/fix-auth.md")).unwrap(),
@@ -196,7 +203,8 @@ mod tests {
             "# Plan\n\nStep 1\n"
         );
 
-        let overwritten = save_plan_to_folder(&project, "docs/plans/fix-auth.md", "# Updated\n", true).unwrap();
+        let overwritten =
+            save_plan_to_folder(&project, "docs/plans/fix-auth.md", "# Updated\n", true).unwrap();
         assert_eq!(overwritten.relative_path, "docs/plans/fix-auth.md");
         assert_eq!(
             std::fs::read_to_string(project.join("docs/plans/fix-auth.md")).unwrap(),

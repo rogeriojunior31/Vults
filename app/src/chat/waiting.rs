@@ -363,6 +363,7 @@ impl Approver for Waiting {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn settle_in_route(
     profile_access: Option<settings::ChatAccess>,
     policies: &[vults_core::policies::Active],
@@ -381,7 +382,15 @@ pub(crate) fn settle_in_route(
     if access == settings::ChatAccess::Ask {
         return None;
     }
-    settle(policies, access, (machine, folder), agent, accept_edits_cap, ask, outside)
+    settle(
+        policies,
+        access,
+        (machine, folder),
+        agent,
+        accept_edits_cap,
+        ask,
+        outside,
+    )
 }
 
 fn edit_input_path(input: &serde_json::Value) -> Option<&str> {

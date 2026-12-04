@@ -2348,7 +2348,7 @@ export class ChatPanel {
     try {
       await this.draftSaved;
       if (source !== this.sourceVersion) return;
-      await this.backend.send(text, files, folder, mentions, generation, sendPlanMode);
+      await (sendPlanMode ? this.backend.send(text, files, folder, mentions, generation, true) : this.backend.send(text, files, folder, mentions, generation));
     } catch (e) {
       if (source !== this.sourceVersion) return;
       if (String(e) === SHARED_CHECKOUT) return this.heldBack(sentMessage, wasStarted, folder);

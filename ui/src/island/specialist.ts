@@ -49,7 +49,7 @@ export function specialistBackend(api: SpecialistChatBackend, profile: AgentProf
     saveDraft: (draft: ChatDraft, expected) => api.saveDraft(profile.id, draft, generation(expected)),
     send: (text, files, folder, mentions, expected, planMode) => {
       if (mentions?.length) return Promise.reject("Specialist conversations do not accept voice commands or flock mentions.");
-      return api.send(profile.id, text, generation(expected), folder, files, planMode);
+      return planMode ? api.send(profile.id, text, generation(expected), folder, files, true) : api.send(profile.id, text, generation(expected), folder, files);
     },
     savePlan: api.savePlan,
     decide: (id, answer) => api.decide(profile.id, id, answer),

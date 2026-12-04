@@ -10,10 +10,10 @@ use serde_json::{Value, json};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::process::Command;
 
-use vults_agents::driver::{Answer, Ask, EndReason, Event, Sandbox, Settings, Sink, Spec, SteerOutcome};
 use crate::drivers::{Stop, TakeSteers};
 use crate::launch::{Launcher, Os, Pipes};
 use crate::{Turn, Usage, file_dirs, full, prompt, target};
+use vults_agents::driver::{Answer, Ask, EndReason, Event, Sandbox, Settings, Sink, Spec, SteerOutcome};
 
 /// After an interrupt, how long Claude Code may take to end the turn before its process is ended.
 const INTERRUPT_GRACE: Duration = Duration::from_secs(4);
@@ -567,7 +567,12 @@ pub(crate) fn decision(id: &str, allow: bool, input: &Value, words: Option<&str>
 }
 
 pub(crate) fn decision_for(id: &str, tool: &str, answer: Option<&Answer>, input: &Value) -> Value {
-    let mut v = decision(id, answer.is_some_and(Answer::allows), input, answer.and_then(Answer::words));
+    let mut v = decision(
+        id,
+        answer.is_some_and(Answer::allows),
+        input,
+        answer.and_then(Answer::words),
+    );
     if tool == "ExitPlanMode" && matches!(answer, Some(Answer::AllowAcceptingEdits)) {
         v["response"]["response"]["updatedPermissions"] =
             json!([{"type": "setMode", "mode": "acceptEdits", "destination": "session"}]);
@@ -819,7 +824,12 @@ async fn run(
                         answer = sink.ask(ask) => Some(answer),
                     }
                 };
-                let reply = decision_for(&req, if is_exit_plan { "ExitPlanMode" } else { "" }, answer.as_ref(), &input);
+                let reply = decision_for(
+                    &req,
+                    if is_exit_plan { "ExitPlanMode" } else { "" },
+                    answer.as_ref(),
+                    &input,
+                );
                 let written = write(&mut stdin, &reply).await;
                 if answer.is_none() {
                     if deadline.is_none() {

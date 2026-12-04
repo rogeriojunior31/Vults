@@ -7,8 +7,7 @@
 //! untouched, and only the app turns a click into that answer. With the bridge gone the hook
 //! finds no socket and exits in silence, as with the app closed.
 //!
-//! [`run`] is the whole relay, over any two streams and any [`Listener`], so it is tested without
-//! a distro. The socket itself is in [`unix`].
+//! [`run`] is the whole relay over any two streams and [`Listener`]; the socket is in [`unix`].
 
 use std::collections::HashMap;
 use std::future::Future;

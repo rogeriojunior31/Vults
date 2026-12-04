@@ -12,6 +12,8 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
+pub use super::codex_home::{CODEX_HOME, CodexHome, CodexHomeAt, HOME_EXTERNAL, HOME_FAILED, HOME_LOST};
+
 /// A request kind, in the version this build speaks.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Op {
@@ -1414,80 +1416,5 @@ mod tests {
         ] {
             assert!(!is_command_name(name), "{name:?}");
         }
-    }
-}
-
-// --- Protocol 13 (docs/dev/wsl.md, E3 and E13) ----------------------------------------------
-
-/// A clean Codex's own home in the distro, under the app's own folder there
-/// (`~/.vults/codex/<scope>/accounts/<account>`, private to the user; `vults_agents::codex_runtime`):
-/// made when it is not there, refused when it holds a config, hooks or rules Codex would read,
-/// and with a thread checked, or recorded, as one it opened. Takes [`CodexHome`], gives
-/// [`CodexHomeAt`], or [`Outcome::Refused`] with [`HOME_EXTERNAL`], [`HOME_LOST`] or
-/// [`HOME_FAILED`]. No sign-in is ever written there: the app hands it to the CLI in memory.
-pub const CODEX_HOME: Op = Op {
-    name: "codex.home",
-    v: 1,
-};
-
-/// [`CODEX_HOME`]'s refusals: the home holds another config; the thread is not one it opened;
-/// it could not be made.
-pub const HOME_EXTERNAL: &str = "external";
-pub const HOME_LOST: &str = "lost";
-pub const HOME_FAILED: &str = "failed";
-
-/// [`CODEX_HOME`]: whose home (the place the app keeps it on Windows, as a word), the sign-in's
-/// identity (a hash, never the sign-in), and a thread to check, or with `own` to record first.
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
-pub struct CodexHome {
-    pub scope: String,
-    pub account: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub thread: Option<String>,
-    #[serde(default)]
-    pub own: bool,
-}
-
-impl CodexHome {
-    /// Whether its words may name folders: no path in either.
-    pub fn is_valid(&self) -> bool {
-        is_own_key(&self.scope) && is_own_key(&self.account)
-    }
-}
-
-/// Where that home is, as the distro names it: `CODEX_HOME`, and the folder `HOME` points at.
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
-pub struct CodexHomeAt {
-    pub root: String,
-    pub home: String,
-}
-
-#[cfg(test)]
-mod protocol_13 {
-    use super::*;
-    use serde_json::json;
-
-    #[test]
-    fn a_codex_home_is_asked_by_words_and_never_by_a_path() {
-        let ask = CodexHome {
-            scope: "s0011aabb".into(),
-            account: "ab".repeat(32),
-            thread: None,
-            own: false,
-        };
-        assert!(ask.is_valid());
-        assert_eq!(
-            serde_json::to_value(&ask).unwrap(),
-            json!({ "scope": "s0011aabb", "account": "ab".repeat(32), "own": false })
-        );
-        for (scope, account) in [("../x", "a1"), ("s1", "a/b"), ("", "a1"), ("s1", "")] {
-            let bad = CodexHome {
-                scope: scope.into(),
-                account: account.into(),
-                ..ask.clone()
-            };
-            assert!(!bad.is_valid(), "{scope:?} {account:?}");
-        }
-        assert!(ALL.contains(&CODEX_HOME));
     }
 }

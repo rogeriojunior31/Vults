@@ -175,6 +175,14 @@ node scripts/check-watch.mjs  # sequenced Watched<T> snapshot-vs-delta ordering 
 node scripts/check-listeners.mjs  # Tauri event listen() centralized in ui/src/watch.ts
 node scripts/check-file-size.mjs  # 800-line ceiling on new files, shrink-only floor on legacy ones
 node scripts/check-decision-card.mjs  # one decision card owner: pre-approval diffs, plan revision, 1-9 hotkeys
+node scripts/check-checkpoints.mjs  # hidden-ref Git checkpoints and isolated-worktree Rewind to here
+node scripts/check-plan-mode.mjs  # Plan mode, Accept edits capability clamping, ProposedPlanCard, tactile arming
+node scripts/check-work-log.mjs  # Work log v2 grouping, Superseded attempt, visibility modes, 5s status hold
+node scripts/check-steer.mjs  # tri-state SteerOutcome (Indeterminate never re-queues) and 1.5s double-Enter
+node scripts/check-btw-tables.mjs  # /btw tool-free side question, per-device text size, rich Markdown tables
+node scripts/check-settings-diff-v2.mjs  # SettingsRow v2, Restore defaults diff, Diff v2, Commit/push/PR guard, when shortcuts
+node scripts/check-flock-zeca-interactivity.mjs  # Zeca pointer/blink/click reactions, hat+face outfits, Flock hover sync
+node scripts/check-ui-polish.mjs  # Room empty-state Zeca perch, prompt arrows, Settings search pulse, reduced motion
 cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace

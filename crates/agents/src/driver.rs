@@ -304,7 +304,10 @@ pub enum Answer {
 
 impl Answer {
     pub fn allows(&self) -> bool {
-        matches!(self, Self::Allow | Self::AllowInConversation | Self::AllowAcceptingEdits)
+        matches!(
+            self,
+            Self::Allow | Self::AllowInConversation | Self::AllowAcceptingEdits
+        )
     }
 
     /// The user's words that go with a no, if any.

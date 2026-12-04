@@ -589,10 +589,7 @@ mod tests {
         assert_eq!(combo.hat(), Some(Hat::Crown));
         assert_eq!(combo.face(), Some(Face::ShutterShades));
         assert_eq!(combo.worn(None), Some(combo));
-        assert_eq!(
-            Outfit::combine(Outfit::Crown, Outfit::ShutterShades),
-            Some(combo)
-        );
+        assert_eq!(Outfit::combine(Outfit::Crown, Outfit::ShutterShades), Some(combo));
         assert_eq!(
             Outfit::combine(Outfit::FittedCap, Outfit::None),
             Some(Outfit::FittedCap)
@@ -602,14 +599,69 @@ mod tests {
         assert_eq!(Outfit::combine(Outfit::Sunglasses, Outfit::EyePatch), None);
         assert_eq!(Outfit::combine(Outfit::Auto, Outfit::Sunglasses), None);
         assert!(serde_json::from_value::<Outfit>(serde_json::json!("crown+witch-hat")).is_err());
-        assert!(
-            serde_json::from_value::<Outfit>(serde_json::json!("sunglasses+eye-patch")).is_err()
-        );
+        assert!(serde_json::from_value::<Outfit>(serde_json::json!("sunglasses+eye-patch")).is_err());
         assert!(serde_json::from_value::<Outfit>(serde_json::json!("auto+sunglasses")).is_err());
         assert!(serde_json::from_value::<Outfit>(serde_json::json!("crown+")).is_err());
-        assert!(
-            serde_json::from_value::<Outfit>(serde_json::json!("crown+sunglasses+eye-patch"))
-                .is_err()
-        );
+        assert!(serde_json::from_value::<Outfit>(serde_json::json!("crown+sunglasses+eye-patch")).is_err());
+    }
+
+    #[test]
+    fn every_look_has_one_place_in_the_pickers_groups() {
+        use Outfit::*;
+        let named = |o: Outfit| match o {
+            Auto
+            | None
+            | WitchHat
+            | SantaHat
+            | PartyHat
+            | BunnyEars
+            | Sunglasses
+            | WestCoast
+            | FittedCap
+            | MountainHat
+            | Headband
+            | Dreads
+            | FrontKnot
+            | Durag
+            | Crown
+            | BucketHat
+            | ClockChain
+            | Headphones
+            | ShutterShades
+            | ChromeChain
+            | EyePatch
+            | Combo(_, _) => o,
+        };
+        let all = [
+            Auto,
+            None,
+            WitchHat,
+            SantaHat,
+            PartyHat,
+            BunnyEars,
+            Sunglasses,
+            WestCoast,
+            FittedCap,
+            MountainHat,
+            Headband,
+            Dreads,
+            FrontKnot,
+            Durag,
+            Crown,
+            BucketHat,
+            ClockChain,
+            Headphones,
+            ShutterShades,
+            ChromeChain,
+            EyePatch,
+        ];
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../ui/src/character/looks.ts");
+        let ts = std::fs::read_to_string(path).expect("looks.ts");
+        let groups = &ts[ts.find("LOOK_GROUPS").expect("the groups")..];
+        for look in all.map(named) {
+            let id = serde_json::to_value(look).expect("an id");
+            let entry = format!("value: \"{}\"", id.as_str().expect("a string id"));
+            assert_eq!(groups.matches(&entry).count(), 1, "{entry} in LOOK_GROUPS");
+        }
     }
 }

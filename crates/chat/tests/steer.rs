@@ -60,7 +60,11 @@ async fn words_sent_mid_turn_reach_claude_and_split_the_reply() {
     std::fs::create_dir_all(&work).unwrap();
     let mut driver = drivers::for_cli(Provider::Claude, Spec::in_dir(work.clone())).unwrap();
     let steer = driver.interrupter();
-    assert_eq!(steer.steer("too early".into()).await, SteerOutcome::Refused, "no turn runs: nothing to steer");
+    assert_eq!(
+        steer.steer("too early".into()).await,
+        SteerOutcome::Refused,
+        "no turn runs: nothing to steer"
+    );
     let sink = Arc::new(Record::default());
     let s2 = sink.clone();
     let turn = tokio::spawn(async move {
@@ -116,24 +120,38 @@ fn s2_has(sink: &Record, text: &str) -> bool {
 
 struct MockProc;
 impl Process for MockProc {
-    fn id(&self) -> Option<u32> { Some(1) }
-    fn wait(&mut self) -> std::pin::Pin<Box<dyn std::future::Future<Output = std::io::Result<vults_chat::launch::Exit>> + Send + '_>> {
+    fn id(&self) -> Option<u32> {
+        Some(1)
+    }
+    fn wait(
+        &mut self,
+    ) -> std::pin::Pin<
+        Box<dyn std::future::Future<Output = std::io::Result<vults_chat::launch::Exit>> + Send + '_>,
+    > {
         Box::pin(async { Ok(vults_chat::launch::Exit { code: Some(0) }) })
     }
     fn start_kill(&mut self) {}
 }
 
+type ScriptFn = Box<dyn FnOnce(tokio::io::DuplexStream, tokio::io::DuplexStream) + Send>;
+
 struct CodexMockLauncher {
-    script: Mutex<Option<Box<dyn FnOnce(tokio::io::DuplexStream, tokio::io::DuplexStream) + Send>>>,
+    script: Mutex<Option<ScriptFn>>,
 }
 
 impl std::fmt::Debug for CodexMockLauncher {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result { f.write_str("CodexMockLauncher") }
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("CodexMockLauncher")
+    }
 }
 
 impl Launcher for CodexMockLauncher {
-    fn os(&self) -> Os { Os::Linux }
-    fn command(&self, program: &str) -> tokio::process::Command { tokio::process::Command::new(program) }
+    fn os(&self) -> Os {
+        Os::Linux
+    }
+    fn command(&self, program: &str) -> tokio::process::Command {
+        tokio::process::Command::new(program)
+    }
     fn start<'a>(
         &'a self,
         _cmd: &'a mut tokio::process::Command,
@@ -143,8 +161,15 @@ impl Launcher for CodexMockLauncher {
         Box::pin(async move {
             let (client_in, server_in) = tokio::io::duplex(8192);
             let (server_out, client_out) = tokio::io::duplex(8192);
-            if let Some(run) = script { run(server_in, server_out); }
-            Ok(Running::new(Box::new(MockProc), Some(Stdin::new(client_in)), Some(Stdout::new(client_out)), None))
+            if let Some(run) = script {
+                run(server_in, server_out);
+            }
+            Ok(Running::new(
+                Box::new(MockProc),
+                Some(Stdin::new(client_in)),
+                Some(Stdout::new(client_out)),
+                None,
+            ))
         })
     }
 }
@@ -165,20 +190,38 @@ async fn codex_app_server_steer_maps_steered_refused_and_indeterminate() {
                     let method = v.get("method").and_then(|x| x.as_str());
                     match (id, method) {
                         (Some(id), Some("initialize")) => {
-                            let _ = server_out.write_all(format!("{{\"id\":{id},\"result\":{{}}}}\n").as_bytes()).await;
+                            let _ = server_out
+                                .write_all(format!("{{\"id\":{id},\"result\":{{}}}}\n").as_bytes())
+                                .await;
                         }
                         (Some(id), Some("thread/start")) => {
-                            let _ = server_out.write_all(format!("{{\"id\":{id},\"result\":{{\"thread\":{{\"id\":\"th-1\"}}}}}}\n").as_bytes()).await;
+                            let _ = server_out
+                                .write_all(
+                                    format!(
+                                        "{{\"id\":{id},\"result\":{{\"thread\":{{\"id\":\"th-1\"}}}}}}\n"
+                                    )
+                                    .as_bytes(),
+                                )
+                                .await;
                         }
                         (Some(id), Some("turn/start")) => {
-                            let _ = server_out.write_all(format!("{{\"id\":{id},\"result\":{{\"turn\":{{\"id\":\"turn-1\"}}}}}}\n").as_bytes()).await;
+                            let _ = server_out
+                                .write_all(
+                                    format!(
+                                        "{{\"id\":{id},\"result\":{{\"turn\":{{\"id\":\"turn-1\"}}}}}}\n"
+                                    )
+                                    .as_bytes(),
+                                )
+                                .await;
                             let _ = server_out.write_all(b"{\"method\":\"item/agentMessage/delta\",\"params\":{\"delta\":\"part1\"}}\n").await;
                         }
                         (Some(id), Some("turn/steer")) => {
                             steer_n += 1;
                             seen_clone.lock().unwrap().push(v.clone());
                             if steer_n == 1 {
-                                let _ = server_out.write_all(format!("{{\"id\":{id},\"result\":{{}}}}\n").as_bytes()).await;
+                                let _ = server_out
+                                    .write_all(format!("{{\"id\":{id},\"result\":{{}}}}\n").as_bytes())
+                                    .await;
                                 let _ = server_out.write_all(b"{\"method\":\"item/agentMessage/delta\",\"params\":{\"delta\":\"part2\"}}\n").await;
                             } else if steer_n == 2 {
                                 let _ = server_out.write_all(format!("{{\"id\":{id},\"error\":{{\"code\":-32000,\"message\":\"rejected\"}}}}\n").as_bytes()).await;
@@ -203,29 +246,57 @@ async fn codex_app_server_steer_maps_steered_refused_and_indeterminate() {
     let sink = Arc::new(Record::default());
     let s2 = sink.clone();
     let turn = tokio::spawn(async move {
-        let r = driver.send(&Input { text: "go".into(), ..Input::default() }, &*s2).await;
+        let r = driver
+            .send(
+                &Input {
+                    text: "go".into(),
+                    ..Input::default()
+                },
+                &*s2,
+            )
+            .await;
         (driver, r)
     });
     for _ in 0..200 {
-        if s2_has(&sink, "part1") { break; }
+        if s2_has(&sink, "part1") {
+            break;
+        }
         tokio::time::sleep(std::time::Duration::from_millis(10)).await;
     }
     assert_eq!(steer.steer("first steer".into()).await, SteerOutcome::Steered);
     assert_eq!(steer.steer("second steer".into()).await, SteerOutcome::Refused);
-    assert_eq!(steer.steer("raced steer".into()).await, SteerOutcome::Indeterminate);
+    assert_eq!(
+        steer.steer("raced steer".into()).await,
+        SteerOutcome::Indeterminate
+    );
 
-    let (_driver, res) = tokio::time::timeout(std::time::Duration::from_secs(10), turn).await.unwrap().unwrap();
+    let (_driver, res) = tokio::time::timeout(std::time::Duration::from_secs(10), turn)
+        .await
+        .unwrap()
+        .unwrap();
     assert_eq!(res, Ok(()));
     assert_eq!(steer.steer("too late".into()).await, SteerOutcome::Refused);
 
     let sent = seen_steers.lock().unwrap().clone();
     assert_eq!(sent.len(), 3);
-    assert_eq!(sent[0]["params"], serde_json::json!({ "threadId": "th-1", "turnId": "turn-1", "input": [{ "type": "text", "text": "first steer" }] }));
+    assert_eq!(
+        sent[0]["params"],
+        serde_json::json!({ "threadId": "th-1", "turnId": "turn-1", "input": [{ "type": "text", "text": "first steer" }] })
+    );
 
     let events = sink.0.lock().unwrap().clone();
-    let p1 = events.iter().position(|e| *e == Event::Text("part1".into())).unwrap();
-    let st = events.iter().position(|e| *e == Event::Steered("first steer".into())).unwrap();
-    let p2 = events.iter().position(|e| *e == Event::Text("part2".into())).unwrap();
+    let p1 = events
+        .iter()
+        .position(|e| *e == Event::Text("part1".into()))
+        .unwrap();
+    let st = events
+        .iter()
+        .position(|e| *e == Event::Steered("first steer".into()))
+        .unwrap();
+    let p2 = events
+        .iter()
+        .position(|e| *e == Event::Text("part2".into()))
+        .unwrap();
     assert!(p1 < st && st < p2, "{events:?}");
     assert!(!events.iter().any(|e| *e == Event::Steered("second steer".into())));
     assert!(!events.iter().any(|e| *e == Event::Steered("raced steer".into())));

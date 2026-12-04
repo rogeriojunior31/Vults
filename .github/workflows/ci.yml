@@ -85,6 +85,14 @@ jobs:
           node scripts/check-listeners.mjs
           node scripts/check-file-size.mjs
           node scripts/check-decision-card.mjs
+          node scripts/check-checkpoints.mjs
+          node scripts/check-plan-mode.mjs
+          node scripts/check-work-log.mjs
+          node scripts/check-steer.mjs
+          node scripts/check-btw-tables.mjs
+          node scripts/check-settings-diff-v2.mjs
+          node scripts/check-flock-zeca-interactivity.mjs
+          node scripts/check-ui-polish.mjs
       # rustup reads rust-toolchain.toml on the first cargo call.
       - uses: Swatinem/rust-cache@v2
       # Same sequence as CLAUDE.md.

@@ -90,7 +90,11 @@ pub(crate) struct InFlightSteer {
 
 impl InFlightSteer {
     pub(crate) fn new(id: u64, req: SteerRequest) -> Self {
-        Self { id, text: req.text, reply: req.reply }
+        Self {
+            id,
+            text: req.text,
+            reply: req.reply,
+        }
     }
 
     pub(crate) fn matches(&self, id: u64) -> bool {

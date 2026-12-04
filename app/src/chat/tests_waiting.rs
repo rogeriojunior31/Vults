@@ -451,29 +451,62 @@ fn accept_edits_is_clamped_by_capability_and_never_allows_outside_shell_or_denie
 
     // Auto-allows non-destructive in-project edits when capability is enabled.
     for tool_call in [&in_project_edit, &in_project_write, &notebook] {
-        let s = settle(&[], AcceptEdits, (&here, "/home/u/site"), Claude, true, tool_call, false)
-            .expect("safe in-project edit should settle under accept-edits");
+        let s = settle(
+            &[],
+            AcceptEdits,
+            (&here, "/home/u/site"),
+            Claude,
+            true,
+            tool_call,
+            false,
+        )
+        .expect("safe in-project edit should settle under accept-edits");
         assert!(s.answer.allows());
         assert_eq!(s.by, SettledBy::AcceptEdits);
     }
 
     // Never auto-allows when capability is false (clamped on non-supporting engines).
     assert!(
-        settle(&[], AcceptEdits, (&here, "/home/u/site"), Codex, false, &in_project_edit, false)
-            .is_none()
+        settle(
+            &[],
+            AcceptEdits,
+            (&here, "/home/u/site"),
+            Codex,
+            false,
+            &in_project_edit,
+            false
+        )
+        .is_none()
     );
 
     // Never auto-allows .git writes, outside-folder paths, outside=true, shell calls, or ExitPlanMode.
     for blocked in [&git_write, &outside_edit, &bash_ls, &exit_plan] {
         assert!(
-            settle(&[], AcceptEdits, (&here, "/home/u/site"), Claude, true, blocked, false).is_none(),
+            settle(
+                &[],
+                AcceptEdits,
+                (&here, "/home/u/site"),
+                Claude,
+                true,
+                blocked,
+                false
+            )
+            .is_none(),
             "should still ask for {:?}",
             blocked.tool
         );
     }
     assert!(
-        settle(&[], AcceptEdits, (&here, "/home/u/site"), Claude, true, &in_project_edit, true)
-            .is_none()
+        settle(
+            &[],
+            AcceptEdits,
+            (&here, "/home/u/site"),
+            Claude,
+            true,
+            &in_project_edit,
+            true
+        )
+        .is_none()
     );
 
     // Explicit deny and ask policies override AcceptEdits (Rule 2).

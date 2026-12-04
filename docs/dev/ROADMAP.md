@@ -22,11 +22,10 @@ completed Windows/GitHub stabilization (`WIN-1`, `WIN-4`, `WIN-10`, `GH9-1`) are
 - Released: **0.1.9** (tagged 2026-11-27; its draft release waits for the R3 smoke and the owner's Publish). Everything merged since is under *Unreleased* in the changelog.
 - Next release: **0.1.10**, from current `main`.
 - **Priority order, restructured on 2026-12-03** (planned in [next-foundation.md](next-foundation.md)):
-  1. **Finish in-flight work and ship 0.1.10** (`S10–S12` Scheduled tasks UI, release smoke `R3`, native acceptance, remaining Windows `WIN-2..3, 5..8` and WSL `WSL-13`).
-  2. **Foundation before larger features (`ARCH-1..ARCH-6` done; `BUILD-1` measurement left)**: generated Rust-to-TS wire contracts, sequenced `Watched<T>` channels, exhaustive `SettingsPatch`, unified `ConversationRuntime` (`ActorId` + `SessionSlot`), one shared Decision Card owner (`ui/src/cards/`) with pre-approval diffs, generated `Capabilities` matrix (`capabilities.gen.md`), Flight Recorder and file-size ratchets are now in place.
-  3. **Chat, checkpoints and Settings v2 (`CHAT-1..CHAT-6`)**: hidden-ref Git checkpoints with isolated-worktree restore safety, Plan mode + `Accept edits` + `ProposedPlanCard`, Work log v2, tri-state steer + double-Enter, `/btw`, and Settings/Diff/Git polish.
-  4. **Specialists, teams and repository runs (`SPEC-1..SPEC-6`)**: typed `Assignment` state machine with `TurnEvidence`, *Check before done* + second opinion, human-gated *Burst*, teams with a lead (*one voice*) + cascading *Pause*, isolated zero-network repository specialists, routines v2 and portable Markdown packages.
-  5. **Mascot, connectors and distribution**: `FF4.5` *What's new*, `POL-*`, `FB`, `K7`, `GH9-2..5`, SSH environments (`H`), mobile and signed updates.
+  1. **Finish in-flight work and ship 0.1.10** (release smoke `R3`, native acceptance, remaining Windows `WIN-2..3, 5..8` and WSL `WSL-13`; `S10–S12` Scheduled tasks UI is landed).
+  2. **Foundation and Chat v2 (`ARCH-1..6`, `CHAT-1..6` and `POL-2` done; `BUILD-1` crate split left)**: generated Rust-to-TS wire contracts, sequenced `Watched<T>` channels, exhaustive `SettingsPatch`, unified `ConversationRuntime`, shared tactile Decision Cards with pre-approval diffs and `ProposedPlanCard`, hidden-ref Git checkpoints + worktree rewind, Work log v2, tri-state steer, `/btw` + rich tables, Settings/Diff/Git v2, and Flock/Zeca interactivity are landed.
+  3. **Specialists, teams and repository runs (`SPEC-1..SPEC-6`)**: typed `Assignment` state machine with `TurnEvidence`, *Check before done* + second opinion, human-gated *Burst*, teams with a lead (*one voice*) + cascading *Pause*, isolated zero-network repository specialists, routines v2 and portable Markdown packages.
+  4. **Mascot, connectors and distribution**: `FF4.5` *What's new*, `POL-1, 3, 4`, `FB`, `K7`, `GH9-2..5`, SSH environments (`H`), mobile and signed updates.
 
 ---
 
@@ -35,7 +34,6 @@ completed Windows/GitHub stabilization (`WIN-1`, `WIN-4`, `WIN-10`, `GH9-1`) are
 Rules for every release: [Releasing](releasing.md).
 
 - [ ] S1-DOC · Add the unattended scheduled-run rules to `CLAUDE.md` rules 2 and 4 ([t3-parity.md](t3-parity.md) section 5, *Design*; owner's edit) · P1 · S
-- [ ] S10–S12 · Specialists → Scheduled tasks (list, editor with the live vulture preview, per-task card deadline and diffed full-access opt-in), the *Scheduled* clock mark on conversations and first messages, guide and checks ([t3-parity.md](t3-parity.md) §5) · P1 · L
 - [ ] R3 · Release smoke on an installed production package (not `tauri dev`): island Mini and Quick, session arrive/finish/fail, permission and question cards, one CLI and one API Chat turn, voice into the draft, GitHub row, every Nest tab, Settings, `/continue` and its Stop, spend and budget, Zeca off. Record date, desktop (KDE Wayland, X11) and revision in the release PR · P0 · S · Needs: VC6
 - [ ] R3-SHOTS · Replace earlier-build README captures with release-candidate screenshots, sample data only · P0 · S
 - [ ] REL-2 · Bump the four version files, rename *Unreleased*, tag, review the draft, publish, push the AUR PKGBUILD · P0 · S · Needs: R3, ACC-UX6
@@ -117,14 +115,8 @@ the Lab `wsl`.
 
 ## 4. Chat, checkpoints and Settings v2
 
-Specified in [next-foundation.md](next-foundation.md) §2. Built on `ARCH-1..6`.
+`CHAT-1..6` are landed ([next-foundation.md](next-foundation.md) §2).
 
-- [ ] CHAT-1 · Hidden-ref Git checkpoints (`refs/vults/checkpoints/...` via scratch `GIT_INDEX_FILE` in `crates/workspace`, zero branch commits, works identically in `vults-wsl`) and *Rewind to here* (conversation-only anywhere; conversation + files gated on isolated-worktree `RestoreSafety`) · P1 · L · Needs: ARCH-4
-- [ ] CHAT-2 · *Plan* mode, *Accept edits* access tier (clamped by `DriverCapabilities`), and `ProposedPlanCard` in Chat (collapsible preview, *Copy*, *Save to project…*, *Allow and accept edits*, *Change plan…*) · P1 · M-L · Needs: ARCH-5, ARCH-6
-- [ ] CHAT-3 · Work log v2 (*Ran X*, *Read N files*, `+N more`, folded *Superseded attempt*, *All / Hide succeeded / Errors / Zen* setting) and 5 s anti-flicker hold on live status phrases · P1 · M · Needs: ARCH-4
-- [ ] CHAT-4 · Tri-state steer (`Steered | Refused | Indeterminate`, never re-queuing `Indeterminate` so nothing runs twice), double-Enter within 1.5 s to steer queued messages, and steer on ACP/Codex drivers with `Capabilities::steer` · P1 · M · Needs: ARCH-4, ARCH-6
-- [ ] CHAT-5 · `/btw` tool-free side question (anchored, out of main history, promotable to a fork), per-device chat text size (*Small / Medium / Large*), and searchable/sortable Markdown tables (`> 8` rows) with CSV export · P2 · M · Needs: ARCH-4
-- [ ] CHAT-6 · Settings rows v2 (*Project override* badge, uniform lock-reason tooltips, *Restore defaults* diff preview), Diff viewer v2 (side-by-side vs. stacked, ignore whitespace, per-commit diffs), one *Commit, push & PR* action with default-branch guard, and rebindable Nest shortcuts with `when` context and conflict checks · P2 · L · Needs: ARCH-3
 - [ ] M7f · The broader `vults-zeca` MCP for Codex through the installer · P2 · M
 - [ ] I5, I6 · Tray icons per state and the app icon sharp at 16–512 px (needs the owner's look first: today both are Zeca in pixel art); refresh doc screenshots where icons changed ([t3-parity.md](t3-parity.md) §13) · P2 · M
 - [ ] Z6f · OpenAI Responses API with native compaction, once testable with a key · P3 · M
@@ -153,7 +145,6 @@ Specified in [next-foundation.md](next-foundation.md) §3. Strictly human-gated 
 - [ ] FF2 · Measure a minimized Nest's idle CPU on KDE Wayland; fix only if not near idle · P2 · S
 - [ ] FB · Flock board animations, one PR each, matching the approved art: take-off/landing, turning, wire sag, per-species take-off, sex, age, bands, temperament, work animation, following, failure drop, visitors · P2 · L
 - [ ] K7 · Zeca's mood (calm, alert, worried, celebrating) from attention, with reduced-motion stills · P2 · M
-- [ ] POL-2 · Rich Zeca pointer/click reactions (near-island eye tracking, hover hearts, click annoyed/dizzy, natural double blinks) and combinable `hat+face` outfit slots ([next-foundation.md](next-foundation.md) §4) · P2 · M
 - [ ] POL-3 · Drop a file onto a specific live session from the island's drop card, and a 4-column live status board (*Asleep / At work / Waiting for your OK / Done today*) in Specialists · P2 · M
 - [ ] POL-4 · Desktop perch companion (flies back to the island on alerts) and, if `FF11` is approved, local machine mood via `crates/platform` (Linux + Windows, zero network) with hover tooltip · P3 · L
 - [ ] Z5 · Find who holds ~110 MiB after the Nest closes; fix only if ours · P3 · S

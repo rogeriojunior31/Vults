@@ -334,7 +334,9 @@ async fn steer_for_respects_generation_and_maps_interrupter_outcome() {
     use vults_agents::driver::{BoxFuture, Interrupter, SteerOutcome};
     struct Stub(SteerOutcome);
     impl Interrupter for Stub {
-        fn interrupt(&self) -> BoxFuture<'_, Result<(), String>> { Box::pin(async { Ok(()) }) }
+        fn interrupt(&self) -> BoxFuture<'_, Result<(), String>> {
+            Box::pin(async { Ok(()) })
+        }
         fn steer(&self, _text: String) -> BoxFuture<'_, SteerOutcome> {
             let outcome = self.0;
             Box::pin(async move { outcome })
@@ -342,11 +344,30 @@ async fn steer_for_respects_generation_and_maps_interrupter_outcome() {
     }
     let state = ChatState::new();
     let generation = state.generation();
-    assert_eq!(super::waiting::steer_for(&state, "hi".into(), generation).await, SteerOutcome::Refused);
-    state.mutate_slot(|s| s.steer = Some(super::actor::Steer(Arc::new(Stub(SteerOutcome::Steered))))).unwrap();
-    assert_eq!(super::waiting::steer_for(&state, "   ".into(), generation).await, SteerOutcome::Refused);
-    assert_eq!(super::waiting::steer_for(&state, "hi".into(), generation + 1).await, SteerOutcome::Refused);
-    assert_eq!(super::waiting::steer_for(&state, "hi".into(), generation).await, SteerOutcome::Steered);
-    state.mutate_slot(|s| s.steer = Some(super::actor::Steer(Arc::new(Stub(SteerOutcome::Indeterminate))))).unwrap();
-    assert_eq!(super::waiting::steer_for(&state, "hi".into(), generation).await, SteerOutcome::Indeterminate);
+    assert_eq!(
+        super::waiting::steer_for(&state, "hi".into(), generation).await,
+        SteerOutcome::Refused
+    );
+    state
+        .mutate_slot(|s| s.steer = Some(super::actor::Steer(Arc::new(Stub(SteerOutcome::Steered)))))
+        .unwrap();
+    assert_eq!(
+        super::waiting::steer_for(&state, "   ".into(), generation).await,
+        SteerOutcome::Refused
+    );
+    assert_eq!(
+        super::waiting::steer_for(&state, "hi".into(), generation + 1).await,
+        SteerOutcome::Refused
+    );
+    assert_eq!(
+        super::waiting::steer_for(&state, "hi".into(), generation).await,
+        SteerOutcome::Steered
+    );
+    state
+        .mutate_slot(|s| s.steer = Some(super::actor::Steer(Arc::new(Stub(SteerOutcome::Indeterminate)))))
+        .unwrap();
+    assert_eq!(
+        super::waiting::steer_for(&state, "hi".into(), generation).await,
+        SteerOutcome::Indeterminate
+    );
 }

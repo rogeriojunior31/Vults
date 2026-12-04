@@ -8,10 +8,8 @@
 //!   the bridge speaks, so the app skips lines until a [`Hello`] that carries [`MAGIC`];
 //! * the bridge stops when its input closes and also when the app's [`Frame::Ping`] stops coming.
 //!
-//! Versions: see [`negotiate`]. The frames of version 1 are the base and never change shape.
-//! A later version adds frame types (an older side drops a type it does not know) and request
-//! kinds ([`Frame::Req`], each with its own number; an unknown one is answered
-//! [`ERR_UNSUPPORTED`]).
+//! Versions: see [`negotiate`]. Version 1 frames never change shape; later versions add frame
+//! types (an older side drops unknown types) and [`Frame::Req`] kinds (unknown -> [`ERR_UNSUPPORTED`]).
 
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -23,6 +21,7 @@ use serde_json::Value;
 pub const MAGIC: &str = "vults-bridge";
 
 pub mod checkpoint;
+pub mod codex_home;
 pub mod ops;
 
 /// The bridge protocol this build speaks. Not the hook's [`crate::VERSION`]. 2 brought the first
