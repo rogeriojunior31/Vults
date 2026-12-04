@@ -1022,10 +1022,10 @@ body.still .compact.needs::after {
   flex-direction: column;
 }
 .other-input.plan-revise {
-  min-height: 64px;
-  max-height: 160px;
+  min-height: 84px;
+  max-height: 240px;
   border-radius: 10px;
-  resize: vertical;
+  field-sizing: content; resize: vertical;
 }
 .other-input:focus {
   border-color: color-mix(in srgb, var(--fg) 18%, transparent);
@@ -1228,13 +1228,13 @@ body.still .compact.needs::after {
 }
 .code {
   margin: 0;
-  padding: 8px 10px;
-  max-height: 86px;
+  padding: 10px 12px;
+  max-height: min(300px, calc(var(--quick-height, 556px) - 210px));
   overflow: auto;
   background: var(--bg-deep);
   border: 1px solid var(--line);
   border-radius: 10px;
-  font: 12px/1.45 var(--mono);
+  font: 12px/1.5 var(--mono);
   color: var(--fg);
   white-space: pre-wrap;
   /* Between words first: `break-all` cut `cargo` into `car` and `go`, and a command is read

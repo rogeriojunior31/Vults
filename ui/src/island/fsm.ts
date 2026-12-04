@@ -95,6 +95,8 @@ export class IslandMachine {
   hideAfterMs = 60_000;
   /** Something waits for the user: no folding by itself. */
   pinned = false;
+  /** Mode the island was in before a permission auto-opened it, to restore right after answering. */
+  private returnTo: Mode | null = null;
   /** The user is busy in the island (the chat): no folding by itself either. */
   private engaged = false;
   /** Sessions on the wire: a compact island with birds on it never hides. Null until first told. */
@@ -140,6 +142,7 @@ export class IslandMachine {
 
   click(): void {
     this.byHover = false;
+    this.returnTo = null;
     if (this.mode === "compact") this.go("open");
   }
 
@@ -159,6 +162,7 @@ export class IslandMachine {
   /** Opened for the user (the tray's Chat…, a dropped file). */
   open(now: number): void {
     this.byHover = false;
+    this.returnTo = null;
     this.go("open");
     this.schedule(now);
   }
@@ -169,18 +173,25 @@ export class IslandMachine {
     this.schedule(now);
   }
 
-  /** A permission: open now, and stay open. */
+  /** A permission: open now, and stay open; remember the prior mode to return once answered. */
   openPinned(): void {
+    if (!this.pinned && this.mode !== "open") this.returnTo = this.mode;
     this.pinned = true;
     this.byHover = false;
     this.clearTimers();
     this.go("open");
   }
 
-  /** The permission was answered (or withdrawn): folding by itself is allowed again. */
+  /** The permission was answered (or withdrawn): return immediately to the prior mode if auto-opened. */
   unpin(now: number): void {
     if (!this.pinned) return;
     this.pinned = false;
+    const back = this.returnTo;
+    this.returnTo = null;
+    if (back && !this.engaged) {
+      const target: Mode = back === "hidden" && !hiddenAtRest() && this.occupied ? "compact" : back;
+      this.go(target);
+    }
     this.schedule(now);
   }
 

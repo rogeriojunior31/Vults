@@ -176,6 +176,8 @@
 }
 
 .ask-diff-preview[open] > .diff-block {
+  max-height: min(320px, 46vh);
+  overflow: auto;
   animation: diff-hunk-reveal var(--motion-fast) var(--ease-out);
 }
 
