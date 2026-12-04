@@ -9,10 +9,11 @@ use std::io::{self, BufRead, BufReader, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 
 use serde_json::Value;
-use vults_core::metrics::{MetricInfo, TimeKind};
+use vults_core::metrics::{CostSource, MetricInfo, TimeKind};
 
 use crate::Dirs;
 use crate::metrics::Snapshot;
+use crate::prices::{CUSTOM, Catalog, Tokens};
 
 const MAX_TAIL_BYTES: u64 = 512 * 1024;
 const MAX_TAIL_LINES: usize = 2_000;
@@ -36,6 +37,12 @@ struct TranscriptMetrics {
     input_tokens: Option<u64>,
     output_tokens: Option<u64>,
     cache_read_tokens: Option<u64>,
+    cache_write_tokens: Option<u64>,
+    latest_context_tokens: Option<u64>,
+    price_provider: Option<String>,
+    cost_usd: f64,
+    cost_unpriced: bool,
+    seen_usage: bool,
     first_created_ms: Option<i64>,
     latest_created_ms: Option<i64>,
     any_record: bool,
@@ -101,14 +108,202 @@ fn read_bounded_line<R: BufRead>(reader: &mut R, buf: &mut Vec<u8>, max_bytes: u
     Ok(Some(true))
 }
 
-fn apply_entry(metrics: &mut TranscriptMetrics, v: &Value) {
+struct FallbackRate {
+    input: f64,
+    output: f64,
+    cache_read: f64,
+    cache_write: f64,
+}
+
+fn strip_parens(raw: &str) -> String {
+    let mut out = String::with_capacity(raw.len());
+    let mut depth = 0usize;
+    for ch in raw.chars() {
+        match ch {
+            '(' => depth += 1,
+            ')' => depth = depth.saturating_sub(1),
+            _ if depth == 0 => out.push(ch),
+            _ => {}
+        }
+    }
+    out
+}
+
+fn to_slug(raw: &str) -> String {
+    let mut out = String::with_capacity(raw.len());
+    let mut prev_dash = true;
+    for ch in raw.chars() {
+        if matches!(ch, ' ' | '_' | '-') {
+            if !prev_dash {
+                out.push('-');
+                prev_dash = true;
+            }
+        } else {
+            for lc in ch.to_lowercase() {
+                out.push(lc);
+            }
+            prev_dash = false;
+        }
+    }
+    out.trim_end_matches('-').to_string()
+}
+
+fn strip_variant_suffix(mut slug: &str) -> String {
+    const SUFFIXES: &[&str] = &[
+        "-tiered-high",
+        "-tiered-medium",
+        "-tiered-low",
+        "-tiered",
+        "-thinking",
+        "-high",
+        "-medium",
+        "-low",
+    ];
+    loop {
+        let Some(next) = SUFFIXES.iter().find_map(|s| slug.strip_suffix(s)) else {
+            return slug.to_string();
+        };
+        slug = next;
+    }
+}
+
+fn push_unique(out: &mut Vec<String>, candidate: String) {
+    if !candidate.is_empty() && !out.iter().any(|c| c == &candidate) {
+        out.push(candidate);
+    }
+}
+
+fn model_candidates(raw: &str) -> (Option<&str>, Option<&'static str>, String, Vec<String>) {
+    let trimmed = raw.trim();
+    let (raw_vendor, model_part) = trimmed
+        .split_once('/')
+        .map_or((None, trimmed), |(v, m)| (Some(v.trim()), m.trim()));
+    let slug = to_slug(&strip_parens(model_part));
+    let stripped = strip_variant_suffix(&slug);
+    let preferred_vendor = raw_vendor
+        .and_then(|v| match v.to_ascii_lowercase().as_str() {
+            "google" => Some("google"),
+            "anthropic" => Some("anthropic"),
+            "openai" => Some("openai"),
+            _ => None,
+        })
+        .or_else(|| {
+            if stripped.starts_with("gemini") {
+                Some("google")
+            } else if stripped.starts_with("claude") {
+                Some("anthropic")
+            } else if stripped.starts_with("gpt")
+                || stripped.starts_with("o1")
+                || stripped.starts_with("o3")
+                || stripped.starts_with("o4")
+            {
+                Some("openai")
+            } else {
+                None
+            }
+        });
+
+    let mut candidates = Vec::new();
+    push_unique(&mut candidates, trimmed.to_string());
+    push_unique(&mut candidates, model_part.to_string());
+    push_unique(&mut candidates, slug.clone());
+    push_unique(&mut candidates, stripped.clone());
+    if preferred_vendor == Some("anthropic") || stripped.starts_with("claude") {
+        push_unique(&mut candidates, stripped.replace('.', "-"));
+        push_unique(&mut candidates, slug.replace('.', "-"));
+    }
+    if preferred_vendor == Some("google") || stripped.starts_with("gemini") {
+        push_unique(&mut candidates, format!("{stripped}-preview"));
+    }
+    (raw_vendor, preferred_vendor, stripped, candidates)
+}
+
+fn fallback_rate(slug: &str, context_input: u64) -> Option<FallbackRate> {
+    if slug.starts_with("gemini-") {
+        if slug.contains("flash") || slug.contains("lite") {
+            return Some(FallbackRate { input: 0.50, output: 3.00, cache_read: 0.05, cache_write: 0.50 });
+        }
+        return Some(if context_input > 200_000 {
+            FallbackRate { input: 4.00, output: 18.00, cache_read: 0.40, cache_write: 4.00 }
+        } else {
+            FallbackRate { input: 2.00, output: 12.00, cache_read: 0.20, cache_write: 2.00 }
+        });
+    }
+    if slug.starts_with("claude-") {
+        if slug.contains("opus") {
+            return Some(FallbackRate { input: 5.00, output: 25.00, cache_read: 0.50, cache_write: 6.25 });
+        }
+        if slug.contains("haiku") {
+            return Some(FallbackRate { input: 1.00, output: 5.00, cache_read: 0.10, cache_write: 1.25 });
+        }
+        return Some(if context_input > 200_000 {
+            FallbackRate { input: 6.00, output: 22.50, cache_read: 0.60, cache_write: 7.50 }
+        } else {
+            FallbackRate { input: 3.00, output: 15.00, cache_read: 0.30, cache_write: 3.75 }
+        });
+    }
+    if slug.starts_with("gpt-oss") {
+        return Some(FallbackRate { input: 0.15, output: 0.60, cache_read: 0.0375, cache_write: 0.15 });
+    }
+    if slug.starts_with("gpt-") {
+        return Some(FallbackRate { input: 2.00, output: 8.00, cache_read: 0.20, cache_write: 2.00 });
+    }
+    None
+}
+
+fn estimate_entry_cost(
+    prices: &Catalog,
+    raw_model: &str,
+    tokens: Tokens,
+    context_input: u64,
+) -> Option<(f64, Option<String>)> {
+    let (raw_vendor, preferred_vendor, stripped, candidates) = model_candidates(raw_model);
+    for candidate in &candidates {
+        let providers = [
+            Some(CUSTOM),
+            raw_vendor,
+            preferred_vendor,
+            prices.provider_for(candidate),
+        ];
+        for provider in providers.into_iter().flatten() {
+            if let Some(usd) = prices.estimate(provider, candidate, tokens, context_input) {
+                return Some((usd, Some(provider.to_string())));
+            }
+        }
+    }
+    let rate = fallback_rate(&stripped, context_input)?;
+    let fresh = tokens.input.saturating_sub(tokens.cached.saturating_add(tokens.written));
+    let usd = (fresh as f64 * rate.input
+        + tokens.output as f64 * rate.output
+        + tokens.cached as f64 * rate.cache_read
+        + tokens.written as f64 * rate.cache_write)
+        / 1_000_000.0;
+    Some((usd, None))
+}
+
+fn add_opt(dst: &mut Option<u64>, val: Option<u64>) {
+    if let Some(v) = val {
+        *dst = Some(dst.unwrap_or(0).saturating_add(v));
+    }
+}
+
+fn apply_entry(metrics: &mut TranscriptMetrics, v: &Value, prices: Option<&Catalog>) {
     if let Some(ts) = v.get("created_at").and_then(Value::as_str).and_then(parse_timestamp_ms) {
         metrics.any_record = true;
         metrics.first_created_ms.get_or_insert(ts);
         metrics.latest_created_ms = Some(metrics.latest_created_ms.map_or(ts, |prev| prev.max(ts)));
     }
     let relevant = v.get("type").and_then(Value::as_str) == Some("PLANNER_RESPONSE")
-        || ["input_tokens", "output_tokens", "cache_read_tokens", "model"].iter().any(|k| v.get(*k).is_some());
+        || [
+            "input_tokens",
+            "output_tokens",
+            "cache_read_tokens",
+            "cache_creation_tokens",
+            "cache_write_tokens",
+            "model",
+        ]
+        .iter()
+        .any(|k| v.get(*k).is_some());
     if !relevant {
         return;
     }
@@ -116,19 +311,57 @@ fn apply_entry(metrics: &mut TranscriptMetrics, v: &Value) {
         metrics.any_record = true;
         metrics.model = Some(model.to_string());
     }
-    for (field, dst) in [
-        ("input_tokens", &mut metrics.input_tokens),
-        ("output_tokens", &mut metrics.output_tokens),
-        ("cache_read_tokens", &mut metrics.cache_read_tokens),
-    ] {
-        if let Some(val) = v.get(field).and_then(Value::as_u64) {
-            metrics.any_record = true;
-            *dst = Some(val);
+    let entry_input = v.get("input_tokens").and_then(Value::as_u64);
+    let entry_output = v.get("output_tokens").and_then(Value::as_u64);
+    let entry_cached = v.get("cache_read_tokens").and_then(Value::as_u64);
+    let entry_written = v
+        .get("cache_creation_tokens")
+        .or_else(|| v.get("cache_write_tokens"))
+        .and_then(Value::as_u64);
+    if entry_input.is_some() || entry_output.is_some() || entry_cached.is_some() || entry_written.is_some() {
+        metrics.any_record = true;
+    }
+    add_opt(&mut metrics.input_tokens, entry_input);
+    add_opt(&mut metrics.output_tokens, entry_output);
+    add_opt(&mut metrics.cache_read_tokens, entry_cached);
+    add_opt(&mut metrics.cache_write_tokens, entry_written);
+
+    let fresh = entry_input.unwrap_or(0);
+    let cached = entry_cached.unwrap_or(0);
+    let written = entry_written.unwrap_or(0);
+    let output = entry_output.unwrap_or(0);
+    let total_context = fresh.saturating_add(cached).saturating_add(written);
+    if total_context > 0 {
+        metrics.latest_context_tokens = Some(total_context);
+    }
+    if fresh > 0 || cached > 0 || written > 0 || output > 0 {
+        metrics.seen_usage = true;
+        if let Some(book) = prices {
+            let tokens = Tokens {
+                // `Catalog::estimate` subtracts `cached + written` from `input` to recover fresh input,
+                // while Antigravity's `input_tokens` already excludes cached/written tokens.
+                input: total_context,
+                cached,
+                written,
+                output,
+            };
+            if let Some((usd, provider)) = metrics
+                .model
+                .as_deref()
+                .and_then(|m| estimate_entry_cost(book, m, tokens, total_context))
+            {
+                metrics.cost_usd += usd;
+                if provider.is_some() {
+                    metrics.price_provider = provider;
+                }
+            } else {
+                metrics.cost_unpriced = true;
+            }
         }
     }
 }
 
-fn read_transcript(path: &Path) -> Option<TranscriptMetrics> {
+fn read_transcript(path: &Path, prices: Option<&Catalog>) -> Option<TranscriptMetrics> {
     let mut file = File::open(path).ok()?;
     let len = file.metadata().ok()?.len();
     if len == 0 { return None; }
@@ -162,7 +395,7 @@ fn read_transcript(path: &Path) -> Option<TranscriptMetrics> {
         }
     }
     for raw in lines {
-        if let Ok(v) = serde_json::from_slice::<Value>(&raw) { apply_entry(&mut metrics, &v); }
+        if let Ok(v) = serde_json::from_slice::<Value>(&raw) { apply_entry(&mut metrics, &v, prices); }
     }
     metrics.any_record.then_some(metrics)
 }
@@ -245,14 +478,14 @@ pub fn active_subagents(home: &Path, parent_id: &str) -> Vec<String> {
 }
 
 /// Read-only metrics snapshot for an Antigravity CLI session (`"antigravity/<conv_id>"` or `<conv_id>`).
-pub fn read_metrics(dirs: &Dirs, session_id: &str) -> Option<Snapshot> {
+pub fn read_metrics(dirs: &Dirs, session_id: &str, prices: Option<&Catalog>) -> Option<Snapshot> {
     let conv_id = strip_prefix(session_id);
     if !safe_id(conv_id) { return None; }
     let root = dirs.home().join(".gemini").join("antigravity-cli");
     let transcript_path = root.join("brain").join(conv_id).join(".system_generated").join("logs").join("transcript.jsonl");
     let transcript = root.join("brain").canonicalize().ok().and_then(|brain| {
         let canonical = transcript_path.canonicalize().ok()?;
-        (canonical.starts_with(&brain) && canonical.is_file()).then(|| read_transcript(&canonical)).flatten()
+        (canonical.starts_with(&brain) && canonical.is_file()).then(|| read_transcript(&canonical, prices)).flatten()
     });
     #[cfg(feature = "sqlite")]
     let summary = read_summary_inner(&root, conv_id);
@@ -271,15 +504,39 @@ pub fn read_metrics(dirs: &Dirs, session_id: &str) -> Option<Snapshot> {
     let input_tokens = transcript.as_ref().and_then(|m| m.input_tokens);
     let output_tokens = transcript.as_ref().and_then(|m| m.output_tokens);
     let cache_read_tokens = transcript.as_ref().and_then(|m| m.cache_read_tokens);
-    let context_percent = input_tokens
+    let cache_write_tokens = transcript.as_ref().and_then(|m| m.cache_write_tokens);
+    let context_tokens = transcript.as_ref().and_then(|m| m.latest_context_tokens);
+    let context_percent = context_tokens
         .zip(model.as_deref().and_then(context_window_for_model))
         .filter(|(_, limit)| *limit > 0)
         .map(|(used, limit)| (used as f64 / limit as f64 * 100.0).min(100.0));
+    let seen_usage = transcript.as_ref().is_some_and(|m| m.seen_usage);
+    let estimated_cost_usd = transcript
+        .as_ref()
+        .filter(|m| m.seen_usage && !m.cost_unpriced)
+        .and_then(|m| prices.map(|_| m.cost_usd));
+    let price_provider = transcript.as_ref().and_then(|m| m.price_provider.clone());
     Some(Snapshot {
         session_closed: summary.as_ref().is_some_and(|(s, _)| s.killed),
         partial: true,
-        info: MetricInfo { model, time_kind: elapsed_ms.map(|_| TimeKind::Execution), input_tokens, output_tokens, cached_tokens: cache_read_tokens, ..MetricInfo::default() },
-        elapsed_ms, context_percent, context_tokens: input_tokens, ..Snapshot::default()
+        info: MetricInfo {
+            model,
+            price_provider,
+            time_kind: elapsed_ms.map(|_| TimeKind::Execution),
+            cost_source: seen_usage.then_some(CostSource::Catalog),
+            input_tokens,
+            output_tokens,
+            cached_tokens: cache_read_tokens,
+            cache_write_tokens,
+            ..MetricInfo::default()
+        },
+        estimated_cost_usd,
+        cost_estimated: seen_usage,
+        price_checked_at: seen_usage.then(|| prices.map(|p| p.checked_at)).flatten(),
+        elapsed_ms,
+        context_percent,
+        context_tokens,
+        ..Snapshot::default()
     })
 }
 
@@ -310,18 +567,18 @@ mod tests {
         std::fs::write(logs.join("transcript.jsonl"), format!("{l1}\n{l2}\n{l3}\n")).unwrap();
 
         let dirs = Dirs::home_only(&root);
-        let snap = read_metrics(&dirs, &format!("antigravity/{conv}")).unwrap();
+        let snap = read_metrics(&dirs, &format!("antigravity/{conv}"), None).unwrap();
         assert_eq!(snap.info.model.as_deref(), Some("claude-sonnet-4-5"));
-        assert_eq!((snap.context_tokens, snap.info.input_tokens, snap.info.output_tokens, snap.info.cached_tokens), (Some(50_000), Some(50_000), Some(400), Some(10_000)));
-        assert_eq!((snap.elapsed_ms, snap.context_percent, snap.session_closed), (Some(90_500), Some(25.0), false));
-        assert!(read_metrics(&dirs, "antigravity/../secret").is_none());
-        assert!(read_metrics(&dirs, "antigravity/missing").is_none());
+        assert_eq!((snap.context_tokens, snap.info.input_tokens, snap.info.output_tokens, snap.info.cached_tokens), (Some(60_000), Some(150_000), Some(650), Some(60_000)));
+        assert_eq!((snap.elapsed_ms, snap.context_percent, snap.session_closed), (Some(90_500), Some(30.0), false));
+        assert!(read_metrics(&dirs, "antigravity/../secret", None).is_none());
+        assert!(read_metrics(&dirs, "antigravity/missing", None).is_none());
 
         let key = SessionKey { machine: vults_core::MachineId::local(), agent: AgentKind::Other, session_id: format!("antigravity/{conv}") };
         assert!(crate::metrics::readable(&key));
         let reports = crate::metrics::Reader::default().read(&dirs, &root, std::slice::from_ref(&key));
         assert_eq!(reports.len(), 1);
-        assert_eq!(reports[0].1.context_tokens, Some(50_000));
+        assert_eq!(reports[0].1.context_tokens, Some(60_000));
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -338,9 +595,66 @@ mod tests {
         let body = format!("{first}\n{}{huge}\n{last}\n", format!("{filler}\n").repeat(160));
         std::fs::write(logs.join("transcript.jsonl"), body).unwrap();
 
-        let snap = read_metrics(&Dirs::home_only(&root), conv).unwrap();
+        let snap = read_metrics(&Dirs::home_only(&root), conv, None).unwrap();
         assert_eq!(snap.info.model.as_deref(), Some("gemini-4-neon"));
         assert_eq!((snap.context_tokens, snap.context_percent, snap.elapsed_ms), (Some(250_000), Some(25.0), Some(300_000)));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn estimates_cumulative_cost_and_total_context_across_turns() {
+        let root = temp_dir("cost");
+        let conv = "cost-conv";
+        let logs = root.join(".gemini/antigravity-cli/brain").join(conv).join(".system_generated/logs");
+        std::fs::create_dir_all(&logs).unwrap();
+        let t1 = json!({"step_index":1,"type":"PLANNER_RESPONSE","created_at":"2026-12-04T14:00:00Z","model":"Gemini 3.1 Pro","input_tokens":100_000,"output_tokens":1_000,"cache_read_tokens":0}).to_string();
+        let t2 = json!({"step_index":2,"type":"PLANNER_RESPONSE","created_at":"2026-12-04T14:01:00Z","model":"Gemini 4 Neon (Medium)","input_tokens":40_000,"output_tokens":2_000,"cache_read_tokens":300_000}).to_string();
+        let t3 = json!({"step_index":3,"type":"PLANNER_RESPONSE","created_at":"2026-12-04T14:02:00Z","model":"Claude Opus 4.6","input_tokens":10_000,"output_tokens":500,"cache_read_tokens":50_000}).to_string();
+        let t4_zero = json!({"step_index":4,"type":"PLANNER_RESPONSE","created_at":"2026-12-04T14:03:00Z","input_tokens":0,"output_tokens":0,"cache_read_tokens":0}).to_string();
+        std::fs::write(logs.join("transcript.jsonl"), format!("{t1}\n{t2}\n{t3}\n{t4_zero}\n")).unwrap();
+
+        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs() as i64;
+        let catalog = Catalog::from_models_dev(
+            &json!({
+                "google": {"models": {"gemini-3.1-pro-preview": {"cost": {"input": 2.0, "output": 12.0, "cache_read": 0.2}}}},
+                "anthropic": {"models": {"claude-opus-4-6": {"cost": {"input": 5.0, "output": 25.0, "cache_read": 0.5}}}}
+            }),
+            now,
+            None,
+        )
+        .unwrap();
+
+        let dirs = Dirs::home_only(&root);
+        let snap = read_metrics(&dirs, &format!("antigravity/{conv}"), Some(&catalog)).unwrap();
+        // Context comes from latest non-zero turn (t3: 10k + 50k = 60k), not overwritten by t4_zero.
+        assert_eq!(snap.context_tokens, Some(10_000 + 50_000));
+        assert_eq!(snap.context_percent, Some(30.0));
+        assert_eq!(snap.info.input_tokens, Some(150_000));
+        assert_eq!(snap.info.output_tokens, Some(3_500));
+        assert_eq!(snap.info.cached_tokens, Some(350_000));
+        assert!(snap.cost_estimated);
+        assert_eq!(snap.price_checked_at, Some(now));
+        assert_eq!(snap.info.cost_source, Some(CostSource::Catalog));
+        // t1 (Gemini 3.1 Pro via catalog): 100k*2 + 1k*12 = 0.212
+        // t2 (Gemini 4 Neon fallback >200k): 40k*4 + 2k*18 + 300k*0.4 = 0.316
+        // t3 (Claude Opus 4.6 via catalog): 10k*5 + 500*25 + 50k*0.5 = 0.0875
+        let expected = 0.212 + 0.316 + 0.0875;
+        assert!((snap.estimated_cost_usd.unwrap() - expected).abs() < 1e-12);
+
+        let mut reader = crate::metrics::Reader::default();
+        reader.set_prices(Some(std::sync::Arc::new(catalog)));
+        let key = SessionKey { machine: vults_core::MachineId::local(), agent: AgentKind::Other, session_id: format!("antigravity/{conv}") };
+        let reports = reader.read(&dirs, &root, std::slice::from_ref(&key));
+        assert_eq!(reports.len(), 1);
+        assert!((reports[0].1.estimated_cost_usd.unwrap() - expected).abs() < 1e-12);
+
+        // Zero-token transcript never emits context_tokens or context_percent = 0.0.
+        let zero_logs = root.join(".gemini/antigravity-cli/brain/zero-conv/.system_generated/logs");
+        std::fs::create_dir_all(&zero_logs).unwrap();
+        std::fs::write(zero_logs.join("transcript.jsonl"), format!("{t4_zero}\n")).unwrap();
+        let zero_snap = read_metrics(&dirs, "antigravity/zero-conv", None).unwrap();
+        assert_eq!((zero_snap.context_tokens, zero_snap.context_percent), (None, None));
+
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -371,7 +685,7 @@ mod tests {
         let logs = agy.join("brain/child-dead/.system_generated/logs");
         std::fs::create_dir_all(&logs).unwrap();
         std::fs::write(logs.join("transcript.jsonl"), json!({"created_at":"2026-12-04T12:05:00Z"}).to_string() + "\n").unwrap();
-        let snap = read_metrics(&Dirs::home_only(&root), "antigravity/child-dead").unwrap();
+        let snap = read_metrics(&Dirs::home_only(&root), "antigravity/child-dead", None).unwrap();
         assert!(snap.session_closed);
         assert_eq!(snap.elapsed_ms, Some(240_000));
         let _ = std::fs::remove_dir_all(&root);
