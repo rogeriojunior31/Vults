@@ -57,6 +57,7 @@ const ARGS: &[(&str, &str)] = &[
     ("CommandLine", "command"),
     ("AbsolutePath", "file_path"),
     ("TargetFile", "file_path"),
+    ("Path", "file_path"),
     ("File", "file_path"),
     ("DirectoryPath", "path"),
     ("SearchPath", "path"),
@@ -64,6 +65,7 @@ const ARGS: &[(&str, &str)] = &[
     ("Query", "query"),
     ("Pattern", "pattern"),
     ("Description", "description"),
+    ("Role", "description"),
 ];
 
 impl Agent for Antigravity {
@@ -320,9 +322,9 @@ fn summary(p: &Value) -> Option<String> {
 /// the model's own names for a few of them are here too.
 fn activity(tool: &str) -> Activity {
     match tool {
-        "view_file" | "view_file_outline" | "view_code_item" | "view_content_chunk" | "list_dir"
-        | "list_directory" | "read_resource" | "list_resources" | "read_notebook" | "read_terminal"
-        | "command_status" => Activity::Read,
+        "read_file" | "view_file" | "view_file_outline" | "view_code_item" | "view_content_chunk"
+        | "list_dir" | "list_directory" | "read_resource" | "list_resources" | "read_notebook"
+        | "read_terminal" | "command_status" => Activity::Read,
         "grep_search"
         | "find"
         | "find_by_name"
@@ -335,6 +337,8 @@ fn activity(tool: &str) -> Activity {
         "code_action"
         | "file_change"
         | "propose_code"
+        | "edit_file"
+        | "write_file"
         | "write_to_file"
         | "replace_file_content"
         | "multi_replace_file_content"
@@ -651,5 +655,32 @@ mod tests {
             .unwrap();
         assert!(out.status.success());
         assert!(out.stdout.is_empty());
+    }
+
+    #[test]
+    fn cli_v2_file_tools_carry_paths_activities_and_diffs() {
+        let mk = |ev: &str, name: &str, args: Value| event(ev, json!({
+            "conversationId": "conv-1",
+            "workspacePaths": ["C:/work/Vults"],
+            "toolCall": { "name": name, "args": args },
+        }));
+        let read = Antigravity.parse(&mk("PreToolUse", "read_file", json!({ "Path": "C:/work/Vults/ui/a.ts" }))).unwrap();
+        assert!(matches!(read.event, AgentEvent::ToolStarted(Step { activity: Activity::Read, detail: Some(ref d), .. }) if d.contains("a.ts")));
+
+        let edit_args = json!({ "Path": "C:/work/Vults/ui/a.ts", "Target": "old", "Replacement": "new1\nnew2" });
+        let edit_start = Antigravity.parse(&mk("PreToolUse", "edit_file", edit_args.clone())).unwrap();
+        assert!(matches!(edit_start.event, AgentEvent::ToolStarted(Step { activity: Activity::Edit, detail: Some(ref d), .. }) if d.contains("a.ts")));
+        let edit_done = Antigravity.parse(&mk("PostToolUse", "edit_file", edit_args)).unwrap();
+        match edit_done.event {
+            AgentEvent::ToolFinished { diff: Some(d), .. } => {
+                assert_eq!(d.files.len(), 1);
+                assert_eq!(d.files[0].added, 2);
+                assert_eq!(d.files[0].removed, 1);
+            }
+            other => panic!("expected edit_file diff, got {other:?}"),
+        }
+
+        let write_done = Antigravity.parse(&mk("PostToolUse", "write_file", json!({ "Path": "C:/work/Vults/ui/b.ts", "Content": "a\nb\n" }))).unwrap();
+        assert!(matches!(write_done.event, AgentEvent::ToolFinished { diff: Some(ref d), .. } if d.files[0].added == 2));
     }
 }

@@ -1228,13 +1228,13 @@ body.still .compact.needs::after {
 }
 .code {
   margin: 0;
-  padding: 10px 12px;
-  max-height: min(300px, calc(var(--quick-height, 556px) - 210px));
+  padding: 8px 10px;
+  max-height: 148px;
   overflow: auto;
   background: var(--bg-deep);
   border: 1px solid var(--line);
   border-radius: 10px;
-  font: 12px/1.5 var(--mono);
+  font: 12px/1.45 var(--mono);
   color: var(--fg);
   white-space: pre-wrap;
   /* Between words first: `break-all` cut `cargo` into `car` and `go`, and a command is read

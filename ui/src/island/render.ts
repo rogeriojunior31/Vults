@@ -1362,7 +1362,7 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
 
     // A settled permission opens the island and keeps it open until it is answered, unless the
     // user is in the Nest, which answers it there (ADR 0006). Going there folds the island.
-    const here = (pending && v.approval && !nestHoldsCards()) || !!textQuestion;
+    const here = (pending && v.approval && !nestHoldsCards() && !nestIsOpen()) || !!textQuestion;
     if (here && !fsm.pinned) fsm.openPinned();
     else if (!here && fsm.pinned && !held) {
       fsm.unpin(now);

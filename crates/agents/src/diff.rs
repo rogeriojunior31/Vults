@@ -99,24 +99,34 @@ pub fn preview(tool: &str, input: &Value) -> Option<Diff> {
             Some(write_diff(path, content))
         }
         "apply_patch" => input.get("command").and_then(Value::as_str).and_then(codex),
-        "replace_file_content" | "multi_replace_file_content" | "write_to_file" => antigravity(tool, input),
+        "replace_file_content" | "multi_replace_file_content" | "write_to_file" | "edit_file" | "write_file" => {
+            antigravity(tool, input)
+        }
         _ => None,
     }
 }
 
-/// Antigravity's edits, from its own argument names: `replace_file_content` (one chunk),
-/// `multi_replace_file_content` (its `ReplacementChunks`) and `write_to_file` (a whole file),
-/// without line numbers. The names are read off agy 1.3.6 itself: no recorded session edits yet.
+/// Antigravity's edits, from both IDE (`replace_file_content`, `multi_replace_file_content`,
+/// `write_to_file`) and CLI 2.0 (`edit_file`, `write_file`) argument names, without line numbers.
 pub(crate) fn antigravity(tool: &str, args: &Value) -> Option<Diff> {
     let path = args
         .get("TargetFile")
+        .or_else(|| args.get("Path"))
         .or_else(|| args.get("file_path"))?
         .as_str()?
         .to_string();
     let side = |v: &Value, k: &str| v.get(k).and_then(Value::as_str).unwrap_or_default().to_string();
     let chunk = |v: &Value| (side(v, "TargetContent"), side(v, "ReplacementContent"));
+    let cli_edit = |v: &Value| (side(v, "Target"), side(v, "Replacement"));
     let edits: Vec<(String, String)> = match tool {
         "replace_file_content" => vec![chunk(args)],
+        "edit_file" => {
+            if let Some(list) = args.get("Edits").and_then(Value::as_array) {
+                list.iter().map(cli_edit).collect()
+            } else {
+                vec![cli_edit(args)]
+            }
+        }
         "multi_replace_file_content" => {
             // The model may send the list as JSON text.
             let chunks = match args.get("ReplacementChunks")? {
@@ -125,15 +135,12 @@ pub(crate) fn antigravity(tool: &str, args: &Value) -> Option<Diff> {
             };
             chunks.as_array()?.iter().map(chunk).collect()
         }
-        "write_to_file" => {
-            let content = args.get("CodeContent")?.as_str()?;
-            let lines = content.lines().map(|l| format!("+{l}")).collect();
-            let hunk = Hunk {
-                old_start: None,
-                new_start: Some(1),
-                lines,
-            };
-            return Some(single(path, vec![hunk], was_cut(content)));
+        "write_to_file" | "write_file" => {
+            let content = args
+                .get("CodeContent")
+                .or_else(|| args.get("Content"))?
+                .as_str()?;
+            return Some(write_diff(path, content));
         }
         _ => return None,
     };
