@@ -185,7 +185,47 @@
   transform: scale(0.95);
 }
 
-/* Integrated Plan mode indicator on the access button & composer */
+/* Integrated Plan mode indicator on the access button, active banner & composer */
+.chat .plan-mode-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--mark) 11%, transparent);
+  border: 1px solid color-mix(in srgb, var(--mark) 28%, transparent);
+  color: var(--mark);
+  font-size: 12px;
+  font-weight: 500;
+}
+.chat .plan-mode-banner[hidden] {
+  display: none;
+}
+.chat .plan-banner-kbd {
+  margin-left: auto;
+  padding: 1px 6px;
+  border-radius: 5px;
+  border: 1px solid color-mix(in srgb, var(--mark) 32%, transparent);
+  background: color-mix(in srgb, var(--bg) 55%, transparent);
+  color: var(--fg-dim);
+  font: 10.5px var(--mono);
+}
+.chat .plan-banner-close {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--fg-dim);
+  cursor: pointer;
+}
+.chat .plan-banner-close:hover {
+  background: color-mix(in srgb, var(--mark) 16%, transparent);
+  color: var(--fg-bright);
+}
 .chat .access.plan-on {
   color: var(--mark);
   background: color-mix(in srgb, var(--mark) 12%, transparent);

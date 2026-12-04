@@ -77,6 +77,40 @@ export function createPlanModeButton(onToggle: () => void): HTMLButtonElement {
   return btn;
 }
 
+export function createPlanBanner(onExit: () => void): HTMLElement {
+  const close = el("button", { class: "plan-banner-close", onclick: onExit }, icon("close", 11, 2.2)) as HTMLButtonElement;
+  close.type = "button";
+  close.title = t("Close");
+  close.setAttribute("aria-label", t("Close"));
+  const bar = el(
+    "div",
+    { class: "plan-mode-banner" },
+    icon("list", 12, 2),
+    el("span", { class: "plan-banner-text", text: t("Plan mode on") }),
+    el("kbd", { class: "plan-banner-kbd", text: "Shift+Tab" }),
+    close,
+  );
+  bar.hidden = true;
+  return bar;
+}
+
+export function paintPlanBanner(
+  bar: HTMLElement,
+  active: boolean,
+  provider: ChatProvider | string,
+  engineLabel?: string,
+  busy = false,
+): boolean {
+  const cap = planCapability(provider, engineLabel);
+  const on = provider !== "api" && cap.supported && active;
+  bar.hidden = !on;
+  const text = bar.querySelector(".plan-banner-text");
+  if (text) text.textContent = t("Plan mode on");
+  const close = bar.querySelector<HTMLButtonElement>(".plan-banner-close");
+  if (close) close.disabled = busy;
+  return on;
+}
+
 export function paintPlanModeButton(
   btn: HTMLButtonElement,
   active: boolean,

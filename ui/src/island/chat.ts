@@ -7,7 +7,7 @@ import { brandMark } from "../brands";
 import type { AgentDefaults, AgentGithubGrant, AgentKind, AgentProfileState, AgentSnapshotGrant, ApiStatus, ChatAccess, ChatActivityEvent, ChatAnswer, ChatDelta, ChatDraft, ChatEngines, ChatMention, ChatPick, ChatProvider, ChatSync, ChatView, ChatWorkLog, ConversationView, ModelChoice, OpenedConversation, SessionView, UsageWindow, WorktreePlan } from "../bridge";
 import { Clock } from "../clock";
 import { chatCaps } from "../capabilities.gen";
-import { buildChatPlanCard, paintAccessPicker, planCapability } from "../chat/plan-mode";
+import { buildChatPlanCard, createPlanBanner, paintAccessPicker, paintPlanBanner, planCapability } from "../chat/plan-mode";
 import { sameSession } from "../session-key";
 import { dress } from "../character/looks";
 import { speciesSet } from "../character/flock";
@@ -393,6 +393,7 @@ export class ChatPanel {
   /** Full access was picked in the menu and waits for its explicit grant. */
   private accessConfirm = false;
   private planMode = false;
+  private readonly planBanner = createPlanBanner(() => this.togglePlanMode());
   /** The picks for `picksFor`, by engine. */
   private picks: Record<string, ChatPick> = {};
   private picksFor: string | null | undefined = undefined;
@@ -526,10 +527,9 @@ export class ChatPanel {
       if (e.isComposing || e.keyCode === 229) return;
       if (this.mentionsMenu.handleKey(e)) return;
       // Escape is the island's: it closes the chat from anywhere.
-      if (e.key === "Enter" && !e.shiftKey) {
-        e.preventDefault();
-        void this.submit();
-      } else if (e.key === "ArrowUp" && !e.altKey && (!this.input.value || (this.recallAt !== null && !this.input.value.slice(0, this.input.selectionStart ?? 0).includes("\n"))) && this.recallStep(-1)) e.preventDefault();
+      if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void this.submit(); }
+      else if (e.key === "Tab" && e.shiftKey && !this.compact && !e.ctrlKey && !e.altKey && !e.metaKey && !this.busy && planCapability(this.provider, this.engineName(this.provider)).supported) { e.preventDefault(); this.togglePlanMode(); }
+      else if (e.key === "ArrowUp" && !e.altKey && (!this.input.value || (this.recallAt !== null && !this.input.value.slice(0, this.input.selectionStart ?? 0).includes("\n"))) && this.recallStep(-1)) e.preventDefault();
       else if (e.key === "ArrowDown" && !e.altKey && this.recallAt !== null && !this.input.value.slice(this.input.selectionEnd ?? this.input.value.length).includes("\n") && this.recallStep(1)) e.preventDefault();
     });
     this.input.addEventListener("input", (event) => {
@@ -735,7 +735,7 @@ export class ChatPanel {
       head, this.approvalQueue, this.profileNotice,
       el("div", { class: "log-box" }, this.find.element, this.log, this.jump, this.quoteButton),
       this.btwCard.element,
-      el("div", { class: "composer" }, this.mentionsMenu.menu, this.queueBox, this.chips,
+      el("div", { class: "composer" }, this.mentionsMenu.menu, this.planBanner, this.queueBox, this.chips,
         el("div", { class: "composer-row" }, this.input, this.wave),
         el("div", { class: "composer-foot" },
           this.opts.specialist && !this.backend.chooseFiles ? null : this.attachButton(),
@@ -3586,7 +3586,7 @@ export class ChatPanel {
     this.setup.setAttribute("aria-expanded", String(this.setupOpen));
     this.setupMenu.classList.toggle("on", this.setupOpen);
     this.paintModel(api);
-    this.paintAccess(api);
+    this.paintAccess(api); paintPlanBanner(this.planBanner, this.planMode, this.provider, this.engineName(this.provider), this.busy);
     this.place.classList.remove("fixed");
     this.place.replaceChildren(
       icon("folder", 12, 2),

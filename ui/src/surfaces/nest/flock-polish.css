@@ -112,7 +112,28 @@
   background: color-mix(in srgb, var(--bird-color, var(--float)) 8%, var(--float));
 }
 
-/* 3. Compact Session Filters, Dashboard Metric Cards & Tabular Numerals */
+/* 3. Compact Session Filters, Balanced Session Header, Dashboard Metric Cards & Tabular Numerals */
+@media (min-width: 720px) {
+  .nest-flock-tab .app-card:not(:has(.decision-block, .question-box, .card-words, .skipped-card)) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    column-gap: 16px;
+  }
+
+  .nest-flock-tab .app-card:not(:has(.decision-block, .question-box, .card-words, .skipped-card)) > .card-name,
+  .nest-flock-tab .app-card:not(:has(.decision-block, .question-box, .card-words, .skipped-card)) > .app-card-head {
+    grid-column: 1;
+  }
+
+  .nest-flock-tab .app-card:not(:has(.decision-block, .question-box, .card-words, .skipped-card)) > .app-card-actions {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    margin-top: 0;
+    align-self: center;
+  }
+}
+
 .nest-flock-tab .flock-tools {
   gap: 5px;
 }
