@@ -28,7 +28,7 @@ use vults_workspace::{BranchDiff, WorktreePlan};
 use super::agents::{Unreachable, call, reach};
 
 /// A read walks a repository and may run git several times, each within its own ten seconds.
-const READ: Duration = Duration::from_secs(45);
+pub(super) const READ: Duration = Duration::from_secs(45);
 /// A commit or a push may take git's two minutes (the repository's hooks, the network).
 const WRITE: Duration = Duration::from_secs(130);
 /// A stat, a search, a translation.
@@ -188,7 +188,7 @@ async fn ask<T: DeserializeOwned>(
 }
 
 /// A read: the answer, or the sentence for why the distro gave none.
-async fn read<T: DeserializeOwned>(
+pub(super) async fn read<T: DeserializeOwned>(
     app: &AppHandle,
     d: &Distro,
     op: ops::Op,
@@ -237,7 +237,7 @@ impl Failed {
 }
 
 /// A write in a distro: its result, the kind's own refusal, or the distro's failure.
-async fn write<T: DeserializeOwned>(
+pub(super) async fn write<T: DeserializeOwned>(
     app: &AppHandle,
     d: &Distro,
     op: ops::Op,
@@ -250,7 +250,7 @@ async fn write<T: DeserializeOwned>(
 }
 
 /// Work on this computer's disk, off the async threads.
-async fn here<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> Result<T, String> {
+pub(super) async fn here<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> Result<T, String> {
     tauri::async_runtime::spawn_blocking(work)
         .await
         .map_err(|_| "The repository could not be read.".to_string())

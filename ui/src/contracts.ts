@@ -1,7 +1,7 @@
 // Shared wire contracts between Rust (`contracts.gen.ts`), `bridge.ts`, and UI surfaces.
 // `bridge.ts` imports exclusively from here and `./view.gen` — never from `./surfaces/` or `./island/`.
 import type { ChatProvider } from "./contracts.gen";
-import type { GridDay, WeekView } from "./view.gen";
+import type { GridDay, WeekView, Diff } from "./view.gen";
 
 export type {
   ApiStatus,
@@ -220,6 +220,25 @@ export type WaitingView = {
   questions?: { question: string; options: string[] }[];
 };
 export type SpecialistProfileView = { title: string; revision: number; species: string; look: string };
+export type TurnCheckpointView = {
+  turnIndex: number;
+  beforeRef: string | null;
+  afterRef: string | null;
+  createdMs: number;
+};
+
+export type RestoreSafety =
+  | { kind: "conversationOnly"; reason: string }
+  | { kind: "conversationAndFiles" };
+
+export type RewindPreview = {
+  safety: RestoreSafety;
+  engineCanRollback: boolean;
+  diff: Diff | null;
+  mark: string | null;
+  checkpointRef: string | null;
+};
+
 export type ConversationSnapshot = {
   actor: ActorId;
   seq: number;

@@ -110,6 +110,9 @@ const island = createIsland(document.getElementById("island")!, {
     setNative: (on) => Bridge.setNativeChat(on),
     switchEngine: (provider, generation) => Bridge.chatSwitchEngine(provider, generation),
     continueNew: (generation) => Bridge.chatContinue(generation),
+    checkpoints: () => Bridge.chatCheckpoints({ kind: "zeca" }),
+    rewindPreview: (keepTurns) => Bridge.chatRewindPreview({ kind: "zeca" }, keepTurns),
+    rewind: (keepTurns, restoreFiles, seenMark, generation) => Bridge.chatRewind({ kind: "zeca" }, keepTurns, restoreFiles, seenMark, generation),
     signIn: (provider, folder) => Bridge.chatSignIn(provider, folder),
     paths: (folder, query) => Bridge.chatPaths(folder, query),
     paste: (name, bytes) => Bridge.chatPaste(name, bytes),
@@ -144,6 +147,9 @@ const island = createIsland(document.getElementById("island")!, {
     saveDraft: Bridge.specialistChatDraftSet,
     rename: Bridge.specialistChatRename,
     remove: Bridge.specialistChatDelete,
+    checkpoints: (profile) => Bridge.chatCheckpoints({ kind: "specialist", profile }),
+    rewindPreview: (profile, keepTurns) => Bridge.chatRewindPreview({ kind: "specialist", profile }, keepTurns),
+    rewind: (profile, keepTurns, restoreFiles, seenMark, generation) => Bridge.chatRewind({ kind: "specialist", profile }, keepTurns, restoreFiles, seenMark, generation),
   },
 });
 const questions = connectQuestions("island", card => island.setQuestion(card), on => { void Bridge.islandKeyboard(on); });

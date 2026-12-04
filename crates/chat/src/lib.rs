@@ -50,7 +50,7 @@ pub mod providers;
 pub mod realtime;
 #[cfg(feature = "releases")]
 pub mod releases;
-pub mod resume;
+pub mod resume; mod rewind;
 pub mod summary;
 pub mod tools;
 pub mod user;

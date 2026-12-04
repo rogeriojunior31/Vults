@@ -1,0 +1,115 @@
+.rewind-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: color-mix(in srgb, var(--bg, #0d0f14) 68%, transparent);
+  backdrop-filter: blur(4px);
+}
+
+.rewind-dialog {
+  width: min(520px, 100%);
+  max-height: min(540px, calc(100vh - 32px));
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--float, #151821);
+  color: var(--fg);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.4);
+  overflow-y: auto;
+  animation: popover-in var(--motion-fast) var(--ease-out);
+}
+
+.rewind-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.rewind-title {
+  margin: 0;
+  font-size: var(--text-m, 14px);
+  font-weight: 600;
+}
+
+.rewind-summary,
+.rewind-status,
+.rewind-safety-reason {
+  margin: 0;
+  font-size: var(--text-s, 12px);
+  color: var(--fg-muted);
+  line-height: 1.45;
+}
+
+.rewind-files-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+}
+
+.rewind-diff-summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--text-s, 12px);
+}
+
+.rewind-diff-summary .add {
+  color: var(--ok);
+}
+
+.rewind-diff-summary .del {
+  color: var(--danger, #e26d6d);
+}
+
+.rewind-file-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-xs, 11px);
+  color: var(--fg-muted);
+}
+
+.rewind-file-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.rewind-file-path {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rewind-error {
+  margin: 0;
+  font-size: var(--text-s, 12px);
+  color: var(--danger, #e26d6d);
+}
+
+.rewind-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.msg.you > .msg-tools .msg-rewind,
+.msg.zeca > .msg-tools .msg-rewind {
+  display: inline-flex;
+}

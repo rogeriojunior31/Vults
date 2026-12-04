@@ -22,7 +22,7 @@ use serde_json::Value;
 /// Tells a bridge's hello from whatever else reaches the stream.
 pub const MAGIC: &str = "vults-bridge";
 
-pub mod ops;
+pub mod checkpoint; pub mod ops;
 
 /// The bridge protocol this build speaks. Not the hook's [`crate::VERSION`]. 2 brought the first
 /// request kinds ([`ops`]); a bridge of protocol 1 relays hooks and answers every request
@@ -37,10 +37,10 @@ pub mod ops;
 /// whether an Antigravity command goes on a card (`agy.card`); 12 the chat's own CLI told apart
 /// on the relay (`relay.chat`), a distro's skills (`skills.list`) and a roost's shared
 /// instructions file there (`roost.share.*`); 13 a process started with nothing inherited
-/// (`proc.start`'s `clean`) and a clean Codex's own home in the distro (`codex.home`); 14 the
-/// marks of the accounts signed in there (`account.marks`). The number is how the app tells a
-/// bridge left in a distro to replace, so a new set of kinds takes a new number.
-pub const VERSION: u32 = 14;
+/// (`proc.start`'s `clean`) and a clean Codex's own home in the distro (`codex.home`); 14 `account.marks`;
+/// 15 hidden-ref Git checkpoints (`repo.checkpoint.*`). The number is how the app tells a bridge
+/// left in a distro to replace, so a new set of kinds takes a new number.
+pub const VERSION: u32 = 15;
 /// The oldest bridge protocol this build still speaks.
 pub const MIN_VERSION: u32 = 1;
 

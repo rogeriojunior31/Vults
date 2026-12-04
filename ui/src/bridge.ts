@@ -52,13 +52,16 @@ import type {
   Presence,
   PriceOverride,
   ProjectPrefs,
+  RestoreSafety,
   ResumeView,
   ReviewEvent,
+  RewindPreview,
   RoutineList,
   SettingsChange,
   SettingsPatch,
   SpecialistProfileView,
   Theme,
+  TurnCheckpointView,
   WaitingView,
   Workspace,
   WorktreeRow,
@@ -106,13 +109,16 @@ export type {
   Presence,
   PriceOverride,
   ProjectPrefs,
+  RestoreSafety,
   ResumeView,
   ReviewEvent,
+  RewindPreview,
   RoutineList,
   SettingsChange,
   SettingsPatch,
   SpecialistProfileView,
   Theme,
+  TurnCheckpointView,
   WaitingView,
   Workspace,
   WorktreeRow,
@@ -1197,6 +1203,9 @@ export const Bridge = {
   chatSignIn: (provider: ChatProvider, folder?: string | null) => invoke<void>("chat_sign_in", { provider, folder: folder ?? null }),
   chatSwitchEngine: (provider: ChatProvider, generation?: number) => invoke<OpenedConversation>("chat_switch_engine", { provider, generation }),
   chatFork: (keep: number, generation?: number) => invoke<OpenedConversation>("chat_fork", { keep, generation }),
+  chatCheckpoints: (actor: ActorId) => invoke<TurnCheckpointView[]>("chat_checkpoints", { actor }),
+  chatRewindPreview: (actor: ActorId, keepTurns: number) => invoke<RewindPreview>("chat_rewind_preview", { actor, keepTurns }),
+  chatRewind: (actor: ActorId, keepTurns: number, restoreFiles: boolean, seenMark: string | null, generation?: number) => invoke<OpenedConversation>("chat_rewind", { actor, keepTurns, restoreFiles, seenMark, generation }),
   /** *Continue in a new conversation*: a new one whose first turn carries what was said in this one. */
   chatContinue: (generation?: number) => invoke<OpenedConversation>("chat_continue", { generation }),
   chatCurrent: () => invoke<OpenedConversation | null>("chat_current"),
@@ -1271,10 +1280,8 @@ export const Bridge = {
   roosts: () => invoke<RoostView[]>("roosts"),
   agentsDoctor: (fresh: boolean) => invoke<AgentRow[]>("agents_doctor", { fresh }),
   roostSharePreview: (key: string) => invoke<SharePreview>("roost_share_preview", { key }),
-  roostShareApply: (key: string, file: string, fingerprint: string) =>
-    invoke<void>("roost_share_apply", { key, file, fingerprint }),
-  continueCommand: (text: string, folder: string | null, generation?: number) =>
-    invoke<{ said: string; detail: string | null } | null>("continue_command", { text, folder, generation }),
+  roostShareApply: (key: string, file: string, fingerprint: string) => invoke<void>("roost_share_apply", { key, file, fingerprint }),
+  continueCommand: (text: string, folder: string | null, generation?: number) => invoke<{ said: string; detail: string | null } | null>("continue_command", { text, folder, generation }),
   nestHistory: () => invoke<HistoryView>("nest_history"),
   nestAudit: () => invoke<AuditRow[]>("nest_audit"),
   nestTraces: () => invoke<TraceRow[]>("nest_traces"),
@@ -1284,8 +1291,7 @@ export const Bridge = {
   onSpend(cb: () => void): Dispose {
     return onEvent("spend-changed", () => cb());
   },
-  memoryCommand: (text: string, folder: string | null, generation?: number) =>
-    invoke<{ said: string; detail: string | null } | null>("memory_command", { text, folder, generation }),
+  memoryCommand: (text: string, folder: string | null, generation?: number) => invoke<{ said: string; detail: string | null } | null>("memory_command", { text, folder, generation }),
   memoryView: () => invoke<MemoryView>("memory_view"),
   memoryDecide: (id: number, accept: boolean) => invoke<void>("memory_decide", { id, accept }),
   memoryUndo: (id: string) => invoke<void>("memory_undo", { id }),
@@ -1296,19 +1302,16 @@ export const Bridge = {
   onChatTitled(cb: (id: number, title: string) => void): Dispose {
     return onEvent<{ id: number; title: string }>("chat-titled", e => cb(e.id, e.title));
   },
-  usageLocal: (fromMs: number, toMs: number, scan: boolean) =>
-    invoke<LocalUsage>("usage_local", { fromMs, toMs, scan }),
+  usageLocal: (fromMs: number, toMs: number, scan: boolean) => invoke<LocalUsage>("usage_local", { fromMs, toMs, scan }),
   /** A plan's own usage page in the browser (Plans tab): fixed addresses, Claude's or Codex's. */
   openPlanPage: (agent: "claude" | "codex") => invoke<void>("open_plan_page", { agent }),
   /** Plans' *Read again*: both plan reads now, each still behind its switch and the gate. */
   usageReadNow: () => invoke<void>("usage_read_now"),
   /** Plans' *Use a reset*, after its confirm: spends one banked reset; answers the outcome's name. */
-  planUseReset: (agent: "claude" | "codex", kind?: string, machine?: string) =>
-    invoke<string>("plan_use_reset", { agent, kind: kind ?? null, machine: machine ?? null }),
+  planUseReset: (agent: "claude" | "codex", kind?: string, machine?: string) => invoke<string>("plan_use_reset", { agent, kind: kind ?? null, machine: machine ?? null }),
   chatRetitle: (id: number) => invoke<string>("chat_retitle", { id }),
   setUsageKeep: (days: number) => Bridge.applySettingsPatch({ field: "usageKeep", value: days }),
-  setPriceOverride: (model: string, price: PriceOverride | null) =>
-    invoke<void>("set_price_override", { model, price }),
+  setPriceOverride: (model: string, price: PriceOverride | null) => invoke<void>("set_price_override", { model, price }),
   setChatTitles: (on: boolean) => Bridge.applySettingsPatch({ field: "chatTitles", value: on }),
   /** Scheduled runs (the network gate's switch for scheduled tasks, with their Lab). */
   setRoutines: (on: boolean) => Bridge.applySettingsPatch({ field: "routines", value: on }),
@@ -1328,19 +1331,14 @@ export const Bridge = {
   chatMark: (id: number, pinned: boolean | null, archived: boolean | null) => invoke<void>("chat_mark", { id, pinned, archived }),
   chatModels: (provider: ChatProvider, folder?: string | null) => invoke<ModelChoice[]>("chat_models", { provider, folder: folder ?? null }),
   chatPick: (folder: string | null) => invoke<Record<string, ChatPick>>("chat_pick", { folder }),
-  setChatPick: (folder: string | null, provider: ChatProvider, pick: ChatPick) =>
-    invoke<void>("set_chat_pick", { folder, provider, model: pick.model ?? null, effort: pick.effort ?? null }),
+  setChatPick: (folder: string | null, provider: ChatProvider, pick: ChatPick) => invoke<void>("set_chat_pick", { folder, provider, model: pick.model ?? null, effort: pick.effort ?? null }),
   /** `exclusive`: the island was opened from the keyboard, with no click to give it the focus. */
   islandKeyboard: (on: boolean, exclusive = false) => invoke<void>("surface_keyboard", { on, exclusive }),
   firstName: () => invoke<string | null>("first_name"),
   /** A conversation replying behind the one shown changed: it waits on a card, or it ended (R7). */
-  onChatBehind(cb: (e: { conversation: number | null; waiting?: boolean; ended?: boolean }) => void): Dispose {
-    return onEvent("chat-behind", cb);
-  },
+  onChatBehind(cb: (e: { conversation: number | null; waiting?: boolean; ended?: boolean }) => void): Dispose { return onEvent("chat-behind", cb); },
   /** A conversation's usage-limit offer changed (T7): the shown one's is read again. */
-  onChatResume(cb: () => void): Dispose {
-    return onEvent("chat-resume", () => cb());
-  },
+  onChatResume(cb: () => void): Dispose { return onEvent("chat-resume", () => cb()); },
   chatResumeState: () => invoke<ResumeView | null>("chat_resume_state"),
   chatResumeWait: () => invoke<ResumeView>("chat_resume_wait"),
   chatResumeCancel: () => invoke<void>("chat_resume_cancel"),

@@ -23,8 +23,8 @@ use vults_ipc::bridge::{Frames, Read, write_frames};
 use vults_protocol::bridge::{self, Frame, Hello};
 use vults_protocol::limits;
 
-pub mod extra;
-pub mod login;
+pub mod checkpoint;
+pub mod extra; pub mod login;
 pub mod own;
 pub mod paths;
 pub mod procs;

@@ -405,11 +405,16 @@ pub async fn specialist_chat_delete(
         None
     };
     let key = profile.clone();
-    super::store(move |s| {
+    let folder = super::store(move |s| {
         history_owner(s, ConversationId(id), Some(&key))?;
-        s.conversation_delete(ConversationId(id))
+        let folder = s.conversation(ConversationId(id))?.map(|c| c.folder);
+        s.conversation_delete(ConversationId(id))?;
+        Ok(folder)
     })
     .await?;
+    if let Some(folder) = folder.filter(|f| !f.is_empty()) {
+        super::checkpoint_ops::delete_conversation_checkpoints(&app, ConversationId(id), &folder).await;
+    }
     let reset = if let Some((snapshot, fresh, provider)) = fresh {
         *chat = fresh;
         state.waiting.close_all();

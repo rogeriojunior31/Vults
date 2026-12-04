@@ -5,6 +5,7 @@
 //! text-only dictation history API ([`dictations`]).
 
 pub mod audit;
+pub mod checkpoints;
 pub mod consents;
 pub mod conversations;
 pub mod devices;
@@ -190,6 +191,8 @@ const MIGRATIONS: &[&str] = &[
     projects::FIELDS,
     // 40: scheduled tasks and their runs (section 5, S3).
     routines::TABLE,
+    // 41: per-turn hidden-ref Git checkpoints (CHAT-1).
+    checkpoints::TABLE,
 ];
 
 /// Migration 37: where each row came from, `local` (this computer) for all there was. The usage
@@ -356,10 +359,10 @@ impl Store {
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
         tx.execute_batch(
             "DELETE FROM turns; DELETE FROM days; DELETE FROM traces;
-             DELETE FROM chat_messages; DELETE FROM conversation_engines; DELETE FROM conversations;
-             DELETE FROM journal; DELETE FROM journal_days; DELETE FROM recall_vectors;
-             DELETE FROM meetings; DELETE FROM memory_proposals; DELETE FROM sleep_runs; DELETE FROM dictations;
-             DELETE FROM scheduled_runs;",
+             DELETE FROM chat_messages; DELETE FROM conversation_engines; DELETE FROM conversation_checkpoints;
+             DELETE FROM conversations; DELETE FROM journal; DELETE FROM journal_days;
+             DELETE FROM recall_vectors; DELETE FROM meetings; DELETE FROM memory_proposals;
+             DELETE FROM sleep_runs; DELETE FROM dictations; DELETE FROM scheduled_runs;",
         )?;
         audit::clear_audit_in(&tx)?;
         tx.commit()?;

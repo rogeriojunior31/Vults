@@ -31,6 +31,7 @@ import { brief, doing, duration, renderActivityNode, shortName, type ActivityNod
 import { capTables, conversationCopyButton, conversationMarkdown, replyCopyButton } from "../chat/export-markdown";
 import { ChatFindBar } from "../chat/find-bar";
 import { ChatMentionsController, referencePathIntoInput, sessionMention } from "../chat/mentions-paths";
+import { openRewindDialog, rewindToolButton, turnCountUpTo } from "../chat/rewind";
 import {
   GITHUB_CONTROL_EFFECT,
   MEMORY_SAID,
@@ -1524,6 +1525,15 @@ export class ChatPanel {
     return [box];
   }
 
+  private rewindDialog: { close: () => void } | null = null;
+  private rewindFrom(m: Message): void {
+    this.rewindDialog?.close();
+    this.rewindDialog = openRewindDialog({
+      host: this.element, backend: this.backend, generation: () => this.generation ?? 0,
+      isBusy: () => this.isBusy() || this.navigating,
+      onRewound: (opened) => { this.rewindDialog = null; this.load(opened, false); },
+    }, turnCountUpTo(this.messages, m));
+  }
   /** *Fork from this reply* (T4): the messages up to it, yours and Zeca's, go to a new conversation. */
   private async forkFrom(reply: Message): Promise<void> {
     if (this.isBusy() || this.navigating || !this.backend.fork) return;
@@ -2569,12 +2579,13 @@ export class ChatPanel {
   /** What a message's node shows: the same key, the same node. Cards and activity keep their own. */
   private nodeKey(m: Message): string | null {
     const last = m === this.messages[this.messages.length - 1];
+    const rewindable = !!this.backend.rewindPreview && this.started && !this.busy;
     if (m.who === "zeca") {
       const signed = this.opts.window === "nest" && this.messages[this.messages.indexOf(m) - 1]?.who !== "zeca";
       const signature = signed ? [this.recipientName(), this.opts.specialist ? this.specialistEngineLabel() : this.name(this.provider)] : null;
-      return JSON.stringify([m.text, !!m.error, !!m.retry, last, last && this.busy, signature]);
+      return JSON.stringify([m.text, !!m.error, !!m.retry, last, last && this.busy, rewindable, signature]);
     }
-    if (m.who === "you") return JSON.stringify([m.text, m.files, m === this.lastYou() && !this.busy]);
+    if (m.who === "you") return JSON.stringify([m.text, m.files, m === this.lastYou() && !this.busy, rewindable]);
     if (m.who === "note") return m.text;
     return null;
   }
@@ -2617,6 +2628,7 @@ export class ChatPanel {
         fork.title = t("Start a new conversation from this reply; this one stays as it is.");
         tools.append(fork);
       }
+      if (this.backend.rewindPreview && this.started && !this.busy && m.text.trim()) tools.append(rewindToolButton(() => this.rewindFrom(m)));
       b.append(body, tools);
       if (last && !this.busy && m.text.trim()) b.append(this.replySuggestions);
       return b;
@@ -2647,28 +2659,9 @@ export class ChatPanel {
         const edit = el("button", { class: "msg-tool", onclick: () => { this.recall(); this.input.focus(); } }, icon("retry", 12, 2), el("span", { text: t("Edit and send again") }));
         tools.append(edit);
       }
-      return el(
-        "div",
-        { class: "msg you" },
-        ...(tools.children.length ? [tools] : []),
-        ...(m.text ? [el("span", { text: m.text })] : []),
-        ...(m.files.length
-          ? [
-              el(
-                "span",
-                { class: "files" },
-                ...m.files.map((f) =>
-                  el(
-                    "span",
-                    { class: "file" },
-                    icon("file", 11),
-                    el("span", { text: shortName(f) }),
-                  ),
-                ),
-              ),
-            ]
-          : []),
-      );
+      if (this.backend.rewindPreview && this.started && !this.busy) tools.append(rewindToolButton(() => this.rewindFrom(m)));
+      return el("div", { class: "msg you" }, ...(tools.children.length ? [tools] : []), ...(m.text ? [el("span", { text: m.text })] : []),
+        ...(m.files.length ? [el("span", { class: "files" }, ...m.files.map((f) => el("span", { class: "file" }, icon("file", 11), el("span", { text: shortName(f) }))))] : []));
     }
     return this.askNode(m);
   }
@@ -2835,6 +2828,7 @@ export class ChatPanel {
 
   /** Shows a saved conversation, as it was: opened here, in the other window, or the Nest's start. */
   load(c: OpenedConversation, clearDraft = false, preserveLive = false): void {
+    if (!preserveLive) { this.rewindDialog?.close(); this.rewindDialog = null; }
     if (!preserveLive) { this.context = {}; this.paintContext(); }
     this.refreshResume();
     if (!preserveLive) this.setupOpen = false;

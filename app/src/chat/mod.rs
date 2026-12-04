@@ -4,6 +4,7 @@
 
 mod actor;
 mod api_ops;
+mod checkpoint_ops;
 mod diff_ops;
 mod drop_ops;
 mod engine_ops;
@@ -75,6 +76,9 @@ chat_commands![
     api_ops::api_models,
     api_ops::api_provider_set,
     api_ops::api_providers,
+    checkpoint_ops::chat_checkpoints,
+    checkpoint_ops::chat_rewind,
+    checkpoint_ops::chat_rewind_preview,
     diff_ops::project_override_summary,
     diff_ops::workspace_commits,
     diff_ops::workspace_create_branch,

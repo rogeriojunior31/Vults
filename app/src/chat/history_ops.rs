@@ -691,6 +691,7 @@ pub async fn chat_delete(
     crate::mcp::forget_config(id.0);
     if let Some(folder) = folder.filter(|f| !f.is_empty()) {
         crate::machines::chat::forget(window.app_handle(), &folder, id.0).await;
+        super::checkpoint_ops::delete_conversation_checkpoints(window.app_handle(), id, &folder).await;
     }
     if was_current {
         state.waiting.close_all();

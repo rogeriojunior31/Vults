@@ -375,10 +375,17 @@ pub(crate) async fn send(
             *r = Some(run.clone());
         }
     }
-    if let Some(id) = conversation {
+    let turn_seq = if let Some(id) = conversation {
+        crate::writer::flush().await;
+        let seq = super::store(move |s| s.conversation_turn_count(id))
+            .await
+            .unwrap_or(0);
         let now = crate::traces::now_ms();
         crate::writer::send(crate::writer::Job::Say(id, "you", text.clone(), names, now));
-    }
+        u32::try_from(seq).unwrap_or(u32::MAX)
+    } else {
+        0
+    };
     let to_windows = !matches!(origin, Origin::Resume(_)) || app.state::<ChatHost>().is_front(&state);
     if to_windows {
         route_sync(
@@ -462,6 +469,21 @@ pub(crate) async fn send(
     let _ = state.mutate_slot(|slot| {
         slot.steer = chat.interrupter().map(Steer);
     });
+    if let Some(id) = conversation {
+        let (ckpt_dir, ckpt_machine) = match &distro {
+            Some((m, d)) => (Path::new(d.as_str()), Some(m)),
+            None => (chat.folder(), None),
+        };
+        super::checkpoint_ops::capture_turn_checkpoint(
+            &app,
+            id,
+            ckpt_dir,
+            ckpt_machine,
+            turn_seq,
+            vults_workspace::CheckpointStage::Before,
+        )
+        .await;
+    }
     let sent = Turn {
         text,
         files: sent_files,
@@ -475,6 +497,21 @@ pub(crate) async fn send(
     let (session, history, outside) = (chat.session(), chat.history(), chat.outside());
     let started = chat.started();
     let folder = chat.folder().to_path_buf();
+    if let Some(id) = conversation {
+        let (ckpt_dir, ckpt_machine) = match &distro {
+            Some((m, d)) => (Path::new(d.as_str()), Some(m)),
+            None => (folder.as_path(), None),
+        };
+        super::checkpoint_ops::capture_turn_checkpoint(
+            &app,
+            id,
+            ckpt_dir,
+            ckpt_machine,
+            turn_seq,
+            vults_workspace::CheckpointStage::After,
+        )
+        .await;
+    }
     let claude = chat.provider() == Provider::Claude;
     if companion && claude {
         crate::memory::changed(&app);

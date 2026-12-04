@@ -17,7 +17,9 @@ import type {
   ModelChoice,
   OpenedConversation,
   ResumeView,
+  RewindPreview,
   SpecialistFiles,
+  TurnCheckpointView,
   WorktreePlan,
 } from "../bridge";
 import { tk } from "../i18n";
@@ -64,6 +66,9 @@ export interface ChatBackend {
   switchEngine?(provider: ChatProvider, generation?: number): Promise<OpenedConversation>;
   /** *Fork from this reply* (T4): a new conversation with the first `keep` messages of this one. */
   fork?(keep: number, generation?: number): Promise<OpenedConversation>;
+  checkpoints?(): Promise<TurnCheckpointView[]>;
+  rewindPreview?(keepTurns: number): Promise<RewindPreview>;
+  rewind?(keepTurns: number, restoreFiles: boolean, seenMark: string | null, generation?: number): Promise<OpenedConversation>;
   /** *Continue in a new conversation* (section 4, step 5): same folder and engine, its first turn
    *  carrying what was said in this one; nothing is sent until the user sends. */
   continueNew?(generation?: number): Promise<OpenedConversation>;
