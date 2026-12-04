@@ -11,7 +11,7 @@ use crate::paths;
 use super::actor::{ChatState, Draft, DraftView, Live, SpecialistChatState};
 use super::drop_ops::{Dropped, MAX_ATTACHMENTS, PICKING, copy_dropped};
 use super::engine_ops::{engine_label, engine_provider, restore_conversation};
-use super::history_ops::{LineView, Opened, history_owner, opened_specialist};
+use super::history_ops::{LineView, Opened, continued_handoff, history_owner, opened_specialist};
 use super::routing::{Origin, Sync, specialist_sync};
 use super::specialist_defaults::{
     check_specialist_state, new_specialist, profile_access_key, snapshot_revision, specialist_brief,
@@ -585,6 +585,11 @@ pub(crate) async fn specialist_load(
     state.waiting.clear_session_accept_edits();
     *chat = restored;
     chat.set_outside(c.outside.clone());
+    let key = profile.to_owned();
+    continued_handoff(chat, &lines, id, move |o| {
+        o.profile.as_ref().is_some_and(|p| profile_access_key(p) == key)
+    })
+    .await?;
     let started = chat.started();
     let generation = state.mutate_slot(|slot| {
         slot.profile = snapshot;

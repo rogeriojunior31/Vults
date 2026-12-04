@@ -13,8 +13,7 @@ use super::actor::{ChatHost, ChatState, Live};
 use super::engine_ops::{
     conversation_spec, engine_label, engine_provider, hand_over, reopen_engine, restore_conversation,
 };
-use super::models_ops::engine_allowed;
-use super::routing::{Sync, front, sync};
+use super::routing::{Sync, sync};
 use super::specialist_defaults::profile_access_key;
 use super::waiting::WaitingView;
 
@@ -340,18 +339,7 @@ pub async fn chat_open(
         }
         None => (c, lines),
     };
-    if !chat.started()
-        && let Some(source) = continued_from(&lines)
-    {
-        let source = ConversationId(source.id);
-        let (old, said) =
-            super::store(move |s| Ok((s.conversation(source)?, s.conversation_messages(source)?))).await?;
-        if let Some(old) = old.filter(|o| o.profile.is_none() && o.id != c.id) {
-            let said: Vec<(String, String)> = said.into_iter().map(|l| (l.who, l.text)).collect();
-            let budget = vults_chat::handoff_budget(chat.provider(), chat.spec().model.as_deref());
-            chat.set_handoff(vults_chat::handoff(&engine_label(&old.engine), &said, budget));
-        }
-    }
+    continued_handoff(&mut chat, &lines, c.id, |o| o.profile.is_none()).await?;
     let started = chat.started();
     let new_gen = state.mutate_slot(|slot| {
         slot.profile = restored.1;
@@ -470,56 +458,6 @@ pub(crate) fn fork_lines(
     None
 }
 
-/// *Fork from this reply* (T4): a new conversation with the same engine, folder, model and
-/// memory, holding what was said up to that reply; its first turn starts from it ([`handoff`]).
-/// The original stays as it was.
-#[tauri::command]
-pub async fn chat_fork(
-    app: AppHandle,
-    window: tauri::Webview,
-    keep: usize,
-    generation: u32,
-) -> Result<Opened, String> {
-    if !crate::runtime::card_host(&window) {
-        return Err("Chat history belongs to the island or Nest.".into());
-    }
-    let state = front(&app);
-    if state.navigation(generation)?.is_specialist() {
-        return Err("A specialist's conversation cannot be forked.".into());
-    }
-    let source = state.current().ok_or("Start the conversation first.")?;
-    let (c, lines) =
-        super::store(move |s| Ok((s.conversation(source)?, s.conversation_messages(source)?))).await?;
-    let c = c.ok_or("That conversation is gone.")?;
-    if c.profile.is_some() {
-        return Err("A specialist's conversation cannot be forked.".into());
-    }
-    let provider = engine_provider(&c.engine).ok_or("That conversation's engine is unknown.")?;
-    engine_allowed(&app, provider)?;
-    let kept = fork_lines(&lines, keep).ok_or("That reply is not in the conversation.")?;
-    let said: Vec<(String, String)> = kept.iter().map(|l| (l.who.clone(), l.text.clone())).collect();
-    let handoff = vults_chat::handoff(
-        &engine_label(&c.engine),
-        &said,
-        vults_chat::handoff_budget(provider, c.model.as_deref()),
-    );
-    let fork = super::store(move |s| {
-        let fork = successor(s, &c, crate::traces::now_ms())?;
-        for l in &kept {
-            s.conversation_say(fork, &l.who, &l.text, &l.files, l.ms)?;
-        }
-        Ok(fork)
-    })
-    .await?;
-    let opened = chat_open(app.clone(), window, fork.0, generation).await?;
-    state
-        .chat
-        .try_lock()
-        .map_err(|_| "Chat is busy.")?
-        .set_handoff(handoff);
-    Ok(opened)
-}
-
 /// A new conversation going on from `c` (*Fork from this reply*, *Continue in a new conversation*):
 /// its engine, folder, model, settings and memory, titled with a mark. Its outside-content taint
 /// (Z8) goes along: what it carries over may hold that content, so memory and the journal keep
@@ -538,7 +476,8 @@ pub(crate) fn successor(
         effort: c.effort.clone(),
         settings: c.settings.clone(),
         frozen: c.frozen.clone(),
-        profile: None,
+        // A specialist's successor stays its: same pinned revision, same isolation.
+        profile: c.profile.clone(),
     };
     let next = s.conversation_new(&new, now)?;
     if let Some(outside) = c.outside.as_deref() {
@@ -547,52 +486,33 @@ pub(crate) fn successor(
     Ok(next)
 }
 
+/// A conversation made by *Continue in a new conversation*, not started yet: its first turn
+/// carries what was said in the one it continues, if that one is still `owned` by the same chat.
+pub(crate) async fn continued_handoff(
+    chat: &mut Chat,
+    lines: &[conversations::Message],
+    id: ConversationId,
+    owned: impl Fn(&conversations::Conversation) -> bool + Send + 'static,
+) -> Result<(), String> {
+    let Some(source) = continued_from(lines).filter(|_| !chat.started()) else {
+        return Ok(());
+    };
+    let source = ConversationId(source.id);
+    let (old, said) =
+        super::store(move |s| Ok((s.conversation(source)?, s.conversation_messages(source)?))).await?;
+    if let Some(old) = old.filter(|o| o.id != id && owned(o)) {
+        let said: Vec<(String, String)> = said.into_iter().map(|l| (l.who, l.text)).collect();
+        let budget = vults_chat::handoff_budget(chat.provider(), chat.spec().model.as_deref());
+        chat.set_handoff(vults_chat::handoff(&engine_label(&old.engine), &said, budget));
+    }
+    Ok(())
+}
+
 pub(crate) fn continued_from(lines: &[conversations::Message]) -> Option<Continued> {
     lines
         .first()
         .filter(|l| l.who == "continued")
         .and_then(|l| serde_json::from_str(&l.text).ok())
-}
-
-/// *Continue in a new conversation* (section 4, step 5): a new one in the same folder, with the
-/// same engine, model and memory, whose first turn carries what was said in this one
-/// ([`vults_chat::handoff`], its budget from the model); its first line links back. Nothing is
-/// sent until the user sends. The original stays as it was.
-#[tauri::command]
-pub async fn chat_continue(
-    app: AppHandle,
-    window: tauri::Webview,
-    generation: u32,
-) -> Result<Opened, String> {
-    if !crate::runtime::card_host(&window) {
-        return Err("Chat history belongs to the island or Nest.".into());
-    }
-    let state = front(&app);
-    if state.navigation(generation)?.is_specialist() {
-        return Err("A specialist's conversation cannot be continued in a new one.".into());
-    }
-    let source = state.current().ok_or("Start the conversation first.")?;
-    let c = super::store(move |s| s.conversation(source))
-        .await?
-        .ok_or("That conversation is gone.")?;
-    if c.profile.is_some() {
-        return Err("A specialist's conversation cannot be continued in a new one.".into());
-    }
-    let provider = engine_provider(&c.engine).ok_or("That conversation's engine is unknown.")?;
-    engine_allowed(&app, provider)?;
-    let link = serde_json::to_string(&Continued {
-        id: c.id.0,
-        title: c.title.clone(),
-    })
-    .map_err(|e| e.to_string())?;
-    let next = super::store(move |s| {
-        let now = crate::traces::now_ms();
-        let next = successor(s, &c, now)?;
-        s.conversation_say(next, "continued", &link, &[], now)?;
-        Ok(next)
-    })
-    .await?;
-    chat_open(app, window, next.0, generation).await
 }
 
 /// *Search every conversation* (T5): what was said in Zeca's saved conversations, read locally.

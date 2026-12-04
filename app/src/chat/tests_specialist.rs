@@ -736,3 +736,31 @@ fn a_handoff_waits_for_a_card_and_never_drops_an_unsaved_conversation() {
     assert!(refused.unwrap_err().contains("not saved yet"));
     assert!(chat.started());
 }
+
+#[test]
+fn a_specialist_conversation_forked_or_continued_stays_the_specialists() {
+    let profile = Snapshot {
+        source: Source::Preset {
+            id: "developer".into(),
+            revision: 3,
+        },
+        title: "Developer".into(),
+        about: "Description".into(),
+        instructions: "PINNED_ONLY".into(),
+        species: "atratus".into(),
+        look: "none".into(),
+        skills: Vec::new(),
+    };
+    let directory = std::env::temp_dir().join(format!("vults-specialist-successor-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&directory);
+    let mut store = vults_store::Store::open(&directory).unwrap();
+    let chat = Chat::new(Provider::Claude, paths::chat_dir());
+    let own = store
+        .conversation_new(&new_conversation(&chat, "Review", &[], Some(profile.clone())), 1)
+        .unwrap();
+    let c = store.conversation(own).unwrap().unwrap();
+    let next = super::history_ops::successor(&mut store, &c, 2).unwrap();
+    // Same pinned revision: the fork runs with the same brief and isolation, never as Zeca's.
+    assert_eq!(store.conversation(next).unwrap().unwrap().profile, Some(profile));
+    let _ = std::fs::remove_dir_all(&directory);
+}

@@ -36,7 +36,7 @@ import { ChatMentionsController, referencePathIntoInput, sessionMention } from "
 import { openRewindDialog, rewindToolButton, turnCountUpTo } from "../chat/rewind";
 import { BtwCardController, parseBtwInput } from "../chat/btw-card";
 import { scheduledBadge, scheduledBanner } from "../chat/scheduled-mark";
-import type { ScheduleOrigin } from "../contracts"; import { executorProvider } from "../chat/executor";
+import type { ScheduleOrigin } from "../contracts"; import { executorProvider, fallsBackToCodex } from "../chat/executor"; import { joinVoice, setVoiceAll } from "../chat/voice-ready";
 import { createSteerController, isItemSteerable, STEER_HINT_SENTENCE, type QueuedChatItem } from "../chat/steer-controller";
 import {
   GITHUB_CONTROL_EFFECT, MEMORY_SAID, REFERENCE_ERRORS, RESUME_SAID,
@@ -453,7 +453,7 @@ export class ChatPanel {
   /** The mic opening, for a stop that comes before it is open. */
   private starting: Promise<void> | null = null;
   /** A voice model is chosen and downloaded: the mic shows. */
-  private voiceReady = false;
+  private voiceReady = joinVoice(this);
   private levels: number[] = Array(WAVE_BARS).fill(0);
   /** What the user has said so far, decoded while they speak (only with a GPU); dimmed, and never
    *  the input's text: only the final transcription goes there. */
@@ -931,7 +931,8 @@ export class ChatPanel {
     }
   }
 
-  setVoiceReady(on: boolean): void {
+  setVoiceReady(on: boolean): void { setVoiceAll(on); }
+  applyVoice(on: boolean): void {
     if (on === this.voiceReady) return;
     this.voiceReady = on;
     if (!on) this.cancelVoice();
@@ -1055,7 +1056,7 @@ export class ChatPanel {
    */
   private followMachine(): void {
     const machine = distroOf(this.folder) ?? "";
-    if (machine === this.enginesMachine || this.opts.specialist) return;
+    if (machine === this.enginesMachine) return;
     this.enginesMachine = machine;
     this.engines = null;
     this.models = {};
@@ -1068,7 +1069,7 @@ export class ChatPanel {
     this.followMachine();
     const p = this.provider;
     const state = p === "claude" || p === "codex" ? this.engines?.[p] : undefined;
-    const show = !this.opts.specialist && !this.messages.length && !this.busy && !!state && state !== "signed-in";
+    const show = !this.messages.length && !this.busy && !!state && state !== "signed-in";
     this.setupNotice.hidden = !show;
     if (!show || (p !== "claude" && p !== "codex")) { this.setupNotice.replaceChildren(); return; }
     const name = this.engineName(p);
@@ -1564,11 +1565,11 @@ export class ChatPanel {
     }
   }
 
-  /** Whether *Continue in a new conversation* is offered: a started conversation of Zeca's with
+  /** Whether *Continue in a new conversation* is offered: a started conversation with
    *  something said, no reply running. Quick's Conversations menu and the Nest's Recent ask. */
   canContinueNew(): boolean {
     const said = this.messages.some(m => (m.who === "you" || m.who === "zeca") && m.text.trim());
-    return said && this.started && !this.busy && !this.opts.specialist && !!this.backend.continueNew;
+    return said && this.started && !this.busy && !!this.backend.continueNew;
   }
 
   /** *Continue in a new conversation*: the new one opens here; its first turn, when the user sends
@@ -1757,7 +1758,7 @@ export class ChatPanel {
     }
     if (open === this.open) return;
     this.open = open;
-    if (open && !this.engines && !this.opts.specialist) this.refreshEngines();
+    if (open && !this.engines) this.refreshEngines();
     this.closeMentions();
     this.paintDrop();
     this.menuOpen = false;
@@ -2651,7 +2652,7 @@ export class ChatPanel {
       if (this.compact) capTables(body, this.backend.openNest);
       const tools = el("div", { class: "msg-tools" }, replyCopyButton(m.text), stamp(m.at));
       // A saved conversation, between turns: a new one goes on from this reply, this one stays.
-      if (this.backend.fork && this.started && !this.busy && !this.opts.specialist && m.text.trim()) {
+      if (this.backend.fork && this.started && !this.busy && m.text.trim()) {
         const fork = el("button", { class: "msg-tool", onclick: () => void this.forkFrom(m) }, icon("branch", 12, 2), el("span", { text: t("Fork from here") }));
         fork.title = t("Start a new conversation from this reply; this one stays as it is.");
         tools.append(fork);
@@ -3251,7 +3252,7 @@ export class ChatPanel {
       const label = this.specialistEngineLabel();
       this.modelButton.replaceChildren(el("span", { class: `engine-dot ${this.provider}` }), el("span", { class: "engine-labels", text: label }), ...(model ? [el("span", { class: "model-name", text: model })] : []));
       this.modelButton.disabled = this.navigating || this.started || this.specialistChoiceSaving || !!this.opts.specialist.state?.archived || !this.backend.setSpecialistChoice;
-      this.modelButton.setAttribute("aria-label", label);
+      this.modelButton.setAttribute("aria-label", label); this.modelButton.title = fallsBackToCodex(defaults, this.engines) ? t("Claude Code is not signed in here, so this conversation runs on Codex.") : "";
       this.modelButton.setAttribute("aria-expanded", String(this.modelOpen && !this.started));
       this.modelMenu.classList.toggle("on", this.modelOpen && !this.started);
       if (this.modelOpen && !this.started) this.paintSpecialistChoice();
@@ -3525,7 +3526,7 @@ export class ChatPanel {
     const profile = this.opts.specialist;
     if (profile && !this.started) {
       const defaults = this.specialistDefaults();
-      this.provider = defaults ? executorProvider(defaults) : "claude";
+      this.provider = defaults ? (fallsBackToCodex(defaults, this.engines) ? "codex" : executorProvider(defaults)) : "claude";
       if (defaults?.executor === "api") this.api.label = profile.providers?.find(p => p.id === defaults.provider)?.label ?? defaults.provider;
       this.paintOffers();
     }

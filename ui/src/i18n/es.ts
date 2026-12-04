@@ -4096,4 +4096,5 @@ export default {
   "{used} of {total}": "{used} de {total}",
   "Repository connectors are granted to the built-in Developer and Reviewer only. This specialist works with its conversation messages and the files you attach or approve, and never inherits Zeca's connectors.": "Los conectores de repositorio solo se conceden al Desarrollador y al Revisor integrados. Este especialista trabaja con los mensajes de la conversación y los archivos que adjuntas o apruebas, y nunca hereda los conectores de Zeca.",
   "The access menu in this specialist's Chat changes this same setting.": "El menú de acceso en el Chat de este especialista cambia esta misma configuración.",
+  "Claude Code is not signed in here, so this conversation runs on Codex.": "Claude Code no ha iniciado sesión aquí, así que esta conversación usa Codex.",
 } satisfies Record<string, string>;

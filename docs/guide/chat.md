@@ -354,7 +354,7 @@ The Nest's search looks through titles, folders and engines at once, and from tw
 through what was said in every conversation, read from the local database: a conversation found by
 its words shows the line around the match.
 
-**Fork from here**, under one of Zeca's replies in a saved conversation, starts a new one
+**Fork from here**, under a reply of Zeca's or a specialist's in a saved conversation, starts a new one
 (titled *↳* and the same title) with the same engine, folder and model and the messages up to that
 reply; its first turn starts from what was said, as an engine switch does. The original stays as it
 was.
@@ -364,7 +364,8 @@ and in the **⋯** menu of the current conversation in the Nest's Recent, is for
 conversation that grew long: a new one opens in the same folder with the same engine and model,
 and its first line links back to the old one by title. Nothing is sent until you send: your first
 message then carries what was said in the old conversation, in short and up to an eighth of the
-model's context, as an engine switch does. The old one stays as it was.
+model's context, as an engine switch does. The old one stays as it was. A specialist's fork or
+continuation stays that specialist's, with the same pinned instructions and isolation.
 
 A conversation is titled with its first message. With **Settings → Chat & voice → Name conversations
 with a model** on (off until you turn it on), a conversation is named after its first reply by the
@@ -496,7 +497,8 @@ owns the shared model and spoken language, also linked from Chat & voice. Dictat
 available with Zeca off.
 
 Turn it on once in **Dictation > Voice**: download a model (*Base* is 60 MB and quick; *Small*
-and *Large v3 Turbo* understand accents and names better). A mic appears beside Send, to the right of the draft, both in the Nest and on the island.
+and *Large v3 Turbo* understand accents and names better). A mic appears beside Send, to the right of the draft, both in the Nest and on the island,
+in Zeca's chat and in a specialist's (which works with Zeca off): its words land in the draft.
 **Test** on an installed model records four seconds and shows what it heard, in memory: nothing
 is saved.
 

@@ -11,6 +11,7 @@ mod drop_ops;
 mod engine_ops;
 mod handoff_ops;
 mod history_ops;
+mod lineage_ops;
 mod models_ops;
 mod plan_ops;
 mod routing;
@@ -41,6 +42,24 @@ pub(crate) use engine_ops::{idle_conversations, resume_turn, settle_idle, valid_
 pub(crate) use handoff_ops::{Scheduled, delegate, delegates, scheduled, specialist_busy};
 #[cfg(any(target_os = "linux", windows))]
 pub(crate) use routing::voice_command;
+
+/// Whether a recording for `profile`'s conversation (Zeca's when none), made at `generation`,
+/// still belongs to it: its words never land in a conversation opened since.
+pub(crate) fn voice_still(
+    app: &tauri::AppHandle,
+    profile: Option<&str>,
+    generation: u32,
+) -> Result<(), String> {
+    use tauri::Manager;
+    match profile {
+        None => front(app).check_companion(generation),
+        Some(profile) => app
+            .state::<SpecialistChatState>()
+            .existing(profile)?
+            .ok_or("That specialist's conversation is closed.")?
+            .check_generation(generation),
+    }
+}
 pub(crate) use routing::{busy_in, cli_settings, front};
 pub(crate) use specialist_defaults::specialist_brief;
 pub use turn::{any_busy, busy, forget_current, keep_cut_turns, stop};
@@ -93,11 +112,11 @@ chat_commands![
     drop_ops::chat_pick_files,
     engine_ops::chat_reset,
     engine_ops::chat_switch_engine,
-    history_ops::chat_continue,
+    lineage_ops::chat_continue,
+    lineage_ops::chat_fork,
     history_ops::chat_conversations,
     history_ops::chat_current,
     history_ops::chat_delete,
-    history_ops::chat_fork,
     history_ops::chat_mark,
     history_ops::chat_open,
     history_ops::chat_project_mark,

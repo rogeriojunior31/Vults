@@ -1,5 +1,5 @@
 # Conversando com o Zeca
-<!-- source: cfef6d6fc0b4 -->
+<!-- source: d076ebe1a7d3 -->
 
 Os painéis laterais redimensionáveis seguem o ponteiro que iniciou o arraste, ignoram toques adicionais e encerram o arraste quando a janela perde o foco. O cancelamento preserva a largura atual e mantém os rascunhos. Quando o espaço limita um painel, o arraste e o redimensionamento pelo teclado partem da largura visível; reduzir apenas o espaço disponível não sobrescreve a largura salva. Os controles de redimensionar e recolher usam a mesma cor de foco de teclado que o restante do tema selecionado.
 
@@ -375,7 +375,7 @@ A busca do Ninho olha títulos, pastas e motores de uma vez e, a partir de duas 
 foi dito em todas as conversas, lido do banco local: uma conversa achada pelas palavras mostra a linha
 em volta do trecho.
 
-**Continuar daqui numa nova**, embaixo de uma resposta do Zeca numa conversa salva, começa outra
+**Continuar daqui numa nova**, embaixo de uma resposta do Zeca ou de um especialista numa conversa salva, começa outra
 (com o título *↳* e o mesmo título) com o mesmo motor, pasta e modelo e as mensagens até aquela
 resposta; o primeiro turno dela parte do que foi dito, como na troca de motor. A original continua
 como estava.
@@ -385,7 +385,8 @@ Markdown**, e no menu **⋯** da conversa atual nas Recentes do Nest, é para um
 conversa que ficou longa: uma nova abre na mesma pasta com o mesmo motor e modelo, e a primeira
 linha dela leva de volta à antiga pelo título. Nada é enviado até você enviar: a sua primeira
 mensagem leva então o que foi dito na conversa antiga, em resumo e até um oitavo do contexto do
-modelo, como na troca de motor. A antiga continua como estava.
+modelo, como na troca de motor. A antiga continua como estava. O fork ou a continuação de um
+especialista continua dele, com as mesmas instruções fixadas e o mesmo isolamento.
 
 Uma conversa recebe como título a primeira mensagem. Com **Configurações → Chat e voz → Nomear
 conversas com um modelo** ligado (desligado até você ligar), uma conversa no Claude Code ganha um
@@ -534,7 +535,8 @@ com o Zeca desligado.
 
 Ligue uma vez em **Ditado > Voz**: baixe um modelo (*Base* tem 60 MB e é rápido; *Small*
 e *Large v3 Turbo* entendem melhor sotaques e nomes). Um microfone aparece ao lado de Enviar, à direita do rascunho,
-tanto no Nest quanto na ilha. **Test** num modelo instalado grava quatro segundos e mostra o que ele
+tanto no Nest quanto na ilha, no chat do Zeca e no de um especialista (que funciona com o Zeca
+desligado): as palavras vão para o rascunho. **Test** num modelo instalado grava quatro segundos e mostra o que ele
 ouviu, na memória: nada é salvo.
 
 - Clique no microfone e fale. Ele para sozinho depois de cerca de 1,5 s de silêncio após as suas

@@ -161,6 +161,9 @@ const island = createIsland(document.getElementById("island")!, {
     rewind: (profile, keepTurns, restoreFiles, seenMark, generation, undo) => Bridge.chatRewind({ kind: "specialist", profile }, keepTurns, restoreFiles, seenMark, generation, undo),
     btw: (profile, question, folder, generation) => Bridge.chatBtw({ kind: "specialist", profile }, question, folder, generation),
     btwFork: (profile, question, answer, folder, generation) => Bridge.chatBtwFork({ kind: "specialist", profile }, question, answer, folder, generation),
+    fork: (profile, keep, generation) => Bridge.chatFork(keep, generation, { kind: "specialist", profile }),
+    continueNew: (profile, generation) => Bridge.chatContinue(generation, { kind: "specialist", profile }),
+    voice: { start: (profile, tap, generation) => Bridge.voiceStart(tap, generation, profile), stop: () => Bridge.voiceStop(), cancel: () => void Bridge.voiceCancel() },
   },
 });
 const questions = connectQuestions("island", card => island.setQuestion(card), on => { void Bridge.islandKeyboard(on); });
