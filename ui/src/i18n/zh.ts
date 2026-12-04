@@ -4097,4 +4097,7 @@ export default {
   "Repository connectors are granted to the built-in Developer and Reviewer only. This specialist works with its conversation messages and the files you attach or approve, and never inherits Zeca's connectors.": "仓库连接器仅授予内置的开发者和审阅者。此专家只使用对话消息以及你附加或批准的文件，并且从不继承 Zeca 的连接器。",
   "The access menu in this specialist's Chat changes this same setting.": "此专家聊天中的访问菜单会更改同一项设置。",
   "Claude Code is not signed in here, so this conversation runs on Codex.": "此处未登录 Claude Code，因此这个对话在 Codex 上运行。",
+  "Model and effort": "模型和推理强度",
+  "Apply to the next message": "应用到下一条消息",
+  "The conversation goes on with the same engine and instructions.": "对话将继续使用相同的引擎和指令。",
 } satisfies Record<string, string>;

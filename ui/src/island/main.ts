@@ -163,6 +163,8 @@ const island = createIsland(document.getElementById("island")!, {
     btwFork: (profile, question, answer, folder, generation) => Bridge.chatBtwFork({ kind: "specialist", profile }, question, answer, folder, generation),
     fork: (profile, keep, generation) => Bridge.chatFork(keep, generation, { kind: "specialist", profile }),
     continueNew: (profile, generation) => Bridge.chatContinue(generation, { kind: "specialist", profile }),
+    paste: Bridge.chatPaste,
+    pick: Bridge.specialistChatPick,
     voice: { start: (profile, tap, generation) => Bridge.voiceStart(tap, generation, profile), stop: () => Bridge.voiceStop(), cancel: () => void Bridge.voiceCancel() },
   },
 });

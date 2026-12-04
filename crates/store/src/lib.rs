@@ -8,6 +8,7 @@ pub mod assignments;
 pub mod audit;
 pub mod checkpoints;
 pub mod consents;
+mod conversation_pick;
 pub mod conversations;
 pub mod devices;
 pub mod dictations;

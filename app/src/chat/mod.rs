@@ -17,6 +17,7 @@ mod plan_ops;
 mod routing;
 mod specialist_defaults;
 mod specialist_ops;
+mod specialist_pick;
 mod turn;
 mod turn_stream;
 mod waiting;
@@ -136,6 +137,7 @@ chat_commands![
     specialist_ops::specialist_chat_delete,
     specialist_ops::specialist_chat_draft_set,
     specialist_ops::specialist_chat_open,
+    specialist_pick::specialist_chat_pick,
     specialist_ops::specialist_chat_pick_files,
     specialist_ops::specialist_chat_rename,
     specialist_ops::specialist_chat_reply,

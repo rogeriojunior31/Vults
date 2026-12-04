@@ -740,6 +740,10 @@ failure never falls back to another executor or an unqualified CLI path.
 Antigravity specialists run the installed Antigravity agent over ACP with its own sign-in. The pinned
 instructions are its only instructions, Zeca's memory and tools are never offered, and the profile's
 GitHub grant does not reach it yet.
+Once a specialist's conversation has started, its engine button changes only the model and effort:
+the next message runs with them, with the same engine, instructions and session, and reopening the
+conversation keeps them (an API specialist keeps the model it started with). Pasting an image, or
+text too long for the draft, attaches it as in Zeca's chat.
 Each profile has one access setting, independent of Zeca: **Specialists → Access & engine** and
 the access menu in its Chat change the same value. Copies and new agents start with Ask.
 

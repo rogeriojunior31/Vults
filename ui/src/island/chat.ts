@@ -36,7 +36,7 @@ import { ChatMentionsController, referencePathIntoInput, sessionMention } from "
 import { openRewindDialog, rewindToolButton, turnCountUpTo } from "../chat/rewind";
 import { BtwCardController, parseBtwInput } from "../chat/btw-card";
 import { scheduledBadge, scheduledBanner } from "../chat/scheduled-mark";
-import type { ScheduleOrigin } from "../contracts"; import { executorProvider, fallsBackToCodex } from "../chat/executor"; import { joinVoice, setVoiceAll } from "../chat/voice-ready";
+import type { ScheduleOrigin } from "../contracts"; import { executorProvider, fallsBackToCodex } from "../chat/executor"; import { joinVoice, setVoiceAll } from "../chat/voice-ready"; import { specialistPickForm } from "../chat/specialist-pick";
 import { createSteerController, isItemSteerable, STEER_HINT_SENTENCE, type QueuedChatItem } from "../chat/steer-controller";
 import {
   GITHUB_CONTROL_EFFECT, MEMORY_SAID, REFERENCE_ERRORS, RESUME_SAID,
@@ -598,7 +598,7 @@ export class ChatPanel {
     this.modelButton.addEventListener("click", () => {
       this.setupOpen = false;
       if (this.opts.specialist) {
-        if (this.started || this.navigating || this.historyPending || this.specialistChoiceSaving) return;
+        if ((this.started && !this.backend.setSpecialistPick) || this.navigating || this.historyPending || this.specialistChoiceSaving) return;
         this.modelOpen = !this.modelOpen;
         this.modelsAll = false;
         if (this.modelOpen) {
@@ -931,7 +931,7 @@ export class ChatPanel {
     }
   }
 
-  setVoiceReady(on: boolean): void { setVoiceAll(on); }
+  setVoiceReady(on: boolean): void { setVoiceAll(on); } // every panel, a specialist's too
   applyVoice(on: boolean): void {
     if (on === this.voiceReady) return;
     this.voiceReady = on;
@@ -2160,7 +2160,7 @@ export class ChatPanel {
   /** An image pasted, or text too long for the draft, becomes an attachment of its own. */
   private pasted(event: ClipboardEvent): void {
     const data = event.clipboardData;
-    if (!data || !this.backend.paste || this.opts.specialist) return;
+    if (!data || !this.backend.paste) return;
     const images = [...(data.files ?? [])].filter(f => f.type.startsWith("image/"));
     const text = images.length ? "" : data.getData("text/plain");
     if (!images.length && text.length < LONG_PASTE) return;
@@ -3251,11 +3251,11 @@ export class ChatPanel {
       const model = this.started ? this.picks[this.provider]?.model : defaults?.model;
       const label = this.specialistEngineLabel();
       this.modelButton.replaceChildren(el("span", { class: `engine-dot ${this.provider}` }), el("span", { class: "engine-labels", text: label }), ...(model ? [el("span", { class: "model-name", text: model })] : []));
-      this.modelButton.disabled = this.navigating || this.started || this.specialistChoiceSaving || !!this.opts.specialist.state?.archived || !this.backend.setSpecialistChoice;
+      const midway = this.started && this.provider !== "api" && !!this.backend.setSpecialistPick; this.modelButton.disabled = this.navigating || (this.started && !midway) || this.specialistChoiceSaving || !!this.opts.specialist.state?.archived || !this.backend.setSpecialistChoice;
       this.modelButton.setAttribute("aria-label", label); this.modelButton.title = fallsBackToCodex(defaults, this.engines) ? t("Claude Code is not signed in here, so this conversation runs on Codex.") : "";
-      this.modelButton.setAttribute("aria-expanded", String(this.modelOpen && !this.started));
-      this.modelMenu.classList.toggle("on", this.modelOpen && !this.started);
-      if (this.modelOpen && !this.started) this.paintSpecialistChoice();
+      this.modelButton.setAttribute("aria-expanded", String(this.modelOpen && (!this.started || midway)));
+      this.modelMenu.classList.toggle("on", this.modelOpen && (!this.started || midway));
+      if (this.modelOpen && !this.started) this.paintSpecialistChoice(); else if (this.modelOpen && midway) this.modelMenu.replaceChildren(specialistPickForm({ model: this.picks[this.provider]?.model ?? null, effort: this.picks[this.provider]?.effort ?? null, defaultModel: running({}, this.models[this.provider] ?? []).model?.label ?? null, efforts: EFFORTS, apply: async (model, effort) => { await this.backend.setSpecialistPick!(model, effort, this.generation); this.picks = { ...this.picks, [this.provider]: { model, effort } }; this.modelOpen = false; this.paintHead(); this.changed(); } }));
       return;
     }
     // Read for every engine: the button names the model that runs, its CLI's default included.

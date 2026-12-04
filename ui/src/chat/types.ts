@@ -41,6 +41,8 @@ export type ChatReset = { provider: ChatProvider; generation: number } & Pick<
 >;
 
 export interface ChatBackend {
+  /** A started specialist conversation's model and effort, for its next turn. */
+  setSpecialistPick?: (model: string | null, effort: string | null, generation?: number) => Promise<void>;
   setSpecialistChoice?: (choice: AgentDefaults | null, generation?: number) => Promise<{ generation: number; choice?: AgentDefaults | null }>;
   draft?: () => Promise<ChatDraft>;
   prepareZeca?: (generation?: number) => Promise<void>;
