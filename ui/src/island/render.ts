@@ -102,7 +102,7 @@ export interface Actions extends UpdateActions {
   specialistSeen?(profile: string): void;
   /** The debrief on return read, or shown and folded away (absent in tests). */
   dismissDebrief?(): void;
-  openActivity?(): void; openRoutine?(taskId: number): void;
+  openActivity?(): void; openRoutine?(taskId: number): void; openSpecialists?(): void;
   /** Ends do not disturb (the moon in the header; absent in tests). */
   endDnd?(): void;
   /** Whether VS Code is there now: asked each time the menu opens, so its words stay true. */
@@ -142,6 +142,7 @@ export interface Actions extends UpdateActions {
 /** Quick's short views (ADR 0006): this week, the gear's settings, and Connections with none on. */
 type QuickKind = "activity" | "settings" | "connections" | "now";
 
+const PLAN_LOW = 80; // % used for a plan window to show in Quick's header; all show in Now and the Nest
 /** News rows shown at once; the rest are counted. */
 const MAX_ALERTS = 3;
 /** An open connector's card asks how its polls go this often: the view carries rows, not errors,
@@ -449,7 +450,7 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
     companion: companionChat,
     ...(actions.profiles ? { profiles: actions.profiles } : {}),
     ...(actions.profileChat ? { api: actions.profileChat } : {}),
-    ...(actions.profileAccess ? { setAccess: actions.profileAccess } : {}),
+    ...(actions.profileAccess ? { setAccess: actions.profileAccess } : {}), ...(actions.openSpecialists ? { manage: actions.openSpecialists } : {}),
     panel: (backend, identity) => {
       const panel = new ChatPanel({ ...backend, keyboard: (on) => holdKeys("chat", on) }, () => render(raw), { window: "island", specialist: identity, workLog: chatWorkLog, onEditTask: taskId => actions.openRoutine?.(taskId) });
       panel.setKeys(keys);
@@ -1142,8 +1143,7 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
     const mark = el("img", { class: "app-mark" });
     mark.src = "/icon.png";
     mark.alt = "";
-    // At Quick's width the song and the plans' usage get a line of their own under the tabs.
-    const meters = usageMeters(usage, Date.now() / 1000);
+    const meters = usageMeters(usage, Date.now() / 1000, PLAN_LOW); // a plan only when it runs low
     const sub = media || meters ? el("div", { class: "header-sub" }, media ? nowPlaying(media) : el("span"), meters) : null;
     return el(
       "div",
@@ -1527,7 +1527,7 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
         }
         show(boardHost);
       } else if (quick === "now") {
-        nowPane.update(v, zecaShown());
+        nowPane.update(v, zecaShown(), usage);
         show(nowPane.element);
       } else if (paletteOpen) {
         show(paletteHost);

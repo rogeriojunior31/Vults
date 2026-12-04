@@ -54,6 +54,7 @@ const island = createIsland(document.getElementById("island")!, {
     void Bridge.recapDismiss();
   },
   openRoutine: (taskId) => void changeView(() => Bridge.openNest(`flock-routine:${taskId}`)),
+  openSpecialists: () => void changeView(() => Bridge.openNest("specialists")),
   stepDiff: (agent, id, step, machine) => Bridge.stepDiff({ agent, id, machine }, step).catch(() => null),
   openSettings: (page) => void Bridge.openSettings(page),
   setSize: (size, tab) => void changeView(() => Bridge.setSize(size, tab)),
@@ -186,10 +187,7 @@ const place = (p: Place) => {
   island.setPresence(p.presence);
   island.render(island.last());
 };
-const placed = Bridge.islandPlace().then(
-  (p) => (place(p), p),
-  () => null,
-);
+void Bridge.islandPlace().then(place, () => {});
 Bridge.onPlace(place);
 // The Nest open is the same surface grown larger (ADR 0006): the island steps aside, and its
 // region with it, until the Nest closes, goes back to Quick or is minimized.
@@ -211,12 +209,8 @@ const nestHolds = (holds: boolean) => {
 };
 Bridge.onNestHolds(nestHolds);
 void Bridge.nestHoldsCards().then(nestHolds, () => {});
-// After the settings too: with Zeca off there is no hello at all.
+// No hello at start: an empty wire stays calm, and Zeca is met in his chat.
 const settings = Bridge.appSettings().then(s => { applyTheme(s.theme, true); return s; });
-void Promise.all([placed, settings.catch(() => null)]).then(([p, s]) => {
-  if ((p && p.presence !== "island") || s?.zeca === false) return;
-  Bridge.firstName().then(island.greet, () => island.greet(null));
-});
 Bridge.onView((view) => {
   // A card waiting in any of Quick's chats keeps dictation away, shown or not.
   dictation.context(view, island.chats().some(chat => chat.hasWaitingApproval()));

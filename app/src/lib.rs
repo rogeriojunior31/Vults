@@ -1485,8 +1485,7 @@ fn away(app: &AppHandle) {
     let _ = app.emit_to(ISLAND, "away", ());
 }
 
-/// The chat's "Open in the Nest" button, and the size switch's Room and Full (ADR 0006), at `tab`
-/// when given.
+/// The chat's "Open in the Nest" and the size switch's Room and Full (ADR 0006), at `tab` if given.
 #[tauri::command]
 fn open_nest_window(app: AppHandle, tab: Option<String>, full: Option<bool>) {
     open_nest(&app, tab.as_deref(), full);
@@ -1547,6 +1546,7 @@ fn valid_nest_tab(tab: &str) -> bool {
         tab,
         "flock"
             | "flock-profiles"
+            | "specialists"
             | "flock-routines"
             | "memory"
             | "chat"

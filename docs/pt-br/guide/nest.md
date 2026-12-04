@@ -1,5 +1,5 @@
 # O Nest
-<!-- source: 7baf77358c8a -->
+<!-- source: 02920c6af756 -->
 
 O Nest é a janela do próprio Vults, para quando a ilha fica pequena: o bando inteiro, o
 chat, o que aconteceu e as suas conexões. Abra pelo ícone da bandeja (**Nest…**) ou pela
@@ -59,17 +59,17 @@ mantendo os controles do cabeçalho e o rodapé acessíveis.
 Quando há espaço, o cabeçalho conta o bando (*4 sessions*; quem precisa de você fica no badge da aba **Flock**) e traz a música que o seu player está tocando
 (com o Now playing ligado; anterior, tocar/pausar e próxima ao lado), a lua enquanto o não perturbe
 dura (um clique o encerra), a busca (a paleta, como **Ctrl+K**) e o menu de apresentação: ele mostra
-o tamanho em uso e traz os quatro tamanhos, cada um com o que é, e **Sounds**. O mesmo cabeçalho traz cinco abas nesta ordem: **Bando**, **Chat**, **Ditado**,
+o tamanho em uso e traz os quatro tamanhos, cada um com o que é, e **Sounds**. O mesmo cabeçalho traz seis abas nesta ordem: **Bando**, **Chat**, **Especialistas**, **Ditado**,
 **Conexões** e **Atividade**. Elas mostram seus ícones, o número que precisa de você em **Flock** e as linhas dos conectores em **Connections**, e
 **Settings** à direita, que abre as Configurações como um diálogo sobre o Nest: o Nest escurece e
 fica como estava por baixo, e o botão de fechar, **Esc** ou um clique no Nest escurecido traz você de
-volta a ele (**Alt+1** a **5** vão para uma aba). Sobre todas as abas menos **Flock**, uma etiqueta para cada sessão que precisa
+volta a ele (**Alt+1** a **6** vão para uma aba). Sobre todas as abas menos **Flock**, uma etiqueta para cada sessão que precisa
 de você (ou que falhou); um clique abre **Flock** com ela na frente (um card que espera vem
 primeiro ali), onde você o responde. As Configurações continuam uma página própria, na janela delas: são a única que muda a
 config de um agente, uma chave, uma política ou um celular, e nunca mostram texto de agente. O
 menu mantém a aba em que você está: **Room** é a janela, **Full** a tela toda
 (**Esc** volta para Room), **Quick** fecha o Nest e abre a ilha, **Mini** o fecha e deixa a pílula.
-**Alt+1** a **Alt+5** escolhem uma aba nessa ordem (Chat oculto é ignorado); **Ctrl+N** abre o Chat com uma conversa nova. Embaixo, **Zeca on** / **Zeca off** liga e
+**Alt+1** a **Alt+6** escolhem uma aba nessa ordem (Chat oculto é ignorado); **Ctrl+N** abre o Chat com uma conversa nova. Embaixo, **Zeca on** / **Zeca off** liga e
 desliga o Zeca (como **Settings → Zeca → Zeca**), o lápis (**Zeca's look**) abre a página dele nas
 Configurações, **Open terminal** traz o terminal da sessão da frente e **Back to the island** traz a
 ilha.
@@ -149,7 +149,7 @@ As métricas separam contexto atual, consumo acumulado e o tempo que cada agente
 
 | Agente | Fonte numérica e limites |
 | --- | --- |
-| Claude Code | Linha de status nativa: tempo de execução, custo equivalente de API e contexto recente. A instalação mantém o intervalo existente ou configura dois segundos. Os totais de contexto não são consumo acumulado. |
+| Claude Code | Linha de status nativa: tempo de execução, custo equivalente de API e contexto recente. A instalação mantém o intervalo existente ou configura dois segundos. Os totais de contexto não são consumo acumulado: o **Consumo da sessão** (tokens de entrada, saída e cache, cada mensagem contada uma vez) e o modelo vêm do próprio transcript da sessão, na pasta `projects` do Claude Code, lido onde a sessão roda, inclusive numa distro WSL. Uma sessão sem transcript ali (a de uma IDE, outra pasta de configuração) mostra só os números da linha de status. |
 | Codex | Índice e rollout incremental da sessão conhecida: duração dos turnos, contexto recente, tokens acumulados informados e estimativa pelos preços atuais de API. Exclui intervalos entre turnos. |
 | OpenCode | Banco local somente leitura: custo nativo, tempo de respostas concluídas, contexto recente e consumo acumulado dessas respostas. |
 | Hermes CLI/Desktop | Hooks de API fornecem tokens da entrada mais recente e tempo de respostas observadas desde o carregamento do plugin. O banco local fornece custo informado/estimado e consumo acumulado. Exclui ferramentas e intervalos ociosos. |
@@ -363,8 +363,12 @@ abrem o único lugar que liga um conector ([Conectores](connectors.md)).
 <a id="agent-profiles"></a>
 ## Perfis de agentes
 
-Abra **Bando > Especialistas** para consultar os perfis integrados de Desenvolvedor, Revisor e
-Pesquisador. Escolha um cartão para ler suas instruções e a revisão explícita. **Criar perfil** abre
+Abra a aba **Especialistas** para consultar os perfis integrados de Desenvolvedor, Revisor e
+Pesquisador. O Zeca vem primeiro: ligue ou desligue, abra o chat, o visual, a memória ou a página dele
+nas Configurações. Depois vêm os especialistas, primeiro os que esperam por você, depois os que estão
+trabalhando, cada um com seu estado escrito. Sair de um especialista com mudanças não salvas
+(Cancelar, outra aba, outro tamanho) pergunta antes: **Salvar e sair**, **Descartar e sair** ou
+**Continuar editando**. Escolha um cartão para ler suas instruções e a revisão explícita. **Criar perfil** abre
 um editor próprio em branco: informe seu nome e suas instruções sem escolher ou copiar um perfil
 integrado. **Criar uma cópia** continua disponível nos perfis integrados e preenche o mesmo editor
 com as instruções e a aparência desse perfil. O editor destaca nome e instruções, com aparência e

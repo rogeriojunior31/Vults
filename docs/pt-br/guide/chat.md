@@ -1,5 +1,5 @@
 # Conversando com o Zeca
-<!-- source: f4fb979eb408 -->
+<!-- source: 0b1e5e862658 -->
 
 Os painéis laterais redimensionáveis seguem o ponteiro que iniciou o arraste, ignoram toques adicionais e encerram o arraste quando a janela perde o foco. O cancelamento preserva a largura atual e mantém os rascunhos. Quando o espaço limita um painel, o arraste e o redimensionamento pelo teclado partem da largura visível; reduzir apenas o espaço disponível não sobrescreve a largura salva. Os controles de redimensionar e recolher usam a mesma cor de foco de teclado que o restante do tema selecionado.
 
@@ -803,8 +803,8 @@ ChatGPT, com diretório próprio do app por perfil e conta/workspace autenticado
 recusam outro login; inicie uma nova conversa para usá-lo. A renovação do token mantém a mesma
 identidade. Apenas metadados de propriedade em hash são salvos. Não herdam instruções, hooks, skills ou MCP externo
 do usuário/projeto. Credenciais são passadas apenas em memória; a CLI existente renova os tokens.
-Uma falha ao iniciar isoladamente nunca usa outro executor ou um caminho CLI sem qualificação. Escolha permissões diretamente no Chat; Ask, políticas ou acesso total de cada perfil
-são independentes do Zeca. Cópias e agentes novos começam com Ask.
+Uma falha ao iniciar isoladamente nunca usa outro executor ou um caminho CLI sem qualificação. Cada perfil tem uma única configuração de acesso, independente do Zeca: **Especialistas → Acesso e motor**
+e o menu de acesso no Chat dele mudam o mesmo valor. Cópias e agentes novos começam com Ask.
 
 O Quick também conversa com especialistas. O seletor no cabeçalho do chat escolhe o Zeca ou um perfil
 e mostra a conversa, o rascunho e os cartões de aprovação desse perfil: os mesmos que o Nest mostra,

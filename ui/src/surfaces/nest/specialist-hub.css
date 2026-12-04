@@ -703,34 +703,12 @@ section.agent-preview .specialist-skill-snippet {
   overflow: hidden;
 }
 
-/* Live status dot on Catalogue Cards */
-section.agent-preview .specialist-card-dot {
-  position: absolute;
-  top: 10px;
-  right: 10px;
-  width: 8px;
-  height: 8px;
-  border-radius: 999px;
-  background: var(--border-hover);
-}
-
-section.agent-preview .specialist-card-dot.is-working {
-  background: var(--mark);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--mark) 24%, transparent);
-}
-
-section.agent-preview .specialist-card-dot.is-waiting {
-  background: var(--warn);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--warn) 24%, transparent);
-}
-
-section.agent-preview .specialist-card-dot.is-done {
-  background: var(--ok);
-}
-
-section.agent-preview .specialist-card-dot.is-failed {
-  background: var(--error-text);
-}
+/* Live state on a roster card: an icon and its word, never a colour alone. */
+section.agent-preview .specialist-card-state { display: inline-flex; align-items: center; gap: 4px; font-size: var(--text-s); color: var(--fg-dim); }
+section.agent-preview .specialist-card-state.is-working { color: var(--mark); }
+section.agent-preview .specialist-card-state.is-waiting { color: var(--warn); }
+section.agent-preview .specialist-card-state.is-done { color: var(--ok); }
+section.agent-preview .specialist-card-state.is-failed { color: var(--error-text); }
 
 @media (max-width: 900px) {
   section.agent-preview .specialist-hub-hero {

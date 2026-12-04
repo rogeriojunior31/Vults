@@ -61,17 +61,17 @@ bar's controls and the footer reachable.
 When there is room, the header counts the flock (*4 sessions*; who needs you is the **Flock** tab's badge) and holds the song your player is playing
 (with Now playing on; previous, play/pause and next beside it), the moon while do not disturb lasts
 (a click ends it), the search (the palette, as **Ctrl+K**) and the presentation menu: it names the
-size in use and holds the four sizes, each with what it is, and **Sounds**. The same header holds five tabs in this order: **Flock**, **Chat**, **Dictation**,
+size in use and holds the four sizes, each with what it is, and **Sounds**. The same header holds six tabs in this order: **Flock**, **Chat**, **Specialists**, **Dictation**,
 **Connections** and **Activity**. They show their icons, the number that needs you on **Flock** and the connectors' rows on **Connections**, and
 **Settings** at the right, which opens Settings as a dialog over the Nest: the Nest dims and stays
 as it was under it, and the close button, **Esc** or a click on the dimmed Nest brings you back to
-it (**Alt+1** to **5** go to a tab). Over every tab but **Flock**, a tag for each session that needs you (or
+it (**Alt+1** to **6** go to a tab). Over every tab but **Flock**, a tag for each session that needs you (or
 failed); a click opens **Flock** with it in front (a card that waits comes first there), where you
 answer it. Settings stays a page of its own, in its own window: it is the only one that changes an
 agent's config, a key, a policy or a phone, and it never shows an agent's text. The menu keeps
 the tab you are on: **Room** is the window, **Full** the whole screen (**Esc** goes
 back to Room), **Quick** closes the Nest and opens the island, **Mini** closes it and leaves the
-pill. **Alt+1** to **Alt+5** pick a tab in that order (hidden Chat is skipped); **Ctrl+N** opens Chat with a new conversation. At the bottom, **Zeca on** / **Zeca off**
+pill. **Alt+1** to **Alt+6** pick a tab in that order (hidden Chat is skipped); **Ctrl+N** opens Chat with a new conversation. At the bottom, **Zeca on** / **Zeca off**
 switches him (as **Settings → Zeca → Zeca** does), the pencil (**Zeca's look**) opens his page in
 Settings, **Open terminal** brings up the terminal of the session in front, and **Back to the
 island** brings the island up.
@@ -94,7 +94,11 @@ its unsaved text and selection during an unrelated update.
 
 ## Agent profiles
 
-Open **Flock > Specialists** to inspect the built-in Developer, Reviewer and Researcher profiles.
+Open the **Specialists** tab to inspect the built-in Developer, Reviewer and Researcher profiles.
+Zeca heads it: turn him on or off, open his chat, his look, his memory or his page in Settings.
+Specialists follow, those waiting for you first, then those at work, each with its state in words.
+Leaving a specialist with unsaved changes (Cancel, another tab, another size) asks first:
+**Save and leave**, **Discard and leave** or **Continue editing**.
 Choose a card to read its instructions and explicit revision. **Create profile** opens a dedicated
 blank editor: enter your own name and instructions without choosing or copying a preset.
 **Create a copy** remains available on built-in profiles and fills the same editor with that
@@ -198,7 +202,7 @@ Metrics distinguish current context, cumulative session consumption and the time
 
 | Agent | Numeric source and limits |
 | --- | --- |
-| Claude Code | Native status line: reported execution time, API-equivalent cost and latest context. Installing/updating keeps an existing refresh interval, otherwise uses two seconds. The status line's context totals are not cumulative session consumption. |
+| Claude Code | Native status line: reported execution time, API-equivalent cost and latest context. Installing/updating keeps an existing refresh interval, otherwise uses two seconds. The status line's context totals are not cumulative session consumption: **Session consumption** (input, output and cache tokens, each message counted once) and the model come from the session's own transcript in Claude Code's `projects` folder, read where the session runs, a WSL distro included. A session with no transcript there (an IDE's, another config folder) shows only the status line's numbers. |
 | Codex | Known session's local index and incremental rollout: native turn durations, latest context, reported cumulative tokens and current standard API-price estimate. Idle time between turns is excluded. |
 | OpenCode | Read-only local database: native cost, completed model-response duration, latest context tokens and cumulative completed-response usage. |
 | Hermes CLI/Desktop | Observer API hooks for latest prompt tokens and response time observed since plugin load; local database for reported/estimated cost and cumulative usage. Tool/idle time is excluded; CLI sessions need the enabled plugin. |

@@ -62,7 +62,7 @@ for (let attempt = 0; attempt < 50; attempt++) {
 const nest = new Page(find(targets, '/nest.html'));
 const settings = new Page(find(targets, '/settings.html'));
 const oldThemes = await Promise.all([nest, settings].map(page => page.evaluate('document.documentElement.getAttribute("data-theme")')));
-const tabs = ['flock', 'flock-profiles', 'chat', 'memory', 'dictation', 'dictation-history', 'dictation-commands',
+const tabs = ['flock', 'specialists', 'flock-profiles', 'chat', 'memory', 'dictation', 'dictation-history', 'dictation-commands',
   'dictation-dictionary', 'dictation-snippets', 'dictation-meetings', 'dictation-conversation', 'dictation-statistics',
   'connections', 'activity', 'week', 'projects', 'history', 'cost', 'traces', 'audit'];
 const sections = ['general', 'dictation', 'chat', 'flock', 'agents', 'approvals', 'projects', 'activity', 'connectors', 'phone', 'about',

@@ -2797,9 +2797,7 @@ button.touched-row:hover,
 .voice-route-devices { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 0 12px; }
 .voice-conversation .voice-route [hidden], .voice-conversation-automatic[hidden] { display: none; }
 
-/* Profiles keep one content owner inside Flock; the session view stays mounted. */
-.agent-profiles-open { flex: none; align-self: center; }
-.nest-flock-pane.show-profiles:not([hidden]) { display: flex; flex-direction: column; }
+/* The Specialists tab owns the profiles; the Flock session view stays mounted. */
 .nest-flock-tab[hidden] { display: none; }
 .agent-profiles { flex: 1; min-height: 0; }
 .agent-profiles { padding: 16px; min-width: 0; overflow-y: auto; }
@@ -3189,8 +3187,11 @@ button.touched-row:hover,
 /* Where Changes reads from: this conversation's reports, or git's uncommitted work. */
 .workspace-sources { display: flex; gap: 2px; margin: 0 0 8px; }
 .workspace-sources button { flex: 1; }
-.workspace-commit { display: grid; gap: 6px; margin: 8px 0 0; padding: 8px; border: 1px solid var(--border); border-radius: var(--radius-card); }
-.workspace-commit-message { width: 100%; box-sizing: border-box; resize: vertical; font: inherit; }
+.workspace-commit[hidden], .git-ship-dialog[hidden] { display: none; } /* a class display beats [hidden] */ .workspace-commit { display: grid; gap: 6px; margin: 8px 0 0; padding: 8px; border: 1px solid var(--border); border-radius: var(--radius-card); }
+.workspace-commit-message { width: 100%; box-sizing: border-box; resize: vertical; padding: 6px 8px; border: 1px solid var(--control-border); border-radius: var(--radius-control); background: var(--input); color: var(--fg); font: var(--text-m)/1.5 var(--font); }
+.workspace-commit-message::placeholder, .workspace-notes::placeholder { color: var(--fg-muted); }
+.workspace-commit-message:focus, .workspace-notes:focus { outline: none; border-color: var(--focus-border); }
+.workspace-commit-message:focus-visible, .workspace-notes:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 .workspace-commit-row { display: flex; align-items: center; justify-content: flex-end; gap: 6px; flex-wrap: wrap; }
 .workspace-commit-row .workspace-hint { flex: 1 1 12ch; }
 .workspace-commit-note { margin: 0; color: var(--fg-dim); font-size: 12px; }
@@ -3684,9 +3685,6 @@ button.conn-rail-head:hover:not(.on), .conn-repo-pick:hover:not(.on) { backgroun
 .workspace-default-input:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 .workspace-notes-head { margin: 0; font-size: var(--text-m); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .workspace-notes { width: 100%; box-sizing: border-box; min-height: 140px; resize: vertical; padding: 8px 10px; border: 1px solid var(--control-border); border-radius: var(--radius-control); background: var(--input); color: var(--fg); font: var(--text-m)/1.5 var(--font); }
-.workspace-notes::placeholder { color: var(--fg-muted); }
-.workspace-notes:focus { outline: none; border-color: var(--focus-border); }
-.workspace-notes:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 .workspace-notes-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .workspace-notes-count { color: var(--fg-muted); font-size: var(--text-s); font-variant-numeric: tabular-nums; }
 .workspace-notes-note { margin: 0; color: var(--fg-dim); font-size: var(--text-s); }

@@ -121,6 +121,7 @@ export function createProfiles(
       routinesView?.relabel();
       draw();
     },
+    beforeLeave(proceed: () => void) { if (workspace && active) workspace.beforeLeave(proceed); else proceed(); },
     select(id: string) { if (workspace) workspace.select(id); else selected = id; },
     updateState(id: string, state: AgentProfileState) { workspace?.updateState(id, state); },
     updateAccess(id: string, access: ChatAccess) { workspace?.updateAccess(id, access); },

@@ -12,6 +12,7 @@ import { icon } from "../../island/icons";
 import { renderSpecialistBoard, specialistLiveState } from "./specialist-board";
 import { renderSpecialistDetail, type SpecialistDetailTab } from "./specialist-detail";
 import { openPromptPreviewModal, openTestSpecialistModal, renderCapsMatrix } from "./specialist-modals";
+import { askLeave } from "./specialist-leave";
 
 type SpecialistsViewMode = "cards" | "board";
 const VIEW_STORAGE_KEY = "vults:specialists-view";
@@ -105,6 +106,10 @@ export function createAgentWorkspace(presets: AgentProfile[], back: () => void, 
   let detailTab: SpecialistDetailTab = "overview";
   let selectedSkillId: string | null = null;
   let draft: Example | null = null;
+  // What the draft was when it opened: anything else is unsaved work a leave must ask about.
+  let draftStart = "";
+  let saveCurrent: (() => Promise<boolean>) | null = null;
+  const dirty = () => !!draft && JSON.stringify(draft) !== draftStart;
   let original: Example | null = null;
   let defaultsOnly = false;
   let pending = false;
@@ -162,7 +167,7 @@ export function createAgentWorkspace(presets: AgentProfile[], back: () => void, 
       access: !agent || (agent.built_in && !onlyDefaults) ? "ask" : agent.access,
       instructions: !agent ? "" : agent.built_in ? t(agent.instructions) : agent.instructions, skills: !agent ? [] : structuredClone(agent.skills) };
     if (!agent) { draft.executor="claude"; draft.model=""; draft.effort=""; draft.provider="anthropic"; }
-    skillQuery = ""; chatFor = null; draw();
+    skillQuery = ""; chatFor = null; draftStart = JSON.stringify(draft); draw();
     root.querySelector<HTMLInputElement>(".agent-preview-editor input")?.focus();
   };
   const defaults = (agent: Example, modelField: HTMLLabelElement) => {
@@ -279,13 +284,13 @@ export function createAgentWorkspace(presets: AgentProfile[], back: () => void, 
     const access = select(t("Access for this profile"), (["ask", "policies", "full"] as ChatAccess[]).map(level => [level, accessName(level)]), agent.access, value => { agent.access = value as ChatAccess; });
     if(backend)access.querySelector("select")!.disabled=true;
     const save = el("button", { class: "btn primary agent-save-btn" }, icon("check", 14, 2.2), el("span", { text: backend?t("Save profile"):t("Save preview") })); save.type = "submit";
-    form.addEventListener("submit", event => {
-      event.preventDefault(); if(pending)return;
+    const commit = (): Promise<boolean> => {
+      if(pending)return Promise.resolve(false);
       if (!agent.title.trim() || !agent.instructions.trim() || new TextEncoder().encode(agent.title).length > 160 || new TextEncoder().encode([agent.instructions, ...agent.skills.map(s => s.content)].join("\n\n")).length > 32768) {
-        error.textContent = t("Use a name up to 160 bytes and non-empty instructions up to 32768 bytes."); return;
+        error.textContent = t("Use a name up to 160 bytes and non-empty instructions up to 32768 bytes."); return Promise.resolve(false);
       }
       agent.title=agent.title.trim();
-      if(!backend){const i=examples.findIndex(a=>a.id===agent.id);if(i<0)examples.unshift(agent);else examples[i]=agent;selected=agent.id;draft=null;filter="all";query="";draw();return;}
+      if(!backend){const i=examples.findIndex(a=>a.id===agent.id);if(i<0)examples.unshift(agent);else examples[i]=agent;selected=agent.id;draft=null;filter="all";query="";draw();return Promise.resolve(true);}
       const values={title:agent.title,instructions:agent.instructions,species:agent.species,look:agent.look,skill_ids:agent.skills.map(s=>s.id)};
       const edit:AgentProfileEdit=!original?{action:"create",...values}:original.built_in?{action:"copy",preset:original.id,...values}:{action:"update",id:Number(original.id.slice(7)),revision:original.revision,...values};
       const expected=(!original||original.built_in)&&!defaultsOnly?0:original?.state?.version??0;
@@ -293,19 +298,21 @@ export function createAgentWorkspace(presets: AgentProfile[], back: () => void, 
       const saved=defaultsOnly&&original
         ?backend.state(original.id,expected,{action:"defaults",defaults:preferences(agent)}).then(state=>({...original!,state}))
         :backend.save(edit,{version:expected,defaults:preferences(agent)});
-      void saved.then(profile => {
+      return saved.then(profile => {
         replace(profile); selected = profile.id; draft = null; pending = false; filter = "all"; query = ""; draw();
-        root.querySelector<HTMLButtonElement>("[data-preview-edit]")?.focus();
-      }, failure => { pending = false; saveError = errorText(failure); draw(); });
-    });
+        root.querySelector<HTMLButtonElement>("[data-preview-edit]")?.focus(); return true;
+      }, failure => { pending = false; saveError = errorText(failure); draw(); return false; });
+    };
+    saveCurrent = commit;
+    form.addEventListener("submit", event => { event.preventDefault(); void commit(); });
     const previewPromptBtn = el("button", { class: "btn secondary agent-cancel-btn", onclick: () => openPromptPreviewModal(agent, { name: agent.title.trim() || t("Untitled specialist"), executorLabel: executorName(agent), accessLabel: accessName(agent.access) }) }, icon("file", 13, 2), el("span", { text: t("Preview prompt") }));
     previewPromptBtn.type = "button";
     const testBtn = el("button", { class: "btn secondary agent-cancel-btn", onclick: () => openTestSpecialistModal(agent, { name: agent.title.trim(), executorLabel: executorName(agent), access: agent.access }) }, icon("flask", 13, 2), el("span", { text: t("Test") }));
     testBtn.type = "button";
     form.append(el("div", { class: "agent-preview-editor-grid" },
       el("div", { class: "agent-preview-fields" }, el("h2", { class: "agent-studio-title" }, icon("pencil", 15, 2), el("span", { text: defaultsOnly?t("Conversation defaults"):t("Make this specialist yours") })), ...(defaultsOnly?[portrait(agent),el("h3",{text:agent.built_in?t(agent.title):agent.title})]:[name,instructions,styleChips,skills(agent)])),
-      el("aside", { class: "agent-preview-aside" }, ...(defaultsOnly?[]:[appearance]), defaultFields(agent), ...(backend?[el("p",{class:"note agent-perm-note"},icon("info",14,1.9),el("span",{text:t("Permissions are managed separately in Chat.")}))]:[access]))),
-      el("footer", { class: "agent-preview-save" }, error, save, (() => { const c = button(t("Cancel"), () => { if(pending)return; draft = null; saveError=""; draw(); backend?.reload(); }); c.className = "btn secondary agent-cancel-btn"; return c; })(), el("div", { class: "specialist-save-tools" }, previewPromptBtn, testBtn)));
+      el("aside", { class: "agent-preview-aside" }, ...(defaultsOnly?[]:[appearance]), defaultFields(agent), ...(backend?[el("p",{class:"note agent-perm-note"},icon("lock",14,1.9),el("span",{text:t("Access: {level}. Change it in this specialist's Access & engine tab, or in its Chat.",{level:accessName(agent.access)})}))]:[access]))),
+      el("footer", { class: "agent-preview-save" }, error, save, (() => { const c = button(t("Cancel"), () => { if(!pending) leave(() => {}); }); c.className = "btn secondary agent-cancel-btn"; return c; })(), el("div", { class: "specialist-save-tools" }, previewPromptBtn, testBtn)));
     return form;
   };
   const chat = (agent: Example) => {
@@ -416,7 +423,10 @@ export function createAgentWorkspace(presets: AgentProfile[], back: () => void, 
       examples.filter(a => (filter === "archived" ? a.archived : !a.archived && (filter === "all" || (filter === "templates" ? a.built_in : !a.built_in))) && matchesSearch(a));
     const paintResults = () => {
       results.replaceChildren();
-      const matches = filteredExamples();
+      // Who needs you first, then who works, then the rest: the order a glance needs.
+      const rank = { waiting: 0, working: 1, done: 2, asleep: 3 } as const;
+      const matches = filteredExamples().map(a => ({ a, live: specialistLiveState(a, sessions) }))
+        .sort((x, y) => rank[x.live.column] - rank[y.live.column]).map(({ a }) => a);
       if (!matches.some(a => a.id === selected)) selected = matches[0]?.id;
       const grid = el("div", { class: "agent-preview-grid" });
       for (const agent of matches) {
@@ -424,14 +434,14 @@ export function createAgentWorkspace(presets: AgentProfile[], back: () => void, 
         choice.addEventListener("dblclick", () => { if (!agent.archived) openSpecialistChat(agent); });
         choice.className = "agent-preview-card"; choice.dataset.example = agent.id; choice.setAttribute("aria-pressed", String(selected === agent.id));
         const live = specialistLiveState(agent, sessions);
-        const dot = el("span", { class: `specialist-card-dot ${live.tone}` });
-        dot.setAttribute("title", live.label);
+        const state = el("span", { class: `specialist-card-state ${live.tone}` }, icon(live.iconName, 12, 2), el("span", { text: live.label }));
         const meta = el("div", { class: "specialist-card-meta" },
           el("strong", { text: nameOf(agent) }),
           el("span", { text: executorName(agent) }),
           el("small", { text: agent.archived ? t("Archived") : agent.built_in ? t("Template") : t("Skills: {n}", { n: agent.skills.length }) }),
+          state,
         );
-        choice.append(dot, face(agent), meta);
+        choice.append(face(agent), meta);
         grid.append(choice);
       }
       if (matches.length) results.append(grid);
@@ -500,9 +510,13 @@ export function createAgentWorkspace(presets: AgentProfile[], back: () => void, 
     refreshBoard = null;
     refreshCards = null;
     const agent = examples.find(a => a.id === chatFor);
-    const backText = chatFor ? t("Back to specialists") : backend?t("Back to Flock"):t("Close preview");
-    const backBtn = button(backText, () => { if (chatFor) { panels.get(chatFor)?.toggle(false); chatFor = null; draw(); } else { visible(false); back(); } });
-    backBtn.className = "btn secondary agent-back-btn"; backBtn.replaceChildren(icon("arrowLeft", 13, 2), el("span", { text: backText }));
+    const backText = chatFor || draft ? t("Back to specialists") : t("Close preview");
+    const backBtn = backend && !draft && !chatFor ? null : button(backText, () => {
+      if (chatFor) { panels.get(chatFor)?.toggle(false); chatFor = null; draw(); }
+      else if (draft) leave(() => {});
+      else { visible(false); back(); }
+    });
+    if (backBtn) { backBtn.className = "btn secondary agent-back-btn"; backBtn.replaceChildren(icon("arrowLeft", 13, 2), el("span", { text: backText })); }
     const createBtn = draft || chatFor ? null : (() => { const b = button(t("Create specialist"), () => begin(null), true); b.replaceChildren(icon("plus", 13, 2.2), el("span", { text: t("Create specialist") })); return b; })();
     root.replaceChildren(...(backend?[]:[el("div", { class: "agent-preview-banner" }, el("span", { text: t("Design preview. Examples stay here; your specialists and settings are unchanged.") }))]),
       el("header", { class: "agent-preview-heading" }, el("div", {}, el("h1", { class: "agent-studio-heading" }, icon("bird", 20, 1.9), el("span", { text: draft ? t("Configure specialist") : chatFor ? t("Chat") : t("Specialists") })), el("p", { class: "note", text: t("Give each specialist a role, a look and its own way of working.") })),
@@ -513,10 +527,20 @@ export function createAgentWorkspace(presets: AgentProfile[], back: () => void, 
     if(pending)busy(true);
     motion();
   }
+  /** Drops the draft (asking first when it has changes), then goes on. */
+  function leave(proceed: () => void) {
+    const discard = () => { draft = null; saveError = ""; saveCurrent = null; draw(); backend?.reload(); };
+    if (pending) return;
+    if (!draft) { proceed(); return; }
+    if (!dirty()) { discard(); proceed(); return; }
+    askLeave(() => saveCurrent?.() ?? Promise.resolve(false), discard, proceed);
+  }
   function visible(on: boolean) { active = on; for (const panel of panels.values()) panel.toggle(on && panel === panels.get(chatFor ?? "")); motion(); }
   if (start === "editor") begin(examples[0] ?? null);
   else { if (start === "chat") chatFor = selected ?? null; draw(); }
   return { element: root, visible, relabel: draw,
+    /** Only unsaved changes stop a leave; a draft left as it opened just closes. */
+    beforeLeave(proceed: () => void) { if (dirty() && !pending) leave(proceed); else proceed(); },
     update(rows: AgentProfile[]) {
       for (const row of rows) {
         const current = examples.find(a => a.id === row.id);

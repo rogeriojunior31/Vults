@@ -240,7 +240,7 @@ for (const width of [480, 760, 900, 1180]) {
         stop: async () => {}, reset: async () => { specialistGeneration = 8; return { provider: "claude", generation: 8, profileTitle: "Reviewer", profileRevision: 2, profileSpecies: "atratus", profileLook: "none", conversation: null, draft: specialistDraft }; },
         rename: async () => {}, remove: async () => ({current:false,reset:null}),
       };
-      nest.open("flock"); page.querySelector(".agent-profiles-open").click(); await tick();
+      nest.open("specialists"); await tick();
       page.querySelector(".agent-preview-card").click();
       nodes(page.querySelector(".agent-preview-detail")).find(n => n.tag === "button" && n.textContent === "Open specialist chat").click();
       await tick(); await tick();
@@ -663,7 +663,7 @@ for (const width of [480, 760, 900, 1180]) {
         assert.deepEqual(settingsRoutes, ["dictation"], "The work area links to the central Dictation settings owner");
       }
       const panes = page.children.filter(node => node.getAttribute("role") === "tabpanel");
-      assert.equal(panes.length, 5);
+      assert.equal(panes.length, 6);
       assert.deepEqual(panes.filter(node => !node.hidden).map(node => node.id), [`nest-pane-${tab === "chat" ? "flock" : tab}`],
         "Only the selected pane is shown, with Zeca-off Chat returning to Flock");
     }
@@ -1290,10 +1290,10 @@ console.log("check-surface-continuity: Week initial error/retry, retained recap 
 console.log("check-surface-continuity: Week export pending/duplicate guard, retained privacy, captured period, stale-result isolation, encoder/save failure retry, cancellation and accessible success");
 
 
-assert.deepEqual(NEST_TABS, ["flock", "chat", "dictation", "connections", "activity"]);
+assert.deepEqual(NEST_TABS, ["flock", "chat", "specialists", "dictation", "connections", "activity"]);
 for (const zeca of [true, false]) {
   const tabs = NEST_TABS.filter(id => id !== "chat" || zeca);
-  for (let n = 1; n <= 5; n++) {
+  for (let n = 1; n <= 6; n++) {
     assert.equal(tabByKey({ code: `Digit${n}`, altKey: true }, zeca), tabs[n - 1]);
   }
   const commands = [], routes = [];
@@ -2215,6 +2215,8 @@ console.log("check-surface-continuity: Quick picker arrows/Home/End, IME, explic
  field("Provider").value="xai";field("Provider").fire("change");submit();submit();assert.equal(states.length,1);
  assert.deepEqual(states[0].args,["developer",0,{action:"defaults",defaults:{executor:"api",provider:"xai",model:null}}]);
  states[0].reject("conflict");await tick();assert.equal(field("Provider").value,"xai","Conflicts preserve the draft");click("Cancel");
+ const leave=nodes(document.body).find(n=>n.tagName==="DIALOG"&&n.classList?.contains("specialist-leave-dialog"));assert.ok(leave,"Cancelling a changed draft asks before it is lost");
+ nodes(leave).find(n=>n.tagName==="BUTTON"&&n.textContent==="Discard and leave").click();await tick();
  click("Create a copy");assert.equal(field("Specialist name").value,"Developer copy");assert.equal(field("Access for this profile"),null,"Copies cannot inherit or silently grant full access");
  field("Specialist name").value="My agent";field("Specialist name").fire("input");field("Species").value="vultur";field("Species").fire("change");field("Accessory").value="crown";field("Accessory").fire("change");
  field("Verify").checked=true;field("Verify").fire("change");
@@ -2231,7 +2233,7 @@ console.log("check-surface-continuity: Quick picker arrows/Home/End, IME, explic
  click("Archived");assert.ok(profiles.element.textContent.includes("View conversations"));assert.equal(nodes(profiles.element).some(n=>n.textContent==="Edit specialist"),false);
  click("Restore specialist");assert.deepEqual(states[1].args,["custom-7",2,{action:"archive",archived:false}]);states[1].resolve({...custom.state,version:3,archived:false});await tick();
  click("Archive specialist");states[2].reject("storage");await tick();assert.ok(profiles.element.textContent.includes("Archive specialist"),"A failed archive leaves the agent active");
- click("Create specialist");assert.equal(field("Specialist name").value,"");assert.equal(field("Instructions").value,"");field("Specialist name").value="Original";field("Specialist name").fire("input");field("Instructions").value="My instructions";field("Instructions").fire("input");submit();assert.equal(writes[3].edit.action,"create");assert.equal("preset"in writes[3].edit,false);writes[3].reject("storage");await tick();click("Cancel");click("Back to Flock");assert.equal(returned,1);
+ click("Create specialist");assert.equal(field("Specialist name").value,"");assert.equal(field("Instructions").value,"");field("Specialist name").value="Original";field("Specialist name").fire("input");field("Instructions").value="My instructions";field("Instructions").fire("input");submit();assert.equal(writes[3].edit.action,"create");assert.equal("preset"in writes[3].edit,false);writes[3].reject("storage");await tick();click("Cancel");nodes(document.body).find(n=>n.tagName==="BUTTON"&&n.textContent==="Discard and leave").click();await tick();assert.ok(!nodes(profiles.element).some(n=>n.tagName==="BUTTON"&&n.textContent==="Back to Flock"),"Specialists has its own tab: no way back to the Flock");assert.equal(returned,0);
  assert.equal(fixture.access,"full","Native catalog inputs are never mutated optimistically");profiles.visible(false);profiles.element.remove();
 }
 console.log("check-surface-continuity: native agents lazy reads/retry, defaults CAS, registry IDs, atomic saves, retained drafts, access rollback, archive/restore and shared Chat entry");
@@ -2605,7 +2607,7 @@ console.log("check-surface-continuity: queued and pending merges stay distinct, 
  preview.element.querySelector("form").fire("submit",{preventDefault(){}});
  assert.ok(preview.element.textContent.includes("Retained preview draft"));assert.ok(preview.element.textContent.includes("preview-model"));
  assert.ok(preview.element.textContent.includes("OpenAI"));
- click("Edit specialist");field("Specialist name").value="Discarded change";field("Specialist name").fire("input");click("Cancel");
+ click("Edit specialist");field("Specialist name").value="Discarded change";field("Specialist name").fire("input");click("Cancel");nodes(document.body).find(n=>n.tagName==="BUTTON"&&n.textContent==="Discard and leave").click();
  assert.ok(!preview.element.textContent.includes("Discarded change"));
  click("Open preview chat");
  field("Project").value="example";field("Project").fire("change");

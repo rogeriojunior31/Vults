@@ -735,8 +735,8 @@ start a new conversation to use that login. Token renewal preserves the same ide
 Only hashed ownership metadata is saved. User/project instructions, hooks, skills and external MCP are not inherited.
 Credentials are passed only in memory; the existing CLI owns token renewal. An isolated startup
 failure never falls back to another executor or an unqualified CLI path.
-Choose permissions directly in Chat; each profile's Ask, policies or full access is independent
-of Zeca. Copies and new agents start with Ask.
+Each profile has one access setting, independent of Zeca: **Specialists → Access & engine** and
+the access menu in its Chat change the same value. Copies and new agents start with Ask.
 
 Quick talks to specialists too. The picker in its chat header chooses Zeca or a profile and shows
 that profile's own conversation, draft and approval cards: the same ones the Nest shows, kept by one

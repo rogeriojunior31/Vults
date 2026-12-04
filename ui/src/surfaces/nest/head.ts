@@ -16,10 +16,12 @@ import { icon as islandIcon, type IconName } from "../../island/icons";
 const icon = (name: IconName, size: number) => islandIcon(name, size, 1.6);
 import { sizeMenu } from "../../sizes";
 
-export type NestTab = "flock" | "chat" | "activity" | "connections" | "dictation";
+export type NestTab = "flock" | "chat" | "specialists" | "activity" | "connections" | "dictation";
+// Specialists is its own place: the Flock watches sessions, this tab manages who you talk to.
 export const NEST_TABS: NestTab[] = [
   "flock",
   "chat",
+  "specialists",
   "dictation",
   "connections",
   "activity",
@@ -28,6 +30,7 @@ export const NEST_TABS: NestTab[] = [
 const TAB_ICONS: Record<NestTab | "settings", IconName> = {
   flock: "flock",
   chat: "chat",
+  specialists: "bird",
   activity: "list",
   connections: "plug",
   dictation: "mic",
@@ -197,6 +200,7 @@ export function createNestHead(on: NestHeadActions): NestHead {
     const words: Record<NestTab, string> = {
       flock: t("Flock"),
       chat: t("Chat"),
+      specialists: t("Specialists"),
       activity: t("Activity"),
       connections: t("Connections"),
       dictation: t("Dictation"),
@@ -414,7 +418,7 @@ export function tabByKey(e: KeyboardEvent, zeca: boolean): NestTab | undefined {
     e.metaKey
   )
     return undefined;
-  const n = /^Digit([1-5])$/.exec(e.code);
+  const n = /^Digit([1-6])$/.exec(e.code);
   return n
     ? NEST_TABS.filter((id) => id !== "chat" || zeca)[Number(n[1]) - 1]
     : undefined;
