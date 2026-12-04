@@ -3584,7 +3584,7 @@ export class ChatPanel {
     );
     this.place.title = this.started
       ? t("{folder}. Pick another to start a new conversation there.", { folder: this.folder ?? t("An empty folder") })
-      : (this.folder ?? "A folder of its own, empty");
+      : (this.folder ?? t("A folder of its own, empty"));
     const live = [...new Set(this.folders.map((f) => f.cwd))];
     const recent = this.recentFolders.filter(f => !live.includes(f));
     this.menu.classList.toggle("on", this.menuOpen && !api);

@@ -4242,16 +4242,10 @@ body.still .chat .approval-enter { animation: none; }
 #island .chat .composer > .composer-row > textarea { min-height: 36px; }
 .chat .composer > .composer-row > textarea[hidden],
 .chat .composer > .composer-row > .wave[hidden] { display: none; }
-.composer-foot {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  min-width: 0;
-  margin-left: -4px;
-}
+.composer-foot { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 2px; min-width: 0; margin-left: -4px; }
 .composer-foot > .composer-tools { margin-left: auto; gap: 4px; }
 .composer-foot > :is(.engine-box, .place-box, .access-box, .setup-box) { position: static; flex: 0 1 auto; min-width: 0; }
+.composer-foot > :is(.engine-box, .place-box, .access-box) > .place { max-width: min(220px, 100%); overflow: hidden; }
 .composer-foot .attach,
 #island .composer-foot .attach,
 .nest-chat .composer-foot .attach {

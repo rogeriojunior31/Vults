@@ -301,7 +301,7 @@ impl Transcriber {
 /// Whether whisper runs on a GPU here. Only then is decoding the recording again while the user
 /// speaks cheap enough: on the CPU a pass of Base takes about 0.6 s on 8 threads, however short.
 pub fn gpu() -> bool {
-    #[cfg(feature = "vulkan")]
+    #[cfg(any(feature = "vulkan", all(target_os = "linux", feature = "whisper")))]
     {
         static GPU: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
         // Listing the devices starts ggml's Vulkan state, which guards itself with no lock.
@@ -319,7 +319,7 @@ pub fn gpu() -> bool {
             !whisper_rs::vulkan::list_devices().is_empty()
         })
     }
-    #[cfg(not(feature = "vulkan"))]
+    #[cfg(not(any(feature = "vulkan", all(target_os = "linux", feature = "whisper"))))]
     false
 }
 

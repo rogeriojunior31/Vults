@@ -80,6 +80,11 @@ jobs:
           node scripts/check-chat-thread.mjs
           node scripts/check-usage-format.mjs
           node scripts/check-icons.mjs
+          node scripts/check-contracts.mjs
+          node scripts/check-watch.mjs
+          node scripts/check-listeners.mjs
+          node scripts/check-file-size.mjs
+          node scripts/check-decision-card.mjs
       # rustup reads rust-toolchain.toml on the first cargo call.
       - uses: Swatinem/rust-cache@v2
       # Same sequence as CLAUDE.md.

@@ -53,10 +53,9 @@ sha2 = "0.10"
 # process: the `wsl.exe` child a distro's bridge runs behind (machines/bridge.rs).
 tokio = { workspace = true, features = ["process"] }
 
-# Linux enables Vulkan by default; Windows developers can opt in with voice-vulkan.
+# Linux enables Vulkan by default when whisper is active; Windows developers can opt in with voice-vulkan.
 [target.'cfg(target_os = "linux")'.dependencies]
 vults-audio = { workspace = true, features = ["meeting-capture"] }
-vults-voice-vulkan = { package = "vults-voice", path = "../crates/voice", default-features = false, features = ["vulkan"], optional = true }
 # Desktop notifications (org.freedesktop.Notifications): the zbus already in the tree, no new crate.
 zbus = { version = "5", default-features = false, features = ["tokio"] }
 futures-util = { version = "0.3", default-features = false }
@@ -75,7 +74,7 @@ windows = { version = "0.62", features = ["Win32_System_Com_StructuredStorage"] 
 # The update notice (FF4, ADR 0004). Distro packages (AUR) build with --no-default-features.
 default = ["update-notice", "voice-whisper"]
 update-notice = ["vults-chat/releases"]
-voice-whisper = ["vults-voice/whisper", "dep:vults-voice-vulkan"]
+voice-whisper = ["vults-voice/whisper"]
 voice-vulkan = ["vults-voice/vulkan"]
 # Developer preview only; normal builds retain the diarization quality gate.
 meeting-speakers = ["vults-voice/diarization"]

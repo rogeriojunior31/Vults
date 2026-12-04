@@ -26,6 +26,9 @@ rustfft = { version = "6.4", optional = true }
 [target.'cfg(unix)'.dependencies]
 libc.workspace = true
 
+[target.'cfg(target_os = "linux")'.dependencies]
+whisper-rs = { version = "0.16", features = ["tracing_backend", "vulkan", "raw-api"], optional = true }
+
 [dev-dependencies]
 serde_json.workspace = true
 

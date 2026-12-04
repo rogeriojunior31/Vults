@@ -940,6 +940,7 @@ export default {
   "in {folder}": "在 {folder}",
   "in an empty folder": "在空文件夹中",
   "An empty folder": "一个空文件夹",
+  "A folder of its own, empty": "独立的空文件夹",
   "Stop": "停止",
   "Send (Enter)": "发送（Enter）",
   "Ask anything, or drop a file on the island. This chat only talks: it can't run commands or open your project.": "随便问，或把文件拖到灵动岛上。这个聊天只对话：不能运行命令，也不能打开你的项目。",

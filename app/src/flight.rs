@@ -43,6 +43,7 @@ pub struct Entry {
     pub kind: Kind,
     pub target: String,
     pub detail: String,
+    pub repeats: u32,
 }
 
 #[derive(Debug, Default)]
@@ -53,6 +54,17 @@ pub(crate) struct Recorder {
 
 impl Recorder {
     pub(crate) fn record_at(&mut self, elapsed_ms: u64, kind: Kind, target: &str, detail: &str) {
+        let clean_target = sanitize(target, MAX_TARGET);
+        let clean_detail = sanitize(detail, MAX_DETAIL);
+        if let Some(last) = self.entries.back_mut()
+            && last.kind == kind
+            && last.target == clean_target
+            && last.detail == clean_detail
+        {
+            last.elapsed_ms = elapsed_ms;
+            last.repeats = last.repeats.saturating_add(1);
+            return;
+        }
         self.next_seq = self.next_seq.saturating_add(1);
         if self.entries.len() == CAPACITY {
             self.entries.pop_front();
@@ -61,8 +73,9 @@ impl Recorder {
             seq: self.next_seq,
             elapsed_ms,
             kind,
-            target: sanitize(target, MAX_TARGET),
-            detail: sanitize(detail, MAX_DETAIL),
+            target: clean_target,
+            detail: clean_detail,
+            repeats: 1,
         });
     }
 
@@ -81,22 +94,29 @@ impl Recorder {
             if idx > 0 {
                 out.push('\n');
             }
+            let suffix = if entry.repeats > 1 {
+                format!(" (x{})", entry.repeats)
+            } else {
+                String::new()
+            };
             if entry.detail.is_empty() {
                 out.push_str(&format!(
-                    "#{} +{}ms [{}] {}",
-                    entry.seq,
-                    entry.elapsed_ms,
-                    entry.kind.label(),
-                    entry.target
-                ));
-            } else {
-                out.push_str(&format!(
-                    "#{} +{}ms [{}] {}: {}",
+                    "#{} +{}ms [{}] {}{}",
                     entry.seq,
                     entry.elapsed_ms,
                     entry.kind.label(),
                     entry.target,
-                    entry.detail
+                    suffix
+                ));
+            } else {
+                out.push_str(&format!(
+                    "#{} +{}ms [{}] {}: {}{}",
+                    entry.seq,
+                    entry.elapsed_ms,
+                    entry.kind.label(),
+                    entry.target,
+                    entry.detail,
+                    suffix
                 ));
             }
         }
@@ -213,10 +233,11 @@ mod tests {
         assert_eq!(rec.format_report(), "## Recent transitions\n(none)");
         rec.record_at(12, Kind::Command, "decide", "allow");
         rec.record_at(18, Kind::Effect, "respond_permission", "");
+        rec.record_at(25, Kind::Effect, "respond_permission", "");
         let report = rec.format_report();
         assert_eq!(
             report,
-            "## Recent transitions\n#1 +12ms [command] decide: allow\n#2 +18ms [effect] respond_permission"
+            "## Recent transitions\n#1 +12ms [command] decide: allow\n#2 +25ms [effect] respond_permission (x2)"
         );
     }
 

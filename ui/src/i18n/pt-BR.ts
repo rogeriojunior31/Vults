@@ -940,6 +940,7 @@ export default {
   "in {folder}": "em {folder}",
   "in an empty folder": "numa pasta vazia",
   "An empty folder": "Uma pasta vazia",
+  "A folder of its own, empty": "Uma pasta própria, vazia",
   "Stop": "Parar",
   "Send (Enter)": "Enviar (Enter)",
   "Ask anything, or drop a file on the island. This chat only talks: it can't run commands or open your project.": "Pergunte qualquer coisa, ou solte um arquivo na ilha. Esta conversa só fala: não executa comandos nem abre o seu projeto.",
