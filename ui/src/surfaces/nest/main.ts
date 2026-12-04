@@ -1,6 +1,7 @@
 import { connectQuestions } from "../../question-bridge";
 import { dictationStatus } from "../../island/dictation";
 import { applyTheme, DEFAULT_THEME } from "../../theme";
+import { watchChatTextSize } from "../../chat/text-size";
 // The Nest: the Panel and Full sizes (ADR 0006), a window built when opened and gone when closed
 // (ADR 0006, D6). It opens with Zeca off too, without its Chat. Its Chat is the island's
 // conversation in full Markdown: the same chat, so a message sent in either shows in both. Its
@@ -19,6 +20,7 @@ import { moltSeason, setMolt } from "../../character/director";
 import { followClock, onDayPart } from "../../island/daypart";
 
 let asked = location.hash.slice(1);
+watchChatTextSize();
 let navigationRevision = 0;
 let navigationReady = false;
 const dictation = dictationStatus(true);
@@ -62,6 +64,8 @@ const nest = createNest(
     checkpoints: () => Bridge.chatCheckpoints({ kind: "zeca" }),
     rewindPreview: (keepTurns) => Bridge.chatRewindPreview({ kind: "zeca" }, keepTurns),
     rewind: (keepTurns, restoreFiles, seenMark, generation) => Bridge.chatRewind({ kind: "zeca" }, keepTurns, restoreFiles, seenMark, generation),
+    btw: (question, folder, generation) => Bridge.chatBtw({ kind: "zeca" }, question, folder, generation),
+    btwFork: (question, answer, folder, generation) => Bridge.chatBtwFork({ kind: "zeca" }, question, answer, folder, generation),
     signIn: (provider, folder) => Bridge.chatSignIn(provider, folder),
     paths: (folder, query) => Bridge.chatPaths(folder, query),
     paste: (name, bytes) => Bridge.chatPaste(name, bytes),
@@ -211,6 +215,8 @@ const nest = createNest(
       checkpoints: (profile) => Bridge.chatCheckpoints({ kind: "specialist", profile }),
       rewindPreview: (profile, keepTurns) => Bridge.chatRewindPreview({ kind: "specialist", profile }, keepTurns),
       rewind: (profile, keepTurns, restoreFiles, seenMark, generation) => Bridge.chatRewind({ kind: "specialist", profile }, keepTurns, restoreFiles, seenMark, generation),
+      btw: (profile, question, folder, generation) => Bridge.chatBtw({ kind: "specialist", profile }, question, folder, generation),
+      btwFork: (profile, question, answer, folder, generation) => Bridge.chatBtwFork({ kind: "specialist", profile }, question, answer, folder, generation),
     },
     specialistShown: (profile, inView) => void Bridge.specialistShown(profile, inView).catch(() => {}),
     flock: {

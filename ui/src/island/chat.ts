@@ -33,6 +33,7 @@ import { capTables, conversationCopyButton, conversationMarkdown, replyCopyButto
 import { ChatFindBar } from "../chat/find-bar";
 import { ChatMentionsController, referencePathIntoInput, sessionMention } from "../chat/mentions-paths";
 import { openRewindDialog, rewindToolButton, turnCountUpTo } from "../chat/rewind";
+import { BtwCardController, parseBtwInput } from "../chat/btw-card";
 import { scheduledBadge, scheduledBanner } from "../chat/scheduled-mark";
 import type { ScheduleOrigin } from "../contracts";
 import {
@@ -422,11 +423,7 @@ export class ChatPanel {
   private readonly quoteButton = el("button", { class: "quote-selection" });
   private following = true;
   private lastScrollInput = -Infinity;
-  private readonly jump = el("button", {
-    class: "jump-end",
-    text: t("↓ new text"),
-    onclick: () => this.toEnd(),
-  });
+  private readonly jump = el("button", { class: "jump-end", text: t("↓ new text"), onclick: () => this.toEnd() });
   private readonly chips = el("div", { class: "chips" });
   /** Messages written while a turn runs: each goes, in order, when the one before ends well. */
   private queued: { text: string; files: string[]; mentions: ChatMention[] }[] = [];
@@ -440,10 +437,7 @@ export class ChatPanel {
   private mentions: ChatMention[] = [];
   private sessions: SessionView[] = [];
   private readonly mentionsMenu: ChatMentionsController;
-  private readonly send = el("button", {
-    class: "send",
-    onclick: () => this.sendOrStop(),
-  });
+  private readonly send = el("button", { class: "send", onclick: () => this.sendOrStop() });
   private voice: Voice = "off";
   private voiceRun = 0;
   /** The mic opening, for a stop that comes before it is open. */
@@ -454,10 +448,8 @@ export class ChatPanel {
   /** What the user has said so far, decoded while they speak (only with a GPU); dimmed, and never
    *  the input's text: only the final transcription goes there. */
   private partial = "";
-  private readonly mic = el("button", {
-    class: "mic",
-    onclick: () => void this.toggleVoice(),
-  });
+  private readonly mic = el("button", { class: "mic", onclick: () => void this.toggleVoice() });
+  private readonly btwCard: BtwCardController;
   /** The voice wave takes the draft's place only while recording; hidden from the start. */
   private readonly wave = Object.assign(el("div", { class: "wave" }), { hidden: true });
   /** Files just dropped: carried across the drop zone, then on the next message. */
@@ -716,18 +708,23 @@ export class ChatPanel {
     const head = compact
       ? el("div", { class: "chat-head" }, this.headFace, this.recipient, this.intro,
           // Quick keeps its footer for the message: where it works and who answers sit up here.
-          el("div", { class: "place-box" }, this.place, this.menu),
-          el("div", { class: "access-box" }, this.accessButton, this.accessMenu),
-          el("div", { class: "history-box" }, this.historyButton, this.historyMenu),
-          this.newButton, ...(this.backend.openNest ? [this.nestButton()] : []))
-      : el("div", { class: "chat-head" }, this.recipient,
-          el("div", { class: "history-box" }, this.historyButton, this.historyMenu),
+          el("div", { class: "place-box" }, this.place, this.menu), el("div", { class: "access-box" }, this.accessButton, this.accessMenu),
+          el("div", { class: "history-box" }, this.historyButton, this.historyMenu), this.newButton, ...(this.backend.openNest ? [this.nestButton()] : []))
+      : el("div", { class: "chat-head" }, this.recipient, el("div", { class: "history-box" }, this.historyButton, this.historyMenu),
           ...(this.backend.openNest ? [this.nestButton()] : []), this.newButton);
+    this.btwCard = new BtwCardController({
+      backend: this.backend, render: this.opts.render ?? renderFull, folder: () => this.folder, generation: () => this.generation,
+      isBusy: () => this.isBusy(), isNavigating: () => this.navigating, flushDraft: () => this.flushDraft(),
+      onInputCleared: () => { this.input.value = ""; this.grow(); this.keepDraft(); },
+      onDismissed: () => this.input.focus(),
+      onForked: (opened) => { this.load(opened); this.messages.push({ who: "note", text: t("A new conversation, forked from your side question. The one before stays as it was.") }); this.paint(); },
+    });
     const main = el(
       "div",
       { class: "chat-main" },
       head, this.approvalQueue, this.profileNotice,
       el("div", { class: "log-box" }, this.find.element, this.log, this.jump, this.quoteButton),
+      this.btwCard.element,
       el("div", { class: "composer" }, this.mentionsMenu.menu, this.queueBox, this.chips,
         el("div", { class: "composer-row" }, this.input, this.wave),
         el("div", { class: "composer-foot" },
@@ -755,7 +752,7 @@ export class ChatPanel {
     this.askNodes = new WeakMap();
     this.rendered = new WeakMap();
     this.paintContext();
-    this.find.applyLocale();
+    this.find.applyLocale(); this.btwCard.relabel();
     // Quick is for asking fast: no name, no introduction.
     this.input.placeholder = this.opts.specialist ? t("Message {name}…", { name: this.recipientName() }) : this.compact ? t("Ask anything…") : t("Ask Zeca…");
     this.input.setAttribute("aria-label", this.input.placeholder);
@@ -2269,6 +2266,10 @@ export class ChatPanel {
       return;
     }
     const text = this.input.value.trim();
+    if (parseBtwInput(text).isBtw && !this.navigating && !this.historyPending && !this.profileBlocked()) {
+      await this.btwCard.submit(text);
+      return;
+    }
     // A card waits: what is typed now is the answer to it, a no with these words for the agent.
     const waiting = this.pendingAsk();
     if (waiting && text && this.backend.reply && chatCaps(this.provider).replyWithText) {
@@ -2442,7 +2443,7 @@ export class ChatPanel {
 
   /** A new conversation with `provider`, here or (synced) in the other window. */
   private cleared(provider: ChatProvider, draft?: ChatDraft | null): void {
-    this.refreshResume();
+    this.refreshResume(); this.btwCard.dismiss();
     this.scheduleOrigin = null;
     this.scheduleBannerNode = null;
     this.context = {};
@@ -2853,7 +2854,7 @@ export class ChatPanel {
 
   /** Shows a saved conversation, as it was: opened here, in the other window, or the Nest's start. */
   load(c: OpenedConversation, clearDraft = false, preserveLive = false): void {
-    if (!preserveLive) { this.rewindDialog?.close(); this.rewindDialog = null; }
+    if (!preserveLive) { this.rewindDialog?.close(); this.rewindDialog = null; this.btwCard.dismiss(); }
     if (!preserveLive) { this.context = {}; this.paintContext(); }
     this.refreshResume();
     if (!preserveLive) { this.setupOpen = false; this.scheduleOrigin = c.scheduleOrigin ?? null; this.scheduleBannerNode = null; }

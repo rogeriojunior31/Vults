@@ -66,6 +66,10 @@
   --text-m: 13px;
   --text-l: 15px;
   --text-xl: 18px;
+  --chat-text-size: 13px;
+  --chat-line-height: 1.5;
+  --chat-code-size: 12px;
+  --chat-table-size: 12px;
   --control: 32px;
   --font: Inter, system-ui, sans-serif;
   --mono: ui-monospace, "JetBrains Mono", monospace;
@@ -192,3 +196,43 @@ input::placeholder, textarea::placeholder { color: var(--fg-muted); opacity: 1; 
 
 .voice-command-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 12px; }
 .voice-command-readiness [hidden], .voice-command-check [hidden] { display: none; }
+
+:root[data-chat-text-size="small"] {
+  --chat-text-size: 12px;
+  --chat-line-height: 1.45;
+  --chat-code-size: 11px;
+  --chat-table-size: 11px;
+}
+:root[data-chat-text-size="medium"] {
+  --chat-text-size: 13px;
+  --chat-line-height: 1.5;
+  --chat-code-size: 12px;
+  --chat-table-size: 12px;
+}
+:root[data-chat-text-size="large"] {
+  --chat-text-size: 15px;
+  --chat-line-height: 1.55;
+  --chat-code-size: 14px;
+  --chat-table-size: 14px;
+}
+:root[data-chat-text-size] .chat .msg.you,
+:root[data-chat-text-size] .chat .msg.zeca,
+:root[data-chat-text-size] .nest-chat .chat-log {
+  font-size: var(--chat-text-size);
+  line-height: var(--chat-line-height);
+}
+:root[data-chat-text-size] .chat .msg.zeca h3 { font-size: calc(var(--chat-text-size) + 2px); }
+:root[data-chat-text-size] .chat .msg.zeca :is(h4, h5, h6) { font-size: var(--chat-text-size); }
+:root[data-chat-text-size] .chat .msg.zeca table { font-size: var(--chat-table-size); }
+:root[data-chat-text-size] .chat .msg.zeca code,
+:root[data-chat-text-size] .chat .codeblock pre,
+:root[data-chat-text-size] .nest-chat .codeblock pre {
+  font-size: var(--chat-code-size);
+  line-height: var(--chat-line-height);
+}
+:root[data-chat-text-size] .chat .composer textarea,
+:root[data-chat-text-size] #island .chat .composer textarea,
+:root[data-chat-text-size] .nest-chat .composer textarea {
+  font-size: var(--chat-text-size);
+  line-height: var(--chat-line-height);
+}

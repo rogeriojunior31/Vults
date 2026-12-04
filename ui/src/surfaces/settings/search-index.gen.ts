@@ -35,6 +35,7 @@ export const SETTINGS_INDEX: { place: string; title: string }[] = [
   { place: "general", title: "Your prices" },
   { place: "general", title: "Restore default settings" },
   { place: "appearance", title: "Mini and Quick width" },
+  { place: "appearance", title: "Chat text size" },
   { place: "appearance", title: "Language" },
   { place: "island", title: "Presence" },
   { place: "island", title: "Fold the island" },

@@ -4,6 +4,7 @@
 
 mod actor;
 mod api_ops;
+mod btw_ops;
 mod checkpoint_ops;
 mod diff_ops;
 mod drop_ops;
@@ -76,6 +77,8 @@ chat_commands![
     api_ops::api_models,
     api_ops::api_provider_set,
     api_ops::api_providers,
+    btw_ops::chat_btw,
+    btw_ops::chat_btw_fork,
     checkpoint_ops::chat_checkpoints,
     checkpoint_ops::chat_rewind,
     checkpoint_ops::chat_rewind_preview,

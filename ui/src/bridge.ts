@@ -7,17 +7,12 @@ import { listenEvent, onEvent, watchSnapshot, type Dispose } from "./watch";
 export type { Dispose } from "./watch";
 import type { AgentKind, Diff, Outfit, RowView, SessionView, ViewModel } from "./view.gen";
 import type { InstallAgent } from "./agents.gen";
+import type { BtwAnswer } from "./chat/types";
 import { sessionRef, type SessionId } from "./session-key";
 import { installWindowsDrop, type FileDropTransport } from "./windows-drop";
 import { followLinkClicks, systemBrowser } from "./links";
 import type {
-  Activity as SettingsActivity,
-  ActorId,
-  AgentDefaults,
-  ApiStatus,
-  AppSettings,
-  BranchFailure,
-  BranchState,
+  Activity as SettingsActivity, ActorId, AgentDefaults, ApiStatus, AppSettings, BranchFailure, BranchState,
   ChatAccess, ChatActivity, ChatActivityEvent, ChatAnswer, ChatDraft, ChatMention, ChatProvider, ChatQueued, ChatWorkLog,
   ConversationSnapshot,
   Corner,
@@ -1140,6 +1135,8 @@ export const Bridge = {
   chatCheckpoints: (actor: ActorId) => invoke<TurnCheckpointView[]>("chat_checkpoints", { actor }),
   chatRewindPreview: (actor: ActorId, keepTurns: number) => invoke<RewindPreview>("chat_rewind_preview", { actor, keepTurns }),
   chatRewind: (actor: ActorId, keepTurns: number, restoreFiles: boolean, seenMark: string | null, generation?: number) => invoke<OpenedConversation>("chat_rewind", { actor, keepTurns, restoreFiles, seenMark, generation }),
+  chatBtw: (actor: ActorId, question: string, folder: string | null, generation?: number) => invoke<BtwAnswer>("chat_btw", { actor, question, folder, generation }),
+  chatBtwFork: (actor: ActorId, question: string, answer: string, folder: string | null, generation?: number) => invoke<OpenedConversation>("chat_btw_fork", { actor, question, answer, folder, generation }),
   /** *Continue in a new conversation*: a new one whose first turn carries what was said in this one. */
   chatContinue: (generation?: number) => invoke<OpenedConversation>("chat_continue", { generation }),
   chatCurrent: () => invoke<OpenedConversation | null>("chat_current"),

@@ -128,7 +128,7 @@ pub async fn codex_question_on(
     codex_answer(&raw)
 }
 
-fn codex_command_on(launcher: &dyn Launcher, dir: &Path) -> Command {
+pub(crate) fn codex_command_on(launcher: &dyn Launcher, dir: &Path) -> Command {
     let mut cmd = launcher.command("codex");
     cmd.args(["exec", "--json", "--skip-git-repo-check", "--ephemeral"]);
     for setting in [
@@ -150,7 +150,7 @@ fn codex_command_on(launcher: &dyn Launcher, dir: &Path) -> Command {
 }
 
 /// The first message Codex said, or why there is none.
-fn codex_answer(raw: &str) -> Result<String, String> {
+pub(crate) fn codex_answer(raw: &str) -> Result<String, String> {
     let mut answer = None;
     for line in raw.lines() {
         match crate::codex::parse(line) {
@@ -164,7 +164,7 @@ fn codex_answer(raw: &str) -> Result<String, String> {
         .ok_or_else(|| "Codex returned no answer. Is it logged in?".into())
 }
 
-fn supported(version: &str) -> bool {
+pub(crate) fn supported(version: &str) -> bool {
     let Some(version) = version.split_whitespace().next() else {
         return false;
     };

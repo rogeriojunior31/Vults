@@ -21,6 +21,7 @@ macro_rules! persona {
 pub mod acp;
 pub mod activity;
 mod api;
+pub mod btw;
 mod claude;
 mod claude_account;
 pub mod claude_resets;
@@ -3860,16 +3861,7 @@ error[E0308]: mismatched types
             let mut chat = Chat::resume(provider, spec, None, None, None);
             let (tx, mut rx) = mpsc::channel(4);
             let (_stop_tx, stop) = oneshot::channel();
-            chat.send(
-                Turn {
-                    context: context.map(str::to_string),
-                    ..Turn::default()
-                },
-                tx,
-                Arc::new(Never),
-                stop,
-            )
-            .await;
+            chat.send(Turn { context: context.map(str::to_string), ..Turn::default() }, tx, Arc::new(Never), stop).await;
             assert!(matches!(rx.recv().await, Some(Delta::Error { .. })));
             assert!(chat.driver.is_none());
             assert!(chat.history.is_empty());

@@ -33,9 +33,10 @@ export function capTables(body: DocumentFragment | HTMLElement, openNest?: () =>
       icon("openOut", 12, 2),
     );
     if (!openNest) more.hidden = true;
-    // The table sits in its scrolling region (`.table`); the action goes after that region.
+    // The table sits in its scrolling region (`.table`), optionally inside `.rich-table-wrap`.
     const region = table.parentElement?.classList.contains("table") ? table.parentElement : table;
-    region.after(more);
+    const anchor = region.parentElement?.classList.contains("rich-table-wrap") ? region.parentElement : region;
+    anchor.after(more);
   }
 }
 

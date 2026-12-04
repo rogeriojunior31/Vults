@@ -1,5 +1,6 @@
 import { connectQuestions } from "../question-bridge";
 import { applyTheme } from "../theme";
+import { watchChatTextSize } from "../chat/text-size";
 // The island window: Tauri in, DOM out.
 import { Bridge, type Place } from "../bridge";
 import * as Dock from "./dock";
@@ -15,6 +16,7 @@ import { savedTransition } from "../surfaces/nest/close";
 import { dictationStatus } from "./dictation";
 
 Dock.restorePlace();
+watchChatTextSize();
 const island = createIsland(document.getElementById("island")!, {
   textQuestionDepart: () => questions.depart(),
   decide: (request, decision) => void Bridge.decide(request, decision),
@@ -114,6 +116,8 @@ const island = createIsland(document.getElementById("island")!, {
     checkpoints: () => Bridge.chatCheckpoints({ kind: "zeca" }),
     rewindPreview: (keepTurns) => Bridge.chatRewindPreview({ kind: "zeca" }, keepTurns),
     rewind: (keepTurns, restoreFiles, seenMark, generation) => Bridge.chatRewind({ kind: "zeca" }, keepTurns, restoreFiles, seenMark, generation),
+    btw: (question, folder, generation) => Bridge.chatBtw({ kind: "zeca" }, question, folder, generation),
+    btwFork: (question, answer, folder, generation) => Bridge.chatBtwFork({ kind: "zeca" }, question, answer, folder, generation),
     signIn: (provider, folder) => Bridge.chatSignIn(provider, folder),
     paths: (folder, query) => Bridge.chatPaths(folder, query),
     paste: (name, bytes) => Bridge.chatPaste(name, bytes),
@@ -151,6 +155,8 @@ const island = createIsland(document.getElementById("island")!, {
     checkpoints: (profile) => Bridge.chatCheckpoints({ kind: "specialist", profile }),
     rewindPreview: (profile, keepTurns) => Bridge.chatRewindPreview({ kind: "specialist", profile }, keepTurns),
     rewind: (profile, keepTurns, restoreFiles, seenMark, generation) => Bridge.chatRewind({ kind: "specialist", profile }, keepTurns, restoreFiles, seenMark, generation),
+    btw: (profile, question, folder, generation) => Bridge.chatBtw({ kind: "specialist", profile }, question, folder, generation),
+    btwFork: (profile, question, answer, folder, generation) => Bridge.chatBtwFork({ kind: "specialist", profile }, question, answer, folder, generation),
   },
 });
 const questions = connectQuestions("island", card => island.setQuestion(card), on => { void Bridge.islandKeyboard(on); });

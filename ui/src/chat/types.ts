@@ -27,6 +27,13 @@ import { tk } from "../i18n";
 
 export type { ResumeView };
 
+export type BtwAnswer = {
+  question: string;
+  answer: string;
+  engineLabel: string;
+  generation: number;
+};
+
 export type ChatReset = { provider: ChatProvider; generation: number } & Pick<
   OpenedConversation,
   "profileTitle" | "profileRevision" | "profileSpecies" | "profileLook"
@@ -70,6 +77,8 @@ export interface ChatBackend {
   checkpoints?(): Promise<TurnCheckpointView[]>;
   rewindPreview?(keepTurns: number): Promise<RewindPreview>;
   rewind?(keepTurns: number, restoreFiles: boolean, seenMark: string | null, generation?: number): Promise<OpenedConversation>;
+  btw?(question: string, folder: string | null, generation?: number): Promise<BtwAnswer>;
+  btwFork?(question: string, answer: string, folder: string | null, generation?: number): Promise<OpenedConversation>;
   /** *Continue in a new conversation* (section 4, step 5): same folder and engine, its first turn
    *  carrying what was said in this one; nothing is sent until the user sends. */
   continueNew?(generation?: number): Promise<OpenedConversation>;

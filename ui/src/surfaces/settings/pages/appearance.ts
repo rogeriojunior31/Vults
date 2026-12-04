@@ -4,9 +4,10 @@ import { failure } from "../../../errors";
 import { LANGUAGES as APP_LANGUAGES, t } from "../../../i18n";
 import { ISLAND_WIDTHS, restoreWidth, saveWidth } from "../../../island/geometry";
 import { DEFAULT_THEME, THEMES } from "../../../theme";
+import { CHAT_TEXT_SIZES, DEFAULT_CHAT_TEXT_SIZE, readChatTextSize, saveChatTextSize } from "../../../chat/text-size";
 import { row } from "../pieces";
 import type { SettingsPageContext } from "./context";
-import { dropdown } from "./controls";
+import { dropdown, segmented } from "./controls";
 
 /** A small picture of Vults in `value`'s own colors: the island with its flock on the wire, the
  *  Nest's list with its chosen item, a card. Its colors are the theme's tokens, scoped to it. */
@@ -127,6 +128,28 @@ export function appearancePage(ctx: SettingsPageContext): HTMLElement[] {
             if (!saveWidth(value)) throw new Error(t("Could not save the width. Choose it again to retry."));
           },
         ),
+      ),
+      row(
+        t("Chat text size"),
+        t("Text size for messages, code blocks and composer on this device."),
+        segmented(
+          CHAT_TEXT_SIZES.map((choice) => ({ value: choice.value, label: t(choice.label) })),
+          readChatTextSize(),
+          async (size) => {
+            saveChatTextSize(size);
+            ctx.render();
+          },
+        ),
+        {
+          reset: {
+            isDefault: () => readChatTextSize() === DEFAULT_CHAT_TEXT_SIZE,
+            defaultLabel: t("Medium"),
+            apply: () => {
+              saveChatTextSize(DEFAULT_CHAT_TEXT_SIZE);
+              ctx.render();
+            },
+          },
+        },
       ),
       row(
         t("Language"),

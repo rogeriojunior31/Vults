@@ -38,7 +38,7 @@ pub struct RewindPreview {
     pub checkpoint_ref: Option<String>,
 }
 
-async fn resolve_actor(
+pub(crate) async fn resolve_actor(
     app: &AppHandle,
     window: &tauri::Webview,
     actor: &ActorId,

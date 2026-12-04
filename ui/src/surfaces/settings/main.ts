@@ -11,6 +11,7 @@ import { watchWidth } from "../../island/geometry";
 import { dictationStatus } from "../../island/dictation";
 import { icon } from "../../island/icons";
 import { applyTheme, DEFAULT_THEME } from "../../theme";
+import { watchChatTextSize } from "../../chat/text-size";
 import { createDictationNavigation, DICTATION_SETTINGS, dictationSetting, dictationSettingAbout, type DictationSetting } from "../nest/dictation/navigation";
 import { tabByKey } from "../nest/head";
 import { sidePanel } from "../nest/panels";
@@ -1178,12 +1179,8 @@ void refreshPolicies(() => {
 if (state.page === "approvals") answersLog.refresh();
 void refreshProjects();
 void refreshApi();
-void getVersion()
-  .then((v) => {
-    state.version = v;
-    if (state.page === "about") render();
-  })
-  .catch(() => {});
+void getVersion().then((v) => { state.version = v; if (state.page === "about") render(); }).catch(() => {});
+watchChatTextSize(() => { if (state.page === "appearance") render(); });
 window.setInterval(() => {
   if (!document.hidden) void refreshConnectors();
 }, 15_000);

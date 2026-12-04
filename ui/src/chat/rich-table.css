@@ -1,0 +1,126 @@
+.rich-table-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 100%;
+}
+
+.rich-table-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--float);
+}
+
+.rich-table-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 160px;
+  min-width: 0;
+  padding: 4px 8px;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-control);
+  background: var(--input);
+  color: var(--fg-dim);
+}
+
+.rich-table-search:focus-within {
+  border-color: var(--focus-border);
+}
+
+.rich-table-search svg {
+  flex: none;
+}
+
+.rich-table-filter {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  font-size: var(--text-s);
+  outline: none;
+}
+
+.rich-table-count {
+  color: var(--fg-dim);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.rich-table-export {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 26px;
+  padding: 0 9px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--raised);
+  color: var(--fg);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.rich-table-export:hover {
+  border-color: var(--border-hover);
+  color: var(--fg-bright);
+}
+
+.rich-table-wrap th[aria-sort] {
+  padding: 0;
+}
+
+.rich-table-sort {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  width: 100%;
+  padding: 8px 12px;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+}
+
+.rich-table-sort:hover {
+  background: color-mix(in srgb, var(--fg) 5%, transparent);
+}
+
+.rich-table-sort-icon {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  color: var(--fg-dim);
+}
+
+.rich-table-sort-icon.sort-none {
+  opacity: 0.35;
+}
+
+.rich-table-wrap tr[hidden] {
+  display: none;
+}
+
+.rich-table-empty {
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-card);
+  color: var(--fg-muted);
+  font-size: var(--text-s);
+  text-align: center;
+}
+
+.rich-table-empty[hidden] {
+  display: none;
+}
