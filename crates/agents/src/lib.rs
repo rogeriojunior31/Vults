@@ -3,6 +3,7 @@
 
 pub mod accounts;
 mod antigravity;
+pub mod antigravity_local;
 mod antigravity_rules;
 pub mod caps;
 mod claude;
@@ -30,8 +31,7 @@ pub mod resets;
 pub mod servers;
 pub mod skills;
 pub mod usage;
-#[cfg(feature = "sqlite")]
-pub mod usage_db;
+#[cfg(feature = "sqlite")] pub mod usage_db;
 pub mod usage_scan;
 
 use std::path::{Path, PathBuf};

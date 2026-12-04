@@ -55,7 +55,6 @@ impl Snapshot {
                 model: payload["model"]["id"].as_str().map(str::to_string),
                 time_kind: Some(TimeKind::Execution),
                 cost_source: Some(CostSource::Agent),
-
                 ..MetricInfo::default()
             },
             cost_usd: crate::usage::claude_cost(payload),
@@ -146,7 +145,7 @@ pub fn readable(key: &SessionKey) -> bool {
             key.agent,
             AgentKind::Codex | AgentKind::OpenCode | AgentKind::Qwen | AgentKind::Copilot
         ) || key.agent == AgentKind::Other
-            && ["hermes/", "kimi/", "droid/"]
+            && ["hermes/", "kimi/", "droid/", "antigravity/"]
                 .iter()
                 .any(|prefix| key.session_id.starts_with(prefix)))
 }
@@ -782,6 +781,7 @@ impl Reader {
         sessions.iter().filter_map(|key| {
             if key.agent==AgentKind::Qwen && let Some(report)=self.qwen_ledger(dirs,key) { return Some((key.clone(),report)); }
             let mut snapshot = match key.agent {
+                AgentKind::Other if key.session_id.starts_with("antigravity/") => crate::antigravity_local::read_metrics(dirs, &key.session_id)?,
                 AgentKind::Copilot | AgentKind::Other if !is_hermes(key) => {
                     let path = other::file(dirs,key)?;
                     if key.session_id.starts_with("droid/") { other::droid(&path)? }

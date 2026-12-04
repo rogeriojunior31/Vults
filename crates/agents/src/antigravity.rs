@@ -95,7 +95,11 @@ impl Agent for Antigravity {
             },
             "PreToolUse" => AgentEvent::ToolStarted(Step {
                 activity: activity(tool),
-                detail: detail(&input).or_else(|| summary(p)),
+                detail: if tool == "update_steps" {
+                    active_step_title(p).or_else(|| detail(&input)).or_else(|| summary(p))
+                } else {
+                    detail(&input).or_else(|| summary(p))
+                },
                 tool: tool.to_string(),
             }),
             "PostToolUse" => AgentEvent::ToolFinished {
@@ -318,6 +322,22 @@ fn summary(p: &Value) -> Option<String> {
     crate::filled(s).map(|s| crate::shorten(&s, 40))
 }
 
+/// First `in_progress` step title from `update_steps` (`toolCall/args/steps`).
+fn active_step_title(p: &Value) -> Option<String> {
+    let steps = p
+        .pointer("/toolCall/args/steps")
+        .or_else(|| p.pointer("/toolCall/args/Steps"))?
+        .as_array()?;
+    steps.iter().find_map(|step| {
+        let status = step.get("status").or_else(|| step.get("Status"))?.as_str()?;
+        if status != "in_progress" {
+            return None;
+        }
+        let title = step.get("title").or_else(|| step.get("Title"))?.as_str()?;
+        crate::filled(title).map(|s| crate::shorten(&s, 40))
+    })
+}
+
 /// Tool names are agy's step types, lowercased (`CORTEX_STEP_TYPE_VIEW_FILE` is `view_file`);
 /// the model's own names for a few of them are here too.
 fn activity(tool: &str) -> Activity {
@@ -351,8 +371,15 @@ fn activity(tool: &str) -> Activity {
         "search_web" | "read_url_content" | "read_browser_page" | "open_browser_url" | "mcp_tool" => {
             Activity::Web
         }
-        "plan_input" | "task_boundary" => Activity::Plan,
-        "invoke_subagent" | "browser_subagent" => Activity::Subagent,
+        "plan_input" | "task_boundary" | "update_steps" => Activity::Plan,
+        "invoke_subagent"
+        | "browser_subagent"
+        | "swarm"
+        | "manage_subagents"
+        | "send_message"
+        | "read_board"
+        | "post_message"
+        | "swarm_wait" => Activity::Subagent,
         t if t.starts_with("browser_") => Activity::Web,
         _ => Activity::Work,
     }
@@ -682,5 +709,47 @@ mod tests {
 
         let write_done = Antigravity.parse(&mk("PostToolUse", "write_file", json!({ "Path": "C:/work/Vults/ui/b.ts", "Content": "a\nb\n" }))).unwrap();
         assert!(matches!(write_done.event, AgentEvent::ToolFinished { diff: Some(ref d), .. } if d.files[0].added == 2));
+    }
+
+    #[test]
+    fn update_steps_extracts_active_title_and_swarm_tools_map_to_subagent() {
+        let mk = |name: &str, args: Value| event("PreToolUse", json!({
+            "conversationId": "conv-1",
+            "toolCall": { "name": name, "args": args },
+        }));
+        let plan = Antigravity.parse(&mk("update_steps", json!({
+            "steps": [
+                { "status": "done", "title": "Inspect schema" },
+                { "status": "in_progress", "title": "Wire local metrics" },
+                { "status": "pending", "title": "Run clippy" },
+            ]
+        }))).unwrap();
+        assert_eq!(
+            plan.event,
+            AgentEvent::ToolStarted(Step {
+                activity: Activity::Plan,
+                detail: Some("Wire local metrics".into()),
+                tool: "update_steps".into(),
+            })
+        );
+        let done_only = Antigravity.parse(&mk("update_steps", json!({
+            "steps": [{ "status": "done", "title": "All done" }],
+            "toolSummary": "Update checklist",
+        }))).unwrap();
+        assert_eq!(
+            done_only.event,
+            AgentEvent::ToolStarted(Step {
+                activity: Activity::Plan,
+                detail: Some("Update checklist".into()),
+                tool: "update_steps".into(),
+            })
+        );
+        for tool in ["swarm", "manage_subagents", "send_message", "read_board", "post_message", "swarm_wait"] {
+            let sub = Antigravity.parse(&mk(tool, json!({}))).unwrap();
+            assert!(
+                matches!(sub.event, AgentEvent::ToolStarted(Step { activity: Activity::Subagent, .. })),
+                "{tool}"
+            );
+        }
     }
 }
