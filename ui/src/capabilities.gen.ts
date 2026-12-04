@@ -25,7 +25,7 @@ export const NONE_CHAT_CAPS: ChatCaps = {
 export const CHAT_CAPS: Readonly<Record<string, ChatCaps>> = {
   "claude": { planMode: true, acceptEdits: true, steer: true, replyWithText: true, mcpTools: true, sessionResume: true, subagents: true, titles: true },
   "codex": { planMode: false, acceptEdits: false, steer: true, replyWithText: false, mcpTools: true, sessionResume: true, subagents: true, titles: true },
-  "antigravity": { planMode: false, acceptEdits: false, steer: false, replyWithText: false, mcpTools: true, sessionResume: true, subagents: false, titles: false },
+  "antigravity": { planMode: true, acceptEdits: true, steer: true, replyWithText: false, mcpTools: true, sessionResume: true, subagents: true, titles: true },
   "opencode": { planMode: false, acceptEdits: false, steer: false, replyWithText: false, mcpTools: true, sessionResume: true, subagents: true, titles: false },
   "qwen": { planMode: false, acceptEdits: false, steer: false, replyWithText: false, mcpTools: true, sessionResume: true, subagents: false, titles: false },
   "copilot": { planMode: false, acceptEdits: false, steer: false, replyWithText: false, mcpTools: true, sessionResume: true, subagents: false, titles: false },

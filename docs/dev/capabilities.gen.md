@@ -25,7 +25,7 @@ Declarative capabilities generated from `crates/agents/src/caps.rs` and `crates/
 |---|---|---|---|---|---|---|---|---|---|
 | `claude` | Claude Code | yes | yes | yes | yes | yes | yes | yes | yes |
 | `codex` | Codex | - | - | yes | - | yes | yes | yes | yes |
-| `antigravity` | Antigravity | - | - | - | - | yes | yes | - | - |
+| `antigravity` | Antigravity | yes | yes | yes | - | yes | yes | yes | yes |
 | `opencode` | OpenCode | - | - | - | - | yes | yes | yes | - |
 | `qwen` | Qwen Code | - | - | - | - | yes | yes | - | - |
 | `copilot` | Copilot CLI | - | - | - | - | yes | yes | - | - |

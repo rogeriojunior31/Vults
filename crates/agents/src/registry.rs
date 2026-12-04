@@ -683,6 +683,11 @@ mod tests {
 
         assert!(chat_caps("opencode").subagents);
         assert_eq!(chat_caps("acp:opencode"), chat_caps("opencode"));
+        let agy = chat_caps("antigravity");
+        assert!(agy.plan_mode && agy.accept_edits && agy.steer);
+        assert!(!agy.reply_with_text);
+        assert!(agy.mcp_tools && agy.session_resume && agy.subagents && agy.titles);
+        assert_eq!(chat_caps("acp:antigravity"), agy);
         assert!(!chat_caps("qwen").subagents);
         assert!(chat_caps("acp:qwen").mcp_tools);
         assert!(chat_caps("acp:qwen").session_resume);

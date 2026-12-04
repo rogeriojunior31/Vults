@@ -16,7 +16,7 @@ use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 
 use crate::lines::Lines;
 use vults_agents::driver::{
-    AgentDriver, Ask, BoxFuture, EndReason, Event, Input, Interrupter, Sink, Spec, Usage,
+    AgentDriver, Ask, BoxFuture, EndReason, Event, Input, Interrupter, Sink, Spec, SteerOutcome, Usage,
 };
 
 use crate::acp_agy;
@@ -454,7 +454,11 @@ fn ask_of(call: &Value) -> Option<Ask> {
                     .filter_map(|l| l["path"].as_str().map(str::to_string)),
             );
             let named = paths.len();
-            paths.extend(["filePath", "filepath", "file_path", "path", "absolute_path"].iter().filter_map(|k| raw[*k].as_str().map(str::to_string)));
+            paths.extend(
+                ["AbsolutePath", "TargetFile", "filePath", "filepath", "file_path", "path", "absolute_path"]
+                    .iter()
+                    .filter_map(|k| raw[*k].as_str().map(str::to_string)),
+            );
             if paths.iter().any(|p| p.contains('\n')) {
                 return None;
             }
@@ -936,12 +940,7 @@ impl AcpDriver {
     }
 
     /// A driver whose agent runs on `launcher`'s machine; `spec`'s paths are that machine's.
-    pub fn on(
-        launcher: Arc<dyn Launcher>,
-        agent: &'static Agent,
-        spec: Spec,
-        session: Option<String>,
-    ) -> Self {
+    pub fn on(launcher: Arc<dyn Launcher>, agent: &'static Agent, spec: Spec, session: Option<String>) -> Self {
         Self {
             agent,
             launcher,
@@ -966,11 +965,7 @@ impl AcpDriver {
         // An agent that can't resume a session starts a new one, its brief sent again. One that
         // resumes without replaying is asked that way: a load replays every tool call again.
         let resume = self.session.clone().filter(|_| conn.load || conn.resume);
-        let method = if conn.resume {
-            "session/resume"
-        } else {
-            "session/load"
-        };
+        let method = if conn.resume { "session/resume" } else { "session/load" };
         let resumed = match resume {
             Some(id) => {
                 let params = json!({ "sessionId": id, "cwd": cwd, "mcpServers": mcp_servers(&self.spec) });
@@ -1003,10 +998,7 @@ impl AcpDriver {
                     }
                 })?;
                 conn.opened(&made);
-                let id = made["sessionId"]
-                    .as_str()
-                    .filter(|s| !s.is_empty())
-                    .ok_or("no session id")?;
+                let id = made["sessionId"].as_str().filter(|s| !s.is_empty()).ok_or("no session id")?;
                 self.session = Some(id.to_string());
                 self.primed = params.get("_meta").is_some();
                 self.fresh = true;
@@ -1059,15 +1051,15 @@ impl AcpDriver {
         let text = prompt(input, system.as_deref());
         // Held by the turn; put back when it ends well. A turn that fails drops it.
         let mut conn = self.conn.take().ok_or("no agent")?;
-        let id = conn
-            .send(
-                "session/prompt",
-                json!({ "sessionId": session, "prompt": [{ "type": "text", "text": text }] }),
-            )
-            .await?;
+        let body = json!({ "sessionId": session, "prompt": [{ "type": "text", "text": text }] });
+        let id = conn.send("session/prompt", body).await?;
         self.primed = true;
+        let mut pending: std::collections::HashSet<u64> = [id].into_iter().collect();
+        let _steers = acp_agy::is_antigravity(self.agent.name)
+            .then(|| crate::drivers::TakeSteers::new(&self.stop));
         let mut stopping = false;
         let mut cost: Option<f64> = None;
+        let mut last_usage: Option<Usage> = None;
         let mut deadline: Option<tokio::time::Instant> = None;
         let mut said = Said::default();
         // Tool calls seen, by id: their tool, and whether their step was told.
@@ -1084,6 +1076,7 @@ impl AcpDriver {
                 biased;
                 () = stop.wait(), if !stopping => {
                     stopping = true;
+                    self.stop.refuse_pending_steers();
                     conn.write(&json!({ "jsonrpc": "2.0", "method": "session/cancel", "params": { "sessionId": session } }))
                         .await?;
                     deadline = Some(tokio::time::Instant::now() + CANCEL_GRACE);
@@ -1098,14 +1091,38 @@ impl AcpDriver {
                     // A cancel it never answered: its process goes; the next turn resumes it.
                     return Ok(EndReason::Interrupted);
                 }
+                req = self.stop.next_steer(), if !stopping && acp_agy::is_antigravity(self.agent.name) => {
+                    let p = json!({ "sessionId": session, "prompt": [{ "type": "text", "text": req.text }] });
+                    match conn.send("session/prompt", p).await {
+                        Ok(sid) => {
+                            pending.insert(sid);
+                            let _ = req.reply.send(SteerOutcome::Steered);
+                            sink.event(Event::Steered(req.text)).await;
+                        }
+                        Err(e) => {
+                            let _ = req.reply.send(SteerOutcome::Indeterminate);
+                            return Err(e);
+                        }
+                    }
+                    continue;
+                }
                 line = conn.next() => line?,
             };
             // Another session's words and plan are not this conversation's; its steps still show.
             let foreign = session_of(&line).is_some_and(|s| s.as_str() != &*session);
             match classify(&line) {
                 Msg::Text(_) | Msg::Thought(_) | Msg::Plan(_) if foreign => {}
-                Msg::Response { id: got, result } if got == id => {
-                    let mut usage = usage_of(&result);
+                Msg::Response { id: got, result } if pending.remove(&got) => {
+                    if let Some(u) = usage_of(&result) {
+                        last_usage = Some(match last_usage {
+                            Some(prev) => prev.plus(&u),
+                            None => u,
+                        });
+                    }
+                    if !pending.is_empty() {
+                        continue;
+                    }
+                    let mut usage = last_usage;
                     if let Some(total) = cost {
                         let u = usage.get_or_insert_with(Usage::default);
                         u.cost_usd = cost_share(total, self.seen_cost, self.fresh);
@@ -1129,33 +1146,34 @@ impl AcpDriver {
                         _ => EndReason::Done,
                     });
                 }
-                Msg::Failure { id: got, message } if got == id => return Err(message),
-                Msg::Permission {
-                    id: req,
-                    ask,
-                    options,
-                    call,
-                } => {
+                Msg::Failure { id: got, message } if pending.remove(&got) => {
+                    if pending.is_empty() {
+                        return Err(message);
+                    }
+                }
+                Msg::Permission { id: req, ask, options, call } => {
                     if let (Some(id), Some(diff)) = (call["toolCallId"].as_str(), change_of(&call)) {
                         changes.insert(id.to_string(), diff);
                     }
+                    if stopping {
+                        conn.answer(&req, json!({ "outcome": { "outcome": "cancelled" } })).await?;
+                        continue;
+                    }
                     let ask = said.ask(&call, ask);
-                    let allow = match ask {
-                        Some(ask) if !stopping => {
-                            let call = ask.id.clone();
-                            let yes = tokio::select! {
-                                biased;
-                                () = stop.wait() => false,
-                                a = sink.ask(ask) => a.allows(),
-                            };
-                            if yes {
-                                allowed.insert(call);
-                            }
-                            yes
-                        }
-                        _ => false,
+                    let allow = if let Some(auto) = acp_agy::permission_decision(
+                        self.agent.name, input.plan_mode, self.spec.accept_edits,
+                        &call, ask.as_ref(), &self.spec.dir, inside,
+                    ) {
+                        auto
+                    } else if let Some(ask) = ask {
+                        tokio::select! { biased; () = stop.wait() => false, a = sink.ask(ask) => a.allows() }
+                    } else {
+                        false
                     };
-                    let answer = if stopping {
+                    if allow && let Some(cid) = call["toolCallId"].as_str() {
+                        allowed.insert(cid.to_string());
+                    }
+                    let answer = if stop.pressed() {
                         json!({ "outcome": { "outcome": "cancelled" } })
                     } else {
                         outcome(&options, allow)
@@ -1172,16 +1190,7 @@ impl AcpDriver {
                 }
                 Msg::Thought(t) => sink.event(Event::Reasoning(t)).await,
                 Msg::Plan(steps) => sink.event(Event::Plan(steps)).await,
-                Msg::Tool {
-                    id,
-                    tool,
-                    detail,
-                    end,
-                    mutates,
-                    kind,
-                    input,
-                    diff,
-                } => {
+                Msg::Tool { id, tool, detail, end, mutates, kind, input, diff } => {
                     after_tool = true;
                     let effective_tool = tools.get(&id).map(|(t, _)| t.as_str()).unwrap_or(&tool);
                     let detail = detail.or_else(|| {
@@ -1196,23 +1205,15 @@ impl AcpDriver {
                     if mutates && end == Some(true) && !allowed.contains(&id) {
                         let (tool, _) = tools.get(&id).cloned().unwrap_or((tool.clone(), false));
                         let what = detail.clone().unwrap_or_default();
-                        sink.event(Event::Unasked {
-                            target: target(&tool, &what),
-                            tool,
-                        })
-                        .await;
+                        sink.event(Event::Unasked { target: target(&tool, &what), tool }).await;
                     }
                     let (tool, told) = tools.entry(id.clone()).or_insert((tool, false)).clone();
                     // Its step is told once it says what it acts on, or when it ends without.
                     if !told && (detail.is_some() || end.is_some()) {
                         let detail = detail.unwrap_or_default();
                         sink.event(Event::ToolStart {
-                            id: id.clone(),
-                            target: target(&tool, &detail),
-                            tool: tool.clone(),
-                            detail,
-                        })
-                        .await;
+                            id: id.clone(), target: target(&tool, &detail), tool: tool.clone(), detail,
+                        }).await;
                         tools.insert(id.clone(), (tool, true));
                     }
                     if let Some(steps) = plan_steps {
@@ -1233,11 +1234,7 @@ impl AcpDriver {
                         tools.remove(&id);
                     }
                 }
-                Msg::Usage {
-                    cost: total,
-                    used,
-                    size,
-                } => {
+                Msg::Usage { cost: total, used, size } => {
                     if total.is_some() {
                         cost = total;
                     }
@@ -1293,6 +1290,10 @@ impl AgentDriver for AcpDriver {
 
     fn session(&self) -> Option<&str> {
         self.session.as_deref()
+    }
+
+    fn set_accept_edits(&mut self, on: bool) {
+        self.spec.accept_edits = on;
     }
 
     fn set_pick(&mut self, model: Option<String>, effort: Option<vults_agents::driver::Effort>) {

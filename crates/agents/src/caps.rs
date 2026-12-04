@@ -202,8 +202,17 @@ pub const fn chat_caps(provider: &str) -> ChatCaps {
             ..ChatCaps::ACP_BASE
         };
     }
-    if bytes_eq(key, b"antigravity")
-        || bytes_eq(key, b"qwen")
+    if bytes_eq(key, b"antigravity") {
+        return ChatCaps {
+            plan_mode: true,
+            accept_edits: true,
+            steer: true,
+            subagents: true,
+            titles: true,
+            ..ChatCaps::ACP_BASE
+        };
+    }
+    if bytes_eq(key, b"qwen")
         || bytes_eq(key, b"copilot")
         || bytes_eq(key, b"kimi")
         || acp.is_some()
