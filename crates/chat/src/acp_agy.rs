@@ -281,6 +281,101 @@ pub(crate) fn permission_decision(
     None
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum SilentTurnErrorKind {
+    InvalidThinkingSignature,
+    ValidationRequired,
+    ResourceExhausted,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct SilentTurnError {
+    pub kind: SilentTurnErrorKind,
+    pub message: String,
+}
+
+fn has_429_token(text: &str) -> bool {
+    let bytes = text.as_bytes();
+    text.match_indices("429").any(|(idx, _)| {
+        let prev = idx > 0 && bytes[idx - 1].is_ascii_digit();
+        let next = idx + 3 < bytes.len() && bytes[idx + 3].is_ascii_digit();
+        !prev && !next
+    })
+}
+
+/// Detects silent or upstream Antigravity failure markers in ACP error/refusal payloads or
+/// empty `end_turn` metadata.
+pub(crate) fn extract_silent_turn_error(text: &str, stop_reason: &str) -> Option<SilentTurnError> {
+    let trimmed = text.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    let upper = trimmed.to_ascii_uppercase();
+    let lower = trimmed.to_ascii_lowercase();
+    let is_end_turn = stop_reason == "end_turn";
+    if upper.contains("INVALID_THINKING_SIGNATURE")
+        || (!is_end_turn && lower.contains("invalid thinking signature"))
+    {
+        return Some(SilentTurnError {
+            kind: SilentTurnErrorKind::InvalidThinkingSignature,
+            message: "Antigravity rejected the conversation's thinking signature (INVALID_THINKING_SIGNATURE). Start a fresh conversation and try again.".into(),
+        });
+    }
+    if upper.contains("VALIDATION_REQUIRED") || (!is_end_turn && lower.contains("validation required")) {
+        return Some(SilentTurnError {
+            kind: SilentTurnErrorKind::ValidationRequired,
+            message: "Antigravity requires account verification (VALIDATION_REQUIRED). Complete verification in Antigravity, then try again.".into(),
+        });
+    }
+    let quota_ctx = ["error", "status", "code", "quota", "rate", "limit", "exhausted", "too many", "retry", "http"]
+        .iter()
+        .any(|k| lower.contains(k));
+    if upper.contains("RESOURCE_EXHAUSTED")
+        || (has_429_token(trimmed) && (!is_end_turn || trimmed.len() <= 400 || quota_ctx))
+    {
+        return Some(SilentTurnError {
+            kind: SilentTurnErrorKind::ResourceExhausted,
+            message: "Antigravity quota or rate limit was exceeded (RESOURCE_EXHAUSTED / 429). Wait for your quota to reset, then try again.".into(),
+        });
+    }
+    None
+}
+
+pub(crate) fn silent_turn_error_from_response(
+    agent_name: &str,
+    reply_text: &str,
+    result: &Value,
+) -> Option<SilentTurnError> {
+    if !is_antigravity(agent_name) {
+        return None;
+    }
+    let stop_reason = result["stopReason"].as_str().unwrap_or_default();
+    let meta_parts: Vec<String> = ["error", "message", "reason", "detail", "status", "errorMessage", "_meta"]
+        .iter()
+        .filter_map(|k| {
+            let v = &result[*k];
+            (!v.is_null()).then(|| v.as_str().map(str::to_string).unwrap_or_else(|| v.to_string()))
+        })
+        .collect();
+    if !meta_parts.is_empty()
+        && let Some(err) = extract_silent_turn_error(&meta_parts.join(" "), stop_reason)
+    {
+        return Some(err);
+    }
+    (stop_reason == "refusal" || reply_text.trim().len() <= 512)
+        .then(|| extract_silent_turn_error(reply_text, stop_reason))
+        .flatten()
+}
+
+pub(crate) fn format_failure_message(agent_name: &str, message: &str) -> String {
+    if is_antigravity(agent_name)
+        && let Some(err) = extract_silent_turn_error(message, "error")
+    {
+        return err.message;
+    }
+    message.to_string()
+}
+
 #[cfg(test)]
 mod tests {
     #![allow(clippy::unwrap_used)]
@@ -504,5 +599,23 @@ mod tests {
             assert!(!accept_edits_allows_tool(unsafe_tool, true), "{unsafe_tool} denied");
             assert!(!accept_edits_allows_tool(unsafe_tool, false), "{unsafe_tool} denied");
         }
+    }
+
+    #[test]
+    fn classifies_silent_upstream_turn_errors() {
+        let sig = extract_silent_turn_error("INVALID_THINKING_SIGNATURE", "end_turn").unwrap();
+        assert_eq!(sig.kind, SilentTurnErrorKind::InvalidThinkingSignature);
+        assert!(sig.message.to_lowercase().contains("fresh conversation"));
+
+        let val = extract_silent_turn_error("{\"error\":\"VALIDATION_REQUIRED\"}", "refusal").unwrap();
+        assert_eq!(val.kind, SilentTurnErrorKind::ValidationRequired);
+        assert!(val.message.to_lowercase().contains("verification"));
+
+        let quota = extract_silent_turn_error("HTTP 429 RESOURCE_EXHAUSTED", "end_turn").unwrap();
+        assert_eq!(quota.kind, SilentTurnErrorKind::ResourceExhausted);
+        assert!(quota.message.to_lowercase().contains("quota"));
+
+        assert_eq!(extract_silent_turn_error("Port 4290 is listening.", "end_turn"), None);
+        assert_eq!(extract_silent_turn_error("All good.", "end_turn"), None);
     }
 }
