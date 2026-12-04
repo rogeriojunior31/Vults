@@ -436,7 +436,7 @@ export function createNest(
   };
   const refreshRecent = () => {
     if (tab !== "chat") return;
-    refreshTitle();
+    refreshTitle(); if (recipientProfiles.size === 0) void loadRecipients(true);
     workspaceBar?.refresh();
     if (wide.matches && !chatPane.classList.contains("no-recent") || !wide.matches && chatPane.classList.contains("recent-open")) recent.refresh();
   };
@@ -495,31 +495,30 @@ export function createNest(
     recipientPicker.value = activeProfile?.id ?? "zeca";
   };
   let profilesRequest = 0;
-  const loadRecipients = async () => {
+  const loadRecipients = async (silent = false) => {
     if (!backend.profiles) return;
     const mine = ++profilesRequest;
     const selection = recipientRequest;
-    const returnFocus = recipientError.contains(document.activeElement);
-    recipientRetryButton.disabled = true;
-    recipientError.setAttribute("aria-busy", "true");
+    const returnFocus = !silent && recipientError.contains(document.activeElement);
+    if (!silent) { recipientRetryButton.disabled = true; recipientError.setAttribute("aria-busy", "true"); }
     try {
       const rows = await backend.profiles();
       if (mine !== profilesRequest || selection !== recipientRequest) return;
       for (const profile of rows) rememberProfile(profile);
       fillRecipients();
-      clearRecipientError();
+      if (!silent) clearRecipientError();
     } catch (error) {
-      if (mine !== profilesRequest || selection !== recipientRequest) return;
+      if (silent || mine !== profilesRequest || selection !== recipientRequest) return;
       showRecipientError("load", error, () => { void loadRecipients(); });
     } finally {
-      if (mine === profilesRequest) {
+      if (!silent && mine === profilesRequest) {
         recipientRetryButton.disabled = false;
         recipientError.setAttribute("aria-busy", "false");
         if (selection === recipientRequest) restoreRecipientFocus(returnFocus);
       }
     }
   };
-  recipientPicker.addEventListener("focus", () => { void loadRecipients(); });
+  recipientPicker.addEventListener("pointerenter", () => { if (recipientProfiles.size === 0) void loadRecipients(true); }); recipientPicker.addEventListener("focus", () => { void loadRecipients(); });
   recipientPicker.addEventListener("change", () => { void selectRecipient(recipientProfiles.get(recipientPicker.value) ?? null); });
   const companionHead = chat.element.querySelector<HTMLElement>(".chat-head")!;
   panelHeads.set(chat, companionHead);
