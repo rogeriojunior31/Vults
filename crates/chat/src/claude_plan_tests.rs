@@ -43,8 +43,9 @@ fn claude_plan_mode_and_accept_edits_reach_command_line() {
     };
     let args = args_of(&accept_spec, &build_turn);
     assert!(
-        args.windows(2).any(|w| w == ["--permission-mode", "acceptEdits"]),
-        "expected --permission-mode acceptEdits in {args:?}"
+        args.windows(2).any(|w| w == ["--permission-mode", "default"])
+            && !args.iter().any(|a| a == "acceptEdits"),
+        "accept edits stays with Vults, never the mode of the CLI: {args:?}"
     );
 }
 
@@ -57,7 +58,7 @@ fn exit_plan_mode_accept_edits_sets_session_permission_mode() {
     assert_eq!(inner["updatedInput"], input);
     assert_eq!(
         inner["updatedPermissions"],
-        json!([{"type": "setMode", "mode": "acceptEdits", "destination": "session"}])
+        json!([{"type": "setMode", "mode": "default", "destination": "session"}])
     );
 
     let plain = crate::claude::decision_for("r2", "ExitPlanMode", Some(&Answer::Allow), &input);

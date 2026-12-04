@@ -165,6 +165,8 @@ mod engine_tests;
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod launch_tests;
+#[cfg(test)]
+mod prompt_tests;
 
 /// A system prompt in a file of its own, for as long as its CLI runs. On Windows it can't go on the
 /// command line: a `claude.cmd` from npm takes no argument with a line break (std refuses to spawn
@@ -732,29 +734,35 @@ pub async fn signed_in_on(launcher: &dyn launch::Launcher, provider: Provider, d
     }
     let said = async {
         use tokio::io::AsyncReadExt;
-        let mut child = launcher.start(&mut cmd, launch::Pipes::NONE).await.ok()?;
-        let mut out = Vec::new();
+        // `codex login status` says "Logged in" on standard error, not output: both are read.
+        let pipes = launch::Pipes {
+            stderr: true,
+            ..launch::Pipes::NONE
+        };
+        let mut child = launcher.start(&mut cmd, pipes).await.ok()?;
         // An answer is a line or a small JSON object: no more of it is read.
-        child
-            .stdout
-            .take()?
-            .take(64 * 1024)
-            .read_to_end(&mut out)
-            .await
-            .ok()?;
+        let read = |stream: Option<launch::Stdout>| async move {
+            let mut buf = Vec::new();
+            if let Some(stream) = stream {
+                let _ = stream.take(64 * 1024).read_to_end(&mut buf).await;
+            }
+            buf
+        };
+        let (out, err) = tokio::join!(read(child.stdout.take()), read(child.stderr.take()));
         let exit = child.wait().await.ok()?;
-        Some((exit.success(), out))
+        Some((exit.success(), out, err))
     };
-    let (success, out) = tokio::time::timeout(std::time::Duration::from_secs(8), said)
+    let (success, out, err) = tokio::time::timeout(std::time::Duration::from_secs(8), said)
         .await
         .ok()??;
     let text = String::from_utf8_lossy(&out);
+    let err = String::from_utf8_lossy(&err);
     match provider {
         Provider::Claude => serde_json::from_str::<serde_json::Value>(&text)
             .ok()?
             .get("loggedIn")?
             .as_bool(),
-        _ => Some(success && text.contains("Logged in")),
+        _ => Some(success && (text.contains("Logged in") || err.contains("Logged in"))),
     }
 }
 
@@ -2351,6 +2359,17 @@ fn is_image(path: &Path) -> bool {
 /// A CLI with no system prompt of its own gets it inline on the first turn (`system`); every turn
 /// names the attachments.
 fn prompt(turn: &Turn, system: Option<&str>) -> String {
+    // A slash command (`/compact`, `/<skill> …`) only runs when the message starts with it: the
+    // context and the files' lines would hide it, and after it they would become its arguments.
+    // It goes alone; a first turn's inline system prompt still follows, or it would never arrive.
+    if turn.text.trim_start().starts_with('/') && turn.files.is_empty() {
+        let mut p = turn.text.trim_start().to_string();
+        if let Some(system) = system {
+            p.push_str("\n\n");
+            p.push_str(system);
+        }
+        return p;
+    }
     let mut p = String::new();
     if let Some(system) = system {
         p.push_str(system);
@@ -2656,31 +2675,6 @@ mod tests {
                 "data: end\n\n"
             ]
         );
-    }
-
-    #[test]
-    fn prompts() {
-        let turn = Turn {
-            text: "what is this?".into(),
-            files: vec![PathBuf::from("/inbox/a.rs")],
-            ..Turn::default()
-        };
-        let first = prompt(&turn, Some(PERSONA));
-        assert!(first.starts_with(PERSONA));
-        assert!(first.contains("\"/inbox/a.rs\""));
-        assert!(first.ends_with("what is this?"));
-        assert_eq!(
-            prompt(
-                &Turn {
-                    text: "hi".into(),
-                    ..Turn::default()
-                },
-                None
-            ),
-            "hi"
-        );
-        assert_eq!(file_dirs(&turn), vec![PathBuf::from("/inbox")]);
-        assert!(is_image(Path::new("x.PNG")));
     }
 
     #[test]

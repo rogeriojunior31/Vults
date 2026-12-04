@@ -1,7 +1,5 @@
 //! Antigravity (`agy acp`) protocol extensions and output normalization for ACP.
 
-use std::path::Path;
-
 use serde_json::{Value, json};
 use vults_agents::driver::{Ask, Effort};
 
@@ -76,9 +74,12 @@ pub(crate) fn resolve_thought_level(effort: Effort, allowed: &[String]) -> Optio
         Effort::XHigh => &["xhigh", "high"],
         Effort::Max => &["max", "xhigh", "high"],
     };
-    candidates
-        .iter()
-        .find_map(|want| allowed.iter().find(|v| v.eq_ignore_ascii_case(want)).map(String::as_str))
+    candidates.iter().find_map(|want| {
+        allowed
+            .iter()
+            .find(|v| v.eq_ignore_ascii_case(want))
+            .map(String::as_str)
+    })
 }
 
 /// Strips the leading `&_a_m_p_;_` artifact that `agy acp` emits on `agent_message_chunk`
@@ -156,24 +157,6 @@ const PLAN_MODE_TOOLS: &[&str] = &[
     "list_resources",
 ];
 
-const ACCEPT_EDITS_TOOLS: &[&str] = &[
-    "edit_file",
-    "write_file",
-    "replace_file_content",
-    "multi_replace_file_content",
-    "write_to_file",
-];
-
-const PATH_KEYS: &[&str] = &[
-    "AbsolutePath",
-    "TargetFile",
-    "filePath",
-    "filepath",
-    "file_path",
-    "path",
-    "absolute_path",
-];
-
 /// Returns whether the ACP agent registry key is Antigravity (`agy`).
 pub fn is_antigravity(agent_name: &str) -> bool {
     agent_name == "antigravity"
@@ -194,66 +177,13 @@ pub fn plan_mode_allows_tool(tool_name: &str) -> bool {
     PLAN_MODE_TOOLS.iter().any(|t| norm.eq_ignore_ascii_case(t))
 }
 
-/// Returns `true` only for safe file edit tools inside the workspace when `accept_edits` is active.
-pub fn accept_edits_allows_tool(tool_name: &str, inside_workspace: bool) -> bool {
-    if !inside_workspace {
-        return false;
-    }
-    let norm = normalize_tool_name(tool_name);
-    ACCEPT_EDITS_TOOLS.iter().any(|t| norm.eq_ignore_ascii_case(t))
-}
-
-fn norm_path(p: &str) -> String {
-    let p = p.replace('\\', "/");
-    match p.as_bytes() {
-        [b'/', d, b':', ..] if d.is_ascii_alphabetic() => p[1..].to_string(),
-        _ => p,
-    }
-}
-
-fn call_inside_workspace(
-    call: &Value,
-    ask: Option<&Ask>,
-    workspace: &Path,
-    is_inside: fn(&Path, &str) -> bool,
-) -> bool {
-    if let Some(ask) = ask
-        && ask.tool == "Edit"
-    {
-        return ask.input["delete"] != true
-            && ask.input["paths"][0]
-                .as_str()
-                .is_some_and(|p| is_inside(workspace, p));
-    }
-    let mut paths: Vec<String> = call["content"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter(|c| c["type"] == "diff")
-        .filter_map(|c| c["path"].as_str().map(norm_path))
-        .collect();
-    paths.extend(
-        call["locations"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(|l| l["path"].as_str().map(norm_path)),
-    );
-    let raw = &call["rawInput"];
-    paths.extend(PATH_KEYS.iter().filter_map(|k| raw[*k].as_str().map(norm_path)));
-    !paths.is_empty() && paths.iter().all(|p| is_inside(workspace, p))
-}
-
-/// Evaluates Antigravity plan-mode and accept-edits permission policy for `session/request_permission`.
-/// Returns `Some(true)` to auto-allow once, `Some(false)` to deny, or `None` to ask the human.
+/// Evaluates Antigravity plan mode for `session/request_permission`: `Some(true)` allows a
+/// read-only research tool once, `Some(false)` denies a change, `None` asks the app.
 pub(crate) fn permission_decision(
     agent_name: &str,
     plan_mode: bool,
-    accept_edits: bool,
     call: &Value,
     ask: Option<&Ask>,
-    workspace: &Path,
-    is_inside: fn(&Path, &str) -> bool,
 ) -> Option<bool> {
     if !is_antigravity(agent_name) {
         return None;
@@ -269,15 +199,9 @@ pub(crate) fn permission_decision(
         let mutating_or_shell = matches!(kind, "execute" | "edit" | "delete" | "move");
         return Some(!mutating_or_shell && plan_mode_allows_tool(tool_name));
     }
-    if accept_edits {
-        if matches!(kind, "delete" | "move" | "execute") || ask.is_some_and(|a| a.input["delete"] == true) {
-            return None;
-        }
-        let inside_workspace = call_inside_workspace(call, ask, workspace, is_inside);
-        if accept_edits_allows_tool(tool_name, inside_workspace) {
-            return Some(true);
-        }
-    }
+    // Accept edits is not decided here: an allow from the driver would skip the user's policies
+    // (a deny beats an allow) and the audit. The ask goes to the app, whose Accept edits tier
+    // allows a safe in-project edit and audits it.
     None
 }
 
@@ -327,9 +251,20 @@ pub(crate) fn extract_silent_turn_error(text: &str, stop_reason: &str) -> Option
             message: "Antigravity requires account verification (VALIDATION_REQUIRED). Complete verification in Antigravity, then try again.".into(),
         });
     }
-    let quota_ctx = ["error", "status", "code", "quota", "rate", "limit", "exhausted", "too many", "retry", "http"]
-        .iter()
-        .any(|k| lower.contains(k));
+    let quota_ctx = [
+        "error",
+        "status",
+        "code",
+        "quota",
+        "rate",
+        "limit",
+        "exhausted",
+        "too many",
+        "retry",
+        "http",
+    ]
+    .iter()
+    .any(|k| lower.contains(k));
     if upper.contains("RESOURCE_EXHAUSTED")
         || (has_429_token(trimmed) && (!is_end_turn || trimmed.len() <= 400 || quota_ctx))
     {
@@ -350,13 +285,21 @@ pub(crate) fn silent_turn_error_from_response(
         return None;
     }
     let stop_reason = result["stopReason"].as_str().unwrap_or_default();
-    let meta_parts: Vec<String> = ["error", "message", "reason", "detail", "status", "errorMessage", "_meta"]
-        .iter()
-        .filter_map(|k| {
-            let v = &result[*k];
-            (!v.is_null()).then(|| v.as_str().map(str::to_string).unwrap_or_else(|| v.to_string()))
-        })
-        .collect();
+    let meta_parts: Vec<String> = [
+        "error",
+        "message",
+        "reason",
+        "detail",
+        "status",
+        "errorMessage",
+        "_meta",
+    ]
+    .iter()
+    .filter_map(|k| {
+        let v = &result[*k];
+        (!v.is_null()).then(|| v.as_str().map(str::to_string).unwrap_or_else(|| v.to_string()))
+    })
+    .collect();
     if !meta_parts.is_empty()
         && let Some(err) = extract_silent_turn_error(&meta_parts.join(" "), stop_reason)
     {
@@ -498,7 +441,10 @@ mod tests {
             "Done."
         );
         assert_eq!(strip_agy_chunk_artifact("&_a_m_p_;_", true), "");
-        assert_eq!(strip_agy_chunk_artifact("&_a_m_p_;_Done.", false), "&_a_m_p_;_Done.");
+        assert_eq!(
+            strip_agy_chunk_artifact("&_a_m_p_;_Done.", false),
+            "&_a_m_p_;_Done."
+        );
         assert_eq!(
             strip_agy_chunk_artifact("Literal &_a_m_p_;_ inside text", true),
             "Literal &_a_m_p_;_ inside text"
@@ -559,7 +505,10 @@ mod tests {
         );
 
         assert_eq!(extract_update_steps_summary("Bash", &payload), None);
-        assert_eq!(extract_update_steps_summary("update_steps", &json!({ "steps": [] })), None);
+        assert_eq!(
+            extract_update_steps_summary("update_steps", &json!({ "steps": [] })),
+            None
+        );
         assert_eq!(extract_update_steps_summary("update_steps", &json!({})), None);
     }
 
@@ -570,34 +519,43 @@ mod tests {
         assert!(!is_antigravity("claude"));
 
         for allowed in [
-            "read_file", "view_file", "view_file_outline", "view_code_item", "view_content_chunk",
-            "list_dir", "list_directory", "grep_search", "find", "find_by_name", "code_search",
-            "codebase_search", "search_in_file", "find_all_references", "search_web",
-            "read_url_content", "update_steps", "Run update_steps", "ask_question",
-            "read_resource", "list_resources", "acp:read_file",
+            "read_file",
+            "view_file",
+            "view_file_outline",
+            "view_code_item",
+            "view_content_chunk",
+            "list_dir",
+            "list_directory",
+            "grep_search",
+            "find",
+            "find_by_name",
+            "code_search",
+            "codebase_search",
+            "search_in_file",
+            "find_all_references",
+            "search_web",
+            "read_url_content",
+            "update_steps",
+            "Run update_steps",
+            "ask_question",
+            "read_resource",
+            "list_resources",
+            "acp:read_file",
         ] {
             assert!(plan_mode_allows_tool(allowed), "expected allow for {allowed}");
         }
         for denied in [
-            "run_command", "edit_file", "write_file", "replace_file_content",
-            "multi_replace_file_content", "write_to_file", "Bash", "Edit", "delete_directory",
+            "run_command",
+            "edit_file",
+            "write_file",
+            "replace_file_content",
+            "multi_replace_file_content",
+            "write_to_file",
+            "Bash",
+            "Edit",
+            "delete_directory",
         ] {
             assert!(!plan_mode_allows_tool(denied), "expected deny for {denied}");
-        }
-    }
-
-    #[test]
-    fn accept_edits_allows_only_in_workspace_safe_edits() {
-        for safe in [
-            "edit_file", "write_file", "replace_file_content",
-            "multi_replace_file_content", "write_to_file",
-        ] {
-            assert!(accept_edits_allows_tool(safe, true), "in-workspace {safe} allowed");
-            assert!(!accept_edits_allows_tool(safe, false), "outside-workspace {safe} denied");
-        }
-        for unsafe_tool in ["run_command", "Bash", "read_file", "delete_directory", "WebFetch", "Edit"] {
-            assert!(!accept_edits_allows_tool(unsafe_tool, true), "{unsafe_tool} denied");
-            assert!(!accept_edits_allows_tool(unsafe_tool, false), "{unsafe_tool} denied");
         }
     }
 
@@ -615,7 +573,10 @@ mod tests {
         assert_eq!(quota.kind, SilentTurnErrorKind::ResourceExhausted);
         assert!(quota.message.to_lowercase().contains("quota"));
 
-        assert_eq!(extract_silent_turn_error("Port 4290 is listening.", "end_turn"), None);
+        assert_eq!(
+            extract_silent_turn_error("Port 4290 is listening.", "end_turn"),
+            None
+        );
         assert_eq!(extract_silent_turn_error("All good.", "end_turn"), None);
     }
 }

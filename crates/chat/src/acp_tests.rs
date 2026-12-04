@@ -76,7 +76,10 @@ fn a_new_session_lists_its_models() {
     assert_eq!(model_option(&newer).as_deref(), Some("model"));
     assert_eq!(
         model_list(&made),
-        [("gemini-4-hydrogen-high".into(), "Gemini 4 Hydrogen (High)".into()), ("bare".into(), "bare".into())]
+        [
+            ("gemini-4-hydrogen-high".into(), "Gemini 4 Hydrogen (High)".into()),
+            ("bare".into(), "bare".into())
+        ]
     );
 }
 
@@ -89,7 +92,11 @@ fn its_thinking_goes_to_the_activity() {
 #[test]
 fn an_edit_call_brings_its_diff() {
     let call = r#"{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s","update":{"sessionUpdate":"tool_call","toolCallId":"c","kind":"edit","title":"Edit","rawInput":{"filePath":"/w/a.txt"},"content":[{"type":"diff","path":"/w/a.txt","oldText":"old","newText":"new"}]}}}"#;
-    assert!(matches!(classify(call), Msg::Tool { diff: Some(ref d), .. } if d == "@@ /w/a.txt\n-old\n+new"), "{:?}", classify(call));
+    assert!(
+        matches!(classify(call), Msg::Tool { diff: Some(ref d), .. } if d == "@@ /w/a.txt\n-old\n+new"),
+        "{:?}",
+        classify(call)
+    );
 }
 
 #[cfg(unix)]
@@ -145,7 +152,12 @@ const OPENCODE_BASH: &str = r#"{"jsonrpc":"2.0","id":2,"method":"session/request
 #[cfg(unix)]
 #[test]
 fn a_permission_is_named_whole() {
-    let Msg::Permission { ask: Some(ask), options, .. } = classify(OPENCODE_EDIT) else {
+    let Msg::Permission {
+        ask: Some(ask),
+        options,
+        ..
+    } = classify(OPENCODE_EDIT)
+    else {
         panic!("not a permission");
     };
     assert_eq!(
@@ -270,9 +282,17 @@ fn updates_become_the_turns_events() {
     let done = r#"{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s","update":{"sessionUpdate":"tool_call_update","toolCallId":"t1","status":"failed"}}}"#;
     assert!(matches!(classify(done), Msg::Tool { end: Some(false), .. }));
     let cost = r#"{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s","update":{"sessionUpdate":"usage_update","used":11766,"size":200000,"cost":{"amount":0.25,"currency":"USD"}}}}"#;
-    assert_eq!(classify(cost), Msg::Usage { cost: Some(0.25), used: Some(11766), size: Some(200000) });
+    assert_eq!(
+        classify(cost),
+        Msg::Usage {
+            cost: Some(0.25),
+            used: Some(11766),
+            size: Some(200000)
+        }
+    );
     // Anything else asked of us (we offered no file system) is refused.
-    let fs = r#"{"jsonrpc":"2.0","id":1,"method":"fs/write_text_file","params":{"path":"/w/a","content":"x"}}"#;
+    let fs =
+        r#"{"jsonrpc":"2.0","id":1,"method":"fs/write_text_file","params":{"path":"/w/a","content":"x"}}"#;
     assert!(matches!(classify(fs), Msg::Request { .. }));
     assert_eq!(classify("not json"), Msg::Other);
 }
@@ -298,7 +318,10 @@ fn only_the_folders_own_files_are_inside() {
     assert!(inside(&dir, &p("src/a.rs")));
     assert!(inside(&dir, &p("new/deep/file.txt")), "a file not made yet");
     assert!(!inside(&dir, &p(".git/hooks/pre-commit")));
-    assert!(!inside(&dir, &p("vendor/lib/.GIT/config")), "any .git, in any case");
+    assert!(
+        !inside(&dir, &p("vendor/lib/.GIT/config")),
+        "any .git, in any case"
+    );
     assert!(!inside(&dir, &p("../other/a.rs")));
     assert!(!inside(&dir, "src/a.rs"), "a relative path is not trusted");
     assert!(!inside(&dir, "/etc/passwd"));
@@ -331,7 +354,11 @@ struct MockSink {
 
 impl MockSink {
     fn new(reply: Answer) -> Self {
-        Self { asks: Mutex::default(), events: Mutex::default(), reply }
+        Self {
+            asks: Mutex::default(),
+            events: Mutex::default(),
+            reply,
+        }
     }
 }
 
@@ -376,9 +403,19 @@ async fn antigravity_handles_interaction_question_elicitation_and_silent_end_tur
         }
     });
     let launcher: Arc<dyn Launcher> = fake;
-    let mut driver = crate::drivers::acp_on(launcher, "antigravity", Spec::in_dir("/w".into()), None).unwrap();
+    let mut driver =
+        crate::drivers::acp_on(launcher, "antigravity", Spec::in_dir("/w".into()), None).unwrap();
     let sink = MockSink::new(Answer::Reply("I chose: SQLite".into()));
-    let err = driver.send(&Input { text: "hi".into(), ..Input::default() }, &sink).await.unwrap_err();
+    let err = driver
+        .send(
+            &Input {
+                text: "hi".into(),
+                ..Input::default()
+            },
+            &sink,
+        )
+        .await
+        .unwrap_err();
     assert!(err.to_lowercase().contains("fresh conversation"), "got: {err}");
     let asks = sink.asks.lock().unwrap();
     assert_eq!(asks.len(), 2);
@@ -386,9 +423,15 @@ async fn antigravity_handles_interaction_question_elicitation_and_silent_end_tur
     assert_eq!(asks[1].tool, vults_protocol::QUESTION_TOOL);
     let sent = seen.lock().unwrap();
     let perm_reply = sent.iter().find(|v| v["id"] == 90).unwrap();
-    assert_eq!(perm_reply["result"], json!({ "outcome": { "outcome": "selected", "optionId": "sq" } }));
+    assert_eq!(
+        perm_reply["result"],
+        json!({ "outcome": { "outcome": "selected", "optionId": "sq" } })
+    );
     let elic_reply = sent.iter().find(|v| v["id"] == 91).unwrap();
-    assert_eq!(elic_reply["result"], json!({ "action": "accept", "content": { "q0": "SQLite" } }));
+    assert_eq!(
+        elic_reply["result"],
+        json!({ "action": "accept", "content": { "q0": "SQLite" } })
+    );
 }
 
 #[tokio::test]
@@ -418,9 +461,23 @@ async fn non_antigravity_refuses_elicitation_and_antigravity_maps_failure_429() 
     });
     let mut oc = crate::drivers::acp_on(fake_oc, "opencode", Spec::in_dir("/w".into()), None).unwrap();
     let sink = MockSink::new(Answer::Deny);
-    oc.send(&Input { text: "hi".into(), ..Input::default() }, &sink).await.unwrap();
+    oc.send(
+        &Input {
+            text: "hi".into(),
+            ..Input::default()
+        },
+        &sink,
+    )
+    .await
+    .unwrap();
     assert!(sink.asks.lock().unwrap().is_empty());
-    let refused = seen.lock().unwrap().iter().find(|v| v["id"] == 77).unwrap().clone();
+    let refused = seen
+        .lock()
+        .unwrap()
+        .iter()
+        .find(|v| v["id"] == 77)
+        .unwrap()
+        .clone();
     assert_eq!(refused["error"]["code"], -32601);
 
     let fake_agy = Fake::remote(Os::Linux, move |line| {
@@ -437,6 +494,15 @@ async fn non_antigravity_refuses_elicitation_and_antigravity_maps_failure_429() 
         }
     });
     let mut agy = crate::drivers::acp_on(fake_agy, "antigravity", Spec::in_dir("/w".into()), None).unwrap();
-    let err = agy.send(&Input { text: "hi".into(), ..Input::default() }, &sink).await.unwrap_err();
+    let err = agy
+        .send(
+            &Input {
+                text: "hi".into(),
+                ..Input::default()
+            },
+            &sink,
+        )
+        .await
+        .unwrap_err();
     assert!(err.to_lowercase().contains("quota"), "got: {err}");
 }

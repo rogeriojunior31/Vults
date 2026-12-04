@@ -368,8 +368,8 @@ fn turn_params(thread: &str, input: Vec<Value>, spec: &Spec) -> Value {
     } else {
         (json!("untrusted"), json!({ "type": "workspaceWrite" }))
     };
-    let mut params =
-        json!({ "threadId": thread, "input": input, "approvalPolicy": approval, "sandboxPolicy": sandbox });
+    // `summary: auto`: some models' catalog default is `none`, which leaves the thinking view empty.
+    let mut params = json!({ "threadId": thread, "input": input, "approvalPolicy": approval, "sandboxPolicy": sandbox, "summary": "auto" });
     // The model and effort go with each turn too: changed mid-conversation, the next turn uses them.
     if let Some(model) = &spec.model {
         params["model"] = json!(model);
@@ -695,7 +695,7 @@ impl AppServer {
                     continue;
                 }
                 Pick::Steer(req) => {
-                    let params = json!({ "threadId": self.thread, "turnId": turn_id, "input": [{ "type": "text", "text": req.text }] });
+                    let params = json!({ "threadId": self.thread, "expectedTurnId": turn_id, "input": [{ "type": "text", "text": req.text }] }); // `expectedTurnId`, not `turnId`: else Codex refuses every steer.
                     match self.send("turn/steer", params).await {
                         Ok(sid) => {
                             in_flight = Some(InFlightSteer::new(sid, req));

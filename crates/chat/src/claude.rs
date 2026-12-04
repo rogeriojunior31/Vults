@@ -39,6 +39,8 @@ pub(crate) enum Line {
         input: Value,
         detail: String,
     },
+    /// An MCP server asked the user to fill a form (`elicitation`): Claude Code waits for the answer.
+    Elicitation(String),
     /// Tools that began (`tool_use` in an assistant message) or ended (`tool_result`).
     Tools(Vec<Event>),
     /// Work that may outlive the turn began: a subagent (`local_agent`) or a background command.
@@ -154,7 +156,9 @@ pub(crate) fn command_on(
         // prompt tool stays: a question (AskUserQuestion) still reaches the user.
         cmd.args(["--permission-mode", "bypassPermissions"]);
     } else if spec.accept_edits {
-        cmd.args(["--permission-mode", "acceptEdits"]);
+        // Never Claude Code's own `acceptEdits`: its edits would skip the prompt tool, so no policy
+        // (a deny beats an allow) and no audit line. Vults' Accept edits tier answers them instead.
+        cmd.args(["--permission-mode", "default"]);
     } else if spec.settings != Settings::Isolated {
         // The user's rules and MCPs, as in their terminal; but a `defaultMode` that skips the
         // cards (`acceptEdits`, `bypassPermissions`) never applies unless chosen.
@@ -331,6 +335,9 @@ pub(crate) fn parse(raw: &str) -> Line {
                 input,
                 detail,
             }
+        }
+        Some("control_request") if v["request"]["subtype"] == "elicitation" => {
+            Line::Elicitation(v["request_id"].as_str().unwrap_or_default().to_string())
         }
         // Whole messages: the tools the assistant called, and their results coming back.
         Some("assistant") | Some("user") => {
@@ -573,11 +580,19 @@ pub(crate) fn decision_for(id: &str, tool: &str, answer: Option<&Answer>, input:
         input,
         answer.and_then(Answer::words),
     );
+    // Leaving the plan goes back to `default`, never Claude Code's `acceptEdits`: the edits that
+    // follow still reach the prompt tool, where Vults' session Accept edits answers them under the
+    // user's policies and audits each one.
     if tool == "ExitPlanMode" && matches!(answer, Some(Answer::AllowAcceptingEdits)) {
         v["response"]["response"]["updatedPermissions"] =
-            json!([{"type": "setMode", "mode": "acceptEdits", "destination": "session"}]);
+            json!([{"type": "setMode", "mode": "default", "destination": "session"}]);
     }
     v
+}
+
+/// The answer to an MCP elicitation Vults can't show: declined.
+pub(crate) fn elicitation_declined(id: &str) -> Value {
+    json!({ "type": "control_response", "response": { "subtype": "success", "request_id": id, "response": { "action": "decline" } } })
 }
 
 /// An interrupt, as Claude Code's control channel takes it.
@@ -799,6 +814,11 @@ async fn run(
                     sink.event(e).await;
                 }
             }
+            // No form for it yet: declined at once, so the MCP tool gets its answer instead of
+            // the turn hanging until the server gives up.
+            Line::Elicitation(req) => {
+                let _ = write(&mut stdin, &elicitation_declined(&req)).await;
+            }
             Line::Permission {
                 id: req,
                 tool,
@@ -950,6 +970,10 @@ async fn write(stdin: &mut crate::launch::Stdin, msg: &Value) -> Result<(), Stri
         .map_err(|e| e.to_string())?;
     stdin.flush().await.map_err(|e| e.to_string())
 }
+
+#[cfg(test)]
+#[path = "claude_line_tests.rs"]
+mod line_tests;
 
 #[cfg(test)]
 mod tests {
@@ -1105,39 +1129,6 @@ mod tests {
                 target: "Read · /w/a.rs".into(),
                 detail: "/w/a.rs".into()
             }])
-        );
-    }
-
-    #[test]
-    fn stream_lines() {
-        assert_eq!(
-            parse(r#"{"type":"system","subtype":"init","session_id":"fb2e2e41-1"}"#),
-            Line::Session("fb2e2e41-1".into())
-        );
-        assert_eq!(
-            parse(
-                r#"{"type":"stream_event","event":{"type":"content_block_delta","delta":{"type":"text_delta","text":"hi"}}}"#
-            ),
-            Line::Text("hi".into())
-        );
-        assert_eq!(
-            parse(
-                r#"{"type":"control_request","request_id":"fc62","request":{"subtype":"can_use_tool","tool_name":"Bash","input":{"command":"touch perm-test.txt","description":"Create it"},"description":"Create it"}}"#
-            ),
-            Line::Permission {
-                id: "fc62".into(),
-                tool: "Bash".into(),
-                input: json!({ "command": "touch perm-test.txt", "description": "Create it" }),
-                detail: "touch perm-test.txt".into(),
-            }
-        );
-        assert_eq!(
-            parse(r#"{"type":"result","subtype":"success","is_error":false,"result":"ok"}"#),
-            Line::Done(None)
-        );
-        assert_eq!(
-            parse(r#"{"type":"result","is_error":true,"result":"Credit balance is too low"}"#),
-            Line::Failed("Credit balance is too low".into())
         );
     }
 

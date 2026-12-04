@@ -1,5 +1,5 @@
 # Segurança
-<!-- source: 1f2af53f9a73 -->
+<!-- source: 73e114f93ec7 -->
 
 O que o Vults promete:
 
@@ -214,6 +214,7 @@ acesso ao app.
 | Os cards e as respostas de um telefone pareado (**Settings → Phone**, desligado até você ligar) | O app: cada card que ele manda, e uma leitura da caixa de cada telefone a cada 25 s; pelo portão de rede (10.000 por dia) | O relay que você escolheu, que só vê mensagens seladas; em **Direto**, este computador escuta no endereço que você deu | `crates/relay/src/client.rs`, `app/src/phone.rs` |
 | A lista de modelos do Codex | Você, abrindo o seletor de modelo do chat com o Codex (uma vez por execução) | O `codex` em que você fez login, pelo `model/list` do `codex app-server` | `crates/chat/src/codex_server.rs` |
 | Um turno do chat pelo `claude` ou pelo `codex` | Você, a cada mensagem | O motor que você escolheu; a CLI fala com o próprio serviço no seu login | `crates/chat/src/claude.rs`, `codex.rs`, `codex_server.rs` |
+| Uma pergunta paralela (`/btw <pergunta>` no Chat) | Você, ao digitá-la | O motor da conversa, numa execução única, sem ferramentas e sem salvar: `claude -p` sem ferramentas, configurações, servidores MCP nem comandos de barra, ou `codex exec` somente leitura numa conversa do Codex | `crates/chat/src/btw.rs`, `app/src/chat/btw_ops.rs` |
 | Uma sessão retomada (o `claude` ou o `codex app-server` na pasta existente dela) | Você, ao digitar `/continue <palavras>` no Chat; `/continue stop` para apenas essa execução | A CLI fala com o próprio serviço no seu login, no sandbox dela, cada comando perguntando antes | `app/src/continuation.rs`, `crates/chat/src/claude.rs`, `codex_server.rs` |
 | A leitura de uso do Codex (`account/rateLimits/read`, pelo `codex app-server`) | O app, a cada 5 minutos e meio minuto depois que uma janela reinicia, nunca com a tela bloqueada | **Settings → General → Codex usage**, pelo portão de rede (400 por dia). Com o Lab *Agents in WSL* ligado, o `codex` de cada distro que você ligou é consultado do mesmo jeito lá, para a conta com login lá, com os próprios 400 | `app/src/usage.rs`, `app/src/usage_machines.rs` |
 | Leitura nativa da franquia do Claude (`get_usage`; uma vez por execução, a resposta de `initialize` com o nome do plano) | O app, a cada 5 minutos, nunca com a tela bloqueada; sem criar prompt de modelo ou sessão | **Settings → General → Claude usage**, independente e desligado por padrão, pelo portão de rede (400 por dia). Relatórios locais da linha de status continuam independentes. Com o Lab *Agents in WSL* ligado, o Claude Code de cada distro que você ligou é consultado do mesmo jeito lá, com os próprios 400; os reinícios guardados dele também, cada máquina com os próprios limites | `app/src/usage.rs`, `app/src/usage_machines.rs`, `crates/chat/src/claude_account.rs` |

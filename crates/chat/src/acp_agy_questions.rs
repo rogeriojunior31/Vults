@@ -9,8 +9,14 @@ use crate::acp_agy;
 use crate::drivers::Stop;
 use crate::{full, target};
 
-const CHOICE_PREFIXES: &[&str] = &["I chose:", "Elegí:", "Escolhi:", "我选择了："];
-const PLACEHOLDERS: &[&str] = &["question", "interaction", "ask", "askuserquestion", "ask_question"];
+const CHOICE_PREFIXES: &[&str] = &["I chose:", "Elegí:", "Escolhi:", "我选择了："]; // check-english:allow (the translated reply prefixes the UI sends)
+const PLACEHOLDERS: &[&str] = &[
+    "question",
+    "interaction",
+    "ask",
+    "askuserquestion",
+    "ask_question",
+];
 
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct ElicitationQuestion {
@@ -35,7 +41,10 @@ pub(crate) fn is_interaction_question(tool_call_id: &str) -> bool {
 }
 
 fn non_empty(v: &Value) -> Option<String> {
-    v.as_str().map(str::trim).filter(|s| !s.is_empty()).map(str::to_string)
+    v.as_str()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string)
 }
 
 fn strip_choice_prefix(words: &str) -> &str {
@@ -47,9 +56,16 @@ fn strip_choice_prefix(words: &str) -> &str {
 }
 
 fn content_text(call: &Value) -> Option<String> {
-    let joined = call["content"].as_array()?.iter().filter_map(|c| {
-        c.get("content").and_then(|inner| non_empty(&inner["text"])).or_else(|| non_empty(&c["text"]))
-    }).collect::<Vec<_>>().join("\n");
+    let joined = call["content"]
+        .as_array()?
+        .iter()
+        .filter_map(|c| {
+            c.get("content")
+                .and_then(|inner| non_empty(&inner["text"]))
+                .or_else(|| non_empty(&c["text"]))
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
     (!joined.trim().is_empty()).then_some(joined)
 }
 
@@ -58,21 +74,41 @@ fn content_text(call: &Value) -> Option<String> {
 pub(crate) fn interaction_question_ask(params: &Value) -> Option<(Ask, Vec<(String, String)>)> {
     let call = &params["toolCall"];
     let id = non_empty(&call["toolCallId"]).filter(|s| is_interaction_question(s))?;
-    let options: Vec<(String, String)> = params["options"].as_array()?.iter().filter_map(|o| {
-        let option_id = non_empty(&o["optionId"])?;
-        let label = non_empty(&o["name"]).or_else(|| non_empty(&o["label"])).unwrap_or_else(|| option_id.clone());
-        Some((label, option_id))
-    }).collect();
+    let options: Vec<(String, String)> = params["options"]
+        .as_array()?
+        .iter()
+        .filter_map(|o| {
+            let option_id = non_empty(&o["optionId"])?;
+            let label = non_empty(&o["name"])
+                .or_else(|| non_empty(&o["label"]))
+                .unwrap_or_else(|| option_id.clone());
+            Some((label, option_id))
+        })
+        .collect();
     if options.is_empty() {
         return None;
     }
     let raw = &call["rawInput"];
     let title = non_empty(&call["title"]);
-    let specific = title.as_ref().filter(|t| !PLACEHOLDERS.iter().any(|p| t.eq_ignore_ascii_case(p))).cloned();
-    let question = ["question", "prompt", "message", "text"].iter().find_map(|k| non_empty(&raw[*k]))
-        .or(specific).or_else(|| content_text(call)).or(title)
-        .or_else(|| ["question", "message", "title"].iter().find_map(|k| non_empty(&params[*k])))?;
-    let opt_json: Vec<Value> = options.iter().map(|(label, _)| json!({ "label": label })).collect();
+    let specific = title
+        .as_ref()
+        .filter(|t| !PLACEHOLDERS.iter().any(|p| t.eq_ignore_ascii_case(p)))
+        .cloned();
+    let question = ["question", "prompt", "message", "text"]
+        .iter()
+        .find_map(|k| non_empty(&raw[*k]))
+        .or(specific)
+        .or_else(|| content_text(call))
+        .or(title)
+        .or_else(|| {
+            ["question", "message", "title"]
+                .iter()
+                .find_map(|k| non_empty(&params[*k]))
+        })?;
+    let opt_json: Vec<Value> = options
+        .iter()
+        .map(|(label, _)| json!({ "label": label }))
+        .collect();
     let ask = Ask {
         id,
         tool: vults_protocol::QUESTION_TOOL.to_string(),
@@ -88,9 +124,21 @@ fn match_option<'a>(options: &'a [(String, String)], reply: &str) -> Option<&'a 
     if needle.is_empty() {
         return None;
     }
-    options.iter().find(|(l, v)| l.trim() == needle || v.trim() == needle)
-        .or_else(|| options.iter().find(|(l, v)| l.trim().eq_ignore_ascii_case(needle) || v.trim().eq_ignore_ascii_case(needle)))
-        .or_else(|| needle.parse::<usize>().ok()?.checked_sub(1).and_then(|i| options.get(i)))
+    options
+        .iter()
+        .find(|(l, v)| l.trim() == needle || v.trim() == needle)
+        .or_else(|| {
+            options
+                .iter()
+                .find(|(l, v)| l.trim().eq_ignore_ascii_case(needle) || v.trim().eq_ignore_ascii_case(needle))
+        })
+        .or_else(|| {
+            needle
+                .parse::<usize>()
+                .ok()?
+                .checked_sub(1)
+                .and_then(|i| options.get(i))
+        })
 }
 
 /// Maps the human's [`Answer`] for an `interaction_*` question to an ACP permission outcome.
@@ -100,7 +148,9 @@ pub(crate) fn interaction_question_outcome(options: &[(String, String)], answer:
         Some(Answer::Allow | Answer::AllowInConversation | Answer::AllowAcceptingEdits) => {
             options.first().map(|(_, id)| id.as_str())
         }
-        Some(Answer::Reply(words)) => match_option(options, strip_choice_prefix(words)).map(|(_, id)| id.as_str()),
+        Some(Answer::Reply(words)) => {
+            match_option(options, strip_choice_prefix(words)).map(|(_, id)| id.as_str())
+        }
     };
     match selected {
         Some(option_id) => json!({ "outcome": { "outcome": "selected", "optionId": option_id } }),
@@ -116,14 +166,25 @@ fn parse_q_index(key: &str) -> Option<usize> {
 }
 
 fn schema_options(prop: &Value) -> Vec<(String, String)> {
-    if let Some(items) = prop["oneOf"].as_array().or_else(|| prop["items"]["oneOf"].as_array()) {
-        return items.iter().filter_map(|o| {
-            let value = non_empty(&o["const"]).or_else(|| non_empty(&o["title"]))?;
-            Some((non_empty(&o["title"]).unwrap_or_else(|| value.clone()), value))
-        }).collect();
+    if let Some(items) = prop["oneOf"]
+        .as_array()
+        .or_else(|| prop["items"]["oneOf"].as_array())
+    {
+        return items
+            .iter()
+            .filter_map(|o| {
+                let value = non_empty(&o["const"]).or_else(|| non_empty(&o["title"]))?;
+                Some((non_empty(&o["title"]).unwrap_or_else(|| value.clone()), value))
+            })
+            .collect();
     }
-    prop["enum"].as_array().or_else(|| prop["items"]["enum"].as_array()).into_iter().flatten()
-        .filter_map(|v| non_empty(v).map(|s| (s.clone(), s))).collect()
+    prop["enum"]
+        .as_array()
+        .or_else(|| prop["items"]["enum"].as_array())
+        .into_iter()
+        .flatten()
+        .filter_map(|v| non_empty(v).map(|s| (s.clone(), s)))
+        .collect()
 }
 
 /// Parses an Antigravity ACP `elicitation/create` request (`ask_question` JSON Schema with
@@ -134,13 +195,25 @@ pub(crate) fn elicitation_question_ask(params: &Value) -> Option<(Ask, Elicitati
     }
     let schema = params.get("requestedSchema").filter(|v| v.is_object())?;
     let props = schema["properties"].as_object()?;
-    let required: HashSet<&str> = schema["required"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
-    let mut q_keys: Vec<(usize, String)> = props.keys().filter_map(|k| parse_q_index(k).map(|i| (i, k.clone()))).collect();
+    let required: HashSet<&str> = schema["required"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .collect();
+    let mut q_keys: Vec<(usize, String)> = props
+        .keys()
+        .filter_map(|k| parse_q_index(k).map(|i| (i, k.clone())))
+        .collect();
     q_keys.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
     let keys: Vec<String> = if !q_keys.is_empty() {
         q_keys.into_iter().map(|(_, k)| k).collect()
     } else {
-        props.keys().filter(|k| k.strip_suffix("_other").is_none_or(|b| !props.contains_key(b))).cloned().collect()
+        props
+            .keys()
+            .filter(|k| k.strip_suffix("_other").is_none_or(|b| !props.contains_key(b)))
+            .cloned()
+            .collect()
     };
     if keys.is_empty() {
         return None;
@@ -168,10 +241,17 @@ pub(crate) fn elicitation_question_ask(params: &Value) -> Option<(Ask, Elicitati
         })
         .collect();
     let first = &questions[0].prompt;
-    let q_json: Vec<Value> = questions.iter().map(|q| {
-        let opts: Vec<Value> = q.options.iter().map(|(label, _)| json!({ "label": label })).collect();
-        json!({ "question": q.prompt, "options": opts })
-    }).collect();
+    let q_json: Vec<Value> = questions
+        .iter()
+        .map(|q| {
+            let opts: Vec<Value> = q
+                .options
+                .iter()
+                .map(|(label, _)| json!({ "label": label }))
+                .collect();
+            json!({ "question": q.prompt, "options": opts })
+        })
+        .collect();
     let ask = Ask {
         id: non_empty(&params["elicitationId"]).unwrap_or_else(|| "elicitation".to_string()),
         tool: vults_protocol::QUESTION_TOOL.to_string(),
@@ -192,7 +272,11 @@ fn insert_answer(content: &mut Map<String, Value>, q: &ElicitationQuestion, raw_
         content.insert(q.key.clone(), val(schema_value));
     } else if let Some(other_key) = &q.other_key {
         content.insert(other_key.clone(), json!(reply));
-        if let Some((_, other_val)) = q.options.iter().find(|(l, v)| l.eq_ignore_ascii_case("other") || v.eq_ignore_ascii_case("other")) {
+        if let Some((_, other_val)) = q
+            .options
+            .iter()
+            .find(|(l, v)| l.eq_ignore_ascii_case("other") || v.eq_ignore_ascii_case("other"))
+        {
             content.insert(q.key.clone(), val(other_val));
         }
     } else {
@@ -214,10 +298,17 @@ impl ElicitationSchema {
                     if let Some(default) = &q.default {
                         content.insert(q.key.clone(), default.clone());
                     } else if let Some((_, value)) = q.options.first() {
-                        content.insert(q.key.clone(), if q.is_array { json!([value]) } else { json!(value) });
+                        content.insert(
+                            q.key.clone(),
+                            if q.is_array { json!([value]) } else { json!(value) },
+                        );
                     }
                 }
-                if self.questions.iter().any(|q| q.required && !content.contains_key(&q.key)) {
+                if self
+                    .questions
+                    .iter()
+                    .any(|q| q.required && !content.contains_key(&q.key))
+                {
                     json!({ "action": "cancel" })
                 } else {
                     json!({ "action": "accept", "content": Value::Object(content) })
@@ -236,7 +327,9 @@ impl ElicitationSchema {
                     let mut matched = false;
                     for q in &self.questions {
                         if let Some(rest) = lines.iter().find_map(|l| {
-                            l.strip_prefix(&q.prompt).map(|r| r.trim_start_matches([':', ' ']).trim()).filter(|r| !r.is_empty())
+                            l.strip_prefix(&q.prompt)
+                                .map(|r| r.trim_start_matches([':', ' ']).trim())
+                                .filter(|r| !r.is_empty())
                         }) {
                             matched = true;
                             insert_answer(&mut content, q, rest);
@@ -279,7 +372,10 @@ pub(crate) async fn handle_interaction_question(
         return Some(json!({ "outcome": { "outcome": "cancelled" } }));
     }
     let chosen = ask_with_stop(stop, sink, ask).await;
-    Some(interaction_question_outcome(&options, (!stop.pressed()).then_some(chosen).flatten().as_ref()))
+    Some(interaction_question_outcome(
+        &options,
+        (!stop.pressed()).then_some(chosen).flatten().as_ref(),
+    ))
 }
 
 pub(crate) async fn handle_elicitation_request(
@@ -321,18 +417,30 @@ mod tests {
         let (ask, options) = interaction_question_ask(&params).unwrap();
         assert_eq!(ask.tool, vults_protocol::QUESTION_TOOL);
         assert_eq!(ask.input["questions"][0]["question"], "Which database?");
-        assert_eq!(ask.input["questions"][0]["options"], json!([{ "label": "Postgres" }, { "label": "SQLite" }]));
+        assert_eq!(
+            ask.input["questions"][0]["options"],
+            json!([{ "label": "Postgres" }, { "label": "SQLite" }])
+        );
         assert_eq!(
             interaction_question_outcome(&options, Some(&Answer::Reply("I chose: SQLite".into()))),
             json!({ "outcome": { "outcome": "selected", "optionId": "opt_sq" } })
         );
         assert_eq!(
-            interaction_question_outcome(&options, Some(&Answer::Reply("Elegí: Postgres".into()))),
+            interaction_question_outcome(&options, Some(&Answer::Reply("Elegí: Postgres".into()))), // check-english:allow
             json!({ "outcome": { "outcome": "selected", "optionId": "opt_pg" } })
         );
-        assert_eq!(interaction_question_outcome(&options, Some(&Answer::Deny)), json!({ "outcome": { "outcome": "cancelled" } }));
-        assert_eq!(interaction_question_outcome(&options, Some(&Answer::Reply("other".into()))), json!({ "outcome": { "outcome": "cancelled" } }));
-        assert_eq!(interaction_question_outcome(&options, None), json!({ "outcome": { "outcome": "cancelled" } }));
+        assert_eq!(
+            interaction_question_outcome(&options, Some(&Answer::Deny)),
+            json!({ "outcome": { "outcome": "cancelled" } })
+        );
+        assert_eq!(
+            interaction_question_outcome(&options, Some(&Answer::Reply("other".into()))),
+            json!({ "outcome": { "outcome": "cancelled" } })
+        );
+        assert_eq!(
+            interaction_question_outcome(&options, None),
+            json!({ "outcome": { "outcome": "cancelled" } })
+        );
     }
 
     #[test]
@@ -358,7 +466,9 @@ mod tests {
         assert_eq!(ask.input["questions"][0]["question"], "Which framework?");
         assert_eq!(ask.input["questions"][1]["question"], "Enable metrics?");
         assert_eq!(
-            schema.response(Some(&Answer::Reply("Which framework? Axum\nEnable metrics? Yes please".into()))),
+            schema.response(Some(&Answer::Reply(
+                "Which framework? Axum\nEnable metrics? Yes please".into()
+            ))),
             json!({ "action": "accept", "content": { "q0": "axum", "q1": "Yes please" } })
         );
         let single = json!({
@@ -376,7 +486,10 @@ mod tests {
             single_schema.response(Some(&Answer::Reply("Rocket".into()))),
             json!({ "action": "accept", "content": { "q0": "Other", "q0_other": "Rocket" } })
         );
-        assert_eq!(single_schema.response(Some(&Answer::Deny)), json!({ "action": "decline" }));
+        assert_eq!(
+            single_schema.response(Some(&Answer::Deny)),
+            json!({ "action": "decline" })
+        );
         assert_eq!(single_schema.response(None), json!({ "action": "cancel" }));
     }
 }

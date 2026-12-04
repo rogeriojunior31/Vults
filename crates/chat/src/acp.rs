@@ -19,8 +19,8 @@ use vults_agents::driver::{
     AgentDriver, Ask, BoxFuture, EndReason, Event, Input, Interrupter, Sink, Spec, SteerOutcome, Usage,
 };
 
-use crate::{acp_agy, acp_agy_questions};
 use crate::drivers::{Release, Stop};
+use crate::{acp_agy, acp_agy_questions};
 use crate::{full, prompt, target};
 
 /// An agent that speaks ACP, and how it is started.
@@ -239,7 +239,17 @@ fn update(u: &Value) -> Msg {
             let fields: &[&str] = if u["kind"] == "execute" {
                 &["command", "cmd", "CommandLine", "commandLine"]
             } else {
-                &["AbsolutePath", "TargetFile", "filePath", "filepath", "file_path", "path", "url", "query", "pattern"]
+                &[
+                    "AbsolutePath",
+                    "TargetFile",
+                    "filePath",
+                    "filepath",
+                    "file_path",
+                    "path",
+                    "url",
+                    "query",
+                    "pattern",
+                ]
             };
             let located = u["kind"] != "execute";
             let tool = tool_name(u["kind"].as_str().unwrap_or_default(), &text("title"));
@@ -399,7 +409,17 @@ fn shell_words(parts: &[Value]) -> Option<String> {
 
 /// The keys a command's input may hold besides its command and its folder: anything else could
 /// change what runs, unseen on the card.
-const COMMAND_KEYS: &[&str] = &["command", "cmd", "cwd", "workdir", "dir_path", "directory", "description", "timeout", "is_background"];
+const COMMAND_KEYS: &[&str] = &[
+    "command",
+    "cmd",
+    "cwd",
+    "workdir",
+    "dir_path",
+    "directory",
+    "description",
+    "timeout",
+    "is_background",
+];
 
 /// The card for a permission, named whole: the command, or the file and its change, or the address.
 /// None when it can't be (no command, input it doesn't know, no file or more than one, a path that
@@ -463,9 +483,17 @@ fn ask_of(call: &Value) -> Option<Ask> {
             );
             let named = paths.len();
             paths.extend(
-                ["AbsolutePath", "TargetFile", "filePath", "filepath", "file_path", "path", "absolute_path"]
-                    .iter()
-                    .filter_map(|k| raw[*k].as_str().map(str::to_string)),
+                [
+                    "AbsolutePath",
+                    "TargetFile",
+                    "filePath",
+                    "filepath",
+                    "file_path",
+                    "path",
+                    "absolute_path",
+                ]
+                .iter()
+                .filter_map(|k| raw[*k].as_str().map(str::to_string)),
             );
             if paths.iter().any(|p| p.contains('\n')) {
                 return None;
@@ -619,7 +647,9 @@ fn tail_stderr(stderr: Stdout) -> Arc<std::sync::Mutex<String>> {
 /// A refusal that means the agent wants its user signed in first.
 fn wants_sign_in(error: &str) -> bool {
     let e = error.to_lowercase();
-    ["auth", "sign in", "log in", "login", "credential"].iter().any(|w| e.contains(w))
+    ["auth", "sign in", "log in", "login", "credential"]
+        .iter()
+        .any(|w| e.contains(w))
 }
 
 impl Drop for Conn {
@@ -884,12 +914,17 @@ pub async fn models_on(
 }
 
 fn config_option<'a>(v: &'a Value, category: &str) -> Option<&'a Value> {
-    v["configOptions"].as_array()?.iter().find(|o| o["category"] == category)
+    v["configOptions"]
+        .as_array()?
+        .iter()
+        .find(|o| o["category"] == category)
 }
 
 /// The id of a session's model option (`configOptions`, category `model`), if it has one.
 fn model_option(session: &Value) -> Option<String> {
-    config_option(session, "model")?["id"].as_str().map(str::to_string)
+    config_option(session, "model")?["id"]
+        .as_str()
+        .map(str::to_string)
 }
 
 /// The model a new session runs: its model option's value (newer agents), else
@@ -948,7 +983,12 @@ impl AcpDriver {
     }
 
     /// A driver whose agent runs on `launcher`'s machine; `spec`'s paths are that machine's.
-    pub fn on(launcher: Arc<dyn Launcher>, agent: &'static Agent, spec: Spec, session: Option<String>) -> Self {
+    pub fn on(
+        launcher: Arc<dyn Launcher>,
+        agent: &'static Agent,
+        spec: Spec,
+        session: Option<String>,
+    ) -> Self {
         Self {
             agent,
             launcher,
@@ -973,7 +1013,11 @@ impl AcpDriver {
         // An agent that can't resume a session starts a new one, its brief sent again. One that
         // resumes without replaying is asked that way: a load replays every tool call again.
         let resume = self.session.clone().filter(|_| conn.load || conn.resume);
-        let method = if conn.resume { "session/resume" } else { "session/load" };
+        let method = if conn.resume {
+            "session/resume"
+        } else {
+            "session/load"
+        };
         let resumed = match resume {
             Some(id) => {
                 let params = json!({ "sessionId": id, "cwd": cwd, "mcpServers": mcp_servers(&self.spec) });
@@ -987,7 +1031,9 @@ impl AcpDriver {
             None => {
                 let mut params = json!({ "cwd": cwd, "mcpServers": mcp_servers(&self.spec) });
                 let instructions = crate::instructions(&self.spec);
-                if let Some(meta) = acp_agy::session_new_meta(Some(instructions.as_str()), conn.system_prompt_append) {
+                if let Some(meta) =
+                    acp_agy::session_new_meta(Some(instructions.as_str()), conn.system_prompt_append)
+                {
                     params["_meta"] = meta;
                 }
                 let mut made = conn.call("session/new", params.clone()).await;
@@ -1006,7 +1052,10 @@ impl AcpDriver {
                     }
                 })?;
                 conn.opened(&made);
-                let id = made["sessionId"].as_str().filter(|s| !s.is_empty()).ok_or("no session id")?;
+                let id = made["sessionId"]
+                    .as_str()
+                    .filter(|s| !s.is_empty())
+                    .ok_or("no session id")?;
                 self.session = Some(id.to_string());
                 self.primed = params.get("_meta").is_some();
                 self.fresh = true;
@@ -1063,8 +1112,8 @@ impl AcpDriver {
         let id = conn.send("session/prompt", body).await?;
         self.primed = true;
         let mut pending: std::collections::HashSet<u64> = [id].into_iter().collect();
-        let _steers = acp_agy::is_antigravity(self.agent.name)
-            .then(|| crate::drivers::TakeSteers::new(&self.stop));
+        let _steers =
+            acp_agy::is_antigravity(self.agent.name).then(|| crate::drivers::TakeSteers::new(&self.stop));
         let mut stopping = false;
         let mut cost: Option<f64> = None;
         let mut last_usage: Option<Usage> = None;
@@ -1145,11 +1194,8 @@ impl AcpDriver {
                     self.conn = Some(conn);
                     if !stopping
                         && result["stopReason"].as_str() != Some("cancelled")
-                        && let Some(err) = acp_agy::silent_turn_error_from_response(
-                            self.agent.name,
-                            &reply_text,
-                            &result,
-                        )
+                        && let Some(err) =
+                            acp_agy::silent_turn_error_from_response(self.agent.name, &reply_text, &result)
                     {
                         return Ok(EndReason::Failed(err.message));
                     }
@@ -1170,25 +1216,37 @@ impl AcpDriver {
                         return Err(acp_agy::format_failure_message(self.agent.name, &message));
                     }
                 }
-                Msg::Permission { id: req, ask, options, call, params } => {
+                Msg::Permission {
+                    id: req,
+                    ask,
+                    options,
+                    call,
+                    params,
+                } => {
                     if let (Some(id), Some(diff)) = (call["toolCallId"].as_str(), change_of(&call)) {
                         changes.insert(id.to_string(), diff);
                     }
                     if let Some(ans) = acp_agy_questions::handle_interaction_question(
-                        self.agent.name, &params, stopping, &self.stop, sink,
-                    ).await {
+                        self.agent.name,
+                        &params,
+                        stopping,
+                        &self.stop,
+                        sink,
+                    )
+                    .await
+                    {
                         conn.answer(&req, ans).await?;
                         continue;
                     }
                     if stopping {
-                        conn.answer(&req, json!({ "outcome": { "outcome": "cancelled" } })).await?;
+                        conn.answer(&req, json!({ "outcome": { "outcome": "cancelled" } }))
+                            .await?;
                         continue;
                     }
                     let ask = said.ask(&call, ask);
-                    let allow = if let Some(auto) = acp_agy::permission_decision(
-                        self.agent.name, input.plan_mode, self.spec.accept_edits,
-                        &call, ask.as_ref(), &self.spec.dir, inside,
-                    ) {
+                    let allow = if let Some(auto) =
+                        acp_agy::permission_decision(self.agent.name, input.plan_mode, &call, ask.as_ref())
+                    {
                         auto
                     } else if let Some(ask) = ask {
                         tokio::select! { biased; () = stop.wait() => false, a = sink.ask(ask) => a.allows() }
@@ -1205,10 +1263,21 @@ impl AcpDriver {
                     };
                     conn.answer(&req, answer).await?;
                 }
-                Msg::Request { id: req, method, params } => {
+                Msg::Request {
+                    id: req,
+                    method,
+                    params,
+                } => {
                     if let Some(ans) = acp_agy_questions::handle_elicitation_request(
-                        self.agent.name, &method, &params, stopping, &self.stop, sink,
-                    ).await {
+                        self.agent.name,
+                        &method,
+                        &params,
+                        stopping,
+                        &self.stop,
+                        sink,
+                    )
+                    .await
+                    {
                         conn.answer(&req, ans).await?;
                     } else {
                         conn.refuse(&req).await?;
@@ -1226,14 +1295,29 @@ impl AcpDriver {
                 }
                 Msg::Thought(t) => sink.event(Event::Reasoning(t)).await,
                 Msg::Plan(steps) => sink.event(Event::Plan(steps)).await,
-                Msg::Tool { id, tool, detail, end, mutates, kind, input, diff } => {
+                Msg::Tool {
+                    id,
+                    tool,
+                    detail,
+                    end,
+                    mutates,
+                    kind,
+                    input,
+                    diff,
+                } => {
                     after_tool = true;
                     let effective_tool = tools.get(&id).map(|(t, _)| t.as_str()).unwrap_or(&tool);
                     let detail = detail.or_else(|| {
-                        input.as_ref().and_then(|v| acp_agy::extract_update_steps_summary(effective_tool, v))
+                        input
+                            .as_ref()
+                            .and_then(|v| acp_agy::extract_update_steps_summary(effective_tool, v))
                     });
                     let plan_steps = (!foreign)
-                        .then(|| input.as_ref().and_then(|v| acp_agy::extract_update_steps(effective_tool, v)))
+                        .then(|| {
+                            input
+                                .as_ref()
+                                .and_then(|v| acp_agy::extract_update_steps(effective_tool, v))
+                        })
                         .flatten();
                     said.note(&id, kind, input);
                     // What its own settings allow it runs unasked, as in its terminal: the
@@ -1241,15 +1325,23 @@ impl AcpDriver {
                     if mutates && end == Some(true) && !allowed.contains(&id) {
                         let (tool, _) = tools.get(&id).cloned().unwrap_or((tool.clone(), false));
                         let what = detail.clone().unwrap_or_default();
-                        sink.event(Event::Unasked { target: target(&tool, &what), tool }).await;
+                        sink.event(Event::Unasked {
+                            target: target(&tool, &what),
+                            tool,
+                        })
+                        .await;
                     }
                     let (tool, told) = tools.entry(id.clone()).or_insert((tool, false)).clone();
                     // Its step is told once it says what it acts on, or when it ends without.
                     if !told && (detail.is_some() || end.is_some()) {
                         let detail = detail.unwrap_or_default();
                         sink.event(Event::ToolStart {
-                            id: id.clone(), target: target(&tool, &detail), tool: tool.clone(), detail,
-                        }).await;
+                            id: id.clone(),
+                            target: target(&tool, &detail),
+                            tool: tool.clone(),
+                            detail,
+                        })
+                        .await;
                         tools.insert(id.clone(), (tool, true));
                     }
                     if let Some(steps) = plan_steps {
@@ -1270,7 +1362,11 @@ impl AcpDriver {
                         tools.remove(&id);
                     }
                 }
-                Msg::Usage { cost: total, used, size } => {
+                Msg::Usage {
+                    cost: total,
+                    used,
+                    size,
+                } => {
                     if total.is_some() {
                         cost = total;
                     }

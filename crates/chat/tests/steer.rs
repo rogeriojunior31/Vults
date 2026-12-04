@@ -281,7 +281,7 @@ async fn codex_app_server_steer_maps_steered_refused_and_indeterminate() {
     assert_eq!(sent.len(), 3);
     assert_eq!(
         sent[0]["params"],
-        serde_json::json!({ "threadId": "th-1", "turnId": "turn-1", "input": [{ "type": "text", "text": "first steer" }] })
+        serde_json::json!({ "threadId": "th-1", "expectedTurnId": "turn-1", "input": [{ "type": "text", "text": "first steer" }] })
     );
 
     let events = sink.0.lock().unwrap().clone();
@@ -317,7 +317,11 @@ async fn antigravity_acp_steer_dispatches_concurrent_prompt_and_maps_outcomes() 
                 while let Ok(Some(line)) = lines.next_line().await {
                     let v: serde_json::Value = serde_json::from_str(&line).unwrap();
                     let id = v.get("id").and_then(|x| x.as_u64());
-                    let method = v.get("method").and_then(|x| x.as_str()).unwrap_or_default().to_string();
+                    let method = v
+                        .get("method")
+                        .and_then(|x| x.as_str())
+                        .unwrap_or_default()
+                        .to_string();
                     seen_methods_c.lock().unwrap().push(method.clone());
                     match (id, method.as_str()) {
                         (Some(id), "initialize") => {
@@ -327,7 +331,12 @@ async fn antigravity_acp_steer_dispatches_concurrent_prompt_and_maps_outcomes() 
                             let _ = server_out.write_all(format!("{{\"jsonrpc\":\"2.0\",\"id\":{id},\"result\":{{\"sessionId\":\"agy-ses-1\"}}}}\n").as_bytes()).await;
                         }
                         (Some(id), "session/set_mode") => {
-                            let _ = server_out.write_all(format!("{{\"jsonrpc\":\"2.0\",\"id\":{id},\"result\":{{}}}}\n").as_bytes()).await;
+                            let _ = server_out
+                                .write_all(
+                                    format!("{{\"jsonrpc\":\"2.0\",\"id\":{id},\"result\":{{}}}}\n")
+                                        .as_bytes(),
+                                )
+                                .await;
                         }
                         (Some(id), "session/prompt") => {
                             seen_prompts_c.lock().unwrap().push(v.clone());
@@ -348,14 +357,23 @@ async fn antigravity_acp_steer_dispatches_concurrent_prompt_and_maps_outcomes() 
         }))),
     });
 
-    let mut driver = drivers::acp_on(launcher, "antigravity", Spec::in_dir(std::env::temp_dir()), None).unwrap();
+    let mut driver =
+        drivers::acp_on(launcher, "antigravity", Spec::in_dir(std::env::temp_dir()), None).unwrap();
     let steer = driver.interrupter();
     assert_eq!(steer.steer("too early".into()).await, SteerOutcome::Refused);
 
     let sink = Arc::new(Record::default());
     let s2 = sink.clone();
     let turn = tokio::spawn(async move {
-        let r = driver.send(&Input { text: "go".into(), ..Input::default() }, &*s2).await;
+        let r = driver
+            .send(
+                &Input {
+                    text: "go".into(),
+                    ..Input::default()
+                },
+                &*s2,
+            )
+            .await;
         (driver, r)
     });
     for _ in 0..200 {
@@ -365,20 +383,35 @@ async fn antigravity_acp_steer_dispatches_concurrent_prompt_and_maps_outcomes() 
         tokio::time::sleep(std::time::Duration::from_millis(10)).await;
     }
     assert_eq!(steer.steer("redirect".into()).await, SteerOutcome::Steered);
-    let (_driver, res) = tokio::time::timeout(std::time::Duration::from_secs(10), turn).await.unwrap().unwrap();
+    let (_driver, res) = tokio::time::timeout(std::time::Duration::from_secs(10), turn)
+        .await
+        .unwrap()
+        .unwrap();
     assert_eq!(res, Ok(()));
     assert_eq!(steer.steer("too late".into()).await, SteerOutcome::Refused);
 
-    assert!(!seen_methods.lock().unwrap().iter().any(|m| m == "session/cancel"), "steer must not cancel");
+    assert!(
+        !seen_methods.lock().unwrap().iter().any(|m| m == "session/cancel"),
+        "steer must not cancel"
+    );
     let prompts = seen_prompts.lock().unwrap().clone();
     assert_eq!(prompts.len(), 2);
     assert_eq!(prompts[1]["params"]["sessionId"], "agy-ses-1");
     assert_eq!(prompts[1]["params"]["prompt"][0]["text"], "redirect");
 
     let events = sink.0.lock().unwrap().clone();
-    let p1 = events.iter().position(|e| *e == Event::Text("part1".into())).unwrap();
-    let st = events.iter().position(|e| *e == Event::Steered("redirect".into())).unwrap();
-    let p2 = events.iter().position(|e| *e == Event::Text("part2".into())).unwrap();
+    let p1 = events
+        .iter()
+        .position(|e| *e == Event::Text("part1".into()))
+        .unwrap();
+    let st = events
+        .iter()
+        .position(|e| *e == Event::Steered("redirect".into()))
+        .unwrap();
+    let p2 = events
+        .iter()
+        .position(|e| *e == Event::Text("part2".into()))
+        .unwrap();
     assert!(p1 < st && st < p2, "{events:?}");
 }
 
@@ -387,7 +420,9 @@ async fn antigravity_acp_plan_mode_and_accept_edits_enforce_permissions() {
     use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
     struct AskSpy(Mutex<Vec<String>>);
     impl Sink for AskSpy {
-        fn event(&self, _: Event) -> BoxFuture<'_, ()> { Box::pin(async {}) }
+        fn event(&self, _: Event) -> BoxFuture<'_, ()> {
+            Box::pin(async {})
+        }
         fn ask(&self, ask: Ask) -> BoxFuture<'_, Answer> {
             self.0.lock().unwrap().push(ask.tool);
             Box::pin(async { Answer::Deny })
@@ -426,7 +461,12 @@ async fn antigravity_acp_plan_mode_and_accept_edits_enforce_permissions() {
                             let _ = server_out.write_all(format!("{{\"jsonrpc\":\"2.0\",\"id\":{id},\"result\":{{\"sessionId\":\"ses-p\"}}}}\n").as_bytes()).await;
                         }
                         (Some(id), "session/set_mode") => {
-                            let _ = server_out.write_all(format!("{{\"jsonrpc\":\"2.0\",\"id\":{id},\"result\":{{}}}}\n").as_bytes()).await;
+                            let _ = server_out
+                                .write_all(
+                                    format!("{{\"jsonrpc\":\"2.0\",\"id\":{id},\"result\":{{}}}}\n")
+                                        .as_bytes(),
+                                )
+                                .await;
                         }
                         (Some(id), "session/prompt") => {
                             turn_n += 1;
@@ -439,13 +479,24 @@ async fn antigravity_acp_plan_mode_and_accept_edits_enforce_permissions() {
                             let _ = server_out.write_all(format!("{req}\n").as_bytes()).await;
                         }
                         (Some(rid), "") => {
-                            let opt = v["result"]["outcome"]["optionId"].as_str().unwrap_or("cancelled").to_string();
+                            let opt = v["result"]["outcome"]["optionId"]
+                                .as_str()
+                                .unwrap_or("cancelled")
+                                .to_string();
                             decisions_c.lock().unwrap().push((rid, opt));
                             let next = match rid {
-                                101 => Some(serde_json::json!({"jsonrpc":"2.0","id":102,"method":"session/request_permission","params":{"sessionId":"ses-p","options":opts,"toolCall":{"toolCallId":"t2","title":"edit_file","kind":"edit","rawInput":{"TargetFile":in_f}}}})),
-                                102 => Some(serde_json::json!({"jsonrpc":"2.0","id":103,"method":"session/request_permission","params":{"sessionId":"ses-p","options":opts,"toolCall":{"toolCallId":"t3","title":"run_command","kind":"execute","rawInput":{"command":"ls"}}}})),
-                                201 => Some(serde_json::json!({"jsonrpc":"2.0","id":202,"method":"session/request_permission","params":{"sessionId":"ses-p","options":opts,"toolCall":{"toolCallId":"t5","title":"write_file","kind":"edit","rawInput":{"TargetFile":out_f}}}})),
-                                202 => Some(serde_json::json!({"jsonrpc":"2.0","id":203,"method":"session/request_permission","params":{"sessionId":"ses-p","options":opts,"toolCall":{"toolCallId":"t6","title":"run_command","kind":"execute","rawInput":{"command":"echo hi"}}}})),
+                                101 => Some(
+                                    serde_json::json!({"jsonrpc":"2.0","id":102,"method":"session/request_permission","params":{"sessionId":"ses-p","options":opts,"toolCall":{"toolCallId":"t2","title":"edit_file","kind":"edit","rawInput":{"TargetFile":in_f}}}}),
+                                ),
+                                102 => Some(
+                                    serde_json::json!({"jsonrpc":"2.0","id":103,"method":"session/request_permission","params":{"sessionId":"ses-p","options":opts,"toolCall":{"toolCallId":"t3","title":"run_command","kind":"execute","rawInput":{"command":"ls"}}}}),
+                                ),
+                                201 => Some(
+                                    serde_json::json!({"jsonrpc":"2.0","id":202,"method":"session/request_permission","params":{"sessionId":"ses-p","options":opts,"toolCall":{"toolCallId":"t5","title":"write_file","kind":"edit","rawInput":{"TargetFile":out_f}}}}),
+                                ),
+                                202 => Some(
+                                    serde_json::json!({"jsonrpc":"2.0","id":203,"method":"session/request_permission","params":{"sessionId":"ses-p","options":opts,"toolCall":{"toolCallId":"t6","title":"run_command","kind":"execute","rawInput":{"command":"echo hi"}}}}),
+                                ),
                                 _ => None,
                             };
                             if let Some(n) = next {
@@ -467,20 +518,47 @@ async fn antigravity_acp_plan_mode_and_accept_edits_enforce_permissions() {
     let spy = AskSpy(Mutex::default());
 
     // Turn 1: plan_mode=true overrides accept_edits=true: read_file auto-allowed, edit & bash denied without human card.
-    driver.send(&Input { text: "plan".into(), plan_mode: true, ..Input::default() }, &spy).await.unwrap();
-    assert!(spy.0.lock().unwrap().is_empty(), "plan mode must not open human card");
+    driver
+        .send(
+            &Input {
+                text: "plan".into(),
+                plan_mode: true,
+                ..Input::default()
+            },
+            &spy,
+        )
+        .await
+        .unwrap();
+    assert!(
+        spy.0.lock().unwrap().is_empty(),
+        "plan mode must not open human card"
+    );
 
-    // Turn 2: plan_mode=false with accept_edits=true: in-workspace edit auto-allowed; outside edit & bash ask human.
+    // Turn 2: plan_mode=false with accept_edits=true: the driver allows nothing itself; every edit and
+    // command reaches the app (its Accept edits tier applies policies and audits), here a spy that says no.
     driver.set_accept_edits(true);
-    driver.send(&Input { text: "edit".into(), plan_mode: false, ..Input::default() }, &spy).await.unwrap();
-    assert_eq!(*spy.0.lock().unwrap(), vec!["Edit".to_string(), "Bash".to_string()]);
+    driver
+        .send(
+            &Input {
+                text: "edit".into(),
+                plan_mode: false,
+                ..Input::default()
+            },
+            &spy,
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        *spy.0.lock().unwrap(),
+        vec!["Edit".to_string(), "Edit".to_string(), "Bash".to_string()]
+    );
     assert_eq!(
         *decisions.lock().unwrap(),
         vec![
             (101, "once".into()),
             (102, "reject".into()),
             (103, "reject".into()),
-            (201, "once".into()),
+            (201, "reject".into()),
             (202, "reject".into()),
             (203, "reject".into()),
         ]
@@ -508,7 +586,12 @@ async fn antigravity_acp_steer_indeterminate_on_pipe_failure_and_opencode_refuse
                                 let _ = server_out.write_all(format!("{{\"jsonrpc\":\"2.0\",\"id\":{id},\"result\":{{\"sessionId\":\"s1\"}}}}\n").as_bytes()).await;
                             }
                             (Some(id), "session/set_mode") => {
-                                let _ = server_out.write_all(format!("{{\"jsonrpc\":\"2.0\",\"id\":{id},\"result\":{{}}}}\n").as_bytes()).await;
+                                let _ = server_out
+                                    .write_all(
+                                        format!("{{\"jsonrpc\":\"2.0\",\"id\":{id},\"result\":{{}}}}\n")
+                                            .as_bytes(),
+                                    )
+                                    .await;
                             }
                             (Some(id), "session/prompt") => {
                                 let _ = server_out.write_all(b"{\"jsonrpc\":\"2.0\",\"method\":\"session/update\",\"params\":{\"sessionId\":\"s1\",\"update\":{\"sessionUpdate\":\"agent_message_chunk\",\"content\":{\"type\":\"text\",\"text\":\"ready\"}}}}\n").await;
@@ -530,26 +613,60 @@ async fn antigravity_acp_steer_indeterminate_on_pipe_failure_and_opencode_refuse
     };
 
     // Non-antigravity ACP agent refuses mid-turn steer.
-    let mut oc = drivers::acp_on(make_launcher(false), "opencode", Spec::in_dir(std::env::temp_dir()), None).unwrap();
+    let mut oc = drivers::acp_on(
+        make_launcher(false),
+        "opencode",
+        Spec::in_dir(std::env::temp_dir()),
+        None,
+    )
+    .unwrap();
     let oc_steer = oc.interrupter();
     let oc_sink = Arc::new(Record::default());
     let oc_s2 = oc_sink.clone();
-    let oc_turn = tokio::spawn(async move { oc.send(&Input { text: "hi".into(), ..Input::default() }, &*oc_s2).await });
+    let oc_turn = tokio::spawn(async move {
+        oc.send(
+            &Input {
+                text: "hi".into(),
+                ..Input::default()
+            },
+            &*oc_s2,
+        )
+        .await
+    });
     for _ in 0..200 {
-        if s2_has(&oc_sink, "ready") { break; }
+        if s2_has(&oc_sink, "ready") {
+            break;
+        }
         tokio::time::sleep(std::time::Duration::from_millis(5)).await;
     }
     assert_eq!(oc_steer.steer("nope".into()).await, SteerOutcome::Refused);
     assert_eq!(oc_turn.await.unwrap(), Ok(()));
 
     // Antigravity returns Indeterminate when stdin pipe closes mid-flight before/during steer write.
-    let mut agy = drivers::acp_on(make_launcher(true), "antigravity", Spec::in_dir(std::env::temp_dir()), None).unwrap();
+    let mut agy = drivers::acp_on(
+        make_launcher(true),
+        "antigravity",
+        Spec::in_dir(std::env::temp_dir()),
+        None,
+    )
+    .unwrap();
     let agy_steer = agy.interrupter();
     let agy_sink = Arc::new(Record::default());
     let agy_s2 = agy_sink.clone();
-    let agy_turn = tokio::spawn(async move { agy.send(&Input { text: "hi".into(), ..Input::default() }, &*agy_s2).await });
+    let agy_turn = tokio::spawn(async move {
+        agy.send(
+            &Input {
+                text: "hi".into(),
+                ..Input::default()
+            },
+            &*agy_s2,
+        )
+        .await
+    });
     for _ in 0..200 {
-        if s2_has(&agy_sink, "ready") { break; }
+        if s2_has(&agy_sink, "ready") {
+            break;
+        }
         tokio::time::sleep(std::time::Duration::from_millis(5)).await;
     }
     tokio::time::sleep(std::time::Duration::from_millis(30)).await;
