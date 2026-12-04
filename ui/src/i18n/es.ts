@@ -4095,4 +4095,5 @@ export default {
   "{used} of {total} ({pct}%)": "{used} de {total} ({pct}%)",
   "{used} of {total}": "{used} de {total}",
   "Repository connectors are granted to the built-in Developer and Reviewer only. This specialist works with its conversation messages and the files you attach or approve, and never inherits Zeca's connectors.": "Los conectores de repositorio solo se conceden al Desarrollador y al Revisor integrados. Este especialista trabaja con los mensajes de la conversación y los archivos que adjuntas o apruebas, y nunca hereda los conectores de Zeca.",
+  "The access menu in this specialist's Chat changes this same setting.": "El menú de acceso en el Chat de este especialista cambia esta misma configuración.",
 } satisfies Record<string, string>;

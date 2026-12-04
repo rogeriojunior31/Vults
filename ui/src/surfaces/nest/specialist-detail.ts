@@ -131,6 +131,7 @@ export function renderSpecialistDetail(ctx: SpecialistDetailContext): HTMLElemen
   );
 
   const actionRow = el("div", { class: "specialist-hub-actions" }, primary);
+  const moreActions: HTMLElement[] = [];
   if (!agent.archived) actionRow.append(edit);
   if (backend && agent.built_in) {
     const defBtn = mkButton(t("Conversation defaults"), () => ctx.onEdit(agent, true));
@@ -144,7 +145,7 @@ export function renderSpecialistDetail(ctx: SpecialistDetailContext): HTMLElemen
     );
     arch.className = "btn secondary agent-detail-act";
     arch.replaceChildren(icon("archive", 13, 2), el("span", { text: t("Archive specialist") }));
-    actionRow.append(arch);
+    moreActions.push(arch);
   }
   if (backend && agent.archived) {
     const viewBtn = mkButton(t("View conversations"), () => {
@@ -174,7 +175,7 @@ export function renderSpecialistDetail(ctx: SpecialistDetailContext): HTMLElemen
   const moreLabel = el("span", { text: t("More") });
   const more = el("details", { class: "specialist-more" },
     el("summary", { class: "btn secondary agent-detail-act" }, icon("chevronDown", 13, 2), moreLabel),
-    el("div", { class: "specialist-more-menu" }, previewBtn, exportJsonBtn));
+    el("div", { class: "specialist-more-menu" }, previewBtn, exportJsonBtn, ...moreActions));
   more.addEventListener("keydown", (e) => { if (e.key === "Escape" && more.open) { more.open = false; more.querySelector("summary")?.focus(); } });
   // A click or Tab anywhere else closes it, as a menu does.
   more.addEventListener("focusout", (e) => { if (!more.contains(e.relatedTarget as Node | null)) more.open = false; });
@@ -630,6 +631,8 @@ export function renderSpecialistDetail(ctx: SpecialistDetailContext): HTMLElemen
       ),
       access,
       accessExplain,
+      // One setting, two doors: say so where it is edited, so neither looks like an override.
+      el("p", { class: "note", text: t("The access menu in this specialist's Chat changes this same setting.") }),
     );
     if (agent.access === "accept-edits" && !caps.acceptEdits) {
       accessCard.append(

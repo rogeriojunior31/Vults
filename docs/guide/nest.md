@@ -99,8 +99,8 @@ Zeca heads it: turn him on or off, open his chat, his look, his memory or his pa
 Specialists follow, those waiting for you first, then those at work, each with its state in words.
 Leaving a specialist with unsaved changes (Cancel, another tab, another size) asks first:
 **Save and leave**, **Discard and leave** or **Continue editing**.
-A run that failed reads **Failed**, never **Done today**. **More** holds **Preview prompt** and
-**Export**; **Check configuration** in the editor checks the draft before you save it. The editor's
+A run that failed reads **Failed**, never **Done today**. **More** holds **Preview prompt**,
+**Export** and, for your own specialists, **Archive specialist**; **Check configuration** in the editor checks the draft before you save it. The editor's
 tone, length and language chips write one `Style:` line at the end of the instructions, in English
 for the model, and show your choice again when you reopen it.
 Choose a card to read its instructions and explicit revision. **Create profile** opens a dedicated
