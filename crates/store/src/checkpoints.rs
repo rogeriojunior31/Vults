@@ -120,10 +120,7 @@ impl Store {
             params![id.0, i64::try_from(keep_turns).unwrap_or(i64::MAX)],
         )?;
         if !keep_engines {
-            tx.execute(
-                "DELETE FROM conversation_engines WHERE conversation = ?1",
-                [id.0],
-            )?;
+            tx.execute("DELETE FROM conversation_engines WHERE conversation = ?1", [id.0])?;
         }
         tx.execute(
             "UPDATE conversations SET session = ?2, history = ?3, updated_ms = ?4 WHERE id = ?1",
@@ -178,8 +175,14 @@ mod tests {
         assert_eq!(s.conversation_turn_count(id).unwrap(), 2);
         let list = s.checkpoints(id).unwrap();
         assert_eq!(list.len(), 2);
-        assert_eq!(list[0].before_ref.as_deref(), Some("refs/vults/checkpoints/1/0-before"));
-        assert_eq!(list[0].after_ref.as_deref(), Some("refs/vults/checkpoints/1/0-after"));
+        assert_eq!(
+            list[0].before_ref.as_deref(),
+            Some("refs/vults/checkpoints/1/0-before")
+        );
+        assert_eq!(
+            list[0].after_ref.as_deref(),
+            Some("refs/vults/checkpoints/1/0-after")
+        );
 
         s.conversation_rewind(id, 1, None, None, false, 30).unwrap();
         let msgs = s.conversation_messages(id).unwrap();

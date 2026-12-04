@@ -42,25 +42,21 @@ pub async fn workspace_diff_v2(
     let ignore_ws = ignore_whitespace.unwrap_or(false);
     let Place::Local(path) = place else {
         if matches!(source, DiffSource::Uncommitted) && !ignore_ws {
-            return Ok(
-                crate::machines::workspace::shown(&app, &place)
-                    .await?
-                    .map(|shown| DiffV2 {
-                        diff: shown.diff,
-                        mark: Some(shown.mark),
-                        base: None,
-                        ahead: None,
-                        commit: None,
-                    }),
-            );
+            return Ok(crate::machines::workspace::shown(&app, &place)
+                .await?
+                .map(|shown| DiffV2 {
+                    diff: shown.diff,
+                    mark: Some(shown.mark),
+                    base: None,
+                    ahead: None,
+                    commit: None,
+                }));
         }
         return Err("Extended diff options are not available for WSL distro folders yet.".into());
     };
-    tauri::async_runtime::spawn_blocking(move || {
-        diff_opts::workspace_diff_v2(&path, source, ignore_ws)
-    })
-    .await
-    .map_err(|e| e.to_string())
+    tauri::async_runtime::spawn_blocking(move || diff_opts::workspace_diff_v2(&path, source, ignore_ws))
+        .await
+        .map_err(|e| e.to_string())
 }
 
 /// Default branch info for the push guard (`main`, `master`, or `origin/HEAD` target).
@@ -119,11 +115,9 @@ pub async fn workspace_create_branch(
         return Err("Creating a branch is not supported for WSL distro folders yet.".into());
     };
     let branch_arg = branch.clone();
-    let result = tauri::async_runtime::spawn_blocking(move || {
-        diff_opts::create_branch(&path, &branch_arg)
-    })
-    .await
-    .map_err(|e| e.to_string())?;
+    let result = tauri::async_runtime::spawn_blocking(move || diff_opts::create_branch(&path, &branch_arg))
+        .await
+        .map_err(|e| e.to_string())?;
     let outcome = match &result {
         Ok(created) => format!("branch {created} · ok"),
         Err(why) => format!("branch {branch} · failed: {why}"),

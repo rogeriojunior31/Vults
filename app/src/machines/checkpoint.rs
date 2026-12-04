@@ -106,11 +106,7 @@ pub async fn restore_files(app: &AppHandle, place: &Place, ref_name: &str) -> Re
 }
 
 /// Deletes all hidden checkpoint refs for `conversation_id` at `place`.
-pub async fn delete_conversation(
-    app: &AppHandle,
-    place: &Place,
-    conversation_id: i64,
-) -> Result<(), String> {
+pub async fn delete_conversation(app: &AppHandle, place: &Place, conversation_id: i64) -> Result<(), String> {
     match place {
         Place::Local(dir) => {
             let dir = dir.clone();

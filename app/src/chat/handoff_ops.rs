@@ -118,10 +118,12 @@ async fn hand_off(
         if let Some(conv_id) = run.continue_conversation {
             let cid = ConversationId(conv_id);
             let existing = super::store(move |s| s.conversation(cid)).await.ok().flatten();
-            let same_folder = existing.as_ref().is_some_and(|c| match effective_folder.as_deref() {
-                Some(f) if !f.trim().is_empty() => c.folder == f,
-                _ => c.folder.is_empty(),
-            });
+            let same_folder = existing
+                .as_ref()
+                .is_some_and(|c| match effective_folder.as_deref() {
+                    Some(f) if !f.trim().is_empty() => c.folder == f,
+                    _ => c.folder.is_empty(),
+                });
             if same_folder && let Ok(mut chat) = state.chat.try_lock() {
                 continued = specialist_load(
                     app,

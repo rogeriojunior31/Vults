@@ -16,7 +16,7 @@ use crate::paths;
 use super::actor::{ActorId, ChatHost, ChatState, Live};
 use super::engine_ops::{engine_label, engine_provider};
 use super::history_ops::{Opened, opened, opened_specialist};
-use super::routing::{every_state, route_sync, Sync};
+use super::routing::{Sync, every_state, route_sync};
 use super::specialist_defaults::{snapshot_revision, specialist_route, specialist_runtime};
 
 #[derive(serde::Serialize, Clone)]
@@ -57,10 +57,7 @@ async fn resolve_actor(
     }
 }
 
-pub(crate) fn resolve_checkpoint_ref(
-    checkpoints: &[TurnCheckpoint],
-    keep_turns: usize,
-) -> Option<&str> {
+pub(crate) fn resolve_checkpoint_ref(checkpoints: &[TurnCheckpoint], keep_turns: usize) -> Option<&str> {
     if keep_turns == 0 {
         return checkpoints
             .iter()
@@ -146,8 +143,7 @@ pub(crate) async fn delete_conversation_checkpoints(app: &AppHandle, id: Convers
     if folder.is_empty() || Path::new(folder) == paths::chat_dir() {
         return;
     }
-    let Ok(Some(place)) =
-        crate::machines::workspace::chat_place(app, None, Some(folder.to_string())).await
+    let Ok(Some(place)) = crate::machines::workspace::chat_place(app, None, Some(folder.to_string())).await
     else {
         return;
     };
@@ -156,15 +152,11 @@ pub(crate) async fn delete_conversation_checkpoints(app: &AppHandle, id: Convers
     }
 }
 
-async fn folder_activity(
-    app: &AppHandle,
-    state: &ChatState,
-    folder: &Path,
-) -> (bool, bool) {
+async fn folder_activity(app: &AppHandle, state: &ChatState, folder: &Path) -> (bool, bool) {
     let mine = crate::machines::workspace::checkout(app, folder).await;
     let mut other_active = false;
-    let mut live_subagent = state.waiting.pending_count() > 0
-        || state.read_slot(|s| s.live.busy).unwrap_or(false);
+    let mut live_subagent =
+        state.waiting.pending_count() > 0 || state.read_slot(|s| s.live.busy).unwrap_or(false);
 
     for other in every_state(app) {
         if Arc::ptr_eq(&other.0, &state.0) {
@@ -253,13 +245,8 @@ pub async fn chat_rewind_preview(
     } else {
         false
     };
-    let folder = state
-        .chat
-        .try_lock()
-        .ok()
-        .map(|c| c.folder().to_path_buf());
-    let (record, checkpoints) =
-        super::store(move |s| Ok((s.conversation(id)?, s.checkpoints(id)?))).await?;
+    let folder = state.chat.try_lock().ok().map(|c| c.folder().to_path_buf());
+    let (record, checkpoints) = super::store(move |s| Ok((s.conversation(id)?, s.checkpoints(id)?))).await?;
     let record = record.ok_or("That conversation is gone.")?;
     let checkpoint_ref = resolve_checkpoint_ref(&checkpoints, keep_turns).map(str::to_owned);
 
@@ -279,7 +266,8 @@ pub async fn chat_rewind_preview(
     if record.folder.is_empty() || dir == paths::chat_dir() {
         return Ok(RewindPreview {
             safety: RestoreSafety::ConversationOnly {
-                reason: "This conversation has no project folder. Only conversation history can be rewound.".into(),
+                reason: "This conversation has no project folder. Only conversation history can be rewound."
+                    .into(),
             },
             engine_can_rollback,
             diff: None,
@@ -413,13 +401,10 @@ pub async fn chat_rewind(
             return Err("This conversation has no project folder.".into());
         }
         let dir = chat.folder().to_path_buf();
-        let place = crate::machines::workspace::chat_place(
-            &app,
-            None,
-            Some(dir.to_string_lossy().into_owned()),
-        )
-        .await?
-        .ok_or_else(|| "This conversation's folder is no longer available.".to_string())?;
+        let place =
+            crate::machines::workspace::chat_place(&app, None, Some(dir.to_string_lossy().into_owned()))
+                .await?
+                .ok_or_else(|| "This conversation's folder is no longer available.".to_string())?;
 
         let (other_active, live_subagent) = folder_activity(&app, &state, &dir).await;
         match crate::machines::checkpoint::safety(&app, &place, other_active, live_subagent).await? {
@@ -479,8 +464,7 @@ pub async fn chat_rewind(
     } else {
         let _ = engine_provider(&updated_record.engine)
             .ok_or_else(|| "That conversation's engine is unknown.".to_string())?;
-        opened(updated_record, updated_lines, started)
-            .ok_or("That conversation's engine is unknown.")?
+        opened(updated_record, updated_lines, started).ok_or("That conversation's engine is unknown.")?
     };
     view.generation = new_gen;
 
@@ -575,4 +559,3 @@ mod tests {
         assert_eq!(two.len(), 6);
     }
 }
-

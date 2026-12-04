@@ -371,25 +371,22 @@ pub(crate) async fn send(
         l.sent = Some((text.clone(), shown.clone()));
         l.text.clear();
     });
-    let wire = origin
-        .specialist_profile()
-        .zip(profile.as_ref())
-        .map(|(id, p)| {
-            let mut run = wire_run(id, p, chat.provider(), chat.folder());
-            if let Some(u) = &unattended_run {
-                if let Some(species) = u.species.as_deref().filter(|s| !s.is_empty()) {
-                    run.species = species.to_owned();
-                }
-                if let Some(look) = u.look.as_deref().filter(|l| !l.is_empty())
-                    && let Ok(outfit) = serde_json::from_value::<vults_core::looks::Outfit>(
-                        serde_json::Value::String(look.to_owned()),
-                    )
-                {
-                    run.look = outfit;
-                }
+    let wire = origin.specialist_profile().zip(profile.as_ref()).map(|(id, p)| {
+        let mut run = wire_run(id, p, chat.provider(), chat.folder());
+        if let Some(u) = &unattended_run {
+            if let Some(species) = u.species.as_deref().filter(|s| !s.is_empty()) {
+                run.species = species.to_owned();
             }
-            run
-        });
+            if let Some(look) = u.look.as_deref().filter(|l| !l.is_empty())
+                && let Ok(outfit) = serde_json::from_value::<vults_core::looks::Outfit>(
+                    serde_json::Value::String(look.to_owned()),
+                )
+            {
+                run.look = outfit;
+            }
+        }
+        run
+    });
     if let Some(run) = &wire {
         crate::runtime::specialist(&app, run.clone(), vults_core::specialist::Event::Started).await;
         if let Ok(mut r) = on_wire.lock() {

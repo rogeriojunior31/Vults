@@ -9,19 +9,13 @@ fn is_user_turn_start(msg: &Value) -> bool {
         return false;
     }
     let is_tool_result = msg["content"].as_array().is_some_and(|blocks| {
-        !blocks.is_empty()
-            && blocks
-                .iter()
-                .all(|b| b["type"].as_str() == Some("tool_result"))
+        !blocks.is_empty() && blocks.iter().all(|b| b["type"].as_str() == Some("tool_result"))
     });
     !is_tool_result
 }
 
 /// Truncates an API wire history to `keep_turns` user turns.
-pub(crate) fn truncate_api_history(
-    history: &[Value],
-    keep_turns: usize,
-) -> Result<Vec<Value>, String> {
+pub(crate) fn truncate_api_history(history: &[Value], keep_turns: usize) -> Result<Vec<Value>, String> {
     if keep_turns == 0 {
         return Ok(Vec::new());
     }

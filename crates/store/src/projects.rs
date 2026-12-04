@@ -275,7 +275,9 @@ impl Store {
                 out.engine.push(root.clone());
             }
             if model.as_deref().is_some_and(|v| !v.trim().is_empty())
-                || picks.as_deref().is_some_and(|v| !v.trim().is_empty() && v.trim() != "{}")
+                || picks
+                    .as_deref()
+                    .is_some_and(|v| !v.trim().is_empty() && v.trim() != "{}")
             {
                 out.model.push(root.clone());
             }

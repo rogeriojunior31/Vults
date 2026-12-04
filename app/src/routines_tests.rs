@@ -98,7 +98,8 @@ fn once_tasks_with_no_next_run_are_skipped_and_full_access_diff_verifies_state()
     let (diff, fp) = full_access_diff(&base, "Reviewer", crate::settings::ChatAccess::Full, true);
     assert!(diff.contains("-full_access: false"));
     assert!(diff.contains("+full_access: true"));
-    let (_, fp_other_access) = full_access_diff(&base, "Reviewer", crate::settings::ChatAccess::Policies, true);
+    let (_, fp_other_access) =
+        full_access_diff(&base, "Reviewer", crate::settings::ChatAccess::Policies, true);
     assert_ne!(fp, fp_other_access);
     let (_, fp_disable) = full_access_diff(&base, "Reviewer", crate::settings::ChatAccess::Full, false);
     assert_ne!(fp, fp_disable);

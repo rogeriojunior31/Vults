@@ -43,15 +43,19 @@ pub(crate) fn answer(
     } else if op == ops::REPO_CHECKPOINT_DIFF {
         let asked: ops::CheckpointRef = args(asked)?;
         let cwd = folder(&asked.cwd)?;
-        let diff = vults_workspace::checkpoint_diff(cwd, &asked.ref_name)
-            .map(|d| wire::fit(d, wire::ANSWER_BYTES));
+        let diff =
+            vults_workspace::checkpoint_diff(cwd, &asked.ref_name).map(|d| wire::fit(d, wire::ANSWER_BYTES));
         ok(&ops::Outcome::of(diff))
     } else if op == ops::REPO_CHECKPOINT_RESTORE {
         let asked: ops::CheckpointRef = args(asked)?;
         let cwd = folder(&asked.cwd)?;
         let restored = vults_workspace::checkpoint_restore_files(cwd, &asked.ref_name);
         if let Err(why) = &restored {
-            eprintln!("vults-wsl: checkpoint restore failed in {}: {}", cwd.display(), why.lines().next().unwrap_or(""));
+            eprintln!(
+                "vults-wsl: checkpoint restore failed in {}: {}",
+                cwd.display(),
+                why.lines().next().unwrap_or("")
+            );
         }
         ok(&ops::Outcome::of(restored.map(|()| ops::Nothing {})))
     } else if op == ops::REPO_CHECKPOINT_DELETE {
@@ -73,7 +77,12 @@ mod tests {
     use std::process::Command;
 
     fn run(dir: &Path, args: &[&str]) {
-        let out = Command::new("git").arg("-C").arg(dir).args(args).output().unwrap();
+        let out = Command::new("git")
+            .arg("-C")
+            .arg(dir)
+            .args(args)
+            .output()
+            .unwrap();
         assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
     }
 
@@ -90,11 +99,25 @@ mod tests {
         std::fs::write(main.join("a.txt"), "one\n").unwrap();
         run(&main, &["add", "."]);
         run(&main, &["commit", "-qm", "init"]);
-        run(&main, &["worktree", "add", "-q", "-b", "vults/w1", &wt.to_string_lossy(), "HEAD"]);
+        run(
+            &main,
+            &[
+                "worktree",
+                "add",
+                "-q",
+                "-b",
+                "vults/w1",
+                &wt.to_string_lossy(),
+                "HEAD",
+            ],
+        );
 
         let ws = crate::workspace::Workspace::new(root.join("home"));
         fn check(s: &str) -> Result<&Path, &'static str> {
-            Path::new(s).is_absolute().then_some(Path::new(s)).ok_or(bridge::ERR_ARGS)
+            Path::new(s)
+                .is_absolute()
+                .then_some(Path::new(s))
+                .ok_or(bridge::ERR_ARGS)
         }
         let _ = ws;
 

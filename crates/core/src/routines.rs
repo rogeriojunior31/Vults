@@ -70,7 +70,11 @@ impl Schedule {
                 month,
                 day,
                 minute,
-            } => format!("once {year:04}-{month:02}-{day:02} {:02}:{:02}", minute / 60, minute % 60),
+            } => format!(
+                "once {year:04}-{month:02}-{day:02} {:02}:{:02}",
+                minute / 60,
+                minute % 60
+            ),
             Self::Daily { minute } => format!("daily {:02}:{:02}", minute / 60, minute % 60),
             Self::Weekdays { minute } => format!("weekdays {:02}:{:02}", minute / 60, minute % 60),
             Self::Weekly { days, minute } => {

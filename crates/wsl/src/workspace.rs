@@ -192,12 +192,28 @@ impl Workspace {
     /// Answers `op` when it is one of the workspace's kinds; any other gets its arguments back.
     pub fn answer(&self, op: ops::Op, asked: Value) -> Result<Result<Value, &'static str>, Value> {
         let known = [
-            ops::REPO_OF, ops::REPO_LOOK, ops::REPO_CHANGED, ops::REPO_DIFF, ops::REPO_BRANCH,
-            ops::REPO_CHANGES, ops::REPO_COMMIT, ops::REPO_PUSH, ops::REPO_WORKTREES,
-            ops::REPO_WORKTREE_PLAN, ops::REPO_WORKTREE_ADD, ops::REPO_WORKTREE_REMOVE,
-            ops::REPO_PROJECT, ops::REPO_ACTIONS, ops::FILES_SEARCH, ops::FILES_STAT,
-            ops::PATH_TRANSLATE, ops::FILES_WORDS, ops::SKILLS_LIST, ops::ROOST_SHARE,
-            ops::ROOST_SHARE_PREVIEW, ops::ROOST_SHARE_APPLY,
+            ops::REPO_OF,
+            ops::REPO_LOOK,
+            ops::REPO_CHANGED,
+            ops::REPO_DIFF,
+            ops::REPO_BRANCH,
+            ops::REPO_CHANGES,
+            ops::REPO_COMMIT,
+            ops::REPO_PUSH,
+            ops::REPO_WORKTREES,
+            ops::REPO_WORKTREE_PLAN,
+            ops::REPO_WORKTREE_ADD,
+            ops::REPO_WORKTREE_REMOVE,
+            ops::REPO_PROJECT,
+            ops::REPO_ACTIONS,
+            ops::FILES_SEARCH,
+            ops::FILES_STAT,
+            ops::PATH_TRANSLATE,
+            ops::FILES_WORDS,
+            ops::SKILLS_LIST,
+            ops::ROOST_SHARE,
+            ops::ROOST_SHARE_PREVIEW,
+            ops::ROOST_SHARE_APPLY,
         ];
         if known.contains(&op) || crate::checkpoint::is_op(op) {
             Ok(self.answered(op, asked))

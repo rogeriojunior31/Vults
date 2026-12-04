@@ -195,14 +195,10 @@ fn launch(app: &AppHandle, task: Task, planned: Option<i64>, request: Option<cra
         let id = task.id;
         let continue_mode = task.run_mode == "continue";
         let continue_conversation = if continue_mode {
-            store(move |s| {
-                Ok(s.scheduled_runs(id, 20)?
-                    .into_iter()
-                    .find_map(|r| r.conversation))
-            })
-            .await
-            .ok()
-            .flatten()
+            store(move |s| Ok(s.scheduled_runs(id, 20)?.into_iter().find_map(|r| r.conversation)))
+                .await
+                .ok()
+                .flatten()
         } else {
             None
         };
@@ -335,10 +331,7 @@ fn engine_name(defaults: &ExecutionDefaults) -> String {
     }
 }
 
-fn specialist_appearance(
-    id: &str,
-    custom: &[vults_store::profiles::Profile],
-) -> (String, String) {
+fn specialist_appearance(id: &str, custom: &[vults_store::profiles::Profile]) -> (String, String) {
     if let Some(p) = vults_zeca::profiles::PRESETS.iter().find(|p| p.id == id) {
         return (p.species.into(), "none".into());
     }
@@ -447,9 +440,8 @@ fn validate_appearance(species: Option<&str>, look: Option<&str>) -> Result<(), 
         return Err("Choose an available species and accessory.".into());
     }
     if let Some(l) = look.map(str::trim).filter(|l| !l.is_empty()) {
-        let parsed = serde_json::from_value::<vults_core::looks::Outfit>(
-            serde_json::Value::String(l.to_owned()),
-        );
+        let parsed =
+            serde_json::from_value::<vults_core::looks::Outfit>(serde_json::Value::String(l.to_owned()));
         if !matches!(parsed, Ok(outfit) if outfit != vults_core::looks::Outfit::Auto) {
             return Err("Choose an available species and accessory.".into());
         }

@@ -89,9 +89,7 @@ pub fn recent_commits(cwd: &Path, limit: usize) -> Option<Vec<CommitSummary>> {
 
 /// Strips whitespace-only line changes from a working-tree `Diff` without invoking external tools.
 pub fn strip_whitespace_changes(diff: Diff) -> Diff {
-    let normalize = |line: &str| -> String {
-        line.chars().filter(|c| !c.is_whitespace()).collect()
-    };
+    let normalize = |line: &str| -> String { line.chars().filter(|c| !c.is_whitespace()).collect() };
     let mut files = Vec::new();
     for file in diff.files {
         let mut hunks = Vec::new();
@@ -144,7 +142,10 @@ pub fn strip_whitespace_changes(diff: Diff) -> Diff {
                     i += 1;
                 }
             }
-            if next_lines.iter().any(|l| l.starts_with('+') || l.starts_with('-')) {
+            if next_lines
+                .iter()
+                .any(|l| l.starts_with('+') || l.starts_with('-'))
+            {
                 hunks.push(Hunk {
                     old_start: hunk.old_start,
                     new_start: hunk.new_start,
@@ -161,10 +162,7 @@ pub fn strip_whitespace_changes(diff: Diff) -> Diff {
             });
         }
     }
-    Diff {
-        files,
-        cut: diff.cut,
-    }
+    Diff { files, cut: diff.cut }
 }
 
 fn find_base_ref(top: &Path) -> Option<String> {
@@ -181,11 +179,7 @@ fn find_base_ref(top: &Path) -> Option<String> {
 }
 
 /// Reads a diff for `source` with optional whitespace-insensitive comparison.
-pub fn workspace_diff_v2(
-    cwd: &Path,
-    source: DiffSource,
-    ignore_whitespace: bool,
-) -> Option<DiffV2> {
+pub fn workspace_diff_v2(cwd: &Path, source: DiffSource, ignore_whitespace: bool) -> Option<DiffV2> {
     let top = git::top(cwd)?;
     match source {
         DiffSource::Uncommitted => {
@@ -206,9 +200,7 @@ pub fn workspace_diff_v2(
         }
         DiffSource::Branch => {
             let base = find_base_ref(&top)?;
-            let merge_base = git::git(&top, &["merge-base", "HEAD", &base])?
-                .trim()
-                .to_string();
+            let merge_base = git::git(&top, &["merge-base", "HEAD", &base])?.trim().to_string();
             if !is_hex_sha(&merge_base) {
                 return None;
             }
@@ -252,12 +244,7 @@ pub fn workspace_diff_v2(
             }
             let meta = git::git(
                 &top,
-                &[
-                    "show",
-                    "-s",
-                    "--format=%H%x1f%h%x1f%s%x1f%an%x1f%ct",
-                    &resolved,
-                ],
+                &["show", "-s", "--format=%H%x1f%h%x1f%s%x1f%an%x1f%ct", &resolved],
             )?;
             let commit = parse_commit_line(&meta);
             let mut args = vec![
@@ -430,8 +417,14 @@ mod tests {
         assert!(raw.mark.is_some());
 
         let ws = workspace_diff_v2(&dir, DiffSource::Uncommitted, true).unwrap();
-        assert!(ws.diff.files.is_empty(), "whitespace-only edit is hidden with ignore_whitespace");
-        assert!(ws.mark.is_none(), "commit mark is withheld when whitespace changes are hidden");
+        assert!(
+            ws.diff.files.is_empty(),
+            "whitespace-only edit is hidden with ignore_whitespace"
+        );
+        assert!(
+            ws.mark.is_none(),
+            "commit mark is withheld when whitespace changes are hidden"
+        );
 
         // Committed indentation edit with -w on commit diff.
         run_git(&dir, &["add", "code.rs"]);

@@ -15,11 +15,12 @@ use std::time::{Duration, Instant};
 use vults_ipc::bridge::{End, NoHello};
 use vults_protocol::bridge::{Agreement, Hello};
 
-pub mod agents; pub mod bridge;
+pub mod agents;
+pub mod bridge;
 pub mod chat;
-pub mod checkpoint;
 #[cfg(all(test, windows))]
 mod chat_real;
+pub mod checkpoint;
 pub mod doctor;
 pub mod gh;
 pub mod host;

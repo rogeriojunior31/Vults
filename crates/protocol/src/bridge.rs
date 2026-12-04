@@ -22,7 +22,8 @@ use serde_json::Value;
 /// Tells a bridge's hello from whatever else reaches the stream.
 pub const MAGIC: &str = "vults-bridge";
 
-pub mod checkpoint; pub mod ops;
+pub mod checkpoint;
+pub mod ops;
 
 /// The bridge protocol this build speaks. Not the hook's [`crate::VERSION`]. 2 brought the first
 /// request kinds ([`ops`]); a bridge of protocol 1 relays hooks and answers every request

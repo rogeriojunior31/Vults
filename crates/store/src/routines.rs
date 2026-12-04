@@ -189,9 +189,14 @@ impl NewTask {
             return Err(Error::Invalid("That folder path is too long."));
         }
         if !matches!(self.run_mode.as_str(), "new" | "continue") {
-            return Err(Error::Invalid("Choose whether each run starts a new conversation or continues the last one."));
+            return Err(Error::Invalid(
+                "Choose whether each run starts a new conversation or continues the last one.",
+            ));
         }
-        for v in [self.species.as_deref(), self.look.as_deref()].into_iter().flatten() {
+        for v in [self.species.as_deref(), self.look.as_deref()]
+            .into_iter()
+            .flatten()
+        {
             if v.len() > 64 || v.chars().any(char::is_control) {
                 return Err(Error::Invalid("Choose an available species and accessory."));
             }
@@ -435,10 +440,7 @@ impl Store {
     }
 
     /// The scheduled task that sent `conversation`, if any.
-    pub fn conversation_schedule_origin(
-        &self,
-        conversation: i64,
-    ) -> Result<Option<ScheduleOrigin>, Error> {
+    pub fn conversation_schedule_origin(&self, conversation: i64) -> Result<Option<ScheduleOrigin>, Error> {
         Ok(self
             .conn
             .query_row(
@@ -637,7 +639,10 @@ mod tests {
             card_wait_min: 30,
             ..new("Morning check")
         };
-        assert!(s.scheduled_task_update(id, &same_profile, 3_000, Some(9_000)).unwrap());
+        assert!(
+            s.scheduled_task_update(id, &same_profile, 3_000, Some(9_000))
+                .unwrap()
+        );
         let t = s.scheduled_task(id).unwrap().unwrap();
         assert!(t.full_access);
         assert_eq!(t.name, "Morning check 2");
@@ -652,13 +657,17 @@ mod tests {
             profile: "custom-2".into(),
             ..same_profile
         };
-        assert!(s.scheduled_task_update(id, &other_profile, 4_000, Some(10_000)).unwrap());
+        assert!(
+            s.scheduled_task_update(id, &other_profile, 4_000, Some(10_000))
+                .unwrap()
+        );
         assert!(!s.scheduled_task(id).unwrap().unwrap().full_access);
 
         // Conversation origin joins scheduled_runs and scheduled_tasks.
         let run = s.scheduled_run_start(id, Some(10_000), 10_001).unwrap();
         s.scheduled_run_conversation(run, 42).unwrap();
-        s.scheduled_run_end(run, 10_500, Outcome::Done, None, Some(42)).unwrap();
+        s.scheduled_run_end(run, 10_500, Outcome::Done, None, Some(42))
+            .unwrap();
         let origin = s.conversation_schedule_origin(42).unwrap().unwrap();
         assert_eq!(
             origin,
@@ -668,7 +677,10 @@ mod tests {
                 schedule: "daily 18:00".into(),
             }
         );
-        assert_eq!(s.scheduled_conversation_origins().unwrap().get(&42), Some(&origin));
+        assert_eq!(
+            s.scheduled_conversation_origins().unwrap().get(&42),
+            Some(&origin)
+        );
         assert_eq!(s.conversation_schedule_origin(999).unwrap(), None);
     }
 }

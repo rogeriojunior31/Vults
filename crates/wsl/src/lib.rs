@@ -24,7 +24,8 @@ use vults_protocol::bridge::{self, Frame, Hello};
 use vults_protocol::limits;
 
 pub mod checkpoint;
-pub mod extra; pub mod login;
+pub mod extra;
+pub mod login;
 pub mod own;
 pub mod paths;
 pub mod procs;
