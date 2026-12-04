@@ -2,6 +2,7 @@
 @import "../themes.css";
 @import "../sizes.css";
 @import "../chat/scheduled.css";
+@import "../chat/chat-polish.css";
 html,
 body {
   position: relative;
@@ -4307,12 +4308,7 @@ body.still .chat .approval-enter { animation: none; }
 }
 .jump-end.on { display: inline-flex; }
 .jump-end:hover { background: var(--raised); }
-/* Focus on the draft: a firm 1 px edge and a soft halo in the focus role, not a second ring. */
-.chat .composer:focus-within,
-#island .chat .composer:focus-within {
-  border-color: var(--focus-border);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 16%, transparent);
-}
+/* Focus on the draft is styled in chat-polish.css. */
 /* Your setup, beside access, as quiet as the other footer controls. */
 .composer-foot .setup-box > button {
   width: 28px;

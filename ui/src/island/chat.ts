@@ -13,6 +13,7 @@ import { speciesSet } from "../character/flock";
 import { type SpriteSet } from "../character/sprites";
 import { ZECA } from "../character/zeca";
 import { dashes, faceImage, flightStrip } from "../chat/perch-art";
+import { createRoomEmptyPerch, renderSuggestionContent, resolveGreetingSet, type RoomEmptyPerch } from "../chat/empty-greeting";
 import { el } from "../dom";
 import { Sound } from "../sound";
 import { icon } from "./icons";
@@ -247,6 +248,7 @@ export class ChatPanel {
   /** The empty chat's engine not ready: what to do, with its own sign-in a click away. */
   private readonly setupNotice = el("div", { class: "chat-setup-notice" });
   private readonly intro = el("div", { class: "chat-intro" }, this.greeting, this.caption, this.setupNotice);
+  private emptyPerch: RoomEmptyPerch | null = null;
   private readonly suggestions = el("div", { class: "suggestions" });
   private readonly replySuggestions = el("div", { class: "reply-chips" });
   private readonly apiNotice = el("p");
@@ -707,47 +709,32 @@ export class ChatPanel {
     // One header for who it talks to and the conversation; what runs and where sits in the
     // composer's own footer, under the draft, in Quick and the Room alike.
     const compact = this.compact;
+    if (!compact) {
+      this.emptyPerch = createRoomEmptyPerch(() => this.input.focus({ preventScroll: true }));
+      this.intro.prepend(this.emptyPerch.element);
+    }
     const head = compact
-      ? el(
-          "div",
-          { class: "chat-head" },
-          this.headFace,
-          this.recipient,
-          this.intro,
+      ? el("div", { class: "chat-head" }, this.headFace, this.recipient, this.intro,
           // Quick keeps its footer for the message: where it works and who answers sit up here.
           el("div", { class: "place-box" }, this.place, this.menu),
           el("div", { class: "access-box" }, this.accessButton, this.accessMenu),
           el("div", { class: "history-box" }, this.historyButton, this.historyMenu),
-          this.newButton,
-          ...(this.backend.openNest ? [this.nestButton()] : []),
-        )
-      : el(
-      "div",
-      { class: "chat-head" },
-      this.recipient,
-      el("div", { class: "history-box" }, this.historyButton, this.historyMenu),
-      ...(this.backend.openNest ? [this.nestButton()] : []),
-      this.newButton,
-    );
+          this.newButton, ...(this.backend.openNest ? [this.nestButton()] : []))
+      : el("div", { class: "chat-head" }, this.recipient,
+          el("div", { class: "history-box" }, this.historyButton, this.historyMenu),
+          ...(this.backend.openNest ? [this.nestButton()] : []), this.newButton);
     const main = el(
       "div",
       { class: "chat-main" },
-      head,
-      this.approvalQueue,
-      this.profileNotice,
+      head, this.approvalQueue, this.profileNotice,
       el("div", { class: "log-box" }, this.find.element, this.log, this.jump, this.quoteButton),
-      el("div", { class: "composer" },
-        this.mentionsMenu.menu,
-        this.queueBox,
-        this.chips,
+      el("div", { class: "composer" }, this.mentionsMenu.menu, this.queueBox, this.chips,
         el("div", { class: "composer-row" }, this.input, this.wave),
         el("div", { class: "composer-foot" },
           this.opts.specialist && !this.backend.chooseFiles ? null : this.attachButton(),
           el("div", { class: "model-box engine-box" }, this.modelButton, this.modelMenu),
           ...(compact ? [] : [el("div", { class: "place-box" }, this.place, this.menu), el("div", { class: "access-box" }, this.accessButton, this.accessMenu)]),
-          this.setupBox,
-          el("div", { class: "composer-tools" }, this.contextMeter, this.mic, this.send)),
-      ),
+          this.setupBox, el("div", { class: "composer-tools" }, this.contextMeter, this.mic, this.send))),
     );
     this.quoteButton.hidden = true;
     // Pressed before the click, the selection would be gone by then: keep it until the click.
@@ -1138,6 +1125,7 @@ export class ChatPanel {
     this.apiNotice.hidden = this.provider !== "api" || !!this.opts.specialist;
     this.paintSetupNotice();
     this.intro.hidden = this.compact && (this.messages.length > 0 || this.busy);
+    this.syncEmptyPerch();
     const questions = this.compact || this.opts.specialist ? [] : this.offers?.suggestions ?? (this.provider === "api" ? [] : SUGGESTIONS.map(q => ({ id: q, text: t(q), session: null })));
     this.offerButtons(this.suggestions, questions.map(q => ({ id: q.id, text: q.text })), id => this.chooseSuggestion(id));
     const labels = { explain: t("Explain more simply"), next: t("What should I check next?"), flock: t("Open Flock") };
@@ -1166,7 +1154,7 @@ export class ChatPanel {
       const kept = buttons.find(b => b.dataset.offer === row.id);
       const button = kept ?? el("button", { class: container === this.suggestions ? "suggestion" : "reply-chip", onclick: () => choose(row.id) });
       button.dataset.offer = row.id;
-      button.textContent = row.text;
+      renderSuggestionContent(button, row.text, !this.compact && container === this.suggestions);
       return button;
     }));
     if (active) {
@@ -1693,6 +1681,16 @@ export class ChatPanel {
             text: this.voice === "transcribing" ? t("Transcribing…") : t("Listening…"),
           }),
     );
+    this.syncEmptyPerch();
+  }
+  private syncEmptyPerch(): void {
+    this.emptyPerch?.update({
+      visible: !this.compact && (this.enabled || !!this.opts.specialist) && !this.messages.length && !this.busy,
+      active: this.open && !document.hidden,
+      name: this.recipientName(),
+      set: resolveGreetingSet(this.specialistAppearance()),
+      clip: this.clip(Clock.now()),
+    });
   }
 
   /** Zeca on or off: off, the chat closes and nothing opens it (ADR 0005). */
@@ -1704,18 +1702,15 @@ export class ChatPanel {
       this.toggle(false);
     }
     this.paintUsage();
+    this.syncEmptyPerch();
   }
 
   destroy(): void {
+    this.emptyPerch?.destroy();
     this.statusHold.dispose();
     window.clearInterval(this.ticking);
     this.ticking = undefined;
-    window.clearTimeout(this.activityTimer);
-    window.clearTimeout(this.streaming);
-    window.clearTimeout(this.usageTimer);
-    window.clearTimeout(this.reactionTimer);
-    window.clearTimeout(this.announcementTimer);
-    window.clearTimeout(this.followTimer);
+    for (const t of [this.activityTimer, this.streaming, this.usageTimer, this.reactionTimer, this.announcementTimer, this.followTimer]) window.clearTimeout(t);
   }
   private enabled = true;
 
@@ -1764,6 +1759,7 @@ export class ChatPanel {
     this.backend.keyboard(open);
     if (open) queueMicrotask(() => this.input.focus());
     this.paintHead();
+    this.syncEmptyPerch();
     if (open) {
       const pending = this.pendingAsk();
       if (pending) this.announce(t("{name} needs your permission for {tool}.", { name: this.recipientName(), tool: pending.tool }));
@@ -1778,6 +1774,7 @@ export class ChatPanel {
     this.dragOver = on;
     if (on) this.toggle(true);
     this.paintDrop();
+    this.syncEmptyPerch();
     this.changed();
   }
 
@@ -1815,6 +1812,7 @@ export class ChatPanel {
   private keepDropped(): void {
     this.carried = null;
     this.paintDrop();
+    this.syncEmptyPerch();
     this.changed();
     this.input.focus();
   }

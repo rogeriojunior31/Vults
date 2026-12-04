@@ -1,0 +1,200 @@
+/* Chat polish: Room empty-state Zeca perch, interactive suggestions, composer focus, and popover motion. */
+
+.empty-greeting-perch {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto 8px;
+  padding: 4px;
+  border: 0;
+  border-radius: var(--radius-card);
+  background: transparent;
+  cursor: pointer;
+}
+.empty-greeting-perch[hidden] {
+  display: none;
+}
+.empty-greeting-perch:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.empty-greeting-perch-inner {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform var(--motion-fast) var(--ease-out);
+}
+.empty-greeting-perch:hover .empty-greeting-perch-inner {
+  transform: translateY(-2px);
+}
+.empty-greeting-perch-inner.hopping {
+  animation: empty-perch-hop 300ms var(--ease-out);
+}
+@keyframes empty-perch-hop {
+  0% { transform: translateY(0); }
+  40% { transform: translateY(-5px); }
+  100% { transform: translateY(0); }
+}
+.empty-greeting-canvas {
+  display: block;
+  image-rendering: pixelated;
+}
+
+@media (min-height: 561px) {
+  .nest-chat .chat:not(.has-messages):has(.chat-perch .chat-character) .empty-greeting-perch {
+    display: none;
+  }
+  .nest-chat .chat:not(.has-messages) .chat-character .perch {
+    transition: transform var(--motion-fast) var(--ease-out);
+  }
+  .nest-chat .chat:not(.has-messages) .chat-character:hover .perch {
+    transform: translateY(-2px);
+  }
+}
+
+/* Interactive suggested prompt pills in Room's empty state. */
+.nest-chat .suggestions .suggestion,
+.chat:not(.compact) .suggestions button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  color: var(--fg-dim);
+  transition:
+    background-color var(--motion-fast) var(--ease-out),
+    border-color var(--motion-fast) var(--ease-out),
+    color var(--motion-fast) var(--ease-out),
+    transform 100ms var(--ease-out);
+}
+.nest-chat .suggestions .suggestion:hover,
+.chat:not(.compact) .suggestions button:hover {
+  background: var(--raised);
+  border-color: var(--border-hover);
+  color: var(--fg-bright);
+}
+.nest-chat .suggestions .suggestion:active,
+.chat:not(.compact) .suggestions button:active {
+  transform: scale(0.985);
+}
+.nest-chat .suggestions .suggestion > svg:last-child,
+.chat:not(.compact) .suggestions button > svg:last-child {
+  display: block;
+  flex: none;
+  margin-left: auto;
+  color: var(--fg-muted);
+  transition: transform var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out);
+}
+.nest-chat .suggestions .suggestion:hover > svg:last-child,
+.chat:not(.compact) .suggestions button:hover > svg:last-child {
+  transform: translateX(2px);
+  color: var(--fg-bright);
+}
+
+/* Refined composer focus-within: soft offset depth shadow instead of a harsh ring. */
+.chat .composer,
+#island .chat .composer,
+.nest-chat .composer {
+  transition: border-color 160ms var(--ease-out), box-shadow 160ms var(--ease-out);
+}
+.chat .composer:focus-within,
+#island .chat .composer:focus-within,
+.nest-chat .composer:focus-within {
+  border-color: var(--focus-border);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.24);
+}
+[data-theme="light"] :is(.chat .composer:focus-within, #island .chat .composer:focus-within, .nest-chat .composer:focus-within) {
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.08);
+}
+.chat .composer textarea:focus,
+.chat .composer textarea:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+/* Crisp popover, model picker, and attachment chip entrances + chevron rotation. */
+@keyframes chat-popover-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.chat .composer-foot .menu.on,
+.chat .model-menu.on,
+.chat .chips .chip {
+  animation: chat-popover-in 150ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.chat .place > svg:last-child {
+  transition: transform 150ms var(--ease-out);
+}
+.chat .place[aria-expanded="true"] > svg:last-child,
+.chat :is(.engine-box, .place-box, .access-box):has(> .menu.on) > .place > svg:last-child {
+  transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .empty-greeting-perch-inner,
+  .nest-chat .chat:not(.has-messages) .chat-character .perch,
+  .nest-chat .suggestions .suggestion,
+  .chat:not(.compact) .suggestions button,
+  .nest-chat .suggestions .suggestion > svg:last-child,
+  .chat:not(.compact) .suggestions button > svg:last-child,
+  .chat .composer,
+  #island .chat .composer,
+  .nest-chat .composer,
+  .chat .place > svg:last-child {
+    transition: none;
+  }
+  .empty-greeting-perch-inner.hopping,
+  .chat .composer-foot .menu.on,
+  .chat .model-menu.on,
+  .chat .chips .chip {
+    animation: none;
+  }
+  .empty-greeting-perch:hover .empty-greeting-perch-inner,
+  .nest-chat .chat:not(.has-messages) .chat-character:hover .perch,
+  .nest-chat .suggestions .suggestion:hover > svg:last-child,
+  .chat:not(.compact) .suggestions button:hover > svg:last-child,
+  .nest-chat .suggestions .suggestion:active,
+  .chat:not(.compact) .suggestions button:active {
+    transform: none;
+  }
+}
+
+body.still :is(
+  .empty-greeting-perch-inner,
+  .nest-chat .chat:not(.has-messages) .chat-character .perch,
+  .nest-chat .suggestions .suggestion,
+  .chat:not(.compact) .suggestions button,
+  .nest-chat .suggestions .suggestion > svg:last-child,
+  .chat:not(.compact) .suggestions button > svg:last-child,
+  .chat .composer,
+  #island .chat .composer,
+  .nest-chat .composer,
+  .chat .place > svg:last-child
+) {
+  transition: none;
+}
+body.still :is(
+  .empty-greeting-perch-inner.hopping,
+  .chat .composer-foot .menu.on,
+  .chat .model-menu.on,
+  .chat .chips .chip
+) {
+  animation: none;
+}
+body.still :is(
+  .empty-greeting-perch:hover .empty-greeting-perch-inner,
+  .nest-chat .chat:not(.has-messages) .chat-character:hover .perch,
+  .nest-chat .suggestions .suggestion:hover > svg:last-child,
+  .chat:not(.compact) .suggestions button:hover > svg:last-child,
+  .nest-chat .suggestions .suggestion:active,
+  .chat:not(.compact) .suggestions button:active
+) {
+  transform: none;
+}

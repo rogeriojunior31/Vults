@@ -1,0 +1,95 @@
+/* Nest tab continuity, tactile controls, and tabular numerals. */
+
+@keyframes nest-tab-settle {
+  from {
+    opacity: 0.72;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Fast, non-blocking 140ms content settle when switching Nest tabs and sub-tabs. */
+#nest > :is(.nest-pane, .nest-activity):not([hidden]),
+#nest .nest-part:not([hidden]),
+#nest .nest-chat:not([hidden]) > .nest-chat-body,
+#nest .nest-flock-pane > :not([hidden]),
+#nest .dictation-area > :not(nav):not([hidden]) {
+  animation: nest-tab-settle 140ms var(--ease-out);
+}
+
+/* Tactile controls across Nest surfaces. */
+#nest .btn:not(:disabled) {
+  transition:
+    background-color var(--motion-fast) var(--ease-out),
+    border-color var(--motion-fast) var(--ease-out),
+    color var(--motion-fast) var(--ease-out),
+    transform 100ms var(--ease-out);
+}
+#nest .btn:not(:disabled):active {
+  transform: scale(0.985);
+}
+
+#nest .toggle::after {
+  transition: transform 160ms var(--ease-out), background-color 160ms var(--ease-out);
+}
+
+/* Tabular numerals on numeric counters and tables in Activity, Usage, and History. */
+#nest :is(table, .nest-activity, .usage-page, .plans, .dictation-history, .cost-today) :is(
+  table,
+  td,
+  th,
+  time,
+  .activity-stat strong,
+  .day-total,
+  .stats-app-count,
+  .usage-total > strong,
+  .usage-tile strong,
+  .plan-figure,
+  .plan-window-foot,
+  .record-count,
+  .record-when,
+  .record-meta,
+  .record-duration,
+  .dictation-stat,
+  .dictation-stats
+) {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #nest > :is(.nest-pane, .nest-activity):not([hidden]),
+  #nest .nest-part:not([hidden]),
+  #nest .nest-chat:not([hidden]) > .nest-chat-body,
+  #nest .nest-flock-pane > :not([hidden]),
+  #nest .dictation-area > :not(nav):not([hidden]) {
+    animation: none;
+  }
+  #nest .btn:not(:disabled),
+  #nest .toggle::after {
+    transition: none;
+  }
+  #nest .btn:not(:disabled):active {
+    transform: none;
+  }
+}
+
+body.still :is(
+  #nest > :is(.nest-pane, .nest-activity):not([hidden]),
+  #nest .nest-part:not([hidden]),
+  #nest .nest-chat:not([hidden]) > .nest-chat-body,
+  #nest .nest-flock-pane > :not([hidden]),
+  #nest .dictation-area > :not(nav):not([hidden])
+) {
+  animation: none;
+}
+
+body.still :is(#nest .btn:not(:disabled), #nest .toggle::after) {
+  transition: none;
+}
+
+body.still #nest .btn:not(:disabled):active {
+  transform: none;
+}

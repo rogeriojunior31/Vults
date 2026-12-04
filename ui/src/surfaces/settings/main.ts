@@ -48,7 +48,7 @@ import { button, setDefaults } from "./pieces";
 import { policyEditing, refreshPolicies } from "./policies";
 import { createQuestionAgents } from "./question-agents";
 import { createRealtimeSettings } from "./realtime";
-import { createSettingsSearch, setListedRows, setPlaceShown, settingsRow, type Found } from "./search";
+import { createSettingsSearch, revealSearchTarget, setListedRows, setPlaceShown, settingsRow, type Found } from "./search";
 import { createWindowsPlayerAudio } from "./windows-player-audio";
 import { createWindowsShortcuts } from "./windows-shortcuts";
 
@@ -773,28 +773,9 @@ function render(): void {
   }
   if (searching) settingsSearch.input.focus({ preventScroll: true });
   if (state.searchTarget) {
-    const { title: targetTitle, key } = state.searchTarget;
+    const target = state.searchTarget;
     state.searchTarget = null;
-    const shownTitle = t(targetTitle);
-    const keyed = [...main.querySelectorAll<HTMLElement>("[data-setting]")].filter((node) => (key ? node.dataset.setting === key : node.dataset.setting === shownTitle || node.dataset.setting === targetTitle));
-    const control = keyed.find((node) => node.tagName !== "DETAILS") ?? keyed[0];
-    const rowNode = control?.closest<HTMLElement>(".row") ?? control;
-    if (rowNode) {
-      if (control?.tagName === "DETAILS") (control as HTMLDetailsElement).open = true;
-      rowNode.scrollIntoView?.({ block: "center" });
-      rowNode.classList.add("found");
-      rowNode.addEventListener("focusout", (event) => {
-        if (!rowNode.contains(event.relatedTarget as Node | null)) rowNode.classList.remove("found");
-      });
-      const target =
-        control && !control.matches("input, select, textarea, button, summary")
-          ? control.querySelector<HTMLElement>('[aria-pressed="true"], [aria-checked="true"], input:checked') ?? control.querySelector<HTMLElement>("input, select, textarea, button") ?? control
-          : control?.tagName === "DETAILS"
-            ? control.querySelector<HTMLElement>("summary") ?? control
-            : control;
-      (target ?? rowNode).focus({ preventScroll: true });
-      state.focusDestination = false;
-    }
+    if (revealSearchTarget(main, target)) state.focusDestination = false;
   }
   if (state.focusDestination) {
     const destination = state.page === "zeca" && state.chatSection === "memory" ? main.querySelector<HTMLElement>('[data-chat-section="memory"]') : null;

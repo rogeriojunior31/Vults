@@ -96,3 +96,71 @@
   color: var(--fg-dim);
   background: color-mix(in srgb, var(--fg) 6%, transparent);
 }
+
+/* Settings search result landing: 1.2s highlight pulse with full border/ring, no one-sided bar. */
+@keyframes row-search-pulse {
+  0% {
+    background-color: color-mix(in srgb, var(--mark) 14%, transparent);
+    box-shadow: 0 0 0 1px var(--focus-border), 0 4px 14px color-mix(in srgb, var(--mark) 12%, transparent);
+  }
+  100% {
+    background-color: transparent;
+    box-shadow: 0 0 0 1px transparent, 0 0 0 transparent;
+  }
+}
+
+.row.found.row-search-pulse::before {
+  display: none;
+}
+
+.row.row-search-pulse,
+.card.row-search-pulse {
+  border-radius: var(--radius-control);
+  animation: row-search-pulse 1.2s var(--ease-out);
+}
+
+/* Tactile controls & tabular numerals in Settings. */
+#settings .btn:not(:disabled) {
+  transition:
+    background-color var(--motion-fast) var(--ease-out),
+    border-color var(--motion-fast) var(--ease-out),
+    color var(--motion-fast) var(--ease-out),
+    transform 100ms var(--ease-out);
+}
+#settings .btn:not(:disabled):active {
+  transform: scale(0.985);
+}
+#settings .toggle::after {
+  transition: transform 160ms var(--ease-out), background-color 160ms var(--ease-out);
+}
+#settings :is(.restore-defaults-table, .slider-value, .budget-input, .price-field input, input.field[type="number"], .diagnostic-facts, .diagnostic-timings) {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .row.row-search-pulse,
+  .card.row-search-pulse {
+    animation: none;
+    outline: 1px solid var(--focus-border);
+    outline-offset: 2px;
+  }
+  #settings .btn:not(:disabled),
+  #settings .toggle::after {
+    transition: none;
+  }
+  #settings .btn:not(:disabled):active {
+    transform: none;
+  }
+}
+
+body.still :is(.row.row-search-pulse, .card.row-search-pulse) {
+  animation: none;
+  outline: 1px solid var(--focus-border);
+  outline-offset: 2px;
+}
+body.still :is(#settings .btn:not(:disabled), #settings .toggle::after) {
+  transition: none;
+}
+body.still #settings .btn:not(:disabled):active {
+  transform: none;
+}
