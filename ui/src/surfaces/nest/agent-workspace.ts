@@ -326,15 +326,33 @@ export function createAgentWorkspace(presets: AgentProfile[], back: () => void, 
       const agent = examples.find(a => a.id === selected);
       detail.replaceChildren(); if (!agent) return;
       const edit = button(agent.built_in ? t("Create a copy") : t("Edit specialist"), () => begin(agent)); edit.dataset.previewEdit = "true";
+      edit.className = "btn secondary agent-detail-act"; edit.replaceChildren(icon("pencil", 13, 2), el("span", { text: agent.built_in ? t("Create a copy") : t("Edit specialist") }));
+      const primaryText = agent.archived ? t("Restore specialist") : backend?t("Open specialist chat"):t("Open preview chat");
+      const primary = button(primaryText, () => { if (agent.archived) {changeState(agent,{action:"archive",archived:false});return;}
+          openSpecialistChat(agent); }, true);
+      primary.classList.add("agent-detail-primary");
+      if (primaryText === t("Open specialist chat")) primary.classList.add("agent-profile-chat-open");
+      primary.replaceChildren(icon(agent.archived ? "check" : "chat", 14, 2), el("span", { text: primaryText }));
+      const secondaryRow = el("div", { class: "agent-detail-secondary" }, ...(agent.archived ? [] : [edit]));
+      if (!agent.built_in && !agent.archived) {
+        const arch = button(t("Archive specialist"), () => changeState(agent,{action:"archive",archived:true}));
+        arch.className = "btn secondary agent-detail-act"; arch.replaceChildren(icon("archive", 13, 2), el("span", { text: t("Archive specialist") }));
+        secondaryRow.append(arch);
+      }
+      if(backend && agent.archived) {
+        const viewBtn = button(t("View conversations"),()=>{if(!pending)void backend.open(agent).catch(error=>{feedback.textContent=String(error);});});
+        viewBtn.className = "btn secondary agent-detail-act"; viewBtn.replaceChildren(icon("chat", 13, 2), el("span", { text: t("View conversations") }));
+        secondaryRow.append(viewBtn);
+      }
+      if(backend && agent.built_in) {
+        const defBtn = button(t("Conversation defaults"),()=>begin(agent,true));
+        defBtn.className = "btn secondary agent-detail-act"; defBtn.replaceChildren(icon("gear", 13, 2), el("span", { text: t("Conversation defaults") }));
+        secondaryRow.append(defBtn);
+      }
       detail.append(portrait(agent), el("h2", { text: nameOf(agent) }), el("p", { class: "note", text: agent.about === "Custom agent profile" ? t("Custom specialist") : t(agent.about) }),
-        el("p", { class: "note", text: agent.built_in?t("Built-in profile · Revision {revision}",{revision:agent.revision}):t("Custom profile · Revision {revision}",{revision:agent.revision}) }),
+        el("p", { class: "note agent-detail-rev", text: agent.built_in?t("Built-in profile · Revision {revision}",{revision:agent.revision}):t("Custom profile · Revision {revision}",{revision:agent.revision}) }),
         el("div", { class: "agent-preview-tags" }, el("span", { text: executorName(agent) }), el("span", { text: agent.model || t("Default model") }), el("span", { text: accessName(agent.access) })),
-        button(agent.archived ? t("Restore specialist") : backend?t("Open specialist chat"):t("Open preview chat"), () => { if (agent.archived) {changeState(agent,{action:"archive",archived:false});return;}
-          openSpecialistChat(agent); }, true), ...(agent.archived ? [] : [edit]));
-      detail.querySelectorAll<HTMLButtonElement>("button").forEach(control=>{if(control.textContent===t("Open specialist chat"))control.classList.add("agent-profile-chat-open");});
-      if (!agent.built_in && !agent.archived) detail.append(button(t("Archive specialist"), () => changeState(agent,{action:"archive",archived:true})));
-      if(backend && agent.archived) detail.append(button(t("View conversations"),()=>{if(!pending)void backend.open(agent).catch(error=>{feedback.textContent=String(error);});}));
-      if(backend && agent.built_in)detail.append(button(t("Conversation defaults"),()=>begin(agent,true)));
+        primary, ...(secondaryRow.children.length ? [secondaryRow] : []));
       if(backend && !agent.archived){
         const caps = chatCaps(agent.executor);
         const tiers: ChatAccess[] = caps.acceptEdits || agent.access === "accept-edits"
@@ -412,6 +430,7 @@ export function createAgentWorkspace(presets: AgentProfile[], back: () => void, 
         const grid = el("div", { class: "agent-preview-grid" });
         for (const agent of group) {
           const choice = button("", () => { selected = agent.id; paintResults(); root.querySelector<HTMLButtonElement>(`[data-example="${agent.id}"]`)?.focus({ preventScroll: true }); });
+          choice.addEventListener("dblclick", () => { if (!agent.archived) openSpecialistChat(agent); });
           choice.className = "agent-preview-card"; choice.dataset.example = agent.id; choice.setAttribute("aria-pressed", String(selected === agent.id));
           choice.append(face(agent), el("strong", { text: nameOf(agent) }), el("span", { text: executorName(agent) }), el("small", { text: agent.archived ? t("Archived") : agent.built_in ? t("Template") : t("Skills: {n}", { n: agent.skills.length }) })); grid.append(choice);
         }
