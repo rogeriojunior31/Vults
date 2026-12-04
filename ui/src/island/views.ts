@@ -3,7 +3,7 @@
 // ticker.
 import type { ApprovalView, Hush, ProjectPref, Diff, SessionView, UsageWindow } from "../bridge";
 import { isLocal, machineSentence, sessionKey } from "../session-key";
-import { NAME_BY_KIND } from "../agents";
+import { NAME_BY_ID, NAME_BY_KIND } from "../agents";
 import { brandMark } from "../brands";
 import { el } from "../dom";
 import { locale, t, tk } from "../i18n";
@@ -499,7 +499,7 @@ export function usageMeters(windows: UsageWindow[], nowSecs: number): HTMLElemen
       (() => {
         // Each plan says whose it is by its maker's mark (Anthropic, OpenAI), its name for screen
         // readers and on hover: "[mark] 5h 19%", not a bare figure.
-        const name = NAME_BY_KIND[agent as keyof typeof NAME_BY_KIND] ?? agent;
+        const name = NAME_BY_ID[agent] ?? NAME_BY_KIND[agent as keyof typeof NAME_BY_KIND] ?? agent;
         const row = el("span", { class: "agent-usage" },
           brandMark(agent === "claude" ? "anthropic" : agent === "codex" ? "openai" : agent, name, 13),
           el("span", { class: "usage-agent", text: name }),
@@ -515,7 +515,7 @@ function meter(w: UsageWindow): HTMLElement {
   const level = w.used_percent >= 90 ? " high" : w.used_percent >= 70 ? " warn" : "";
   // 70% and above says its level in words too, not only by color.
   // A model's own weekly row and the spend cap say what they count: "Opus 7d 0%", "Spend 12%".
-  const what = w.scope === "spend" ? t("Spend") : w.scope === "credits" ? t("Credits") : w.scope ? `${w.scope.split(" ")[0]} ${span(w.minutes)}` : span(w.minutes);
+  const what = w.scope === "spend" ? t("Spend") : w.scope === "credits" ? t("Credits") : w.scope ? `${w.scope === "Claude & GPT" ? "Claude/GPT" : w.scope.split(" ")[0]} ${span(w.minutes)}` : span(w.minutes);
   const m = el("span", { class: `meter${level}`, text: level ? t("{span} {pct}% · {level}", { span: what, pct: w.used_percent, level: usageLabel(w.used_percent) }) : `${what} ${w.used_percent}%` });
   m.setAttribute("role", "meter");
   m.setAttribute("aria-valuemin", "0");
@@ -524,9 +524,10 @@ function meter(w: UsageWindow): HTMLElement {
   const resets = w.resets_at
     ? new Date(w.resets_at * 1000).toLocaleString(locale(), { weekday: "short", hour: "2-digit", minute: "2-digit" })
     : null;
+  const agentName = AGENT_NAME[w.agent as keyof typeof AGENT_NAME] ?? NAME_BY_ID[w.agent] ?? w.agent;
   m.title = resets
-    ? t("{agent}: {pct}% of the {span} limit used. Resets {when}.", { agent: AGENT_NAME[w.agent], pct: w.used_percent, span: span(w.minutes), when: resets })
-    : t("{agent}: {pct}% of the {span} limit used.", { agent: AGENT_NAME[w.agent], pct: w.used_percent, span: span(w.minutes) });
+    ? t("{agent}: {pct}% of the {span} limit used. Resets {when}.", { agent: agentName, pct: w.used_percent, span: span(w.minutes), when: resets })
+    : t("{agent}: {pct}% of the {span} limit used.", { agent: agentName, pct: w.used_percent, span: span(w.minutes) });
   m.setAttribute("aria-label", m.title);
   return m;
 }

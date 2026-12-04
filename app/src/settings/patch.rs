@@ -444,7 +444,7 @@ fn apply_sync_inner(app: &AppHandle, patch: SettingsPatch) -> Result<Option<serd
         SettingsPatch::CodexUsage(on) => {
             edit(app, |s| s.codex_usage = Some(on))?;
             if !on {
-                crate::usage::set(app, vults_protocol::AgentKind::Codex, Vec::new());
+                crate::usage::set(app, vults_agents::usage::PlanAgent::Codex, Vec::new());
             }
             crate::usage::wake();
             Ok(None)

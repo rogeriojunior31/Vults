@@ -98,7 +98,7 @@ const colorOf = (agent: AgentKind) => AGENT_COLOR[agent] ?? AGENT_COLOR.other;
 /** A session's color: its agent, or the other tool it is by name, as its bird's band. */
 const sessionColor = (s: SessionView) => `var(--agent-${tintOf(s)}, var(--agent-other))`;
 /** The plans whose usage windows the app reads. */
-const PLAN_NAME: Partial<Record<AgentKind, string>> = { claude: "Claude", codex: "Codex" };
+const PLAN_NAME: Partial<Record<UsageWindow["agent"], string>> = { claude: "Claude", codex: "Codex", antigravity: "Antigravity" };
 
 /** What the session has cost at API prices, once it is a cent or more (the island's chip). */
 /** A session's local servers, each a button that opens it in the browser. One that does not
@@ -1342,13 +1342,13 @@ export function createFlock(on: FlockActions & FlockAsk): {
     if (!full) return;
     void on.usage().then(
       (windows) => {
-        const byAgent = new Map<AgentKind, UsageWindow[]>();
+        const byAgent = new Map<UsageWindow["agent"], UsageWindow[]>();
         for (const w of windows) byAgent.set(w.agent, [...(byAgent.get(w.agent) ?? []), w]);
         const span = (m: number) => (m >= 10080 ? t("7d") : t("5h"));
         usage.replaceChildren(
           ...[...byAgent].map(([agent, ws]) => {
             const dot = el("span", { class: "agent-dot" });
-            dot.style.color = colorOf(agent);
+            dot.style.color = agent === "antigravity" ? "var(--agent-antigravity, var(--agent-other))" : colorOf(agent);
             return el(
               "div",
               { class: "plan" },
@@ -1357,10 +1357,8 @@ export function createFlock(on: FlockActions & FlockAsk): {
               ...ws.map((w) => {
                 const level = usageLevel(w.used_percent);
                 const tone = level === "critical" ? " red" : level === "warning" ? " amber" : "";
-                return el("span", {
-                  class: `meter${tone}`,
-                  text: `${span(w.minutes)} ${Math.round(w.used_percent)}% · ${usageLabel(w.used_percent)}`,
-                });
+                const prefix = w.scope ? `${w.scope === "Claude & GPT" ? "Claude/GPT" : w.scope.split(" ")[0]} ` : "";
+                return el("span", { class: `meter${tone}`, text: `${prefix}${span(w.minutes)} ${Math.round(w.used_percent)}% · ${usageLabel(w.used_percent)}` });
               }),
             );
           }),

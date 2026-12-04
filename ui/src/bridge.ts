@@ -200,7 +200,7 @@ export interface UpdateStatus {
 }
 
 export interface UsageWindow {
-  agent: AgentKind;
+  agent: AgentKind | "antigravity";
   /** The window's length: 300 is 5 hours, 10080 a week. */
   minutes: number;
   used_percent: number;
@@ -421,7 +421,7 @@ export type TraceRow = {
 };
 /** How a plan's figures were last read. Epoch seconds; none is unknown, never zero. */
 export type PlanSource = {
-  agent: "claude" | "codex";
+  agent: "claude" | "codex" | "antigravity";
   on: boolean;
   plan: string | null;
   read_at: number | null;

@@ -35,6 +35,7 @@ assert.equal(pace(half(44), now), "under");
 assert.equal(pace({ minutes: 300, used_percent: 50, resets_at: null }, now), null, "no reset, no pace");
 assert.equal(paceLabel("ahead"), "Ahead of pace");
 assert.equal(usageWindowLabel({ minutes: 300 }), "5 hours");
+assert.equal(usageWindowLabel({ minutes: 300, scope: "Gemini" }), "Gemini, 5 hours", "scoped 5-hour window");
 assert.equal(usageWindowLabel({ minutes: 10080, scope: "Opus" }), "Opus, weekly", "a model's own weekly row");
 assert.equal(usageWindowLabel({ minutes: 43200, scope: "spend" }), "Monthly spend");
 assert.equal(usageWindowLabel({ minutes: 43200, scope: "credits" }), "Monthly credit limit");
@@ -420,5 +421,24 @@ for (const outcome of ["nothing-to-reset", "no-credit", "already-redeemed", "sig
   assert.ok(resetSaid(outcome, "Codex").text.length > 20, outcome);
 }
 assert.ok(resetSaid("unconfirmed", "Codex").text.includes("never a second reset"), "an unsettled attempt says a retry spends no second reset");
+
+// Antigravity card renders beside Claude Code and Codex when present in plans/windows, without reset actions.
+plans.refresh();
+plansAsked[6].resolve(view([
+  { agent: "antigravity", minutes: 300, used_percent: 20, resets_at: sec + 1800, scope: "Gemini" },
+  { agent: "antigravity", minutes: 10080, used_percent: 31, resets_at: sec + 5 * 86400, scope: "Gemini" },
+  { agent: "antigravity", minutes: 300, used_percent: 0, resets_at: null, scope: "Claude & GPT" },
+  { agent: "antigravity", minutes: 10080, used_percent: 0, resets_at: null, scope: "Claude & GPT" },
+], [], [source("claude"), source("codex"), source("antigravity", { read_at: sec - 30, via: "account" })]));
+await tick();
+const withAgy = plans.element.querySelectorAll(".plan-card");
+assert.deepEqual(withAgy.map(c => c.dataset.agent), ["claude", "codex", "antigravity"]);
+const agyCard = withAgy[2];
+assert.ok(agyCard.querySelector(".brand-mark"), "Antigravity card shows its mark");
+assert.equal(agyCard.querySelectorAll(".plan-window").length, 4);
+assert.ok(text(agyCard).includes("Gemini, 5 hours") && text(agyCard).includes("20%"));
+assert.ok(text(agyCard).includes("Gemini, weekly") && text(agyCard).includes("31%"));
+assert.ok(text(agyCard).includes("Claude & GPT, 5 hours") && text(agyCard).includes("Claude & GPT, weekly"));
+assert.equal(agyCard.querySelector(".plan-resets"), null, "Antigravity has no banked resets footer");
 
 console.log("check-usage-format: tokens as 950, 1.25K, 12.5K, 1M (never 1000K), 3B; pace and projection; scoped windows named; usage buckets by hour and local day; a nice scale, Cost in columns and Tokens in smooth bands that never overshoot, hover and keyboard readouts, range switch, empty, not-kept and failed states, a filter by machine only once a WSL distro has usage; Plans cards with marks, windows, resets, pace, stale figures without pace, a callout only near the limit, a minute's tick, the hand-off to the provider's page, and a banked reset used through a confirm that starts on Cancel, one button per kind of Claude's resets");

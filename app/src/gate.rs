@@ -28,6 +28,8 @@ pub const CONNECTOR_BUDGET: usize = 3000;
 pub const USAGE: &str = "codex-usage";
 /// Claude's independent CLI allowance probe, at most 400 reads per day.
 pub const CLAUDE_USAGE: &str = "claude-usage";
+/// Antigravity's CLI usage probe (`agy usage --json`), at most 400 reads per day.
+pub const ANTIGRAVITY_USAGE: &str = "antigravity-usage";
 /// Conditional public metadata refresh every 15 minutes, with room for manual refreshes.
 pub const MODEL_PRICES: &str = "model-prices";
 pub const USAGE_BUDGET: usize = 400;
@@ -160,7 +162,7 @@ pub fn budget(feature: &str) -> usize {
         return 0;
     };
     match feature {
-        USAGE | CLAUDE_USAGE => USAGE_BUDGET,
+        USAGE | CLAUDE_USAGE | ANTIGRAVITY_USAGE => USAGE_BUDGET,
         CODEX_RESET | CLAUDE_RESET => RESET_BUDGET,
         CLAUDE_RESETS_READ => CLAUDE_RESETS_READ_BUDGET,
         MODEL_PRICES => 120,
@@ -213,7 +215,7 @@ pub fn switched_on(s: &crate::settings::Settings, feature: &str) -> bool {
         s.meeting_summary && s.meeting_summary_budget.is_some()
     } else if feature == CLEANUP {
         s.dictation_cleanup && s.dictation_cleanup_budget.is_some()
-    } else if feature == GITHUB_CHECK {
+    } else if feature == GITHUB_CHECK || feature == ANTIGRAVITY_USAGE {
         true
     } else if feature == MODEL_PRICES {
         s.price_updates
@@ -455,26 +457,12 @@ pub fn shared(app: &AppHandle) -> Arc<NetGate> {
     static GATE: OnceLock<Arc<NetGate>> = OnceLock::new();
     GATE.get_or_init(|| {
         let mut features: Vec<&str> = vults_connectors::all().iter().map(|c| c.id()).collect();
-        features.push(USAGE);
-        features.push(CLAUDE_USAGE);
-        features.push(CODEX_RESET);
-        features.push(CLAUDE_RESETS_READ);
-        features.push(CLAUDE_RESET);
-        features.push(MODEL_PRICES);
-        features.push(GITHUB_CHECK);
-        features.push(UPDATE);
-        features.push(UPDATE_NOW);
-        features.push(WEB);
-        features.push(PHONE);
-        features.push(JOURNAL);
-        features.push(TITLES);
-        features.push(SUGGEST);
-        features.push(SLEEP);
-        features.push(ROUTINES);
-        features.push(CLEANUP);
-        features.push(MEETING_SUMMARY);
-        features.push(VOICE_CONSULTATION);
-        features.push(VOICE_CODEX_CONSULTATION);
+        features.extend([
+            USAGE, CLAUDE_USAGE, ANTIGRAVITY_USAGE, CODEX_RESET, CLAUDE_RESETS_READ,
+            CLAUDE_RESET, MODEL_PRICES, GITHUB_CHECK, UPDATE, UPDATE_NOW, WEB, PHONE,
+            JOURNAL, TITLES, SUGGEST, SLEEP, ROUTINES, CLEANUP, MEETING_SUMMARY,
+            VOICE_CONSULTATION, VOICE_CODEX_CONSULTATION,
+        ]);
         let handle = app.clone();
         Arc::new(
             NetGate::new(
@@ -557,7 +545,7 @@ fn request_span(connector: &str, ok: bool, start_ms: i64, end_ms: i64) -> Span {
 
 fn feature(key: &str) -> &'static str {
     match parts(key).0 {
-        USAGE | CLAUDE_USAGE | MODEL_PRICES | CLAUDE_RESETS_READ => "usage",
+        USAGE | CLAUDE_USAGE | ANTIGRAVITY_USAGE | MODEL_PRICES | CLAUDE_RESETS_READ => "usage",
         CODEX_RESET | CLAUDE_RESET => "plan-reset",
         WEB => "web",
         PHONE => "phone",

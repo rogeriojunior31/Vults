@@ -14,6 +14,7 @@ use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 
 use tauri::AppHandle;
+use vults_agents::usage::PlanAgent;
 use vults_connectors::Gate;
 use vults_protocol::{AgentKind, MachineId};
 
@@ -137,12 +138,12 @@ async fn codex_usage(app: &AppHandle, place: &Place) -> Result<Option<Duration>,
     match &read {
         Ok(u) => crate::usage::note_read_on(
             &machine,
-            AgentKind::Codex,
+            PlanAgent::Codex,
             "account",
             u.plan.clone(),
             u.windows.is_empty(),
         ),
-        Err(_) => crate::usage::note_failed_on(&machine, AgentKind::Codex, false),
+        Err(_) => crate::usage::note_failed_on(&machine, PlanAgent::Codex, false),
     }
     let read = read?;
     // A read that lands after the switch went off is dropped: off means no meters.
@@ -152,7 +153,7 @@ async fn codex_usage(app: &AppHandle, place: &Place) -> Result<Option<Duration>,
     }
     crate::usage::set_credits_on(&machine, read.credits);
     let sooner = crate::usage::after_read(&read.windows, crate::usage::epoch_now());
-    crate::usage::set_on(app, &machine, AgentKind::Codex, read.windows);
+    crate::usage::set_on(app, &machine, PlanAgent::Codex, read.windows);
     Ok(Some(sooner))
 }
 
@@ -163,21 +164,21 @@ async fn claude_usage(app: &AppHandle, place: &Place) -> Result<Option<Duration>
     let read = vults_chat::claude_usage_on(&*launcher, &dir).await;
     match &read {
         Ok(_) => {
-            let plan = if crate::usage::known_plan_on(&machine, AgentKind::Claude) {
+            let plan = if crate::usage::known_plan_on(&machine, PlanAgent::Claude) {
                 None
             } else {
                 vults_chat::claude_plan_on(&*launcher, &dir).await
             };
-            crate::usage::note_read_on(&machine, AgentKind::Claude, "account", plan, false);
+            crate::usage::note_read_on(&machine, PlanAgent::Claude, "account", plan, false);
         }
-        Err(e) => crate::usage::note_failed_on(&machine, AgentKind::Claude, e == vults_chat::NO_ALLOWANCE),
+        Err(e) => crate::usage::note_failed_on(&machine, PlanAgent::Claude, e == vults_chat::NO_ALLOWANCE),
     }
     let windows = read?;
     if !crate::settings::claude_usage(app) {
         return Ok(None);
     }
     let sooner = crate::usage::after_read(&windows, crate::usage::epoch_now());
-    crate::usage::set_on(app, &machine, AgentKind::Claude, windows);
+    crate::usage::set_on(app, &machine, PlanAgent::Claude, windows);
     Ok(Some(sooner))
 }
 
@@ -306,7 +307,7 @@ pub fn start(app: &AppHandle) {
             // A switch off: its figures go from every distro, as they do for this computer.
             for machine in &machines {
                 if !crate::settings::codex_usage(&app) {
-                    crate::usage::set_on(&app, machine, AgentKind::Codex, Vec::new());
+                    crate::usage::set_on(&app, machine, PlanAgent::Codex, Vec::new());
                     crate::usage::set_credits_on(machine, None);
                 }
             }

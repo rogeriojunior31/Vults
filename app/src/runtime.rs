@@ -1045,8 +1045,8 @@ async fn run(app: AppHandle, mut rx: mpsc::Receiver<Msg>, tx: mpsc::Sender<Msg>)
                     // never move the header's meters (docs/dev/wsl.md, F5).
                     let here = machine.is_local();
                     if !windows.is_empty() {
-                        crate::usage::note_read_on(&machine, event.agent, "statusline", None, false);
-                        crate::usage::set_on(&app, &machine, event.agent, windows);
+                        crate::usage::note_read_on(&machine, vults_agents::usage::PlanAgent::Claude, "statusline", None, false);
+                        crate::usage::set_on(&app, &machine, vults_agents::usage::PlanAgent::Claude, windows);
                     }
                     let usd = vults_agents::usage::claude_cost(&event.payload);
                     let Some(id) = event.payload.get("session_id").and_then(|v| v.as_str()) else {
