@@ -1,0 +1,98 @@
+/* Settings Rows v2 & Restore Defaults styles. */
+
+.row-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.badge.project-override {
+  border: 1px solid color-mix(in srgb, var(--accent, #5a8dee) 38%, transparent);
+  background: color-mix(in srgb, var(--accent, #5a8dee) 12%, transparent);
+  color: var(--accent, #5a8dee);
+  cursor: pointer;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.2;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.badge.project-override:hover {
+  background: color-mix(in srgb, var(--accent, #5a8dee) 20%, transparent);
+}
+
+.badge.project-override:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+.row-locked {
+  opacity: 0.78;
+}
+
+.row-lock {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--fg-dim);
+}
+
+.restore-defaults {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: flex-end;
+}
+
+.restore-defaults-panel {
+  width: 100%;
+  margin-top: 8px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--fg) 3%, transparent);
+}
+
+.restore-defaults-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  margin: 8px 0 12px;
+}
+
+.restore-defaults-table th,
+.restore-defaults-table td {
+  text-align: left;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+
+.restore-defaults-table th {
+  color: var(--fg-dim);
+  font-weight: 600;
+}
+
+.restore-defaults-old {
+  color: var(--danger, #e06c75);
+}
+
+.restore-defaults-new {
+  color: var(--ok, #62c554);
+}
+
+.shortcut-when {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  font-family: var(--mono, monospace);
+  font-size: 11px;
+  color: var(--fg-dim);
+  background: color-mix(in srgb, var(--fg) 6%, transparent);
+}

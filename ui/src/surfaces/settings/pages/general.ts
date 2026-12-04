@@ -4,6 +4,7 @@ import { locale, t } from "../../../i18n";
 import { labOn } from "../../../labs";
 import { openLinksRow } from "../open-links";
 import { button, row, toggle, withDefault } from "../pieces";
+import { createRestoreDefaults } from "../restore-defaults";
 import type { PriceOverride, SettingsPageContext } from "./context";
 import { dropdown, segmented } from "./controls";
 
@@ -208,6 +209,17 @@ function updatesSection(ctx: SettingsPageContext): HTMLElement[] {
   ];
 }
 
+let restoreDefaultsWidget: ReturnType<typeof createRestoreDefaults> | null = null;
+function restoreDefaultsControl(ctx: SettingsPageContext): HTMLElement {
+  restoreDefaultsWidget ??= createRestoreDefaults({
+    current: () => Bridge.appSettings(),
+    defaults: () => Bridge.settingsDefaults(),
+    apply: (patch) => Bridge.applySettingsPatch(patch),
+    onRestored: () => { void ctx.refreshProjects(); },
+  });
+  return restoreDefaultsWidget.element;
+}
+
 export function generalPage(ctx: SettingsPageContext): HTMLElement[] {
   const { state } = ctx;
   return [
@@ -303,5 +315,15 @@ export function generalPage(ctx: SettingsPageContext): HTMLElement[] {
       ...priceOverrideRows(ctx),
     ),
     ...updatesSection(ctx),
+    el("h2", { class: "settings-group-title", text: t("Defaults") }),
+    el(
+      "section",
+      { class: "card rows" },
+      row(
+        t("Restore default settings"),
+        t("Compare your current settings against a fresh install before restoring."),
+        restoreDefaultsControl(ctx),
+      ),
+    ),
   ];
 }

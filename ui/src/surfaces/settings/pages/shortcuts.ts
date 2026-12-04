@@ -1,6 +1,7 @@
 import { Bridge } from "../../../bridge";
 import { el } from "../../../dom";
 import { t } from "../../../i18n";
+import { createNestShortcutsSection } from "../../nest/shortcuts";
 import { button, disclosure, row, toggle, withDefault } from "../pieces";
 import type { SettingsPageContext } from "./context";
 import { dropdown, keycaps } from "./controls";
@@ -79,28 +80,22 @@ function dictationShortcuts(ctx: SettingsPageContext): HTMLElement[] {
               row(
                 t("Space locks recording"),
                 t("X11 only. Space keeps recording after you release the shortcut; when off, Space can discard it."),
-                (() => {
-                  const control = toggle(withDefault("dictationSpaceLock", state.dictationSpaceLock), async (on) => {
-                    await Bridge.setDictationGesture("spaceLock", on);
-                    state.dictationSpaceLock = on;
-                    state.dictationSpaceLockChanged = true;
-                  });
-                  if (state.dictationWayland) control.setAttribute("disabled", "");
-                  return control;
-                })(),
+                toggle(withDefault("dictationSpaceLock", state.dictationSpaceLock), async (on) => {
+                  await Bridge.setDictationGesture("spaceLock", on);
+                  state.dictationSpaceLock = on;
+                  state.dictationSpaceLockChanged = true;
+                }),
+                { lockedReason: state.dictationWayland ? t("X11 only: unavailable on Wayland.") : undefined },
               ),
               row(
                 t("Esc cancels dictation"),
                 t("X11 only. Esc discards the recording or transcription."),
-                (() => {
-                  const control = toggle(withDefault("dictationEscapeCancel", state.dictationEscapeCancel), async (on) => {
-                    await Bridge.setDictationGesture("escapeCancel", on);
-                    state.dictationEscapeCancel = on;
-                    state.dictationEscapeCancelChanged = true;
-                  });
-                  if (state.dictationWayland) control.setAttribute("disabled", "");
-                  return control;
-                })(),
+                toggle(withDefault("dictationEscapeCancel", state.dictationEscapeCancel), async (on) => {
+                  await Bridge.setDictationGesture("escapeCancel", on);
+                  state.dictationEscapeCancel = on;
+                  state.dictationEscapeCancelChanged = true;
+                }),
+                { lockedReason: state.dictationWayland ? t("X11 only: unavailable on Wayland.") : undefined },
               ),
             );
             keys.dataset.setting = "dictation-x11-keys";
@@ -110,9 +105,14 @@ function dictationShortcuts(ctx: SettingsPageContext): HTMLElement[] {
   ];
 }
 
+let nestShortcutsSection: ReturnType<typeof createNestShortcutsSection> | null = null;
+let nestShortcutsRender: (() => void) | null = null;
+
 /** Settings → Keyboard shortcuts. */
 export function shortcutsPage(ctx: SettingsPageContext): HTMLElement[] {
   const { state, windowsShortcuts, boundKeys } = ctx;
+  nestShortcutsRender = ctx.render;
+  nestShortcutsSection ??= createNestShortcutsSection(() => nestShortcutsRender?.());
   // Dictation's keys join once it has a voice model: before, they would do nothing.
   const dictation = state.voice?.ready
     ? dictationShortcuts(ctx)
@@ -148,10 +148,8 @@ export function shortcutsPage(ctx: SettingsPageContext): HTMLElement[] {
       ...(windowsShortcuts.supported()
         ? [row(t("The island's keys"), t("With the island open by its shortcut: ↑ ↓ sessions, Enter terminal, M actions, Y / N answer, C chat, Esc return."), keycaps("↑ ↓ Enter Esc"))]
         : []),
-      row(t("Command palette"), t("Find a session, open a tab or prepare a chat command in Quick or Room."), keycaps("Ctrl+K")),
-      row(t("New conversation"), t("Starts a new chat conversation in the Room, as /new does."), keycaps("Ctrl+N")),
+      ...nestShortcutsSection.rows(),
       row(t("The Nest's tabs"), t("Choose Flock, Chat, Dictation, Connections or Activity. Esc leaves Full."), keycaps("Alt+1–5")),
-      row(t("Conversations panel"), t("Shows or folds the list of conversations beside the Room's Chat."), keycaps("Ctrl+B")),
       row(t("Find in the conversation"), t("Searches what was said in the open conversation."), keycaps("Ctrl+F")),
       row(t("Earlier messages"), t("In an empty message box, brings back what you sent before."), keycaps("↑ ↓")),
     ),

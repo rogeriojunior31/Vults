@@ -51,6 +51,10 @@ function slider(ctx: SettingsPageContext, current: number, disabled: boolean): H
 /** Settings → Sound and notifications. */
 export function soundPage(ctx: SettingsPageContext): HTMLElement[] {
   const { state } = ctx;
+  const mutedProjects = [
+    ...Object.entries(state.projects ?? {}).filter(([, p]) => p.mute).map(([cwd]) => cwd),
+    ...state.machineProjects.filter((p) => p.prefs.mute).map((p) => p.cwd),
+  ];
   return [
     el("h1", { text: t("Sound and notifications") }),
     el("p", { class: "lede", text: t("What Vults plays and shows when an agent finishes, fails or needs you.") }),
@@ -66,8 +70,18 @@ export function soundPage(ctx: SettingsPageContext): HTMLElement[] {
           state.sounds = on;
           ctx.render();
         }),
+        {
+          projectOverride: mutedProjects.length > 0
+            ? { projects: mutedProjects, onJump: () => ctx.choosePage("projects") }
+            : undefined,
+        },
       ),
-      row(t("Volume"), t("Sound volume. A cue plays when you release the slider."), slider(ctx, state.volume, !state.sounds)),
+      row(
+        t("Volume"),
+        t("Sound volume. A cue plays when you release the slider."),
+        slider(ctx, state.volume, !state.sounds),
+        { lockedReason: !state.sounds ? t("Turn on Play sounds to adjust volume.") : undefined },
+      ),
       // On, but at 0%: nothing would be heard, and nothing else says why.
       ...(state.sounds && state.volume === 0
         ? [el("p", { class: "note warn with-icon" }, icon("warning", 14, 2), el("span", { text: t("The volume is at 0%: raise it to hear the sounds.") }))]

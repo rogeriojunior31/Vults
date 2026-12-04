@@ -2,6 +2,7 @@
 // diff the user reviews first.
 import { getVersion } from "@tauri-apps/api/app";
 import { Bridge } from "../../bridge";
+import { DiffBridge } from "../../diff-bridge";
 import { SPECIES } from "../../character/flock";
 import { el } from "../../dom";
 import { failure } from "../../errors";
@@ -190,13 +191,8 @@ const state: SettingsState = {
   dataPath: "",
   spaceUsed: null,
   spaceAsked: false,
-  rules: null,
-  rulesFailed: false,
-  rulesNote: null,
-  projects: null,
-  machineProjects: [],
-  projectsFailed: false,
-  projectsNote: null,
+  rules: null, rulesFailed: false, rulesNote: null,
+  projects: null, projectOverrides: { engine: [], model: [], instructions: [] }, machineProjects: [], projectsFailed: false, projectsNote: null,
   askingFull: false,
   accessNote: null,
   apiProviders: [],
@@ -239,12 +235,7 @@ async function permissionWrite<T>(write: () => Promise<T>): Promise<T> {
 }
 
 const dictation = dictationStatus(true);
-const meetingAssets = createMeetingAssets({
-  status: Bridge.meetingAssetsStatus,
-  review: Bridge.meetingAssetsReview,
-  begin: Bridge.meetingAssetsBegin,
-  cancel: Bridge.meetingAssetsCancel,
-});
+const meetingAssets = createMeetingAssets({ status: Bridge.meetingAssetsStatus, review: Bridge.meetingAssetsReview, begin: Bridge.meetingAssetsBegin, cancel: Bridge.meetingAssetsCancel });
 const realtimeSettings = createRealtimeSettings({ load: Bridge.voiceRealtimeSettings, save: Bridge.setVoiceRealtime }, () => {
   state.apiSelected = "openai";
   choosePage("agents");
@@ -379,13 +370,17 @@ const activityActions: Pick<ActivityActions, "history" | "confirmClear" | "clear
 
 async function refreshProjects(): Promise<void> {
   try {
-    state.projects = await Bridge.projectsList();
-    state.machineProjects = await Bridge.machineProjectsList();
+    const [projects, machineProjects, overrides] = await Promise.all([
+      Bridge.projectsList(),
+      Bridge.machineProjectsList(),
+      DiffBridge.projectOverrideSummary().catch(() => ({ engine: [], model: [], instructions: [] })),
+    ]);
+    state.projects = projects;
+    state.machineProjects = machineProjects;
+    state.projectOverrides = overrides;
     state.projectsFailed = false;
-  } catch {
-    state.projectsFailed = true;
-  }
-  if (state.page === "projects") render();
+  } catch { state.projectsFailed = true; }
+  if (["projects", "chat", "sound", "flock"].includes(state.page)) render();
 }
 
 async function refreshConnectors(): Promise<void> {

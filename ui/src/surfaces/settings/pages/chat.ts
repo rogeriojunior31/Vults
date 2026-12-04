@@ -49,6 +49,11 @@ function newConversationRows(ctx: SettingsPageContext): HTMLElement[] {
           ctx.render();
         },
       ),
+      {
+        projectOverride: state.projectOverrides.engine.length > 0
+          ? { projects: state.projectOverrides.engine, onJump: () => ctx.choosePage("projects") }
+          : undefined,
+      },
     ),
   ];
   if (shown && state.newModels?.models?.length) {
@@ -66,6 +71,11 @@ function newConversationRows(ctx: SettingsPageContext): HTMLElement[] {
             if (state.newModels) state.newModels.model = v;
           },
         ),
+        {
+          projectOverride: state.projectOverrides.model.length > 0
+            ? { projects: state.projectOverrides.model, onJump: () => ctx.choosePage("projects") }
+            : undefined,
+        },
       ),
     );
   }
@@ -289,6 +299,20 @@ export function chatPage(ctx: SettingsPageContext): HTMLElement[] {
           },
         ),
         t("Asks first: a card for every command or edit. Your policies: your accepted policies answer, the rest asks. Full access: everything runs; only what a policy denies is refused."),
+        {
+          reset: {
+            field: "chatAccess",
+            current: state.chatAccess,
+            defaultLabel: t("Asks first"),
+            apply: async () => {
+              await Bridge.applySettingsPatch({ field: "chatAccess", value: "ask" });
+              state.chatAccess = "ask";
+              state.askingFull = false;
+              state.accessNote = null;
+              ctx.render();
+            },
+          },
+        },
       ),
       // What full access does sits right under its control, not under the next row.
       ...(state.askingFull && state.chatAccess !== "full"
@@ -336,6 +360,11 @@ export function chatPage(ctx: SettingsPageContext): HTMLElement[] {
           state.nativeChat = on;
         }),
         t("The chat reads your CLI setup: CLAUDE.md, skills, MCP servers, hooks and allow rules, plus project settings in folders you trust in Claude Code. Cards still ask for what your rules don't allow."),
+        {
+          projectOverride: state.projectOverrides.instructions.length > 0
+            ? { projects: state.projectOverrides.instructions, onJump: () => ctx.choosePage("projects") }
+            : undefined,
+        },
       ),
     ),
     ...(state.web ? [el("h2", { class: "settings-group-title", text: t("Web") }), el("section", { class: "card rows" }, ...webRows(ctx))] : []),

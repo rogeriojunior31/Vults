@@ -4,6 +4,7 @@
 
 mod actor;
 mod api_ops;
+mod diff_ops;
 mod drop_ops;
 mod engine_ops;
 mod handoff_ops;
@@ -74,6 +75,11 @@ chat_commands![
     api_ops::api_models,
     api_ops::api_provider_set,
     api_ops::api_providers,
+    diff_ops::project_override_summary,
+    diff_ops::workspace_commits,
+    diff_ops::workspace_create_branch,
+    diff_ops::workspace_default_branch,
+    diff_ops::workspace_diff_v2,
     drop_ops::chat_paste,
     drop_ops::chat_pick_files,
     engine_ops::chat_reset,

@@ -8,6 +8,18 @@ import { icon } from "../../island/icons";
 import type { ChatPanel } from "../../island/chat";
 import { createActionsEditor, type ProjectActionsBackend } from "./project-actions";
 import { createDefaultsEditor, type ProjectDefaultsBackend } from "./project-defaults";
+import {
+  buildReviewChip,
+  filterWhitespaceChanges,
+  numberLines,
+  renderDiffBlock,
+  type DiffLayout,
+  type DiffLine,
+  type PickedDiffRange,
+  type ReviewChip,
+} from "./diff-viewer";
+import { createGitShip, type GitShipBackend } from "./git-ship";
+import type { CommitSummary, DiffSourceV2, DiffV2 } from "../../diff-bridge";
 
 type Tab = "memory" | "changes" | "files" | "project";
 
@@ -29,40 +41,12 @@ const NOTES_MAX = 4000;
 /** Why Commit all waits: a sentence said in two places. */
 const CUT = () => t("Some changes are not shown here (binary, too large or too many), so they are not committed from here. Commit them from a terminal.");
 
-export type DiffLine = { kind: "hunk" | "add" | "del" | "ctx"; text: string; line: number | null };
-
-/** A diff's lines with the file's line number each one is at: the new side's, or the old side's
- *  for a removed line. A hunk header carries none. */
-export function numberLines(diff: string): DiffLine[] {
-  let old = 0, now = 0;
-  return diff.split("\n").map((text): DiffLine => {
-    const head = /^@@ -(\d+)(?:,\d+)? \+(\d+)/.exec(text);
-    if (head) { old = Number(head[1]); now = Number(head[2]); return { kind: "hunk", text, line: null }; }
-    if (text.startsWith("@@")) return { kind: "hunk", text, line: null };
-    if (text.startsWith("+")) return { kind: "add", text, line: now++ };
-    if (text.startsWith("-")) return { kind: "del", text, line: old++ };
-    old++;
-    return { kind: "ctx", text, line: now++ };
-  });
-}
-
-/** Most lines of a diff *Ask about these lines* puts in the draft. */
-const ASK_LINES = 60;
+export type { DiffLine, DiffLayout, ReviewChip };
+export { numberLines };
 
 /** The draft text for lines `from`..`to` (indexes) of a diff: where they are, then the lines. */
 export function askLines(path: string, lines: DiffLine[], from: number, to: number): string {
-  const picked = lines.slice(Math.min(from, to), Math.max(from, to) + 1).filter(l => l.kind !== "hunk");
-  // Numbers on the file as it is now; only a pick of removed lines alone names the old ones.
-  const kept = picked.filter(l => l.kind !== "del");
-  const numbers = (kept.length ? kept : picked).map(l => l.line).filter((n): n is number => n !== null);
-  const first = Math.min(...numbers), last = Math.max(...numbers);
-  const where = first === last
-    ? t("About {path}, line {line}:", { path, line: first })
-    : t("About {path}, lines {from}-{to}:", { path, from: first, to: last });
-  // A fence inside the lines would close the block early.
-  const shown = picked.slice(0, ASK_LINES).map(l => l.text.replace(/`{3,}/g, "``"));
-  if (picked.length > ASK_LINES) shown.push("…");
-  return [where, "```diff", ...shown, "```", ""].join("\n");
+  return buildReviewChip(path, lines, from, to).snippet;
 }
 
 /** The first new-side line a change's diff touches, to open the file there. */
@@ -80,7 +64,7 @@ const inFolder = (folder: string, path: string) =>
 
 type Change = { path: string; added: number; removed: number; diffs: string[] };
 /** Where Changes reads from: what the agent reported in this conversation, or git itself. */
-type Source = "conversation" | "uncommitted" | "branch";
+type Source = "conversation" | "uncommitted" | "branch" | `commit:${string}`;
 
 /** git's own diff, as Changes lists it: each hunk with its header, as an agent's diff reads. */
 export function fromGit(diff: { files: { path: string; added: number; removed: number; hunks: { old_start: number | null; new_start: number | null; lines: string[] }[] }[]; cut?: boolean }): Change[] {
@@ -103,13 +87,28 @@ export type GitWork = {
   committed?: () => void;
   /** What the folder's branch committed since its base: the base, commits ahead, the diff. */
   branch?: (folder: string) => Promise<{ base: string; ahead: number; diff: Parameters<typeof fromGit>[0] } | null>;
+  /** Diff Viewer v2: recent commits list and source/whitespace-aware diff read. */
+  commits?: (folder: string, limit?: number) => Promise<CommitSummary[]>;
+  diffV2?: (folder: string, source: DiffSourceV2, ignoreWhitespace: boolean) => Promise<DiffV2 | null>;
+  /** Combined Commit, push & PR backend + GitHub sign-in check. */
+  ship?: Omit<GitShipBackend, "readDiff" | "commit"> & { githubSignedIn?: () => Promise<boolean> };
 };
 
-export function createWorkspace(memory: HTMLElement, chat: () => ChatPanel, openIn: ReturnType<typeof import("./open-in").createOpenIn> | null = null, gitWork: GitWork | null = null, notes: ProjectNotes | null = null, actions: { backend: ProjectActionsBackend; saved: (folder: string) => void } | null = null, defaults: ProjectDefaultsBackend | null = null): {
+export function createWorkspace(
+  memory: HTMLElement,
+  chat: () => ChatPanel,
+  openIn: ReturnType<typeof import("./open-in").createOpenIn> | null = null,
+  gitWork: GitWork | null = null,
+  notes: ProjectNotes | null = null,
+  actions: { backend: ProjectActionsBackend; saved: (folder: string) => void } | null = null,
+  defaults: ProjectDefaultsBackend | null = null,
+  onCommentChip?: (chip: ReviewChip) => void,
+): {
   element: HTMLElement;
   show: (tab: Tab) => void;
   /** The conversation changed: the Changes tab reads it again while it shows. */
   changed: () => void;
+  setRepoState: (repo: { isRepo: boolean; branch: string | null; githubRepo: string | null; ahead: number; openPrNumber?: number | null } | null) => void;
   relabel: () => void;
 } {
   let tab: Tab = "memory";
@@ -118,6 +117,18 @@ export function createWorkspace(memory: HTMLElement, chat: () => ChatPanel, open
   const changeList = el("div", { class: "workspace-change-list" });
   const sources = el("div", { class: "segmented workspace-sources" });
   sources.setAttribute("role", "group");
+  const diffToolbar = el("div", { class: "workspace-diff-toolbar" });
+  const commitsSelect = el("select", { class: "workspace-commits-select" }) as HTMLSelectElement;
+  commitsSelect.setAttribute("aria-label", t("Recent commits"));
+  let layout: DiffLayout = "stacked";
+  let ignoreWhitespace = false;
+  let commitList: CommitSummary[] = [];
+  let commitsForFolder: string | null = null;
+  let commitsAsked = 0;
+  let commitWork: { folder: string; sha: string; commit: CommitSummary | null; list: Change[] | null; failed: boolean; why?: string | null; cut: boolean } | null = null;
+  let commitDiffAsked = 0;
+  let repoMeta: { isRepo: boolean; branch: string | null; githubRepo: string | null; ahead: number; openPrNumber?: number | null } | null = null;
+  let githubSignedIn: boolean | null = null;
   // Commit from Changes (section 4): a message, then a confirmation over the files just read.
   const message = el("textarea", { class: "workspace-commit-message" }) as HTMLTextAreaElement;
   message.rows = 2;
@@ -127,7 +138,25 @@ export function createWorkspace(memory: HTMLElement, chat: () => ChatPanel, open
   const commitBox = el("div", { class: "workspace-commit" }, message, commitRow, commitNote);
   commitBox.hidden = true;
   let committing: "idle" | "confirm" | "busy" = "idle";
-  const changes = el("div", { class: "workspace-changes" }, sources, changeList, commitBox);
+  const gitShip = gitWork?.ship && gitWork.commit
+    ? createGitShip({
+        readDiff: gitWork.read,
+        commit: gitWork.commit,
+        isDefaultBranch: gitWork.ship.isDefaultBranch,
+        createBranch: gitWork.ship.createBranch,
+        push: gitWork.ship.push,
+        proposePr: gitWork.ship.proposePr,
+        confirmPr: gitWork.ship.confirmPr,
+        cancelPr: gitWork.ship.cancelPr,
+        openPr: gitWork.ship.openPr,
+        onCompleted: () => {
+          gitWork.committed?.();
+          readUncommitted();
+          readBranch();
+        },
+      })
+    : null;
+  const changes = el("div", { class: "workspace-changes" }, sources, diffToolbar, changeList, commitBox, gitShip?.element ?? null);
   let source: Source = "conversation";
   /** git's answer for the folder, while Uncommitted shows: null until read, or outside a repository. */
   // `cut`: the diff left files out (binary, too large, too many); the app refuses to commit them unseen.
@@ -166,28 +195,30 @@ export function createWorkspace(memory: HTMLElement, chat: () => ChatPanel, open
   const open = new Set<string>();
   let shown = "";
   /** Lines picked in one diff of Changes (X5): a click picks one, Shift+click extends to it. */
-  let picked: { path: string; diff: number; from: number; to: number } | null = null;
+  let picked: PickedDiffRange | null = null;
 
-  const diffView = (change: { path: string }, diff: string, d: number): HTMLElement => {
-    const lines = numberLines(diff);
-    const inRange = (i: number) => picked?.path === change.path && picked.diff === d && i >= Math.min(picked.from, picked.to) && i <= Math.max(picked.from, picked.to);
-    const box = el("div", { class: "diff-lines" }, ...lines.map((l, i) => {
-      const span = el("span", { class: `d-line d-${l.kind}${inRange(i) ? " picked" : ""}`, text: l.kind === "hunk" ? l.text.replace(/^@@\s?/, "") : l.text || " " });
-      if (l.kind !== "hunk") span.addEventListener("click", e => {
-        picked = e.shiftKey && picked?.path === change.path && picked.diff === d ? { ...picked, to: i } : { path: change.path, diff: d, from: i, to: i };
-        shown = ""; paintChanges();
-      });
-      return span;
-    }));
-    if (picked?.path !== change.path || picked.diff !== d) return box;
-    const p = picked;
-    const ask = el("button", { class: "btn primary", text: t("Ask about these lines"), onclick: () => {
-      chat().draft(askLines(change.path, lines, p.from, p.to));
-      picked = null; shown = ""; paintChanges();
-    } });
-    const clear = el("button", { class: "btn secondary", text: t("Clear"), onclick: () => { picked = null; shown = ""; paintChanges(); } });
-    return el("div", {}, box, el("div", { class: "workspace-ask" }, ask, clear, el("span", { class: "workspace-hint", text: t("Shift+click another line to pick a range.") })));
-  };
+  const diffView = (change: { path: string }, diff: string, d: number): HTMLElement =>
+    renderDiffBlock({
+      path: change.path,
+      diff,
+      diffIndex: d,
+      layout,
+      picked,
+      onPick: (next) => {
+        picked = next;
+        shown = "";
+        paintChanges();
+      },
+      onAskLines: (snippet, chip) => {
+        if (onCommentChip) onCommentChip(chip);
+        else chat().draft(snippet);
+      },
+      onCommentChip: onCommentChip
+        ? (chip) => {
+            onCommentChip(chip);
+          }
+        : undefined,
+    });
 
   const paintTabs = () => {
     tabs.replaceChildren(...TABS.map(({ id, label }) => {
@@ -219,7 +250,10 @@ export function createWorkspace(memory: HTMLElement, chat: () => ChatPanel, open
     const n = ++gitAsked;
     // Until read again nothing can be committed: the confirmation waits for the fresh list.
     git = { folder, list: git?.folder === folder ? git.list : null, failed: false };
-    gitWork.read(folder).then(work => {
+    const fetch = ignoreWhitespace && gitWork.diffV2
+      ? gitWork.diffV2(folder, "uncommitted", true).then((v) => v ? { diff: v.diff, mark: v.mark ?? undefined } : null)
+      : gitWork.read(folder);
+    fetch.then(work => {
       if (n !== gitAsked) return;
       git = { folder, list: work ? fromGit(work.diff) : [], failed: false, mark: work?.mark, cut: !!work?.diff.cut };
       shown = ""; paintChanges();
@@ -235,10 +269,13 @@ export function createWorkspace(memory: HTMLElement, chat: () => ChatPanel, open
   let branchAsked = 0;
   const readBranch = () => {
     const folder = chat().workFolder();
-    if (!gitWork?.branch || !folder) { branchWork = null; return; }
+    if ((!gitWork?.branch && !gitWork?.diffV2) || !folder) { branchWork = null; return; }
     const n = ++branchAsked;
     branchWork = { folder, base: branchWork?.base ?? "", ahead: branchWork?.ahead ?? 0, list: branchWork?.folder === folder ? branchWork.list : null, failed: false, none: false, cut: false };
-    gitWork.branch(folder).then(b => {
+    const fetch = ignoreWhitespace && gitWork.diffV2
+      ? gitWork.diffV2(folder, "branch", true).then((v) => v ? { base: v.base ?? "", ahead: v.ahead ?? 0, diff: v.diff } : null)
+      : gitWork.branch!(folder);
+    fetch.then(b => {
       if (n !== branchAsked) return;
       branchWork = b
         ? { folder, base: b.base, ahead: b.ahead, list: fromGit(b.diff), failed: false, none: false, cut: !!b.diff.cut }
@@ -250,6 +287,97 @@ export function createWorkspace(memory: HTMLElement, chat: () => ChatPanel, open
       shown = ""; paintChanges();
     });
   };
+
+  const readCommits = () => {
+    const folder = chat().workFolder();
+    if (!gitWork?.commits || !folder) { commitList = []; commitsForFolder = null; return; }
+    if (commitsForFolder === folder && commitList.length > 0) return;
+    commitsForFolder = folder;
+    const n = ++commitsAsked;
+    gitWork.commits(folder, 20).then((list) => {
+      if (n !== commitsAsked) return;
+      commitList = list;
+      paintToolbar();
+    }, () => {
+      if (n !== commitsAsked) return;
+      commitList = [];
+      paintToolbar();
+    });
+  };
+
+  const readCommitDiff = (sha: string) => {
+    const folder = chat().workFolder();
+    if (!gitWork?.diffV2 || !folder) { commitWork = null; return; }
+    const n = ++commitDiffAsked;
+    commitWork = { folder, sha, commit: commitList.find((c) => c.sha === sha) ?? null, list: null, failed: false, cut: false };
+    gitWork.diffV2(folder, { commit: sha }, ignoreWhitespace).then((v) => {
+      if (n !== commitDiffAsked) return;
+      commitWork = v
+        ? { folder, sha, commit: v.commit ?? commitList.find((c) => c.sha === sha) ?? null, list: fromGit(v.diff), failed: false, cut: !!v.diff.cut }
+        : { folder, sha, commit: null, list: [], failed: false, cut: false };
+      shown = ""; paintChanges();
+    }, (error) => {
+      if (n !== commitDiffAsked) return;
+      commitWork = { folder, sha, commit: null, list: null, failed: true, why: distroFailure(error), cut: false };
+      shown = ""; paintChanges();
+    });
+  };
+
+  const paintToolbar = () => {
+    const stackedBtn = el("button", {
+      class: `btn secondary workspace-layout-toggle${layout === "stacked" ? " on" : ""}`,
+      text: t("Stacked"),
+      onclick: () => { if (layout !== "stacked") { layout = "stacked"; shown = ""; paintChanges(); } },
+    });
+    stackedBtn.setAttribute("aria-pressed", String(layout === "stacked"));
+    const splitBtn = el("button", {
+      class: `btn secondary workspace-layout-toggle${layout === "split" ? " on" : ""}`,
+      text: t("Side-by-side"),
+      onclick: () => { if (layout !== "split") { layout = "split"; shown = ""; paintChanges(); } },
+    });
+    splitBtn.setAttribute("aria-pressed", String(layout === "split"));
+    const wsBtn = el("button", {
+      class: `btn secondary workspace-ws-toggle${ignoreWhitespace ? " on" : ""}`,
+      text: t("Ignore whitespace"),
+      onclick: () => {
+        ignoreWhitespace = !ignoreWhitespace;
+        if (source === "uncommitted") readUncommitted();
+        else if (source === "branch") readBranch();
+        else if (source.startsWith("commit:")) readCommitDiff(source.slice(7));
+        shown = ""; paintChanges();
+      },
+    });
+    wsBtn.setAttribute("aria-pressed", String(ignoreWhitespace));
+
+    const hasCommits = Boolean(gitWork?.commits && chat().workFolder());
+    commitsSelect.hidden = !hasCommits;
+    if (hasCommits) {
+      const placeholder = el("option", { text: t("Recent commits…") }) as HTMLOptionElement;
+      placeholder.value = "";
+      commitsSelect.replaceChildren(
+        placeholder,
+        ...commitList.map((c) => {
+          const opt = el("option", { text: `${c.shortSha} · ${c.subject}` }) as HTMLOptionElement;
+          opt.value = c.sha;
+          return opt;
+        }),
+      );
+      commitsSelect.value = source.startsWith("commit:") ? source.slice(7) : "";
+    }
+    diffToolbar.replaceChildren(
+      el("div", { class: "segmented" }, stackedBtn, splitBtn),
+      wsBtn,
+      ...(hasCommits ? [commitsSelect] : []),
+    );
+  };
+
+  commitsSelect.addEventListener("change", () => {
+    const sha = commitsSelect.value;
+    if (!sha) return;
+    source = `commit:${sha}`;
+    readCommitDiff(sha);
+    shown = ""; paintChanges();
+  });
 
   const paintSources = () => {
     sources.hidden = !gitWork || !chat().workFolder();
@@ -264,8 +392,28 @@ export function createWorkspace(memory: HTMLElement, chat: () => ChatPanel, open
         shown = ""; paintChanges();
       } });
       b.setAttribute("aria-pressed", String(source === id));
+      if (id === "branch") b.title = t("Against base");
       return b;
     }));
+  };
+
+  const syncShip = () => {
+    if (!gitShip) return;
+    const folder = chat().workFolder() || null;
+    const isRepo = Boolean(repoMeta?.isRepo || git?.mark || branchWork?.base);
+    gitShip.update({
+      folder,
+      isRepo,
+      branch: repoMeta?.branch ?? null,
+      githubRepo: repoMeta?.githubRepo ?? null,
+      ahead: repoMeta?.ahead ?? branchWork?.ahead ?? 0,
+      uncommittedCount: git?.list?.length ?? 0,
+      cut: Boolean(git?.cut),
+      replying: !chat().canLeave(),
+      githubSignedIn,
+      openPrNumber: repoMeta?.openPrNumber ?? null,
+      changedFiles: chat().changes().map((c) => c.path),
+    });
   };
 
   const doCommit = async () => {
@@ -327,11 +475,15 @@ export function createWorkspace(memory: HTMLElement, chat: () => ChatPanel, open
 
   const paintChanges = () => {
     if (!chat().workFolder() || !gitWork) source = "conversation";
+    paintToolbar();
+    syncShip();
     if (source === "branch") return paintBranch();
+    if (source.startsWith("commit:")) return paintCommitDiff();
     const fromGitNow = source === "uncommitted";
-    const list = fromGitNow ? git?.list ?? [] : chat().changes();
+    const rawList = fromGitNow ? git?.list ?? [] : chat().changes();
+    const list = !fromGitNow && ignoreWhitespace ? filterWhitespaceChanges(rawList) : rawList;
     paintCommit(fromGitNow ? list.length : 0);
-    const key = JSON.stringify([source, list, [...open], git?.failed, git?.list === null, locale()]);
+    const key = JSON.stringify([source, list, [...open], git?.failed, git?.list === null, layout, ignoreWhitespace, locale()]);
     if (key === shown) return;
     shown = key;
     paintSources();
@@ -458,7 +610,7 @@ export function createWorkspace(memory: HTMLElement, chat: () => ChatPanel, open
   function paintBranch(): void {
     paintCommit(0);
     const b = branchWork;
-    const key = JSON.stringify(["branch", b, [...open], locale()]);
+    const key = JSON.stringify(["branch", b, [...open], layout, ignoreWhitespace, locale()]);
     if (key === shown) return;
     shown = key;
     paintSources();
@@ -489,11 +641,53 @@ export function createWorkspace(memory: HTMLElement, chat: () => ChatPanel, open
     }), ...(cut ? [cut] : []));
   }
 
+  function paintCommitDiff(): void {
+    paintCommit(0);
+    const c = commitWork;
+    const key = JSON.stringify(["commit", c, [...open], layout, ignoreWhitespace, locale()]);
+    if (key === shown) return;
+    shown = key;
+    paintSources();
+    if (!c || c.list === null) {
+      changeList.replaceChildren(el("p", { class: "workspace-empty", text: c?.failed ? c.why ?? t("The commit could not be read.") : t("Reading commit…") }));
+      return;
+    }
+    const meta = c.commit
+      ? el("p", { class: "workspace-hint workspace-branch-head", text: `${c.commit.shortSha} · ${c.commit.subject} (${c.commit.author})` })
+      : null;
+    if (!c.list.length) {
+      changeList.replaceChildren(...(meta ? [meta] : []), el("p", { class: "workspace-empty", text: t("No file changes shown for this commit.") }));
+      return;
+    }
+    changeList.replaceChildren(...(meta ? [meta] : []), ...c.list.map(change => {
+      const row = el("details", { class: "workspace-change" },
+        el("summary", {},
+          el("span", { class: "workspace-path", text: change.path }),
+          el("span", { class: "tool-counts" }, el("span", { class: "d-add", text: `+${change.added}` }), el("span", { class: "d-del", text: `−${change.removed}` }))),
+        el("div", { class: "activity-diff" }, ...change.diffs.map((d, i) => diffView(change, d, i))),
+        el("div", { class: "workspace-actions" },
+          el("button", { class: "btn secondary", text: t("Reference in the draft"), onclick: () => chat().reference(change.path) }),
+          openIn && chat().workFolder() ? openButton(change) : null));
+      row.open = open.has(change.path);
+      row.addEventListener("toggle", () => { if (row.open) open.add(change.path); else open.delete(change.path); });
+      return row;
+    }));
+  }
+
   function show(next: Tab): void {
     tab = next;
     paintTabs();
     if (tab === "project") readNotes();
-    if (tab === "changes") { if (source === "uncommitted") readUncommitted(); if (source === "branch") readBranch(); shown = ""; paintChanges(); }
+    if (tab === "changes") {
+      readCommits();
+      if (gitWork?.ship?.githubSignedIn && githubSignedIn === null) {
+        void gitWork.ship.githubSignedIn().then((ok) => { githubSignedIn = ok; syncShip(); }, () => { githubSignedIn = false; syncShip(); });
+      }
+      if (source === "uncommitted") readUncommitted();
+      if (source === "branch") readBranch();
+      if (source.startsWith("commit:")) readCommitDiff(source.slice(7));
+      shown = ""; paintChanges();
+    }
     if (tab === "files") { findFiles(); search.focus(); }
   }
 
@@ -515,6 +709,14 @@ export function createWorkspace(memory: HTMLElement, chat: () => ChatPanel, open
   return { element, show, changed: () => {
     // Another conversation may be in another folder: its own instructions show.
     if (tab === "project") { readNotes(); return; }
-    if (tab !== "changes") return; if (source === "uncommitted") readUncommitted(); if (source === "branch") readBranch(); paintChanges();
+    if (tab !== "changes") return;
+    readCommits();
+    if (source === "uncommitted") readUncommitted();
+    if (source === "branch") readBranch();
+    if (source.startsWith("commit:")) readCommitDiff(source.slice(7));
+    paintChanges();
+  }, setRepoState: (next) => {
+    repoMeta = next;
+    syncShip();
   }, relabel };
 }

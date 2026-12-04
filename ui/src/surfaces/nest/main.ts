@@ -6,6 +6,7 @@ import { applyTheme, DEFAULT_THEME } from "../../theme";
 // conversation in full Markdown: the same chat, so a message sent in either shows in both. Its
 // cards, and the flock's, are answered here while the user is in it (ADR 0006).
 import { Bridge } from "../../bridge";
+import { DiffBridge } from "../../diff-bridge";
 import { isLocal, machineLabel } from "../../session-key";
 import { serverFailure } from "../../machine-errors";
 import { setLang, t } from "../../i18n";
@@ -86,7 +87,23 @@ const nest = createNest(
       read: Bridge.chatProjects,
       mark: (root, change) => Bridge.chatProjectMark(root, change.pinned ?? null, change.archived ?? null),
     },
-    folderDiff: { read: Bridge.chatFolderDiff, commit: Bridge.chatCommit, branch: Bridge.chatBranchDiff },
+    folderDiff: {
+      read: Bridge.chatFolderDiff,
+      commit: Bridge.chatCommit,
+      branch: Bridge.chatBranchDiff,
+      commits: DiffBridge.workspaceCommits,
+      diffV2: DiffBridge.workspaceDiffV2,
+      ship: {
+        isDefaultBranch: DiffBridge.workspaceDefaultBranch,
+        createBranch: DiffBridge.workspaceCreateBranch,
+        push: Bridge.chatPush,
+        proposePr: (act) => Bridge.githubPrPropose(act),
+        confirmPr: Bridge.githubIssueConfirm,
+        cancelPr: Bridge.githubIssueCancel,
+        openPr: Bridge.githubIssueOpen,
+        githubSignedIn: () => Bridge.connectorsStatus().then((list) => list.some((c) => c.id === "github" && c.enabled && !c.error)),
+      },
+    },
     projectNotes: { read: Bridge.chatProjectInstructions, write: Bridge.setChatProjectInstructions },
     projectDefaults: { read: Bridge.chatProjectDefaults, write: Bridge.setChatProjectDefaults },
     projectActions: { read: Bridge.chatProjectActions, write: Bridge.setChatProjectActions, run: Bridge.chatProjectActionRun, proposed: Bridge.chatProjectActionsFile },

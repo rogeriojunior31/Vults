@@ -1,0 +1,186 @@
+/* Diff Viewer v2 & Commit, push & PR action styles. */
+
+.workspace-diff-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.workspace-commits-select {
+  max-width: 240px;
+  min-width: 140px;
+  padding: 4px 8px;
+  font-size: 12px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--bg-soft, var(--bg));
+  color: var(--fg);
+}
+
+.workspace-layout-toggle,
+.workspace-ws-toggle {
+  font-size: 12px;
+  padding: 4px 8px;
+}
+
+.workspace-ws-toggle.on {
+  background: color-mix(in srgb, var(--accent, #5a8dee) 18%, transparent);
+  border-color: color-mix(in srgb, var(--accent, #5a8dee) 45%, transparent);
+  color: var(--fg);
+}
+
+.diff-split {
+  display: flex;
+  flex-direction: column;
+  font-family: var(--mono, monospace);
+  font-size: 12px;
+  line-height: 1.45;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.diff-split-hunk {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 8px;
+  background: color-mix(in srgb, var(--fg) 5%, transparent);
+  color: var(--fg-dim);
+  border-bottom: 1px solid var(--border);
+}
+
+.diff-split-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 50%, transparent);
+}
+
+.diff-split-cell {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  gap: 6px;
+  padding: 1px 6px;
+  white-space: pre;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.diff-split-cell:first-child {
+  border-right: 1px solid var(--border);
+}
+
+.diff-split-cell.d-empty {
+  background: color-mix(in srgb, var(--fg) 2%, transparent);
+  cursor: default;
+}
+
+.diff-split-cell.d-del {
+  background: rgba(224, 108, 117, 0.14);
+}
+
+.diff-split-cell.d-add {
+  background: rgba(98, 197, 84, 0.14);
+}
+
+.diff-split-cell.picked {
+  background: rgba(120, 160, 255, 0.22);
+  box-shadow: inset 2px 0 0 var(--focus-border, #7aa2ff);
+}
+
+.diff-split-num {
+  color: var(--fg-dim);
+  text-align: right;
+  user-select: none;
+  font-size: 11px;
+}
+
+.diff-hunk-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.diff-hunk-comment {
+  padding: 1px 6px;
+  font-size: 11px;
+}
+
+.review-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.review-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  background: color-mix(in srgb, var(--accent, #5a8dee) 16%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent, #5a8dee) 40%, transparent);
+  color: var(--fg);
+}
+
+.review-chip-remove {
+  display: inline-flex;
+  align-items: center;
+  border: none;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  padding: 0;
+}
+
+.git-ship {
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.git-ship-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.git-ship-why {
+  font-size: 12px;
+  color: var(--fg-dim);
+}
+
+.git-ship-dialog {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-soft, var(--bg));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.git-ship-guard {
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--warn, #e5c07b) 55%, transparent);
+  background: color-mix(in srgb, var(--warn, #e5c07b) 12%, transparent);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.git-ship-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}

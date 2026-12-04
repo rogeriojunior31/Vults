@@ -42,6 +42,10 @@ export function flockPage(ctx: SettingsPageContext): HTMLElement[] {
   const { state } = ctx;
   window.clearInterval(state.previews);
   state.previews = undefined;
+  const speciesProjects = [
+    ...Object.entries(state.projects ?? {}).filter(([, p]) => Boolean(p.species)).map(([cwd]) => cwd),
+    ...state.machineProjects.filter((p) => Boolean(p.prefs.species)).map((p) => p.cwd),
+  ];
   return [
     el("h1", { text: t("Flock") }),
     el("p", { class: "lede", text: t("Your sessions' birds: where they come from, and who drops by.") }),
@@ -62,6 +66,21 @@ export function flockPage(ctx: SettingsPageContext): HTMLElement[] {
           },
         ),
         t("Each project keeps the same species, and projects on the wire differ while species last. Three or more sessions bring a king vulture."),
+        {
+          projectOverride: speciesProjects.length > 0
+            ? { projects: speciesProjects, onJump: () => ctx.choosePage("projects") }
+            : undefined,
+          reset: {
+            field: "flock",
+            current: state.flock,
+            defaultLabel: t("Brazil"),
+            apply: async () => {
+              await Bridge.applySettingsPatch({ field: "flock", value: "brazil" });
+              state.flock = "brazil";
+              ctx.render();
+            },
+          },
+        },
       ),
       row(
         t("Rare visitors"),

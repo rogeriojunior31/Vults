@@ -217,6 +217,7 @@ export interface SettingsState {
   rulesFailed: boolean;
   rulesNote: string | null;
   projects: Record<string, ProjectPrefs> | null;
+  projectOverrides: { engine: string[]; model: string[]; instructions: string[] };
   machineProjects: MachineProject[];
   projectsFailed: boolean;
   projectsNote: string | null;

@@ -8,7 +8,7 @@
 @import "./activity.css";
 @import "./view-state.css";
 @import "./records.css";
-@import "./usage.css";
+@import "./usage.css"; @import "./diff-viewer.css";
 
 /* The chat panel's own ground: its code blocks and cards are drawn against it. */
 /* The window is transparent: the page draws the prototype's frame, rounded, with its border. */

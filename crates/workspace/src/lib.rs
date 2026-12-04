@@ -12,6 +12,7 @@
 //! Reads run no hook, no filter and no fsmonitor and never write the index; the two writes
 //! (commit, push) and the worktree commands run only what the caller's click asked for.
 
+pub mod diff_opts;
 pub mod git;
 pub mod paths;
 pub mod repo;

@@ -9,6 +9,7 @@ import { createWorkspaceBar } from "./workspace-bar";
 import { createActionBar } from "./project-actions";
 import { createOpenIn } from "./open-in";
 import { createForge } from "./workspace-forge";
+import { matchNestShortcut, type ShortcutContext } from "./shortcuts";
 import { createUsagePage } from "./usage-page";
 import { createPlans } from "./plans";
 // The Nest's page takes its backend: four tabs and the gear (ADR 0006). Chat keeps
@@ -324,9 +325,22 @@ export function createNest(
   const gitWork = backend.folderDiff
     ? { ...backend.folderDiff, onGitHub: () => workspaceBar?.github() ?? false, committed: () => workspaceBar?.refresh(true) }
     : null;
+  const reviewChips = el("div", { class: "review-chips" });
+  reviewChips.hidden = true;
+  const addReviewChip = (chip: { label: string; snippet: string }) => {
+    const remove = el("button", { class: "review-chip-remove", onclick: () => { tag.remove(); reviewChips.hidden = reviewChips.children.length === 0; } }, icon("close", 11, 2));
+    remove.setAttribute("aria-label", t("Remove review chip"));
+    const tag = el("span", { class: "review-chip" }, el("span", { text: chip.label }), remove);
+    reviewChips.append(tag);
+    reviewChips.hidden = false;
+    const composer = chat.element.querySelector(".composer");
+    const rowEl = composer?.querySelector(".composer-row");
+    if (composer && rowEl && reviewChips.parentElement !== composer) composer.insertBefore(reviewChips, rowEl);
+    chat.draft(chip.snippet);
+  };
   const workspace = createWorkspace(memory.element, () => chat, openIn, gitWork, backend.projectNotes ?? null,
     backend.projectActions ? { backend: backend.projectActions, saved: () => workspaceBar?.refresh(true) } : null,
-    backend.projectDefaults ?? null);
+    backend.projectDefaults ?? null, addReviewChip);
   const memoryPane = el("aside", { class: "nest-memory" }, memoryBack, workspace.element);
   const memoryPanel = sidePanel(memoryPane, "memory", "Side panel", 340, "right", 220, 440);
   memoryPane.hidden = true;
@@ -390,6 +404,7 @@ export function createNest(
         title: () => chatTitle.textContent ?? "",
         files: () => chat.changes().map(c => c.path),
       }) } : {}),
+      onWorkspace: (w) => workspace.setRepoState(w ? { isRepo: true, branch: w.branch, githubRepo: w.github, ahead: w.ahead ?? 0 } : null),
     })
     : null;
   const chatTitleGroup = el("div", { class: "chat-title-group" }, chatTitle, workspaceBar?.element ?? null);
@@ -1098,58 +1113,37 @@ export function createNest(
     if (zecaOn) void chat.conversations().then(list => { if (!paletteHost.hidden) palette.update(items(list)); }, () => {});
   }
   window.addEventListener("keydown", (e) => {
-    if (!(e.ctrlKey || e.metaKey) || e.altKey || e.isComposing) return;
-    const key = e.key.toLowerCase();
-    if (key === "k" && !e.shiftKey) {
+    if (e.key === "Escape" && !e.isComposing && !e.defaultPrevented && tab === "chat" && chat.cancelVoice()) { e.preventDefault(); return; }
+    if (e.key === "Escape" && !e.isComposing && !e.defaultPrevented && paletteHost.hidden && tab === "chat" && !wide.matches && chatPane.classList.contains("recent-open")) { e.preventDefault(); setRecent(false, true); return; }
+    const targetEl = e.target as Element | null;
+    const typing = Boolean(targetEl?.closest?.("input, textarea, select, [contenteditable]"));
+    if (e.isComposing || e.defaultPrevented) return;
+    if (e.key === "Escape" && !paletteHost.hidden) { e.preventDefault(); paletteHost.hidden = true; return; }
+    if (e.key === "Escape" && !typing && tab === "chat" && !memoryPane.hidden && matchMedia("(max-width: 600px)").matches) { e.preventDefault(); setMemory(false, true); return; }
+    const scCtx: ShortcutContext = {
+      composerFocus: Boolean(targetEl?.closest?.(".composer textarea")), turnRunning: chat.isBusy(),
+      modalOpen: !paletteHost.hidden || Boolean(document.querySelector(".settings-scrim:not([hidden])")), inputFocus: typing,
+      cardPending: tab === "chat" ? chat.hasWaitingApproval() : tab === "flock" && !profilesShown && (last?.sessions ?? []).some((s) => Boolean(s.request)),
+      chatTab: tab === "chat", flockTab: tab === "flock" && !profilesShown, zecaOn, full, sidePanelOpen: !memoryPane.hidden,
+    };
+    const matched = matchNestShortcut(e, scCtx);
+    if (matched) {
       e.preventDefault();
-      openPalette();
-    } else if (key === "n" && !e.shiftKey && zecaOn) {
-      // A new conversation in the Chat tab, wherever the focus is: /new without typing it.
-      e.preventDefault();
-      chooseTab("chat");
-      chat.newConversation();
-    } else if (key === "b" && !e.shiftKey && tab === "chat") {
-      // The Chat's side panel of conversations, as its header button folds it (X15).
-      e.preventDefault();
-      recentButton.click();
-    }
-  });
-  // Alt+1 to 5 pick a tab by the key's place, whatever the layout (a hidden Chat is skipped); Esc
-  // leaves Full for the size before it. Neither while typing, composing or speaking.
-  window.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && !e.isComposing && !e.defaultPrevented && tab === "chat" && chat.cancelVoice()) {
-      e.preventDefault();
+      if (matched.id === "palette") openPalette();
+      else if (matched.id === "new-chat") { chooseTab("chat"); chat.newConversation(); }
+      else if (matched.id === "toggle-recent") recentButton.click();
+      else if (matched.id === "toggle-changes") { workspace.show("changes"); setMemory(memoryPane.hasAttribute("hidden")); }
+      else if (matched.id === "focus-composer") chat.element.querySelector<HTMLTextAreaElement>(".composer textarea")?.focus();
+      else if (matched.id === "send-steer") chat.element.querySelector<HTMLButtonElement>(".composer .send")?.click();
+      else if (matched.id === "answer-allow") { if (tab === "chat") chat.answerWaiting(true); else if (tab === "flock" && !profilesShown) flock.shortcut(true); }
+      else if (matched.id === "answer-deny") { if (tab === "chat") chat.answerWaiting(false); else if (tab === "flock" && !profilesShown) flock.shortcut(false); }
+      else if (matched.id === "exit-full") backend.size("room", currentPlace());
       return;
     }
-    if (e.key === "Escape" && !e.isComposing && !e.defaultPrevented && paletteHost.hidden && tab === "chat" && !wide.matches && chatPane.classList.contains("recent-open")) {
-      e.preventDefault();
-      setRecent(false, true);
-      return;
-    }
-    const typing = (e.target as Element | null)?.closest?.("input, textarea, select, [contenteditable]");
-    if (e.isComposing || e.defaultPrevented || typing) return;
-    // Esc closes an open palette first, wherever the focus went.
-    if (e.key === "Escape" && !paletteHost.hidden) {
-      e.preventDefault();
-      paletteHost.hidden = true;
-      return;
-    }
-    if (e.key === "Escape" && tab === "chat" && !memoryPane.hidden && matchMedia("(max-width: 600px)").matches) {
-      e.preventDefault();
-      setMemory(false, true);
-      return;
-    }
-    if (e.key === "Escape" && full) {
-      e.preventDefault();
-      backend.size("room", currentPlace());
-      return;
-    }
+    if (typing) return;
     if (tab === "flock" && !profilesShown && paletteHost.hidden && !last?.locked && handleOptionHotkey(e, flock.element)) return;
     const pick = tabByKey(e, zecaOn || !!activeProfile);
-    if (pick) {
-      e.preventDefault();
-      chooseTab(pick);
-    }
+    if (pick) { e.preventDefault(); chooseTab(pick); }
   });
   const setFull = (on: boolean) => {
     full = on;

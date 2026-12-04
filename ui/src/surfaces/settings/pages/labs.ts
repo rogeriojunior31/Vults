@@ -14,9 +14,11 @@ export function labsPage(ctx: SettingsPageContext): HTMLElement[] {
       await Bridge.setLab(lab.id, on);
       state.labs = { ...state.labs, [lab.id]: on };
     });
-    control.disabled = blocked;
+    const reqName = lab.requires ? LABS.find((l) => l.id === lab.requires)?.name ?? lab.requires : null;
     const about = lab.restart ? t("{about} It takes effect after Vults restarts.", { about: t(lab.about) }) : t(lab.about);
-    return row(t(lab.name), about, control);
+    return row(t(lab.name), about, control, {
+      lockedReason: blocked && reqName ? t("Requires {name} in Labs.", { name: t(reqName) }) : undefined,
+    });
   });
   return [
     el("h1", { text: t("Labs") }),
