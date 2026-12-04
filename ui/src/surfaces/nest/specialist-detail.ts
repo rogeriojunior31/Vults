@@ -201,10 +201,19 @@ export function renderSpecialistDetail(ctx: SpecialistDetailContext): HTMLElemen
       class: "note",
       text: agent.about === "Custom agent profile" ? t("Custom specialist") : t(agent.about),
     }),
-    el("p", {
-      class: "note agent-detail-rev",
-      text: `${ctx.executorName(agent)} · ${agent.model || t("Default model")} · ${ctx.accessName(agent.access)} · ${agent.built_in ? t("Built-in profile · Revision {revision}", { revision: agent.revision }) : t("Custom profile · Revision {revision}", { revision: agent.revision })}`,
-    }),
+    el(
+      "div",
+      { class: "specialist-hero-chips" },
+      el("span", { class: "specialist-hero-chip is-engine", text: ctx.executorName(agent) }),
+      el("span", { class: "specialist-hero-chip", text: agent.model || t("Default model") }),
+      el("span", { class: "specialist-hero-chip", text: ctx.accessName(agent.access) }),
+      el("span", {
+        class: "specialist-hero-chip is-muted",
+        text: agent.built_in
+          ? t("Built-in profile · Revision {revision}", { revision: agent.revision })
+          : t("Custom profile · Revision {revision}", { revision: agent.revision }),
+      }),
+    ),
   );
 
   const hero = el("header", { class: "specialist-hub-hero" }, ctx.portrait(agent), heroInfo, actionRow);
@@ -220,6 +229,21 @@ export function renderSpecialistDetail(ctx: SpecialistDetailContext): HTMLElemen
   };
 
   // --- Tab 1: Overview ---
+  const liveBody: HTMLElement[] = [
+    el("p", {
+      class: "specialist-live-summary",
+      text: live.session
+        ? live.statusLine
+        : t("No active session right now. Open chat or assign a routine to put this specialist to work."),
+    }),
+  ];
+  if (!live.session && !agent.archived) {
+    const startBtn = mkButton(t("New conversation"), () => ctx.onOpenChat(agent));
+    startBtn.className = "btn secondary specialist-mini-btn specialist-inline-cta";
+    startBtn.replaceChildren(icon("chat", 12, 2), el("span", { text: t("New conversation") }));
+    liveBody.push(startBtn);
+  }
+
   const liveCard = el(
     "section",
     { class: `specialist-hub-card specialist-live-card ${live.tone}` },
@@ -231,17 +255,23 @@ export function renderSpecialistDetail(ctx: SpecialistDetailContext): HTMLElemen
         ? el("span", { class: "specialist-hub-chip", text: live.session.project })
         : null,
     ),
-    el("p", {
-      class: "specialist-live-summary",
-      text: live.session
-        ? live.statusLine
-        : t("No active session right now. Open chat or assign a routine to put this specialist to work."),
-    }),
+    ...liveBody,
   );
 
   const copyInstrBtn = mkButton(t("Copy"), () => copyText(instructionsText, copyInstrBtn));
   copyInstrBtn.className = "btn secondary specialist-mini-btn";
   copyInstrBtn.replaceChildren(icon("copy", 12, 2), el("span", { text: t("Copy") }));
+
+  const instrTools: HTMLElement[] = [
+    el("span", { class: "specialist-hub-chip", text: formatByteSize(instructionsText) }),
+    copyInstrBtn,
+  ];
+  if (!agent.built_in && !agent.archived) {
+    const quickEditBtn = mkButton(t("Edit"), () => ctx.onEdit(agent));
+    quickEditBtn.className = "btn secondary specialist-mini-btn";
+    quickEditBtn.replaceChildren(icon("pencil", 12, 2), el("span", { text: t("Edit") }));
+    instrTools.push(quickEditBtn);
+  }
 
   const instructionsCard = el(
     "section",
@@ -250,12 +280,7 @@ export function renderSpecialistDetail(ctx: SpecialistDetailContext): HTMLElemen
       "div",
       { class: "specialist-hub-card-head" },
       el("h3", { class: "agent-studio-title" }, icon("file", 14, 2), el("span", { text: t("Instructions") })),
-      el(
-        "div",
-        { class: "specialist-hub-card-tools" },
-        el("span", { class: "specialist-hub-chip", text: formatByteSize(instructionsText) }),
-        copyInstrBtn,
-      ),
+      el("div", { class: "specialist-hub-card-tools" }, ...instrTools),
     ),
     el("pre", { class: "specialist-doc-viewer", text: instructionsText }),
   );
@@ -276,6 +301,15 @@ export function renderSpecialistDetail(ctx: SpecialistDetailContext): HTMLElemen
     quickSkills.append(
       el("p", { class: "note", text: t("No skills pinned yet. Pin skills in the editor to guide this specialist.") }),
     );
+    if (!agent.archived) {
+      const pinBtn = mkButton(
+        agent.built_in ? t("Copy and pin skills") : t("Pin skills in editor"),
+        () => ctx.onEdit(agent),
+      );
+      pinBtn.className = "btn secondary specialist-mini-btn specialist-inline-cta";
+      pinBtn.replaceChildren(icon("zap", 12, 2), el("span", { text: agent.built_in ? t("Copy and pin skills") : t("Pin skills in editor") }));
+      quickSkills.append(pinBtn);
+    }
   }
 
   const quickSkillsCard = el(

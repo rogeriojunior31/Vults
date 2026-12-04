@@ -426,8 +426,10 @@ body.still section.agent-preview .agent-preview-card:hover { transform: none; }
 .zeca-card-text { flex: 1 1 260px; min-width: 0; }
 .zeca-card-title { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; font: 600 var(--text-l)/1.3 var(--font); }
 .zeca-card-text .note { margin: 0; color: var(--fg-dim); }
-.zeca-card-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.zeca-card-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .zeca-card-actions [hidden] { display: none; }
+.zeca-card-toggle { background: transparent; border-color: transparent; color: var(--fg-muted); }
+.zeca-card-toggle:hover { background: var(--float); border-color: var(--border); color: var(--fg); }
 /* While a specialist is edited or chatted with, the page is about that specialist alone. */
 .nest-specialists-pane:has(.agent-preview-editor, .agent-preview-chat, .nest-routines) > .zeca-card { display: none; }
 

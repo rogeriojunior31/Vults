@@ -410,10 +410,11 @@ export function createAgentWorkspace(presets: AgentProfile[], back: () => void, 
       examples.filter(a => (filter === "archived" ? a.archived : !a.archived && (filter === "all" || (filter === "templates" ? a.built_in : !a.built_in))) && matchesSearch(a));
     const paintResults = () => {
       results.replaceChildren();
-      // Who needs you first, then who works, then the rest: the order a glance needs.
+      // Who needs you first, then who works, then your own specialists before built-in templates.
       const rank = { waiting: 0, working: 1, done: 2, asleep: 3 } as const;
       const matches = filteredExamples().map(a => ({ a, live: specialistLiveState(a, sessions) }))
-        .sort((x, y) => rank[x.live.column] - rank[y.live.column]).map(({ a }) => a);
+        .sort((x, y) => (rank[x.live.column] - rank[y.live.column]) || (Number(x.a.built_in) - Number(y.a.built_in)))
+        .map(({ a }) => a);
       if (!matches.some(a => a.id === selected)) selected = matches[0]?.id;
       const grid = el("div", { class: "agent-preview-grid" });
       for (const agent of matches) {

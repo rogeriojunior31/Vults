@@ -12,8 +12,8 @@ section.agent-preview .agent-preview-results {
 
 section.agent-preview .agent-preview-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(auto-fill, minmax(248px, 1fr));
+  gap: 12px;
 }
 
 section.agent-preview .agent-preview-card {
@@ -109,6 +109,43 @@ section.agent-preview .specialist-hub-title-row h2 {
   font-size: 20px;
   margin: 0;
   color: var(--fg-bright);
+}
+
+section.agent-preview .specialist-hero-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+section.agent-preview .specialist-hero-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  color: var(--fg-dim);
+  font-size: 11.5px;
+  line-height: 1.45;
+  white-space: nowrap;
+}
+
+section.agent-preview .specialist-hero-chip.is-engine {
+  border-color: color-mix(in srgb, var(--mark) 34%, var(--border));
+  color: var(--fg);
+  font-weight: 500;
+}
+
+section.agent-preview .specialist-hero-chip.is-muted {
+  background: transparent;
+  color: var(--fg-muted);
+}
+
+section.agent-preview .specialist-inline-cta {
+  align-self: flex-start;
+  margin-top: 2px;
 }
 
 section.agent-preview .specialist-live-pill {
