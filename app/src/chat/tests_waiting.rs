@@ -287,6 +287,9 @@ fn a_card_in_an_unattended_run_expires_refused_and_an_answered_one_does_not() {
         full_access: false,
         card_wait: Duration::from_secs(60),
         expired: Arc::new(|_| {}),
+        species: None,
+        look: None,
+        run_id: None,
     }));
     assert_eq!(waiting.unattended(), Some(false));
     waiting.set_unattended(None);

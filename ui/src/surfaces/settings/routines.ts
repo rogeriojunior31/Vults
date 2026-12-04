@@ -4,10 +4,12 @@
 // empty, the list; a failed add keeps what was typed.
 import type { NewRoutine, RoutineList, RoutineTask } from "../../contracts";
 import { el } from "../../dom";
-import { locale, t, tk } from "../../i18n";
+import { locale, t } from "../../i18n";
+import { outcomeWords, REFUSALS, refusal, scheduleWords } from "../../chat/scheduled-mark";
 import { button, confirmed } from "./pieces";
 
 export type { NewRoutine, RoutineList, RoutineTask };
+export { outcomeWords, REFUSALS, scheduleWords };
 
 export interface RoutinesApi {
   list(): Promise<RoutineList>;
@@ -15,45 +17,6 @@ export interface RoutinesApi {
   enable(id: number, on: boolean): Promise<void>;
   runNow(id: number): Promise<void>;
   remove(id: number): Promise<void>;
-}
-
-/** When a task runs, in words, from the store's form (`daily 18:00`, `weekdays 09:30`, `every 6h`). */
-export function scheduleWords(schedule: string): string {
-  const [kind, rest = ""] = schedule.split(" ");
-  if (kind === "daily") return t("Every day at {time}", { time: rest });
-  if (kind === "weekdays") return t("Weekdays at {time}", { time: rest });
-  const hours = Number(rest.replace(/h$/, ""));
-  return hours === 1 ? t("Every hour") : t("Every {n} hours", { n: hours });
-}
-
-/** The last run's result, in one line. */
-export function outcomeWords(outcome: string | null): string {
-  switch (outcome) {
-    case null: return t("Not run yet.");
-    case "running": return t("Running now.");
-    case "done": return t("Last run finished.");
-    case "timed-out": return t("Last run stopped: nobody answered its card in time.");
-    case "missed": return t("Last run was missed: the computer was asleep or off.");
-    case "refused": return t("Last run did not start: Scheduled runs is off or its daily budget is spent.");
-    default: return t("Last run failed.");
-  }
-}
-
-/** What the app answers when a change is refused: shown in the user's language. */
-export const REFUSALS = [
-  tk("Scheduled tasks are off (Settings → Labs)."),
-  tk("Choose when the task runs."),
-  tk("That specialist is unavailable."),
-  tk("That task is gone."),
-  tk("Its specialist is busy. Try again when it is done."),
-  tk("A task needs a name of at most 80 characters."),
-  tk("A task needs a prompt of at most 8000 characters."),
-  tk("A task needs a specialist."),
-  tk("That folder path is too long."),
-];
-
-function refusal(e: unknown, fallback: string): string {
-  return typeof e === "string" && REFUSALS.includes(e) ? t(e) : fallback;
 }
 
 function when(ms: number): string {

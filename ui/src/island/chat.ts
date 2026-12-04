@@ -4,9 +4,8 @@
 // message. No Tauri here: the backend comes in.
 import { applyActivity, emptyActivity, readActivity } from "./chat-activity";
 import { brandMark } from "../brands";
-import type { AgentGithubGrant, AgentSnapshotGrant, AgentDefaults, AgentProfileState, ChatActivityEvent } from "../bridge";
+import type { AgentDefaults, AgentGithubGrant, AgentKind, AgentProfileState, AgentSnapshotGrant, ApiStatus, ChatAccess, ChatActivityEvent, ChatAnswer, ChatDelta, ChatDraft, ChatEngines, ChatMention, ChatPick, ChatProvider, ChatSync, ChatView, ChatWorkLog, ConversationView, ModelChoice, OpenedConversation, SessionView, UsageWindow, WorktreePlan } from "../bridge";
 import { Clock } from "../clock";
-import type { ChatDraft, ChatMention, UsageWindow, SessionView, ChatView } from "../bridge";
 import { chatCaps } from "../capabilities.gen";
 import { sameSession } from "../session-key";
 import { dress } from "../character/looks";
@@ -14,7 +13,6 @@ import { speciesSet } from "../character/flock";
 import { type SpriteSet } from "../character/sprites";
 import { ZECA } from "../character/zeca";
 import { dashes, faceImage, flightStrip } from "../chat/perch-art";
-import type { AgentKind, ApiStatus, ChatAccess, ChatEngines, ChatAnswer, ChatDelta, ChatPick, ChatProvider, ChatSync, ChatWorkLog, ConversationView, ModelChoice, OpenedConversation, WorktreePlan } from "../bridge";
 import { el } from "../dom";
 import { Sound } from "../sound";
 import { icon } from "./icons";
@@ -34,21 +32,12 @@ import { capTables, conversationCopyButton, conversationMarkdown, replyCopyButto
 import { ChatFindBar } from "../chat/find-bar";
 import { ChatMentionsController, referencePathIntoInput, sessionMention } from "../chat/mentions-paths";
 import { openRewindDialog, rewindToolButton, turnCountUpTo } from "../chat/rewind";
+import { scheduledBadge, scheduledBanner } from "../chat/scheduled-mark";
+import type { ScheduleOrigin } from "../contracts";
 import {
-  GITHUB_CONTROL_EFFECT,
-  MEMORY_SAID,
-  REFERENCE_ERRORS,
-  RESUME_SAID,
-  type ActivityMessage,
-  type Ask,
-  type ChatBackend,
-  type ChatPanelOptions,
-  type Folder,
-  type MemorySaid,
-  type Message,
-  type Refused,
-  type ResumeView,
-  type VoiceBackend,
+  GITHUB_CONTROL_EFFECT, MEMORY_SAID, REFERENCE_ERRORS, RESUME_SAID,
+  type ActivityMessage, type Ask, type ChatBackend, type ChatPanelOptions,
+  type Folder, type MemorySaid, type Message, type Refused, type ResumeView, type VoiceBackend,
 } from "../chat/types";
 
 export type { ChatBackend, ChatPanelOptions, Folder, MemorySaid, Refused, ResumeView, VoiceBackend };
@@ -416,6 +405,8 @@ export class ChatPanel {
   private resumeSeq = 0;
   private resumeSaid = "";
   private resumeNode: { key: string; node: HTMLElement } | null = null;
+  private scheduleOrigin: ScheduleOrigin | null = null;
+  private scheduleBannerNode: { key: string; node: HTMLElement } | null = null;
   /** Bumped on each read of the picks: an older answer never overwrites a newer one. */
   private picksSeq = 0;
   private models: Partial<Record<ChatProvider, ModelChoice[]>> = {};
@@ -2454,6 +2445,8 @@ export class ChatPanel {
   /** A new conversation with `provider`, here or (synced) in the other window. */
   private cleared(provider: ChatProvider, draft?: ChatDraft | null): void {
     this.refreshResume();
+    this.scheduleOrigin = null;
+    this.scheduleBannerNode = null;
     this.context = {};
     this.paintContext();
     this.queued = [];
@@ -2865,7 +2858,7 @@ export class ChatPanel {
     if (!preserveLive) { this.rewindDialog?.close(); this.rewindDialog = null; }
     if (!preserveLive) { this.context = {}; this.paintContext(); }
     this.refreshResume();
-    if (!preserveLive) this.setupOpen = false;
+    if (!preserveLive) { this.setupOpen = false; this.scheduleOrigin = c.scheduleOrigin ?? null; this.scheduleBannerNode = null; }
     if (!preserveLive) this.clearAnnouncement();
     this.historyRead++; this.historyPending = null; this.historyError = this.historyReadError = ""; this.renaming = this.deleting = null; this.renameDraft = null;
     this.specialistChoiceRequest++;this.specialistChoiceSaving=false;
@@ -3031,7 +3024,7 @@ export class ChatPanel {
         this.choice(el(
           "button",
           { class: "saved-open", onclick: () => void this.openSaved(c.id) },
-          el("span", { class: "saved-title" }, c.pinned ? icon("pin", 11, 2) : null, document.createTextNode(c.title)),
+          el("span", { class: "saved-title" }, c.pinned ? icon("pin", 11, 2) : null, document.createTextNode(c.title), c.schedule ? scheduledBadge(c.schedule) : null),
           el("span", { class: "saved-where", text: where }),
         ), `conversation:${c.id}`),
         edit,
@@ -3800,6 +3793,12 @@ export class ChatPanel {
     this.refreshResume();
   }
 
+  private scheduleBanner(origin: ScheduleOrigin): HTMLElement {
+    const key = JSON.stringify([origin.taskId, origin.taskName, origin.schedule, locale()]);
+    if (this.scheduleBannerNode?.key === key) return this.scheduleBannerNode.node;
+    return (this.scheduleBannerNode = { key, node: scheduledBanner(origin, this.opts.onEditTask) }).node;
+  }
+
   private paint(): void {
     this.element.classList.toggle("has-messages", this.messages.length > 0 || this.busy);
     this.paintOffers();
@@ -3812,8 +3811,9 @@ export class ChatPanel {
     this.paintApprovalQueue();
     const focused = document.activeElement && this.log.contains(document.activeElement) ? document.activeElement as HTMLElement : null;
     this.nodes = this.messages.map((m) => this.node(m));
+    const banner = this.scheduleOrigin && this.messages.length ? [this.scheduleBanner(this.scheduleOrigin)] : [];
     const arranged = this.messages.length
-      ? arrangeLogChildren(this.messages, this.nodes, this.workLog, this.supersededNodes, () => this.changed())
+      ? [...banner, ...arrangeLogChildren(this.messages, this.nodes, this.workLog, this.supersededNodes, () => this.changed())]
       : [
           ...(this.compact ? (this.provider === "api" ? [el("div", { class: "hint" }, this.apiNotice)] : []) : [el("div", { class: "hint" }, this.intro, this.apiNotice)]),
           this.suggestions,

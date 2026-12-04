@@ -89,6 +89,7 @@ export interface Nest {
   profileStateChanged: (profile: string, state: AgentProfileState) => void;
   receiveSpecialistChat: (profile: string, delta: import("../../bridge").ChatDelta) => void;
   syncSpecialistChat: (profile: string, sync: import("../../bridge").ChatSync) => void;
+  routinesChanged: () => void;
 }
 
 export interface NestBackend {
@@ -99,6 +100,7 @@ export interface NestBackend {
   profileSnapshot?: typeof import("../../bridge").Bridge.setSpecialistSnapshot;
   profileAccess?: typeof import("../../bridge").Bridge.setSpecialistChatAccess;
   profileChat?: import("../../island/specialist").SpecialistChatBackend;
+  routines?: Omit<import("./routines").NestRoutinesApi, "back" | "onCount" | "labOn" | "openConversation" | "openSettings">;
   /** The Nest's chat shows this specialist (null: Zeca's), in view or not (S8-S9). */
   specialistShown?: (profile: string | null, inView: boolean) => void;
   chat: ChatBackend;
@@ -631,7 +633,7 @@ export function createNest(
           const adapter = specialistBackend(backend.profileChat, selectedProfile, identity);
           adapter.setAccess = async access => { await backend.profileAccess?.(selectedProfile.id, access); selectedProfile.access = access; profiles.updateAccess(selectedProfile.id, access); };
           adapter.openSettings = () => { profilesShown = true; profiles.select(selectedProfile.id); show("flock"); };
-          panel = new ChatPanel(adapter, () => { if (panel && chat === panel) chatChanged(); }, { window: "nest", render: renderFull, specialist: identity, workLog: chatWorkLog });
+          panel = new ChatPanel(adapter, () => { if (panel && chat === panel) chatChanged(); }, { window: "nest", render: renderFull, specialist: identity, workLog: chatWorkLog, onEditTask: taskId => { profilesShown = true; show("flock"); profiles.openRoutines(taskId); } });
           panel.setKeys(chatKeys);
           panel.setAccess(selectedProfile.access);
           profilePanels.set(selectedProfile.id, panel);
@@ -777,7 +779,10 @@ export function createNest(
     profilePanels.get(profile.id)?.setProfileSnapshots(profile.connector_snapshots);
     if (activeProfile?.id === profile.id) activeProfile = profile;
     fillRecipients();
-  }, backend.profileState, backend.profileGithub, backend.profileSnapshot);
+  }, backend.profileState, backend.profileGithub, backend.profileSnapshot, backend.routines ? {
+    ...backend.routines, labOn: () => !!labs["scheduled-tasks"], openSettings: () => backend.settings("chat"),
+    openConversation: async (profileId, convId) => { await openProfileChat(profileId); chat.openConversation(convId); },
+  } : undefined);
   const panes: Record<Tab, HTMLElement> = {
     flock: el("div", { class: "nest-pane nest-flock-pane" }, flock.element, profiles.element),
     chat: chatPane,
@@ -1060,8 +1065,10 @@ export function createNest(
       parts[sub].refresh();
   };
   const open = (id: string) => {
-    if (id === "flock-profiles") { profilesShown = true; show("flock"); return; }
-    if (id === "flock") profilesShown = false;
+    if (id === "flock-routines") { profilesShown = true; show("flock"); profiles.openRoutines(); return; }
+    if (id.startsWith("flock-routine:")) { const tid = Number(id.slice(14)); profilesShown = true; show("flock"); if (Number.isInteger(tid) && tid > 0) profiles.openRoutines(tid); return; }
+    if (id === "flock-profiles") { profilesShown = true; profiles.closeRoutines(); show("flock"); return; }
+    if (id === "flock") { profilesShown = false; profiles.closeRoutines(); }
     if (id === "memory") {
       if (zecaOn) { void selectRecipient(null).then(() => setMemory(true)); }
       return;
@@ -1180,22 +1187,11 @@ export function createNest(
     commandContextChanged: dictationArea.commandContextChanged,
     meetingsErased: dictationArea.meetingsErased,
     spendChanged,
-    setZeca,
-    setLabs: (on: Record<string, boolean>) => { labs = on; },
-    open,
-    current: currentPlace,
-    setFull,
-    setSound: head.setSound,
-    setMedia: head.setMedia,
-    setSpecies: (id) => {
-      setZecaSpecies(id);
-      foot.setSpecies(id);
-      paintPortrait();
-    },
-    usageChanged: () => {
-      flock.usageChanged();
-      if (tab === "activity" && (sub === "cost" || sub === "plans")) parts[sub].refresh();
-    },
+    setZeca, setLabs: (on: Record<string, boolean>) => { labs = on; profiles.labsChanged(); },
+    routinesChanged: () => profiles.routinesChanged(), open, current: currentPlace,
+    setFull, setSound: head.setSound, setMedia: head.setMedia,
+    setSpecies: (id) => { setZecaSpecies(id); foot.setSpecies(id); paintPortrait(); },
+    usageChanged: () => { flock.usageChanged(); if (tab === "activity" && (sub === "cost" || sub === "plans")) parts[sub].refresh(); },
     setKeys: (k) => { chatKeys = k; companionChat.setKeys(k); for (const p of profilePanels.values()) p.setKeys(k); flock.setKeys(k); dictationArea.setKeys(k); },
     setWorkLog: (mode: import("../../bridge").ChatWorkLog) => { chatWorkLog = mode; companionChat.setWorkLog(mode); for (const p of profilePanels.values()) p.setWorkLog(mode); },
     shortcut: (id) => {

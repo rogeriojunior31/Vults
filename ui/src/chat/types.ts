@@ -149,6 +149,8 @@ export interface ChatPanelOptions {
   workLog?: ChatWorkLog;
   /** How a reply is drawn: the island's light Markdown, or the Nest's full one. */
   render?: (text: string) => DocumentFragment;
+  /** Jumps straight to a scheduled task in the editor from a scheduled conversation's banner (S11). */
+  onEditTask?: (taskId: number) => void;
 }
 
 export interface VoiceBackend {

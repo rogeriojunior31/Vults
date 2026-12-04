@@ -481,6 +481,9 @@ mod tests {
             folder: None,
             schedule: vults_core::routines::Schedule::EveryHours { hours: 2 },
             card_wait_min: 15,
+            species: None,
+            look: None,
+            run_mode: "new".into(),
         };
         let id = store.scheduled_task_add(&task, 1, 2).unwrap();
         assert_eq!(store.scheduled_task(id).unwrap().unwrap().name, "Review");

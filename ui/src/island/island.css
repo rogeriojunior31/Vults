@@ -1,7 +1,7 @@
 @import "../dictation.css";
 @import "../themes.css";
 @import "../sizes.css";
-
+@import "../chat/scheduled.css";
 html,
 body {
   position: relative;

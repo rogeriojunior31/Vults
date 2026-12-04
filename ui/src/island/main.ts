@@ -51,6 +51,7 @@ const island = createIsland(document.getElementById("island")!, {
     void changeView(() => Bridge.openNest("week"));
     void Bridge.recapDismiss();
   },
+  openRoutine: (taskId) => void changeView(() => Bridge.openNest(`flock-routine:${taskId}`)),
   stepDiff: (agent, id, step, machine) => Bridge.stepDiff({ agent, id, machine }, step).catch(() => null),
   openSettings: (page) => void Bridge.openSettings(page),
   setSize: (size, tab) => void changeView(() => Bridge.setSize(size, tab)),

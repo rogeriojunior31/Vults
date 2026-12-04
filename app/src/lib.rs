@@ -384,11 +384,9 @@ pub fn run() {
                     settings::set_dictation_app_style,
                     settings::dictation_microphones,
                     settings::web_settings,
-                    routines::routines_list,
-                    routines::routine_add,
-                    routines::routine_enable,
-                    routines::routine_run_now,
-                    routines::routine_delete,
+                    routines::routines_list, routines::routine_add, routines::routine_update, routines::routine_enable,
+                    routines::routine_run_now, routines::routine_delete, routines::routine_runs,
+                    routines::routine_full_access_preview, routines::routine_full_access_apply,
                     machines::page::machines_list,
                     machines::page::machine_enable,
                     machines::page::machine_disable,
@@ -1643,29 +1641,16 @@ fn valid_nest_tab(tab: &str) -> bool {
         let parts: Vec<_> = tab.split(':').collect();
         return tab.len() <= 4096 && parts.len() == 3 && parts.iter().all(|p| !p.is_empty());
     }
+    if let Some(id) = tab.strip_prefix("flock-routine:") {
+        return id.parse::<i64>().is_ok_and(|n| n > 0);
+    }
     matches!(
         tab,
-        "flock"
-            | "flock-profiles"
-            | "memory"
-            | "chat"
-            | "activity"
-            | "connections"
-            | "dictation"
-            | "dictation-history"
-            | "dictation-commands"
-            | "dictation-dictionary"
-            | "dictation-snippets"
-            | "dictation-meetings"
-            | "dictation-conversation"
-            | "dictation-statistics"
-            | "week"
-            | "projects"
-            | "history"
-            | "cost"
-            | "plans"
-            | "traces"
-            | "audit"
+        "flock" | "flock-profiles" | "flock-routines"
+            | "memory" | "chat" | "activity" | "connections"
+            | "dictation" | "dictation-history" | "dictation-commands" | "dictation-dictionary"
+            | "dictation-snippets" | "dictation-meetings" | "dictation-conversation" | "dictation-statistics"
+            | "week" | "projects" | "history" | "cost" | "plans" | "traces" | "audit"
     )
 }
 

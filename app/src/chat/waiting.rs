@@ -59,6 +59,11 @@ pub(crate) struct Unattended {
     pub(crate) card_wait: std::time::Duration,
     /// A card waited past the deadline (its id): refuse it and end the turn.
     pub(crate) expired: Arc<dyn Fn(&str) + Send + std::marker::Sync>,
+    /// Optional vulture override for the scheduled run's bird on the wire.
+    pub(crate) species: Option<String>,
+    pub(crate) look: Option<String>,
+    /// The `scheduled_runs.id` for this run, if recorded.
+    pub(crate) run_id: Option<i64>,
 }
 
 impl std::fmt::Debug for Unattended {
@@ -177,6 +182,11 @@ impl Waiting {
             crate::traces::tool(turn, &asked.tool, &asked.target, asked.since_ms, "expired");
         }
         Some((asked.tool, asked.target))
+    }
+
+    /// Full unattended run config, when running a scheduled task.
+    pub(crate) fn unattended_config(&self) -> Option<Unattended> {
+        self.3.lock().ok().and_then(|u| u.clone())
     }
 
     /// The machine the turn running now works on, for the audit's lines.

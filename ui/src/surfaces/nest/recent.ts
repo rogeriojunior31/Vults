@@ -6,6 +6,7 @@ import { viewState } from "./view-state";
 import { day } from "../../day";
 import { icon } from "../../island/icons";
 import { failure } from "../../errors";
+import { scheduledBadge } from "../../chat/scheduled-mark";
 
 export interface RecentActions {
   list: () => Promise<ConversationView[]>;
@@ -387,6 +388,7 @@ export function createRecent(on: RecentActions): { element: HTMLElement; refresh
     const project = c.folder?.split(/[\\/]/).filter(Boolean).at(-1);
     const button = el("button", { class: `nest-recent-row${c.current ? " current" : ""}`, onclick: () => { if (!on.busy() || c.current) on.open(c.id); } },
       el("span", { class: "nest-recent-title" }, c.pinned && !c.archived ? icon("pin", 11, 2) : null, document.createTextNode(name),
+        c.schedule ? scheduledBadge(c.schedule) : null,
         // Still replying behind the one shown (R7): opening it shows the reply as it goes, and a
         // card it waits on, answerable there (a card behind is never answered for the user).
         c.waiting ? el("span", { class: "nest-recent-running waiting", text: t("Waiting for you") })

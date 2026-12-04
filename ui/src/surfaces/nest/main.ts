@@ -183,6 +183,17 @@ const nest = createNest(
     profileAccess: Bridge.setSpecialistChatAccess,
     profileGithub: Bridge.setSpecialistGithub,
     profileSnapshot: Bridge.setSpecialistSnapshot,
+    routines: {
+      list: Bridge.routinesList,
+      add: Bridge.routineAdd,
+      update: Bridge.routineUpdate,
+      enable: Bridge.routineEnable,
+      runNow: Bridge.routineRunNow,
+      remove: Bridge.routineDelete,
+      runs: Bridge.routineRuns,
+      fullAccessPreview: Bridge.routineFullAccessPreview,
+      fullAccessApply: Bridge.routineFullAccessApply,
+    },
     profileChat: {
       current: Bridge.specialistChatCurrent,
       choice: Bridge.specialistChatChoiceSet,
@@ -318,6 +329,7 @@ Bridge.onDictationHistory(erased => nest.dictationChanged(erased));
 Bridge.onMeetingArchiveErased(() => nest.meetingsErased());
 Bridge.onUsage((windows) => { nest.chat.setUsage(windows); nest.usageChanged(); });
 Bridge.onSpend(() => nest.spendChanged());
+Bridge.onRoutines(() => nest.routinesChanged());
 
 let lastView: Parameters<typeof nest.view>[0] | null = null;
 const dictationContext = () => dictation.context(lastView ?? { sessions: [], approval: null }, nest.chat.hasWaitingApproval());

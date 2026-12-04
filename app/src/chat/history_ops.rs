@@ -90,6 +90,9 @@ pub struct Opened {
     /// is just where it was, so the chat says nothing about who goes on.
     #[serde(rename = "sameSession", skip_serializing_if = "std::ops::Not::not")]
     pub(crate) same_session: bool,
+    /// When this conversation was started or continued by a scheduled task (S11).
+    #[serde(rename = "scheduleOrigin", skip_serializing_if = "Option::is_none")]
+    pub(crate) schedule_origin: Option<crate::chat::specialist_ops::ScheduleOriginView>,
 }
 
 /// The line that starts a conversation made by *Continue in a new conversation*: the one it
@@ -432,6 +435,7 @@ fn opened_record(
         profile_look: None,
         handed_from: None,
         same_session: false,
+        schedule_origin: None,
     })
 }
 

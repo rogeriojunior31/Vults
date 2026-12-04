@@ -1,0 +1,282 @@
+/* Specialists -> Scheduled tasks (S10). */
+.agent-routines-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.agent-routines-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--raised);
+  color: var(--fg-dim);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.nest-routines {
+  max-width: 1160px;
+  margin: 0 auto;
+  min-width: 0;
+  color: var(--fg);
+  display: grid;
+  gap: 16px;
+}
+
+.routine-switch-warn {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--panel);
+}
+
+.routine-list {
+  display: grid;
+  gap: 12px;
+}
+
+.routine-card {
+  display: grid;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--float);
+}
+
+.routine-card-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+}
+
+.routine-bird {
+  width: 48px;
+  height: 48px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-control);
+  background: var(--panel);
+}
+
+.routine-bird canvas {
+  width: 48px;
+  height: 48px;
+  image-rendering: pixelated;
+}
+
+.routine-card-info {
+  flex: 1 1 240px;
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.routine-card-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.routine-card-meta,
+.routine-card-result {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-s);
+  color: var(--fg-dim);
+}
+
+.routine-card-detail {
+  color: var(--fg-muted);
+  overflow-wrap: anywhere;
+}
+
+.routine-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.routine-tag {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  color: var(--fg-dim);
+  font-size: 11px;
+}
+
+.routine-tag.warn {
+  color: var(--warn);
+}
+
+.routine-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  flex: none;
+  background: var(--fg-muted);
+}
+
+.routine-dot.done { background: var(--ok, #4ade80); }
+.routine-dot.running { background: var(--accent); }
+.routine-dot.failed, .routine-dot.timed-out { background: var(--error-text); }
+.routine-dot.missed, .routine-dot.refused { background: var(--warn); }
+
+.routine-card-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.routine-delete-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.routine-runs {
+  display: grid;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.routine-run-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  font-size: var(--text-s);
+}
+
+.routine-run-when,
+.routine-run-detail {
+  color: var(--fg-dim);
+  overflow-wrap: anywhere;
+}
+
+.routine-editor {
+  display: grid;
+  gap: 20px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--float);
+}
+
+.routine-section {
+  display: grid;
+  gap: 10px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.routine-section:first-of-type {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.routine-field {
+  display: grid;
+  gap: 6px;
+  font-size: var(--text-s);
+}
+
+.routine-field-label {
+  color: var(--fg-dim);
+  font-weight: 500;
+}
+
+.routine-when-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.routine-days {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.routine-day {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-control);
+  background: var(--panel);
+  font-size: var(--text-s);
+}
+
+.routine-vulture-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+}
+
+.routine-vulture-preview {
+  width: 144px;
+  height: 120px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--panel);
+}
+
+.routine-vulture-preview canvas {
+  width: 144px;
+  height: 120px;
+  image-rendering: pixelated;
+}
+
+.routine-vulture-fields {
+  flex: 1 1 220px;
+  display: grid;
+  gap: 10px;
+}
+
+.routine-diff {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--bg);
+  font: 12px/1.5 var(--mono, monospace);
+  overflow-x: auto;
+  display: grid;
+}
+
+.routine-diff-line.add { color: var(--ok, #4ade80); }
+.routine-diff-line.del { color: var(--error-text); }
+.routine-diff-line.hunk,
+.routine-diff-line.meta { color: var(--fg-dim); }
+
+.routine-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}

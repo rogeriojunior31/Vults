@@ -46,6 +46,12 @@ export type GithubGrid =
   | { state: "ready"; total: number; days: { day: string; count: number; level: number }[] }
   | { state: "error"; message: string };
 
+export interface ScheduleOrigin {
+  taskId: number;
+  taskName: string;
+  schedule: string;
+}
+
 export interface RoutineTask {
   id: number;
   name: string;
@@ -56,6 +62,9 @@ export interface RoutineTask {
   enabled: boolean;
   fullAccess: boolean;
   cardWaitMin: number;
+  species: string | null;
+  look: string | null;
+  runMode: "new" | "continue";
   nextMs: number | null;
   lastMs: number | null;
   lastOutcome: string | null;
@@ -63,9 +72,18 @@ export interface RoutineTask {
   running: boolean;
 }
 
+export interface RoutineSpecialist {
+  id: string;
+  title: string;
+  species: string;
+  look: string;
+  engine: string;
+  access: "ask" | "policies" | "full";
+}
+
 export interface RoutineList {
   tasks: RoutineTask[];
-  specialists: { id: string; title: string }[];
+  specialists: RoutineSpecialist[];
   switch: boolean;
 }
 
@@ -75,6 +93,27 @@ export interface NewRoutine {
   prompt: string;
   folder: string | null;
   schedule: string;
+  cardWaitMin?: number | null;
+  species?: string | null;
+  look?: string | null;
+  runMode?: "new" | "continue";
+}
+
+export interface RoutineRun {
+  id: number;
+  task: number;
+  plannedMs: number | null;
+  startedMs: number;
+  endedMs: number | null;
+  outcome: string;
+  detail: string | null;
+  conversation: number | null;
+  profile: string;
+}
+
+export interface RoutineAccessPreview {
+  diff: string;
+  fingerprint: string;
 }
 
 export type BranchFailure = {

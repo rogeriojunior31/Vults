@@ -20,6 +20,24 @@ use super::specialist_defaults::{
 use super::turn::{end_turn, send};
 use super::waiting::{ChatAnswer, conversation_reply, decide_for};
 
+#[derive(serde::Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct ScheduleOriginView {
+    pub(crate) task_id: i64,
+    pub(crate) task_name: String,
+    pub(crate) schedule: String,
+}
+
+impl From<vults_store::routines::ScheduleOrigin> for ScheduleOriginView {
+    fn from(o: vults_store::routines::ScheduleOrigin) -> Self {
+        Self {
+            task_id: o.task_id,
+            task_name: o.task_name,
+            schedule: o.schedule,
+        }
+    }
+}
+
 #[derive(serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SpecialistConversationView {
@@ -32,6 +50,8 @@ pub struct SpecialistConversationView {
     pub(crate) updated_ms: i64,
     pub(crate) profile_title: String,
     pub(crate) profile_revision: u32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) schedule: Option<ScheduleOriginView>,
 }
 
 #[derive(serde::Serialize)]
@@ -98,6 +118,7 @@ pub(crate) fn specialist_conversation_view(
             vults_store::profiles::Source::Preset { revision, .. }
             | vults_store::profiles::Source::Custom { revision, .. } => *revision,
         },
+        schedule: None,
     })
 }
 
@@ -120,7 +141,7 @@ pub async fn specialist_chat_conversations(
         return Err("That profile is unavailable.".into());
     }
     let profile_key = profile.clone();
-    let (known_custom, conversations) = super::store(move |s| {
+    let (known_custom, conversations, origins) = super::store(move |s| {
         let conversations = s.conversations(vults_store::conversations::KEEP as u32)?;
         let retained = custom_id.is_some_and(|_| {
             conversations.iter().any(|conversation| {
@@ -135,7 +156,8 @@ pub async fn specialist_chat_conversations(
         } else {
             false
         };
-        Ok((retained || current, conversations))
+        let origins = s.scheduled_conversation_origins()?;
+        Ok((retained || current, conversations, origins))
     })
     .await?;
     if !preset && !known_custom {
@@ -150,6 +172,7 @@ pub async fn specialist_chat_conversations(
         .filter_map(|conversation| specialist_conversation_view(conversation, &profile))
         .map(|mut view| {
             view.current = current == Some(ConversationId(view.id));
+            view.schedule = origins.get(&view.id).cloned().map(ScheduleOriginView::from);
             view
         })
         .collect())
@@ -208,7 +231,14 @@ pub async fn specialist_chat_current(
         return specialist_current_view(&state, None);
     };
     let (busy, tools, started, sent, text, outside, activity, permissions) = live;
-    let (c, lines) = super::store(move |s| Ok((s.conversation(id)?, s.conversation_messages(id)?))).await?;
+    let (c, lines, schedule_origin) = super::store(move |s| {
+        Ok((
+            s.conversation(id)?,
+            s.conversation_messages(id)?,
+            s.conversation_schedule_origin(id.0)?,
+        ))
+    })
+    .await?;
     let Some(c) = c.filter(|c| {
         c.profile
             .as_ref()
@@ -222,6 +252,7 @@ pub async fn specialist_chat_current(
     let mut opened = opened_specialist(c, lines, started).ok_or("That conversation's engine is unknown.")?;
     opened.profile_title = Some(profile_title);
     opened.profile_revision = Some(profile_revision);
+    opened.schedule_origin = schedule_origin.map(ScheduleOriginView::from);
     if busy {
         if let Some((text, files)) = sent
             && !opened
@@ -508,7 +539,14 @@ pub(crate) async fn specialist_load(
     from: &str,
     draft: Option<Draft>,
 ) -> Result<Opened, String> {
-    let (c, lines) = super::store(move |s| Ok((s.conversation(id)?, s.conversation_messages(id)?))).await?;
+    let (c, lines, schedule_origin) = super::store(move |s| {
+        Ok((
+            s.conversation(id)?,
+            s.conversation_messages(id)?,
+            s.conversation_schedule_origin(id.0)?,
+        ))
+    })
+    .await?;
     let c = c.ok_or("That conversation is gone.")?;
     let pinned = c
         .profile
@@ -557,6 +595,7 @@ pub(crate) async fn specialist_load(
         opened_specialist(c, lines, started).ok_or("That conversation's engine is unknown.")?;
     conversation.profile_title = Some(profile_title);
     conversation.profile_revision = Some(profile_revision);
+    conversation.schedule_origin = schedule_origin.map(ScheduleOriginView::from);
     conversation.generation = generation;
     specialist_sync(
         app,

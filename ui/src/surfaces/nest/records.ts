@@ -55,6 +55,7 @@ const ACT: Record<string, string> = {
   "config-install": tk("Hooks installed"),
   "config-remove": tk("Hooks removed"),
   "external-write": tk("External change attempted"),
+  "routine-access": tk("Scheduled task full access changed"),
   "audit-cleared": tk("The log was cleared"),
 };
 

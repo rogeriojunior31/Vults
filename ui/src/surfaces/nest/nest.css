@@ -8,7 +8,7 @@
 @import "./activity.css";
 @import "./view-state.css";
 @import "./records.css";
-@import "./usage.css"; @import "./diff-viewer.css";
+@import "./usage.css"; @import "./diff-viewer.css"; @import "./routines.css";
 
 /* The chat panel's own ground: its code blocks and cards are drawn against it. */
 /* The window is transparent: the page draws the prototype's frame, rounded, with its border. */
@@ -2981,8 +2981,6 @@ button.touched-row:hover,
 .conn-check-bar > small { flex: none; color: var(--fg-dim); font: 12px/1 var(--font); }
 
 /* Both connector audiences retain the same workspace and action owners. */
-
-
 /* The development proposal reuses the Nest theme, profile scene and Chat renderer. */
 .agent-preview { max-width: 1160px; margin: 0 auto; min-width: 0; color: var(--fg); }
 .agent-preview-banner { padding: 8px 12px; border: 1px solid var(--control-border); border-radius: var(--radius-control); color: var(--fg-dim); background: var(--float); font-size: var(--text-s); line-height: 1.5; }

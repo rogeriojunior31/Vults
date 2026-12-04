@@ -20,6 +20,7 @@ export interface AgentWorkspaceBackend {
   open(profile: AgentProfile): Promise<void>;
   changed(profile: AgentProfile): void;
   reload(): void;
+  routinesButton?: () => HTMLElement | null;
 }
 const initialState = (): AgentProfileState => ({
   version: 0, defaults: { executor: "claude", model: null, effort: null }, archived: false,
@@ -385,6 +386,7 @@ export function createAgentWorkspace(presets: AgentProfile[], back: () => void, 
     const agent = examples.find(a => a.id === chatFor);
     root.replaceChildren(...(backend?[]:[el("div", { class: "agent-preview-banner" }, el("span", { text: t("Design preview. Examples stay here; your specialists and settings are unchanged.") }))]),
       el("header", { class: "agent-preview-heading" }, el("div", {}, el("h1", { text: draft ? t("Configure specialist") : chatFor ? t("Chat") : t("Specialists") }), el("p", { class: "note", text: t("Give each specialist a role, a look and its own way of working.") })),
+        draft || chatFor ? null : backend?.routinesButton?.() ?? null,
         draft || chatFor ? null : button(t("Create specialist"), () => begin(null), true),
         button(chatFor ? t("Back to specialists") : backend?t("Back to Flock"):t("Close preview"), () => { if (chatFor) { panels.get(chatFor)?.toggle(false); chatFor = null; draw(); } else { visible(false); back(); } })),
       draft ? editor(draft) : agent ? chat(agent) : catalogue());

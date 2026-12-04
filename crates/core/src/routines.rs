@@ -14,23 +14,73 @@ pub const HOURS_RANGE: std::ops::RangeInclusive<u8> = 1..=24;
 const DAY_S: i64 = 86_400;
 const HOUR_MS: i64 = 3_600_000;
 
+/// Day names in canonical week order (`Monday`..`Sunday`), paired with [`weekday`] bit indices.
+const WEEKDAYS: [(&str, u8); 7] = [
+    ("mon", 1),
+    ("tue", 2),
+    ("wed", 3),
+    ("thu", 4),
+    ("fri", 5),
+    ("sat", 6),
+    ("sun", 0),
+];
+
+fn valid_date(year: i32, month: u8, day: u8) -> bool {
+    if !(1970..=9999).contains(&year) || !(1..=12).contains(&month) || day == 0 {
+        return false;
+    }
+    let leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
+    let max_day = match month {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        2 if leap => 29,
+        2 => 28,
+        _ => return false,
+    };
+    day <= max_day
+}
+
 /// When a task runs, in the computer's local time.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Schedule {
+    /// Once at this local date and minute of the day.
+    Once {
+        year: i32,
+        month: u8,
+        day: u8,
+        minute: u16,
+    },
     /// Every day at this minute of the day (0..1440).
     Daily { minute: u16 },
     /// Monday to Friday at this minute of the day.
     Weekdays { minute: u16 },
+    /// Selected days of the week (bit `0` = Sunday .. `6` = Saturday) at this minute.
+    Weekly { days: u8, minute: u16 },
     /// Every N hours of elapsed time from the task's anchor (its creation or last edit).
     EveryHours { hours: u8 },
 }
 
 impl Schedule {
-    /// The store's form: `daily 18:00`, `weekdays 09:30`, `every 6h`.
+    /// The store's form: `once YYYY-MM-DD HH:MM`, `daily 18:00`, `weekdays 09:30`,
+    /// `weekly mon,thu 09:00`, `every 6h`.
     pub fn text(self) -> String {
         match self {
+            Self::Once {
+                year,
+                month,
+                day,
+                minute,
+            } => format!("once {year:04}-{month:02}-{day:02} {:02}:{:02}", minute / 60, minute % 60),
             Self::Daily { minute } => format!("daily {:02}:{:02}", minute / 60, minute % 60),
             Self::Weekdays { minute } => format!("weekdays {:02}:{:02}", minute / 60, minute % 60),
+            Self::Weekly { days, minute } => {
+                let list: Vec<&str> = WEEKDAYS
+                    .iter()
+                    .filter(|(_, bit)| (days & (1 << bit)) != 0)
+                    .map(|(name, _)| *name)
+                    .collect();
+                format!("weekly {} {:02}:{:02}", list.join(","), minute / 60, minute % 60)
+            }
             Self::EveryHours { hours } => format!("every {hours}h"),
         }
     }
@@ -47,8 +97,38 @@ impl Schedule {
             (h < 24 && m < 60).then_some(h * 60 + m)
         };
         match kind {
+            "once" => {
+                let (date, time) = rest.split_once(' ')?;
+                let mut parts = date.split('-');
+                let (y, m, d) = (parts.next()?, parts.next()?, parts.next()?);
+                if parts.next().is_some() || y.len() != 4 || m.len() != 2 || d.len() != 2 {
+                    return None;
+                }
+                let (year, month, day): (i32, u8, u8) = (y.parse().ok()?, m.parse().ok()?, d.parse().ok()?);
+                if !valid_date(year, month, day) {
+                    return None;
+                }
+                clock(time).map(|minute| Self::Once {
+                    year,
+                    month,
+                    day,
+                    minute,
+                })
+            }
             "daily" => clock(rest).map(|minute| Self::Daily { minute }),
             "weekdays" => clock(rest).map(|minute| Self::Weekdays { minute }),
+            "weekly" => {
+                let (days_str, time) = rest.split_once(' ')?;
+                let mut days = 0u8;
+                for part in days_str.split(',') {
+                    let bit = WEEKDAYS.iter().find(|(name, _)| *name == part)?.1;
+                    days |= 1 << bit;
+                }
+                if days == 0 {
+                    return None;
+                }
+                clock(time).map(|minute| Self::Weekly { days, minute })
+            }
             "every" => {
                 let hours: u8 = rest.strip_suffix('h')?.parse().ok()?;
                 HOURS_RANGE.contains(&hours).then_some(Self::EveryHours { hours })
@@ -84,6 +164,16 @@ pub fn instant(local: i64, offset: &dyn Fn(i64) -> i32) -> i64 {
 /// *every N hours* task counts from. None only for a schedule that never matches (none today).
 pub fn next(schedule: Schedule, after_ms: i64, anchor_ms: i64, offset: &dyn Fn(i64) -> i32) -> Option<i64> {
     let minute = match schedule {
+        Schedule::Once {
+            year,
+            month,
+            day,
+            minute,
+        } => {
+            let day_secs = crate::looks::Date::new(year, month, day).days() * DAY_S;
+            let t = instant(day_secs + i64::from(minute) * 60, offset) * 1000;
+            return (t > after_ms).then_some(t);
+        }
         Schedule::EveryHours { hours } => {
             let every = i64::from(hours.max(1)) * HOUR_MS;
             if after_ms < anchor_ms {
@@ -92,13 +182,19 @@ pub fn next(schedule: Schedule, after_ms: i64, anchor_ms: i64, offset: &dyn Fn(i
             let k = (after_ms - anchor_ms) / every + 1;
             return Some(anchor_ms + k * every);
         }
-        Schedule::Daily { minute } | Schedule::Weekdays { minute } => i64::from(minute),
+        Schedule::Daily { minute } | Schedule::Weekdays { minute } | Schedule::Weekly { minute, .. } => {
+            i64::from(minute)
+        }
     };
     let after = after_ms.div_euclid(1000);
     let today = (after + i64::from(offset(after))).div_euclid(DAY_S);
     // A day back too: just past midnight, yesterday's late slot may still be ahead in UTC.
     (today - 1..today + 9)
-        .filter(|d| !matches!(schedule, Schedule::Weekdays { .. }) || (1..=5).contains(&weekday(*d)))
+        .filter(|d| match schedule {
+            Schedule::Weekdays { .. } => (1..=5).contains(&weekday(*d)),
+            Schedule::Weekly { days, .. } => (days & (1 << weekday(*d))) != 0,
+            _ => true,
+        })
         .map(|d| instant(d * DAY_S + minute * 60, offset) * 1000)
         .find(|t| *t > after_ms)
 }
@@ -231,15 +327,33 @@ mod tests {
     #[test]
     fn the_schedule_reads_back_what_it_writes() {
         for s in [
+            Schedule::Once {
+                year: 2026,
+                month: 12,
+                day: 5,
+                minute: 18 * 60,
+            },
             Schedule::Daily { minute: 18 * 60 },
             Schedule::Weekdays { minute: 9 * 60 + 5 },
+            Schedule::Weekly {
+                days: (1 << 1) | (1 << 4),
+                minute: 9 * 60,
+            },
             Schedule::EveryHours { hours: 6 },
         ] {
             assert_eq!(Schedule::parse(&s.text()), Some(s));
         }
+        assert_eq!(
+            Schedule::parse("weekly thu,mon 09:00").map(Schedule::text),
+            Some("weekly mon,thu 09:00".into())
+        );
         for bad in [
+            "once 2026-02-30 12:00",
+            "once 2026-12-05 24:00",
             "daily 24:00",
             "daily 9:00",
+            "weekly funday 09:00",
+            "weekly  09:00",
             "every 0h",
             "every 25h",
             "monthly 10:00",
@@ -247,6 +361,31 @@ mod tests {
         ] {
             assert_eq!(Schedule::parse(bad), None, "{bad}");
         }
+    }
+
+    #[test]
+    fn once_and_weekly_plan_in_local_time() {
+        let once = Schedule::Once {
+            year: 2026,
+            month: 12,
+            day: 5,
+            minute: 18 * 60,
+        };
+        assert_eq!(
+            next(once, at(2026, 12, 5, 17, 0) * 1000, 0, &utc),
+            Some(at(2026, 12, 5, 18, 0) * 1000)
+        );
+        assert_eq!(next(once, at(2026, 12, 5, 18, 0) * 1000, 0, &utc), None);
+        // Weekly on Monday (bit 1) and Thursday (bit 4) at 09:00.
+        let weekly = Schedule::Weekly {
+            days: (1 << 1) | (1 << 4),
+            minute: 9 * 60,
+        };
+        // Friday 2026-12-04 10:00 UTC -> Monday 2026-12-07 09:00 UTC.
+        assert_eq!(
+            next(weekly, at(2026, 12, 4, 10, 0) * 1000, 0, &utc),
+            Some(at(2026, 12, 7, 9, 0) * 1000)
+        );
     }
 
     #[test]

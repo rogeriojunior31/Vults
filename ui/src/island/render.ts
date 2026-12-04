@@ -100,7 +100,7 @@ export interface Actions extends UpdateActions {
   specialistSeen?(profile: string): void;
   /** The debrief on return read, or shown and folded away (absent in tests). */
   dismissDebrief?(): void;
-  openActivity?(): void;
+  openActivity?(): void; openRoutine?(taskId: number): void;
   /** Ends do not disturb (the moon in the header; absent in tests). */
   endDnd?(): void;
   /** Whether VS Code is there now: asked each time the menu opens, so its words stay true. */
@@ -449,7 +449,7 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
     ...(actions.profileChat ? { api: actions.profileChat } : {}),
     ...(actions.profileAccess ? { setAccess: actions.profileAccess } : {}),
     panel: (backend, identity) => {
-      const panel = new ChatPanel({ ...backend, keyboard: (on) => holdKeys("chat", on) }, () => render(raw), { window: "island", specialist: identity, workLog: chatWorkLog });
+      const panel = new ChatPanel({ ...backend, keyboard: (on) => holdKeys("chat", on) }, () => render(raw), { window: "island", specialist: identity, workLog: chatWorkLog, onEditTask: taskId => actions.openRoutine?.(taskId) });
       panel.setKeys(keys);
       panel.setUsage(usage);
       return panel;

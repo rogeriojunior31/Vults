@@ -320,6 +320,12 @@ pub(crate) async fn send(
             }
         }
     };
+    let unattended_run = state.waiting.unattended_config();
+    if let (Some(u), Some(id)) = (&unattended_run, conversation)
+        && let Some(run_id) = u.run_id
+    {
+        let _ = super::store(move |s| s.scheduled_run_conversation(run_id, id.0)).await;
+    }
     configure_mcp_and_tools(
         &app,
         &mut chat,
@@ -368,7 +374,22 @@ pub(crate) async fn send(
     let wire = origin
         .specialist_profile()
         .zip(profile.as_ref())
-        .map(|(id, p)| wire_run(id, p, chat.provider(), chat.folder()));
+        .map(|(id, p)| {
+            let mut run = wire_run(id, p, chat.provider(), chat.folder());
+            if let Some(u) = &unattended_run {
+                if let Some(species) = u.species.as_deref().filter(|s| !s.is_empty()) {
+                    run.species = species.to_owned();
+                }
+                if let Some(look) = u.look.as_deref().filter(|l| !l.is_empty())
+                    && let Ok(outfit) = serde_json::from_value::<vults_core::looks::Outfit>(
+                        serde_json::Value::String(look.to_owned()),
+                    )
+                {
+                    run.look = outfit;
+                }
+            }
+            run
+        });
     if let Some(run) = &wire {
         crate::runtime::specialist(&app, run.clone(), vults_core::specialist::Event::Started).await;
         if let Ok(mut r) = on_wire.lock() {

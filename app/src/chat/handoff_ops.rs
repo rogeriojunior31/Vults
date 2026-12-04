@@ -50,12 +50,17 @@ pub(crate) async fn delegate(app: &AppHandle, profile: &str, task: String) -> Re
     hand_off(app, profile, task, None, None).await.map(|(run, _)| run)
 }
 
-/// What a scheduled task's run is given (S6): its access on the task, its card deadline, and a
-/// flag the run sets when a card waited past it.
+/// What a scheduled task's run is given (S6): its access on the task, its card deadline, a
+/// flag the run sets when a card waited past it, optional vulture override, and optional
+/// conversation to continue.
 pub(crate) struct Scheduled {
     pub full_access: bool,
     pub card_wait: std::time::Duration,
     pub timed_out: Arc<std::sync::atomic::AtomicBool>,
+    pub species: Option<String>,
+    pub look: Option<String>,
+    pub continue_conversation: Option<i64>,
+    pub run_id: Option<i64>,
 }
 
 /// Whether a specialist runs a turn or waits on a card now: a scheduled run waits for it.
@@ -107,7 +112,33 @@ async fn hand_off(
         )?;
         Handoff::start(&state, &mut chat, fresh, snapshot, &title)?
     };
+    let mut continued = false;
+    let mut effective_folder = folder;
     if let Some(run) = scheduled {
+        if let Some(conv_id) = run.continue_conversation {
+            let cid = ConversationId(conv_id);
+            let existing = super::store(move |s| s.conversation(cid)).await.ok().flatten();
+            let same_folder = existing.as_ref().is_some_and(|c| match effective_folder.as_deref() {
+                Some(f) if !f.trim().is_empty() => c.folder == f,
+                _ => c.folder.is_empty(),
+            });
+            if same_folder && let Ok(mut chat) = state.chat.try_lock() {
+                continued = specialist_load(
+                    app,
+                    &state,
+                    &mut chat,
+                    profile,
+                    cid,
+                    "zeca",
+                    Some(handoff.draft.clone()),
+                )
+                .await
+                .is_ok();
+                if continued {
+                    effective_folder = existing.and_then(|c| (!c.folder.is_empty()).then_some(c.folder));
+                }
+            }
+        }
         let (expired_state, timed_out) = (state.clone(), run.timed_out);
         state.waiting.set_unattended(Some(Unattended {
             full_access: run.full_access,
@@ -123,6 +154,9 @@ async fn hand_off(
                     end_turn(&expired_state);
                 }
             }),
+            species: run.species,
+            look: run.look,
+            run_id: run.run_id,
         }));
     }
     let provider = if matches!(
@@ -134,16 +168,18 @@ async fn hand_off(
         Provider::Claude
     };
     let generation = state.generation();
-    specialist_sync(
-        app,
-        profile,
-        Sync::Reset {
-            from: "zeca".into(),
-            provider,
-            generation,
-            draft: Some(handoff.draft.clone()),
-        },
-    );
+    if !continued {
+        specialist_sync(
+            app,
+            profile,
+            Sync::Reset {
+                from: "zeca".into(),
+                provider,
+                generation,
+                draft: Some(handoff.draft.clone()),
+            },
+        );
+    }
     let kept = Arc::new(std::sync::Mutex::new(None));
     let origin = Origin::Delegated(generation, profile.to_owned(), kept.clone());
     struct StopOnDrop(Option<ChatState>);
@@ -164,7 +200,7 @@ async fn hand_off(
             origin,
             task,
             Vec::new(),
-            folder,
+            effective_folder,
             None,
         )
         .await;

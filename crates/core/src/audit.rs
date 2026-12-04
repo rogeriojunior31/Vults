@@ -51,6 +51,8 @@ pub enum Act {
     ConfigRemove,
     /// A Zeca chat write to an external connector, including its outcome.
     ExternalWrite,
+    /// Full access for a scheduled task changed on a diff click.
+    RoutineAccess,
     /// The user cleared the log: the first line after the gap, so the gap shows.
     AuditCleared,
 }
@@ -83,6 +85,7 @@ impl Act {
             Self::ConfigInstall => "config-install",
             Self::ConfigRemove => "config-remove",
             Self::ExternalWrite => "external-write",
+            Self::RoutineAccess => "routine-access",
             Self::AuditCleared => "audit-cleared",
         }
     }

@@ -1,30 +1,44 @@
 # Scheduled tasks
 
 A scheduled task is a prompt one of your specialists runs on a schedule, with no window open: a
-daily review at 18:00, a check every six hours. While it works, the specialist's bird is on the
-island like any session. It is a Lab: turn on **Scheduled tasks** in **Settings → Labs** first.
+daily review at 18:00, a check every six hours, or a one-time run. While it works, its bird flies
+onto the island with the look you chose for the task, works as any session does, and leaves when
+it is done. It is a Lab: turn on **Scheduled tasks** in **Settings → Labs** first.
 
 ## Making one
 
-**Settings → Chat & voice → Scheduled tasks** lists your tasks and has a short form:
+Open **Specialists → Scheduled tasks** (the clock button beside the Specialists header, showing
+the task count) or **Settings → Chat & voice → Scheduled tasks**:
 
-- **Name**: what the task is called in the list.
-- **Specialist**: who runs it, with its own engine, model, project and access.
-- **Prompt**: what the specialist is asked each time, as if you sent it from its window.
-- **Folder**: where it works; empty is the specialist's own project.
-- **When**: **Every day** or **Weekdays** at a time, or **Every N hours** (1 to 24).
+1. **What**: the task's title, prompt, and an optional folder (empty uses the specialist's own project).
+2. **When**: **Once**, **Every day**, **Weekdays**, **Every week on…**, or **Every N hours** (1 to 24).
+3. **Who does it**: any specialist profile, showing its engine and access level.
+4. **The vulture**: species and accessory with a live animated preview. It starts as the
+   specialist's own bird; changing it overrides only this task.
+5. **Each run**: **A new conversation** (default) or **Continue the last one**.
+6. **If it needs you**: how long a card waits before the run stops (1 to 1440 minutes, 15 by
+   default), and—only when the specialist already has **Full access**—an opt-in diff to allow full
+   access for this task.
 
 Times are your computer's local time. A time the clocks skip when summer time starts runs just
 after the jump; a time they pass twice when it ends runs once. Every N hours counts hours as they
-pass, from when you made the task.
+pass, from when you created or last edited the task.
 
-Each task's row shows its specialist, when it runs, its next run, how its last run ended, a switch
-to pause it, **Run now** and **Delete** (asked first; its conversations stay).
+Each task row shows its vulture, specialist, schedule, next run in words (*Today at 18:00*,
+*Every Monday at 09:00*), last result, a pause switch, **Run now**, **Edit**, expandable **Last
+runs** history (with **Open conversation**), and **Delete** (asked first; its conversations stay).
+
+## Scheduled conversations
+
+Each conversation created or continued by a task carries a **Scheduled** clock badge in the
+specialist conversation list and a banner on its first message (*Sent by "{name}", {schedule}*)
+with an **Edit task** button that jumps straight to that task in the editor. You can reply to a
+scheduled conversation like any other.
 
 ## When it runs
 
-Tasks start on their own only with **Scheduled runs** on, in the same place. Each run calls the
-specialist's engine on your behalf, so it goes through the app's
+Tasks start on their own only with **Scheduled runs** on in **Settings → Chat & voice**. Each run
+calls the specialist's engine on your behalf, so it goes through the app's
 [network gate](../safety.md#every-request-vults-makes): at most 48 runs a day, each kept in the
 local trace. Off, tasks run only with **Run now**, which is your click.
 
@@ -39,18 +53,15 @@ local trace. Off, tasks run only with **Run now**, which is your click.
 Nobody is at the window during a scheduled run, so it answers less than you would:
 
 - It has the access its specialist has, never more. A specialist with **Full access** runs with
-  **Your policies** instead, unless that task was given full access too (on a diff you clicked).
+  **Your policies** instead, unless you explicitly allowed full access for that task by reviewing
+  its diff and clicking **Confirm full access**. Giving a task full access never raises a
+  specialist that has less.
 - What your accepted [policies](approvals.md#policies) allow runs; what they deny is refused.
 - Anything else waits for you as a card in the specialist's conversation, and the run pauses. A
   destructive call (`rm -rf`, a forced push) and an agent's question always wait, even with full
   access.
-- A card nobody answers within 15 minutes is refused, the run stops and its result says so. Nothing
-  ever answers a card yes for you.
+- A card nobody answers within its deadline (15 minutes by default) is refused, the run stops and
+  its result says so. Nothing ever answers a card yes for you.
 
-Every answer is in the audit log; a card whose time ran out is kept as the app's.
-
-## What is not here yet
-
-The vulture you dress for a task, notifications when a run needs you or ends, the **Scheduled**
-mark on its conversation, *continue the last conversation*, the card's wait per task and giving a
-task full access are still to come (the roadmap's S8 to S11).
+Every answer and every change to a task's full access is kept in the audit log; a card whose time
+ran out is kept as the app's.

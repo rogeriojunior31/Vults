@@ -38,77 +38,23 @@ import type {
   ItemDetail,
   LatestRelease,
   LineComment,
-  LocalUsage,
-  NewRoutine,
-  OpenLinks,
-  PrAct,
-  Presence,
-  PriceOverride,
-  ProjectPrefs,
-  RestoreSafety,
-  ResumeView,
-  ReviewEvent,
-  RewindPreview,
-  RoutineList,
-  SettingsChange,
-  SettingsPatch,
-  SpecialistProfileView,
-  Theme,
-  TurnCheckpointView,
-  WaitingView,
-  Workspace,
-  WorktreeRow,
-  ZecaSpeaks,
+  LocalUsage, NewRoutine, OpenLinks, PrAct, Presence, PriceOverride, ProjectPrefs,
+  RestoreSafety, ResumeView, ReviewEvent, RewindPreview,
+  RoutineAccessPreview, RoutineList, RoutineRun, RoutineSpecialist, RoutineTask, ScheduleOrigin,
+  SettingsChange, SettingsPatch, SpecialistProfileView, Theme, TurnCheckpointView, WaitingView, Workspace, WorktreeRow, ZecaSpeaks,
 } from "./contracts";
 
 export type {
-  ActorId,
-  AgentDefaults,
-  ApiStatus,
-  AppSettings,
-  BranchFailure,
-  BranchState,
+  ActorId, AgentDefaults, ApiStatus, AppSettings, BranchFailure, BranchState,
   ChatAccess, ChatActivity, ChatActivityEvent, ChatAnswer, ChatDraft, ChatMention, ChatProvider, ChatQueued, ChatWorkLog,
-  ConversationSnapshot,
-  Corner,
-  CreatePr,
+  ConversationSnapshot, Corner, CreatePr,
   DictationCommandsKey, DictationGestureKey, DictationProcessingKey,
-  DictationMusic,
-  DictationOutputLanguage,
-  DictationStyle,
-  EditorFound,
-  EventName,
-  FilePage,
-  Flock,
-  GithubGrid,
-  IslandSpot,
-  IssueAct,
-  IssuePage,
-  IssueQuery,
-  ItemDetail,
-  LatestRelease,
-  LineComment,
-  LocalUsage,
-  NewRoutine,
-  OpenLinks,
-  PrAct,
-  Presence,
-  PriceOverride,
-  ProjectPrefs,
-  RestoreSafety,
-  ResumeView,
-  ReviewEvent,
-  RewindPreview,
-  RoutineList,
-  SettingsChange,
-  SettingsPatch,
-  SpecialistProfileView,
-  Theme,
-  TurnCheckpointView,
-  WaitingView,
-  Workspace,
-  WorktreeRow,
-  ZecaSpeaks,
+  DictationMusic, DictationOutputLanguage, DictationStyle,
+  EditorFound, EventName, FilePage, Flock, GithubGrid,
+  IslandSpot, IssueAct, IssuePage, IssueQuery, ItemDetail, LatestRelease, LineComment, LocalUsage,
+  NewRoutine, OpenLinks, PrAct, Presence, PriceOverride, ProjectPrefs, RestoreSafety, ResumeView, ReviewEvent, RewindPreview,
+  RoutineAccessPreview, RoutineList, RoutineRun, RoutineSpecialist, RoutineTask, ScheduleOrigin,
+  SettingsChange, SettingsPatch, SpecialistProfileView, Theme, TurnCheckpointView, WaitingView, Workspace, WorktreeRow, ZecaSpeaks,
 };
 
 // Every page that opens a link notes whether its click was a Ctrl+click (links.ts).
@@ -548,7 +494,7 @@ export type AgentRow = {
 };
 
 /** A saved conversation in the chat's list. */
-export type ConversationView = { id: number; title: string; provider: ChatProvider; label: string; folder: string | null; updatedMs: number; current: boolean; running?: boolean; /** Replying behind the one shown with a card that waits for an answer (R7). */ waiting?: boolean; pinned?: boolean; archived?: boolean; worktree?: boolean; /** A worktree's repository (its main checkout), which Recent groups it under. */ project?: string };
+export type ConversationView = { id: number; title: string; provider: ChatProvider; label: string; folder: string | null; updatedMs: number; current: boolean; running?: boolean; /** Replying behind the one shown with a card that waits for an answer (R7). */ waiting?: boolean; pinned?: boolean; archived?: boolean; worktree?: boolean; /** A worktree's repository (its main checkout), which Recent groups it under. */ project?: string; schedule?: ScheduleOrigin };
 /** A new worktree, as the chat shows it before it is made. */
 export type WorktreePlan = { path: string; branch: string; base: string | null };
 export type SpecialistConversationView = ConversationView & { profileTitle: string; profileRevision: number };
@@ -582,6 +528,7 @@ export type OpenedConversation = {
   handedFrom?: string;
   /** Back to the engine's own session with nothing said since it left: nothing to announce. */
   sameSession?: boolean;
+  scheduleOrigin?: ScheduleOrigin;
 };
 
 /** What one of the chat's windows did, for the other to show too; each skips its own (`from`). */
@@ -1303,10 +1250,14 @@ export const Bridge = {
   /** Scheduled runs (the network gate's switch for scheduled tasks, with their Lab). */
   setRoutines: (on: boolean) => Bridge.applySettingsPatch({ field: "routines", value: on }),
   routinesList: () => invoke<RoutineList>("routines_list"),
-  routineAdd: (task: NewRoutine) => invoke<number>("routine_add", { task: { ...task, cardWaitMin: null } }),
+  routineAdd: (task: NewRoutine) => invoke<number>("routine_add", { task: { ...task, cardWaitMin: task.cardWaitMin ?? null, species: task.species ?? null, look: task.look ?? null, runMode: task.runMode ?? null } }),
+  routineUpdate: (id: number, task: NewRoutine) => invoke<void>("routine_update", { id, task: { ...task, cardWaitMin: task.cardWaitMin ?? null, species: task.species ?? null, look: task.look ?? null, runMode: task.runMode ?? null } }),
   routineEnable: (id: number, on: boolean) => invoke<void>("routine_enable", { id, on }),
   routineRunNow: (id: number) => invoke<void>("routine_run_now", { id }),
   routineDelete: (id: number) => invoke<void>("routine_delete", { id }),
+  routineRuns: (id: number) => invoke<RoutineRun[]>("routine_runs", { id }),
+  routineFullAccessPreview: (id: number, enable: boolean) => invoke<RoutineAccessPreview>("routine_full_access_preview", { id, enable }),
+  routineFullAccessApply: (id: number, enable: boolean, fingerprint: string) => invoke<void>("routine_full_access_apply", { id, enable, fingerprint }),
   /** A scheduled task's run started, ended or was missed: the list reads again. */
   onRoutines(cb: () => void): Dispose { return onEvent("routines", () => cb()); },
   chatOpen: (id: number, generation?: number) => invoke<OpenedConversation>("chat_open", { id, generation }),
