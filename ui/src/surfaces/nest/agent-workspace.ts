@@ -14,7 +14,7 @@ import { budgetText, formatBytes, openPromptPreviewModal, openTestSpecialistModa
 import { askLeave } from "./specialist-leave";
 import { faceCanvas } from "./face";
 
-type Executor = "claude" | "codex" | "api" | "local";
+type Executor = "claude" | "codex" | "antigravity" | "api" | "local";
 type Example = AgentProfile & { archived: boolean; executor: Executor; model: string; provider: string; effort: string };
 export interface AgentWorkspaceBackend {
   save(edit: AgentProfileEdit, preferences: AgentPreferenceEdit): Promise<AgentProfile>;
@@ -49,7 +49,7 @@ const view = (profile: AgentProfile): Example => {
 const preferences = (agent: Example): AgentDefaults => agent.executor === "api" || agent.executor === "local"
   ? { executor: "api", provider: agent.provider, model: agent.model.trim() || null }
   : { executor: agent.executor, model: agent.model.trim() || null, effort: agent.effort || null };
-const executors: [Executor, string][] = [["claude", "Claude Code"], ["codex", "Codex"], ["api", "API"], ["local", "Local model"]];
+const executors: [Executor, string][] = [["claude", "Claude Code"], ["codex", "Codex"], ["antigravity", "Antigravity"], ["api", "API"], ["local", "Local model"]];
 const nameOf = (agent: Example) => agent.built_in ? t(agent.title) : agent.title;
 const executorName = (agent: Example) => agent.executor === "api" || agent.executor === "local" ? (agent.providers??sampleProviders).find(p=>p.id===agent.provider)?.label ?? agent.provider : executors.find(([id]) => id === agent.executor)![1];
 const accessName = (access: ChatAccess) => t(
@@ -442,7 +442,7 @@ export function createAgentWorkspace(presets: AgentProfile[], back: () => void, 
     search.addEventListener("input", () => { query = search.value; repaintActiveView(); });
     const execSelect = el("select", { class: "specialist-exec-filter" });
     execSelect.setAttribute("aria-label", t("Filter by executor"));
-    for (const [id, label] of [["all", t("All executors")], ["claude", "Claude Code"], ["codex", "Codex"], ["api", "API"], ["local", t("Local model")]] as const) {
+    for (const [id, label] of [["all", t("All executors")], ["claude", "Claude Code"], ["codex", "Codex"], ["antigravity", "Antigravity"], ["api", "API"], ["local", t("Local model")]] as const) {
       const opt = el("option", { text: label }); opt.value = id; execSelect.append(opt);
     }
     execSelect.value = executorFilter;

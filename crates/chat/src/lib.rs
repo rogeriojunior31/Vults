@@ -2183,7 +2183,10 @@ impl Chat {
                     && !self.tools.is_empty()
                     && matches!(self.provider, Provider::Claude | Provider::Codex);
                 #[cfg(any(target_os = "linux", windows))]
-                let service = if specialist || companion_tools {
+                // An ACP agent asks its cards over the protocol and opens its MCP servers once, at
+                // session/new: a per-turn service would be gone by its next turn.
+                let service = if (specialist && !matches!(self.provider, Provider::Acp(_))) || companion_tools
+                {
                     Some(mcp_tools::Service::bind()?)
                 } else {
                     None
@@ -2319,8 +2322,11 @@ impl Chat {
 }
 
 fn specialist_ready(spec: &Spec, provider: Provider) -> bool {
-    (matches!(provider, Provider::Claude | Provider::ClaudeApi)
-        || (provider == Provider::Codex && spec.state_dir.as_ref().is_some_and(|p| p.is_absolute())))
+    // Antigravity keeps its own sign-in; no Zeca tools and the brief alone isolate it (AcpDriver).
+    (matches!(
+        provider,
+        Provider::Claude | Provider::ClaudeApi | Provider::Acp("antigravity")
+    ) || (provider == Provider::Codex && spec.state_dir.as_ref().is_some_and(|p| p.is_absolute())))
         && spec.settings == Settings::Isolated
         && spec.mcp_config.is_none()
         && spec.add_dirs.is_empty()

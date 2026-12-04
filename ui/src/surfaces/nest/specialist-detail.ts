@@ -1,19 +1,18 @@
 // Feature-driven tabbed Specialist Workspace Hub for inspecting and controlling a specialist.
 import type { AgentProfile, AgentStateChange, ChatAccess } from "../../bridge";
 import type { SessionView } from "../../view.gen";
-import { chatCaps } from "../../capabilities.gen";
 import { el } from "../../dom";
 import { t, tk } from "../../i18n";
 import { icon, type IconName } from "../../island/icons";
 import { specialistLiveState } from "./specialist-board";
-import { exportSpecialistProfile, formatBytes, openPromptPreviewModal, renderCapsMatrix } from "./specialist-modals";
+import { capsOf, exportSpecialistProfile, formatBytes, openPromptPreviewModal, renderCapsMatrix } from "./specialist-modals";
 import type { AgentWorkspaceBackend } from "./agent-workspace";
 
 export type SpecialistDetailTab = "overview" | "skills" | "connections" | "access";
 
 export interface SpecialistDetailAgent extends AgentProfile {
   archived: boolean;
-  executor: "claude" | "codex" | "api" | "local";
+  executor: "claude" | "codex" | "antigravity" | "api" | "local";
   model: string;
   provider: string;
   effort: string;
@@ -581,7 +580,7 @@ export function renderSpecialistDetail(ctx: SpecialistDetailContext): HTMLElemen
   });
 
   if (backend && !agent.archived) {
-    const caps = chatCaps(agent.executor);
+    const caps = capsOf(agent.executor);
     const tiers: ChatAccess[] =
       caps.acceptEdits || agent.access === "accept-edits"
         ? ["ask", "accept-edits", "policies", "full"]

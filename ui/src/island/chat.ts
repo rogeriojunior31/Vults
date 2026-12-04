@@ -36,7 +36,7 @@ import { ChatMentionsController, referencePathIntoInput, sessionMention } from "
 import { openRewindDialog, rewindToolButton, turnCountUpTo } from "../chat/rewind";
 import { BtwCardController, parseBtwInput } from "../chat/btw-card";
 import { scheduledBadge, scheduledBanner } from "../chat/scheduled-mark";
-import type { ScheduleOrigin } from "../contracts";
+import type { ScheduleOrigin } from "../contracts"; import { executorProvider } from "../chat/executor";
 import { createSteerController, isItemSteerable, STEER_HINT_SENTENCE, type QueuedChatItem } from "../chat/steer-controller";
 import {
   GITHUB_CONTROL_EFFECT, MEMORY_SAID, REFERENCE_ERRORS, RESUME_SAID,
@@ -836,8 +836,7 @@ export class ChatPanel {
   }
 
   private specialistEngineLabel(): string {
-    if (this.provider === "codex") return t("{engine} · isolated", { engine: "Codex" });
-    return this.provider === "api" ? t("{engine} · isolated", { engine: this.api.label }) : t("Claude Code · isolated");
+    return this.provider === "claude" ? t("Claude Code · isolated") : t("{engine} · isolated", { engine: this.provider === "acp:antigravity" ? "Antigravity" : this.engineName(this.provider) });
   }
 
   specialistAppearance(): SpriteSet | null {
@@ -3171,7 +3170,7 @@ export class ChatPanel {
     useDefaults.addEventListener("change", () => { this.specialistUseDefaults = useDefaults.checked; this.paintHead(); });
     const executor = el("select"); executor.dataset.choice = "specialist:executor"; executor.setAttribute("aria-label", t("Executor"));
     const executors: [string, string, boolean][] = [
-      ["claude", "Claude Code", false], ["codex", "Codex", false],
+      ["claude", "Claude Code", false], ["codex", "Codex", false], ["antigravity", "Antigravity", false],
       ...(this.opts.specialist?.providers ?? []).map(p => [`api:${p.id}`, p.label, false] as [string, string, boolean]),
     ];
     for (const [value, label, disabled] of executors) {
@@ -3182,12 +3181,12 @@ export class ChatPanel {
     executor.addEventListener("change", () => {
       this.specialistChoiceDraft = executor.value.startsWith("api:")
         ? { executor: "api", provider: executor.value.slice(4), model: null }
-        : { executor: executor.value === "codex" ? "codex" : "claude", model: null, effort: null };
+        : { executor: executor.value === "codex" || executor.value === "antigravity" ? executor.value : "claude", model: null, effort: null };
       this.paintHead();
     });
     // Empty runs the executor's own default: named here, as the chat's picker names it.
-    if (draft.executor !== "api") this.loadModels(draft.executor);
-    const real = draft.executor === "api" ? null : running({ model: draft.model, effort: draft.effort }, this.models[draft.executor] ?? []);
+    if (draft.executor !== "api") this.loadModels(executorProvider(draft));
+    const real = draft.executor === "api" ? null : running({ model: draft.model, effort: draft.effort }, this.models[executorProvider(draft)] ?? []);
     const model = el("input"); model.dataset.choice = "specialist:model"; model.type = "text"; model.value = draft.model ?? ""; model.maxLength = 100;
     model.setAttribute("aria-label", t("Model"));
     model.placeholder = real?.model && !draft.model ? modelName(real.model.label) : t("Use the executor default");
@@ -3526,7 +3525,7 @@ export class ChatPanel {
     const profile = this.opts.specialist;
     if (profile && !this.started) {
       const defaults = this.specialistDefaults();
-      this.provider = defaults?.executor === "api" ? "api" : defaults?.executor === "codex" ? "codex" : "claude";
+      this.provider = defaults ? executorProvider(defaults) : "claude";
       if (defaults?.executor === "api") this.api.label = profile.providers?.find(p => p.id === defaults.provider)?.label ?? defaults.provider;
       this.paintOffers();
     }

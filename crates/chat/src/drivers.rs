@@ -66,10 +66,12 @@ pub fn acp_on(
     spec: Spec,
     session: Option<String>,
 ) -> Option<Box<dyn AgentDriver>> {
-    if spec.role == vults_agents::driver::Role::Specialist {
+    let agent = crate::acp::agent(name)?;
+    // A specialist runs only where its isolation was checked: Antigravity takes the brief (appended
+    // or sent with the first prompt) and gets no Zeca tools; the other ACP agents are not vetted.
+    if spec.role == vults_agents::driver::Role::Specialist && agent.name != "antigravity" {
         return None;
     }
-    let agent = crate::acp::agent(name)?;
     Some(Box::new(crate::acp::AcpDriver::on(
         launcher, agent, spec, session,
     )))
@@ -463,5 +465,39 @@ mod tests {
             .await
             .unwrap()
             .unwrap();
+    }
+
+    #[test]
+    fn a_specialist_runs_on_antigravity_and_no_other_acp_agent() {
+        let spec = |brief: Option<&str>| Spec {
+            role: vults_agents::driver::Role::Specialist,
+            system_append: brief.map(str::to_owned),
+            ..Spec::in_dir(std::env::temp_dir())
+        };
+        let agy = crate::acp::agent("antigravity").expect("Antigravity is an ACP agent");
+        assert!(
+            resumed_on(
+                launch::local(),
+                crate::Provider::Acp(agy.name),
+                spec(Some("Review it.")),
+                None
+            )
+            .is_some()
+        );
+        // No brief, no specialist: it would run as a bare agent.
+        assert!(resumed_on(launch::local(), crate::Provider::Acp(agy.name), spec(None), None).is_none());
+        for other in crate::acp::agents().iter().filter(|a| a.name != "antigravity") {
+            assert!(
+                resumed_on(
+                    launch::local(),
+                    crate::Provider::Acp(other.name),
+                    spec(Some("Review it.")),
+                    None
+                )
+                .is_none(),
+                "{} is not vetted for specialists",
+                other.name
+            );
+        }
     }
 }

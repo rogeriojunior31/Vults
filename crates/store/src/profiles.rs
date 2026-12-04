@@ -40,6 +40,11 @@ pub enum ExecutionDefaults {
         model: Option<String>,
         effort: Option<String>,
     },
+    /// Antigravity over ACP (`agy acp`): its own sign-in, the profile's brief and no Zeca tools.
+    Antigravity {
+        model: Option<String>,
+        effort: Option<String>,
+    },
     Api {
         provider: String,
         model: Option<String>,
@@ -56,7 +61,9 @@ impl Default for ExecutionDefaults {
 impl ExecutionDefaults {
     pub fn validate(&self) -> Result<(), Error> {
         let (model, effort) = match self {
-            Self::Claude { model, effort } | Self::Codex { model, effort } => (model, effort.as_deref()),
+            Self::Claude { model, effort }
+            | Self::Codex { model, effort }
+            | Self::Antigravity { model, effort } => (model, effort.as_deref()),
             Self::Api { provider, model } => {
                 if provider.is_empty()
                     || provider.len() > 64

@@ -312,7 +312,9 @@ pub struct PreferenceEdit {
 pub(crate) fn validate_defaults(defaults: &ExecutionDefaults) -> Result<(), String> {
     defaults.validate().map_err(error)?;
     let model = match defaults {
-        ExecutionDefaults::Claude { model, effort } | ExecutionDefaults::Codex { model, effort } => {
+        ExecutionDefaults::Claude { model, effort }
+        | ExecutionDefaults::Codex { model, effort }
+        | ExecutionDefaults::Antigravity { model, effort } => {
             if effort
                 .as_deref()
                 .is_some_and(|e| vults_chat::Effort::parse(e).is_none())
@@ -385,6 +387,13 @@ mod tests {
                 .is_ok()
             );
         }
+        assert!(
+            validate_defaults(&ExecutionDefaults::Antigravity {
+                model: Some("gemini-3-pro".into()),
+                effort: Some("high".into()),
+            })
+            .is_ok()
+        );
         for defaults in [
             ExecutionDefaults::Api {
                 provider: "unknown".into(),

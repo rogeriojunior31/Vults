@@ -66,9 +66,11 @@ function openModalShell(title: string, iconName: IconName, bodyNodes: HTMLElemen
 }
 
 /** Capability badges driven strictly by chatCaps() rather than executor names. */
+/** The capability row a profile's executor reads: a local model is an API, Antigravity an ACP agent. */
+export const capsOf = (executor: string) => chatCaps(executor === "local" ? "api" : executor === "antigravity" ? "acp:antigravity" : executor);
+
 export function renderCapsMatrix(executor: string): HTMLElement {
-  const key = executor === "local" ? "api" : executor;
-  const caps = chatCaps(key);
+  const caps = capsOf(executor);
   const items: Array<[string, boolean]> = [
     [t("Plan mode"), caps.planMode],
     [t("Accept edits"), caps.acceptEdits],

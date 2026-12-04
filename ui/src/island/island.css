@@ -1098,7 +1098,6 @@ body.still .compact.needs::after {
   color: var(--fg-muted);
 }
 
-
 .dot {
   width: 7px;
   height: 7px;
@@ -4200,7 +4199,8 @@ body.still .chat .approval-enter { animation: none; }
 .specialist-choice-error { color: var(--error-text); font-size: var(--text-s); }
 .specialist-choice :disabled { opacity: 0.55; }
 
-.specialist-choice .specialist-choice-apply { background: var(--accent); color: var(--bg); border-radius: var(--radius-control); text-align: center; font-weight: 600; }
+.specialist-choice .specialist-choice-apply { background: var(--accent); color: var(--bg); border-radius: var(--radius-control); text-align: center; justify-content: center; font-weight: 600; }
+.composer-foot > .engine-box > .model-menu:has(> .specialist-choice) { min-width: 0; max-height: min(560px, calc(100dvh - 160px)); } .model-menu > .specialist-choice { max-height: none; overflow: visible; } /* the setup fits its menu, Apply in view */
 
 .specialist-choice, .specialist-choice-fields :is(input, select) { box-sizing: border-box; }
 .specialist-choice { min-width: 0; overflow-x: hidden; }

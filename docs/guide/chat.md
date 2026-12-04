@@ -735,6 +735,9 @@ start a new conversation to use that login. Token renewal preserves the same ide
 Only hashed ownership metadata is saved. User/project instructions, hooks, skills and external MCP are not inherited.
 Credentials are passed only in memory; the existing CLI owns token renewal. An isolated startup
 failure never falls back to another executor or an unqualified CLI path.
+Antigravity specialists run the installed Antigravity agent over ACP with its own sign-in. The pinned
+instructions are its only instructions, Zeca's memory and tools are never offered, and the profile's
+GitHub grant does not reach it yet.
 Each profile has one access setting, independent of Zeca: **Specialists → Access & engine** and
 the access menu in its Chat change the same value. Copies and new agents start with Ask.
 

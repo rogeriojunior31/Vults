@@ -229,6 +229,13 @@ pub(crate) fn specialist_from_defaults(
             }
             (Provider::Codex, None)
         }
+        ExecutionDefaults::Antigravity { model, effort } => {
+            spec.model = model.clone();
+            spec.effort = effort.as_deref().and_then(vults_chat::Effort::parse);
+            let agy = vults_chat::acp::agent("antigravity")
+                .ok_or("Antigravity is not available on this computer.")?;
+            (Provider::Acp(agy.name), None)
+        }
     };
     Chat::specialist_for(provider, spec, None, None, api, specialist_brief(profile))
 }
@@ -264,7 +271,7 @@ pub(crate) fn best_defaults(
             effort: effort(Provider::Codex, model.as_deref(), e),
             model: model.clone(),
         },
-        api @ ExecutionDefaults::Api { .. } => api.clone(),
+        same @ (ExecutionDefaults::Api { .. } | ExecutionDefaults::Antigravity { .. }) => same.clone(),
     }
 }
 
@@ -297,7 +304,7 @@ fn filled_defaults(
     let (models, model, effort) = match defaults {
         D::Claude { model, effort } => (CLAUDE_MODELS.lock().ok().and_then(|m| m.clone()), model, effort),
         D::Codex { model, effort } => (CODEX_MODELS.lock().ok().and_then(|m| m.clone()), model, effort),
-        D::Api { .. } => return defaults.clone(),
+        D::Api { .. } | D::Antigravity { .. } => return defaults.clone(),
     };
     let pick = filled(
         crate::settings::Pick {

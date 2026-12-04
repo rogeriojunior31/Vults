@@ -324,6 +324,7 @@ fn engine_name(defaults: &ExecutionDefaults) -> String {
     match defaults {
         ExecutionDefaults::Claude { .. } => "Claude Code".into(),
         ExecutionDefaults::Codex { .. } => "Codex".into(),
+        ExecutionDefaults::Antigravity { .. } => "Antigravity".into(),
         ExecutionDefaults::Api { provider, .. } => vults_chat::providers::PROVIDERS
             .iter()
             .find(|p| p.id == provider)

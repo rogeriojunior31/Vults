@@ -230,7 +230,7 @@ export type ChatMention = { token: string; target: { kind: "session"; agent: str
 export type ChatQueued = { text: string; files: string[]; mentions: ChatMention[]; plan_mode?: boolean };
 export type ChatDraft = { generation?: number; text: string; files: string[]; folder: string | null; provider: ChatProvider | null; mentions?: ChatMention[]; plan_mode?: boolean; queued?: ChatQueued[] };
 export type AgentDefaults =
-  | { executor: "claude" | "codex"; model: string | null; effort: string | null }
+  | { executor: "claude" | "codex" | "antigravity"; model: string | null; effort: string | null }
   | { executor: "api"; provider: string; model: string | null };
 export type ChatActivityEvent =
   | { type: "reasoning"; text: string }

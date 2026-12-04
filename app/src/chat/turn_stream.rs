@@ -178,7 +178,9 @@ pub(crate) async fn configure_mcp_and_tools(
         chat.set_tools(tools);
     }
     if !companion {
+        // Antigravity takes no per-turn tool service (see Chat::turn): its connectors wait.
         let tools = profile
+            .filter(|_| !matches!(chat.provider(), Provider::Acp(_)))
             .filter(|_| chat.provider() != Provider::ClaudeApi || chat.api().0.supports_tools)
             .map(|p| {
                 let key = profile_access_key(p);
