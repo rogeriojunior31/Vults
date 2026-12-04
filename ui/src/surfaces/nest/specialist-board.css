@@ -1,3 +1,5 @@
+@import "./specialist-hub.css";
+
 /* 4-column Live Specialist Status Board (POL-3). */
 .agent-preview-view-toggle {
   display: inline-flex;
@@ -368,82 +370,6 @@ section.agent-preview .agent-preview-detail details > p {
   white-space: pre-wrap;
 }
 
-/* Detail Inspector Card (Right Column in Specialists Catalogue) */
-section.agent-preview .agent-preview-detail {
-  padding: 20px;
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  background: var(--panel);
-  box-shadow: 0 6px 24px color-mix(in srgb, var(--bg) 38%, transparent);
-}
-
-section.agent-preview .agent-preview-detail .agent-preview-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-section.agent-preview .agent-preview-detail .agent-preview-tags > span {
-  padding: 3px 9px;
-  border-radius: 999px;
-  border: 1px solid var(--border);
-  background: var(--float);
-  font-size: 11.5px;
-  color: var(--fg-dim);
-}
-
-section.agent-preview .agent-detail-primary {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  width: 100%;
-  min-height: 38px;
-  font-weight: 600;
-}
-
-section.agent-preview .agent-detail-secondary {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  width: 100%;
-}
-
-section.agent-preview .agent-detail-act {
-  flex: 1 1 120px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-height: 34px;
-  padding: 6px 12px;
-  border-radius: 9px;
-  border: 1px solid var(--border);
-  background: var(--float);
-  color: var(--fg);
-  font-size: 12.5px;
-  transition: background-color var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out);
-}
-
-section.agent-preview .agent-detail-act:hover {
-  background: var(--raised);
-  border-color: color-mix(in srgb, var(--mark) 42%, var(--border-hover));
-  color: var(--fg-bright);
-}
-
-section.agent-preview .agent-preview-detail details {
-  padding: 10px 12px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--float);
-}
-
-section.agent-preview .agent-preview-detail details > summary {
-  font-size: 12.5px;
-  font-weight: 550;
-  color: var(--fg);
-  cursor: pointer;
-}
 
 /* Footer & catalogue cards polish */
 section.agent-preview .agent-preview-save {

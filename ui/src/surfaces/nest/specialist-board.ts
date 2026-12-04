@@ -116,6 +116,15 @@ function pickSpecialistSession(
   return { column: bestColumn, session: bestSession };
 }
 
+export interface SpecialistLiveState {
+  column: SpecialistColumn;
+  session: SessionView | null;
+  label: string;
+  statusLine: string;
+  tone: string;
+  iconName: IconName;
+}
+
 /**
  * Pure classifier mapping a specialist profile and live sessions to one of the 4 status board columns.
  * Priority across multiple sessions for the same specialist: waiting > working > done > asleep.
@@ -126,6 +135,23 @@ export function classifySpecialistColumn(
   nowMs: number = Date.now(),
 ): SpecialistColumn {
   return pickSpecialistSession(profile, sessions, nowMs).column;
+}
+
+export function specialistLiveState(
+  profile: Pick<AgentProfile, "id">,
+  sessions: readonly SessionView[],
+  nowMs: number = Date.now(),
+): SpecialistLiveState {
+  const { column, session } = pickSpecialistSession(profile, sessions, nowMs);
+  const spec = COLUMNS.find((c) => c.id === column) ?? COLUMNS[3];
+  return {
+    column,
+    session,
+    label: t(spec.label),
+    statusLine: statusLineFor(column, session),
+    tone: statusToneClass(column, session),
+    iconName: spec.iconName,
+  };
 }
 
 function profileName(profile: AgentProfile): string {
