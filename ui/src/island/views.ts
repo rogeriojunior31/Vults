@@ -373,9 +373,9 @@ function sessionBody(
     ];
   }
   ticker.sync(sessionKey(s), tickerSteps(s));
-  // What each subagent does now, one line each, while the session delegates.
-  // Older views (a restored island) carry none.
-  const doing = s.delegates ?? [];
+  // What each live subagent does now, one line each ("Explore · Reading main.rs"), while the
+  // session delegates. Older views (a restored island) carry none.
+  const doing = childLines(s);
   const delegates = doing.length
     ? [el("ul", { class: "delegates" }, ...doing.map(step => el("li", { text: step })))]
     : [];
@@ -389,6 +389,14 @@ function sessionBody(
     ...(s.silent ? [silenceLine(s, actions)] : []),
     go(),
   ];
+}
+
+/** Each live subagent as one line: its kind (or label) and what it does, or that it waits. */
+export function childLines(s: SessionView): string[] {
+  return (s.children ?? [])
+    .filter(c => c.state === "spawning" || c.state === "running" || c.state === "waiting")
+    .map(c => [c.kind ?? c.label, c.state === "waiting" ? t("Waiting for you") : c.doing].filter(Boolean).join(" · "))
+    .filter(line => line.length > 0);
 }
 
 /** A quiet bird: how long, and the user's three answers. None of them reaches the agent. */

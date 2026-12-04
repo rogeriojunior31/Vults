@@ -71,8 +71,8 @@ impl Agent for Codex {
             "Stop" | "Interrupt" => AgentEvent::Stopped {
                 message: crate::summary_line(text("last_assistant_message")),
             },
-            "SubagentStart" => AgentEvent::SubagentStarted,
-            "SubagentStop" => AgentEvent::SubagentStopped,
+            "SubagentStart" => AgentEvent::SubagentStarted(crate::claude::subagent(p)),
+            "SubagentStop" => AgentEvent::SubagentStopped(crate::claude::subagent(p)),
             _ => return None,
         };
 
@@ -313,7 +313,9 @@ const TOP_OUTCOME_KEYS_LEN: usize = 7;
 fn trimmed_lower_eq(value: &Value, expected: &[&str]) -> bool {
     value.as_str().is_some_and(|raw| {
         let trimmed = raw.trim();
-        expected.iter().any(|candidate| trimmed.eq_ignore_ascii_case(candidate))
+        expected
+            .iter()
+            .any(|candidate| trimmed.eq_ignore_ascii_case(candidate))
     })
 }
 
@@ -321,8 +323,14 @@ fn is_auto_reviewer_actor(value: &Value) -> bool {
     trimmed_lower_eq(
         value,
         &[
-            "auto_review", "strict_auto_review", "auto_reviewer", "automatic_reviewer",
-            "guardian", "guardian_subagent", "codex_guardian", "codex_auto_reviewer",
+            "auto_review",
+            "strict_auto_review",
+            "auto_reviewer",
+            "automatic_reviewer",
+            "guardian",
+            "guardian_subagent",
+            "codex_guardian",
+            "codex_auto_reviewer",
         ],
     )
 }
@@ -335,9 +343,19 @@ fn is_resolved_outcome(value: &Value) -> bool {
     trimmed_lower_eq(
         value,
         &[
-            "allow", "allowed", "approve", "approved", "auto_approved",
-            "deny", "denied", "abort", "aborted", "reject", "rejected",
-            "resolved", "auto_resolved",
+            "allow",
+            "allowed",
+            "approve",
+            "approved",
+            "auto_approved",
+            "deny",
+            "denied",
+            "abort",
+            "aborted",
+            "reject",
+            "rejected",
+            "resolved",
+            "auto_resolved",
         ],
     )
 }
@@ -346,9 +364,19 @@ fn is_human_escalation_outcome(value: &Value) -> bool {
     trimmed_lower_eq(
         value,
         &[
-            "ask", "escalate", "escalated", "escalate_to_user",
-            "needs_human", "requires_human", "human", "user",
-            "pending", "pending_user", "pending_human", "defer_to_user", "unresolved",
+            "ask",
+            "escalate",
+            "escalated",
+            "escalate_to_user",
+            "needs_human",
+            "requires_human",
+            "human",
+            "user",
+            "pending",
+            "pending_user",
+            "pending_human",
+            "defer_to_user",
+            "unresolved",
         ],
     )
 }
@@ -377,8 +405,13 @@ fn has_explicit_resolved_outcome(p: &Value) -> bool {
 
 fn requires_human_attention(p: &Value) -> bool {
     const ESCALATION_BOOLS: &[&str] = &[
-        "needs_human", "requires_human", "human_required",
-        "escalated", "escalated_to_user", "escalate_to_user", "ask_user",
+        "needs_human",
+        "requires_human",
+        "human_required",
+        "escalated",
+        "escalated_to_user",
+        "escalate_to_user",
+        "ask_user",
     ];
     let check_obj = |obj: &Value, actor_keys: &[&str]| {
         any_bool_is(obj, ESCALATION_BOOLS, true)
@@ -406,8 +439,12 @@ fn resolved_by_auto_reviewer(p: &Value) -> bool {
         return false;
     }
     let top_auto_bools = &[
-        "auto_approved", "auto_resolved", "auto_reviewed",
-        "resolved_by_guardian", "handled_by_auto_reviewer", "auto_review",
+        "auto_approved",
+        "auto_resolved",
+        "auto_reviewed",
+        "resolved_by_guardian",
+        "handled_by_auto_reviewer",
+        "auto_review",
     ];
     if any_bool_is(p, top_auto_bools, true)
         || any_key_matches(p, &ACTOR_KEYS[..TOP_ACTOR_KEYS_LEN], is_auto_reviewer_actor)
@@ -418,8 +455,11 @@ fn resolved_by_auto_reviewer(p: &Value) -> bool {
     if GUARDIAN_OBJECTS.iter().any(|key| {
         p.get(key).is_some_and(|obj| {
             obj.is_object()
-                && (any_bool_is(obj, &["resolved", "auto_approved", "auto_resolved", "approved", "denied"], true)
-                    || any_key_matches(obj, OUTCOME_KEYS, is_resolved_outcome)
+                && (any_bool_is(
+                    obj,
+                    &["resolved", "auto_approved", "auto_resolved", "approved", "denied"],
+                    true,
+                ) || any_key_matches(obj, OUTCOME_KEYS, is_resolved_outcome)
                     || any_key_matches(obj, ACTOR_KEYS, is_auto_reviewer_actor))
         })
     }) {
@@ -428,8 +468,11 @@ fn resolved_by_auto_reviewer(p: &Value) -> bool {
     if ["review", "approval", "decision"].iter().any(|key| {
         p.get(key).is_some_and(|obj| {
             obj.is_object()
-                && (any_bool_is(obj, &["auto", "automatic", "auto_approved", "auto_resolved"], true)
-                    || any_key_matches(obj, ACTOR_KEYS, is_auto_reviewer_actor))
+                && (any_bool_is(
+                    obj,
+                    &["auto", "automatic", "auto_approved", "auto_resolved"],
+                    true,
+                ) || any_key_matches(obj, ACTOR_KEYS, is_auto_reviewer_actor))
         })
     }) {
         return true;
@@ -468,6 +511,19 @@ mod tests {
             terminal: Terminal::default(),
             payload,
         }
+    }
+
+    /// A subagent's start names its kind, beside its id.
+    #[test]
+    fn a_subagents_start_names_its_kind() {
+        let u = Codex
+            .parse(&event(
+                "SubagentStart",
+                json!({ "session_id": "s", "agent_id": "kid", "agent_type": "explorer" }),
+            ))
+            .unwrap();
+        assert_eq!(u.agent_id.as_deref(), Some("kid"));
+        assert!(matches!(u.event, AgentEvent::SubagentStarted(i) if i.kind.as_deref() == Some("explorer")));
     }
 
     /// A real session recorded from codex-cli 0.159 (paths replaced).

@@ -10,9 +10,7 @@ use serde_json::{Value, json};
 use tauri::AppHandle;
 use vults_agents::driver::BoxFuture;
 use vults_chat::tools::{Tool, ToolApproval, Tools};
-use vults_core::assignments::{
-    AssignmentGuard, AssignmentMode, TurnEvidence, format_provenance_header,
-};
+use vults_core::assignments::{AssignmentGuard, AssignmentMode, TurnEvidence, format_provenance_header};
 use vults_core::i18n::Lang;
 
 pub(crate) const NAME: &str = "specialist_ask";
@@ -210,13 +208,8 @@ impl Tool for Ask {
         let parsed = self.parse(input);
         Some(Box::pin(async move {
             let (specialist, task, mode) = parsed?;
-            AssignmentGuard::check_dispatch(
-                &self.caller,
-                &specialist.id,
-                &self.ancestors,
-                self.depth,
-            )
-            .map_err(|e| e.to_string())?;
+            AssignmentGuard::check_dispatch(&self.caller, &specialist.id, &self.ancestors, self.depth)
+                .map_err(|e| e.to_string())?;
             let first: String = task
                 .lines()
                 .next()
@@ -252,13 +245,8 @@ impl Tool for Ask {
             {
                 return Err("The task changed after the card. Ask again.".into());
             }
-            AssignmentGuard::check_dispatch(
-                &self.caller,
-                &specialist.id,
-                &self.ancestors,
-                self.depth,
-            )
-            .map_err(|e| e.to_string())?;
+            AssignmentGuard::check_dispatch(&self.caller, &specialist.id, &self.ancestors, self.depth)
+                .map_err(|e| e.to_string())?;
             let prompt = format_provenance_header(&self.caller, mode, &task);
             let run = self.runner.run(&specialist.id, prompt).await?;
             let _evidence = record_execution_evidence(&specialist.id, mode, &run)?;
@@ -473,7 +461,12 @@ mod tests {
         let recorded = fake.0.lock().unwrap();
         assert!(recorded[0].1.starts_with("[From zeca · mode=consult]"));
 
-        let ev = record_execution_evidence("reviewer", AssignmentMode::Consult, &Delegated::Failed("boom".into())).unwrap();
+        let ev = record_execution_evidence(
+            "reviewer",
+            AssignmentMode::Consult,
+            &Delegated::Failed("boom".into()),
+        )
+        .unwrap();
         assert_eq!(ev.tool_errors, ["boom"]);
         assert!(ev.may_replay_after_restart());
     }

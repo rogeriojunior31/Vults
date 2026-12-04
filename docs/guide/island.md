@@ -291,7 +291,10 @@ list_prs*.
 A session whose agent stops while its subagents still work (Claude Code's background agents, for
 one) stays *Working*, delegating, and finishes with the agent's last reply when the last subagent
 ends; after 30 minutes with no event at all it finishes anyway. OpenCode's subagents, child
-sessions, are counted on their parent rather than shown as birds of their own.
+sessions, are counted on their parent rather than shown as birds of their own, and so are
+Antigravity's. A subagent's steps never take over its session's status, steps or turn: each one has a
+line of its own (*Explore · Reading main.rs*), and one silent for 30 minutes is no longer counted. A
+card a subagent asks for says which one, and its stop withdraws its waiting cards to the terminal.
 
 A finished edit shows the lines it added and removed (*Editing main.rs* **+4 −2**). Click them to see
 the diff in place of the card, with line numbers when the agent sends them (Claude Code does;

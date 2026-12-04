@@ -99,9 +99,11 @@ pub fn preview(tool: &str, input: &Value) -> Option<Diff> {
             Some(write_diff(path, content))
         }
         "apply_patch" => input.get("command").and_then(Value::as_str).and_then(codex),
-        "replace_file_content" | "multi_replace_file_content" | "write_to_file" | "edit_file" | "write_file" => {
-            antigravity(tool, input)
-        }
+        "replace_file_content"
+        | "multi_replace_file_content"
+        | "write_to_file"
+        | "edit_file"
+        | "write_file" => antigravity(tool, input),
         _ => None,
     }
 }

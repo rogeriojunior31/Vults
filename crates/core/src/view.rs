@@ -196,8 +196,7 @@ pub struct SessionView {
     #[cfg_attr(test, ts(optional = nullable))]
     pub returned: Option<crate::Returned>,
     pub subagents: u32,
-    /// What each running subagent is doing now, as steps read (*Reading main.rs*).
-    pub delegates: Vec<String>,
+    pub children: Vec<crate::ChildView>,
     /// What it has cost so far at API prices, when its agent says: a subscription is not charged it.
     #[cfg_attr(test, ts(optional = nullable))]
     pub cost_usd: Option<f64>,
@@ -342,6 +341,9 @@ pub struct ApprovalView {
     pub questions: Vec<Question>,
     /// How many permissions and questions wait, this one included.
     pub queue: usize,
+    /// A subagent asked, not the main agent: its kind or label (empty when it gave none).
+    #[cfg_attr(test, ts(optional = nullable))]
+    pub from_subagent: Option<String>,
     /// Why it asks, when there is more to say: destructive, or a policy asks first.
     #[cfg_attr(test, ts(optional = nullable))]
     pub why: Option<crate::policies::AskWhy>,
@@ -439,6 +441,7 @@ impl State {
             diff: p.ask.diff.clone(),
             questions: p.questions.clone(),
             queue: self.pending.len(),
+            from_subagent: crate::children::name(s, p),
             why: q_empty
                 .then(|| {
                     crate::policies::why_ask(
@@ -539,12 +542,8 @@ impl State {
                     step_at: s.step_at.iter().copied().collect(),
                     step_count: s.step_count,
                     returned: s.returned.clone(),
-                    subagents: s.subagents,
-                    delegates: s
-                        .delegates
-                        .iter()
-                        .map(|(_, st)| i18n::step(self.lang, st.activity, &st.tool, st.detail.as_deref()))
-                        .collect(),
+                    subagents: s.subagents(),
+                    children: crate::children::view(self, s),
                     cost_usd: s.cost_usd,
                     cost_estimated: s.cost_estimated,
                     metric_info: s.metric_info.clone(),
@@ -866,6 +865,8 @@ pub(crate) mod ts {
             crate::metrics::CostSource::decl(&cfg),
             crate::metrics::MetricInfo::decl(&cfg),
             SessionView::decl(&cfg),
+            crate::ChildView::decl(&cfg),
+            crate::ChildState::decl(&cfg),
             SpecialistView::decl(&cfg),
             DiffSummary::decl(&cfg),
             ChangeView::decl(&cfg),

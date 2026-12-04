@@ -654,11 +654,7 @@ mod tests {
         let read = s.turns().unwrap();
         assert_eq!(read, vec![agy_1, agy_2, cursor, legacy]);
 
-        let week = vults_core::recap::week(
-            vults_core::i18n::Lang::En,
-            &read,
-            Date::new(2026, 10, 9),
-        );
+        let week = vults_core::recap::week(vults_core::i18n::Lang::En, &read, Date::new(2026, 10, 9));
         assert_eq!(week.top_agent, Some(AgentKind::Other));
         assert_eq!(week.top_agent_name.as_deref(), Some("antigravity"));
         assert_eq!(

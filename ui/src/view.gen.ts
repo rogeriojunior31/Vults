@@ -197,11 +197,7 @@ step_count: number,
 /**
  * A request that went back to its terminal: the agent asks there until it moves on.
  */
-returned?: Returned | null, subagents: number,
-/**
- * What each running subagent is doing now, as steps read (*Reading main.rs*).
- */
-delegates: Array<string>,
+returned?: Returned | null, subagents: number, children: Array<ChildView>,
 /**
  * What it has cost so far at API prices, when its agent says: a subscription is not charged it.
  */
@@ -256,6 +252,22 @@ servers: Array<string>,
  * the profile is. Its `species` is the profile's too.
  */
 specialist?: SpecialistView | null, };
+
+export type ChildView = {
+/**
+ * Stable while it lives: its id, else its spawn call's, else its place.
+ */
+key: string, kind: string | null, label: string | null, state: ChildState,
+/**
+ * Its latest step as read (*Reading main.rs*), or its last words once it ended.
+ */
+doing: string | null, steps: number, background?: boolean,
+/**
+ * When it started, in Unix seconds; none before the app said the time.
+ */
+since: number | null, };
+
+export type ChildState = "spawning" | "running" | "waiting" | "done" | "failed" | "stopped";
 
 export type SpecialistView = { profile: string, name: string, look: Outfit, };
 
@@ -318,6 +330,10 @@ questions: Array<Question>,
  * How many permissions and questions wait, this one included.
  */
 queue: number,
+/**
+ * A subagent asked, not the main agent: its kind or label (empty when it gave none).
+ */
+from_subagent?: string | null,
 /**
  * Why it asks, when there is more to say: destructive, or a policy asks first.
  */

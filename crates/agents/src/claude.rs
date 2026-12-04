@@ -110,8 +110,8 @@ impl Agent for Claude {
                 // The details say what went wrong; `error` is only its kind ("rate_limit"…).
                 error: crate::filled(text("error_details")).or_else(|| crate::filled(text("error"))),
             },
-            "SubagentStart" => AgentEvent::SubagentStarted,
-            "SubagentStop" => AgentEvent::SubagentStopped,
+            "SubagentStart" => AgentEvent::SubagentStarted(subagent(p)),
+            "SubagentStop" => AgentEvent::SubagentStopped(subagent(p)),
             _ => return None,
         };
 
@@ -158,6 +158,18 @@ impl Agent for Claude {
     /// screen stays as it was.
     fn status_line(&self, hook_exe: &Path) -> Option<String> {
         Some(hook_command(hook_exe, "claude", "--statusline"))
+    }
+}
+
+/// What a Claude-shaped hook (Codex's too) says of a subagent: `agent_type` is kept even when
+/// empty, the mark of Claude Code's internal helper (it stops after the turn's Stop, no start).
+pub(crate) fn subagent(p: &Value) -> vults_core::SubagentInfo {
+    let text = |k: &str| p.get(k).and_then(Value::as_str);
+    vults_core::SubagentInfo {
+        kind: text("agent_type").map(|k| k.trim().to_string()),
+        transcript: text("agent_transcript_path").and_then(crate::filled),
+        message: text("last_assistant_message").and_then(crate::summary_line),
+        failed: false,
     }
 }
 
@@ -539,6 +551,33 @@ mod tests {
             ))
             .unwrap();
         assert_eq!(main.agent_id, None);
+    }
+
+    /// A subagent's kind, transcript and last words reach the core; the internal helper's empty
+    /// kind stays empty, so the core can tell it from a subagent that names none.
+    #[test]
+    fn a_subagents_stop_carries_its_kind_and_last_words() {
+        let stop = parse(
+            "SubagentStop",
+            json!({ "session_id": "s", "agent_id": "a-7", "agent_type": "Explore",
+                    "agent_transcript_path": "/t/a-7.jsonl", "last_assistant_message": "Found it.\n\nMore." }),
+        );
+        assert_eq!(
+            stop,
+            Some(AgentEvent::SubagentStopped(vults_core::SubagentInfo {
+                kind: Some("Explore".into()),
+                transcript: Some("/t/a-7.jsonl".into()),
+                message: Some("Found it.".into()),
+                failed: false,
+            }))
+        );
+        let helper = parse(
+            "SubagentStop",
+            json!({ "session_id": "s", "agent_id": "h", "agent_type": "" }),
+        );
+        assert!(matches!(helper, Some(AgentEvent::SubagentStopped(i)) if i.kind.as_deref() == Some("")));
+        let bare = parse("SubagentStart", json!({ "session_id": "s" }));
+        assert_eq!(bare, Some(AgentEvent::SubagentStarted(Default::default())));
     }
 
     #[test]

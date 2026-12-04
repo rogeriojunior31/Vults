@@ -50,11 +50,7 @@ fn decode_list(col: usize, raw: String) -> rusqlite::Result<Vec<String>> {
 
 fn parse_enum<T>(col: usize, raw: String, parser: fn(&str) -> Option<T>, what: &str) -> rusqlite::Result<T> {
     parser(&raw).ok_or_else(|| {
-        rusqlite::Error::FromSqlConversionFailure(
-            col,
-            Type::Text,
-            format!("invalid {what}: {raw}").into(),
-        )
+        rusqlite::Error::FromSqlConversionFailure(col, Type::Text, format!("invalid {what}: {raw}").into())
     })
 }
 
@@ -322,15 +318,9 @@ mod tests {
 
         // Terminal without outward_writes -> excluded.
         let mut r_done = sample("r-done", "zeca", "reviewer", 40);
+        r_done.transition(AssignmentLifecycle::Running, None, 41).unwrap();
         r_done
-            .transition(AssignmentLifecycle::Running, None, 41)
-            .unwrap();
-        r_done
-            .transition(
-                AssignmentLifecycle::Completed,
-                Some(AssignmentOutcome::Done),
-                42,
-            )
+            .transition(AssignmentLifecycle::Completed, Some(AssignmentOutcome::Done), 42)
             .unwrap();
 
         for rec in [&r_queued, &r_waiting, &r_outward, &r_done] {
@@ -360,9 +350,6 @@ mod tests {
     fn updating_missing_assignment_returns_error() {
         let mut store = Store::open(&crate::temp("assignments-missing")).unwrap();
         let rec = sample("does-not-exist", "zeca", "reviewer", 1);
-        assert!(matches!(
-            update_state(&mut store, &rec),
-            Err(Error::Invalid(_))
-        ));
+        assert!(matches!(update_state(&mut store, &rec), Err(Error::Invalid(_))));
     }
 }

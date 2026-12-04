@@ -77,16 +77,18 @@ pub struct Turn {
 }
 
 /// Counts an event into the session's turn, starting one on the events that set an agent going.
-pub fn heard(session: &mut Session, event: &AgentEvent, now: Instant) {
-    let starts = matches!(
-        event,
-        AgentEvent::PromptSubmitted
-            | AgentEvent::ToolStarted(_)
-            | AgentEvent::Edited { .. }
-            | AgentEvent::PermissionRequested { .. }
-            | AgentEvent::QuestionAsked { .. }
-            | AgentEvent::Question { .. }
-    );
+/// A subagent's (`child`) neither starts a turn nor counts as a step; its edits' files count.
+pub fn heard(session: &mut Session, event: &AgentEvent, now: Instant, child: bool) {
+    let starts = !child
+        && matches!(
+            event,
+            AgentEvent::PromptSubmitted
+                | AgentEvent::ToolStarted(_)
+                | AgentEvent::Edited { .. }
+                | AgentEvent::PermissionRequested { .. }
+                | AgentEvent::QuestionAsked { .. }
+                | AgentEvent::Question { .. }
+        );
     if session.turn.is_none() && starts {
         session.turn = Some(Draft::new(now));
     }
@@ -95,7 +97,7 @@ pub fn heard(session: &mut Session, event: &AgentEvent, now: Instant) {
     };
     turn.last = now;
     match event {
-        AgentEvent::ToolStarted(step) => {
+        AgentEvent::ToolStarted(step) if !child => {
             turn.steps += 1;
             if step.activity == Activity::Run {
                 turn.commands += 1;
@@ -107,7 +109,7 @@ pub fn heard(session: &mut Session, event: &AgentEvent, now: Instant) {
             diff: Some(diff),
             ..
         } => {
-            if matches!(event, AgentEvent::Edited { .. }) {
+            if !child && matches!(event, AgentEvent::Edited { .. }) {
                 turn.steps += 1;
             }
             for f in &diff.files {
@@ -138,7 +140,13 @@ pub fn decided(session: &mut Session, outcome: Outcome) {
 /// Another tool's name (`AgentKind::Other`), taken from its session id: `<name>/<id>`.
 pub(crate) fn session_agent_name(session: &Session) -> Option<String> {
     (session.key.agent == AgentKind::Other && session.specialist.is_none())
-        .then(|| session.key.session_id.split_once('/').map(|(name, _)| name.to_string()))
+        .then(|| {
+            session
+                .key
+                .session_id
+                .split_once('/')
+                .map(|(name, _)| name.to_string())
+        })
         .flatten()
 }
 

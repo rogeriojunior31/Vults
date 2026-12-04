@@ -699,7 +699,10 @@ mod tests {
                 },
             ]
         );
-        assert_eq!(serde_json::to_value(&got[0]).unwrap()["agent"], json!("antigravity"));
+        assert_eq!(
+            serde_json::to_value(&got[0]).unwrap()["agent"],
+            json!("antigravity")
+        );
         assert_eq!(parse_antigravity_usage("not json"), None);
         assert_eq!(parse_antigravity_usage("{}"), None);
         assert_eq!(

@@ -1,5 +1,5 @@
 # A ilha
-<!-- source: b1a3b2f9dcc3 -->
+<!-- source: 191ef98a210f -->
 
 A ilha fica pendurada na borda de cima da tela. No KDE Plasma, Hyprland, Sway e outros compositores
 com layer-shell, ela fica acima de todas as janelas, como um painel; no GNOME, é uma janela comum
@@ -322,7 +322,10 @@ Uma sessão cujo agente para enquanto os subagentes ainda trabalham (os agentes 
 Claude Code, por exemplo) continua *Trabalhando*, delegando, e conclui com a última resposta do
 agente quando o último subagente termina; depois de 30 minutos sem nenhum evento, ela conclui de
 qualquer jeito. Os subagentes do OpenCode, sessões filhas, são contados na sessão-mãe em vez de
-aparecerem como pássaros próprios.
+aparecerem como pássaros próprios, e os do Antigravity também. Os passos de um subagente nunca tomam
+o status, os passos ou o turno da sessão: cada um tem uma linha própria (*Explore · Reading
+main.rs*), e um que fica 30 minutos em silêncio deixa de ser contado. Um card pedido por um subagente
+diz qual foi, e a parada dele devolve ao terminal os cards que ainda esperam.
 
 Uma edição concluída mostra as linhas que acrescentou e removeu (*Editing main.rs* **+4 −2**). Clique
 nelas para ver o diff no lugar do card, com números de linha quando o agente os manda (o Claude Code

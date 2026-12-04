@@ -212,11 +212,7 @@ pub const fn chat_caps(provider: &str) -> ChatCaps {
             ..ChatCaps::ACP_BASE
         };
     }
-    if bytes_eq(key, b"qwen")
-        || bytes_eq(key, b"copilot")
-        || bytes_eq(key, b"kimi")
-        || acp.is_some()
-    {
+    if bytes_eq(key, b"qwen") || bytes_eq(key, b"copilot") || bytes_eq(key, b"kimi") || acp.is_some() {
         return ChatCaps::ACP_BASE;
     }
     ChatCaps::NONE
