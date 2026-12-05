@@ -10,7 +10,7 @@ use vults_store::profiles::Snapshot;
 
 use crate::paths;
 
-use super::actor::{ChatHost, ChatState, Live};
+use super::actor::{ActorId, ChatHost, ChatState, Live};
 use super::history_ops::{Opened, opened};
 use super::models_ops::{
     distro_engines, engine_allowed, files_engines, folder_key, folder_machine, new_engine,
@@ -430,22 +430,26 @@ pub(crate) fn agent_kind(provider: Provider) -> Option<vults_core::AgentKind> {
     }
 }
 
-/// T7: sends `text` into Zeca's conversation `id`, in its own session, when its limit reset.
+/// T7: sends `text` into conversation `id`, Zeca's or a specialist's, in its own session, when
+/// its limit reset.
 pub(crate) async fn resume_turn(app: &AppHandle, id: ConversationId, text: &str) -> Result<(), String> {
-    let host = app.state::<ChatHost>();
+    let hosts = app.state::<ChatHost>().0.clone();
     let record = super::store(move |s| s.conversation(id))
         .await?
         .ok_or("That conversation is gone.")?;
-    if record.profile.is_some() {
-        return Err("Specialist conversations are not resumed.".into());
-    }
+    let profile = record.profile.as_ref().map(profile_access_key);
+    let actor = profile.clone().map_or(ActorId::Zeca, ActorId::Specialist);
     let folder = Some(record.folder.clone()).filter(|f| !f.is_empty());
-    let state = match host.all().into_iter().find(|s| s.current() == Some(id)) {
+    let live = hosts
+        .all(|a| *a == actor)
+        .into_iter()
+        .find(|s| s.current() == Some(id));
+    let state = match live {
         Some(s) if replying(&s) => return Err("That conversation is replying already.".into()),
         Some(s) => s,
         None => {
-            let state = behind_state(app, &record).await?;
-            host.0.push_behind(&super::actor::ActorId::Zeca, state.clone())?;
+            let state = behind_state(app, &record, &actor).await?;
+            hosts.push_behind(&actor, state.clone())?;
             state
         }
     };
@@ -453,7 +457,7 @@ pub(crate) async fn resume_turn(app: &AppHandle, id: ConversationId, text: &str)
     let sent = send(
         app.clone(),
         state.clone(),
-        Origin::Resume(generation),
+        Origin::Resume(generation, profile),
         text.to_string(),
         Vec::new(),
         folder,
@@ -461,14 +465,18 @@ pub(crate) async fn resume_turn(app: &AppHandle, id: ConversationId, text: &str)
         false,
     )
     .await;
-    if sent.is_err() && !host.is_front(&state) && !replying(&state) {
-        host.settle(&state);
+    if sent.is_err() && !hosts.is_front(&actor, &state) && !replying(&state) {
+        hosts.settle(&state);
     }
     sent
 }
 
-/// A saved conversation of Zeca's, ready to go on, apart from the windows'.
-async fn behind_state(app: &AppHandle, c: &conversations::Conversation) -> Result<ChatState, String> {
+/// A saved conversation of `actor`'s, ready to go on, apart from the windows'.
+async fn behind_state(
+    app: &AppHandle,
+    c: &conversations::Conversation,
+    actor: &ActorId,
+) -> Result<ChatState, String> {
     let provider = engine_provider(&c.engine).ok_or("That conversation's engine is unknown.")?;
     if reopen_engine(app, provider, &c.folder).await.is_some() {
         return Err("That conversation's engine is not available here.".into());
@@ -497,12 +505,13 @@ async fn behind_state(app: &AppHandle, c: &conversations::Conversation) -> Resul
         c.model.clone().filter(|_| api.is_none()),
         c.effort.as_deref(),
     );
-    let (mut chat, _) = restore_conversation(c, spec, api)?;
+    let (mut chat, snapshot) = restore_conversation(c, spec, api)?;
     chat.set_outside(c.outside.clone());
     let started = chat.started();
-    let state = ChatState::new();
+    let state = ChatState::new_with_actor(actor.clone());
     *state.chat.try_lock().map_err(|_| "Chat is busy.")? = chat;
     state.mutate_slot(|slot| {
+        slot.profile = snapshot;
         slot.set_current(Some(c.id));
         slot.live = Live {
             started,

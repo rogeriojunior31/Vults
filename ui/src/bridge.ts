@@ -1267,9 +1267,9 @@ export const Bridge = {
   onChatBehind(cb: (e: { conversation: number | null; waiting?: boolean; ended?: boolean }) => void): Dispose { return onEvent("chat-behind", cb); },
   /** A conversation's usage-limit offer changed (T7): the shown one's is read again. */
   onChatResume(cb: () => void): Dispose { return onEvent("chat-resume", () => cb()); },
-  chatResumeState: () => invoke<ResumeView | null>("chat_resume_state"),
-  chatResumeWait: () => invoke<ResumeView>("chat_resume_wait"),
-  chatResumeCancel: () => invoke<void>("chat_resume_cancel"),
+  chatResumeState: (actor?: ActorId) => invoke<ResumeView | null>("chat_resume_state", { actor: actor ?? null }),
+  chatResumeWait: (actor?: ActorId) => invoke<ResumeView>("chat_resume_wait", { actor: actor ?? null }),
+  chatResumeCancel: (actor?: ActorId) => invoke<void>("chat_resume_cancel", { actor: actor ?? null }),
   setChatSettleDays: (days: number | null) => Bridge.applySettingsPatch({ field: "chatSettleDays", value: days }),
   onChat(cb: (d: ChatDelta) => void): Dispose {
     return onEvent("chat", cb);

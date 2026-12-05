@@ -160,8 +160,9 @@ pub(crate) fn route_delta(app: &AppHandle, state: &ChatState, profile: Option<&s
 pub(crate) enum Origin {
     Window(String, u32),
     SpecialistWindow(String, u32, String),
-    /// *Continue* sent by T7's resume when a usage limit reset, at the conversation's generation.
-    Resume(u32),
+    /// *Continue* sent by T7's resume when a usage limit reset, at the conversation's generation;
+    /// a specialist's carries its profile, as its window's turns do.
+    Resume(u32, Option<String>),
     /// A task Zeca handed to a specialist after the user's click (X11): a specialist's turn like
     /// one sent from its window, its reply kept for Zeca.
     Delegated(u32, String, Arc<std::sync::Mutex<Option<Delegated>>>),
@@ -173,7 +174,7 @@ impl Origin {
     pub(crate) fn label(&self) -> &str {
         match self {
             Self::Window(label, _) | Self::SpecialistWindow(label, ..) => label,
-            Self::Resume(_) => "resume",
+            Self::Resume(..) => "resume",
             Self::Delegated(..) => "zeca",
             #[cfg(any(target_os = "linux", windows))]
             Self::Voice(..) => "voice-command",
@@ -182,7 +183,7 @@ impl Origin {
 
     pub(crate) fn is_voice(&self) -> bool {
         match self {
-            Self::Window(..) | Self::SpecialistWindow(..) | Self::Resume(_) | Self::Delegated(..) => false,
+            Self::Window(..) | Self::SpecialistWindow(..) | Self::Resume(..) | Self::Delegated(..) => false,
             #[cfg(any(target_os = "linux", windows))]
             Self::Voice(..) => true,
         }
@@ -191,7 +192,8 @@ impl Origin {
     pub(crate) fn specialist_profile(&self) -> Option<&str> {
         match self {
             Self::SpecialistWindow(_, _, profile) | Self::Delegated(_, profile, _) => Some(profile),
-            Self::Window(..) | Self::Resume(_) => None,
+            Self::Resume(_, profile) => profile.as_deref(),
+            Self::Window(..) => None,
             #[cfg(any(target_os = "linux", windows))]
             Self::Voice(..) => None,
         }
@@ -202,7 +204,7 @@ impl Origin {
         state: &'a ChatState,
     ) -> Result<Option<tokio::sync::MutexGuard<'a, Chat>>, String> {
         // A resume never queues behind a turn either: the user went on, and it has nothing to add.
-        if self.is_voice() || self.specialist_profile().is_some() || matches!(self, Self::Resume(_)) {
+        if self.is_voice() || self.specialist_profile().is_some() || matches!(self, Self::Resume(..)) {
             state
                 .chat
                 .try_lock()
@@ -218,7 +220,7 @@ impl Origin {
         let saved = settings.0.lock().map_err(|_| "settings are busy")?;
         // Window sends resolve their recipient before checking the Zeca switch: profile Chat has
         // its own availability. Voice commands always target the companion.
-        if !saved.zeca && (self.is_voice() || matches!(self, Self::Resume(_))) {
+        if !saved.zeca && (self.is_voice() || matches!(self, Self::Resume(_, None))) {
             return Err("Zeca is off (Settings → Flock & Zeca).".into());
         }
         #[cfg(any(target_os = "linux", windows))]

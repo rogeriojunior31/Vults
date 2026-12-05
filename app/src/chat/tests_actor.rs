@@ -468,3 +468,19 @@ fn companion_actions_reject_stale_sources_and_specialist_ownership() {
         "Inconsistent metadata never grants companion access"
     );
 }
+
+#[test]
+fn a_specialists_resume_goes_to_its_own_windows_and_waits_for_no_zeca() {
+    use super::routing::Origin;
+    let zeca = Origin::Resume(3, None);
+    let specialist = Origin::Resume(3, Some("developer".into()));
+    assert_eq!(zeca.specialist_profile(), None);
+    assert_eq!(specialist.specialist_profile(), Some("developer"));
+    assert_eq!(specialist.label(), "resume");
+    // Neither queues behind a running turn: the user went on, and a resume has nothing to add.
+    let state = ChatState::new_with_actor(ActorId::Specialist("developer".into()));
+    let held = state.chat.try_lock().unwrap();
+    assert!(specialist.reserve(&state).is_err());
+    assert!(zeca.reserve(&state).is_err());
+    drop(held);
+}

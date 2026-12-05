@@ -36,7 +36,7 @@ mod tests_turns;
 #[cfg(test)]
 mod tests_waiting;
 
-pub use actor::{ChatHost, SpecialistChatState};
+pub use actor::{ActorId, ChatHost, SpecialistChatState};
 
 /// Zeca's chat and the specialists', as two views of one table of live conversations.
 pub fn manage_hosts(app: &tauri::AppHandle) {

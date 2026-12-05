@@ -1,4 +1,4 @@
-//! After a usage limit (T7, a Lab): a Zeca conversation whose turn stopped at its engine's usage
+//! After a usage limit (T7, a Lab): a conversation (Zeca's or a specialist's) whose turn stopped at its engine's usage
 //! limit can wait for the limit's reset, then send *continue* once, in the same conversation and
 //! session. The reset is the engine's own (its message, or its plan window as last read), never
 //! guessed: without one nothing resumes by itself. One wait per conversation, in memory only: the
@@ -15,14 +15,17 @@ use vults_chat::resume::{Waits, reset_after, settle_due, usage_limit};
 use vults_core::labs::Lab;
 use vults_store::conversations::ConversationId;
 
+use crate::chat::ActorId;
+
 /// What is sent when the reset comes: the user's word to go on, as if typed.
 pub const CONTINUE: &str = "continue";
 
 #[derive(Default)]
 pub struct ResumeState {
     waits: Arc<Waits<i64>>,
-    /// Conversations whose last turn stopped at a usage limit, and the reset known then.
-    hits: Mutex<HashMap<i64, Option<i64>>>,
+    /// Conversations whose last turn stopped at a usage limit: the reset known then, and whether
+    /// the conversation is Zeca's (turning him off ends only his).
+    hits: Mutex<HashMap<i64, (Option<i64>, bool)>>,
 }
 
 /// What the chat shows on a conversation stopped at its limit (`chat-resume`). `at` is the reset
@@ -47,7 +50,7 @@ fn now() -> i64 {
 
 fn view(app: &AppHandle, id: i64) -> Option<View> {
     let state = app.state::<ResumeState>();
-    let at = *state.hits.lock().ok()?.get(&id)?;
+    let (at, _) = *state.hits.lock().ok()?.get(&id)?;
     let waiting = state.waits.waiting(&id);
     Some(View {
         conversation: id,
@@ -68,11 +71,12 @@ fn emit(app: &AppHandle, id: i64) {
     let _ = app.emit("chat-resume", v);
 }
 
-/// A turn of Zeca's chat ended in conversation `id`: a usage limit is noted with its reset; any
+/// A turn ended in conversation `id`: a usage limit is noted with its reset; any
 /// other ending (a reply, a stop, another error) ends the offer and any wait, as the user went on.
 pub fn turn_ended(
     app: &AppHandle,
     id: ConversationId,
+    zeca: bool,
     agent: Option<vults_core::AgentKind>,
     error: Option<&str>,
 ) {
@@ -87,7 +91,7 @@ pub fn turn_ended(
                 .unwrap_or_default();
             let at = reset_after(message, &windows, now());
             if let Ok(mut hits) = state.hits.lock() {
-                hits.insert(id.0, at);
+                hits.insert(id.0, (at, zeca));
             }
         }
         None => {
@@ -101,26 +105,34 @@ pub fn turn_ended(
     emit(app, id.0);
 }
 
+/// The conversation `actor` (Zeca when none) shows: a specialist's waits for its reset as Zeca's.
+fn shown(app: &AppHandle, actor: Option<ActorId>) -> Option<i64> {
+    let actor = actor.unwrap_or(ActorId::Zeca);
+    app.state::<crate::chat::ChatHost>().0.front(&actor)?.current_id()
+}
+
 /// The front conversation's offer, for a window that opens or changes conversation.
 #[tauri::command]
-pub fn chat_resume_state(app: AppHandle) -> Option<View> {
-    let id = crate::chat::front(&app).current_id()?;
+pub fn chat_resume_state(app: AppHandle, actor: Option<ActorId>) -> Option<View> {
+    let id = shown(&app, actor)?;
     on(&app).then(|| view(&app, id)).flatten()
 }
 
 /// *Resume when it resets*: the front conversation waits for its reset, then sends *continue*.
 /// Only a click calls this; with no reset known there is nothing to wait for.
 #[tauri::command]
-pub fn chat_resume_wait(app: AppHandle, window: tauri::Webview) -> Result<View, String> {
+pub fn chat_resume_wait(
+    app: AppHandle,
+    window: tauri::Webview,
+    actor: Option<ActorId>,
+) -> Result<View, String> {
     if !crate::runtime::card_host(&window) {
         return Err("The chat's resume belongs to the island or the Nest.".into());
     }
     if !on(&app) {
         return Err("Turn on Resume after a usage limit in Settings, Labs.".into());
     }
-    let id = crate::chat::front(&app)
-        .current_id()
-        .ok_or("This conversation has no limit to wait for.")?;
+    let id = shown(&app, actor).ok_or("This conversation has no limit to wait for.")?;
     let state = app.state::<ResumeState>();
     let at = state
         .hits
@@ -128,6 +140,7 @@ pub fn chat_resume_wait(app: AppHandle, window: tauri::Webview) -> Result<View, 
         .ok()
         .and_then(|h| h.get(&id).copied())
         .ok_or("This conversation has no limit to wait for.")?
+        .0
         .ok_or("The engine did not say when its limit resets, so Vults cannot wait for it.")?;
     let fire = {
         let app = app.clone();
@@ -144,11 +157,15 @@ pub fn chat_resume_wait(app: AppHandle, window: tauri::Webview) -> Result<View, 
 
 /// Cancels the front conversation's wait.
 #[tauri::command]
-pub fn chat_resume_cancel(app: AppHandle, window: tauri::Webview) -> Result<(), String> {
+pub fn chat_resume_cancel(
+    app: AppHandle,
+    window: tauri::Webview,
+    actor: Option<ActorId>,
+) -> Result<(), String> {
     if !crate::runtime::card_host(&window) {
         return Err("The chat's resume belongs to the island or the Nest.".into());
     }
-    if let Some(id) = crate::chat::front(&app).current_id() {
+    if let Some(id) = shown(&app, actor) {
         cancel(&app, id);
     }
     Ok(())
@@ -162,7 +179,7 @@ pub fn cancel(app: &AppHandle, id: i64) {
     }
 }
 
-/// Every wait ends: quitting, Zeca off, the Lab off.
+/// Every wait ends: quitting, the Lab off.
 pub fn cancel_all(app: &AppHandle) {
     let state = app.state::<ResumeState>();
     state.waits.cancel_all();
@@ -172,6 +189,24 @@ pub fn cancel_all(app: &AppHandle) {
         .map(|mut h| h.drain().map(|(id, _)| id).collect())
         .unwrap_or_default();
     for id in ids {
+        emit(app, id);
+    }
+}
+
+/// Zeca turned off: his conversations' waits end; a specialist's, which works without him, go on.
+pub fn cancel_zeca(app: &AppHandle) {
+    let state = app.state::<ResumeState>();
+    let ids: Vec<i64> = state
+        .hits
+        .lock()
+        .map(|mut h| {
+            let ids: Vec<i64> = h.iter().filter(|(_, (_, zeca))| *zeca).map(|(id, _)| *id).collect();
+            h.retain(|_, (_, zeca)| !*zeca);
+            ids
+        })
+        .unwrap_or_default();
+    for id in ids {
+        state.waits.cancel(&id);
         emit(app, id);
     }
 }

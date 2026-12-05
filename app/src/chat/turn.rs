@@ -93,7 +93,8 @@ pub(crate) async fn send(
         Origin::SpecialistWindow(_, generation, _) | Origin::Delegated(generation, ..) => {
             state.check_generation(*generation)?
         }
-        Origin::Resume(generation) => state.check_companion(*generation)?,
+        Origin::Resume(generation, None) => state.check_companion(*generation)?,
+        Origin::Resume(generation, Some(_)) => state.check_generation(*generation)?,
         #[cfg(any(target_os = "linux", windows))]
         Origin::Voice(_, generation) => state.check_companion(*generation)?,
     }
@@ -393,7 +394,11 @@ pub(crate) async fn send(
     } else {
         0
     };
-    let to_windows = !matches!(origin, Origin::Resume(_)) || app.state::<ChatHost>().is_front(&state);
+    let to_windows = match &origin {
+        Origin::Resume(_, None) => app.state::<ChatHost>().is_front(&state),
+        Origin::Resume(_, Some(profile)) => app.state::<SpecialistChatState>().is_front(profile, &state),
+        _ => true,
+    };
     if to_windows {
         route_sync(
             &app,
@@ -560,10 +565,8 @@ pub(crate) async fn send(
             crate::writer::send(crate::writer::Job::Say(id, who, text, Vec::new(), now));
         }
         crate::writer::send(crate::writer::Job::Save(id, session, history, outside, now));
-        if companion {
-            let failed = error_text.as_deref().filter(|_| !stopped);
-            crate::resume::turn_ended(&app, id, agent_kind(chat.provider()), failed);
-        }
+        let failed = error_text.as_deref().filter(|_| !stopped);
+        crate::resume::turn_ended(&app, id, companion, agent_kind(chat.provider()), failed);
         if companion && replied {
             crate::titles::after_reply(&app, id);
         }
@@ -617,7 +620,7 @@ pub(crate) async fn send(
 /// Zeca switched off: ends the turn running now, then drops the conversation, and with it the
 /// Codex app-server a chat may keep alive.
 pub fn stop(app: &AppHandle) {
-    crate::resume::cancel_all(app);
+    crate::resume::cancel_zeca(app);
     for state in app.state::<ChatHost>().all() {
         end_turn(&state);
     }

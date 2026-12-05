@@ -3701,7 +3701,7 @@ export class ChatPanel {
   /** The app said the usage-limit offer changed (`chat-resume`), or the conversation did: the
    *  shown one's is read again. The app knows which conversation is shown; this panel never guesses. */
   refreshResume(): void {
-    if (!this.backend.resumeState || this.opts.specialist) return;
+    if (!this.backend.resumeState) return;
     const seq = ++this.resumeSeq;
     this.backend.resumeState().then(view => {
       if (seq !== this.resumeSeq) return;

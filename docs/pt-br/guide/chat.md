@@ -1,5 +1,5 @@
 # Conversando com o Zeca
-<!-- source: 4e9cc12bcea6 -->
+<!-- source: 36237f75cf61 -->
 
 Os painéis laterais redimensionáveis seguem o ponteiro que iniciou o arraste, ignoram toques adicionais e encerram o arraste quando a janela perde o foco. O cancelamento preserva a largura atual e mantém os rascunhos. Quando o espaço limita um painel, o arraste e o redimensionamento pelo teclado partem da largura visível; reduzir apenas o espaço disponível não sobrescreve a largura salva. Os controles de redimensionar e recolher usam a mesma cor de foco de teclado que o restante do tema selecionado.
 
@@ -429,7 +429,7 @@ mensagem continua dali.
 ### Depois de um limite de uso
 
 Com **Resume after a usage limit** ligado em **Settings → Labs** (desligado até você ligar), um turno
-do chat do Zeca que o Claude Code ou o Codex para no limite de uso do seu plano diz quando o limite
+do chat do Zeca ou de um especialista que o Claude Code ou o Codex para no limite de uso do seu plano diz quando o limite
 volta e oferece **Resume when it resets**. O horário é o do próprio motor: o que a mensagem dele
 traz, senão o da janela do plano que está esgotada, como Activity → Plans a leu por último. Quando
 nenhum dos dois diz, o chat avisa e nada é retomado sozinho; o Vults nunca adivinha um horário.
@@ -437,8 +437,9 @@ nenhum dos dois diz, o chat avisa e nada é retomado sozinho; o Vults nunca adiv
 Um clique marca a espera: um minuto depois que o limite volta, o Vults envia *continue* uma vez
 naquela conversa, na sessão dela, como se você tivesse digitado, e a resposta segue ali (por trás da
 conversa em que você está, se abriu outra). Só uma espera por conversa; o Quick e o Ninho mostram a
-mesma, e **Cancel** a encerra. Parar, enviar uma mensagem você mesmo, desligar o Zeca ou o Lab e
-sair do Vults também a encerram. Ela só existe enquanto o Vults roda: reiniciar a esquece. Uma
+mesma, e **Cancel** a encerra. Parar, enviar uma mensagem você mesmo, desligar o Lab e sair do
+Vults também a encerram; desligar o Zeca encerra as esperas das conversas dele, não as de um
+especialista. Ela só existe enquanto o Vults roda: reiniciar a esquece. Uma
 conversa que estiver respondendo quando o limite voltar fica como está.
 
 O mesmo Lab acrescenta **Settle idle conversations** em **Settings → Chat & voice** (*Never* até você

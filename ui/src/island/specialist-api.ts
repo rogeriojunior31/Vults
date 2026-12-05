@@ -33,5 +33,10 @@ export const specialistChatApi: SpecialistChatBackend = {
   shared: sharedChat,
   pick: Bridge.specialistChatPick,
   switchTo: Bridge.specialistChatSwitch,
+  resume: {
+    state: profile => Bridge.chatResumeState(actor(profile)),
+    wait: profile => Bridge.chatResumeWait(actor(profile)),
+    cancel: profile => Bridge.chatResumeCancel(actor(profile)),
+  },
   voice: { start: (profile, tap, generation) => Bridge.voiceStart(tap, generation, profile), stop: () => Bridge.voiceStop(), cancel: () => void Bridge.voiceCancel() },
 };

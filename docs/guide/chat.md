@@ -404,7 +404,7 @@ carries on from there.
 ### After a usage limit
 
 With **Resume after a usage limit** on in **Settings → Labs** (off until you turn it on), a turn of
-Zeca's chat that Claude Code or Codex stops at your plan's usage limit says when the limit resets
+Zeca's chat or a specialist's that Claude Code or Codex stops at your plan's usage limit says when the limit resets
 and offers **Resume when it resets**. The time is the engine's own: the reset its message carries,
 else the reset of the plan window that is spent, as Activity → Plans last read it. When neither says,
 the chat says so and nothing resumes by itself; Vults never guesses a time.
@@ -412,8 +412,8 @@ the chat says so and nothing resumes by itself; Vults never guesses a time.
 One click sets the wait: a minute after the reset, Vults sends *continue* once in that conversation,
 in its own session, as if you had typed it, and the reply goes on there (behind the conversation you
 are in, if you opened another). Only one wait per conversation; Quick and the Nest show the same one,
-and **Cancel** ends it. Stop, sending a message yourself, turning Zeca or the Lab off, and quitting
-end it too. It is kept only while Vults runs: a restart forgets it. A conversation that is replying
+and **Cancel** ends it. Stop, sending a message yourself, turning the Lab off, and quitting end it
+too; turning Zeca off ends the waits of his conversations, not a specialist's. It is kept only while Vults runs: a restart forgets it. A conversation that is replying
 when the reset comes is left as it is.
 
 The same Lab adds **Settle idle conversations** to **Settings → Chat & voice** (*Never* until you

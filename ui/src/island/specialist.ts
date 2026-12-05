@@ -30,6 +30,8 @@ export interface SpecialistChatBackend {
   shared?: typeof sharedChat;
   pick?: typeof Bridge.specialistChatPick;
   switchTo?: typeof Bridge.specialistChatSwitch;
+  /** Its conversation stopped at a usage limit waits for the reset as Zeca's does (T7). */
+  resume?: { state: (profile: string) => ReturnType<typeof Bridge.chatResumeState>; wait: (profile: string) => ReturnType<typeof Bridge.chatResumeWait>; cancel: (profile: string) => Promise<void> };
   voice?: { start: (profile: string, tap: boolean, generation?: number) => Promise<void>; stop: () => Promise<string>; cancel: () => void };
 }
 
@@ -76,6 +78,7 @@ export function specialistBackend(api: SpecialistChatBackend, profile: AgentProf
     btwFork: api.btwFork ? (question, answer, folder, expected) => api.btwFork!(profile.id, question, answer, folder, generation(expected)) : undefined,
     fork: api.fork ? (keep, expected) => api.fork!(profile.id, keep, generation(expected)) : undefined,
     continueNew: api.continueNew ? expected => api.continueNew!(profile.id, generation(expected)) : undefined,
+    ...(api.resume ? { resumeState: () => api.resume!.state(profile.id), resumeWait: () => api.resume!.wait(profile.id), resumeCancel: () => api.resume!.cancel(profile.id) } : {}),
     switchSpecialist: api.switchTo ? (executor, expected) => api.switchTo!(profile.id, executor, generation(expected)) : undefined,
     setSpecialistPick: api.pick ? (model, effort, expected) => api.pick!(profile.id, model, effort, generation(expected)) : undefined,
     voice: api.voice ? { start: (tap, expected) => api.voice!.start(profile.id, tap, generation(expected)), stop: api.voice.stop, cancel: api.voice.cancel } : undefined,
