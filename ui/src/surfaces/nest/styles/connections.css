@@ -165,13 +165,20 @@
   .agent-preview-detail { padding: 20px 0 0; border-left: 0; border-top: 1px solid var(--border); }
   .agent-preview-detail .agent-preview-hero { align-self: start; }
   .agent-preview-editor-grid { grid-template-columns: minmax(0, 1fr); gap: 24px; }
-  .agent-preview-editor aside { grid-row: 1; }
-  .agent-preview-appearance { grid-template-columns: 1fr 1fr; }
-  .agent-preview-appearance .agent-preview-hero { grid-row: 1 / 3; grid-column: 1; }
+  /* One column in reading order: only the bird, small, comes before the name; the engine's
+     defaults follow what the specialist is and may do, never push the field being typed in away. */
+  section.agent-preview .agent-preview-editor aside { display: contents; }
+  section.agent-preview .agent-preview-editor-grid > .agent-preview-fields { order: 1; }
+  section.agent-preview .agent-preview-aside > :is(.agent-preview-defaults, .specialist-trust) { order: 2; }
+  section.agent-preview .agent-preview-editor-grid:not(.is-defaults) .agent-preview-appearance { order: 0; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 16px; }
+  section.agent-preview .agent-preview-editor-grid .agent-preview-appearance .agent-preview-hero { grid-row: 1 / 3; grid-column: 1; width: 96px; height: 88px; }
+  /* The scene sizes its canvas inline; half its 4x drawing keeps 2 px per sprite pixel. */
+  section.agent-preview .agent-preview-appearance .agent-preview-hero canvas { width: 96px !important; height: 88px !important; }
   .agent-preview-appearance label { grid-column: 2; }
   .agent-preview-save { bottom: -16px; }
 }
 @media (max-height: 560px) {
+  .agent-preview-save { padding: 8px 0; margin-top: 12px; }
   .agent-preview-heading { margin: 12px 0; }
   .agent-preview .agent-preview-hero { width: 192px; height: 176px; }
 }
