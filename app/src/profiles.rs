@@ -19,6 +19,8 @@ pub struct View {
     skills: Vec<SkillSnapshot>,
     skill_catalog: Vec<vults_zeca::profiles::Skill>,
     access: crate::settings::ChatAccess,
+    /// The specialist that checks this one's answers (SPEC-2); none when it is off.
+    check: Option<String>,
     state: ProfileState,
     github: crate::specialist_github::Grant,
     connector_snapshots: std::collections::BTreeMap<String, crate::specialist_snapshots::Grant>,
@@ -39,6 +41,7 @@ impl From<Profile> for View {
             skills: p.skills,
             skill_catalog: vults_zeca::profiles::SKILLS.to_vec(),
             access: crate::settings::ChatAccess::Ask,
+            check: None,
             state: ProfileState::default(),
             github: Default::default(),
             connector_snapshots: Default::default(),
@@ -147,6 +150,7 @@ pub async fn agent_profiles(app: tauri::AppHandle, window: tauri::Webview) -> Re
                 skills: Vec::new(),
                 skill_catalog: vults_zeca::profiles::SKILLS.to_vec(),
                 access: crate::settings::specialist_chat_access(&app_for_access, p.id),
+                check: None,
                 state: ProfileState::default(),
                 github: crate::specialist_github::current(&app_for_access, p.id),
                 connector_snapshots: crate::specialist_snapshots::current_all(&app_for_access, p.id),
@@ -161,6 +165,7 @@ pub async fn agent_profiles(app: tauri::AppHandle, window: tauri::Webview) -> Re
         }));
         for profile in &mut profiles {
             profile.state = store.agent_profile_state(&profile.id).map_err(error)?;
+            profile.check = crate::settings::specialist_check(&app_for_access, &profile.id);
             profile.github = crate::specialist_github::current(&app_for_access, &profile.id);
             profile.connector_snapshots =
                 crate::specialist_snapshots::current_all(&app_for_access, &profile.id);
@@ -179,6 +184,38 @@ pub async fn set_specialist_chat_access(
     access: crate::settings::ChatAccess,
 ) -> Result<(), String> {
     chat_page(&window)?;
+    if !known(&profile).await? {
+        return Err("invalid".into());
+    }
+    settings::save_specialist_access(&app, profile, access)
+}
+
+/// *Check before done* for `profile` (SPEC-2): which other specialist checks its answers, or none.
+#[tauri::command]
+pub async fn set_specialist_check(
+    app: tauri::AppHandle,
+    window: tauri::Webview,
+    profile: String,
+    checker: Option<String>,
+) -> Result<(), String> {
+    chat_page(&window)?;
+    // A specialist never checks itself: that would be the author's model saying it is done.
+    if checker.as_deref() == Some(profile.as_str()) {
+        return Err("invalid".into());
+    }
+    if !known(&profile).await? {
+        return Err("invalid".into());
+    }
+    if let Some(checker) = &checker
+        && !known(checker).await?
+    {
+        return Err("invalid".into());
+    }
+    settings::save_specialist_check(&app, profile, checker)
+}
+
+/// A preset's id, or `custom-<n>` of a profile in the store.
+async fn known(profile: &str) -> Result<bool, String> {
     let preset = vults_zeca::profiles::PRESETS.iter().any(|p| p.id == profile);
     let valid = if let Some(id) = profile
         .strip_prefix("custom-")
@@ -197,10 +234,7 @@ pub async fn set_specialist_chat_access(
     } else {
         preset
     };
-    if !valid {
-        return Err("invalid".into());
-    }
-    settings::save_specialist_access(&app, profile, access)
+    Ok(valid)
 }
 
 #[tauri::command]
@@ -297,6 +331,7 @@ pub async fn agent_profile_save(
         let mut view = View::from(saved);
         view.state = store.agent_profile_state(&view.id).map_err(error)?;
         view.access = settings::specialist_chat_access(&app, &view.id);
+        view.check = settings::specialist_check(&app, &view.id);
         Ok(view)
     })
     .await

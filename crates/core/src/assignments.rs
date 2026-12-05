@@ -4,6 +4,9 @@
 
 use std::fmt;
 
+pub mod burst;
+pub mod check_done;
+
 use serde::{Deserialize, Serialize};
 
 macro_rules! enum_str {

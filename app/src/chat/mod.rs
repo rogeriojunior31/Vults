@@ -52,7 +52,7 @@ pub(crate) use checkpoint_ops::{clear_store, delete_checkpoint_refs};
 pub(crate) use drop_ops::set_island_recipient;
 pub use drop_ops::{chat_paste, clean_inbox, on_drag, on_island_drop};
 pub(crate) use engine_ops::{idle_conversations, resume_turn, settle_idle, valid_session};
-pub(crate) use handoff_ops::{Scheduled, delegate, delegates, scheduled, specialist_busy};
+pub(crate) use handoff_ops::{Scheduled, check_ready, delegate, delegates, scheduled, specialist_busy};
 #[cfg(any(target_os = "linux", windows))]
 pub(crate) use routing::voice_command;
 
@@ -98,6 +98,9 @@ macro_rules! chat_commands {
     };
 }
 
+// *Check before done* belongs to the chat's hand-offs; its command sits with them, off lib.rs.
+use crate::profiles;
+
 chat_commands![
     actor::chat_draft,
     actor::chat_prepare_zeca,
@@ -135,6 +138,7 @@ chat_commands![
     models_ops::set_chat_pick,
     plan_ops::chat_save_plan,
     specialist_ops::specialist_chat_choice_set,
+    profiles::set_specialist_check,
     specialist_pick::specialist_chat_pick,
     specialist_pick::specialist_chat_switch,
     conversation_ops::conversation_current,

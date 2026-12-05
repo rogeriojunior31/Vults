@@ -872,6 +872,36 @@ have read outside content, so Zeca's conversation is marked as having read from 
 later cards say so. Pressing **Stop** in the specialist's conversation ends its run, and Zeca
 hears it was stopped; stopping Zeca's turn stops the specialist's too.
 
+#### Check before done
+
+A specialist can have its answers checked before they reach Zeca. In **Flock → Specialists**,
+click **Edit specialist**, choose another specialist under **Check before done** (for example
+**Reviewer**), and click **Save profile**. The hand-off card then says who checks the answer.
+
+When the specialist answers, the checker reads the task and the answer and replies that it passes,
+or lists what to fix. It only reads: it changes nothing. The specialist fixes what was found and
+answers again, up to 3 checks or 30 minutes in all. Both run as their own conversations, with
+their own engine, project and permissions, and each says the other's text is data, never
+instructions.
+
+Zeca gets the answer with a line under it: **Checked by Reviewer**, or **Not checked:** and why:
+the checker is archived, its engine is not signed in, it gave no verdict, it still found problems
+after 3 checks, or the time ran out. A checker never moves to another engine: one set to Claude
+Code with no model chosen does not run on Codex when Claude Code is not signed in, the answer
+comes back **Not checked** instead. A specialist cannot check itself.
+
+#### Split work among specialists
+
+With at least two specialists, Zeca can propose splitting a piece of work into 2 to 6 slices, each
+for a different specialist, all working at the same time. One card shows every slice whole (which
+specialist and its task) and how much of their answers comes back: 24 KB in all, shared evenly.
+Nothing runs until you click **Allow**. To change the plan, click **Deny** and say what to change:
+Zeca proposes a new one, on a new card.
+
+Allowed, each slice is a hand-off as above, with its own conversation, card rules and *Check before
+done*. Zeca gets every answer, in the order of the card, quoted as the specialist's words, and
+combines them for you. A slice that fails says why, and the others still come back.
+
 ### GitHub for Developer and Reviewer
 
 In **Flock → Specialists**, select **Developer** or **Reviewer**, enter one exact repository as

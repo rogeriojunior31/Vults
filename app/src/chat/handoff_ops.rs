@@ -45,6 +45,27 @@ pub(crate) async fn delegates() -> Vec<(String, String, String)> {
     ready
 }
 
+/// Whether `profile` can check an answer now, on its own engine (SPEC-2). A Claude Code profile
+/// with no model pinned would run on Codex when Claude Code is not signed in: a check refuses that
+/// swap and says why, so an answer is never called checked by an engine the user did not pick.
+pub(crate) async fn check_ready(app: &AppHandle, profile: &str) -> Result<(), String> {
+    use vults_store::profiles::ExecutionDefaults;
+    let key = profile.to_owned();
+    let state = super::store(move |s| s.agent_profile_state(&key)).await?;
+    check_specialist_state(&state)?;
+    if matches!(state.defaults, ExecutionDefaults::Claude { model: None, .. }) {
+        let engines = super::models_ops::chat_engines(app.clone(), None)
+            .await
+            .unwrap_or_default();
+        if engines.claude != "signed-in" {
+            return Err(
+                "Claude Code is not signed in here, and a check never moves to another engine.".into(),
+            );
+        }
+    }
+    Ok(())
+}
+
 /// One task Zeca handed to a specialist, after the user allowed it on its card (X11).
 pub(crate) async fn delegate(app: &AppHandle, profile: &str, task: String) -> Result<Delegated, String> {
     hand_off(app, profile, task, None, None).await.map(|(run, _)| run)

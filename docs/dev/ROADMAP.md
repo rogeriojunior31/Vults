@@ -24,7 +24,7 @@ completed Windows/GitHub stabilization (`WIN-1`, `WIN-4`, `WIN-10`, `GH9-1`) are
 - **Priority order, restructured on 2026-12-03** (planned in [next-foundation.md](next-foundation.md)):
   1. **Finish in-flight work and ship 0.1.10** (release smoke `R3`, native acceptance, remaining Windows `WIN-2..3, 5..8` and WSL `WSL-13`; `S10–S12` Scheduled tasks UI is landed).
   2. **Foundation and Chat v2 (`ARCH-1..6`, `CHAT-1..6` and `POL-2` done; `BUILD-1` crate split left)**: generated Rust-to-TS wire contracts, sequenced `Watched<T>` channels, exhaustive `SettingsPatch`, unified `ConversationRuntime`, shared tactile Decision Cards with pre-approval diffs and `ProposedPlanCard`, hidden-ref Git checkpoints + worktree rewind, Work log v2, tri-state steer, `/btw` + rich tables, Settings/Diff/Git v2, and Flock/Zeca interactivity are landed.
-  3. **Specialists, teams and repository runs (`SPEC-1..SPEC-6`)**: typed `Assignment` state machine with `TurnEvidence`, *Check before done* + second opinion, human-gated *Burst*, teams with a lead (*one voice*) + cascading *Pause*, isolated zero-network repository specialists, routines v2 and portable Markdown packages.
+  3. **Specialists, teams and repository runs (`SPEC-1..SPEC-6`)**: typed `Assignment` state machine with `TurnEvidence`, teams with a lead (*one voice*) + cascading *Pause*, isolated zero-network repository specialists, routines v2 and portable Markdown packages.
   4. **Mascot, connectors and distribution**: `FF4.5` *What's new*, `POL-1, 3, 4`, `FB`, `K7`, `GH9-2..5`, SSH environments (`H`), mobile and signed updates.
 
 ---
@@ -129,7 +129,6 @@ the Lab `wsl`.
 Specified in [next-foundation.md](next-foundation.md) §3. Strictly human-gated under Rules 1–4.
 
 - [x] SPEC-1 · Typed `Assignment` state machine in `crates/core` + `crates/store`: modes (`work`, read-only `consult`, `notify`), `done_when`, app-observed `TurnEvidence` (preventing post-restart replay of `outward` actions), depth-4 / 5-failure / loop-guard caps, `[From …]` provenance headers, automatic caller resume, and flock wire chips · P1 · L · Needs: ARCH-4, ARCH-5
-- [ ] SPEC-2 · *Check before done* (up to 3 review rounds with `Reviewer` or a second-opinion engine with `swapRefusal`; `"Not checked: <reason>"` fallback) and human-gated parallel *Burst* proposal card (runs only on clicking *Run*) · P1 · L · Needs: SPEC-1
 - [ ] SPEC-3 · Specialist teams with a lead (*one voice*: proposed mission plan card, sequential/fan-out run on click, lead-only reporting, folded team view, cross-team credential/folder/access isolation) and cascading *Pause* (specialist, team or all) · P2 · L · Needs: SPEC-1
 - [ ] SPEC-4 · Ready-made repository specialists (*Night Shift*, *CI Fixer*, *PR Reviewer*, *PR Triage*, *Deps & Security*, *Issue Triage*, *Ship Log*, *Release Prep*, zero-AI *Prod Watch*): isolated git worktree, network off, results waiting as prepared-write cards for one click · P2 · L · Needs: S10–S12, SPEC-1
 - [ ] SPEC-5 · Per-specialist `ToolScope` (`native:` / `mcp:`) and `ConnectorScopes` (`read | write`), plus Routines v2 (`skip | queue` overlap with folded `missed` rows, XML-fenced `<previous-run>` continuity, zero-AI pre-checks, `after` chaining, 1 h / 4 h failure spacing, 1-line auditable `learns` notebook) · P2 · L · Needs: SPEC-1

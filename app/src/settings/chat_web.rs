@@ -174,6 +174,34 @@ pub fn chat_settle_days(app: &AppHandle) -> Option<u32> {
     state.0.lock().ok().and_then(|s| s.chat_settle_days)
 }
 
+/// Who checks `profile`'s answers before they go back (SPEC-2); none when it is off.
+pub fn specialist_check(app: &AppHandle, profile: &str) -> Option<String> {
+    let state = app.state::<SettingsState>();
+    state
+        .0
+        .lock()
+        .ok()
+        .and_then(|s| s.specialist_check.get(profile).cloned())
+}
+
+/// Saves *Check before done* for `profile`: `None` turns it off.
+pub(crate) fn save_specialist_check(
+    app: &AppHandle,
+    profile: String,
+    checker: Option<String>,
+) -> Result<(), String> {
+    let state = app.state::<SettingsState>();
+    let mut saved = state.0.lock().map_err(|_| "settings are busy")?;
+    let mut next = saved.clone();
+    match checker {
+        Some(checker) => next.specialist_check.insert(profile, checker),
+        None => next.specialist_check.remove(&profile),
+    };
+    save(&next).map_err(|e| format!("can't save the settings: {e}"))?;
+    *saved = next;
+    Ok(())
+}
+
 /// Publish profile authority only after the explicit choice is saved successfully.
 pub(crate) fn save_specialist_access(
     app: &AppHandle,

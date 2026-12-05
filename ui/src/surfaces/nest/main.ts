@@ -166,6 +166,7 @@ const nest = createNest(
     profileAccess: Bridge.setSpecialistChatAccess,
     profileGithub: Bridge.setSpecialistGithub,
     profileSnapshot: Bridge.setSpecialistSnapshot,
+    profileCheck: Bridge.setSpecialistCheck,
     routines: {
       list: Bridge.routinesList,
       add: Bridge.routineAdd,

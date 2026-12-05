@@ -99,7 +99,7 @@ export interface NestBackend {
   profileSave?: typeof import("../../bridge").Bridge.agentProfileSave;
   profileState?: typeof import("../../bridge").Bridge.agentProfileStateSet;
   profileGithub?: typeof import("../../bridge").Bridge.setSpecialistGithub;
-  profileSnapshot?: typeof import("../../bridge").Bridge.setSpecialistSnapshot;
+  profileSnapshot?: typeof import("../../bridge").Bridge.setSpecialistSnapshot; profileCheck?: typeof import("../../bridge").Bridge.setSpecialistCheck;
   profileAccess?: typeof import("../../bridge").Bridge.setSpecialistChatAccess;
   profileChat?: import("../../island/specialist").SpecialistChatBackend;
   routines?: Omit<import("./routines").NestRoutinesApi, "back" | "onCount" | "labOn" | "openConversation" | "openSettings">;
@@ -778,7 +778,7 @@ export function createNest(
   }, backend.profileState, backend.profileGithub, backend.profileSnapshot, backend.routines ? {
     ...backend.routines, labOn: () => !!labs["scheduled-tasks"], openSettings: () => backend.settings("chat"),
     openConversation: async (profileId, convId) => { await openProfileChat(profileId); chat.openConversation(convId); },
-  } : undefined);
+  } : undefined, backend.profileCheck);
   const zecaCard = createZecaCard({ setOn: on => backend.setZeca(on), look: () => backend.look(), memory: () => open("memory"),
     chat: () => { void selectRecipient(null).then(() => show("chat")); }, settings: () => backend.settings("zeca") }); profiles.link(zecaCard, s => { backend.flock.focus(s); show("flock"); });
   const panes: Record<Tab, HTMLElement> = {

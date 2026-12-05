@@ -435,6 +435,9 @@ pub struct Settings {
     pub specialist_access: BTreeMap<String, ChatAccess>,
     #[serde(default)]
     pub specialist_github: BTreeMap<String, crate::specialist_github::Grant>,
+    /// Who checks a specialist's answer before it goes back (SPEC-2): profile id -> checker id.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub specialist_check: BTreeMap<String, String>,
     /// The chat's model and effort per folder (`""` for its own empty one), then per engine
     /// (`claude`, `codex`). Read only to move it into the project record (`projects.rs`), once.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -761,6 +764,7 @@ impl Default for Settings {
             chat_work_log: ChatWorkLog::All,
             specialist_access: BTreeMap::new(),
             specialist_github: BTreeMap::new(),
+            specialist_check: BTreeMap::new(),
             chat_picks: BTreeMap::new(),
             project_instructions: BTreeMap::new(),
             project_actions: BTreeMap::new(),

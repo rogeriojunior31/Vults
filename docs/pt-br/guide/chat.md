@@ -1,5 +1,5 @@
 # Conversando com o Zeca
-<!-- source: d0e238258284 -->
+<!-- source: ffaabe06fb00 -->
 
 Os painéis laterais redimensionáveis seguem o ponteiro que iniciou o arraste, ignoram toques adicionais e encerram o arraste quando a janela perde o foco. O cancelamento preserva a largura atual e mantém os rascunhos. Quando o espaço limita um painel, o arraste e o redimensionamento pelo teclado partem da largura visível; reduzir apenas o espaço disponível não sobrescreve a largura salva. Os controles de redimensionar e recolher usam a mesma cor de foco de teclado que o restante do tema selecionado.
 
@@ -950,6 +950,42 @@ instruções. O especialista pode ter lido conteúdo de fora, então a conversa 
 como tendo lido de fora, e os cards seguintes avisam. Apertar **Stop** na conversa do especialista
 encerra a execução dele, e o Zeca fica sabendo que ela foi parada; parar o turno do Zeca para o do
 especialista também.
+
+<a id="check-before-done"></a>
+
+#### Conferir antes de concluir
+
+As respostas de um especialista podem ser conferidas antes de chegarem ao Zeca. Em **Flock →
+Specialists**, clique em **Editar especialista**, escolha outro especialista em **Conferir antes de
+concluir** (por exemplo **Revisor**) e clique em **Salvar perfil**. O card da passagem passa a
+dizer quem confere a resposta.
+
+Quando o especialista responde, o revisor lê a tarefa e a resposta e diz que ela passa, ou lista o
+que corrigir. Ele só lê: não muda nada. O especialista corrige o que foi apontado e responde de
+novo, em até 3 conferências ou 30 minutos no total. Os dois rodam em conversas próprias, com o
+próprio motor, projeto e permissões, e cada um trata o texto do outro como dados, nunca como
+instruções.
+
+O Zeca recebe a resposta com uma linha embaixo: **Checked by Reviewer**, ou **Not checked:** e o
+porquê: o revisor está arquivado, o motor dele não está conectado, ele não deu veredito, ainda
+achou problemas depois de 3 conferências, ou o tempo acabou. Um revisor nunca muda de motor: um
+configurado para o Claude Code sem modelo escolhido não roda no Codex quando o Claude Code não está
+conectado; a resposta volta **Not checked**. Um especialista não confere a si mesmo.
+
+<a id="split-work-among-specialists"></a>
+
+#### Dividir o trabalho entre especialistas
+
+Com pelo menos dois especialistas, o Zeca pode propor dividir um trabalho em 2 a 6 partes, cada uma
+para um especialista diferente, todos trabalhando ao mesmo tempo. Um card mostra cada parte inteira
+(qual especialista e a tarefa dele) e quanto das respostas volta: 24 KB no total, divididos por
+igual. Nada roda até você clicar em **Allow**. Para mudar o plano, clique em **Deny** e diga o que
+mudar: o Zeca propõe outro, num card novo.
+
+Permitida, cada parte é uma passagem como a de cima, com a própria conversa, as regras de card e o
+*Conferir antes de concluir*. O Zeca recebe todas as respostas, na ordem do card, citadas como
+palavras do especialista, e as junta para você. Uma parte que falha diz por quê, e as outras
+voltam mesmo assim.
 
 <a id="github-for-developer-and-reviewer"></a>
 

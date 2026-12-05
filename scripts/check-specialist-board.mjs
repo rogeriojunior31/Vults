@@ -281,4 +281,30 @@ const yesterdaySec = Math.floor(new Date(2026, 5, 14, 22, 0, 0).getTime() / 1000
 
 }
 
+// 5. Check before done (SPEC-2): the editor offers every other specialist, never itself, and saves it.
+{
+  store.clear();
+  const dev = profile("dev", "Developer");
+  const rev = profile("rev", "Reviewer");
+  const saved = [];
+  const backend = {
+    save: async () => dev, state: async () => dev.state, access: async () => {},
+    check: async (id, checker) => { saved.push([id, checker]); },
+    open: async () => {}, changed: () => {}, reload: () => {},
+  };
+  const ws = createAgentWorkspace([dev, rev], backend);
+  new Element("root").append(ws.element);
+  ws.visible(true);
+  ws.element.querySelectorAll(".agent-preview-card").find(c => c.dataset.example === "dev").click();
+  ws.element.querySelectorAll("button").find(b => b.dataset.previewEdit).click();
+  const field = ws.element.querySelectorAll("select").find(s => s.getAttribute("aria-label") === "Check before done");
+  assert.ok(field, "the editor shows Check before done");
+  assert.deepEqual(field.children.map(o => o.value), ["", "rev"], "Off, then the other specialists; never itself");
+  field.value = "rev"; field.fire("change");
+  ws.element.querySelectorAll("form")[0].fire("submit");
+  for (let i = 0; i < 5; i++) await new Promise(r => setTimeout(r, 0));
+  assert.deepEqual(saved, [["dev", "rev"]], "saving sends who checks it");
+  ws.visible(false);
+}
+
 console.log("check-specialist-board: classifier, priority rules, DOM rendering, click handler, and sorted roster ok");

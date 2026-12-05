@@ -120,6 +120,7 @@ fn the_file_0_1_0_writes_loads_with_every_field() {
         chat_work_log: ChatWorkLog::All,
         specialist_access: BTreeMap::new(),
         specialist_github: BTreeMap::new(),
+        specialist_check: BTreeMap::new(),
         chat_picks: BTreeMap::new(),
         project_instructions: BTreeMap::new(),
         project_actions: BTreeMap::new(),

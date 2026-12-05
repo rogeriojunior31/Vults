@@ -673,7 +673,7 @@ export interface AgentProfile {
   instructions: string;
   skills: AgentSkill[];
   skill_catalog: AgentSkill[];
-  access: ChatAccess;
+  access: ChatAccess; /** Who checks its answers before they go back (SPEC-2); none when off. */ check?: string | null;
   state?: AgentProfileState;
   providers?: AgentProvider[];
 }
@@ -690,7 +690,7 @@ export const Bridge = {
   onAgentProfileState(cb: (event: {profile: string; state: AgentProfileState}) => void): Dispose { return onEvent("agent-profile-state", cb); },
   setSpecialistGithub: (profile:string,version:number,enabled:boolean,repository:string) => invoke<AgentGithubGrant>("set_specialist_github",{profile,version,enabled,repository}),
   setSpecialistSnapshot: (profile: string, provider: string, version: number, enabled: boolean, repository: string) => invoke<AgentSnapshotGrant>("set_specialist_snapshot", { profile, provider, version, enabled, repository }),
-  setSpecialistChatAccess: (profile: string, access: ChatAccess) => invoke<void>("set_specialist_chat_access", { profile, access }),
+  setSpecialistChatAccess: (profile: string, access: ChatAccess) => invoke<void>("set_specialist_chat_access", { profile, access }), setSpecialistCheck: (profile: string, checker: string | null) => invoke<void>("set_specialist_check", { profile, checker }),
   onView(cb: (v: ViewModel) => void): Dispose {
     return watchSnapshot("view", () => invoke<ViewModel | null>("current_view"), cb);
   },
