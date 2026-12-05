@@ -4097,4 +4097,5 @@ export default {
   "An API specialist works without a project. Start a new conversation to use it.": "API 专家不使用项目。请开始新的对话来使用它。",
   "This conversation already runs there.": "此对话已在该引擎上运行。",
   "Antigravity is not available on this computer.": "此电脑上无法使用 Antigravity。",
+  "This conversation's folder is gone: {folder}. Restore it, or start a new conversation.": "此对话的文件夹已不存在：{folder}。请恢复它，或开始新对话。",
 } satisfies Record<string, string>;

@@ -4097,4 +4097,5 @@ export default {
   "An API specialist works without a project. Start a new conversation to use it.": "Un especialista por API trabaja sin proyecto. Inicia una conversación nueva para usarlo.",
   "This conversation already runs there.": "Esta conversación ya usa ese motor.",
   "Antigravity is not available on this computer.": "Antigravity no está disponible en este equipo.",
+  "This conversation's folder is gone: {folder}. Restore it, or start a new conversation.": "La carpeta de esta conversación ya no existe: {folder}. Restáurala o empieza una nueva conversación.",
 } satisfies Record<string, string>;

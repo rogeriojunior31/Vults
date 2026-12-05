@@ -39,7 +39,7 @@ import { scheduledBadge, scheduledBanner } from "../chat/scheduled-mark";
 import type { ScheduleOrigin } from "../contracts"; import { executorProvider, fallsBackToCodex } from "../chat/executor"; import { joinVoice, setVoiceAll } from "../chat/voice-ready";
 import { createSteerController, isItemSteerable, STEER_HINT_SENTENCE, type QueuedChatItem } from "../chat/steer-controller";
 import {
-  GITHUB_CONTROL_EFFECT, MEMORY_SAID, REFERENCE_ERRORS, RESUME_SAID,
+  GITHUB_CONTROL_EFFECT, MEMORY_SAID, REFERENCE_ERRORS, RESUME_SAID, referenceError,
   type ActivityMessage, type Ask, type ChatBackend, type ChatPanelOptions,
   type Folder, type MemorySaid, type Message, type Refused, type ResumeView, type VoiceBackend,
 } from "../chat/types";
@@ -2433,7 +2433,7 @@ export class ChatPanel {
     } catch (error) {
       this.fallbackNote = null;
       if (source === this.sourceVersion) {
-        this.messages.push({ who: "note", text: REFERENCE_ERRORS.has(String(error)) ? t(String(error)) : t("Could not switch conversations. Your draft stays here.") });
+        this.messages.push({ who: "note", text: referenceError(error) ?? t("Could not switch conversations. Your draft stays here.") });
         this.paint();
       }
     } finally {

@@ -24,7 +24,7 @@ import type {
   TurnCheckpointView,
   WorktreePlan,
 } from "../bridge";
-import { tk } from "../i18n";
+import { t, tk } from "../i18n";
 
 export type { ResumeView };
 
@@ -321,3 +321,12 @@ export const REFERENCE_ERRORS = new Set([
   tk("Choose flock references from the @ suggestions again before sending."),
   tk("Could not prepare the chat's flock references. Try again."),
 ]);
+
+/** What the user reads for a refusal the app explains: a known sentence, or a missing folder
+ *  (the app names it). None for any other failure, which keeps its own generic sentence. */
+export function referenceError(error: unknown): string | null {
+  const said = String(error);
+  if (REFERENCE_ERRORS.has(said)) return t(said);
+  const gone = /^That conversation's folder is gone: (.+)$/s.exec(said);
+  return gone ? t("This conversation's folder is gone: {folder}. Restore it, or start a new conversation.", { folder: gone[1] }) : null;
+}
