@@ -220,7 +220,8 @@ export type ActivityMessage = { who: "activity"; data: ChatActivity; ended: bool
 export type Message =
   | ActivityMessage
   | { who: "you"; text: string; files: string[]; mentions?: ChatMention[]; at?: number }
-  | { who: "zeca"; text: string; error?: boolean; retry?: boolean; at?: number }
+  /** `provider`: the engine that wrote it, kept when the conversation moves to another. */
+  | { who: "zeca"; text: string; error?: boolean; retry?: boolean; at?: number; provider?: ChatProvider }
   /** `worktree`: the folder a *Continue in a new worktree* beside the note starts from. */
   | { who: "note"; text: string; worktree?: string; continues?: { id: number; title: string } }
   | Ask;

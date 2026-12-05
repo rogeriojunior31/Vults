@@ -836,7 +836,12 @@ export class ChatPanel {
     return !!this.opts.specialist.state?.archived || this.specialistChoiceSaving || (!this.started && defaults.executor === "api" && !!this.folder);
   }
 
-  private specialistEngineLabel = (): string => this.provider === "claude" ? t("Claude Code · isolated") : t("{engine} · isolated", { engine: this.provider === "acp:antigravity" ? "Antigravity" : this.engineName(this.provider) });
+  private specialistEngineLabel = (p: ChatProvider = this.provider): string => p === "claude" ? t("Claude Code · isolated") : t("{engine} · isolated", { engine: p === "acp:antigravity" ? "Antigravity" : this.engineName(p) });
+  /** Who wrote a reply: its own engine when it was saved with one, the chat's otherwise. */
+  private writer = (m?: Message): string => {
+    const p = (m?.who === "zeca" && m.provider) || this.provider;
+    return this.opts.specialist ? this.specialistEngineLabel(p) : this.name(p);
+  };
 
   specialistAppearance(): SpriteSet | null {
     const profile = this.opts.specialist;
@@ -1938,7 +1943,7 @@ export class ChatPanel {
         return;
       }
       this.replyBreak = false;
-      this.messages.push({ who: "zeca", text: d.text, at: Date.now() });
+      this.messages.push({ who: "zeca", text: d.text, at: Date.now(), provider: this.provider });
     } else if (d.kind === "permission") {
       this.statusHold.clear();
       this.clearReaction();
@@ -2610,7 +2615,7 @@ export class ChatPanel {
     const rewindable = !!this.backend.rewindPreview && this.started && !this.busy;
     if (m.who === "zeca") {
       const signed = this.opts.window === "nest" && this.messages[this.messages.indexOf(m) - 1]?.who !== "zeca";
-      const signature = signed ? [this.recipientName(), this.opts.specialist ? this.specialistEngineLabel() : this.name(this.provider)] : null;
+      const signature = signed ? [this.recipientName(), this.writer(m)] : null;
       return JSON.stringify([m.text, !!m.error, !!m.retry, last, last && this.busy, rewindable, signature]);
     }
     if (m.who === "you") return JSON.stringify([m.text, m.files, m === this.lastYou() && !this.busy, rewindable]);
@@ -2646,7 +2651,7 @@ export class ChatPanel {
       // The latest reply, once it is whole, keeps its tools in view; the others show them on hover.
       const b = el("div", { class: `msg zeca${last && !this.busy ? " settled" : ""}` });
       // In the Nest's wide column a turn's reply is signed, so each one reads apart from the next.
-      if (this.opts.window === "nest" && this.messages[this.messages.indexOf(m) - 1]?.who !== "zeca") b.append(this.signature());
+      if (this.opts.window === "nest" && this.messages[this.messages.indexOf(m) - 1]?.who !== "zeca") b.append(this.signature(m));
       const body = (this.opts.render ?? renderFull)(m.text);
       if (this.compact) capTables(body, this.backend.openNest);
       const tools = el("div", { class: "msg-tools" }, replyCopyButton(m.text), stamp(m.at));
@@ -2901,7 +2906,7 @@ export class ChatPanel {
       if (l.who === "activity") return { who: "activity", data: readActivity(l.text), ended: true };
       if (l.who === "stopped") return { who: "note", text: t("Stopped.") };
       if (l.who === "continued") return { who: "note", text: t("This conversation continues an earlier one."), continues: continuedLink(l.text) };
-      return { who: "zeca", text: l.text, at: l.ms };
+      return { who: "zeca", text: l.text, at: l.ms, provider: l.provider };
     });
     for (const message of saved) this.appeared.add(message);
     if (preserveLive) {
@@ -3061,12 +3066,12 @@ export class ChatPanel {
   }
 
   /** Zeca's head and name over a reply, with the engine that wrote it. */
-  private signature(): HTMLElement {
+  private signature(m: Message): HTMLElement {
     const face = el("img", { class: "msg-face" });
     face.alt = "";
     face.src = faceImage(this.specialistAppearance() ?? ZECA);
     face.classList.toggle("msg-face-profile", !!this.opts.specialist);
-    return el("div", { class: "msg-who" }, face, el("span", { class: "msg-name", text: this.recipientName() }), el("span", { class: "msg-engine", text: this.opts.specialist ? this.specialistEngineLabel() : this.name(this.provider) }));
+    return el("div", { class: "msg-who" }, face, el("span", { class: "msg-name", text: this.recipientName() }), el("span", { class: "msg-engine", text: this.writer(m) }));
   }
 
   /** The paperclip: the file chooser, the files then swallowed as a drop's. */

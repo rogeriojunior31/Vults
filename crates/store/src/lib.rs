@@ -199,6 +199,8 @@ const MIGRATIONS: &[&str] = &[
     assignments::TABLE,
     // 43: real agent name for AgentKind::Other turns (e.g. antigravity, cursor).
     "ALTER TABLE turns ADD COLUMN agent_name TEXT;",
+    // 44: the engine each line was said with, so a reply keeps its own after a switch.
+    "ALTER TABLE chat_messages ADD COLUMN engine TEXT;",
 ];
 
 /// Migration 37: where each row came from, `local` (this computer) for all there was. The usage

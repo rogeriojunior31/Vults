@@ -55,6 +55,9 @@ pub struct LineView {
     /// When it was said (Unix ms), for the time the chat shows beside it; none for a live line.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) ms: Option<i64>,
+    /// The engine a saved reply was written by, when known; the chat's own otherwise.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) provider: Option<Provider>,
 }
 
 /// A saved conversation, opened: what the chat needs to go on with it.
@@ -182,6 +185,7 @@ pub(crate) async fn current_view(state: ChatState) -> Result<Option<Opened>, Str
                 text,
                 files,
                 ms: None,
+                provider: None,
             });
         }
         opened.busy = true;
@@ -413,6 +417,7 @@ fn opened_record(
                 text: l.text,
                 files: l.files,
                 ms: Some(l.ms),
+                provider: l.engine.as_deref().and_then(engine_provider),
             })
             .collect(),
         profile_title: None,

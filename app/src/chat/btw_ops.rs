@@ -487,6 +487,7 @@ mod tests {
             text: "hello".into(),
             files: vec![],
             ms: 1,
+            engine: None,
         }];
         let lines = collect_context_lines(&saved, true, Some(&("hello".into(), vec![])), "partial reply");
         assert_eq!(

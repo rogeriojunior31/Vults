@@ -67,6 +67,7 @@ fn a_fork_keeps_the_lines_up_to_its_reply_with_the_notes_between() {
         text: who.into(),
         files: vec![],
         ms: 0,
+        engine: None,
     };
     let lines = vec![m("you"), m("zeca"), m("stopped"), m("you"), m("zeca")];
     let kept = fork_lines(&lines, 2).unwrap();
@@ -106,6 +107,7 @@ fn a_continued_conversation_names_the_one_it_continues_in_its_first_line() {
         text: text.into(),
         files: vec![],
         ms: 0,
+        engine: None,
     };
     let link = serde_json::to_string(&Continued {
         id: 4,

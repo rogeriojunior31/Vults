@@ -145,6 +145,7 @@ fn a_lost_specialist_session_goes_on_only_from_its_own_record() {
         text: text.into(),
         files: Vec::new(),
         ms: 1,
+        engine: None,
     };
     let lines = [
         line("you", "Review"),

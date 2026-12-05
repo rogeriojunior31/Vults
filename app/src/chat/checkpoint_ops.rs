@@ -643,6 +643,7 @@ mod tests {
             text: text.into(),
             files: vec![],
             ms: 0,
+            engine: None,
         };
         let lines = vec![
             msg("continued", "{\"id\":1,\"title\":\"Prev\"}"),

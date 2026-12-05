@@ -151,6 +151,7 @@ pub(crate) async fn specialist_opened(state: &ChatState, profile: &str) -> Resul
                 text,
                 files,
                 ms: None,
+                provider: None,
             });
         }
         opened.busy = true;

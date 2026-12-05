@@ -513,7 +513,7 @@ export type OpenedConversation = {
   started: boolean;
   model: string | null;
   effort: string | null;
-  lines: { who: string; text: string; files: string[]; ms?: number }[];
+  lines: { who: string; text: string; files: string[]; ms?: number; provider?: ChatProvider }[];
   profileTitle?: string;
   profileRevision?: number;
   profileSpecies?: string;
