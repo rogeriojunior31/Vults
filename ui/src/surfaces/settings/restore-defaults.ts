@@ -1,6 +1,7 @@
 // Settings "Restore defaults…" diff preview and confirmation flow.
 import type { AppSettings, SettingsPatch } from "../../contracts";
 import { el } from "../../dom";
+import { CLI_ENGINES, isCliEngine } from "../../engines";
 import { LANGUAGES, t, tk } from "../../i18n";
 import { NAME_BY_ID } from "../../agents";
 import { LOOK_GROUPS } from "../../character/looks";
@@ -119,8 +120,7 @@ const named = (pairs: readonly (readonly [unknown, string])[], translate = true)
 
 const engineName = (none: string) => (value: unknown): string => {
   if (value === null) return t(none);
-  if (value === "claude") return "Claude Code";
-  if (value === "codex") return "Codex";
+  if (typeof value === "string" && isCliEngine(value)) return CLI_ENGINES[value].name;
   if (value === "api") return t("API provider");
   const id = String(value).replace(/^acp:/, "");
   return NAME_BY_ID[id] ?? id;

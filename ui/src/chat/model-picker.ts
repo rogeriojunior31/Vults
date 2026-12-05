@@ -4,6 +4,7 @@
 import type { ApiStatus, ChatEngines, ChatPick, ChatProvider, ModelChoice } from "../bridge";
 import { brandMark } from "../brands";
 import { el } from "../dom";
+import { CLI_ENGINES, isCliEngine, SIGN_IN } from "../engines";
 import { t, tk } from "../i18n";
 import { icon } from "../island/icons";
 
@@ -19,8 +20,6 @@ export const EFFORTS: Record<string, string> = {
 /** How a CLI engine stands, as its menu row says it. */
 const ENGINE_STATE = { "signed-in": tk("Signed in"), installed: tk("Installed"), missing: tk("Not installed") } as const;
 
-/** The ACP agents whose own sign-in the engine menu opens, and the command it runs. */
-export const ACP_SIGN_IN: Partial<Record<string, string>> = { "acp:antigravity": "agy acp --login", "acp:opencode": "opencode auth login" };
 
 /** Models the picker lists before *More models*. */
 const PICKER_FIRST = 6;
@@ -124,11 +123,12 @@ export function renderModelPicker(v: ModelPickerView, on: ModelPickerActions): H
 
   // The right pane: what the browsed engine needs first (its sign-in), then its models.
   const { state } = readiness(v, browsing);
-  const acpSignIn = ACP_SIGN_IN[browsing];
-  const needsSignIn = ((state === "installed" && (browsing === "claude" || browsing === "codex")) || !!acpSignIn) && v.canSignIn;
+  // A CLI asks only once installed and not signed in; an ACP agent's sign-in is always offered.
+  const command = SIGN_IN[browsing];
+  const needsSignIn = !!command && (!isCliEngine(browsing) || state === "installed") && v.canSignIn;
   const signIn = needsSignIn ? el("button", {
     class: "menu-item engine-sign-in",
-    onclick: () => on.signIn(browsing, acpSignIn ?? (browsing === "claude" ? "claude auth login" : "codex login")),
+    onclick: () => on.signIn(browsing, command!),
   }, icon("terminal", 13, 2), el("span", { text: t("Sign in") })) : null;
   if (signIn) signIn.title = t("Opens a terminal with {engine}'s own sign-in. Vults never sees your login.", { engine: v.engineName(browsing) });
 
@@ -193,7 +193,7 @@ export function renderModelPicker(v: ModelPickerView, on: ModelPickerActions): H
   // Effort: only what the chosen model takes (all of them for Claude's default).
   const bcurrent = breal.model;
   const shared = all.length ? Object.keys(EFFORTS).filter((e) => all.every((m) => m.efforts.includes(e))) : Object.keys(EFFORTS);
-  const efforts = bcurrent ? bcurrent.efforts : bpick.model ? [] : browsing === "claude" ? Object.keys(EFFORTS) : shared;
+  const efforts = bcurrent ? bcurrent.efforts : bpick.model ? [] : isCliEngine(browsing) && CLI_ENGINES[browsing].anyEffortByDefault ? Object.keys(EFFORTS) : shared;
   const effortRow = efforts.length && browsing !== "api" ? el("div", { class: "picker-effort" },
     el("span", { class: "menu-label", text: t("Effort") }),
     el("div", { class: "picker-effort-options" },

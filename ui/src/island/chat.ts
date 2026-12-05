@@ -5,7 +5,7 @@
 import { applyActivity, emptyActivity, readActivity } from "./chat-activity";
 import { brandMark } from "../brands";
 import type { AgentDefaults, AgentGithubGrant, AgentKind, AgentProfileState, AgentSnapshotGrant, ApiStatus, ChatAccess, ChatActivityEvent, ChatAnswer, ChatDelta, ChatDraft, ChatEngines, ChatMention, ChatPick, ChatProvider, ChatSync, ChatView, ChatWorkLog, ConversationView, ModelChoice, OpenedConversation, SessionView, UsageWindow, WorktreePlan } from "../bridge";
-import { Clock } from "../clock";
+import { Clock } from "../clock"; import { CLI_ENGINES, isCliEngine, SIGN_IN } from "../engines";
 import { chatCaps } from "../capabilities.gen";
 import { buildChatPlanCard, createPlanBanner, paintAccessPicker, paintPlanBanner, planCapability } from "../chat/plan-mode";
 import { sameSession } from "../session-key";
@@ -789,7 +789,7 @@ export class ChatPanel {
     return !!this.opts.specialist.state?.archived || this.specialistChoiceSaving || (!this.started && defaults.executor === "api" && !!this.folder);
   }
 
-  private specialistEngineLabel = (p: ChatProvider = this.provider): string => p === "claude" ? t("Claude Code · isolated") : t("{engine} · isolated", { engine: p === "acp:antigravity" ? "Antigravity" : this.engineName(p) });
+  private specialistEngineLabel = (p: ChatProvider = this.provider): string => t("{engine} · isolated", { engine: p === "acp:antigravity" ? "Antigravity" : this.engineName(p) });
   /** Who wrote a reply: its own engine when it was saved with one, the chat's otherwise. */
   private writer = (m?: Message): string => {
     const p = (m?.who === "zeca" && m.provider) || this.provider;
@@ -900,12 +900,12 @@ export class ChatPanel {
   /** The engine as the island's pill names it. */
   private engineName(p: ChatProvider): string {
     if (p.startsWith("acp:")) return this.engines?.acp?.find((a) => a.id === p)?.title ?? p.slice(4);
-    return p === "api" ? this.api.label : p === "claude" ? "Claude Code" : "Codex";
+    return p === "api" ? this.api.label : isCliEngine(p) ? CLI_ENGINES[p].name : p;
   }
 
   private name(p: ChatProvider): string {
     if (p.startsWith("acp:")) return this.engineName(p);
-    return p === "api" ? this.api.label : p === "claude" ? "Claude" : "Codex";
+    return p === "api" ? this.api.label : isCliEngine(p) ? CLI_ENGINES[p].short : p;
   }
 
   setKeys(keys: Record<string, string>): void {
@@ -985,10 +985,10 @@ export class ChatPanel {
   private paintSetupNotice(): void {
     this.followMachine();
     const p = this.provider;
-    const state = p === "claude" || p === "codex" ? this.engines?.[p] : undefined;
+    const state = isCliEngine(p) ? this.engines?.[p] : undefined;
     const show = !this.messages.length && !this.busy && !!state && state !== "signed-in";
     this.setupNotice.hidden = !show;
-    if (!show || (p !== "claude" && p !== "codex")) { this.setupNotice.replaceChildren(); return; }
+    if (!show || !isCliEngine(p)) { this.setupNotice.replaceChildren(); return; }
     const name = this.engineName(p);
     // A conversation in a WSL distro's folder runs the distro's CLI: the notice names the distro.
     const distro = this.engines?.distro ?? null;
@@ -1004,7 +1004,7 @@ export class ChatPanel {
     const signIn = state === "installed" && this.backend.signIn
       ? el("button", { class: "btn", text: t("Sign in"), onclick: () => {
           this.backend.signIn?.(p, this.folder).then(() => this.refreshEngines(), () => {
-            this.messages.push({ who: "note", text: this.noTerminal(p === "claude" ? "claude auth login" : "codex login", distro) });
+            this.messages.push({ who: "note", text: this.noTerminal(SIGN_IN[p]!, distro) });
             this.paint();
           });
         } })

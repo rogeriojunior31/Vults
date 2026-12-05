@@ -370,7 +370,6 @@ export default {
   "Could not save this profile's access level.": "Não foi possível salvar o nível de acesso deste perfil.",
   "Recipient": "Destinatário",
   "Executor": "Executor",
-  "Claude Code · isolated": "Claude Code · isolado",
   "This profile and its pinned skills": "Este perfil e suas skills fixadas",
   "Message {name}…": "Mensagem para {name}…",
   "Open specialist chat": "Abrir chat do especialista",

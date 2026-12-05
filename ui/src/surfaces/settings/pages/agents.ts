@@ -2,6 +2,7 @@ import { AGENTS as REGISTRY } from "../../../agents";
 import { brandMark } from "../../../brands";
 import { Bridge, type ApiProvider, type ChatProvider, type InstallAgent, type InstallStatus } from "../../../bridge";
 import { el } from "../../../dom";
+import { isCliEngine, SIGN_IN } from "../../../engines";
 import { failure } from "../../../errors";
 import { t } from "../../../i18n";
 import { icon } from "../../../island/icons";
@@ -334,10 +335,10 @@ function engineModelRows(ctx: SettingsPageContext, engine: ChatProvider): HTMLEl
 
 function agentEngine(ctx: SettingsPageContext, kind: string): HTMLElement | null {
   const { state } = ctx;
-  const id = kind === "claude" || kind === "codex" ? kind : `acp:${kind}`;
+  const id = isCliEngine(kind) ? kind : `acp:${kind}`;
   const lab = LABS.find((l) => l.id === `acp-${kind}`);
   if (!state.engines && !state.enginesLoading && !state.enginesNote) ctx.checkEngines();
-  const listed = id === "claude" || id === "codex" || (state.engines?.acp ?? []).some((a) => a.id === id);
+  const listed = isCliEngine(id) || (state.engines?.acp ?? []).some((a) => a.id === id);
   const head = el("h3", { class: "shortcut-subtitle", text: t("In Zeca's chat") });
   if (lab && !labOn(state.labs, lab.id))
     return el(
@@ -347,9 +348,8 @@ function agentEngine(ctx: SettingsPageContext, kind: string): HTMLElement | null
       el("div", { class: "row" }, el("div", { class: "row-text" }, el("div", { class: "row-about", text: t("It joins the chat once you turn it on in Labs.") })), button(t("Labs"), () => ctx.choosePage("labs"))),
     );
   if (!listed || !state.engines) return state.engines || lab ? null : el("div", { class: "agent-engine" }, head, el("p", { class: "note", text: t("Checking the engines…") }));
-  const summary = id === "claude" || id === "codex" ? engineSummary(state.engines[id]) : acpSummary();
-  const SIGN_IN = ["claude", "codex", "acp:antigravity", "acp:opencode"];
-  const canSignIn = SIGN_IN.includes(id) && (id.startsWith("acp:") || state.engines[id as "claude" | "codex"] === "installed");
+  const summary = isCliEngine(id) ? engineSummary(state.engines[id]) : acpSummary();
+  const canSignIn = !!SIGN_IN[id] && (!isCliEngine(id) || state.engines[id] === "installed");
   const signIn = canSignIn
     ? button(t("Sign in"), () => {
         Bridge.chatSignIn(id as ChatProvider).then(

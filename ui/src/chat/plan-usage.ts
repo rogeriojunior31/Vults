@@ -3,6 +3,7 @@
 import type { ChatProvider, UsageWindow } from "../bridge";
 import { pace, paceLabel, usageLabel, usageLevel, usageWindowLabel } from "../cost";
 import { el } from "../dom";
+import { isCliEngine } from "../engines";
 import { locale, t } from "../i18n";
 import type { ResumeView } from "./types";
 
@@ -25,7 +26,7 @@ export interface FallbackCase {
  *  Settings, and says so. Null when it stays: no fallback, not spent, or the fallback is spent too. */
 export function fallbackNote(c: FallbackCase): { to: ChatProvider; note: string } | null {
   const { to, provider } = c;
-  if (!to || to === provider || (provider !== "claude" && provider !== "codex")) return null;
+  if (!to || to === provider || !isCliEngine(provider)) return null;
   const until = limitedUntil(c.usage, provider);
   if (until === null || limitedUntil(c.usage, to) !== null || !c.ready(to)) return null;
   return { to, note: t("{engine} is at its limit until {time}, so this conversation starts with {fallback}.", {

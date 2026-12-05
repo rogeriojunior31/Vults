@@ -162,6 +162,7 @@ node scripts/check-chat-asks.mjs  # an agent's question gets options; typing whi
 node scripts/check-chat-thread.mjs  # edits show their diff, the status line says what runs, ↑/↓ history, Ctrl+F, kept nodes
 node scripts/check-usage-format.mjs  # tokens as 1.25K or 1M, a plan window's pace
 node scripts/check-icons.mjs  # one icon language: no glyph icons or new hand-drawn SVG outside icons.ts and brands.ts
+node scripts/check-engine-branches.mjs  # no new `=== "claude"` in the UI: ask capabilities.gen.ts or engines.ts
 node scripts/check-item-detail.mjs  # Connections: an item's reading, Issues, Code, every GitHub change previewed then clicked
 node scripts/check-workspace-bar.mjs  # the Chat's repository, branch, worktrees and Open in
 node scripts/check-session-machine.mjs  # a distro's session has its own key, row and name, and its machine in every command

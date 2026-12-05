@@ -370,7 +370,6 @@ export default {
   "Could not save this profile's access level.": "无法保存此配置的访问权限。",
   "Recipient": "接收者",
   "Executor": "执行器",
-  "Claude Code · isolated": "Claude Code · 隔离模式",
   "This profile and its pinned skills": "此配置及其固定技能",
   "Message {name}…": "给{name}发消息…",
   "Open specialist chat": "打开专家聊天",

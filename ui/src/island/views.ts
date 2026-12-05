@@ -4,6 +4,7 @@
 import type { ApprovalView, Hush, ProjectPref, Diff, SessionView, UsageWindow } from "../bridge";
 import { isLocal, machineSentence, sessionKey } from "../session-key";
 import { NAME_BY_ID, NAME_BY_KIND } from "../agents";
+import { CLI_ENGINES, isCliEngine } from "../engines";
 import { brandMark } from "../brands";
 import { el } from "../dom";
 import { locale, t, tk } from "../i18n";
@@ -509,7 +510,7 @@ export function usageMeters(windows: UsageWindow[], nowSecs: number, low = 0): H
         // readers and on hover: "[mark] 5h 19%", not a bare figure.
         const name = NAME_BY_ID[agent] ?? NAME_BY_KIND[agent as keyof typeof NAME_BY_KIND] ?? agent;
         const row = el("span", { class: "agent-usage" },
-          brandMark(agent === "claude" ? "anthropic" : agent === "codex" ? "openai" : agent, name, 13),
+          brandMark(isCliEngine(agent) ? CLI_ENGINES[agent].maker : agent, name, 13),
           el("span", { class: "usage-agent", text: name }),
           ...live.filter((w) => w.agent === agent).map((w) => meter(w)));
         row.title = name;

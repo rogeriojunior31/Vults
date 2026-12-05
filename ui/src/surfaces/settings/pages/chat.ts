@@ -1,6 +1,7 @@
 import { Bridge, type ChatAccess, type ChatProvider, type ChatWorkLog, type WebEngine } from "../../../bridge";
 import { chatCaps } from "../../../capabilities.gen";
 import { el } from "../../../dom";
+import { CLI_ENGINES, isCliEngine } from "../../../engines";
 import { failure } from "../../../errors";
 import { t } from "../../../i18n";
 import { icon } from "../../../island/icons";
@@ -15,7 +16,7 @@ import { dropdown, fullAccessConfirm, segmented } from "./controls";
 function newConversationRows(ctx: SettingsPageContext): HTMLElement[] {
   const { state } = ctx;
   const engine: ChatProvider | null = state.chatEngine;
-  const shown = engine === "claude" || engine === "codex" ? engine : null;
+  const shown = isCliEngine(engine) ? engine : null;
   if (shown && state.newModels?.engine !== shown) {
     state.newModels = { engine: shown, models: null, model: null };
     void Promise.all([Bridge.chatModels(shown), Bridge.chatPick(null)]).then(
@@ -62,7 +63,7 @@ function newConversationRows(ctx: SettingsPageContext): HTMLElement[] {
     rows.push(
       row(
         t("Its model"),
-        t("What a new conversation with {engine} starts with. The chat's model picker changes it too.", { engine: shown === "claude" ? "Claude Code" : "Codex" }),
+        t("What a new conversation with {engine} starts with. The chat's model picker changes it too.", { engine: CLI_ENGINES[shown].name }),
         // The CLI's default is shown by its name; a vague "Default model" only when it names none.
         dropdown<string | null>(
           [...(models.some((m) => m.default) ? [] : [{ value: null, label: t("Default model") }]), ...models.map((m) => ({ value: m.id, label: m.label }))],
