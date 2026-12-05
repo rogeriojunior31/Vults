@@ -69,7 +69,7 @@ import { ChatPanel } from "/src/island/chat.ts";
 import { Bridge } from "/src/bridge.ts";
 const chat = new ChatPanel({
   draft: Bridge.chatDraft, current: Bridge.chatCurrent, saveDraft: async () => {}, send: async () => {}, decide() {}, stop() {},
-  reset: Bridge.chatReset, models: Bridge.chatModels, conversations: () => Bridge.conversationList({ kind: "zeca" }), open: (id, generation) => Bridge.conversationOpen({ kind: "zeca" }, id, generation),
+  reset: (provider, generation) => Bridge.conversationReset({ kind: "zeca" }, provider, generation), models: Bridge.chatModels, conversations: () => Bridge.conversationList({ kind: "zeca" }), open: (id, generation) => Bridge.conversationOpen({ kind: "zeca" }, id, generation),
   rename: async () => {}, remove: async () => true, pick: Bridge.chatPick, setPick: async () => {}, keyboard() {},
   setAccess: async () => {}, openSettings() {}, setNative: async () => {}, engines: Bridge.chatEngines, openNest() {},
   recentFolders: async () => ["/home/me/work/vults"], skills: async () => [],

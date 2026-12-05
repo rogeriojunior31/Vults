@@ -40,7 +40,7 @@ const nest = createNest(
       prepareZeca: Bridge.chatPrepareZeca,
       send: (text, files, folder, mentions, generation, planMode) => Bridge.chatSend(text, files, folder, mentions, generation, planMode),
       savePlan: Bridge.chatSavePlan,
-      reset: (provider, generation) => Bridge.chatReset(provider, generation),
+      reset: (provider, generation) => Bridge.conversationReset({ kind: "zeca" }, provider, generation),
       keyboard: () => {},
       pick: (folder) => Bridge.chatPick(folder),
       projectEngine: (folder) => Bridge.chatProjectDefaults(folder).then(d => d.engine),

@@ -10,7 +10,7 @@ use vults_store::profiles::Snapshot;
 
 use crate::paths;
 
-use super::actor::{ChatHost, ChatState, Live, Reset};
+use super::actor::{ChatHost, ChatState, Live};
 use super::history_ops::{Opened, opened};
 use super::models_ops::{
     distro_engines, engine_allowed, files_engines, folder_key, folder_machine, new_engine,
@@ -18,60 +18,6 @@ use super::models_ops::{
 use super::routing::{Origin, Sync, front, replying, sync};
 use super::specialist_defaults::{profile_access_key, specialist_brief, turn_profile};
 use super::turn::send;
-
-/// A new conversation, optionally with the other provider. The one before stays saved.
-#[tauri::command]
-pub async fn chat_reset(
-    window: tauri::Webview,
-    host: tauri::State<'_, ChatHost>,
-    provider: Option<Provider>,
-    generation: u32,
-) -> Result<Reset, String> {
-    if !crate::runtime::card_host(&window) {
-        return Err("Chat history belongs to the island or Nest.".into());
-    }
-    // A conversation still replying goes on behind the new one (R7).
-    let state = host.ready(generation)?;
-    let mut chat = state.navigation(state.generation())?;
-    state.waiting.close_all();
-    state.waiting.clear_session_accept_edits();
-    crate::voice::cancel(window.app_handle());
-    // *New conversation* starts with the engine chosen in Settings, if any, else the one before.
-    let provider = provider
-        .or_else(|| {
-            (!chat.is_specialist())
-                .then(|| new_engine(window.app_handle()))
-                .flatten()
-        })
-        .unwrap_or(chat.provider());
-    let outside_before = chat.outside().is_some();
-    let companion = !chat.is_specialist();
-    *chat = Chat::new(provider, paths::chat_dir());
-    // The one left may hold something worth remembering (M6).
-    if companion && let Some(left) = state.current() {
-        crate::memory::conversation_ended(window.app_handle(), left, outside_before);
-    }
-    let next_generation = state.mutate_slot(|slot| {
-        slot.set_current(None);
-        slot.profile = None;
-        slot.live = Live::default();
-        slot.generation
-    })?;
-    let from = window.label().to_string();
-    sync(
-        window.app_handle(),
-        Sync::Reset {
-            from,
-            provider,
-            generation: next_generation,
-            draft: None,
-        },
-    );
-    Ok(Reset {
-        provider,
-        generation: next_generation,
-    })
-}
 
 /// Another engine takes the conversation over midway: its lines stay, and the new engine's first
 /// turn starts with what was said so far ([`vults_chat::handoff`]). Zeca stays the one talking.

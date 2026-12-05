@@ -4,17 +4,15 @@ use tauri::{AppHandle, Manager};
 use vults_chat::{Chat, Provider};
 use vults_store::conversations::{self, ConversationId};
 
-use crate::paths;
-
-use super::actor::{ActorId, ChatState, Draft, DraftView, Live, SpecialistChatState};
+use super::actor::{ActorId, ChatState, Draft, DraftView, SpecialistChatState};
 use super::drop_ops::Dropped;
 use super::engine_ops::{engine_label, engine_provider};
 use super::history_ops::Opened;
-use super::routing::{Origin, Sync, specialist_sync};
+use super::routing::Origin;
 use super::specialist_behind::specialist_opened;
 use super::specialist_defaults::{
     check_specialist_state, new_specialist, profile_access_key, snapshot_revision, specialist_brief,
-    specialist_project, specialist_route, specialist_runtime, specialist_snapshot, turn_profile,
+    specialist_project, specialist_route, specialist_runtime, turn_profile,
 };
 use super::turn::send;
 
@@ -338,57 +336,4 @@ pub(crate) async fn specialist_load(
 ) -> Result<Opened, String> {
     let actor = ActorId::Specialist(profile.to_owned());
     super::load_ops::load(app, &actor, state, chat, id, from, draft).await
-}
-
-#[tauri::command]
-pub async fn specialist_chat_reset(
-    app: AppHandle,
-    window: tauri::Webview,
-    profile: String,
-    generation: u32,
-) -> Result<SpecialistReset, String> {
-    specialist_route(&window)?;
-    let key = profile.clone();
-    let preferences = super::store(move |s| s.agent_profile_state(&key)).await?;
-    check_specialist_state(&preferences)?;
-    specialist_runtime(&app, &profile).await?;
-    // A reply going on stays behind, in its conversation (R7).
-    let state = app.state::<SpecialistChatState>().ready(&profile, generation)?;
-    let mut chat = state.navigation(state.generation())?;
-    let snapshot = specialist_snapshot(&profile).await?;
-    *chat = Chat::specialist(
-        vults_agents::driver::Spec::in_dir(paths::chat_dir()),
-        None,
-        specialist_brief(&snapshot),
-    )?;
-    let provider = if matches!(
-        preferences.defaults,
-        vults_store::profiles::ExecutionDefaults::Api { .. }
-    ) {
-        Provider::ClaudeApi
-    } else {
-        Provider::Claude
-    };
-    state.waiting.close_all();
-    state.waiting.clear_session_accept_edits();
-    let next_generation = state.mutate_slot(|slot| {
-        slot.profile = Some(snapshot);
-        slot.set_current(None);
-        slot.live = Live::default();
-        slot.generation
-    })?;
-    specialist_sync(
-        &app,
-        &profile,
-        Sync::Reset {
-            from: window.label().into(),
-            provider,
-            generation: next_generation,
-            draft: None,
-        },
-    );
-    Ok(SpecialistReset {
-        provider,
-        current: specialist_current_view(&state, None)?,
-    })
 }

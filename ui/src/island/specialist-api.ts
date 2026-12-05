@@ -18,7 +18,7 @@ export const specialistChatApi: SpecialistChatBackend = {
   send: Bridge.specialistChatSend,
   savePlan: Bridge.chatSavePlan,
   open: (profile, id, generation) => on(profile).open(id, generation),
-  reset: Bridge.specialistChatReset,
+  reset: (profile, generation) => Bridge.conversationReset(actor(profile), null, generation),
   stop: (profile) => on(profile).stop(),
   steer: (profile, text, generation) => on(profile).steer(text, generation),
   decide: (profile, id, answer) => on(profile).decide(id, answer),

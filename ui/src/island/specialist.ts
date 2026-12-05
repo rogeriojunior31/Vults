@@ -1,4 +1,4 @@
-import type { AgentProfile, Bridge, ChatAnswer, ChatDraft, SpecialistConversationView, SpecialistFiles } from "../bridge";
+import type { AgentProfile, Bridge, ChatAnswer, ChatDraft, ChatProvider, SpecialistConversationView, SpecialistCurrent, SpecialistFiles } from "../bridge";
 import type { ChatBackend, ChatPanelOptions } from "./chat";
 import type { sharedChat } from "../chat/shared-backend";
 import { t } from "../i18n";
@@ -11,7 +11,7 @@ export interface SpecialistChatBackend {
   send: typeof Bridge.specialistChatSend;
   savePlan?: typeof Bridge.chatSavePlan;
   open: (profile: string, id: number, generation: number) => ReturnType<typeof Bridge.conversationOpen>;
-  reset: typeof Bridge.specialistChatReset;
+  reset: (profile: string, generation: number) => Promise<SpecialistCurrent & { provider: ChatProvider }>;
   stop: (profile: string) => Promise<void>;
   steer?: (profile: string, text: string, generation: number) => ReturnType<typeof Bridge.conversationSteer>;
   decide: (profile: string, id: string, answer: ChatAnswer) => Promise<void>;

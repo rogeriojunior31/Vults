@@ -1098,7 +1098,6 @@ export const Bridge = {
   apiModelSet: (provider: string, model: string) => invoke<void>("api_model_set", { provider, model }),
   chatSend: (text: string, files: string[], folder: string | null, mentions: ChatMention[] = [], generation?: number, planMode?: boolean) => invoke<void>("chat_send", { text, files, folder, mentions, generation, planMode }),
   chatSavePlan: (folder: string, filename: string, content: string, overwrite = false) => invoke<{ path: string; relativePath: string }>("chat_save_plan", { folder, filename, content, overwrite }),
-  chatReset: (provider: ChatProvider | null, generation?: number) => invoke<{ provider: ChatProvider; generation: number }>("chat_reset", { provider, generation }),
   /** The system's folder chooser for where the chat works; null when cancelled. */
   chatPickFolder: (title: string) => invoke<string | null>("chat_pick_folder", { title }),
   /** A typed or pasted folder, as the system resolves it; refused when it isn't one. */
@@ -1187,7 +1186,7 @@ export const Bridge = {
   specialistChatCurrent: (profile: string) => invoke<SpecialistCurrent>("specialist_chat_current", { profile }),
   specialistChatSend: (profile: string, text: string, generation: number, folder?: string | null, files: string[] = [], planMode?: boolean) => invoke<void>("specialist_chat_send", { profile, text, generation, folder: folder ?? null, files, planMode }),
   specialistChatChoiceSet: (profile: string, choice: AgentDefaults | null, generation: number) => invoke<SpecialistCurrent>("specialist_chat_choice_set", { profile, choice, generation }),
-  specialistChatPick: (profile: string, model: string | null, effort: string | null, generation: number) => invoke<void>("specialist_chat_pick", { profile, generation, model, effort }), specialistChatSwitch: (profile: string, executor: AgentDefaults, generation: number) => invoke<OpenedConversation>("specialist_chat_switch", { profile, generation, executor }),  specialistChatReset: (profile: string, generation: number) => invoke<SpecialistCurrent & { provider: ChatProvider }>("specialist_chat_reset", { profile, generation }),
+  specialistChatPick: (profile: string, model: string | null, effort: string | null, generation: number) => invoke<void>("specialist_chat_pick", { profile, generation, model, effort }), specialistChatSwitch: (profile: string, executor: AgentDefaults, generation: number) => invoke<OpenedConversation>("specialist_chat_switch", { profile, generation, executor }),
   conversationSteer: (actor: ActorId, text: string, generation: number) => invoke<SteerOutcome>("conversation_steer", { actor, text, generation }),
   conversationDecide: (actor: ActorId, id: string, answer: ChatAnswer) => invoke<void>("conversation_decide", { actor, id, answer }),
   conversationReply: (actor: ActorId, id: string, text: string) => invoke<void>("conversation_reply", { actor, id, text }),
@@ -1201,6 +1200,8 @@ export const Bridge = {
   conversationPickFiles: (actor: ActorId, generation: number, title: string) => invoke<SpecialistFiles>("conversation_pick_files", { actor, generation, title }),
   /** Opens one of the actor's conversations; one still replying behind comes back as it is. */
   conversationOpen: (actor: ActorId, id: number, generation?: number) => invoke<OpenedConversation>("conversation_open", { actor, id, generation }),
+  /** *New conversation*: Zeca's gives its engine and generation, a specialist's its whole view. */
+  conversationReset: <A extends ActorId>(actor: A, provider: ChatProvider | null, generation?: number) => invoke<A extends { kind: "zeca" } ? { provider: ChatProvider; generation: number } : SpecialistCurrent & { provider: ChatProvider }>("conversation_reset", { actor, provider, generation }),
   conversationStop: (actor: ActorId) => invoke<void>("conversation_stop", { actor }),
   conversationRename: (actor: ActorId, id: number, title: string) => invoke<void>("conversation_rename", { actor, id, title }),
   roosts: () => invoke<RoostView[]>("roosts"),

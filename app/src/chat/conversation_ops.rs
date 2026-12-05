@@ -28,29 +28,12 @@ pub async fn conversation_delete(
     let id = ConversationId(id);
     let mut chat = state.chat.try_lock().map_err(|_| "Chat is busy.")?;
     let current = state.current() == Some(id);
-    // A specialist's fresh runtime is made before anything is deleted: if it cannot be, nothing is.
-    let fresh = match (&actor, current) {
-        (ActorId::Specialist(profile), true) => {
-            let snapshot = specialist_snapshot(profile).await?;
-            let fresh = Chat::specialist(
-                vults_agents::driver::Spec::in_dir(paths::chat_dir()),
-                None,
-                specialist_brief(&snapshot),
-            )?;
-            let key = profile.clone();
-            let preferences = super::store(move |s| s.agent_profile_state(&key)).await?;
-            let api = matches!(
-                preferences.defaults,
-                vults_store::profiles::ExecutionDefaults::Api { .. }
-            );
-            let provider = if api {
-                Provider::ClaudeApi
-            } else {
-                Provider::Claude
-            };
-            Some((snapshot, fresh, provider))
-        }
-        _ => None,
+    // A fresh front is made before anything is deleted: if it cannot be, nothing is.
+    let fresh = if current {
+        let now = (chat.provider(), chat.is_specialist());
+        Some(fresh(&app, &actor, now, Some(now.0)).await?)
+    } else {
+        None
     };
     let owner = match &actor {
         ActorId::Zeca => None,
@@ -68,62 +51,20 @@ pub async fn conversation_delete(
         crate::machines::chat::forget(&app, &folder, id.0).await;
         super::checkpoint_ops::delete_conversation_checkpoints(&app, id, &folder).await;
     }
-    if !current {
+    let Some(fresh) = fresh else {
         return Ok(SpecialistDeleted { current, reset: None });
-    }
-    state.waiting.close_all();
-    state.waiting.clear_session_accept_edits();
-    crate::voice::cancel(&app);
-    let from = window.label().to_owned();
-    match (actor, fresh) {
-        (ActorId::Specialist(profile), Some((snapshot, fresh, provider))) => {
-            *chat = fresh;
-            let generation = state.mutate_slot(|slot| {
-                slot.profile = Some(snapshot);
-                slot.set_current(None);
-                slot.live = Live::default();
-                slot.generation
-            })?;
-            specialist_sync(
-                &app,
-                &profile,
-                Sync::Reset {
-                    from,
-                    provider,
-                    generation,
-                    draft: None,
-                },
-            );
-            let reset = SpecialistReset {
-                provider,
-                current: specialist_current_view(&state, None)?,
-            };
-            Ok(SpecialistDeleted {
-                current,
-                reset: Some(reset),
-            })
-        }
-        _ => {
-            let provider = chat.provider();
-            *chat = Chat::new(provider, paths::chat_dir());
-            let generation = state.mutate_slot(|slot| {
-                slot.set_current(None);
-                slot.profile = None;
-                slot.live = Live::default();
-                slot.generation
-            })?;
-            sync(
-                &app,
-                Sync::Reset {
-                    from,
-                    provider,
-                    generation,
-                    draft: None,
-                },
-            );
-            Ok(SpecialistDeleted { current, reset: None })
-        }
-    }
+    };
+    let provider = fresh.provider;
+    // Nothing of a deleted conversation is remembered.
+    install(&app, &actor, &state, &mut chat, fresh, window.label(), false)?;
+    let reset = match actor {
+        ActorId::Zeca => None,
+        ActorId::Specialist(_) => Some(SpecialistReset {
+            provider,
+            current: specialist_current_view(&state, None)?,
+        }),
+    };
+    Ok(SpecialistDeleted { current, reset })
 }
 
 /// The draft of `actor`'s conversation, kept while the app runs. A specialist's takes no flock
@@ -308,4 +249,146 @@ pub async fn conversation_open(
     };
     let mut chat = state.navigation(state.generation())?;
     super::load_ops::load(&app, &actor, &state, &mut chat, id, window.label(), None).await
+}
+
+/// What a fresh front starts with: its chat, the engine it shows and a specialist's profile.
+pub(crate) struct Fresh {
+    chat: Chat,
+    provider: Provider,
+    profile: Option<vults_store::profiles::Snapshot>,
+}
+
+/// A new conversation for `actor`. Zeca's talks to `provider`, else the engine chosen in
+/// Settings for new ones, else the one `now` has (its engine, and whether it is a specialist's); a specialist's to its profile's defaults.
+async fn fresh(
+    app: &AppHandle,
+    actor: &ActorId,
+    now: (Provider, bool),
+    provider: Option<Provider>,
+) -> Result<Fresh, String> {
+    let (current, specialist) = now;
+    match actor {
+        ActorId::Zeca => {
+            let chosen = || {
+                (!specialist)
+                    .then(|| super::models_ops::new_engine(app))
+                    .flatten()
+            };
+            let provider = provider.or_else(chosen).unwrap_or(current);
+            Ok(Fresh {
+                chat: Chat::new(provider, paths::chat_dir()),
+                provider,
+                profile: None,
+            })
+        }
+        ActorId::Specialist(profile) => {
+            let snapshot = specialist_snapshot(profile).await?;
+            let chat = Chat::specialist(
+                vults_agents::driver::Spec::in_dir(paths::chat_dir()),
+                None,
+                specialist_brief(&snapshot),
+            )?;
+            let key = profile.clone();
+            let preferences = super::store(move |s| s.agent_profile_state(&key)).await?;
+            let api = matches!(
+                preferences.defaults,
+                vults_store::profiles::ExecutionDefaults::Api { .. }
+            );
+            let provider = if api {
+                Provider::ClaudeApi
+            } else {
+                Provider::Claude
+            };
+            Ok(Fresh {
+                chat,
+                provider,
+                profile: Some(snapshot),
+            })
+        }
+    }
+}
+
+/// Puts `fresh` in `state`'s front and tells `actor`'s other windows (`from` asked). The
+/// conversation left, when `remember`, may hold something worth Zeca's memory (M6).
+fn install(
+    app: &AppHandle,
+    actor: &ActorId,
+    state: &super::actor::ChatState,
+    chat: &mut Chat,
+    fresh: Fresh,
+    from: &str,
+    remember: bool,
+) -> Result<u32, String> {
+    state.waiting.close_all();
+    state.waiting.clear_session_accept_edits();
+    crate::voice::cancel(app);
+    let outside = chat.outside().is_some();
+    let companion = *actor == ActorId::Zeca && !chat.is_specialist();
+    *chat = fresh.chat;
+    if remember
+        && companion
+        && let Some(left) = state.current()
+    {
+        crate::memory::conversation_ended(app, left, outside);
+    }
+    let generation = state.mutate_slot(|slot| {
+        slot.profile = fresh.profile;
+        slot.set_current(None);
+        slot.live = Live::default();
+        slot.generation
+    })?;
+    let reset = Sync::Reset {
+        from: from.into(),
+        provider: fresh.provider,
+        generation,
+        draft: None,
+    };
+    match actor {
+        ActorId::Zeca => sync(app, reset),
+        ActorId::Specialist(profile) => specialist_sync(app, profile, reset),
+    }
+    Ok(generation)
+}
+
+/// A new conversation's start: Zeca's engine and generation, or a specialist's whole view.
+#[derive(serde::Serialize)]
+#[serde(untagged)]
+pub enum Started {
+    Zeca(super::actor::Reset),
+    Specialist(Box<SpecialistReset>),
+}
+
+/// *New conversation* for `actor`: one still replying goes on behind it (R7).
+#[tauri::command]
+pub async fn conversation_reset(
+    app: AppHandle,
+    window: tauri::Webview,
+    actor: ActorId,
+    provider: Option<Provider>,
+    generation: u32,
+) -> Result<Started, String> {
+    use tauri::Manager;
+    resolve_actor(&app, &window, &actor).await?;
+    let state = match &actor {
+        ActorId::Zeca => app.state::<super::ChatHost>().ready(generation)?,
+        ActorId::Specialist(profile) => {
+            let key = profile.clone();
+            let preferences = super::store(move |s| s.agent_profile_state(&key)).await?;
+            super::specialist_defaults::check_specialist_state(&preferences)?;
+            app.state::<super::SpecialistChatState>()
+                .ready(profile, generation)?
+        }
+    };
+    let mut chat = state.navigation(state.generation())?;
+    let now = (chat.provider(), chat.is_specialist());
+    let fresh = fresh(&app, &actor, now, provider).await?;
+    let provider = fresh.provider;
+    let generation = install(&app, &actor, &state, &mut chat, fresh, window.label(), true)?;
+    Ok(match actor {
+        ActorId::Zeca => Started::Zeca(super::actor::Reset { provider, generation }),
+        ActorId::Specialist(_) => Started::Specialist(Box::new(SpecialistReset {
+            provider,
+            current: specialist_current_view(&state, None)?,
+        })),
+    })
 }
