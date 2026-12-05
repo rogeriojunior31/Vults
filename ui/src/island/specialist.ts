@@ -1,5 +1,6 @@
 import type { AgentProfile, Bridge, ChatDraft } from "../bridge";
 import type { ChatBackend, ChatPanelOptions } from "./chat";
+import type { sharedChat } from "../chat/shared-backend";
 import { t } from "../i18n";
 
 export interface SpecialistChatBackend {
@@ -25,10 +26,8 @@ export interface SpecialistChatBackend {
   btwFork?: (profile: string, question: string, answer: string, folder: string | null, generation?: number) => ReturnType<typeof Bridge.chatBtwFork>;
   fork?: (profile: string, keep: number, generation?: number) => ReturnType<typeof Bridge.chatFork>;
   continueNew?: (profile: string, generation?: number) => ReturnType<typeof Bridge.chatContinue>;
-  paste?: typeof Bridge.chatPaste;
-  /** Read-only, as Zeca's chat reads them: the engines here and each one's models. */
-  models?: typeof Bridge.chatModels;
-  engines?: typeof Bridge.chatEngines;
+  /** What every chat does the same whoever speaks: folders, the @ search, worktrees, engines, models, paste. */
+  shared?: typeof sharedChat;
   pick?: typeof Bridge.specialistChatPick;
   switchTo?: typeof Bridge.specialistChatSwitch;
   voice?: { start: (profile: string, tap: boolean, generation?: number) => Promise<void>; stop: () => Promise<string>; cancel: () => void };
@@ -51,6 +50,7 @@ export function specialistBackend(api: SpecialistChatBackend, profile: AgentProf
     return value;
   };
   return {
+    ...api.shared,
     chooseFiles: api.pickFiles ? (title,expected) => api.pickFiles!(profile.id,generation(expected),title) : undefined,
     setSpecialistChoice: api.choice ? async (choice,expected) => { return api.choice!(profile.id,choice,generation(expected)); } : undefined,
     current: () => read().then(snapshot => snapshot.conversation),
@@ -66,7 +66,7 @@ export function specialistBackend(api: SpecialistChatBackend, profile: AgentProf
     stop: () => api.stop(profile.id),
     steer: api.steer ? (text, expected) => api.steer!(profile.id, text, generation(expected)) : undefined,
     reset: (_provider, expected) => api.reset(profile.id, generation(expected)),
-    models: api.models ?? (async () => []), engines: api.engines, pick: async () => ({}), setPick: async () => {},
+    models: api.shared?.models ?? (async () => []), pick: async () => ({}), setPick: async () => {},
     conversations: () => api.conversations(profile.id),
     open: (id, expected) => api.open(profile.id, id, generation(expected)),
     checkpoints: api.checkpoints ? () => api.checkpoints!(profile.id) : undefined,
@@ -76,7 +76,6 @@ export function specialistBackend(api: SpecialistChatBackend, profile: AgentProf
     btwFork: api.btwFork ? (question, answer, folder, expected) => api.btwFork!(profile.id, question, answer, folder, generation(expected)) : undefined,
     fork: api.fork ? (keep, expected) => api.fork!(profile.id, keep, generation(expected)) : undefined,
     continueNew: api.continueNew ? expected => api.continueNew!(profile.id, generation(expected)) : undefined,
-    paste: api.paste,
     switchSpecialist: api.switchTo ? (executor, expected) => api.switchTo!(profile.id, executor, generation(expected)) : undefined,
     setSpecialistPick: api.pick ? (model, effort, expected) => api.pick!(profile.id, model, effort, generation(expected)) : undefined,
     voice: api.voice ? { start: (tap, expected) => api.voice!.start(profile.id, tap, generation(expected)), stop: api.voice.stop, cancel: api.voice.cancel } : undefined,

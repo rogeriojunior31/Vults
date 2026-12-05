@@ -7,6 +7,7 @@ import { watchChatTextSize } from "../../chat/text-size";
 // conversation in full Markdown: the same chat, so a message sent in either shows in both. Its
 // cards, and the flock's, are answered here while the user is in it (ADR 0006).
 import { Bridge } from "../../bridge";
+import { sharedChat } from "../../chat/shared-backend";
 import { specialistChatApi } from "../../island/specialist-api";
 import { DiffBridge } from "../../diff-bridge";
 import { isLocal, machineLabel } from "../../session-key";
@@ -30,6 +31,7 @@ const nest = createNest(
   document.getElementById("nest")!,
   {
     chat: {
+      ...sharedChat,
       draft: Bridge.chatDraft,
       current: Bridge.chatCurrent,
       saveDraft: Bridge.chatDraftSet,
@@ -42,7 +44,6 @@ const nest = createNest(
       steer: (text: string, generation?: number) => Bridge.chatSteer(text, generation ?? 0),
       reset: (provider, generation) => Bridge.chatReset(provider, generation),
       keyboard: () => {},
-      models: (provider, folder) => Bridge.chatModels(provider, folder),
       pick: (folder) => Bridge.chatPick(folder),
       projectEngine: (folder) => Bridge.chatProjectDefaults(folder).then(d => d.engine),
       resumeState: () => Bridge.chatResumeState(),
@@ -58,7 +59,6 @@ const nest = createNest(
       memory: (text, folder, generation) => Bridge.memoryCommand(text, folder, generation),
       handoff: (text, folder, generation) => Bridge.continueCommand(text, folder, generation),
       setAccess: (access) => Bridge.setChatAccess(access),
-      openSettings: () => void Bridge.openSettings("chat"),
     setNative: (on) => Bridge.setNativeChat(on),
     switchEngine: (provider, generation) => Bridge.chatSwitchEngine(provider, generation),
     fork: (keep, generation) => Bridge.chatFork(keep, generation),
@@ -68,17 +68,8 @@ const nest = createNest(
     rewind: (keepTurns, restoreFiles, seenMark, generation, undo) => Bridge.chatRewind({ kind: "zeca" }, keepTurns, restoreFiles, seenMark, generation, undo),
     btw: (question, folder, generation) => Bridge.chatBtw({ kind: "zeca" }, question, folder, generation),
     btwFork: (question, answer, folder, generation) => Bridge.chatBtwFork({ kind: "zeca" }, question, answer, folder, generation),
-    signIn: (provider, folder) => Bridge.chatSignIn(provider, folder),
-    paths: (folder, query) => Bridge.chatPaths(folder, query),
-    paste: (name, bytes) => Bridge.chatPaste(name, bytes),
     reply: (id, text) => Bridge.chatReply(id, text),
-    pickFolder: (title) => Bridge.chatPickFolder(title),
-    checkFolder: (path) => Bridge.chatCheckFolder(path),
-    recentFolders: () => Bridge.chatRecentFolders(),
-    worktreePlan: (folder) => Bridge.chatWorktreePlan(folder),
-    worktreeAdd: (folder, path, branch) => Bridge.chatWorktreeAdd(folder, path, branch),
     skills: (folder) => Bridge.chatSkills(folder),
-      engines: (folder) => Bridge.chatEngines(folder),
       openFlock: () => void changeSize(async () => nest.open("flock")),
       pickFiles: (title) => Bridge.chatPickFiles(title),
       voice: {

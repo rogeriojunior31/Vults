@@ -3,6 +3,7 @@ import { applyTheme } from "../theme";
 import { watchChatTextSize } from "../chat/text-size";
 // The island window: Tauri in, DOM out.
 import { Bridge, type Place } from "../bridge";
+import { sharedChat } from "../chat/shared-backend";
 import { specialistChatApi } from "./specialist-api";
 import * as Dock from "./dock";
 import { setZecaLook, setZecaSpecies } from "./flock";
@@ -82,6 +83,7 @@ const island = createIsland(document.getElementById("island")!, {
   mergeRow: (connector, item) => void Bridge.boardMerge(connector, item).catch(() => island.merged(connector, item, t("The app did not take it."))),
   connectorStatus: (id) => Bridge.connectorsStatus().then((all) => all.find((c) => c.id === id) ?? null),
   chat: {
+    ...sharedChat,
     draft: Bridge.chatDraft,
     current: Bridge.chatCurrent,
     saveDraft: Bridge.chatDraftSet,
@@ -93,7 +95,6 @@ const island = createIsland(document.getElementById("island")!, {
     stop: () => void Bridge.chatStop(),
     steer: (text: string, generation?: number) => Bridge.chatSteer(text, generation ?? 0),
     reset: (provider, generation) => Bridge.chatReset(provider, generation),
-    models: (provider, folder) => Bridge.chatModels(provider, folder),
     conversations: () => Bridge.chatConversations(),
     open: (id, generation) => Bridge.chatOpen(id, generation),
     rename: (id, title) => Bridge.chatRename(id, title),
@@ -112,7 +113,6 @@ const island = createIsland(document.getElementById("island")!, {
     resumeCancel: () => Bridge.chatResumeCancel(),
     keyboard: (on, exclusive) => void Bridge.islandKeyboard(on, exclusive),
     setAccess: (access) => Bridge.setChatAccess(access),
-    openSettings: () => void Bridge.openSettings("chat"),
     setNative: (on) => Bridge.setNativeChat(on),
     switchEngine: (provider, generation) => Bridge.chatSwitchEngine(provider, generation),
     continueNew: (generation) => Bridge.chatContinue(generation),
@@ -121,17 +121,8 @@ const island = createIsland(document.getElementById("island")!, {
     rewind: (keepTurns, restoreFiles, seenMark, generation, undo) => Bridge.chatRewind({ kind: "zeca" }, keepTurns, restoreFiles, seenMark, generation, undo),
     btw: (question, folder, generation) => Bridge.chatBtw({ kind: "zeca" }, question, folder, generation),
     btwFork: (question, answer, folder, generation) => Bridge.chatBtwFork({ kind: "zeca" }, question, answer, folder, generation),
-    signIn: (provider, folder) => Bridge.chatSignIn(provider, folder),
-    paths: (folder, query) => Bridge.chatPaths(folder, query),
-    paste: (name, bytes) => Bridge.chatPaste(name, bytes),
     reply: (id, text) => Bridge.chatReply(id, text),
-    pickFolder: (title) => Bridge.chatPickFolder(title),
-    checkFolder: (path) => Bridge.chatCheckFolder(path),
-    recentFolders: () => Bridge.chatRecentFolders(),
-    worktreePlan: (folder) => Bridge.chatWorktreePlan(folder),
-    worktreeAdd: (folder, path, branch) => Bridge.chatWorktreeAdd(folder, path, branch),
     skills: (folder) => Bridge.chatSkills(folder),
-    engines: (folder) => Bridge.chatEngines(folder),
     voice: {
       start: (tap, generation) => Bridge.voiceStart(tap, generation),
       stop: () => Bridge.voiceStop(),

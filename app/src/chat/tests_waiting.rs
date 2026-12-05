@@ -353,21 +353,19 @@ fn an_island_drop_goes_to_the_chat_it_shows() {
         recipient: None,
     };
     let out = for_recipient(dropped(vec!["/home/me/src".into()]), Some("custom-3".into()));
-    assert!(out.folders.is_empty());
     assert_eq!(
-        out.refused
-            .iter()
-            .map(|r| (r.name.as_str(), r.reason))
-            .collect::<Vec<_>>(),
-        [("src", "folder")]
+        out.folders,
+        ["/home/me/src"],
+        "a specialist takes a folder as Zeca does"
     );
+    assert!(out.refused.is_empty());
     assert_eq!(out.copied, ["/inbox/a.txt"]);
     assert_eq!(out.recipient.as_deref(), Some("custom-3"));
     let zeca = for_recipient(dropped(vec!["/home/me/src".into()]), None);
     assert_eq!(
         zeca.folders,
         ["/home/me/src"],
-        "Zeca's chat still takes a folder by its path"
+        "Zeca's chat takes a folder by its path"
     );
 }
 

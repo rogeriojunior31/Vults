@@ -83,21 +83,9 @@ fn send_files(app: &AppHandle, dropped: &[PathBuf], to: &'static str, recipient:
     });
 }
 
-/// A specialist takes files, never folders: its project is the one its folder control chose, so a
-/// dropped folder is refused, named, rather than given to it by its path.
+/// The recipient the files go to, Zeca's chat (None) or a specialist's: a dropped folder goes as
+/// it does to Zeca, where it works before the first message, else by its path in the draft.
 pub(crate) fn for_recipient(mut out: Dropped, recipient: Option<String>) -> Dropped {
-    if recipient.is_some() {
-        for folder in std::mem::take(&mut out.folders) {
-            let name = Path::new(&folder)
-                .file_name()
-                .map(|n| n.to_string_lossy().into_owned())
-                .unwrap_or(folder);
-            out.refused.push(Refused {
-                name,
-                reason: "folder",
-            });
-        }
-    }
     out.recipient = recipient;
     out
 }

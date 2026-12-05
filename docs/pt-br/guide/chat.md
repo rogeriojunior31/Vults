@@ -1,5 +1,5 @@
 # Conversando com o Zeca
-<!-- source: 8b2ae334d865 -->
+<!-- source: 4e9cc12bcea6 -->
 
 Os painéis laterais redimensionáveis seguem o ponteiro que iniciou o arraste, ignoram toques adicionais e encerram o arraste quando a janela perde o foco. O cancelamento preserva a largura atual e mantém os rascunhos. Quando o espaço limita um painel, o arraste e o redimensionamento pelo teclado partem da largura visível; reduzir apenas o espaço disponível não sobrescreve a largura salva. Os controles de redimensionar e recolher usam a mesma cor de foco de teclado que o restante do tema selecionado.
 
@@ -870,9 +870,11 @@ não habilitam ferramentas da API, GitHub ou acesso ao projeto.
 
 Arquivos soltos na ilha vão para o chat que o Quick mostra: com um especialista na tela, eles viram
 anexos dele, como se escolhidos pelo clipe, com o Zeca ligado ou não. Valem as mesmas regras: cópias
-na caixa de entrada privada, os mesmos limites, e só os arquivos que você soltou. Uma pasta solta é
-recusada e nomeada: o projeto de um especialista é o que o controle de pasta dele escolheu, nunca um
-dado por um arraste. Arquivos soltos enquanto você trocava de destinatário não são anexados ao novo;
+na caixa de entrada privada, os mesmos limites, e só os arquivos que você soltou. Uma pasta solta vai
+como no chat do Zeca: antes da primeira mensagem ela vira o projeto do especialista, depois entra no
+rascunho pelo caminho. O @ de um especialista lista os arquivos da pasta dele (nunca as sessões do
+bando), e o menu de pasta dele oferece um caminho digitado, uma pasta escolhida e uma nova worktree,
+como o do Zeca. Arquivos soltos enquanto você trocava de destinatário não são anexados ao novo;
 solte-os de novo.
 
 A escolha ainda não enviada permanece no perfil enquanto o app está aberto e sobrevive ao fechamento

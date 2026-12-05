@@ -480,7 +480,7 @@ export class ChatPanel {
       element: this.element,
       input: this.input,
       specialist: !!this.opts.specialist,
-      get enabled() { return self.enabled; },
+      get enabled() { return self.enabled || !!self.opts.specialist; },
       get provider() { return self.provider; },
       get native() { return self.native; },
       get folder() { return self.folder; },
@@ -1472,7 +1472,7 @@ export class ChatPanel {
   /** *In a new worktree* (section 4, step 8): the place menu says where it would go and on which
    *  branch; nothing is made until the user clicks Create. False where there is none to offer. */
   offerWorktree(from: string | null = this.folder): boolean {
-    if (!from || !this.backend.worktreePlan || this.opts.specialist || this.navigating || this.provider === "api") return false;
+    if (!from || !this.backend.worktreePlan || this.navigating || this.provider === "api") return false;
     const offer = { from, plan: null as WorktreePlan | null, error: "", making: false };
     this.worktreeOffer = offer;
     this.menuOpen = true;
@@ -1508,7 +1508,7 @@ export class ChatPanel {
   private worktreeBox(): HTMLElement[] {
     const offer = this.worktreeOffer;
     if (!offer) {
-      if (!this.folder || !this.backend.worktreePlan || this.opts.specialist) return [];
+      if (!this.folder || !this.backend.worktreePlan) return [];
       const start = el("button", { class: "menu-item place-worktree-start", onclick: () => { this.offerWorktree(this.folder); } },
         icon("branch", 13), el("span", { text: t("In a new worktree…") }));
       start.title = t("Start in a new git worktree of this folder's repository, on a branch of its own.");
@@ -1829,11 +1829,11 @@ export class ChatPanel {
     this.paintDrop();
     // A folder dropped on a chat that hasn't started is where it works; on one going, it goes into
     // the draft by its path, for the agent to look in.
-    if (folders.length === 1 && !paths.length && !this.started && !this.messages.length && !this.opts.specialist && this.provider !== "api") {
+    if (folders.length === 1 && !paths.length && !this.started && !this.messages.length && this.provider !== "api") {
       this.setPlace(folders[0]);
       folders = [];
     }
-    if (folders.length && !this.opts.specialist) {
+    if (folders.length) {
       const refs = folders.map(f => /[\s"]/u.test(f) ? `@${JSON.stringify(f)}` : `@${f}`).join(" ");
       this.input.value = this.input.value ? `${this.input.value.replace(/\s+$/u, "")} ${refs} ` : `${refs} `;
       this.grow(); this.paintSend(); this.keepDraft();

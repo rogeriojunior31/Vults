@@ -2775,6 +2775,18 @@ console.log("check-surface-continuity: per-profile GitHub enable/disable, exact 
 }
 console.log("check-surface-continuity: cached connector grants keep profile/provider scope, versions, failed drafts, duplicate guards and chat notices independent");
 
+// A specialist gets every chat tool that does not depend on who speaks, and a dropped folder is its project.
+{
+ const shared={models:async()=>[],engines:async()=>({}),signIn:async()=>{},paths:async()=>[],paste:async()=>"",pickFolder:async()=>null,checkFolder:async p=>p,recentFolders:async()=>[],worktreePlan:async()=>({path:"/w",branch:"b",base:"main"}),worktreeAdd:async()=>"/w",openSettings(){}};
+ const identity={name:"Developer",revision:1,species:"atratus",look:"none",state:{version:0,archived:false,defaults:{executor:"claude",model:null,effort:null}}};
+ const backend=specialistBackend({shared,current:async()=>{throw "unused";},conversations:async()=>[],send:async()=>{},open:async()=>{throw "unused";},reset:async()=>{throw "unused";},stop:async()=>{},decide:async()=>{},saveDraft:async()=>{},rename:async()=>{},remove:async()=>({current:false,reset:null})},{id:"developer"},identity);
+ for (const key of Object.keys(shared)) assert.equal(typeof backend[key],"function",`A specialist gets the shared ${key}`);
+ const panel=new ChatPanel(backend,()=>{},{window:"nest",specialist:identity});document.body.replaceChildren(panel.element);panel.generation=3;panel.restored=true;
+ panel.attach([],[],["/projects/app"]);assert.equal(panel.folder,"/projects/app","A folder dropped before the first message is where the specialist works");
+ panel.toggle(false);panel.element.remove();
+}
+console.log("check-surface-continuity: a specialist shares the chat's folder, @, worktree, engine and model tools; a dropped folder is its project");
+
 // Selecting Codex in conversation setup must reach native admission as Codex.
 {
  const writes=[];const identity={name:"Developer",revision:1,species:"atratus",look:"none",state:{version:0,archived:false,defaults:{executor:"claude",model:null,effort:null}}};

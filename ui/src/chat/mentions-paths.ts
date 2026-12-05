@@ -110,7 +110,6 @@ export class ChatMentionsController {
   }
 
   refresh(): void {
-    if (this.host.specialist) return;
     if (!this.host.enabled) {
       this.close();
       return;
@@ -120,6 +119,11 @@ export class ChatMentionsController {
     const before = input.value.slice(0, end);
     // `/` at the start of the draft: the chat's own commands.
     const slash = /^\/([a-z0-9_:-]*)$/u.exec(before)?.[1];
+    // A specialist takes no flock mentions nor Zeca's commands: its @ lists only its folder's files.
+    if (slash !== undefined && this.host.specialist) {
+      this.close();
+      return;
+    }
     if (slash !== undefined) {
       if (this.host.hasMenuOpen()) this.host.closeMenus();
       this.start = 0;
@@ -160,15 +164,16 @@ export class ChatMentionsController {
     if (this.host.hasMenuOpen()) this.host.closeMenus();
     const previous = this.rows[this.index]?.mention.token;
     const rows: MentionRow[] = [];
-    const projects = new Map(this.host.sessions.filter(s => s.cwd).map(s => [s.cwd!, s.project]));
+    const sessions = this.host.specialist ? [] : this.host.sessions;
+    const projects = new Map(sessions.filter(s => s.cwd).map(s => [s.cwd!, s.project]));
     for (const [cwd, project] of projects) {
       const duplicates = [...projects.values()].filter(p => p === project).length > 1;
       const label = t("Project: {project}", { project });
       const tokenLabel = duplicates ? t("Project: {project}", { project: cwd }) : label;
       rows.push({ label, detail: cwd, mention: { token: `@${JSON.stringify(tokenLabel)}`, target: { kind: "project", cwd } } });
     }
-    for (const s of this.host.sessions) {
-      rows.push({ ...sessionMention(s, this.host.sessions), detail: [s.cwd, s.id].filter(Boolean).join(" · ") });
+    for (const s of sessions) {
+      rows.push({ ...sessionMention(s, sessions), detail: [s.cwd, s.id].filter(Boolean).join(" · ") });
     }
     this.start = end - (typed.length + 1);
     const pathRows: MentionRow[] = [];

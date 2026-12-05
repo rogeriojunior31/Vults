@@ -1,6 +1,7 @@
 // A specialist's chat commands, one list for every surface (the Nest and Quick): a feature wired
 // here reaches both. Each is the chat's own command scoped to the profile, or its read-only reads.
 import { Bridge } from "../bridge";
+import { sharedChat } from "../chat/shared-backend";
 import type { SpecialistChatBackend } from "./specialist";
 
 const actor = (profile: string) => ({ kind: "specialist" as const, profile });
@@ -28,9 +29,7 @@ export const specialistChatApi: SpecialistChatBackend = {
   btwFork: (profile, question, answer, folder, generation) => Bridge.chatBtwFork(actor(profile), question, answer, folder, generation),
   fork: (profile, keep, generation) => Bridge.chatFork(keep, generation, actor(profile)),
   continueNew: (profile, generation) => Bridge.chatContinue(generation, actor(profile)),
-  paste: Bridge.chatPaste,
-  models: Bridge.chatModels,
-  engines: Bridge.chatEngines,
+  shared: sharedChat,
   pick: Bridge.specialistChatPick,
   switchTo: Bridge.specialistChatSwitch,
   voice: { start: (profile, tap, generation) => Bridge.voiceStart(tap, generation, profile), stop: () => Bridge.voiceStop(), cancel: () => void Bridge.voiceCancel() },

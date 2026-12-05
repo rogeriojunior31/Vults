@@ -801,8 +801,10 @@ or project access.
 
 Files dropped on the island go to the chat Quick shows: with a specialist shown, they are its
 attachments, as if picked with its paperclip, Zeca on or off. The same rules apply: copies in the
-private inbox, the same limits, and only the files you dropped. A dropped folder is refused and
-named: a specialist's project is the one its folder control chose, never one given by a drop. Files
+private inbox, the same limits, and only the files you dropped. A dropped folder goes as in Zeca's
+chat: before the first message it becomes the specialist's project, later it goes into the draft by
+its path. A specialist's @ lists its folder's files (never the flock's sessions), and its folder
+menu offers a typed path, a chosen folder and a new worktree, as Zeca's does. Files
 dropped while you switched recipients are not attached to the new one; drop them again.
 
 The unsent choice stays with that profile while the app runs and survives closing the Nest or
