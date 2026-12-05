@@ -626,6 +626,16 @@ pub(crate) async fn send(
             );
         }
     }
+    if let Some(profile) = origin.specialist_profile() {
+        let specialists = app.state::<SpecialistChatState>();
+        if !specialists.is_front(profile, &state) {
+            specialists.settle(&state);
+            let _ = app.emit(
+                "chat-behind",
+                serde_json::json!({ "profile": profile, "conversation": state.current().map(|c| c.0), "ended": true }),
+            );
+        }
+    }
     crate::runtime::recheck(&app);
     drop(chat);
     Ok(())
@@ -696,10 +706,8 @@ pub async fn keep_cut_turns(app: &AppHandle) {
         crate::resume::cancel_all(app);
     }
     let mut states: Vec<ChatState> = app.try_state::<ChatHost>().map(|h| h.all()).unwrap_or_default();
-    if let Some(specialists) = app.try_state::<SpecialistChatState>()
-        && let Ok(runtimes) = specialists.0.lock()
-    {
-        states.extend(runtimes.values().cloned());
+    if let Some(specialists) = app.try_state::<SpecialistChatState>() {
+        states.extend(specialists.all());
     }
     let now = crate::traces::now_ms();
     for state in states {
@@ -726,7 +734,7 @@ pub fn any_busy(app: &AppHandle) -> bool {
     busy(app)
         || app
             .try_state::<SpecialistChatState>()
-            .is_some_and(|s| s.0.lock().is_ok_and(|r| r.values().any(replying)))
+            .is_some_and(|s| s.all().iter().any(replying))
 }
 
 /// The saved record of the chat's conversation was removed (Clear history): the next message

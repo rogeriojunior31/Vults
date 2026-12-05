@@ -162,7 +162,12 @@ pub struct ConversationSnapshot {
 }
 
 #[derive(Debug, Default)]
-pub struct SpecialistChatState(pub(crate) std::sync::Mutex<HashMap<String, ChatState>>);
+pub struct SpecialistChatState(
+    /// Each profile's front.
+    pub(crate) std::sync::Mutex<HashMap<String, ChatState>>,
+    /// Conversations replying behind their profile's front (specialist_behind).
+    pub(crate) std::sync::Mutex<Vec<(String, ChatState)>>,
+);
 
 impl SpecialistChatState {
     pub(crate) fn runtime(&self, profile: &str, snapshot: &Snapshot) -> Result<ChatState, String> {
@@ -183,10 +188,7 @@ impl SpecialistChatState {
     }
 
     pub(crate) fn pending_count(&self) -> usize {
-        self.0
-            .lock()
-            .map(|runtimes| runtimes.values().map(|state| state.waiting.pending_count()).sum())
-            .unwrap_or_default()
+        self.all().iter().map(|state| state.waiting.pending_count()).sum()
     }
 }
 

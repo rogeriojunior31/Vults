@@ -1285,11 +1285,11 @@ export class ChatPanel {
     this.input.focus();
   }
 
-  /** Another conversation can be opened or started now. Zeca's own goes on replying behind it
-   *  (R7); a specialist's, or one with messages queued for after its turn, waits. */
+  /** Another conversation can be opened or started now. One replying goes on behind it (R7),
+   *  a specialist's too; one with messages queued for after its turn waits. */
   canLeave(): boolean {
     if (this.navigating || this.historyPending || this.specialistChoiceSaving) return false;
-    return !this.busy || (!this.opts.specialist && !this.queued.length);
+    return !this.busy || !this.queued.length;
   }
 
   /** A turn runs: no other conversation can be opened or started until it ends. */

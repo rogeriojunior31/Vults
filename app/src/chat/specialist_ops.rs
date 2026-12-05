@@ -11,8 +11,9 @@ use crate::paths;
 use super::actor::{ChatState, Draft, DraftView, Live, SpecialistChatState};
 use super::drop_ops::{Dropped, MAX_ATTACHMENTS, PICKING, copy_dropped};
 use super::engine_ops::{engine_label, engine_provider, restore_conversation};
-use super::history_ops::{LineView, Opened, continued_handoff, history_owner, opened_specialist};
+use super::history_ops::{Opened, continued_handoff, history_owner, opened_specialist};
 use super::routing::{Origin, Sync, specialist_sync};
+use super::specialist_behind::specialist_opened;
 use super::specialist_defaults::{
     check_specialist_state, new_specialist, profile_access_key, snapshot_revision, specialist_brief,
     specialist_project, specialist_route, specialist_runtime, specialist_snapshot, turn_profile,
@@ -52,6 +53,9 @@ pub struct SpecialistConversationView {
     pub(crate) profile_revision: u32,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) schedule: Option<ScheduleOriginView>,
+    /// Replying behind the one shown, and whether a card waits on it there.
+    pub(crate) running: bool,
+    pub(crate) waiting: bool,
 }
 
 #[derive(serde::Serialize)]
@@ -119,6 +123,8 @@ pub(crate) fn specialist_conversation_view(
             | vults_store::profiles::Source::Custom { revision, .. } => *revision,
         },
         schedule: None,
+        running: false,
+        waiting: false,
     })
 }
 
@@ -163,15 +169,16 @@ pub async fn specialist_chat_conversations(
     if !preset && !known_custom {
         return Err("That profile is unavailable.".into());
     }
-    let current = app
-        .state::<SpecialistChatState>()
-        .existing(&profile)?
-        .and_then(|state| state.current());
+    let specialists = app.state::<SpecialistChatState>();
+    let current = specialists.existing(&profile)?.and_then(|state| state.current());
+    let behind = specialists.behind(&profile);
     Ok(conversations
         .into_iter()
         .filter_map(|conversation| specialist_conversation_view(conversation, &profile))
         .map(|mut view| {
             view.current = current == Some(ConversationId(view.id));
+            let back = behind.iter().find(|(id, _)| id.0 == view.id);
+            (view.running, view.waiting) = (back.is_some(), back.is_some_and(|(_, waiting)| *waiting));
             view.schedule = origins.get(&view.id).cloned().map(ScheduleOriginView::from);
             view
         })
@@ -211,77 +218,8 @@ pub async fn specialist_chat_current(
 ) -> Result<SpecialistCurrent, String> {
     specialist_route(&window)?;
     let state = specialist_runtime(&app, &profile).await?;
-    let (generation, id, live) = state.read_slot(|slot| {
-        (
-            slot.generation,
-            slot.current,
-            (
-                slot.live.busy,
-                slot.live.tools,
-                slot.live.started,
-                slot.live.sent.clone(),
-                slot.live.text.clone(),
-                slot.live.outside.clone(),
-                slot.live.activity.clone(),
-                slot.live.permissions.clone(),
-            ),
-        )
-    })?;
-    let Some(id) = id else {
-        return specialist_current_view(&state, None);
-    };
-    let (busy, tools, started, sent, text, outside, activity, permissions) = live;
-    let (c, lines, schedule_origin) = super::store(move |s| {
-        Ok((
-            s.conversation(id)?,
-            s.conversation_messages(id)?,
-            s.conversation_schedule_origin(id.0)?,
-        ))
-    })
-    .await?;
-    let Some(c) = c.filter(|c| {
-        c.profile
-            .as_ref()
-            .is_some_and(|p| profile_access_key(p) == profile)
-    }) else {
-        return specialist_current_view(&state, None);
-    };
-    let pinned = c.profile.as_ref().expect("filtered specialist conversation");
-    let profile_title = pinned.title.clone();
-    let profile_revision = snapshot_revision(pinned);
-    let mut opened = opened_specialist(c, lines, started).ok_or("That conversation's engine is unknown.")?;
-    opened.profile_title = Some(profile_title);
-    opened.profile_revision = Some(profile_revision);
-    opened.schedule_origin = schedule_origin.map(ScheduleOriginView::from);
-    if busy {
-        if let Some((text, files)) = sent
-            && !opened
-                .lines
-                .last()
-                .is_some_and(|l| l.who == "you" && l.text == text)
-        {
-            opened.lines.push(LineView {
-                who: "you".into(),
-                text,
-                files,
-                ms: None,
-            });
-        }
-        opened.busy = true;
-        opened.tools = tools;
-        opened.partial = text;
-        opened.activity = activity;
-        opened.waiting = state.waiting.shown();
-        for waiting in &mut opened.waiting {
-            if let Some(detail) = permissions.get(&waiting.id) {
-                waiting.detail = detail.clone();
-            }
-            waiting.detail.outside.clone_from(&outside);
-        }
-    }
-    state.check_generation(generation)?;
-    opened.generation = generation;
-    specialist_current_view(&state, Some(opened))
+    let opened = specialist_opened(&state, &profile).await?;
+    specialist_current_view(&state, opened)
 }
 
 pub(crate) fn choice_editable(state: &ChatState, chat: &Chat, generation: u32) -> Result<(), String> {
@@ -518,8 +456,18 @@ pub async fn specialist_chat_open(
     generation: u32,
 ) -> Result<Opened, String> {
     specialist_route(&window)?;
-    let state = specialist_runtime(&app, &profile).await?;
-    let mut chat = state.navigation(generation)?;
+    let front = specialist_runtime(&app, &profile).await?;
+    front.check_generation(generation)?;
+    let specialists = app.state::<SpecialistChatState>();
+    // Still replying behind the front: it comes back as it is, its reply going on (R7).
+    if let Some(back) = specialists.bring(&profile, ConversationId(id)) {
+        crate::runtime::recheck(&app);
+        return specialist_opened(&back, &profile)
+            .await?
+            .ok_or_else(|| "That conversation is gone.".to_string());
+    }
+    let state = specialists.ready(&profile, generation)?;
+    let mut chat = state.navigation(state.generation())?;
     specialist_load(
         &app,
         &state,
@@ -630,8 +578,10 @@ pub async fn specialist_chat_reset(
     let key = profile.clone();
     let preferences = super::store(move |s| s.agent_profile_state(&key)).await?;
     check_specialist_state(&preferences)?;
-    let state = specialist_runtime(&app, &profile).await?;
-    let mut chat = state.navigation(generation)?;
+    specialist_runtime(&app, &profile).await?;
+    // A reply going on stays behind, in its conversation (R7).
+    let state = app.state::<SpecialistChatState>().ready(&profile, generation)?;
+    let mut chat = state.navigation(state.generation())?;
     let snapshot = specialist_snapshot(&profile).await?;
     *chat = Chat::specialist(
         vults_agents::driver::Spec::in_dir(paths::chat_dir()),

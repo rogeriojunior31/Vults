@@ -23,9 +23,7 @@ pub(crate) const SHARED_CHECKOUT: &str = "Another conversation is working in thi
 /// Every conversation with a live state, Zeca's and the specialists'.
 pub(crate) fn every_state<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> Vec<ChatState> {
     let mut all = app.state::<ChatHost>().all();
-    if let Ok(specialists) = app.state::<SpecialistChatState>().0.lock() {
-        all.extend(specialists.values().cloned());
-    }
+    all.extend(app.state::<SpecialistChatState>().all());
     all
 }
 
@@ -137,6 +135,15 @@ pub(crate) fn route_delta(app: &AppHandle, state: &ChatState, profile: Option<&s
         let _ = app.emit(
             "chat-behind",
             serde_json::json!({ "conversation": state.current().map(|c| c.0), "waiting": matches!(delta, Delta::Permission { .. }) }),
+        );
+        return;
+    }
+    if let Some(profile) = profile
+        && !app.state::<SpecialistChatState>().is_front(profile, state)
+    {
+        let _ = app.emit(
+            "chat-behind",
+            serde_json::json!({ "profile": profile, "conversation": state.current().map(|c| c.0), "waiting": matches!(delta, Delta::Permission { .. }) }),
         );
         return;
     }

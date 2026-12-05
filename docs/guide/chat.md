@@ -392,9 +392,9 @@ keeps the project at the top, and an archive, which takes it out of the list and
 projects* at the end, where **Bring back** returns it. Neither touches its conversations, and a
 search still finds them.
 
-While Zeca replies you can open another conversation or start a new one: his reply goes on behind
+While Zeca or a specialist replies you can open another of that chat's conversations or start a new one: the reply goes on behind
 it, *Replying…* beside it in Recent (*Waiting for you* while a card of its waits for your answer), and
-opening it again shows the reply as it goes, with that card to answer there; nothing answers it for you. A conversation with messages queued for after its reply, and a specialist's, wait for
+opening it again shows the reply as it goes, with that card to answer there; nothing answers it for you. A conversation with messages queued for after its reply waits for
 the reply to end.
 
 Quitting Vults from the tray while a turn runs, in Zeca's chat or a specialist's, asks first: quitting

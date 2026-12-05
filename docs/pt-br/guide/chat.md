@@ -1,5 +1,5 @@
 # Conversando com o Zeca
-<!-- source: 1389982284b8 -->
+<!-- source: d00957c41f8e -->
 
 Os painéis laterais redimensionáveis seguem o ponteiro que iniciou o arraste, ignoram toques adicionais e encerram o arraste quando a janela perde o foco. O cancelamento preserva a largura atual e mantém os rascunhos. Quando o espaço limita um painel, o arraste e o redimensionamento pelo teclado partem da largura visível; reduzir apenas o espaço disponível não sobrescreve a largura salva. Os controles de redimensionar e recolher usam a mesma cor de foco de teclado que o restante do tema selecionado.
 
@@ -414,11 +414,11 @@ projeto também tem um alfinete, que mantém o projeto no topo, e um arquivar, q
 põe em *archived projects* no fim, de onde **Bring back** o traz de volta. Nenhum dos dois mexe nas
 conversas dele, e uma busca continua achando-as.
 
-Enquanto o Zeca responde, você pode abrir outra conversa ou começar uma nova: a resposta dele continua
+Enquanto o Zeca ou um especialista responde, você pode abrir outra conversa daquele chat ou começar uma nova: a resposta continua
 por trás, com *Replying…* ao lado dela em Recentes (*Waiting for you* enquanto um card dela espera a sua
 resposta), e reabrir a conversa mostra a resposta enquanto ela vem, com esse card para você responder
 ali; nada o responde por você. Uma conversa com mensagens na fila para depois da
-resposta, e a de um especialista, esperam a resposta terminar.
+resposta espera a resposta terminar.
 
 Sair do Vults pela bandeja enquanto um turno roda, no chat do Zeca ou de um especialista, pergunta antes:
 sair interrompe o turno; o que ele disse até aqui fica na conversa, marcado como interrompido, e uma

@@ -15,6 +15,7 @@ mod lineage_ops;
 mod models_ops;
 mod plan_ops;
 mod routing;
+mod specialist_behind;
 mod specialist_defaults;
 mod specialist_ops;
 mod specialist_pick;
