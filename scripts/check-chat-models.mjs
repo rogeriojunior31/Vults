@@ -683,7 +683,8 @@ for (const surface of ["island", "nest"]) {
   historyTrigger.click(); await tick(); assert.equal(folderTrigger.attributes["aria-expanded"], "false");
   assert.equal(historyTrigger.attributes["aria-expanded"], "true");
   let history = menuFor("history"); history.querySelectorAll("button").find(n => n.dataset.choice === "rename-button:42").click(); await tick();
-  let rename = menuFor("history").querySelector("input"); rename.value = "Unfinished title"; rename.setSelectionRange(4, 8); rename.focus();
+  let rename = menuFor("history").querySelector("input");
+  assert.equal(document.activeElement, rename, "Rename puts the cursor in the title"); rename.value = "Unfinished title"; rename.setSelectionRange(4, 8); rename.focus();
   menuChat.relabel(); await tick(); rename = menuFor("history").querySelector("input");
   assert.equal(rename.value, "Unfinished title"); assert.equal(rename.selectionStart, 4); assert.equal(rename.selectionEnd, 8);
   const arrowInText = pressed("ArrowDown"); menuFor("history").listeners.keydown(arrowInText);
