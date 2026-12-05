@@ -7,7 +7,7 @@ use tauri::{AppHandle, Manager};
 use vults_chat::{Chat, Provider};
 use vults_store::conversations::{self, ConversationId};
 
-use super::actor::{ChatHost, ChatState};
+use super::actor::ChatHost;
 use super::engine_ops::{engine_label, engine_provider};
 use super::specialist_defaults::profile_access_key;
 use super::waiting::WaitingView;
@@ -132,72 +132,6 @@ pub(crate) fn history_owner(
         (Some(snapshot), Some(key)) if profile_access_key(snapshot) == key => Ok(()),
         _ => Err(Error::Invalid("That conversation belongs to another profile.")),
     }
-}
-
-/// The conversation the chat is in now, as saved, for a window that opens on it (the Nest).
-#[tauri::command]
-pub async fn chat_current(host: tauri::State<'_, ChatHost>) -> Result<Option<Opened>, String> {
-    current_view(host.front()).await
-}
-
-/// What a window shows for `state`'s conversation: its saved lines and, while it replies, the
-/// reply so far, its activity and the cards it waits on.
-pub(crate) async fn current_view(state: ChatState) -> Result<Option<Opened>, String> {
-    let (generation, id, live) = state.read_slot(|slot| {
-        (
-            slot.generation,
-            slot.current,
-            (
-                slot.live.busy,
-                slot.live.tools,
-                slot.live.started,
-                slot.live.sent.clone(),
-                slot.live.text.clone(),
-                slot.live.outside.clone(),
-                slot.live.activity.clone(),
-                slot.live.permissions.clone(),
-            ),
-        )
-    })?;
-    let Some(id) = id else {
-        return Ok(None);
-    };
-    let (busy, tools, started, sent, text, outside, activity, permissions) = live;
-    let (c, lines) = super::store(move |s| Ok((s.conversation(id)?, s.conversation_messages(id)?))).await?;
-    let Some(mut opened) = c.and_then(|c| opened(c, lines, started)) else {
-        return Ok(None);
-    };
-    if busy {
-        // The turn's own message may not be written yet.
-        if let Some((text, files)) = sent
-            && !opened
-                .lines
-                .last()
-                .is_some_and(|l| l.who == "you" && l.text == text)
-        {
-            opened.lines.push(LineView {
-                who: "you".into(),
-                text,
-                files,
-                ms: None,
-                provider: None,
-            });
-        }
-        opened.busy = true;
-        opened.tools = tools;
-        opened.partial = text;
-        opened.activity = activity;
-        opened.waiting = state.waiting.shown();
-        for w in &mut opened.waiting {
-            if let Some(detail) = permissions.get(&w.id) {
-                w.detail = detail.clone();
-            }
-            w.detail.outside.clone_from(&outside);
-        }
-    }
-    state.check_generation(generation)?;
-    opened.generation = generation;
-    Ok(Some(opened))
 }
 
 /// The saved conversations, the latest used first.

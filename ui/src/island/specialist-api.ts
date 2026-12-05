@@ -8,7 +8,7 @@ const actor = (profile: string) => ({ kind: "specialist" as const, profile });
 const on = (profile: string) => actorChat(actor(profile));
 
 export const specialistChatApi: SpecialistChatBackend = {
-  current: Bridge.specialistChatCurrent,
+  current: (profile) => Bridge.conversationCurrent(actor(profile)),
   choice: Bridge.specialistChatChoiceSet,
   pickFiles: (profile, generation, title) => on(profile).chooseFiles(title, generation),
   saveDraft: (profile, draft, generation) => on(profile).saveDraft(draft, generation),

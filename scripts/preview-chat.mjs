@@ -37,7 +37,7 @@ const conversation = {
 const settings = { theme: document.documentElement.dataset.theme || "dark", zeca: true, nativeChat: true, chatAccess: "ask", chatFallback: null,
   sounds: true, volume: 50, zecaSpecies: "atratus", zecaLook: "auto", flock: "brazil", visitors: true, presence: "island", lang: "en", language: null };
 const fixtures = {
-  appSettings: settings, chatCurrent: conversation, chatDraft: { text: "", files: [], folder: "/home/me/work/vults", provider: "claude", generation: 1 },
+  appSettings: settings, conversationCurrent: conversation, chatDraft: { text: "", files: [], folder: "/home/me/work/vults", provider: "claude", generation: 1 },
   chatEngines: { claude: "signed-in", codex: "signed-in", acp: [] }, conversationList: [
     { id: 1, title: "Settings search misses Dictation", provider: "claude", label: "Claude Code", folder: "/home/me/work/vults", updatedMs: now - 260000, current: true },
     { id: 2, title: "Island geometry on KWin", provider: "codex", label: "Codex", folder: "/home/me/work/vults", updatedMs: now - 86400000, current: false } ],
@@ -68,7 +68,7 @@ writeFileSync(quickPage, `<!doctype html><html lang="en"><head><meta charset="UT
 import { ChatPanel } from "/src/island/chat.ts";
 import { Bridge } from "/src/bridge.ts";
 const chat = new ChatPanel({
-  draft: Bridge.chatDraft, current: Bridge.chatCurrent, saveDraft: async () => {}, send: async () => {}, decide() {}, stop() {},
+  draft: Bridge.chatDraft, current: () => Bridge.conversationCurrent({ kind: "zeca" }), saveDraft: async () => {}, send: async () => {}, decide() {}, stop() {},
   reset: (provider, generation) => Bridge.conversationReset({ kind: "zeca" }, provider, generation), models: Bridge.chatModels, conversations: () => Bridge.conversationList({ kind: "zeca" }), open: (id, generation) => Bridge.conversationOpen({ kind: "zeca" }, id, generation),
   rename: async () => {}, remove: async () => true, pick: Bridge.chatPick, setPick: async () => {}, keyboard() {},
   setAccess: async () => {}, openSettings() {}, setNative: async () => {}, engines: Bridge.chatEngines, openNest() {},

@@ -539,7 +539,7 @@ globalThis.voiceTestBridge = new Proxy({}, { get: (_target, name) => {
       case "chatSend": assert.fail("Dictation never sends a message");
       case "conversationDraftSet": assert.deepEqual(args[0], { kind: "zeca" }); voiceDrafts.push(args[1]); if (voiceSaveFails) throw new Error("Draft save unavailable."); return;
       case "chatDraft": return { text: "Existing draft", files: [], folder: "/work", provider: "claude" };
-      case "chatCurrent": return null;
+      case "conversationCurrent": return null;
       case "chatModels": case "taskAgents": return [];
       case "chatPick": case "shortcutKeys": return {};
       case "apiKeyStatus": return { ready: false, label: "API" };

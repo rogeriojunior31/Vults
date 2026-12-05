@@ -35,7 +35,7 @@ const nest = createNest(
       ...actorChat({ kind: "zeca" }),
       remove: async (id) => (await Bridge.conversationDelete({ kind: "zeca" }, id)).current,
       draft: Bridge.chatDraft,
-      current: Bridge.chatCurrent,
+      current: () => Bridge.conversationCurrent({ kind: "zeca" }),
     takeQueued: (generation) => Bridge.chatTakeQueued(generation),
       prepareZeca: Bridge.chatPrepareZeca,
       send: (text, files, folder, mentions, generation, planMode) => Bridge.chatSend(text, files, folder, mentions, generation, planMode),

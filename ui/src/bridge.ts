@@ -1132,7 +1132,6 @@ export const Bridge = {
   chatBtwFork: (actor: ActorId, question: string, answer: string, folder: string | null, generation?: number) => invoke<OpenedConversation>("chat_btw_fork", { actor, question, answer, folder, generation }),
   /** *Continue in a new conversation*: a new one whose first turn carries what was said in this one. */
   chatContinue: (generation?: number, actor?: ActorId) => invoke<OpenedConversation>("chat_continue", { generation, actor: actor ?? null }),
-  chatCurrent: () => invoke<OpenedConversation | null>("chat_current"),
   chatDraft: () => invoke<ChatDraft>("chat_draft"),
   chatPrepareZeca: (generation?: number) => invoke<void>("chat_prepare_zeca", { generation }),
   chatTakeQueued: (generation?: number) => invoke<ChatQueued | null>("chat_take_queued", { generation }),
@@ -1183,7 +1182,6 @@ export const Bridge = {
   onSpecialistChatSync(cb: (event: SpecialistChatSync) => void): Dispose {
     return onEvent("specialist-chat-sync", cb);
   },
-  specialistChatCurrent: (profile: string) => invoke<SpecialistCurrent>("specialist_chat_current", { profile }),
   specialistChatSend: (profile: string, text: string, generation: number, folder?: string | null, files: string[] = [], planMode?: boolean) => invoke<void>("specialist_chat_send", { profile, text, generation, folder: folder ?? null, files, planMode }),
   specialistChatChoiceSet: (profile: string, choice: AgentDefaults | null, generation: number) => invoke<SpecialistCurrent>("specialist_chat_choice_set", { profile, choice, generation }),
   specialistChatPick: (profile: string, model: string | null, effort: string | null, generation: number) => invoke<void>("specialist_chat_pick", { profile, generation, model, effort }), specialistChatSwitch: (profile: string, executor: AgentDefaults, generation: number) => invoke<OpenedConversation>("specialist_chat_switch", { profile, generation, executor }),
@@ -1202,6 +1200,8 @@ export const Bridge = {
   conversationOpen: (actor: ActorId, id: number, generation?: number) => invoke<OpenedConversation>("conversation_open", { actor, id, generation }),
   /** *New conversation*: Zeca's gives its engine and generation, a specialist's its whole view. */
   conversationReset: <A extends ActorId>(actor: A, provider: ChatProvider | null, generation?: number) => invoke<A extends { kind: "zeca" } ? { provider: ChatProvider; generation: number } : SpecialistCurrent & { provider: ChatProvider }>("conversation_reset", { actor, provider, generation }),
+  /** What a window shows when it opens: Zeca's conversation (or none), a specialist's whole view. */
+  conversationCurrent: <A extends ActorId>(actor: A) => invoke<A extends { kind: "zeca" } ? OpenedConversation | null : SpecialistCurrent>("conversation_current", { actor }),
   conversationStop: (actor: ActorId) => invoke<void>("conversation_stop", { actor }),
   conversationRename: (actor: ActorId, id: number, title: string) => invoke<void>("conversation_rename", { actor, id, title }),
   roosts: () => invoke<RoostView[]>("roosts"),

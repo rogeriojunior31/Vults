@@ -4,7 +4,7 @@ import type { sharedChat } from "../chat/shared-backend";
 import { t } from "../i18n";
 
 export interface SpecialistChatBackend {
-  current: typeof Bridge.specialistChatCurrent;
+  current: (profile: string) => Promise<SpecialistCurrent>;
   choice?: typeof Bridge.specialistChatChoiceSet;
   pickFiles?: (profile: string, generation: number, title: string) => Promise<SpecialistFiles>;
   conversations: (profile: string) => Promise<SpecialistConversationView[]>;

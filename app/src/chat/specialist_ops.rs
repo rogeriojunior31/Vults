@@ -9,7 +9,6 @@ use super::drop_ops::Dropped;
 use super::engine_ops::{engine_label, engine_provider};
 use super::history_ops::Opened;
 use super::routing::Origin;
-use super::specialist_behind::specialist_opened;
 use super::specialist_defaults::{
     check_specialist_state, new_specialist, profile_access_key, snapshot_revision, specialist_brief,
     specialist_project, specialist_route, specialist_runtime, turn_profile,
@@ -193,18 +192,6 @@ pub(crate) fn specialist_current_view(
             conversation,
         })
     })?
-}
-
-#[tauri::command]
-pub async fn specialist_chat_current(
-    app: AppHandle,
-    window: tauri::Webview,
-    profile: String,
-) -> Result<SpecialistCurrent, String> {
-    specialist_route(&window)?;
-    let state = specialist_runtime(&app, &profile).await?;
-    let opened = specialist_opened(&state, &profile).await?;
-    specialist_current_view(&state, opened)
 }
 
 pub(crate) fn choice_editable(state: &ChatState, chat: &Chat, generation: u32) -> Result<(), String> {

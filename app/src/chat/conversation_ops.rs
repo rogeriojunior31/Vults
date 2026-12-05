@@ -235,12 +235,7 @@ pub async fn conversation_open(
     };
     if let Some(back) = back {
         crate::runtime::recheck(&app);
-        let shown = match &actor {
-            ActorId::Zeca => super::history_ops::current_view(back).await?,
-            ActorId::Specialist(profile) => {
-                super::specialist_behind::specialist_opened(&back, profile).await?
-            }
-        };
+        let shown = super::load_ops::shown(&back, &actor).await?;
         return shown.ok_or_else(|| "That conversation is gone.".to_string());
     }
     let state = match &actor {
@@ -390,5 +385,28 @@ pub async fn conversation_reset(
             provider,
             current: specialist_current_view(&state, None)?,
         })),
+    })
+}
+
+/// What a window shows when it opens: Zeca's conversation, if any, or a specialist's whole view.
+#[derive(serde::Serialize)]
+#[serde(untagged)]
+pub enum Current {
+    Zeca(Option<Box<super::history_ops::Opened>>),
+    Specialist(Box<super::specialist_ops::SpecialistCurrent>),
+}
+
+/// `actor`'s conversation in front, its reply so far included while one runs.
+#[tauri::command]
+pub async fn conversation_current(
+    app: AppHandle,
+    window: tauri::Webview,
+    actor: ActorId,
+) -> Result<Current, String> {
+    let state = resolve_actor(&app, &window, &actor).await?;
+    let shown = super::load_ops::shown(&state, &actor).await?;
+    Ok(match actor {
+        ActorId::Zeca => Current::Zeca(shown.map(Box::new)),
+        ActorId::Specialist(_) => Current::Specialist(Box::new(specialist_current_view(&state, shown)?)),
     })
 }

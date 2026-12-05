@@ -5,9 +5,6 @@
 use vults_store::conversations::ConversationId;
 
 use super::actor::{ActorId, ChatState, SpecialistChatState};
-use super::history_ops::{LineView, Opened, opened_specialist};
-use super::specialist_defaults::{profile_access_key, snapshot_revision};
-use super::specialist_ops::ScheduleOriginView;
 
 fn key(profile: &str) -> ActorId {
     ActorId::Specialist(profile.to_owned())
@@ -45,82 +42,6 @@ impl SpecialistChatState {
     pub(crate) fn behind(&self, profile: &str) -> Vec<(ConversationId, bool)> {
         self.0.behind(&key(profile))
     }
-}
-
-/// `state`'s conversation as the chat shows it, its reply so far included while one runs.
-pub(crate) async fn specialist_opened(state: &ChatState, profile: &str) -> Result<Option<Opened>, String> {
-    let (generation, id, live) = state.read_slot(|slot| {
-        (
-            slot.generation,
-            slot.current,
-            (
-                slot.live.busy,
-                slot.live.tools,
-                slot.live.started,
-                slot.live.sent.clone(),
-                slot.live.text.clone(),
-                slot.live.outside.clone(),
-                slot.live.activity.clone(),
-                slot.live.permissions.clone(),
-            ),
-        )
-    })?;
-    let Some(id) = id else {
-        return Ok(None);
-    };
-    let (busy, tools, started, sent, text, outside, activity, permissions) = live;
-    let (c, lines, schedule_origin) = super::store(move |s| {
-        Ok((
-            s.conversation(id)?,
-            s.conversation_messages(id)?,
-            s.conversation_schedule_origin(id.0)?,
-        ))
-    })
-    .await?;
-    let Some(c) = c.filter(|c| {
-        c.profile
-            .as_ref()
-            .is_some_and(|p| profile_access_key(p) == profile)
-    }) else {
-        return Ok(None);
-    };
-    let pinned = c.profile.as_ref().expect("filtered specialist conversation");
-    let profile_title = pinned.title.clone();
-    let profile_revision = snapshot_revision(pinned);
-    let mut opened = opened_specialist(c, lines, started).ok_or("That conversation's engine is unknown.")?;
-    opened.profile_title = Some(profile_title);
-    opened.profile_revision = Some(profile_revision);
-    opened.schedule_origin = schedule_origin.map(ScheduleOriginView::from);
-    if busy {
-        if let Some((text, files)) = sent
-            && !opened
-                .lines
-                .last()
-                .is_some_and(|l| l.who == "you" && l.text == text)
-        {
-            opened.lines.push(LineView {
-                who: "you".into(),
-                text,
-                files,
-                ms: None,
-                provider: None,
-            });
-        }
-        opened.busy = true;
-        opened.tools = tools;
-        opened.partial = text;
-        opened.activity = activity;
-        opened.waiting = state.waiting.shown();
-        for waiting in &mut opened.waiting {
-            if let Some(detail) = permissions.get(&waiting.id) {
-                waiting.detail = detail.clone();
-            }
-            waiting.detail.outside.clone_from(&outside);
-        }
-    }
-    state.check_generation(generation)?;
-    opened.generation = generation;
-    Ok(Some(opened))
 }
 
 #[cfg(test)]
