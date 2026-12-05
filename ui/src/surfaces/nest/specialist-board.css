@@ -202,36 +202,6 @@ section.agent-preview .agent-cancel-btn {
   gap: 7px;
 }
 
-section.agent-preview .agent-preview-editor-grid {
-  gap: 20px;
-  align-items: start;
-}
-
-section.agent-preview .agent-preview-fields {
-  padding: 22px;
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  background: var(--panel);
-  box-shadow: 0 4px 20px color-mix(in srgb, var(--bg) 36%, transparent);
-}
-
-section.agent-preview .agent-preview-aside {
-  display: grid;
-  gap: 16px;
-}
-
-/* Living bird stage behind the specialist portrait */
-section.agent-preview .agent-preview-appearance {
-  padding: 20px 18px 18px;
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  background:
-    radial-gradient(ellipse 84% 56% at 50% 24%, color-mix(in srgb, var(--mark) 18%, transparent), transparent 72%),
-    var(--panel);
-  box-shadow: 0 4px 20px color-mix(in srgb, var(--bg) 36%, transparent);
-}
-
-section.agent-preview .agent-preview-appearance .agent-preview-portrait,
 section.agent-preview .agent-preview-detail .agent-preview-portrait {
   position: relative;
   display: grid;
@@ -242,7 +212,6 @@ section.agent-preview .agent-preview-detail .agent-preview-portrait {
   background: radial-gradient(circle at 50% 60%, color-mix(in srgb, var(--mark) 16%, transparent), transparent 70%);
 }
 
-section.agent-preview .agent-preview-appearance .agent-preview-portrait::after,
 section.agent-preview .agent-preview-detail .agent-preview-portrait::after {
   content: "";
   position: absolute;
@@ -404,7 +373,3 @@ section.agent-preview .agent-preview-save {
 
 /* Nothing picked is not a warning: the count stays quiet at zero. */
 section.agent-preview .agent-preview-count.is-zero { border-color: var(--border); background: transparent; color: var(--fg-dim); }
-/* Only the defaults change here: the bird stays small beside them, not a whole empty column. */
-section.agent-preview .agent-preview-editor-grid.is-defaults { grid-template-columns: 200px minmax(0, 460px); }
-section.agent-preview .agent-preview-editor-grid.is-defaults > .agent-preview-fields { align-self: start; justify-items: center; padding: 16px; }
-@media (max-width: 760px) { section.agent-preview .agent-preview-editor-grid.is-defaults { grid-template-columns: minmax(0, 1fr); } }

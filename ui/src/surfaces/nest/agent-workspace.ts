@@ -155,7 +155,7 @@ export function createAgentWorkspace(presets: AgentProfile[], backend: AgentWork
       capsHost.replaceChildren(renderCapsMatrix(agent.executor));
     };
     paintProvider();
-    return el("fieldset", { class: "agent-preview-defaults" }, el("legend", { class: "agent-studio-title" }, icon("gear", 14, 2), el("span", { text: t("Conversation defaults") })),
+    return el("fieldset", { class: "specialist-engine-fields" }, el("legend", { class: "sr-only", text: t("Conversation defaults") }),
       select(t("Executor"), executors.map(([id, name]) => [id, id === "local" ? t("Local model") : name]), agent.executor, value => {
         agent.executor = value as Executor; agent.provider = value === "local" ? "ollama" : "anthropic"; agent.model = ""; paintProvider();
         const model = modelField.querySelector("input"); if (model) model.value = "";
@@ -215,7 +215,7 @@ export function createAgentWorkspace(presets: AgentProfile[], backend: AgentWork
     };
     const search = el("input"); search.type = "search"; search.value = skillQuery; search.placeholder = t("Search skills"); search.setAttribute("aria-label", t("Search skills"));
     search.addEventListener("input", () => { skillQuery = search.value; paint(); }); paint();
-    return el("section", { class: "agent-preview-skills" }, el("div", { class: "agent-preview-section-heading" }, el("h3", { class: "agent-studio-title" }, icon("zap", 14, 2), el("span", { text: t("Pinned skills") })), count),
+    return el("section", { class: "agent-preview-skills specialist-chapter" }, el("div", { class: "agent-preview-section-heading" }, el("h2", { class: "specialist-chapter-title", text: t("Pinned skills") }), count),
       el("p", { class: "note", text: t("Skills guide the specialist. They do not enable tools or increase access.") }), budget, picked, search, content);
   };
   const editor = (agent: Example) => {
@@ -224,6 +224,7 @@ export function createAgentWorkspace(presets: AgentProfile[], backend: AgentWork
     const name = field(t("Specialist name"), agent.title, value => { agent.title = value; }); name.querySelector("input")!.required = true;
     const instructions = field(t("Instructions"), agent.instructions, value => { agent.instructions = value; }, true);
     const instrArea = instructions.querySelector("textarea")!; instrArea.required = true;
+    instrArea.placeholder = t("For example: You review changes before they ship. Point out bugs and risks with the file and line, and suggest the fix.");
     // The style is one line of the instructions, in English for the model: read back on open, so a
     // saved choice shows pressed and is never lost by editing again.
     const styleRows: Array<[string, string, Array<[string, string, string]>]> = [
@@ -245,7 +246,9 @@ export function createAgentWorkspace(presets: AgentProfile[], backend: AgentWork
     };
     const styleChips = el("div", { class: "specialist-style-chips" });
     for (const [key, label, opts] of styleRows) {
-      const chipRow = el("div", { class: "specialist-style-row" }, el("span", { class: "specialist-style-label", text: label }));
+      const rowLabel = el("span", { class: "specialist-style-label", text: label }); rowLabel.id = `style-${key.toLowerCase()}-${serial}`;
+      const chipRow = el("div", { class: "specialist-style-row" }, rowLabel);
+      chipRow.setAttribute("role", "group"); chipRow.setAttribute("aria-labelledby", rowLabel.id);
       for (const [optId, optLabel, lang] of opts) {
         const chip = button(optLabel, () => {
           styleState[key] = styleState[key] === optId ? "" : optId;
@@ -258,9 +261,23 @@ export function createAgentWorkspace(presets: AgentProfile[], backend: AgentWork
       }
       styleChips.append(chipRow);
     }
-    const appearance = el("section", { class: "agent-preview-appearance" }, portrait(agent),
+    // The bird is the specialist: its name and look lead the page, beside it, not in a form row.
+    const nameInput = name.querySelector("input")!; nameInput.placeholder = t("Name your specialist");
+    name.className = "specialist-identity-name"; name.querySelector("span")!.className = "sr-only";
+    const looks = el("div", { class: "specialist-identity-looks" },
       select(t("Species"), SPECIES.map(s => [s.id, t(s.name)]), agent.species, value => { agent.species = value; scene.update([], null, { clip: "idle", agent: "other", set: dress(speciesSet(value), agent.look) }); }),
       select(t("Accessory"), LOOK_GROUPS.flatMap(g => g.looks).filter(l => l.value !== "auto").map(l => [l.value, t(l.label)]), agent.look, value => { agent.look = value; scene.update([], null, { clip: "idle", agent: "other", set: dress(speciesSet(agent.species), value) }); }));
+    const identity = el("section", { class: "specialist-identity" }, portrait(agent), el("div", { class: "specialist-identity-body" },
+      ...(defaultsOnly ? [el("p", { class: "specialist-identity-title", text: nameOf(original ?? agent) })] : [name, looks])));
+    const chapter = (title: string, note: string, ...body: HTMLElement[]) =>
+      el("section", { class: "specialist-chapter" }, el("h2", { class: "specialist-chapter-title", text: title }), el("p", { class: "note", text: note }), ...body);
+    const personality = chapter(t("Personality"), t("What this specialist does and how it answers. Tone, length and language add one line at the end of the instructions."), instructions, styleChips);
+    // The engine is how it runs, not who it is: folded to one line, open only where it is all you edit.
+    const engineLine = el("span", { class: "specialist-engine-line" });
+    const paintEngine = () => { engineLine.textContent = `${executorName(agent)} · ${agent.model.trim() || t("Default model")}`; };
+    const engine = el("details", { class: "specialist-chapter specialist-engine" },
+      el("summary", {}, icon("chevron", 14, 2), el("h2", { class: "specialist-chapter-title", text: t("Engine") }), engineLine), defaultFields(agent));
+    engine.open = defaultsOnly; engine.addEventListener("change", paintEngine); engine.addEventListener("input", paintEngine); paintEngine();
     const editsAccess = !!original && (defaultsOnly || !original.built_in);
     const tiers: ChatAccess[] = capsOf(agent.executor).acceptEdits || agent.access === "accept-edits" ? ["ask", "accept-edits", "policies", "full"] : ["ask", "policies", "full"];
     // Check before done (SPEC-2): another specialist, never itself, checks this one's answers to Zeca.
@@ -300,9 +317,7 @@ export function createAgentWorkspace(presets: AgentProfile[], backend: AgentWork
     previewPromptBtn.type = "button";
     const testBtn = el("button", { class: "btn secondary agent-cancel-btn", onclick: () => openTestSpecialistModal(agent, { name: agent.title.trim(), executorLabel: executorName(agent), access: agent.access }) }, icon("flask", 13, 2), el("span", { text: t("Check configuration") }));
     testBtn.type = "button";
-    form.append(el("div", { class: `agent-preview-editor-grid${defaultsOnly ? " is-defaults" : ""}` },
-      el("div", { class: "agent-preview-fields" }, ...(defaultsOnly?[portrait(agent)]:[name,instructions,styleChips,skills(agent),trust])),
-      el("aside", { class: "agent-preview-aside" }, ...(defaultsOnly?[]:[appearance]), defaultFields(agent), ...(defaultsOnly?[trust]:[]))),
+    form.append(el("div", { class: "specialist-editor-flow" }, identity, ...(defaultsOnly ? [engine, trust] : [personality, skills(agent), engine, trust])),
       el("footer", { class: "agent-preview-save" }, error, save, (() => { const c = button(t("Cancel"), () => { if(!pending) leave(() => {}); }); c.className = "btn secondary agent-cancel-btn"; return c; })(), el("div", { class: "specialist-save-tools" }, previewPromptBtn, testBtn)));
     return form;
   };
@@ -428,8 +443,8 @@ export function createAgentWorkspace(presets: AgentProfile[], backend: AgentWork
     const backBtn = button(t("Back to specialists"), () => leave(() => {}));
     backBtn.className = "btn secondary agent-back-btn"; backBtn.replaceChildren(icon("arrowLeft", 13, 2), el("span", { text: t("Back to specialists") }));
     // Each editor says what it edits: a new specialist, a copy of a template, one of yours, or only its defaults.
-    const title = defaultsOnly && original ? t("Conversation defaults: {name}", { name: nameOf(original) })
-      : !original ? t("New specialist") : original.built_in ? t("Copy of {name}", { name: nameOf(original) }) : t("Edit {name}", { name: nameOf(original) });
+    const title = defaultsOnly && original ? t("Conversation defaults")
+      : !original ? t("New specialist") : original.built_in ? t("Copy of {name}", { name: nameOf(original) }) : t("Edit specialist");
     root.replaceChildren(el("header", { class: "agent-preview-heading" }, el("div", {}, el("h1", { class: "agent-studio-heading" }, icon("bird", 20, 1.9), el("span", { text: title })),
       ...(defaultsOnly ? [] : [el("p", { class: "note", text: t("Give each specialist a role, a look and its own way of working.") })])), backBtn),
       editor(draft));

@@ -1,0 +1,46 @@
+/* The specialist editor: the bird and its name lead, then one column of chapters (personality,
+   skills, the folded engine, what it may do). Rules separate the chapters; nothing is a card in a
+   card. */
+/* The whole page takes the column's width, so the title, the chapters and the save bar line up. */
+section.agent-preview:not(.is-roster) { max-width: 760px; }
+section.agent-preview .specialist-editor-flow { display: grid; min-width: 0; }
+
+section.agent-preview .specialist-identity { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 24px; padding-bottom: 24px; }
+section.agent-preview .specialist-identity-body { display: grid; gap: 12px; min-width: 0; }
+section.agent-preview .specialist-identity-name input { font: 600 20px/1.3 var(--font); padding: 6px 10px; margin-left: -10px; border: 1px solid transparent; border-bottom-color: var(--control-border); border-radius: var(--radius-control); background: transparent; color: var(--fg); transition: border-color 160ms ease-out, background 160ms ease-out; }
+section.agent-preview .specialist-identity-name input:hover { border-color: var(--border); }
+section.agent-preview .specialist-identity-name input:focus { border-color: var(--control-border); background: var(--float); }
+section.agent-preview .specialist-identity-name input::placeholder { color: var(--fg-muted); font-weight: 400; }
+section.agent-preview .specialist-identity-title { margin: 0; font: 600 20px/1.3 var(--font); }
+section.agent-preview .specialist-identity-looks { display: grid; grid-template-columns: repeat(2, minmax(0, 220px)); gap: 12px; }
+
+section.agent-preview .specialist-chapter { display: grid; gap: 12px; padding: 24px 0; border-top: 1px solid var(--border); min-width: 0; }
+section.agent-preview .specialist-chapter-title { margin: 0; font-size: var(--text-l); }
+section.agent-preview .specialist-chapter > .note { margin-top: -4px; }
+section.agent-preview .specialist-editor-flow textarea { min-height: 160px; resize: vertical; }
+section.agent-preview .specialist-editor-flow > .specialist-trust { padding: 24px 0; }
+
+/* Tone, length and language read as part of the instructions, not as a box of their own. */
+section.agent-preview .specialist-editor-flow .specialist-style-chips { padding: 0; border: 0; background: none; box-shadow: none; }
+
+section.agent-preview .specialist-engine > summary { display: flex; align-items: center; gap: 10px; min-height: 32px; list-style: none; cursor: pointer; color: var(--fg); }
+section.agent-preview .specialist-engine > summary::-webkit-details-marker { display: none; }
+section.agent-preview .specialist-engine > summary > svg { flex: none; color: var(--fg-dim); transition: transform 160ms ease-out; }
+section.agent-preview .specialist-engine[open] > summary > svg { transform: rotate(90deg); }
+section.agent-preview .specialist-engine-line { min-width: 0; overflow-wrap: anywhere; color: var(--fg-dim); font-size: var(--text-s); }
+section.agent-preview .specialist-engine-fields { display: grid; gap: 12px; max-width: 460px; min-width: 0; margin: 4px 0 0; padding: 0; border: 0; }
+
+@media (max-width: 760px) {
+  section.agent-preview .specialist-identity { gap: 16px; padding-bottom: 16px; }
+  section.agent-preview .specialist-identity .agent-preview-hero { width: 96px; height: 88px; }
+  /* The scene sizes its canvas inline; half its 4x drawing keeps 2 px per sprite pixel. */
+  section.agent-preview .specialist-identity .agent-preview-hero canvas { width: 96px !important; height: 88px !important; }
+  section.agent-preview .specialist-identity-looks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  section.agent-preview .specialist-chapter, section.agent-preview .specialist-editor-flow > .specialist-trust { padding: 20px 0; }
+}
+@media (max-width: 480px) {
+  section.agent-preview .specialist-identity-looks { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) {
+  section.agent-preview .specialist-identity-name input, section.agent-preview .specialist-engine > summary > svg { transition: none; }
+}
