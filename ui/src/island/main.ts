@@ -93,7 +93,7 @@ const island = createIsland(document.getElementById("island")!, {
     send: (text, files, folder, mentions, generation, planMode) => Bridge.chatSend(text, files, folder, mentions, generation, planMode),
     savePlan: Bridge.chatSavePlan,
     reset: (provider, generation) => Bridge.chatReset(provider, generation),
-    conversations: () => Bridge.chatConversations(),
+    conversations: () => Bridge.conversationList({ kind: "zeca" }),
     open: (id, generation) => Bridge.chatOpen(id, generation),
     mark: (id, pinned, archived) => Bridge.chatMark(id, pinned, archived),
     openNest: () => void changeView(() => Bridge.openNest("chat")),

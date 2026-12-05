@@ -128,13 +128,10 @@ pub(crate) fn specialist_conversation_view(
 }
 
 /// Specialist history is read only where its chat shows, and only for the selected profile.
-#[tauri::command]
-pub async fn specialist_chat_conversations(
+pub(crate) async fn specialist_conversations(
     app: AppHandle,
-    window: tauri::Webview,
     profile: String,
 ) -> Result<Vec<SpecialistConversationView>, String> {
-    specialist_route(&window)?;
     let preset = vults_zeca::profiles::PRESETS
         .iter()
         .any(|entry| entry.id == profile);

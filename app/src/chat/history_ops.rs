@@ -202,11 +202,8 @@ pub(crate) async fn current_view(state: ChatState) -> Result<Option<Opened>, Str
 }
 
 /// The saved conversations, the latest used first.
-#[tauri::command]
-pub async fn chat_conversations(
-    app: AppHandle,
-    host: tauri::State<'_, ChatHost>,
-) -> Result<Vec<ConversationView>, String> {
+pub(crate) async fn zeca_conversations(app: AppHandle) -> Result<Vec<ConversationView>, String> {
+    let host = app.state::<ChatHost>();
     let state = host.front();
     let current = state.current();
     let running = host.running();

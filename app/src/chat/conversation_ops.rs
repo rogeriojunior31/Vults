@@ -158,3 +158,32 @@ pub async fn conversation_draft_set(
     }
     Ok(())
 }
+
+/// What a list of `actor`'s conversations says about each: Zeca's carry their project and
+/// worktree for Recent's By project, a specialist's the routine that started them.
+#[derive(serde::Serialize)]
+#[serde(untagged)]
+pub enum Listed {
+    Zeca(Vec<super::history_ops::ConversationView>),
+    Specialist(Vec<super::specialist_ops::SpecialistConversationView>),
+}
+
+/// `actor`'s conversations, newest first; never another's.
+#[tauri::command]
+pub async fn conversation_list(
+    app: AppHandle,
+    window: tauri::Webview,
+    actor: ActorId,
+) -> Result<Listed, String> {
+    match actor {
+        ActorId::Zeca => super::history_ops::zeca_conversations(app)
+            .await
+            .map(Listed::Zeca),
+        ActorId::Specialist(profile) => {
+            super::specialist_defaults::specialist_route(&window)?;
+            super::specialist_ops::specialist_conversations(app, profile)
+                .await
+                .map(Listed::Specialist)
+        }
+    }
+}

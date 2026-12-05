@@ -1,4 +1,4 @@
-import type { AgentProfile, Bridge, ChatAnswer, ChatDraft } from "../bridge";
+import type { AgentProfile, Bridge, ChatAnswer, ChatDraft, SpecialistConversationView } from "../bridge";
 import type { ChatBackend, ChatPanelOptions } from "./chat";
 import type { sharedChat } from "../chat/shared-backend";
 import { t } from "../i18n";
@@ -7,7 +7,7 @@ export interface SpecialistChatBackend {
   current: typeof Bridge.specialistChatCurrent;
   choice?: typeof Bridge.specialistChatChoiceSet;
   pickFiles?: typeof Bridge.specialistChatPickFiles;
-  conversations: typeof Bridge.specialistChatConversations;
+  conversations: (profile: string) => Promise<SpecialistConversationView[]>;
   send: typeof Bridge.specialistChatSend;
   savePlan?: typeof Bridge.chatSavePlan;
   open: typeof Bridge.specialistChatOpen;

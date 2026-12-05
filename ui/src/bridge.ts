@@ -1185,8 +1185,6 @@ export const Bridge = {
   onSpecialistChatSync(cb: (event: SpecialistChatSync) => void): Dispose {
     return onEvent("specialist-chat-sync", cb);
   },
-  chatConversations: () => invoke<ConversationView[]>("chat_conversations"),
-  specialistChatConversations: (profile: string) => invoke<SpecialistConversationView[]>("specialist_chat_conversations", { profile }),
   specialistChatCurrent: (profile: string) => invoke<SpecialistCurrent>("specialist_chat_current", { profile }),
   specialistChatSend: (profile: string, text: string, generation: number, folder?: string | null, files: string[] = [], planMode?: boolean) => invoke<void>("specialist_chat_send", { profile, text, generation, folder: folder ?? null, files, planMode }),
   specialistChatOpen: (profile: string, id: number, generation: number) => invoke<OpenedConversation>("specialist_chat_open", { profile, id, generation }),
@@ -1200,6 +1198,8 @@ export const Bridge = {
   /** Deletes one of the actor's conversations; `reset` is a specialist's fresh view when it was the one shown. */
   conversationDelete: (actor: ActorId, id: number) => invoke<{ current: boolean; reset: (SpecialistCurrent & { provider: ChatProvider }) | null }>("conversation_delete", { actor, id }),
   conversationDraftSet: (actor: ActorId, draft: ChatDraft, generation?: number) => invoke<void>("conversation_draft_set", { actor, draft, generation }),
+  /** The actor's own conversations: Zeca's with their project, a specialist's with their routine. */
+  conversationList: <A extends ActorId>(actor: A) => invoke<A extends { kind: "zeca" } ? ConversationView[] : SpecialistConversationView[]>("conversation_list", { actor }),
   conversationStop: (actor: ActorId) => invoke<void>("conversation_stop", { actor }),
   conversationRename: (actor: ActorId, id: number, title: string) => invoke<void>("conversation_rename", { actor, id, title }),
   roosts: () => invoke<RoostView[]>("roosts"),

@@ -49,7 +49,7 @@ const nest = createNest(
       resumeCancel: () => Bridge.chatResumeCancel(),
       setPick: (folder, provider, pick) =>
         Bridge.setChatPick(folder, provider, pick),
-      conversations: () => Bridge.chatConversations(),
+      conversations: () => Bridge.conversationList({ kind: "zeca" }),
       open: (id, generation) => Bridge.chatOpen(id, generation),
       mark: (id, pinned, archived) => Bridge.chatMark(id, pinned, archived),
       memory: (text, folder, generation) => Bridge.memoryCommand(text, folder, generation),
