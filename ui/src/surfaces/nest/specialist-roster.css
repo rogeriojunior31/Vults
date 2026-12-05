@@ -97,3 +97,27 @@ section.agent-preview .specialist-roster .agent-preview-detail > * { width: 100%
   section.agent-preview .specialist-rail-list { overflow: visible; }
   section.agent-preview .specialist-roster .agent-preview-detail { overflow: visible; padding: 16px; scroll-margin-top: 0; }
 }
+
+/* Narrow, the list and the detail are two views: picking opens the detail, Back returns to the list. */
+section.agent-preview .specialist-detail-back { display: none; }
+@media (max-width: 760px) {
+  section.agent-preview .specialist-roster:not(.is-detail) .agent-preview-detail { display: none; }
+  section.agent-preview .specialist-roster.is-detail .specialist-rail { display: none; }
+  section.agent-preview .specialist-roster.is-detail .specialist-detail-back { display: inline-flex; align-self: flex-start; width: auto; }
+}
+section.agent-preview .agent-preview-detail h2[tabindex="-1"]:focus { outline: none; }
+
+/* The detail's pieces: the template rule as one line, the access summary, a text-only action. */
+section.agent-preview .specialist-template-rule { grid-column: 1 / -1; margin: 0; }
+section.agent-preview .specialist-access-tier { display: flex; align-items: flex-start; gap: 10px; }
+section.agent-preview .specialist-access-tier > svg { flex: none; margin-top: 2px; color: var(--fg-dim); }
+section.agent-preview .specialist-access-tier p { margin: 2px 0 0; }
+section.agent-preview .specialist-access-tier.is-full :is(svg, strong) { color: var(--warn); }
+section.agent-preview .specialist-link-btn { justify-self: start; padding: 0; border: 0; background: none; color: var(--mark); font: inherit; font-size: var(--text-s); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+section.agent-preview .specialist-link-btn:hover { color: var(--fg-bright); }
+/* A dark bird keeps its outline on the dark page: a soft light behind the portrait. */
+section.agent-preview :is(.specialist-hub-hero, .specialist-identity) .agent-preview-hero { background: radial-gradient(circle at 50% 58%, color-mix(in srgb, var(--fg) 12%, transparent), transparent 68%); }
+section.agent-preview .specialist-hub-card > .specialist-mini-btn { align-self: flex-start; justify-self: start; }
+section.agent-preview .specialist-link-btn { display: inline-flex; align-items: center; gap: 4px; }
+/* Every hero keeps one height, so the tabs below never jump as the chips wrap. */
+section.agent-preview .specialist-hub-hero { min-height: 134px; }

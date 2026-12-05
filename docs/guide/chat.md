@@ -750,8 +750,8 @@ session, and reopening the conversation keeps it (an API specialist keeps the mo
 Another engine goes on with the same instructions and messages, from what was said so far; an API one
 only in a conversation without a project. Nothing changes while a reply runs. Pasting an image, or
 text too long for the draft, attaches it as in Zeca's chat.
-Each profile has one access setting, independent of Zeca: **Specialists → Access & engine** and
-the access menu in its Chat change the same value. Copies and new agents start with Ask.
+Each profile has one access setting, independent of Zeca: its editor (**Specialists → Access &
+engine → Change access and engine**) and the access menu in its Chat change the same value. Copies and new agents start with Ask.
 
 Quick talks to specialists too. The picker in its chat header chooses Zeca or a profile and shows
 that profile's own conversation, draft and approval cards: the same ones the Nest shows, kept by one

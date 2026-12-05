@@ -81,6 +81,8 @@ export function createAgentWorkspace(presets: AgentProfile[], backend: AgentWork
   let liveSeen = "";
   let refreshCards: (() => void) | null = null;
   let detailTab: SpecialistDetailTab = "overview";
+  // Narrow, the detail is its own view over the list; kept across repaints until Back.
+  let narrowDetail = false;
   let selectedSkillId: string | null = null;
   let draft: Example | null = null;
   // What the draft was when it opened: anything else is unsaved work a leave must ask about.
@@ -350,6 +352,7 @@ export function createAgentWorkspace(presets: AgentProfile[], backend: AgentWork
     };
     saveCurrent = commit;
     form.addEventListener("submit", event => { event.preventDefault(); void commit(); });
+    form.addEventListener("keydown", event => { if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") { event.preventDefault(); void commit(); } });
     const previewPromptBtn = el("button", { class: "btn secondary agent-cancel-btn", onclick: () => openPromptPreviewModal(agent, { name: agent.title.trim() || t("Untitled specialist"), executorLabel: executorName(agent), accessLabel: accessName(agent.access) }) }, icon("file", 13, 2), el("span", { text: t("Preview prompt") }));
     previewPromptBtn.type = "button";
     const testBtn = el("button", { class: "btn secondary agent-cancel-btn", onclick: () => openTestSpecialistModal(agent, { name: agent.title.trim(), executorLabel: executorName(agent), access: agent.access }) }, icon("flask", 13, 2), el("span", { text: t("Check configuration") }));
@@ -370,18 +373,26 @@ export function createAgentWorkspace(presets: AgentProfile[], backend: AgentWork
     const list = el("div", { class: "specialist-rail-list" });
     const detail = el("section", { class: "agent-preview-detail" });
     const stacked = () => window.matchMedia?.("(max-width: 760px)").matches ?? false;
-    const pick = (id: string) => {
-      selected = id; paintResults();
-      list.querySelector<HTMLButtonElement>(`[data-example="${id}"]`)?.focus({ preventScroll: true });
-      // Stacked, the detail sits below the list: bring it into view, or the click seems to do nothing.
-      if (stacked()) detail.scrollIntoView?.({ block: "start" });
+    const roster = el("div", { class: "specialist-roster" });
+    const showDetail = (on: boolean) => { narrowDetail = on; roster.classList.toggle("is-detail", on); };
+    // Arrows move the choice in the list; a click or Enter opens it, which narrow is its own view.
+    const pick = (id: string, open = true) => {
+      selected = id;
+      if (open && stacked()) showDetail(true);
+      paintResults();
+      if (open && stacked()) { detail.scrollTop = 0; detail.querySelector<HTMLElement>("h2")?.focus({ preventScroll: true }); }
+      else list.querySelector<HTMLButtonElement>(`[data-example="${id}"]`)?.focus({ preventScroll: true });
     };
+    const back = button(t("Specialists"), () => {
+      showDetail(false); list.querySelector<HTMLButtonElement>(`[data-example="${selected ?? ZECA}"]`)?.focus();
+    });
+    back.className = "btn secondary specialist-detail-back"; back.replaceChildren(icon("arrowLeft", 13, 2), el("span", { text: t("Specialists") }));
     list.addEventListener("keydown", event => {
       if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
       const rows = [...list.querySelectorAll<HTMLButtonElement>(".specialist-row")];
       const at = rows.indexOf(document.activeElement as HTMLButtonElement);
       const next = rows[at + (event.key === "ArrowDown" ? 1 : -1)];
-      if (next?.dataset.example) { event.preventDefault(); pick(next.dataset.example); }
+      if (next?.dataset.example) { event.preventDefault(); pick(next.dataset.example, false); }
     });
     const changeState = (agent:Example,change:AgentStateChange) => {
       if(pending)return;
@@ -389,12 +400,12 @@ export function createAgentWorkspace(presets: AgentProfile[], backend: AgentWork
       void backend.state(agent.id,agent.state?.version??0,change).then(state=>{replace({...agent,state});pending=false;selected=agent.id;if(state.archived)showArchived=true;draw();},failure=>{busy(false);feedback.textContent=errorText(failure);});
     };
     const paintDetail = () => {
-      if (zeca && (selected === ZECA || !examples.some(a => a.id === selected))) { detail.replaceChildren(zeca.element); detail.setAttribute("aria-label", "Zeca"); motion(); return; }
+      if (zeca && (selected === ZECA || !examples.some(a => a.id === selected))) { detail.replaceChildren(back, zeca.element); detail.setAttribute("aria-label", "Zeca"); motion(); return; }
       const agent = examples.find(a => a.id === selected);
       detail.replaceChildren(); if (!agent) return;
       detail.setAttribute("aria-label", nameOf(agent));
       if (!agent.skills.some(s => s.id === selectedSkillId)) selectedSkillId = agent.skills[0]?.id ?? null;
-      detail.replaceChildren(...renderSpecialistDetail({
+      detail.replaceChildren(back, ...renderSpecialistDetail({
         agent,
         sessions,
         backend,
@@ -415,6 +426,7 @@ export function createAgentWorkspace(presets: AgentProfile[], backend: AgentWork
         onChangeState: changeState,
         onRepaint: paintDetail,
       }));
+      detail.querySelector("h2")?.setAttribute("tabindex", "-1");
       motion();
       // Every rebuild of the detail (a live refresh, its own repaint) keeps the focus a close gave back.
       if (opener && root.contains(detail) && !root.contains(document.activeElement)) refocus();
@@ -472,7 +484,8 @@ export function createAgentWorkspace(presets: AgentProfile[], backend: AgentWork
       el("div", { class: "specialist-rail-actions" }, create, backend.routinesButton?.() ?? null), search, list);
     rail.setAttribute("aria-label", t("Specialists"));
     paintResults();
-    return el("div", { class: "specialist-roster" }, rail, detail);
+    roster.append(rail, detail); showDetail(narrowDetail && stacked());
+    return roster;
   };
   function draw() {
     scene.setActive(false);

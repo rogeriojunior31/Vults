@@ -1,5 +1,5 @@
 # Conversando com o Zeca
-<!-- source: bc78e893ec85 -->
+<!-- source: a849e96223ab -->
 
 Os painéis laterais redimensionáveis seguem o ponteiro que iniciou o arraste, ignoram toques adicionais e encerram o arraste quando a janela perde o foco. O cancelamento preserva a largura atual e mantém os rascunhos. Quando o espaço limita um painel, o arraste e o redimensionamento pelo teclado partem da largura visível; reduzir apenas o espaço disponível não sobrescreve a largura salva. Os controles de redimensionar e recolher usam a mesma cor de foco de teclado que o restante do tema selecionado.
 
@@ -819,7 +819,7 @@ começa, um novo modelo ou esforço do mesmo motor vale para a próxima mensagem
 e a mesma sessão, e reabrir a conversa o mantém (um especialista via API mantém o modelo com que
 começou). Outro motor continua com as mesmas instruções e mensagens, a partir do que já foi dito; um
 via API só numa conversa sem projeto. Nada muda enquanto uma resposta está em andamento. Colar uma imagem, ou um
-texto longo demais para o rascunho, vira anexo como no chat do Zeca. Cada perfil tem uma única configuração de acesso, independente do Zeca: **Especialistas → Acesso e motor**
+texto longo demais para o rascunho, vira anexo como no chat do Zeca. Cada perfil tem uma única configuração de acesso, independente do Zeca: o editor dele (**Especialistas → Acesso e motor → Alterar acesso e motor**)
 e o menu de acesso no Chat dele mudam o mesmo valor. Cópias e agentes novos começam com Ask.
 
 O Quick também conversa com especialistas. O seletor no cabeçalho do chat escolhe o Zeca ou um perfil

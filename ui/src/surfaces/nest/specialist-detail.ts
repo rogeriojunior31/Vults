@@ -48,13 +48,6 @@ function mkButton(text: string, action: () => void, primary = false): HTMLButton
   return node;
 }
 
-function mkSelect(label: string, options: [string, string][], value: string, change: (value: string) => void): HTMLLabelElement {
-  const input = el("select"); input.setAttribute("aria-label", label);
-  for (const [val, text] of options) { const option = el("option", { text }); option.value = val; input.append(option); }
-  input.value = value; input.addEventListener("change", () => change(input.value));
-  return el("label", { class: "agent-preview-select" }, el("span", { text: label }), input);
-}
-
 const accessDescription = accessEffect;
 
 
@@ -77,6 +70,12 @@ function copyText(text: string, buttonEl: HTMLButtonElement): void {
 
 function activeConnectorCount(agent: SpecialistDetailAgent): number {
   return (agent.github?.enabled ? 1 : 0) + (agent.connector_snapshots?.gitlab?.enabled ? 1 : 0) + (agent.connector_snapshots?.gitea?.enabled ? 1 : 0);
+}
+
+/** A connector's button is filled only when it is the next step: a repository typed, not yet on. */
+function connButton(toggle: HTMLButtonElement, repository: HTMLInputElement, enabled: boolean): void {
+  const paint = () => { toggle.className = `btn ${!enabled && repository.value.trim() ? "primary" : "secondary"} specialist-conn-btn`; };
+  repository.addEventListener("input", paint); paint();
 }
 
 export function renderSpecialistDetail(ctx: SpecialistDetailContext): HTMLElement[] {
@@ -206,7 +205,6 @@ export function renderSpecialistDetail(ctx: SpecialistDetailContext): HTMLElemen
           : t("Custom profile · Revision {revision}", { revision: agent.revision }),
       }),
     ),
-    agent.built_in ? el("p", { class: "note specialist-template-rule", text: t("A template: its instructions, skills and look stay as they are; Create a copy to change them. Its access, engine and connections are yours to set here.") }) : null,
   );
 
   const hero = el("header", { class: "specialist-hub-hero" }, ctx.portrait(agent), heroInfo, actionRow);
@@ -233,12 +231,6 @@ export function renderSpecialistDetail(ctx: SpecialistDetailContext): HTMLElemen
   if (live.session && ctx.onShowSession) {
     const session = live.session, showBtn = mkButton(t("Show in Flock"), () => ctx.onShowSession!(session));
     showBtn.className = "btn secondary specialist-mini-btn specialist-inline-cta"; liveBody.push(showBtn);
-  }
-  if (!live.session && !agent.archived) {
-    const startBtn = mkButton(t("New conversation"), () => ctx.onOpenChat(agent));
-    startBtn.className = "btn secondary specialist-mini-btn specialist-inline-cta";
-    startBtn.replaceChildren(icon("chat", 12, 2), el("span", { text: t("New conversation") }));
-    liveBody.push(startBtn);
   }
 
   const liveCard = el(
@@ -302,7 +294,7 @@ export function renderSpecialistDetail(ctx: SpecialistDetailContext): HTMLElemen
         agent.built_in ? t("Copy and pin skills") : t("Pin skills in editor"),
         () => ctx.onEdit(agent),
       );
-      pinBtn.className = "btn secondary specialist-mini-btn specialist-inline-cta";
+      pinBtn.className = "specialist-link-btn";
       pinBtn.replaceChildren(icon("zap", 12, 2), el("span", { text: agent.built_in ? t("Copy and pin skills") : t("Pin skills in editor") }));
       quickSkills.append(pinBtn);
     }
@@ -323,6 +315,7 @@ export function renderSpecialistDetail(ctx: SpecialistDetailContext): HTMLElemen
   const overviewPanel = el(
     "div",
     { class: "specialist-tab-panel specialist-overview-grid" },
+    ...(agent.built_in ? [el("p", { class: "note specialist-template-rule", text: t("A template keeps its instructions, skills and look; Create a copy to change them. Its access and engine are set in Conversation defaults.") })] : []),
     instructionsCard,
     el("div", { class: "specialist-overview-side" }, liveCard, quickSkillsCard),
   );
@@ -395,9 +388,7 @@ export function renderSpecialistDetail(ctx: SpecialistDetailContext): HTMLElemen
       item.setAttribute("aria-pressed", String(s.id === activeSkill.id));
       item.replaceChildren(
         el("strong", { text: t(s.title) }),
-        el("small", {
-          text: t("Revision {revision}", { revision: s.revision }),
-        }),
+        el("small", { text: t(s.content).replace(/\s+/g, " ").trim() }),
       );
       listCol.append(item);
     }
@@ -425,7 +416,8 @@ export function renderSpecialistDetail(ctx: SpecialistDetailContext): HTMLElemen
           el("h3", { text: t(activeSkill.title) }),
           el("p", {
             class: "note",
-            text: `${t("Revision {revision}", { revision: activeSkill.revision })} · ${countLines(activeContent)} ${t("lines")}`,
+            text: countLines(activeContent) === 1 ? t("Revision {revision} · 1 line", { revision: activeSkill.revision })
+              : t("Revision {revision} · {n} lines", { revision: activeSkill.revision, n: countLines(activeContent) }),
           }),
         ),
         el("div", { class: "specialist-hub-card-tools" }, copyBtn, exportBtn),
@@ -470,7 +462,7 @@ export function renderSpecialistDetail(ctx: SpecialistDetailContext): HTMLElemen
         },
       );
     });
-    toggle.className = grant.enabled ? "btn secondary specialist-conn-btn" : "btn primary specialist-conn-btn";
+    connButton(toggle, repository, grant.enabled);
 
     const badge = el("span", {
       class: `specialist-conn-status ${grant.enabled ? "is-on" : "is-off"}`,
@@ -546,7 +538,7 @@ export function renderSpecialistDetail(ctx: SpecialistDetailContext): HTMLElemen
             );
         },
       );
-      toggle.className = grant.enabled ? "btn secondary specialist-conn-btn" : "btn primary specialist-conn-btn";
+      connButton(toggle, repository, grant.enabled);
 
       const badge = el("span", {
         class: `specialist-conn-status ${grant.enabled ? "is-on" : "is-off"}`,
@@ -586,103 +578,26 @@ export function renderSpecialistDetail(ctx: SpecialistDetailContext): HTMLElemen
     }
   }
 
-  if (!hasConnectors) {
-    connectionsPanel.append(
-      el(
-        "div",
-        { class: "specialist-empty-card" },
-        icon("plug", 22, 1.8),
-        el("h3", { text: t("No external repository connectors") }),
-        el("p", {
-          class: "note",
-          text: t("Repository connectors are granted to the built-in Developer and Reviewer only. This specialist works with its conversation messages and the files you attach or approve, and never inherits Zeca's connectors."),
-        }),
-      ),
-    );
-  }
-
   // --- Tab 4: Access & Engine ---
   const accessPanel = el("div", { class: "specialist-tab-panel specialist-access-grid" });
-  const accessExplain = el("p", {
-    class: "note specialist-access-explain",
-    text: accessDescription(agent.access),
-  });
-
+  const tier = el("div", { class: `specialist-access-tier${agent.access === "full" ? " is-full" : ""}` },
+    icon(agent.access === "full" ? "warning" : agent.access === "policies" ? "list" : agent.access === "accept-edits" ? "pencil" : "lock", 16, 1.8),
+    el("div", {}, el("strong", { text: ctx.accessName(agent.access) }), el("p", { class: "note", text: accessDescription(agent.access) })));
+  const accessCard = el("section", { class: "specialist-hub-card" },
+    el("div", { class: "specialist-hub-card-head" },
+      el("h3", { class: "agent-studio-title" }, icon("lock", 14, 2), el("span", { text: t("What {name} may do", { name: ctx.nameOf(agent) }) }))),
+    tier,
+    ...(agent.access === "accept-edits" && !capsOf(agent.executor).acceptEdits
+      ? [el("p", { class: "note", text: t("{engine} does not support Accept edits; edits ask first.", { engine: ctx.executorName(agent) }) })] : []),
+    // One setting, two doors: the Chat's access menu changes it live, the editor with the engine.
+    el("p", { class: "note", text: t("The access menu in this specialist's Chat changes this same setting.") }));
   if (!agent.archived) {
-    const caps = capsOf(agent.executor);
-    const tiers: ChatAccess[] =
-      caps.acceptEdits || agent.access === "accept-edits"
-        ? ["ask", "accept-edits", "policies", "full"]
-        : ["ask", "policies", "full"];
-    const access = mkSelect(
-      t("Access for this profile"),
-      tiers.map((a) => [a, ctx.accessName(a)]),
-      agent.access,
-      (value) => {
-        if (ctx.pending()) return;
-        if (value === "accept-edits" && !caps.acceptEdits) {
-          access.querySelector("select")!.value = agent.access;
-          feedback.textContent = t("{engine} does not support Accept edits; edits ask first.", {
-            engine: ctx.executorName(agent),
-          });
-          return;
-        }
-        ctx.setBusy(true);
-        feedback.textContent = "";
-        void backend.access(agent.id, value as ChatAccess).then(
-          () => {
-            agent.access = value as ChatAccess;
-            accessExplain.textContent = accessDescription(agent.access);
-            backend.changed(agent);
-            ctx.setBusy(false);
-          },
-          () => {
-            ctx.setBusy(false);
-            access.querySelector("select")!.value = agent.access;
-            feedback.textContent = t("Could not save this profile's access level.");
-          },
-        );
-      },
-    );
-    if (!caps.acceptEdits) {
-      const opt = access.querySelector<HTMLOptionElement>('option[value="accept-edits"]');
-      if (opt) opt.disabled = true;
-    }
-
-    const accessCard = el(
-      "section",
-      { class: "specialist-hub-card" },
-      el(
-        "div",
-        { class: "specialist-hub-card-head" },
-        el("h3", { class: "agent-studio-title" }, icon("lock", 14, 2), el("span", { text: t("Permission tier") })),
-      ),
-      access,
-      accessExplain,
-      // One setting, two doors: say so where it is edited, so neither looks like an override.
-      el("p", { class: "note", text: t("The access menu in this specialist's Chat changes this same setting.") }),
-    );
-    if (agent.access === "accept-edits" && !caps.acceptEdits) {
-      accessCard.append(
-        el("p", {
-          class: "note",
-          text: t("{engine} does not support Accept edits; edits ask first.", {
-            engine: ctx.executorName(agent),
-          }),
-        }),
-      );
-    }
-    accessPanel.append(accessCard);
-  } else {
-    accessPanel.append(
-      el(
-        "section",
-        { class: "specialist-hub-card" },
-        el("h3", { class: "agent-studio-title" }, icon("lock", 14, 2), el("span", { text: ctx.accessName(agent.access) })),
-        accessExplain,
-      ),
-    );
+    const change = mkButton(t("Change access and engine"), () => ctx.onEdit(agent, agent.built_in));
+    change.className = "btn secondary specialist-mini-btn"; change.dataset.previewDefaults = agent.built_in ? "true" : "";
+    change.replaceChildren(icon("pencil", 12, 2), el("span", { text: t("Change access and engine") }));
+    accessCard.append(change);
   }
+  accessPanel.append(accessCard);
 
   const runtimeList = el(
     "dl",
@@ -711,14 +626,7 @@ export function renderSpecialistDetail(ctx: SpecialistDetailContext): HTMLElemen
     renderCapsMatrix(agent.executor),
     ...(agent.executor !== "claude"
       ? [
-          el(
-            "p",
-            { class: "note agent-perm-note" },
-            icon("info", 14, 1.9),
-            el("span", {
-              text: t("API specialists use their own messages and selected files. CLI specialists use an isolated runtime."),
-            }),
-          ),
+          el("p", { class: "note", text: t("API specialists use their own messages and selected files. CLI specialists use an isolated runtime.") }),
         ]
       : []),
   );
@@ -727,16 +635,19 @@ export function renderSpecialistDetail(ctx: SpecialistDetailContext): HTMLElemen
   // --- Wire Tabs ---
   panelMap.set("overview", overviewPanel);
   panelMap.set("skills", skillsPanel);
-  panelMap.set("connections", connectionsPanel);
+  if (hasConnectors) panelMap.set("connections", connectionsPanel);
   panelMap.set("access", accessPanel);
 
   const tabSpecs: Array<{ id: SpecialistDetailTab; label: string; iconName: IconName; badge?: number }> = [
     { id: "overview", label: tk("Overview"), iconName: "bird" },
     { id: "skills", label: tk("Skills"), iconName: "zap", badge: agent.skills.length },
-    { id: "connections", label: tk("Connections"), iconName: "plug", badge: enabledConnectors },
+    ...(hasConnectors ? [{ id: "connections" as const, label: tk("Connections"), iconName: "plug" as IconName, badge: enabledConnectors }] : []),
     { id: "access", label: tk("Access & engine"), iconName: "lock" },
   ];
 
+  // A tab this specialist does not have (Connections, picked on another one) falls back to Overview.
+  const activeTab = tabSpecs.some(x => x.id === ctx.activeTab) ? ctx.activeTab : "overview";
+  if (activeTab !== ctx.activeTab) ctx.setActiveTab(activeTab);
   const tabBar = el("div", { class: "specialist-hub-tabs" });
   tabBar.setAttribute("role", "tablist");
   tabBar.setAttribute("aria-label", ctx.nameOf(agent));
@@ -744,8 +655,8 @@ export function renderSpecialistDetail(ctx: SpecialistDetailContext): HTMLElemen
     const btn = mkButton(t(spec.label), () => switchTab(spec.id));
     btn.className = "specialist-hub-tab";
     btn.setAttribute("role", "tab");
-    btn.setAttribute("aria-selected", String(ctx.activeTab === spec.id));
-    btn.tabIndex = ctx.activeTab === spec.id ? 0 : -1;
+    btn.setAttribute("aria-selected", String(activeTab === spec.id));
+    btn.tabIndex = activeTab === spec.id ? 0 : -1;
     btn.id = `specialist-tab-${spec.id}`;
     const panel = panelMap.get(spec.id);
     if (panel) {
@@ -772,14 +683,14 @@ export function renderSpecialistDetail(ctx: SpecialistDetailContext): HTMLElemen
     tabBar.append(btn);
   }
 
-  for (const [id, panel] of panelMap) panel.hidden = id !== ctx.activeTab;
+  for (const [id, panel] of panelMap) panel.hidden = id !== activeTab;
 
   return [
     hero,
     tabBar,
     overviewPanel,
     skillsPanel,
-    connectionsPanel,
+    ...(hasConnectors ? [connectionsPanel] : []),
     accessPanel,
     feedback,
   ];

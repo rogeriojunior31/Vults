@@ -1,5 +1,5 @@
 # O Nest
-<!-- source: c039b193559e -->
+<!-- source: e18ff8ccae5f -->
 
 O Nest é a janela do próprio Vults, para quando a ilha fica pequena: o bando inteiro, o
 chat, o que aconteceu e as suas conexões. Abra pelo ícone da bandeja (**Nest…**) ou pela
@@ -416,7 +416,8 @@ turno termina, ela aparece como concluída por alguns segundos e sai, ou fica co
 você abrir o chat dela ou dispensar. Clicar nela abre o chat daquele especialista aqui; a página Chat
 deste guia diz mais.
 
-Cada perfil tem sua própria opção **Acesso deste perfil**: **Pergunta antes** é o padrão, **Suas
+Cada perfil tem seu próprio nível de acesso, escolhido no editor dele (**Alterar acesso e motor** na
+aba **Acesso e motor**, que mostra o atual): **Pergunta antes** é o padrão, **Suas
 políticas** aplica as políticas aceitas, e **Acesso total** responde o que as políticas deixam em
 aberto. As recusas das políticas bloqueiam a chamada. Comandos destrutivos, perguntas das políticas e ações
 depois de ler conteúdo externo ainda mostram um cartão de aprovação. Escolha qualquer nível de acesso diretamente no seletor do Chat ou no perfil, sem abrir as configurações.

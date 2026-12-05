@@ -146,7 +146,8 @@ While a specialist's turn runs, its profile's bird is on the wire, one for the r
 ends it shows done for a few seconds and leaves, or stays failed until you open its chat or dismiss
 it. Clicking it opens that specialist's chat here; the Chat page of this guide says more.
 
-Each profile has its own **Access for this profile** setting: **Asks first** is the default, **Your
+Each profile has its own access level, chosen in its editor (**Change access and engine** in its
+**Access & engine** tab, which shows the current one): **Asks first** is the default, **Your
 policies** applies the policies you accepted, and **Full access** answers what those policies leave
 open. Policy denies block the call. Destructive commands, policy asks and actions after reading outside
 content still show an approval card. Choose any access level directly in the Chat picker or the profile; opening Settings is not required.

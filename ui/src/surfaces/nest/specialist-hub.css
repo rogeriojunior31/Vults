@@ -58,10 +58,9 @@ section.agent-preview .specialist-hero-chip {
   white-space: nowrap;
 }
 
+/* The engine chip reads like its neighbours, with brighter text: a fact, never a button. */
 section.agent-preview .specialist-hero-chip.is-engine {
-  border-color: color-mix(in srgb, var(--mark) 34%, var(--border));
   color: var(--fg);
-  font-weight: 500;
 }
 
 section.agent-preview .specialist-hero-chip.is-muted {
@@ -290,9 +289,10 @@ section.agent-preview .specialist-access-grid {
   align-items: start;
 }
 
+/* One connector per row: each repository field gets the width its example needs. */
 section.agent-preview .specialist-conn-stack {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+  grid-template-columns: minmax(0, 720px);
   gap: 14px;
   align-items: start;
 }
@@ -472,7 +472,12 @@ section.agent-preview .specialist-skill-row strong {
 section.agent-preview .specialist-skill-row small {
   font-size: 11px;
   color: var(--fg-dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
+/* The chosen row's tint lowers the dim line below AA; it reads in the body colour there. */
+section.agent-preview .specialist-skill-row[aria-pressed="true"] small { color: var(--fg); }
 
 section.agent-preview .specialist-skill-reader {
   display: flex;

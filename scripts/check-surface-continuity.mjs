@@ -2207,10 +2207,10 @@ console.log("check-surface-continuity: Quick picker arrows/Home/End, IME, explic
  profiles.visible(true);reads[1].reject("offline");await tick();click("Try again");reads[2].resolve([fixture]);await tick();live=true;
  assert.equal(profiles.element.querySelectorAll(".agent-preview-card").length,1,"Production has no simulated custom agent");
  assert.ok(!profiles.element.textContent.includes("Design preview."));
- const access=field("Access for this profile");access.value="ask";access.fire("change");click("Open specialist chat");assert.equal(opened,0,"Opening waits for access persistence");
- accesses[0].reject("storage");await tick();assert.equal(access.value,"full","Failed permissions roll back");
+ assert.equal(field("Access for this profile"),null,"The detail sums access up; one editor changes it");
+ assert.ok(nodes(profiles.element).some(n=>n.tagName==="BUTTON"&&n.textContent==="Change access and engine"),"The summary has one door to change it");
  click("Open specialist chat");click("Open specialist chat");await tick();assert.equal(opened,1);assert.ok(profiles.element.textContent.includes("Profile session unavailable."));
- profiles.updateAccess("developer","ask");assert.equal(field("Access for this profile").value,"ask");
+ profiles.updateAccess("developer","ask");assert.ok(profiles.element.textContent.includes("Asks first"),"A change from the Chat's menu shows in the detail");
  click("Conversation defaults");assert.equal(field("Specialist name"),null,"Built-in preferences do not copy or edit preset content");
  field("Executor").value="api";field("Executor").fire("change");assert.ok(field("Provider").options.some(p=>p.value==="xai"));
  field("Provider").value="xai";field("Provider").fire("change");submit();submit();assert.equal(states.length,1);
