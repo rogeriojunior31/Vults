@@ -4098,4 +4098,12 @@ export default {
   "This conversation already runs there.": "此对话已在该引擎上运行。",
   "Antigravity is not available on this computer.": "此电脑上无法使用 Antigravity。",
   "This conversation's folder is gone: {folder}. Restore it, or start a new conversation.": "此对话的文件夹已不存在：{folder}。请恢复它，或开始新对话。",
+  "No file checkpoint was captured for this turn.": "此轮没有保存文件检查点。",
+  "This conversation has no project folder. Only conversation history can be rewound.": "此对话没有项目文件夹。只能回退对话记录。",
+  "This conversation's folder is no longer available. Only conversation history can be rewound.": "此对话的文件夹已不可用。只能回退对话记录。",
+  "Another active conversation is working in this folder. Only conversation history can be rewound.": "另一个活动对话正在此文件夹中工作。只能回退对话记录。",
+  "A subagent is still running in this folder. Only conversation history can be rewound.": "仍有子代理在此文件夹中运行。只能回退对话记录。",
+  "This folder is not in a Git repository. Only conversation history can be rewound.": "此文件夹不在 Git 仓库中。只能回退对话记录。",
+  "Could not verify worktree isolation for this folder. Only conversation history can be rewound.": "无法确认此文件夹是隔离的 worktree。只能回退对话记录。",
+  "File restore is only enabled inside an isolated linked Git worktree, not the main checkout.": "只有在隔离的 Git worktree 中才能恢复文件，主检出目录不行。",
 } satisfies Record<string, string>;

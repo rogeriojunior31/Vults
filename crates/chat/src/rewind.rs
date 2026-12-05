@@ -44,9 +44,7 @@ impl Chat {
         if self.provider == Provider::ClaudeApi {
             return truncate_api_history(&self.history, keep_turns).is_ok();
         }
-        if self.is_specialist() {
-            return false;
-        }
+        // A CLI session cannot be cut: it is dropped, and the next one starts from the handoff.
         true
     }
 
@@ -99,13 +97,16 @@ mod tests {
     }
 
     #[test]
-    fn specialist_started_cli_cannot_rewind_mid_conversation() {
+    fn a_specialist_rewinds_mid_conversation_into_a_fresh_session_with_its_brief() {
         let spec = vults_agents::driver::Spec::in_dir(PathBuf::from("."));
         let mut chat = Chat::specialist(spec, Some("sess-1".into()), "Brief".into()).unwrap();
-        assert!(chat.can_rewind(0));
-        assert!(!chat.can_rewind(1));
-        assert!(chat.apply_rewind(1, None).is_err());
+        assert!(chat.can_rewind(1));
+        chat.apply_rewind(1, Some("kept so far".into())).unwrap();
+        assert!(!chat.started(), "the old session is dropped");
+        assert!(chat.is_specialist());
+        assert_eq!(chat.specialist_brief(), Some("Brief"));
+        assert_eq!(chat.handoff.as_deref(), Some("kept so far"));
         chat.apply_rewind(0, None).unwrap();
-        assert!(!chat.started());
+        assert!(chat.handoff.is_none());
     }
 }

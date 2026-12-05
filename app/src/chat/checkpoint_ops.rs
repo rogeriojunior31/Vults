@@ -425,7 +425,7 @@ fn prepare_handoff(
     model: Option<&str>,
     kept: &[conversations::Message],
 ) -> Option<String> {
-    if chat.is_specialist() || chat.provider() == Provider::ClaudeApi || kept.is_empty() {
+    if chat.provider() == Provider::ClaudeApi || kept.is_empty() {
         return None;
     }
     let said: Vec<(String, String)> = kept.iter().map(|l| (l.who.clone(), l.text.clone())).collect();

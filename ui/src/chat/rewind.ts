@@ -3,9 +3,22 @@ import type { OpenedConversation, RewindPreview, SkippedPath } from "../bridge";
 import { diffCounts, renderDiffPreview } from "../cards/diff-preview";
 import { el } from "../dom";
 import { failure } from "../errors";
-import { t } from "../i18n";
+import { t, tk } from "../i18n";
 import { icon } from "../island/icons";
 import type { ChatBackend, Message } from "./types";
+
+/** Every reason the app gives for rewinding the conversation only (app/src/chat/checkpoint_ops.rs, crates/workspace). */
+const REWIND_SAID = new Set([
+  tk("No file checkpoint was captured for this turn."),
+  tk("This conversation has no project folder. Only conversation history can be rewound."),
+  tk("This conversation's folder is no longer available. Only conversation history can be rewound."),
+  tk("Another active conversation is working in this folder. Only conversation history can be rewound."),
+  tk("A subagent is still running in this folder. Only conversation history can be rewound."),
+  tk("This folder is not in a Git repository. Only conversation history can be rewound."),
+  tk("Could not verify worktree isolation for this folder. Only conversation history can be rewound."),
+  tk("File restore is only enabled inside an isolated linked Git worktree, not the main checkout."),
+]);
+const said = (reason: string) => (REWIND_SAID.has(reason) ? t(reason) : reason);
 
 export interface RewindContext {
   host: HTMLElement;
@@ -114,7 +127,7 @@ export function openRewindDialog(ctx: RewindContext, keepTurns: number, undo = f
   const renderFilesSection = (current: RewindPreview): HTMLElement => {
     const box = el("div", { class: "rewind-files-box" });
     if (current.safety.kind === "conversationOnly") {
-      box.append(el("p", { class: "rewind-safety-reason", text: current.safety.reason }));
+      box.append(el("p", { class: "rewind-safety-reason", text: said(current.safety.reason) }));
       return box;
     }
     const diff = current.diff;
@@ -258,7 +271,7 @@ export function openRewindDialog(ctx: RewindContext, keepTurns: number, undo = f
     const filesAllowed = preview.safety.kind === "conversationAndFiles";
     withFilesBtn.disabled = applying || !preview.engineCanRollback || !filesAllowed;
     if (!filesAllowed && preview.safety.kind === "conversationOnly") {
-      withFilesBtn.title = preview.safety.reason;
+      withFilesBtn.title = said(preview.safety.reason);
     }
 
     // Without a preview to check against, files are never restored.

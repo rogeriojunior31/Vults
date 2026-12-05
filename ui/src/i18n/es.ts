@@ -4098,4 +4098,12 @@ export default {
   "This conversation already runs there.": "Esta conversación ya usa ese motor.",
   "Antigravity is not available on this computer.": "Antigravity no está disponible en este equipo.",
   "This conversation's folder is gone: {folder}. Restore it, or start a new conversation.": "La carpeta de esta conversación ya no existe: {folder}. Restáurala o empieza una nueva conversación.",
+  "No file checkpoint was captured for this turn.": "No se guardó ningún punto de control de archivos en este turno.",
+  "This conversation has no project folder. Only conversation history can be rewound.": "Esta conversación no tiene carpeta de proyecto. Solo se puede revertir el historial de la conversación.",
+  "This conversation's folder is no longer available. Only conversation history can be rewound.": "La carpeta de esta conversación ya no está disponible. Solo se puede revertir el historial de la conversación.",
+  "Another active conversation is working in this folder. Only conversation history can be rewound.": "Otra conversación activa está trabajando en esta carpeta. Solo se puede revertir el historial de la conversación.",
+  "A subagent is still running in this folder. Only conversation history can be rewound.": "Un subagente sigue ejecutándose en esta carpeta. Solo se puede revertir el historial de la conversación.",
+  "This folder is not in a Git repository. Only conversation history can be rewound.": "Esta carpeta no está en un repositorio Git. Solo se puede revertir el historial de la conversación.",
+  "Could not verify worktree isolation for this folder. Only conversation history can be rewound.": "No se pudo comprobar que esta carpeta sea un worktree aislado. Solo se puede revertir el historial de la conversación.",
+  "File restore is only enabled inside an isolated linked Git worktree, not the main checkout.": "Restaurar archivos solo funciona en un worktree de Git aislado, no en el checkout principal.",
 } satisfies Record<string, string>;
