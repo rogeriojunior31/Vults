@@ -7,7 +7,7 @@ import { watchChatTextSize } from "../../chat/text-size";
 // conversation in full Markdown: the same chat, so a message sent in either shows in both. Its
 // cards, and the flock's, are answered here while the user is in it (ADR 0006).
 import { Bridge } from "../../bridge";
-import { sharedChat } from "../../chat/shared-backend";
+import { actorChat, sharedChat } from "../../chat/shared-backend";
 import { specialistChatApi } from "../../island/specialist-api";
 import { DiffBridge } from "../../diff-bridge";
 import { isLocal, machineLabel } from "../../session-key";
@@ -32,6 +32,7 @@ const nest = createNest(
   {
     chat: {
       ...sharedChat,
+      ...actorChat({ kind: "zeca" }),
       draft: Bridge.chatDraft,
       current: Bridge.chatCurrent,
       saveDraft: Bridge.chatDraftSet,
@@ -39,9 +40,6 @@ const nest = createNest(
       prepareZeca: Bridge.chatPrepareZeca,
       send: (text, files, folder, mentions, generation, planMode) => Bridge.chatSend(text, files, folder, mentions, generation, planMode),
       savePlan: Bridge.chatSavePlan,
-      decide: (id, answer) => void Bridge.chatDecide(id, answer),
-      stop: () => void Bridge.chatStop(),
-      steer: (text: string, generation?: number) => Bridge.chatSteer(text, generation ?? 0),
       reset: (provider, generation) => Bridge.chatReset(provider, generation),
       keyboard: () => {},
       pick: (folder) => Bridge.chatPick(folder),
@@ -53,7 +51,6 @@ const nest = createNest(
         Bridge.setChatPick(folder, provider, pick),
       conversations: () => Bridge.chatConversations(),
       open: (id, generation) => Bridge.chatOpen(id, generation),
-      rename: (id, title) => Bridge.chatRename(id, title),
       remove: (id) => Bridge.chatDelete(id),
       mark: (id, pinned, archived) => Bridge.chatMark(id, pinned, archived),
       memory: (text, folder, generation) => Bridge.memoryCommand(text, folder, generation),
@@ -61,14 +58,6 @@ const nest = createNest(
       setAccess: (access) => Bridge.setChatAccess(access),
     setNative: (on) => Bridge.setNativeChat(on),
     switchEngine: (provider, generation) => Bridge.chatSwitchEngine(provider, generation),
-    fork: (keep, generation) => Bridge.chatFork(keep, generation),
-    continueNew: (generation) => Bridge.chatContinue(generation),
-    checkpoints: () => Bridge.chatCheckpoints({ kind: "zeca" }),
-    rewindPreview: (keepTurns, undo) => Bridge.chatRewindPreview({ kind: "zeca" }, keepTurns, undo),
-    rewind: (keepTurns, restoreFiles, seenMark, generation, undo) => Bridge.chatRewind({ kind: "zeca" }, keepTurns, restoreFiles, seenMark, generation, undo),
-    btw: (question, folder, generation) => Bridge.chatBtw({ kind: "zeca" }, question, folder, generation),
-    btwFork: (question, answer, folder, generation) => Bridge.chatBtwFork({ kind: "zeca" }, question, answer, folder, generation),
-    reply: (id, text) => Bridge.chatReply(id, text),
     skills: (folder) => Bridge.chatSkills(folder),
       openFlock: () => void changeSize(async () => nest.open("flock")),
       pickFiles: (title) => Bridge.chatPickFiles(title),

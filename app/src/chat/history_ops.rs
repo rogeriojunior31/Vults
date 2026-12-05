@@ -428,18 +428,6 @@ fn opened_record(
     })
 }
 
-#[tauri::command]
-pub async fn chat_rename(window: tauri::Webview, id: i64, title: String) -> Result<(), String> {
-    if !crate::runtime::card_host(&window) {
-        return Err("Chat history belongs to the island or Nest.".into());
-    }
-    super::store(move |s| {
-        history_owner(s, ConversationId(id), None)?;
-        s.conversation_rename(ConversationId(id), &title)
-    })
-    .await
-}
-
 /// The lines of a conversation up to its `keep`-th message (yours or Zeca's), with the notes
 /// between them; none when it has fewer.
 pub(crate) fn fork_lines(

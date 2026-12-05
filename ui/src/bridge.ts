@@ -1099,10 +1099,7 @@ export const Bridge = {
   chatPickFiles: (title: string) => void invoke<void>("chat_pick_files", { title }),
   chatSend: (text: string, files: string[], folder: string | null, mentions: ChatMention[] = [], generation?: number, planMode?: boolean) => invoke<void>("chat_send", { text, files, folder, mentions, generation, planMode }),
   chatSavePlan: (folder: string, filename: string, content: string, overwrite = false) => invoke<{ path: string; relativePath: string }>("chat_save_plan", { folder, filename, content, overwrite }),
-  chatDecide: (id: string, answer: ChatAnswer) => invoke<void>("chat_decide", { id, answer }), chatStop: () => invoke<void>("chat_stop"),
-  chatSteer: (text: string, generation: number) => invoke<SteerOutcome>("chat_steer", { text, generation }),
   chatReset: (provider: ChatProvider | null, generation?: number) => invoke<{ provider: ChatProvider; generation: number }>("chat_reset", { provider, generation }),
-  chatReply: (id: string, text: string) => invoke<void>("chat_reply", { id, text }),
   /** The system's folder chooser for where the chat works; null when cancelled. */
   chatPickFolder: (title: string) => invoke<string | null>("chat_pick_folder", { title }),
   /** A typed or pasted folder, as the system resolves it; refused when it isn't one. */
@@ -1198,16 +1195,13 @@ export const Bridge = {
   specialistChatChoiceSet: (profile: string, choice: AgentDefaults | null, generation: number) => invoke<SpecialistCurrent>("specialist_chat_choice_set", { profile, choice, generation }),
   specialistChatPick: (profile: string, model: string | null, effort: string | null, generation: number) => invoke<void>("specialist_chat_pick", { profile, generation, model, effort }), specialistChatSwitch: (profile: string, executor: AgentDefaults, generation: number) => invoke<OpenedConversation>("specialist_chat_switch", { profile, generation, executor }),  specialistChatReset: (profile: string, generation: number) => invoke<SpecialistCurrent & { provider: ChatProvider }>("specialist_chat_reset", { profile, generation }),
   specialistChatDraftSet: (profile: string, draft: ChatDraft, generation: number) => invoke<void>("specialist_chat_draft_set", { profile, draft, generation }),
-  specialistChatRename: (profile: string, id: number, title: string) => invoke<void>("specialist_chat_rename", { profile, id, title }),
   specialistChatDelete: (profile: string, id: number) => invoke<{ current: boolean; reset: (SpecialistCurrent & { provider: ChatProvider }) | null }>("specialist_chat_delete", { profile, id }),
-  specialistChatStop: (profile: string) => invoke<void>("specialist_chat_stop", { profile }),
-  specialistChatDecide: (profile: string, id: string, answer: ChatAnswer) => invoke<void>("specialist_chat_decide", { profile, id, answer }),
-  specialistChatReply: (profile: string, id: string, text: string) => invoke<void>("specialist_chat_reply", { profile, id, text }),
-  specialistChatSteer: (profile: string, text: string, generation: number) => invoke<SteerOutcome>("specialist_chat_steer", { profile, text, generation }),
   conversationSteer: (actor: ActorId, text: string, generation: number) => invoke<SteerOutcome>("conversation_steer", { actor, text, generation }),
   conversationDecide: (actor: ActorId, id: string, answer: ChatAnswer) => invoke<void>("conversation_decide", { actor, id, answer }),
   conversationReply: (actor: ActorId, id: string, text: string) => invoke<void>("conversation_reply", { actor, id, text }),
   conversationSnapshot: (actor: ActorId) => invoke<ConversationSnapshot>("conversation_snapshot", { actor }),
+  conversationStop: (actor: ActorId) => invoke<void>("conversation_stop", { actor }),
+  conversationRename: (actor: ActorId, id: number, title: string) => invoke<void>("conversation_rename", { actor, id, title }),
   roosts: () => invoke<RoostView[]>("roosts"),
   agentsDoctor: (fresh: boolean) => invoke<AgentRow[]>("agents_doctor", { fresh }),
   roostSharePreview: (key: string) => invoke<SharePreview>("roost_share_preview", { key }),
@@ -1258,7 +1252,6 @@ export const Bridge = {
   /** A scheduled task's run started, ended or was missed: the list reads again. */
   onRoutines(cb: () => void): Dispose { return onEvent("routines", () => cb()); },
   chatOpen: (id: number, generation?: number) => invoke<OpenedConversation>("chat_open", { id, generation }),
-  chatRename: (id: number, title: string) => invoke<void>("chat_rename", { id, title }),
   chatDelete: (id: number) => invoke<boolean>("chat_delete", { id }),
   /** The Chat projects the user pinned or archived, by root folder. */
   chatProjects: () => invoke<{ root: string; pinned: boolean; archived: boolean }[]>("chat_projects"),

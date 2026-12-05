@@ -18,8 +18,7 @@ use super::specialist_defaults::{
     check_specialist_state, new_specialist, profile_access_key, snapshot_revision, specialist_brief,
     specialist_project, specialist_route, specialist_runtime, specialist_snapshot, turn_profile,
 };
-use super::turn::{end_turn, send};
-use super::waiting::{ChatAnswer, conversation_reply, decide_for};
+use super::turn::send;
 
 #[derive(serde::Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
@@ -327,21 +326,6 @@ pub async fn specialist_chat_draft_set(
 }
 
 #[tauri::command]
-pub async fn specialist_chat_rename(
-    window: tauri::Webview,
-    profile: String,
-    id: i64,
-    title: String,
-) -> Result<(), String> {
-    specialist_route(&window)?;
-    super::store(move |s| {
-        history_owner(s, ConversationId(id), Some(&profile))?;
-        s.conversation_rename(ConversationId(id), &title)
-    })
-    .await
-}
-
-#[tauri::command]
 pub async fn specialist_chat_delete(
     app: AppHandle,
     window: tauri::Webview,
@@ -618,60 +602,6 @@ pub async fn specialist_chat_reset(
         provider,
         current: specialist_current_view(&state, None)?,
     })
-}
-
-#[tauri::command]
-pub fn specialist_chat_stop(app: AppHandle, window: tauri::Webview, profile: String) -> Result<(), String> {
-    specialist_route(&window)?;
-    if let Some(state) = app.state::<SpecialistChatState>().existing(&profile)? {
-        end_turn(&state);
-    }
-    Ok(())
-}
-
-#[tauri::command]
-pub async fn specialist_chat_steer(
-    window: tauri::Webview,
-    app: AppHandle,
-    profile: String,
-    text: String,
-    generation: u32,
-) -> Result<vults_agents::driver::SteerOutcome, String> {
-    super::waiting::conversation_steer(
-        window,
-        app,
-        super::actor::ActorId::Specialist(profile),
-        text,
-        generation,
-    )
-    .await
-}
-
-#[tauri::command]
-pub fn specialist_chat_decide(
-    app: AppHandle,
-    window: tauri::Webview,
-    profile: String,
-    id: String,
-    answer: ChatAnswer,
-) -> Result<(), String> {
-    specialist_route(&window)?;
-    let Some(state) = app.state::<SpecialistChatState>().existing(&profile)? else {
-        return Ok(());
-    };
-    decide_for(&app, &window, &state, &id, answer, &profile, None);
-    Ok(())
-}
-
-#[tauri::command]
-pub fn specialist_chat_reply(
-    window: tauri::Webview,
-    app: AppHandle,
-    profile: String,
-    id: String,
-    text: String,
-) -> Result<(), String> {
-    conversation_reply(window, app, super::actor::ActorId::Specialist(profile), id, text)
 }
 
 #[tauri::command]

@@ -488,38 +488,6 @@ pub enum ChatAnswer {
     AcceptEdits,
 }
 
-/// The user's answer to a permission card. Only a click calls this.
-#[tauri::command]
-pub fn chat_decide(window: tauri::Webview, host: tauri::State<'_, ChatHost>, id: String, answer: ChatAnswer) {
-    let state = host.front();
-    // Like an agent's card, the chat's is answered on the island or in the Nest (ADR 0006).
-    if !crate::runtime::card_host(&window) {
-        return;
-    }
-    decide_for(window.app_handle(), &window, &state, &id, answer, "zeca", None);
-}
-
-/// A no with the user's own words, typed while a card waits or picked for the agent's question:
-/// the agent reads them (Claude Code); one that takes no words gets a plain no. The words are never
-/// kept in the audit log, only that the user said no.
-#[tauri::command]
-pub fn chat_reply(window: tauri::Webview, host: tauri::State<'_, ChatHost>, id: String, text: String) {
-    let state = host.front();
-    if !crate::runtime::card_host(&window) {
-        return;
-    }
-    let words = sanitize_reply(&text);
-    decide_for(
-        window.app_handle(),
-        &window,
-        &state,
-        &id,
-        ChatAnswer::Deny,
-        "zeca",
-        words,
-    );
-}
-
 fn sanitize_reply(text: &str) -> Option<String> {
     let trimmed: String = text.trim().chars().take(4000).collect();
     (!trimmed.is_empty()).then_some(trimmed)
@@ -593,22 +561,6 @@ pub(crate) async fn steer_for(
     }
 }
 
-/// A message the user sends while Zeca replies, read by his engine before its next step instead
-/// of waiting for the reply to end (X7).
-#[tauri::command]
-pub async fn chat_steer(
-    window: tauri::Webview,
-    host: tauri::State<'_, ChatHost>,
-    text: String,
-    generation: u32,
-) -> Result<vults_agents::driver::SteerOutcome, String> {
-    if !crate::runtime::card_host(&window) {
-        return Ok(vults_agents::driver::SteerOutcome::Refused);
-    }
-    let state = host.front();
-    Ok(steer_for(&state, text, generation).await)
-}
-
 /// Unified mid-turn steer for either Zeca or a Specialist conversation (`ActorId` parity).
 #[tauri::command]
 pub async fn conversation_steer(
@@ -625,6 +577,43 @@ pub async fn conversation_steer(
         return Ok(vults_agents::driver::SteerOutcome::Refused);
     };
     Ok(steer_for(&state, text, generation).await)
+}
+
+/// Stop for Zeca's chat or a specialist's: the turn ends, and what it was waiting for is a no.
+#[tauri::command]
+pub fn conversation_stop(window: tauri::Webview, app: AppHandle, actor: ActorId) -> Result<(), String> {
+    let Some(state) = resolve_existing(&app, &window, &actor)? else {
+        return Ok(());
+    };
+    super::turn::end_turn(&state);
+    if let Some(id) = state.current_id() {
+        crate::resume::cancel(&app, id);
+    }
+    Ok(())
+}
+
+/// Renames one of `actor`'s conversations; never another's (Zeca's or another profile's).
+#[tauri::command]
+pub async fn conversation_rename(
+    window: tauri::Webview,
+    actor: ActorId,
+    id: i64,
+    title: String,
+) -> Result<(), String> {
+    let owner = match &actor {
+        ActorId::Zeca if crate::runtime::card_host(&window) => None,
+        ActorId::Zeca => return Err("Chat history belongs to the island or Nest.".into()),
+        ActorId::Specialist(profile) => {
+            specialist_route(&window)?;
+            Some(profile.clone())
+        }
+    };
+    super::store(move |s| {
+        let id = vults_store::conversations::ConversationId(id);
+        super::history_ops::history_owner(s, id, owner.as_deref())?;
+        s.conversation_rename(id, &title)
+    })
+    .await
 }
 
 #[tauri::command]

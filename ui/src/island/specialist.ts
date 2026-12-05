@@ -1,4 +1,4 @@
-import type { AgentProfile, Bridge, ChatDraft } from "../bridge";
+import type { AgentProfile, Bridge, ChatAnswer, ChatDraft } from "../bridge";
 import type { ChatBackend, ChatPanelOptions } from "./chat";
 import type { sharedChat } from "../chat/shared-backend";
 import { t } from "../i18n";
@@ -12,12 +12,12 @@ export interface SpecialistChatBackend {
   savePlan?: typeof Bridge.chatSavePlan;
   open: typeof Bridge.specialistChatOpen;
   reset: typeof Bridge.specialistChatReset;
-  stop: typeof Bridge.specialistChatStop;
-  steer?: typeof Bridge.specialistChatSteer;
-  decide: typeof Bridge.specialistChatDecide;
-  reply?: typeof Bridge.specialistChatReply;
+  stop: (profile: string) => Promise<void>;
+  steer?: (profile: string, text: string, generation: number) => ReturnType<typeof Bridge.conversationSteer>;
+  decide: (profile: string, id: string, answer: ChatAnswer) => Promise<void>;
+  reply?: (profile: string, id: string, text: string) => Promise<void>;
   saveDraft: typeof Bridge.specialistChatDraftSet;
-  rename: typeof Bridge.specialistChatRename;
+  rename: (profile: string, id: number, title: string) => Promise<void>;
   remove: typeof Bridge.specialistChatDelete;
   checkpoints?: (profile: string) => ReturnType<typeof Bridge.chatCheckpoints>;
   rewindPreview?: (profile: string, keepTurns: number, undo?: boolean) => ReturnType<typeof Bridge.chatRewindPreview>;

@@ -3,7 +3,7 @@ import { applyTheme } from "../theme";
 import { watchChatTextSize } from "../chat/text-size";
 // The island window: Tauri in, DOM out.
 import { Bridge, type Place } from "../bridge";
-import { sharedChat } from "../chat/shared-backend";
+import { actorChat, sharedChat } from "../chat/shared-backend";
 import { specialistChatApi } from "./specialist-api";
 import * as Dock from "./dock";
 import { setZecaLook, setZecaSpecies } from "./flock";
@@ -84,6 +84,7 @@ const island = createIsland(document.getElementById("island")!, {
   connectorStatus: (id) => Bridge.connectorsStatus().then((all) => all.find((c) => c.id === id) ?? null),
   chat: {
     ...sharedChat,
+    ...actorChat({ kind: "zeca" }),
     draft: Bridge.chatDraft,
     current: Bridge.chatCurrent,
     saveDraft: Bridge.chatDraftSet,
@@ -91,13 +92,9 @@ const island = createIsland(document.getElementById("island")!, {
     prepareZeca: Bridge.chatPrepareZeca,
     send: (text, files, folder, mentions, generation, planMode) => Bridge.chatSend(text, files, folder, mentions, generation, planMode),
     savePlan: Bridge.chatSavePlan,
-    decide: (id, answer) => void Bridge.chatDecide(id, answer),
-    stop: () => void Bridge.chatStop(),
-    steer: (text: string, generation?: number) => Bridge.chatSteer(text, generation ?? 0),
     reset: (provider, generation) => Bridge.chatReset(provider, generation),
     conversations: () => Bridge.chatConversations(),
     open: (id, generation) => Bridge.chatOpen(id, generation),
-    rename: (id, title) => Bridge.chatRename(id, title),
     remove: (id) => Bridge.chatDelete(id),
     mark: (id, pinned, archived) => Bridge.chatMark(id, pinned, archived),
     openNest: () => void changeView(() => Bridge.openNest("chat")),
@@ -115,13 +112,6 @@ const island = createIsland(document.getElementById("island")!, {
     setAccess: (access) => Bridge.setChatAccess(access),
     setNative: (on) => Bridge.setNativeChat(on),
     switchEngine: (provider, generation) => Bridge.chatSwitchEngine(provider, generation),
-    continueNew: (generation) => Bridge.chatContinue(generation),
-    checkpoints: () => Bridge.chatCheckpoints({ kind: "zeca" }),
-    rewindPreview: (keepTurns, undo) => Bridge.chatRewindPreview({ kind: "zeca" }, keepTurns, undo),
-    rewind: (keepTurns, restoreFiles, seenMark, generation, undo) => Bridge.chatRewind({ kind: "zeca" }, keepTurns, restoreFiles, seenMark, generation, undo),
-    btw: (question, folder, generation) => Bridge.chatBtw({ kind: "zeca" }, question, folder, generation),
-    btwFork: (question, answer, folder, generation) => Bridge.chatBtwFork({ kind: "zeca" }, question, answer, folder, generation),
-    reply: (id, text) => Bridge.chatReply(id, text),
     skills: (folder) => Bridge.chatSkills(folder),
     voice: {
       start: (tap, generation) => Bridge.voiceStart(tap, generation),

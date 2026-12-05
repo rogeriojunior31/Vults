@@ -641,16 +641,6 @@ pub(crate) async fn send(
     Ok(())
 }
 
-/// Stop on the chat: ends the turn running now. Whatever it was waiting on is a no.
-#[tauri::command]
-pub fn chat_stop(app: AppHandle, host: tauri::State<'_, ChatHost>) {
-    let state = host.front();
-    end_turn(&state);
-    if let Some(id) = state.current_id() {
-        crate::resume::cancel(&app, id);
-    }
-}
-
 /// Zeca switched off: ends the turn running now, then drops the conversation, and with it the
 /// Codex app-server a chat may keep alive.
 pub fn stop(app: &AppHandle) {
