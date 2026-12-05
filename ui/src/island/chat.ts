@@ -23,11 +23,13 @@ import { refuseAllowKey } from "./allow-key";
 import { renderFull } from "./markdown";
 import { copyTextButton } from "../clipboard";
 import { HIDDEN_MODELS_KEY, readHiddenModels } from "../model-prefs";
+import { EFFORTS, modelName, readFavorites, renderModelPicker, running } from "../chat/model-picker";
+import { fallbackNote, paintPlanUsage, resumeOfferNode } from "../chat/plan-usage";
 import { locale, t, tk } from "../i18n";
 import { failure } from "../errors";
 import { distroOf } from "../distro-folder";
 import { SHARED_CHECKOUT } from "../worktree";
-import { pace, paceLabel, tokens, usageLabel, usageLevel, usageWindowLabel } from "../cost";
+import { tokens } from "../cost";
 import { arrangeLogChildren, brief, duration, liveTurnStatus, renderActivityNode, shortName, type ActivityNodeEntry } from "../chat/work-log";
 import { createStatusHold } from "../chat/status-hold";
 import { capTables, conversationCopyButton, conversationMarkdown, replyCopyButton } from "../chat/export-markdown";
@@ -57,7 +59,6 @@ function continuedLink(text: string): { id: number; title: string } | undefined 
 }
 
 type Voice = "off" | "listening" | "transcribing";
-const alert = <T extends HTMLElement>(node: T): T => { node.setAttribute("role", "alert"); return node; };
 /** Bars in the waveform: the last levels, newest on the right. */
 const WAVE_BARS = 32;
 /** Bars beside the words heard so far. */
@@ -76,30 +77,8 @@ function stamp(at: number | undefined): HTMLElement | null {
   return time;
 }
 
-/** Every effort the CLIs share, as the picker names them. */
-/** How a CLI engine stands, as its menu row says it. */
 /** The agents the flock draws by name; any other ACP agent is drawn as "other". */
 const AGENT_KINDS = ["claude", "codex", "opencode", "qwen", "copilot"] as const;
-
-/** The ACP agents whose own sign-in the engine menu opens, and the command it runs. */
-const ACP_SIGN_IN: Partial<Record<string, string>> = { "acp:antigravity": "agy acp --login", "acp:opencode": "opencode auth login" };
-
-const ENGINE_STATE = { "signed-in": tk("Signed in"), installed: tk("Installed"), missing: tk("Not installed") } as const;
-
-const EFFORTS: Record<string, string> = {
-  low: tk("Low"),
-  medium: tk("Medium"),
-  high: tk("High"),
-  xhigh: tk("Extra high"),
-  max: tk("Max"),
-};
-
-/** The model and effort a pick runs: what it names, else what its CLI runs by default (the app
- * sends that, so the picker never shows a vague "default"). */
-function running(pick: ChatPick, models: ModelChoice[]): { model: ModelChoice | null; id: string | null; effort: string | null } {
-  const model = (pick.model ? models.find((m) => m.id === pick.model) : models.find((m) => m.default)) ?? null;
-  return { model, id: pick.model ?? model?.id ?? null, effort: pick.effort ?? model?.defaultEffort ?? null };
-}
 
 /** How long Zeca takes to swallow a dropped file. */
 const SWALLOW_MS = 1500;
@@ -123,12 +102,6 @@ const SHOW_ELAPSED_MS = 3000;
 const FOLLOW_PX = 28;
 /** Quick's transcript height when it opens, and while a footer menu is open (CSS px). */
 const QUICK_REST = 200;
-/** A model's provider when its label reads "provider/Name" (OpenCode's), else null. */
-const modelGroup = (label: string): string | null => /^[\w.-]+\/./.test(label) ? label.slice(0, label.indexOf("/")) : null;
-/** A model's label without its provider prefix. */
-const modelName = (label: string): string => modelGroup(label) === null ? label : label.slice(label.indexOf("/") + 1);
-/** Models the picker lists before *More models*. */
-const PICKER_FIRST = 6;
 const QUICK_MENU_ROOM = 330;
 const SCROLL_COOLDOWN_MS = 150;
 const REFUSED: Record<Refused["reason"], (name: string) => string> = {
@@ -136,21 +109,6 @@ const REFUSED: Record<Refused["reason"], (name: string) => string> = {
   "too-big": (n) => t("{name} is over 20 MB, too big to read whole.", { name: n }),
   unreadable: (n) => t("{name} couldn't be read.", { name: n }),
 };
-
-const FAVORITES_KEY = "vults.chat.favorite-models";
-
-function readFavorites(): Set<string> {
-  try {
-    const saved = JSON.parse(localStorage.getItem(FAVORITES_KEY) ?? "[]");
-    return new Set(Array.isArray(saved) ? saved.filter((x): x is string => typeof x === "string").slice(0, 100) : []);
-  } catch {
-    return new Set();
-  }
-}
-
-function saveFavorites(favorites: Set<string>): void {
-  try { localStorage.setItem(FAVORITES_KEY, JSON.stringify([...favorites])); } catch { /* private mode: kept for this window */ }
-}
 
 /** What a permission asks for, in a few words. */
 function asks(tool: string, name?: string): string {
@@ -868,33 +826,19 @@ export class ChatPanel {
     for (const panel of shared.panels) panel.fallBack();
   }
 
-  /** When `provider`'s plan is spent until a reset still ahead (a model's or spend row aside). */
-  private limitedUntil(provider: ChatProvider): number | null {
-    const now = Date.now() / 1000;
-    const spent = this.usage.filter(w => w.agent === provider && !w.scope && w.used_percent >= 100 && w.resets_at !== null && w.resets_at > now);
-    return spent.length ? Math.max(...spent.map(w => w.resets_at!)) : null;
-  }
-
-  /** t3code's fallback: an empty conversation whose engine is at its limit starts with the one chosen
-   *  in Settings, and says so. A started conversation never switches by itself. */
+  /** An empty conversation whose engine is at its limit starts with the fallback chosen in Settings,
+   *  and says so. A started conversation never switches by itself. */
   private fallBack(): void {
-    const to = shared.fallback;
-    if (!to || to === this.provider || this.started || this.busy || this.navigating || this.historyPending) return;
+    if (this.started || this.busy || this.navigating || this.historyPending) return;
     // A specialist moves to another CLI only: its API runs without a project.
-    if (this.opts.specialist && (to === "api" || this.specialistChoiceSaving || this.specialistChoiceError || this.opts.specialist.state?.archived)) return;
-    if (this.provider !== "claude" && this.provider !== "codex") return;
-    const until = this.limitedUntil(this.provider);
-    if (until === null || this.limitedUntil(to) !== null) return;
-    const ready = to === "api" ? this.api.ready : this.engines?.[to as "claude" | "codex"] === "signed-in";
-    if (!ready) return;
-    this.fallbackNote = t("{engine} is at its limit until {time}, so this conversation starts with {fallback}.", {
-      engine: this.engineName(this.provider),
-      time: new Date(until * 1000).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" }),
-      fallback: this.engineName(to),
-    });
-    if (!this.opts.specialist) return this.ask(to);
-    this.messages.push({ who: "note", text: this.fallbackNote }); this.fallbackNote = null;
-    void this.chooseSpecialist({}, to);
+    const spec = this.opts.specialist;
+    if (spec && (shared.fallback === "api" || this.specialistChoiceSaving || this.specialistChoiceError || spec.state?.archived)) return;
+    const fall = fallbackNote({ provider: this.provider, to: shared.fallback, usage: this.usage, engineName: p => this.engineName(p),
+      ready: to => to === "api" ? this.api.ready : this.engines?.[to as "claude" | "codex"] === "signed-in" });
+    if (!fall) return;
+    if (!spec) { this.fallbackNote = fall.note; return this.ask(fall.to); }
+    this.messages.push({ who: "note", text: fall.note });
+    void this.chooseSpecialist({}, fall.to);
   }
 
   setUsage(windows: UsageWindow[]): void {
@@ -906,40 +850,10 @@ export class ChatPanel {
   private paintUsage(): void {
     window.clearTimeout(this.usageTimer);
     this.usageTimer = undefined;
-    const now = Date.now() / 1000;
-    // API chat borrows Claude's bird, never its subscription.
-    const live = this.usage.filter(w => this.provider !== "api" && w.agent === this.provider
-      && Number.isFinite(w.used_percent) && w.used_percent >= 0 && w.used_percent <= 100
-      && (w.resets_at === null || w.resets_at > now));
-    const fullest = live.filter(w => w.scope !== "spend").reduce<UsageWindow | null>((a, w) => !a || w.used_percent > a.used_percent ? w : a, null);
-    this.planUsage.hidden = !fullest;
-    const hint = this.compact ? "" : this.started
-      ? t("A conversation keeps its model; New starts another.")
-      : t("The model and effort for new conversations in this folder.");
-    this.modelButton.setAttribute("aria-label", this.selectionLabel);
-    this.modelButton.title = hint;
-    if (!fullest) return;
-    const percent = Math.round(fullest.used_percent);
-    const summary = t("{engine} plan: {percent}% used · {status}", { engine: this.engineName(this.provider), percent, status: usageLabel(percent) });
-    const ring = el("span", { class: "usage-ring" });
-    ring.style.setProperty("--used", `${percent}%`);
-    this.planUsage.className = `model-usage ${usageLevel(percent)}`;
-    // The pace word beside the figure, as the Nest's plans show it (X13): 60% means little alone.
-    const p = pace(fullest, now);
-    this.planUsage.replaceChildren(ring, el("span", { text: `${percent}%` }),
-      ...(p ? [el("span", { class: `usage-pace ${p}`, text: paceLabel(p) })] : []));
-    this.modelButton.setAttribute("aria-label", t("{selection}. {usage}", { selection: this.selectionLabel, usage: p ? `${summary}. ${paceLabel(p)}` : summary }));
-    const windows = live.map(w => {
-      const vars = { window: usageWindowLabel(w), percent: w.used_percent };
-      return w.resets_at === null
-        ? t("{window}: {percent}% used", vars)
-        : t("{window}: {percent}% used. Resets {when}.", { ...vars, when: new Date(w.resets_at * 1000).toLocaleString(locale(), { weekday: "short", hour: "2-digit", minute: "2-digit" }) });
-    });
-    this.modelButton.title = [hint, summary, ...windows, p ? paceLabel(p) : ""].filter(Boolean).join("\n");
-    const next = Math.min(...live.flatMap(w => w.resets_at === null ? [] : [w.resets_at]));
-    if (Number.isFinite(next) && this.enabled && this.open && !document.hidden) {
-      this.usageTimer = window.setTimeout(() => this.paintUsage(), Math.min(2_147_483_647, Math.max(1, (next - now) * 1000)));
-    }
+    const next = paintPlanUsage({ usage: this.usage, provider: this.provider, engineName: this.engineName(this.provider), selection: this.selectionLabel,
+      compact: this.compact, started: this.started, button: this.modelButton, badge: this.planUsage });
+    if (next !== null && this.enabled && this.open && !document.hidden)
+      this.usageTimer = window.setTimeout(() => this.paintUsage(), Math.min(2_147_483_647, Math.max(1, (next - Date.now() / 1000) * 1000)));
   }
 
   setVoiceReady(on: boolean): void { setVoiceAll(on); } // every panel, a specialist's too
@@ -3263,160 +3177,54 @@ export class ChatPanel {
     this.paintUsage();
     this.modelMenu.classList.toggle("on", this.modelOpen);
     if (!this.modelOpen) return;
-    // Two panes, as t3code's picker: the engines on the left, the chosen one's models on the right
-    // (searchable, starred first), and its effort in one row under them. Looking at another
-    // engine's models does not switch yet; picking one of its models does.
     const browsing = this.browsing && this.providers().includes(this.browsing) ? this.browsing : this.provider;
     if (browsing !== "api") this.loadModels(browsing);
-    const ready = (p: ChatProvider) => {
-      const state = p === "api" ? null : p.startsWith("acp:") ? "installed" as const : this.engines?.[p as "claude" | "codex"];
-      return { state, ok: p === "api" ? this.api.ready : state === "signed-in" || state === "installed" && p.startsWith("acp:") };
-    };
+    // Mid-reply nothing switches (ask waits for the turn). A started conversation goes on with the
+    // other engine; an empty one simply starts with it.
     const switchTo = (p: ChatProvider) => {
       if (p === this.provider) return;
-      // Mid-reply nothing switches (ask waits for the turn). A started conversation goes on with
-      // the other engine; an empty one simply starts with it.
       if (spec) void this.chooseSpecialist({}, p);
       else if (this.started && this.backend.switchEngine) void this.switchEngine(p);
       else this.ask(p);
     };
-    const engineRow = (p: ChatProvider) => {
-      const { state, ok } = ready(p);
-      const b = el("button", {
-        class: `menu-item engine-row${p === browsing ? " on" : ""}${p === this.provider ? " current" : ""}`,
-        onclick: () => {
-          if (p === "api") { this.modelOpen = false; switchTo(p); this.paintHead(); this.changed(); return; }
-          this.browsing = p; this.modelQuery = ""; this.modelsAll = false;
-          this.paintHead();
-          [...this.modelMenu.querySelectorAll<HTMLElement>(".engine-row")].find(n => n.dataset.choice === `engine:${p}`)?.focus({ preventScroll: true });
-        },
-      },
-        brandMark(p === "api" ? this.api.label : p, this.engineName(p), 16),
-        el("span", { class: "engine-row-name", text: this.engineName(p) }),
-        el("span", { class: `engine-dot-state${ok ? " ok" : state === "missing" ? " off" : ""}` }));
-      b.title = p === "api"
-        ? t("{provider} through its API. It only talks: no commands, no edits. Change it in Settings → Chat & voice.", { provider: this.api.label })
-        : state ? t(ENGINE_STATE[state]) : "";
-      return this.choice(b, `engine:${p}`, p === browsing);
-    };
-    const settings = this.backend.openSettings;
-    const providers = this.providers();
-    const enginesPane = el("div", { class: "picker-engines" },
-      ...providers.map(engineRow),
-      // A conversation set apart from the specialist's defaults can go back to them.
-      spec && !this.started && spec.choice ? el("button", { class: "menu-item engine-settings", onclick: () => { this.modelOpen = false; this.specialistUseDefaults = true; void this.saveSpecialistChoice(); } },
-        icon("refresh", 13, 2), el("span", { text: t("Use agent defaults") })) : null,
-      settings ? el("button", { class: "menu-item engine-settings", onclick: () => { this.modelOpen = false; this.paintHead(); this.changed(); settings(); } },
-        icon("gear", 13, 2), el("span", { text: t("Settings") })) : null);
-    enginesPane.setAttribute("role", "group");
-    enginesPane.setAttribute("aria-label", t("Engines"));
-
-    // The right pane: what the browsed engine needs first (its sign-in), then its models.
-    const { state } = ready(browsing);
-    const acpSignIn = ACP_SIGN_IN[browsing];
-    const needsSignIn = ((state === "installed" && (browsing === "claude" || browsing === "codex")) || !!acpSignIn) && !!this.backend.signIn;
-    const signIn = needsSignIn ? el("button", {
-      class: "menu-item engine-sign-in",
-      onclick: () => {
-        this.backend.signIn?.(browsing, this.folder).then(
-          () => { this.engines = null; },
-          () => { this.messages.push({ who: "note", text: this.noTerminal(acpSignIn ?? (browsing === "claude" ? "claude auth login" : "codex login"), this.engines?.distro ?? null) }); this.paint(); },
-        );
-      },
-    }, icon("terminal", 13, 2), el("span", { text: t("Sign in") })) : null;
-    if (signIn) signIn.title = t("Opens a terminal with {engine}'s own sign-in. Vults never sees your login.", { engine: this.engineName(browsing) });
-
-    const bpick = this.picks[browsing] ?? {};
-    const all = this.models[browsing] ?? [];
-    const breal = running(bpick, all);
-    const query = this.modelQuery.trim().toLowerCase();
-    const bchoices = all
-      // A hidden model stays out unless it is the one in use.
-      .filter((m) => !this.hiddenModels.has(`${browsing}:${m.id}`) || (browsing === this.provider && m.id === breal.id))
-      .filter((m) => !query || `${m.label} ${m.id}`.toLowerCase().includes(query))
-      .sort((x, y) => Number(this.favorites.has(`${browsing}:${y.id}`)) - Number(this.favorites.has(`${browsing}:${x.id}`)));
-    const choose = (next: ChatPick) => {
-      this.modelOpen = false;
-      if (spec) { void this.chooseSpecialist(next, browsing); return; }
-      this.choose(next, browsing);
-      switchTo(browsing);
-      this.paintHead(); this.changed();
-    };
-    const modelRow = (label: string, on: boolean, next: ChatPick, key: string, id?: string) => {
-      const item = this.choice(el("button", { class: `menu-item model-item${on ? " on" : ""}`, onclick: () => choose(next) },
-        el("span", { class: "model-item-name", text: label }),
-        on ? icon("check", 13, 2.2) : null), key, on);
-      item.setAttribute("role", "option");
-      item.setAttribute("aria-selected", String(on));
-      if (!id) return el("div", { class: "model-row" }, item);
-      const favKey = `${browsing}:${id}`;
-      const starred = this.favorites.has(favKey);
-      const star = el("button", { class: `ghost icon model-star${starred ? " on" : ""}`, onclick: () => {
-        if (starred) this.favorites.delete(favKey); else this.favorites.add(favKey);
-        saveFavorites(this.favorites);
-        this.paintHead();
-      } }, icon("star", 12, 2));
-      star.setAttribute("aria-label", starred ? t("Remove {model} from favorites", { model: label }) : t("Add {model} to favorites", { model: label }));
-      star.setAttribute("aria-pressed", String(starred));
-      return el("div", { class: "model-row" }, item, star);
-    };
-    const search = el("input", { class: "picker-search" }) as HTMLInputElement;
-    queueMicrotask(() => { if (this.modelOpen && document.activeElement !== search && !this.modelMenu.contains(document.activeElement)) search.focus({ preventScroll: true }); });
-    search.type = "search";
-    search.placeholder = t("Search models");
-    search.setAttribute("aria-label", t("Search models"));
-    search.value = this.modelQuery;
-    search.addEventListener("input", () => {
-      this.modelQuery = search.value;
-      this.paintHead();
-      const again = this.modelMenu.querySelector<HTMLInputElement>(".picker-search");
-      again?.focus(); again?.setSelectionRange(search.value.length, search.value.length);
-    });
-    const failed = this.modelsFailed[browsing];
-    const list = el("div", { class: "picker-list" },
-      // Only when the CLI names no default: otherwise that model is listed, and marked, by its name.
-      ...(query || all.some((m) => m.default) ? [] : [modelRow(t("Default model"), browsing === this.provider ? !bpick.model : false, { effort: bpick.effort }, "model:default")]),
-      // The first models (the CLI lists its newest first), the starred and the chosen one; the
-      // rest behind *More models*, so a long catalog never fills the picker. A search sees all.
-      // OpenCode names its models "provider/Name": the provider becomes a heading over its models.
-      ...bchoices
-        .filter((m, i) => query || this.modelsAll || i < PICKER_FIRST || this.favorites.has(`${browsing}:${m.id}`) || (browsing === this.provider && m.id === breal.id))
-        .flatMap((m, i, shown) => {
-          const group = modelGroup(m.label);
-          const heading = group && group !== modelGroup(shown[i - 1]?.label ?? "")
-            ? [el("span", { class: "menu-label picker-group", text: group })] : [];
-          return [...heading, modelRow(modelName(m.label), browsing === this.provider && m.id === breal.id, {
-            model: m.id,
-            effort: bpick.effort && m.efforts.includes(bpick.effort) ? bpick.effort : null,
-          }, `model:${m.id}`, m.id)];
-        }),
-      ...(!query && !this.modelsAll && bchoices.length > PICKER_FIRST + 1
-        ? [this.choice(el("button", { class: "menu-item picker-more", onclick: () => { this.modelsAll = true; this.paintHead(); } },
-            el("span", { text: t("More models ({n})", { n: bchoices.length - PICKER_FIRST }) }), icon("chevronDown", 12, 2)), "model:more")]
-        : []),
-      ...(failed ? [el("p", { class: "picker-note", text: t("{name} did not list its models.", { name: this.name(browsing) }) })]
-        : query && !bchoices.length ? [el("p", { class: "picker-note", text: t("No model matches.") })] : []),
-    );
-    // Effort: only what the chosen model takes (all of them for Claude's default).
-    const bcurrent = breal.model;
-    const shared = all.length ? Object.keys(EFFORTS).filter((e) => all.every((m) => m.efforts.includes(e))) : Object.keys(EFFORTS);
-    const efforts = bcurrent ? bcurrent.efforts : bpick.model ? [] : browsing === "claude" ? Object.keys(EFFORTS) : shared;
-    const effortRow = efforts.length && browsing !== "api" ? el("div", { class: "picker-effort" },
-      el("span", { class: "menu-label", text: t("Effort") }),
-      el("div", { class: "picker-effort-options" },
-        // A "Default" only when the CLI does not say which effort it runs at; else that one is on.
-        ...(breal.effort ? [] : [this.choice(el("button", { class: "menu-item effort-item on", text: t("Default"), onclick: () => choose({ model: bpick.model, effort: null }) }), "effort:default", true)]),
-        ...efforts.map((e) => this.choice(el("button", { class: `menu-item effort-item${e === breal.effort ? " on" : ""}`, text: t(EFFORTS[e] ?? e), onclick: () => choose({ model: bpick.model, effort: e }) }), `effort:${e}`, e === breal.effort)))) : null;
-    list.setAttribute("role", "listbox");
-    list.setAttribute("aria-label", t("Models"));
-    const modelsPane = el("div", { class: "picker-models" },
-      el("div", { class: "picker-models-head" }, brandMark(browsing === "api" ? this.api.label : browsing, this.engineName(browsing), 16),
-        el("span", { class: "picker-models-title", text: this.engineName(browsing) }), signIn),
-      ...(browsing === "api" ? [el("p", { class: "picker-note", text: t("{provider} through its API. It only talks: no commands, no edits. Change it in Settings → Chat & voice.", { provider: this.api.label }) })]
-        : [...(all.length > 6 ? [search] : []), list, effortRow]),
-      ...(spec && this.specialistChoiceError ? [alert(el("p", { class: "picker-note specialist-choice-error", text: this.specialistChoiceError }))] : []));
+    const repaint = () => { this.paintHead(); this.changed(); };
     this.modelMenu.classList.add("picker");
-    this.modelMenu.replaceChildren(enginesPane, modelsPane);
+    this.modelMenu.replaceChildren(...renderModelPicker({
+      browsing, provider: this.provider, providers: this.providers(), engines: this.engines, api: this.api,
+      picks: this.picks, models: this.models, modelsFailed: this.modelsFailed, hiddenModels: this.hiddenModels,
+      favorites: this.favorites, query: this.modelQuery, showAll: this.modelsAll,
+      useDefaults: !!spec && !this.started && !!spec.choice, error: spec ? this.specialistChoiceError : "",
+      canSignIn: !!this.backend.signIn, hasSettings: !!this.backend.openSettings,
+      engineName: p => this.engineName(p), name: p => this.name(p), choice: (node, key, selected) => this.choice(node, key, selected),
+    }, {
+      browse: p => {
+        this.browsing = p; this.modelQuery = ""; this.modelsAll = false; this.paintHead();
+        [...this.modelMenu.querySelectorAll<HTMLElement>(".engine-row")].find(n => n.dataset.choice === `engine:${p}`)?.focus({ preventScroll: true });
+      },
+      choose: (next, p) => {
+        this.modelOpen = false;
+        if (spec) { void this.chooseSpecialist(next, p); return; }
+        this.choose(next, p); switchTo(p); repaint();
+      },
+      switchToApi: () => { this.modelOpen = false; switchTo("api"); repaint(); },
+      query: text => {
+        this.modelQuery = text; this.paintHead();
+        const again = this.modelMenu.querySelector<HTMLInputElement>(".picker-search");
+        again?.focus(); again?.setSelectionRange(text.length, text.length);
+      },
+      showAll: () => { this.modelsAll = true; this.paintHead(); },
+      favorites: () => this.paintHead(),
+      signIn: (p, command) => this.backend.signIn?.(p, this.folder).then(
+        () => { this.engines = null; },
+        () => { this.messages.push({ who: "note", text: this.noTerminal(command, this.engines?.distro ?? null) }); this.paint(); },
+      ),
+      settings: () => { this.modelOpen = false; repaint(); this.backend.openSettings?.(); },
+      useDefaults: () => { this.modelOpen = false; this.specialistUseDefaults = true; void this.saveSpecialistChoice(); },
+    }));
+    queueMicrotask(() => {
+      const search = this.modelMenu.querySelector<HTMLInputElement>(".picker-search");
+      if (this.modelOpen && search && document.activeElement !== search && !this.modelMenu.contains(document.activeElement)) search.focus({ preventScroll: true });
+    });
   }
 
   private saveAccess(id: ChatAccess): void {
@@ -3720,33 +3528,12 @@ export class ChatPanel {
     }, () => {});
   }
 
-  /** Under the stopped reply: when it resets and *Resume when it resets*, the wait with *Cancel*,
-   *  or why nothing resumes by itself. */
   private resumeOffer(): HTMLElement[] {
     const r = this.resume;
     if (!r || !this.messages.length) return [];
-    const when = r.at === null ? "" : new Date(r.at * 1000).toLocaleString(locale(), { weekday: "short", hour: "2-digit", minute: "2-digit" });
     const key = JSON.stringify([r, this.resumeSaid, locale()]);
-    if (this.resumeNode?.key === key) return [this.resumeNode.node];
-    const say = (text: string) => el("p", { text });
-    let node: HTMLElement;
-    if (r.at === null) {
-      node = el("div", { class: "msg note note-act resume-offer" },
-        say(t("The usage limit stopped this reply, and the engine did not say when it resets, so nothing resumes by itself.")));
-    } else if (r.waiting) {
-      const cancel = el("button", { class: "btn secondary", text: t("Cancel"), onclick: () => void this.cancelResume() });
-      cancel.setAttribute("aria-label", t("Cancel the resume"));
-      node = el("div", { class: "msg note note-act resume-offer" },
-        say(t("Vults sends continue here when the limit resets, {when}. Stop, quitting or restarting Vults cancels it.", { when })), cancel);
-    } else {
-      node = el("div", { class: "msg note note-act resume-offer" },
-        say(t("The usage limit stopped this reply. It resets {when}.", { when })),
-        el("button", { class: "btn secondary", text: t("Resume when it resets"), onclick: () => void this.waitResume() }));
-    }
-    if (this.resumeSaid) node.append(el("p", { class: "resume-said", text: this.resumeSaid }));
-    node.setAttribute("role", "status");
-    this.resumeNode = { key, node };
-    return [node];
+    if (this.resumeNode?.key !== key) this.resumeNode = { key, node: resumeOfferNode(r, this.resumeSaid, { wait: () => void this.waitResume(), cancel: () => void this.cancelResume() }) };
+    return [this.resumeNode.node];
   }
 
   private async waitResume(): Promise<void> {
