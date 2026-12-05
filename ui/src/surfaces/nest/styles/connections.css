@@ -185,7 +185,7 @@
 /* Dictation uses the accepted prototype's key, destination marks and quiet row actions. */
 .dictation-hero { margin-block: 20px; }
 .dictation-hero[hidden] { display: none; }
-.dictation-shortcut { display: flex; align-items: center; gap: 16px; padding: 12px 16px; border-radius: var(--radius-card); background: var(--panel); }
+.dictation-shortcut { display: flex; align-items: center; gap: 16px; padding: 12px 16px; border-radius: var(--radius-card); background: var(--raised); }
 .dictation-shortcut p { flex: 1 1 200px; min-width: 0; max-width: 65ch; color: var(--fg-dim); font: var(--text-m)/1.6 var(--font); margin: 0; }
 .dictation-keycaps { position: relative; z-index: 1; display: flex; flex-wrap: wrap; gap: 6px; }
 .dictation-keycaps kbd { min-width: 28px; padding: 6px 10px; border: 1px solid var(--control-border); border-bottom-width: 3px; border-radius: var(--radius-control); background: var(--raised); color: var(--fg); text-align: center; font: 600 var(--text-m)/1.5 var(--font); }
@@ -238,7 +238,7 @@
 .voice-conversation .dictation-heading > .voice-conversation-header-actions { display: flex; flex: 0 0 auto; min-width: 0; align-items: center; gap: 12px; }
 .voice-conversation .voice-conversation-state { padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--float); }
 .voice-conversation-actions button.primary { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
-.voice-conversation-options { padding: 16px; margin-top: 16px; border-radius: var(--radius-card); background: var(--panel); }
+.voice-conversation-options { padding: 16px; margin-top: 16px; border-radius: var(--radius-card); background: var(--raised); }
 .voice-conversation-options > summary { min-height: 28px; align-content: center; cursor: pointer; color: var(--fg); font: 600 var(--text-m)/1.5 var(--font); }
 .voice-conversation-options[open] > summary { margin-bottom: 12px; }
 .voice-conversation-content > .voice-route { margin-block: 16px; }
@@ -252,7 +252,7 @@
 .voice-command-guidance { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px; margin-block: 12px; }
 .voice-command-examples { flex: 1; min-width: min(240px, 100%); }
 .voice-command-examples > summary { min-height: 32px; box-sizing: border-box; padding: 6px 0; cursor: pointer; color: var(--fg-dim); font-size: var(--text-m); }
-.voice-command-examples[open] > .voice-command-help { padding: 12px 16px; border-radius: var(--radius-card); background: var(--panel); }
+.voice-command-examples[open] > .voice-command-help { padding: 12px 16px; border-radius: var(--radius-card); background: var(--raised); }
 
 /* The side pane: Memory, Changes, Files. */
 .workspace { display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; }
@@ -651,3 +651,28 @@ button.conn-rail-head:hover:not(.on), .conn-repo-pick:hover:not(.on) { backgroun
 .conn-rail.folded .conn-rail-fold { align-self: center; margin: 0 0 4px; }
 .conn-rail.folded .conn-rail-head { justify-content: center; width: 44px; padding: 6px 0; }
 .conn-rail.folded :is(.conn-rail-words, .conn-rail-count, .conn-rail-chevron, .conn-rail-note, .conn-rail-add > span) { display: none; }
+
+/* The editor's trust section: access as one card per level, the checker beside it. */
+.specialist-trust { display: grid; gap: 12px; padding-top: 20px; border-top: 1px solid var(--border); }
+.agent-preview .specialist-trust-title { font-size: var(--text-l); margin: 0; }
+.specialist-trust-levels { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; }
+.specialist-trust-level { display: flex; align-items: flex-start; gap: 12px; min-height: 40px; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-card); background: transparent; color: var(--fg); font: inherit; text-align: left; cursor: pointer; transition: border-color 160ms ease-out, background 160ms ease-out; }
+.specialist-trust-level > svg { flex: none; margin-top: 2px; color: var(--fg-dim); }
+.specialist-trust-level:hover { background: var(--panel); }
+.specialist-trust-level[aria-checked="true"] { border-color: var(--mark); background: var(--panel); }
+.specialist-trust-level[aria-checked="true"] > svg { color: var(--fg); }
+.specialist-trust-level.is-full > svg, .specialist-trust-level.is-full strong { color: var(--warn); }
+.specialist-trust-level.is-full[aria-checked="true"] { border-color: var(--warn); }
+.specialist-trust-text { display: grid; gap: 4px; min-width: 0; }
+.specialist-trust-text strong { font-size: var(--text-m); }
+.specialist-trust-text span { color: var(--fg-dim); font-size: var(--text-s); line-height: 1.5; }
+.specialist-trust-check { display: grid; gap: 8px; }
+.specialist-trust-check-row { display: flex; align-items: center; gap: 12px; }
+.specialist-trust-checker-face { flex: none; display: grid; place-items: center; width: 56px; height: 56px; border-radius: var(--radius-card); background: var(--raised); }
+.specialist-trust-checker-face canvas { width: 48px; height: 48px; image-rendering: pixelated; }
+.specialist-trust-checker-face.is-off { color: var(--fg-muted); }
+.specialist-trust-check-body { display: grid; gap: 6px; flex: 1; min-width: 0; }
+.agent-preview .specialist-trust-check-label { max-width: 320px; }
+.specialist-trust-check-summary { color: var(--fg-dim); font-size: var(--text-s); }
+.specialist-trust-locked { display: flex; align-items: center; gap: 8px; }
+@media (prefers-reduced-motion: reduce) { .specialist-trust-level { transition: none; } }

@@ -11,6 +11,7 @@ import { specialistLiveState } from "./specialist-board";
 import { renderSpecialistDetail, type SpecialistDetailTab } from "./specialist-detail";
 import { budgetText, capsOf, openPromptPreviewModal, openTestSpecialistModal, renderCapsMatrix } from "./specialist-modals";
 import { askLeave } from "./specialist-leave";
+import { renderTrust } from "./specialist-trust";
 import { faceCanvas } from "./face";
 
 type Executor = "claude" | "codex" | "antigravity" | "api" | "local";
@@ -262,12 +263,10 @@ export function createAgentWorkspace(presets: AgentProfile[], backend: AgentWork
       select(t("Accessory"), LOOK_GROUPS.flatMap(g => g.looks).filter(l => l.value !== "auto").map(l => [l.value, t(l.label)]), agent.look, value => { agent.look = value; scene.update([], null, { clip: "idle", agent: "other", set: dress(speciesSet(agent.species), value) }); }));
     const editsAccess = !!original && (defaultsOnly || !original.built_in);
     const tiers: ChatAccess[] = capsOf(agent.executor).acceptEdits || agent.access === "accept-edits" ? ["ask", "accept-edits", "policies", "full"] : ["ask", "policies", "full"];
-    const access = select(t("Access for this profile"), tiers.map(level => [level, accessName(level)]), agent.access, value => { agent.access = value as ChatAccess; });
     // Check before done (SPEC-2): another specialist, never itself, checks this one's answers to Zeca.
-    const checkers: [string, string][] = [["", t("Off")], ...examples.filter(a => a.id !== agent.id && !a.archived).map(a => [a.id, nameOf(a)] as [string, string])];
-    const check = backend.check ? el("div", { class: "agent-check-field" },
-      select(t("Check before done"), checkers, agent.check ?? "", value => { agent.check = value || null; }),
-      el("p", { class: "note", text: t("When Zeca hands this specialist a task, the checker reviews the answer and this specialist fixes what it finds, up to 3 rounds or 30 minutes. If the checker cannot run, the answer comes back marked Not checked.") })) : null;
+    const trust = renderTrust({ name: original?.built_in ? nameOf(original) : agent.title.trim(), tiers, access: agent.access, accessName,
+      setAccess: value => { agent.access = value; }, check: agent.check ?? null, setCheck: value => { agent.check = value; }, editable: editsAccess,
+      checkers: backend.check ? examples.filter(a => a.id !== agent.id && !a.archived).map(a => ({ id: a.id, name: nameOf(a), face: () => face(a) })) : undefined });
     const save = el("button", { class: "btn primary agent-save-btn" }, icon("check", 14, 2.2), el("span", { text: defaultsOnly ? t("Save defaults") : t("Save profile") })); save.type = "submit";
     const commit = (): Promise<boolean> => {
       if(pending)return Promise.resolve(false);
@@ -302,8 +301,8 @@ export function createAgentWorkspace(presets: AgentProfile[], backend: AgentWork
     const testBtn = el("button", { class: "btn secondary agent-cancel-btn", onclick: () => openTestSpecialistModal(agent, { name: agent.title.trim(), executorLabel: executorName(agent), access: agent.access }) }, icon("flask", 13, 2), el("span", { text: t("Check configuration") }));
     testBtn.type = "button";
     form.append(el("div", { class: `agent-preview-editor-grid${defaultsOnly ? " is-defaults" : ""}` },
-      el("div", { class: "agent-preview-fields" }, ...(defaultsOnly?[portrait(agent)]:[name,instructions,styleChips,skills(agent)])),
-      el("aside", { class: "agent-preview-aside" }, ...(defaultsOnly?[]:[appearance]), defaultFields(agent), ...(editsAccess ? [access, ...(check ? [check] : [])] : [el("p",{class:"note agent-perm-note"},icon("lock",14,1.9),el("span",{text:t("A new specialist starts with Asks first. Change it once it is saved.")}))]))),
+      el("div", { class: "agent-preview-fields" }, ...(defaultsOnly?[portrait(agent)]:[name,instructions,styleChips,skills(agent),trust])),
+      el("aside", { class: "agent-preview-aside" }, ...(defaultsOnly?[]:[appearance]), defaultFields(agent), ...(defaultsOnly?[trust]:[]))),
       el("footer", { class: "agent-preview-save" }, error, save, (() => { const c = button(t("Cancel"), () => { if(!pending) leave(() => {}); }); c.className = "btn secondary agent-cancel-btn"; return c; })(), el("div", { class: "specialist-save-tools" }, previewPromptBtn, testBtn)));
     return form;
   };

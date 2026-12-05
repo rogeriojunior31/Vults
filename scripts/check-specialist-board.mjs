@@ -288,7 +288,7 @@ const yesterdaySec = Math.floor(new Date(2026, 5, 14, 22, 0, 0).getTime() / 1000
   const rev = profile("rev", "Reviewer");
   const saved = [];
   const backend = {
-    save: async () => dev, state: async () => dev.state, access: async () => {},
+    save: async () => dev, state: async () => dev.state, access: async (id, level) => { saved.push([id, level]); },
     check: async (id, checker) => { saved.push([id, checker]); },
     open: async () => {}, changed: () => {}, reload: () => {},
   };
@@ -301,9 +301,15 @@ const yesterdaySec = Math.floor(new Date(2026, 5, 14, 22, 0, 0).getTime() / 1000
   assert.ok(field, "the editor shows Check before done");
   assert.deepEqual(field.children.map(o => o.value), ["", "rev"], "Off, then the other specialists; never itself");
   field.value = "rev"; field.fire("change");
+  // Access is one card per level, each saying its effect; full access reads as a warning.
+  const levels = ws.element.querySelectorAll("button").filter(b => b.getAttribute("role") === "radio");
+  assert.deepEqual(levels.map(b => b.dataset.access), ["ask", "accept-edits", "policies", "full"], "one card per level Claude Code offers");
+  assert.ok(levels.every(b => b.textContent.length > 20), "each level says its effect in words");
+  assert.ok(levels.find(b => b.dataset.access === "full").classList.contains("is-full"));
+  levels.find(b => b.dataset.access === "full").click();
   ws.element.querySelectorAll("form")[0].fire("submit");
   for (let i = 0; i < 5; i++) await new Promise(r => setTimeout(r, 0));
-  assert.deepEqual(saved, [["dev", "rev"]], "saving sends who checks it");
+  assert.deepEqual(saved, [["dev", "full"], ["dev", "rev"]], "saving sends the level chosen and who checks it");
   ws.visible(false);
 }
 

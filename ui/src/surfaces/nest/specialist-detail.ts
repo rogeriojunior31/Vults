@@ -6,6 +6,7 @@ import { t, tk } from "../../i18n";
 import { icon, type IconName } from "../../island/icons";
 import { specialistLiveState } from "./specialist-board";
 import { capsOf, exportSpecialistProfile, openPromptPreviewModal, renderCapsMatrix } from "./specialist-modals";
+import { accessEffect } from "./specialist-trust";
 import type { AgentWorkspaceBackend } from "./agent-workspace";
 
 export type SpecialistDetailTab = "overview" | "skills" | "connections" | "access";
@@ -54,12 +55,7 @@ function mkSelect(label: string, options: [string, string][], value: string, cha
   return el("label", { class: "agent-preview-select" }, el("span", { text: label }), input);
 }
 
-function accessDescription(access: ChatAccess): string {
-  if (access === "ask") return t("Asks for your approval before editing files or running commands.");
-  if (access === "accept-edits") return t("Applies file edits in the workspace automatically; asks before running commands.");
-  if (access === "policies") return t("Follows your saved allow and deny rules automatically.");
-  return t("Runs edits and commands without asking first.");
-}
+const accessDescription = accessEffect;
 
 
 const countLines = (text: string): number => (text ? text.split(/\r?\n/).length : 0);

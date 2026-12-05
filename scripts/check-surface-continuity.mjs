@@ -2248,7 +2248,8 @@ console.log("check-surface-continuity: Quick picker arrows/Home/End, IME, explic
  const click=text=>{const n=nodes(profiles.element).find(n=>n.tagName==="BUTTON"&&n.textContent===text);assert.ok(n,`Missing ${text}`);n.click();};
  profiles.element.querySelector(".agent-preview-card").click();click("Edit specialist");
  const access=profiles.element.querySelector(`[aria-label="Access for this profile"]`);assert.ok(access,"An own profile sets its access in its editor");
- access.value="policies";access.fire("change");profiles.element.querySelector("form").fire("submit",{preventDefault(){}});await tick();await tick();
+ assert.equal(access.getAttribute("role"),"radiogroup","Access is one card per level, each with its effect");
+ nodes(access).find(n=>n.dataset?.access==="policies").click();profiles.element.querySelector("form").fire("submit",{preventDefault(){}});await tick();await tick();
  assert.deepEqual(accesses,[["custom-3","policies"]],"The editor saves the access it shows, after the profile");
  profiles.updateSessions([{id:"run-1",machine:"local",agent:"claude",project:"vults",cwd:"/tmp",status:"working",attention:"quiet",card:false,activity:null,step:"Running checks",specialist:{profile:"custom-3"}}]);await tick();
  click("Show in Flock");assert.deepEqual(shown,["run-1"],"A running specialist opens its session in the Flock");
