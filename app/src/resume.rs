@@ -200,7 +200,11 @@ pub fn cancel_zeca(app: &AppHandle) {
         .hits
         .lock()
         .map(|mut h| {
-            let ids: Vec<i64> = h.iter().filter(|(_, (_, zeca))| *zeca).map(|(id, _)| *id).collect();
+            let ids: Vec<i64> = h
+                .iter()
+                .filter(|(_, (_, zeca))| *zeca)
+                .map(|(id, _)| *id)
+                .collect();
             h.retain(|_, (_, zeca)| !*zeca);
             ids
         })
