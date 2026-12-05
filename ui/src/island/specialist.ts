@@ -26,6 +26,9 @@ export interface SpecialistChatBackend {
   fork?: (profile: string, keep: number, generation?: number) => ReturnType<typeof Bridge.chatFork>;
   continueNew?: (profile: string, generation?: number) => ReturnType<typeof Bridge.chatContinue>;
   paste?: typeof Bridge.chatPaste;
+  /** Read-only, as Zeca's chat reads them: the engines here and each one's models. */
+  models?: typeof Bridge.chatModels;
+  engines?: typeof Bridge.chatEngines;
   pick?: typeof Bridge.specialistChatPick;
   switchTo?: typeof Bridge.specialistChatSwitch;
   voice?: { start: (profile: string, tap: boolean, generation?: number) => Promise<void>; stop: () => Promise<string>; cancel: () => void };
@@ -63,7 +66,7 @@ export function specialistBackend(api: SpecialistChatBackend, profile: AgentProf
     stop: () => api.stop(profile.id),
     steer: api.steer ? (text, expected) => api.steer!(profile.id, text, generation(expected)) : undefined,
     reset: (_provider, expected) => api.reset(profile.id, generation(expected)),
-    models: async () => [], pick: async () => ({}), setPick: async () => {},
+    models: api.models ?? (async () => []), engines: api.engines, pick: async () => ({}), setPick: async () => {},
     conversations: () => api.conversations(profile.id),
     open: (id, expected) => api.open(profile.id, id, generation(expected)),
     checkpoints: api.checkpoints ? () => api.checkpoints!(profile.id) : undefined,

@@ -1,5 +1,5 @@
 # Conversando com o Zeca
-<!-- source: d00957c41f8e -->
+<!-- source: 8b2ae334d865 -->
 
 Os painéis laterais redimensionáveis seguem o ponteiro que iniciou o arraste, ignoram toques adicionais e encerram o arraste quando a janela perde o foco. O cancelamento preserva a largura atual e mantém os rascunhos. Quando o espaço limita um painel, o arraste e o redimensionamento pelo teclado partem da largura visível; reduzir apenas o espaço disponível não sobrescreve a largura salva. Os controles de redimensionar e recolher usam a mesma cor de foco de teclado que o restante do tema selecionado.
 
@@ -809,11 +809,12 @@ Uma falha ao iniciar isoladamente nunca usa outro executor ou um caminho CLI sem
 Especialistas Antigravity rodam o agente Antigravity instalado via ACP, com o login dele. As instruções
 fixadas são as únicas instruções, a memória e as ferramentas do Zeca nunca são oferecidas, e a autorização
 de GitHub do perfil ainda não chega a ele.
-Depois que a conversa de um especialista começa, o botão do motor abre **Motor, modelo e esforço**.
-Um novo modelo ou esforço vale para a próxima mensagem, com o mesmo motor, as mesmas instruções e a
-mesma sessão, e reabrir a conversa o mantém (um especialista via API mantém o modelo com que começou).
-Outro executor continua com as mesmas instruções e mensagens, a partir do que já foi dito, com o
-modelo padrão dele; um via API só numa conversa sem projeto. Colar uma imagem, ou um
+O botão do motor de um especialista abre o mesmo seletor do chat do Zeca: Claude Code, Codex,
+Antigravity e um provedor API configurado, cada um com seus modelos e esforço. Depois que a conversa
+começa, um novo modelo ou esforço do mesmo motor vale para a próxima mensagem, com as mesmas instruções
+e a mesma sessão, e reabrir a conversa o mantém (um especialista via API mantém o modelo com que
+começou). Outro motor continua com as mesmas instruções e mensagens, a partir do que já foi dito; um
+via API só numa conversa sem projeto. Nada muda enquanto uma resposta está em andamento. Colar uma imagem, ou um
 texto longo demais para o rascunho, vira anexo como no chat do Zeca. Cada perfil tem uma única configuração de acesso, independente do Zeca: **Especialistas → Acesso e motor**
 e o menu de acesso no Chat dele mudam o mesmo valor. Cópias e agentes novos começam com Ask.
 
@@ -847,11 +848,10 @@ no motor padrão (Claude Code, sem modelo) cujo Claude Code não está instalado
 conversa roda começa no Codex, quando o Codex tem login ali. Modelo, esforço ou motor definidos no
 perfil são sempre mantidos.
 
-Antes da primeira mensagem, clique no controle de executor do especialista para abrir
-**Configuração da conversa**. Mantenha **Usar padrões do agente** marcado ou desmarque para escolher
-Claude Code, Codex ou um provedor API/local configurado, modelo e esforço da CLI para esta conversa.
-**Aplicar nesta conversa** preserva o rascunho da mensagem e mantém iguais as instruções, skills,
-permissões e padrões do perfil. Uma falha ao salvar mantém a escolha anterior ativa. Agentes por API
+Antes da primeira mensagem, uma escolha nesse seletor vale só para esta conversa: ela preserva o
+rascunho da mensagem e mantém iguais as instruções, skills, permissões e padrões do perfil, e
+**Usar padrões do agente** no seletor volta aos do perfil. Uma falha ao salvar mantém a escolha
+anterior ativa e diz o motivo no seletor. Agentes por API
 continuam sem acesso ao terminal ou projeto; escolha uma pasta vazia antes de mudar para um provedor API.
 
 O clipe do especialista abre um seletor de arquivos para aquele perfil e conversa, inclusive com

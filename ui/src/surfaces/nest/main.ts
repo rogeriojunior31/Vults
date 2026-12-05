@@ -7,6 +7,7 @@ import { watchChatTextSize } from "../../chat/text-size";
 // conversation in full Markdown: the same chat, so a message sent in either shows in both. Its
 // cards, and the flock's, are answered here while the user is in it (ADR 0006).
 import { Bridge } from "../../bridge";
+import { specialistChatApi } from "../../island/specialist-api";
 import { DiffBridge } from "../../diff-bridge";
 import { isLocal, machineLabel } from "../../session-key";
 import { serverFailure } from "../../machine-errors";
@@ -199,34 +200,7 @@ const nest = createNest(
       fullAccessPreview: Bridge.routineFullAccessPreview,
       fullAccessApply: Bridge.routineFullAccessApply,
     },
-    profileChat: {
-      current: Bridge.specialistChatCurrent,
-      choice: Bridge.specialistChatChoiceSet,
-      pickFiles: Bridge.specialistChatPickFiles,
-      saveDraft: Bridge.specialistChatDraftSet,
-      rename: Bridge.specialistChatRename,
-      remove: Bridge.specialistChatDelete,
-      conversations: Bridge.specialistChatConversations,
-      send: Bridge.specialistChatSend,
-      savePlan: Bridge.chatSavePlan,
-      open: Bridge.specialistChatOpen,
-      reset: Bridge.specialistChatReset,
-      stop: Bridge.specialistChatStop,
-      steer: Bridge.specialistChatSteer,
-      decide: Bridge.specialistChatDecide,
-      reply: Bridge.specialistChatReply,
-      checkpoints: (profile) => Bridge.chatCheckpoints({ kind: "specialist", profile }),
-      rewindPreview: (profile, keepTurns, undo) => Bridge.chatRewindPreview({ kind: "specialist", profile }, keepTurns, undo),
-      rewind: (profile, keepTurns, restoreFiles, seenMark, generation, undo) => Bridge.chatRewind({ kind: "specialist", profile }, keepTurns, restoreFiles, seenMark, generation, undo),
-      btw: (profile, question, folder, generation) => Bridge.chatBtw({ kind: "specialist", profile }, question, folder, generation),
-      btwFork: (profile, question, answer, folder, generation) => Bridge.chatBtwFork({ kind: "specialist", profile }, question, answer, folder, generation),
-      fork: (profile, keep, generation) => Bridge.chatFork(keep, generation, { kind: "specialist", profile }),
-      continueNew: (profile, generation) => Bridge.chatContinue(generation, { kind: "specialist", profile }),
-      paste: Bridge.chatPaste,
-      pick: Bridge.specialistChatPick,
-      switchTo: Bridge.specialistChatSwitch,
-      voice: { start: (profile, tap, generation) => Bridge.voiceStart(tap, generation, profile), stop: () => Bridge.voiceStop(), cancel: () => void Bridge.voiceCancel() },
-    },
+    profileChat: specialistChatApi,
     specialistShown: (profile, inView) => void Bridge.specialistShown(profile, inView).catch(() => {}),
     flock: {
       loadPlace: Bridge.flockPlace,

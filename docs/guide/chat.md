@@ -740,11 +740,12 @@ failure never falls back to another executor or an unqualified CLI path.
 Antigravity specialists run the installed Antigravity agent over ACP with its own sign-in. The pinned
 instructions are its only instructions, Zeca's memory and tools are never offered, and the profile's
 GitHub grant does not reach it yet.
-Once a specialist's conversation has started, its engine button opens **Engine, model and effort**.
-A new model or effort applies to the next message, with the same engine, instructions and session,
-and reopening the conversation keeps it (an API specialist keeps the model it started with).
-Another executor goes on with the same instructions and messages, from what was said so far, with
-its default model; an API one only in a conversation without a project. Pasting an image, or
+A specialist's engine button opens the same picker as Zeca's chat: Claude Code, Codex, Antigravity
+and a configured API provider, each with its models and effort. Once the conversation has started, a
+new model or effort of the same engine applies to the next message, with the same instructions and
+session, and reopening the conversation keeps it (an API specialist keeps the model it started with).
+Another engine goes on with the same instructions and messages, from what was said so far; an API one
+only in a conversation without a project. Nothing changes while a reply runs. Pasting an image, or
 text too long for the draft, attaches it as in Zeca's chat.
 Each profile has one access setting, independent of Zeca: **Specialists → Access & engine** and
 the access menu in its Chat change the same value. Copies and new agents start with Ask.
@@ -779,11 +780,10 @@ default engine (Claude Code, no model) whose Claude Code is missing or signed ou
 conversation runs starts on Codex instead, when Codex is signed in there. A model, effort or engine
 the profile names is always kept.
 
-Before the first message, click the specialist's executor control to open **Conversation setup**.
-Keep **Use agent defaults** checked, or clear it to choose Claude Code, Codex or a configured API/local
-provider, model and CLI effort for this conversation. **Apply to this conversation** preserves your
-message draft and leaves profile instructions, skills, permissions and defaults unchanged. A failed
-save keeps the previous choice active. API agents still have no terminal or project access;
+Before the first message, a pick in that picker applies to this conversation only: it preserves your
+message draft and leaves profile instructions, skills, permissions and defaults unchanged, and
+**Use agent defaults** in the picker goes back to the profile's. A failed save keeps the previous
+choice active and says why in the picker. API agents still have no terminal or project access;
 choose an empty folder before switching to an API provider.
 
 The specialist's paperclip opens a file chooser for that profile and conversation, including with

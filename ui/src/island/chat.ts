@@ -36,7 +36,7 @@ import { ChatMentionsController, referencePathIntoInput, sessionMention } from "
 import { openRewindDialog, rewindToolButton, turnCountUpTo } from "../chat/rewind";
 import { BtwCardController, parseBtwInput } from "../chat/btw-card";
 import { scheduledBadge, scheduledBanner } from "../chat/scheduled-mark";
-import type { ScheduleOrigin } from "../contracts"; import { executorProvider, fallsBackToCodex } from "../chat/executor"; import { joinVoice, setVoiceAll } from "../chat/voice-ready"; import { specialistPickForm } from "../chat/specialist-pick";
+import type { ScheduleOrigin } from "../contracts"; import { executorProvider, fallsBackToCodex } from "../chat/executor"; import { joinVoice, setVoiceAll } from "../chat/voice-ready";
 import { createSteerController, isItemSteerable, STEER_HINT_SENTENCE, type QueuedChatItem } from "../chat/steer-controller";
 import {
   GITHUB_CONTROL_EFFECT, MEMORY_SAID, REFERENCE_ERRORS, RESUME_SAID,
@@ -57,6 +57,7 @@ function continuedLink(text: string): { id: number; title: string } | undefined 
 }
 
 type Voice = "off" | "listening" | "transcribing";
+const alert = <T extends HTMLElement>(node: T): T => { node.setAttribute("role", "alert"); return node; };
 /** Bars in the waveform: the last levels, newest on the right. */
 const WAVE_BARS = 32;
 /** Bars beside the words heard so far. */
@@ -2818,6 +2819,7 @@ export class ChatPanel {
 
   /** The API choice only while a key is saved (or while its conversation is open). */
   private providers(): ChatProvider[] {
+    if (this.opts.specialist) return ["claude", "codex", "acp:antigravity", ...(this.opts.specialist.providers?.length || this.provider === "api" ? ["api" as const] : [])];
     // The ACP agents installed here join the CLIs (OpenCode, Qwen Code…), the current one always.
     const acp: ChatProvider[] = (this.engines?.acp ?? []).map((a) => a.id);
     if (this.provider.startsWith("acp:") && !acp.includes(this.provider)) acp.push(this.provider);
@@ -3159,63 +3161,30 @@ export class ChatPanel {
     this.changed();
   }
 
-  private paintSpecialistChoice(): void {
-    const defaults = this.opts.specialist?.state?.defaults ?? { executor: "claude" as const, model: null, effort: null };
-    const draft = this.specialistUseDefaults ? structuredClone(defaults)
-      : this.specialistChoiceDraft ??= structuredClone(this.specialistDefaults());
-    const form = el("form", { class: "specialist-choice" });
-    const useDefaults = el("input"); useDefaults.dataset.choice = "specialist:defaults"; useDefaults.type = "checkbox"; useDefaults.checked = this.specialistUseDefaults;
-    useDefaults.disabled = this.specialistChoiceSaving;
-    useDefaults.addEventListener("change", () => { this.specialistUseDefaults = useDefaults.checked; this.paintHead(); });
-    const executor = el("select"); executor.dataset.choice = "specialist:executor"; executor.setAttribute("aria-label", t("Executor"));
-    const executors: [string, string, boolean][] = [
-      ["claude", "Claude Code", false], ["codex", "Codex", false], ["antigravity", "Antigravity", false],
-      ...(this.opts.specialist?.providers ?? []).map(p => [`api:${p.id}`, p.label, false] as [string, string, boolean]),
-    ];
-    for (const [value, label, disabled] of executors) {
-      const option = el("option", { text: label }); option.value = value; option.disabled = disabled; executor.append(option);
-    }
-    executor.value = draft.executor === "api" ? `api:${draft.provider}` : draft.executor;
-    executor.disabled = this.specialistUseDefaults || this.specialistChoiceSaving;
-    executor.addEventListener("change", () => {
-      this.specialistChoiceDraft = executor.value.startsWith("api:")
-        ? { executor: "api", provider: executor.value.slice(4), model: null }
-        : { executor: executor.value === "codex" || executor.value === "antigravity" ? executor.value : "claude", model: null, effort: null };
-      this.paintHead();
-    });
-    // Empty runs the executor's own default: named here, as the chat's picker names it.
-    if (draft.executor !== "api") this.loadModels(executorProvider(draft));
-    const real = draft.executor === "api" ? null : running({ model: draft.model, effort: draft.effort }, this.models[executorProvider(draft)] ?? []);
-    const model = el("input"); model.dataset.choice = "specialist:model"; model.type = "text"; model.value = draft.model ?? ""; model.maxLength = 100;
-    model.setAttribute("aria-label", t("Model"));
-    model.placeholder = real?.model && !draft.model ? modelName(real.model.label) : t("Use the executor default");
-    model.disabled = this.specialistUseDefaults || this.specialistChoiceSaving;
-    model.addEventListener("input", () => { draft.model = model.value.trim() || null; });
-    const fields = el("div", { class: "specialist-choice-fields" },
-      el("label", {}, el("span", { text: t("Executor") }), executor),
-      el("label", {}, el("span", { text: t("Model") }), model));
-    if (draft.executor !== "api") {
-      const effort = el("select"); effort.dataset.choice = "specialist:effort"; effort.setAttribute("aria-label", t("Effort"));
-      const own = real?.model?.defaultEffort;
-      for (const [value, label] of [["", own ? t(EFFORTS[own] ?? own) : t("Default effort")], ...Object.entries(EFFORTS).filter(([value]) => value !== own).map(([value, label]) => [value, t(label)])]) {
-        const option = el("option", { text: label }); option.value = value; effort.append(option);
+  /** A pick in a specialist's conversation: an empty one starts with it; a started one takes the
+   *  same engine's model and effort for its next message, or goes on with another engine. */
+  private async chooseSpecialist(next: ChatPick, p: ChatProvider): Promise<void> {
+    const providers = this.opts.specialist?.providers ?? [];
+    const current = this.specialistDefaults();
+    const executor: AgentDefaults = p === "api"
+      ? { executor: "api", provider: current.executor === "api" ? current.provider : providers[0]?.id ?? "", model: null }
+      : { executor: p === "codex" ? "codex" : p === "acp:antigravity" ? "antigravity" : "claude", model: next.model ?? null, effort: next.effort ?? null };
+    this.paintHead();
+    if (!this.started) { this.specialistUseDefaults = false; this.specialistChoiceDraft = executor; return this.saveSpecialistChoice(); }
+    try {
+      if (p === this.provider && p !== "api") {
+        await this.backend.setSpecialistPick!(next.model ?? null, next.effort ?? null, this.generation);
+        this.picks = { ...this.picks, [p]: { model: next.model ?? null, effort: next.effort ?? null } };
+      } else {
+        this.load(await this.backend.switchSpecialist!(executor, this.generation));
+        this.messages.push({ who: "note", text: t("{engine} continues this conversation from here, with what was said so far.", { engine: this.engineName(this.provider) }) });
+        this.paint();
       }
-      effort.value = draft.effort && draft.effort !== own ? draft.effort : ""; effort.disabled = this.specialistUseDefaults || this.specialistChoiceSaving;
-      effort.addEventListener("change", () => { draft.effort = effort.value || null; });
-      fields.append(el("label", {}, el("span", { text: t("Effort") }), effort));
+    } catch (error) {
+      this.messages.push({ who: "note", text: REFERENCE_ERRORS.has(String(error)) ? t(String(error)) : t("Could not update this conversation. Your previous choice is still active.") });
+      this.paint();
     }
-    const apply = el("button", { class: "menu-item specialist-choice-apply",
-      text: this.specialistChoiceSaving ? t("Saving…") : t("Apply to this conversation") });
-    apply.dataset.choice = "specialist:apply"; apply.type = "submit"; apply.disabled = this.specialistChoiceSaving;
-    form.append(el("strong", { text: t("Conversation setup") }),
-      el("label", { class: "specialist-choice-defaults" }, useDefaults, el("span", { text: t("Use agent defaults") })), fields,
-      el("p", { class: "menu-hint", text: t("This changes only this conversation. The agent's defaults stay unchanged.") }), apply);
-    if (this.specialistChoiceError) {
-      const error = el("p", { class: "specialist-choice-error", text: this.specialistChoiceError });
-      error.setAttribute("role", "alert"); form.append(error);
-    }
-    form.addEventListener("submit", event => { event.preventDefault(); void this.saveSpecialistChoice(); });
-    this.modelMenu.replaceChildren(form);
+    this.paintHead(); this.changed();
   }
 
   private async saveSpecialistChoice(): Promise<void> {
@@ -3235,6 +3204,7 @@ export class ChatPanel {
     } catch (error) {
       if (source === this.sourceVersion) this.specialistChoiceError = REFERENCE_ERRORS.has(String(error))
         ? t(String(error)) : t("Could not update this conversation. Your previous choice is still active.");
+      if (source === this.sourceVersion) this.modelOpen = true;
     } finally {
       if (request === this.specialistChoiceRequest) {
         this.specialistChoiceSaving = false; this.paintHead(); this.paintSend(); this.changed();
@@ -3243,20 +3213,13 @@ export class ChatPanel {
   }
 
   private paintModel(api: boolean): void {
-    if (this.opts.specialist) {
-      this.modelButton.classList.add("engine");
-      const defaults = this.specialistDefaults();
-      const model = this.started ? this.picks[this.provider]?.model : defaults?.model;
-      const label = this.specialistEngineLabel();
-      this.modelButton.replaceChildren(el("span", { class: `engine-dot ${this.provider}` }), el("span", { class: "engine-labels", text: label }), ...(model ? [el("span", { class: "model-name", text: model })] : []));
-      const midway = this.started && this.provider !== "api" && !!this.backend.setSpecialistPick; this.modelButton.disabled = this.navigating || (this.started && !midway) || this.specialistChoiceSaving || !!this.opts.specialist.state?.archived || !this.backend.setSpecialistChoice;
-      this.modelButton.setAttribute("aria-label", label); this.modelButton.title = fallsBackToCodex(defaults, this.engines) ? t("Claude Code is not signed in here, so this conversation runs on Codex.") : "";
-      this.modelButton.setAttribute("aria-expanded", String(this.modelOpen && (!this.started || midway)));
-      this.modelMenu.classList.toggle("on", this.modelOpen && (!this.started || midway));
-      if (this.modelOpen && !this.started) this.paintSpecialistChoice(); else if (this.modelOpen && midway) this.modelMenu.replaceChildren(specialistPickForm({ executor: this.provider === "acp:antigravity" ? "antigravity" : this.provider, providers: this.opts.specialist.providers ?? [], model: this.picks[this.provider]?.model ?? null, effort: this.picks[this.provider]?.effort ?? null, defaultModel: running({}, this.models[this.provider] ?? []).model?.label ?? null, efforts: EFFORTS, apply: async (model, effort) => { await this.backend.setSpecialistPick!(model, effort, this.generation); this.picks = { ...this.picks, [this.provider]: { model, effort } }; this.modelOpen = false; this.paintHead(); this.changed(); },
-        switchTo: async ex => { const opened = await this.backend.switchSpecialist!(ex, this.generation); this.modelOpen = false; this.load(opened); this.messages.push({ who: "note", text: t("{engine} continues this conversation from here, with what was said so far.", { engine: this.provider === "acp:antigravity" ? "Antigravity" : this.engineName(this.provider) }) }); this.paint(); this.paintHead(); this.changed(); } }));
-      return;
-    }
+    // A specialist's conversation: the same picker, its choice saved to the conversation, not the folder.
+    const spec = this.opts.specialist;
+    const specDefaults = spec ? this.specialistDefaults() : null;
+    if (spec && specDefaults && !this.started && specDefaults.executor !== "api") this.picks = { ...this.picks, [this.provider]: { model: specDefaults.model, effort: specDefaults.effort } };
+    // Its API row names the provider it was given (one of Settings'), not Zeca's.
+    const specApi = spec?.providers?.find(p => specDefaults?.executor === "api" && p.id === specDefaults.provider) ?? spec?.providers?.[0];
+    if (specApi) this.api = { ...this.api, ready: true, label: specApi.label };
     // Read for every engine: the button names the model that runs, its CLI's default included.
     this.loadModels(this.provider);
     const pick = this.picks[this.provider] ?? {};
@@ -3270,7 +3233,7 @@ export class ChatPanel {
       this.modelButton.replaceChildren(
         brandMark(this.provider === "api" ? this.api.label : this.provider, this.engineName(this.provider), 16),
         el("span", { class: "engine-labels" },
-          el("span", { class: "engine-name", text: this.engineName(this.provider) }),
+          el("span", { class: "engine-name", text: spec ? this.specialistEngineLabel() : this.engineName(this.provider) }),
           ...(api ? [] : [el("span", { class: "engine-model", text: label })]),
         ),
         this.planUsage,
@@ -3278,6 +3241,10 @@ export class ChatPanel {
       );
       this.selectionLabel = api ? this.engineName(this.provider) : t("{engine}, {model}", { engine: this.engineName(this.provider), model: label });
       this.modelButton.setAttribute("aria-expanded", String(this.modelOpen));
+      if (spec) {
+        this.modelButton.disabled = this.navigating || this.busy || this.specialistChoiceSaving || !!spec.state?.archived || !this.backend.setSpecialistChoice;
+        this.modelButton.title = specDefaults && !this.started && fallsBackToCodex(specDefaults, this.engines) ? t("Claude Code is not signed in here, so this conversation runs on Codex.") : "";
+      }
     }
     this.paintUsage();
     this.modelMenu.classList.toggle("on", this.modelOpen);
@@ -3295,7 +3262,8 @@ export class ChatPanel {
       if (p === this.provider) return;
       // Mid-reply nothing switches (ask waits for the turn). A started conversation goes on with
       // the other engine; an empty one simply starts with it.
-      if (this.started && !this.opts.specialist && this.backend.switchEngine) void this.switchEngine(p);
+      if (spec) void this.chooseSpecialist({}, p);
+      else if (this.started && this.backend.switchEngine) void this.switchEngine(p);
       else this.ask(p);
     };
     const engineRow = (p: ChatProvider) => {
@@ -3321,6 +3289,9 @@ export class ChatPanel {
     const providers = this.providers();
     const enginesPane = el("div", { class: "picker-engines" },
       ...providers.map(engineRow),
+      // A conversation set apart from the specialist's defaults can go back to them.
+      spec && !this.started && spec.choice ? el("button", { class: "menu-item engine-settings", onclick: () => { this.modelOpen = false; this.specialistUseDefaults = true; void this.saveSpecialistChoice(); } },
+        icon("refresh", 13, 2), el("span", { text: t("Use agent defaults") })) : null,
       settings ? el("button", { class: "menu-item engine-settings", onclick: () => { this.modelOpen = false; this.paintHead(); this.changed(); settings(); } },
         icon("gear", 13, 2), el("span", { text: t("Settings") })) : null);
     enginesPane.setAttribute("role", "group");
@@ -3352,6 +3323,7 @@ export class ChatPanel {
       .sort((x, y) => Number(this.favorites.has(`${browsing}:${y.id}`)) - Number(this.favorites.has(`${browsing}:${x.id}`)));
     const choose = (next: ChatPick) => {
       this.modelOpen = false;
+      if (spec) { void this.chooseSpecialist(next, browsing); return; }
       this.choose(next, browsing);
       switchTo(browsing);
       this.paintHead(); this.changed();
@@ -3427,7 +3399,8 @@ export class ChatPanel {
       el("div", { class: "picker-models-head" }, brandMark(browsing === "api" ? this.api.label : browsing, this.engineName(browsing), 16),
         el("span", { class: "picker-models-title", text: this.engineName(browsing) }), signIn),
       ...(browsing === "api" ? [el("p", { class: "picker-note", text: t("{provider} through its API. It only talks: no commands, no edits. Change it in Settings → Chat & voice.", { provider: this.api.label }) })]
-        : [...(all.length > 6 ? [search] : []), list, effortRow]));
+        : [...(all.length > 6 ? [search] : []), list, effortRow]),
+      ...(spec && this.specialistChoiceError ? [alert(el("p", { class: "picker-note specialist-choice-error", text: this.specialistChoiceError }))] : []));
     this.modelMenu.classList.add("picker");
     this.modelMenu.replaceChildren(enginesPane, modelsPane);
   }

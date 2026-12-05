@@ -2642,28 +2642,25 @@ console.log("check-surface-continuity: agent proposal keeps real data unchanged 
  const control=label=>panel.element.querySelectorAll("input, select").find(n=>n.getAttribute("aria-label")===label);
  const menu=()=>panel.element.querySelector(".model-menu");
  const open=()=>panel.element.querySelector(".model").click();
- const defaults=()=>menu().querySelectorAll("input").find(n=>n.type==="checkbox");
- const submit=()=>menu().querySelector("form").fire("submit",{preventDefault(){}});
- open();assert.ok(menu().querySelector("form"));assert.equal(defaults().checked,true);
- assert.equal(control("Executor").disabled,true);assert.equal(control("Executor").options.find(n=>n.value==="codex").disabled,false);
- defaults().checked=false;defaults().fire("change");control("Executor").value="api:ollama";control("Executor").fire("change");
- control("Model").focus();control("Model").value="chosen-local";control("Model").fire("input");
- panel.setProfileState({...profile.state,version:1});assert.equal(control("Model").value,"chosen-local","Background repaint retains model edits");assert.equal(document.activeElement,control("Model"),"Repaint retains model focus instead of selecting the defaults checkbox");
- submit();submit();await tick();assert.equal(writes.length,1,"Only one choice write may be pending");
- assert.deepEqual(writes[0].args,["developer",{executor:"api",provider:"ollama",model:"chosen-local"},11]);
+ const row=key=>nodes(menu()).find(n=>n.dataset?.choice===key);
+ // The specialist's conversation uses the chat's own picker: engines with their marks, then models.
+ open();assert.ok(row("engine:claude")&&row("engine:codex")&&row("engine:acp:antigravity")&&row("engine:api"),"The shared picker lists the specialist's engines");
+ assert.ok(!row("engine:acp:opencode"),"Only the engines a specialist runs on");
+ const apiRow=row("engine:api");apiRow.click();apiRow.click();await tick();assert.equal(writes.length,1,"Only one choice write may be pending");
+ assert.deepEqual(writes[0].args,["developer",{executor:"api",provider:"ollama",model:null},11]);
  assert.equal(input().readOnly,true);writes[0].reject("storage");await tick();
- assert.equal(input().value,"Keep this draft");assert.ok(menu().querySelector('[role="alert"]'));assert.ok(panel.element.querySelector(".model").textContent.includes("Claude"));
- assert.equal(control("Model").value,"chosen-local");submit();await tick();
+ assert.equal(input().value,"Keep this draft");assert.ok(menu().querySelector('[role="alert"]'),"A failed save reopens the picker with why");assert.ok(panel.element.querySelector(".model").textContent.includes("Claude"));
+ row("engine:api").click();await tick();
  generation=12;savedChoice=writes[1].args[1];writes[1].resolve(snapshot());await tick();await tick();
  assert.equal(input().value,"Keep this draft");assert.ok(panel.element.querySelector(".model").textContent.includes("Ollama"));assert.equal(drafts.at(-1).expected,12);
  assert.equal(JSON.stringify(profile),original,"A conversation override never edits agent defaults or access");
  panel.toggle(false);panel.element.remove();panel=make();document.body.append(panel.element);await panel.restore();panel.toggle(true);
  assert.ok(panel.element.querySelector(".model").textContent.includes("Ollama"),"Reopening reads the retained native override");
  input().value="Use my choice";input().fire("input");input().fire("keydown",{key:"Enter",preventDefault(){}});await tick();
- assert.deepEqual(sent.at(-1),["developer","Use my choice",12,null,[]]);assert.equal(panel.element.querySelector(".model").disabled,true);
- open();assert.equal(writes.length,2,"A bound conversation cannot change its executor");panel.receive({kind:"done"});
+ assert.deepEqual(sent.at(-1),["developer","Use my choice",12,null,[]]);assert.equal(panel.element.querySelector(".model").disabled,true,"Nothing switches mid-reply");
+ open();assert.equal(writes.length,2,"A replying conversation cannot change its executor");panel.receive({kind:"done"});
  panel.newConversation();await tick();await tick();assert.ok(panel.element.querySelector(".model").textContent.includes("Claude"));
- open();defaults().checked=false;defaults().fire("change");control("Model").value="temporary";control("Model").fire("input");submit();await tick();
+ open();row("model:default").click();await tick();
  generation=15;savedChoice=null;panel.sync({kind:"reset",from:"history",provider:"claude",generation});
  input().value="New source draft";input().fire("input");writes[2].resolve({...snapshot(),generation:14,choice:{executor:"claude",model:"temporary",effort:null}});await tick();
  assert.equal(input().value,"New source draft");assert.ok(!panel.element.querySelector(".model").textContent.includes("temporary"));
@@ -2781,16 +2778,15 @@ console.log("check-surface-continuity: cached connector grants keep profile/prov
 // Selecting Codex in conversation setup must reach native admission as Codex.
 {
  const writes=[];const identity={name:"Developer",revision:1,species:"atratus",look:"none",state:{version:0,archived:false,defaults:{executor:"claude",model:null,effort:null}}};
- const panel=new ChatPanel({models:async()=>[],pick:async()=>({}),keyboard:()=>{},saveDraft:async()=>{},
+ const panel=new ChatPanel({models:async p=>p==="codex"?[{id:"codex-test-model",label:"Codex Test",efforts:["high"]}]:[],pick:async()=>({}),keyboard:()=>{},saveDraft:async()=>{},
   setSpecialistChoice:async(choice,generation)=>{writes.push({choice,generation});return {generation:18,choice};}},()=>{},{window:"nest",specialist:identity});
  document.body.replaceChildren(panel.element);panel.generation=17;panel.restored=true;
- panel.element.querySelector(".model").click();
- const menu=()=>panel.element.querySelector(".model-menu");const control=label=>menu().querySelector(`[aria-label="${label}"]`);
- const defaults=menu().querySelectorAll("input").find(n=>n.type==="checkbox");defaults.checked=false;defaults.fire("change");
- control("Executor").value="codex";control("Executor").fire("change");
- control("Model").value="codex-test-model";control("Model").fire("input");control("Effort").value="high";control("Effort").fire("change");
- menu().querySelector("form").fire("submit",{preventDefault(){}});await tick();
- assert.deepEqual(writes,[{generation:17,choice:{executor:"codex",model:"codex-test-model",effort:"high"}}]);
+ panel.element.querySelector(".model").click();await tick();
+ const row=key=>nodes(panel.element.querySelector(".model-menu")).find(n=>n.dataset?.choice===key);
+ row("engine:codex").click();await tick();await tick();
+ assert.equal(writes.length,0,"Browsing another engine does not choose it");
+ row("model:codex-test-model").click();await tick();
+ assert.deepEqual(writes,[{generation:17,choice:{executor:"codex",model:"codex-test-model",effort:null}}]);
  assert.equal(panel.provider,"codex");assert.ok(panel.element.querySelector(".model").textContent.includes("Codex"));
  panel.toggle(false);panel.element.remove();
 }

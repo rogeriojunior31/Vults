@@ -3,6 +3,7 @@ import { applyTheme } from "../theme";
 import { watchChatTextSize } from "../chat/text-size";
 // The island window: Tauri in, DOM out.
 import { Bridge, type Place } from "../bridge";
+import { specialistChatApi } from "./specialist-api";
 import * as Dock from "./dock";
 import { setZecaLook, setZecaSpecies } from "./flock";
 import { resting, setNestHolds, setNestOpen } from "./fsm";
@@ -140,34 +141,7 @@ const island = createIsland(document.getElementById("island")!, {
   // A specialist in Quick runs through the Nest's own commands (UX8-QS).
   profiles: Bridge.agentProfiles,
   profileAccess: Bridge.setSpecialistChatAccess,
-  profileChat: {
-    current: Bridge.specialistChatCurrent,
-    choice: Bridge.specialistChatChoiceSet,
-    pickFiles: Bridge.specialistChatPickFiles,
-    conversations: Bridge.specialistChatConversations,
-    send: Bridge.specialistChatSend,
-    savePlan: Bridge.chatSavePlan,
-    open: Bridge.specialistChatOpen,
-    reset: Bridge.specialistChatReset,
-    stop: Bridge.specialistChatStop,
-    steer: Bridge.specialistChatSteer,
-    decide: Bridge.specialistChatDecide,
-    reply: Bridge.specialistChatReply,
-    saveDraft: Bridge.specialistChatDraftSet,
-    rename: Bridge.specialistChatRename,
-    remove: Bridge.specialistChatDelete,
-    checkpoints: (profile) => Bridge.chatCheckpoints({ kind: "specialist", profile }),
-    rewindPreview: (profile, keepTurns, undo) => Bridge.chatRewindPreview({ kind: "specialist", profile }, keepTurns, undo),
-    rewind: (profile, keepTurns, restoreFiles, seenMark, generation, undo) => Bridge.chatRewind({ kind: "specialist", profile }, keepTurns, restoreFiles, seenMark, generation, undo),
-    btw: (profile, question, folder, generation) => Bridge.chatBtw({ kind: "specialist", profile }, question, folder, generation),
-    btwFork: (profile, question, answer, folder, generation) => Bridge.chatBtwFork({ kind: "specialist", profile }, question, answer, folder, generation),
-    fork: (profile, keep, generation) => Bridge.chatFork(keep, generation, { kind: "specialist", profile }),
-    continueNew: (profile, generation) => Bridge.chatContinue(generation, { kind: "specialist", profile }),
-    paste: Bridge.chatPaste,
-    pick: Bridge.specialistChatPick,
-    switchTo: Bridge.specialistChatSwitch,
-    voice: { start: (profile, tap, generation) => Bridge.voiceStart(tap, generation, profile), stop: () => Bridge.voiceStop(), cancel: () => void Bridge.voiceCancel() },
-  },
+  profileChat: specialistChatApi,
 });
 const questions = connectQuestions("island", card => island.setQuestion(card), on => { void Bridge.islandKeyboard(on); });
 let dictationViewReady = false;

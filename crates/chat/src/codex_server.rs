@@ -604,8 +604,8 @@ impl AppServer {
         };
 
         server
-            .call("initialize", json!({ "clientInfo": { "name": "vults", "title": "Vults", "version": env!("CARGO_PKG_VERSION") }, "capabilities": null }))
-            .await?;
+            .call("initialize", json!({ "clientInfo": { "name": "vults", "title": "Vults", "version": env!("CARGO_PKG_VERSION") }, "capabilities": auth.as_ref().map(|_| json!({ "experimentalApi": true })) }))
+            .await?; // Codex 0.173+ takes a specialist's in-memory sign-in (chatgptAuthTokens) only on its experimental API.
         server.write(&json!({ "method": "initialized" })).await?;
         if let Some(spec) = specialist {
             let config = server
