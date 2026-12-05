@@ -8,12 +8,10 @@ use super::actor::{ActorId, ChatState, Draft, DraftView, SpecialistChatState};
 use super::drop_ops::Dropped;
 use super::engine_ops::{engine_label, engine_provider};
 use super::history_ops::Opened;
-use super::routing::Origin;
 use super::specialist_defaults::{
     check_specialist_state, new_specialist, profile_access_key, snapshot_revision, specialist_brief,
     specialist_project, specialist_route, specialist_runtime, turn_profile,
 };
-use super::turn::send;
 
 #[derive(serde::Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
@@ -275,39 +273,6 @@ pub async fn specialist_chat_choice_set(
     };
     install_specialist_choice(&state, &mut chat, fresh, choice, generation)?;
     specialist_current_view(&state, None)
-}
-
-#[tauri::command]
-#[allow(clippy::too_many_arguments)]
-pub async fn specialist_chat_send(
-    app: AppHandle,
-    window: tauri::Webview,
-    profile: String,
-    text: String,
-    files: Vec<String>,
-    generation: u32,
-    folder: Option<String>,
-    plan_mode: Option<bool>,
-) -> Result<(), String> {
-    specialist_route(&window)?;
-    if text.trim().is_empty() && files.is_empty() {
-        return Err("Write a message first.".into());
-    }
-    if text.len() > 1_000_000 {
-        return Err("Message is too large.".into());
-    }
-    let state = specialist_runtime(&app, &profile).await?;
-    send(
-        app,
-        state,
-        Origin::SpecialistWindow(window.label().into(), generation, profile),
-        text,
-        files,
-        folder,
-        None,
-        plan_mode.unwrap_or(false),
-    )
-    .await
 }
 
 /// Makes `state`'s conversation the saved one `id` of `profile`, as it was, and tells its windows;

@@ -8,7 +8,7 @@ export interface SpecialistChatBackend {
   choice?: typeof Bridge.specialistChatChoiceSet;
   pickFiles?: (profile: string, generation: number, title: string) => Promise<SpecialistFiles>;
   conversations: (profile: string) => Promise<SpecialistConversationView[]>;
-  send: typeof Bridge.specialistChatSend;
+  send: (profile: string, text: string, generation: number, folder?: string | null, files?: string[], planMode?: boolean) => Promise<void>;
   savePlan?: typeof Bridge.chatSavePlan;
   open: (profile: string, id: number, generation: number) => ReturnType<typeof Bridge.conversationOpen>;
   reset: (profile: string, generation: number) => Promise<SpecialistCurrent & { provider: ChatProvider }>;

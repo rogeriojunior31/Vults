@@ -38,7 +38,7 @@ const nest = createNest(
       current: () => Bridge.conversationCurrent({ kind: "zeca" }),
     takeQueued: (generation) => Bridge.chatTakeQueued(generation),
       prepareZeca: Bridge.chatPrepareZeca,
-      send: (text, files, folder, mentions, generation, planMode) => Bridge.chatSend(text, files, folder, mentions, generation, planMode),
+      send: (text, files, folder, mentions, generation, planMode) => Bridge.conversationSend({ kind: "zeca" }, text, files, folder, mentions, generation, planMode),
       savePlan: Bridge.chatSavePlan,
       reset: (provider, generation) => Bridge.conversationReset({ kind: "zeca" }, provider, generation),
       keyboard: () => {},

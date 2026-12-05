@@ -30,33 +30,6 @@ use super::turn_stream::{
 };
 use super::waiting::{Scope, unattended_access};
 
-/// Streams the reply to the island as `chat` events: text, permissions to ask, then done or
-/// error. `folder` (the focused session's project) is where a new conversation works.
-#[tauri::command]
-#[allow(clippy::too_many_arguments)]
-pub async fn chat_send(
-    app: AppHandle,
-    window: tauri::Webview,
-    text: String,
-    files: Vec<String>,
-    folder: Option<String>,
-    mentions: Option<Vec<crate::mentions::Mention>>,
-    plan_mode: Option<bool>,
-    generation: u32,
-) -> Result<(), String> {
-    send(
-        app,
-        front(window.app_handle()),
-        Origin::Window(window.label().into(), generation),
-        text,
-        files,
-        folder,
-        mentions,
-        plan_mode.unwrap_or(false),
-    )
-    .await
-}
-
 #[allow(clippy::too_many_arguments)]
 pub(crate) async fn send(
     app: AppHandle,

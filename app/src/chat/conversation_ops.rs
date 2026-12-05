@@ -410,3 +410,51 @@ pub async fn conversation_current(
         ActorId::Specialist(_) => Current::Specialist(Box::new(specialist_current_view(&state, shown)?)),
     })
 }
+
+/// A message to `actor`'s conversation in front, from the window that shows it at `generation`.
+/// Flock mentions are Zeca's: a specialist's conversation refuses them.
+#[tauri::command]
+#[allow(clippy::too_many_arguments)]
+pub async fn conversation_send(
+    app: AppHandle,
+    window: tauri::Webview,
+    actor: ActorId,
+    text: String,
+    files: Vec<String>,
+    folder: Option<String>,
+    mentions: Option<Vec<crate::mentions::Mention>>,
+    plan_mode: Option<bool>,
+    generation: u32,
+) -> Result<(), String> {
+    use super::routing::Origin;
+    let state = resolve_actor(&app, &window, &actor).await?;
+    let from = window.label().to_owned();
+    let (origin, mentions) = match actor {
+        ActorId::Zeca => (Origin::Window(from, generation), mentions),
+        ActorId::Specialist(profile) => {
+            if mentions.is_some_and(|m| !m.is_empty()) {
+                return Err(
+                    "Specialist conversations do not accept voice commands or flock mentions.".into(),
+                );
+            }
+            if text.trim().is_empty() && files.is_empty() {
+                return Err("Write a message first.".into());
+            }
+            if text.len() > 1_000_000 {
+                return Err("Message is too large.".into());
+            }
+            (Origin::SpecialistWindow(from, generation, profile), None)
+        }
+    };
+    super::turn::send(
+        app,
+        state,
+        origin,
+        text,
+        files,
+        folder,
+        mentions,
+        plan_mode.unwrap_or(false),
+    )
+    .await
+}

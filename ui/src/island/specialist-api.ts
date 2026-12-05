@@ -15,7 +15,7 @@ export const specialistChatApi: SpecialistChatBackend = {
   rename: (profile, id, title) => on(profile).rename(id, title),
   remove: (profile, id) => on(profile).remove(id),
   conversations: (profile) => Bridge.conversationList(actor(profile)),
-  send: Bridge.specialistChatSend,
+  send: (profile, text, generation, folder, files, planMode) => Bridge.conversationSend(actor(profile), text, files ?? [], folder ?? null, [], generation, planMode),
   savePlan: Bridge.chatSavePlan,
   open: (profile, id, generation) => on(profile).open(id, generation),
   reset: (profile, generation) => Bridge.conversationReset(actor(profile), null, generation),

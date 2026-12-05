@@ -1096,7 +1096,6 @@ export const Bridge = {
   apiProviderSet: (provider: string) => invoke<void>("api_provider_set", { provider }),
   apiModels: (provider: string) => invoke<string[]>("api_models", { provider }),
   apiModelSet: (provider: string, model: string) => invoke<void>("api_model_set", { provider, model }),
-  chatSend: (text: string, files: string[], folder: string | null, mentions: ChatMention[] = [], generation?: number, planMode?: boolean) => invoke<void>("chat_send", { text, files, folder, mentions, generation, planMode }),
   chatSavePlan: (folder: string, filename: string, content: string, overwrite = false) => invoke<{ path: string; relativePath: string }>("chat_save_plan", { folder, filename, content, overwrite }),
   /** The system's folder chooser for where the chat works; null when cancelled. */
   chatPickFolder: (title: string) => invoke<string | null>("chat_pick_folder", { title }),
@@ -1182,7 +1181,6 @@ export const Bridge = {
   onSpecialistChatSync(cb: (event: SpecialistChatSync) => void): Dispose {
     return onEvent("specialist-chat-sync", cb);
   },
-  specialistChatSend: (profile: string, text: string, generation: number, folder?: string | null, files: string[] = [], planMode?: boolean) => invoke<void>("specialist_chat_send", { profile, text, generation, folder: folder ?? null, files, planMode }),
   specialistChatChoiceSet: (profile: string, choice: AgentDefaults | null, generation: number) => invoke<SpecialistCurrent>("specialist_chat_choice_set", { profile, choice, generation }),
   specialistChatPick: (profile: string, model: string | null, effort: string | null, generation: number) => invoke<void>("specialist_chat_pick", { profile, generation, model, effort }), specialistChatSwitch: (profile: string, executor: AgentDefaults, generation: number) => invoke<OpenedConversation>("specialist_chat_switch", { profile, generation, executor }),
   conversationSteer: (actor: ActorId, text: string, generation: number) => invoke<SteerOutcome>("conversation_steer", { actor, text, generation }),
@@ -1202,6 +1200,8 @@ export const Bridge = {
   conversationReset: <A extends ActorId>(actor: A, provider: ChatProvider | null, generation?: number) => invoke<A extends { kind: "zeca" } ? { provider: ChatProvider; generation: number } : SpecialistCurrent & { provider: ChatProvider }>("conversation_reset", { actor, provider, generation }),
   /** What a window shows when it opens: Zeca's conversation (or none), a specialist's whole view. */
   conversationCurrent: <A extends ActorId>(actor: A) => invoke<A extends { kind: "zeca" } ? OpenedConversation | null : SpecialistCurrent>("conversation_current", { actor }),
+  /** A message to the actor's conversation in front; flock mentions are Zeca's only. */
+  conversationSend: (actor: ActorId, text: string, files: string[], folder: string | null, mentions: ChatMention[] = [], generation?: number, planMode?: boolean) => invoke<void>("conversation_send", { actor, text, files, folder, mentions, generation, planMode }),
   conversationStop: (actor: ActorId) => invoke<void>("conversation_stop", { actor }),
   conversationRename: (actor: ActorId, id: number, title: string) => invoke<void>("conversation_rename", { actor, id, title }),
   roosts: () => invoke<RoostView[]>("roosts"),
