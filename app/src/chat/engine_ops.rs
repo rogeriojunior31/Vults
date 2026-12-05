@@ -113,23 +113,7 @@ pub(crate) async fn hand_over(
     if folder != paths::chat_dir() {
         next.set_folder(folder.clone());
     }
-    let target = engine_name(&next);
-    let kept = conversations::EngineSession {
-        session: chat.session(),
-        history: chat.history(),
-        covered: said.len(),
-    };
-    let api = provider == Provider::ClaudeApi;
-    let back = super::store(move |s| {
-        s.engine_session_keep(id, &leaving, &kept)?;
-        if api {
-            Ok(None)
-        } else {
-            s.engine_session_take(id, &target)
-        }
-    })
-    .await?
-    .filter(|b| b.session.as_deref().is_some_and(valid_session) && b.covered <= said.len());
+    let back = trade_sessions(chat, id, said.len(), engine_name(&next)).await?;
     let budget = vults_chat::handoff_budget(provider, None);
     let resumed = back.as_ref().and_then(|b| b.session.clone());
     let same_session = back.as_ref().is_some_and(|b| nothing_since(&said[b.covered..]));
@@ -159,6 +143,44 @@ pub(crate) async fn hand_over(
     })
     .await?;
     Ok(same_session)
+}
+
+/// `chat`'s session kept for when its engine comes back to conversation `id` (`said` lines long),
+/// and the one `target` left with taken back when it can still resume. The API keeps none: its
+/// history is the record's own.
+pub(crate) fn trade_sessions(
+    chat: &Chat,
+    id: ConversationId,
+    said: usize,
+    target: String,
+) -> impl Future<Output = Result<Option<conversations::EngineSession>, String>> + Send + use<> {
+    let leaving = engine_name(chat);
+    let kept = conversations::EngineSession {
+        session: chat.session(),
+        history: chat.history(),
+        covered: said,
+    };
+    trade(id, leaving, kept, target)
+}
+
+async fn trade(
+    id: ConversationId,
+    leaving: String,
+    kept: conversations::EngineSession,
+    target: String,
+) -> Result<Option<conversations::EngineSession>, String> {
+    let said = kept.covered;
+    let api = target.starts_with("api:");
+    Ok(super::store(move |s| {
+        s.engine_session_keep(id, &leaving, &kept)?;
+        if api {
+            Ok(None)
+        } else {
+            s.engine_session_take(id, &target)
+        }
+    })
+    .await?
+    .filter(|b| b.session.as_deref().is_some_and(valid_session) && b.covered <= said))
 }
 
 /// The system prompt a saved conversation resumes with: the one it began with (M2); with the memory

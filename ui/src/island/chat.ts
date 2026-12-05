@@ -3180,8 +3180,10 @@ export class ChatPanel {
         await this.backend.setSpecialistPick!(next.model ?? null, next.effort ?? null, this.generation);
         this.picks = { ...this.picks, [p]: { model: next.model ?? null, effort: next.effort ?? null } };
       } else {
-        this.load(await this.backend.switchSpecialist!(executor, this.generation));
-        this.messages.push({ who: "note", text: t("{engine} continues this conversation from here, with what was said so far.", { engine: this.engineName(this.provider) }) });
+        const opened = await this.backend.switchSpecialist!(executor, this.generation);
+        this.load(opened);
+        // Back to its own session with nothing new: the conversation is just where it was.
+        if (!opened.sameSession) this.messages.push({ who: "note", text: t("{engine} continues this conversation from here, with what was said so far.", { engine: this.engineName(this.provider) }) });
         this.paint();
       }
     } catch (error) {
