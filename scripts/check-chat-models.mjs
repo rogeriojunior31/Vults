@@ -1144,9 +1144,9 @@ for (const surface of ["island", "nest"]) {
       },
     }, () => {}, { window: surface });
     await chat.restore();const input = chat.element.querySelector("textarea");
-    await chat.startVoice(true);
+    await chat.voice.start(true);
     assert.deepEqual(calls[0], ["start", true, 21]);
-    const stopping = chat.stopVoice();await tick();
+    const stopping = chat.voice.stop();await tick();
     chat.sync(transition === "reset" ? { kind: "reset", from: "other", generation: 22, provider: "claude" } :
       { kind: "opened", from: "other", conversation: { generation: 22, provider: "claude", label: "Claude", folder: "/new", started: false, model: null, effort: null, busy: false, partial: "", waiting: [], lines: [] } });
     input.value = "New conversation draft";

@@ -39,6 +39,7 @@ import { openRewindDialog, rewindToolButton, turnCountUpTo } from "../chat/rewin
 import { BtwCardController, parseBtwInput } from "../chat/btw-card";
 import { scheduledBadge, scheduledBanner } from "../chat/scheduled-mark";
 import type { ScheduleOrigin } from "../contracts"; import { executorProvider, fallsBackToCodex } from "../chat/executor"; import { joinVoice, setVoiceAll } from "../chat/voice-ready";
+import { VoiceInput, type Voice } from "../chat/voice-input";
 import { createSteerController, isItemSteerable, STEER_HINT_SENTENCE, type QueuedChatItem } from "../chat/steer-controller";
 import {
   GITHUB_CONTROL_EFFECT, MEMORY_SAID, REFERENCE_ERRORS, RESUME_SAID, referenceError,
@@ -57,12 +58,6 @@ function continuedLink(text: string): { id: number; title: string } | undefined 
     return undefined;
   }
 }
-
-type Voice = "off" | "listening" | "transcribing";
-/** Bars in the waveform: the last levels, newest on the right. */
-const WAVE_BARS = 32;
-/** Bars beside the words heard so far. */
-const WAVE_BARS_HEARD = 10;
 
 /** When a message was said: the time today, the day and time before; its whole date on hover. */
 function stamp(at: number | undefined): HTMLElement | null {
@@ -409,20 +404,17 @@ export class ChatPanel {
   private sessions: SessionView[] = [];
   private readonly mentionsMenu: ChatMentionsController;
   private readonly send = el("button", { class: "send", onclick: () => this.sendOrStop() });
-  private voice: Voice = "off";
-  private voiceRun = 0;
-  /** The mic opening, for a stop that comes before it is open. */
-  private starting: Promise<void> | null = null;
   /** A voice model is chosen and downloaded: the mic shows. */
   private voiceReady = joinVoice(this);
-  private levels: number[] = Array(WAVE_BARS).fill(0);
-  /** What the user has said so far, decoded while they speak (only with a GPU); dimmed, and never
-   *  the input's text: only the final transcription goes there. */
-  private partial = "";
-  private readonly mic = el("button", { class: "mic", onclick: () => void this.toggleVoice() });
+  private readonly voice = new VoiceInput({
+    backend: () => this.backend.voice, ready: () => this.voiceReady, input: this.input,
+    restore: () => this.restore(), generation: () => this.generation,
+    onText: text => { const before = this.input.value.trimEnd(); this.input.value = before ? `${before} ${text}` : text; this.keepDraft(); },
+    onError: message => this.receive({ kind: "error", message }),
+    onDone: () => { this.grow(); this.paintSend(); this.input.focus(); },
+    painted: () => this.syncEmptyPerch(), changed: () => this.changed(),
+  });
   private readonly btwCard: BtwCardController;
-  /** The voice wave takes the draft's place only while recording; hidden from the start. */
-  private readonly wave = Object.assign(el("div", { class: "wave" }), { hidden: true });
   /** Files just dropped: carried across the drop zone, then on the next message. */
   private carried: { paths: string[] } | null = null;
   private readonly dropBody = el("div", { class: "drop-body" });
@@ -636,7 +628,7 @@ export class ChatPanel {
         return;
       }
       if (this.open && this.enabled && handleOptionHotkey(event, this.log)) { event.stopPropagation(); return; }
-      if (event.key !== "Escape" || event.isComposing || event.keyCode === 229 || event.defaultPrevented || this.voice !== "off") return;
+      if (event.key !== "Escape" || event.isComposing || event.keyCode === 229 || event.defaultPrevented || this.voice.state !== "off") return;
       if (this.closeMenus(true)) { event.preventDefault(); event.stopPropagation(); }
     });
     document.addEventListener("pointerdown", event => {
@@ -698,12 +690,12 @@ export class ChatPanel {
       el("div", { class: "log-box" }, this.find.element, this.log, this.jump, this.quoteButton),
       this.btwCard.element,
       el("div", { class: "composer" }, this.mentionsMenu.menu, this.planBanner, this.queueBox, this.chips,
-        el("div", { class: "composer-row" }, this.input, this.wave),
+        el("div", { class: "composer-row" }, this.input, this.voice.wave),
         el("div", { class: "composer-foot" },
           this.opts.specialist && !this.backend.chooseFiles ? null : this.attachButton(),
           el("div", { class: "model-box engine-box" }, this.modelButton, this.modelMenu),
           ...(compact ? [] : [el("div", { class: "place-box" }, this.place, this.menu), el("div", { class: "access-box" }, this.accessButton, this.accessMenu)]),
-          this.setupBox, el("div", { class: "composer-tools" }, this.contextMeter, this.mic, this.send))),
+          this.setupBox, el("div", { class: "composer-tools" }, this.contextMeter, this.voice.mic, this.send))),
     );
     this.quoteButton.hidden = true;
     // Pressed before the click, the selection would be gone by then: keep it until the click.
@@ -861,7 +853,7 @@ export class ChatPanel {
     if (on === this.voiceReady) return;
     this.voiceReady = on;
     if (!on) this.cancelVoice();
-    this.paintVoice();
+    this.voice.paint();
     this.changed();
   }
 
@@ -1107,8 +1099,8 @@ export class ChatPanel {
     if (this.messages.some(m => m.who === "ask" && !m.answer)) return "question";
     if (now < this.swallowUntil) return "swallow";
     if (this.dragOver) return "gape";
-    if (this.voice === "listening") return "listen";
-    if (this.voice === "transcribing") return "think";
+    if (this.voice.state === "listening") return "listen";
+    if (this.voice.state === "transcribing") return "think";
     if (this.busy && this.searching) return "search";
     if (this.reaction && now < this.reaction.until) return this.reaction.clip;
     return this.busy ? "think" : "idle";
@@ -1134,83 +1126,13 @@ export class ChatPanel {
   // ── Voice ────────────────────────────────────────────────────────────────
 
   /** The microphone's level now, 0..1, while listening. */
-  voiceLevel(level: number): void {
-    if (this.voice !== "listening") return;
-    this.levels = [...this.levels.slice(1), Math.max(0, Math.min(1, level))];
-    this.paintVoice();
-  }
-
-  /** The text heard so far, while listening. Late ones (the final is on its way) are dropped. */
-  voicePartial(text: string): void {
-    if (this.voice !== "listening" || text === this.partial) return;
-    this.partial = text;
-    this.paintVoice();
-  }
-
+  voiceLevel(level: number): void { this.voice.level(level); }
+  /** The text heard so far, while listening. */
+  voicePartial(text: string): void { this.voice.heard(text); }
   /** Lab only: shows a voice state without a backend round trip. */
-  showVoice(state: Voice, levels?: number[]): void {
-    this.voice = state;
-    if (state === "off") this.partial = "";
-    if (levels) this.levels = levels.slice(-WAVE_BARS);
-    this.paintVoice();
-    this.changed();
-  }
-
-  private async toggleVoice(): Promise<void> {
-    if (this.voice === "off") await this.startVoice(true);
-    else if (this.voice === "listening") await this.stopVoice();
-  }
-
-  /** Tap-to-talk heard the user finish: stop as the click would. Held recordings never get it. */
-  voiceSilence(): void {
-    if (this.voice === "listening") void this.stopVoice();
-  }
-
-  private async startVoice(tap: boolean): Promise<void> {
-    const voice = this.backend.voice;
-    if (!voice) return;
-    const run = ++this.voiceRun;
-    this.levels = Array(WAVE_BARS).fill(0);
-    this.partial = "";
-    this.showVoice("listening");
-    this.starting = this.restore().then(() => {
-      if (run !== this.voiceRun) return;
-      return voice.start(tap, this.generation);
-    }).catch((e) => {
-      if (run !== this.voiceRun) return;
-      this.showVoice("off");
-      this.receive({ kind: "error", message: String(e) });
-    });
-    await this.starting;
-  }
-
-  private async stopVoice(): Promise<void> {
-    const voice = this.backend.voice;
-    if (!voice) return;
-    const run = this.voiceRun;
-    // A key let go before the mic opened: stop once it has, or the stop finds nothing.
-    await this.starting;
-    if (run !== this.voiceRun || this.voice !== "listening") return;
-    this.showVoice("transcribing");
-    try {
-      const text = (await voice.stop()).trim();
-      if (run !== this.voiceRun) return;
-      if (text) {
-        const before = this.input.value.trimEnd();
-        this.input.value = before ? `${before} ${text}` : text;
-        this.keepDraft();
-      }
-    } catch (e) {
-      if (run !== this.voiceRun) return;
-      this.receive({ kind: "error", message: String(e) });
-    }
-    if (run !== this.voiceRun) return;
-    this.showVoice("off");
-    // Measured once the input shows again: hidden while transcribing, it would measure 0.
-    this.grow();
-    this.paintSend();
-    this.input.focus();
-  }
+  showVoice(state: Voice, levels?: number[]): void { this.voice.show(state, levels); }
+  /** Tap-to-talk heard the user finish. */
+  voiceSilence(): void { this.voice.silence(); }
 
   /** Another conversation can be opened or started now. One replying goes on behind it (R7),
    *  a specialist's too; one with messages queued for after its turn waits. */
@@ -1571,50 +1493,8 @@ export class ChatPanel {
   }
 
   /** Cancellation invalidates opening, recording and transcription before another turn can start. */
-  cancelVoice(): boolean {
-    if (this.voice === "off") return false;
-    this.voiceRun++;
-    this.backend.voice?.cancel();
-    this.showVoice("off");
-    return true;
-  }
+  cancelVoice(): boolean { return this.voice.cancel(); }
 
-  private paintVoice(): void {
-    const on = this.voice !== "off";
-    this.mic.hidden = !this.backend.voice || !this.voiceReady;
-    this.mic.classList.toggle("on", this.voice === "listening");
-    // Only when the state changes: this runs on every mic level (each 50 ms), and a button whose
-    // icon is replaced between press and release never gets the click.
-    const glyph = this.voice === "listening" ? "stop" : "mic";
-    if (this.mic.dataset.glyph !== glyph) {
-      this.mic.dataset.glyph = glyph;
-      this.mic.replaceChildren(glyph === "stop" ? icon("stop", 12, 2.4) : icon("mic", 16, 2));
-    }
-    this.mic.title = this.voice === "listening" ? t("Stop and transcribe") : t("Speak");
-    this.mic.setAttribute("aria-label", this.mic.title);
-    this.mic.toggleAttribute("disabled", this.voice === "transcribing");
-    this.input.hidden = on;
-    this.wave.hidden = !on;
-    this.wave.classList.toggle("busy", this.voice === "transcribing");
-    this.wave.classList.toggle("heard", !!this.partial);
-    // With words to show, a short waveform leaves them the room.
-    const levels = this.partial ? this.levels.slice(-WAVE_BARS_HEARD) : this.levels;
-    this.wave.replaceChildren(
-      ...levels.map((l) => {
-        const bar = el("span");
-        bar.style.height = `${Math.round(8 + l * 92)}%`;
-        return bar;
-      }),
-      // The partial stays, dimmed, until the final text replaces it; its end shows, where the
-      // words are coming in.
-      this.partial
-        ? el("em", { class: "partial" }, el("span", { text: this.partial }))
-        : el("em", {
-            text: this.voice === "transcribing" ? t("Transcribing…") : t("Listening…"),
-          }),
-    );
-    this.syncEmptyPerch();
-  }
   private syncEmptyPerch(): void {
     this.emptyPerch?.update({
       visible: !this.compact && (this.enabled || !!this.opts.specialist) && !this.messages.length && !this.busy,
@@ -3569,7 +3449,7 @@ export class ChatPanel {
     this.element.classList.toggle("has-messages", this.messages.length > 0 || this.busy);
     this.paintOffers();
     this.paintHead();
-    this.paintVoice();
+    this.voice.paint();
     // While a turn runs and nothing waits on the user: before the first word, and between a
     // reply's words and its tools, when the CLI can go quiet for a while.
     const waiting = this.busy && !this.pendingAsk();
