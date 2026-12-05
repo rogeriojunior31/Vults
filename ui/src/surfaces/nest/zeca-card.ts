@@ -1,5 +1,5 @@
-// Zeca heads the Specialists tab: on or off, his look, his memory and his chat. Settings → Zeca
-// stays his one editor; this card only links there.
+// Zeca is the roster's first row in the Specialists tab, and this card is his detail: on or off,
+// his look, his memory and his chat. Settings → Zeca stays his one editor; this card only links there.
 import { el } from "../../dom";
 import { t } from "../../i18n";
 import { icon } from "../../island/icons";
@@ -24,6 +24,7 @@ export function createZecaCard(on: ZecaCardActions) {
   const settings = el("button", { class: "btn secondary" });
   for (const b of [toggle, chat, look, memory, settings]) b.type = "button";
   let zecaOn = false;
+  const watchers: Array<() => void> = [];
   toggle.addEventListener("click", () => on.setOn(!zecaOn));
   chat.addEventListener("click", on.chat);
   look.addEventListener("click", on.look);
@@ -35,7 +36,7 @@ export function createZecaCard(on: ZecaCardActions) {
     el("div", { class: "zeca-card-actions" }, chat, look, memory, settings, toggle));
   const paint = () => {
     // His species and look can change in Settings: drawn again with the words.
-    portrait.replaceChildren(faceCanvas(zecaSet(), 56));
+    portrait.replaceChildren(faceCanvas(zecaSet(), 96));
     portrait.classList.toggle("off", !zecaOn);
     title.textContent = "Zeca";
     about.textContent = zecaOn
@@ -48,11 +49,18 @@ export function createZecaCard(on: ZecaCardActions) {
     memory.textContent = t("Memory");
     settings.replaceChildren(icon("gear", 13, 2), el("span", { text: t("Settings") }));
     chat.hidden = memory.hidden = !zecaOn;
+    // Off, turning him on is the one thing to do here.
+    toggle.classList.toggle("primary", !zecaOn);
+    toggle.classList.toggle("secondary", zecaOn);
+    for (const watch of watchers) watch();
   };
   paint();
   return {
     element,
     relabel: paint,
     setOn(next: boolean) { zecaOn = next; paint(); },
+    on: () => zecaOn,
+    face: () => faceCanvas(zecaSet(), 44),
+    watch(change: () => void) { watchers.push(change); },
   };
 }

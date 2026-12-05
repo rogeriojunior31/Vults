@@ -95,15 +95,18 @@ its unsaved text and selection during an unrelated update.
 ## Agent profiles
 
 Open the **Specialists** tab to inspect the built-in Developer, Reviewer and Researcher profiles.
-Zeca heads it: turn him on or off, open his chat, his look, his memory or his page in Settings.
-Specialists follow, those waiting for you first, then those at work, each with its state in words.
+It is a list and its detail, like the Flock: the list at the left, the one you pick at the right.
+Zeca is the list's first row; pick him to turn him on or off, or open his chat, his look, his
+memory or his page in Settings. Your specialists follow, then the templates, those waiting for you
+first, then those at work, each with its state in words; **Archived** unfolds the archived ones.
+Search filters the list, and ↑/↓ move through it. In a narrow window the detail sits below the list.
 Leaving a specialist with unsaved changes (Cancel, another tab, another size) asks first:
 **Save and leave**, **Discard and leave** or **Continue editing**.
 A run that failed reads **Failed**, never **Done today**. **More** holds **Preview prompt**,
 **Export** and, for your own specialists, **Archive specialist**; **Check configuration** in the editor checks the draft before you save it. The editor's
 tone, length and language chips write one `Style:` line at the end of the instructions, in English
 for the model, and show your choice again when you reopen it.
-Choose a card to read its instructions and explicit revision. **Create profile** opens a dedicated
+Choose a row to read its instructions and explicit revision. **Create specialist**, above the list, opens a dedicated
 blank editor: enter your own name and instructions without choosing or copying a preset.
 **Create a copy** remains available on built-in profiles and fills the same editor with that
 profile's instructions and appearance. The editor puts name and instructions first, with appearance

@@ -780,11 +780,11 @@ export function createNest(
     openConversation: async (profileId, convId) => { await openProfileChat(profileId); chat.openConversation(convId); },
   } : undefined);
   const zecaCard = createZecaCard({ setOn: on => backend.setZeca(on), look: () => backend.look(), memory: () => open("memory"),
-    chat: () => { void selectRecipient(null).then(() => show("chat")); }, settings: () => backend.settings("zeca") });
+    chat: () => { void selectRecipient(null).then(() => show("chat")); }, settings: () => backend.settings("zeca") }); profiles.setZeca(zecaCard);
   const panes: Record<Tab, HTMLElement> = {
     flock: el("div", { class: "nest-pane nest-flock-pane" }, flock.element),
     chat: chatPane,
-    specialists: el("div", { class: "nest-pane nest-specialists-pane" }, zecaCard.element, profiles.element),
+    specialists: el("div", { class: "nest-pane nest-specialists-pane" }, profiles.element),
     activity: activityPane,
     dictation: el("div", { class: "nest-pane nest-dictation-pane" }, dictationArea.element),
     connections: el("div", { class: "nest-pane nest-connections-pane" }, connections.element),

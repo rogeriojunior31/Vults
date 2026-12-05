@@ -1,5 +1,5 @@
 # O Nest
-<!-- source: f4c63cee5d42 -->
+<!-- source: 3182a2dc7cb9 -->
 
 O Nest é a janela do próprio Vults, para quando a ilha fica pequena: o bando inteiro, o
 chat, o que aconteceu e as suas conexões. Abra pelo ícone da bandeja (**Nest…**) ou pela
@@ -364,15 +364,18 @@ abrem o único lugar que liga um conector ([Conectores](connectors.md)).
 ## Perfis de agentes
 
 Abra a aba **Especialistas** para consultar os perfis integrados de Desenvolvedor, Revisor e
-Pesquisador. O Zeca vem primeiro: ligue ou desligue, abra o chat, o visual, a memória ou a página dele
-nas Configurações. Depois vêm os especialistas, primeiro os que esperam por você, depois os que estão
-trabalhando, cada um com seu estado escrito. Sair de um especialista com mudanças não salvas
+Pesquisador. Ela é uma lista e seu detalhe, como o Bando: a lista à esquerda, o escolhido à direita.
+O Zeca é a primeira linha da lista; escolha-o para ligar ou desligar, ou abrir o chat, o visual, a
+memória ou a página dele nas Configurações. Depois vêm os seus especialistas e os modelos prontos,
+primeiro os que esperam por você, depois os que estão trabalhando, cada um com seu estado escrito;
+**Arquivados** abre os arquivados. A busca filtra a lista, e ↑/↓ andam por ela. Numa janela estreita
+o detalhe fica abaixo da lista. Sair de um especialista com mudanças não salvas
 (Cancelar, outra aba, outro tamanho) pergunta antes: **Salvar e sair**, **Descartar e sair** ou
 **Continuar editando**.
 Uma execução que falhou aparece como **Falhou**, nunca como **Concluído hoje**. **Mais** reúne
 **Ver prompt**, **Exportar** e, nos seus especialistas, **Arquivar especialista**; **Verificar configuração** no editor confere o rascunho antes
 de salvar. Os chips de tom, tamanho e idioma do editor escrevem uma linha `Style:` no fim das
-instruções, em inglês para o modelo, e mostram sua escolha de novo quando você reabre. Escolha um cartão para ler suas instruções e a revisão explícita. **Criar perfil** abre
+instruções, em inglês para o modelo, e mostram sua escolha de novo quando você reabre. Escolha uma linha para ler suas instruções e a revisão explícita. **Criar especialista**, acima da lista, abre
 um editor próprio em branco: informe seu nome e suas instruções sem escolher ou copiar um perfil
 integrado. **Criar uma cópia** continua disponível nos perfis integrados e preenche o mesmo editor
 com as instruções e a aparência desse perfil. O editor destaca nome e instruções, com aparência e

@@ -3,7 +3,7 @@ import type { SessionView } from "../../view.gen";
 import { el } from "../../dom";
 import { t } from "../../i18n";
 import { icon } from "../../island/icons";
-import { createAgentWorkspace, type AgentWorkspaceBackend } from "./agent-workspace";
+import { createAgentWorkspace, type AgentWorkspaceBackend, type ZecaLead } from "./agent-workspace";
 import { createNestRoutines, type NestRoutinesApi } from "./routines";
 import { viewState } from "./view-state";
 
@@ -30,6 +30,7 @@ export function createProfiles(
   let selected: string | null = null;
   let routinesOpen = false;
   let taskCount = 0;
+  let zeca: ZecaLead | null = null;
 
   const routinesLabel = el("span", { text: t("Scheduled tasks") });
   const routinesCount = el("span", { class: "agent-routines-count", text: "0" });
@@ -102,7 +103,7 @@ export function createProfiles(
       pending = false;
       const first = workspace === null;
       if (workspace) workspace.update(rows);
-      else { workspace = createAgentWorkspace(rows, back, backend); workspace.updateSessions(lastSessions); }
+      else { workspace = createAgentWorkspace(rows, back, backend); workspace.updateSessions(lastSessions); if (zeca) workspace.setZeca(zeca); }
       if (selected) { workspace.select(selected); selected = null; }
       rows.forEach(profile => changed?.(profile)); draw();
       refreshCount();
@@ -123,6 +124,7 @@ export function createProfiles(
     },
     beforeLeave(proceed: () => void) { if (workspace && active) workspace.beforeLeave(proceed); else proceed(); },
     select(id: string) { if (workspace) workspace.select(id); else selected = id; },
+    setZeca(lead: ZecaLead) { zeca = lead; workspace?.setZeca(lead); },
     updateState(id: string, state: AgentProfileState) { workspace?.updateState(id, state); },
     updateAccess(id: string, access: ChatAccess) { workspace?.updateAccess(id, access); },
     updateSessions(sessions: SessionView[]) { lastSessions = sessions; workspace?.updateSessions(sessions); },

@@ -7,7 +7,7 @@ it is done. It is a Lab: turn on **Scheduled tasks** in **Settings → Labs** fi
 
 ## Making one
 
-Open **Specialists → Scheduled tasks** (the clock button beside the Specialists header, showing
+Open **Specialists → Scheduled tasks** (the clock button beside **Create specialist** at the top of the list, showing
 the task count) or **Settings → Chat & voice → Scheduled tasks**:
 
 1. **What**: the task's title, prompt, and an optional folder (empty uses the specialist's own project).

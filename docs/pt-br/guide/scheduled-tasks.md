@@ -1,5 +1,5 @@
 # Tarefas agendadas
-<!-- source: 23239f4294b5 -->
+<!-- source: 97524f4bee40 -->
 
 Uma tarefa agendada é um prompt que um dos seus especialistas roda num horário, sem janela aberta:
 uma revisão diária às 18:00, uma verificação a cada seis horas ou uma execução única. Enquanto ela
@@ -10,8 +10,8 @@ qualquer sessão e vai embora quando termina. É um Lab: ligue antes **Tarefas a
 <a id="making-one"></a>
 ## Criando uma
 
-Abra **Especialistas → Tarefas agendadas** (o botão com relógio ao lado do título de Especialistas,
-mostrando a contagem de tarefas) ou **Configurações → Chat e voz → Tarefas agendadas**:
+Abra **Especialistas → Tarefas agendadas** (o botão com relógio ao lado de **Criar especialista**, no topo da
+lista, mostrando a contagem de tarefas) ou **Configurações → Chat e voz → Tarefas agendadas**:
 
 1. **O quê**: o título da tarefa, o prompt e uma pasta opcional (vazia usa o projeto do especialista).
 2. **Quando**: **Uma vez**, **Todo dia**, **Dias úteis**, **Toda semana em…** ou **A cada N horas** (1 a 24).
