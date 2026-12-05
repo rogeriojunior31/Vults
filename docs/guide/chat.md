@@ -445,7 +445,8 @@ With the memory on, what Zeca remembers and recalls joins as well: see [Zeca's m
   ended comes back to the head of the queue. **↑** in an empty composer brings back your last message, and each **↑** after it an
   earlier one; **↓** comes forward again, past the newest to an empty draft. Your last message also
   offers **Edit and send again** while no turn runs, and every message of yours can be copied. **/** at the start of the draft lists the chat's commands:
-  `/remember`, `/forget`, `/continue` and `/new`, which starts a new conversation at once. With Claude
+  `/remember`, `/forget`, `/continue` and `/new`, which starts a new conversation at once. A
+  specialist's chat lists only `/new`: Zeca's memory and other sessions stay out of it. With Claude
   Code and **Your Claude Code and Codex setup** on, it also lists your skills (`~/.claude/skills` and the
   folder's `.claude/skills`, read locally) by name and description; picking one puts `/name` in the draft.
 - When the agent asks you something (Claude Code's `AskUserQuestion`), its card shows each question

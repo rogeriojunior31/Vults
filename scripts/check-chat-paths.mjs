@@ -187,4 +187,15 @@ assert.equal(prevented, false, "a short paste is left to the draft");
 input.listeners.paste({ clipboardData: { files: [{ type: "image/png", name: "shot.png", arrayBuffer: async () => new ArrayBuffer(3) }], getData: () => "" }, preventDefault() {} });
 await tick(); await tick(); await tick();
 assert.deepEqual(pastes.at(-1), ["shot.png", 3]);
+// A specialist's "/" offers what is its own (/new); Zeca's memory and another session's context stay his.
+{
+  const spec = new ChatPanel({ models: async () => [], pick: async () => ({}), saveDraft: async () => {}, keyboard() {}, paths: async () => [] },
+    () => {}, { specialist: { name: "Reviewer", revision: 1, species: "gypaetus", look: "none" } });
+  await tick(); spec.toggle(true);
+  const specInput = nodes(spec.element).find(node => node.tag === "textarea");
+  specInput.value = "/"; specInput.selectionStart = specInput.selectionEnd = 1; specInput.listeners.input({}); await tick(); await tick();
+  const specMenu = nodes(spec.element).find(node => node.className.split(" ").includes("mention-menu"));
+  assert.deepEqual(nodes(specMenu).filter(n => n.tag === "button").map(b => b.children[0].textContent), ["/new"], "a specialist lists /new, never /remember, /forget or /continue");
+}
+console.log("check-chat-paths: a specialist's / lists only its own commands");
 console.log("check-chat-paths: @ lists the conversation folder's files and folders and puts the chosen path in the draft; a folder dropped first sets the place, later it goes in by its path; the place menu offers recent folders, a checked typed path and the chooser; / lists the chat's commands and, with your setup, your Claude Code skills; long pastes and images attach; a folder inside a WSL distro is the place by its one spelling, @ asks for its files, and a distro that is not connected says so");

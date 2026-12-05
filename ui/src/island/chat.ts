@@ -2542,7 +2542,7 @@ export class ChatPanel {
     const kept = this.askNodes.get(m);
     if (kept) return kept;
     if (!m.answer) shownAt(m.id, "chat");
-    const githubChange = this.provider === "api" && !this.opts.specialist && Object.hasOwn(GITHUB_CONTROL_EFFECT, m.tool);
+    const githubChange = this.provider === "api" && Object.hasOwn(GITHUB_CONTROL_EFFECT, m.tool); // a specialist granted GitHub too
     const description = githubChange ? t(GITHUB_CONTROL_EFFECT[m.tool]) : m.description;
     const node = m.tool === "ExitPlanMode"
       ? buildChatPlanCard({ ask: m, messages: this.messages, provider: this.provider, engineLabel: this.engineName(this.provider), folder: this.folder, headingLabel: asks(m.tool, this.opts.specialist ? this.recipientName() : undefined), backend: this.backend, onAnswer: (ans) => this.answer(m, ans), onReply: (fb) => this.reply(m, fb), onToggle: () => this.changed() })

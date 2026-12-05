@@ -4,10 +4,11 @@ import { el } from "../dom";
 import { t, tk } from "../i18n";
 
 /** The chat's own commands, for the `/` menu: what each does, in a few words. */
-export const COMMANDS: { name: string; about: string }[] = [
-  { name: "remember", about: tk("Zeca keeps a fact in his memory") },
-  { name: "forget", about: tk("Zeca drops a fact from his memory") },
-  { name: "continue", about: tk("Go on with a session that stopped in this folder") },
+/** `zeca`: only in Zeca's chat. A specialist never reads his memory nor another session's context. */
+export const COMMANDS: { name: string; about: string; zeca?: true }[] = [
+  { name: "remember", about: tk("Zeca keeps a fact in his memory"), zeca: true },
+  { name: "forget", about: tk("Zeca drops a fact from his memory"), zeca: true },
+  { name: "continue", about: tk("Go on with a session that stopped in this folder"), zeca: true },
   { name: "new", about: tk("Start a new conversation") },
 ];
 
@@ -119,11 +120,7 @@ export class ChatMentionsController {
     const before = input.value.slice(0, end);
     // `/` at the start of the draft: the chat's own commands.
     const slash = /^\/([a-z0-9_:-]*)$/u.exec(before)?.[1];
-    // A specialist takes no flock mentions nor Zeca's commands: its @ lists only its folder's files.
-    if (slash !== undefined && this.host.specialist) {
-      this.close();
-      return;
-    }
+    // A specialist takes no flock mentions nor Zeca's own commands: its @ lists only its folder's files.
     if (slash !== undefined) {
       if (this.host.hasMenuOpen()) this.host.closeMenus();
       this.start = 0;
@@ -139,7 +136,7 @@ export class ChatMentionsController {
       }
       const skills = skilled ? (this.skills?.list ?? []).filter(s => !COMMANDS.some(c => c.name === s.name)) : [];
       this.rows = [
-        ...COMMANDS.filter(c => c.name.startsWith(slash)).map(c => ({ name: c.name, about: t(c.about) })),
+        ...COMMANDS.filter(c => c.name.startsWith(slash) && !(c.zeca && this.host.specialist)).map(c => ({ name: c.name, about: t(c.about) })),
         ...skills.filter(s => s.name.startsWith(slash)).map(s => ({ name: s.name, about: s.about || t("A Claude Code skill") })),
       ].slice(0, 30).map(c => ({
         label: `/${c.name}`,

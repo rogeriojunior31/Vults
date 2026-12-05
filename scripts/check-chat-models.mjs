@@ -1259,6 +1259,13 @@ for (const surface of ["island", "nest"]) {
     assert.ok(card.textContent.includes("Repository"));assert.ok(card.textContent.includes("org/repo"));assert.ok(!card.textContent.includes("Folder"));
     assert.ok(card.textContent.includes(effect));assert.ok(card.textContent.includes("Exact approved text"));assert.ok(!card.textContent.includes("Always in this chat"));assert.equal(writes,0);
   }
+  // A specialist granted GitHub runs the same writes, so its card says the same fixed effect.
+  const spec = new ChatPanel({models:async()=>[],pick:async()=>({}),decide:()=>{}},()=>{},{window:surface,specialist:{name:"Reviewer",revision:1,species:"gypaetus",look:"none"}});await tick();
+  spec.load({...conversation,provider:"api",busy:true,lines:[]});
+  spec.receive({kind:"permission",id:"spec-merge",tool:"github_pull_request_merge",target:"org/repo · PR #7",description:"Model supplied description",full:'{"head":"exact-commit"}',added:0,removed:0,always:false,outside:null});
+  const specCard=nodes(spec.element).find(n=>n.classList.contains("ask"));
+  assert.ok(specCard.textContent.includes("A required merge queue is not a completed merge"),"a specialist's merge card states the fixed effect");
+  assert.ok(!specCard.textContent.includes("Model supplied description"));
   const cli = new ChatPanel({models:async()=>[],pick:async()=>({})},()=>{},{window:surface});await tick();
   cli.load({...conversation,provider:"claude",busy:true,lines:[]});
   cli.receive({kind:"permission",id:"cli-same-name",tool:"github_pull_request_ready",target:"CLI target",description:"CLI supplied description",full:null,added:0,removed:0,always:false,outside:null});
