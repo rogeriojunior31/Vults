@@ -1,5 +1,5 @@
 # O Nest
-<!-- source: 3182a2dc7cb9 -->
+<!-- source: c039b193559e -->
 
 O Nest é a janela do próprio Vults, para quando a ilha fica pequena: o bando inteiro, o
 chat, o que aconteceu e as suas conexões. Abra pelo ícone da bandeja (**Nest…**) ou pela
@@ -381,7 +381,13 @@ integrado. **Criar uma cópia** continua disponível nos perfis integrados e pre
 com as instruções e a aparência desse perfil. O editor destaca nome e instruções, com aparência e
 skills opcionais ao lado numa janela larga e abaixo numa janela estreita. **Salvar perfil** cria um
 perfil personalizado com acesso Ask por padrão; escolha outro nível de acesso depois de salvar.
-**Editar perfil** salva uma nova revisão. Os perfis integrados permanecem inalterados.
+**Editar perfil** salva uma nova revisão, com o acesso junto: o editor de um especialista seu e os
+**Padrões de conversa** de um modelo pronto mostram o acesso e o salvam com o resto. Os perfis
+integrados permanecem inalterados: as instruções, as skills e a aparência de um modelo pronto ficam
+como estão, e **Criar uma cópia** é o jeito de mudá-las, enquanto o acesso, o motor e as conexões
+você define. O espaço que as instruções e as skills fixadas ocupam aparece em porcentagem. Um
+especialista trabalhando mostra **Mostrar no Bando** em **Atividade ao vivo**, e o cartão da sessão
+dele no Bando oferece **Perfil do especialista**, de volta a esta aba.
 Em **Aparência**, escolha uma **Espécie** e um **Acessório**; a prévia usa os mesmos sprites do bando.
 Os acessórios são escolhas fixas, incluindo **Nenhum**, sem mudanças sazonais.
 O cartão mostra a aparência salva após o salvamento. Em **Skills fixadas**, escolha entre as skills

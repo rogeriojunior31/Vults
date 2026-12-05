@@ -112,7 +112,13 @@ blank editor: enter your own name and instructions without choosing or copying a
 profile's instructions and appearance. The editor puts name and instructions first, with appearance
 and optional pinned skills alongside them in a wide window and below them in a narrow window.
 **Save profile** creates a custom profile with Ask access by default; choose another access level
-after saving. **Edit profile** saves a new revision. Built-in profiles remain unchanged.
+after saving. **Edit profile** saves a new revision, its access included: the editor of your own
+specialist, and a template's **Conversation defaults**, show the access and save it with the rest.
+Built-in profiles remain unchanged: a template's instructions, skills and look stay as they are, and
+**Create a copy** is how you change them, while its access, engine and connections are yours to set.
+The space the instructions and pinned skills take reads as a percentage. A specialist at work shows
+**Show in Flock** under **Live activity**, and its session card in the Flock offers **Specialist
+profile**, back to this tab.
 In **Appearance**, choose a **Species** and an **Accessory**; the preview uses the same sprites as
 the flock. Accessories are fixed choices, including **None**, without seasonal changes.
 The card shows the saved appearance after saving. In **Pinned skills**, choose from the built-in

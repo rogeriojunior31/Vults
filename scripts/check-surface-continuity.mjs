@@ -2236,6 +2236,23 @@ console.log("check-surface-continuity: Quick picker arrows/Home/End, IME, explic
  click("Create specialist");assert.equal(field("Specialist name").value,"");assert.equal(field("Instructions").value,"");field("Specialist name").value="Original";field("Specialist name").fire("input");field("Instructions").value="My instructions";field("Instructions").fire("input");submit();assert.equal(writes[3].edit.action,"create");assert.equal("preset"in writes[3].edit,false);writes[3].reject("storage");await tick();click("Cancel");nodes(document.body).find(n=>n.tagName==="BUTTON"&&n.textContent==="Discard and leave").click();await tick();assert.ok(!nodes(profiles.element).some(n=>n.tagName==="BUTTON"&&n.textContent==="Back to Flock"),"Specialists has its own tab: no way back to the Flock");assert.equal(returned,0);
  assert.equal(fixture.access,"full","Native catalog inputs are never mutated optimistically");profiles.visible(false);profiles.element.remove();
 }
+{
+ // An own profile sets its access in the editor, saved with the rest; a running specialist leads to the Flock.
+ const own={id:"custom-3",built_in:false,revision:2,title:"Mine",about:"Custom agent profile",species:"atratus",look:"none",instructions:"Help.",skills:[],skill_catalog:[],access:"ask",state:{version:1,defaults:{executor:"claude",model:null,effort:null},archived:false}};
+ const accesses=[],shown=[];
+ const profiles=createProfiles(async()=>[own],()=>{},async edit=>({...own,...edit,id:"custom-3"}),async(...args)=>{accesses.push(args);},async()=>{},()=>{},async()=>own.state);
+ document.body.replaceChildren(profiles.element);profiles.visible(true);await tick();
+ const zecaLead={element:document.createElement("section"),on:()=>true,face:()=>document.createElement("canvas"),watch(){}};
+ profiles.link(zecaLead,session=>shown.push(session.id));await tick();
+ const click=text=>{const n=nodes(profiles.element).find(n=>n.tagName==="BUTTON"&&n.textContent===text);assert.ok(n,`Missing ${text}`);n.click();};
+ profiles.element.querySelector(".agent-preview-card").click();click("Edit specialist");
+ const access=profiles.element.querySelector(`[aria-label="Access for this profile"]`);assert.ok(access,"An own profile sets its access in its editor");
+ access.value="policies";access.fire("change");profiles.element.querySelector("form").fire("submit",{preventDefault(){}});await tick();await tick();
+ assert.deepEqual(accesses,[["custom-3","policies"]],"The editor saves the access it shows, after the profile");
+ profiles.updateSessions([{id:"run-1",machine:"local",agent:"claude",project:"vults",cwd:"/tmp",status:"working",attention:"quiet",card:false,activity:null,step:"Running checks",specialist:{profile:"custom-3"}}]);await tick();
+ click("Show in Flock");assert.deepEqual(shown,["run-1"],"A running specialist opens its session in the Flock");
+ profiles.visible(false);profiles.element.remove();
+}
 console.log("check-surface-continuity: native agents lazy reads/retry, defaults CAS, registry IDs, atomic saves, retained drafts, access rollback, archive/restore and shared Chat entry");
 
 

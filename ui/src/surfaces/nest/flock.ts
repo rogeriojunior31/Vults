@@ -31,6 +31,8 @@ export interface FlockActions {
   focus: (s: SessionView | null) => void;
   /** A specialist's run: its bird opens that profile's chat instead (S8). */
   openSpecialist?: (s: SessionView) => void;
+  /** The Specialists tab, on the profile this run belongs to. */
+  openProfile?: (s: SessionView) => void;
   /** Its terminal, where `raise` says it can be brought forward. */
   jump: (s: SessionView) => void;
   /** The Flock, on the card this session waits on. */
@@ -991,6 +993,7 @@ export function createFlock(on: FlockActions & FlockAsk): {
         s.raise === true ? fid(el("button", { class: "outline", text: t("Open terminal"), onclick: () => on.jump(s) }), "act:jump") : null,
         // While a decision waits the card offers only its answers; asking Zeca stays in the Zeca tab.
         zeca && !permission && !question ? fid(el("button", { class: "outline", text: t("Ask Zeca"), onclick: () => on.ask(s) }), "act:ask") : null,
+        s.specialist && on.openProfile ? fid(el("button", { class: "outline", text: t("Specialist profile"), onclick: () => on.openProfile!(s) }), "act:profile") : null,
       ),
       // No card for it: it asks in its terminal (its card expired or went there, or it has none).
       s.skipped && s.waiting ? el("div", { class: "skipped-card" },

@@ -5,7 +5,7 @@ import { el } from "../../dom";
 import { t, tk } from "../../i18n";
 import { icon, type IconName } from "../../island/icons";
 import { specialistLiveState } from "./specialist-board";
-import { capsOf, exportSpecialistProfile, formatBytes, openPromptPreviewModal, renderCapsMatrix } from "./specialist-modals";
+import { capsOf, exportSpecialistProfile, openPromptPreviewModal, renderCapsMatrix } from "./specialist-modals";
 import type { AgentWorkspaceBackend } from "./agent-workspace";
 
 export type SpecialistDetailTab = "overview" | "skills" | "connections" | "access";
@@ -34,6 +34,8 @@ export interface SpecialistDetailContext {
   executorName: (agent: SpecialistDetailAgent) => string;
   accessName: (access: ChatAccess) => string;
   onOpenChat: (agent: SpecialistDetailAgent) => void;
+  /** The Flock, in front on this specialist's running session. */
+  onShowSession?: (session: SessionView) => void;
   onEdit: (agent: SpecialistDetailAgent, defaultsOnly?: boolean) => void;
   onChangeState: (agent: SpecialistDetailAgent, change: AgentStateChange) => void;
   onRepaint: () => void;
@@ -59,10 +61,6 @@ function accessDescription(access: ChatAccess): string {
   return t("Runs edits and commands without asking first.");
 }
 
-function formatByteSize(text: string): string {
-  const bytes = new TextEncoder().encode(text).length;
-  return formatBytes(bytes);
-}
 
 const countLines = (text: string): number => (text ? text.split(/\r?\n/).length : 0);
 
@@ -214,6 +212,7 @@ export function renderSpecialistDetail(ctx: SpecialistDetailContext): HTMLElemen
           : t("Custom profile · Revision {revision}", { revision: agent.revision }),
       }),
     ),
+    agent.built_in ? el("p", { class: "note specialist-template-rule", text: t("A template: its instructions, skills and look stay as they are; Create a copy to change them. Its access, engine and connections are yours to set here.") }) : null,
   );
 
   const hero = el("header", { class: "specialist-hub-hero" }, ctx.portrait(agent), heroInfo, actionRow);
@@ -234,9 +233,13 @@ export function renderSpecialistDetail(ctx: SpecialistDetailContext): HTMLElemen
       class: "specialist-live-summary",
       text: live.session
         ? live.statusLine
-        : t("No active session right now. Open chat or assign a routine to put this specialist to work."),
+        : t("No active session right now. Open its chat to put it to work."),
     }),
   ];
+  if (live.session && ctx.onShowSession) {
+    const session = live.session, showBtn = mkButton(t("Show in Flock"), () => ctx.onShowSession!(session));
+    showBtn.className = "btn secondary specialist-mini-btn specialist-inline-cta"; liveBody.push(showBtn);
+  }
   if (!live.session && !agent.archived) {
     const startBtn = mkButton(t("New conversation"), () => ctx.onOpenChat(agent));
     startBtn.className = "btn secondary specialist-mini-btn specialist-inline-cta";
@@ -263,7 +266,6 @@ export function renderSpecialistDetail(ctx: SpecialistDetailContext): HTMLElemen
   copyInstrBtn.replaceChildren(icon("copy", 12, 2), el("span", { text: t("Copy") }));
 
   const instrTools: HTMLElement[] = [
-    el("span", { class: "specialist-hub-chip", text: formatByteSize(instructionsText) }),
     copyInstrBtn,
   ];
   if (!agent.built_in && !agent.archived) {
@@ -391,7 +393,6 @@ export function renderSpecialistDetail(ctx: SpecialistDetailContext): HTMLElemen
 
     const listCol = el("div", { class: "specialist-skills-list" });
     for (const s of filtered) {
-      const content = t(s.content);
       const item = mkButton(t(s.title), () => {
         ctx.setSelectedSkillId(s.id);
         paintSkillsPane();
@@ -401,7 +402,7 @@ export function renderSpecialistDetail(ctx: SpecialistDetailContext): HTMLElemen
       item.replaceChildren(
         el("strong", { text: t(s.title) }),
         el("small", {
-          text: `${t("Revision {revision}", { revision: s.revision })} · ${formatByteSize(content)}`,
+          text: t("Revision {revision}", { revision: s.revision }),
         }),
       );
       listCol.append(item);
@@ -430,7 +431,7 @@ export function renderSpecialistDetail(ctx: SpecialistDetailContext): HTMLElemen
           el("h3", { text: t(activeSkill.title) }),
           el("p", {
             class: "note",
-            text: `${t("Revision {revision}", { revision: activeSkill.revision })} · ${countLines(activeContent)} ${t("lines")} · ${formatByteSize(activeContent)}`,
+            text: `${t("Revision {revision}", { revision: activeSkill.revision })} · ${countLines(activeContent)} ${t("lines")}`,
           }),
         ),
         el("div", { class: "specialist-hub-card-tools" }, copyBtn, exportBtn),

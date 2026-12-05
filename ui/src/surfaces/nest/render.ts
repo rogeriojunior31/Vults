@@ -277,7 +277,7 @@ export function createNest(
   const flock = createFlock({
     ...backend.flock,
     // A specialist's bird opens its chat here, the Nest's (S8).
-    openSpecialist: (s) => { if (s.specialist) void openProfileChat(s.specialist.profile); },
+    openSpecialist: (s) => { if (s.specialist) void openProfileChat(s.specialist.profile); }, openProfile: (s) => { if (s.specialist) { profiles.closeRoutines(); profiles.select(s.specialist.profile); show("specialists"); } },
     setup: () => backend.settings("agents"),
     // Ask Zeca about a session: the Chat, with the question ready to finish or send.
     ask: (s) => {
@@ -780,7 +780,7 @@ export function createNest(
     openConversation: async (profileId, convId) => { await openProfileChat(profileId); chat.openConversation(convId); },
   } : undefined);
   const zecaCard = createZecaCard({ setOn: on => backend.setZeca(on), look: () => backend.look(), memory: () => open("memory"),
-    chat: () => { void selectRecipient(null).then(() => show("chat")); }, settings: () => backend.settings("zeca") }); profiles.setZeca(zecaCard);
+    chat: () => { void selectRecipient(null).then(() => show("chat")); }, settings: () => backend.settings("zeca") }); profiles.link(zecaCard, s => { backend.flock.focus(s); show("flock"); });
   const panes: Record<Tab, HTMLElement> = {
     flock: el("div", { class: "nest-pane nest-flock-pane" }, flock.element),
     chat: chatPane,

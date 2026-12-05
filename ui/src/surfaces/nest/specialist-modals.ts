@@ -16,7 +16,7 @@ export function formatBytes(bytes: number): string {
   return t("{n} KB", { n: (bytes / 1024).toFixed(1) });
 }
 /** How much of the brief's 32 KB budget is used. */
-export const budgetText = (used: number, pct: number) => t("{used} of {total} ({pct}%)", { used: formatBytes(used), total: formatBytes(32768), pct });
+export const budgetText = (_used: number, pct: number) => t("{pct}% full", { pct });
 
 function downloadFile(filename: string, content: string, mime: string): void {
   if (typeof Blob === "undefined" || typeof URL?.createObjectURL !== "function") return;

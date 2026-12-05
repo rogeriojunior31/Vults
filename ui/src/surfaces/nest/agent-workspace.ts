@@ -10,7 +10,7 @@ import { ChatPanel } from "../../island/chat";
 import { icon } from "../../island/icons";
 import { specialistLiveState } from "./specialist-board";
 import { renderSpecialistDetail, type SpecialistDetailTab } from "./specialist-detail";
-import { budgetText, formatBytes, openPromptPreviewModal, openTestSpecialistModal, renderCapsMatrix } from "./specialist-modals";
+import { budgetText, capsOf, openPromptPreviewModal, openTestSpecialistModal, renderCapsMatrix } from "./specialist-modals";
 import { askLeave } from "./specialist-leave";
 import { faceCanvas } from "./face";
 
@@ -26,6 +26,7 @@ export interface AgentWorkspaceBackend {
   changed(profile: AgentProfile): void;
   reload(): void;
   routinesButton?: () => HTMLElement | null;
+  showSession?: (session: SessionView) => void;
 }
 const initialState = (): AgentProfileState => ({
   version: 0, defaults: { executor: "claude", model: null, effort: null }, archived: false,
@@ -192,7 +193,7 @@ export function createAgentWorkspace(presets: AgentProfile[], back: () => void, 
       fill.style.width = `${pct}%`;
       budget.replaceChildren(
         el("div", { class: "specialist-budget-head" },
-          el("span", { text: t("Brief size (instructions + skills)") }),
+          el("span", { text: t("Room for instructions and skills") }),
           el("span", { text: budgetText(used, pct) })),
         el("div", { class: "specialist-budget-track" }, fill),
       );
@@ -213,13 +214,10 @@ export function createAgentWorkspace(presets: AgentProfile[], back: () => void, 
         check.setAttribute("aria-label", t(skill.title));
         check.addEventListener("change", () => { agent.skills = check.checked ? [...agent.skills.filter(s => s.id !== skill.id), structuredClone(skill)] : agent.skills.filter(s => s.id !== skill.id); paint(); });
         const fullText = t(skill.content);
-        const bytes = new TextEncoder().encode(fullText).length;
-        const sizeText = formatBytes(bytes);
         const snippet = fullText.replace(/\s+/g, " ").trim();
         return el("article", { class: checked ? "is-selected" : "" },
           el("div", { class: "specialist-skill-card-head" },
-            el("label", {}, check, el("strong", { text: t(skill.title) })),
-            el("span", { class: "specialist-hub-chip", text: sizeText })),
+            el("label", {}, check, el("strong", { text: t(skill.title) }))),
           el("p", { class: "specialist-skill-snippet", text: snippet }),
           el("details", {}, el("summary", { text: t("Read full skill") }), el("p", { text: fullText })));
       }));
@@ -273,9 +271,10 @@ export function createAgentWorkspace(presets: AgentProfile[], back: () => void, 
     const appearance = el("section", { class: "agent-preview-appearance" }, portrait(agent),
       select(t("Species"), SPECIES.map(s => [s.id, t(s.name)]), agent.species, value => { agent.species = value; scene.update([], null, { clip: "idle", agent: "other", set: dress(speciesSet(value), agent.look) }); }),
       select(t("Accessory"), LOOK_GROUPS.flatMap(g => g.looks).filter(l => l.value !== "auto").map(l => [l.value, t(l.label)]), agent.look, value => { agent.look = value; scene.update([], null, { clip: "idle", agent: "other", set: dress(speciesSet(agent.species), value) }); }));
-    const access = select(t("Access for this profile"), (["ask", "policies", "full"] as ChatAccess[]).map(level => [level, accessName(level)]), agent.access, value => { agent.access = value as ChatAccess; });
-    if(backend)access.querySelector("select")!.disabled=true;
-    const save = el("button", { class: "btn primary agent-save-btn" }, icon("check", 14, 2.2), el("span", { text: backend?t("Save profile"):t("Save preview") })); save.type = "submit";
+    const editsAccess = !!backend && !!original && (defaultsOnly || !original.built_in);
+    const tiers: ChatAccess[] = capsOf(agent.executor).acceptEdits || agent.access === "accept-edits" ? ["ask", "accept-edits", "policies", "full"] : ["ask", "policies", "full"];
+    const access = select(t("Access for this profile"), tiers.map(level => [level, accessName(level)]), agent.access, value => { agent.access = value as ChatAccess; });
+    const save = el("button", { class: "btn primary agent-save-btn" }, icon("check", 14, 2.2), el("span", { text: !backend ? t("Save preview") : defaultsOnly ? t("Save defaults") : t("Save profile") })); save.type = "submit";
     const commit = (): Promise<boolean> => {
       if(pending)return Promise.resolve(false);
       if (!agent.title.trim() || !agent.instructions.trim() || new TextEncoder().encode(agent.title).length > 160 || new TextEncoder().encode([agent.instructions, ...agent.skills.map(s => s.content)].join("\n\n")).length > 32768) {
@@ -290,7 +289,11 @@ export function createAgentWorkspace(presets: AgentProfile[], back: () => void, 
       const saved=defaultsOnly&&original
         ?backend.state(original.id,expected,{action:"defaults",defaults:preferences(agent)}).then(state=>({...original!,state}))
         :backend.save(edit,{version:expected,defaults:preferences(agent)});
-      return saved.then(profile => {
+      return saved.then(async profile => {
+        if (editsAccess && original && agent.access !== original.access) {
+          try { await backend.access(profile.id, agent.access); profile = { ...profile, access: agent.access }; }
+          catch { feedback.textContent = t("Could not save this profile's access level."); }
+        }
         replace(profile); selected = profile.id; draft = null; pending = false; query = ""; draw();
         root.querySelector<HTMLButtonElement>("[data-preview-edit]")?.focus(); return true;
       }, failure => { pending = false; saveError = errorText(failure); draw(); return false; });
@@ -303,7 +306,7 @@ export function createAgentWorkspace(presets: AgentProfile[], back: () => void, 
     testBtn.type = "button";
     form.append(el("div", { class: `agent-preview-editor-grid${defaultsOnly ? " is-defaults" : ""}` },
       el("div", { class: "agent-preview-fields" }, ...(defaultsOnly?[portrait(agent)]:[name,instructions,styleChips,skills(agent)])),
-      el("aside", { class: "agent-preview-aside" }, ...(defaultsOnly?[]:[appearance]), defaultFields(agent), ...(backend?[el("p",{class:"note agent-perm-note"},icon("lock",14,1.9),el("span",{text:t("Access: {level}. Change it in this specialist's Access & engine tab, or in its Chat.",{level:accessName(agent.access)})}))]:[access]))),
+      el("aside", { class: "agent-preview-aside" }, ...(defaultsOnly?[]:[appearance]), defaultFields(agent), ...(!backend || editsAccess ? [access] : [el("p",{class:"note agent-perm-note"},icon("lock",14,1.9),el("span",{text:t("A new specialist starts with Asks first. Change it once it is saved.")}))]))),
       el("footer", { class: "agent-preview-save" }, error, save, (() => { const c = button(t("Cancel"), () => { if(!pending) leave(() => {}); }); c.className = "btn secondary agent-cancel-btn"; return c; })(), el("div", { class: "specialist-save-tools" }, previewPromptBtn, testBtn)));
     return form;
   };
@@ -416,6 +419,7 @@ export function createAgentWorkspace(presets: AgentProfile[], back: () => void, 
         executorName,
         accessName,
         onOpenChat: openSpecialistChat,
+        onShowSession: backend?.showSession,
         onEdit: (target, onlyDefaults = false) => begin(target, onlyDefaults),
         onChangeState: changeState,
         onRepaint: paintDetail,

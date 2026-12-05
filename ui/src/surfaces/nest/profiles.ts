@@ -31,6 +31,7 @@ export function createProfiles(
   let routinesOpen = false;
   let taskCount = 0;
   let zeca: ZecaLead | null = null;
+  let showSession: ((session: SessionView) => void) | undefined;
 
   const routinesLabel = el("span", { text: t("Scheduled tasks") });
   const routinesCount = el("span", { class: "agent-routines-count", text: "0" });
@@ -76,6 +77,7 @@ export function createProfiles(
     save: save ?? unavailable, state: setState ?? unavailable, access: setAccess ?? unavailable, github: setGithub, snapshot: setSnapshot,
     open: async profile => { await openChat?.(profile); }, reload: refresh, changed: profile => changed?.(profile),
     routinesButton: () => (routinesBackend?.labOn() ? routinesBtn : null),
+    showSession: session => showSession?.(session),
   };
   const draw = () => {
     if (routinesOpen && routinesView && routinesBackend?.labOn()) {
@@ -124,7 +126,8 @@ export function createProfiles(
     },
     beforeLeave(proceed: () => void) { if (workspace && active) workspace.beforeLeave(proceed); else proceed(); },
     select(id: string) { if (workspace) workspace.select(id); else selected = id; },
-    setZeca(lead: ZecaLead) { zeca = lead; workspace?.setZeca(lead); },
+    /** Zeca as the roster's first row, and the way to the Flock for a running specialist. */
+    link(lead: ZecaLead, show: (session: SessionView) => void) { zeca = lead; showSession = show; workspace?.setZeca(lead); },
     updateState(id: string, state: AgentProfileState) { workspace?.updateState(id, state); },
     updateAccess(id: string, access: ChatAccess) { workspace?.updateAccess(id, access); },
     updateSessions(sessions: SessionView[]) { lastSessions = sessions; workspace?.updateSessions(sessions); },
