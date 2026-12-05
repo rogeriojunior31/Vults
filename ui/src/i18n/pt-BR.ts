@@ -374,7 +374,6 @@ export default {
   "For example: You review changes before they ship. Point out bugs and risks with the file and line, and suggest the fix.": "Por exemplo: Você revisa mudanças antes de irem para produção. Aponte bugs e riscos com o arquivo e a linha, e sugira a correção.",
   "Personality": "Personalidade",
   "What this specialist does and how it answers. Tone, length and language add one line at the end of the instructions.": "O que este especialista faz e como responde. Tom, tamanho e idioma acrescentam uma linha ao fim das instruções.",
-  "Check before done": "Conferir antes de concluir",
   "When Zeca hands this specialist a task, the checker reviews the answer and this specialist fixes what it finds, up to 3 rounds or 30 minutes. If the checker cannot run, the answer comes back marked Not checked.": "Quando o Zeca passa uma tarefa para este especialista, o revisor confere a resposta e este especialista corrige o que for apontado, em até 3 rodadas ou 30 minutos. Se o revisor não puder rodar, a resposta volta marcada como Não conferida.",
   "Could not save who checks this specialist's answers.": "Não foi possível salvar quem confere as respostas deste especialista.",
   "Could not save this profile's access level.": "Não foi possível salvar o nível de acesso deste perfil.",
@@ -4112,4 +4111,10 @@ export default {
   "Write what this specialist does.": "Escreva o que este especialista faz.",
   "The instructions and pinned skills do not fit. Shorten the instructions or unpin a skill.": "As instruções e as skills fixadas não cabem. Encurte as instruções ou desafixe uma skill.",
   "Give your specialist a short name and write what it does.": "Dê ao especialista um nome curto e escreva o que ele faz.",
+  "Defaults apply to new conversations. This specialist uses no repository connectors.": "Os padrões valem para novas conversas. Este especialista não usa conectores de repositório.",
+  "Added at the end of the instructions: {style}": "Acrescentado ao fim das instruções: {style}",
+  "Who checks {name}'s answers": "Quem confere as respostas de {name}",
+  "Nobody checks": "Ninguém confere",
+  "A template keeps its instructions, skills and look. Here you choose how its conversations run.": "Um modelo pronto mantém instruções, skills e aparência. Aqui você escolhe como as conversas dele rodam.",
+  "Unsaved changes": "Alterações não salvas",
 } satisfies Record<string, string>;

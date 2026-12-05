@@ -66,3 +66,17 @@ section.agent-preview .specialist-engine-fields { display: grid; gap: 12px; max-
 /* A field's own problem, said under it. */
 section.agent-preview .specialist-field-error { margin: 6px 0 0; color: var(--error-text); font-size: var(--text-s); }
 section.agent-preview .specialist-editor-flow [aria-invalid="true"] { border-color: var(--error-text); }
+
+/* The defaults page: one compact row, the bird beside the template's name and what this page sets. */
+section.agent-preview .specialist-identity.is-compact { gap: 16px; padding-bottom: 16px; }
+section.agent-preview .specialist-identity.is-compact .agent-preview-hero { width: 96px; height: 88px; }
+section.agent-preview .specialist-identity.is-compact .agent-preview-hero canvas { width: 96px !important; height: 88px !important; }
+section.agent-preview .specialist-identity.is-compact .specialist-identity-body { gap: 4px; }
+/* A draft that differs from what opened says so beside Save. */
+section.agent-preview .specialist-unsaved { color: var(--fg-dim); font-size: var(--text-s); }
+section.agent-preview .specialist-unsaved[hidden] { display: none; }
+/* "Read full skill" opens with the same chevron as the engine chapter, not the browser's triangle. */
+section.agent-preview :is(.specialist-skill-item, .specialist-trust-check) summary { list-style: none; display: inline-flex; align-items: center; gap: 4px; }
+section.agent-preview :is(.specialist-skill-item, .specialist-trust-check) summary::-webkit-details-marker { display: none; }
+section.agent-preview :is(.specialist-skill-item, .specialist-trust-check) summary::before { content: ""; width: 5px; height: 5px; border-right: 1px solid currentColor; border-bottom: 1px solid currentColor; transform: rotate(-45deg); transition: transform 160ms ease-out; }
+section.agent-preview :is(.specialist-skill-item, .specialist-trust-check) details[open] > summary::before { transform: rotate(45deg); }

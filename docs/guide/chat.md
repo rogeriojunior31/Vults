@@ -875,8 +875,8 @@ hears it was stopped; stopping Zeca's turn stops the specialist's too.
 #### Check before done
 
 A specialist can have its answers checked before they reach Zeca. In **Flock → Specialists**,
-click **Edit specialist**, choose another specialist under **Check before done** (for example
-**Reviewer**), and click **Save profile**. The hand-off card then says who checks the answer.
+click **Edit specialist**, choose another specialist in **Who checks its answers**, at
+the end of the page (for example **Reviewer**), and click **Save profile**. The hand-off card then says who checks the answer.
 
 When the specialist answers, the checker reads the task and the answer and replies that it passes,
 or lists what to fix. It only reads: it changes nothing. The specialist fixes what was found and

@@ -374,7 +374,6 @@ export default {
   "For example: You review changes before they ship. Point out bugs and risks with the file and line, and suggest the fix.": "例如：你在变更上线前进行审查。指出错误和风险，注明文件和行号，并给出修复建议。",
   "Personality": "个性",
   "What this specialist does and how it answers. Tone, length and language add one line at the end of the instructions.": "这位专家做什么以及如何回答。语气、长度和语言会在指令末尾添加一行。",
-  "Check before done": "完成前检查",
   "When Zeca hands this specialist a task, the checker reviews the answer and this specialist fixes what it finds, up to 3 rounds or 30 minutes. If the checker cannot run, the answer comes back marked Not checked.": "当 Zeca 把任务交给这位专家时，检查者会审阅回答，这位专家会修正发现的问题，最多 3 轮或 30 分钟。如果检查者无法运行，回答会标记为“未检查”后返回。",
   "Could not save who checks this specialist's answers.": "无法保存由谁检查这位专家的回答。",
   "Could not save this profile's access level.": "无法保存此配置的访问权限。",
@@ -4112,4 +4111,10 @@ export default {
   "Write what this specialist does.": "写下这位专家做什么。",
   "The instructions and pinned skills do not fit. Shorten the instructions or unpin a skill.": "指令和固定的 skills 放不下。请缩短指令或取消固定一个 skill。",
   "Give your specialist a short name and write what it does.": "给专家起一个简短的名字，并写下它做什么。",
+  "Defaults apply to new conversations. This specialist uses no repository connectors.": "默认设置适用于新对话。此专家不使用仓库连接器。",
+  "Added at the end of the instructions: {style}": "已添加到指令末尾：{style}",
+  "Who checks {name}'s answers": "谁检查 {name} 的回答",
+  "Nobody checks": "无人检查",
+  "A template keeps its instructions, skills and look. Here you choose how its conversations run.": "模板保留其指令、skills 和外观。你可以在这里选择它的对话如何运行。",
+  "Unsaved changes": "有未保存的更改",
 } satisfies Record<string, string>;

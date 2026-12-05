@@ -90,7 +90,10 @@ export function createProfiles(
     routinesOpen = false;
     routinesView?.visible(false);
     if (workspace) {
-      element.replaceChildren(workspace.element); workspace.visible(active);
+      // Re-appending the same workspace detaches it for a moment, which drops the focus inside it.
+      if (element.firstChild !== workspace.element) element.replaceChildren(workspace.element);
+      else while (workspace.element.nextSibling) workspace.element.nextSibling.remove();
+      workspace.visible(active);
       if (failed) element.append(viewState("error", t("Could not load {name}.", { name: t("Specialists") }), undefined,
         el("button", { class: "btn", text: t("Try again"), onclick: refresh })));
     }

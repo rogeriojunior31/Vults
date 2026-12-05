@@ -1,5 +1,5 @@
 # Conversando com o Zeca
-<!-- source: ffaabe06fb00 -->
+<!-- source: bc78e893ec85 -->
 
 Os painéis laterais redimensionáveis seguem o ponteiro que iniciou o arraste, ignoram toques adicionais e encerram o arraste quando a janela perde o foco. O cancelamento preserva a largura atual e mantém os rascunhos. Quando o espaço limita um painel, o arraste e o redimensionamento pelo teclado partem da largura visível; reduzir apenas o espaço disponível não sobrescreve a largura salva. Os controles de redimensionar e recolher usam a mesma cor de foco de teclado que o restante do tema selecionado.
 
@@ -956,8 +956,8 @@ especialista também.
 #### Conferir antes de concluir
 
 As respostas de um especialista podem ser conferidas antes de chegarem ao Zeca. Em **Flock →
-Specialists**, clique em **Editar especialista**, escolha outro especialista em **Conferir antes de
-concluir** (por exemplo **Revisor**) e clique em **Salvar perfil**. O card da passagem passa a
+Specialists**, clique em **Editar especialista**, escolha outro especialista em **Quem confere as
+respostas dele**, no fim da página (por exemplo **Revisor**) e clique em **Salvar perfil**. O card da passagem passa a
 dizer quem confere a resposta.
 
 Quando o especialista responde, o revisor lê a tarefa e a resposta e diz que ela passa, ou lista o

@@ -297,9 +297,9 @@ const yesterdaySec = Math.floor(new Date(2026, 5, 14, 22, 0, 0).getTime() / 1000
   ws.visible(true);
   ws.element.querySelectorAll(".agent-preview-card").find(c => c.dataset.example === "dev").click();
   ws.element.querySelectorAll("button").find(b => b.dataset.previewEdit).click();
-  const field = ws.element.querySelectorAll("select").find(s => s.getAttribute("aria-label") === "Check before done");
-  assert.ok(field, "the editor shows Check before done");
-  assert.deepEqual(field.children.map(o => o.value), ["", "rev"], "Off, then the other specialists; never itself");
+  const field = ws.element.querySelectorAll("select").find(s => s.getAttribute("aria-label") === "Who checks Developer's answers");
+  assert.ok(field, "the editor asks who checks this specialist's answers");
+  assert.deepEqual(field.children.map(o => o.value), ["", "rev"], "Nobody checks, then the other specialists; never itself");
   field.value = "rev"; field.fire("change");
   // Access is one card per level, each saying its effect; full access reads as a warning.
   const levels = ws.element.querySelectorAll("button").filter(b => b.getAttribute("role") === "radio");

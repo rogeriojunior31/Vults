@@ -636,12 +636,18 @@ button.conn-rail-head:hover:not(.on), .conn-repo-pick:hover:not(.on) { backgroun
 /* The editor's trust section: access as one card per level, the checker beside it. */
 .specialist-trust { display: grid; gap: 12px; padding-top: 20px; border-top: 1px solid var(--border); }
 .agent-preview .specialist-trust-title { font-size: var(--text-l); margin: 0; }
-.specialist-trust-levels { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; }
-.specialist-trust-level { display: flex; align-items: flex-start; gap: 12px; min-height: 40px; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-card); background: transparent; color: var(--fg); font: inherit; text-align: left; cursor: pointer; transition: border-color 160ms ease-out, background 160ms ease-out; }
+/* Every level on one row, so none is left alone below; stacked when the window is narrow. */
+.specialist-trust-levels { display: grid; grid-template-columns: repeat(var(--levels, 3), minmax(0, 1fr)); gap: 8px; }
+@media (max-width: 680px) { .specialist-trust-levels { grid-template-columns: minmax(0, 1fr); } }
+.specialist-trust-level { position: relative; display: flex; align-items: flex-start; gap: 12px; min-height: 40px; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-card); background: transparent; color: var(--fg); font: inherit; text-align: left; cursor: pointer; transition: border-color 160ms ease-out, background 160ms ease-out; }
 .specialist-trust-level > svg { flex: none; margin-top: 2px; color: var(--fg-dim); }
 .specialist-trust-level:hover { background: var(--panel); }
 .specialist-trust-level[aria-checked="true"] { border-color: var(--mark); background: var(--panel); }
 .specialist-trust-level[aria-checked="true"] > svg { color: var(--fg); }
+.specialist-trust-tick { position: absolute; top: 10px; right: 10px; display: none; color: var(--mark); }
+.specialist-trust-level[aria-checked="true"] .specialist-trust-tick { display: block; }
+.specialist-trust-level.is-full .specialist-trust-tick { color: var(--warn); }
+.specialist-trust-level strong { padding-right: 18px; }
 .specialist-trust-level.is-full > svg, .specialist-trust-level.is-full strong { color: var(--warn); }
 .specialist-trust-level.is-full[aria-checked="true"] { border-color: var(--warn); }
 .specialist-trust-text { display: grid; gap: 4px; min-width: 0; }
@@ -651,7 +657,7 @@ button.conn-rail-head:hover:not(.on), .conn-repo-pick:hover:not(.on) { backgroun
 .specialist-trust-check-row { display: flex; align-items: center; gap: 12px; }
 .specialist-trust-checker-face { flex: none; display: grid; place-items: center; width: 56px; height: 56px; border-radius: var(--radius-card); background: var(--raised); }
 .specialist-trust-checker-face canvas { width: 48px; height: 48px; image-rendering: pixelated; }
-.specialist-trust-checker-face.is-off { color: var(--fg-muted); }
+.specialist-trust-checker-face.is-off { background: none; border: 1px dashed var(--border-hover); }
 .specialist-trust-check-body { display: grid; gap: 6px; flex: 1; min-width: 0; }
 .agent-preview .specialist-trust-check-label { max-width: 320px; }
 .specialist-trust-check-summary { color: var(--fg-dim); font-size: var(--text-s); }

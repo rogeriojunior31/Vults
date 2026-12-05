@@ -42,6 +42,7 @@ export function renderTrust(o: TrustOptions): HTMLElement {
     return section;
   }
   const levels = el("div", { class: "specialist-trust-levels" });
+  levels.style.setProperty("--levels", String(o.tiers.length));
   levels.setAttribute("role", "radiogroup");
   levels.setAttribute("aria-label", t("Access for this profile"));
   const paint = () => {
@@ -55,7 +56,9 @@ export function renderTrust(o: TrustOptions): HTMLElement {
       icon(ICONS[level], 16, 1.8),
       el("span", { class: "specialist-trust-text" },
         el("strong", { text: o.accessName(level) }),
-        el("span", { text: accessEffect(level) })));
+        el("span", { text: accessEffect(level) })),
+      // The chosen level is said by a mark as well as the border, never by colour alone.
+      el("span", { class: "specialist-trust-tick" }, icon("check", 14, 2.2)));
     card.type = "button"; card.dataset.access = level; card.setAttribute("role", "radio");
     card.addEventListener("click", () => { o.access = level; o.setAccess(level); paint(); });
     levels.append(card);
@@ -79,14 +82,15 @@ function checkRow(o: TrustOptions, checkers: TrustCandidate[]): HTMLElement {
   const portrait = el("span", { class: "specialist-trust-checker-face" });
   const summary = el("p", { class: "specialist-trust-check-summary" });
   const input = el("select");
-  input.setAttribute("aria-label", t("Check before done"));
-  for (const [value, text] of [["", t("Off")] as [string, string], ...checkers.map(c => [c.id, c.name] as [string, string])]) {
+  const who = t("Who checks {name}'s answers", { name: o.name || t("this specialist") });
+  input.setAttribute("aria-label", who);
+  for (const [value, text] of [["", t("Nobody checks")] as [string, string], ...checkers.map(c => [c.id, c.name] as [string, string])]) {
     const option = el("option", { text }); option.value = value; input.append(option);
   }
   input.value = o.check ?? "";
   const paint = () => {
     const who = checkers.find(c => c.id === input.value);
-    portrait.replaceChildren(...(who ? [who.face()] : [icon("check", 18, 1.8)]));
+    portrait.replaceChildren(...(who ? [who.face()] : []));
     portrait.classList.toggle("is-off", !who);
     summary.textContent = who
       ? t("{checker} reads every answer {name} gives Zeca, and {name} fixes what it finds.", { checker: who.name, name: o.name || t("this specialist") })
@@ -94,7 +98,7 @@ function checkRow(o: TrustOptions, checkers: TrustCandidate[]): HTMLElement {
   };
   input.addEventListener("change", () => { o.check = input.value || null; o.setCheck(o.check); paint(); });
   paint();
-  const label = el("label", { class: "specialist-trust-check-label" }, el("span", { text: t("Check before done") }), input);
+  const label = el("label", { class: "agent-preview-select specialist-trust-check-label" }, el("span", { text: who }), input);
   return el("div", { class: "specialist-trust-check" },
     el("div", { class: "specialist-trust-check-row" }, portrait, el("div", { class: "specialist-trust-check-body" }, label, summary)),
     el("details", {}, el("summary", { text: t("How checking works") }),

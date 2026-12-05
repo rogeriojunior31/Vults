@@ -126,7 +126,7 @@ export function renderSpecialistDetail(ctx: SpecialistDetailContext): HTMLElemen
   if (!agent.archived) actionRow.append(edit);
   if (agent.built_in) {
     const defBtn = mkButton(t("Conversation defaults"), () => ctx.onEdit(agent, true));
-    defBtn.className = "btn secondary agent-detail-act";
+    defBtn.className = "btn secondary agent-detail-act"; defBtn.dataset.previewDefaults = "true";
     defBtn.replaceChildren(icon("gear", 13, 2), el("span", { text: t("Conversation defaults") }));
     actionRow.append(defBtn);
   }
