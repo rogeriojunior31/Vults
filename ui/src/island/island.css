@@ -4114,6 +4114,9 @@ body.still :is(.message-enter, .attachment-enter, .menu.on, .typing i,
 .usage-ring { display: inline-block; width: 14px; height: 14px; flex: none; border-radius: 50%; background: conic-gradient(currentColor var(--used), var(--control-border) 0); mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 0); }
 #island .model-usage { flex-direction: column; gap: 2px; font-size: 11px; line-height: 12px; }
 .model-usage .usage-pace { color: var(--fg-muted); font-size: 11px; white-space: nowrap; }
+/* A narrow composer keeps the ring and the share: the pace's words would push the send button down. */
+.composer { container: composer / inline-size; }
+@container composer (max-width: 900px) { .model-usage .usage-pace { display: none; } }
 .model-usage .usage-pace.ahead { color: var(--warn); }
 /* Quick's stacked figure has no room for a word: the tooltip keeps the pace there. */
 #island .model-usage .usage-pace { display: none; }
