@@ -616,7 +616,8 @@ export function createNest(
     const previous = chat;
     const returnFocus = recipientError.contains(document.activeElement);
     clearRecipientError();
-    recipientPicker.disabled = true;
+    // The picker names the new recipient already: nothing typed meanwhile may go to the old one.
+    recipientPicker.disabled = true; previous.element.inert = true;
     try {
       if (!profile && !zecaOn) throw new Error(t("Zeca is off (Settings → Flock & Zeca)."));
       await previous.flushDraft();
@@ -673,7 +674,7 @@ export function createNest(
       return false;
     } finally {
       if (mine === recipientRequest) {
-        recipientPicker.disabled = false;
+        recipientPicker.disabled = false; previous.element.inert = false;
         restoreRecipientFocus(returnFocus);
       }
     }

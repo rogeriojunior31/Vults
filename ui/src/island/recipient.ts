@@ -126,6 +126,9 @@ export function quickRecipients(deps: QuickRecipientDeps): QuickRecipients {
     }
     say(null);
     picker.disabled = true;
+    // The picker names the new recipient already: nothing typed meanwhile may go to the old one.
+    const leaving = active;
+    leaving.element.inert = true;
     try {
       if (!id && !deps.zecaOn()) throw new Error(t("Zeca is off (Settings → Flock & Zeca)."));
       await active.flushDraft();
@@ -158,7 +161,7 @@ export function quickRecipients(deps: QuickRecipientDeps): QuickRecipients {
       }
       return false;
     } finally {
-      if (mine === request) picker.disabled = false;
+      if (mine === request) { picker.disabled = false; leaving.element.inert = false; }
     }
   }
 
