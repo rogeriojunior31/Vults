@@ -1782,7 +1782,9 @@ console.log('check-surface-continuity: sunning at dawn never looks like a card t
 assert.equal(badgeOf({ ...restSession, status: 'ratelimited', rested: undefined, silent: null }), 'ratelimited', 'A rate-limited bird says why it sleeps');
 {
   const { readFileSync } = await import('node:fs');
-  const css = readFileSync(new URL('../ui/src/island/island.css', import.meta.url), 'utf8');
+  // island.css only imports its parts: read them inlined, in cascade order.
+  const cssWithImports = (url) => readFileSync(url, "utf8").replace(/@import "(.[^"]+)";/g, (_, rel) => cssWithImports(new URL(rel, url)));
+  const css = cssWithImports(new URL('../ui/src/island/island.css', import.meta.url));
   assert.match(css, /\.badge\.ratelimited \{/, 'with a shape of its own');
   const render = readFileSync(new URL('../ui/src/island/render.ts', import.meta.url), 'utf8');
   assert.match(render, /const waiting = overflow\.filter\(needsYou\)\.map\(sessionName\);/, 'An amber "+N" names who waits for you');

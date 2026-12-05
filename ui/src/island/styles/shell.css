@@ -1,0 +1,585 @@
+/* The island's shape, Mini and the header. Part of island.css, which imports the parts in cascade order. */
+html,
+body {
+  position: relative;
+  margin: 0;
+  background: transparent;
+  overflow: hidden;
+  font: 13px/1.4 var(--font);
+  color: var(--fg);
+  user-select: none;
+  -webkit-font-smoothing: antialiased;
+}
+.flock-sky {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 880px;
+  height: 640px;
+  pointer-events: none;
+  image-rendering: pixelated;
+  z-index: 2;
+}
+body {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  height: 100vh;
+}
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+}
+/* Keyboard focus: one solid ring for every control, in the accent (well over 3:1 on black and on a
+   card). A mouse click shows nothing. */
+button:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* ── The island: a black shape hanging from the top edge ──
+   Its size is set by render.ts (a spring to grow, a curve to shrink), not by CSS transitions. */
+#island {
+  position: relative;
+  flex: none;
+  overflow: hidden;
+  background: var(--bg);
+  border-radius: 0 0 14px 14px;
+}
+#island:not(.is-open) {
+  cursor: pointer;
+}
+
+/* Layers cross-fade; the renderer grows the frame without a second scale blurring its sprites. */
+.layer {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  box-sizing: border-box;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(-50%);
+  transition: opacity var(--motion-fast) var(--ease-out);
+}
+.layer.on {
+  opacity: 1;
+  pointer-events: auto;
+  transition: opacity var(--motion-enter) var(--ease-out);
+}
+.inner {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: var(--quick-width, 440px);
+  /* geometry.ts accounts for zoom before the native input rectangle is measured. */
+  max-height: var(--quick-height, 556px);
+  padding: 6px 10px 10px;
+}
+
+/* ── Compact (Mini): a bounded pill, only the flock (ADR 0006) ── */
+.compact {
+  width: 340px;
+  height: 38px;
+}
+.mini-more {
+  position: absolute;
+  right: 6px;
+  z-index: 1;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-control);
+  color: var(--fg-dim);
+  background: var(--raised);
+}
+.mini-more[hidden] { display: none; }
+.mini-more.needs { color: var(--warn); }
+.mini-more:hover { color: var(--fg); background: var(--float); }
+.pill-fuel {
+  position: absolute;
+  right: 14px;
+  bottom: 1px;
+  left: 14px;
+  display: flex;
+  gap: 8px;
+  height: 2px;
+  pointer-events: none;
+}
+.pill-fuel i {
+  position: relative;
+  flex: 1;
+  overflow: hidden;
+  border-radius: 1px;
+  background: color-mix(in srgb, var(--fg) 8%, transparent);
+}
+.pill-fuel b {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+}
+/* Someone needs you: the pill's edge pulses amber. Still where motion is reduced. */
+.compact::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 0 0 14px 14px;
+  box-shadow: inset 0 0 0 1.5px var(--warn);
+  opacity: 0;
+  pointer-events: none;
+}
+.compact.needs::after {
+  animation: needs-pulse 1.6s ease-in-out infinite;
+}
+@keyframes needs-pulse {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+body.still .compact.needs::after {
+  animation: none;
+  opacity: 1;
+}
+/* A session failed: the edge red and still (the prototype's pill-fail). */
+.compact.failed::after {
+  box-shadow: inset 0 0 0 1.5px var(--error);
+  opacity: 0.8;
+}
+/* A connector's news: a cyan dot at the corner. */
+.pill-dot {
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--info);
+  pointer-events: none;
+}
+.pill-dot[hidden] {
+  display: none;
+}
+.compact::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transition: background 0.15s;
+}
+#island:not(.is-open):hover .compact::before {
+  background: color-mix(in srgb, var(--fg) 4%, transparent);
+}
+.compact .scene {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+.badge {
+  position: absolute;
+  top: 7px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--bg);
+}
+/* Each state has its own shape as well as its color, so red and green never have to be told apart
+   by hue alone: a triangle asks for you, a diamond asks a question, a circle is done, a square
+   failed. */
+.badge.approval {
+  width: 9px;
+  height: 8px;
+  border-radius: 0;
+  box-shadow: none;
+}
+.badge.approval::before,
+.badge.approval::after {
+  content: "";
+  position: absolute;
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+/* The ring the other shapes get from their shadow, which a clip-path would cut. */
+.badge.approval::before {
+  inset: -3px -3.5px -1.5px;
+  background: var(--bg);
+}
+.badge.approval::after {
+  inset: 0;
+  background: var(--warn);
+}
+.badge.question {
+  border-radius: 1px;
+  background: var(--info);
+  transform: rotate(45deg) scale(0.9);
+}
+.badge.finished {
+  background: var(--ok);
+}
+/* Its request went back to its terminal: a hollow amber box, the terminal where it asks now. */
+.badge.returned {
+  width: 9px;
+  height: 7px;
+  border-radius: 1px;
+  background: var(--bg);
+  box-shadow: inset 0 0 0 1.5px var(--warn), 0 0 0 2px var(--bg);
+}
+.badge.failed {
+  border-radius: 1px;
+  background: var(--error);
+}
+/* At its usage limit, waiting for the reset: a hollow amber ring, never a filled mark, so a bird
+   asleep for its plan reads apart from one asleep for the night and from a quiet one. */
+.badge.ratelimited {
+  background: var(--bg);
+  box-shadow: inset 0 0 0 1.5px var(--warn), 0 0 0 2px var(--bg);
+}
+/* "While you were away": one line over the news. */
+.keys-hint {
+  margin-bottom: 6px;
+  padding: 4px 14px;
+  font-size: var(--text-s);
+  color: var(--fg-muted);
+  text-align: center;
+}
+.digest {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+  padding: 6px 8px 6px 14px;
+  background: var(--panel);
+  border: 1px solid var(--hairline);
+  border-radius: 20px;
+  font-size: var(--text-m);
+  color: var(--fg);
+}
+.digest > svg {
+  flex: none;
+  color: var(--fg-muted);
+}
+.digest-text {
+  flex: 1;
+  min-width: 0;
+}
+/* The debrief on return (K2): a title, the held lines, then the night's reading, said as his. */
+.debrief { align-items: flex-start; border-radius: 14px; }
+.debrief > svg { margin-top: 2px; }
+.debrief-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.debrief-title { font-weight: 600; }
+.debrief-night-label {
+  font-size: var(--text-s);
+  color: var(--fg-muted);
+}
+/* The update question and notice: a title, one line of why, then their two chips. */
+.update-ask .digest-text,
+.update-notice .digest-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.update-ask strong,
+.update-notice strong {
+  font-weight: 600;
+}
+/* Release notes keep two lines; the question's privacy sentence always reads whole. */
+.update-line {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  color: var(--fg-dim);
+  font-size: var(--text-s);
+}
+.update-ask .update-line {
+  display: block;
+}
+.update-ask .look-chip,
+.update-notice .look-chip {
+  flex: none;
+  min-height: 28px;
+}
+.look-chip.primary {
+  background: var(--accent);
+  color: var(--bg);
+}
+.look-chip.primary:hover,
+.look-chip.primary:focus-visible {
+  background: color-mix(in srgb, var(--accent) 85%, var(--bg));
+}
+.look-chip:focus-visible {
+  box-shadow: 0 0 0 2px var(--focus);
+}
+/* A quiet bird: grey after 5 minutes without news, amber with a ring after 15. */
+.badge.silent {
+  background: var(--fg-muted);
+}
+.badge.silent.loud {
+  background: var(--warn);
+  box-shadow:
+    0 0 0 2px var(--bg),
+    0 0 0 3.5px color-mix(in srgb, var(--warn) 45%, transparent);
+}
+.silence {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--fg-dim);
+}
+.silence.loud .silence-text {
+  color: var(--warn);
+}
+.silence-text {
+  white-space: nowrap;
+}
+.silence-actions {
+  display: flex;
+  gap: 6px;
+}
+
+/* The hairline that shrinks before the open island folds. */
+.countdown {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  width: 160px;
+  height: 2px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--fg) 35%, transparent);
+  transform: translateX(-50%) scaleX(0);
+  opacity: 0;
+}
+.countdown.on {
+  opacity: 1;
+}
+
+/* Read by screen readers, never seen: the island's news (render.ts). */
+.sr-only {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+/* What is left of a hidden island: an invisible strip at the top edge that wakes it. */
+.wake {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 240px;
+  height: 6px;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.wake.on {
+  pointer-events: auto;
+}
+
+/* ── Header ── */
+/* Quick's header (the Living Flock prototype's): the mark and the name, then the tools; under it
+   the tabs as icons spread across the island, the gear at the end. */
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 2px 0 4px;
+}
+.header-brand {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.header-brand .app-mark {
+  width: 18px;
+  height: 18px;
+  image-rendering: pixelated;
+}
+.header-brand .app-logo {
+  font-size: 13px;
+  font-weight: 650;
+  letter-spacing: -0.5px;
+  color: var(--fg);
+}
+/* The prototype's switch: bordered, the size in use in the light mark. */
+.header .size-switch {
+  gap: 2px;
+  margin: 0 2px;
+  padding: 3px;
+  border: 1px solid var(--control-border);
+  border-radius: 7px;
+  background: var(--input);
+}
+.header .size-switch .size {
+  padding: 5px 7px;
+  border-radius: 4px;
+  font-size: 11px;
+  line-height: 1;
+  color: var(--fg-dim);
+}
+.header .size-switch .size.on {
+  background: var(--mark-fill);
+  color: var(--on-accent);
+}
+/* Tabs name themselves beside their icon, so the island reads without hovering; the gear stays an icon. */
+.tabs {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+  margin: 2px 0 0;
+  padding: 5px 4px;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+.tab {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 44px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 7px;
+  color: var(--fg-dim);
+  transition:
+    background-color var(--motion-fast) var(--ease-out),
+    color var(--motion-fast) var(--ease-out);
+}
+.usage-agent {
+  color: var(--fg-dim);
+  font-size: 11px;
+}
+.tab-label {
+  font-size: 12px;
+  line-height: 1;
+  white-space: nowrap;
+}
+.tab-gear .tab-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.tab-count {
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--warn) 9%, transparent);
+  color: var(--warn);
+  font: 9px var(--mono);
+}
+/* Light: on the raised selected tab the darker amber needs a paler tint to keep 4.5:1. */
+[data-theme="light"] .tab-count { background: color-mix(in srgb, var(--warn) 5%, transparent); }
+.tab:hover {
+  background: var(--float);
+  color: var(--fg);
+}
+.tab.on {
+  background: var(--raised);
+  color: var(--fg-bright);
+}
+.tab:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.tab:disabled:hover {
+  background: none;
+  color: var(--fg-muted);
+}
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+/* The subscriptions' usage, before the actions: a dot per agent and "7d 12%". */
+.usage {
+  display: flex;
+  gap: 8px;
+  margin-right: 6px;
+}
+.usage .agent-usage {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.usage .meter {
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--fg-muted);
+}
+.usage .meter.warn {
+  color: var(--warn);
+}
+.usage .meter.high {
+  color: var(--error-text);
+}
+/* What is playing, between the tabs and the actions: the song, and its controls on hover. */
+.now-playing {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  margin: 0 12px;
+  font-size: 12px;
+  color: var(--fg-dim);
+}
+.now-playing.playing > svg {
+  color: var(--accent);
+}
+.now-playing .song {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.now-playing .controls {
+  display: flex;
+  flex: none;
+  gap: 0;
+  opacity: 0;
+  transition: opacity 0.12s ease-out;
+}
+.now-playing:hover .controls,
+.now-playing .controls:focus-within {
+  opacity: 1;
+}
+.icon-btn {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  color: var(--fg-muted);
+  transition: background 0.15s, color 0.15s;
+}
+.icon-btn:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--fg) 7%, transparent);
+  color: var(--fg-bright);
+}
+.icon-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}

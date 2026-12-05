@@ -1,0 +1,152 @@
+/* The rail's end and the repository filter. Part of nest.css, which imports the parts in cascade order. */
+/* One quiet line to Settings, at the rail's end. */
+.conn-rail-add { display: flex; align-items: center; gap: 8px; margin-top: auto; min-height: 32px; padding: 0 10px; border: 1px dashed var(--control-border); border-radius: var(--radius-control); background: transparent; color: var(--fg-dim); font: var(--text-s) var(--font); cursor: pointer; }
+.conn-rail-add:hover { color: var(--fg); border-color: var(--fg-muted); }
+.conn-rail.folded .conn-rail-add { justify-content: center; width: 36px; padding: 0; }
+.conn-repos { display: grid; gap: 2px; margin: 0 0 8px 23px; padding-left: 12px; border-left: 1px solid var(--border); }
+.conn-repo-item { display: grid; min-width: 0; }
+.conn-repo-pick { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; min-height: 28px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; color: var(--fg-dim); font: var(--text-m) var(--font); text-align: left; cursor: pointer; }
+.conn-repo-pick:hover { color: var(--fg); }
+.conn-repo-pick.on { background: var(--raised); color: var(--fg); box-shadow: inset 2px 0 var(--mark); }
+.conn-repo-pick:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.conn-repo-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.conn-ci { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--fg-muted); }
+.conn-ci.failing { background: var(--error-text); }
+.conn-ci.passing { background: var(--ok); }
+.conn-ci.running { background: var(--warn); }
+.conn-ci.none { background: transparent; box-shadow: inset 0 0 0 1px var(--fg-muted); }
+/* A session working on this repository: the flock's own mark, perched under it. */
+.conn-perch { display: flex; align-items: center; gap: 6px; min-width: 0; margin: 0 0 2px 23px; color: var(--fg-dim); font-size: var(--text-s); }
+.conn-perch > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.conn-perch svg { flex: none; color: var(--fg); }
+.conn-perch.more { padding-left: 19px; }
+/* The list's title names its view; its count sits beside it, the fold button at the end. */
+.conn-list > .panel-tools .conn-count { margin-right: auto; margin-left: 8px; background: transparent; color: var(--fg-dim); }
+/* The repository filter lives in the rail; the select stays for the narrow strip. */
+@media (min-width: 900px) { .conn-shell .conn-toolbar .conn-repo { display: none; } }
+/* Every section of a detail opens with one head: small, muted, uppercase, as in the sketch. */
+.conn-detail :is(.item-section-head, .conn-check-list > summary > span:first-child, .item-linked h4, .item-timeline h4, .item-threads h4, .issue-actions h4) { font: 500 var(--text-s)/1.5 var(--font); color: var(--fg-muted); text-transform: uppercase; letter-spacing: .04em; }
+/* Rows are a grid: the kind, the words, then the time, state and checks; under All connections
+   the connection's mark leads. */
+.nest-connections .conn-row { display: grid; grid-template-columns: 15px minmax(0, 1fr) auto; align-items: start; }
+.nest-connections .conn-row.marked { grid-template-columns: 20px 15px minmax(0, 1fr) auto; }
+.conn-row-time { color: var(--fg-muted); font: var(--text-s)/1.5 var(--font); font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (max-width: 760px) {
+  /* The time, state and checks go under the words instead of squeezing them. */
+  .nest-connections .conn-row { grid-template-columns: 15px minmax(0, 1fr); row-gap: 6px; }
+  .nest-connections .conn-row.marked { grid-template-columns: 20px 15px minmax(0, 1fr); }
+  /* The last column: the words' own, or an issue row's end. */
+  .nest-connections .conn-row > .conn-row-side { grid-column: -2; flex-direction: row; flex-wrap: wrap; align-items: center; justify-self: start; max-width: 100%; }
+}
+@media (max-width: 899px) {
+  .nest-connections .conn-shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 12px; }
+  /* The rail becomes a strip: the connections first, then the chosen one's views in one row. */
+  .conn-rail { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px; padding: 4px; overflow: visible; }
+  .conn-rail-add { margin-top: 0; }
+  .conn-rail-add > span { display: none; }
+  .conn-rail-head { width: auto; flex: 0 1 auto; min-height: 40px; padding: 4px 8px; gap: 8px; }
+  .conn-rail-head .conn-ring:not(.conn-ring-all) { width: 28px; height: 28px; }
+  /* The account steps aside; a state that is not plain synced stays in words. */
+  .conn-rail-account { display: none; }
+  .conn-rail-account + .conn-rail-state::before { content: none; }
+  .nest-connections .conn-views { order: 1; display: flex; flex-basis: 100%; min-width: 0; margin: 0; padding: 2px 0 0; border: 0; border-top: 1px solid var(--border); overflow-x: auto; overscroll-behavior-x: contain; scroll-padding-inline: 4px; scrollbar-width: none; }
+  .nest-connections .conn-views::-webkit-scrollbar { display: none; }
+  .nest-connections .conn-views .nest-sub { width: auto; flex: none; font-size: var(--text-s); }
+  .conn-repos, .conn-rail-note { display: none; }
+  /* A row's detail is its own view: the strip and the search step aside until Back. */
+  .conn-shell.detail-open { grid-template-rows: minmax(0, 1fr); }
+  .conn-shell.detail-open > .conn-rail, .conn-shell.detail-open .conn-toolbar, .conn-shell.detail-open .conn-waiting { display: none; }
+  .conn-body.detail-open > .conn-detail { min-height: 0; }
+}
+@media (max-width: 899px) and (max-height: 480px) {
+  .conn-rail-head { min-height: 32px; padding: 2px 6px; }
+  .conn-rail-head .conn-ring:not(.conn-ring-all) { width: 24px; height: 24px; }
+  .conn-rail-head .conn-ring > svg { width: 16px; height: 16px; }
+  .nest-connections .conn-views .nest-sub { min-height: 28px; }
+}
+/* Repositories: every one of the connection's repositories at a glance, the failing first. A card
+   leads to that repository's items. */
+.conn-repo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; align-content: start; flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: thin; padding: 2px; }
+.conn-repo-card { display: grid; gap: 8px; align-content: start; min-width: 0; padding: 14px 16px; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--float); color: var(--fg); font: inherit; text-align: left; cursor: pointer; transition: border-color var(--motion-fast) var(--ease-out), background-color var(--motion-fast) var(--ease-out); }
+.conn-repo-card:hover { background: var(--raised); border-color: var(--control-border); }
+.conn-repo-card:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.conn-repo-card.failing { border-color: color-mix(in srgb, var(--error-text) 45%, var(--border)); }
+.conn-repo-card.on { box-shadow: inset 0 0 0 1px var(--mark); }
+.conn-repo-card-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.conn-repo-card-head > svg { flex: none; }
+.conn-repo-card-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-l); }
+.conn-repo-owner { color: var(--fg-muted); font-weight: 400; }
+.conn-repo-card-name strong { font-weight: 600; }
+.conn-repo-card-ci { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: var(--text-s); color: var(--fg-dim); }
+.conn-repo-card-ci.failing { color: var(--error-text); }
+.conn-repo-card-ci-words { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.conn-repo-card-ci .conn-check-bar { margin-left: auto; flex: none; }
+.conn-repo-card-commit { color: var(--fg-dim); font-size: var(--text-s); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.conn-repo-card-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; font-size: var(--text-s); color: var(--fg-dim); }
+.conn-repo-fact { display: inline-flex; align-items: center; gap: 5px; font-variant-numeric: tabular-nums; }
+.conn-repo-fact.muted { margin-left: auto; color: var(--fg-muted); }
+.conn-repo-card .conn-perch { margin: 0; }
+/* The way back from one repository: All repositories leads the filter, and a chip beside the
+   search names the filter and clears it. */
+.conn-ci.all { background: transparent; box-shadow: inset 0 0 0 1.5px var(--fg-dim); border-radius: 2px; }
+.conn-filter-chip { display: inline-flex; align-items: center; gap: 6px; flex: none; min-height: 30px; padding: 0 10px; border: 1px solid var(--control-border); border-radius: 999px; background: var(--raised); color: var(--fg); font: var(--text-s) var(--font); cursor: pointer; }
+.conn-filter-chip:hover { border-color: var(--fg-muted); }
+.conn-filter-chip:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.conn-filter-chip svg { color: var(--fg-dim); }
+/* A view's icon beside its name; muted until it is the one shown. */
+.conn-view-word { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.conn-view-word > svg { flex: none; color: var(--fg-muted); }
+.conn-views .nest-sub.on .conn-view-word > svg, .conn-views .nest-sub:hover .conn-view-word > svg { color: var(--fg); }
+/* A session's local servers on its card, each a button to the browser. */
+.card-servers { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 4px 0; }
+.card-servers-label { color: var(--fg-muted); font-size: var(--text-s); }
+/* Why a server did not open: a full line of its own under the buttons. */
+.card-servers-note { flex-basis: 100%; margin: 0; }
+.card-server { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 0 10px; font: var(--text-s) var(--mono); }
+/* Project: the folder's instructions for Zeca, a plain editor with its count and Save. */
+.workspace-project { display: grid; gap: 8px; align-content: start; }
+.workspace-defaults { display: grid; gap: 8px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+.workspace-default { display: grid; grid-template-columns: minmax(64px, 30%) 1fr; align-items: center; gap: 8px; font-size: var(--text-s); color: var(--fg-dim); }
+.workspace-default-input { box-sizing: border-box; min-width: 0; width: 100%; min-height: 30px; padding: 5px 8px; color: var(--fg); background-color: var(--input); border: 1px solid var(--control-border); border-radius: var(--radius-control); font: var(--text-m) var(--font); }
+.workspace-default-input:disabled { opacity: 0.55; }
+.workspace-default-input:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.workspace-notes-head { margin: 0; font-size: var(--text-m); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.workspace-notes { width: 100%; box-sizing: border-box; min-height: 140px; resize: vertical; padding: 8px 10px; border: 1px solid var(--control-border); border-radius: var(--radius-control); background: var(--input); color: var(--fg); font: var(--text-m)/1.5 var(--font); }
+.workspace-notes-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.workspace-notes-count { color: var(--fg-muted); font-size: var(--text-s); font-variant-numeric: tabular-nums; }
+.workspace-notes-note { margin: 0; color: var(--fg-dim); font-size: var(--text-s); }
+.workspace-notes-note:empty { display: none; }
+.project-actions { display: grid; gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--chrome-line); }
+.project-actions:empty { display: none; }
+.project-actions > .btn { justify-self: start; }
+.action-item { display: grid; gap: 6px; }
+.action-row { display: grid; grid-template-columns: 16px minmax(0,1fr) auto auto auto; align-items: center; gap: 6px; }
+.action-row > svg { color: var(--fg-dim); }
+.action-text { display: grid; min-width: 0; }
+.action-text strong { overflow: hidden; font-size: var(--text-m); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.action-text code { overflow: hidden; color: var(--fg-dim); font: var(--text-s)/1.4 var(--mono); text-overflow: ellipsis; white-space: nowrap; }
+.action-form { display: grid; gap: 6px; padding: 8px; border: 1px solid var(--chrome-line); border-radius: var(--radius-control); }
+.action-form input { box-sizing: border-box; width: 100%; padding: 6px 8px; border: 1px solid var(--control-border); border-radius: var(--radius-control); background: var(--input); color: var(--fg); font: var(--text-m)/1.4 var(--font); }
+.action-form input.action-command { font-family: var(--mono); }
+.action-form input:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.action-icons { display: flex; flex-wrap: wrap; gap: 2px; }
+.action-form-row, .action-run-row { display: flex; gap: 6px; }
+.action-problem, .action-run-note { margin: 0; color: var(--fg-dim); font-size: var(--text-s); }
+.action-problem:empty, .action-run-note:empty { display: none; }
+/* A repository's proposed actions: a diff to accept, never a control that runs. The whole command
+   shows, wrapped: accepting what is cut off would be accepting unseen. */
+.action-proposal { display: grid; gap: 6px; padding: 8px; border: 1px solid var(--chrome-line); border-radius: var(--radius-control); background: var(--panel); }
+.action-proposal > p { margin: 0; }
+.action-diffs { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.action-diff { display: grid; gap: 2px; min-width: 0; }
+.action-diff strong { font-size: var(--text-m); font-weight: 600; }
+.action-diff code { font: var(--text-s)/1.4 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.action-diff code.d-add::before { content: "+ "; }
+.action-diff code.d-del::before { content: "− "; }
+.action-run { display: grid; gap: 6px; padding: 6px; }
+.action-run-head { margin: 0; font-size: var(--text-s); color: var(--fg-dim); }
+.action-run-line { margin: 0; padding: 6px 8px; max-height: 120px; overflow: auto; border-radius: var(--radius-control); background: var(--input); color: var(--fg); font: var(--text-s)/1.45 var(--mono); white-space: pre-wrap; word-break: break-all; }
+
+/* Log: which record it shows, under the Activity strip. */
+.nest-activity > .records-switch { align-self: flex-start; margin: 12px 24px 0; }
+.nest-activity > .records-switch[hidden] { display: none; }

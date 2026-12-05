@@ -212,7 +212,9 @@ for (const installed of [false, true]) {
   if (!installed) { line.children.find(n => n.tag === "button").listeners.click?.({}); assert.equal(opened, 1, "The line opens dictation settings"); }
 }
 delete window.matchMedia;
-const css = readFileSync(`${root}src/surfaces/nest/nest.css`, "utf8");
+// nest.css only imports its parts: read them inlined, in cascade order.
+const cssWithImports = (url) => readFileSync(url, "utf8").replace(/@import "(.[^"]+)";/g, (_, rel) => cssWithImports(new URL(rel, url)));
+const css = cssWithImports(new URL("../ui/src/surfaces/nest/nest.css", import.meta.url));
 assert.match(css, /#nest\s*>\s*\[role="tabpanel"\]\[hidden\][^{]*\{[^}]*display:\s*none/,
   "The tab owner's hidden rule must outrank class-based flex/grid pane styles, independent of source order");
 assert.match(css, /\.nest-pane\.nest-dictation-pane\s*\{[^}]*overflow:\s*hidden/);

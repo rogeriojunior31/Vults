@@ -1,0 +1,657 @@
+/* Quick's short views, the palette and the session view. Part of island.css, which imports the parts in cascade order. */
+/* Quick's short views (ADR 0006), flat on the island as the prototype draws them: this week, the
+   gear's settings; the Nest has the rest. */
+.card.quick {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.quick {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 6px 4px;
+}
+.quick-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  font-weight: 600;
+  font-size: 13px;
+  color: var(--fg-bright);
+}
+.quick-when {
+  font-weight: 400;
+  font-size: 12px;
+  color: var(--fg-muted);
+}
+.quick-note {
+  margin: 0;
+  font-size: 12px;
+  color: var(--fg-muted);
+}
+.quick-week { gap: 10px; }
+.quick-week .quick-head { align-items: center; gap: 12px; }
+.quick-week .quick-head h2 { margin: 0; font-size: 18px; font-weight: 600; letter-spacing: -0.4px; }
+.quick-range { margin: 4px 0 0; color: var(--fg-dim); font-size: 12px; font-weight: 400; }
+.quick-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--border); }
+.quick-stat { display: grid; align-content: start; gap: 4px; min-width: 0; padding: 10px 8px; background: var(--panel); }
+.quick-stat strong { color: var(--fg); font-size: 18px; font-weight: 550; letter-spacing: -0.4px; line-height: 1.3; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.quick-stat span { color: var(--fg-dim); font-size: 11px; }
+.quick-breakdown { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--panel); }
+.quick-label { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--fg-muted); }
+.quick-week .quick-label { margin: 0; color: var(--fg-dim); font-size: 12px; font-weight: 550; letter-spacing: normal; text-transform: none; }
+.quick-projects { display: grid; gap: 8px; max-height: 128px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.quick-bar { display: grid; gap: 5px; min-width: 0; font-size: 12px; color: var(--fg); }
+.quick-bar-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; min-width: 0; }
+.quick-day { min-width: 0; overflow-wrap: anywhere; }
+.quick-track { display: block; height: 5px; overflow: hidden; border-radius: 999px; background: var(--raised); }
+.quick-fill { display: block; height: 100%; border-radius: inherit; background: var(--mark-fill); }
+.quick-secs { flex: none; max-width: 50%; text-align: right; font: 11px var(--mono); color: var(--fg-dim); font-variant-numeric: tabular-nums; }
+.quick-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
+.quick-day-column { display: grid; justify-items: center; gap: 8px; min-width: 0; color: var(--fg-dim); font-size: 11px; }
+.quick-day-column .quick-track { display: flex; align-items: flex-end; width: 24px; height: 64px; border-radius: 5px; }
+.quick-day-column .quick-fill { width: 100%; }
+.quick-week-empty { padding: 16px; border-radius: var(--radius-card); background: var(--panel); color: var(--fg-dim); line-height: 1.6; }
+.quick-foot { display: flex; justify-content: flex-end; }
+.quick-week .quick-foot button { width: 100%; min-height: 36px; border: 0; border-radius: var(--radius-control); background: var(--accent); color: var(--on-accent); font-size: 12px; font-weight: 600; }
+.quick-week .quick-foot button:hover { background: var(--mark-fill); }
+/* The gear's view: a page to pick, then General's island rows. */
+.quick-settings-head {
+  display: grid;
+  gap: 6px;
+}
+.quick-setting {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+}
+.quick-setting-text {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.quick-setting-text strong {
+  font-weight: 600;
+  font-size: var(--text-m);
+  color: var(--fg-bright);
+}
+.quick-setting-text span {
+  font-size: 12px;
+  color: var(--fg-muted);
+}
+.quick-pick {
+  display: grid;
+  gap: 4px;
+  width: 124px;
+  flex: none;
+}
+.quick-pick.wide {
+  width: 100%;
+}
+.quick-pick-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 32px;
+  padding: 0 10px 0 12px;
+  border: 1px solid var(--border-hover);
+  border-radius: 7px;
+  background: var(--input);
+  font-size: var(--text-m);
+  color: var(--fg);
+}
+.quick-pick-btn svg {
+  transform: rotate(90deg);
+  color: var(--fg-muted);
+}
+.quick-pick-btn:hover {
+  border-color: var(--focus-border);
+}
+.quick-pick-list {
+  display: none;
+  flex-direction: column;
+  padding: 3px;
+  border: 1px solid var(--control-border);
+  border-radius: 7px;
+  background: var(--float);
+}
+.quick-pick.open .quick-pick-list {
+  display: flex;
+}
+.quick-pick-list[hidden] { display: none; }
+.quick-pick-item {
+  padding: 6px 9px;
+  border-radius: 5px;
+  text-align: left;
+  font-size: var(--text-m);
+  color: var(--fg);
+}
+.quick-pick-item:hover {
+  background: var(--raised);
+}
+.quick-pick-item.on {
+  color: var(--fg-bright);
+  background: color-mix(in srgb, var(--mark) 7%, transparent);
+}
+
+/* The palette (Ctrl+K, ADR 0006): a search over sessions, commands and the Nest's tabs. The Nest
+   lays it over the tab; the island puts it in its body. It never answers a card. */
+.palette {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--panel);
+}
+.palette-input {
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+}
+.palette-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 300px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.palette-item {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 8px;
+  border-radius: 9px;
+  cursor: pointer;
+}
+.palette-item.on,
+.palette-item:hover {
+  background: color-mix(in srgb, var(--fg) 7%, transparent);
+}
+.palette-label {
+  color: var(--fg);
+}
+.palette-hint {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--fg-muted);
+}
+.palette-none,
+.palette-foot {
+  margin: 0;
+  padding: 4px 8px;
+  font-size: var(--text-s);
+  color: var(--fg-muted);
+}
+
+/* Quick at rest (the prototype's): the flock alone; the session's card only once one is opened. */
+.overview.at-rest .focus-host {
+  display: none;
+}
+/* The chosen session: its name boxed, the prototype's roost in front. */
+.habitat .habitat-bird.chosen .label {
+  bottom: 1px;
+  padding: 3px 6px;
+  border: 1px solid var(--focus-border);
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--mark) 4%, transparent);
+}
+/* A chip for each session that needs you, under the flock. */
+.need-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 4px 2px;
+  border-top: 1px solid var(--border);
+}
+.need-strip[hidden] {
+  display: none;
+}
+.need-tag {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 11px 4px 4px;
+  border: 1px solid color-mix(in srgb, var(--warn) 45%, var(--border));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--warn) 4%, transparent);
+  font-size: 12px;
+  color: var(--fg);
+}
+.need-tag i {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--warn);
+  color: var(--on-accent);
+  font: 700 10px var(--font);
+}
+.need-tag.failed {
+  border-color: color-mix(in srgb, var(--error-text) 45%, var(--border));
+  background: color-mix(in srgb, var(--error-text) 4%, transparent);
+}
+.need-tag.failed i {
+  background: var(--error-text);
+}
+/* In a session: back to the flock, and a dot per session. */
+.session-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 4px 0;
+}
+.session-bar[hidden] {
+  display: none;
+}
+.session-back {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 0 11px 0 8px;
+  border: 1px solid var(--border-hover);
+  border-radius: 7px;
+  font-size: 12px;
+  color: var(--fg);
+}
+.session-back svg {
+  transform: scaleX(-1);
+}
+.session-back:hover {
+  border-color: var(--focus-border);
+  background: var(--raised);
+}
+.session-dots {
+  display: flex;
+  align-items: center;
+  gap: 0;
+}
+.session-dot {
+  --session-dot: var(--agent-other);
+  position: relative;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  background: transparent;
+}
+.session-dot::before {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--session-dot);
+  content: "";
+  transform: translate(-50%, -50%);
+}
+.session-dot.claude { --session-dot: var(--agent-claude); }
+.session-dot.codex { --session-dot: var(--agent-codex); }
+.session-dot.opencode { --session-dot: var(--agent-opencode); }
+.session-dot.qwen { --session-dot: var(--agent-qwen); }
+.session-dot.copilot { --session-dot: var(--agent-copilot); }
+.session-dot.on::before {
+  box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--fg-dim);
+}
+.session-dot:focus-visible {
+  outline: 1px solid var(--fg-dim);
+  outline-offset: -2px;
+}
+/* Quick's session view (the prototype's): no box around it; the bird large at the left, the
+   session beside it, and its answers across the whole width under both. */
+.overview .card.focus {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  column-gap: 14px;
+  row-gap: 8px;
+  min-height: 0;
+  padding: 6px 4px 4px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.overview .card.focus > .perch {
+  position: relative;
+  top: auto;
+  left: auto;
+  grid-column: 1;
+  grid-row: 1 / span 5;
+  align-self: start;
+  transform: none;
+}
+.overview .card.focus > .focus-body {
+  display: contents;
+}
+.overview .card.focus > .focus-body > * {
+  grid-column: 2;
+  min-width: 0;
+}
+.overview .card.focus > .focus-body > .actions {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.overview .card.focus > .focus-body > .actions > .btn {
+  justify-content: center;
+  min-height: 40px;
+  border-radius: 7px;
+}
+.overview .card.focus > .focus-body > .actions > .ghost-btn {
+  grid-column: 1 / -1;
+  justify-self: end;
+  min-height: 0;
+}
+.overview .card.focus > .focus-body > .expiry {
+  grid-column: 1 / -1;
+}
+/* The session's names, as the prototype sets them: the project large on its own line, then the
+   agent in its color and the state in a pill. */
+.who .agent {
+  display: none;
+}
+.overview .card.focus .who {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+.overview .card.focus .who .dot {
+  display: none;
+}
+.overview .card.focus .who .name {
+  flex: 1 0 100%;
+  font-size: var(--text-l);
+  font-weight: 700;
+}
+.overview .card.focus .who .agent {
+  display: inline;
+  flex: none;
+  color: var(--agent-other);
+}
+.overview .card.focus .who .agent.claude { color: var(--agent-claude); }
+.overview .card.focus .who .agent.codex { color: var(--agent-codex); }
+.overview .card.focus .who .agent.opencode { color: var(--agent-opencode); }
+.overview .card.focus .who .agent.qwen { color: var(--agent-qwen); }
+.overview .card.focus .who .agent.copilot { color: var(--agent-copilot); }
+.overview .card.focus .who .label {
+  padding: 0 6px;
+  border: 1px solid var(--focus-border);
+  border-radius: 4px;
+  font-size: var(--text-s);
+  line-height: 17px;
+  color: var(--fg);
+}
+.overview .card.focus.wash.amber .who .label {
+  border-color: var(--warn);
+  color: var(--warn);
+}
+.overview .card.focus.wash.red .who .label {
+  border-color: var(--error-text);
+  color: var(--error-text);
+}
+/* No pool of light under the session: the bird alone carries its state, as in the prototype. */
+.overview .card.focus.wash::after {
+  display: none;
+}
+.overview .card.focus > .perch {
+  --glow-on: 0.06;
+}
+.overview .card.focus.wash.cyan .who .label {
+  border-color: var(--info);
+  color: var(--info);
+}
+/* A lone way out (Open terminal) takes the whole width. */
+.overview .card.focus > .focus-body > .actions > .btn:only-child {
+  grid-column: 1 / -1;
+}
+.session-back[hidden] {
+  visibility: hidden;
+}
+/* Quick's Connections, as the prototype draws them: a chip per connector, a card per row. */
+.board.connections {
+  gap: 8px;
+  padding: 10px 4px 4px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.qconn-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.qconn-chip {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--control-border);
+  border-radius: 7px;
+  font-size: var(--text-m);
+  color: var(--fg);
+}
+.qconn-chip.on {
+  border-color: var(--border-hover);
+  background: var(--raised);
+  color: var(--fg-bright);
+}
+.qconn-chip.add {
+  width: 30px;
+  justify-content: center;
+  padding: 0;
+  color: var(--fg-muted);
+}
+.qconn-chip:hover {
+  border-color: var(--focus-border);
+}
+.qconn-count {
+  font-size: var(--text-s);
+  color: var(--fg-muted);
+}
+.qconn-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 300px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.qconn-row {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  padding: 6px 10px;
+  box-sizing: border-box;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--float);
+  text-align: left;
+}
+.qconn-row:has(.qconn-open.link:hover) {
+  border-color: var(--border-hover);
+  background: var(--panel);
+}
+/* The row's body opens it; its action and ✓ sit beside, never inside, a button. */
+.qconn-open {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+.qconn-open.link {
+  cursor: pointer;
+}
+.qconn-act {
+  flex: none;
+  padding: 3px 8px;
+  border: 1px solid var(--control-border);
+  border-radius: 6px;
+  background: var(--panel);
+  font-size: var(--text-s);
+  color: var(--fg);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.qconn-act:hover {
+  border-color: var(--focus-border);
+}
+.qconn-act.primary {
+  border-color: var(--fg-bright);
+  background: var(--fg-bright);
+  color: var(--on-accent);
+}
+.qconn-act:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+/* What the second click will do, under the row, or why GitHub refused it. */
+.qconn-confirm {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-basis: 100%;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--fg);
+}
+.qconn-confirm > span {
+  flex: 1;
+  min-width: 0;
+}
+.qconn-confirm.error {
+  color: var(--error-text);
+}
+.qconn-done {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--control-border);
+  border-radius: 6px;
+  background: none;
+  font-size: 12px;
+  color: var(--fg-muted);
+  cursor: pointer;
+}
+.qconn-done:hover,
+.qconn-done:focus-visible {
+  border-color: color-mix(in srgb, var(--ok) 45%, var(--border));
+  color: var(--ok);
+}
+.qconn-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+  font: 11px var(--mono);
+  color: var(--fg-muted);
+}
+.qconn-foot button {
+  border: 0;
+  background: none;
+  font: 12px var(--font);
+  color: var(--fg);
+  cursor: pointer;
+}
+.qconn-empty {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+  padding: 6px 2px;
+}
+.qconn-empty strong {
+  font-size: var(--text-m);
+  font-weight: 550;
+  color: var(--fg-bright);
+}
+.qconn-empty span {
+  margin-bottom: 4px;
+  font-size: 12px;
+  color: var(--fg-muted);
+}
+.qconn-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  color: var(--fg-muted);
+}
+.qconn-icon.passing {
+  color: var(--ok);
+}
+.qconn-icon.failing {
+  color: var(--error-text);
+}
+.qconn-icon.running {
+  color: var(--warn);
+}
+.qconn-text {
+  display: grid;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+.qconn-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  color: var(--fg-bright);
+}
+.qconn-sub {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 11px var(--mono);
+  color: var(--fg-muted);
+}
+.qconn-tag {
+  flex: none;
+  padding: 3px 8px;
+  border: 1px solid var(--border-hover);
+  border-radius: 6px;
+  font-size: var(--text-s);
+  color: var(--fg);
+}
+.qconn-tag.approved,
+.qconn-tag.passing {
+  border-color: color-mix(in srgb, var(--ok) 45%, var(--border));
+  color: var(--ok);
+}
+.qconn-tag.changes,
+.qconn-tag.running {
+  border-color: color-mix(in srgb, var(--warn) 45%, var(--border));
+  color: var(--warn);
+}
+.qconn-tag.failing {
+  border-color: color-mix(in srgb, var(--error-text) 45%, var(--border));
+  color: var(--error-text);
+}

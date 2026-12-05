@@ -1,0 +1,536 @@
+/* The open flock, the focus card and the permission and question cards. Part of island.css, which imports the parts in cascade order. */
+/* ── Open: the flock ── */
+.scene {
+  display: block;
+  image-rendering: pixelated;
+}
+/* The body takes what the header and the news leave, and scrolls past that. */
+.inner > .main {
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.inner > .header-slot,
+.inner > .alerts-slot {
+  flex: none;
+}
+/* Quick (ADR 0006): the habitat over the card, both the island's whole width. */
+.overview {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.habitat {
+  position: relative;
+  /* The sky (84 px), then a line of names under the birds. */
+  height: 106px;
+  overflow: hidden;
+}
+.habitat.none {
+  display: none;
+}
+.habitat .habitat-bird {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: none;
+}
+.habitat .habitat-bird:hover,
+.habitat .habitat-bird:focus-visible {
+  border-color: var(--border-hover);
+  background: color-mix(in srgb, var(--fg) 2%, transparent);
+}
+/* Under its bird, the session's name and "!" when it needs you, as the prototype's roosts. */
+.habitat-bird .label {
+  position: absolute;
+  right: 6px;
+  bottom: 4px;
+  left: 6px;
+  display: flex;
+  align-items: center;
+  /* "!" right after the name: at the cell's far end it read as the next bird's. */
+  justify-content: flex-start;
+  gap: 5px;
+  font-size: 11px;
+  color: var(--fg);
+}
+.habitat-bird .name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.habitat-bird .marker {
+  flex: none;
+  color: var(--warn);
+}
+.habitat .badge {
+  pointer-events: none;
+}
+/* +N stands in the last column, where a sixth bird would perch. */
+.habitat-more {
+  position: absolute;
+  transform: translateX(-50%);
+  min-width: 32px;
+  min-height: 32px;
+  top: 46px;
+  padding: 2px 7px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--fg) 6%, transparent);
+  color: var(--fg-dim);
+  font-size: 11px;
+}
+.habitat-more.needs {
+  color: var(--warn);
+}
+/* The song and the plans' usage, on their own line under the tabs. */
+.header-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.header-sub {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 18px;
+  padding: 0 4px;
+}
+.header-sub .usage, .header-sub .usage .agent-usage { margin-right: 0; min-width: 0; flex-wrap: wrap; justify-content: flex-end; row-gap: 2px; } /* plans wrap, never clip */
+.now-plans h3 { margin: 0 0 4px; font-size: var(--text-s); color: var(--fg-dim); font-weight: 600; } .now-plans .usage, .now-plans .agent-usage { flex-wrap: wrap; row-gap: 4px; margin: 0; }
+.focus-host {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+}
+.focus-host > .card {
+  flex: 1;
+  min-width: 0;
+}
+/* A new session or state: the old card fades out on top, out of the flow, while the new one
+   fades in. */
+.card.leaving {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  animation: card-out var(--motion-fast) var(--ease-out) forwards;
+}
+.card.entering {
+  animation: card-in var(--motion-enter) var(--ease-out) backwards;
+}
+@keyframes card-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes card-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* The focus card: Zeca on his piece of wire on the left, a glow in the color of the state. */
+.card.focus {
+  position: relative;
+  min-height: 120px;
+  padding: 12px 14px 12px 124px;
+  overflow: hidden;
+}
+.perch {
+  --glow: color-mix(in srgb, var(--fg) 50%, transparent);
+  --glow-on: 0.14;
+  position: absolute;
+  left: 6px;
+  top: 50%;
+  width: 112px;
+  height: 108px;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+/* A soft light behind him whatever the state: a black vulture on a dark card must still read. */
+.perch::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 56%;
+  width: 96px;
+  height: 84px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--fg) 11%, transparent), transparent);
+  transform: translate(-50%, -50%);
+}
+.perch .glow {
+  position: absolute;
+  left: 50%;
+  top: 56%;
+  width: 150px;
+  height: 150px;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--glow) 0%, transparent 62%);
+  filter: blur(6px);
+  opacity: var(--glow-on);
+  transform: translate(-50%, -50%);
+  transition:
+    opacity 0.4s ease-in-out,
+    background 0.4s ease-in-out;
+}
+.perch .scene {
+  position: relative;
+}
+.perch.working.claude,
+.perch.thinking.claude {
+  --glow: var(--agent-claude);
+  --glow-on: 0.42;
+}
+.perch.working.codex,
+.perch.thinking.codex {
+  --glow: var(--agent-codex);
+}
+.perch.working.opencode,
+.perch.thinking.opencode {
+  --glow: var(--agent-opencode);
+  --glow-on: 0.42;
+}
+.perch.working.qwen,
+.perch.thinking.qwen {
+  --glow: var(--agent-qwen);
+  --glow-on: 0.42;
+}
+.perch.working.copilot,
+.perch.thinking.copilot {
+  --glow: var(--agent-copilot);
+  --glow-on: 0.42;
+}
+.perch.working.other,
+.perch.thinking.other {
+  --glow: var(--agent-other);
+  --glow-on: 0.42;
+}
+.perch.approval,
+.perch.ratelimited {
+  --glow: var(--warn);
+  --glow-on: 0.6;
+}
+.perch.question {
+  --glow: var(--info);
+  --glow-on: 0.55;
+}
+.perch.finished {
+  --glow: var(--ok);
+  --glow-on: 0.5;
+}
+/* An empty wire shows only its words: Zeca is met in his chat. */ .card.focus > .perch.empty { display: none; }
+.perch.greeting {
+  --glow: var(--warn);
+  --glow-on: 0.35;
+}
+.title.big {
+  font-size: var(--text-l);
+  font-weight: 600;
+}
+.over-zeca .card.focus {
+  cursor: pointer;
+}
+.perch.failed {
+  --glow: var(--error);
+  --glow-on: 0.55;
+}
+.focus-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.focus-body .actions.start {
+  justify-content: flex-start;
+}
+.clamp {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  user-select: text;
+}
+.sub {
+  font-size: var(--text-m);
+  color: var(--fg-dim);
+  line-height: 1.4;
+}
+.detail {
+  font-size: var(--text-m);
+  color: var(--error-text);
+  line-height: 1.4;
+}
+.helpers {
+  padding: 0 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--fg) 6%, transparent);
+  font-size: 11px;
+  color: var(--fg-dim);
+  white-space: nowrap;
+}
+/* A delegating session's subagents: what each one does now, on a branch under the ticker. */
+.delegates {
+  display: grid;
+  gap: 2px;
+  margin: 4px 0 0 2px;
+  padding: 0 0 0 10px;
+  border-left: 1px solid var(--line);
+  list-style: none;
+  font-size: 11px;
+  color: var(--fg-dim);
+}
+.delegates li { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* The permission card. */
+.ask-what {
+  font-size: 13px;
+  color: var(--fg-bright);
+  line-height: 1.35;
+}
+/* Why the card asks: a destructive action, or the user's own policy. */
+.ask-why {
+  font-size: var(--text-s);
+  color: var(--fg-muted);
+}
+.ask-why.destructive {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--warn);
+}
+.ask-why > svg { flex: none; }
+/* What could go wrong (K3), and a target outside the project folder, which warns. */
+.ask-risk {
+  font-size: var(--text-s);
+  color: var(--fg-muted);
+}
+.ask-outside {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-s);
+  color: var(--warn);
+  overflow-wrap: anywhere;
+}
+.ask-outside > svg { flex: none; }
+.diff {
+  display: inline-flex;
+  gap: 5px;
+  font: 600 var(--text-s) var(--mono);
+}
+.diff .add {
+  color: var(--ok);
+}
+.diff .del {
+  color: var(--error-text);
+}
+.queue {
+  flex: none;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--warn) 14%, transparent);
+  color: var(--warn);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.queue.cyan {
+  background: color-mix(in srgb, var(--info) 14%, transparent);
+  color: var(--info);
+}
+/* The question card: one question at a time, its choices as rows to click. */
+.question-card {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.chip {
+  flex: none;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--info) 14%, transparent);
+  color: var(--info);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.choices {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.choice {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--fg) 6%, transparent);
+  border: 1px solid transparent;
+  text-align: left;
+  font-size: var(--text-m);
+  transition: background 0.12s ease-out;
+}
+.choice:hover {
+  background: color-mix(in srgb, var(--fg) 11%, transparent);
+}
+.choice.on {
+  border-color: color-mix(in srgb, var(--info) 55%, transparent);
+  background: color-mix(in srgb, var(--info) 10%, transparent);
+}
+.choice-label {
+  flex: none;
+  color: var(--fg-bright);
+  font-weight: 500;
+}
+.choice-desc {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fg-dim);
+}
+.choice-box {
+  flex: none;
+  align-self: center;
+  display: grid;
+  place-items: center;
+  width: 13px;
+  height: 13px;
+  border-radius: 4px;
+  border: 1px solid var(--fg-dim);
+  color: var(--on-accent);
+}
+.choice.on .choice-box {
+  border-color: var(--info);
+  background: var(--info);
+}
+.other-reply {
+  display: flex;
+  flex: 1;
+  gap: 6px;
+  min-width: 0;
+}
+.other-input {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 10px;
+  background: var(--float);
+  color: var(--fg);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font: inherit;
+  font-size: var(--text-m);
+  outline: none;
+}
+/* A plan's "what to change": a few lines, the buttons below it. */
+.other-reply:has(.plan-revise) {
+  flex-direction: column;
+}
+.other-input.plan-revise {
+  min-height: 84px;
+  max-height: 240px;
+  border-radius: 10px;
+  field-sizing: content; resize: vertical;
+}
+.other-input:focus {
+  border-color: color-mix(in srgb, var(--fg) 18%, transparent);
+}
+.btn[disabled] {
+  opacity: 0.4;
+  pointer-events: none;
+}
+.expiry {
+  display: none;
+  flex-direction: column;
+  gap: 4px;
+}
+.expiry.on {
+  display: flex;
+}
+/* There from the start and quiet; amber in the last half minute, red in the last ten seconds. */
+.expiry-text {
+  font-size: var(--text-s);
+  color: var(--fg-dim);
+  font-variant-numeric: tabular-nums;
+}
+.expiry-text.soon {
+  color: var(--warn);
+}
+.expiry-text.urgent {
+  color: var(--error-text);
+  font-weight: 600;
+}
+.expiry-bar {
+  height: 2px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--fg-dim) 45%, transparent);
+  transition: width 1s linear, background-color 0.3s ease-out;
+}
+.expiry.soon .expiry-bar {
+  background: var(--warn);
+}
+.expiry.urgent .expiry-bar {
+  background: var(--error-text);
+}
+@media (prefers-reduced-motion: reduce) {
+  .expiry-bar {
+    transition: none;
+  }
+}
+.code.dim {
+  color: var(--fg-dim);
+}
+.settled-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--fg-bright);
+}
+.settled-label.allow,
+.settled-label.answered {
+  color: var(--ok);
+}
+.settled-label.deny {
+  color: var(--error-text);
+}
+.settled-label.expired {
+  color: var(--warn);
+}
+.focus-body .hint {
+  font-size: var(--text-s);
+  color: var(--fg-muted);
+}
+
+.dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--zeca);
+}
+.dot.claude {
+  background: var(--agent-claude);
+}
+.dot.codex {
+  background: var(--agent-codex);
+}
+.dot.opencode {
+  background: var(--agent-opencode);
+}
+.dot.qwen {
+  background: var(--agent-qwen);
+}
+.dot.copilot {
+  background: var(--agent-copilot);
+}
+.dot.other {
+  background: var(--agent-other);
+}

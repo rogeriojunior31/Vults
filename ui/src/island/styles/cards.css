@@ -1,0 +1,576 @@
+/* Cards, the step ticker, diffs, quick actions and connector news. Part of island.css, which imports the parts in cascade order. */
+/* ── Cards ── */
+.card {
+  --wash: transparent;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  overflow: hidden;
+  background: var(--panel);
+  border: 1px solid var(--hairline);
+  border-radius: 20px;
+}
+/* A state colors a card from below, like light pooling at its foot; the border stays a hairline. */
+.card.wash::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(300px 260px at 50% 135%, var(--wash) 0%, transparent 70%);
+  pointer-events: none;
+}
+.card > :not(.perch) {
+  position: relative;
+  z-index: 1;
+}
+.card.wash.amber {
+  --wash: color-mix(in srgb, var(--warn) 42%, transparent);
+}
+.card.wash.green {
+  --wash: color-mix(in srgb, var(--ok) 45%, transparent);
+}
+.card.wash.red {
+  --wash: color-mix(in srgb, var(--error-text) 50%, transparent);
+}
+.card.wash.cyan {
+  --wash: color-mix(in srgb, var(--info) 38%, transparent);
+}
+.card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.who {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  font-size: var(--text-m);
+}
+.who .name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+  color: var(--fg-bright);
+}
+.who .title {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fg-muted);
+}
+.who .editor {
+  flex: none;
+  padding: 0 5px;
+  border: 1px solid var(--hairline);
+  border-radius: 4px;
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--fg-muted);
+}
+.who .label {
+  flex: none;
+  white-space: nowrap;
+}
+.btn {
+  white-space: nowrap;
+}
+.who .label,
+.who .count {
+  color: var(--fg-muted);
+}
+.who .count {
+  flex: none;
+  white-space: nowrap;
+}
+.who .count::before {
+  content: "·";
+  margin-right: 6px;
+}
+.title {
+  font-size: var(--text-m);
+  color: var(--fg-bright);
+  line-height: 1.35;
+}
+.title.dim {
+  color: var(--fg-dim);
+}
+.code {
+  margin: 0;
+  padding: 8px 10px;
+  max-height: 148px;
+  overflow: auto;
+  background: var(--bg-deep);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font: 12px/1.45 var(--mono);
+  color: var(--fg);
+  white-space: pre-wrap;
+  /* Between words first: `break-all` cut `cargo` into `car` and `go`, and a command is read
+     before it is allowed. Only a token longer than the line is cut. */
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+/* Actions sit right under what they act on, from the left; a quieter one goes to the far right. */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 13px;
+  border-radius: 999px;
+  font-size: var(--text-m);
+  font-weight: 500;
+  transition:
+    background-color var(--motion-fast) var(--ease-out),
+    transform var(--motion-fast) var(--ease-out);
+}
+.btn:active {
+  transform: scale(0.98);
+}
+.btn.primary {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.btn.primary:hover {
+  background: var(--fg-bright);
+}
+.btn.secondary {
+  background: color-mix(in srgb, var(--fg) 9%, transparent);
+  color: var(--fg);
+}
+.btn.secondary:hover {
+  background: color-mix(in srgb, var(--fg) 15%, transparent);
+}
+/* Allow on a destructive card: outlined, never the button the eye lands on. */
+.btn.secondary.danger {
+  background: transparent;
+  color: var(--error-text);
+  box-shadow: inset 0 0 0 1px var(--error);
+}
+.btn.secondary.danger:hover {
+  background: color-mix(in srgb, var(--error-text) 12%, transparent);
+}
+.btn.ghost-btn {
+  margin-left: auto;
+  color: var(--fg-dim);
+}
+.btn.ghost-btn:hover {
+  color: var(--fg-bright);
+  background: color-mix(in srgb, var(--fg) 6%, transparent);
+}
+
+/* ── Step ticker ── */
+/* The clip starts 4px left of the text: a finished step slides 4px left as it shrinks, and its
+   check was cut in half to a slash. */
+.ticker {
+  position: relative;
+  height: 44px;
+  margin-left: -4px;
+  overflow: hidden;
+}
+.tick {
+  position: absolute;
+  left: 4px;
+  right: 0;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  transform-origin: left center;
+  transition:
+    transform 0.38s cubic-bezier(0.4, 0, 0.2, 1),
+    opacity 0.38s cubic-bezier(0.4, 0, 0.2, 1),
+    color 0.38s;
+}
+.tick-icon {
+  display: grid;
+  place-items: center;
+  width: 12px;
+  flex: none;
+}
+.tick-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tick.done {
+  top: 0;
+  color: var(--fg-muted);
+  transform: translateX(-4px) scale(0.885);
+}
+.tick.current {
+  top: 22px;
+  color: var(--fg-bright);
+  font-weight: 500;
+}
+.tick.incoming {
+  top: 44px;
+  opacity: 0;
+  color: var(--fg-bright);
+}
+/* A new step: everything moves up one row. */
+.ticker.slide .tick.done {
+  transform: translate(-4px, -22px) scale(0.885);
+  opacity: 0;
+}
+.ticker.slide .tick.current {
+  transform: translate(-4px, -22px) scale(0.885);
+  color: var(--fg-muted);
+}
+.ticker.slide .tick.incoming {
+  transform: translateY(-22px);
+  opacity: 1;
+}
+/* The step in progress shimmers; only while the island is open. */
+.tick.current .tick-text {
+  background: linear-gradient(90deg, var(--fg-dim) 0%, var(--fg-bright) 45%, var(--fg-dim) 90%);
+  background-size: 260% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: shimmer 2.8s var(--ease-shine) infinite;
+}
+@keyframes shimmer {
+  0%, 15% {
+    background-position: 130% 0;
+  }
+  85%, 100% {
+    background-position: -130% 0;
+  }
+}
+
+/* A finished edit's +N −M: a click opens its diff. */
+.tick-diff {
+  flex: none;
+  padding: 1px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--fg) 5%, transparent);
+  cursor: pointer;
+}
+.tick-diff:hover {
+  background: color-mix(in srgb, var(--fg) 12%, transparent);
+}
+
+/* ── The diff card ── */
+.diff-lines {
+  max-height: 168px;
+  overflow: auto;
+  padding: 4px 0;
+  background: var(--bg-deep);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font: 11px/1.55 var(--mono);
+  color: var(--fg);
+  user-select: text;
+}
+.diff-line {
+  display: grid;
+  grid-template-columns: 34px 14px 1fr;
+  width: max-content;
+  min-width: 100%;
+  white-space: pre;
+}
+.diff-line.add {
+  background: color-mix(in srgb, var(--ok) 12%, transparent);
+}
+.diff-line.del {
+  background: color-mix(in srgb, var(--error-text) 12%, transparent);
+}
+.diff-line .ln {
+  padding-right: 8px;
+  text-align: right;
+  color: var(--fg-muted);
+  user-select: none;
+}
+.diff-line .mark {
+  user-select: none;
+}
+.diff-line.add .mark {
+  color: var(--ok);
+}
+.diff-line.del .mark {
+  color: var(--error-text);
+}
+.diff-line .text {
+  padding-right: 10px;
+}
+.diff-file {
+  padding: 4px 10px 2px;
+  font-size: 11px;
+  color: var(--fg-dim);
+}
+.diff-file:not(:first-child) {
+  margin-top: 4px;
+  border-top: 1px solid var(--line);
+}
+.diff-gap {
+  padding: 1px 0;
+  text-align: center;
+  font-size: 11px;
+  color: var(--fg-muted);
+  user-select: none;
+}
+.focus-body .hint.path {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ── Quick actions and a session's activity ── */
+.menu-items {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+}
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--fg) 5%, transparent);
+  color: var(--fg);
+  font-size: var(--text-m);
+  text-align: left;
+  transition: background 0.12s ease-out;
+}
+.menu-item span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.menu-item svg {
+  flex: none;
+  color: var(--fg-muted);
+}
+.menu-item:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--fg) 12%, transparent);
+  color: var(--fg-bright);
+}
+.menu-item:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.menu-rename-box {
+  display: grid;
+  gap: 6px;
+}
+.menu-rename {
+  padding: 7px 10px;
+  border: 1px solid var(--control-border, color-mix(in srgb, var(--fg) 20%, transparent));
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--fg) 5%, transparent);
+  color: var(--fg);
+  font: inherit;
+  font-size: var(--text-m);
+}
+.activity-list {
+  max-height: 168px;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+}
+.activity-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 21px;
+  font-size: 12px;
+  color: var(--fg);
+}
+.activity-row .ln {
+  flex: none;
+  width: 22px;
+  text-align: right;
+  font: 11px var(--mono);
+  color: var(--fg-muted);
+}
+.activity-row .text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ── Connector news ── */
+.alerts {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 8px;
+  background: var(--panel);
+  border: 1px solid var(--hairline);
+  border-radius: 20px;
+}
+.alert {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 4px 4px 6px;
+}
+.alert .dot {
+  background: var(--info);
+}
+.alert.ok .dot {
+  background: var(--ok);
+}
+.alert.warn .dot {
+  background: var(--warn);
+}
+.alert.error .dot {
+  background: var(--error);
+}
+.alert-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+  white-space: nowrap;
+}
+.alert.link .alert-text {
+  cursor: pointer;
+}
+.alert.link .alert-text:hover .alert-title {
+  text-decoration: underline;
+}
+.alert-title {
+  font-weight: 600;
+  font-size: var(--text-m);
+  color: var(--fg-bright);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.alerts-more {
+  padding: 2px 6px 4px 21px;
+  font-size: 11px;
+  color: var(--fg-muted);
+}
+.alert-detail {
+  font-size: var(--text-s);
+  color: var(--fg-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ── A connector's card: what is open there, a row each; a row opens on github.com ── */
+.board {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 8px 8px;
+  background: var(--panel);
+  border: 1px solid var(--hairline);
+  border-radius: 20px;
+}
+.board-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 0 8px;
+  font-weight: 600;
+  font-size: var(--text-m);
+  color: var(--fg-bright);
+}
+.board-rows {
+  max-height: 252px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.board-label {
+  padding: 8px 8px 3px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--fg-muted);
+}
+.board-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 26px;
+  padding: 0 8px;
+  box-sizing: border-box;
+  border-radius: 10px;
+  text-align: left;
+  white-space: nowrap;
+}
+.board-row.link {
+  cursor: pointer;
+}
+.board-row.link:hover {
+  background: color-mix(in srgb, var(--fg) 6%, transparent);
+}
+.board-row .dot.passing {
+  background: var(--ok);
+}
+.board-row .dot.failing {
+  background: var(--error);
+}
+.board-row .dot.running {
+  background: var(--warn);
+}
+.board-row .dot.none {
+  background: transparent;
+}
+.row-name {
+  flex: none;
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: var(--text-s);
+  color: var(--fg-dim);
+}
+.row-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 12px;
+  color: var(--fg);
+}
+.row-tag {
+  flex: none;
+  font-size: 11px;
+  color: var(--fg-muted);
+}
+.row-tag.approved,
+.row-tag.passing {
+  color: var(--ok);
+}
+.row-tag.changes,
+.row-tag.running {
+  color: var(--warn);
+}
+.row-tag.failing {
+  color: var(--error-text);
+}
+.board-empty {
+  padding: 6px 8px 4px;
+  font-size: var(--text-s);
+  color: var(--fg-muted);
+}
+/* The card kept after a failed poll: what it saw, said to be old, and why. */
+.board-stale {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 400;
+  font-size: 11px;
+  color: var(--warn);
+}
