@@ -1,19 +1,14 @@
 //! Conversation listing, opening, renaming, deleting, forking, continuing, search, and marks.
 
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use tauri::{AppHandle, Manager};
 use vults_chat::{Chat, Provider};
 use vults_store::conversations::{self, ConversationId};
 
-use crate::paths;
-
-use super::actor::{ChatHost, ChatState, Live};
-use super::engine_ops::{
-    conversation_spec, engine_label, engine_provider, hand_over, reopen_engine, restore_conversation,
-};
-use super::routing::{Sync, sync};
+use super::actor::{ChatHost, ChatState};
+use super::engine_ops::{engine_label, engine_provider};
 use super::specialist_defaults::profile_access_key;
 use super::waiting::WaitingView;
 
@@ -262,108 +257,6 @@ pub(crate) async fn zeca_conversations(app: AppHandle) -> Result<Vec<Conversatio
             })
         })
         .collect())
-}
-
-/// Goes on with a saved conversation: the chat becomes that one, as it was.
-#[tauri::command]
-pub async fn chat_open(
-    app: AppHandle,
-    window: tauri::Webview,
-    id: i64,
-    generation: u32,
-) -> Result<Opened, String> {
-    if !crate::runtime::card_host(&window) {
-        return Err("Chat history belongs to the island or Nest.".into());
-    }
-    let id = ConversationId(id);
-    let host = app.state::<ChatHost>();
-    // Still replying behind the front: it comes back as it is, its reply going on (R7).
-    host.front().check_generation(generation)?;
-    if let Some(back) = host.bring(id) {
-        crate::runtime::recheck(&app);
-        return current_view(back)
-            .await?
-            .ok_or_else(|| "That conversation is gone.".to_string());
-    }
-    let state = host.ready(generation)?;
-    let mut chat = state.navigation(state.generation())?;
-    let (c, lines) = super::store(move |s| Ok((s.conversation(id)?, s.conversation_messages(id)?))).await?;
-    let c = c.ok_or("That conversation is gone.")?;
-    if c.profile.is_some() {
-        return Err("Specialist conversations are not available in Zeca's chat.".into());
-    }
-    let provider = engine_provider(&c.engine).ok_or("That conversation's engine is unknown.")?;
-    let dir = if c.folder.is_empty() {
-        paths::chat_dir()
-    } else {
-        PathBuf::from(&c.folder)
-    };
-    if !c.folder.is_empty() && !dir.is_dir() {
-        return Err(format!("That conversation's folder is gone: {}", c.folder));
-    }
-    let api = c
-        .engine
-        .strip_prefix("api:")
-        .map(|p| {
-            super::api_ops::provider(p)
-                .map(|p| (p, c.model.clone().unwrap_or_else(|| p.default_model.to_string())))
-        })
-        .transpose()?;
-    let spec = conversation_spec(
-        &app,
-        &c,
-        provider,
-        dir,
-        c.model.clone().filter(|_| api.is_none()),
-        c.effort.as_deref(),
-    );
-    let restored = restore_conversation(&c, spec, api)?;
-    state.waiting.close_all();
-    state.waiting.clear_session_accept_edits();
-    if !chat.is_specialist()
-        && let Some(left) = state.current().filter(|l| *l != c.id)
-    {
-        crate::memory::conversation_ended(&app, left, chat.outside().is_some());
-    }
-    crate::voice::cancel(&app);
-    *chat = restored.0;
-    chat.set_outside(c.outside.clone());
-    let mut handed_from = None;
-    let (c, lines) = match reopen_engine(&app, provider, &c.folder).await {
-        Some(to) => {
-            let id = c.id;
-            hand_over(&app, &mut chat, id, to).await?;
-            handed_from = Some(engine_label(&c.engine));
-            let (c, lines) =
-                super::store(move |s| Ok((s.conversation(id)?, s.conversation_messages(id)?))).await?;
-            (c.ok_or("That conversation is gone.")?, lines)
-        }
-        None => (c, lines),
-    };
-    continued_handoff(&mut chat, &lines, c.id, |o| o.profile.is_none()).await?;
-    let started = chat.started();
-    let new_gen = state.mutate_slot(|slot| {
-        slot.profile = restored.1;
-        slot.set_current(Some(c.id));
-        slot.live = Live {
-            started,
-            ..Live::default()
-        };
-        slot.generation
-    })?;
-    let mut conversation = opened(c, lines, started).ok_or("That conversation's engine is unknown.")?;
-    conversation.generation = new_gen;
-    conversation.handed_from = handed_from;
-    let from = window.label().to_string();
-    sync(
-        &app,
-        Sync::Opened {
-            from,
-            conversation: Box::new(conversation.clone()),
-            draft: None,
-        },
-    );
-    Ok(conversation)
 }
 
 /// A saved conversation as the chat shows it.

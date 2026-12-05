@@ -1186,7 +1186,6 @@ export const Bridge = {
   },
   specialistChatCurrent: (profile: string) => invoke<SpecialistCurrent>("specialist_chat_current", { profile }),
   specialistChatSend: (profile: string, text: string, generation: number, folder?: string | null, files: string[] = [], planMode?: boolean) => invoke<void>("specialist_chat_send", { profile, text, generation, folder: folder ?? null, files, planMode }),
-  specialistChatOpen: (profile: string, id: number, generation: number) => invoke<OpenedConversation>("specialist_chat_open", { profile, id, generation }),
   specialistChatChoiceSet: (profile: string, choice: AgentDefaults | null, generation: number) => invoke<SpecialistCurrent>("specialist_chat_choice_set", { profile, choice, generation }),
   specialistChatPick: (profile: string, model: string | null, effort: string | null, generation: number) => invoke<void>("specialist_chat_pick", { profile, generation, model, effort }), specialistChatSwitch: (profile: string, executor: AgentDefaults, generation: number) => invoke<OpenedConversation>("specialist_chat_switch", { profile, generation, executor }),  specialistChatReset: (profile: string, generation: number) => invoke<SpecialistCurrent & { provider: ChatProvider }>("specialist_chat_reset", { profile, generation }),
   conversationSteer: (actor: ActorId, text: string, generation: number) => invoke<SteerOutcome>("conversation_steer", { actor, text, generation }),
@@ -1200,6 +1199,8 @@ export const Bridge = {
   conversationList: <A extends ActorId>(actor: A) => invoke<A extends { kind: "zeca" } ? ConversationView[] : SpecialistConversationView[]>("conversation_list", { actor }),
   /** The system's file chooser; the files copied in come back while the same conversation shows. */
   conversationPickFiles: (actor: ActorId, generation: number, title: string) => invoke<SpecialistFiles>("conversation_pick_files", { actor, generation, title }),
+  /** Opens one of the actor's conversations; one still replying behind comes back as it is. */
+  conversationOpen: (actor: ActorId, id: number, generation?: number) => invoke<OpenedConversation>("conversation_open", { actor, id, generation }),
   conversationStop: (actor: ActorId) => invoke<void>("conversation_stop", { actor }),
   conversationRename: (actor: ActorId, id: number, title: string) => invoke<void>("conversation_rename", { actor, id, title }),
   roosts: () => invoke<RoostView[]>("roosts"),
@@ -1251,7 +1252,6 @@ export const Bridge = {
   routineFullAccessApply: (id: number, enable: boolean, fingerprint: string) => invoke<void>("routine_full_access_apply", { id, enable, fingerprint }),
   /** A scheduled task's run started, ended or was missed: the list reads again. */
   onRoutines(cb: () => void): Dispose { return onEvent("routines", () => cb()); },
-  chatOpen: (id: number, generation?: number) => invoke<OpenedConversation>("chat_open", { id, generation }),
   /** The Chat projects the user pinned or archived, by root folder. */
   chatProjects: () => invoke<{ root: string; pinned: boolean; archived: boolean }[]>("chat_projects"),
   chatProjectMark: (root: string, pinned: boolean | null, archived: boolean | null) => invoke<void>("chat_project_mark", { root, pinned, archived }),

@@ -10,7 +10,7 @@ export interface SpecialistChatBackend {
   conversations: (profile: string) => Promise<SpecialistConversationView[]>;
   send: typeof Bridge.specialistChatSend;
   savePlan?: typeof Bridge.chatSavePlan;
-  open: typeof Bridge.specialistChatOpen;
+  open: (profile: string, id: number, generation: number) => ReturnType<typeof Bridge.conversationOpen>;
   reset: typeof Bridge.specialistChatReset;
   stop: (profile: string) => Promise<void>;
   steer?: (profile: string, text: string, generation: number) => ReturnType<typeof Bridge.conversationSteer>;

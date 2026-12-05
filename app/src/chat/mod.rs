@@ -14,6 +14,7 @@ mod handoff_ops;
 mod history_ops;
 mod hosts;
 mod lineage_ops;
+mod load_ops;
 mod models_ops;
 mod plan_ops;
 mod routing;
@@ -126,7 +127,6 @@ chat_commands![
     lineage_ops::chat_fork,
     history_ops::chat_current,
     history_ops::chat_mark,
-    history_ops::chat_open,
     history_ops::chat_project_mark,
     history_ops::chat_projects,
     history_ops::chat_search,
@@ -138,7 +138,6 @@ chat_commands![
     plan_ops::chat_save_plan,
     specialist_ops::specialist_chat_choice_set,
     specialist_ops::specialist_chat_current,
-    specialist_ops::specialist_chat_open,
     specialist_pick::specialist_chat_pick,
     specialist_pick::specialist_chat_switch,
     specialist_ops::specialist_chat_reset,
@@ -146,6 +145,7 @@ chat_commands![
     turn::chat_send,
     conversation_ops::conversation_delete,
     conversation_ops::conversation_list,
+    conversation_ops::conversation_open,
     conversation_ops::conversation_pick_files,
     conversation_ops::conversation_draft_set,
     waiting::conversation_decide,

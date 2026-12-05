@@ -270,3 +270,42 @@ pub async fn conversation_pick_files(
     .await
     .map_err(|_| "Could not choose files. Your draft stays here.".to_owned())?
 }
+
+/// Opens `actor`'s conversation `id` in its front. One still replying behind comes back as it is,
+/// its reply going on (R7); otherwise a front replying goes behind and the saved one is loaded.
+#[tauri::command]
+pub async fn conversation_open(
+    app: AppHandle,
+    window: tauri::Webview,
+    actor: ActorId,
+    id: i64,
+    generation: u32,
+) -> Result<super::history_ops::Opened, String> {
+    use tauri::Manager;
+    let id = ConversationId(id);
+    resolve_actor(&app, &window, &actor)
+        .await?
+        .check_generation(generation)?;
+    let host = app.state::<super::ChatHost>();
+    let specialists = app.state::<super::SpecialistChatState>();
+    let back = match &actor {
+        ActorId::Zeca => host.bring(id),
+        ActorId::Specialist(profile) => specialists.bring(profile, id),
+    };
+    if let Some(back) = back {
+        crate::runtime::recheck(&app);
+        let shown = match &actor {
+            ActorId::Zeca => super::history_ops::current_view(back).await?,
+            ActorId::Specialist(profile) => {
+                super::specialist_behind::specialist_opened(&back, profile).await?
+            }
+        };
+        return shown.ok_or_else(|| "That conversation is gone.".to_string());
+    }
+    let state = match &actor {
+        ActorId::Zeca => host.ready(generation)?,
+        ActorId::Specialist(profile) => specialists.ready(profile, generation)?,
+    };
+    let mut chat = state.navigation(state.generation())?;
+    super::load_ops::load(&app, &actor, &state, &mut chat, id, window.label(), None).await
+}

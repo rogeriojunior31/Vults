@@ -1,17 +1,15 @@
 //! Specialist conversation Tauri commands and view builders.
 
-use std::path::{Path, PathBuf};
-
 use tauri::{AppHandle, Manager};
 use vults_chat::{Chat, Provider};
 use vults_store::conversations::{self, ConversationId};
 
 use crate::paths;
 
-use super::actor::{ChatState, Draft, DraftView, Live, SpecialistChatState};
+use super::actor::{ActorId, ChatState, Draft, DraftView, Live, SpecialistChatState};
 use super::drop_ops::Dropped;
-use super::engine_ops::{engine_label, engine_provider, restore_conversation};
-use super::history_ops::{Opened, continued_handoff, opened_specialist};
+use super::engine_ops::{engine_label, engine_provider};
+use super::history_ops::Opened;
 use super::routing::{Origin, Sync, specialist_sync};
 use super::specialist_behind::specialist_opened;
 use super::specialist_defaults::{
@@ -327,39 +325,6 @@ pub async fn specialist_chat_send(
     .await
 }
 
-#[tauri::command]
-pub async fn specialist_chat_open(
-    app: AppHandle,
-    window: tauri::Webview,
-    profile: String,
-    id: i64,
-    generation: u32,
-) -> Result<Opened, String> {
-    specialist_route(&window)?;
-    let front = specialist_runtime(&app, &profile).await?;
-    front.check_generation(generation)?;
-    let specialists = app.state::<SpecialistChatState>();
-    // Still replying behind the front: it comes back as it is, its reply going on (R7).
-    if let Some(back) = specialists.bring(&profile, ConversationId(id)) {
-        crate::runtime::recheck(&app);
-        return specialist_opened(&back, &profile)
-            .await?
-            .ok_or_else(|| "That conversation is gone.".to_string());
-    }
-    let state = specialists.ready(&profile, generation)?;
-    let mut chat = state.navigation(state.generation())?;
-    specialist_load(
-        &app,
-        &state,
-        &mut chat,
-        &profile,
-        ConversationId(id),
-        window.label(),
-        None,
-    )
-    .await
-}
-
 /// Makes `state`'s conversation the saved one `id` of `profile`, as it was, and tells its windows;
 /// with `draft`, that unsent draft stays (else it is cleared).
 pub(crate) async fn specialist_load(
@@ -371,80 +336,8 @@ pub(crate) async fn specialist_load(
     from: &str,
     draft: Option<Draft>,
 ) -> Result<Opened, String> {
-    let (c, lines, schedule_origin) = super::store(move |s| {
-        Ok((
-            s.conversation(id)?,
-            s.conversation_messages(id)?,
-            s.conversation_schedule_origin(id.0)?,
-        ))
-    })
-    .await?;
-    let c = c.ok_or("That conversation is gone.")?;
-    let pinned = c
-        .profile
-        .as_ref()
-        .ok_or("That is not a specialist conversation.")?;
-    if profile_access_key(pinned) != profile {
-        return Err("That conversation belongs to another profile.".into());
-    }
-    let profile_title = pinned.title.clone();
-    let profile_revision = snapshot_revision(pinned);
-    if !c.folder.is_empty() && !Path::new(&c.folder).is_dir() {
-        return Err("That conversation's runtime folder is gone.".into());
-    }
-    let spec = vults_agents::driver::Spec {
-        model: c.model.clone(),
-        effort: c.effort.as_deref().and_then(vults_chat::Effort::parse),
-        ..vults_agents::driver::Spec::in_dir(if c.folder.is_empty() {
-            paths::chat_dir()
-        } else {
-            PathBuf::from(&c.folder)
-        })
-    };
-    let (restored, snapshot) = restore_conversation(
-        &c,
-        spec,
-        c.engine
-            .strip_prefix("api:")
-            .map(|id| super::api_ops::provider(id).map(|p| (p, c.model.clone().unwrap_or_default())))
-            .transpose()?,
-    )?;
-    state.waiting.close_all();
-    state.waiting.clear_session_accept_edits();
-    *chat = restored;
-    chat.set_outside(c.outside.clone());
-    let key = profile.to_owned();
-    continued_handoff(chat, &lines, id, move |o| {
-        o.profile.as_ref().is_some_and(|p| profile_access_key(p) == key)
-    })
-    .await?;
-    let started = chat.started();
-    let generation = state.mutate_slot(|slot| {
-        slot.profile = snapshot;
-        slot.set_current(Some(id));
-        slot.draft = draft.clone().unwrap_or_default();
-        slot.live = Live {
-            started,
-            ..Live::default()
-        };
-        slot.generation
-    })?;
-    let mut conversation =
-        opened_specialist(c, lines, started).ok_or("That conversation's engine is unknown.")?;
-    conversation.profile_title = Some(profile_title);
-    conversation.profile_revision = Some(profile_revision);
-    conversation.schedule_origin = schedule_origin.map(ScheduleOriginView::from);
-    conversation.generation = generation;
-    specialist_sync(
-        app,
-        profile,
-        Sync::Opened {
-            from: from.into(),
-            conversation: Box::new(conversation.clone()),
-            draft,
-        },
-    );
-    Ok(conversation)
+    let actor = ActorId::Specialist(profile.to_owned());
+    super::load_ops::load(app, &actor, state, chat, id, from, draft).await
 }
 
 #[tauri::command]

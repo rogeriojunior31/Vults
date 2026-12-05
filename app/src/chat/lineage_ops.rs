@@ -6,8 +6,9 @@ use vults_store::conversations::{self, ConversationId};
 
 use super::actor::{ActorId, ChatState};
 use super::checkpoint_ops::resolve_actor;
+use super::conversation_ops::conversation_open;
 use super::engine_ops::{engine_label, engine_provider};
-use super::history_ops::{Continued, Opened, chat_open, fork_lines, successor};
+use super::history_ops::{Continued, Opened, fork_lines, successor};
 use super::models_ops::engine_allowed;
 use super::specialist_defaults::profile_access_key;
 use super::specialist_ops::specialist_load;
@@ -51,7 +52,7 @@ async fn open_for(
 ) -> Result<Opened, String> {
     match actor {
         ActorId::Zeca => {
-            let opened = chat_open(app, window, id.0, generation).await?;
+            let opened = conversation_open(app, window, ActorId::Zeca, id.0, generation).await?;
             if let Some(handoff) = handoff {
                 state
                     .chat

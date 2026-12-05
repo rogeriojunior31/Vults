@@ -11,8 +11,9 @@ use crate::paths;
 use super::actor::{ActorId, ChatState};
 use super::api_ops::api_choice;
 use super::checkpoint_ops::resolve_actor;
+use super::conversation_ops::conversation_open;
 use super::engine_ops::{engine_label, engine_name, engine_provider, settings_name};
-use super::history_ops::{Opened, chat_open};
+use super::history_ops::Opened;
 use super::models_ops::{engine_allowed, new_engine};
 use super::specialist_defaults::{
     best_defaults, check_specialist_state, new_specialist, profile_access_key, specialist_project,
@@ -458,7 +459,7 @@ pub async fn chat_btw_fork(
     let fork_id = create_fork_conversation(new, prior, clean_q, clean_a).await?;
     match &actor {
         ActorId::Zeca => {
-            let opened = chat_open(app, window, fork_id.0, generation).await?;
+            let opened = conversation_open(app, window, ActorId::Zeca, fork_id.0, generation).await?;
             state
                 .chat
                 .try_lock()

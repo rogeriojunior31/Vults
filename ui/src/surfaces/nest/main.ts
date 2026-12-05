@@ -50,7 +50,6 @@ const nest = createNest(
       setPick: (folder, provider, pick) =>
         Bridge.setChatPick(folder, provider, pick),
       conversations: () => Bridge.conversationList({ kind: "zeca" }),
-      open: (id, generation) => Bridge.chatOpen(id, generation),
       mark: (id, pinned, archived) => Bridge.chatMark(id, pinned, archived),
       memory: (text, folder, generation) => Bridge.memoryCommand(text, folder, generation),
       handoff: (text, folder, generation) => Bridge.continueCommand(text, folder, generation),
