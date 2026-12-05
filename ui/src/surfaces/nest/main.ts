@@ -59,7 +59,6 @@ const nest = createNest(
     switchEngine: (provider, generation) => Bridge.chatSwitchEngine(provider, generation),
     skills: (folder) => Bridge.chatSkills(folder),
       openFlock: () => void changeSize(async () => nest.open("flock")),
-      pickFiles: (title) => Bridge.chatPickFiles(title),
       voice: {
         start: (tap, generation) => Bridge.voiceStart(tap, generation),
         stop: () => Bridge.voiceStop(),

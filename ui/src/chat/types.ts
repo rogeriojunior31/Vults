@@ -103,7 +103,6 @@ export interface ChatBackend {
   openFlock?: () => void;
   /** The paperclip: the system's file chooser, titled in the user's language; what it picks comes
    *  back as a drop does. */
-  pickFiles?: (title: string) => void;
   chooseFiles?: (title: string, generation?: number) => Promise<SpecialistFiles>;
   /** `/remember` and `/forget` (M6): what the memory says back, or null for any other text. */
   memory?: (text: string, folder: string | null, generation?: number) => Promise<MemorySaid | null>;

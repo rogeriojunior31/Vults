@@ -54,16 +54,6 @@ pub(crate) struct Refused {
     pub(crate) reason: &'static str,
 }
 
-/// Copies dropped or picked files into the inbox and tells the page `to` (every page hears it)
-/// about the copies and the refusals.
-pub fn on_drop(app: &AppHandle, dropped: &[PathBuf], to: &'static str) {
-    // Files go to Zeca's chat: with him off, nothing is copied.
-    if !crate::settings::zeca(app) {
-        return;
-    }
-    send_files(app, dropped, to, None);
-}
-
 /// Files dropped on the island go to the chat it shows, Zeca's or a specialist's; with neither
 /// (Zeca off, no specialist shown) nothing is copied.
 pub fn on_island_drop(app: &AppHandle, dropped: &[PathBuf]) {
@@ -92,43 +82,6 @@ pub(crate) fn for_recipient(mut out: Dropped, recipient: Option<String>) -> Drop
 
 /// A file chooser is open (the paperclip's).
 pub(crate) static PICKING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-
-/// The chat's paperclip: the system's file chooser, and what it picks goes the way of a drop (the
-/// inbox copy, then Zeca swallows it). Only files the user picked; nothing is read before that.
-#[tauri::command]
-pub fn chat_pick_files(app: AppHandle, window: tauri::Webview, title: String) {
-    use std::sync::atomic::Ordering;
-    use tauri_plugin_dialog::DialogExt;
-    if !crate::settings::zeca(&app) {
-        return;
-    }
-    // The island's chat or the Nest's: the files go back to the one that asked.
-    let to = match window.label() {
-        l if l == ISLAND => ISLAND,
-        l if l == crate::NEST => crate::NEST,
-        _ => return,
-    };
-    // One chooser at a time: a double click would open two, both able to hand files in.
-    if PICKING.swap(true, Ordering::SeqCst) {
-        return;
-    }
-    // Its title is the page's own words, in the user's language; kept short.
-    let title: String = title.chars().filter(|c| !c.is_control()).take(80).collect();
-    // The chooser blocks until the user picks or cancels: off the main thread.
-    tauri::async_runtime::spawn_blocking(move || {
-        let picked = app
-            .dialog()
-            .file()
-            .set_title(title)
-            .blocking_pick_files()
-            .unwrap_or_default();
-        PICKING.store(false, Ordering::SeqCst);
-        let paths: Vec<PathBuf> = picked.into_iter().filter_map(|p| p.into_path().ok()).collect();
-        if !paths.is_empty() {
-            on_drop(&app, &paths, to);
-        }
-    });
-}
 
 pub(crate) fn inbox_files(inbox: &Path, files: &[String]) -> Result<Vec<PathBuf>, String> {
     if files.len() > MAX_ATTACHMENTS {

@@ -10,7 +10,7 @@ const on = (profile: string) => actorChat(actor(profile));
 export const specialistChatApi: SpecialistChatBackend = {
   current: Bridge.specialistChatCurrent,
   choice: Bridge.specialistChatChoiceSet,
-  pickFiles: Bridge.specialistChatPickFiles,
+  pickFiles: (profile, generation, title) => on(profile).chooseFiles(title, generation),
   saveDraft: (profile, draft, generation) => on(profile).saveDraft(draft, generation),
   rename: (profile, id, title) => on(profile).rename(id, title),
   remove: (profile, id) => on(profile).remove(id),

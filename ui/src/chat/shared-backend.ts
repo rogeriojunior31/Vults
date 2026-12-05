@@ -26,6 +26,7 @@ export function actorChat(actor: ActorId) {
     steer: (text: string, generation?: number) => Bridge.conversationSteer(actor, text, generation ?? 0),
     stop: () => Bridge.conversationStop(actor),
     rename: (id: number, title: string) => Bridge.conversationRename(actor, id, title),
+    chooseFiles: (title: string, generation?: number) => Bridge.conversationPickFiles(actor, generation ?? 0, title),
     saveDraft: (draft: ChatDraft, generation?: number) => Bridge.conversationDraftSet(actor, draft, generation),
     /** Whether it was the one shown, and a specialist's fresh view then. */
     remove: (id: number) => Bridge.conversationDelete(actor, id),

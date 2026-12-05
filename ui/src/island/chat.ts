@@ -3073,8 +3073,7 @@ export class ChatPanel {
   private attachButton(): HTMLElement {
     let picking = false;
     const b = el("button", { class: "attach", onclick: () => {
-      if (!this.backend.chooseFiles) { this.backend.pickFiles?.(t("Attach a file")); return; }
-      if (picking || this.navigating || this.profileBlocked()) return;
+      if (!this.backend.chooseFiles || picking || this.navigating || this.profileBlocked()) return;
       const source = this.sourceVersion;
       picking = true; b.dataset.picking = "true"; b.disabled = true;
       void this.restore().then(async () => {

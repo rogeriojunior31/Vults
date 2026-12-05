@@ -30,7 +30,7 @@ const backend = {
   pick: async () => ({ claude: { model: "claude-opus-5-5", effort: "high" } }), setPick: async () => {},
   conversations: async () => [], open: async () => { throw new Error("no"); }, rename: async () => {}, remove: async () => false,
   keyboard: () => {}, engines: async () => ({ claude: "signed-in", codex: "installed", acp: [] }),
-  recentFolders: async () => [], skills: async () => [], openNest: () => {}, openSettings: () => {}, pickFiles: () => {},
+  recentFolders: async () => [], skills: async () => [], openNest: () => {}, openSettings: () => {}, chooseFiles: async () => ({ generation: 0, to: "nest", copied: [], refused: [], folders: [] }),
 };
 
 const min = 60000, now = Date.now();

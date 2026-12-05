@@ -9,7 +9,7 @@ use vults_store::conversations::{self, ConversationId};
 use crate::paths;
 
 use super::actor::{ChatState, Draft, DraftView, Live, SpecialistChatState};
-use super::drop_ops::{Dropped, MAX_ATTACHMENTS, PICKING, copy_dropped};
+use super::drop_ops::Dropped;
 use super::engine_ops::{engine_label, engine_provider, restore_conversation};
 use super::history_ops::{Opened, continued_handoff, opened_specialist};
 use super::routing::{Origin, Sync, specialist_sync};
@@ -88,16 +88,9 @@ pub struct SpecialistReset {
 
 #[derive(serde::Serialize)]
 pub struct SpecialistFiles {
-    generation: u32,
+    pub(crate) generation: u32,
     #[serde(flatten)]
-    files: Dropped,
-}
-
-struct Picking;
-impl Drop for Picking {
-    fn drop(&mut self) {
-        PICKING.store(false, std::sync::atomic::Ordering::SeqCst);
-    }
+    pub(crate) files: Dropped,
 }
 
 pub(crate) fn specialist_conversation_view(
@@ -505,58 +498,4 @@ pub async fn specialist_chat_reset(
         provider,
         current: specialist_current_view(&state, None)?,
     })
-}
-
-#[tauri::command]
-pub async fn specialist_chat_pick_files(
-    app: AppHandle,
-    window: tauri::Webview,
-    profile: String,
-    generation: u32,
-    title: String,
-) -> Result<SpecialistFiles, String> {
-    use tauri_plugin_dialog::DialogExt;
-    specialist_route(&window)?;
-    let state = specialist_runtime(&app, &profile).await?;
-    state.check_generation(generation)?;
-    let key = profile.clone();
-    let preferences = super::store(move |s| s.agent_profile_state(&key)).await?;
-    check_specialist_state(&preferences)?;
-    if PICKING.swap(true, std::sync::atomic::Ordering::SeqCst) {
-        return Err("A file chooser is already open.".into());
-    }
-    let picking = Picking;
-    let title: String = title.chars().filter(|c| !c.is_control()).take(80).collect();
-    let picked = tauri::async_runtime::spawn_blocking(move || {
-        let _picking = picking;
-        app.dialog()
-            .file()
-            .set_title(title)
-            .blocking_pick_files()
-            .unwrap_or_default()
-            .into_iter()
-            .filter_map(|p| p.into_path().ok())
-            .collect::<Vec<_>>()
-    })
-    .await
-    .map_err(|_| "Could not choose files. Your draft stays here.")?;
-    state.check_generation(generation)?;
-    let preferences = super::store(move |s| s.agent_profile_state(&profile)).await?;
-    check_specialist_state(&preferences)?;
-    if picked.len() > MAX_ATTACHMENTS {
-        return Err("Attach at most 16 files and 20 MB in total.".into());
-    }
-    tauri::async_runtime::spawn_blocking(move || {
-        state.check_generation(generation)?;
-        let files = copy_dropped(&picked, crate::NEST);
-        if let Err(error) = state.check_generation(generation) {
-            for copy in files.copied {
-                let _ = std::fs::remove_file(copy);
-            }
-            return Err(error);
-        }
-        Ok(SpecialistFiles { generation, files })
-    })
-    .await
-    .map_err(|_| "Could not choose files. Your draft stays here.".to_owned())?
 }

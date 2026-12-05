@@ -388,7 +388,7 @@ for (const surface of ["island", "nest"]) {
   let sends = 0;
   const chat = new ChatPanel({ models: async () => [], pick: async () => ({}),
     keyboard() {},
-    pickFiles: title => picked.push(title), saveDraft: async draft => { drafts.push(draft); },
+    chooseFiles: async (title, generation) => { picked.push(title); return { generation, to: surface, copied: [], refused: [], folders: [] }; }, saveDraft: async draft => { drafts.push(draft); },
     send: async () => { sends++; },
   }, () => {}, { window: surface });
   await tick();
@@ -409,7 +409,7 @@ for (const surface of ["island", "nest"]) {
   assert.equal(document.activeElement, input);
   assert.equal(sends, 0, "A suggestion only prepares the editable draft");
   const foot = all.find(node => node.className === "composer-foot");
-  foot.children[0].listeners.click();
+  foot.children[0].listeners.click(); await tick();
   assert.deepEqual(picked, ["Attach a file"]);
   chat.attach(["/inbox/123-project.plan.md", "/work/.gitignore", "/work/README", "/work/design.review.png"]);
   const files = nodes(composer).find(node => node.className === "chips");

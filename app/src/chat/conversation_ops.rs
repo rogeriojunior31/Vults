@@ -187,3 +187,86 @@ pub async fn conversation_list(
         }
     }
 }
+
+/// Zeca's chat with him off, or a specialist that is off or archived: no files go in.
+async fn may_attach(app: &AppHandle, actor: &ActorId) -> Result<(), String> {
+    match actor {
+        ActorId::Zeca if !crate::settings::zeca(app) => Err("Zeca is off (Settings → Flock & Zeca).".into()),
+        ActorId::Zeca => Ok(()),
+        ActorId::Specialist(profile) => {
+            let key = profile.clone();
+            let preferences = super::store(move |s| s.agent_profile_state(&key)).await?;
+            super::specialist_defaults::check_specialist_state(&preferences)
+        }
+    }
+}
+
+/// Clears the one-chooser flag however the pick ends, a cancel or an error included.
+struct Picking;
+impl Drop for Picking {
+    fn drop(&mut self) {
+        super::drop_ops::PICKING.store(false, std::sync::atomic::Ordering::SeqCst);
+    }
+}
+
+/// The system's file chooser for `actor`'s conversation; the chosen files are copied in and
+/// handed back to the window that asked, only while it still shows the same conversation.
+#[tauri::command]
+pub async fn conversation_pick_files(
+    app: AppHandle,
+    window: tauri::Webview,
+    actor: ActorId,
+    generation: u32,
+    title: String,
+) -> Result<super::specialist_ops::SpecialistFiles, String> {
+    use super::drop_ops::{MAX_ATTACHMENTS, PICKING, copy_dropped};
+    use tauri_plugin_dialog::DialogExt;
+    let state = resolve_actor(&app, &window, &actor).await?;
+    let to = if window.label() == crate::ISLAND {
+        crate::ISLAND
+    } else {
+        crate::NEST
+    };
+    state.check_generation(generation)?;
+    may_attach(&app, &actor).await?;
+    // One chooser at a time: a double click would open two, both able to hand files in.
+    if PICKING.swap(true, std::sync::atomic::Ordering::SeqCst) {
+        return Err("A file chooser is already open.".into());
+    }
+    let picking = Picking;
+    // Its title is the page's own words, in the user's language; kept short.
+    let title: String = title.chars().filter(|c| !c.is_control()).take(80).collect();
+    let chooser = app.clone();
+    let picked = tauri::async_runtime::spawn_blocking(move || {
+        let _picking = picking;
+        chooser
+            .dialog()
+            .file()
+            .set_title(title)
+            .blocking_pick_files()
+            .unwrap_or_default()
+            .into_iter()
+            .filter_map(|p| p.into_path().ok())
+            .collect::<Vec<_>>()
+    })
+    .await
+    .map_err(|_| "Could not choose files. Your draft stays here.")?;
+    state.check_generation(generation)?;
+    may_attach(&app, &actor).await?;
+    if picked.len() > MAX_ATTACHMENTS {
+        return Err("Attach at most 16 files and 20 MB in total.".into());
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        let files = copy_dropped(&picked, to);
+        // The conversation changed while copying: what was copied for it goes.
+        if let Err(error) = state.check_generation(generation) {
+            for copy in files.copied {
+                let _ = std::fs::remove_file(copy);
+            }
+            return Err(error);
+        }
+        Ok(super::specialist_ops::SpecialistFiles { generation, files })
+    })
+    .await
+    .map_err(|_| "Could not choose files. Your draft stays here.".to_owned())?
+}
