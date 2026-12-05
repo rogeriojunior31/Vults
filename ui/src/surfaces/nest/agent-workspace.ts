@@ -1,12 +1,11 @@
-// One agent workspace renders production data or an explicitly marked, local-only design preview.
-import type { AgentGithubGrant, AgentDefaults, AgentPreferenceEdit, AgentProfile, AgentProfileEdit, AgentProfileState, AgentProvider, AgentStateChange, ChatAccess } from "../../bridge";
+// The Specialists tab: the roster, a profile's detail and its editor, over the native profile store.
+import type { AgentGithubGrant, AgentDefaults, AgentPreferenceEdit, AgentProfile, AgentProfileEdit, AgentProfileState, AgentStateChange, ChatAccess } from "../../bridge";
 import type { SessionView } from "../../view.gen";
 import { el } from "../../dom";
 import { t } from "../../i18n";
 import { SPECIES, speciesSet } from "../../character/flock";
 import { dress, LOOK_GROUPS } from "../../character/looks";
 import { Scene, FOCUS_SCENE } from "../../island/scene";
-import { ChatPanel } from "../../island/chat";
 import { icon } from "../../island/icons";
 import { specialistLiveState } from "./specialist-board";
 import { renderSpecialistDetail, type SpecialistDetailTab } from "./specialist-detail";
@@ -31,17 +30,10 @@ export interface AgentWorkspaceBackend {
 const initialState = (): AgentProfileState => ({
   version: 0, defaults: { executor: "claude", model: null, effort: null }, archived: false,
 });
-const sampleProviders: AgentProvider[] = [
-  { id: "anthropic", label: "Anthropic", local: false }, { id: "openai", label: "OpenAI", local: false },
-  { id: "google", label: "Google Gemini", local: false }, { id: "openrouter", label: "OpenRouter", local: false },
-  { id: "groq", label: "Groq", local: false }, { id: "deepseek", label: "DeepSeek", local: false },
-  { id: "mistral", label: "Mistral", local: false }, { id: "xai", label: "xAI", local: false },
-  { id: "ollama", label: "Ollama", local: true }, { id: "lmstudio", label: "LM Studio", local: true },
-];
 const view = (profile: AgentProfile): Example => {
   const state = profile.state ?? initialState();
   const defaults = state.defaults;
-  const local = defaults.executor === "api" && (profile.providers ?? sampleProviders).some(p => p.id === defaults.provider && p.local);
+  const local = defaults.executor === "api" && (profile.providers ?? []).some(p => p.id === defaults.provider && p.local);
   return { ...structuredClone(profile), state: structuredClone(state), archived: state.archived,
     executor: local ? "local" : defaults.executor, model: defaults.model ?? "",
     provider: defaults.executor === "api" ? defaults.provider : "anthropic",
@@ -52,7 +44,7 @@ const preferences = (agent: Example): AgentDefaults => agent.executor === "api" 
   : { executor: agent.executor, model: agent.model.trim() || null, effort: agent.effort || null };
 const executors: [Executor, string][] = [["claude", "Claude Code"], ["codex", "Codex"], ["antigravity", "Antigravity"], ["api", "API"], ["local", "Local model"]];
 const nameOf = (agent: Example) => agent.built_in ? t(agent.title) : agent.title;
-const executorName = (agent: Example) => agent.executor === "api" || agent.executor === "local" ? (agent.providers??sampleProviders).find(p=>p.id===agent.provider)?.label ?? agent.provider : executors.find(([id]) => id === agent.executor)![1];
+const executorName = (agent: Example) => agent.executor === "api" || agent.executor === "local" ? (agent.providers??[]).find(p=>p.id===agent.provider)?.label ?? agent.provider : executors.find(([id]) => id === agent.executor)![1];
 const accessName = (access: ChatAccess) => t(
   access === "ask" ? "Asks first"
     : access === "accept-edits" ? "Accept edits"
@@ -74,10 +66,9 @@ export interface ZecaLead { element: HTMLElement; on(): boolean; face(): HTMLCan
 const ZECA = "zeca";
 const face = (agent: Example) => faceCanvas(dress(speciesSet(agent.species), agent.look));
 
-export function createAgentWorkspace(presets: AgentProfile[], back: () => void, backend?: AgentWorkspaceBackend, start: "catalogue" | "editor" | "chat" = "catalogue") {
+export function createAgentWorkspace(presets: AgentProfile[], backend: AgentWorkspaceBackend) {
   const root = el("section", { class: "agent-preview" });
-  let examples: Example[] = presets.filter(p=>backend||p.built_in).map(view);
-  if (!backend && examples[0]) examples.unshift({ ...structuredClone(examples[0]), id: "preview-custom-1", built_in: false, title: t("My developer"), executor: "codex", skills: examples[0].skill_catalog.slice(0, 2) });
+  let examples: Example[] = presets.map(view);
   let selected = examples[0]?.id;
   let serial = 1;
   // The archived stay folded under their own heading until asked for.
@@ -114,13 +105,10 @@ export function createAgentWorkspace(presets: AgentProfile[], back: () => void, 
     const agent = view(profile);
     const index = examples.findIndex(a => a.id === agent.id);
     if (index < 0) examples.unshift(agent); else examples[index] = agent;
-    backend?.changed(profile); return agent;
+    backend.changed(profile); return agent;
   };
-  let chatFor: string | null = null;
   let active = false;
   let skillQuery = "";
-  const panels = new Map<string, ChatPanel>();
-  const chatChoices = new Map<string, { agent: Example; project: string }>();
   const scene = new Scene({ ...FOCUS_SCENE, width: 192, height: 176, wire: null, zeca: { x: 48, wire: 148, scale: 4 }, emotes: false });
   scene.setActive(false);
   const motion = () => scene.setActive(active && !document.hidden && root.isConnected && !!root.querySelector(".agent-preview-hero"));
@@ -146,12 +134,12 @@ export function createAgentWorkspace(presets: AgentProfile[], back: () => void, 
     if(pending||agent?.archived)return; original=agent; defaultsOnly=onlyDefaults; feedback.textContent=""; saveError="";
     const base = agent ?? examples.find(a => a.built_in);
     if (!base) return;
-    draft = { ...structuredClone(base), id: !agent || (agent.built_in && !onlyDefaults) ? `preview-custom-${++serial}` : agent.id, built_in: false, archived: false,
+    draft = { ...structuredClone(base), id: !agent || (agent.built_in && !onlyDefaults) ? `draft-${++serial}` : agent.id, built_in: false, archived: false,
       title: !agent ? "" : agent.built_in && !onlyDefaults ? t("{name} copy", { name: nameOf(agent) }) : agent.title,
       access: !agent || (agent.built_in && !onlyDefaults) ? "ask" : agent.access,
       instructions: !agent ? "" : agent.built_in ? t(agent.instructions) : agent.instructions, skills: !agent ? [] : structuredClone(agent.skills) };
     if (!agent) { draft.executor="claude"; draft.model=""; draft.effort=""; draft.provider="anthropic"; }
-    skillQuery = ""; chatFor = null; draftStart = JSON.stringify(draft); draw();
+    skillQuery = ""; draftStart = JSON.stringify(draft); draw();
     root.querySelector<HTMLInputElement>(".agent-preview-editor input")?.focus();
   };
   const defaults = (agent: Example, modelField: HTMLLabelElement) => {
@@ -161,7 +149,7 @@ export function createAgentWorkspace(presets: AgentProfile[], back: () => void, 
     const paintProvider = () => {
       provider.replaceChildren(); effort.hidden=agent.executor==="api"||agent.executor==="local";
       if (agent.executor === "api" || agent.executor === "local") provider.append(select(t("Provider"),
-        (agent.providers??sampleProviders).filter(p=>p.local===(agent.executor==="local")).map(p=>[p.id,p.label]), agent.provider, value => { agent.provider = value; }));
+        (agent.providers??[]).filter(p=>p.local===(agent.executor==="local")).map(p=>[p.id,p.label]), agent.provider, value => { agent.provider = value; }));
       capsHost.replaceChildren(renderCapsMatrix(agent.executor));
     };
     paintProvider();
@@ -173,7 +161,7 @@ export function createAgentWorkspace(presets: AgentProfile[], back: () => void, 
       modelField,
       effort,
       capsHost,
-      el("p", { class: "note", text: backend?t("Defaults apply to new conversations. GitHub access is selected separately for each specialist."):t("Use these defaults for new conversations. You can choose another executor or model in Chat.") }));
+      el("p", { class: "note", text: t("Defaults apply to new conversations. GitHub access is selected separately for each specialist.") }));
   };
   // Keep each model field with its defaults form rather than a shared mutable selection.
   const defaultFields = (agent: Example) => {
@@ -271,17 +259,16 @@ export function createAgentWorkspace(presets: AgentProfile[], back: () => void, 
     const appearance = el("section", { class: "agent-preview-appearance" }, portrait(agent),
       select(t("Species"), SPECIES.map(s => [s.id, t(s.name)]), agent.species, value => { agent.species = value; scene.update([], null, { clip: "idle", agent: "other", set: dress(speciesSet(value), agent.look) }); }),
       select(t("Accessory"), LOOK_GROUPS.flatMap(g => g.looks).filter(l => l.value !== "auto").map(l => [l.value, t(l.label)]), agent.look, value => { agent.look = value; scene.update([], null, { clip: "idle", agent: "other", set: dress(speciesSet(agent.species), value) }); }));
-    const editsAccess = !!backend && !!original && (defaultsOnly || !original.built_in);
+    const editsAccess = !!original && (defaultsOnly || !original.built_in);
     const tiers: ChatAccess[] = capsOf(agent.executor).acceptEdits || agent.access === "accept-edits" ? ["ask", "accept-edits", "policies", "full"] : ["ask", "policies", "full"];
     const access = select(t("Access for this profile"), tiers.map(level => [level, accessName(level)]), agent.access, value => { agent.access = value as ChatAccess; });
-    const save = el("button", { class: "btn primary agent-save-btn" }, icon("check", 14, 2.2), el("span", { text: !backend ? t("Save preview") : defaultsOnly ? t("Save defaults") : t("Save profile") })); save.type = "submit";
+    const save = el("button", { class: "btn primary agent-save-btn" }, icon("check", 14, 2.2), el("span", { text: defaultsOnly ? t("Save defaults") : t("Save profile") })); save.type = "submit";
     const commit = (): Promise<boolean> => {
       if(pending)return Promise.resolve(false);
       if (!agent.title.trim() || !agent.instructions.trim() || new TextEncoder().encode(agent.title).length > 160 || new TextEncoder().encode([agent.instructions, ...agent.skills.map(s => s.content)].join("\n\n")).length > 32768) {
         error.textContent = t("Use a name up to 160 bytes and non-empty instructions up to 32768 bytes."); return Promise.resolve(false);
       }
       agent.title=agent.title.trim();
-      if(!backend){const i=examples.findIndex(a=>a.id===agent.id);if(i<0)examples.unshift(agent);else examples[i]=agent;selected=agent.id;draft=null;query="";draw();return Promise.resolve(true);}
       const values={title:agent.title,instructions:agent.instructions,species:agent.species,look:agent.look,skill_ids:agent.skills.map(s=>s.id)};
       const edit:AgentProfileEdit=!original?{action:"create",...values}:original.built_in?{action:"copy",preset:original.id,...values}:{action:"update",id:Number(original.id.slice(7)),revision:original.revision,...values};
       const expected=(!original||original.built_in)&&!defaultsOnly?0:original?.state?.version??0;
@@ -306,72 +293,16 @@ export function createAgentWorkspace(presets: AgentProfile[], back: () => void, 
     testBtn.type = "button";
     form.append(el("div", { class: `agent-preview-editor-grid${defaultsOnly ? " is-defaults" : ""}` },
       el("div", { class: "agent-preview-fields" }, ...(defaultsOnly?[portrait(agent)]:[name,instructions,styleChips,skills(agent)])),
-      el("aside", { class: "agent-preview-aside" }, ...(defaultsOnly?[]:[appearance]), defaultFields(agent), ...(!backend || editsAccess ? [access] : [el("p",{class:"note agent-perm-note"},icon("lock",14,1.9),el("span",{text:t("A new specialist starts with Asks first. Change it once it is saved.")}))]))),
+      el("aside", { class: "agent-preview-aside" }, ...(defaultsOnly?[]:[appearance]), defaultFields(agent), ...(editsAccess ? [access] : [el("p",{class:"note agent-perm-note"},icon("lock",14,1.9),el("span",{text:t("A new specialist starts with Asks first. Change it once it is saved.")}))]))),
       el("footer", { class: "agent-preview-save" }, error, save, (() => { const c = button(t("Cancel"), () => { if(!pending) leave(() => {}); }); c.className = "btn secondary agent-cancel-btn"; return c; })(), el("div", { class: "specialist-save-tools" }, previewPromptBtn, testBtn)));
     return form;
-  };
-  const chat = (agent: Example) => {
-    let panel = panels.get(agent.id);
-    if (!panel) {
-      panel = new ChatPanel({ keyboard() {}, models: async () => [], pick: async () => ({}), setPick: async () => {},
-        conversations: async () => [], rename: async () => {}, remove: async () => false,
-        open: async () => { throw new Error("Preview conversations are kept in this panel."); },
-        reset: async () => "claude", stop: async () => {}, decide() {},
-        send: async () => { panel!.receive({ kind: "text", text: t("Preview only. Your message was not sent to a model.") }); panel!.receive({ kind: "done" }); },
-      }, () => {
-        if (!panel) return;
-        const started = panel.element.classList.contains("has-messages");
-        for (const control of panel.element.querySelectorAll<HTMLInputElement | HTMLSelectElement>(".agent-preview-chat-controls input, .agent-preview-chat-controls select")) {
-          if (control.getAttribute("aria-label") !== t("Access for this profile")) control.disabled = started;
-        }
-      }, { window: "nest", specialist: { name: nameOf(agent), revision: agent.revision, species: agent.species, look: agent.look } });
-      panels.set(agent.id, panel);
-    }
-    const retained = chatChoices.get(agent.id) ?? { agent: { ...agent }, project: "" };
-    chatChoices.set(agent.id, retained);
-    const choices = retained.agent;
-    const provider = el("div", { class: "agent-preview-chat-provider" });
-    const paintProvider = () => {
-      provider.replaceChildren();
-      if (choices.executor !== "api" && choices.executor !== "local") { provider.hidden = true; return; }
-      provider.hidden = false;
-      const available = (agent.providers ?? sampleProviders).filter(p => p.local === (choices.executor === "local"));
-      if (!available.some(p => p.id === choices.provider)) choices.provider = available[0].id;
-      provider.append(select(t("Provider"), available.map(p => [p.id, p.label]), choices.provider, value => { choices.provider = value; }));
-      provider.querySelector("span")?.classList.add("agent-preview-sr-only");
-    };
-    paintProvider();
-    const heading = el("div", { class: "agent-preview-chat-controls" }, button(nameOf(agent), () => { chatFor = null; draw(); }),
-      select(t("Executor"), executors.map(([id, name]) => [id, id === "local" ? t("Local model") : name]), choices.executor, value => { choices.executor = value as Executor; paintProvider(); }), provider,
-      field(t("Model"), choices.model, value => { choices.model = value; }),
-      select(t("Project"), [["", t("No project")], ["example", t("Example project")]], retained.project, value => { retained.project = value; }),
-      select(t("Access for this profile"), (["ask", "policies", "full"] as ChatAccess[]).map(level => [level, accessName(level)]), choices.access, value => { choices.access = value as ChatAccess; agent.access = choices.access; }),
-      button(t("New conversation"), () => { panels.get(agent.id)?.toggle(false); panels.delete(agent.id); chatChoices.delete(agent.id); draw(); }));
-    for (const label of heading.querySelectorAll("label")) label.querySelector("span")?.classList.add("agent-preview-sr-only");
-    const modelInput = heading.querySelector<HTMLInputElement>('input[aria-label="'+t("Model")+'"]');
-    if (modelInput) modelInput.placeholder = t("Default model");
-    panel.element.querySelector(".chat-head")!.replaceChildren(heading);
-    const caption = panel.element.querySelector<HTMLElement>(".chat-caption");
-    if (caption) caption.textContent = t("Choose an executor and an optional project for this conversation.");
-    panel.element.querySelector(".log-box")?.prepend(panel.perchSlot);
-    panel.perchSlot.replaceChildren(portrait(agent));
-    panel.setEnabled(!agent.archived); panel.toggle(true);
-    const started = panel.element.classList.contains("has-messages");
-    for (const control of heading.querySelectorAll<HTMLInputElement | HTMLSelectElement>("input, select")) if (control.getAttribute("aria-label") !== t("Access for this profile")) control.disabled = started;
-    const attach = button(t("Attach an example file"), () => panel!.attach(["preview-notes.txt"])); attach.className = "attach"; attach.setAttribute("aria-label", t("Attach an example file")); attach.replaceChildren(icon("clip", 16, 2));
-    const row = panel.element.querySelector(".composer-row")!; if (!row.querySelector(".attach")) row.prepend(attach);
-    return el("div", { class: "nest-chat agent-preview-chat" }, panel.element);
   };
   const openSpecialistChat = (agent: Example) => {
     if (agent.archived) return;
     selected = agent.id;
-    if (backend) {
-      if (pending) return;
-      busy(true); feedback.textContent = "";
-      void backend.open(agent).then(() => busy(false), error => { busy(false); feedback.textContent = String(error); });
-      return;
-    }
-    chatFor = agent.id; draw();
+    if (pending) return;
+    busy(true); feedback.textContent = "";
+    void backend.open(agent).then(() => busy(false), error => { busy(false); feedback.textContent = String(error); });
   };
   // The roster is the Nest's list and detail: who works for you at the left, the one picked at the right.
   const catalogue = () => {
@@ -393,7 +324,6 @@ export function createAgentWorkspace(presets: AgentProfile[], back: () => void, 
     });
     const changeState = (agent:Example,change:AgentStateChange) => {
       if(pending)return;
-      if(!backend){agent.archived=change.action==="archive"?change.archived:agent.archived;if(agent.archived)showArchived=true;paintResults();return;}
       busy(true); feedback.textContent="";
       void backend.state(agent.id,agent.state?.version??0,change).then(state=>{replace({...agent,state});pending=false;selected=agent.id;if(state.archived)showArchived=true;draw();},failure=>{busy(false);feedback.textContent=errorText(failure);});
     };
@@ -419,7 +349,7 @@ export function createAgentWorkspace(presets: AgentProfile[], back: () => void, 
         executorName,
         accessName,
         onOpenChat: openSpecialistChat,
-        onShowSession: backend?.showSession,
+        onShowSession: backend.showSession,
         onEdit: (target, onlyDefaults = false) => begin(target, onlyDefaults),
         onChangeState: changeState,
         onRepaint: paintDetail,
@@ -476,7 +406,7 @@ export function createAgentWorkspace(presets: AgentProfile[], back: () => void, 
     const create = button(t("Create specialist"), () => begin(null));
     create.className = "btn specialist-rail-create"; create.replaceChildren(icon("plus", 13, 2.2), el("span", { text: t("Create specialist") }));
     const rail = el("aside", { class: "specialist-rail" }, el("h2", { class: "specialist-rail-title", text: t("Specialists") }),
-      el("div", { class: "specialist-rail-actions" }, create, backend?.routinesButton?.() ?? null), search, list);
+      el("div", { class: "specialist-rail-actions" }, create, backend.routinesButton?.() ?? null), search, list);
     rail.setAttribute("aria-label", t("Specialists"));
     paintResults();
     return el("div", { class: "specialist-roster" }, rail, detail);
@@ -484,39 +414,31 @@ export function createAgentWorkspace(presets: AgentProfile[], back: () => void, 
   function draw() {
     scene.setActive(false);
     refreshCards = null;
-    const agent = examples.find(a => a.id === chatFor);
-    const backText = chatFor || draft ? t("Back to specialists") : t("Close preview");
-    const backBtn = backend && !draft && !chatFor ? null : button(backText, () => {
-      if (chatFor) { panels.get(chatFor)?.toggle(false); chatFor = null; draw(); }
-      else if (draft) leave(() => {});
-      else { visible(false); back(); }
-    });
-    if (backBtn) { backBtn.className = "btn secondary agent-back-btn"; backBtn.replaceChildren(icon("arrowLeft", 13, 2), el("span", { text: backText })); }
-    const roster = !draft && !agent;
-    root.classList.toggle("is-roster", roster);
+    root.classList.toggle("is-roster", !draft);
+    if (!draft) { root.replaceChildren(catalogue()); if (pending) busy(true); motion(); return; }
+    const backBtn = button(t("Back to specialists"), () => leave(() => {}));
+    backBtn.className = "btn secondary agent-back-btn"; backBtn.replaceChildren(icon("arrowLeft", 13, 2), el("span", { text: t("Back to specialists") }));
     // Each editor says what it edits: a new specialist, a copy of a template, one of yours, or only its defaults.
-    const title = !draft ? t("Chat") : defaultsOnly && original ? t("Conversation defaults: {name}", { name: nameOf(original) })
+    const title = defaultsOnly && original ? t("Conversation defaults: {name}", { name: nameOf(original) })
       : !original ? t("New specialist") : original.built_in ? t("Copy of {name}", { name: nameOf(original) }) : t("Edit {name}", { name: nameOf(original) });
-    root.replaceChildren(...(backend?[]:[el("div", { class: "agent-preview-banner" }, el("span", { text: t("Design preview. Examples stay here; your specialists and settings are unchanged.") }), roster ? backBtn : null)]),
-      ...(roster ? [] : [el("header", { class: "agent-preview-heading" }, el("div", {}, el("h1", { class: "agent-studio-heading" }, icon("bird", 20, 1.9), el("span", { text: title })),
-        ...(draft && !defaultsOnly ? [el("p", { class: "note", text: t("Give each specialist a role, a look and its own way of working.") })] : [])), backBtn)]),
-      draft ? editor(draft) : agent ? chat(agent) : catalogue());
+    root.replaceChildren(el("header", { class: "agent-preview-heading" }, el("div", {}, el("h1", { class: "agent-studio-heading" }, icon("bird", 20, 1.9), el("span", { text: title })),
+      ...(defaultsOnly ? [] : [el("p", { class: "note", text: t("Give each specialist a role, a look and its own way of working.") })])), backBtn),
+      editor(draft));
     if(pending)busy(true);
     motion();
   }
   /** Drops the draft (asking first when it has changes), then goes on. */
   function leave(proceed: () => void) {
-    const discard = () => { draft = null; saveError = ""; saveCurrent = null; draw(); backend?.reload(); };
+    const discard = () => { draft = null; saveError = ""; saveCurrent = null; draw(); backend.reload(); };
     if (pending) return;
     if (!draft) { proceed(); return; }
     if (!dirty()) { discard(); proceed(); return; }
     askLeave(() => saveCurrent?.() ?? Promise.resolve(false), discard, proceed);
   }
-  function visible(on: boolean) { active = on; for (const panel of panels.values()) panel.toggle(on && panel === panels.get(chatFor ?? "")); motion(); }
-  if (start === "editor") begin(examples[0] ?? null);
-  else { if (start === "chat") chatFor = selected ?? null; draw(); }
+  function visible(on: boolean) { active = on; motion(); }
+  draw();
   return { element: root, visible, relabel: draw,
-    setZeca(lead: ZecaLead) { zeca = lead; lead.watch(() => refreshCards?.()); if (!draft && !chatFor) draw(); },
+    setZeca(lead: ZecaLead) { zeca = lead; lead.watch(() => refreshCards?.()); if (!draft) draw(); },
     /** Only unsaved changes stop a leave; a draft left as it opened just closes. */
     beforeLeave(proceed: () => void) { if (dirty() && !pending) leave(proceed); else proceed(); },
     update(rows: AgentProfile[]) {
@@ -554,9 +476,7 @@ export function createAgentWorkspace(presets: AgentProfile[], back: () => void, 
       const now = examples.map(a => { const l = specialistLiveState(a, next); return `${a.id}:${l.column}:${l.tone}:${l.statusLine}:${l.session?.project ?? ""}`; }).join("|");
       if (now === liveSeen) return;
       liveSeen = now;
-      if (!pending && !draft && !chatFor) {
-        refreshCards?.();
-      }
+      if (!pending && !draft) refreshCards?.();
     },
   };
 }

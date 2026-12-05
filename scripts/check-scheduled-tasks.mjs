@@ -345,7 +345,7 @@ assert.equal(outcomeWords(null), "Not run yet.");
       state: { version: 1, defaults: { executor: "claude", model: null, effort: null }, archived: false },
       github: { version: 0, enabled: false, repository: "", host: "", account: "" }, connector_snapshots: {}, providers: [],
     }]),
-    () => {}, undefined, undefined, undefined, undefined, undefined, undefined, undefined,
+    undefined, undefined, undefined, undefined, undefined, undefined, undefined,
     {
       labOn: () => true,
       list: () => Promise.resolve({

@@ -1189,4 +1189,3 @@ window.addEventListener("focus", () => {
   for (const a of AGENTS) if (!panels.get(a.kind)?.pending) void refresh(ctx, a.kind);
 });
 
-if (import.meta.env.DEV && import.meta.env.VITE_AGENTS_PREVIEW === "1") void Bridge.openNest("flock-profiles");

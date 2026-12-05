@@ -285,7 +285,7 @@ void restoreNavigation(Bridge.onNestTab, Bridge.nestTabReady, tab => {
   navigationReady = true;
   ++navigationRevision;
   asked = tab;
-  nest.open(import.meta.env.DEV && import.meta.env.VITE_AGENTS_PREVIEW === "1" ? "flock-profiles" : tab);
+  nest.open(tab);
 }, () => navigationRevision, asked);
 Bridge.onMemory(() => nest.memoryChanged());
 Bridge.onChatTitled(() => nest.chatTitled());

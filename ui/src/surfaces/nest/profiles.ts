@@ -12,7 +12,7 @@ export interface ProfilesRoutinesBackend extends Omit<NestRoutinesApi, "back" | 
 }
 
 export function createProfiles(
-  load: () => Promise<AgentProfile[]>, back: () => void,
+  load: () => Promise<AgentProfile[]>,
   save?: AgentWorkspaceBackend["save"], setAccess?: AgentWorkspaceBackend["access"],
   openChat?: (profile: AgentProfile) => void | Promise<void>, changed?: (profile: AgentProfile) => void,
   setState?: AgentWorkspaceBackend["state"],
@@ -103,16 +103,11 @@ export function createProfiles(
     void load().then(rows => {
       if (mine !== request) return;
       pending = false;
-      const first = workspace === null;
       if (workspace) workspace.update(rows);
-      else { workspace = createAgentWorkspace(rows, back, backend); workspace.updateSessions(lastSessions); if (zeca) workspace.setZeca(zeca); }
+      else { workspace = createAgentWorkspace(rows, backend); workspace.updateSessions(lastSessions); if (zeca) workspace.setZeca(zeca); }
       if (selected) { workspace.select(selected); selected = null; }
       rows.forEach(profile => changed?.(profile)); draw();
       refreshCount();
-      if (first && import.meta.env.DEV && import.meta.env.VITE_AGENTS_PREVIEW === "1" && import.meta.env.VITE_AGENTS_PREVIEW_START === "github")
-        queueMicrotask(() => element.querySelector<HTMLInputElement>('[aria-label="' + t("GitHub repository") + '"]')?.scrollIntoView({ block: "center" }));
-      if (first && import.meta.env.DEV && import.meta.env.VITE_AGENTS_PREVIEW === "1" && ["chat", "setup"].includes(import.meta.env.VITE_AGENTS_PREVIEW_START) && rows[0])
-        void backend.open(rows[0]).then(() => { if (import.meta.env.VITE_AGENTS_PREVIEW_START === "setup") document.querySelector<HTMLButtonElement>(".chat-controls .model")?.click(); }).catch(error => element.append(viewState("error", t("Could not load {name}.", { name: t("Chat") }), String(error))));
     }, () => { if (mine === request) { pending = false; failed = true; draw(); } });
   }
   draw();

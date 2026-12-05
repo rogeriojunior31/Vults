@@ -21,7 +21,7 @@ export interface SpecialistDetailAgent extends AgentProfile {
 export interface SpecialistDetailContext {
   agent: SpecialistDetailAgent;
   sessions: readonly SessionView[];
-  backend?: AgentWorkspaceBackend;
+  backend: AgentWorkspaceBackend;
   pending: () => boolean;
   setBusy: (value: boolean) => void;
   feedback: HTMLElement;
@@ -87,7 +87,7 @@ export function renderSpecialistDetail(ctx: SpecialistDetailContext): HTMLElemen
   const { agent, sessions, backend, feedback } = ctx;
   const live = specialistLiveState(agent, sessions);
   const hasConnectors = Boolean(
-    (backend?.github || backend?.snapshot) && ["developer", "reviewer"].includes(agent.id),
+    (backend.github || backend.snapshot) && ["developer", "reviewer"].includes(agent.id),
   );
   const enabledConnectors = activeConnectorCount(agent);
   const instructionsText = agent.built_in ? t(agent.instructions) : agent.instructions;
@@ -106,9 +106,7 @@ export function renderSpecialistDetail(ctx: SpecialistDetailContext): HTMLElemen
 
   const primaryText = agent.archived
     ? t("Restore specialist")
-    : backend
-      ? t("Open specialist chat")
-      : t("Open preview chat");
+    : t("Open specialist chat");
   const primary = mkButton(
     primaryText,
     () => {
@@ -130,7 +128,7 @@ export function renderSpecialistDetail(ctx: SpecialistDetailContext): HTMLElemen
   const actionRow = el("div", { class: "specialist-hub-actions" }, primary);
   const moreActions: HTMLElement[] = [];
   if (!agent.archived) actionRow.append(edit);
-  if (backend && agent.built_in) {
+  if (agent.built_in) {
     const defBtn = mkButton(t("Conversation defaults"), () => ctx.onEdit(agent, true));
     defBtn.className = "btn secondary agent-detail-act";
     defBtn.replaceChildren(icon("gear", 13, 2), el("span", { text: t("Conversation defaults") }));
@@ -144,7 +142,7 @@ export function renderSpecialistDetail(ctx: SpecialistDetailContext): HTMLElemen
     arch.replaceChildren(icon("archive", 13, 2), el("span", { text: t("Archive specialist") }));
     moreActions.push(arch);
   }
-  if (backend && agent.archived) {
+  if (agent.archived) {
     const viewBtn = mkButton(t("View conversations"), () => {
       if (!ctx.pending()) {
         void backend.open(agent).catch((error) => {
@@ -449,7 +447,7 @@ export function renderSpecialistDetail(ctx: SpecialistDetailContext): HTMLElemen
   // --- Tab 3: Connections (Clean Connector Cards preserving exact fieldset/button contracts) ---
   const connectionsPanel = el("div", { class: "specialist-tab-panel specialist-conn-stack" });
 
-  if (backend?.github && ["developer", "reviewer"].includes(agent.id)) {
+  if (backend.github && ["developer", "reviewer"].includes(agent.id)) {
     const grant = agent.github ?? { version: 0, enabled: false, repository: "", host: "", account: "" };
     const repository = el("input");
     repository.value = grant.repository;
@@ -511,7 +509,7 @@ export function renderSpecialistDetail(ctx: SpecialistDetailContext): HTMLElemen
     );
   }
 
-  if (backend?.snapshot && ["developer", "reviewer"].includes(agent.id)) {
+  if (backend.snapshot && ["developer", "reviewer"].includes(agent.id)) {
     for (const provider of ["gitlab", "gitea"] as const) {
       const grant = agent.connector_snapshots?.[provider] ?? {
         version: 0,
@@ -614,7 +612,7 @@ export function renderSpecialistDetail(ctx: SpecialistDetailContext): HTMLElemen
     text: accessDescription(agent.access),
   });
 
-  if (backend && !agent.archived) {
+  if (!agent.archived) {
     const caps = capsOf(agent.executor);
     const tiers: ChatAccess[] =
       caps.acceptEdits || agent.access === "accept-edits"
@@ -715,7 +713,7 @@ export function renderSpecialistDetail(ctx: SpecialistDetailContext): HTMLElemen
     ),
     runtimeList,
     renderCapsMatrix(agent.executor),
-    ...(backend && agent.executor !== "claude"
+    ...(agent.executor !== "claude"
       ? [
           el(
             "p",

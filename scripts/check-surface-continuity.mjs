@@ -110,7 +110,6 @@ const bundles = await build({ configFile: false, root, logLevel: "silent",
       export { setMusic, emoteFor } from ${source("island/behavior.ts")};
       export { badgeOf } from ${source("island/views.ts")};
       export { createNow } from ${source("island/now.ts")};
-      export { createAgentPreview } from ${source("surfaces/nest/agent-preview.ts")};
       export { createProfiles } from ${source("surfaces/nest/profiles.ts")};
       export { settingsQuick } from ${source("island/quick.ts")};
       export { focusCard, questionBody } from ${source("island/views.ts")};
@@ -140,7 +139,7 @@ const bundles = await build({ configFile: false, root, logLevel: "silent",
   build: { write: false, minify: false, lib: { entry: "continuity-entry", formats: ["es"] } },
 });
 const chunk = bundles[0].output.find(part => part.type === "chunk");
-const { specialistBackend, createAgentPreview, toggle, speciesSet, dress, createProfiles, settingsQuick, createMeetings, setDayPart, setMusic, emoteFor, badgeOf, createNow, focusCard, questionBody, applyTheme, sidePanel, paletteItems, settingsRow, settingsRowLink, SETTINGS_INDEX, NEST_TABS, tabByKey, createWeek, createMemory, createConnections, createRecent, createNest, ChatPanel, Scene, Sky, Clock, SPECIES, temper, birdTouch, TINTS, tintOf, savedClose, savedTransition, fsm, dock } = await import(`data:text/javascript;base64,${Buffer.from(chunk.code).toString("base64")}`);
+const { specialistBackend, toggle, speciesSet, dress, createProfiles, settingsQuick, createMeetings, setDayPart, setMusic, emoteFor, badgeOf, createNow, focusCard, questionBody, applyTheme, sidePanel, paletteItems, settingsRow, settingsRowLink, SETTINGS_INDEX, NEST_TABS, tabByKey, createWeek, createMemory, createConnections, createRecent, createNest, ChatPanel, Scene, Sky, Clock, SPECIES, temper, birdTouch, TINTS, tintOf, savedClose, savedTransition, fsm, dock } = await import(`data:text/javascript;base64,${Buffer.from(chunk.code).toString("base64")}`);
 const scenes = new WeakMap(), active = new WeakMap();
 const updateScene = Scene.prototype.update, activateScene = Scene.prototype.setActive;
 Scene.prototype.update = function (...args) { scenes.set(this.canvas, this); return updateScene.apply(this, args); };
@@ -2192,8 +2191,8 @@ console.log("check-surface-continuity: Quick picker arrows/Home/End, IME, explic
 
 {
  const fixture={id:"developer",built_in:true,revision:1,title:"Developer",about:"Focused changes",species:"atratus",look:"none",instructions:"Inspect changes.",skills:[],skill_catalog:[{id:"verify-change",revision:1,title:"Verify",content:"Run focused checks"}],access:"full",state:{version:0,defaults:{executor:"claude",model:null,effort:null},archived:false},providers:[{id:"openai",label:"OpenAI",local:false},{id:"xai",label:"xAI",local:false},{id:"ollama",label:"Ollama",local:true}]};
- const reads=[],writes=[],states=[],accesses=[];let opened=0,returned=0,live=false,reloadFailure=false;let catalog=[fixture];
- const profiles=createProfiles(()=>live?(reloadFailure?Promise.reject("offline"):Promise.resolve(catalog)):new Promise((resolve,reject)=>reads.push({resolve,reject})),()=>returned++,
+ const reads=[],writes=[],states=[],accesses=[];let opened=0,live=false,reloadFailure=false;let catalog=[fixture];
+ const profiles=createProfiles(()=>live?(reloadFailure?Promise.reject("offline"):Promise.resolve(catalog)):new Promise((resolve,reject)=>reads.push({resolve,reject})),
   (edit,preferences)=>new Promise((resolve,reject)=>writes.push({edit,preferences,resolve,reject})),
   (...args)=>new Promise((resolve,reject)=>accesses.push({args,resolve,reject})),async()=>{opened++;throw new Error("Profile session unavailable.");},()=>{},
   (...args)=>new Promise((resolve,reject)=>states.push({args,resolve,reject})));
@@ -2233,14 +2232,14 @@ console.log("check-surface-continuity: Quick picker arrows/Home/End, IME, explic
  click("Archived");assert.ok(profiles.element.textContent.includes("View conversations"));assert.equal(nodes(profiles.element).some(n=>n.textContent==="Edit specialist"),false);
  click("Restore specialist");assert.deepEqual(states[1].args,["custom-7",2,{action:"archive",archived:false}]);states[1].resolve({...custom.state,version:3,archived:false});await tick();
  click("Archive specialist");states[2].reject("storage");await tick();assert.ok(profiles.element.textContent.includes("Archive specialist"),"A failed archive leaves the agent active");
- click("Create specialist");assert.equal(field("Specialist name").value,"");assert.equal(field("Instructions").value,"");field("Specialist name").value="Original";field("Specialist name").fire("input");field("Instructions").value="My instructions";field("Instructions").fire("input");submit();assert.equal(writes[3].edit.action,"create");assert.equal("preset"in writes[3].edit,false);writes[3].reject("storage");await tick();click("Cancel");nodes(document.body).find(n=>n.tagName==="BUTTON"&&n.textContent==="Discard and leave").click();await tick();assert.ok(!nodes(profiles.element).some(n=>n.tagName==="BUTTON"&&n.textContent==="Back to Flock"),"Specialists has its own tab: no way back to the Flock");assert.equal(returned,0);
+ click("Create specialist");assert.equal(field("Specialist name").value,"");assert.equal(field("Instructions").value,"");field("Specialist name").value="Original";field("Specialist name").fire("input");field("Instructions").value="My instructions";field("Instructions").fire("input");submit();assert.equal(writes[3].edit.action,"create");assert.equal("preset"in writes[3].edit,false);writes[3].reject("storage");await tick();click("Cancel");nodes(document.body).find(n=>n.tagName==="BUTTON"&&n.textContent==="Discard and leave").click();await tick();assert.ok(!nodes(profiles.element).some(n=>n.tagName==="BUTTON"&&n.textContent==="Back to Flock"),"Specialists has its own tab: no way back to the Flock");
  assert.equal(fixture.access,"full","Native catalog inputs are never mutated optimistically");profiles.visible(false);profiles.element.remove();
 }
 {
  // An own profile sets its access in the editor, saved with the rest; a running specialist leads to the Flock.
  const own={id:"custom-3",built_in:false,revision:2,title:"Mine",about:"Custom agent profile",species:"atratus",look:"none",instructions:"Help.",skills:[],skill_catalog:[],access:"ask",state:{version:1,defaults:{executor:"claude",model:null,effort:null},archived:false}};
  const accesses=[],shown=[];
- const profiles=createProfiles(async()=>[own],()=>{},async edit=>({...own,...edit,id:"custom-3"}),async(...args)=>{accesses.push(args);},async()=>{},()=>{},async()=>own.state);
+ const profiles=createProfiles(async()=>[own],async edit=>({...own,...edit,id:"custom-3"}),async(...args)=>{accesses.push(args);},async()=>{},()=>{},async()=>own.state);
  document.body.replaceChildren(profiles.element);profiles.visible(true);await tick();
  const zecaLead={element:document.createElement("section"),on:()=>true,face:()=>document.createElement("canvas"),watch(){}};
  profiles.link(zecaLead,session=>shown.push(session.id));await tick();
@@ -2268,7 +2267,7 @@ console.log("check-surface-continuity: native agents lazy reads/retry, defaults 
   };
   try {
     const preset = {id:"developer",built_in:true,revision:1,title:"Developer",about:"Description",species:"atratus",look:"none",instructions:"Instructions",skills:[],skill_catalog:[]};
-    const profiles = createProfiles(async () => [preset], () => {}, async () => preset);
+    const profiles = createProfiles(async () => [preset], async () => preset);
     document.body.append(profiles.element);profiles.visible(true);await tick();
     profiles.element.querySelector(".agent-preview-card").click();profiles.element.querySelector("[data-preview-edit]").click();
     const species = profiles.element.querySelector('[aria-label="Species"]'), look = profiles.element.querySelector('[aria-label="Accessory"]');
@@ -2598,52 +2597,6 @@ for(const [status,label] of [["queued","In merge queue"],["accepted_pending_veri
 }
 console.log("check-surface-continuity: queued and pending merges stay distinct, disabled and retained after offer refresh");
 
-// The agent proposal exercises the production scene and Chat without bridge writes or model calls.
-{
- const fixtures=[{id:"developer",built_in:true,revision:1,title:"Developer",about:"Focused changes with clear checks and explanations.",species:"atratus",look:"none",instructions:"Implement the requested change within the selected project. Explain the result, checks and remaining limitations.",skills:[],skill_catalog:[{id:"verify-change",revision:1,title:"Verify the change",content:"Choose checks that exercise the changed behavior. Report what passed and distinguish automated checks from manual validation."}],access:"ask"}];
- const original=JSON.stringify(fixtures);let closed=0;
- const preview=createAgentPreview(fixtures,()=>{closed++;});
- document.body.replaceChildren(preview.element);preview.visible(true);
- const buttons=()=>nodes(preview.element).filter(n=>n.tagName==="BUTTON");
- const click=text=>{const node=buttons().find(n=>n.textContent===text);assert.ok(node,`Missing preview action: ${text}`);node.click();};
- const field=label=>preview.element.querySelector(`[aria-label="${label}"]`);
- assert.equal(preview.element.querySelectorAll(".agent-preview-card").length,2);
- assert.ok(preview.element.textContent.includes("Design preview."));
- click("Edit specialist");
- const name=field("Specialist name");name.value="Retained preview draft";name.fire("input");
- const search=field("Search skills");search.value="missing";search.fire("input");
- assert.ok(preview.element.textContent.includes("No matching skills."));
- assert.equal(name.value,"Retained preview draft");
- search.value="";search.fire("input");
- const check=field("Verify the change");check.checked=false;check.fire("change");
- assert.ok(preview.element.textContent.includes("0 selected"));
- field("Verify the change").checked=true;field("Verify the change").fire("change");
- const executor=field("Executor");executor.value="api";executor.fire("change");
- const provider=field("Provider");provider.value="openai";provider.fire("change");
- const model=field("Default model");model.value="preview-model";model.fire("input");
- preview.element.querySelector("form").fire("submit",{preventDefault(){}});
- assert.ok(preview.element.textContent.includes("Retained preview draft"));assert.ok(preview.element.textContent.includes("preview-model"));
- assert.ok(preview.element.textContent.includes("OpenAI"));
- click("Edit specialist");field("Specialist name").value="Discarded change";field("Specialist name").fire("input");click("Cancel");nodes(document.body).find(n=>n.tagName==="BUTTON"&&n.textContent==="Discard and leave").click();
- assert.ok(!preview.element.textContent.includes("Discarded change"));
- click("Open preview chat");
- field("Project").value="example";field("Project").fire("change");
- const input=preview.element.querySelector("textarea");input.value="Local preview message";input.fire("input");
- input.fire("keydown",{key:"Enter",preventDefault(){},stopPropagation(){}});await tick();
- assert.ok(preview.element.textContent.includes("Preview only. Your message was not sent to a model."));
- click("Back to specialists");click("Open preview chat");
- assert.ok(preview.element.textContent.includes("Local preview message"));assert.equal(field("Project").value,"example");
- assert.equal(field("Project").disabled,true);assert.equal(field("Executor").disabled,true);assert.equal(Boolean(field("Access for this profile").disabled),false);
- click("Back to specialists");click("Archive specialist");assert.ok(preview.element.textContent.includes("Restore specialist"));click("Restore specialist");
- assert.ok(preview.element.textContent.includes("Open preview chat"));
- const agentSearch=field("Search specialists");agentSearch.value="no match";agentSearch.fire("input");
- assert.ok(preview.element.textContent.includes("No matching specialists."));
- assert.equal(JSON.stringify(fixtures),original,"Preview edits, skills, preferences and archive never mutate the real catalog");
- click("Create specialist");field("Specialist name").value="Blank agent";field("Specialist name").fire("input");field("Instructions").value="Use only the selected project.";field("Instructions").fire("input");
- preview.element.querySelector("form").fire("submit",{preventDefault(){}});assert.ok(preview.element.textContent.includes("Blank agent"));
- click("Close preview");assert.equal(closed,1);preview.visible(false);
-}
-console.log("check-surface-continuity: agent proposal keeps real data unchanged through search, draft cancel/save, skill filtering, defaults, simulated Chat, retained messages/project and archive/restore");
 
 {
  const profile={id:"developer",built_in:true,revision:1,title:"Developer",species:"atratus",look:"none",access:"ask",state:{version:0,defaults:{executor:"claude",model:null,effort:null},archived:false},providers:[{id:"ollama",label:"Ollama",local:true}]};
@@ -2740,7 +2693,7 @@ console.log("check-surface-continuity: scoped specialist file chooser, duplicate
 {
  const grant={version:0,enabled:false,repository:"",host:"",account:""};const writes=[],changed=[];
  const profile=id=>({id,built_in:true,revision:1,title:id==="developer"?"Developer":"Reviewer",about:"Changes",species:"atratus",look:"none",instructions:"Pinned",skills:[],skill_catalog:[],access:"ask",github:{...grant},state:{version:0,archived:false,defaults:{executor:"codex",model:null,effort:null}}});
- const profiles=createProfiles(async()=>[profile("developer"),profile("reviewer")],()=>{},undefined,undefined,undefined,p=>changed.push(p),undefined,
+ const profiles=createProfiles(async()=>[profile("developer"),profile("reviewer")],undefined,undefined,undefined,p=>changed.push(p),undefined,
   (...args)=>new Promise((resolve,reject)=>writes.push({args,resolve,reject})));
  document.body.replaceChildren(profiles.element);profiles.visible(true);await tick();
  const click=text=>{const button=nodes(profiles.element).find(n=>n.tagName==="BUTTON"&&n.textContent===text);assert.ok(button,`Missing ${text}`);button.click();};
@@ -2765,7 +2718,7 @@ console.log("check-surface-continuity: per-profile GitHub enable/disable, exact 
 {
  const writes=[],changed=[];
  const profile=id=>({id,built_in:true,revision:1,title:id==="developer"?"Developer":"Reviewer",about:"Changes",species:"atratus",look:"none",instructions:"Pinned",skills:[],skill_catalog:[],access:"ask",connector_snapshots:{},state:{version:0,archived:false,defaults:{executor:"api",model:null,effort:null}}});
- const profiles=createProfiles(async()=>[profile("developer"),profile("reviewer")],()=>{},undefined,undefined,undefined,p=>changed.push(p),undefined,undefined,
+ const profiles=createProfiles(async()=>[profile("developer"),profile("reviewer")],undefined,undefined,undefined,p=>changed.push(p),undefined,undefined,
   (...args)=>new Promise((resolve,reject)=>writes.push({args,resolve,reject})));
  document.body.replaceChildren(profiles.element);profiles.visible(true);await tick();
  const field=provider=>profiles.element.querySelectorAll("fieldset").find(n=>n.textContent.includes(provider==="gitlab"?"Cached GitLab snapshot":"Cached Gitea snapshot"));

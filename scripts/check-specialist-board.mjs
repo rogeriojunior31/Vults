@@ -265,7 +265,7 @@ const yesterdaySec = Math.floor(new Date(2026, 5, 14, 22, 0, 0).getTime() / 1000
     reload: () => {},
   };
 
-  const ws = createAgentWorkspace([dev, rev], () => {}, backend);
+  const ws = createAgentWorkspace([dev, rev], backend);
   new Element("root").append(ws.element);
   ws.visible(true);
 

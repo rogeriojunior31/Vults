@@ -764,7 +764,7 @@ export function createNest(
 
   // True while the Specialists tab shows: the Flock's live keys and need strip read it.
   let profilesShown = false;
-  const profiles = createProfiles(() => backend.profiles?.() ?? Promise.reject(), () => chooseTab("flock"), backend.profileSave, backend.profileAccess, async profile => {
+  const profiles = createProfiles(() => backend.profiles?.() ?? Promise.reject(), backend.profileSave, backend.profileAccess, async profile => {
     if (!await selectRecipient(profile)) throw new Error(recipientError.textContent ?? t("Could not load {name}.", { name: t("Chat") }));
   }, profile => {
     profile = rememberProfile(profile);
