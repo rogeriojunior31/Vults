@@ -93,8 +93,8 @@ export function createAgentWorkspace(presets: AgentProfile[], backend: AgentWork
   let saveError = "";
   const feedback = el("p", { class: "agent-preview-error" }); feedback.setAttribute("role", "alert");
   const errorText = (error: unknown) => error === "conflict" ? t("This profile changed. Cancel and reopen it before saving.")
-    : error === "invalid" ? t("Use a name up to 160 bytes and non-empty instructions up to 32768 bytes.")
-    : error === "brief" ? t("The profile and pinned skills must fit within 32768 bytes.")
+    : error === "invalid" ? t("Give your specialist a short name and write what it does.")
+    : error === "brief" ? t("The instructions and pinned skills do not fit. Shorten the instructions or unpin a skill.")
     : error === "limit" ? t("You can save up to 100 custom profiles.")
     : error === "appearance" ? t("Choose an available species and accessory.")
     : error === "archived" ? t("This specialist is archived. Restore it before sending a new message.")
@@ -111,6 +111,8 @@ export function createAgentWorkspace(presets: AgentProfile[], backend: AgentWork
   };
   let active = false;
   let skillQuery = "";
+  // The open editor's room line, repainted as the instructions are typed, not only on a skill.
+  let paintRoom = () => {};
   const scene = new Scene({ ...FOCUS_SCENE, width: 192, height: 176, wire: null, zeca: { x: 48, wire: 148, scale: 4 }, emotes: false });
   scene.setActive(false);
   const motion = () => scene.setActive(active && !document.hidden && root.isConnected && !!root.querySelector(".agent-preview-hero"));
@@ -187,6 +189,7 @@ export function createAgentWorkspace(presets: AgentProfile[], backend: AgentWork
       track.setAttribute("aria-valuenow", String(pct)); track.setAttribute("aria-label", t("Room for instructions and skills"));
       budget.replaceChildren(el("span", { text: t("Room for instructions and skills") }), track, el("span", { text: budgetText(used, pct) }));
     };
+    paintRoom = paintCount;
     // One row per skill, the pinned ones first. The order is fixed when the list paints, so a row
     // never jumps from under the pointer as it is checked.
     const paint = () => {
@@ -219,7 +222,7 @@ export function createAgentWorkspace(presets: AgentProfile[], backend: AgentWork
     // Our own messages, under each field and translated, replace the browser's bubble.
     const form = el("form", { class: "agent-preview-editor" }); form.noValidate = true;
     const name = field(t("Specialist name"), agent.title, value => { agent.title = value; }); name.querySelector("input")!.required = true;
-    const instructions = field(t("Instructions"), agent.instructions, value => { agent.instructions = value; }, true);
+    const instructions = field(t("Instructions"), agent.instructions, value => { agent.instructions = value; paintRoom(); }, true);
     const instrArea = instructions.querySelector("textarea")!; instrArea.required = true;
     instrArea.placeholder = t("For example: You review changes before they ship. Point out bugs and risks with the file and line, and suggest the fix.");
     // The style is one line of the instructions, in English for the model: read back on open, so a

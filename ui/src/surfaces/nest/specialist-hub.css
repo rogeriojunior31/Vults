@@ -3,12 +3,8 @@ section.agent-preview .specialist-hub-hero {
   grid-template-columns: 96px minmax(0, 1fr) auto;
   gap: 18px;
   align-items: center;
-  padding: 14px 18px;
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  background:
-    radial-gradient(ellipse 45% 90% at 8% 50%, color-mix(in srgb, var(--mark) 14%, transparent), transparent 72%),
-    var(--float);
+  padding: 4px 0 18px;
+  border-bottom: 1px solid var(--border);
 }
 
 section.agent-preview .specialist-hub-hero .agent-preview-hero {
@@ -375,12 +371,10 @@ section.agent-preview .specialist-mini-btn:hover {
 
 section.agent-preview .specialist-doc-viewer {
   margin: 0;
-  padding: 12px 14px;
+  padding: 0 0 0 12px;
   max-height: 220px;
   overflow-y: auto;
-  border: 1px solid var(--border);
-  border-radius: 9px;
-  background: color-mix(in srgb, var(--bg) 78%, var(--panel));
+  border-left: 2px solid var(--border);
   color: var(--fg);
   font: 400 12.5px/1.6 var(--font);
   white-space: pre-wrap;
@@ -591,10 +585,7 @@ section.agent-preview .specialist-conn-policy {
 
 /* Access & Runtime Grid */
 section.agent-preview .specialist-access-explain {
-  padding: 8px 10px;
-  border-radius: 8px;
-  background: var(--panel);
-  border: 1px solid var(--border);
+  margin: 0;
 }
 
 section.agent-preview .specialist-runtime-grid {

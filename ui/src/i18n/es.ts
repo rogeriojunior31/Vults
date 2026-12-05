@@ -356,7 +356,6 @@ export default {
   "Accessory": "Accesorio",
   "{name} copy": "Copia de {name}",
   "This profile changed. Cancel and reopen it before saving.": "Este perfil cambió. Cancela y vuelve a abrirlo antes de guardar.",
-  "Use a name up to 160 bytes and non-empty instructions up to 32768 bytes.": "Usa un nombre de hasta 160 bytes e instrucciones no vacías de hasta 32768 bytes.",
   "You can save up to 100 custom profiles.": "Puedes guardar hasta 100 perfiles personalizados.",
   "Could not save the profile. Your draft is preserved.": "No se pudo guardar el perfil. Se conserva tu borrador.",
   "Save profile": "Guardar perfil",
@@ -365,7 +364,6 @@ export default {
   "Built-in profile · Revision {revision}": "Perfil integrado · Revisión {revision}",
   "Instructions": "Instrucciones",
   "Pinned skills": "Habilidades fijadas",
-  "The profile and pinned skills must fit within 32768 bytes.": "El perfil y las habilidades fijadas deben caber en 32768 bytes.",
   "Access for this profile": "Acceso de este perfil",
   "What {name} may do": "Qué puede hacer {name}",
   "this specialist": "este especialista",
@@ -4113,4 +4111,5 @@ export default {
   "Use a shorter name.": "Usa un nombre más corto.",
   "Write what this specialist does.": "Escribe qué hace este especialista.",
   "The instructions and pinned skills do not fit. Shorten the instructions or unpin a skill.": "Las instrucciones y las skills fijadas no caben. Acorta las instrucciones o quita una skill.",
+  "Give your specialist a short name and write what it does.": "Ponle al especialista un nombre corto y escribe qué hace.",
 } satisfies Record<string, string>;

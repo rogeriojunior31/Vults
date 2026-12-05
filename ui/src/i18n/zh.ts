@@ -356,7 +356,6 @@ export default {
   "Accessory": "配饰",
   "{name} copy": "{name} 副本",
   "This profile changed. Cancel and reopen it before saving.": "此配置已更改。请取消并重新打开后再保存。",
-  "Use a name up to 160 bytes and non-empty instructions up to 32768 bytes.": "名称不能超过 160 字节，指令不能为空且不能超过 32768 字节。",
   "You can save up to 100 custom profiles.": "最多可以保存 100 个自定义配置。",
   "Could not save the profile. Your draft is preserved.": "无法保存配置。草稿已保留。",
   "Save profile": "保存配置",
@@ -365,7 +364,6 @@ export default {
   "Built-in profile · Revision {revision}": "内置配置 · 修订版 {revision}",
   "Instructions": "指令",
   "Pinned skills": "固定技能",
-  "The profile and pinned skills must fit within 32768 bytes.": "配置与固定技能的总大小不得超过 32768 字节。",
   "Access for this profile": "此配置的访问权限",
   "What {name} may do": "{name} 可以做什么",
   "this specialist": "这位专家",
@@ -4113,4 +4111,5 @@ export default {
   "Use a shorter name.": "请使用更短的名字。",
   "Write what this specialist does.": "写下这位专家做什么。",
   "The instructions and pinned skills do not fit. Shorten the instructions or unpin a skill.": "指令和固定的 skills 放不下。请缩短指令或取消固定一个 skill。",
+  "Give your specialist a short name and write what it does.": "给专家起一个简短的名字，并写下它做什么。",
 } satisfies Record<string, string>;

@@ -72,6 +72,8 @@ section.agent-preview .specialist-card-meta strong {
   color: var(--fg-bright); font-size: 13px; font-weight: 600;
 }
 section.agent-preview .specialist-card-meta > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg-dim); font-size: 12px; }
+/* The chosen row's tint lowers the dim text below AA; it reads in the body colour there. */
+section.agent-preview .specialist-row[aria-pressed="true"] .specialist-card-meta > span { color: var(--fg); }
 
 /* The detail is the page, not a card on it: its own sections are the only cards. */
 section.agent-preview .specialist-roster .agent-preview-detail {

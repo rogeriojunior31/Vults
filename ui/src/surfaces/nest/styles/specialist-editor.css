@@ -3,6 +3,7 @@
    card. */
 /* The whole page takes the column's width, so the title, the chapters and the save bar line up. */
 section.agent-preview:not(.is-roster) { max-width: 760px; }
+section.agent-preview .note { text-wrap: pretty; }
 section.agent-preview .specialist-editor-flow { display: grid; min-width: 0; }
 
 section.agent-preview .specialist-identity { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 24px; padding-bottom: 24px; }
