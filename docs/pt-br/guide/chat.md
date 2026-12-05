@@ -1,5 +1,5 @@
 # Conversando com o Zeca
-<!-- source: 36237f75cf61 -->
+<!-- source: ac245ef5703a -->
 
 Os painéis laterais redimensionáveis seguem o ponteiro que iniciou o arraste, ignoram toques adicionais e encerram o arraste quando a janela perde o foco. O cancelamento preserva a largura atual e mantém os rascunhos. Quando o espaço limita um painel, o arraste e o redimensionamento pelo teclado partem da largura visível; reduzir apenas o espaço disponível não sobrescreve a largura salva. Os controles de redimensionar e recolher usam a mesma cor de foco de teclado que o restante do tema selecionado.
 
@@ -694,7 +694,9 @@ escolha que o seletor de modelos do chat salva. *Who answers Zeca's cards* tamb�
 começa enquanto o plano do Claude Code ou do Codex está esgotado (a janela de 5 horas ou semanal em
 100% até uma reinicialização ainda à frente): Claude Code, Codex ou o seu provedor de API, se estiver
 pronto e não estiver no próprio limite. O chat diz por quê (*Claude Code está no limite até 18:00,
-então esta conversa começa com Codex.*). Uma conversa já em andamento nunca troca sozinha; a cota
+então esta conversa começa com Codex.*). A conversa nova de um especialista também
+segue essa escolha, só para o outro CLI (um especialista de API trabalha sem projeto) e só naquela
+conversa: o perfil dele mantém o executor. Uma conversa já em andamento nunca troca sozinha; a cota
 semanal própria de um modelo não conta.
 
 <a id="your-setup"></a>

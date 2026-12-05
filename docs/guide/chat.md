@@ -638,7 +638,9 @@ choice the chat's model picker saves. *Who answers Zeca's cards* is there too.
 with while Claude Code's or Codex's plan is spent (its 5-hour or weekly window at 100% until a reset
 still ahead): Claude Code, Codex or your API provider, if it is ready and not at its own limit. The
 chat says why (*Claude Code is at its limit until 18:00, so this conversation starts with Codex.*).
-A conversation already going never switches by itself; a model's own weekly row does not count.
+A specialist's new conversation follows it too, to the other CLI only (an API specialist works
+without a project), and only for that conversation: its profile keeps its executor. A conversation
+already going never switches by itself; a model's own weekly row does not count.
 
 ### Your setup
 

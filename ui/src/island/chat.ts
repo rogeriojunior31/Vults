@@ -166,6 +166,10 @@ const folderName = (cwd: string) =>
 
 let chatNumber = 0;
 
+/** The fallback engine and the plan windows are the app's, one for every panel of a window:
+ *  a specialist's made later sees them as Zeca's does. */
+const shared = { fallback: null as ChatProvider | null, usage: [] as UsageWindow[], panels: new Set<ChatPanel>() };
+
 export class ChatPanel {
   private readonly menuId = `chat-menu-${++chatNumber}`;
   private draftEdited = false;
@@ -360,9 +364,7 @@ export class ChatPanel {
   /** The model and effort: picked per folder before the first message, fixed after it. */
   private readonly modelButton = el("button", { class: "place model" });
   private readonly planUsage = el("span", { class: "model-usage" });
-  private usage: UsageWindow[] = [];
-  /** The engine an empty conversation moves to while the chosen one is at its plan's limit. */
-  private fallback: ChatProvider | null = null;
+  private get usage(): UsageWindow[] { return shared.usage; }
   /** Said once the new conversation is drawn: why it starts with the fallback. */
   private fallbackNote: string | null = null;
   private usageTimer: number | undefined;
@@ -473,6 +475,7 @@ export class ChatPanel {
     private readonly changed: () => void,
     private readonly opts: ChatPanelOptions = { window: "island" },
   ) {
+    shared.panels.add(this);
     this.input.rows = 1;
     this.workLog = this.opts.workLog ?? "all";
     const self = this;
@@ -861,8 +864,8 @@ export class ChatPanel {
 
   /** The app's cached plan windows; this never asks a provider or changes the conversation. */
   setFallback(engine: ChatProvider | null): void {
-    this.fallback = engine;
-    this.fallBack();
+    shared.fallback = engine;
+    for (const panel of shared.panels) panel.fallBack();
   }
 
   /** When `provider`'s plan is spent until a reset still ahead (a model's or spend row aside). */
@@ -875,8 +878,10 @@ export class ChatPanel {
   /** t3code's fallback: an empty conversation whose engine is at its limit starts with the one chosen
    *  in Settings, and says so. A started conversation never switches by itself. */
   private fallBack(): void {
-    const to = this.fallback;
-    if (!to || to === this.provider || this.started || this.opts.specialist || this.busy || this.navigating || this.historyPending) return;
+    const to = shared.fallback;
+    if (!to || to === this.provider || this.started || this.busy || this.navigating || this.historyPending) return;
+    // A specialist moves to another CLI only: its API runs without a project.
+    if (this.opts.specialist && (to === "api" || this.specialistChoiceSaving || this.specialistChoiceError || this.opts.specialist.state?.archived)) return;
     if (this.provider !== "claude" && this.provider !== "codex") return;
     const until = this.limitedUntil(this.provider);
     if (until === null || this.limitedUntil(to) !== null) return;
@@ -887,12 +892,14 @@ export class ChatPanel {
       time: new Date(until * 1000).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" }),
       fallback: this.engineName(to),
     });
-    this.ask(to);
+    if (!this.opts.specialist) return this.ask(to);
+    this.messages.push({ who: "note", text: this.fallbackNote }); this.fallbackNote = null;
+    void this.chooseSpecialist({}, to);
   }
 
   setUsage(windows: UsageWindow[]): void {
-    this.usage = windows;
-    queueMicrotask(() => this.fallBack());
+    shared.usage = windows;
+    for (const panel of shared.panels) queueMicrotask(() => panel.fallBack());
     this.paintUsage();
   }
 
@@ -1717,6 +1724,7 @@ export class ChatPanel {
   }
 
   destroy(): void {
+    shared.panels.delete(this);
     this.emptyPerch?.destroy();
     this.steer.dispose();
     this.statusHold.dispose();

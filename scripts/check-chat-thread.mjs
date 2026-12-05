@@ -257,6 +257,28 @@ panel.historyOpen = false;
   await tick(); await tick();
   assert.deepEqual(resets, ["codex"], "no fallback chosen, no switch");
 }
+// A specialist's empty conversation falls back too, as its own choice (never a reset), and learns
+// the fallback and the plan windows from any panel of the window, even one made before it.
+{
+  const choices = [];
+  const zeca = new ChatPanel({ models: async () => [], pick: async () => ({}), saveDraft: async () => {}, keyboard() {}, send: async () => {}, reset: async p => p }, () => {});
+  const spec = new ChatPanel({
+    models: async () => [], pick: async () => ({}), saveDraft: async () => {}, keyboard() {}, send: async () => {},
+    reset: async () => { throw new Error("a specialist falls back through its choice"); },
+    setSpecialistChoice: async choice => { choices.push(choice); return { generation: 2, choice }; },
+  }, () => {}, { window: "nest", specialist: { name: "Developer", choice: null, state: { defaults: { executor: "claude", model: null, effort: null } }, providers: [] } });
+  await tick();
+  spec.toggle(true); spec.started = false;
+  spec.engines = { claude: "signed-in", codex: "signed-in" };
+  zeca.setFallback("codex");
+  zeca.setUsage([{ agent: "claude", minutes: 300, used_percent: 100, resets_at: Math.floor(Date.now() / 1000) + 3600 }]);
+  for (let i = 0; i < 6; i++) await tick();
+  assert.equal(choices.length, 1, "one choice saved, not one per usage read");
+  assert.equal(choices[0].executor, "codex", "the specialist's empty conversation starts with the fallback");
+  assert.equal(spec.provider, "codex");
+  assert.ok(spec.messages.some(m => m.who === "note" && m.text.startsWith("Claude Code is at its limit until")), "and says why");
+  zeca.setFallback(null); zeca.setUsage([]);
+}
 // Quick shows a long table's first six rows and hands the whole of it to the Nest.
 {
   let opened = 0;
