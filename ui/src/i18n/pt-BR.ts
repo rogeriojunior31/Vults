@@ -4107,4 +4107,10 @@ export default {
   "This folder is not in a Git repository. Only conversation history can be rewound.": "Esta pasta não está num repositório Git. Só o histórico da conversa pode voltar.",
   "Could not verify worktree isolation for this folder. Only conversation history can be rewound.": "Não foi possível confirmar que esta pasta é um worktree isolado. Só o histórico da conversa pode voltar.",
   "File restore is only enabled inside an isolated linked Git worktree, not the main checkout.": "Restaurar arquivos só funciona num worktree Git isolado, não no checkout principal.",
+  "Supported by this engine": "Este motor suporta",
+  "Not with this engine: {list}": "Não disponível neste motor: {list}",
+  "Give your specialist a name.": "Dê um nome ao seu especialista.",
+  "Use a shorter name.": "Use um nome mais curto.",
+  "Write what this specialist does.": "Escreva o que este especialista faz.",
+  "The instructions and pinned skills do not fit. Shorten the instructions or unpin a skill.": "As instruções e as skills fixadas não cabem. Encurte as instruções ou desafixe uma skill.",
 } satisfies Record<string, string>;

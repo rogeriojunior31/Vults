@@ -2,7 +2,7 @@
 import type { ChatAccess } from "../../bridge";
 import { chatCaps } from "../../capabilities.gen";
 import { el } from "../../dom";
-import { t } from "../../i18n";
+import { locale, t } from "../../i18n";
 import { icon, type IconName } from "../../island/icons";
 import type { SpecialistDetailAgent } from "./specialist-detail";
 
@@ -79,17 +79,15 @@ export function renderCapsMatrix(executor: string): HTMLElement {
     [t("Subagents"), caps.subagents],
   ];
 
+  // What the engine does reads as pills; what it lacks as one plain sentence, so a crossed-out
+  // pill is never mistaken for a switch to turn on or a chip to remove.
   const row = el("div", { class: "specialist-caps-matrix" });
-  for (const [label, supported] of items) {
-    row.append(
-      el(
-        "span",
-        { class: `specialist-cap-pill${supported ? " is-yes" : " is-no"}` },
-        icon(supported ? "check" : "close", 11, 2.2),
-        el("span", { text: label }),
-      ),
-    );
-  }
+  const yes = el("ul", { class: "specialist-caps-yes" });
+  yes.setAttribute("aria-label", t("Supported by this engine"));
+  for (const [label, supported] of items) if (supported) yes.append(el("li", { class: "specialist-cap-pill is-yes" }, icon("check", 11, 2.2), el("span", { text: label })));
+  if (yes.childElementCount) row.append(yes);
+  const missing = items.filter(([, supported]) => !supported).map(([label]) => label);
+  if (missing.length) row.append(el("p", { class: "specialist-caps-no", text: t("Not with this engine: {list}", { list: new Intl.ListFormat(locale(), { type: "conjunction" }).format(missing) }) }));
   return row;
 }
 

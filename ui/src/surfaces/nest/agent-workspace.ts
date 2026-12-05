@@ -172,55 +172,52 @@ export function createAgentWorkspace(presets: AgentProfile[], backend: AgentWork
     return defaults(agent, modelField);
   };
   const skills = (agent: Example) => {
-    const content = el("div", { class: "agent-preview-skill-list" });
+    const content = el("ul", { class: "agent-preview-skill-list" });
     const count = el("span", { class: "agent-preview-count" });
     const budget = el("div", { class: "specialist-budget-meter" });
-    const picked = el("div", { class: "agent-preview-selected-skills" });
-    const paintBudget = () => {
+    const paintCount = () => {
+      count.textContent = t("{n} selected", { n: agent.skills.length });
+      count.classList.toggle("is-zero", !agent.skills.length);
       const used = new TextEncoder().encode([agent.instructions, ...agent.skills.map(s => s.content)].join("\n\n")).length;
       const pct = Math.min(100, Math.round((used / 32768) * 100));
       const fill = el("div", { class: `specialist-budget-fill${pct > 85 ? " is-warn" : ""}` });
       fill.style.width = `${pct}%`;
-      budget.replaceChildren(
-        el("div", { class: "specialist-budget-head" },
-          el("span", { text: t("Room for instructions and skills") }),
-          el("span", { text: budgetText(used, pct) })),
-        el("div", { class: "specialist-budget-track" }, fill),
-      );
+      const track = el("div", { class: "specialist-budget-track" }, fill);
+      track.setAttribute("role", "meter"); track.setAttribute("aria-valuemin", "0"); track.setAttribute("aria-valuemax", "100");
+      track.setAttribute("aria-valuenow", String(pct)); track.setAttribute("aria-label", t("Room for instructions and skills"));
+      budget.replaceChildren(el("span", { text: t("Room for instructions and skills") }), track, el("span", { text: budgetText(used, pct) }));
     };
+    // One row per skill, the pinned ones first. The order is fixed when the list paints, so a row
+    // never jumps from under the pointer as it is checked.
     const paint = () => {
-      count.textContent = t("{n} selected", { n: agent.skills.length });
-      count.classList.toggle("is-zero", !agent.skills.length);
-      paintBudget();
-      picked.replaceChildren(...agent.skills.map(skill => {
-        const remove = button(t("Remove {name}", { name: t(skill.title) }), () => { agent.skills = agent.skills.filter(s => s.id !== skill.id); paint(); });
-        remove.setAttribute("aria-label", t("Remove {name}", { name: t(skill.title) }));
-        remove.replaceChildren(el("span", { text: t(skill.title) }), icon("close", 12, 2)); return remove;
-      }));
-      const found = agent.skill_catalog.filter(skill => `${t(skill.title)} ${t(skill.content)}`.toLocaleLowerCase().includes(skillQuery.toLocaleLowerCase()));
+      paintCount();
+      const pinned = (id: string) => agent.skills.some(s => s.id === id);
+      const found = agent.skill_catalog.filter(skill => `${t(skill.title)} ${t(skill.content)}`.toLocaleLowerCase().includes(skillQuery.toLocaleLowerCase()))
+        .sort((a, b) => Number(pinned(b.id)) - Number(pinned(a.id)));
       content.replaceChildren(...found.map(skill => {
-        const checked = agent.skills.some(s => s.id === skill.id);
-        const check = el("input"); check.type = "checkbox"; check.checked = checked;
-        check.setAttribute("aria-label", t(skill.title));
-        check.addEventListener("change", () => { agent.skills = check.checked ? [...agent.skills.filter(s => s.id !== skill.id), structuredClone(skill)] : agent.skills.filter(s => s.id !== skill.id); paint(); });
+        const check = el("input"); check.type = "checkbox"; check.checked = pinned(skill.id); check.setAttribute("aria-label", t(skill.title));
         const fullText = t(skill.content);
-        const snippet = fullText.replace(/\s+/g, " ").trim();
-        return el("article", { class: checked ? "is-selected" : "" },
-          el("div", { class: "specialist-skill-card-head" },
-            el("label", {}, check, el("strong", { text: t(skill.title) }))),
-          el("p", { class: "specialist-skill-snippet", text: snippet }),
+        const row = el("li", { class: `specialist-skill-item${check.checked ? " is-selected" : ""}` },
+          el("label", {}, check, el("span", { class: "specialist-skill-text" }, el("strong", { text: t(skill.title) }),
+            el("span", { class: "specialist-skill-snippet", text: fullText.replace(/\s+/g, " ").trim() }))),
           el("details", {}, el("summary", { text: t("Read full skill") }), el("p", { text: fullText })));
+        check.addEventListener("change", () => {
+          agent.skills = check.checked ? [...agent.skills.filter(s => s.id !== skill.id), structuredClone(skill)] : agent.skills.filter(s => s.id !== skill.id);
+          row.classList.toggle("is-selected", check.checked); paintCount();
+        });
+        return row;
       }));
-      if (!found.length) content.append(el("p", { class: "note", text: t("No matching skills.") }));
+      if (!found.length) content.append(el("li", { class: "note", text: t("No matching skills.") }));
     };
     const search = el("input"); search.type = "search"; search.value = skillQuery; search.placeholder = t("Search skills"); search.setAttribute("aria-label", t("Search skills"));
     search.addEventListener("input", () => { skillQuery = search.value; paint(); }); paint();
     return el("section", { class: "agent-preview-skills specialist-chapter" }, el("div", { class: "agent-preview-section-heading" }, el("h2", { class: "specialist-chapter-title", text: t("Pinned skills") }), count),
-      el("p", { class: "note", text: t("Skills guide the specialist. They do not enable tools or increase access.") }), budget, picked, search, content);
+      el("p", { class: "note", text: t("Skills guide the specialist. They do not enable tools or increase access.") }), budget, search, content);
   };
   const editor = (agent: Example) => {
     const error = el("p", { class: "agent-preview-error", text: saveError }); error.setAttribute("role", "alert");
-    const form = el("form", { class: "agent-preview-editor" });
+    // Our own messages, under each field and translated, replace the browser's bubble.
+    const form = el("form", { class: "agent-preview-editor" }); form.noValidate = true;
     const name = field(t("Specialist name"), agent.title, value => { agent.title = value; }); name.querySelector("input")!.required = true;
     const instructions = field(t("Instructions"), agent.instructions, value => { agent.instructions = value; }, true);
     const instrArea = instructions.querySelector("textarea")!; instrArea.required = true;
@@ -278,6 +275,13 @@ export function createAgentWorkspace(presets: AgentProfile[], backend: AgentWork
     const engine = el("details", { class: "specialist-chapter specialist-engine" },
       el("summary", {}, icon("chevron", 14, 2), el("h2", { class: "specialist-chapter-title", text: t("Engine") }), engineLine), defaultFields(agent));
     engine.open = defaultsOnly; engine.addEventListener("change", paintEngine); engine.addEventListener("input", paintEngine); paintEngine();
+    const flag = (input: HTMLInputElement | HTMLTextAreaElement, text: string) => {
+      const id = `${input === nameInput ? "name" : "instructions"}-error-${serial}`;
+      document.getElementById(id)?.remove();
+      const note = el("p", { class: "specialist-field-error", text }); note.id = id;
+      (input.closest("label") ?? input).after(note); input.setAttribute("aria-invalid", "true"); input.setAttribute("aria-describedby", id);
+      input.addEventListener("input", () => { note.remove(); input.removeAttribute("aria-invalid"); input.removeAttribute("aria-describedby"); }, { once: true });
+    };
     const editsAccess = !!original && (defaultsOnly || !original.built_in);
     const tiers: ChatAccess[] = capsOf(agent.executor).acceptEdits || agent.access === "accept-edits" ? ["ask", "accept-edits", "policies", "full"] : ["ask", "policies", "full"];
     // Check before done (SPEC-2): another specialist, never itself, checks this one's answers to Zeca.
@@ -287,8 +291,19 @@ export function createAgentWorkspace(presets: AgentProfile[], backend: AgentWork
     const save = el("button", { class: "btn primary agent-save-btn" }, icon("check", 14, 2.2), el("span", { text: defaultsOnly ? t("Save defaults") : t("Save profile") })); save.type = "submit";
     const commit = (): Promise<boolean> => {
       if(pending)return Promise.resolve(false);
-      if (!agent.title.trim() || !agent.instructions.trim() || new TextEncoder().encode(agent.title).length > 160 || new TextEncoder().encode([agent.instructions, ...agent.skills.map(s => s.content)].join("\n\n")).length > 32768) {
-        error.textContent = t("Use a name up to 160 bytes and non-empty instructions up to 32768 bytes."); return Promise.resolve(false);
+      // Each problem is said under its own field, in words, and the first one takes the focus.
+      const bytes = (text: string) => new TextEncoder().encode(text).length;
+      const problems: Array<[HTMLInputElement | HTMLTextAreaElement, string]> = [];
+      if (!agent.title.trim()) problems.push([nameInput, t("Give your specialist a name.")]);
+      else if (bytes(agent.title) > 160) problems.push([nameInput, t("Use a shorter name.")]);
+      if (!agent.instructions.trim()) problems.push([instrArea, t("Write what this specialist does.")]);
+      else if (bytes([agent.instructions, ...agent.skills.map(s => s.content)].join("\n\n")) > 32768)
+        problems.push([instrArea, t("The instructions and pinned skills do not fit. Shorten the instructions or unpin a skill.")]);
+      if (problems.length) {
+        for (const [input, text] of problems) flag(input, text);
+        // On the defaults page neither field is shown, so the problem is said in the save bar.
+        if (defaultsOnly) error.textContent = problems[0][1]; else problems[0][0].focus();
+        return Promise.resolve(false);
       }
       agent.title=agent.title.trim();
       const values={title:agent.title,instructions:agent.instructions,species:agent.species,look:agent.look,skill_ids:agent.skills.map(s=>s.id)};

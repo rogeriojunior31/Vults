@@ -153,9 +153,23 @@
 
 /* Capability Matrix Pills */
 .specialist-caps-matrix {
+  display: grid;
+  gap: 8px;
+}
+
+.specialist-caps-yes {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.specialist-caps-no {
+  margin: 0;
+  color: var(--fg-dim);
+  font-size: var(--text-s);
 }
 
 .specialist-cap-pill {
@@ -177,12 +191,6 @@
 
 .specialist-cap-pill.is-yes > svg {
   color: var(--ok);
-}
-
-.specialist-cap-pill.is-no {
-  background: var(--panel);
-  color: var(--fg-muted);
-  opacity: 0.72;
 }
 
 /* Style Chips below Instructions in Editor */

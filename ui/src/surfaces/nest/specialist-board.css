@@ -276,57 +276,7 @@ section.agent-preview .agent-preview-count {
   font-variant-numeric: tabular-nums;
 }
 
-section.agent-preview .agent-preview-selected-skills button {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 10px;
-  border-radius: 999px;
-  border: 1px solid color-mix(in srgb, var(--mark) 38%, var(--border));
-  background: color-mix(in srgb, var(--mark) 12%, var(--float));
-  color: var(--fg-bright);
-  font-size: 12px;
-  transition: background-color var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out);
-}
-
-section.agent-preview .agent-preview-selected-skills button:hover {
-  background: color-mix(in srgb, var(--mark) 20%, var(--raised));
-  border-color: color-mix(in srgb, var(--mark) 58%, var(--border-hover));
-}
-
-section.agent-preview .agent-preview-skill-list {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-  gap: 10px;
-  max-height: 300px;
-  overflow-y: auto;
-  padding-right: 4px;
-}
-
-section.agent-preview .agent-preview-skill-list article {
-  border-radius: 10px;
-  border: 1px solid var(--border);
-  background: var(--float);
-  padding: 12px 14px;
-  transition: border-color var(--motion-fast) var(--ease-out), background-color var(--motion-fast) var(--ease-out);
-}
-
-section.agent-preview .agent-preview-skill-list article:hover {
-  border-color: var(--border-hover);
-  background: var(--raised);
-}
-
-section.agent-preview .agent-preview-skill-list article.is-selected {
-  border-color: color-mix(in srgb, var(--mark) 45%, var(--border));
-  background: color-mix(in srgb, var(--mark) 8%, var(--float));
-}
-
-section.agent-preview .agent-preview-skill-list input[type="checkbox"] {
-  accent-color: var(--mark);
-}
-
 /* Scrollable readable viewer for large SKILL.md contents inside details */
-section.agent-preview .agent-preview-skill-list details > p,
 section.agent-preview .agent-preview-detail details > p {
   margin: 8px 0 0;
   padding: 10px 12px;

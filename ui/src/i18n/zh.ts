@@ -4107,4 +4107,10 @@ export default {
   "This folder is not in a Git repository. Only conversation history can be rewound.": "此文件夹不在 Git 仓库中。只能回退对话记录。",
   "Could not verify worktree isolation for this folder. Only conversation history can be rewound.": "无法确认此文件夹是隔离的 worktree。只能回退对话记录。",
   "File restore is only enabled inside an isolated linked Git worktree, not the main checkout.": "只有在隔离的 Git worktree 中才能恢复文件，主检出目录不行。",
+  "Supported by this engine": "此引擎支持",
+  "Not with this engine: {list}": "此引擎不支持：{list}",
+  "Give your specialist a name.": "给你的专家起个名字。",
+  "Use a shorter name.": "请使用更短的名字。",
+  "Write what this specialist does.": "写下这位专家做什么。",
+  "The instructions and pinned skills do not fit. Shorten the instructions or unpin a skill.": "指令和固定的 skills 放不下。请缩短指令或取消固定一个 skill。",
 } satisfies Record<string, string>;
