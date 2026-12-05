@@ -11,7 +11,7 @@ use crate::paths;
 use super::actor::{ChatState, Draft, DraftView, Live, SpecialistChatState};
 use super::drop_ops::{Dropped, MAX_ATTACHMENTS, PICKING, copy_dropped};
 use super::engine_ops::{engine_label, engine_provider, restore_conversation};
-use super::history_ops::{Opened, continued_handoff, history_owner, opened_specialist};
+use super::history_ops::{Opened, continued_handoff, opened_specialist};
 use super::routing::{Origin, Sync, specialist_sync};
 use super::specialist_behind::specialist_opened;
 use super::specialist_defaults::{
@@ -75,8 +75,8 @@ pub struct SpecialistCurrent {
 
 #[derive(serde::Serialize)]
 pub struct SpecialistDeleted {
-    current: bool,
-    reset: Option<SpecialistReset>,
+    pub(crate) current: bool,
+    pub(crate) reset: Option<SpecialistReset>,
 }
 
 #[derive(serde::Serialize)]
@@ -302,100 +302,6 @@ pub async fn specialist_chat_choice_set(
     };
     install_specialist_choice(&state, &mut chat, fresh, choice, generation)?;
     specialist_current_view(&state, None)
-}
-
-#[tauri::command]
-pub async fn specialist_chat_draft_set(
-    app: AppHandle,
-    window: tauri::Webview,
-    profile: String,
-    draft: Draft,
-    generation: u32,
-) -> Result<(), String> {
-    specialist_route(&window)?;
-    draft.validate()?;
-    if !draft.mentions.is_empty() {
-        return Err("Specialist conversations do not accept voice commands or flock mentions.".into());
-    }
-    let state = specialist_runtime(&app, &profile).await?;
-    state.try_mutate_slot(|slot| {
-        slot.check_generation(generation)?;
-        slot.draft = draft;
-        Ok(())
-    })
-}
-
-#[tauri::command]
-pub async fn specialist_chat_delete(
-    app: AppHandle,
-    window: tauri::Webview,
-    profile: String,
-    id: i64,
-) -> Result<SpecialistDeleted, String> {
-    specialist_route(&window)?;
-    let state = specialist_runtime(&app, &profile).await?;
-    let mut chat = state.chat.try_lock().map_err(|_| "Chat is busy.")?;
-    let current = state.current() == Some(ConversationId(id));
-    let fresh = if current {
-        let snapshot = specialist_snapshot(&profile).await?;
-        let chat = Chat::specialist(
-            vults_agents::driver::Spec::in_dir(paths::chat_dir()),
-            None,
-            specialist_brief(&snapshot),
-        )?;
-        let key = profile.clone();
-        let preferences = super::store(move |s| s.agent_profile_state(&key)).await?;
-        let provider = if matches!(
-            preferences.defaults,
-            vults_store::profiles::ExecutionDefaults::Api { .. }
-        ) {
-            Provider::ClaudeApi
-        } else {
-            Provider::Claude
-        };
-        Some((snapshot, chat, provider))
-    } else {
-        None
-    };
-    let key = profile.clone();
-    let folder = super::store(move |s| {
-        history_owner(s, ConversationId(id), Some(&key))?;
-        let folder = s.conversation(ConversationId(id))?.map(|c| c.folder);
-        s.conversation_delete(ConversationId(id))?;
-        Ok(folder)
-    })
-    .await?;
-    if let Some(folder) = folder.filter(|f| !f.is_empty()) {
-        super::checkpoint_ops::delete_conversation_checkpoints(&app, ConversationId(id), &folder).await;
-    }
-    let reset = if let Some((snapshot, fresh, provider)) = fresh {
-        *chat = fresh;
-        state.waiting.close_all();
-        state.waiting.clear_session_accept_edits();
-        let generation = state.mutate_slot(|slot| {
-            slot.profile = Some(snapshot);
-            slot.set_current(None);
-            slot.live = Live::default();
-            slot.generation
-        })?;
-        specialist_sync(
-            &app,
-            &profile,
-            Sync::Reset {
-                from: window.label().into(),
-                provider,
-                generation,
-                draft: None,
-            },
-        );
-        Some(SpecialistReset {
-            provider,
-            current: specialist_current_view(&state, None)?,
-        })
-    } else {
-        None
-    };
-    Ok(SpecialistDeleted { current, reset })
 }
 
 #[tauri::command]

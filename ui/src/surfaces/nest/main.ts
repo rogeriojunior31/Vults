@@ -33,9 +33,9 @@ const nest = createNest(
     chat: {
       ...sharedChat,
       ...actorChat({ kind: "zeca" }),
+      remove: async (id) => (await Bridge.conversationDelete({ kind: "zeca" }, id)).current,
       draft: Bridge.chatDraft,
       current: Bridge.chatCurrent,
-      saveDraft: Bridge.chatDraftSet,
     takeQueued: (generation) => Bridge.chatTakeQueued(generation),
       prepareZeca: Bridge.chatPrepareZeca,
       send: (text, files, folder, mentions, generation, planMode) => Bridge.chatSend(text, files, folder, mentions, generation, planMode),
@@ -51,7 +51,6 @@ const nest = createNest(
         Bridge.setChatPick(folder, provider, pick),
       conversations: () => Bridge.chatConversations(),
       open: (id, generation) => Bridge.chatOpen(id, generation),
-      remove: (id) => Bridge.chatDelete(id),
       mark: (id, pinned, archived) => Bridge.chatMark(id, pinned, archived),
       memory: (text, folder, generation) => Bridge.memoryCommand(text, folder, generation),
       handoff: (text, folder, generation) => Bridge.continueCommand(text, folder, generation),

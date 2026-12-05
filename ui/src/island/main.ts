@@ -85,9 +85,9 @@ const island = createIsland(document.getElementById("island")!, {
   chat: {
     ...sharedChat,
     ...actorChat({ kind: "zeca" }),
+    remove: async (id) => (await Bridge.conversationDelete({ kind: "zeca" }, id)).current,
     draft: Bridge.chatDraft,
     current: Bridge.chatCurrent,
-    saveDraft: Bridge.chatDraftSet,
     takeQueued: (generation) => Bridge.chatTakeQueued(generation),
     prepareZeca: Bridge.chatPrepareZeca,
     send: (text, files, folder, mentions, generation, planMode) => Bridge.chatSend(text, files, folder, mentions, generation, planMode),
@@ -95,7 +95,6 @@ const island = createIsland(document.getElementById("island")!, {
     reset: (provider, generation) => Bridge.chatReset(provider, generation),
     conversations: () => Bridge.chatConversations(),
     open: (id, generation) => Bridge.chatOpen(id, generation),
-    remove: (id) => Bridge.chatDelete(id),
     mark: (id, pinned, archived) => Bridge.chatMark(id, pinned, archived),
     openNest: () => void changeView(() => Bridge.openNest("chat")),
     openFlock: () => void changeView(() => Bridge.openNest("flock")),

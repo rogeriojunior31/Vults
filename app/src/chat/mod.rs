@@ -6,6 +6,7 @@ mod actor;
 mod api_ops;
 mod btw_ops;
 mod checkpoint_ops;
+mod conversation_ops;
 mod diff_ops;
 mod drop_ops;
 mod engine_ops;
@@ -89,7 +90,6 @@ macro_rules! chat_commands {
 
 chat_commands![
     actor::chat_draft,
-    actor::chat_draft_set,
     actor::chat_prepare_zeca,
     actor::chat_running,
     actor::chat_take_queued,
@@ -118,7 +118,6 @@ chat_commands![
     lineage_ops::chat_fork,
     history_ops::chat_conversations,
     history_ops::chat_current,
-    history_ops::chat_delete,
     history_ops::chat_mark,
     history_ops::chat_open,
     history_ops::chat_project_mark,
@@ -133,8 +132,6 @@ chat_commands![
     specialist_ops::specialist_chat_choice_set,
     specialist_ops::specialist_chat_conversations,
     specialist_ops::specialist_chat_current,
-    specialist_ops::specialist_chat_delete,
-    specialist_ops::specialist_chat_draft_set,
     specialist_ops::specialist_chat_open,
     specialist_pick::specialist_chat_pick,
     specialist_pick::specialist_chat_switch,
@@ -142,6 +139,8 @@ chat_commands![
     specialist_ops::specialist_chat_reset,
     specialist_ops::specialist_chat_send,
     turn::chat_send,
+    conversation_ops::conversation_delete,
+    conversation_ops::conversation_draft_set,
     waiting::conversation_decide,
     waiting::conversation_reply,
     waiting::conversation_rename,

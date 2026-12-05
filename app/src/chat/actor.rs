@@ -270,34 +270,6 @@ pub fn chat_draft(host: tauri::State<'_, ChatHost>) -> Result<DraftView, String>
     })
 }
 
-#[tauri::command]
-pub fn chat_draft_set(
-    window: tauri::Webview,
-    host: tauri::State<'_, ChatHost>,
-    draft: Draft,
-    generation: u32,
-) -> Result<(), String> {
-    let state = host.front();
-    if !crate::runtime::card_host(&window) {
-        return Err("Chat draft belongs to the island or Nest.".into());
-    }
-    draft.validate()?;
-    state.try_mutate_slot(|slot| {
-        slot.check_generation(generation)?;
-        slot.draft = draft.clone();
-        Ok(())
-    })?;
-    sync(
-        window.app_handle(),
-        Sync::Draft {
-            generation,
-            from: window.label().into(),
-            draft,
-        },
-    );
-    Ok(())
-}
-
 /// The next queued message, taken out of the saved draft: the window that gets it sends it, and
 /// the other window, told by the sync, does not. None when the queue is empty (taken already).
 #[tauri::command]

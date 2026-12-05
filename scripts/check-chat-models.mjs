@@ -537,7 +537,7 @@ globalThis.voiceTestBridge = new Proxy({}, { get: (_target, name) => {
       case "voiceStop": voiceCalls.push(["stop"]); return pendingVoiceStop ? new Promise(resolve => { resolveVoiceStop = resolve; }) : "Spoken words";
       case "voiceCancel": voiceCalls.push(["cancel"]); return;
       case "chatSend": assert.fail("Dictation never sends a message");
-      case "chatDraftSet": voiceDrafts.push(args[0]); if (voiceSaveFails) throw new Error("Draft save unavailable."); return;
+      case "conversationDraftSet": assert.deepEqual(args[0], { kind: "zeca" }); voiceDrafts.push(args[1]); if (voiceSaveFails) throw new Error("Draft save unavailable."); return;
       case "chatDraft": return { text: "Existing draft", files: [], folder: "/work", provider: "claude" };
       case "chatCurrent": return null;
       case "chatModels": case "taskAgents": return [];

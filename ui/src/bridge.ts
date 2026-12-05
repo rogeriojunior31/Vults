@@ -1137,7 +1137,6 @@ export const Bridge = {
   chatCurrent: () => invoke<OpenedConversation | null>("chat_current"),
   chatDraft: () => invoke<ChatDraft>("chat_draft"),
   chatPrepareZeca: (generation?: number) => invoke<void>("chat_prepare_zeca", { generation }),
-  chatDraftSet: (draft: ChatDraft, generation?: number) => invoke<void>("chat_draft_set", { draft, generation }),
   chatTakeQueued: (generation?: number) => invoke<ChatQueued | null>("chat_take_queued", { generation }),
   connectionsPlace: () => invoke<ConnectionsPlace | null>("nest_connections_place"),
   connectionsPlaceSet: (place: ConnectionsPlace) => invoke<void>("nest_connections_place_set", { place }),
@@ -1194,12 +1193,13 @@ export const Bridge = {
   specialistChatPickFiles: (profile: string, generation: number, title: string) => invoke<SpecialistFiles>("specialist_chat_pick_files", { profile, generation, title }),
   specialistChatChoiceSet: (profile: string, choice: AgentDefaults | null, generation: number) => invoke<SpecialistCurrent>("specialist_chat_choice_set", { profile, choice, generation }),
   specialistChatPick: (profile: string, model: string | null, effort: string | null, generation: number) => invoke<void>("specialist_chat_pick", { profile, generation, model, effort }), specialistChatSwitch: (profile: string, executor: AgentDefaults, generation: number) => invoke<OpenedConversation>("specialist_chat_switch", { profile, generation, executor }),  specialistChatReset: (profile: string, generation: number) => invoke<SpecialistCurrent & { provider: ChatProvider }>("specialist_chat_reset", { profile, generation }),
-  specialistChatDraftSet: (profile: string, draft: ChatDraft, generation: number) => invoke<void>("specialist_chat_draft_set", { profile, draft, generation }),
-  specialistChatDelete: (profile: string, id: number) => invoke<{ current: boolean; reset: (SpecialistCurrent & { provider: ChatProvider }) | null }>("specialist_chat_delete", { profile, id }),
   conversationSteer: (actor: ActorId, text: string, generation: number) => invoke<SteerOutcome>("conversation_steer", { actor, text, generation }),
   conversationDecide: (actor: ActorId, id: string, answer: ChatAnswer) => invoke<void>("conversation_decide", { actor, id, answer }),
   conversationReply: (actor: ActorId, id: string, text: string) => invoke<void>("conversation_reply", { actor, id, text }),
   conversationSnapshot: (actor: ActorId) => invoke<ConversationSnapshot>("conversation_snapshot", { actor }),
+  /** Deletes one of the actor's conversations; `reset` is a specialist's fresh view when it was the one shown. */
+  conversationDelete: (actor: ActorId, id: number) => invoke<{ current: boolean; reset: (SpecialistCurrent & { provider: ChatProvider }) | null }>("conversation_delete", { actor, id }),
+  conversationDraftSet: (actor: ActorId, draft: ChatDraft, generation?: number) => invoke<void>("conversation_draft_set", { actor, draft, generation }),
   conversationStop: (actor: ActorId) => invoke<void>("conversation_stop", { actor }),
   conversationRename: (actor: ActorId, id: number, title: string) => invoke<void>("conversation_rename", { actor, id, title }),
   roosts: () => invoke<RoostView[]>("roosts"),
@@ -1252,7 +1252,6 @@ export const Bridge = {
   /** A scheduled task's run started, ended or was missed: the list reads again. */
   onRoutines(cb: () => void): Dispose { return onEvent("routines", () => cb()); },
   chatOpen: (id: number, generation?: number) => invoke<OpenedConversation>("chat_open", { id, generation }),
-  chatDelete: (id: number) => invoke<boolean>("chat_delete", { id }),
   /** The Chat projects the user pinned or archived, by root folder. */
   chatProjects: () => invoke<{ root: string; pinned: boolean; archived: boolean }[]>("chat_projects"),
   chatProjectMark: (root: string, pinned: boolean | null, archived: boolean | null) => invoke<void>("chat_project_mark", { root, pinned, archived }),

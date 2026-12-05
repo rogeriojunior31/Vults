@@ -16,9 +16,9 @@ export interface SpecialistChatBackend {
   steer?: (profile: string, text: string, generation: number) => ReturnType<typeof Bridge.conversationSteer>;
   decide: (profile: string, id: string, answer: ChatAnswer) => Promise<void>;
   reply?: (profile: string, id: string, text: string) => Promise<void>;
-  saveDraft: typeof Bridge.specialistChatDraftSet;
+  saveDraft: (profile: string, draft: ChatDraft, generation: number) => Promise<void>;
   rename: (profile: string, id: number, title: string) => Promise<void>;
-  remove: typeof Bridge.specialistChatDelete;
+  remove: (profile: string, id: number) => ReturnType<typeof Bridge.conversationDelete>;
   checkpoints?: (profile: string) => ReturnType<typeof Bridge.chatCheckpoints>;
   rewindPreview?: (profile: string, keepTurns: number, undo?: boolean) => ReturnType<typeof Bridge.chatRewindPreview>;
   rewind?: (profile: string, keepTurns: number, restoreFiles: boolean, seenMark: string | null, generation?: number, undo?: boolean) => ReturnType<typeof Bridge.chatRewind>;

@@ -1,7 +1,7 @@
 // What every chat reads and does the same whoever speaks (Zeca or a specialist): folders, the @
 // search, worktrees, engines, models, sign-in, pasted files. Each surface spreads it into its
 // backend, so a chat feature built on these reaches every recipient without wiring of its own.
-import { Bridge, type ActorId, type ChatAnswer } from "../bridge";
+import { Bridge, type ActorId, type ChatAnswer, type ChatDraft } from "../bridge";
 import type { ChatBackend } from "./types";
 
 export const sharedChat = {
@@ -26,6 +26,9 @@ export function actorChat(actor: ActorId) {
     steer: (text: string, generation?: number) => Bridge.conversationSteer(actor, text, generation ?? 0),
     stop: () => Bridge.conversationStop(actor),
     rename: (id: number, title: string) => Bridge.conversationRename(actor, id, title),
+    saveDraft: (draft: ChatDraft, generation?: number) => Bridge.conversationDraftSet(actor, draft, generation),
+    /** Whether it was the one shown, and a specialist's fresh view then. */
+    remove: (id: number) => Bridge.conversationDelete(actor, id),
     checkpoints: () => Bridge.chatCheckpoints(actor),
     rewindPreview: (keepTurns: number, undo?: boolean) => Bridge.chatRewindPreview(actor, keepTurns, undo),
     rewind: (keepTurns: number, restoreFiles: boolean, seenMark: string | null, generation?: number, undo?: boolean) => Bridge.chatRewind(actor, keepTurns, restoreFiles, seenMark, generation, undo),
