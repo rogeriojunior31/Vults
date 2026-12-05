@@ -55,7 +55,7 @@
   "ui/src/bridge.ts": 1489,
   "ui/src/character/flock/rig.ts": 1124,
   "ui/src/character/flock/species.ts": 1496,
-  "ui/src/island/chat.ts": 3509,
+  "ui/src/island/chat.ts": 3391,
   "ui/src/island/island.css": 4555,
   "ui/src/island/render.ts": 2581,
   "ui/src/island/scene.ts": 814,

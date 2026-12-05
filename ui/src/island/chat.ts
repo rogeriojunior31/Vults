@@ -32,12 +32,15 @@ import { SHARED_CHECKOUT } from "../worktree";
 import { tokens } from "../cost";
 import { arrangeLogChildren, brief, duration, liveTurnStatus, renderActivityNode, shortName, type ActivityNodeEntry } from "../chat/work-log";
 import { createStatusHold } from "../chat/status-hold";
-import { capTables, conversationCopyButton, conversationMarkdown, replyCopyButton } from "../chat/export-markdown";
+import { capTables, conversationMarkdown, replyCopyButton } from "../chat/export-markdown";
 import { ChatFindBar } from "../chat/find-bar";
 import { ChatMentionsController, referencePathIntoInput, sessionMention } from "../chat/mentions-paths";
 import { openRewindDialog, rewindToolButton, turnCountUpTo } from "../chat/rewind";
 import { BtwCardController, parseBtwInput } from "../chat/btw-card";
-import { scheduledBadge, scheduledBanner } from "../chat/scheduled-mark";
+import { scheduledBanner } from "../chat/scheduled-mark";
+import { renderHistoryMenu } from "../chat/history-menu";
+import { activityOwner, askFrom, closeTurn } from "../chat/turn-messages";
+import { folderName, renderFolderMenu, specialistNotice } from "../chat/folder-menu";
 import type { ScheduleOrigin } from "../contracts"; import { executorProvider, fallsBackToCodex } from "../chat/executor"; import { joinVoice, setVoiceAll } from "../chat/voice-ready";
 import { VoiceInput, type Voice } from "../chat/voice-input";
 import { createSteerController, isItemSteerable, STEER_HINT_SENTENCE, type QueuedChatItem } from "../chat/steer-controller";
@@ -113,9 +116,6 @@ function asks(tool: string, name?: string): string {
     return t("Zeca wants to change");
   return t("Zeca wants to use {tool}", { tool });
 }
-
-const folderName = (cwd: string) =>
-  cwd.split(/[\\/]/).filter(Boolean).pop() ?? cwd;
 
 let chatNumber = 0;
 
@@ -1683,11 +1683,8 @@ export class ChatPanel {
     if (d.kind === "done" || d.kind === "stopped" || d.kind === "error") this.liveEnded = true;
     if (d.kind === "activity") {
       // A tool's end, output or change goes to the stretch it started in, even after words.
-      const event = d.event;
-      const owner = event.type === "end" || event.type === "output" || event.type === "diff"
-        ? [...this.messages].reverse().find((m): m is ActivityMessage => m.who === "activity" && m.data.tools.some(tool => tool.id === event.id))
-        : undefined;
-      if (!owner && (event.type === "end" || event.type === "output" || event.type === "diff")) return;
+      const owner = activityOwner(this.messages, d.event);
+      if (owner === null) return;
       const activity = owner ?? this.turnActivity();
       if (d.event.type === "start") this.replyBreak = true;
       applyActivity(activity.data, d.event);
@@ -1749,24 +1746,8 @@ export class ChatPanel {
     } else if (d.kind === "permission") {
       this.statusHold.clear();
       this.clearReaction();
-      const { id, tool, target, description, full, added, removed, always, outside } = d;
-      this.messages.push({
-        who: "ask",
-        id,
-        tool,
-        target,
-        description,
-        full,
-        plan: d.plan ?? null,
-        added,
-        removed,
-        diff: d.diff ?? null,
-        always,
-        outside,
-        fetches: d.fetches ?? false,
-        questions: d.questions?.length ? d.questions : undefined,
-      });
-      this.announce(t("{name} needs your permission for {tool}.", { name: this.recipientName(), tool }));
+      this.messages.push(askFrom(d));
+      this.announce(t("{name} needs your permission for {tool}.", { name: this.recipientName(), tool: d.tool }));
       Sound.play("approval");
     } else if (d.kind === "tool") {
       this.replyBreak = true;
@@ -1796,14 +1777,6 @@ export class ChatPanel {
       if (d.kind === "error") this.announce(t("Chat error. Review the message in the conversation."));
       else if (d.kind === "stopped") this.announce(t("Stopped."));
       else if (d.kind === "done" && turn) this.announceReply();
-      // How long the turn ran, on its activity: what the user waited for.
-      if (turn) {
-        let start = this.messages.length - 1;
-        while (start >= 0 && this.messages[start].who !== "you") start--;
-        const activity = this.messages.slice(start + 1).reverse().find((m): m is ActivityMessage => m.who === "activity");
-        if (activity && activity.took === undefined) activity.took = Clock.now() - this.turnSince;
-      }
-      for (const message of this.messages) if (message.who === "activity") message.ended = true;
       // Sent now but never read: back at the queue's head, as if never taken from it.
       if (this.steer.handleTurnEnded(d.kind)) { this.paintQueue(); this.keepDraft(); }
       // The queue moves on after a turn that ended well; Stop or an error hands it back to the draft.
@@ -1811,9 +1784,8 @@ export class ChatPanel {
         if (d.kind === "done") queueMicrotask(() => void this.sendQueued());
         else void this.unqueue();
       }
-      // Anything still waiting is a no now: it can't be answered any more.
-      for (const m of this.messages)
-        if (m.who === "ask" && !m.answer) { m.answer = "deny"; m.cancelled = true; this.askNodes.delete(m); }
+      // How long the turn ran goes on its activity: what the user waited for. Cards left waiting are a no.
+      for (const ask of closeTurn(this.messages, turn ? Clock.now() - this.turnSince : null)) this.askNodes.delete(ask);
     }
     this.paint();
     this.after(follow);
@@ -2777,94 +2749,24 @@ export class ChatPanel {
     this.historyButton.classList.toggle("on", this.historyOpen);
     this.historyMenu.classList.toggle("on", this.historyOpen);
     if (!this.historyOpen) return;
-    const row = (c: ConversationView): HTMLElement => {
-      const place = c.folder ? t("{engine} in {folder}", { engine: c.label, folder: folderName(c.folder) }) : c.label;
-      // When it was last used tells two conversations of the same title apart.
-      const when = c.updatedMs ? new Date(c.updatedMs).toLocaleDateString(locale(), { day: "numeric", month: "short" }) : "";
-      const where = when ? `${place} · ${when}` : place;
-      if (this.renaming === c.id) {
-        const input = document.createElement("input");
-        input.className = "rename";
-        input.setAttribute("aria-label", t("Rename"));
-        input.dataset.choice = `rename:${c.id}`;
-        input.value = this.renameDraft ?? c.title;
-        input.disabled = !!this.historyPending;
-        input.addEventListener("input", () => { this.renameDraft = input.value; });
-        input.addEventListener("keydown", (e) => {
-          if (e.isComposing || e.keyCode === 229) return;
-          if (e.key === "Enter") {
-            e.preventDefault();
-            const title = input.value.trim();
-            this.renameDraft = input.value;
-            if (title) void this.writeHistory(c.id, title);
-          } else if (e.key === "Escape") {
-            // The island's own Escape closes the chat: this one only ends the renaming.
-            e.stopPropagation();
-            if (this.historyPending) return;
-            this.renaming = null; this.renameDraft = null;
-            this.paintHead();
-            this.changed();
-          }
-        });
-        queueMicrotask(() => input.focus());
-        return el("div", { class: "saved-row" }, input);
-      }
-      const edit = el("button", { class: "ghost icon", onclick: () => { if (this.historyPending) return; this.renaming = c.id; this.deleting = null; this.renameDraft = null; this.historyError = ""; this.paintHead(); this.changed(); } });
-      edit.append(icon("pencil", 12, 2));
-      edit.title = t("Rename");
-      edit.setAttribute("aria-label", t("Rename {title}", { title: c.title }));
-      const remove =
-        this.deleting === c.id
-          ? el("button", {
-              class: "ghost danger",
-              text: t("Delete"),
-              onclick: () => void this.writeHistory(c.id),
-            })
-          : el("button", { class: "ghost icon", onclick: () => { if (this.historyPending) return; this.deleting = c.id; this.renaming = null; this.historyError = ""; this.paintHead(); this.changed(); } });
-      if (this.deleting !== c.id) {
-        // A bin, not a cross: a cross reads as "close", and this one deletes (after a second click).
-        remove.append(icon("trash", 12, 2));
-        remove.title = t("Delete");
-        remove.setAttribute("aria-label", t("Delete {title}", { title: c.title }));
-      }
-      edit.disabled = remove.disabled = !!this.historyPending;
-      this.choice(edit, `rename-button:${c.id}`);
-      this.choice(remove, `delete:${c.id}`);
-      return el(
-        "div",
-        { class: `saved-row${c.current ? " on" : ""}` },
-        this.choice(el(
-          "button",
-          { class: "saved-open", onclick: () => void this.openSaved(c.id) },
-          el("span", { class: "saved-title" }, c.pinned ? icon("pin", 11, 2) : null, document.createTextNode(c.title), c.schedule ? scheduledBadge(c.schedule) : null),
-          el("span", { class: "saved-where", text: where }),
-        ), `conversation:${c.id}`),
-        edit,
-        remove,
-      );
-    };
-    const error = this.historyError || this.historyReadError;
-    // Archived ones live in the Nest's Archived list; pinned ones come first (T2). Quick keeps fifty.
-    const listed = [...this.saved.filter(c => c.pinned && !c.archived), ...this.saved.filter(c => !c.pinned && !c.archived)].slice(0, 50);
-    this.historyMenu.setAttribute("aria-busy", String(!!this.historyPending));
-    // t3code's *Copy thread*: the open conversation as Markdown, what was said, not how it is drawn.
+    const repaint = () => { this.paintHead(); this.changed(); };
     const said = this.messages.some(m => (m.who === "you" || m.who === "zeca") && m.text.trim());
-    const copy = said ? conversationCopyButton(() => conversationMarkdown(this.saved.find(c => c.current)?.title, this.messages, this.recipientName())) : null;
-    // A long conversation goes on in a fresh one that starts from what was said (section 4, step 5).
-    const goOn = this.canContinueNew()
-      ? el("button", { class: "saved-copy saved-continue", onclick: () => void this.continueNew() }, icon("branch", 12, 2), el("span", { text: t("Continue in a new conversation") }))
-      : null;
-    if (goOn) goOn.title = t("A new conversation in the same folder, with the same engine, starts from what was said here. This one stays as it is.");
-    this.historyMenu.replaceChildren(
-      el("span", { class: "menu-label", text: t("Conversations") }),
-      ...(copy ? [copy] : []),
-      ...(goOn ? [goOn] : []),
-      ...(error ? [el("span", { class: "saved-empty", text: error })] : []),
-      ...(listed.length
-        ? listed.map(row)
-        : [el("span", { class: "saved-empty", text: t("No saved conversations yet.") })]),
-    );
-    if (error) this.historyMenu.querySelector(".saved-empty")?.setAttribute("role", "alert");
+    this.historyMenu.setAttribute("aria-busy", String(!!this.historyPending));
+    this.historyMenu.replaceChildren(...renderHistoryMenu({
+      saved: this.saved, renaming: this.renaming, renameDraft: this.renameDraft, deleting: this.deleting,
+      pending: !!this.historyPending, error: this.historyError || this.historyReadError,
+      markdown: said ? () => conversationMarkdown(this.saved.find(c => c.current)?.title, this.messages, this.recipientName()) : null,
+      canContinue: this.canContinueNew(), choice: (node, key, selected) => this.choice(node, key, selected),
+    }, {
+      open: id => void this.openSaved(id),
+      startRename: id => { this.renaming = id; this.deleting = null; this.renameDraft = null; this.historyError = ""; repaint(); },
+      draftRename: text => { this.renameDraft = text; },
+      rename: (id, title) => void this.writeHistory(id, title),
+      cancelRename: () => { this.renaming = null; this.renameDraft = null; repaint(); },
+      startDelete: id => { this.deleting = id; this.renaming = null; this.historyError = ""; repaint(); },
+      remove: id => void this.writeHistory(id),
+      continueNew: () => void this.continueNew(),
+    }));
   }
 
   /** Zeca's head and name over a reply, with the engine that wrote it. */
@@ -3209,14 +3111,9 @@ export class ChatPanel {
     const attach = this.element.querySelector<HTMLButtonElement>(".attach");
     if (attach) attach.disabled = this.navigating || this.profileBlocked() || attach.dataset.picking === "true";
     this.newButton.disabled = this.navigating || !!this.historyPending || !!profile?.state && (profile.state.archived || this.specialistChoiceSaving);
-    const snapshots = Object.entries(profile?.snapshots ?? {}).filter(([provider, grant]) => ["gitlab", "gitea"].includes(provider) && grant.enabled);
-    this.profileNotice.hidden = !blocked && !profile?.github?.enabled && !snapshots.length && (!profile || !profile.latestRevision || profile.revision === profile.latestRevision);
-    this.profileNotice.textContent = blocked || (profile && profile.latestRevision && profile.revision !== profile.latestRevision ? t("This conversation uses profile revision {revision}. Start a new conversation to use revision {latest}.", { revision: profile.revision, latest: profile.latestRevision! }) : "");
-    if (profile?.github?.enabled) this.profileNotice.textContent += (this.profileNotice.textContent ? " " : "") + t("GitHub: {repository} · {account} on {host}. Writes require approval.",{repository:profile.github.repository,account:profile.github.account,host:profile.github.host});
-    for (const [provider, grant] of snapshots) this.profileNotice.textContent += (this.profileNotice.textContent ? " " : "") + t("{provider}: {repository} · {account} on {host}. Cached read only.", { provider: provider === "gitlab" ? "GitLab" : "Gitea", repository: grant.repository, account: grant.account, host: grant.host });
-    if (snapshots.length && (this.provider !== "api" || profile?.providers?.find(p => p.label === this.api.label)?.local)) this.profileNotice.textContent += " " + t("Cached connector tools require a supported API provider.");
-    if (profile?.github?.enabled && this.provider === "api" && profile.providers?.find(p=>p.label===this.api.label)?.local)
-      this.profileNotice.textContent += " " + t("This provider does not support GitHub tools.");
+    const notice = specialistNotice(profile, blocked, this.provider, this.api.label);
+    this.profileNotice.hidden = notice === null;
+    this.profileNotice.textContent = notice ?? "";
     if (this.opts.specialist) {
       this.input.placeholder = t("Message {name}…", { name: this.recipientName() });
       this.input.setAttribute("aria-label", this.input.placeholder);
@@ -3275,40 +3172,25 @@ export class ChatPanel {
       ? t("{folder}. Pick another to start a new conversation there.", { folder: this.folder ?? t("An empty folder") })
       : (this.folder ?? t("A folder of its own, empty"));
     const live = [...new Set(this.folders.map((f) => f.cwd))];
-    const recent = this.recentFolders.filter(f => !live.includes(f));
     this.menu.classList.toggle("on", this.menuOpen && !api);
-    const folderButton = (cwd: string | null) => {
-      const button = el("button", {
-        class: `menu-item${cwd === this.folder ? " on" : ""}`,
-        text: cwd ? folderName(cwd) : t("An empty folder"),
-        onclick: () => this.setPlace(cwd),
-      });
-      button.title = cwd ?? t("An empty folder");
-      return this.choice(button, `folder:${cwd ?? "empty"}`, cwd === this.folder);
-    };
     this.placeInput.placeholder = t("Type or paste a folder's path");
     this.placeInput.setAttribute("aria-label", this.placeInput.placeholder);
-    const choose = this.backend.pickFolder
-      ? el("button", { class: "menu-item place-choose", onclick: () => {
-          this.menuOpen = false;
-          this.paintHead();
-          // A folder picked inside a WSL distro that could not be asked says why, where a typed one does.
-          void this.backend.pickFolder!(t("Choose where the chat works")).then(folder => { if (folder) this.setPlace(folder); }, error => {
-            this.placeError = String(error); this.menuOpen = true; this.paintHead(); this.changed();
-          });
-        } }, icon("folder", 13), el("span", { text: t("Choose a folder…") }))
-      : null;
     if (!this.menuOpen && this.worktreeOffer && !this.worktreeOffer.making) this.worktreeOffer = null;
-    this.menu.replaceChildren(
-      ...(this.started ? [el("p", { class: "menu-hint", text: t("Another folder starts a new conversation there.") })] : []),
-      ...this.worktreeBox(),
-      ...(live.length ? [el("span", { class: "menu-label", text: t("Where your agents work now") }), ...live.map(folderButton)] : []),
-      ...(recent.length ? [el("span", { class: "menu-label", text: t("Recent") }), ...recent.map(folderButton)] : []),
-      ...(this.backend.checkFolder ? [this.placeInput] : []),
-      ...(this.placeError ? [el("p", { class: "menu-hint place-error", text: t(this.placeError) })] : []),
-      ...(choose ? [choose] : []),
-      folderButton(null),
-    );
+    this.menu.replaceChildren(...renderFolderMenu({
+      folder: this.folder, started: this.started, live, recent: this.recentFolders.filter(f => !live.includes(f)),
+      worktree: this.worktreeBox(), pathInput: this.backend.checkFolder ? this.placeInput : null, error: this.placeError,
+      canPick: !!this.backend.pickFolder, choice: (node, key, selected) => this.choice(node, key, selected),
+    }, {
+      place: cwd => this.setPlace(cwd),
+      pick: () => {
+        this.menuOpen = false;
+        this.paintHead();
+        // A folder picked inside a WSL distro that could not be asked says why, where a typed one does.
+        void this.backend.pickFolder!(t("Choose where the chat works")).then(folder => { if (folder) this.setPlace(folder); }, error => {
+          this.placeError = String(error); this.menuOpen = true; this.paintHead(); this.changed();
+        });
+      },
+    }));
     this.paintHistory();
     for (const { id, menu, trigger, name } of this.menuPanels()) {
       trigger.setAttribute("aria-expanded", String(menu.classList.contains("on")));
