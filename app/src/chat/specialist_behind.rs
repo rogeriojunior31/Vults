@@ -2,96 +2,48 @@
 //! starting another moves a replying one behind, where its turn goes on; opening it again brings
 //! it back as it is. Locks are always taken fronts first, then behind.
 
-use std::sync::Arc;
-
 use vults_store::conversations::ConversationId;
 
-use super::actor::{ChatState, SpecialistChatState};
+use super::actor::{ActorId, ChatState, SpecialistChatState};
 use super::history_ops::{LineView, Opened, opened_specialist};
-use super::routing::replying;
 use super::specialist_defaults::{profile_access_key, snapshot_revision};
 use super::specialist_ops::ScheduleOriginView;
+
+fn key(profile: &str) -> ActorId {
+    ActorId::Specialist(profile.to_owned())
+}
 
 impl SpecialistChatState {
     /// Every live specialist state: each profile's front, then those replying behind.
     pub(crate) fn all(&self) -> Vec<ChatState> {
-        let mut all: Vec<ChatState> = self
-            .0
-            .lock()
-            .map(|fronts| fronts.values().cloned().collect())
-            .unwrap_or_default();
-        if let Ok(behind) = self.1.lock() {
-            all.extend(behind.iter().map(|(_, state)| state.clone()));
-        }
-        all
+        self.0.all(|a| matches!(a, ActorId::Specialist(_)))
     }
 
     pub(crate) fn is_front(&self, profile: &str, state: &ChatState) -> bool {
-        self.0
-            .lock()
-            .is_ok_and(|fronts| fronts.get(profile).is_some_and(|f| Arc::ptr_eq(&f.0, &state.0)))
+        self.0.is_front(&key(profile), state)
     }
 
-    /// `profile`'s front, ready for another conversation: one replying goes on behind it and a
-    /// fresh state takes the front. A first message not saved yet has nothing to come back to.
+    /// `profile`'s front, ready for another conversation: a fresh one keeps the pinned profile.
     pub(crate) fn ready(&self, profile: &str, generation: u32) -> Result<ChatState, String> {
-        let mut fronts = self.0.lock().map_err(|_| "Specialist Chat is busy.")?;
-        let front = fronts
-            .get(profile)
-            .cloned()
-            .ok_or("The conversation recipient is unavailable.")?;
-        front.check_generation(generation)?;
-        if !replying(&front) || front.current().is_none() {
-            return Ok(front);
-        }
-        let snapshot = front
-            .profile()?
-            .ok_or("The conversation recipient is unavailable.")?;
-        let fresh = ChatState::specialist(&snapshot)?;
-        fronts.insert(profile.to_owned(), fresh.clone());
-        self.1
-            .lock()
-            .map_err(|_| "Specialist Chat is busy.")?
-            .push((profile.to_owned(), front));
-        Ok(fresh)
+        self.0.ready(&key(profile), generation, |front| {
+            let snapshot = front
+                .profile()?
+                .ok_or("The conversation recipient is unavailable.")?;
+            ChatState::specialist(&snapshot)
+        })
     }
 
-    /// `profile`'s conversation `id`, replying behind, comes back to the front; the front goes
-    /// behind if it is replying too.
     pub(crate) fn bring(&self, profile: &str, id: ConversationId) -> Option<ChatState> {
-        let mut fronts = self.0.lock().ok()?;
-        let mut behind = self.1.lock().ok()?;
-        let i = behind
-            .iter()
-            .position(|(p, s)| p == profile && s.current() == Some(id))?;
-        let (_, back) = behind.remove(i);
-        if let Some(old) = fronts.insert(profile.to_owned(), back.clone())
-            && replying(&old)
-        {
-            behind.push((profile.to_owned(), old));
-        }
-        Some(back)
+        self.0.bring(&key(profile), id)
     }
 
-    /// A turn behind the front ended: its state goes.
     pub(crate) fn settle(&self, state: &ChatState) {
-        if let Ok(mut behind) = self.1.lock() {
-            behind.retain(|(_, s)| !Arc::ptr_eq(&s.0, &state.0));
-        }
+        self.0.settle(state);
     }
 
     /// `profile`'s conversations replying behind, each with whether a card waits on it.
     pub(crate) fn behind(&self, profile: &str) -> Vec<(ConversationId, bool)> {
-        self.1
-            .lock()
-            .map(|behind| {
-                behind
-                    .iter()
-                    .filter(|(p, s)| p == profile && replying(s))
-                    .filter_map(|(_, s)| Some((s.current()?, s.waiting.pending_count() > 0)))
-                    .collect()
-            })
-            .unwrap_or_default()
+        self.0.behind(&key(profile))
     }
 }
 
@@ -174,6 +126,7 @@ pub(crate) async fn specialist_opened(state: &ChatState, profile: &str) -> Resul
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::Arc;
     use vults_store::profiles::{Snapshot, Source};
 
     fn profile() -> Snapshot {
@@ -222,17 +175,11 @@ mod tests {
         assert!(Arc::ptr_eq(&back.0, &first.0));
         assert!(specialists.behind("developer").is_empty());
         // Behind again, its turn ends there: it goes.
-        replying_in(&fresh, 8);
         specialists
             .0
-            .lock()
-            .unwrap()
-            .insert("developer".into(), fresh.clone());
-        specialists
-            .1
-            .lock()
-            .unwrap()
-            .push(("developer".into(), first.clone()));
+            .push_behind(&key("developer"), first.clone())
+            .unwrap();
+        assert_eq!(specialists.behind("developer"), vec![(ConversationId(7), false)]);
         specialists.settle(&first);
         assert!(specialists.behind("developer").is_empty());
     }

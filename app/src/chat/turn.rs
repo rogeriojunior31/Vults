@@ -11,7 +11,7 @@ use crate::delegate::Delegated;
 use crate::paths;
 use crate::settings;
 
-use super::actor::{ChatHost, ChatState, Live, SpecialistChatState, Steer, TurnStop};
+use super::actor::{ActorId, ChatHost, ChatState, Live, SpecialistChatState, Steer, TurnStop};
 use super::api_ops::api_choice;
 use super::drop_ops::inbox_files;
 use super::engine_ops::{agent_kind, engine_label, engine_name, fallback_said, new_conversation};
@@ -731,17 +731,16 @@ pub fn any_busy(app: &AppHandle) -> bool {
 /// saves it anew rather than into a record that is gone.
 pub async fn forget_current(app: &AppHandle) {
     front(app).set_saved(None);
-    let runtimes = app
+    let runtimes: Vec<(String, ChatState)> = app
         .state::<SpecialistChatState>()
         .0
-        .lock()
-        .map(|states| {
-            states
-                .iter()
-                .map(|(key, state)| (key.clone(), state.clone()))
-                .collect::<Vec<_>>()
+        .fronts(|a| matches!(a, ActorId::Specialist(_)))
+        .into_iter()
+        .filter_map(|(actor, state)| match actor {
+            ActorId::Specialist(profile) => Some((profile, state)),
+            ActorId::Zeca => None,
         })
-        .unwrap_or_default();
+        .collect();
     for (_, state) in &runtimes {
         end_turn(state);
     }

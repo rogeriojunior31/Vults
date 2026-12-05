@@ -652,10 +652,9 @@ pub fn run() {
             installer::ensure_hook_exe(&handle);
             #[cfg(target_os = "linux")]
             settings::move_legacy_autostart(&handle);
-            handle.manage(chat::ChatHost::new());
+            chat::manage_hosts(&handle);
             handle.manage(resume::ResumeState::default());
             resume::start_settling(&handle);
-            handle.manage(chat::SpecialistChatState::default());
             chat::clean_inbox();
             tray::start(&handle)?;
             handle.manage(ShortcutKeys::default());

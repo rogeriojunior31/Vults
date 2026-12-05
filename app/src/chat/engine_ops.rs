@@ -477,10 +477,7 @@ pub(crate) async fn resume_turn(app: &AppHandle, id: ConversationId, text: &str)
         Some(s) => s,
         None => {
             let state = behind_state(app, &record).await?;
-            host.behind
-                .lock()
-                .map_err(|_| "Chat is busy.")?
-                .push(state.clone());
+            host.0.push_behind(&super::actor::ActorId::Zeca, state.clone())?;
             state
         }
     };

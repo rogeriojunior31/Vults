@@ -12,7 +12,8 @@ use vults_store::profiles::Snapshot;
 
 use crate::paths;
 
-use super::routing::{Sync, replying, sync};
+use super::hosts::Hosts;
+use super::routing::{Sync, sync};
 use super::specialist_defaults::{profile_access_key, specialist_brief};
 use super::waiting::{Waiting, WaitingView};
 
@@ -161,30 +162,24 @@ pub struct ConversationSnapshot {
     pub profile: Option<SpecialistProfileView>,
 }
 
+/// The specialists' conversations: a view of [`Hosts`] over every profile's, one front each.
 #[derive(Debug, Default)]
-pub struct SpecialistChatState(
-    /// Each profile's front.
-    pub(crate) std::sync::Mutex<HashMap<String, ChatState>>,
-    /// Conversations replying behind their profile's front (specialist_behind).
-    pub(crate) std::sync::Mutex<Vec<(String, ChatState)>>,
-);
+pub struct SpecialistChatState(pub(crate) Arc<Hosts>);
 
 impl SpecialistChatState {
+    /// The specialists' view of the table Zeca's `host` holds.
+    pub(crate) fn sharing(host: &ChatHost) -> Self {
+        Self(host.0.clone())
+    }
+
     pub(crate) fn runtime(&self, profile: &str, snapshot: &Snapshot) -> Result<ChatState, String> {
-        let mut runtimes = self.0.lock().map_err(|_| "Specialist Chat is busy.")?;
-        if let Some(state) = runtimes.get(profile) {
-            return Ok(state.clone());
-        }
-        let state = ChatState::specialist(snapshot)?;
-        runtimes.insert(profile.to_owned(), state.clone());
-        Ok(state)
+        self.0.front_or(&ActorId::Specialist(profile.to_owned()), || {
+            ChatState::specialist(snapshot)
+        })
     }
 
     pub(crate) fn existing(&self, profile: &str) -> Result<Option<ChatState>, String> {
-        self.0
-            .lock()
-            .map(|runtimes| runtimes.get(profile).cloned())
-            .map_err(|_| "Specialist Chat is busy.".into())
+        Ok(self.0.front(&ActorId::Specialist(profile.to_owned())))
     }
 
     pub(crate) fn pending_count(&self) -> usize {
@@ -394,12 +389,10 @@ impl Live {
 }
 
 /// Zeca's chat: the conversation in front, which the windows show, and those whose turn goes on
-/// behind it after the user opened another (R7). Each is its own [`ChatState`], as a specialist's.
+/// behind it after the user opened another (R7). A view of [`Hosts`] over Zeca's, as
+/// [`SpecialistChatState`] is over the specialists'.
 #[derive(Debug)]
-pub struct ChatHost {
-    pub(crate) front: std::sync::Mutex<ChatState>,
-    pub(crate) behind: std::sync::Mutex<Vec<ChatState>>,
-}
+pub struct ChatHost(pub(crate) Arc<Hosts>);
 
 impl Default for ChatHost {
     fn default() -> Self {
@@ -409,93 +402,62 @@ impl Default for ChatHost {
 
 impl ChatHost {
     pub fn new() -> Self {
-        Self {
-            front: std::sync::Mutex::new(ChatState::new()),
-            behind: std::sync::Mutex::new(Vec::new()),
-        }
+        Self::over(Arc::default())
+    }
+
+    /// Zeca's view of `hosts`, shared with the specialists'; his front is there from the start.
+    pub(crate) fn over(hosts: Arc<Hosts>) -> Self {
+        let _ = hosts.front_or(&ActorId::Zeca, || Ok(ChatState::new()));
+        Self(hosts)
     }
 
     pub fn front(&self) -> ChatState {
-        match self.front.lock() {
-            Ok(f) => f.clone(),
-            Err(poisoned) => poisoned.into_inner().clone(),
-        }
+        self.0
+            .front_or(&ActorId::Zeca, || Ok(ChatState::new()))
+            .unwrap_or_else(|_| ChatState::new())
     }
 
     pub(crate) fn is_front(&self, state: &ChatState) -> bool {
-        Arc::ptr_eq(&self.front().0, &state.0)
+        self.0.is_front(&ActorId::Zeca, state)
     }
 
     /// Every conversation with a live state: the front's, then those behind it.
     pub fn all(&self) -> Vec<ChatState> {
-        let mut all = vec![self.front()];
-        if let Ok(behind) = self.behind.lock() {
-            all.extend(behind.iter().cloned());
-        }
-        all
+        self.0.all(|a| *a == ActorId::Zeca)
     }
 
-    /// The front, ready for another conversation: one that is replying goes on behind it and a
-    /// fresh chat takes the front. `generation` is the window's, checked against the front first.
+    /// The front, ready for another conversation (see [`Hosts::ready`]).
     pub(crate) fn ready(&self, generation: u32) -> Result<ChatState, String> {
-        let mut front = self.front.lock().map_err(|_| "Chat is busy.")?;
-        front.check_generation(generation)?;
-        // A first message not saved yet has no conversation to come back to: it waits.
-        if !replying(&front) || front.current().is_none() {
-            return Ok(front.clone());
-        }
-        let fresh = ChatState::new();
-        let left = std::mem::replace(&mut *front, fresh.clone());
-        self.behind.lock().map_err(|_| "Chat is busy.")?.push(left);
-        Ok(fresh)
+        self.0.ready(&ActorId::Zeca, generation, |_| Ok(ChatState::new()))
     }
 
-    /// The conversation `id`, replying behind the front, comes back to it; the front goes behind
-    /// if it is replying too.
+    /// The conversation `id`, replying behind the front, comes back to it.
     pub(crate) fn bring(&self, id: ConversationId) -> Option<ChatState> {
-        let mut behind = self.behind.lock().ok()?;
-        let i = behind.iter().position(|s| s.current() == Some(id))?;
-        let back = behind.remove(i);
-        let mut front = self.front.lock().ok()?;
-        let old = std::mem::replace(&mut *front, back.clone());
-        if replying(&old) {
-            behind.push(old);
-        }
-        Some(back)
+        self.0.bring(&ActorId::Zeca, id)
     }
 
     /// A turn behind the front ended: its state goes.
     pub(crate) fn settle(&self, state: &ChatState) {
-        if let Ok(mut behind) = self.behind.lock() {
-            behind.retain(|s| !Arc::ptr_eq(&s.0, &state.0));
-        }
+        self.0.settle(state);
     }
 
     /// The conversations replying behind the front.
     pub(crate) fn running(&self) -> Vec<ConversationId> {
-        self.behind
-            .lock()
-            .map(|b| {
-                b.iter()
-                    .filter(|s| replying(s))
-                    .filter_map(ChatState::current)
-                    .collect()
-            })
-            .unwrap_or_default()
+        self.0
+            .behind(&ActorId::Zeca)
+            .into_iter()
+            .map(|(id, _)| id)
+            .collect()
     }
 
     /// Those of them a card waits on: shown in Recent, so the user can open it and answer
     /// before the card times out (no one answers it for them).
     pub(crate) fn waiting(&self) -> Vec<ConversationId> {
-        self.behind
-            .lock()
-            .map(|b| {
-                b.iter()
-                    .filter(|s| replying(s) && s.waiting.pending_count() > 0)
-                    .filter_map(ChatState::current)
-                    .collect()
-            })
-            .unwrap_or_default()
+        self.0
+            .behind(&ActorId::Zeca)
+            .into_iter()
+            .filter_map(|(id, waiting)| waiting.then_some(id))
+            .collect()
     }
 }
 

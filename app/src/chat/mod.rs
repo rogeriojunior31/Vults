@@ -12,6 +12,7 @@ mod drop_ops;
 mod engine_ops;
 mod handoff_ops;
 mod history_ops;
+mod hosts;
 mod lineage_ops;
 mod models_ops;
 mod plan_ops;
@@ -35,6 +36,14 @@ mod tests_turns;
 mod tests_waiting;
 
 pub use actor::{ChatHost, SpecialistChatState};
+
+/// Zeca's chat and the specialists', as two views of one table of live conversations.
+pub fn manage_hosts(app: &tauri::AppHandle) {
+    use tauri::Manager;
+    let host = ChatHost::new();
+    app.manage(SpecialistChatState::sharing(&host));
+    app.manage(host);
+}
 #[cfg(test)]
 pub use api_ops::ApiStatus;
 pub(crate) use api_ops::api_choice;
