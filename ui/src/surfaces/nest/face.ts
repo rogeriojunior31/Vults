@@ -4,6 +4,8 @@ import { el } from "../../dom";
 import { drawFrame, frameAt, type SpriteSet } from "../../character/sprites";
 
 const SCRATCH = 160;
+/** Zeca's resting width, in cells: the size every face is zoomed for. */
+const BIRD = 22;
 
 export function faceCanvas(set: SpriteSet, size = 48, className = "agent-preview-face"): HTMLCanvasElement {
   const scratch = document.createElement("canvas"); scratch.width = scratch.height = SCRATCH;
@@ -25,7 +27,9 @@ export function faceCanvas(set: SpriteSet, size = 48, className = "agent-preview
   canvas.setAttribute("aria-hidden", "true");
   if (right < 0) return canvas;
   const w = right - left + 1, h = bottom - top + 1;
-  const scale = Math.max(1, Math.floor((px * 0.84) / Math.max(w, h)));
+  // A bird's zoom for every face: a taller figure (a Warrior) stands taller, it is not shrunk to the
+  // bird's box; only one that would not fit at all is.
+  const scale = Math.max(1, Math.min(Math.floor((px * 0.84) / BIRD), Math.floor(px / Math.max(w, h))));
   const ctx = canvas.getContext("2d")!; ctx.imageSmoothingEnabled = false;
   ctx.drawImage(scratch, left, top, w, h, Math.floor((px - w * scale) / 2), Math.floor((px - h * scale) / 2), w * scale, h * scale);
   return canvas;

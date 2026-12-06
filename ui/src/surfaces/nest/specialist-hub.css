@@ -1,6 +1,6 @@
 section.agent-preview .specialist-hub-hero {
   display: grid;
-  grid-template-columns: 96px minmax(0, 1fr) auto;
+  grid-template-columns: 120px minmax(0, 1fr) auto;
   gap: 18px;
   align-items: center;
   padding: 4px 0 18px;
@@ -8,14 +8,17 @@ section.agent-preview .specialist-hub-hero {
 }
 
 section.agent-preview .specialist-hub-hero .agent-preview-hero {
-  width: 96px;
-  height: 92px;
+  width: 120px;
+  height: 112px;
+  overflow: hidden;
   border-radius: 12px;
   background: radial-gradient(circle at 50% 58%, color-mix(in srgb, var(--mark) 18%, transparent), transparent 70%);
 }
 
-/* The scene sizes its canvas inline (192x176): drawn at half size, ratio kept, the whole bird shows. */
-section.agent-preview .specialist-hub-hero .agent-preview-hero canvas { transform: scale(0.5); transform-origin: 0 0; place-self: start; }
+/* The scene sizes its canvas inline (192x176, 4 pixels a cell): drawn at 3 a cell, every cell still
+   whole, as large as Zeca on his own card; a Warrior, taller than a bird, stands taller. The bird's
+   spot (x 48 of 192) is moved to the box's middle. */
+section.agent-preview .specialist-hub-hero .agent-preview-hero canvas { transform: translate(-14px, -7px) scale(0.75); transform-origin: 0 0; place-self: start; }
 
 section.agent-preview .specialist-hub-hero-info {
   display: flex;
@@ -675,7 +678,7 @@ section.agent-preview .specialist-card-state.is-failed { color: var(--error-text
 /* Sized by the detail, not the window: the roster takes its own share at the left. */
 @container specialist-detail (max-width: 1020px) {
   section.agent-preview .specialist-hub-hero {
-    grid-template-columns: 80px minmax(0, 1fr);
+    grid-template-columns: 120px minmax(0, 1fr);
   }
   section.agent-preview .specialist-hub-actions {
     grid-column: 1 / -1;
