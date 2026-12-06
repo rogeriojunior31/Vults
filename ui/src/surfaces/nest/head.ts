@@ -338,10 +338,6 @@ export function createNestFoot(on: NestFootActions): NestFoot {
   let species = "atratus";
   const canvas = el("canvas", { class: "zeca-mark" });
   canvas.setAttribute("aria-hidden", "true");
-  const zecaButton = el("button", {
-    class: "nest-zeca",
-    onclick: () => on.zeca(!zeca),
-  });
   const lookButton = el("button", { class: "zeca-look", onclick: on.look });
   const terminal = el("button", {
     class: "open-terminal",
@@ -351,10 +347,6 @@ export function createNestFoot(on: NestFootActions): NestFoot {
   terminal.disabled = true;
   const island = el("button", { class: "foot-island", onclick: on.island });
   const relabel = () => {
-    zecaButton.textContent = zeca ? t("Zeca on") : t("Zeca off");
-    // The switch says what a click does; Zeca is optional, which the title says.
-    zecaButton.title = zeca ? t("Zeca is optional: a click turns him off. The flock keeps working.") : t("Turn Zeca on");
-    zecaButton.setAttribute("aria-pressed", String(zeca));
     lookButton.replaceChildren(icon("pencil", 14));
     lookButton.title = t("Zeca's look");
     lookButton.setAttribute("aria-label", t("Zeca's look"));
@@ -381,7 +373,7 @@ export function createNestFoot(on: NestFootActions): NestFoot {
     element: el(
       "footer",
       { class: "app-footer" },
-      el("span", { class: "companion" }, canvas, zecaButton, lookButton),
+      el("span", { class: "companion" }, canvas, lookButton),
       el("span", { class: "footer-actions" }, terminal, island),
     ),
     setZeca: (z) => {

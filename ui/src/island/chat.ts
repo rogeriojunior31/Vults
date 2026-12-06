@@ -1140,6 +1140,7 @@ export class ChatPanel {
     return !this.busy || !this.queued.length;
   }
 
+  /** Which conversation is shown: it changes only when one is opened or started. */ shownGeneration(): number | undefined { return this.generation; }
   /** A turn runs: no other conversation can be opened or started until it ends. */
   isBusy(): boolean {
     return this.busy || this.navigating || !!this.historyPending || this.specialistChoiceSaving;

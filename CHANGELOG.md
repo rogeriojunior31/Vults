@@ -6,6 +6,9 @@ What changed in each release, newest first. Each release's notes on GitHub come 
 
 ### Fixed
 
+- **Nest**: picking another conversation marks it at once, and its words and title follow in about a tenth of a second instead of half a second. Clicking down the list quickly no longer loses a click: the last one clicked opens once the one before has.
+- **Nest**: a conversation's menu (⋯) floats beside its button, upwards by the last one, instead of opening inside the list and pushing it down.
+- **Nest**: the footer no longer has the Zeca on / off button.
 - **Chat**: a conversation, Zeca's or a specialist's, opens again. The first one after a start that read the skill library waited on itself, and every chat waited behind it.
 - **Island** (Windows): the island and dictation's feedback no longer put a second Vults button on the taskbar after the island opened Quick or the Nest and came back. Changing a window's focus or its place on top rewrote its style and undid what kept it off the taskbar; the tray's icon is the app's, and only the Nest, a window of its own, has a button.
 - **Agents**: the whole app stopped answering a few minutes after it started with a WSL distro turned on: the provider status started each agent's CLI in the distro (its version, its sign-in), which stalled the app's link to the bridge. A distro's agents now show only whether they are there, until that is fixed.

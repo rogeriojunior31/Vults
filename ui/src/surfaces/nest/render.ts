@@ -38,7 +38,7 @@ import { createNestFoot, createNestHead, NEST_TABS, tabByKey, type NestTab } fro
 import { spentLine } from "../../cost";
 import { viewState } from "./view-state";
 import { createMemory, type MemoryBackend } from "./memory";
-import { createRecent } from "./recent";
+import { createRecent, shownMoved } from "./recent";
 import { createAudit, createHistory, createTraces, createUsage, type RecordsBackend } from "./records";
 import { createRoosts, type RoostsBackend } from "./roosts";
 import { createWeek, type WeekBackend } from "./week";
@@ -244,7 +244,7 @@ export function createNest(
     workspaceChanged();
     workspaceBar?.refresh();
     window.clearTimeout(recentTimer);
-    recentTimer = window.setTimeout(() => refreshRecent(), 400);
+    if (shownMoved(chat, chat.shownGeneration())) refreshRecent(); else recentTimer = window.setTimeout(() => refreshRecent(), 400);
   };
   let chat = new ChatPanel(backend.chat, chatChanged, {
     window: "nest",

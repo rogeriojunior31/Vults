@@ -176,7 +176,6 @@
 .footer-actions { display: flex; align-items: center; gap: 8px; }
 .app-footer .zeca-look { justify-content: center; min-width: 32px; }
 .app-footer .foot-island { color: var(--fg); }
-.app-footer .nest-zeca[aria-pressed="false"] { color: var(--fg-muted); }
 .app-footer button:disabled {
   opacity: 0.45;
   cursor: default;
