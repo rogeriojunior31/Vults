@@ -144,8 +144,6 @@ Every later phase draws with these. Nothing here changes what a page says.
 
 **Search index.** The API rows (*Model*, the key) are no longer in the Settings search index, since they show only once a provider is chosen.
 
-Screenshots of the running app are in `t3-prints/fases/fase-1/` and, for A1, A5, A8 and A9, `t3-prints/fases/fase-1-ajustes/`.
-
 ## Phase 2: models per agent
 
 Target: t3code's `ProviderModelsSection` (favorites, all, hidden; order; capability text; custom
@@ -181,8 +179,6 @@ models), for CLI agents and API providers alike.
 - **Order** (up/down) is not built: the picker sorts by favorites only, so an order would be saved and never used. It lands with K2.
 - `check-settings-ui` does not cover the table yet (A10).
 
-Screenshots are in `t3-prints/fases/fase-2/`. The API radio is shown in the preview (`05-...`), so the model saved in the app was not changed.
-
 ## Phase 3: the model picker
 
 | # | Step | Where | Size |
@@ -210,7 +206,7 @@ Screenshots are in `t3-prints/fases/fase-2/`. The API radio is shown in the prev
 
 **Open:** the order (up/down) still waits for M1, and `check-chat-models` covers the *Default* badge but not the rail's keys or the Favorites view.
 
-Screenshots are in `t3-prints/fases/fase-3/`. The test model and the test star and hide from phase 2 were removed afterwards, so the app's model prefs are as they were.
+The test model and the test star and hide from phase 2 were removed afterwards, so the app's model prefs are as they were.
 
 ## Phase 4: add an agent
 
@@ -245,8 +241,6 @@ question.
 
 **Not done:** the list's own `+` and footer row (the header button is the one way in). Installing from the wizard was not clicked in the app, to leave the agents' config files as they were. It is the same `installApply` the cards use, and the review was seen for Qwen Code. *Nothing to change* and step 3 were seen for Claude Code.
 
-Screenshots are in `t3-prints/fases/fase-4/`.
-
 ## Phase 5: around the page
 
 | # | Step | Where | Size |
@@ -265,8 +259,6 @@ Screenshots are in `t3-prints/fases/fase-4/`.
 - **R3: Chat & voice in groups**, as t3code's Threads: *New conversations* (engine, its model, who answers the cards), *When a plan runs out* and *In a conversation* (titles, work log). The engine names in its menus come from `CLI_ENGINES`, not typed.
 
 **Open:** R4 stays later. It needs an ADR, a gate feature, a budget and a trace before any code.
-
-Screenshots are in `t3-prints/fases/fase-5/`.
 
 ## Phase 6: usage, same pieces
 
@@ -290,8 +282,6 @@ same pieces so it looks like the rest.
 - **U-d: refresh.** The header has a refresh button in the same segmented look, labelled *Read the usage again*. Cost and Tokens were already segmented. *Limits* stays its own tab (Plans), since Plans and Cost are separate pages here.
 
 **Open:** compact selects when narrow, and the chat ring's popover with the same bars.
-
-Screenshots are in `t3-prints/fases/fase-6/`, with the page before (`00-antes-*`).
 
 ## Order
 
