@@ -175,6 +175,8 @@ pub struct SkillDoc {
     /// When to use it, as the model reads it to decide.
     pub description: String,
     pub content: String,
+    /// Reference files beside its text, `(file name, text)`: a plain `.md` name each.
+    pub files: Vec<(String, String)>,
 }
 
 /// What an agent runs with: given when the driver is made, fixed for its conversation.

@@ -4,7 +4,7 @@
 //! polls, the update notice's look at the releases list, the Codex usage read, a plan's banked
 //! resets (read, and used on a confirmed click), Zeca's web tools, the phone's relay, the journal's daily
 //! summary, the memory's suggestions, Zeca's sleep, scheduled tasks' runs, opted-in dictation
-//! clean-up, meeting summaries and tool-free voice consultations.
+//! clean-up, meeting summaries, tool-free voice consultations and skill packs installed by a click.
 //! Nothing of the trace leaves the machine. `scripts/check-network.sh` keeps any other
 //! way out from appearing unlisted. Explicit meeting installation uses its own one-use review
 //! adapter below, with durable admission for every HTTP attempt.
@@ -71,6 +71,10 @@ pub const ROUTINES_BUDGET: usize = 48;
 /// Settings' *Check access* for GitHub (GH1r): a click, so no switch; up to two reads each.
 pub const GITHUB_CHECK: &str = "github-check";
 pub const GITHUB_CHECK_BUDGET: usize = 20;
+/// A community skill pack the user clicked Install or Update on (SPEC-7c): a click, so no switch;
+/// one GET per file, about 35 for every pack, so a day of trying them all twice fits.
+pub const SKILL_PACKS: &str = "skill-packs";
+pub const SKILL_PACKS_BUDGET: usize = 100;
 pub const CLEANUP: &str = "dictation-cleanup";
 pub const CLEANUP_BUDGET: usize = 2000;
 pub const MEETING_SUMMARY: &str = "meeting-summary";
@@ -167,6 +171,7 @@ pub fn budget(feature: &str) -> usize {
         CLAUDE_RESETS_READ => CLAUDE_RESETS_READ_BUDGET,
         MODEL_PRICES => 120,
         GITHUB_CHECK => GITHUB_CHECK_BUDGET,
+        SKILL_PACKS => SKILL_PACKS_BUDGET,
         UPDATE | UPDATE_NOW => UPDATE_BUDGET,
         WEB => WEB_BUDGET,
         PHONE => PHONE_BUDGET,
@@ -215,7 +220,7 @@ pub fn switched_on(s: &crate::settings::Settings, feature: &str) -> bool {
         s.meeting_summary && s.meeting_summary_budget.is_some()
     } else if feature == CLEANUP {
         s.dictation_cleanup && s.dictation_cleanup_budget.is_some()
-    } else if feature == GITHUB_CHECK || feature == ANTIGRAVITY_USAGE {
+    } else if feature == GITHUB_CHECK || feature == ANTIGRAVITY_USAGE || feature == SKILL_PACKS {
         true
     } else if feature == MODEL_PRICES {
         s.price_updates
@@ -479,6 +484,7 @@ pub fn shared(app: &AppHandle) -> Arc<NetGate> {
             MEETING_SUMMARY,
             VOICE_CONSULTATION,
             VOICE_CODEX_CONSULTATION,
+            SKILL_PACKS,
         ]);
         let handle = app.clone();
         Arc::new(

@@ -1,5 +1,5 @@
 # O Nest
-<!-- source: d98ad7c78714 -->
+<!-- source: 77bf7c1c9e75 -->
 
 O Nest é a janela do próprio Vults, para quando a ilha fica pequena: o bando inteiro, o
 chat, o que aconteceu e as suas conexões. Abra pelo ícone da bandeja (**Nest…**) ou pela
@@ -421,6 +421,20 @@ cada uma pelo momento de usá-la, e o Claude Code só abre o texto de uma skill 
 a partir de uma pasta criada só para aquele turno e removida quando ele termina. Suas próprias
 skills e configurações do Claude Code nunca são lidas. Os outros motores, e o Claude Code numa
 distro WSL, leem todas as skills fixadas por inteiro.
+
+**Pacotes de skills** traz skills conhecidas da comunidade: Ponytail, as skills de Matt Pocock,
+Superpowers e Caveman. Cada pacote fica preso a uma versão, e cada arquivo que ele traz é conferido
+contra o hash que esta versão do Vults espera, então o que se instala é exatamente o que foi
+revisado. O download só acontece quando você clica em **Instalar** (uma requisição por arquivo pelo
+portão de rede, com limite diário). Só entra texto: o texto da skill e os documentos de referência
+ao lado dele, nunca os scripts, hooks ou configurações de plugin do pacote, e as skills que precisam
+disso ficam de fora. As skills de um pacote levam o nome dele como etiqueta e são fixadas como as
+suas; não se editam uma a uma. Cada pacote mostra autor e licença, e depois de instalado **Ler a
+licença** mostra a licença (e o NOTICE) guardada com ele. Quando uma versão mais nova do Vults fixa
+uma versão mais nova de um pacote, ele mostra **Atualização disponível** e atualiza com um clique.
+**Remover** tira as skills dele da biblioteca; um especialista que fixou uma mantém a cópia dele. Os
+documentos de referência só carregam onde as skills carregam sob demanda (o Claude Code neste
+computador); nos outros casos o brief cita os nomes deles.
 
 O catálogo mantém as aves numa lista compacta ao lado do perfil selecionado. A ave animada
 cumprimenta ao clicar e acompanha as escolhas de aparência no editor; páginas ocultas param a

@@ -437,6 +437,7 @@ fn specialist_brief_includes_exact_pinned_skill_content() {
             title: "Verify".into(),
             about: String::new(),
             content: "Pinned check text".into(),
+            files: Vec::new(),
         }],
     };
     let brief = specialist_brief(&profile);

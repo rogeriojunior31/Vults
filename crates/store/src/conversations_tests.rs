@@ -238,6 +238,7 @@ fn a_conversation_keeps_its_exact_profile_after_edits_restart_and_reopen() {
                 title: "Verify the change".into(),
                 about: String::new(),
                 content: "Run focused checks".into(),
+                files: Vec::new(),
             }],
         })
         .unwrap();

@@ -1,7 +1,13 @@
-//! The Nest's skill library (SPEC-7b): the user's own skills beside the built-in ones. Saving or
-//! deleting one never changes a profile: a profile pins a copy of the text when it is saved.
+//! The Nest's skill library (SPEC-7b, SPEC-7c): the user's own skills and the community packs they
+//! installed, beside the built-in ones. Changing the library never changes a profile: a profile
+//! pins a copy of the text when it is saved.
 use serde::{Deserialize, Serialize};
-use vults_store::{Store, profiles::SkillSnapshot, skills::LibrarySkill};
+use vults_chat::skills::packs;
+use vults_store::{
+    Store,
+    profiles::SkillSnapshot,
+    skills::{LibrarySkill, SkillFile, SkillPack},
+};
 
 /// A skill a profile may pin: built in, or the user's own.
 #[derive(Serialize, Clone, Debug, PartialEq, Eq)]
@@ -13,6 +19,57 @@ pub struct CatalogSkill {
     pub content: String,
     /// Its row in the library; none for a built-in skill, whose title and about are translated.
     pub library: Option<i64>,
+    /// `own`, a pack's id, or `built-in`.
+    pub source: String,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub files: Vec<SkillFile>,
+}
+
+/// A pack of the catalog, and what of it the library has.
+#[derive(Serialize, Clone, Debug, PartialEq, Eq)]
+pub struct PackView {
+    pub id: &'static str,
+    pub title: &'static str,
+    pub author: &'static str,
+    pub home: String,
+    /// Its SPDX license id.
+    pub license: &'static str,
+    /// The commit this version of Vults installs.
+    pub commit: &'static str,
+    pub skills: Vec<&'static str>,
+    /// The commit installed and the license text kept with it; none when not installed.
+    pub installed: Option<SkillPack>,
+}
+
+/// The library as the Nest shows it: every skill a profile may pin, and the packs.
+#[derive(Serialize, Clone, Debug)]
+pub struct Library {
+    pub skills: Vec<CatalogSkill>,
+    pub packs: Vec<PackView>,
+}
+
+pub(crate) fn packs(store: &Store) -> Result<Vec<PackView>, vults_store::Error> {
+    let installed = store.skill_packs()?;
+    Ok(packs::PACKS
+        .iter()
+        .map(|p| PackView {
+            id: p.id,
+            title: p.title,
+            author: p.author,
+            home: p.home(),
+            license: p.license,
+            commit: p.commit,
+            skills: p.skills.iter().map(|s| s.name).collect(),
+            installed: installed.iter().find(|i| i.id == p.id).cloned(),
+        })
+        .collect())
+}
+
+fn library(store: &Store) -> Result<Library, vults_store::Error> {
+    Ok(Library {
+        skills: catalog(store)?,
+        packs: packs(store)?,
+    })
 }
 
 /// The built-in skills, then the library's.
@@ -24,6 +81,8 @@ pub(crate) fn catalog(store: &Store) -> Result<Vec<CatalogSkill>, vults_store::E
         about: s.about.into(),
         content: s.content.into(),
         library: None,
+        source: "built-in".into(),
+        files: Vec::new(),
     });
     let own = store.library_skills()?.into_iter().map(|s| CatalogSkill {
         id: s.name,
@@ -32,6 +91,8 @@ pub(crate) fn catalog(store: &Store) -> Result<Vec<CatalogSkill>, vults_store::E
         about: s.about,
         content: s.content,
         library: Some(s.id),
+        source: s.source,
+        files: s.files,
     });
     Ok(built_in.chain(own).collect())
 }
@@ -62,6 +123,7 @@ pub(crate) fn pin_keeping(
                 title: skill.title.clone(),
                 about: skill.about.clone(),
                 content: skill.content.clone(),
+                files: skill.files.clone(),
             },
             None => kept.iter().find(|s| s.id == id).cloned().ok_or("invalid")?,
         };
@@ -76,6 +138,7 @@ fn error(e: vults_store::Error) -> String {
         vults_store::Error::Invalid("Skill changed. Reload before saving.") => "conflict",
         vults_store::Error::Invalid("Skill library is full.") => "full",
         vults_store::Error::Invalid("Skill is gone.") => "gone",
+        vults_store::Error::Invalid("Invalid skill pack.") => "mismatch",
         vults_store::Error::Invalid(_) => "invalid",
         _ => "storage",
     }
@@ -94,15 +157,73 @@ pub enum LibraryEdit {
     Save { skill: LibrarySkill },
     /// Removes one; profiles that pinned it keep their copy.
     Delete { id: i64 },
+    /// Downloads a pack at the commit the catalog pins, or updates it to that commit.
+    InstallPack { id: String },
+    /// Removes a pack and its skills; profiles that pinned one keep their copy.
+    RemovePack { id: String },
 }
 
-/// Saves or deletes one of the user's skills; the catalog as it then stands.
+/// Every file of a pack, each admitted by the gate and checked against its hash, into the library
+/// in one transaction: a pack comes in whole or not at all.
+async fn install(app: &tauri::AppHandle, id: &str) -> Result<(), String> {
+    let pack = packs::pack(id).ok_or("invalid")?;
+    let mut texts = std::collections::HashMap::new();
+    for file in pack.files() {
+        let request = crate::gate::connector_request(app, crate::gate::SKILL_PACKS).ok_or("budget")?;
+        let result = packs::fetch(pack, file).await;
+        request.finish(result.is_ok());
+        texts.insert(file.path, result?);
+    }
+    let text = |f: packs::PackFile| texts.get(f.path).cloned().unwrap_or_default();
+    let skills: Vec<LibrarySkill> = pack
+        .skills
+        .iter()
+        .map(|s| {
+            let parsed = packs::parse(s.name, &text(s.text));
+            LibrarySkill {
+                id: 0,
+                name: s.name.into(),
+                revision: 0,
+                about: if parsed.about.trim().is_empty() {
+                    parsed.title.clone()
+                } else {
+                    parsed.about
+                },
+                title: parsed.title,
+                content: parsed.content,
+                source: pack.id.into(),
+                files: s
+                    .files
+                    .iter()
+                    .map(|(name, f)| SkillFile {
+                        name: (*name).into(),
+                        content: text(*f),
+                    })
+                    .collect(),
+            }
+        })
+        .collect();
+    let record = SkillPack {
+        id: pack.id.into(),
+        commit: pack.commit.into(),
+        license: text(pack.license_file),
+        notice: pack.notice.map(text).unwrap_or_default(),
+        installed_at: crate::traces::now_ms() / 1000,
+    };
+    tauri::async_runtime::spawn_blocking(move || open()?.skill_pack_install(&record, &skills).map_err(error))
+        .await
+        .map_err(|_| "storage".to_owned())?
+}
+
+/// Saves or deletes one of the user's skills, or installs or removes a pack; the library as it then
+/// stands.
 #[tauri::command]
-pub async fn skill_library_edit(
-    window: tauri::Webview,
-    edit: LibraryEdit,
-) -> Result<Vec<CatalogSkill>, String> {
+pub async fn skill_library_edit(window: tauri::Webview, edit: LibraryEdit) -> Result<Library, String> {
+    use tauri::Manager;
     crate::profiles::page(&window)?;
+    if let LibraryEdit::InstallPack { id } = &edit {
+        install(window.app_handle(), id).await?;
+    }
     // A built-in skill's id is its own: a library skill of the same name would shadow it.
     if let LibraryEdit::Save { skill } = &edit
         && vults_zeca::profiles::skill(&skill.name).is_some()
@@ -114,9 +235,11 @@ pub async fn skill_library_edit(
         match edit {
             LibraryEdit::Save { skill } => store.library_skill_save(&skill).map(drop),
             LibraryEdit::Delete { id } => store.library_skill_delete(id),
+            LibraryEdit::RemovePack { id } => store.skill_pack_remove(&id),
+            LibraryEdit::InstallPack { .. } => Ok(()),
         }
         .map_err(error)?;
-        catalog(&store).map_err(error)
+        library(&store).map_err(error)
     })
     .await
     .map_err(|_| "storage".to_owned())?
@@ -125,6 +248,20 @@ pub async fn skill_library_edit(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn no_pack_skill_shadows_a_built_in_one() {
+        for pack in packs::PACKS {
+            for skill in pack.skills {
+                assert!(
+                    vults_zeca::profiles::skill(skill.name).is_none(),
+                    "{}",
+                    skill.name
+                );
+                assert!(vults_store::skills::valid_name(skill.name));
+            }
+        }
+    }
 
     #[test]
     fn a_profile_pins_built_in_and_own_skills_by_id_once() {
@@ -139,6 +276,8 @@ mod tests {
                 title: "Release notes".into(),
                 about: "When preparing a release.".into(),
                 content: "# Release notes\n".into(),
+                source: vults_store::skills::OWN.into(),
+                files: Vec::new(),
             })
             .unwrap();
         let all = catalog(&store).unwrap();

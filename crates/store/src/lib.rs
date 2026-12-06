@@ -204,6 +204,8 @@ const MIGRATIONS: &[&str] = &[
     "ALTER TABLE chat_messages ADD COLUMN engine TEXT;",
     // 45: the user's own skills, which a profile pins a copy of (SPEC-7b).
     skills::TABLE,
+    // 46: community skill packs and the reference files beside a skill (SPEC-7c).
+    skills::PACKS,
 ];
 
 /// Migration 37: where each row came from, `local` (this computer) for all there was. The usage

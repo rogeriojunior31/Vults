@@ -1,5 +1,5 @@
 // The Specialists tab: the roster, a profile's detail and its editor, over the native profile store.
-import type { AgentGithubGrant, AgentDefaults, AgentPreferenceEdit, AgentProfile, AgentProfileEdit, AgentProfileState, AgentSkill, LibrarySkill, AgentStateChange, ChatAccess } from "../../bridge";
+import type { AgentGithubGrant, AgentDefaults, AgentPreferenceEdit, AgentProfile, AgentProfileEdit, AgentProfileState, AgentSkill, LibrarySkill, SkillLibrary, AgentStateChange, ChatAccess } from "../../bridge";
 import type { SessionView } from "../../view.gen";
 import { el } from "../../dom";
 import { t } from "../../i18n";
@@ -8,6 +8,7 @@ import { dress, LOOK_GROUPS } from "../../character/looks";
 import { Scene, FOCUS_SCENE } from "../../island/scene";
 import { icon } from "../../island/icons";
 import { importSkillFile, openSkillEditor, type SkillLibraryBackend } from "./skill-library";
+import { openSkillPacks } from "./skill-packs";
 import { specialistLiveState } from "./specialist-board";
 import { renderSpecialistDetail, type SpecialistDetailTab } from "./specialist-detail";
 import { budgetText, capsOf, openPromptPreviewModal, openTestSpecialistModal, renderCapsMatrix } from "./specialist-modals";
@@ -24,7 +25,7 @@ export interface AgentWorkspaceBackend {
   github?: (profile:string,version:number,enabled:boolean,repository:string)=>Promise<AgentGithubGrant>;
   snapshot?: typeof import("../../bridge").Bridge.setSpecialistSnapshot;
   check?: typeof import("../../bridge").Bridge.setSpecialistCheck;
-  /** The user's own skills; none where the library can't be reached. */
+  /** The user's own skills and the packs; none where the library can't be reached. */
   library?: SkillLibraryBackend;
   /** Opens its chat; `draft` goes in the box, never sent. */
   open(profile: AgentProfile, draft?: string): Promise<void>;
@@ -187,6 +188,7 @@ export function createAgentWorkspace(presets: AgentProfile[], backend: AgentWork
     return defaults(agent, modelField);
   };
   const label = (skill: AgentSkill) => skill.library != null ? skill.title : t(skill.title);
+  const own = (skill: AgentSkill) => skill.library != null && (skill.source ?? "own") === "own";
   const about = (skill: AgentSkill) => !skill.about ? "" : skill.library != null ? skill.about : t(skill.about);
   const skills = (agent: Example) => {
     const content = el("ul", { class: "agent-preview-skill-list" });
@@ -219,10 +221,10 @@ export function createAgentWorkspace(presets: AgentProfile[], backend: AgentWork
         const fullText = skill.content;
         const row = el("li", { class: `specialist-skill-item${check.checked ? " is-selected" : ""}` },
           el("label", {}, check, el("span", { class: "specialist-skill-text" }, el("strong", {}, el("span", { text: label(skill) }),
-            ...(skill.library != null ? [el("span", { class: "specialist-skill-own", text: t("Yours") })] : kept.includes(skill) ? [el("span", { class: "specialist-skill-own", text: t("Kept copy") })] : [])),
+            ...(skill.library != null ? [el("span", { class: "specialist-skill-own", text: own(skill) ? t("Yours") : agent.skill_packs?.find(p => p.id === skill.source)?.title ?? skill.source ?? "" })] : kept.includes(skill) ? [el("span", { class: "specialist-skill-own", text: t("Kept copy") })] : [])),
             el("span", { class: "specialist-skill-snippet", text: about(skill) || fullText.replace(/\s+/g, " ").trim() }))),
           el("div", { class: "specialist-skill-more" }, el("details", {}, el("summary", { text: t("Read full skill") }), el("pre", { class: "specialist-doc-viewer", text: fullText })),
-            ...(skill.library != null && backend.library ? [editOwn(skill)] : [])));
+            ...(own(skill) && backend.library ? [editOwn(skill)] : [])));
         check.addEventListener("change", () => {
           agent.skills = check.checked ? [...agent.skills.filter(s => s.id !== skill.id), structuredClone(skill)] : agent.skills.filter(s => s.id !== skill.id);
           row.classList.toggle("is-selected", check.checked); paintCount();
@@ -234,8 +236,8 @@ export function createAgentWorkspace(presets: AgentProfile[], backend: AgentWork
     // The user's own skills: a new one is pinned here at once; an edit refreshes the pinned copy.
     const library = backend.library;
     const libraryError = el("p", { class: "specialist-field-error" }); libraryError.setAttribute("role", "alert");
-    const changed = (catalog: AgentSkill[], name: string, pinNew: boolean) => {
-      agent.skill_catalog = catalog;
+    const changed = (lib: SkillLibrary, name: string, pinNew: boolean) => {
+      const catalog = agent.skill_catalog = lib.skills; agent.skill_packs = lib.packs;
       const fresh = catalog.find(c => c.id === name);
       if (fresh && agent.skills.some(s => s.id === name)) agent.skills = agent.skills.map(s => s.id === name ? structuredClone(fresh) : s);
       else if (fresh && pinNew && agent.skills.length < 8) agent.skills = [...agent.skills, structuredClone(fresh)];
@@ -243,7 +245,7 @@ export function createAgentWorkspace(presets: AgentProfile[], backend: AgentWork
     };
     const open = (draft?: Partial<LibrarySkill>, imported = false, skill?: AgentSkill) => library && openSkillEditor({ backend: library, draft, imported, skill,
       onSaved: (catalog, name, created) => changed(catalog, name, created),
-      onDeleted: (catalog, name) => { agent.skill_catalog = catalog; agent.skills = agent.skills.filter(s => s.id !== name); paint(); } });
+      onDeleted: (lib, name) => { agent.skill_catalog = lib.skills; agent.skill_packs = lib.packs; agent.skills = agent.skills.filter(s => s.id !== name); paint(); } });
     function editOwn(skill: AgentSkill) {
       const edit = el("button", { class: "btn secondary specialist-mini-btn", onclick: () => open(undefined, false, skill) }, icon("pencil", 12, 2), el("span", { text: t("Edit") }));
       edit.type = "button"; edit.setAttribute("aria-label", t("Edit skill {name}", { name: skill.title }));
@@ -252,7 +254,10 @@ export function createAgentWorkspace(presets: AgentProfile[], backend: AgentWork
     const tools = library ? el("div", { class: "specialist-skill-tools" },
       (() => { const b = el("button", { class: "btn secondary specialist-mini-btn", onclick: () => open() }, icon("plus", 12, 2), el("span", { text: t("New skill") })); b.type = "button"; return b; })(),
       (() => { const b = el("button", { class: "btn secondary specialist-mini-btn", onclick: () => importSkillFile(draft => open(draft, true), message => { libraryError.textContent = message; }) },
-        icon("file", 12, 2), el("span", { text: t("Import SKILL.md") })); b.type = "button"; return b; })()) : null;
+        icon("file", 12, 2), el("span", { text: t("Import SKILL.md") })); b.type = "button"; return b; })(),
+      (() => { const b = el("button", { class: "btn secondary specialist-mini-btn", onclick: () => openSkillPacks({ backend: library, packs: agent.skill_packs ?? [],
+        onChanged: lib => { agent.skill_catalog = lib.skills; agent.skill_packs = lib.packs; libraryError.textContent = ""; paint(); } }) },
+        icon("inbox", 12, 2), el("span", { text: t("Skill packs") })); b.type = "button"; return b; })()) : null;
     const search = el("input"); search.type = "search"; search.value = skillQuery; search.placeholder = t("Search skills"); search.setAttribute("aria-label", t("Search skills"));
     search.addEventListener("input", () => { skillQuery = search.value; paint(); }); paint();
     return el("section", { class: "agent-preview-skills specialist-chapter" }, el("div", { class: "agent-preview-section-heading" }, el("h2", { class: "specialist-chapter-title", text: t("Pinned skills") }), count),

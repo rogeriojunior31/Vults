@@ -322,6 +322,8 @@ fn each_switch_opens_only_its_feature() {
     // GitHub's *Check access* is a click: no switch to wait for, but its own budget.
     assert!(switched_on(&crate::settings::Settings::default(), GITHUB_CHECK));
     assert_eq!(budget(GITHUB_CHECK), GITHUB_CHECK_BUDGET);
+    assert!(switched_on(&crate::settings::Settings::default(), SKILL_PACKS));
+    assert_eq!(budget(SKILL_PACKS), SKILL_PACKS_BUDGET);
     assert!(
         !switched_on(&crate::settings::Settings::default(), "github"),
         "the check never turns the connector on"

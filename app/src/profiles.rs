@@ -22,6 +22,7 @@ pub struct View {
     built_in: bool,
     skills: Vec<SkillSnapshot>,
     skill_catalog: Vec<skill_library::CatalogSkill>,
+    skill_packs: Vec<skill_library::PackView>,
     /// A template's task to try it on; empty for a user's own profile.
     sample: String,
     access: crate::settings::ChatAccess,
@@ -46,6 +47,7 @@ impl From<Profile> for View {
             built_in: false,
             skills: p.skills,
             skill_catalog: Vec::new(),
+            skill_packs: Vec::new(),
             sample: String::new(),
             access: crate::settings::ChatAccess::Ask,
             check: None,
@@ -110,6 +112,7 @@ fn snapshot(skill: &vults_zeca::profiles::Skill) -> SkillSnapshot {
         title: skill.title.into(),
         about: skill.about.into(),
         content: skill.content.into(),
+        files: Vec::new(),
     }
 }
 
@@ -142,6 +145,7 @@ pub async fn agent_profiles(app: tauri::AppHandle, window: tauri::Webview) -> Re
         let app_for_access = app.clone();
         let store = Store::open(&crate::history::dir()).map_err(error)?;
         let catalog = skill_library::catalog(&store).map_err(error)?;
+        let packs = skill_library::packs(&store).map_err(error)?;
         let mut profiles: Vec<View> = vults_zeca::profiles::PRESETS
             .iter()
             .map(|p| View {
@@ -155,6 +159,7 @@ pub async fn agent_profiles(app: tauri::AppHandle, window: tauri::Webview) -> Re
                 built_in: true,
                 skills: preset_skills(p),
                 skill_catalog: Vec::new(),
+                skill_packs: Vec::new(),
                 sample: p.sample.into(),
                 access: crate::settings::specialist_chat_access(&app_for_access, p.id),
                 check: None,
@@ -172,6 +177,7 @@ pub async fn agent_profiles(app: tauri::AppHandle, window: tauri::Webview) -> Re
         }));
         for profile in &mut profiles {
             profile.skill_catalog = catalog.clone();
+            profile.skill_packs = packs.clone();
             profile.state = store.agent_profile_state(&profile.id).map_err(error)?;
             profile.check = crate::settings::specialist_check(&app_for_access, &profile.id);
             profile.github = crate::specialist_github::current(&app_for_access, &profile.id);
@@ -340,6 +346,7 @@ pub async fn agent_profile_save(
         .map_err(error)?;
         let mut view = View::from(saved);
         view.skill_catalog = catalog.clone();
+        view.skill_packs = skill_library::packs(&store).map_err(error)?;
         view.state = store.agent_profile_state(&view.id).map_err(error)?;
         view.access = settings::specialist_chat_access(&app, &view.id);
         view.check = settings::specialist_check(&app, &view.id);

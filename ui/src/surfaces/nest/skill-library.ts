@@ -1,14 +1,16 @@
 // The user's own skills (SPEC-7b): write one, or import a SKILL.md, in a dialog over the editor.
 // Saving one changes no profile: a profile pins a copy of the text when it is saved.
-import type { AgentSkill, LibrarySkill } from "../../bridge";
+import type { AgentSkill, LibrarySkill, SkillLibrary } from "../../bridge";
 import { el } from "../../dom";
 import { t, tk } from "../../i18n";
 import { icon } from "../../island/icons";
 import { openModalShell } from "./specialist-modals";
 
 export interface SkillLibraryBackend {
-  save(skill: LibrarySkill): Promise<AgentSkill[]>;
-  remove(id: number): Promise<AgentSkill[]>;
+  save(skill: LibrarySkill): Promise<SkillLibrary>;
+  remove(id: number): Promise<SkillLibrary>;
+  installPack(id: string): Promise<SkillLibrary>;
+  removePack(id: string): Promise<SkillLibrary>;
 }
 
 const MAX_TEXT = 8192;
@@ -75,8 +77,8 @@ export interface SkillEditorOptions {
   skill?: AgentSkill & { library?: number | null };
   draft?: Partial<LibrarySkill>;
   imported?: boolean;
-  onSaved: (catalog: AgentSkill[], name: string, created: boolean) => void;
-  onDeleted?: (catalog: AgentSkill[], name: string) => void;
+  onSaved: (library: SkillLibrary, name: string, created: boolean) => void;
+  onDeleted?: (library: SkillLibrary, name: string) => void;
 }
 
 /** Reads a SKILL.md the user picks, then opens the editor with it; nothing is saved until they save. */
@@ -92,7 +94,7 @@ export function importSkillFile(open: (draft: Partial<LibrarySkill>) => void, fa
 }
 
 export function openSkillEditor(opts: SkillEditorOptions): void {
-  const existing = opts.skill?.library != null ? opts.skill : undefined;
+  const existing = opts.skill?.library != null && (opts.skill.source ?? "own") === "own" ? opts.skill : undefined;
   const start = existing ? { name: existing.id, title: existing.title, about: existing.about ?? "", content: existing.content } : {
     name: opts.draft?.name ?? "", title: opts.draft?.title ?? "", about: opts.draft?.about ?? "", content: opts.draft?.content ?? "" };
   const opener = document.activeElement as HTMLElement | null;
@@ -158,7 +160,7 @@ export function openSkillEditor(opts: SkillEditorOptions): void {
     busy = true; save.setAttribute("disabled", "true"); error.textContent = "";
     const skill: LibrarySkill = { id: existing?.library ?? 0, name: name.control.value, revision: existing?.revision ?? 0,
       title: title.control.value.trim(), about: about.control.value.trim(), content: text.control.value.trim() };
-    void opts.backend.save(skill).then(catalog => { close(); opts.onSaved(catalog, skill.name, !existing); }, fail);
+    void opts.backend.save(skill).then(library => { close(); opts.onSaved(library, skill.name, !existing); }, fail);
   });
   // Deleting asks once more in the same place: a second click is the confirmation.
   let armed = false;
@@ -166,6 +168,6 @@ export function openSkillEditor(opts: SkillEditorOptions): void {
     if (busy || !existing) return;
     if (!armed) { armed = true; remove.replaceChildren(icon("trash", 13, 2), el("span", { text: t("Click again to delete") })); remove.classList.add("is-armed"); return; }
     busy = true; remove.setAttribute("disabled", "true");
-    void opts.backend.remove(existing.library!).then(catalog => { close(); opts.onDeleted?.(catalog, existing.id); }, fail);
+    void opts.backend.remove(existing.library!).then(library => { close(); opts.onDeleted?.(library, existing.id); }, fail);
   });
 }

@@ -5,6 +5,9 @@ use std::path::{Path, PathBuf};
 use serde_json::{Value, json};
 use vults_agents::driver::{SkillDoc, Spec};
 
+#[path = "skill_packs.rs"]
+pub mod packs;
+
 /// The plugin a specialist's skills load under: Claude Code calls them `vults-specialist:<name>`.
 pub const SKILL_PLUGIN: &str = "vults-specialist";
 
@@ -34,9 +37,7 @@ impl Brief {
 
     /// Both briefs within the specialist limits, and each skill's name one a folder can take.
     pub(crate) fn valid(&self, valid: impl Fn(&str) -> bool) -> bool {
-        valid(&self.text)
-            && self.on_demand.as_deref().is_none_or(&valid)
-            && self.skills.iter().all(|s| valid_name(&s.name))
+        valid(&self.text) && self.on_demand.as_deref().is_none_or(&valid) && self.skills.iter().all(valid_doc)
     }
 
     /// Into the spec a specialist runs with.
@@ -60,6 +61,22 @@ impl From<String> for Brief {
             ..Self::default()
         }
     }
+}
+
+/// A reference file's name: a plain `.md` file beside `SKILL.md`, never a path or the skill itself.
+fn valid_file_name(name: &str) -> bool {
+    name.len() > 3
+        && name.len() <= 64
+        && name.ends_with(".md")
+        && !name.starts_with('.')
+        && !name.eq_ignore_ascii_case("SKILL.md")
+        && name
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'_'))
+}
+
+fn valid_doc(skill: &SkillDoc) -> bool {
+    valid_name(&skill.name) && skill.files.iter().all(|(name, _)| valid_file_name(name))
 }
 
 /// Nothing but lowercase letters, digits and dashes: the name becomes a folder.
@@ -94,7 +111,8 @@ pub(crate) fn plugin_args(spec: &Spec) -> Vec<&std::ffi::OsStr> {
 }
 
 /// A turn's own plugin folder of a specialist's pinned skills, removed when the turn ends. Only
-/// text: a plugin manifest and one `SKILL.md` per skill, no hooks, scripts or servers.
+/// text: a plugin manifest, one `SKILL.md` per skill and the `.md` references beside it; no hooks,
+/// scripts or servers.
 pub(crate) struct SkillDir(PathBuf);
 
 impl SkillDir {
@@ -106,7 +124,7 @@ impl SkillDir {
         use std::sync::atomic::{AtomicU64, Ordering};
         static NEXT: AtomicU64 = AtomicU64::new(0);
         let fail = |e: std::io::Error| format!("Can't prepare the skills: {e}");
-        if !skills.iter().all(|s| valid_name(&s.name)) {
+        if !skills.iter().all(valid_doc) {
             return Err("Can't prepare the skills: a skill has an invalid name.".into());
         }
         let n = NEXT.fetch_add(1, Ordering::Relaxed);
@@ -136,6 +154,9 @@ impl SkillDir {
                 skill.content.trim_end()
             );
             std::fs::write(folder.join("SKILL.md"), text).map_err(fail)?;
+            for (name, text) in &skill.files {
+                std::fs::write(folder.join(name), text).map_err(fail)?;
+            }
         }
         Ok(dir)
     }

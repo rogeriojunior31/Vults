@@ -658,7 +658,7 @@ export interface AgentProfileState { version: number; defaults: AgentDefaults; a
 export type AgentStateChange = { action: "defaults"; defaults: AgentDefaults } | { action: "archive"; archived: boolean };
 export interface AgentPreferenceEdit { version: number; defaults: AgentDefaults }
 export interface AgentProvider { id: string; label: string; local: boolean }
-export interface AgentSkill { id: string; revision: number; title: string; content: string; /** When to use it; the catalog's only. */ about?: string; /** Its library row: the user's own. */ library?: number | null }
+export interface AgentSkill { id: string; revision: number; title: string; content: string; /** When to use it; the catalog's only. */ about?: string; /** Its library row: the user's own or a pack's. */ library?: number | null; /** "own", a pack's id, or "built-in". */ source?: string; files?: Array<{ name: string; content: string }> }
 
 export interface AgentProfile {
   github?: AgentGithubGrant;
@@ -672,20 +672,20 @@ export interface AgentProfile {
   look: string;
   instructions: string;
   skills: AgentSkill[];
-  skill_catalog: AgentSkill[]; /** A template's task to try it on. */ sample?: string;
+  skill_catalog: AgentSkill[]; skill_packs?: SkillPack[]; /** A template's task to try it on. */ sample?: string;
   access: ChatAccess; /** Who checks its answers before they go back (SPEC-2); none when off. */ check?: string | null;
   state?: AgentProfileState;
   providers?: AgentProvider[];
 }
 
 export type WindowsShortcuts = { requested: Record<string, string>; active: Record<string, string>; defaults: Record<string, string>; conflicts: string[] };
-/** One of the user's own skills (SPEC-7b): `id` 0 and `revision` 0 for a new one. */
-export interface LibrarySkill { id: number; name: string; revision: number; title: string; about: string; content: string }
+/** One of the user's own skills (SPEC-7b): `id` 0 and `revision` 0 for a new one. */ export interface LibrarySkill { id: number; name: string; revision: number; title: string; about: string; content: string }
+/** A community pack (SPEC-7c) pinned to `commit`; `installed` holds the commit the library has and its license text. */ export interface SkillPack { id: string; title: string; author: string; home: string; license: string; commit: string; skills: string[]; installed: { id: string; commit: string; license: string; notice: string; installed_at: number } | null } export interface SkillLibrary { skills: AgentSkill[]; packs: SkillPack[] }
 
 export const Bridge = {
   agentProfiles: () => invoke<AgentProfile[]>("agent_profiles"),
   agentProfileSave: (edit: AgentProfileEdit, preferences?: AgentPreferenceEdit) => invoke<AgentProfile>("agent_profile_save", { edit, preferences: preferences ?? null }),
-  skillLibrary: { save: (skill: LibrarySkill) => invoke<AgentSkill[]>("skill_library_edit", { edit: { action: "save", skill } }), remove: (id: number) => invoke<AgentSkill[]>("skill_library_edit", { edit: { action: "delete", id } }) },
+  skillLibrary: { save: (skill: LibrarySkill) => invoke<SkillLibrary>("skill_library_edit", { edit: { action: "save", skill } }), remove: (id: number) => invoke<SkillLibrary>("skill_library_edit", { edit: { action: "delete", id } }), installPack: (id: string) => invoke<SkillLibrary>("skill_library_edit", { edit: { action: "installPack", id } }), removePack: (id: string) => invoke<SkillLibrary>("skill_library_edit", { edit: { action: "removePack", id } }) },
   agentProfileStateSet: (profile: string, version: number, change: AgentStateChange) => invoke<AgentProfileState>("agent_profile_state_set", { profile, version, change }),
   onAgentProfileState(cb: (event: {profile: string; state: AgentProfileState}) => void): Dispose { return onEvent("agent-profile-state", cb); },
   setSpecialistGithub: (profile:string,version:number,enabled:boolean,repository:string) => invoke<AgentGithubGrant>("set_specialist_github",{profile,version,enabled,repository}),

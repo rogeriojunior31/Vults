@@ -202,6 +202,9 @@ pub struct SkillSnapshot {
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub about: String,
     pub content: String,
+    /// Reference files beside the text (a pack's `mocking.md`), loaded only on demand.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub files: Vec<crate::skills::SkillFile>,
 }
 
 #[derive(Clone, Debug, Serialize, PartialEq, Eq)]
@@ -325,7 +328,8 @@ fn validate_skills(skills: &[SkillSnapshot]) -> Result<(), Error> {
             || skill.title.trim().is_empty()
             || skill.title.len() > 120
             || skill.content.trim().is_empty()
-            || skill.content.len() > 8192
+            || skill.content.len() > crate::skills::MAX_TEXT
+            || !crate::skills::valid_files(&skill.files)
             || skill.about.len() > 1024
             || skill.about.chars().any(|c| c.is_control() && c != '\n')
             || skill
@@ -529,6 +533,7 @@ mod tests {
                 title: "Verify the change".into(),
                 about: String::new(),
                 content: "Run focused checks".into(),
+                files: Vec::new(),
             }],
         };
         let mut copy = s.agent_profile_save(&base).unwrap();

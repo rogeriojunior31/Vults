@@ -1,5 +1,6 @@
-//! The user's own skills (SPEC-7b): a local library they write or import. A profile pins a copy of
-//! the text, so editing or deleting a skill here never changes a saved profile or a conversation.
+//! The user's skill library (SPEC-7b, SPEC-7c): skills they write or import, and community packs
+//! they installed. A profile pins a copy of the text, so changing the library never changes a saved
+//! profile or a conversation.
 use rusqlite::{OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 
@@ -15,8 +16,35 @@ CREATE TABLE library_skills (
     content TEXT NOT NULL
 );";
 
+/// Migration 46: where a skill came from (`own`, or a pack's id), the reference files beside it,
+/// and the packs installed, each with the commit it was taken from and its license kept.
+pub(crate) const PACKS: &str = "
+ALTER TABLE library_skills ADD COLUMN source TEXT NOT NULL DEFAULT 'own';
+ALTER TABLE library_skills ADD COLUMN files TEXT NOT NULL DEFAULT '[]';
+CREATE TABLE skill_packs (
+    id TEXT PRIMARY KEY NOT NULL,
+    commit_sha TEXT NOT NULL,
+    license TEXT NOT NULL,
+    notice TEXT NOT NULL,
+    installed_at INTEGER NOT NULL
+);";
+
 /// At most this many skills in the library.
 pub const MAX_LIBRARY: usize = 200;
+/// A skill's text, and each reference file beside it.
+pub const MAX_TEXT: usize = 16 * 1024;
+/// Reference files one skill may bring.
+pub const MAX_FILES: usize = 8;
+/// The skill a user writes or imports, as opposed to a pack's.
+pub const OWN: &str = "own";
+
+/// A reference document beside a skill's text (`mocking.md`), loaded only when the skill asks.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct SkillFile {
+    pub name: String,
+    pub content: String,
+}
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
@@ -31,6 +59,26 @@ pub struct LibrarySkill {
     /// When to use it, as the model reads it to decide.
     pub about: String,
     pub content: String,
+    /// `own`, or the pack it came with: a pack's skills change only with their pack.
+    #[serde(default = "own")]
+    pub source: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub files: Vec<SkillFile>,
+}
+
+fn own() -> String {
+    OWN.into()
+}
+
+/// An installed pack: the commit its skills were taken from, and its license text, kept with them.
+#[derive(Clone, Debug, Serialize, PartialEq, Eq)]
+pub struct SkillPack {
+    pub id: String,
+    pub commit: String,
+    pub license: String,
+    /// The pack's NOTICE, where its license asks for one to be kept (Apache-2.0); empty otherwise.
+    pub notice: String,
+    pub installed_at: i64,
 }
 
 fn text_ok(text: &str, max: usize) -> bool {
@@ -53,6 +101,29 @@ pub fn valid_name(name: &str) -> bool {
             .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
 }
 
+/// A reference file's name: a plain `.md` file beside `SKILL.md`, never a path or the skill itself.
+pub fn valid_file_name(name: &str) -> bool {
+    name.len() <= 64
+        && name.len() > 3
+        && name.ends_with(".md")
+        && !name.starts_with('.')
+        && !name.eq_ignore_ascii_case("SKILL.md")
+        && name
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'_'))
+}
+
+/// The reference files of one skill: few, each named as a plain file once, each within the limit.
+pub fn valid_files(files: &[SkillFile]) -> bool {
+    let mut names = std::collections::HashSet::new();
+    files.len() <= MAX_FILES
+        && files.iter().all(|f| {
+            valid_file_name(&f.name)
+                && names.insert(f.name.to_ascii_lowercase())
+                && text_ok(&f.content, MAX_TEXT)
+        })
+}
+
 fn validate(skill: &LibrarySkill) -> Result<(), Error> {
     if !valid_name(&skill.name) {
         return Err(Error::Invalid("Invalid skill name."));
@@ -63,13 +134,14 @@ fn validate(skill: &LibrarySkill) -> Result<(), Error> {
     if !text_ok(&skill.about, 1024) {
         return Err(Error::Invalid("Invalid skill description."));
     }
-    if !text_ok(&skill.content, 8192) {
+    if !text_ok(&skill.content, MAX_TEXT) || !valid_files(&skill.files) {
         return Err(Error::Invalid("Invalid skill text."));
     }
     Ok(())
 }
 
 fn row(r: &rusqlite::Row<'_>) -> rusqlite::Result<LibrarySkill> {
+    let files: String = r.get(7)?;
     Ok(LibrarySkill {
         id: r.get(0)?,
         name: r.get(1)?,
@@ -77,22 +149,30 @@ fn row(r: &rusqlite::Row<'_>) -> rusqlite::Result<LibrarySkill> {
         title: r.get(3)?,
         about: r.get(4)?,
         content: r.get(5)?,
+        source: r.get(6)?,
+        files: serde_json::from_str(&files).unwrap_or_default(),
     })
 }
+
+const COLUMNS: &str = "id,name,revision,title,about,content,source,files";
 
 impl Store {
     /// The library, by name.
     pub fn library_skills(&self) -> Result<Vec<LibrarySkill>, Error> {
         let mut stmt = self
             .conn
-            .prepare("SELECT id,name,revision,title,about,content FROM library_skills ORDER BY name")?;
+            .prepare(&format!("SELECT {COLUMNS} FROM library_skills ORDER BY name"))?;
         Ok(stmt.query_map([], row)?.collect::<Result<_, _>>()?)
     }
 
-    /// Creates (`id` 0) or updates a skill. An update must name the revision it was based on, so
-    /// two editors never overwrite each other silently; its name stays what it was.
+    /// Creates (`id` 0) or updates one of the user's own skills. An update must name the revision
+    /// it was based on, so two editors never overwrite each other silently; its name stays what it
+    /// was. A pack's skills are not edited here: they change only with their pack.
     pub fn library_skill_save(&mut self, skill: &LibrarySkill) -> Result<LibrarySkill, Error> {
         validate(skill)?;
+        if skill.source != OWN {
+            return Err(Error::Invalid("Invalid skill source."));
+        }
         let tx = self.conn.transaction()?;
         let taken = |name: &str, id: i64| -> Result<bool, Error> {
             Ok(tx
@@ -104,6 +184,7 @@ impl Store {
                 .optional()?
                 .is_some())
         };
+        let files = serde_json::to_string(&skill.files).map_err(|_| Error::Invalid("Invalid skill text."))?;
         let saved = if skill.id == 0 {
             if skill.revision != 0 {
                 return Err(Error::Invalid("Invalid skill revision."));
@@ -116,8 +197,8 @@ impl Store {
                 return Err(Error::Invalid("Skill name is taken."));
             }
             tx.execute(
-                "INSERT INTO library_skills(name,revision,title,about,content) VALUES(?1,1,?2,?3,?4)",
-                params![skill.name, skill.title, skill.about, skill.content],
+                "INSERT INTO library_skills(name,revision,title,about,content,source,files) VALUES(?1,1,?2,?3,?4,?5,?6)",
+                params![skill.name, skill.title, skill.about, skill.content, OWN, files],
             )?;
             LibrarySkill {
                 id: tx.last_insert_rowid(),
@@ -125,16 +206,19 @@ impl Store {
                 ..skill.clone()
             }
         } else {
-            let current: Option<(String, u32)> = tx
+            let current: Option<(String, u32, String)> = tx
                 .query_row(
-                    "SELECT name,revision FROM library_skills WHERE id=?1",
+                    "SELECT name,revision,source FROM library_skills WHERE id=?1",
                     [skill.id],
-                    |r| Ok((r.get(0)?, r.get(1)?)),
+                    |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
                 )
                 .optional()?;
-            let Some((name, revision)) = current else {
+            let Some((name, revision, source)) = current else {
                 return Err(Error::Invalid("Skill is gone."));
             };
+            if source != OWN {
+                return Err(Error::Invalid("Invalid skill source."));
+            }
             if revision != skill.revision {
                 return Err(Error::Invalid("Skill changed. Reload before saving."));
             }
@@ -145,8 +229,8 @@ impl Store {
                 .checked_add(1)
                 .ok_or(Error::Invalid("Invalid skill revision."))?;
             tx.execute(
-                "UPDATE library_skills SET revision=?2,title=?3,about=?4,content=?5 WHERE id=?1",
-                params![skill.id, next, skill.title, skill.about, skill.content],
+                "UPDATE library_skills SET revision=?2,title=?3,about=?4,content=?5,files=?6 WHERE id=?1",
+                params![skill.id, next, skill.title, skill.about, skill.content, files],
             )?;
             LibrarySkill {
                 revision: next,
@@ -157,83 +241,109 @@ impl Store {
         Ok(saved)
     }
 
-    /// Removes a skill from the library; the profiles that pinned it keep their copy.
+    /// Removes one of the user's own skills; the profiles that pinned it keep their copy.
     pub fn library_skill_delete(&mut self, id: i64) -> Result<(), Error> {
-        if self
-            .conn
-            .execute("DELETE FROM library_skills WHERE id=?1", [id])?
-            == 0
+        if self.conn.execute(
+            "DELETE FROM library_skills WHERE id=?1 AND source=?2",
+            params![id, OWN],
+        )? == 0
         {
             return Err(Error::Invalid("Skill is gone."));
         }
         Ok(())
     }
+
+    /// The packs installed, by id.
+    pub fn skill_packs(&self) -> Result<Vec<SkillPack>, Error> {
+        let mut stmt = self
+            .conn
+            .prepare("SELECT id,commit_sha,license,notice,installed_at FROM skill_packs ORDER BY id")?;
+        Ok(stmt
+            .query_map([], |r| {
+                Ok(SkillPack {
+                    id: r.get(0)?,
+                    commit: r.get(1)?,
+                    license: r.get(2)?,
+                    notice: r.get(3)?,
+                    installed_at: r.get(4)?,
+                })
+            })?
+            .collect::<Result<_, _>>()?)
+    }
+
+    /// Installs a pack, or replaces the one installed with these skills, in one transaction: its
+    /// earlier skills go, these come in revision 1 past theirs, and a name another skill already
+    /// has refuses the whole pack.
+    pub fn skill_pack_install(&mut self, pack: &SkillPack, skills: &[LibrarySkill]) -> Result<(), Error> {
+        if !valid_name(&pack.id)
+            || pack.id == OWN
+            || pack.commit.len() != 40
+            || pack.license.trim().is_empty()
+        {
+            return Err(Error::Invalid("Invalid skill pack."));
+        }
+        for skill in skills {
+            validate(skill)?;
+            if skill.source != pack.id {
+                return Err(Error::Invalid("Invalid skill pack."));
+            }
+        }
+        let tx = self.conn.transaction()?;
+        let mut old = std::collections::HashMap::new();
+        {
+            let mut stmt = tx.prepare("SELECT name,revision FROM library_skills WHERE source=?1")?;
+            for pair in stmt.query_map([&pack.id], |r| Ok((r.get::<_, String>(0)?, r.get::<_, u32>(1)?)))? {
+                let (name, revision) = pair?;
+                old.insert(name, revision);
+            }
+        }
+        tx.execute("DELETE FROM library_skills WHERE source=?1", [&pack.id])?;
+        let count: i64 = tx.query_row("SELECT COUNT(*) FROM library_skills", [], |r| r.get(0))?;
+        if count as usize + skills.len() > MAX_LIBRARY {
+            return Err(Error::Invalid("Skill library is full."));
+        }
+        for skill in skills {
+            let taken = tx
+                .query_row(
+                    "SELECT 1 FROM library_skills WHERE name=?1",
+                    [&skill.name],
+                    |_| Ok(()),
+                )
+                .optional()?
+                .is_some();
+            if taken {
+                return Err(Error::Invalid("Skill name is taken."));
+            }
+            let revision = old.get(&skill.name).map_or(1, |r| r.saturating_add(1));
+            let files =
+                serde_json::to_string(&skill.files).map_err(|_| Error::Invalid("Invalid skill text."))?;
+            tx.execute(
+                "INSERT INTO library_skills(name,revision,title,about,content,source,files) VALUES(?1,?2,?3,?4,?5,?6,?7)",
+                params![skill.name, revision, skill.title, skill.about, skill.content, pack.id, files],
+            )?;
+        }
+        tx.execute(
+            "INSERT INTO skill_packs(id,commit_sha,license,notice,installed_at) VALUES(?1,?2,?3,?4,?5)
+             ON CONFLICT(id) DO UPDATE SET commit_sha=excluded.commit_sha,license=excluded.license,
+             notice=excluded.notice,installed_at=excluded.installed_at",
+            params![pack.id, pack.commit, pack.license, pack.notice, pack.installed_at],
+        )?;
+        tx.commit()?;
+        Ok(())
+    }
+
+    /// Removes a pack and its skills; the profiles that pinned one keep their copy.
+    pub fn skill_pack_remove(&mut self, id: &str) -> Result<(), Error> {
+        let tx = self.conn.transaction()?;
+        if tx.execute("DELETE FROM skill_packs WHERE id=?1", [id])? == 0 {
+            return Err(Error::Invalid("Skill is gone."));
+        }
+        tx.execute("DELETE FROM library_skills WHERE source=?1", [id])?;
+        tx.commit()?;
+        Ok(())
+    }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn skill(name: &str) -> LibrarySkill {
-        LibrarySkill {
-            id: 0,
-            name: name.into(),
-            revision: 0,
-            title: "Write release notes".into(),
-            about: "When preparing a release.".into(),
-            content: "# Release notes\n\n1. Read the merged changes.\n".into(),
-        }
-    }
-
-    #[test]
-    fn a_skill_is_created_updated_by_revision_and_deleted() {
-        let mut s = Store::open(&crate::temp("library-skills")).unwrap();
-        let a = s.library_skill_save(&skill("release-notes")).unwrap();
-        assert_eq!((a.revision, a.id > 0), (1, true));
-        assert!(
-            s.library_skill_save(&skill("release-notes")).is_err(),
-            "name taken"
-        );
-        let mut edit = a.clone();
-        edit.content = "# Release notes\n\nShorter.\n".into();
-        let b = s.library_skill_save(&edit).unwrap();
-        assert_eq!(b.revision, 2);
-        assert!(s.library_skill_save(&edit).is_err(), "stale revision");
-        let mut renamed = b.clone();
-        renamed.name = "other".into();
-        assert!(s.library_skill_save(&renamed).is_err(), "the name stays");
-        assert_eq!(s.library_skills().unwrap(), vec![b.clone()]);
-        s.library_skill_delete(b.id).unwrap();
-        assert!(s.library_skills().unwrap().is_empty());
-        assert!(s.library_skill_delete(b.id).is_err());
-    }
-
-    #[test]
-    fn names_and_texts_are_checked_before_writing() {
-        let mut s = Store::open(&crate::temp("library-skills-invalid")).unwrap();
-        for name in [
-            "",
-            "Up",
-            "a b",
-            "../x",
-            "-a",
-            "a-",
-            "a--b",
-            "a/b",
-            &"x".repeat(65),
-        ] {
-            assert!(!valid_name(name), "{name}");
-            assert!(s.library_skill_save(&skill(name)).is_err());
-        }
-        let mut bad = skill("ok");
-        bad.content = "x".repeat(8193);
-        assert!(s.library_skill_save(&bad).is_err());
-        bad = skill("ok");
-        bad.about = "with \u{7} bell".into();
-        assert!(s.library_skill_save(&bad).is_err());
-        bad = skill("ok");
-        bad.title = "two\nlines".into();
-        assert!(s.library_skill_save(&bad).is_err());
-        assert!(s.library_skills().unwrap().is_empty());
-    }
-}
+#[path = "skills_tests.rs"]
+mod tests;

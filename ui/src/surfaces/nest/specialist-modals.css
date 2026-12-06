@@ -288,3 +288,21 @@ section.agent-preview .specialist-exec-filter {
 .specialist-modal-spacer { flex: 1; }
 .specialist-skill-delete.is-armed { color: var(--error-text); border-color: var(--error-text); }
 .specialist-modal-head .agent-studio-title { display: inline-flex; align-items: center; gap: 8px; }
+
+/* Skill packs: one row per pack, divided rather than boxed, actions on the right. */
+.skill-pack-intro { display: flex; gap: 8px; align-items: flex-start; margin: 0 0 6px; }
+.skill-pack-list { list-style: none; margin: 0; padding: 0; }
+.skill-pack { display: flex; gap: 16px; align-items: flex-start; padding: 14px 0; border-top: 1px solid var(--border); }
+.skill-pack:first-child { border-top: 0; }
+.skill-pack-main { flex: 1; min-width: 0; display: grid; gap: 3px; }
+.skill-pack-main p { margin: 0; }
+.skill-pack-title { display: flex; align-items: center; gap: 8px; }
+.skill-pack-status { padding: 1px 7px; border: 1px solid var(--border-hover); border-radius: 999px; font-size: 10.5px; font-weight: 600; color: var(--fg-dim); }
+.skill-pack-status.is-update { color: var(--accent); border-color: var(--accent); }
+.skill-pack-meta, .skill-pack-source { font-size: 12px; color: var(--fg-dim); }
+.skill-pack-source { font-family: var(--mono, ui-monospace, monospace); font-size: 11px; }
+.skill-pack-skills { font-size: 12.5px; line-height: 1.45; }
+.skill-pack-license summary { cursor: pointer; font-size: 12px; color: var(--fg-dim); margin-top: 4px; }
+.skill-pack-license pre { max-height: 220px; overflow: auto; }
+.skill-pack-actions { display: flex; flex-direction: column; align-items: stretch; gap: 6px; flex-shrink: 0; }
+.skill-pack-actions .is-armed { color: var(--error-text); border-color: var(--error-text); }

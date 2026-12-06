@@ -150,6 +150,19 @@ by when to use it, and Claude Code opens a skill's text only when the task calls
 folder made for that turn alone and removed when it ends. Your own Claude Code skills and settings
 are never read. Other engines, and Claude Code in a WSL distro, read every pinned skill in full.
 
+**Skill packs** brings in well-known community skills: Ponytail, Matt Pocock's skills, Superpowers
+and Caveman. Each pack is pinned to one version, and every file it brings is checked against the
+hash this version of Vults expects, so what installs is exactly what was reviewed. It downloads only
+when you click **Install** (one request per file through the network gate, with a daily limit).
+Only text comes in: a skill's text and the reference documents beside it, never a pack's scripts,
+hooks or plugin settings, and skills that need those are left out. A pack's skills carry its name as
+a tag and are pinned like your own; they are not edited one by one. Each pack shows its author and
+license, and once installed **Read its license** shows the license (and NOTICE) kept with it. When a
+newer version of Vults pins a newer version of a pack, the pack says **Update available** and
+updates on a click. **Remove** takes its skills out of the library; a specialist that pinned one
+keeps its copy. Reference documents load only where skills load on demand (Claude Code on this
+computer); elsewhere the brief names them.
+
 The profile catalog keeps the birds in a compact list beside the selected profile. Its animated
 bird greets you on click and follows your appearance choices in the editor; hidden pages stop
 animation, and reduced motion keeps it still. **Open specialist chat** and **Create a copy** sit

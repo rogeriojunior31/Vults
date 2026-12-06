@@ -101,6 +101,15 @@ pub(crate) fn specialist_brief(profile: &Snapshot) -> vults_chat::skills::Brief 
             "\n## {} (revision {})\n{}\n",
             skill.title, skill.revision, skill.content
         ));
+        // A reference file is read only where skills load on demand: in full the brief would
+        // outgrow what a command line carries.
+        if !skill.files.is_empty() {
+            let names: Vec<&str> = skill.files.iter().map(|f| f.name.as_str()).collect();
+            text.push_str(&format!(
+                "(Its reference files, not included here: {}.)\n",
+                names.join(", ")
+            ));
+        }
         let description = skill_about(skill);
         index.push_str(&format!(
             "\n- {}:{} ({}): {}",
@@ -113,6 +122,11 @@ pub(crate) fn specialist_brief(profile: &Snapshot) -> vults_chat::skills::Brief 
             name: skill.id.clone(),
             description,
             content: skill.content.clone(),
+            files: skill
+                .files
+                .iter()
+                .map(|f| (f.name.clone(), f.content.clone()))
+                .collect(),
         });
     }
     vults_chat::skills::Brief {
