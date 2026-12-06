@@ -4202,4 +4202,6 @@ export default {
   "Checking where it stands…": "正在检查状态…",
   "The last check failed ({detail}); this is what the one before saw.": "上次检查失败（{detail}）；这里显示的是之前一次的结果。",
   "no answer": "无响应",
+  "Antigravity usage": "Antigravity 用量",
+  "Shows your Antigravity plan's usage. Asks agy every few minutes, which reaches Google. Off, nothing is asked.": "显示你的 Antigravity 套餐用量。每隔几分钟询问一次 agy，这会连接到 Google。关闭时不会询问任何内容。",
 } satisfies Record<string, string>;

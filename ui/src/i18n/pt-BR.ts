@@ -4202,4 +4202,6 @@ export default {
   "Checking where it stands…": "Checando a situação…",
   "The last check failed ({detail}); this is what the one before saw.": "A última checagem falhou ({detail}); isto é o que a anterior viu.",
   "no answer": "sem resposta",
+  "Antigravity usage": "Uso do Antigravity",
+  "Shows your Antigravity plan's usage. Asks agy every few minutes, which reaches Google. Off, nothing is asked.": "Mostra o uso do seu plano do Antigravity. Pergunta ao agy a cada poucos minutos, o que chega ao Google. Desligado, nada é perguntado.",
 } satisfies Record<string, string>;

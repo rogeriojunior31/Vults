@@ -1,5 +1,5 @@
 # A ilha
-<!-- source: 4c55636fcda8 -->
+<!-- source: 2cafe3b469e2 -->
 
 A ilha fica pendurada na borda de cima da tela. No KDE Plasma, Hyprland, Sway e outros compositores
 com layer-shell, ela fica acima de todas as janelas, como um painel; no GNOME, é uma janela comum
@@ -371,6 +371,10 @@ Records diz quantas restam e quando a próxima expira; o Vults só as mostra.
 - **Codex**: com **Settings → General → Codex usage** ligado, consultado a cada 5 minutos, só
   leitura, nunca com a tela bloqueada. Chega à OpenAI pelo seu codex, então fica desligado numa
   instalação nova.
+- **Antigravity**: com **Settings → General → Antigravity usage** ligado, o `agy usage` é consultado a
+  cada poucos minutos, nunca com a tela bloqueada. Chega ao Google pelo seu agy, então fica desligado
+  numa instalação nova; uma atualização o mantém ligado onde o agy estava instalado, como as versões
+  anteriores liam.
 - **Claude Code** (Pro ou Max): ele só informa o uso a uma linha de status, então instalar os hooks
   acrescenta uma nossa, que roda a sua se você tiver uma ([como](../reference/settings.md#agent-configs-vults-edits)).
   Os números chegam depois da primeira resposta de uma sessão.

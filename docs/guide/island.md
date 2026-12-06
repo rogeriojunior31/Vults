@@ -333,6 +333,9 @@ resets of its limit, Records says how many are left and when the next expires; V
 
 - **Codex**: with **Settings → General → Codex usage** on, asked every 5 minutes, read-only, never
   while the screen is locked. It reaches OpenAI through your codex, so it is off on a new install.
+- **Antigravity**: with **Settings → General → Antigravity usage** on, `agy usage` is asked every few
+  minutes, never while the screen is locked. It reaches Google through your agy, so it is off on a new
+  install; an update keeps it on where agy was installed, as earlier versions read it.
 - **Claude Code** (Pro or Max): it reports usage only to a status line, so installing the hooks adds
   one of ours, which runs yours if you have one ([how](../reference/settings.md#agent-configs-vults-edits)).
   The numbers arrive after a session's first reply.

@@ -108,6 +108,17 @@ pub fn codex_usage(app: &AppHandle) -> bool {
     state.0.lock().ok().and_then(|s| s.codex_usage).unwrap_or(false)
 }
 
+/// Is the Antigravity usage read (`agy usage`) switched on?
+pub fn antigravity_usage(app: &AppHandle) -> bool {
+    let state = app.state::<SettingsState>();
+    state
+        .0
+        .lock()
+        .ok()
+        .and_then(|s| s.antigravity_usage)
+        .unwrap_or(false)
+}
+
 /// Independent opt-in: statusLine stays local and works even with this switch off.
 pub fn claude_usage(app: &AppHandle) -> bool {
     app.state::<SettingsState>()

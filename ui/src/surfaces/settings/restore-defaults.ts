@@ -45,6 +45,7 @@ const SIMPLE_SPECS: SimpleSpec[] = [
   { prop: "language", label: tk("Language"), patch: (value: string | null) => ({ field: "language", value }) },
   { prop: "history", label: tk("Keep a history"), patch: (value: boolean) => ({ field: "history", value }) },
   { prop: "codexUsage", label: tk("Codex usage"), patch: (value: boolean) => ({ field: "codexUsage", value }) },
+  { prop: "antigravityUsage", label: tk("Antigravity usage"), patch: (value: boolean) => ({ field: "antigravityUsage", value }) },
   { prop: "claudeUsage", label: tk("Claude usage"), patch: (value: boolean) => ({ field: "claudeUsage", value }) },
   { prop: "claudeResets", label: tk("Claude resets"), patch: (value: boolean) => ({ field: "claudeResets", value }) },
   { prop: "priceUpdates", label: tk("Automatic model prices"), patch: (value: boolean) => ({ field: "priceUpdates", value }) },

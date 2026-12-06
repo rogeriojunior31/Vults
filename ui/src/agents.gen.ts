@@ -26,10 +26,10 @@ export const AGENTS: readonly AgentEntry[] = [
   { id: "opencode", name: "OpenCode", kind: "opencode", setup: "plugin", run: "acp", watch: true, answer: true, drive: "planned", signIn: "opencode auth login" },
   { id: "hermes", name: "Hermes Agent", kind: "other", setup: "plugin", run: "no", watch: true, answer: false, drive: "none" },
   { id: "qwen", name: "Qwen Code", kind: "qwen", setup: "hooks", run: "acp", watch: true, answer: true, drive: "planned" },
-  { id: "copilot", name: "Copilot CLI", kind: "copilot", setup: "hooks", run: "acp", watch: true, answer: true, drive: "planned" },
+  { id: "copilot", name: "Copilot CLI", kind: "copilot", setup: "hooks", run: "acp", watch: true, answer: true, drive: "planned", signIn: "copilot login" },
   { id: "cursor", name: "Cursor", kind: "other", setup: "hooks", run: "no", watch: true, answer: false, drive: "none" },
   { id: "droid", name: "Factory Droid", kind: "other", setup: "hooks", run: "no", watch: true, answer: false, drive: "none" },
-  { id: "kimi", name: "Kimi Code", kind: "other", setup: "hooks", run: "acp", watch: true, answer: false, drive: "planned" },
+  { id: "kimi", name: "Kimi Code", kind: "other", setup: "hooks", run: "acp", watch: true, answer: false, drive: "planned", signIn: "kimi login" },
   { id: "gemini", name: "Gemini CLI", kind: "other", setup: "remove-only", run: "no", watch: false, answer: false, drive: "none" },
 ];
 

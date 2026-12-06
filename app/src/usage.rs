@@ -11,7 +11,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 #[path = "antigravity_usage.rs"]
-mod antigravity_usage;
+pub(crate) mod antigravity_usage;
 
 use tauri::{AppHandle, Emitter, Manager};
 use vults_agents::usage::{Credits, PlanAgent, Window};
@@ -467,7 +467,9 @@ fn start_antigravity(app: &AppHandle) {
             read
         };
         let keep = |windows| set(&app, PlanAgent::Antigravity, windows);
-        let skip = || locked(&app) || !antigravity_usage::agy_installed();
+        let skip = || {
+            locked(&app) || !crate::settings::antigravity_usage(&app) || !antigravity_usage::agy_installed()
+        };
         run(
             &*gate,
             crate::gate::ANTIGRAVITY_USAGE,

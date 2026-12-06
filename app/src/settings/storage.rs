@@ -77,18 +77,24 @@ pub fn load() -> Settings {
         // A new install: a request on the user's behalf waits for their switch (ADR 0004).
         return Settings {
             codex_usage: Some(false),
+            antigravity_usage: Some(false),
             ..Settings::default()
         };
     };
     let (mut settings, aside) = read(&text);
     // Written at once only over a file read in full: any other is copied aside first, below.
     let clean = aside.is_none();
-    if upgrade_usage(
+    let codex = upgrade_usage(
         &mut settings,
         clean && before_usage(&text),
         crate::usage::codex_installed,
-    ) && clean
-    {
+    );
+    let agy = upgrade_antigravity_usage(
+        &mut settings,
+        clean,
+        crate::usage::antigravity_usage::agy_installed,
+    );
+    if (codex || agy) && clean {
         let _ = save(&settings);
     }
     if let Some(label) = aside {
@@ -127,6 +133,21 @@ pub(crate) fn upgrade_usage(
         return false;
     }
     settings.codex_usage = Some(older && codex_installed());
+    true
+}
+
+/// A file from before Antigravity's usage switch, read in full, decides it once: on where `agy` is
+/// installed, as every earlier version read it unasked, so the island keeps its meters. A file we
+/// could not read gets it off. True when it changed something to save.
+pub(crate) fn upgrade_antigravity_usage(
+    settings: &mut Settings,
+    clean: bool,
+    installed: impl FnOnce() -> bool,
+) -> bool {
+    if settings.antigravity_usage.is_some() {
+        return false;
+    }
+    settings.antigravity_usage = Some(clean && installed());
     true
 }
 

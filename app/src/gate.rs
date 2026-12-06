@@ -28,7 +28,8 @@ pub const CONNECTOR_BUDGET: usize = 3000;
 pub const USAGE: &str = "codex-usage";
 /// Claude's independent CLI allowance probe, at most 400 reads per day.
 pub const CLAUDE_USAGE: &str = "claude-usage";
-/// Antigravity's CLI usage probe (`agy usage --json`), at most 400 reads per day.
+/// Antigravity's CLI usage probe (`agy usage --json`), at most 400 reads per day, behind
+/// **Antigravity usage**.
 pub const ANTIGRAVITY_USAGE: &str = "antigravity-usage";
 /// Conditional public metadata refresh every 15 minutes, with room for manual refreshes.
 pub const MODEL_PRICES: &str = "model-prices";
@@ -220,7 +221,9 @@ pub fn switched_on(s: &crate::settings::Settings, feature: &str) -> bool {
         s.meeting_summary && s.meeting_summary_budget.is_some()
     } else if feature == CLEANUP {
         s.dictation_cleanup && s.dictation_cleanup_budget.is_some()
-    } else if feature == GITHUB_CHECK || feature == ANTIGRAVITY_USAGE || feature == SKILL_PACKS {
+    } else if feature == ANTIGRAVITY_USAGE {
+        s.antigravity_usage.unwrap_or(false)
+    } else if feature == GITHUB_CHECK || feature == SKILL_PACKS {
         true
     } else if feature == MODEL_PRICES {
         s.price_updates

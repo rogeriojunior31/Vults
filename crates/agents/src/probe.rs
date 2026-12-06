@@ -42,6 +42,9 @@ pub fn probe(id: &str) -> Option<Probe> {
         // Each start of `agy` unpacks its runtime (about a gigabyte): found is enough.
         "antigravity" => (None, Auth::Unknown, Some(&["agy", "acp", "--login"])),
         "opencode" => (VERSION, Auth::Unknown, Some(&["opencode", "auth", "login"])),
+        // Both sign in with a device code in the terminal (their docs: `copilot login`, `kimi login`).
+        "copilot" => (VERSION, Auth::Unknown, Some(&["copilot", "login"])),
+        "kimi" => (VERSION, Auth::Unknown, Some(&["kimi", "login"])),
         _ => (VERSION, Auth::Unknown, None),
     };
     Some(Probe {
@@ -84,7 +87,7 @@ pub fn not_found(code: Option<i32>, stderr: &str) -> bool {
         "n'est pas reconnu en tant que commande interne",
         "no se reconoce como un comando interno o externo",
         "nicht als interner oder externer befehl",
-        "não é reconhecido como um comando interno",
+        "não é reconhecido como um comando interno", // check-english:allow (cmd's own words)
         "command not found",
     ]
     .iter()

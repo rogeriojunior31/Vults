@@ -717,3 +717,13 @@ fn a_cancelled_connector_read_still_leaves_a_failure_trace() {
     assert_eq!(spans[0].attrs["vults.feature"], "connectors");
     assert_eq!(spans[0].attrs["vults.target"], "github");
 }
+
+#[test]
+fn antigravity_usage_is_asked_only_with_its_switch() {
+    let mut settings = crate::settings::Settings::default();
+    assert!(!switched_on(&settings, ANTIGRAVITY_USAGE));
+    settings.antigravity_usage = Some(false);
+    assert!(!switched_on(&settings, ANTIGRAVITY_USAGE));
+    settings.antigravity_usage = Some(true);
+    assert!(switched_on(&settings, ANTIGRAVITY_USAGE));
+}

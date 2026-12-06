@@ -907,7 +907,7 @@ export const Bridge = {
   /** Where the other sessions' birds are drawn from; their birds are drawn again at once. */
   setFlock: (flock: Flock) => Bridge.applySettingsPatch({ field: "flock", value: flock }),
   setNowPlaying: (on: boolean) => Bridge.applySettingsPatch({ field: "nowPlaying", value: on }),
-  setCodexUsage: (on: boolean) => Bridge.applySettingsPatch({ field: "codexUsage", value: on }),
+  setCodexUsage: (on: boolean) => Bridge.applySettingsPatch({ field: "codexUsage", value: on }), setAntigravityUsage: (on: boolean) => Bridge.applySettingsPatch({ field: "antigravityUsage", value: on }),
   setClaudeUsage: (on: boolean) => Bridge.applySettingsPatch({ field: "claudeUsage", value: on }),
   setClaudeResets: (on: boolean) => Bridge.applySettingsPatch({ field: "claudeResets", value: on }),
   setPriceUpdates: (on: boolean) => Bridge.applySettingsPatch({ field: "priceUpdates", value: on }),

@@ -104,6 +104,7 @@ export interface SettingsState {
   savedVolume: number;
   nowPlaying: boolean;
   codexUsage: boolean;
+  antigravityUsage: boolean;
   claudeUsage: boolean;
   priceUpdates: boolean;
   usageKeepDays: number;

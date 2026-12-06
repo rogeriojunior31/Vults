@@ -384,6 +384,9 @@ pub struct Settings {
     /// `codex` is installed, so an upgrade keeps the meters it showed.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub codex_usage: Option<bool>,
+    /// Read Antigravity's plan usage (`agy usage`) every few minutes, through the network gate.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub antigravity_usage: Option<bool>,
     /// Read Claude Code allowance through its native CLI, independently of statusLine.
     #[serde(default)]
     pub claude_usage: bool,
@@ -749,6 +752,7 @@ impl Default for Settings {
             language: None,
             theme: Theme::Dark,
             codex_usage: None,
+            antigravity_usage: None,
             claude_usage: false,
             claude_resets: false,
             price_updates: false,

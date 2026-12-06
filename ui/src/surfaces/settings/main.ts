@@ -80,7 +80,7 @@ const state: SettingsState = {
   volume: 50,
   savedVolume: 50,
   nowPlaying: false,
-  codexUsage: false,
+  codexUsage: false, antigravityUsage: false,
   claudeUsage: false,
   priceUpdates: false,
   usageKeepDays: 90,
@@ -927,7 +927,7 @@ void Bridge.appSettings().then((s) => {
   state.monitor = s.monitor;
   state.islandSpot = s.islandSpot ?? "top";
   state.nowPlaying = s.nowPlaying;
-  state.codexUsage = s.codexUsage;
+  state.codexUsage = s.codexUsage; state.antigravityUsage = s.antigravityUsage ?? false;
   state.claudeUsage = s.claudeUsage ?? false;
   state.priceUpdates = s.priceUpdates ?? false;
   state.usageKeepDays = s.usageKeepDays ?? 90;

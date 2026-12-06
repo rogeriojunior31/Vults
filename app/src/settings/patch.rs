@@ -136,6 +136,7 @@ pub enum SettingsPatch {
     Flock(#[cfg_attr(test, ts(as = "crate::contracts::ts::Flock"))] vults_core::flock::Flock),
     NowPlaying(bool),
     CodexUsage(bool),
+    AntigravityUsage(bool),
     ClaudeUsage(bool),
     ClaudeResets(bool),
     PriceUpdates(bool),
@@ -221,6 +222,7 @@ impl SettingsPatch {
             Self::Flock(_) => "flock",
             Self::NowPlaying(_) => "nowPlaying",
             Self::CodexUsage(_) => "codexUsage",
+            Self::AntigravityUsage(_) => "antigravityUsage",
             Self::ClaudeUsage(_) => "claudeUsage",
             Self::ClaudeResets(_) => "claudeResets",
             Self::PriceUpdates(_) => "priceUpdates",
@@ -311,6 +313,7 @@ impl SettingsPatch {
             | Self::Flock(_)
             | Self::NowPlaying(_)
             | Self::CodexUsage(_)
+            | Self::AntigravityUsage(_)
             | Self::ClaudeUsage(_)
             | Self::ClaudeResets(_)
             | Self::PriceUpdates(_)
@@ -445,6 +448,14 @@ fn apply_sync_inner(app: &AppHandle, patch: SettingsPatch) -> Result<Option<serd
             edit(app, |s| s.codex_usage = Some(on))?;
             if !on {
                 crate::usage::set(app, vults_agents::usage::PlanAgent::Codex, Vec::new());
+            }
+            crate::usage::wake();
+            Ok(None)
+        }
+        SettingsPatch::AntigravityUsage(on) => {
+            edit(app, |s| s.antigravity_usage = Some(on))?;
+            if !on {
+                crate::usage::set(app, vults_agents::usage::PlanAgent::Antigravity, Vec::new());
             }
             crate::usage::wake();
             Ok(None)

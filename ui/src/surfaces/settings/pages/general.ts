@@ -277,6 +277,14 @@ export function generalPage(ctx: SettingsPageContext): HTMLElement[] {
         }),
       ),
       row(
+        t("Antigravity usage"),
+        t("Shows your Antigravity plan's usage. Asks agy every few minutes, which reaches Google. Off, nothing is asked."),
+        toggle(withDefault("antigravityUsage", state.antigravityUsage), async (on) => {
+          await Bridge.setAntigravityUsage(on);
+          state.antigravityUsage = on;
+        }),
+      ),
+      row(
         t("Claude usage"),
         labOn(state.labs, "wsl")
           ? t("Reads your Claude plan's usage via Claude Code every 5 minutes, and its banked resets with Claude Code's sign-in, sent only to Anthropic; no prompt sent, nothing spent without your click. The same is read for the Claude Code of each WSL distro you turned on, with the sign-in of that distro's Claude Code. Session reports work when off.")

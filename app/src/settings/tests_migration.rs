@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use super::general::{dnd_instant, epoch_now, resolve};
-use super::storage::{before_usage, parse, read, too_new, upgrade_usage};
+use super::storage::{before_usage, parse, read, too_new, upgrade_antigravity_usage, upgrade_usage};
 use super::*;
 
 const RULE: &str =
@@ -105,6 +105,7 @@ fn the_file_0_1_0_writes_loads_with_every_field() {
         language: None,
         theme: Theme::Dark,
         codex_usage: None,
+        antigravity_usage: None,
         claude_usage: false,
         claude_resets: false,
         price_updates: false,
@@ -193,6 +194,27 @@ fn an_upgrade_keeps_codex_usage_only_where_codex_is_installed() {
     assert_eq!(s.codex_usage, Some(false));
     let (s, _) = read(&serde_json::to_string(&s).unwrap());
     assert_eq!(s.codex_usage, Some(false), "the choice is written to the file");
+}
+
+#[test]
+fn an_upgrade_keeps_antigravity_usage_only_where_agy_is_installed() {
+    let old = include_str!("../../tests/fixtures/settings-0.1.0.json");
+    let (mut s, _) = read(old);
+    assert!(upgrade_antigravity_usage(&mut s, true, || true));
+    assert_eq!(s.antigravity_usage, Some(true));
+    assert!(!upgrade_antigravity_usage(&mut s, true, || panic!(
+        "decided once"
+    )));
+    let (mut s, _) = read(old);
+    assert!(upgrade_antigravity_usage(&mut s, true, || false));
+    assert_eq!(s.antigravity_usage, Some(false));
+    let (mut s, _) = read("not json");
+    upgrade_antigravity_usage(&mut s, false, || true);
+    assert_eq!(
+        s.antigravity_usage,
+        Some(false),
+        "an unreadable file never turns a request on"
+    );
 }
 
 /// A file we could not read, or a version 16 one without the key, never turns it on.
