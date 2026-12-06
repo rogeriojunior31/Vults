@@ -55,7 +55,7 @@ fn a_skill_md_gives_its_title_about_and_text() {
     );
     assert_eq!(
         (q.title.as_str(), q.about.as_str(), q.content.as_str()),
-        ("to-spec", "Turn it: \"a spec\"", "Body")
+        ("To spec", "Turn it: \"a spec\"", "Body")
     );
     let r = parse(
         "x",

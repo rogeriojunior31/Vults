@@ -74,7 +74,7 @@ export function openSkillPacks(opts: SkillPacksOptions): void {
   const paint = () => list.replaceChildren(...packs.map(row));
   paint();
 
-  const intro = el("p", { class: "note skill-pack-intro" }, icon("lock", 13, 2),
+  const intro = el("p", { class: "note skill-pack-intro" },
     el("span", { text: t("Packs come from GitHub at a pinned version, checked file by file, and only when you click. Only their text comes in: no scripts or hooks. Installed skills can then be pinned like your own.") }));
   const done = el("button", { class: "btn secondary", text: t("Done") }); done.type = "button";
   const shut = openModalShell(t("Skill packs"), "inbox", [intro, list, error], [el("span", { class: "specialist-modal-spacer" }), done]);

@@ -393,9 +393,9 @@ pub fn parse(name: &str, text: &str) -> Parsed {
     let title = content
         .lines()
         .find_map(|l| l.strip_prefix("# "))
-        .map(|t| t.trim().to_owned())
+        .map(|t| capitalized(t.trim()))
         .filter(|t| !t.is_empty() && t.len() <= 120)
-        .unwrap_or_else(|| name.to_owned());
+        .unwrap_or_else(|| capitalized(&name.replace('-', " ")));
     Parsed {
         title,
         about: clip(&about, 1024),
@@ -427,6 +427,15 @@ fn field(front: &str, key: &str) -> String {
         return unquoted.replace("\\\"", "\"");
     }
     String::new()
+}
+
+/// A title starts with a capital: `caveman` reads `Caveman`.
+fn capitalized(text: &str) -> String {
+    let mut chars = text.chars();
+    chars
+        .next()
+        .map(|c| c.to_uppercase().chain(chars).collect())
+        .unwrap_or_default()
 }
 
 fn clip(text: &str, max: usize) -> String {

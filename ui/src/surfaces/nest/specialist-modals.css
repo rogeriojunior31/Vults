@@ -290,7 +290,7 @@ section.agent-preview .specialist-exec-filter {
 .specialist-modal-head .agent-studio-title { display: inline-flex; align-items: center; gap: 8px; }
 
 /* Skill packs: one row per pack, divided rather than boxed, actions on the right. */
-.skill-pack-intro { display: flex; gap: 8px; align-items: flex-start; margin: 0 0 6px; }
+.skill-pack-intro { margin: 0 0 6px; }
 .skill-pack-list { list-style: none; margin: 0; padding: 0; }
 .skill-pack { display: flex; gap: 16px; align-items: flex-start; padding: 14px 0; border-top: 1px solid var(--border); }
 .skill-pack:first-child { border-top: 0; }
@@ -303,6 +303,6 @@ section.agent-preview .specialist-exec-filter {
 .skill-pack-source { font-family: var(--mono, ui-monospace, monospace); font-size: 11px; }
 .skill-pack-skills { font-size: 12.5px; line-height: 1.45; }
 .skill-pack-license summary { cursor: pointer; font-size: 12px; color: var(--fg-dim); margin-top: 4px; }
-.skill-pack-license pre { max-height: 220px; overflow: auto; }
+.skill-pack-license pre { max-height: 220px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
 .skill-pack-actions { display: flex; flex-direction: column; align-items: stretch; gap: 6px; flex-shrink: 0; }
 .skill-pack-actions .is-armed { color: var(--error-text); border-color: var(--error-text); }
