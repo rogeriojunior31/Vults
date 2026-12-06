@@ -611,6 +611,10 @@ mod migration_tests {
     }
 }
 
+#[path = "profile_delete.rs"]
+mod delete;
+pub use delete::Deleted;
+
 #[cfg(test)]
 mod state_tests {
     use super::*;

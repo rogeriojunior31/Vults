@@ -20,6 +20,7 @@ mod plan_ops;
 mod routing;
 mod specialist_behind;
 mod specialist_defaults;
+mod specialist_delete;
 mod specialist_ops;
 mod specialist_pick;
 mod turn;
@@ -140,6 +141,7 @@ chat_commands![
     specialist_ops::specialist_chat_choice_set,
     profiles::set_specialist_check,
     specialist_pick::specialist_chat_pick,
+    specialist_delete::agent_profile_delete,
     specialist_pick::specialist_chat_switch,
     conversation_ops::conversation_current,
     conversation_ops::conversation_delete,

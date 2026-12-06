@@ -314,7 +314,11 @@ section.agent-preview .specialist-exec-filter {
 .skill-pack-change-status { padding: 0 6px; border-radius: 999px; font-size: 10.5px; font-weight: 600; border: 1px solid var(--border-hover); }
 .skill-pack-change-status.is-added { color: var(--success, #3fb950); border-color: currentColor; }
 .skill-pack-change-status.is-removed { color: var(--error-text); border-color: currentColor; }
+.skill-pack-preview, .skill-pack-change { min-width: 0; }
 .skill-pack-change > :not(summary) { margin-top: 6px; max-height: 320px; overflow: auto; }
+/* A skill is prose: its long lines wrap here instead of pushing the dialog sideways. */
+.skill-pack-change .diff-lines { min-width: 0; }
+.skill-pack-change .diff-lines, .skill-pack-change .diff-lines * { white-space: pre-wrap; overflow-wrap: anywhere; }
 .skill-pack-preview-actions { display: flex; gap: 8px; }
 
 /* Reading a skill: wider, its documents as tabs, the text with room to read. */
@@ -344,3 +348,6 @@ section.agent-preview .specialist-exec-filter {
 .skill-reader-body h5, .skill-reader-body h6 { font-size: 14px; font-weight: 650; }
 .skill-reader-body pre { overflow-x: auto; }
 .skill-reader-plain { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: 12.5px/1.55 var(--mono); }
+.specialist-modal-foot .btn.danger { display: inline-flex; align-items: center; gap: 6px; color: var(--error-text); border-color: color-mix(in srgb, var(--error-text) 40%, var(--border)); }
+.specialist-modal-foot .btn.danger:hover:not(:disabled) { background: color-mix(in srgb, var(--error-text) 12%, transparent); }
+.specialist-more-menu .specialist-delete { color: var(--error-text); }

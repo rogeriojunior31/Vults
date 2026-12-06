@@ -42,6 +42,7 @@ export interface SpecialistDetailContext {
   onShowSession?: (session: SessionView) => void;
   onEdit: (agent: SpecialistDetailAgent, defaultsOnly?: boolean) => void;
   onChangeState: (agent: SpecialistDetailAgent, change: AgentStateChange) => void;
+  onDelete?: (agent: SpecialistDetailAgent) => void;
   onRepaint: () => void;
 }
 
@@ -146,6 +147,12 @@ export function renderSpecialistDetail(ctx: SpecialistDetailContext): HTMLElemen
     arch.className = "btn secondary agent-detail-act";
     arch.replaceChildren(icon("archive", 13, 2), el("span", { text: t("Archive specialist") }));
     moreActions.push(arch);
+  }
+  if (!agent.built_in && ctx.onDelete) {
+    const del = mkButton(t("Delete specialist"), () => ctx.onDelete?.(agent));
+    del.className = "btn secondary agent-detail-act specialist-delete";
+    del.replaceChildren(icon("trash", 13, 2), el("span", { text: t("Delete specialist") }));
+    moreActions.push(del);
   }
   if (agent.archived) {
     const viewBtn = mkButton(t("View conversations"), () => {

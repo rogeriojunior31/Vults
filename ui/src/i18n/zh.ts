@@ -4191,4 +4191,7 @@ export default {
   "Apply update": "应用更新",
   "What changes in version {commit}: every specialist that pinned these skills uses the new text.": "版本 {commit} 的变化：每个固定了这些技能的专家都会使用新文本。",
   "Nothing in its skills changes in version {commit}.": "版本 {commit} 中它的技能没有任何变化。",
+  "Delete specialist": "删除专家",
+  "Delete {name}? Its conversations and scheduled tasks are deleted too. This cannot be undone.": "删除 {name}？它的对话和计划任务也会一并删除。此操作无法撤销。",
+  "Archive it instead to hide it and keep what it did.": "如果只想隐藏它并保留它做过的事，请改为归档。",
 } satisfies Record<string, string>;

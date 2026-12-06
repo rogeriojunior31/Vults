@@ -13,7 +13,7 @@ import { openSkillPacks } from "./skill-packs";
 import { openSkillReader } from "./skill-reader";
 import { specialistLiveState } from "./specialist-board";
 import { renderSpecialistDetail, type SpecialistDetailTab } from "./specialist-detail";
-import { budgetText, capsOf, openPromptPreviewModal, openTestSpecialistModal, renderCapsMatrix } from "./specialist-modals";
+import { budgetText, capsOf, openModalShell, openPromptPreviewModal, openTestSpecialistModal, renderCapsMatrix } from "./specialist-modals";
 import { askLeave } from "./specialist-leave";
 import { renderTrust } from "./specialist-trust";
 import { faceCanvas } from "./face";
@@ -23,6 +23,8 @@ type Example = AgentProfile & { archived: boolean; executor: Executor; model: st
 export interface AgentWorkspaceBackend {
   save(edit: AgentProfileEdit, preferences: AgentPreferenceEdit): Promise<AgentProfile>;
   state(profile: string, version: number, change: AgentStateChange): Promise<AgentProfileState>;
+  /** Deletes one the user made, with its conversations and scheduled tasks. */
+  remove?: (profile: string, version: number) => Promise<void>;
   access(profile: string, access: ChatAccess): Promise<void>;
   github?: (profile:string,version:number,enabled:boolean,repository:string)=>Promise<AgentGithubGrant>;
   snapshot?: typeof import("../../bridge").Bridge.setSpecialistSnapshot;
@@ -115,7 +117,9 @@ export function createAgentWorkspace(presets: AgentProfile[], backend: AgentWork
   // What the draft was when it opened: anything else is unsaved work a leave must ask about.
   let draftStart = "";
   let saveCurrent: (() => Promise<boolean>) | null = null;
-  const dirty = () => !!draft && JSON.stringify(draft) !== draftStart;
+  // What the user edits: the library beside it (its catalog, its packs) changes on its own.
+  const edited = (d: object) => JSON.stringify({ ...d, skill_catalog: undefined, skill_packs: undefined });
+  const dirty = () => !!draft && edited(draft) !== draftStart;
   let original: Example | null = null;
   let defaultsOnly = false;
   let pending = false;
@@ -175,7 +179,7 @@ export function createAgentWorkspace(presets: AgentProfile[], backend: AgentWork
       access: !agent || (agent.built_in && !onlyDefaults) ? "ask" : agent.access,
       instructions: !agent ? "" : agent.built_in ? t(agent.instructions) : agent.instructions, skills: !agent ? [] : structuredClone(agent.skills) };
     if (!agent) { draft.executor="claude"; draft.model=""; draft.effort=""; draft.provider="anthropic"; }
-    skillQuery = ""; draftStart = JSON.stringify(draft); draw();
+    skillQuery = ""; draftStart = edited(draft); draw();
     // The first field is the one this page edits: the name, or on the defaults page the executor.
     root.querySelector<HTMLElement>(onlyDefaults ? ".specialist-engine-fields input:checked" : ".agent-preview-editor input")?.focus();
   };
@@ -473,6 +477,25 @@ export function createAgentWorkspace(presets: AgentProfile[], backend: AgentWork
       busy(true); feedback.textContent="";
       void backend.state(agent.id,agent.state?.version??0,change).then(state=>{replace({...agent,state});pending=false;selected=agent.id;if(state.archived)showArchived=true;draw();},failure=>{busy(false);feedback.textContent=errorText(failure);});
     };
+    const deleteAgent = (agent: Example) => {
+      if (pending || !backend.remove) return;
+      const said = el("p", { class: "agent-feedback" }); said.setAttribute("role", "alert"); said.hidden = true;
+      let close = (): void => {};
+      const keep = el("button", { class: "btn secondary", text: t("Keep"), onclick: () => close() });
+      const yes = el("button", { class: "btn danger" }, icon("trash", 13, 2), el("span", { text: t("Delete specialist") }));
+      yes.addEventListener("click", () => {
+        yes.disabled = keep.disabled = true; said.hidden = true;
+        void backend.remove!(agent.id, agent.state?.version ?? 0).then(() => {
+          close(); examples = examples.filter(a => a.id !== agent.id); selected = examples[0]?.id; draw(); backend.reload();
+        }, failure => { yes.disabled = keep.disabled = false; said.textContent = errorText(failure); said.hidden = false; });
+      });
+      close = openModalShell(t("Delete specialist"), "trash", [
+        el("p", { text: t("Delete {name}? Its conversations and scheduled tasks are deleted too. This cannot be undone.", { name: nameOf(agent) }) }),
+        el("p", { class: "note", text: t("Archive it instead to hide it and keep what it did.") }), said,
+      ], [keep, yes]);
+      // The safe answer is the default: Enter never deletes by accident.
+      keep.focus();
+    };
     const paintDetail = () => {
       if (zeca && (selected === ZECA || !examples.some(a => a.id === selected))) { detail.replaceChildren(back, zeca.element); detail.setAttribute("aria-label", "Zeca"); motion(); return; }
       const agent = examples.find(a => a.id === selected);
@@ -498,7 +521,7 @@ export function createAgentWorkspace(presets: AgentProfile[], backend: AgentWork
         onTry: agent => openSpecialistChat(agent, tryDraft(agent)),
         onShowSession: backend.showSession,
         onEdit: (target, onlyDefaults = false) => begin(target, onlyDefaults),
-        onChangeState: changeState,
+        onChangeState: changeState, onDelete: backend.remove ? deleteAgent : undefined,
         onRepaint: paintDetail,
       }));
       detail.querySelector("h2")?.setAttribute("tabindex", "-1");

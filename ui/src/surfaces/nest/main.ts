@@ -162,7 +162,7 @@ const nest = createNest(
     },
     profiles: Bridge.agentProfiles,
     profileSave: Bridge.agentProfileSave, skillLibrary: Bridge.skillLibrary,
-    profileState: Bridge.agentProfileStateSet,
+    profileState: Bridge.agentProfileStateSet, profileDelete: Bridge.agentProfileDelete,
     profileAccess: Bridge.setSpecialistChatAccess,
     profileGithub: Bridge.setSpecialistGithub,
     profileSnapshot: Bridge.setSpecialistSnapshot,

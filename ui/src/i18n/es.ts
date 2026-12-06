@@ -4191,4 +4191,7 @@ export default {
   "Apply update": "Aplicar actualización",
   "What changes in version {commit}: every specialist that pinned these skills uses the new text.": "Qué cambia en la versión {commit}: cada especialista que fijó estas skills usa el texto nuevo.",
   "Nothing in its skills changes in version {commit}.": "Nada cambia en sus skills en la versión {commit}.",
+  "Delete specialist": "Eliminar especialista",
+  "Delete {name}? Its conversations and scheduled tasks are deleted too. This cannot be undone.": "¿Eliminar {name}? Sus conversaciones y tareas programadas también se eliminan. Esto no se puede deshacer.",
+  "Archive it instead to hide it and keep what it did.": "Para ocultarlo y conservar lo que hizo, archívalo en lugar de eliminarlo.",
 } satisfies Record<string, string>;

@@ -47,6 +47,17 @@ impl Hosts {
         self.front(actor).is_some_and(|f| Arc::ptr_eq(&f.0, &state.0))
     }
 
+    /// Every live state of `actor` goes: a deleted specialist leaves nothing to come back to.
+    pub(crate) fn forget(&self, actor: &ActorId) {
+        self.fronts
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(actor);
+        if let Ok(mut behind) = self.behind.lock() {
+            behind.retain(|(a, _)| a != actor);
+        }
+    }
+
     /// Every live state of the actors `which` takes: their fronts, then those behind.
     pub(crate) fn all(&self, which: impl Fn(&ActorId) -> bool) -> Vec<ChatState> {
         let mut all: Vec<ChatState> = self

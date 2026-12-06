@@ -1,5 +1,5 @@
 # O Nest
-<!-- source: 14e55efab3f9 -->
+<!-- source: 4da5b24b247f -->
 
 O Nest é a janela do próprio Vults, para quando a ilha fica pequena: o bando inteiro, o
 chat, o que aconteceu e as suas conexões. Abra pelo ícone da bandeja (**Nest…**) ou pela
@@ -373,7 +373,10 @@ o detalhe fica abaixo da lista. Sair de um especialista com mudanças não salva
 (Cancelar, outra aba, outro tamanho) pergunta antes: **Salvar e sair**, **Descartar e sair** ou
 **Continuar editando**.
 Uma execução que falhou aparece como **Falhou**, nunca como **Concluído hoje**. **Mais** reúne
-**Ver prompt**, **Exportar** e, nos seus especialistas, **Arquivar especialista**; **Verificar configuração** no editor confere o rascunho antes
+**Ver prompt**, **Exportar** e, nos seus especialistas, **Arquivar especialista** e **Apagar especialista**.
+Arquivar esconde o especialista e mantém o que ele fez; apagar pergunta antes e depois o remove de vez,
+com as conversas, as tarefas agendadas e o acesso a conectores que você deu a ele (nunca enquanto ele
+trabalha ou espera um card). **Verificar configuração** no editor confere o rascunho antes
 de salvar. Os chips de tom, tamanho e idioma do editor escrevem uma linha `Style:` no fim das
 instruções, em inglês para o modelo, e mostram sua escolha de novo quando você reabre. Escolha uma linha para ler suas instruções e a revisão explícita. **Criar especialista**, acima da lista, abre
 um editor próprio em branco: informe seu nome e suas instruções sem escolher ou copiar um perfil

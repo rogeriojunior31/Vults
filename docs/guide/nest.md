@@ -103,7 +103,10 @@ Search filters the list, and ↑/↓ move through it. In a narrow window the det
 Leaving a specialist with unsaved changes (Cancel, another tab, another size) asks first:
 **Save and leave**, **Discard and leave** or **Continue editing**.
 A run that failed reads **Failed**, never **Done today**. **More** holds **Preview prompt**,
-**Export** and, for your own specialists, **Archive specialist**; **Check configuration** in the editor checks the draft before you save it. The editor's
+**Export** and, for your own specialists, **Archive specialist** and **Delete specialist**.
+Archiving hides one and keeps what it did; deleting asks first, then takes it for good with its
+conversations, its scheduled tasks and the connector access you gave it (never while it works or
+waits on a card). **Check configuration** in the editor checks the draft before you save it. The editor's
 tone, length and language chips write one `Style:` line at the end of the instructions, in English
 for the model, and show your choice again when you reopen it.
 Choose a row to read its instructions and explicit revision. **Create specialist**, above the list, opens a dedicated
