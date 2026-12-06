@@ -4247,7 +4247,6 @@ export default {
   "Could not restore {name}. The settings before it were restored; try again for the rest.": "No se pudo restaurar {name}. Los ajustes anteriores se restauraron; vuelve a intentarlo para el resto.",
   "Restore {name}": "Restaurar {name}",
   "Restore {n} settings": "Restaurar {n} ajustes",
-  "These settings differ from a fresh install. Untick any you want to keep:": "Estos ajustes difieren de una instalación limpia. Desmarca los que quieras conservar:",
   "Screen {n}": "Pantalla {n}",
   "Journal and recall": "Diario y recuerdos",
   "Answer cards from your phone when away; approving needs your fingerprint or face.": "Responde las tarjetas desde el teléfono cuando estés lejos; aprobar pide tu huella o tu cara.",
@@ -4287,4 +4286,9 @@ export default {
   "Show and answer the sessions of agents inside a WSL distro, and chat in its folders. Each distro is turned on in Settings, under Machines. It is still being tested: the guide says what does not reach a distro yet.": "Muestra y responde las sesiones de los agentes dentro de una distro de WSL, y conversa en sus carpetas. Cada distro se activa en Configuración, en Máquinas. Todavía está en pruebas: la guía dice qué no llega aún a una distro.",
   "A Vults browser window for local servers and links. It has an address bar, back and forward, reload, open in your browser, and a screenshot into Zeca's chat. Pages in it get nothing of Vults, and it keeps no cookies after it closes. Choose it in Settings → General, under Open links in.": "Una ventana de navegador de Vults para servidores locales y enlaces. Tiene barra de direcciones, atrás y adelante, recargar, abrir en tu navegador y una captura de pantalla para el chat de Zeca. Las páginas en ella no reciben nada de Vults, y no guarda cookies después de cerrarse. Elígela en Configuración → General, en Abrir enlaces en.",
   "Links open in the system browser. Turn on the preview window in Settings → Labs to open them in Vults instead.": "Los enlaces se abren en el navegador del sistema. Activa la ventana de vista previa en Ajustes → Labs para abrirlos en Vults.",
+  "These settings differ from a fresh install. Tick the ones to restore:": "Estos ajustes difieren de una instalación limpia. Marca los que quieras restaurar:",
+  "Select all": "Seleccionar todo",
+  "Select none": "Desmarcar todo",
+  "Put back {n} settings.": "{n} ajustes volvieron a como estaban.",
+  "Could not put every setting back.": "No se pudieron devolver todos los ajustes.",
 } satisfies Record<string, string>;

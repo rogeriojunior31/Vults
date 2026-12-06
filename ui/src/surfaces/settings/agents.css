@@ -29,3 +29,9 @@
 .add-agent-who { display: flex; align-items: center; gap: var(--space-3); font: 600 var(--text-l)/1.3 var(--font); }
 .add-agent .diff { max-height: 240px; overflow: auto; }
 @media (max-width: 480px) { .agent-tiles { grid-template-columns: 1fr; } }
+
+/* Agents: the list stays beside the detail while the page scrolls the detail, the way a sidebar
+   does; only a list taller than the window scrolls on its own. clip, not hidden: hidden would make
+   the card the scroller and stop the list from sticking. */
+#settings .card.provider-card { overflow: clip; }
+#settings .provider-pane > .agent-list { position: sticky; top: 0; align-self: start; max-height: calc(100vh - 96px); }

@@ -115,6 +115,19 @@ body.dictation-caption-open { padding-bottom: var(--dictation-caption-space); }
 #settings .row:has(.restore-defaults-panel) > .restore-defaults { flex: 1 1 100%; max-width: none; }
 #settings :is(.row-about, .row-more) { max-width: 64ch; font-size: var(--text-s); line-height: 1.6; overflow-wrap: anywhere; }
 #settings .row-more summary { width: fit-content; padding: 5px 0; font-size: var(--text-s); }
+/* A row's More: an info button at the end of its title's line, so twenty rows do not repeat a line
+   of "More"; open, it stays put and its text reads under the description. */
+#settings .row-text, #settings .row:has(> .row-more) { position: relative; }
+#settings .row-text { padding-right: 30px; }
+#settings .row-more > summary.row-more-toggle { position: absolute; top: -3px; right: 0; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border-radius: 6px; color: var(--fg-muted); list-style: none; cursor: pointer; }
+#settings .row-more > summary.row-more-toggle::-webkit-details-marker { display: none; }
+#settings .row-more > summary.row-more-toggle::marker { content: ""; }
+#settings .row-more > summary.row-more-toggle::before { content: none; }
+#settings .row-more > summary.row-more-toggle:hover { background: var(--raised); color: var(--fg); }
+#settings .row-more > summary.row-more-toggle:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+#settings .row-more[open] > summary.row-more-toggle { background: var(--raised); color: var(--fg); }
+#settings .row-more[open] > p { margin-top: 6px; }
+#settings .row:has(.segmented.wide) > .row-more > summary.row-more-toggle { top: 13px; }
 #settings .row-more p { padding-left: 12px; border-left: 2px solid var(--border); }
 /* A disclosure of the page itself keeps the page column; only its text keeps the reading measure. */
 #settings .page > .row-more { max-width: 760px; }

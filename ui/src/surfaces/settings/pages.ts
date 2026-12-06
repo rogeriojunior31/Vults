@@ -39,7 +39,7 @@ export const PAGES: { id: Page; label: string; group: (typeof GROUPS)[number]["i
   { id: "projects", label: tk("Projects"), group: "code", icon: "folder" },
   { id: "connectors", label: tk("Repositories and issues"), group: "code", icon: "branch" },
 
-  { id: "machines", label: tk("Machines"), group: "connections", icon: "terminal", lab: "wsl" },
+  { id: "machines", label: tk("Machines"), group: "connections", icon: "package", lab: "wsl" },
   { id: "phone", label: tk("Phone"), group: "connections", icon: "phone" },
 
   { id: "activity", label: tk("Usage and budget"), group: "system", icon: "bars" },

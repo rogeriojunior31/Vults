@@ -180,13 +180,17 @@ export function phonePage(): HTMLElement[] {
       )
     : [el("div", { class: "row" }, el("p", { class: "note", text: t("No phone paired yet.") }))];
 
+  // Off with no phone paired: the switch alone. The way it connects and the paired list wait for
+  // someone who turns it on, as the phone app itself is not out yet.
+  const setup = p.on || p.devices.length > 0;
   return [
     ...head,
     el("p", { class: "note", text: t("The Vults phone app is not out yet. Meanwhile, the test client in the docs works like a phone.") }),
     el("h2", { class: "settings-group-title", text: t("Connection") }),
-    el("section", { class: "card rows" }, ...rows),
-    el("h2", { class: "settings-group-title", text: t("Paired phones") }),
-    el("section", { class: "card rows" }, ...devices),
+    el("section", { class: "card rows" }, ...(setup ? rows : rows.slice(0, 1))),
+    ...(setup
+      ? [el("h2", { class: "settings-group-title", text: t("Paired phones") }), el("section", { class: "card rows" }, ...devices)]
+      : []),
   ];
 }
 

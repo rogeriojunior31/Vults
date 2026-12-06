@@ -4247,7 +4247,6 @@ export default {
   "Could not restore {name}. The settings before it were restored; try again for the rest.": "无法恢复 {name}。它之前的设置已恢复；请重试其余设置。",
   "Restore {name}": "恢复 {name}",
   "Restore {n} settings": "恢复 {n} 项设置",
-  "These settings differ from a fresh install. Untick any you want to keep:": "这些设置与全新安装不同。取消勾选你想保留的设置：",
   "Screen {n}": "屏幕 {n}",
   "Journal and recall": "日志与回忆",
   "Answer cards from your phone when away; approving needs your fingerprint or face.": "不在电脑前时用手机回复卡片；批准需要指纹或面容。",
@@ -4287,4 +4286,9 @@ export default {
   "Show and answer the sessions of agents inside a WSL distro, and chat in its folders. Each distro is turned on in Settings, under Machines. It is still being tested: the guide says what does not reach a distro yet.": "显示并回复 WSL 发行版中代理的会话，并在其文件夹中聊天。每个发行版在设置的“机器”中打开。仍在测试中：指南说明了哪些功能尚未到达发行版。",
   "A Vults browser window for local servers and links. It has an address bar, back and forward, reload, open in your browser, and a screenshot into Zeca's chat. Pages in it get nothing of Vults, and it keeps no cookies after it closes. Choose it in Settings → General, under Open links in.": "用于本地服务器和链接的 Vults 浏览器窗口。它有地址栏、后退和前进、重新加载、在你的浏览器中打开，以及发送到 Zeca 聊天的截图。其中的页面不会获得 Vults 的任何内容，关闭后也不保留 cookie。在设置 → 常规的“打开链接于”中选择它。",
   "Links open in the system browser. Turn on the preview window in Settings → Labs to open them in Vults instead.": "链接在系统浏览器中打开。在 设置 → Labs 中打开预览窗口，即可改为在 Vults 中打开。",
+  "These settings differ from a fresh install. Tick the ones to restore:": "这些设置与全新安装不同。勾选要恢复的设置：",
+  "Select all": "全选",
+  "Select none": "全不选",
+  "Put back {n} settings.": "已恢复 {n} 项设置的原值。",
+  "Could not put every setting back.": "无法恢复所有设置的原值。",
 } satisfies Record<string, string>;

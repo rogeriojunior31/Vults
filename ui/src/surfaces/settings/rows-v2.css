@@ -121,13 +121,20 @@
   color: var(--fg-muted);
 }
 
+.restore-defaults-lead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
 .restore-defaults-pick {
   width: 28px;
 }
 
-.restore-defaults-table tr.skipped td:not(.restore-defaults-pick) {
-  opacity: .5;
-  text-decoration: line-through;
+/* A picked row is marked by its box and a faint wash; an unpicked one reads as it is, not struck out. */
+.restore-defaults-table tbody tr:not(.skipped) td {
+  background: color-mix(in srgb, var(--mark) 6%, transparent);
 }
 
 .shortcut-when {

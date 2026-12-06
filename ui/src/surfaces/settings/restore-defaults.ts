@@ -261,11 +261,13 @@ export function createRestoreDefaults(port: RestoreDefaultsPort): {
 } {
   const root = el("div", { class: "restore-defaults" });
   let stage:
-    | { kind: "idle"; status?: string; error?: boolean }
+    | { kind: "idle"; status?: string; error?: boolean; undo?: SettingDiffEntry[] }
     | { kind: "loading" }
     | { kind: "preview"; entries: SettingDiffEntry[]; busy: boolean; error: string | null } = { kind: "idle" };
   // The rows left out of this restore, by label: all are in until the person unticks one.
   let skipped = new Set<string>();
+  // What the preview was read from: a restore can be undone with the values it replaced.
+  let readFrom: { cur: AppSettings; def: AppSettings } | null = null;
   let focusPanel = false;
 
   const openPreview = async () => {
@@ -275,7 +277,9 @@ export function createRestoreDefaults(port: RestoreDefaultsPort): {
     try {
       const [cur, def] = await Promise.all([port.current(), port.defaults()]);
       stage = { kind: "preview", entries: diffSettings(cur, def), busy: false, error: null };
-      skipped = new Set();
+      // Nothing is picked until the person picks it: a restore is opt in, row by row or all at once.
+      skipped = new Set(stage.entries.map((entry) => entry.label));
+      readFrom = { cur, def };
       focusPanel = true;
     } catch {
       stage = { kind: "idle", status: t("Could not read defaults right now. Try again."), error: true };
@@ -296,7 +300,9 @@ export function createRestoreDefaults(port: RestoreDefaultsPort): {
         await port.apply(entry.patch);
         applied++;
       }
-      stage = { kind: "idle", status: t("Restored {n} settings to defaults.", { n: applied }), error: false };
+      const restored = new Set(chosen.map((entry) => entry.label));
+      const undo = readFrom ? diffSettings(readFrom.def, readFrom.cur).filter((entry) => restored.has(entry.label)) : [];
+      stage = { kind: "idle", status: t("Restored {n} settings to defaults.", { n: applied }), error: false, undo };
       port.onRestored?.();
     } catch {
       // What is restored stays restored; the preview keeps the rest, naming the one that failed.
@@ -308,6 +314,22 @@ export function createRestoreDefaults(port: RestoreDefaultsPort): {
         error: t("Could not restore {name}. The settings before it were restored; try again for the rest.", { name: chosen[applied]?.label ?? "" }),
       };
     }
+    paint();
+  };
+
+  // Put back what the last restore changed, until the window closes.
+  const undoRestore = async (entries: SettingDiffEntry[]) => {
+    let done = 0;
+    try {
+      for (const entry of entries) {
+        await port.apply(entry.patch);
+        done++;
+      }
+      stage = { kind: "idle", status: t("Put back {n} settings.", { n: done }), error: false };
+    } catch {
+      stage = { kind: "idle", status: t("Could not put every setting back."), error: true, undo: entries.slice(done) };
+    }
+    port.onRestored?.();
     paint();
   };
 
@@ -323,7 +345,8 @@ export function createRestoreDefaults(port: RestoreDefaultsPort): {
         ? el("p", { class: `note${stage.error ? " error" : " ok"}`, text: stage.status })
         : null;
       if (note) note.setAttribute("role", stage.error ? "alert" : "status");
-      root.replaceChildren(start, ...(note ? [note] : []));
+      const undo = stage.undo?.length ? button(t("Undo"), () => void undoRestore(stage.kind === "idle" ? stage.undo ?? [] : [])) : null;
+      root.replaceChildren(start, ...(note ? [note] : []), ...(undo ? [undo] : []));
       return;
     }
 
@@ -410,10 +433,18 @@ export function createRestoreDefaults(port: RestoreDefaultsPort): {
     confirm.disabled = stage.busy || count === 0;
     const cancel = button(t("Cancel"), close);
     cancel.disabled = stage.busy;
-    const lead = el("p", { class: "note", text: t("These settings differ from a fresh install. Untick any you want to keep:") });
+    const lead = el("p", { class: "note", text: t("These settings differ from a fresh install. Tick the ones to restore:") });
+    const allPicked = stage.entries.every((entry) => !skipped.has(entry.label));
+    const pickAll = button(allPicked ? t("Select none") : t("Select all"), () => {
+      skipped = allPicked && stage.kind === "preview" ? new Set(stage.entries.map((entry) => entry.label)) : new Set();
+      paint();
+      root.querySelector<HTMLElement>("[data-restore-pick-all]")?.focus();
+    });
+    pickAll.dataset.restorePickAll = "true";
+    pickAll.disabled = stage.busy;
     lead.tabIndex = -1;
     panel.append(
-      lead,
+      el("div", { class: "restore-defaults-lead" }, lead, pickAll),
       table,
       ...(stage.error ? [el("p", { class: "note error", text: stage.error })] : []),
       el("div", { class: "actions" }, cancel, confirm),

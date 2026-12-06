@@ -275,9 +275,10 @@ export function row(
     if (state.pending) state.views.push(view);
     showOperation(view, state);
   }
-  const summary = el("summary", { text: t("More") });
+  const summary = el("summary", { class: "row-more-toggle" }, icon("info", 14, 2), el("span", { class: "sr-only", text: t("More") }));
   // Thirty "More" read alike to a screen reader: each names its row.
   summary.setAttribute("aria-label", t("More about {title}", { title }));
+  summary.title = t("More about {title}", { title });
   const details = more ? el("details", { class: "row-more" }, summary, el("p", { text: more })) : null;
   const lockNote = locked && opts.lockedReason
     ? (() => {

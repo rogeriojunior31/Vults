@@ -133,6 +133,10 @@ truth when that theme changes. Keep `--agent-*` colors as agent identity.
 - A setting saves the moment it changes; only free text (a key, an address, a budget) waits for
   its Save button, and then says Saved in its own row, under its words. A row whose switch is elsewhere is locked
   with its reason, and the reason is a button to that switch.
+- A row's More is an info button at the end of its title's line, not a line of its own; open,
+  its text reads under the description.
+- Restore defaults is opt in: nothing is ticked until the person ticks it (or Select all), and
+  Undo puts back what it replaced until the window closes.
 - Esc closes the innermost layer first (a preview, an untouched editor); only a changed editor
   makes closing the window ask. Settings > Dictation is one page
   using the existing global Settings navigation, with Voice input, Recording, Text

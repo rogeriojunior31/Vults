@@ -251,6 +251,8 @@ const tick = () => new Promise((r) => setImmediate(r));
   assert.ok(lab && !lab.label.includes("wsl"), "a Lab reads with its own name");
   assert.equal(applied.length, 0, "Zero patches applied before clicking Restore defaults");
 
+  assert.equal(rd.element.querySelectorAll("button").find((b) => b.textContent === "Restore 0 settings")?.disabled, true, "Nothing is picked until the person picks it");
+  rd.element.querySelector("[data-restore-pick-all]").click();
   rd.element.querySelectorAll("button").find((b) => b.textContent === "Restore defaults").click();
   await tick(); await tick();
   assert.deepEqual(
@@ -264,6 +266,21 @@ const tick = () => new Promise((r) => setImmediate(r));
     "Restore defaults applies exact SettingsPatch payloads after confirmation",
   );
   assert.ok(rd.element.textContent.includes("Restored 4 settings to defaults."));
+  // Undo puts back exactly what the restore replaced.
+  applied.length = 0;
+  rd.element.querySelectorAll("button").find((b) => b.textContent === "Undo").click();
+  await tick(); await tick();
+  assert.deepEqual(
+    applied,
+    [
+      { field: "sounds", value: false },
+      { field: "volume", value: 80 },
+      { field: "chatEngine", value: "codex" },
+      { field: "lab", value: { id: "wsl", on: true } },
+    ],
+    "Undo applies the replaced values",
+  );
+  assert.ok(rd.element.textContent.includes("Put back 4 settings."));
   console.log("check-settings-diff-v2: Restore defaults diff preview and patch apply verified");
 }
 

@@ -4247,7 +4247,6 @@ export default {
   "Could not restore {name}. The settings before it were restored; try again for the rest.": "Não foi possível restaurar {name}. As configurações antes dela foram restauradas; tente de novo para o resto.",
   "Restore {name}": "Restaurar {name}",
   "Restore {n} settings": "Restaurar {n} configurações",
-  "These settings differ from a fresh install. Untick any you want to keep:": "Estas configurações diferem de uma instalação limpa. Desmarque as que quiser manter:",
   "Screen {n}": "Tela {n}",
   "Journal and recall": "Diário e lembranças",
   "Answer cards from your phone when away; approving needs your fingerprint or face.": "Responda aos cards pelo telefone quando estiver longe; aprovar pede sua digital ou rosto.",
@@ -4287,4 +4286,9 @@ export default {
   "Show and answer the sessions of agents inside a WSL distro, and chat in its folders. Each distro is turned on in Settings, under Machines. It is still being tested: the guide says what does not reach a distro yet.": "Mostra e responde às sessões dos agentes dentro de uma distro do WSL, e conversa nas pastas dela. Cada distro é ligada em Configurações, em Máquinas. Ainda está em teste: o guia diz o que ainda não chega a uma distro.",
   "A Vults browser window for local servers and links. It has an address bar, back and forward, reload, open in your browser, and a screenshot into Zeca's chat. Pages in it get nothing of Vults, and it keeps no cookies after it closes. Choose it in Settings → General, under Open links in.": "Uma janela de navegador do Vults para servidores locais e links. Ela tem barra de endereço, voltar e avançar, recarregar, abrir no seu navegador e uma captura de tela para o chat do Zeca. As páginas nela não recebem nada do Vults, e ela não guarda cookies depois de fechar. Escolha-a em Configurações → Geral, em Abrir links em.",
   "Links open in the system browser. Turn on the preview window in Settings → Labs to open them in Vults instead.": "Os links abrem no navegador do sistema. Ligue a janela de pré-visualização em Configurações → Labs para abri-los no Vults.",
+  "These settings differ from a fresh install. Tick the ones to restore:": "Estas configurações diferem de uma instalação limpa. Marque as que quer restaurar:",
+  "Select all": "Selecionar tudo",
+  "Select none": "Desmarcar tudo",
+  "Put back {n} settings.": "{n} configurações voltaram ao que eram.",
+  "Could not put every setting back.": "Não foi possível voltar todas as configurações.",
 } satisfies Record<string, string>;
