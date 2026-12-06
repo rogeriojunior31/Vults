@@ -604,7 +604,7 @@ pub fn run() {
                     runtime::set_full_screen(&app, full);
                     if let Some(win) = app.get_webview_window(WIDGET) {
                         let _ = app.run_on_main_thread(move || {
-                            let _ = win.set_always_on_top(!full);
+                            panel::set_on_top(&win, !full);
                         });
                     }
                     // On the taskbar the island goes under it with the taskbar, and back.

@@ -3280,7 +3280,7 @@ pub fn surface_keyboard(app: AppHandle, window: tauri::WebviewWindow, on: bool, 
             if on && let Some(previous) = own.and_then(vults_platform::windows_surface::foreground_before) {
                 before.insert(window.label().to_owned(), previous);
             }
-            let _ = window.set_focusable(on);
+            crate::panel::set_focusable(&window, on);
             if !on && let (Some(own), Some(previous)) = (own, before.remove(window.label())) {
                 vults_platform::windows_surface::give_back(own, previous);
             }
