@@ -1,5 +1,5 @@
 # Conversando com o Zeca
-<!-- source: a849e96223ab -->
+<!-- source: fa3a30f4acc9 -->
 
 Os painéis laterais redimensionáveis seguem o ponteiro que iniciou o arraste, ignoram toques adicionais e encerram o arraste quando a janela perde o foco. O cancelamento preserva a largura atual e mantém os rascunhos. Quando o espaço limita um painel, o arraste e o redimensionamento pelo teclado partem da largura visível; reduzir apenas o espaço disponível não sobrescreve a largura salva. Os controles de redimensionar e recolher usam a mesma cor de foco de teclado que o restante do tema selecionado.
 
@@ -737,8 +737,13 @@ máquina. Em **Settings → Agents → API providers**, escolha o provedor, cole
 **Model**; o nome do provedor então aparece no seletor de motor do chat, ao lado de Claude e Codex. Cada
 provedor mostra a sua marca, um ponto e como está (*Chave salva no chaveiro do sistema.*, *Ainda sem
 chave.*). Acima, a lista **Agents** traz cada agente com a sua marca e estado; escolher um mostra os
-hooks dele e, em **In Zeca's chat**, como está o motor (*Conectado e pronto.*, *Instalado, sem
-login.*), com **Sign in** onde houver e **Check again**.
+hooks dele e, logo abaixo, como ele está neste computador (ou no distro que você está vendo):
+instalado ou não, a versão, com login ou não (*Conectado e pronto.*, *Instalado, sem login.*) e quando
+isso foi checado, com **Sign in** onde houver e **Check again**. O Vults pergunta ao próprio CLI de
+cada agente, na abertura, a cada cinco minutos e no **Check again**, e guarda o que sabia entre uma
+abertura e outra. Uma checagem que demora demais ou falha sobre uma resposta boa mantém essa resposta
+na tela, avisa que a última checagem falhou e pergunta de novo meio minuto depois. **In Zeca's chat**,
+abaixo, lista os modelos dele.
 
 | Provedor | Chave | Observações |
 |---|---|---|

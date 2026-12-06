@@ -398,6 +398,10 @@ impl Process for Child {
     }
 }
 
+/// Where an agent stands on a machine a launcher reaches: found, version, signed in.
+#[path = "probe.rs"]
+pub mod probe;
+
 /// A launcher for tests: it starts nothing, records the command it was handed and plays a
 /// script for the process.
 #[cfg(test)]

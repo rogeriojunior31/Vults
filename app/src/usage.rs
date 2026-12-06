@@ -421,6 +421,8 @@ pub fn wake() {
 }
 
 pub fn start(app: &AppHandle) {
+    // Where each agent stands comes first: the plan reads below ask installed ones.
+    crate::chat::provider_status::start(app);
     start_claude(app);
     start_antigravity(app);
     crate::usage_machines::start(app);

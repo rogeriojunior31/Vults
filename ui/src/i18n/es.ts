@@ -4194,4 +4194,12 @@ export default {
   "Delete specialist": "Eliminar especialista",
   "Delete {name}? Its conversations and scheduled tasks are deleted too. This cannot be undone.": "¿Eliminar {name}? Sus conversaciones y tareas programadas también se eliminan. Esto no se puede deshacer.",
   "Archive it instead to hide it and keep what it did.": "Para ocultarlo y conservar lo que hizo, archívalo en lugar de eliminarlo.",
+  "Not installed in {distro}.": "No instalado en {distro}.",
+  "It did not answer in time.": "No respondió a tiempo.",
+  "It answered with an error.": "Respondió con un error.",
+  "Version {version}": "Versión {version}",
+  "Checked at {time}": "Comprobado a las {time}",
+  "Checking where it stands…": "Comprobando su estado…",
+  "The last check failed ({detail}); this is what the one before saw.": "La última comprobación falló ({detail}); esto es lo que vio la anterior.",
+  "no answer": "sin respuesta",
 } satisfies Record<string, string>;

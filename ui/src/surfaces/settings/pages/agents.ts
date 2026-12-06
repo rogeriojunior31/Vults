@@ -2,7 +2,7 @@ import { AGENTS as REGISTRY } from "../../../agents";
 import { brandMark } from "../../../brands";
 import { Bridge, type ApiProvider, type ChatProvider, type InstallAgent, type InstallStatus } from "../../../bridge";
 import { el } from "../../../dom";
-import { isCliEngine, SIGN_IN } from "../../../engines";
+import { isCliEngine } from "../../../engines";
 import { failure } from "../../../errors";
 import { t } from "../../../i18n";
 import { icon } from "../../../island/icons";
@@ -11,8 +11,9 @@ import { readHiddenModels, setModelHidden } from "../../../model-prefs";
 import { machinesOn } from "../machines";
 import { pageShown } from "../pages";
 import { button, confirmed, diff, disclosure, row, saveSetting, toggle, withDefault } from "../pieces";
-import { acpSummary, apiSummary, dot, engineSummary } from "../provider-status";
+import { apiSummary, dot } from "../provider-status";
 import { distroAgentsGroup, machineFailure, writeUnconfirmed } from "./agents-distro";
+import { agentStanding } from "./agent-standing";
 import type { AgentScope, Panel, SettingsPageContext } from "./context";
 import { badge, howItWorks, quiet } from "./controls";
 
@@ -348,35 +349,8 @@ function agentEngine(ctx: SettingsPageContext, kind: string): HTMLElement | null
       el("div", { class: "row" }, el("div", { class: "row-text" }, el("div", { class: "row-about", text: t("It joins the chat once you turn it on in Labs.") })), button(t("Labs"), () => ctx.choosePage("labs"))),
     );
   if (!listed || !state.engines) return state.engines || lab ? null : el("div", { class: "agent-engine" }, head, el("p", { class: "note", text: t("Checking the engines…") }));
-  const summary = isCliEngine(id) ? engineSummary(state.engines[id]) : acpSummary();
-  const canSignIn = !!SIGN_IN[id] && (!isCliEngine(id) || state.engines[id] === "installed");
-  const signIn = canSignIn
-    ? button(t("Sign in"), () => {
-        Bridge.chatSignIn(id as ChatProvider).then(
-          () => {
-            state.enginesNote = t("Finish signing in in the terminal that opened, then check again.");
-            ctx.render();
-          },
-          (e) => {
-            state.enginesNote = failure(t("Could not open a terminal."), e);
-            ctx.render();
-          },
-        );
-      })
-    : null;
-  return el(
-    "div",
-    { class: "agent-engine" },
-    head,
-    el(
-      "div",
-      { class: "row engine-row" },
-      el("div", { class: "row-about engine-state" }, dot(summary.dot), el("span", { text: summary.headline })),
-      el("div", { class: "engine-actions" }, ...(signIn ? [signIn] : []), button(state.enginesLoading ? t("Checking…") : t("Check again"), () => ctx.checkEngines())),
-    ),
-    state.enginesNote ? el("p", { class: "note", text: state.enginesNote }) : null,
-    ...engineModelRows(ctx, id as ChatProvider),
-  );
+  // Where it stands, its sign-in and Check again are in the status row above.
+  return el("div", { class: "agent-engine" }, head, ...engineModelRows(ctx, id as ChatProvider));
 }
 
 export function agentCards(ctx: SettingsPageContext, scope: AgentScope = ctx.local): HTMLElement[] {
@@ -463,7 +437,7 @@ export function agentCards(ctx: SettingsPageContext, scope: AgentScope = ctx.loc
   });
   const chosen = all.find((a) => a.kind === scope.selected);
   const detail = chosen
-    ? el("div", { class: "provider-detail agent-detail" }, agentCard(ctx, chosen.kind, chosen.name, !others.includes(chosen), scope), distro ? null : agentEngine(ctx, chosen.kind))
+    ? el("div", { class: "provider-detail agent-detail" }, agentCard(ctx, chosen.kind, chosen.name, !others.includes(chosen), scope), agentStanding(ctx, chosen.kind, scope.machine?.replace(/^wsl:/, "") ?? null), distro ? null : agentEngine(ctx, chosen.kind))
     : el("div", { class: "provider-detail" }, el("p", { class: "note", text: t("No supported agent found. Install one, then reopen this page.") }));
   const pane = el("div", { class: "provider-pane" }, list, detail);
   pane.dataset.agentsOf = of;

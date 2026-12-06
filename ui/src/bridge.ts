@@ -654,7 +654,7 @@ export type AgentProfileEdit =
   | { action: "copy"; preset: string; title: string; instructions: string; species: string; look: string; skill_ids: string[] }
   | { action: "update"; id: number; revision: number; title: string; instructions: string; species: string; look: string; skill_ids: string[] };
 
-export interface AgentProfileState { version: number; defaults: AgentDefaults; archived: boolean }
+export interface AgentProfileState { version: number; defaults: AgentDefaults; archived: boolean } /** Where an agent stands on this computer or in a distro (provider status): kept from the last good check when one fails. */ export interface ProviderSnapshot { id: string; distro: string | null; state: "missing" | "timed-out" | "failed" | "signed-out" | "ready"; version: string | null; signedIn: boolean | null; detail: string | null; checkedMs: number; failedMs: number | null }
 export type AgentStateChange = { action: "defaults"; defaults: AgentDefaults } | { action: "archive"; archived: boolean };
 export interface AgentPreferenceEdit { version: number; defaults: AgentDefaults }
 export interface AgentProvider { id: string; label: string; local: boolean }
@@ -687,7 +687,7 @@ export const Bridge = {
   agentProfileSave: (edit: AgentProfileEdit, preferences?: AgentPreferenceEdit) => invoke<AgentProfile>("agent_profile_save", { edit, preferences: preferences ?? null }),
   skillLibrary: { save: (skill: LibrarySkill) => invoke<SkillLibrary>("skill_library_edit", { edit: { action: "save", skill } }), remove: (id: number) => invoke<SkillLibrary>("skill_library_edit", { edit: { action: "delete", id } }), installPack: (id: string) => invoke<SkillLibrary>("skill_library_edit", { edit: { action: "installPack", id } }), previewPack: (id: string) => invoke<SkillLibrary>("skill_library_edit", { edit: { action: "previewPack", id } }), removePack: (id: string) => invoke<SkillLibrary>("skill_library_edit", { edit: { action: "removePack", id } }) },
   agentProfileStateSet: (profile: string, version: number, change: AgentStateChange) => invoke<AgentProfileState>("agent_profile_state_set", { profile, version, change }), agentProfileDelete: (profile: string, version: number) => invoke<void>("agent_profile_delete", { profile, version }),
-  onAgentProfileState(cb: (event: {profile: string; state: AgentProfileState}) => void): Dispose { return onEvent("agent-profile-state", cb); },
+  onAgentProfileState(cb: (event: {profile: string; state: AgentProfileState}) => void): Dispose { return onEvent("agent-profile-state", cb); }, onProviderSnapshots(cb: (list: ProviderSnapshot[]) => void): Dispose { return onEvent("provider-snapshots", cb); },
   setSpecialistGithub: (profile:string,version:number,enabled:boolean,repository:string) => invoke<AgentGithubGrant>("set_specialist_github",{profile,version,enabled,repository}),
   setSpecialistSnapshot: (profile: string, provider: string, version: number, enabled: boolean, repository: string) => invoke<AgentSnapshotGrant>("set_specialist_snapshot", { profile, provider, version, enabled, repository }),
   setSpecialistChatAccess: (profile: string, access: ChatAccess) => invoke<void>("set_specialist_chat_access", { profile, access }), setSpecialistCheck: (profile: string, checker: string | null) => invoke<void>("set_specialist_check", { profile, checker }),
@@ -1121,7 +1121,7 @@ export const Bridge = {
   chatWorktreeAdd: (folder: string, path: string, branch: string) => invoke<string>("chat_worktree_add", { folder, path, branch }),
   /** Removes a worktree Vults made, only while nothing in it is uncommitted. */
   chatWorktreeRemove: (path: string) => invoke<void>("chat_worktree_remove", { path }),
-  chatSignIn: (provider: ChatProvider, folder?: string | null) => invoke<void>("chat_sign_in", { provider, folder: folder ?? null }),
+  chatSignIn: (provider: ChatProvider, folder?: string | null) => invoke<void>("chat_sign_in", { provider, folder: folder ?? null }), providerSnapshots: () => invoke<ProviderSnapshot[]>("provider_snapshots"), providerRecheck: () => invoke<ProviderSnapshot[]>("provider_recheck"),
   chatSwitchEngine: (provider: ChatProvider, generation?: number) => invoke<OpenedConversation>("chat_switch_engine", { provider, generation }),
   chatFork: (keep: number, generation?: number, actor?: ActorId) => invoke<OpenedConversation>("chat_fork", { keep, generation, actor: actor ?? null }),
   chatCheckpoints: (actor: ActorId) => invoke<TurnCheckpointView[]>("chat_checkpoints", { actor }),

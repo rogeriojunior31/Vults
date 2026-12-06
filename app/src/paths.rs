@@ -164,7 +164,14 @@ fn cli_dirs(var: impl Fn(&str) -> Option<PathBuf>) -> Vec<PathBuf> {
                 .map(|p| p.join("shims")),
             profile.as_ref().map(|p| p.join(".cargo").join("bin")),
             // winget's links for CLIs it installs per user (`glab`, `gh` from some sources).
-            local.map(|p| p.join("Microsoft").join("WinGet").join("Links")),
+            local
+                .as_ref()
+                .map(|p| p.join("Microsoft").join("WinGet").join("Links")),
+            // Codex's and Antigravity's own Windows installers.
+            local
+                .as_ref()
+                .map(|p| p.join("Programs").join("OpenAI").join("Codex").join("bin")),
+            local.map(|p| p.join("agy").join("bin")),
         ]
     } else {
         let home = var("HOME");
@@ -178,6 +185,10 @@ fn cli_dirs(var: impl Fn(&str) -> Option<PathBuf>) -> Vec<PathBuf> {
             under(&[".bun", "bin"]),
             under(&[".cargo", "bin"]),
             under(&[".npm-global", "bin"]),
+            // Homebrew's and the system's own, where a desktop session's PATH may lack them.
+            Some(PathBuf::from("/usr/local/bin")),
+            Some(PathBuf::from("/opt/homebrew/bin")),
+            Some(PathBuf::from("/home/linuxbrew/.linuxbrew/bin")),
         ]
     };
     dirs.into_iter().flatten().collect()
@@ -521,6 +532,10 @@ mod cli_path_tests {
         assert!(dirs.contains(&PathBuf::from(r"C:\Users\me\AppData\Local\mise\shims")));
         // A shim runs `mise`, which scoop keeps in its own shims.
         assert!(dirs.contains(&PathBuf::from(r"C:\Users\me\scoop\shims")));
+        assert!(dirs.contains(&PathBuf::from(r"C:\Users\me\AppData\Local\agy\bin")));
+        assert!(dirs.contains(&PathBuf::from(
+            r"C:\Users\me\AppData\Local\Programs\OpenAI\Codex\bin"
+        )));
     }
 
     #[cfg(unix)]

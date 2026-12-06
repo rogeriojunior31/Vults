@@ -742,14 +742,14 @@ pub async fn run_in_terminal(
     vults_platform::terminal::run_in_distro(distro, &done.path)
 }
 
-/// The CLIs of the chat's engines a distro has, by the command each is found by: `claude`,
-/// `codex`, and each ACP agent's program. Asked with the login shell's `PATH`.
+/// The CLIs of every agent a distro has, by the command each is found by (`claude`, `agy`,
+/// `cursor-agent`…): the chat's engines and those its status lists. Asked with the login shell's `PATH`.
 pub async fn engines(app: &AppHandle, machine: &MachineId) -> Result<Vec<String>, String> {
     let requests = reach(app, machine).map_err(|why| workspace::sentence(why).to_string())?;
-    let mut names = vec!["claude".to_string(), "codex".to_string()];
-    for agent in vults_chat::acp::agents() {
-        if !names.iter().any(|name| name == agent.program) {
-            names.push(agent.program.to_string());
+    let mut names: Vec<String> = Vec::new();
+    for agent in &vults_agents::registry::ALL {
+        if !names.iter().any(|name| name == agent.command) {
+            names.push(agent.command.to_string());
         }
     }
     let asked = ops::Which { names, fresh: false };

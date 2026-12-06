@@ -197,7 +197,7 @@ const state: SettingsState = {
   askingFull: false,
   accessNote: null,
   apiProviders: [],
-  engines: null,
+  engines: null, providers: null,
   enginesLoading: false,
   enginesNote: null,
   apiSelected: "",
@@ -416,13 +416,13 @@ async function refreshMicrophones(): Promise<void> {
   }
 }
 
-function checkEngines(): void {
+function checkEngines(again = false): void {
   if (state.enginesLoading) return;
   state.enginesLoading = true;
-  Bridge.chatEngines()
+  Promise.all([Bridge.chatEngines(), (again ? Bridge.providerRecheck() : Bridge.providerSnapshots()).catch(() => null)])
     .then(
-      (e) => {
-        state.engines = e;
+      ([e, list]) => {
+        state.engines = e; state.providers = list ?? state.providers;
         state.enginesNote = null;
       },
       (e) => {

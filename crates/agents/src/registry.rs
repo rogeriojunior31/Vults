@@ -361,7 +361,7 @@ pub fn typescript() -> String {
          export type Setup = \"hooks\" | \"plugin\" | \"remove-only\" | \"none\";\n\
          /** How Vults starts it: its own driver, the Agent Client Protocol, or not at all. */\n\
          export type Run = \"native\" | \"acp\" | \"no\";\n\n\
-         export interface AgentEntry {\n  id: string;\n  name: string;\n  kind: AgentKind;\n  setup: Setup;\n  run: Run;\n  watch: boolean;\n  answer: boolean;\n  drive: \"available\" | \"planned\" | \"none\";\n}\n\n\
+         export interface AgentEntry {\n  id: string;\n  name: string;\n  kind: AgentKind;\n  setup: Setup;\n  run: Run;\n  watch: boolean;\n  answer: boolean;\n  drive: \"available\" | \"planned\" | \"none\";\n  /** The command that signs it in, run in a terminal; none when it signs in elsewhere. */\n  signIn?: string;\n}\n\n\
          export const AGENTS: readonly AgentEntry[] = [\n",
     );
     for e in &ALL {
@@ -386,8 +386,11 @@ pub fn typescript() -> String {
         } else {
             "none"
         };
+        let sign_in = crate::probe::probe(e.id)
+            .and_then(|p| p.login)
+            .map_or(String::new(), |login| format!(", signIn: {:?}", login.join(" ")));
         out += &format!(
-            "  {{ id: {:?}, name: {:?}, kind: {:?}, setup: {setup:?}, run: {run:?}, watch: {watch}, answer: {answer}, drive: {drive:?} }},\n",
+            "  {{ id: {:?}, name: {:?}, kind: {:?}, setup: {setup:?}, run: {run:?}, watch: {watch}, answer: {answer}, drive: {drive:?}{sign_in} }},\n",
             e.id,
             e.name,
             e.agent().0.name()

@@ -672,9 +672,13 @@ The chat can also use a provider's API with your own key, or a model running on 
 **Settings → Agents → API providers**, pick the provider, paste its key, and choose a **Model**; the
 provider's name then appears at the top of the chat, next to Claude and Codex. Each provider shows its
 mark, a dot and how it stands (*Key saved in the system keyring.*, *No key yet.*). Above it, the
-**Agents** list holds every agent with its mark and state; choosing one shows its hooks and, under
-**In Zeca's chat**, how its engine stands (*Signed in and ready.*, *Installed, not signed in.*), with
-**Sign in** where it has one and **Check again**.
+**Agents** list holds every agent with its mark and state; choosing one shows its hooks and, under them,
+where it stands on this computer (or in the distro you are looking at): installed or not, its version,
+signed in or not (*Signed in and ready.*, *Installed, not signed in.*) and when that was checked, with
+**Sign in** where it has one and **Check again**. Vults asks each agent's CLI itself, at start, every
+five minutes and on **Check again**, and keeps what it last knew between starts. A check that times
+out or fails over a good answer keeps that answer on screen, says the last check failed, and asks
+again half a minute later. **In Zeca's chat** below lists its models.
 
 | Provider | Key | Notes |
 |---|---|---|

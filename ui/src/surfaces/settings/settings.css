@@ -351,3 +351,9 @@ body.dialog #settings .panel-tools > strong { visibility: hidden; }
 #settings .row.shortcut-clash .row-about { color: var(--error-text); }
 #settings .shortcut-record.on { border-color: var(--focus); color: var(--fg-bright); }
 #settings .shortcut-controls .field { width: auto; }
+
+/* Where an agent stands (provider status): headline, its facts, then its actions. */
+.agent-status { margin: 6px 0 2px; }
+.agent-status-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 0; }
+.agent-status-text { display: grid; gap: 3px; min-width: 0; }
+.agent-status-facts { color: var(--fg-dim); font-size: 12px; font-variant-numeric: tabular-nums; padding-left: 16px; }

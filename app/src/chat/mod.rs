@@ -17,6 +17,7 @@ mod lineage_ops;
 mod load_ops;
 mod models_ops;
 mod plan_ops;
+pub(crate) mod provider_status;
 mod routing;
 mod specialist_behind;
 mod specialist_defaults;
@@ -138,6 +139,8 @@ chat_commands![
     models_ops::chat_sign_in,
     models_ops::set_chat_pick,
     plan_ops::chat_save_plan,
+    provider_status::provider_recheck,
+    provider_status::provider_snapshots,
     specialist_ops::specialist_chat_choice_set,
     profiles::set_specialist_check,
     specialist_pick::specialist_chat_pick,

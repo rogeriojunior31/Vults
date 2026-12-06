@@ -4194,4 +4194,12 @@ export default {
   "Delete specialist": "删除专家",
   "Delete {name}? Its conversations and scheduled tasks are deleted too. This cannot be undone.": "删除 {name}？它的对话和计划任务也会一并删除。此操作无法撤销。",
   "Archive it instead to hide it and keep what it did.": "如果只想隐藏它并保留它做过的事，请改为归档。",
+  "Not installed in {distro}.": "未在 {distro} 中安装。",
+  "It did not answer in time.": "未能及时响应。",
+  "It answered with an error.": "它返回了错误。",
+  "Version {version}": "版本 {version}",
+  "Checked at {time}": "检查于 {time}",
+  "Checking where it stands…": "正在检查状态…",
+  "The last check failed ({detail}); this is what the one before saw.": "上次检查失败（{detail}）；这里显示的是之前一次的结果。",
+  "no answer": "无响应",
 } satisfies Record<string, string>;

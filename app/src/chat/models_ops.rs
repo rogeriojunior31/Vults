@@ -331,7 +331,7 @@ pub async fn chat_engines(app: AppHandle, folder: Option<String>) -> Result<Engi
     // A conversation in a WSL distro's folder runs the distro's CLIs: the menu offers those.
     let mut engines = match folder_machine(&app, folder.as_deref()).await? {
         Some((machine, dir)) => distro_engines(&app, &machine, Some(&dir)).await?,
-        None => local_engines().await,
+        None => local_engines(&app).await,
     };
     // One still in Labs only once it is turned on there.
     engines.acp.retain(|e| {
@@ -382,20 +382,24 @@ pub(crate) async fn distro_engines(
     })
 }
 
-/// This computer's engines, with each CLI's own word on its login.
-async fn local_engines() -> Engines {
+/// This computer's engines, with each CLI's own word on its login from where it stands (its
+/// provider status, asked again when over a minute old): that word beats the file check (a
+/// keychain login or a key counts); where it could not say, the file check stands.
+async fn local_engines(app: &AppHandle) -> Engines {
+    use vults_chat::launch::probe::State;
     let mut engines = files_engines().await;
-    // The CLI's own word on its login beats the file check (a keychain login or a key counts).
-    let (claude, codex) = tokio::join!(
-        vults_chat::signed_in(Provider::Claude),
-        vults_chat::signed_in(Provider::Codex)
-    );
-    for (state, signed) in [(&mut engines.claude, claude), (&mut engines.codex, codex)] {
-        if *state != "missing"
-            && let Some(signed) = signed
-        {
-            *state = if signed { "signed-in" } else { "installed" };
-        }
+    let status = super::provider_status::here(app).await;
+    for (state, id) in [(&mut engines.claude, "claude"), (&mut engines.codex, "codex")] {
+        let Some(found) = status.iter().find(|s| s.id == id) else {
+            continue;
+        };
+        *state = match (found.state, found.signed_in) {
+            (State::Missing, _) => "missing",
+            (_, Some(true)) => "signed-in",
+            (_, Some(false)) => "installed",
+            (_, None) if *state == "missing" => "installed",
+            (_, None) => state,
+        };
     }
     engines
 }
@@ -448,13 +452,16 @@ pub(crate) fn engine(installed: bool, login: &Path) -> &'static str {
 /// login happens there, between the user and the CLI; Vults never sees it.
 #[tauri::command]
 pub async fn chat_sign_in(app: AppHandle, provider: Provider, folder: Option<String>) -> Result<(), String> {
-    let command: &[&str] = match provider {
-        Provider::Claude => &["claude", "auth", "login"],
-        Provider::Codex => &["codex", "login"],
-        // Each agent's own sign-in, in a terminal: Google for Antigravity, a provider for OpenCode.
-        Provider::Acp("antigravity") => &["agy", "acp", "--login"],
-        Provider::Acp("opencode") => &["opencode", "auth", "login"],
-        _ => return Err("This engine signs in elsewhere.".into()),
+    // Each agent's own sign-in, as its registry probe names it: Google for Antigravity, a
+    // provider for OpenCode.
+    let id = match provider {
+        Provider::Claude => "claude",
+        Provider::Codex => "codex",
+        Provider::Acp(name) => name,
+        Provider::ClaudeApi => "",
+    };
+    let Some(command) = vults_agents::probe::probe(id).and_then(|p| p.login) else {
+        return Err("This engine signs in elsewhere.".into());
     };
     // The engine of a conversation in a WSL distro's folder is the distro's: its sign-in runs
     // in a terminal of that distro, as the user's own shell there would run it.

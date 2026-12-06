@@ -20,6 +20,7 @@ import type {
   OpenLinks,
   Presence,
   ProjectPrefs,
+  ProviderSnapshot,
   Rule,
   Theme,
   UpdateStatus,
@@ -227,6 +228,8 @@ export interface SettingsState {
   accessNote: string | null;
   apiProviders: ApiProvider[];
   engines: ChatEngines | null;
+  /** Where every agent stands (provider status), here and in each distro; null until read. */
+  providers: ProviderSnapshot[] | null;
   enginesLoading: boolean;
   enginesNote: string | null;
   apiSelected: string;
@@ -275,6 +278,7 @@ export interface SettingsPageContext {
   refreshApi: () => Promise<void>;
   refreshVoice: () => Promise<void>;
   refreshMicrophones: () => Promise<void>;
-  checkEngines: () => void;
+  /** Reads the engines and where each agent stands; `again` asks every agent anew. */
+  checkEngines: (again?: boolean) => void;
   listSearchRows: () => void;
 }
