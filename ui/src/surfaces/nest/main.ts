@@ -161,7 +161,7 @@ const nest = createNest(
       connectors: () => void Bridge.openSettings("connectors"),
     },
     profiles: Bridge.agentProfiles,
-    profileSave: Bridge.agentProfileSave,
+    profileSave: Bridge.agentProfileSave, skillLibrary: Bridge.skillLibrary,
     profileState: Bridge.agentProfileStateSet,
     profileAccess: Bridge.setSpecialistChatAccess,
     profileGithub: Bridge.setSpecialistGithub,

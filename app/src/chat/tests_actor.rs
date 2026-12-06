@@ -460,7 +460,7 @@ fn companion_actions_reject_stale_sources_and_specialist_ownership() {
     *state.chat.try_lock().unwrap() = vults_chat::Chat::specialist(
         vults_agents::driver::Spec::in_dir(std::env::temp_dir()),
         None,
-        profile.instructions,
+        profile.instructions.into(),
     )
     .unwrap();
     assert!(

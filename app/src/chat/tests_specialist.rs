@@ -435,12 +435,13 @@ fn specialist_brief_includes_exact_pinned_skill_content() {
             id: "verify-change".into(),
             revision: 2,
             title: "Verify".into(),
+            about: String::new(),
             content: "Pinned check text".into(),
         }],
     };
     let brief = specialist_brief(&profile);
-    assert!(brief.starts_with("Pinned instructions\n\nPinned skills:"));
-    assert!(brief.contains("## Verify (revision 2)\nPinned check text"));
+    assert!(brief.text.starts_with("Pinned instructions\n\nPinned skills:"));
+    assert!(brief.text.contains("## Verify (revision 2)\nPinned check text"));
 }
 
 #[test]

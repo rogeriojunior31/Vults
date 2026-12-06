@@ -168,6 +168,15 @@ pub struct McpServer {
     pub args: Vec<String>,
 }
 
+/// A pinned skill an engine may load on demand (SPEC-7b): `name` is lowercase, digits and `-`.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct SkillDoc {
+    pub name: String,
+    /// When to use it, as the model reads it to decide.
+    pub description: String,
+    pub content: String,
+}
+
 /// What an agent runs with: given when the driver is made, fixed for its conversation.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Spec {
@@ -199,6 +208,13 @@ pub struct Spec {
     /// The user chose Accept edits (`ChatAccess::AcceptEdits`): non-destructive file-edit tools
     /// inside the project folder run without asking when no deny/ask policy covers them.
     pub accept_edits: bool,
+    /// A specialist's pinned skills, for an engine that loads them on demand (Claude Code on this
+    /// computer); empty otherwise. `system_append` still holds them in full for every other.
+    pub skills: Vec<SkillDoc>,
+    /// The brief with an index of `skills` in place of their text, used where they load on demand.
+    pub skills_brief: Option<String>,
+    /// A plugin folder for this turn alone, of `skills` (Claude Code's `--plugin-dir`).
+    pub plugin_dir: Option<PathBuf>,
 }
 
 impl Spec {

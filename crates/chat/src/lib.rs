@@ -53,6 +53,7 @@ pub mod realtime;
 pub mod releases;
 pub mod resume;
 mod rewind;
+pub mod skills;
 pub mod summary;
 pub mod tools;
 pub mod user;
@@ -649,8 +650,7 @@ pub(crate) fn instructions(spec: &Spec) -> String {
     }
 }
 
-/// The system prompt: the persona, then the conversation's frozen context (M2), the same bytes on
-/// every turn.
+/// The system prompt: the persona, then the frozen context (M2); the same bytes every turn.
 pub(crate) fn system(persona: &str, frozen: Option<&str>) -> String {
     let mut system = personal(persona);
     if let Some(more) = frozen {
@@ -795,7 +795,7 @@ impl<'de> Deserialize<'de> for Provider {
 
 /// One chat turn: what the user typed and the files they dropped (already in our inbox).
 pub type Turn = vults_agents::driver::Input;
-pub use vults_agents::driver::{Answer, Effort, Role, Sandbox, Settings, Usage};
+pub use vults_agents::driver::{Answer, Effort, Role, Sandbox, Settings, SkillDoc, Usage};
 
 /// What the UI receives while a turn runs.
 #[derive(Serialize, Debug, Clone, PartialEq)]
@@ -1703,8 +1703,8 @@ impl Chat {
 
     /// Claude Code with a pinned specialist brief. The app must resolve its conversation snapshot
     /// and session first; this constructor never imports companion memory or API history.
-    pub fn specialist(spec: Spec, session: Option<String>, instructions: String) -> Result<Self, String> {
-        Self::specialist_for(Provider::Claude, spec, session, None, None, instructions)
+    pub fn specialist(spec: Spec, session: Option<String>, brief: skills::Brief) -> Result<Self, String> {
+        Self::specialist_for(Provider::Claude, spec, session, None, None, brief)
     }
 
     /// A profile owns its API history and brief; companion context and tools never join it.
@@ -1714,7 +1714,7 @@ impl Chat {
         session: Option<String>,
         history: Option<&str>,
         api: Option<(&'static providers::Provider, String)>,
-        instructions: String,
+        brief: skills::Brief,
     ) -> Result<Self, String> {
         if (provider == Provider::Codex && !spec.state_dir.as_ref().is_some_and(|p| p.is_absolute()))
             || (provider == Provider::ClaudeApi && (api.is_none() || session.is_some()))
@@ -1722,7 +1722,7 @@ impl Chat {
         {
             return Err("This executor is not available for specialist conversations.".into());
         }
-        if !valid_specialist_brief(&instructions) {
+        if !brief.valid(valid_specialist_brief) {
             return Err(
                 "Use non-empty specialist instructions up to 32768 bytes without control characters.".into(),
             );
@@ -1736,7 +1736,7 @@ impl Chat {
             return Err("The specialist message history is invalid.".into());
         }
         spec.role = Role::Specialist;
-        spec.system_append = Some(instructions);
+        brief.apply(&mut spec);
         Ok(Self::resume(provider, spec, session, history, api))
     }
 
@@ -3584,7 +3584,7 @@ error[E0308]: mismatched types
     #[test]
     fn specialist_resume_sanitizes_companion_inputs_and_rejects_invalid_briefs() {
         for brief in ["".to_string(), " ".into(), "bad\0brief".into(), "x".repeat(32769)] {
-            assert!(Chat::specialist(Spec::in_dir(std::env::temp_dir()), None, brief).is_err());
+            assert!(Chat::specialist(Spec::in_dir(std::env::temp_dir()), None, brief.into()).is_err());
         }
         let spec = Spec {
             role: Role::Specialist,

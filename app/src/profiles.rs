@@ -1,5 +1,9 @@
 //! The Nest owns local profiles; saving instructions never starts an agent or changes access.
 use crate::settings;
+
+// The user's own skills live beside the profiles that pin them (SPEC-7b).
+#[path = "skill_library.rs"]
+pub(crate) mod skill_library;
 use serde::{Deserialize, Serialize};
 use vults_store::{
     Store,
@@ -17,7 +21,7 @@ pub struct View {
     instructions: String,
     built_in: bool,
     skills: Vec<SkillSnapshot>,
-    skill_catalog: Vec<vults_zeca::profiles::Skill>,
+    skill_catalog: Vec<skill_library::CatalogSkill>,
     /// A template's task to try it on; empty for a user's own profile.
     sample: String,
     access: crate::settings::ChatAccess,
@@ -41,7 +45,7 @@ impl From<Profile> for View {
             instructions: p.instructions,
             built_in: false,
             skills: p.skills,
-            skill_catalog: vults_zeca::profiles::SKILLS.to_vec(),
+            skill_catalog: Vec::new(),
             sample: String::new(),
             access: crate::settings::ChatAccess::Ask,
             check: None,
@@ -82,7 +86,7 @@ pub enum Edit {
     },
 }
 
-fn page(window: &tauri::Webview) -> Result<(), String> {
+pub(crate) fn page(window: &tauri::Webview) -> Result<(), String> {
     if window.label() != crate::NEST {
         return Err("Agent profiles are available in the Nest only.".into());
     }
@@ -104,6 +108,7 @@ fn snapshot(skill: &vults_zeca::profiles::Skill) -> SkillSnapshot {
         id: skill.id.into(),
         revision: skill.revision,
         title: skill.title.into(),
+        about: skill.about.into(),
         content: skill.content.into(),
     }
 }
@@ -118,20 +123,6 @@ pub(crate) fn preset_skills(preset: &vults_zeca::profiles::Profile) -> Vec<Skill
         .collect()
 }
 
-fn skills(ids: Vec<String>) -> Result<Vec<SkillSnapshot>, String> {
-    if ids.len() > 8 {
-        return Err("invalid".into());
-    }
-    let mut result = Vec::with_capacity(ids.len());
-    for id in ids {
-        let skill = vults_zeca::profiles::skill(&id).ok_or("invalid")?;
-        if result.iter().any(|saved: &SkillSnapshot| saved.id == skill.id) {
-            return Err("invalid".into());
-        }
-        result.push(snapshot(skill));
-    }
-    Ok(result)
-}
 fn error(e: vults_store::Error) -> String {
     match e {
         vults_store::Error::Invalid("Profile changed. Reload before saving.") => "conflict",
@@ -150,6 +141,7 @@ pub async fn agent_profiles(app: tauri::AppHandle, window: tauri::Webview) -> Re
     tauri::async_runtime::spawn_blocking(move || {
         let app_for_access = app.clone();
         let store = Store::open(&crate::history::dir()).map_err(error)?;
+        let catalog = skill_library::catalog(&store).map_err(error)?;
         let mut profiles: Vec<View> = vults_zeca::profiles::PRESETS
             .iter()
             .map(|p| View {
@@ -162,7 +154,7 @@ pub async fn agent_profiles(app: tauri::AppHandle, window: tauri::Webview) -> Re
                 instructions: p.instructions.into(),
                 built_in: true,
                 skills: preset_skills(p),
-                skill_catalog: vults_zeca::profiles::SKILLS.to_vec(),
+                skill_catalog: Vec::new(),
                 sample: p.sample.into(),
                 access: crate::settings::specialist_chat_access(&app_for_access, p.id),
                 check: None,
@@ -179,6 +171,7 @@ pub async fn agent_profiles(app: tauri::AppHandle, window: tauri::Webview) -> Re
             view
         }));
         for profile in &mut profiles {
+            profile.skill_catalog = catalog.clone();
             profile.state = store.agent_profile_state(&profile.id).map_err(error)?;
             profile.check = crate::settings::specialist_check(&app_for_access, &profile.id);
             profile.github = crate::specialist_github::current(&app_for_access, &profile.id);
@@ -265,6 +258,8 @@ pub async fn agent_profile_save(
     }
     tauri::async_runtime::spawn_blocking(move || {
         let mut store = Store::open(&crate::history::dir()).map_err(error)?;
+        let catalog = skill_library::catalog(&store).map_err(error)?;
+        let skills = |ids| skill_library::pin(ids, &catalog);
         let profile = match edit {
             Edit::Create {
                 title,
@@ -329,13 +324,13 @@ pub async fn agent_profile_save(
                 p.instructions = instructions;
                 p.species = species;
                 p.look = look;
-                p.skills = skills(skill_ids)?;
+                // A skill since deleted from the library stays pinned as it was saved.
+                p.skills = skill_library::pin_keeping(skill_ids, &catalog, &p.skills)?;
                 p
             }
         };
-        if crate::chat::specialist_brief(&vults_store::profiles::Snapshot::from(profile.clone())).len()
-            > 32768
-        {
+        let brief = crate::chat::specialist_brief(&vults_store::profiles::Snapshot::from(profile.clone()));
+        if brief.len() > 32768 || brief.on_demand.is_some_and(|index| index.len() > 32768) {
             return Err("brief".into());
         }
         let saved = match &preferences {
@@ -344,6 +339,7 @@ pub async fn agent_profile_save(
         }
         .map_err(error)?;
         let mut view = View::from(saved);
+        view.skill_catalog = catalog.clone();
         view.state = store.agent_profile_state(&view.id).map_err(error)?;
         view.access = settings::specialist_chat_access(&app, &view.id);
         view.check = settings::specialist_check(&app, &view.id);
@@ -486,14 +482,30 @@ mod tests {
                 skills: skills.clone(),
             };
             let brief = crate::chat::specialist_brief(&snapshot);
-            assert!(brief.starts_with(preset.instructions) && brief.len() <= 32768);
+            assert!(brief.text.starts_with(preset.instructions) && brief.len() <= 32768);
             for skill in &skills {
-                assert!(brief.contains(&skill.content), "{} lacks {}", preset.id, skill.id);
+                assert!(
+                    brief.text.contains(&skill.content),
+                    "{} lacks {}",
+                    preset.id,
+                    skill.id
+                );
                 assert!(skill.content.len() <= 8192 && skill.title.len() <= 120);
             }
             // A copy keeps them: the ids round-trip through the same validation the save uses.
             let ids = preset.skills.iter().map(|id| id.to_string()).collect();
-            assert_eq!(super::skills(ids).unwrap(), skills);
+            let store =
+                Store::open(&std::env::temp_dir().join(format!("vults-app-presets-{}", std::process::id())))
+                    .unwrap();
+            let catalog = skill_library::catalog(&store).unwrap();
+            assert_eq!(skill_library::pin(ids, &catalog).unwrap(), skills);
+            // The on-demand index names every skill without its text, and is shorter.
+            let index = brief.on_demand.as_deref().unwrap();
+            assert!(index.len() < brief.text.len());
+            for skill in &skills {
+                assert!(index.contains(&format!("vults-specialist:{}", skill.id)));
+                assert!(!index.contains(&skill.content));
+            }
         }
     }
 }

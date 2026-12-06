@@ -290,6 +290,7 @@ pub fn run() {
                     runtime::recap_dismiss,
                     profiles::agent_profiles,
                     profiles::agent_profile_save,
+                    profiles::skill_library::skill_library_edit,
                     profiles::agent_profile_state_set,
                     profiles::set_specialist_chat_access,
                     specialist_github::set_specialist_github,
@@ -792,8 +793,7 @@ mod label_tests {
 
     #[test]
     fn only_settings_webview_may_write() {
-        // ADR 0006: the Nest's webview shares Settings' window and shows agents' text; the check is
-        // on the webview that called.
+        // ADR 0006: the Nest shares Settings' window and shows agents' text: check the calling webview.
         let app = tauri::test::mock_app();
         let build = |label: &str| {
             tauri::WebviewWindowBuilder::new(&app, label, WebviewUrl::default())

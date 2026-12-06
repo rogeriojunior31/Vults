@@ -20,6 +20,7 @@ export function createProfiles(
   setSnapshot?: AgentWorkspaceBackend["snapshot"],
   routinesBackend?: ProfilesRoutinesBackend,
   setCheck?: AgentWorkspaceBackend["check"],
+  library?: AgentWorkspaceBackend["library"],
 ) {
   const element = el("section", { class: "agent-profiles" });
   let workspace: ReturnType<typeof createAgentWorkspace> | null = null;
@@ -75,7 +76,7 @@ export function createProfiles(
 
   const unavailable = () => Promise.reject("unavailable");
   const backend: AgentWorkspaceBackend = {
-    save: save ?? unavailable, state: setState ?? unavailable, access: setAccess ?? unavailable, github: setGithub, snapshot: setSnapshot, check: setCheck,
+    save: save ?? unavailable, state: setState ?? unavailable, access: setAccess ?? unavailable, github: setGithub, snapshot: setSnapshot, check: setCheck, library,
     open: async (profile, draft) => { await openChat?.(profile, draft); }, reload: refresh, changed: profile => changed?.(profile),
     routinesButton: () => (routinesBackend?.labOn() ? routinesBtn : null),
     showSession: session => showSession?.(session),

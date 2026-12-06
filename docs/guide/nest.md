@@ -136,6 +136,20 @@ English, as written. **Try it**, beside **Open specialist chat**, opens the chat
 the box (your own specialists get a request to introduce themselves and their skills); nothing is
 sent until you send it, so pick the project folder first.
 
+You can write your own skills too. In the editor's **Pinned skills**, **New skill** asks for a title,
+a name (lowercase letters, digits and dashes, fixed once saved), when to use it and its text, up to
+8 KB; **Import SKILL.md** fills the same form from a skill file as skill packs ship them (its
+`name` and `description`, then the text). Only the text comes in: scripts, hooks and other files
+beside it never do. A new skill is pinned to the specialist you are editing; your skills carry a
+**Yours** tag and an **Edit** button, and deleting one asks for a second click. A profile keeps the
+copy it saved: editing or deleting a skill changes no saved profile until you save that profile
+again, and a pinned skill since deleted stays listed as a **Kept copy**.
+
+With Claude Code on this computer a specialist loads its skills on demand: its brief lists each one
+by when to use it, and Claude Code opens a skill's text only when the task calls for it, from a
+folder made for that turn alone and removed when it ends. Your own Claude Code skills and settings
+are never read. Other engines, and Claude Code in a WSL distro, read every pinned skill in full.
+
 The profile catalog keeps the birds in a compact list beside the selected profile. Its animated
 bird greets you on click and follows your appearance choices in the editor; hidden pages stop
 animation, and reduced motion keeps it still. **Open specialist chat** and **Create a copy** sit

@@ -23,6 +23,7 @@ pub mod recall;
 pub mod requests;
 mod retired_tasks;
 pub mod routines;
+pub mod skills;
 pub mod sleep;
 pub mod spend;
 pub mod styles;
@@ -201,6 +202,8 @@ const MIGRATIONS: &[&str] = &[
     "ALTER TABLE turns ADD COLUMN agent_name TEXT;",
     // 44: the engine each line was said with, so a reply keeps its own after a switch.
     "ALTER TABLE chat_messages ADD COLUMN engine TEXT;",
+    // 45: the user's own skills, which a profile pins a copy of (SPEC-7b).
+    skills::TABLE,
 ];
 
 /// Migration 37: where each row came from, `local` (this computer) for all there was. The usage

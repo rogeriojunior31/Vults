@@ -1,5 +1,5 @@
 # O Nest
-<!-- source: fef5a3495e4d -->
+<!-- source: d98ad7c78714 -->
 
 O Nest é a janela do próprio Vults, para quando a ilha fica pequena: o bando inteiro, o
 chat, o que aconteceu e as suas conexões. Abra pelo ícone da bandeja (**Nest…**) ou pela
@@ -405,6 +405,22 @@ modelo lê, em inglês, como foi escrito. **Testar**, ao lado de **Abrir chat do
 chat com uma tarefa de exemplo na caixa (seus próprios especialistas recebem um pedido para se
 apresentar e apresentar suas skills); nada é enviado até você enviar, então escolha antes a pasta do
 projeto.
+
+Você também pode escrever suas próprias skills. Em **Skills fixadas**, no editor, **Nova skill** pede
+um título, um nome (letras minúsculas, dígitos e hífens, fixo depois de salvo), quando usá-la e o
+texto, até 8 KB; **Importar SKILL.md** preenche o mesmo formulário a partir de um arquivo de skill
+como os pacotes de skills o distribuem (seu `name` e `description`, depois o texto). Só o texto
+entra: scripts, hooks e outros arquivos ao lado dele nunca. Uma skill nova fica fixada no
+especialista que você está editando; as suas levam a etiqueta **Sua** e um botão **Editar**, e
+apagar uma pede um segundo clique. Um perfil guarda a cópia que salvou: editar ou apagar uma skill
+não muda nenhum perfil salvo até você salvá-lo de novo, e uma skill fixada que foi apagada continua
+na lista como **Cópia mantida**.
+
+Com o Claude Code neste computador, um especialista carrega as skills sob demanda: o brief lista
+cada uma pelo momento de usá-la, e o Claude Code só abre o texto de uma skill quando a tarefa pede,
+a partir de uma pasta criada só para aquele turno e removida quando ele termina. Suas próprias
+skills e configurações do Claude Code nunca são lidas. Os outros motores, e o Claude Code numa
+distro WSL, leem todas as skills fixadas por inteiro.
 
 O catálogo mantém as aves numa lista compacta ao lado do perfil selecionado. A ave animada
 cumprimenta ao clicar e acompanha as escolhas de aparência no editor; páginas ocultas param a

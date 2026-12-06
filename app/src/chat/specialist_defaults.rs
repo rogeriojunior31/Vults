@@ -83,18 +83,52 @@ pub(crate) fn zeca_switch_blocks_turn(zeca_on: bool, specialist: bool) -> bool {
     !zeca_on && !specialist
 }
 
-pub(crate) fn specialist_brief(profile: &Snapshot) -> String {
-    let mut brief = profile.instructions.clone();
-    if !profile.skills.is_empty() {
-        brief.push_str("\n\nPinned skills:\n");
-        for skill in &profile.skills {
-            brief.push_str(&format!(
-                "\n## {} (revision {})\n{}\n",
-                skill.title, skill.revision, skill.content
-            ));
-        }
+/// The brief a specialist runs with: its instructions and pinned skills in full for every engine,
+/// and for one that loads skills on demand (SPEC-7b) an index of them, by when to use each.
+pub(crate) fn specialist_brief(profile: &Snapshot) -> vults_chat::skills::Brief {
+    let mut text = profile.instructions.clone();
+    if profile.skills.is_empty() {
+        return text.into();
     }
-    brief
+    text.push_str("\n\nPinned skills:\n");
+    let mut index = profile.instructions.clone();
+    index.push_str(
+        "\n\nPinned skills: load one with the Skill tool whenever its use applies, then follow it.\n",
+    );
+    let mut skills = Vec::with_capacity(profile.skills.len());
+    for skill in &profile.skills {
+        text.push_str(&format!(
+            "\n## {} (revision {})\n{}\n",
+            skill.title, skill.revision, skill.content
+        ));
+        let description = skill_about(skill);
+        index.push_str(&format!(
+            "\n- {}:{} ({}): {}",
+            vults_chat::skills::SKILL_PLUGIN,
+            skill.id,
+            skill.title,
+            description
+        ));
+        skills.push(vults_chat::SkillDoc {
+            name: skill.id.clone(),
+            description,
+            content: skill.content.clone(),
+        });
+    }
+    vults_chat::skills::Brief {
+        text,
+        on_demand: Some(index),
+        skills,
+    }
+}
+
+/// When to use a pinned skill: its own line, the built-in catalog's for a revision saved before
+/// the line was kept, or its title.
+fn skill_about(skill: &vults_store::profiles::SkillSnapshot) -> String {
+    if !skill.about.trim().is_empty() {
+        return skill.about.replace(['\n', '\r'], " ");
+    }
+    vults_zeca::profiles::skill(&skill.id).map_or_else(|| skill.title.clone(), |s| s.about.to_owned())
 }
 
 /// A specialist turn must still belong to the exact retained recipient, source and executor.

@@ -197,6 +197,10 @@ pub struct SkillSnapshot {
     pub id: String,
     pub revision: u32,
     pub title: String,
+    /// When to use it: what an engine that loads skills on demand reads to decide. Empty in a
+    /// revision saved before it was kept.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub about: String,
     pub content: String,
 }
 
@@ -322,6 +326,8 @@ fn validate_skills(skills: &[SkillSnapshot]) -> Result<(), Error> {
             || skill.title.len() > 120
             || skill.content.trim().is_empty()
             || skill.content.len() > 8192
+            || skill.about.len() > 1024
+            || skill.about.chars().any(|c| c.is_control() && c != '\n')
             || skill
                 .content
                 .chars()
@@ -521,6 +527,7 @@ mod tests {
                 id: "verify-change".into(),
                 revision: 1,
                 title: "Verify the change".into(),
+                about: String::new(),
                 content: "Run focused checks".into(),
             }],
         };

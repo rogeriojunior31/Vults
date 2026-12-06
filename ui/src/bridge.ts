@@ -658,7 +658,7 @@ export interface AgentProfileState { version: number; defaults: AgentDefaults; a
 export type AgentStateChange = { action: "defaults"; defaults: AgentDefaults } | { action: "archive"; archived: boolean };
 export interface AgentPreferenceEdit { version: number; defaults: AgentDefaults }
 export interface AgentProvider { id: string; label: string; local: boolean }
-export interface AgentSkill { id: string; revision: number; title: string; content: string; /** When to use it; the catalog's only. */ about?: string }
+export interface AgentSkill { id: string; revision: number; title: string; content: string; /** When to use it; the catalog's only. */ about?: string; /** Its library row: the user's own. */ library?: number | null }
 
 export interface AgentProfile {
   github?: AgentGithubGrant;
@@ -678,14 +678,14 @@ export interface AgentProfile {
   providers?: AgentProvider[];
 }
 
-export type WindowsShortcuts = {
-  requested: Record<string, string>; active: Record<string, string>;
-  defaults: Record<string, string>; conflicts: string[];
-};
+export type WindowsShortcuts = { requested: Record<string, string>; active: Record<string, string>; defaults: Record<string, string>; conflicts: string[] };
+/** One of the user's own skills (SPEC-7b): `id` 0 and `revision` 0 for a new one. */
+export interface LibrarySkill { id: number; name: string; revision: number; title: string; about: string; content: string }
 
 export const Bridge = {
   agentProfiles: () => invoke<AgentProfile[]>("agent_profiles"),
   agentProfileSave: (edit: AgentProfileEdit, preferences?: AgentPreferenceEdit) => invoke<AgentProfile>("agent_profile_save", { edit, preferences: preferences ?? null }),
+  skillLibrary: { save: (skill: LibrarySkill) => invoke<AgentSkill[]>("skill_library_edit", { edit: { action: "save", skill } }), remove: (id: number) => invoke<AgentSkill[]>("skill_library_edit", { edit: { action: "delete", id } }) },
   agentProfileStateSet: (profile: string, version: number, change: AgentStateChange) => invoke<AgentProfileState>("agent_profile_state_set", { profile, version, change }),
   onAgentProfileState(cb: (event: {profile: string; state: AgentProfileState}) => void): Dispose { return onEvent("agent-profile-state", cb); },
   setSpecialistGithub: (profile:string,version:number,enabled:boolean,repository:string) => invoke<AgentGithubGrant>("set_specialist_github",{profile,version,enabled,repository}),

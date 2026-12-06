@@ -262,3 +262,29 @@ section.agent-preview .specialist-exec-filter {
 .specialist-leave-dialog .btn.danger { color: var(--error-text); border-color: color-mix(in srgb, var(--error-text) 40%, var(--border)); }
 .specialist-leave-dialog .btn.danger:hover { background: color-mix(in srgb, var(--error-text) 12%, transparent); }
 .specialist-leave-dialog .btn.secondary { margin-left: auto; }
+
+/* The skill editor (SPEC-7b): it opens over the page, outside the editor's own field styles. */
+.specialist-skill-field { display: flex; flex-direction: column; gap: 6px; font-size: var(--text-s); }
+.specialist-skill-field > span { font-weight: 600; color: var(--fg-bright); }
+.specialist-skill-field input,
+.specialist-skill-field textarea {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--float);
+  color: var(--fg);
+  font: inherit;
+}
+.specialist-skill-field input:focus-visible,
+.specialist-skill-field textarea:focus-visible { outline: 2px solid var(--mark); outline-offset: 1px; }
+.specialist-skill-field input:read-only { color: var(--fg-dim); }
+.specialist-skill-field textarea { resize: vertical; }
+.specialist-skill-field .specialist-skill-text-area { font-family: var(--mono); font-size: 12px; line-height: 1.5; }
+.specialist-skill-field [aria-invalid="true"] { border-color: var(--error-text); }
+.specialist-skill-field .specialist-field-error { margin: 0; color: var(--error-text); }
+.specialist-skill-imported { display: flex; gap: 8px; align-items: flex-start; margin: 0; }
+.specialist-modal-spacer { flex: 1; }
+.specialist-skill-delete.is-armed { color: var(--error-text); border-color: var(--error-text); }
+.specialist-modal-head .agent-studio-title { display: inline-flex; align-items: center; gap: 8px; }

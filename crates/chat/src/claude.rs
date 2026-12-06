@@ -111,8 +111,7 @@ pub(crate) fn command_on(
         "--verbose",
     ])
     .arg("--include-partial-messages")
-    // Each message the user sent comes back once Claude Code read it: words sent mid-turn (X7)
-    // are known to have reached it, or still to come.
+    // Each message comes back once Claude Code read it: words sent mid-turn (X7) are known read.
     .arg("--replay-user-messages")
     .args(["--permission-prompt-tool", "stdio"]);
     // Flag settings beat the user's: one `--settings` with all of ours.
@@ -181,6 +180,7 @@ pub(crate) fn command_on(
     if let Some(effort) = spec.effort {
         cmd.args(["--effort", effort.name()]);
     }
+    cmd.args(crate::skills::plugin_args(spec));
     for d in spec.add_dirs.iter().cloned().chain(file_dirs(turn)) {
         cmd.arg("--add-dir").arg(d);
     }
@@ -638,6 +638,8 @@ async fn run(
     let fresh = id.is_none();
     // Where the CLI is a Windows program the instructions go in a file; anywhere else, a CLI in
     // a WSL distro included, on its command line. By the machine it runs on, not this build's.
+    let skills = crate::skills::on_demand(launcher.is_local(), spec)?;
+    let spec = skills.as_ref().map_or(spec, |(_, turn)| turn);
     let instructions = prompt_file(launcher, spec)?;
     let mut cmd = command_on(
         launcher,
@@ -677,15 +679,13 @@ async fn run(
     // it lives in this process, so the process stays until it ends.
     // Each with its own row's id, for background ones (`task:<the call that launched it>`).
     let mut tasks = std::collections::HashMap::<String, Option<String>>::new();
-    // The turn's result came while tasks still ran: their end brings a turn Claude Code starts on
-    // its own, read as more of this reply.
+    // A result while tasks still ran: their end starts a turn of its own, more of this reply.
     let mut waiting = false;
     // After the last task ended, how long that turn may take to start.
     let mut wake: Option<tokio::time::Instant> = None;
     // That turn's first words open a paragraph of their own.
     let mut woke = false;
-    // Words sent mid-turn (X7) not read back yet: a result before they are is not the end, their
-    // own turn comes after it.
+    // Words sent mid-turn (X7) not read back yet: a result before them is not the end.
     let mut unread = std::collections::HashMap::<String, String>::new();
     // When those words stop being waited for (see [`STEER_GRACE`]).
     let mut unread_wait: Option<tokio::time::Instant> = None;

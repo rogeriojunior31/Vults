@@ -1,5 +1,5 @@
 // The Specialists tab: the roster, a profile's detail and its editor, over the native profile store.
-import type { AgentGithubGrant, AgentDefaults, AgentPreferenceEdit, AgentProfile, AgentProfileEdit, AgentProfileState, AgentStateChange, ChatAccess } from "../../bridge";
+import type { AgentGithubGrant, AgentDefaults, AgentPreferenceEdit, AgentProfile, AgentProfileEdit, AgentProfileState, AgentSkill, LibrarySkill, AgentStateChange, ChatAccess } from "../../bridge";
 import type { SessionView } from "../../view.gen";
 import { el } from "../../dom";
 import { t } from "../../i18n";
@@ -7,6 +7,7 @@ import { SPECIES, speciesSet } from "../../character/flock";
 import { dress, LOOK_GROUPS } from "../../character/looks";
 import { Scene, FOCUS_SCENE } from "../../island/scene";
 import { icon } from "../../island/icons";
+import { importSkillFile, openSkillEditor, type SkillLibraryBackend } from "./skill-library";
 import { specialistLiveState } from "./specialist-board";
 import { renderSpecialistDetail, type SpecialistDetailTab } from "./specialist-detail";
 import { budgetText, capsOf, openPromptPreviewModal, openTestSpecialistModal, renderCapsMatrix } from "./specialist-modals";
@@ -23,6 +24,8 @@ export interface AgentWorkspaceBackend {
   github?: (profile:string,version:number,enabled:boolean,repository:string)=>Promise<AgentGithubGrant>;
   snapshot?: typeof import("../../bridge").Bridge.setSpecialistSnapshot;
   check?: typeof import("../../bridge").Bridge.setSpecialistCheck;
+  /** The user's own skills; none where the library can't be reached. */
+  library?: SkillLibraryBackend;
   /** Opens its chat; `draft` goes in the box, never sent. */
   open(profile: AgentProfile, draft?: string): Promise<void>;
   changed(profile: AgentProfile): void;
@@ -183,6 +186,8 @@ export function createAgentWorkspace(presets: AgentProfile[], backend: AgentWork
     modelField.querySelector("input")!.placeholder = t("Use the executor default");
     return defaults(agent, modelField);
   };
+  const label = (skill: AgentSkill) => skill.library != null ? skill.title : t(skill.title);
+  const about = (skill: AgentSkill) => !skill.about ? "" : skill.library != null ? skill.about : t(skill.about);
   const skills = (agent: Example) => {
     const content = el("ul", { class: "agent-preview-skill-list" });
     const count = el("span", { class: "agent-preview-count" });
@@ -205,15 +210,19 @@ export function createAgentWorkspace(presets: AgentProfile[], backend: AgentWork
     const paint = () => {
       paintCount();
       const pinned = (id: string) => agent.skills.some(s => s.id === id);
-      const found = agent.skill_catalog.filter(skill => `${t(skill.title)} ${skill.about ? t(skill.about) : ""} ${skill.content}`.toLocaleLowerCase().includes(skillQuery.toLocaleLowerCase()))
+      // A pinned skill since deleted from the library is still listed: the profile keeps its copy.
+      const kept = agent.skills.filter(s => !agent.skill_catalog.some(c => c.id === s.id));
+      const found = [...agent.skill_catalog, ...kept].filter(skill => `${label(skill)} ${about(skill)} ${skill.content}`.toLocaleLowerCase().includes(skillQuery.toLocaleLowerCase()))
         .sort((a, b) => Number(pinned(b.id)) - Number(pinned(a.id)));
       content.replaceChildren(...found.map(skill => {
-        const check = el("input"); check.type = "checkbox"; check.checked = pinned(skill.id); check.setAttribute("aria-label", t(skill.title));
+        const check = el("input"); check.type = "checkbox"; check.checked = pinned(skill.id); check.setAttribute("aria-label", label(skill));
         const fullText = skill.content;
         const row = el("li", { class: `specialist-skill-item${check.checked ? " is-selected" : ""}` },
-          el("label", {}, check, el("span", { class: "specialist-skill-text" }, el("strong", { text: t(skill.title) }),
-            el("span", { class: "specialist-skill-snippet", text: skill.about ? t(skill.about) : fullText.replace(/\s+/g, " ").trim() }))),
-          el("details", {}, el("summary", { text: t("Read full skill") }), el("pre", { class: "specialist-doc-viewer", text: fullText })));
+          el("label", {}, check, el("span", { class: "specialist-skill-text" }, el("strong", {}, el("span", { text: label(skill) }),
+            ...(skill.library != null ? [el("span", { class: "specialist-skill-own", text: t("Yours") })] : kept.includes(skill) ? [el("span", { class: "specialist-skill-own", text: t("Kept copy") })] : [])),
+            el("span", { class: "specialist-skill-snippet", text: about(skill) || fullText.replace(/\s+/g, " ").trim() }))),
+          el("div", { class: "specialist-skill-more" }, el("details", {}, el("summary", { text: t("Read full skill") }), el("pre", { class: "specialist-doc-viewer", text: fullText })),
+            ...(skill.library != null && backend.library ? [editOwn(skill)] : [])));
         check.addEventListener("change", () => {
           agent.skills = check.checked ? [...agent.skills.filter(s => s.id !== skill.id), structuredClone(skill)] : agent.skills.filter(s => s.id !== skill.id);
           row.classList.toggle("is-selected", check.checked); paintCount();
@@ -222,10 +231,33 @@ export function createAgentWorkspace(presets: AgentProfile[], backend: AgentWork
       }));
       if (!found.length) content.append(el("li", { class: "note", text: t("No matching skills.") }));
     };
+    // The user's own skills: a new one is pinned here at once; an edit refreshes the pinned copy.
+    const library = backend.library;
+    const libraryError = el("p", { class: "specialist-field-error" }); libraryError.setAttribute("role", "alert");
+    const changed = (catalog: AgentSkill[], name: string, pinNew: boolean) => {
+      agent.skill_catalog = catalog;
+      const fresh = catalog.find(c => c.id === name);
+      if (fresh && agent.skills.some(s => s.id === name)) agent.skills = agent.skills.map(s => s.id === name ? structuredClone(fresh) : s);
+      else if (fresh && pinNew && agent.skills.length < 8) agent.skills = [...agent.skills, structuredClone(fresh)];
+      libraryError.textContent = ""; paint();
+    };
+    const open = (draft?: Partial<LibrarySkill>, imported = false, skill?: AgentSkill) => library && openSkillEditor({ backend: library, draft, imported, skill,
+      onSaved: (catalog, name, created) => changed(catalog, name, created),
+      onDeleted: (catalog, name) => { agent.skill_catalog = catalog; agent.skills = agent.skills.filter(s => s.id !== name); paint(); } });
+    function editOwn(skill: AgentSkill) {
+      const edit = el("button", { class: "btn secondary specialist-mini-btn", onclick: () => open(undefined, false, skill) }, icon("pencil", 12, 2), el("span", { text: t("Edit") }));
+      edit.type = "button"; edit.setAttribute("aria-label", t("Edit skill {name}", { name: skill.title }));
+      return edit;
+    }
+    const tools = library ? el("div", { class: "specialist-skill-tools" },
+      (() => { const b = el("button", { class: "btn secondary specialist-mini-btn", onclick: () => open() }, icon("plus", 12, 2), el("span", { text: t("New skill") })); b.type = "button"; return b; })(),
+      (() => { const b = el("button", { class: "btn secondary specialist-mini-btn", onclick: () => importSkillFile(draft => open(draft, true), message => { libraryError.textContent = message; }) },
+        icon("file", 12, 2), el("span", { text: t("Import SKILL.md") })); b.type = "button"; return b; })()) : null;
     const search = el("input"); search.type = "search"; search.value = skillQuery; search.placeholder = t("Search skills"); search.setAttribute("aria-label", t("Search skills"));
     search.addEventListener("input", () => { skillQuery = search.value; paint(); }); paint();
     return el("section", { class: "agent-preview-skills specialist-chapter" }, el("div", { class: "agent-preview-section-heading" }, el("h2", { class: "specialist-chapter-title", text: t("Pinned skills") }), count),
-      el("p", { class: "note", text: t("Skills guide the specialist. They do not enable tools or increase access.") }), budget, search, content);
+      el("p", { class: "note", text: t("Skills guide the specialist. They do not enable tools or increase access.") }), budget,
+      el("div", { class: "specialist-skill-bar" }, search, ...(tools ? [tools] : [])), libraryError, content);
   };
   const editor = (agent: Example) => {
     const error = el("p", { class: "agent-preview-error", text: saveError }); error.setAttribute("role", "alert");

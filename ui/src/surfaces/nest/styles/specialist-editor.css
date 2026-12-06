@@ -38,7 +38,7 @@ section.agent-preview .specialist-skill-item input[type="checkbox"] { flex: none
 section.agent-preview .specialist-skill-text { display: grid; gap: 2px; min-width: 0; }
 section.agent-preview .specialist-skill-item details { margin-left: 26px; font-size: var(--text-s); color: var(--fg-dim); }
 section.agent-preview .specialist-skill-item summary { cursor: pointer; width: max-content; }
-section.agent-preview .specialist-skill-item details > p { margin: 6px 0 0; max-height: 220px; overflow-y: auto; white-space: pre-wrap; color: var(--fg); line-height: 1.5; }
+section.agent-preview .specialist-skill-item details > :is(p, pre) { margin: 6px 0 0; max-height: 220px; overflow-y: auto; white-space: pre-wrap; color: var(--fg); line-height: 1.5; }
 section.agent-preview .agent-preview-skill-list > .note { padding: 12px 0; }
 
 section.agent-preview .specialist-engine > summary { display: flex; align-items: center; gap: 10px; min-height: 32px; list-style: none; cursor: pointer; color: var(--fg); }
@@ -80,3 +80,15 @@ section.agent-preview :is(.specialist-skill-item, .specialist-trust-check) summa
 section.agent-preview :is(.specialist-skill-item, .specialist-trust-check) summary::-webkit-details-marker { display: none; }
 section.agent-preview :is(.specialist-skill-item, .specialist-trust-check) summary::before { content: ""; width: 5px; height: 5px; border-right: 1px solid currentColor; border-bottom: 1px solid currentColor; transform: rotate(-45deg); transition: transform 160ms ease-out; }
 section.agent-preview :is(.specialist-skill-item, .specialist-trust-check) details[open] > summary::before { transform: rotate(45deg); }
+
+/* The user's own skills (SPEC-7b): search with New and Import beside it, a Yours tag, an Edit button. */
+section.agent-preview .specialist-skill-bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+section.agent-preview .specialist-skill-bar > input[type="search"] { flex: 1 1 220px; min-width: 0; }
+section.agent-preview .specialist-skill-tools { display: flex; gap: 6px; }
+section.agent-preview .specialist-skill-text strong { display: inline-flex; align-items: center; gap: 8px; }
+section.agent-preview .specialist-skill-own {
+  padding: 1px 7px; border: 1px solid var(--border-hover); border-radius: 999px;
+  font-size: 10.5px; font-weight: 600; color: var(--fg-dim);
+}
+section.agent-preview .specialist-skill-more { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+section.agent-preview .specialist-skill-more > details { flex: 1; min-width: 0; }

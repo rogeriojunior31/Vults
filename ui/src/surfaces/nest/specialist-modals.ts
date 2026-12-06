@@ -29,7 +29,7 @@ function downloadFile(filename: string, content: string, mime: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-function openModalShell(title: string, iconName: IconName, bodyNodes: HTMLElement[], footerNodes: HTMLElement[] = []): () => void {
+export function openModalShell(title: string, iconName: IconName, bodyNodes: HTMLElement[], footerNodes: HTMLElement[] = []): () => void {
   const host = document.body;
   const close = () => {
     overlay.remove();
