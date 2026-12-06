@@ -3,8 +3,7 @@ import type { NewRoutine, RoutineAccessPreview, RoutineList, RoutineRun, Routine
 import { el } from "../../dom";
 import { locale, t } from "../../i18n";
 import { nextRunWords, outcomeWords, refusal, scheduleWords } from "../../chat/scheduled-mark";
-import { speciesSet } from "../../character/flock";
-import { dress } from "../../character/looks";
+import { specialistSpriteSet } from "../../character/warriors";
 import { drawFrame, frameAt } from "../../character/sprites";
 import { icon } from "../../island/icons";
 import { initialDraft, renderRoutineEditor, type EditorDraft } from "./routines-editor";
@@ -35,7 +34,7 @@ function birdIcon(species: string, look: string): HTMLElement {
   canvas.setAttribute("aria-hidden", "true");
   const ctx = typeof canvas.getContext === "function" ? canvas.getContext("2d") : null;
   if (ctx) {
-    const set = dress(speciesSet(species), look);
+    const { set } = specialistSpriteSet(species, look);
     const frame = frameAt(set.clips.idle, 0);
     const left = Math.min(...frame.layers.map(([, x]) => x));
     const top = Math.min(...frame.layers.map(([, , y]) => y));

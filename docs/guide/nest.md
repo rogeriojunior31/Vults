@@ -122,8 +122,15 @@ Built-in profiles remain unchanged: a template's instructions, skills and look s
 The space the instructions and pinned skills take reads as a percentage. A specialist at work shows
 **Show in Flock** under **Live activity**, and its session card in the Flock offers **Specialist
 profile**, back to this tab.
-In **Appearance**, choose a **Species** and an **Accessory**; the preview uses the same sprites as
-the flock. Accessories are fixed choices, including **None**, without seasonal changes.
+In **Appearance**, **Type** picks **Vults** or **Vults Warriors**. A Vult is a bird: choose a
+**Species** and an **Accessory**; the preview uses the same sprites as the flock. Accessories are
+fixed choices, including **None**, without seasonal changes. A Warrior is a figure of its own, not
+a species or an accessory: eight of them, each of a real vulture species (the Knight of the black
+vulture, the Pyromancer of the bearded vulture, the Hunter of the turkey vulture, the Cleric of the
+king vulture, the Barbarian of the Andean condor, the Sorcerer of the Egyptian vulture, the Assassin
+of the lappet-faced vulture, the Vanguard of the griffon vulture). It stands where a bird perches,
+a little taller than Zeca: on the island's wire, in the Flock, in its chat and on its card. The
+built-in Developer, Reviewer and Researcher are the Knight, the Pyromancer and the Hunter.
 The card shows the saved appearance after saving. In **Pinned skills**, choose from the built-in
 skills and review their literal content and revision. A built-in skill is kept as saved with its
 revision. A skill from your library (yours or a pack's) lives in one place, a folder per skill in

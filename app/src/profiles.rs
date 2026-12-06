@@ -154,7 +154,7 @@ pub async fn agent_profiles(app: tauri::AppHandle, window: tauri::Webview) -> Re
                 title: p.title.into(),
                 about: p.about.into(),
                 species: p.species.into(),
-                look: "none".into(),
+                look: p.look.into(),
                 instructions: p.instructions.into(),
                 built_in: true,
                 skills: preset_skills(p),

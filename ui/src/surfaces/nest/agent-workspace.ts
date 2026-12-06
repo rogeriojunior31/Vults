@@ -3,8 +3,9 @@ import type { AgentGithubGrant, AgentDefaults, AgentPreferenceEdit, AgentProfile
 import type { SessionView } from "../../view.gen";
 import { el } from "../../dom";
 import { t } from "../../i18n";
-import { SPECIES, speciesSet } from "../../character/flock";
-import { dress, LOOK_GROUPS } from "../../character/looks";
+import { SPECIES } from "../../character/flock";
+import { LOOK_GROUPS } from "../../character/looks";
+import { WARRIORS, isWarriorLook, specialistSpriteSet, warriorEntry } from "../../character/warriors";
 import { Scene, FOCUS_SCENE } from "../../island/scene";
 import { icon } from "../../island/icons";
 import { brandTile, packMark } from "../../brands";
@@ -95,7 +96,7 @@ const engineMark = (id: string, name: string, size = 24) => {
 /** Zeca, pinned first in the roster: his own card is his detail, and Settings stays his editor. */
 export interface ZecaLead { element: HTMLElement; on(): boolean; face(): HTMLCanvasElement; watch(change: () => void): void }
 const ZECA = "zeca";
-const face = (agent: Example) => faceCanvas(dress(speciesSet(agent.species), agent.look));
+const face = (agent: Example) => faceCanvas(specialistSpriteSet(agent.species, agent.look).set);
 
 export function createAgentWorkspace(presets: AgentProfile[], backend: AgentWorkspaceBackend) {
   const root = el("section", { class: "agent-preview" });
@@ -148,19 +149,30 @@ export function createAgentWorkspace(presets: AgentProfile[], backend: AgentWork
   let paintRoom = () => {};
   const scene = new Scene({ ...FOCUS_SCENE, width: 192, height: 176, wire: null, zeca: { x: 48, wire: 148, scale: 4 }, emotes: false });
   scene.setActive(false);
+  // A Warrior is drawn on the flock's grid: the same scene and scale as a bird, the same height.
+  let showingWarrior = false;
   const motion = () => scene.setActive(active && !document.hidden && root.isConnected && !!root.querySelector(".agent-preview-hero"));
   document.addEventListener("visibilitychange", motion);
-  const portrait = (agent: Example) => {
-    scene.update([], null, { clip: "idle", agent: "other", set: dress(speciesSet(agent.species), agent.look) });
+  const syncPortrait = (node: HTMLElement, species: string, look: string) => {
+    const { set, warrior } = specialistSpriteSet(species, look);
+    showingWarrior = !!warrior;
+    scene.update([], null, { clip: "idle", agent: "other", alone: true, set });
     scene.canvas.setAttribute("aria-hidden", "true");
+    node.replaceChildren(scene.canvas);
+    motion();
+  };
+  const portrait = (agent: Example) => {
     const node = button("", () => {
-      if (!document.body.classList.contains("still") && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) scene.react("hello");
+      if (!document.body.classList.contains("still") && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        scene.react(showingWarrior ? "signature" : "hello");
+      }
     });
     node.className = "agent-profile-character agent-preview-hero";
     node.setAttribute("aria-label", t("Greet {name}", { name: nameOf(agent) || t("Create specialist") }));
-    node.append(scene.canvas);
+    syncPortrait(node, agent.species, agent.look);
     node.addEventListener("pointerenter", () => scene.lookAt("front"));
-    node.addEventListener("pointerleave", () => scene.lookAt(null)); return node;
+    node.addEventListener("pointerleave", () => scene.lookAt(null));
+    return node;
   };
   const field = (label: string, value: string, update: (value: string) => void, multiline = false) => {
     const input = multiline ? el("textarea") : el("input"); input.value = value;
@@ -354,12 +366,51 @@ export function createAgentWorkspace(presets: AgentProfile[], backend: AgentWork
     // The bird is the specialist: its name and look lead the page, beside it, not in a form row.
     const nameInput = name.querySelector("input")!; nameInput.placeholder = t("Name your specialist");
     name.className = "specialist-identity-name"; name.querySelector("span")!.className = "sr-only";
-    const looks = el("div", { class: "specialist-identity-looks" },
-      select(t("Species"), SPECIES.map(s => [s.id, t(s.name)]), agent.species, value => { agent.species = value; scene.update([], null, { clip: "idle", agent: "other", set: dress(speciesSet(value), agent.look) }); }),
-      select(t("Accessory"), LOOK_GROUPS.flatMap(g => g.looks).filter(l => l.value !== "auto").map(l => [l.value, t(l.label)]), agent.look, value => { agent.look = value; scene.update([], null, { clip: "idle", agent: "other", set: dress(speciesSet(agent.species), value) }); }));
-    const identity = el("section", { class: `specialist-identity${defaultsOnly ? " is-compact" : ""}` }, portrait(agent), el("div", { class: "specialist-identity-body" },
+    const hero = portrait(agent);
+    let kind: "vults" | "warriors" = isWarriorLook(agent.look) ? "warriors" : "vults";
+    const classicLooks: [string, string][] = LOOK_GROUPS.flatMap(g => g.looks)
+      .filter(l => l.value !== "auto")
+      .map((l): [string, string] => [l.value, t(l.label)]);
+    const warriorOptions: [string, string][] = WARRIORS.map((w): [string, string] => [w.lookId, t(w.label)]);
+    const looksSlot = el("div", { class: "specialist-identity-looks" });
+    const paintLooks = () => {
+      const typeSelect = select(t("Type"), [["vults", "Vults"], ["warriors", "Vults Warriors"]], kind, value => {
+        kind = value === "warriors" ? "warriors" : "vults";
+        if (kind === "warriors") {
+          const picked = warriorEntry(agent.look) ?? WARRIORS.find(w => w.species === agent.species) ?? WARRIORS[0];
+          agent.look = picked.lookId;
+          agent.species = picked.species;
+        } else if (isWarriorLook(agent.look)) {
+          agent.look = "none";
+        }
+        syncPortrait(hero, agent.species, agent.look);
+        paintLooks();
+      });
+      if (kind === "warriors") {
+        const picked = warriorEntry(agent.look) ?? WARRIORS[0];
+        const warriorSelect = select(t("Warrior"), warriorOptions, picked.lookId, value => {
+          const next = warriorEntry(value);
+          agent.look = value;
+          if (next) agent.species = next.species;
+          syncPortrait(hero, agent.species, agent.look);
+        });
+        looksSlot.replaceChildren(typeSelect, warriorSelect);
+      } else {
+        const speciesSelect = select(t("Species"), SPECIES.map(s => [s.id, t(s.name)]), agent.species, value => {
+          agent.species = value;
+          syncPortrait(hero, value, agent.look);
+        });
+        const accessorySelect = select(t("Accessory"), classicLooks, isWarriorLook(agent.look) ? "none" : agent.look, value => {
+          agent.look = value;
+          syncPortrait(hero, agent.species, value);
+        });
+        looksSlot.replaceChildren(typeSelect, speciesSelect, accessorySelect);
+      }
+    };
+    paintLooks();
+    const identity = el("section", { class: `specialist-identity${defaultsOnly ? " is-compact" : ""}` }, hero, el("div", { class: "specialist-identity-body" },
       ...(defaultsOnly ? [el("p", { class: "specialist-identity-title", text: nameOf(original ?? agent) }),
-        el("p", { class: "note", text: t("A template keeps its instructions, skills and look. Here you choose how its conversations run.") })] : [name, looks])));
+        el("p", { class: "note", text: t("A template keeps its instructions, skills and look. Here you choose how its conversations run.") })] : [name, looksSlot])));
     const chapter = (title: string, note: string, ...body: HTMLElement[]) =>
       el("section", { class: "specialist-chapter" }, el("h2", { class: "specialist-chapter-title", text: title }), el("p", { class: "note", text: note }), ...body);
     const personality = chapter(t("Personality"), t("What this specialist does and how it answers. Tone, length and language add one line at the end of the instructions."), instructions, styleChips);

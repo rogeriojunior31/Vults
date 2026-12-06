@@ -9,8 +9,7 @@ import { Clock } from "../clock"; import { CLI_ENGINES, isCliEngine, SIGN_IN } f
 import { chatCaps } from "../capabilities.gen";
 import { buildChatPlanCard, createPlanBanner, paintAccessPicker, paintPlanBanner, planCapability } from "../chat/plan-mode";
 import { sameSession } from "../session-key";
-import { dress } from "../character/looks";
-import { speciesSet } from "../character/flock";
+import { specialistSpriteSet } from "../character/warriors";
 import { type SpriteSet } from "../character/sprites";
 import { ZECA } from "../character/zeca";
 import { dashes, faceImage, flightStrip } from "../chat/perch-art";
@@ -798,7 +797,7 @@ export class ChatPanel {
 
   specialistAppearance(): SpriteSet | null {
     const profile = this.opts.specialist;
-    return profile ? dress(speciesSet(profile.species), profile.look) : null;
+    return profile ? specialistSpriteSet(profile.species, profile.look).set : null;
   }
 
   /** Which bird talks: the API chat is Claude too. */

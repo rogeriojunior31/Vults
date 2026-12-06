@@ -598,7 +598,7 @@ export class Scene {
     const name = f.roosting ? "sleep" : (f.emote ?? extraEmote);
     const clip = name && this.layout.emotes ? (f.set.emotes?.[name] ?? reactionEmoteClip(f.set, name)) : undefined;
     // Asleep the head is turned back onto the back, its own part: the mark sits over its crown.
-    const head = shot.frame.layers.find(([part]) => part.startsWith("head") || part === "sleep_head");
+    const head = shot.frame.layers.find(([part]) => part.startsWith("head") || part === "sleep_head" || /^f\d+$/.test(part));
     if (!clip || !head || shot.flip) return Infinity;
     const mark = frameAt(clip, now);
     const size = extent(f.set, mark);

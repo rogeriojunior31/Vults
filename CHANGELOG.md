@@ -72,6 +72,7 @@ What changed in each release, newest first. Each release's notes on GitHub come 
 
 ### Added
 
+- **Specialists**: Vults Warriors. A specialist is a Vult (a species and an accessory) or one of eight Warriors, each of a real vulture species, drawn at more detail than the birds and standing a little taller than Zeca. A Warrior goes wherever the specialist's bird goes: the island's wire, the Flock, its chat, its card and its scheduled tasks. The built-in Developer, Reviewer and Researcher are the Knight, the Pyromancer and the Hunter.
 - **Flock**: Claude Desktop's conversations are told from Claude Code's. Claude Desktop runs a Claude Code of its own per conversation, which runs the same hooks; its sessions now carry a **Claude Desktop** tag (from `CLAUDE_CODE_ENTRYPOINT`), and one with no folder is named *Claude Desktop* instead of `scratch-2026-…`.
 - **Agents**: **Sign in** for Copilot CLI (`copilot login`) and Kimi Code (`kimi login`), from each agent's page in **Settings → Agents**.
 - **Settings → General → Antigravity usage**: the read of Antigravity's plan usage (`agy usage`) now has its own switch, as Codex's and Claude's have, and the network gate asks it; it was read unasked before. Off on a new install; an update keeps it on where agy is installed.

@@ -3,8 +3,7 @@ import type { AgentProfile } from "../../bridge";
 import type { SessionView } from "../../view.gen";
 import { el } from "../../dom";
 import { t, tk } from "../../i18n";
-import { speciesSet } from "../../character/flock";
-import { dress } from "../../character/looks";
+import { specialistSpriteSet } from "../../character/warriors";
 import { drawFrame, frameAt } from "../../character/sprites";
 import { icon, type IconName } from "../../island/icons";
 import { statusText } from "../../island/views";
@@ -170,8 +169,10 @@ function birdFace(profile: AgentProfile, column: SpecialistColumn): HTMLCanvasEl
   const ctx = canvas.getContext?.("2d");
   if (!ctx) return canvas;
 
-  const set = dress(speciesSet(profile.species), profile.look);
-  const clip = (column === "asleep" ? set.clips.sleep : undefined) ?? set.clips.idle;
+  const { set, warrior } = specialistSpriteSet(profile.species, profile.look);
+  const clip = warrior
+    ? (column === "working" ? set.clips.edit : column === "done" ? set.clips.done : set.clips.idle)
+    : ((column === "asleep" ? set.clips.sleep : undefined) ?? set.clips.idle);
   const frame = frameAt(clip, 0);
   const left = Math.min(...frame.layers.map(([, x]) => x));
   const top = Math.min(...frame.layers.map(([, , y]) => y));

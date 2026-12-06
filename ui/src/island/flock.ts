@@ -7,6 +7,8 @@ import type { SessionView } from "../bridge";
 import { sessionKey } from "../session-key";
 import { speciesSet, type Rig } from "../character/flock";
 import { dress } from "../character/looks";
+import { specialistSpriteSet } from "../character/warriors";
+import type { SpriteSet } from "../character/sprites";
 
 let zeca = "atratus";
 export const zecaSpecies = (): string => zeca;
@@ -52,8 +54,8 @@ export function assignSpecies(shown: SessionView[]): void {
 export const zecaSet = (): Rig => dress(speciesSet(zecaSpecies()), look);
 /** The sprite set of a session's bird, by its key ("agent:id"). Zeca wears a look, and a
  *  specialist's run its profile's (UX8-PROJ); every other bird none. */
-export const speciesOf = (k: string): Rig => {
+export const speciesOf = (k: string): SpriteSet => {
   const bird = assigned.get(k);
   if (!bird) return speciesSet(zecaSpecies());
-  return bird.look ? dress(speciesSet(bird.species), bird.look) : speciesSet(bird.species);
+  return specialistSpriteSet(bird.species, bird.look).set;
 };

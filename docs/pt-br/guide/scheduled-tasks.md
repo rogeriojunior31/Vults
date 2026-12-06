@@ -1,5 +1,5 @@
 # Tarefas agendadas
-<!-- source: 97524f4bee40 -->
+<!-- source: 29d7e2b4c202 -->
 
 Uma tarefa agendada é um prompt que um dos seus especialistas roda num horário, sem janela aberta:
 uma revisão diária às 18:00, uma verificação a cada seis horas ou uma execução única. Enquanto ela
@@ -16,7 +16,8 @@ lista, mostrando a contagem de tarefas) ou **Configurações → Chat e voz → 
 1. **O quê**: o título da tarefa, o prompt e uma pasta opcional (vazia usa o projeto do especialista).
 2. **Quando**: **Uma vez**, **Todo dia**, **Dias úteis**, **Toda semana em…** ou **A cada N horas** (1 a 24).
 3. **Quem faz**: qualquer perfil de especialista, mostrando o motor e o nível de acesso dele.
-4. **O urubu**: espécie e acessório com uma prévia animada ao vivo. Começa como o pássaro do
+4. **O urubu**: **Vults** (uma espécie e um acessório) ou **Vults Warriors** (um dos oito
+   Warriors), com uma prévia animada ao vivo. Começa como o pássaro do
    próprio especialista; mudar aqui altera apenas esta tarefa.
 5. **Cada execução**: **Uma nova conversa** (padrão) ou **Continuar a última**.
 6. **Se precisar de você**: quanto tempo um card espera antes de parar a execução (1 a 1440 minutos,

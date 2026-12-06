@@ -8,6 +8,10 @@ use std::borrow::Cow;
 
 use serde::{Deserialize, Deserializer, Serialize, Serializer, de::Error as _};
 
+#[path = "warrior.rs"]
+mod warrior;
+pub use warrior::Warrior;
+
 /// A day in the user's own calendar (their time zone, not UTC).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Date {
@@ -186,6 +190,8 @@ pub enum Outfit {
     ChromeChain,
     EyePatch,
     Combo(Hat, Face),
+    /// A specialist drawn as a [`Warrior`]: the whole figure, nothing to pair it with.
+    Warrior(Warrior),
 }
 
 impl Outfit {
@@ -275,6 +281,7 @@ impl Outfit {
             Outfit::Auto => Cow::Borrowed("auto"),
             Outfit::None => Cow::Borrowed("none"),
             Outfit::Combo(hat, face) => Cow::Owned(format!("{}+{}", hat.id(), face.id())),
+            Outfit::Warrior(w) => Cow::Borrowed(w.id()),
             other => Cow::Borrowed(
                 other
                     .hat()
@@ -289,6 +296,7 @@ impl Outfit {
         match id {
             "auto" => Some(Outfit::Auto),
             "none" => Some(Outfit::None),
+            _ if Warrior::parse(id).is_some() => Warrior::parse(id).map(Outfit::Warrior),
             _ => {
                 if let Some((left, right)) = id.split_once('+') {
                     if right.contains('+') {
@@ -394,6 +402,7 @@ impl ts_rs::TS for Outfit {
             "eye-patch",
         ]
         .into_iter()
+        .chain(Warrior::ALL.map(Warrior::id))
         .map(|s| format!("{s:?}"))
         .collect::<Vec<_>>()
         .join(" | ");
@@ -631,6 +640,8 @@ mod tests {
             | ChromeChain
             | EyePatch
             | Combo(_, _) => o,
+            // Not Zeca's: a specialist's, in its own picker (`warrior.rs`).
+            Warrior(_) => o,
         };
         let all = [
             Auto,

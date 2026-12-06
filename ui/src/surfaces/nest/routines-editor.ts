@@ -3,8 +3,9 @@ import type { NewRoutine, RoutineAccessPreview, RoutineSpecialist, RoutineTask }
 import { el } from "../../dom";
 import { t, tk } from "../../i18n";
 import { refusal } from "../../chat/scheduled-mark";
-import { SPECIES, speciesSet } from "../../character/flock";
-import { dress, LOOK_GROUPS } from "../../character/looks";
+import { SPECIES } from "../../character/flock";
+import { LOOK_GROUPS } from "../../character/looks";
+import { WARRIORS, isWarriorLook, specialistSpriteSet, warriorEntry } from "../../character/warriors";
 import { FOCUS_SCENE, Scene } from "../../island/scene";
 
 export interface EditorApi {
@@ -163,7 +164,7 @@ function vulturePreview(): { element: HTMLElement; show: (species: string, look:
       box.dataset.species = species;
       box.dataset.look = look;
       if (!scene) return;
-      const set = dress(speciesSet(species), look);
+      const { set } = specialistSpriteSet(species, look);
       scene.update([], null, { clip: set.clips.fly ? "fly" : "idle", agent: "other", set });
       scene.setActive(active && !document.hidden);
     },
@@ -291,19 +292,31 @@ export function renderRoutineEditor(opts: {
       : null;
     const who = el("section", { class: "routine-section" }, el("h3", { text: t("3. Who does it") }), whoSelect, whoInfo);
 
-    const speciesSelect = selectControl(t("Species"), SPECIES.map((s) => [s.id, t(s.name)]), draft.species, (val) => {
-      draft.species = val;
-      draft.customBird = val !== (spec?.species ?? "") || draft.look !== (spec?.look ?? "none");
+    const pick = (species: string, look: string) => {
+      draft.species = species;
+      draft.look = look;
+      draft.customBird = species !== (spec?.species ?? "") || look !== (spec?.look ?? "none");
       preview.show(draft.species, draft.look, active());
       paint();
+    };
+    // Vults or Vults Warriors, as the specialist's editor offers them: a Warrior is a figure of
+    // its own, not a species or an accessory.
+    const warrior = isWarriorLook(draft.look);
+    const birdKind = selectControl(t("Type"), [["vults", "Vults"], ["warriors", "Vults Warriors"]], warrior ? "warriors" : "vults", (val) => {
+      if (val === "warriors") {
+        const w = WARRIORS.find((x) => x.species === draft.species) ?? WARRIORS[0];
+        pick(w.species, w.lookId);
+      } else pick(draft.species, "none");
     });
-    const lookOptions = LOOK_GROUPS.flatMap((g) => g.looks).filter((l) => l.value !== "auto").map((l): [string, string] => [l.value, t(l.label)]);
-    const lookSelect = selectControl(t("Accessory"), lookOptions, draft.look, (val) => {
-      draft.look = val;
-      draft.customBird = draft.species !== (spec?.species ?? "") || val !== (spec?.look ?? "none");
-      preview.show(draft.species, draft.look, active());
-      paint();
-    });
+    const birdSelects = warrior
+      ? [selectControl(t("Warrior"), WARRIORS.map((w): [string, string] => [w.lookId, t(w.label)]), draft.look, (val) => {
+          const w = warriorEntry(val);
+          if (w) pick(w.species, w.lookId);
+        })]
+      : [
+          selectControl(t("Species"), SPECIES.map((x) => [x.id, t(x.name)]), draft.species, (val) => pick(val, draft.look)),
+          selectControl(t("Accessory"), LOOK_GROUPS.flatMap((g) => g.looks).filter((l) => l.value !== "auto").map((l): [string, string] => [l.value, t(l.label)]), draft.look, (val) => pick(draft.species, val)),
+        ];
     const overridden = Boolean(spec && (draft.species !== spec.species || draft.look !== spec.look));
     const resetBird = overridden && spec
       ? el("button", { class: "btn secondary", text: t("Use specialist's bird"), onclick: () => {
@@ -320,8 +333,8 @@ export function renderRoutineEditor(opts: {
       el("div", { class: "routine-vulture-row" },
         preview.element,
         el("div", { class: "routine-vulture-fields" },
-          speciesSelect,
-          lookSelect,
+          birdKind,
+          ...birdSelects,
           el("p", { class: "note", text: overridden ? t("Custom bird for this task only.") : t("Follows the specialist's bird.") }),
           resetBird,
         ),

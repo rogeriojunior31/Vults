@@ -29,7 +29,7 @@ pub(crate) async fn specialist_snapshot(profile: &str) -> Result<Snapshot, Strin
             about: preset.about.into(),
             instructions: preset.instructions.into(),
             species: preset.species.into(),
-            look: "none".into(),
+            look: preset.look.into(),
             skills: crate::profiles::preset_skills(preset),
         });
     }
