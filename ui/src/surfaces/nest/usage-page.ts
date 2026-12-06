@@ -11,6 +11,8 @@ import { el } from "../../dom";
 import { locale, t } from "../../i18n";
 import { money, tokens } from "../../cost";
 import { brandMark } from "../../brands";
+import { icon } from "../../island/icons";
+import { shareBar } from "../../share-bar";
 import { viewState } from "./view-state";
 import { areas, monotone } from "./usage-bands";
 
@@ -348,6 +350,18 @@ function shares(totals: [string, number][], measure: Measure, chart: HTMLElement
   return el("div", { class: "uc-shares" }, bar, legend);
 }
 
+/** Input, cache reads, cache writes and output: of the cost, or of the tokens. Four shades of the
+ *  text color, so no provider's color is borrowed for a kind. */
+function byType(hours: UsageHour[], view: Measure): HTMLElement {
+  const sum = (f: (h: UsageHour) => number) => hours.reduce((s, h) => s + f(h), 0);
+  const shade = (n: number) => `color-mix(in srgb, var(--fg) ${n}%, transparent)`;
+  const parts = view === "cost"
+    ? [[t("Input"), sum(h => h.cost.input)], [t("Cache read"), sum(h => h.cost.cacheRead)], [t("Cache write"), sum(h => h.cost.cacheWrite)], [t("Output"), sum(h => h.cost.output)]] as const
+    : [[t("Input"), sum(h => h.input)], [t("Cache read"), sum(h => h.cacheRead)], [t("Cache write"), sum(h => h.cacheWrite5m + h.cacheWrite1h)], [t("Output"), sum(h => h.output)]] as const;
+  return shareBar(view === "cost" ? t("Cost by type") : t("Tokens by type"),
+    parts.map(([label, value], i) => ({ label, value, text: fmt(value, view), color: shade([28, 48, 72, 96][i]!) })));
+}
+
 export function createUsagePage(load: UsageBackend): { element: HTMLElement; refresh: () => void } {
   let saved: { range?: Range; measure?: Measure } = {};
   try { saved = JSON.parse(localStorage.getItem(KEY) ?? "{}"); } catch { /* defaults */ }
@@ -390,6 +404,10 @@ export function createUsagePage(load: UsageBackend): { element: HTMLElement; ref
           }),
         ], machine, v => { machine = v; paint(); }, t("Machine"))]
       : [];
+    const again = el("button", { class: "usage-seg-item usage-again", onclick: () => refresh() }, icon("refresh", 14, 2));
+    again.setAttribute("aria-label", t("Read the usage again"));
+    again.title = t("Read the usage again");
+    again.disabled = loading;
     const head = el("header", { class: "activity-heading" },
       el("div", {},
         // With a distro's rows here, the page is no longer this computer's alone.
@@ -398,7 +416,8 @@ export function createUsagePage(load: UsageBackend): { element: HTMLElement; ref
       el("div", { class: "usage-controls" },
         ...machines,
         choice<Measure>([["cost", t("Cost")], ["tokens", t("Tokens")]], measure, v => { measure = v; keep(); paint(); }, t("Show cost or tokens")),
-        choice<Range>([["24h", t("24 hours")], ["7d", t("7 days")], ["30d", t("30 days")], ["90d", t("90 days")]], range, v => { range = v; keep(); refresh(); }, t("Period"))));
+        choice<Range>([["24h", t("24 hours")], ["7d", t("7 days")], ["30d", t("30 days")], ["90d", t("90 days")]], range, v => { range = v; keep(); refresh(); }, t("Period")),
+        el("div", { class: "usage-seg" }, again)));
     element.classList.toggle("loading", loading && !!got);
     element.setAttribute("aria-busy", String(loading));
     if (failed !== null && !got) {
@@ -458,8 +477,10 @@ export function createUsagePage(load: UsageBackend): { element: HTMLElement; ref
       return { provider, model, tokens: list.reduce((s, h) => s + tokensOf(h), 0), cost: list.reduce((s, h) => s + costOf(h), 0), replies: list.reduce((s, h) => s + h.replies, 0), src };
     }).sort((a, b) => (view === "cost" ? b.cost - a.cost : b.tokens - a.tokens));
     const peak = Math.max(...rows.map(r => (view === "cost" ? r.cost : r.tokens)), 0);
+    const whole = rows.reduce((acc, r) => acc + (view === "cost" ? r.cost : r.tokens), 0);
+    const shareOf = (v: number) => (!whole ? "—" : v / whole < 0.001 ? "<0.1%" : `${(Math.round((v / whole) * 1000) / 10).toLocaleString(locale())}%`);
     const table = el("table", { class: "usage-table" },
-      el("thead", {}, el("tr", {}, ...[t("Model"), t("Replies"), t("Tokens"), t("Cost"), t("Source")].map(h => el("th", { text: h })))),
+      el("thead", {}, el("tr", {}, ...[t("Model"), t("Replies"), t("Tokens"), t("Cost"), t("Share"), t("Source")].map(h => el("th", { text: h })))),
       el("tbody", {}, ...rows.map(r => {
         const value = view === "cost" ? r.cost : r.tokens;
         const fill = el("span", { class: "usage-model-bar" });
@@ -471,6 +492,7 @@ export function createUsagePage(load: UsageBackend): { element: HTMLElement; ref
           el("td", { text: r.replies.toLocaleString(locale()) }),
           el("td", { text: tokens(r.tokens) }),
           el("td", { text: r.src === "unpriced" ? "—" : money(r.cost) }),
+          el("td", { class: "usage-share-cell", text: view === "cost" && r.src === "unpriced" ? "—" : shareOf(value) }),
           el("td", { class: `usage-source ${r.src}`, text: sourceWord(r.src) }));
       })));
     element.replaceChildren(head, ...failNote,
@@ -486,6 +508,7 @@ export function createUsagePage(load: UsageBackend): { element: HTMLElement; ref
         tile(t("Fresh input"), tokens(sum(h => h.input + h.cacheWrite5m + h.cacheWrite1h)), t("Input not read from the cache, including what was written to it.")),
         tile(t("Output"), tokens(sum(h => h.output))),
         tile(t("Cache savings"), unpricedTokens === total ? "—" : money(sum(h => h.cost.savings)), t("What the cached input would have cost as fresh input, at API prices."))),
+      byType(shown, view),
       el("div", { class: "usage-table-wrap" }, table));
   };
 

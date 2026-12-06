@@ -5,6 +5,7 @@ import { labOn } from "../../../labs";
 import { openLinksRow } from "../open-links";
 import { button, row, toggle, withDefault } from "../pieces";
 import { createRestoreDefaults } from "../restore-defaults";
+import { usageRow } from "../usage-rows";
 import type { PriceOverride, SettingsPageContext } from "./context";
 import { dropdown, segmented } from "./controls";
 
@@ -264,36 +265,9 @@ export function generalPage(ctx: SettingsPageContext): HTMLElement[] {
     el(
       "section",
       { class: "card rows" },
-      row(
-        t("Codex usage"),
-        // With WSL distros on, the switch also covers the accounts signed in there: said here,
-        // where it is turned on.
-        labOn(state.labs, "wsl")
-          ? t("Shows your Codex plan's usage. Asks codex every 5 minutes, which reaches OpenAI; the codex of each WSL distro you turned on is asked too, for the account signed in there. Off, nothing is asked.")
-          : t("Shows your Codex plan's usage. Asks codex every 5 minutes, which reaches OpenAI. Off, nothing is asked."),
-        toggle(withDefault("codexUsage", state.codexUsage), async (on) => {
-          await Bridge.setCodexUsage(on);
-          state.codexUsage = on;
-        }),
-      ),
-      row(
-        t("Antigravity usage"),
-        t("Shows your Antigravity plan's usage. Asks agy every few minutes, which reaches Google. Off, nothing is asked."),
-        toggle(withDefault("antigravityUsage", state.antigravityUsage), async (on) => {
-          await Bridge.setAntigravityUsage(on);
-          state.antigravityUsage = on;
-        }),
-      ),
-      row(
-        t("Claude usage"),
-        labOn(state.labs, "wsl")
-          ? t("Reads your Claude plan's usage via Claude Code every 5 minutes, and its banked resets with Claude Code's sign-in, sent only to Anthropic; no prompt sent, nothing spent without your click. The same is read for the Claude Code of each WSL distro you turned on, with the sign-in of that distro's Claude Code. Session reports work when off.")
-          : t("Reads your Claude plan's usage via Claude Code every 5 minutes, and its banked resets with Claude Code's sign-in, sent only to Anthropic; no prompt sent, nothing spent without your click. Session reports work when off."),
-        toggle(withDefault("claudeUsage", state.claudeUsage), async (on) => {
-          await Bridge.setClaudeUsage(on);
-          state.claudeUsage = on;
-        }),
-      ),
+      usageRow(ctx, "codex"),
+      usageRow(ctx, "antigravity"),
+      usageRow(ctx, "claude"),
       row(
         t("Automatic model prices"),
         t("Checks models.dev every 15 minutes; no session data is sent. Estimates use standard API prices, cached up to 24 hours."),

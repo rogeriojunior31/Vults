@@ -40,8 +40,8 @@ function newConversationRows(ctx: SettingsPageContext): HTMLElement[] {
       dropdown<ChatProvider | null>(
         [
           { value: null, label: t("The last one used") },
-          { value: "claude", label: "Claude Code" },
-          { value: "codex", label: "Codex" },
+          { value: "claude", label: CLI_ENGINES.claude.name },
+          { value: "codex", label: CLI_ENGINES.codex.name },
           { value: "api", label: t("API provider") },
         ],
         withDefault("chatEngine", state.chatEngine),
@@ -78,34 +78,6 @@ function newConversationRows(ctx: SettingsPageContext): HTMLElement[] {
             ? { projects: state.projectOverrides.model, onJump: () => ctx.choosePage("projects") }
             : undefined,
         },
-      ),
-    );
-  }
-  rows.push(
-    row(
-      t("Name conversations with a model"),
-      t("After a Claude Code conversation's first reply, Claude's smallest model reads its first message and reply and names it. Off, a conversation keeps its first message as its title."),
-      toggle(withDefault("chatTitles", state.chatTitles), async (on) => {
-        await Bridge.setChatTitles(on);
-        state.chatTitles = on;
-      }),
-    ),
-  );
-  // Settling idle conversations comes with its Lab (T7): off, nothing is released.
-  if (labOn(state.labs, "resume-after-limit")) {
-    const days = (n: number) => (n === 1 ? t("After 1 day") : t("After {n} days", { n }));
-    rows.push(
-      row(
-        t("Settle idle conversations"),
-        t("A conversation left this long releases its engine's process. Nothing is deleted: your next message there resumes it."),
-        dropdown<number | null>(
-          [{ value: null, label: t("Never") }, ...[1, 3, 7, 14, 30].map((n) => ({ value: n, label: days(n) }))],
-          state.chatSettleDays,
-          async (v) => {
-            await Bridge.setChatSettleDays(v);
-            state.chatSettleDays = v;
-          },
-        ),
       ),
     );
   }
@@ -268,7 +240,7 @@ export function chatPage(ctx: SettingsPageContext): HTMLElement[] {
       class: "lede",
       text: t("How Zeca's chat asks, searches the web and listens. Its agents and providers are in Agents."),
     }),
-    el("h2", { class: "settings-group-title", text: t("Conversations") }),
+    el("h2", { class: "settings-group-title", text: t("New conversations") }),
     el(
       "section",
       { class: "card rows" },
@@ -335,14 +307,19 @@ export function chatPage(ctx: SettingsPageContext): HTMLElement[] {
             ]
           : []),
       ...(state.accessNote ? [el("p", { class: "note error", text: state.accessNote })] : []),
+    ),
+    el("h2", { class: "settings-group-title", text: t("When a plan runs out") }),
+    el(
+      "section",
+      { class: "card rows" },
       row(
         t("When a plan is at its limit"),
         t("New conversations start with this engine until the plan resets. One already going never switches."),
         dropdown<ChatProvider | null>(
           [
             { value: null, label: t("Keep the chosen engine") },
-            { value: "claude", label: "Claude Code" },
-            { value: "codex", label: "Codex" },
+            { value: "claude", label: CLI_ENGINES.claude.name },
+            { value: "codex", label: CLI_ENGINES.codex.name },
             { value: "api", label: t("API provider") },
           ],
           withDefault("chatFallback", state.chatFallback),
@@ -351,6 +328,21 @@ export function chatPage(ctx: SettingsPageContext): HTMLElement[] {
             state.chatFallback = v;
           },
         ),
+      ),
+      // Settling idle conversations is on Agents → Advanced, beside the engines it releases.
+      ...(labOn(state.labs, "resume-after-limit") ? [el("p", { class: "note", text: t("Idle conversations are settled from Agents, under Advanced.") })] : []),
+    ),
+    el("h2", { class: "settings-group-title", text: t("In a conversation") }),
+    el(
+      "section",
+      { class: "card rows" },
+      row(
+        t("Name conversations with a model"),
+        t("After a Claude Code conversation's first reply, Claude's smallest model reads its first message and reply and names it. Off, a conversation keeps its first message as its title."),
+        toggle(withDefault("chatTitles", state.chatTitles), async (on) => {
+          await Bridge.setChatTitles(on);
+          state.chatTitles = on;
+        }),
       ),
       row(
         t("Work log"),

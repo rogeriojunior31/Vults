@@ -22,7 +22,7 @@ import { handleOptionHotkey, isArmed, renderChatAskCard, shownAt } from "../card
 import { refuseAllowKey } from "./allow-key";
 import { renderFull } from "./markdown";
 import { copyTextButton } from "../clipboard";
-import { HIDDEN_MODELS_KEY, readHiddenModels } from "../model-prefs";
+import { FAVORITE_MODELS_KEY, HIDDEN_MODELS_KEY, readHiddenModels } from "../model-prefs";
 import { EFFORTS, modelName, readFavorites, renderModelPicker, running } from "../chat/model-picker";
 import { fallbackNote, paintPlanUsage, resumeOfferNode } from "../chat/plan-usage";
 import { locale, t, tk } from "../i18n";
@@ -452,10 +452,10 @@ export class ChatPanel {
       this.paintUsage();
     });
     window.addEventListener?.("resize", () => this.sizeMentions());
-    // Settings hides a model in another window: the picker follows.
+    // Settings hides or stars a model in another window: the picker follows.
     window.addEventListener?.("storage", (event: StorageEvent) => {
-      if (event.key !== HIDDEN_MODELS_KEY) return;
-      this.hiddenModels = readHiddenModels();
+      if (event.key !== HIDDEN_MODELS_KEY && event.key !== FAVORITE_MODELS_KEY) return;
+      this.hiddenModels = readHiddenModels(); this.favorites = readFavorites();
       if (this.modelOpen) this.paintHead();
     });
     this.setup.type = "button";

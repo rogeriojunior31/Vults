@@ -7,6 +7,9 @@ import { el } from "../dom";
 import { CLI_ENGINES, isCliEngine, SIGN_IN } from "../engines";
 import { t, tk } from "../i18n";
 import { icon } from "../island/icons";
+import { readCustomModels, saveFavorites } from "../model-prefs";
+
+export { readFavorites } from "../model-prefs";
 
 /** Every effort the CLIs share, as the picker names them. */
 export const EFFORTS: Record<string, string> = {
@@ -20,6 +23,13 @@ export const EFFORTS: Record<string, string> = {
 /** How a CLI engine stands, as its menu row says it. */
 const ENGINE_STATE = { "signed-in": tk("Signed in"), installed: tk("Installed"), missing: tk("Not installed") } as const;
 
+
+/** The Favorites view is the picker's own: the panel only repaints it (`on.favorites`). */
+let favoritesView = false;
+/** Where the rail's indicator stood at the last paint, so it slides from there. */
+let railAt = -1;
+/** One rail button's height and gap, in px (`.rail-item` in quick-footer.css). */
+const RAIL_STEP = 38;
 
 /** Models the picker lists before *More models*. */
 const PICKER_FIRST = 6;
@@ -35,21 +45,6 @@ export function running(pick: ChatPick, models: ModelChoice[]): { model: ModelCh
 const modelGroup = (label: string): string | null => /^[\w.-]+\/./.test(label) ? label.slice(0, label.indexOf("/")) : null;
 /** A model's label without its provider prefix. */
 export const modelName = (label: string): string => modelGroup(label) === null ? label : label.slice(label.indexOf("/") + 1);
-
-const FAVORITES_KEY = "vults.chat.favorite-models";
-
-export function readFavorites(): Set<string> {
-  try {
-    const saved = JSON.parse(localStorage.getItem(FAVORITES_KEY) ?? "[]");
-    return new Set(Array.isArray(saved) ? saved.filter((x): x is string => typeof x === "string").slice(0, 100) : []);
-  } catch {
-    return new Set();
-  }
-}
-
-function saveFavorites(favorites: Set<string>): void {
-  try { localStorage.setItem(FAVORITES_KEY, JSON.stringify([...favorites])); } catch { /* private mode: kept for this window */ }
-}
 
 export interface ModelPickerView {
   /** The engine whose models show; switching happens only by picking one of them. */
@@ -99,25 +94,51 @@ function readiness(v: ModelPickerView, p: ChatProvider) {
 
 export function renderModelPicker(v: ModelPickerView, on: ModelPickerActions): HTMLElement[] {
   const { browsing, choice } = v;
-  const apiNote = t("{provider} through its API. It only talks: no commands, no edits. Change it in Settings → Chat & voice.", { provider: v.api.label });
-  const engineRow = (p: ChatProvider) => {
+  const apiNote = t("{provider} through its API. It only talks: no commands, no edits. Change it in Settings → Agents.", { provider: v.api.label });
+  const favorites = favoritesView && v.favorites.size > 0;
+  const railButton = (p: ChatProvider) => {
     const { state, ok } = readiness(v, p);
+    const active = p === browsing && !favorites;
     const b = el("button", {
-      class: `menu-item engine-row${p === browsing ? " on" : ""}${p === v.provider ? " current" : ""}`,
-      onclick: () => p === "api" ? on.switchToApi() : on.browse(p),
+      class: `menu-item engine-row rail-item${active ? " on" : ""}${p === v.provider ? " current" : ""}`,
+      onclick: () => { favoritesView = false; if (p === "api") on.switchToApi(); else on.browse(p); },
     },
-      brandMark(p === "api" ? v.api.label : p, v.engineName(p), 16),
-      el("span", { class: "engine-row-name", text: v.engineName(p) }),
-      el("span", { class: `engine-dot-state${ok ? " ok" : state === "missing" ? " off" : ""}` }));
-    b.title = p === "api" ? apiNote : state ? t(ENGINE_STATE[state]) : "";
-    return choice(b, `engine:${p}`, p === browsing);
+      brandMark(p === "api" ? v.api.label : p, v.engineName(p), 18),
+      el("span", { class: `rail-dot ${ok ? "ok" : state === "missing" ? "off" : "unknown"}` }));
+    // Its name and state only in words: the rail shows the mark.
+    const label = p === "api" ? t("{engine}: {state}", { engine: v.engineName(p), state: apiNote })
+      : state ? t("{engine}: {state}", { engine: v.engineName(p), state: t(ENGINE_STATE[state]) }) : v.engineName(p);
+    b.setAttribute("aria-label", label);
+    b.title = label;
+    return choice(b, `engine:${p}`, active);
   };
-  const enginesPane = el("div", { class: "picker-engines" },
-    ...v.providers.map(engineRow),
-    v.useDefaults ? el("button", { class: "menu-item engine-settings", onclick: on.useDefaults },
-      icon("refresh", 13, 2), el("span", { text: t("Use agent defaults") })) : null,
-    v.hasSettings ? el("button", { class: "menu-item engine-settings", onclick: on.settings },
-      icon("gear", 13, 2), el("span", { text: t("Settings") })) : null);
+  const star = choice(el("button", {
+    class: `menu-item rail-item rail-favorites${favorites ? " on" : ""}`,
+    onclick: () => { favoritesView = true; on.favorites(); },
+  }, icon("star", 15, 2)), "engine:favorites", favorites);
+  star.setAttribute("aria-label", t("Favorites"));
+  star.title = v.favorites.size ? t("Favorites") : t("Star a model to keep it here.");
+  star.disabled = v.favorites.size === 0;
+  const railButtons = [star, ...v.providers.map(railButton)];
+  // The indicator slides from where it stood to the active button.
+  const at = railButtons.findIndex((b) => b.classList.contains("on"));
+  const indicator = el("span", { class: "rail-indicator" });
+  indicator.setAttribute("aria-hidden", "true");
+  const place = (n: number) => { indicator.style.transform = `translateY(${Math.max(0, n) * RAIL_STEP}px)`; indicator.hidden = n < 0; };
+  place(railAt >= 0 && at >= 0 ? railAt : at);
+  if (railAt !== at && railAt >= 0 && at >= 0) requestAnimationFrame(() => place(at));
+  railAt = at;
+  const tool = (name: Parameters<typeof icon>[0], text: string, onclick: () => void) => {
+    const b = el("button", { class: "menu-item rail-item engine-settings", onclick }, icon(name, 14, 2));
+    b.setAttribute("aria-label", text);
+    b.title = text;
+    return b;
+  };
+  const enginesPane = el("div", { class: "picker-engines picker-rail" },
+    indicator,
+    ...railButtons,
+    v.useDefaults ? tool("refresh", t("Use agent defaults"), on.useDefaults) : null,
+    v.hasSettings ? tool("gear", t("Settings"), on.settings) : null);
   enginesPane.setAttribute("role", "group");
   enginesPane.setAttribute("aria-label", t("Engines"));
 
@@ -133,7 +154,11 @@ export function renderModelPicker(v: ModelPickerView, on: ModelPickerActions): H
   if (signIn) signIn.title = t("Opens a terminal with {engine}'s own sign-in. Vults never sees your login.", { engine: v.engineName(browsing) });
 
   const bpick = v.picks[browsing] ?? {};
-  const all = v.models[browsing] ?? [];
+  const listed = v.models[browsing] ?? [];
+  // Ids added by hand in Settings (Claude Code and Codex run any id they are given).
+  const all: ModelChoice[] = isCliEngine(browsing)
+    ? [...listed, ...readCustomModels(browsing).filter((id) => !listed.some((m) => m.id === id)).map((id) => ({ id, label: id, efforts: [] }))]
+    : listed;
   const breal = running(bpick, all);
   const query = v.query.trim().toLowerCase();
   const bchoices = all
@@ -142,14 +167,16 @@ export function renderModelPicker(v: ModelPickerView, on: ModelPickerActions): H
     .filter((m) => !query || `${m.label} ${m.id}`.toLowerCase().includes(query))
     .sort((x, y) => Number(v.favorites.has(`${browsing}:${y.id}`)) - Number(v.favorites.has(`${browsing}:${x.id}`)));
   const choose = (next: ChatPick) => on.choose(next, browsing);
-  const modelRow = (label: string, selected: boolean, next: ChatPick, key: string, id?: string) => {
-    const item = choice(el("button", { class: `menu-item model-item${selected ? " on" : ""}`, onclick: () => choose(next) },
+  const modelRow = (label: string, selected: boolean, next: ChatPick, key: string, id?: string, isDefault = false, engine: ChatProvider = browsing) => {
+    const item = choice(el("button", { class: `menu-item model-item${selected ? " on" : ""}`, onclick: () => on.choose(next, engine) },
+      ...(favorites ? [brandMark(engine, v.engineName(engine), 14)] : []),
       el("span", { class: "model-item-name", text: label }),
+      isDefault ? el("span", { class: "model-default", text: t("Default") }) : null,
       selected ? icon("check", 13, 2.2) : null), key, selected);
     item.setAttribute("role", "option");
     item.setAttribute("aria-selected", String(selected));
     if (!id) return el("div", { class: "model-row" }, item);
-    const favKey = `${browsing}:${id}`;
+    const favKey = `${engine}:${id}`;
     const starred = v.favorites.has(favKey);
     const star = el("button", { class: `ghost icon model-star${starred ? " on" : ""}`, onclick: () => {
       if (starred) v.favorites.delete(favKey); else v.favorites.add(favKey);
@@ -181,7 +208,7 @@ export function renderModelPicker(v: ModelPickerView, on: ModelPickerActions): H
         return [...heading, modelRow(modelName(m.label), browsing === v.provider && m.id === breal.id, {
           model: m.id,
           effort: bpick.effort && m.efforts.includes(bpick.effort) ? bpick.effort : null,
-        }, `model:${m.id}`, m.id)];
+        }, `model:${m.id}`, m.id, !!m.default)];
       }),
     ...(!query && !v.showAll && bchoices.length > PICKER_FIRST + 1
       ? [choice(el("button", { class: "menu-item picker-more", onclick: on.showAll },
@@ -202,13 +229,48 @@ export function renderModelPicker(v: ModelPickerView, on: ModelPickerActions): H
       ...efforts.map((e) => choice(el("button", { class: `menu-item effort-item${e === breal.effort ? " on" : ""}`, text: t(EFFORTS[e] ?? e), onclick: () => choose({ model: bpick.model, effort: e }) }), `effort:${e}`, e === breal.effort)))) : null;
   list.setAttribute("role", "listbox");
   list.setAttribute("aria-label", t("Models"));
+  if (favorites) {
+    const rows = [...v.favorites].flatMap((key) => {
+      // The longest engine name that prefixes the key: `acp:opencode:x` belongs to OpenCode.
+      const engine = v.providers.filter((p) => key.startsWith(`${p}:`)).sort((a, b) => b.length - a.length)[0];
+      if (!engine || engine === "api") return [];
+      const id = key.slice(engine.length + 1);
+      const label = modelName(v.models[engine]?.find((m) => m.id === id)?.label ?? id);
+      const selected = engine === v.provider && running(v.picks[engine] ?? {}, v.models[engine] ?? []).id === id;
+      return [modelRow(label, selected, { model: id, effort: null }, `favorite:${key}`, id, false, engine)];
+    });
+    const favList = el("div", { class: "picker-list" }, ...rows);
+    favList.setAttribute("role", "listbox");
+    favList.setAttribute("aria-label", t("Favorites"));
+    const favPane = el("div", { class: "picker-models" },
+      el("div", { class: "picker-models-head" }, icon("star", 15, 2), el("span", { class: "picker-models-title", text: t("Favorites") })),
+      favList);
+    return [withKeys(enginesPane, favPane), favPane];
+  }
   const modelsPane = el("div", { class: "picker-models" },
     el("div", { class: "picker-models-head" }, brandMark(browsing === "api" ? v.api.label : browsing, v.engineName(browsing), 16),
       el("span", { class: "picker-models-title", text: v.engineName(browsing) }), signIn),
     ...(browsing === "api" ? [el("p", { class: "picker-note", text: apiNote })]
       : [...(all.length > 6 ? [search] : []), list, effortRow]),
     ...(v.error ? [alertNode(el("p", { class: "picker-note specialist-choice-error", text: v.error }))] : []));
-  return [enginesPane, modelsPane];
+  return [withKeys(enginesPane, modelsPane), modelsPane];
+}
+
+/** Right from the rail goes to the models (their search first), Left from the models back to the rail. */
+function withKeys(rail: HTMLElement, models: HTMLElement): HTMLElement {
+  rail.addEventListener("keydown", (e) => {
+    if (e.key !== "ArrowRight") return;
+    const target = models.querySelector<HTMLElement>(".picker-search") ?? models.querySelector<HTMLElement>(".model-item.on, .model-item");
+    if (!target) return;
+    e.preventDefault();
+    target.focus();
+  });
+  models.addEventListener("keydown", (e) => {
+    if (e.key !== "ArrowLeft" || (e.target as HTMLElement).matches("input, textarea")) return;
+    e.preventDefault();
+    (rail.querySelector<HTMLElement>(".rail-item.on") ?? rail.querySelector<HTMLElement>(".rail-item:not(:disabled)"))?.focus();
+  });
+  return rail;
 }
 
 const alertNode = <T extends HTMLElement>(node: T): T => { node.setAttribute("role", "alert"); return node; };

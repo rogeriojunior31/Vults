@@ -197,8 +197,7 @@ const state: SettingsState = {
   askingFull: false,
   accessNote: null,
   apiProviders: [],
-  engines: null, providers: null,
-  enginesLoading: false,
+  engines: null, providers: null, enginesLoading: false,
   enginesNote: null,
   apiSelected: "",
   apiModels: new Map(),
@@ -208,7 +207,7 @@ const state: SettingsState = {
   webMessage: null,
   activity: null,
   clearing: false,
-  doctorAsked: false,
+  doctorAsked: false, doctorRows: null, agentsMachine: null,
   aboutNote: null,
   aboutCopied: false,
   previews: undefined,
@@ -289,9 +288,9 @@ const budget = createBudget({ today: Bridge.spendToday, setBudget: Bridge.budget
 const doctor = createDoctor(
   (fresh) => Bridge.agentsDoctor(fresh),
   (rows) => {
+    state.doctorRows = rows; // each agent's detail shows its rows: repaint even when the same agents are found
     const found = rows.filter((r) => r.path !== null).map((r) => r.id).sort().join(" ");
-    if (local.present !== null && [...local.present].sort().join(" ") === found) return;
-    local.present = new Set(found ? found.split(" ") : []);
+    if (local.present === null || [...local.present].sort().join(" ") !== found) local.present = new Set(found ? found.split(" ") : []);
     if (state.page === "agents" && ![...panels.values()].some((p) => p.pending)) render();
   },
 );

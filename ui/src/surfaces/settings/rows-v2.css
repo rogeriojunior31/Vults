@@ -8,9 +8,9 @@
 }
 
 .badge.project-override {
-  border: 1px solid color-mix(in srgb, var(--accent, #5a8dee) 38%, transparent);
-  background: color-mix(in srgb, var(--accent, #5a8dee) 12%, transparent);
-  color: var(--accent, #5a8dee);
+  border: 1px solid color-mix(in srgb, var(--accent) 38%, transparent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent);
   cursor: pointer;
   font: inherit;
   font-size: 11px;
@@ -21,7 +21,7 @@
 }
 
 .badge.project-override:hover {
-  background: color-mix(in srgb, var(--accent, #5a8dee) 20%, transparent);
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
 }
 
 .badge.project-override:focus-visible {
@@ -79,11 +79,11 @@
 }
 
 .restore-defaults-old {
-  color: var(--danger, #e06c75);
+  color: var(--error-text);
 }
 
 .restore-defaults-new {
-  color: var(--ok, #62c554);
+  color: var(--ok);
 }
 
 .shortcut-when {
@@ -91,7 +91,7 @@
   margin-top: 4px;
   padding: 1px 6px;
   border-radius: 6px;
-  font-family: var(--mono, monospace);
+  font-family: var(--mono);
   font-size: 11px;
   color: var(--fg-dim);
   background: color-mix(in srgb, var(--fg) 6%, transparent);

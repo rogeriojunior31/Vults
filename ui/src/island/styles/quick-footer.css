@@ -234,13 +234,13 @@ body.still .chat .approval-enter { animation: none; }
 #island .composer-foot > .access-box > .place { max-width: 130px; }
 #island .composer-foot > .composer-tools { flex: none; }
 
-/* The model picker, two panes: the engines on the left, the browsed one's models on the right
-   with their search and stars, and its effort in one row underneath. */
+/* The model picker, two panes: a rail of engine marks on the left (Favorites on top), the browsed
+   one's models on the right with their search and stars, and its effort in one row underneath. */
 .model-menu.picker {
   display: grid;
-  grid-template-columns: minmax(140px, 168px) minmax(220px, 1fr);
+  grid-template-columns: 44px minmax(220px, 1fr);
   gap: 0;
-  width: min(520px, calc(100vw - 32px));
+  width: min(440px, calc(100vw - 32px));
   max-height: min(380px, 60vh);
   padding: 0;
   overflow: hidden;
@@ -298,12 +298,12 @@ body.still .chat .approval-enter { animation: none; }
 .picker-effort .effort-item.on { background: var(--mark-fill, var(--raised)); color: var(--fg); font-weight: 600; }
 
 /* In Quick the picker spans the footer it opens from. */
-#island .model-menu.picker { width: auto; grid-template-columns: minmax(120px, 140px) minmax(0, 1fr); }
+#island .model-menu.picker { width: auto; grid-template-columns: 44px minmax(0, 1fr); }
 /* The footer's menus open above the whole composer, never over the draft. */
 .composer-foot { position: static; }
 .chat .composer { position: relative; }
 .composer-foot .menu { left: 0; }
-.model-menu.picker { width: min(580px, calc(100vw - 32px)); }
+.model-menu.picker { width: min(460px, calc(100vw - 32px)); }
 .picker-effort-options { flex-wrap: nowrap; }
 .picker-effort .effort-item { white-space: nowrap; }
 #island .picker-effort-options { flex-wrap: wrap; }
@@ -322,7 +322,7 @@ body.still .chat .approval-enter { animation: none; }
 /* Quick's older three-column model menu rule must not reach the two-pane picker. */
 #island .composer-foot .engine-box > .model-menu.picker.on {
   display: grid;
-  grid-template-columns: minmax(118px, 136px) minmax(0, 1fr);
+  grid-template-columns: 44px minmax(0, 1fr);
   gap: 0;
   padding: 0;
   max-height: max(240px, min(340px, var(--chat-menu-height, 300px)));
@@ -438,3 +438,24 @@ body.still .chat .approval-enter { animation: none; }
 .msg.note.note-link { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 6px; }
 .msg.note .msg-link { padding: 0; border: 0; background: none; color: var(--fg); font: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; max-width: 40ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .msg.note .msg-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
+
+/* The rail (K1): square marks 36 px apart by 2 (RAIL_STEP in model-picker.ts), a dot for how each
+   stands, and a 3 px bar that slides to the browsed one. */
+.picker-rail { position: relative; align-items: center; gap: 2px; padding: 4px; overflow-x: hidden; }
+.picker-rail .rail-item { position: relative; display: grid; flex: none; place-items: center; width: 36px; min-height: 36px; height: 36px; padding: 0; border-radius: 8px; color: var(--fg-dim); }
+.picker-rail .rail-item:hover { background: var(--raised); color: var(--fg); }
+.picker-rail .rail-item.on { background: var(--raised); color: var(--fg); }
+.picker-rail .rail-item:disabled { opacity: .4; cursor: default; }
+.picker-rail .rail-item:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.picker-rail .rail-favorites.on { color: var(--warn); }
+.picker-rail .rail-favorites.on svg { fill: currentColor; }
+.picker-rail .engine-settings { margin-top: auto; }
+.picker-rail .engine-settings + .engine-settings { margin-top: 0; }
+.rail-dot { position: absolute; right: 4px; bottom: 4px; width: 7px; height: 7px; border-radius: 50%; box-shadow: 0 0 0 2px var(--float, var(--panel)); background: var(--fg-dim); }
+.rail-dot.ok { background: var(--ok); }
+.rail-dot.off { background: transparent; box-shadow: 0 0 0 2px var(--float, var(--panel)), inset 0 0 0 1.5px var(--fg-dim); }
+.rail-indicator { position: absolute; top: 10px; left: 0; width: 3px; height: 24px; border-radius: 0 3px 3px 0; background: var(--mark-fill, var(--fg)); transition: transform 180ms var(--ease-out, ease-out); }
+.rail-indicator[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) { .rail-indicator { transition: none; } }
+.picker-list .model-default { flex: none; padding: 1px 6px; border-radius: 999px; background: var(--raised); color: var(--fg-muted); font-size: 10px; font-weight: 500; }
+.picker-list .model-item > .brand-mark, .picker-list .model-item > .brand-initials { flex: none; }

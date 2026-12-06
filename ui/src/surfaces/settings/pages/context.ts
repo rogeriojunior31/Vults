@@ -1,4 +1,5 @@
 import type {
+  AgentRow,
   ApiProvider,
   ChatAccess,
   ChatEngines,
@@ -242,6 +243,10 @@ export interface SettingsState {
   activity: Activity | null;
   clearing: boolean;
   doctorAsked: boolean;
+  /** What each agent on this computer can do, from the doctor; null until it answers. */
+  doctorRows: AgentRow[] | null;
+  /** The machine whose agents Settings → Agents shows: null for this computer, else a distro. */
+  agentsMachine: string | null;
   aboutNote: string | null;
   aboutCopied: boolean;
   previews: number | undefined;

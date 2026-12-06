@@ -58,9 +58,26 @@ function updateRow(command: string): HTMLElement {
     el("div", { class: "update-command" }, el("code", { text: command }), copy));
 }
 
-function card(a: AgentRow): HTMLElement {
+/** What one agent can do with Vults, as rows: its hooks, the command that updates it, then each fact.
+ *  Settings → Agents shows them in the agent's own detail; a distro's fold lists them per agent. */
+export function capabilityRows(a: AgentRow): HTMLElement[] {
   const installed = a.path !== null;
   const entry = AGENTS.find(e => e.id === a.id);
+  return [
+    ...(installed ? [el("p", { class: "note", text: t(HOOKS[a.hooks]) })] : []),
+    ...(installed && a.update ? [updateRow(a.update)] : []),
+    fact(t("Watch sessions"), entry?.watch ? t("Yes") : t("Not supported here")),
+    fact(t("Permissions"), t(PERMISSIONS[a.permissions])),
+    fact(t("Questions"), t(QUESTIONS[a.questions])),
+    fact(t("Diffs"), t(DIFFS[a.diffs])),
+    fact(t("Stopping a turn"), t(STOP[a.stop])),
+    fact(t("Sandbox"), t(SANDBOX[a.sandbox])),
+    fact(t("Started from Vults"), a.starts ? t("Yes") : entry?.drive === "planned" ? t("Planned; not enabled here") : t("Not supported here")),
+  ];
+}
+
+function card(a: AgentRow): HTMLElement {
+  const installed = a.path !== null;
   return el(
     "section",
     { class: "card rows" },
@@ -73,20 +90,12 @@ function card(a: AgentRow): HTMLElement {
         text: installed ? (a.version ?? a.path ?? "") : t("Not installed"),
       }),
     ),
-    installed ? el("p", { class: "note", text: t(HOOKS[a.hooks]) }) : null,
-    installed && a.update ? updateRow(a.update) : null,
-    fact(t("Watch sessions"), entry?.watch ? t("Yes") : t("Not supported here")),
-    fact(t("Permissions"), t(PERMISSIONS[a.permissions])),
-    fact(t("Questions"), t(QUESTIONS[a.questions])),
-    fact(t("Diffs"), t(DIFFS[a.diffs])),
-    fact(t("Stopping a turn"), t(STOP[a.stop])),
-    fact(t("Sandbox"), t(SANDBOX[a.sandbox])),
-    fact(t("Started from Vults"), a.starts ? t("Yes") : entry?.drive === "planned" ? t("Planned; not enabled here") : t("Not supported here")),
+    ...capabilityRows(a),
   );
 }
 
 /** The list; `load(fresh)` asks the doctor (kept ten minutes unless `fresh`). */
-export function createDoctor(load: (fresh: boolean) => Promise<AgentRow[]>, seen?: (rows: AgentRow[]) => void): { element: HTMLElement; refresh: () => void } {
+export function createDoctor(load: (fresh: boolean) => Promise<AgentRow[]>, seen?: (rows: AgentRow[]) => void): { element: HTMLElement; refresh: (fresh?: boolean) => void } {
   const element = el("div", { class: "doctor" });
   let asked = 0;
   const show = (fresh: boolean) => {
@@ -104,5 +113,5 @@ export function createDoctor(load: (fresh: boolean) => Promise<AgentRow[]>, seen
       },
     );
   };
-  return { element, refresh: () => show(false) };
+  return { element, refresh: (fresh = false) => show(fresh) };
 }

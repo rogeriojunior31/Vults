@@ -272,7 +272,7 @@ pub async fn set_chat_pick(
     model: Option<String>,
     effort: Option<String>,
 ) -> Result<(), String> {
-    let engine = engine_key(provider).ok_or("The API chat's model is chosen in Settings → Chat & voice.")?;
+    let engine = engine_key(provider).ok_or("The API chat's model is chosen in Settings → Agents.")?;
     check_pick(folder.as_deref(), model.as_deref(), effort.as_deref())?;
     let key = folder_key(folder.as_deref().map(Path::new));
     super::store(move |s| {

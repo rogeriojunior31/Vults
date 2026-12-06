@@ -113,7 +113,9 @@ assert.ok(!panel.element.textContent.includes("did not list its models"));
   const items = nodes(real.element).filter(node => /menu-item (model|effort)-item/.test(node.className));
   const texts = items.map(node => node.textContent);
   assert.ok(!texts.includes("Default model") && !texts.includes("Default"), "No vague default row when the CLI names its own");
-  assert.equal(items.find(node => node.className.includes("model-item on"))?.textContent, "Opus 5.5");
+  const chosen = items.find(node => node.className.includes("model-item on"));
+  assert.equal(nodes(chosen).find(node => node.className === "model-item-name")?.textContent, "Opus 5.5");
+  assert.equal(nodes(chosen).find(node => node.className === "model-default")?.textContent, "Default", "the CLI's own default is marked by name");
   assert.equal(items.find(node => node.className.includes("effort-item on"))?.textContent, "Medium");
 }
 // A star keeps a model first, in every window: kept on this computer.

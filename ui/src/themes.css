@@ -62,6 +62,17 @@
   --motion-enter: 220ms;
   --ease-shine: cubic-bezier(0.714, 0.121, 0.211, 0.888);
 
+  /* DESIGN.md's spacing scale: every gap and padding takes one of these. */
+  --space-1: 4px;
+  --space-2: 6px;
+  --space-3: 8px;
+  --space-4: 12px;
+  --space-5: 16px;
+  --space-6: 20px;
+  --space-7: 24px;
+  --mark-row: 18px; /* a brand mark in a list row */
+  --mark-head: 20px; /* a brand mark beside a detail's title */
+
   --text-s: 12px;
   --text-m: 13px;
   --text-l: 15px;

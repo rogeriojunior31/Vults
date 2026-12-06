@@ -1,21 +1,25 @@
 import { AGENTS as REGISTRY } from "../../../agents";
 import { brandMark } from "../../../brands";
-import { Bridge, type ApiProvider, type ChatProvider, type InstallAgent, type InstallStatus } from "../../../bridge";
+import { Bridge, type ChatProvider, type InstallAgent, type MachineRow } from "../../../bridge";
 import { el } from "../../../dom";
 import { isCliEngine } from "../../../engines";
-import { failure } from "../../../errors";
 import { t } from "../../../i18n";
 import { icon } from "../../../island/icons";
 import { LABS, labOn } from "../../../labs";
-import { readHiddenModels, setModelHidden } from "../../../model-prefs";
 import { machinesOn } from "../machines";
 import { pageShown } from "../pages";
-import { button, confirmed, diff, disclosure, row, saveSetting, toggle, withDefault } from "../pieces";
-import { apiSummary, dot } from "../provider-status";
+import { button, diff, disclosure, row, toggle, withDefault } from "../pieces";
+import { listPane, type PaneGroup } from "../../../pane";
+import { openAddAgent, repaintAddAgent } from "../add-agent";
+import { capabilityRows } from "../doctor";
+import { hasUsage, usageRow } from "../usage-rows";
+import { modelsTable } from "../models-table";
+import { agentSummary, dot, shortVersion, type Dot } from "../provider-status";
+import { apiDetail, apiGroups } from "./agents-api";
 import { distroAgentsGroup, machineFailure, writeUnconfirmed } from "./agents-distro";
 import { agentStanding } from "./agent-standing";
 import type { AgentScope, Panel, SettingsPageContext } from "./context";
-import { badge, howItWorks, quiet } from "./controls";
+import { badge, dropdown, howItWorks, quiet } from "./controls";
 
 /** The agents Settings installs, from the registry; a retired one shows only while its hooks are still there, to remove
  *  them. */
@@ -24,7 +28,7 @@ export const AGENTS: { kind: InstallAgent; name: string; plugin: boolean; retire
 );
 
 /** What the installer writes for an agent: hooks in its config, or a plugin file of ours. */
-const setupWord = (kind: InstallAgent): string => (AGENTS.find((a) => a.kind === kind)?.plugin ? "plugin" : "hooks");
+export const setupWord = (kind: InstallAgent): string => (AGENTS.find((a) => a.kind === kind)?.plugin ? "plugin" : "hooks");
 
 export const newPanels = () => new Map<InstallAgent, Panel>(AGENTS.map((a) => [a.kind, { status: null, message: null, pending: null }]));
 
@@ -89,15 +93,21 @@ async function apply(ctx: SettingsPageContext, kind: InstallAgent, scope: AgentS
   await refresh(ctx, kind, scope);
 }
 
-function agentStatus(s: InstallStatus): HTMLElement {
-  if (s.error) return badge(t("Can't read"), "error");
-  if (!s.installed) return badge(t("Not installed"), "off");
-  if (s.codex?.error) return badge(t("Codex's config unreadable"), "error");
-  if (s.codex?.hooksDisabled) return badge(t("Hooks off in Codex"), "error");
-  if (s.codex && s.codex.untrusted > 0) return badge(t("{n} to trust", { n: s.codex.untrusted }), "warn");
-  if (s.outdated) return badge(t("Update available"), "warn");
-  return badge(t("Installed"), "ok");
-}
+const tone = (d: Dot) => (d === "ok" ? "ok" : d === "warn" ? "warn" : "off");
+
+/** How to use it once set up, one sentence per agent (none for most), kept as data beside the registry. */
+export const HOW: Partial<Record<InstallAgent, () => string>> = {
+  opencode: () => t("OpenCode loads a plugin, not hooks: restart it after installing. Answer permissions on the island or in OpenCode; in OpenCode 2, questions only in its terminal."),
+  hermes: () => t("After installing, run hermes plugins enable vults and open a new Hermes session. Sessions, tools and changes show in Flock; permissions and questions stay in Hermes."),
+  qwen: () => t("Restart Qwen Code after installing. Permissions show on the island, then in Qwen's terminal if unanswered. Questions stay in its terminal."),
+  copilot: () => t("Vults adds its own file to ~/.copilot/hooks/. Restart Copilot after installing. Permissions show on the island, then in Copilot's terminal if unanswered."),
+  cursor: () => t("One hooks file for the editor and cursor-agent; other hooks in it stay. Cursor asks permissions itself. Restart Cursor after installing."),
+  droid: () => t("Hooks run in Droid's CLI; Droid asks permissions in its own prompt. Restart Droid after installing."),
+  kimi: () => t("Hooks go in Kimi's config.toml, beside your settings; Kimi asks permissions itself. Restart Kimi after installing."),
+};
+
+/** The card's title: the agent's mark and name, as in the list. */
+const cardTitle = (kind: InstallAgent, name: string) => el("div", { class: "card-title brand-title" }, brandMark(kind, name, 20), el("span", { text: name }));
 
 function agentCard(ctx: SettingsPageContext, kind: InstallAgent, name: string, found = true, scope: AgentScope = ctx.local): HTMLElement {
   const { state } = ctx;
@@ -107,13 +117,22 @@ function agentCard(ctx: SettingsPageContext, kind: InstallAgent, name: string, f
     return el(
       "section",
       { class: "card" },
-      el("div", { class: "card-title", text: name }),
+      cardTitle(kind, name),
       el("p", { class: "note", text: t("{name} is not available on Linux, so it cannot run in a WSL distro. Nothing is installed for it here.", { name }) }),
     );
   }
   const notice = message ? el("p", { class: message.error ? "note error" : "note ok", text: message.text }) : null;
-  if (!s) return el("section", { class: "card" }, el("div", { class: "card-title", text: name }), notice);
+  // Not read yet, or it could not be: a failure says so with Try again, else the card waits.
+  if (!s)
+    return el(
+      "section",
+      { class: "card" },
+      cardTitle(kind, name),
+      notice ?? el("p", { class: "note", text: t("Checking…") }),
+      message?.error ? el("div", { class: "actions" }, button(t("Try again"), () => void refresh(ctx, kind, scope))) : null,
+    );
 
+  const summary = agentSummary(s, snapshotOf(ctx, kind, scope));
   const codexHelp = s.codex?.error
     ? el("p", { class: "note error", text: t("Vults can't read Codex's config.toml, so it can't see Codex's hooks: {error}", { error: s.codex.error }) })
     : s.codex && s.installed && !s.codex.hooksDisabled && s.codex.untrusted > 0
@@ -173,7 +192,7 @@ function agentCard(ctx: SettingsPageContext, kind: InstallAgent, name: string, f
   return el(
     "section",
     { class: "card" },
-    el("div", { class: "card-head" }, el("div", { class: "card-title brand-title" }, brandMark(kind, name, 20), el("span", { text: name })), agentStatus(s)),
+    el("div", { class: "card-head" }, cardTitle(kind, name), badge(summary.headline, s.error || s.codex?.error || s.codex?.hooksDisabled ? "error" : tone(summary.dot))),
     el("div", { class: "path", text: s.configPath }),
     s.hookReady ? null : el("p", { class: "note error", text: t("The hook relay is missing at {path}.", { path: s.hookPath }) }),
     s.error ? el("p", { class: "note error", text: s.error }) : null,
@@ -202,21 +221,9 @@ function agentCard(ctx: SettingsPageContext, kind: InstallAgent, name: string, f
                 )
               : null,
           )
-        : kind === "opencode"
-          ? howItWorks(t("OpenCode loads a plugin, not hooks: restart it after installing. Answer permissions on the island or in OpenCode; in OpenCode 2, questions only in its terminal."))
-          : kind === "hermes"
-            ? howItWorks(t("After installing, run hermes plugins enable vults and open a new Hermes session. Sessions, tools and changes show in Flock; permissions and questions stay in Hermes."))
-            : kind === "qwen"
-              ? howItWorks(t("Restart Qwen Code after installing. Permissions show on the island, then in Qwen's terminal if unanswered. Questions stay in its terminal."))
-              : kind === "copilot"
-                ? howItWorks(t("Vults adds its own file to ~/.copilot/hooks/. Restart Copilot after installing. Permissions show on the island, then in Copilot's terminal if unanswered."))
-                : kind === "cursor"
-                  ? howItWorks(t("One hooks file for the editor and cursor-agent; other hooks in it stay. Cursor asks permissions itself. Restart Cursor after installing."))
-                  : kind === "droid"
-                    ? howItWorks(t("Hooks run in Droid's CLI; Droid asks permissions in its own prompt. Restart Droid after installing."))
-                    : kind === "kimi"
-                      ? howItWorks(t("Hooks go in Kimi's config.toml, beside your settings; Kimi asks permissions itself. Restart Kimi after installing."))
-                      : null,
+        : HOW[kind]
+          ? howItWorks(HOW[kind]!())
+          : null,
     notice,
     s.error || pending
       ? null
@@ -247,8 +254,8 @@ function agentCard(ctx: SettingsPageContext, kind: InstallAgent, name: string, f
   );
 }
 
-/** An engine's models: how many, what a new conversation starts with, a filter, and which ones the
- *  chat's picker leaves out (kept on this computer, beside the favorites). */
+/** An engine's models: what a new conversation starts with, then the table of favorites and of the
+ *  ones the chat's picker leaves out (kept on this computer). */
 function engineModelRows(ctx: SettingsPageContext, engine: ChatProvider): HTMLElement[] {
   const { state } = ctx;
   const known = state.engineModels.get(engine);
@@ -273,64 +280,11 @@ function engineModelRows(ctx: SettingsPageContext, engine: ChatProvider): HTMLEl
   if (known.failed || !known.models.length)
     return [row(t("Models"), known.failed ? t("This engine did not list its models.") : t("This engine lists no models."), button(t("Read again"), load))];
   const models = known.models;
-  const hidden = readHiddenModels();
-  const shown = models.filter((m) => !hidden.has(`${engine}:${m.id}`)).length;
   const def = known.def ? models.find((m) => m.id === known.def)?.label ?? known.def : t("Default model");
-  const filter = known.filter.trim().toLowerCase();
-  const list = el("div", { class: "engine-models" });
-  list.setAttribute("role", "group");
-  list.setAttribute("aria-label", t("Models"));
-  const paint = () => {
-    const now = readHiddenModels();
-    list.replaceChildren(
-      ...models
-        .filter((m) => !filter || `${m.label} ${m.id}`.toLowerCase().includes(filter))
-        .map((m) => {
-          const box = el("input") as HTMLInputElement;
-          box.type = "checkbox";
-          box.checked = !now.has(`${engine}:${m.id}`);
-          box.addEventListener("change", () => {
-            setModelHidden(engine, m.id, !box.checked);
-            ctx.render();
-          });
-          return el(
-            "label",
-            { class: "engine-model" },
-            box,
-            el("span", { class: "engine-model-name", text: m.label }),
-            ...(m.id === known.def ? [el("span", { class: "badge", text: t("New conversations") })] : []),
-          );
-        }),
-    );
-  };
-  paint();
-  const search = el("input", { class: "field engine-models-filter" }) as HTMLInputElement;
-  search.type = "search";
-  search.placeholder = t("Filter models");
-  search.value = known.filter;
-  search.setAttribute("aria-label", t("Filter models"));
-  search.addEventListener("input", () => {
-    known.filter = search.value;
-    ctx.render();
-    queueMicrotask(() => {
-      const again = document.querySelector<HTMLInputElement>(".engine-models-filter");
-      again?.focus();
-      again?.setSelectionRange(search.value.length, search.value.length);
-    });
-  });
   return [
-    row(
-      t("Models"),
-      t("{shown} of {total} in the picker. New conversations start with {model}.", { shown, total: models.length, model: def }),
-      button(t("Read again"), load),
-    ),
-    el(
-      "div",
-      { class: "engine-models-box" },
-      ...(models.length > 6 ? [search] : []),
-      list,
-      el("p", { class: "note", text: t("A model you clear stays out of the chat's picker on this computer. The one a conversation uses always shows.") }),
-    ),
+    row(t("Models"), t("New conversations start with {model}.", { model: def }), button(t("Read again"), load)),
+    // Only Claude Code and Codex take any id they are given; an ACP agent runs what it lists.
+    modelsTable({ engine, def: known.def, custom: isCliEngine(engine), models: models.map((m) => ({ id: m.id, label: m.label, efforts: m.efforts.length })) }),
   ];
 }
 
@@ -353,7 +307,13 @@ function agentEngine(ctx: SettingsPageContext, kind: string): HTMLElement | null
   return el("div", { class: "agent-engine" }, head, ...engineModelRows(ctx, id as ChatProvider));
 }
 
-export function agentCards(ctx: SettingsPageContext, scope: AgentScope = ctx.local): HTMLElement[] {
+/** More items in the same list, with their own detail: this computer's API providers. */
+export interface ExtraItems {
+  groups: PaneGroup[];
+  detail: (id: string) => HTMLElement[];
+}
+
+export function agentCards(ctx: SettingsPageContext, scope: AgentScope = ctx.local, extra?: ExtraItems): HTMLElement[] {
   const { panels } = scope;
   // A distro's words say "this distro" where this computer's say "this computer".
   const distro = scope.machine !== null;
@@ -380,67 +340,69 @@ export function agentCards(ctx: SettingsPageContext, scope: AgentScope = ctx.loc
     [t("Not available on Linux"), noBuild],
   ];
   const all = groups.flatMap(([, list]) => list);
-  if (!all.some((a) => a.kind === scope.selected)) scope.selected = all[0]?.kind ?? null;
-  const stateOf = (a: (typeof AGENTS)[number]): [string, "ok" | "warn" | "off"] => {
+  const extraIds = extra?.groups.flatMap((g) => g.items.map((i) => i.id)) ?? [];
+  if (!all.some((a) => a.kind === scope.selected) && !extraIds.includes(scope.selected ?? "")) scope.selected = all[0]?.kind ?? extraIds[0] ?? null;
+  const stateOf = (a: (typeof AGENTS)[number]): [string, Dot] => {
     const s = panels.get(a.kind)?.status;
     if (noBuild.includes(a)) return [t("Not available on Linux"), "off"];
     if (a.retired) return [t("No longer supported"), "warn"];
-    if (s?.error) return [t("Can't read"), "warn"];
-    if (s?.installed) return s.outdated ? [t("Update available"), "warn"] : [t("Connected"), "ok"];
     // Until the scan says what is here, an agent is not called "not connected": it may not be installed.
-    if (!known) return [t("Checking…"), "off"];
-    return others.includes(a) ? [distro ? t("Not in this distro") : t("Not on this computer"), "off"] : [t("Not connected yet"), "off"];
+    if (!s?.installed && !s?.error && !known) return [t("Checking…"), "unknown"];
+    if (!s?.installed && !s?.error && others.includes(a)) return [distro ? t("Not in this distro") : t("Not on this computer"), "off"];
+    const summary = agentSummary(s, snapshotOf(ctx, a.kind, scope));
+    return [summary.headline, summary.dot];
   };
-  const list = el("div", { class: "provider-list agent-list" });
-  list.setAttribute("role", "radiogroup");
-  list.setAttribute("aria-label", distro ? t("Agents in this distro") : t("Agents"));
-  const of = scope.machine ?? "local";
-  for (const [title, agents] of groups) {
-    if (!agents.length) continue;
-    list.append(el("span", { class: "provider-group", text: title }));
-    for (const a of agents) {
-      const [line, kind] = stateOf(a);
-      const on = a.kind === scope.selected;
-      const item = el(
-        "button",
-        { class: `provider-item${on ? " on" : ""}` },
-        brandMark(a.kind, a.name, 18),
-        el("span", { class: "provider-text" }, el("span", { class: "provider-name", text: a.name }), el("span", { class: "provider-state", text: line })),
-        dot(kind),
-      );
-      item.addEventListener("click", (event) => {
-        scope.selected = a.kind;
-        ctx.render();
-        if (event.detail > 0 && window.matchMedia?.("(max-width: 700px)").matches) {
-          // This list's own detail: Machines may show one list per distro.
-          const pane = [...ctx.root.querySelectorAll<HTMLElement>(".provider-pane")].find((n) => n.dataset.agentsOf === of);
-          pane?.querySelector<HTMLElement>(".agent-detail")?.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
-        }
-      });
-      item.setAttribute("role", "radio");
-      item.setAttribute("aria-checked", String(on));
-      item.tabIndex = on ? 0 : -1;
-      item.dataset.setting = distro ? `machine-agent:${scope.machine}:${a.kind}` : `agent:${a.kind}`;
-      list.append(item);
-    }
-  }
-  list.addEventListener("keydown", (event) => {
-    if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
-    const items = [...list.querySelectorAll<HTMLButtonElement>(".provider-item")];
-    const at = items.indexOf(document.activeElement as HTMLButtonElement);
-    const next = event.key === "Home" ? 0 : event.key === "End" ? items.length - 1 : (at + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
-    event.preventDefault();
-    const target = items[next];
-    if (!target) return;
-    target.focus();
-    target.click();
+  // Nothing read yet: muted rows until the first answer.
+  const loading = !known && listed.every((a) => !panels.get(a.kind)?.status && !panels.get(a.kind)?.message);
+  const chosen = loading ? undefined : all.find((a) => a.kind === scope.selected);
+  const pane = listPane({
+    label: distro ? t("Agents in this distro") : t("Agents"),
+    listClass: "agent-list",
+    activation: "follow",
+    selected: scope.selected,
+    loading,
+    groups: [
+      ...(loading ? [] : groups).map(([label, agents]) => ({
+      label,
+      items: agents.map((a) => {
+        const [line, kind] = stateOf(a);
+        return {
+          id: a.kind,
+          mark: brandMark(a.kind, a.name, 18),
+          name: a.name,
+          line,
+          version: panels.get(a.kind)?.status?.installed ? shortVersion(snapshotOf(ctx, a.kind, scope)?.version) : undefined,
+          dot: dot(kind),
+          setting: distro ? `machine-agent:${scope.machine}:${a.kind}` : `agent:${a.kind}`,
+        };
+      }),
+      })),
+      ...(extra?.groups ?? []),
+    ],
+    choose: (id) => {
+      scope.selected = id;
+      ctx.render();
+    },
+    detailClass: chosen ? "agent-detail" : undefined,
+    detail:
+      extra && extraIds.includes(scope.selected ?? "")
+        ? extra.detail(scope.selected!)
+        : !chosen
+          ? [el("p", { class: "note", text: loading ? t("Checking this computer…") : t("No supported agent found. Install one, then reopen this page.") })]
+          : // An agent with no build here cannot run: nothing stands to check, so only its card says so.
+            noBuild.includes(chosen)
+            ? [agentCard(ctx, chosen.kind, chosen.name, false, scope)]
+            : [
+                agentCard(ctx, chosen.kind, chosen.name, !others.includes(chosen), scope),
+                el("h3", { class: "detail-section", text: t("Status") }),
+                agentStanding(ctx, chosen.kind, scope.machine?.replace(/^wsl:/, "") ?? null),
+                // Its plan usage is turned on where the agent is (also in General).
+                !distro && hasUsage(chosen.kind) ? el("div", { class: "rows agent-usage-row" }, usageRow(ctx, chosen.kind)) : null,
+                distro ? null : capabilities(ctx, chosen.kind),
+                distro ? null : agentEngine(ctx, chosen.kind),
+              ],
   });
-  const chosen = all.find((a) => a.kind === scope.selected);
-  const detail = chosen
-    ? el("div", { class: "provider-detail agent-detail" }, agentCard(ctx, chosen.kind, chosen.name, !others.includes(chosen), scope), agentStanding(ctx, chosen.kind, scope.machine?.replace(/^wsl:/, "") ?? null), distro ? null : agentEngine(ctx, chosen.kind))
-    : el("div", { class: "provider-detail" }, el("p", { class: "note", text: t("No supported agent found. Install one, then reopen this page.") }));
-  const pane = el("div", { class: "provider-pane" }, list, detail);
-  pane.dataset.agentsOf = of;
+  pane.dataset.agentsOf = scope.machine ?? "local";
   return [
     ...(due
       ? [el("p", { class: "note warn with-icon" }, icon("warning", 14, 2), el("span", { text: due === 1 ? t("1 agent needs an update.") : t("{n} agents need an update.", { n: due }) }))]
@@ -451,191 +413,91 @@ export function agentCards(ctx: SettingsPageContext, scope: AgentScope = ctx.loc
   ];
 }
 
-/** The API providers as one list: each with its dot and how it stands, the chosen one marked. */
-function providerList(ctx: SettingsPageContext): HTMLElement {
+/** Where its CLI stood at the last check, on this computer or in the scope's distro. */
+const snapshotOf = (ctx: SettingsPageContext, kind: string, scope: AgentScope) =>
+  ctx.state.providers?.find((x) => x.id === kind && (x.distro ?? null) === (scope.machine?.replace(/^wsl:/, "") ?? null));
+
+/** What this agent can do with Vults (the doctor's facts), folded under its detail. */
+function capabilities(ctx: SettingsPageContext, kind: string): HTMLElement | null {
+  const facts = ctx.state.doctorRows?.find((r) => r.id === kind);
+  if (!facts) return null;
+  const fold = disclosure(t("What it can do"), el("div", { class: "rows" }, ...capabilityRows(facts)));
+  fold.classList.add("agent-capabilities");
+  return fold;
+}
+
+const sinceText = (ms: number) => {
+  const s = Math.max(0, Math.round((Date.now() - ms) / 1000));
+  return s < 60 ? t("Checked just now") : s < 3600 ? t("Checked {n} min ago", { n: Math.round(s / 60) }) : t("Checked {n} h ago", { n: Math.round(s / 3600) });
+};
+
+/** The one Check again on the page: every agent here, their sign-in and what they can do. */
+function checkedBar(ctx: SettingsPageContext, local: boolean): HTMLElement {
   const { state } = ctx;
-  const list = el("div", { class: "provider-list" });
-  list.setAttribute("role", "radiogroup");
-  list.setAttribute("aria-label", t("Provider"));
-  const firstId = state.apiProviders[0]?.id ?? null;
-  const hasSelected = state.apiProviders.some((x) => x.id === state.apiSelected);
-  const item = (x: ApiProvider) => {
-    const s = apiSummary(x);
-    const on = x.id === state.apiSelected;
-    const b = el(
-      "button",
-      { class: `provider-item${on ? " on" : ""}` },
-      brandMark(x.id, x.label, 18),
-      el("span", { class: "provider-text" }, el("span", { class: "provider-name", text: x.label }), el("span", { class: "provider-state", text: s.headline })),
-      dot(s.dot),
+  const latest = Math.max(0, ...(state.providers ?? []).map((p) => p.checkedMs));
+  const busy = state.enginesLoading;
+  const again = el("button", { class: "btn quiet with-icon checked-again" }, icon("refresh", 14, 2), el("span", { text: busy ? t("Checking…") : latest ? sinceText(latest) : t("Check again") }));
+  again.setAttribute("aria-label", t("Check every agent again"));
+  again.setAttribute("aria-busy", String(busy));
+  again.disabled = busy;
+  again.addEventListener("click", () => {
+    ctx.checkEngines(true);
+    ctx.doctor.refresh(true);
+    for (const a of AGENTS) void refresh(ctx, a.kind);
+  });
+  // Adding is for this computer: a distro's agents are installed from its own list.
+  const add = local ? el("button", { class: "btn quiet with-icon add-agent-open", onclick: () => openAddAgent(ctx) }, icon("plus", 14, 2), el("span", { text: t("Add agent") })) : null;
+  // A distro's list brings its own title; this computer's is here.
+  return el("div", { class: "agents-bar" }, local ? el("h2", { class: "settings-group-title", text: t("Agents on this computer") }) : el("span"), el("div", { class: "agents-bar-actions" }, add, again));
+}
+
+/** What is set once for every agent here, folded at the page's end: today, settling idle
+ *  conversations (with its Lab, T7: off, nothing is released). Empty, it is not drawn. */
+function advanced(ctx: SettingsPageContext): HTMLElement | null {
+  const { state } = ctx;
+  const rows: HTMLElement[] = [];
+  if (labOn(state.labs, "resume-after-limit")) {
+    const days = (n: number) => (n === 1 ? t("After 1 day") : t("After {n} days", { n }));
+    rows.push(
+      row(
+        t("Settle idle conversations"),
+        t("A conversation left this long releases its engine's process. Nothing is deleted: your next message there resumes it."),
+        dropdown<number | null>(
+          [{ value: null, label: t("Never") }, ...[1, 3, 7, 14, 30].map((n) => ({ value: n, label: days(n) }))],
+          state.chatSettleDays,
+          async (v) => {
+            await Bridge.setChatSettleDays(v);
+            state.chatSettleDays = v;
+          },
+        ),
+      ),
     );
-    b.addEventListener("click", (event) => {
-      const clicked = event.detail > 0;
-      if (x.id !== state.apiSelected) {
-        state.apiSelected = x.id;
-        state.apiMessage = null;
-        ctx.render();
-        void Bridge.apiProviderSet(x.id).then(() => ctx.refreshApi());
-      }
-      if (clicked && window.matchMedia?.("(max-width: 700px)").matches) {
-        ctx.root.querySelector<HTMLElement>(".provider-detail:not(.agent-detail)")?.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
-      }
+  }
+  if (!rows.length) return null;
+  const fold = disclosure(t("Advanced"), el("div", { class: "rows" }, ...rows));
+  fold.classList.add("agents-advanced");
+  return fold;
+}
+
+/** This computer and each distro turned on, as tabs over the one list. */
+function machineTabs(ctx: SettingsPageContext, distros: MachineRow[]): HTMLElement {
+  const { state } = ctx;
+  const tabs = el("div", { class: "segmented machine-tabs" });
+  tabs.setAttribute("role", "group");
+  tabs.setAttribute("aria-label", t("Machine"));
+  const tab = (label: string, machine: string | null) => {
+    const on = state.agentsMachine === machine;
+    const b = el("button", { class: on ? "on" : "", text: label });
+    b.setAttribute("aria-pressed", String(on));
+    b.addEventListener("click", () => {
+      state.agentsMachine = machine;
+      ctx.render();
     });
-    b.setAttribute("role", "radio");
-    b.setAttribute("aria-checked", String(on));
-    b.tabIndex = on || (!hasSelected && x.id === firstId) ? 0 : -1;
-    b.dataset.setting = `provider:${x.id}`;
     return b;
   };
-  const group = (label: string, localOnly: boolean) => {
-    const items = state.apiProviders.filter((x) => x.local === localOnly).map(item);
-    return items.length ? [el("span", { class: "provider-group", text: label }), ...items] : [];
-  };
-  list.append(...group(t("Cloud, with your key"), false), ...group(t("On this machine"), true));
-  // Arrows move through the list and select, as a radio group does.
-  list.addEventListener("keydown", (event) => {
-    if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
-    const items = [...list.querySelectorAll<HTMLButtonElement>(".provider-item")];
-    const at = items.indexOf(document.activeElement as HTMLButtonElement);
-    const next = event.key === "Home" ? 0 : event.key === "End" ? items.length - 1 : (at + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
-    event.preventDefault();
-    const target = items[next];
-    if (!target) return;
-    target.focus();
-    target.click();
-  });
-  return list;
-}
-
-/** The key: saved (Remove), missing (a field), or not needed for a local server. */
-function keyRow(p: ApiProvider, done: (text: string, error?: boolean) => void): [string, string, HTMLElement] {
-  if (p.local) {
-    return [t("Key"), t("None needed: it runs on this machine and nothing leaves it."), badge(t("Local"), "ok")];
-  }
-  if (p.hasKey) {
-    return [
-      t("{provider} API key", { provider: p.label }),
-      t("Saved in the system keyring."),
-      confirmed(t("Remove"), t("Removes the key from the keyring. This provider stops until you save a new one."), t("Remove key"), () =>
-        Bridge.apiKeyClear(p.id)
-          .then(() => done(t("Key removed from the keyring.")))
-          .catch((e) => done(failure(t("Could not remove the key."), e), true)),
-      ),
-    ];
-  }
-  const input = document.createElement("input");
-  input.type = "password";
-  input.className = "field";
-  input.placeholder = p.keyHint ? `${p.keyHint}…` : t("Paste the key");
-  input.autocomplete = "off";
-  input.spellcheck = false;
-  let saving = false;
-  const saveBtn = button(t("Save"), () => save(), true);
-  const syncBtn = () => {
-    saveBtn.disabled = saving || !input.value.trim();
-  };
-  syncBtn();
-  input.addEventListener("input", syncBtn);
-  const save = () => {
-    if (saving || !input.value.trim()) return;
-    saving = true;
-    syncBtn();
-    Bridge.apiKeySet(p.id, input.value.trim())
-      .then(() => done(t("Saved. Choose the API in the chat to use it.")))
-      .catch((e) => done(failure(t("Could not save the key."), e), true))
-      .finally(() => {
-        saving = false;
-        syncBtn();
-      });
-  };
-  input.addEventListener("keydown", (e) => {
-    if (e.key === "Enter") save();
-  });
-  return [
-    t("{provider} API key", { provider: p.label }),
-    t("Kept in the system keyring, never in a file. Usage is billed to your account there."),
-    el("div", { class: "inline" }, input, saveBtn),
-  ];
-}
-
-async function loadModels(ctx: SettingsPageContext, id: string): Promise<void> {
-  const { state } = ctx;
-  if (state.apiLoading.has(id)) return;
-  state.apiLoading.add(id);
-  try {
-    state.apiModels.set(id, { models: await Bridge.apiModels(id) });
-  } catch (e) {
-    state.apiModels.set(id, { error: String(e) });
-  }
-  state.apiLoading.delete(id);
-  if (state.page === "chat" || state.page === "agents") ctx.render();
-}
-
-/** The model, from the provider's live list once it can be asked. */
-function modelRow(ctx: SettingsPageContext, p: ApiProvider): [string, string, HTMLElement] {
-  const { state } = ctx;
-  const list = state.apiModels.get(p.id);
-  if (!p.local && !p.hasKey) return [t("Model"), t("Listed live from the provider once a key is saved."), badge(t("No key"), "off")];
-  if (list === undefined) {
-    void loadModels(ctx, p.id);
-    return [t("Model"), t("Asking {provider} for its models…", { provider: p.label }), badge(t("Loading"), "warn")];
-  }
-  if ("error" in list) {
-    return [t("Model"), list.error, button(t("Try again"), () => void loadModels(ctx, p.id))];
-  }
-  const select = document.createElement("select");
-  select.className = "field select";
-  const choices = p.model && !list.models.includes(p.model) ? [p.model, ...list.models] : list.models;
-  if (!p.model) select.append(new Option(t("Choose a model"), "", true, true));
-  for (const m of choices) select.append(new Option(m, m, false, m === p.model));
-  select.addEventListener("change", () => {
-    const next = select.value;
-    const prev = p.model ?? "";
-    saveSetting(
-      select,
-      async () => {
-        await Bridge.apiModelSet(p.id, next);
-        await ctx.refreshApi();
-      },
-      () => {
-        select.value = prev;
-      },
-    );
-  });
-  const listed = t("Listed live from {provider}: {n} models.", { provider: p.label, n: list.models.length });
-  const missing = p.model && !list.models.includes(p.model) ? ` ${t("{model} is no longer listed.", { model: p.model })}` : "";
-  return [t("Model"), `${listed}${missing}`, select];
-}
-
-/** The API providers: the list beside the chosen one's key and model (t3code's providers). */
-function apiSection(ctx: SettingsPageContext): HTMLElement[] {
-  const { state } = ctx;
-  const p = state.apiProviders.find((x) => x.id === state.apiSelected);
-  const message = state.apiMessage ? el("p", { class: `note${state.apiMessage.error ? " error" : " ok"}`, text: state.apiMessage.text }) : null;
-  const done = (text: string, error = false) => {
-    state.apiMessage = { text, error };
-    void ctx.refreshApi();
-  };
-
-  // As t3code shows its providers: the list beside the chosen one's detail (stacked when narrow).
-  const summary = p ? apiSummary(p) : null;
-  const detail = p
-    ? el(
-        "div",
-        { class: "provider-detail" },
-        el("div", { class: "provider-detail-head" }, el("div", { class: "provider-detail-name" }, brandMark(p.id, p.label, 22), el("span", { text: p.label }), dot(summary!.dot))),
-        el("div", { class: "rows" }, row(...keyRow(p, done)), row(...modelRow(ctx, p))),
-        message,
-      )
-    : el("div", { class: "provider-detail" }, el("p", { class: "note", text: t("Choose a provider on the left.") }));
-  const rows: (HTMLElement | null)[] = [el("div", { class: "provider-pane" }, providerList(ctx), detail)];
-  const apiNote = t("The API chat can't run commands or edit files. It reads files you drop and, when needed, what the island shows, and sends it to the provider. Keys stay in the system keyring and go only to their provider.");
-
-  return [
-    el("h2", { class: "settings-group-title", text: t("API providers") }),
-    el("section", { class: "card provider-card" }, ...rows),
-    el("p", { class: "note", text: apiNote }),
-  ];
+  tabs.append(tab(t("This computer"), null), ...distros.map((m) => tab(m.name, m.machine)));
+  // The page stretches its children: the row does, the tabs keep their own width.
+  return el("div", { class: "machine-tabs-row" }, tabs);
 }
 
 export function agentsPage(ctx: SettingsPageContext): HTMLElement[] {
@@ -644,21 +506,19 @@ export function agentsPage(ctx: SettingsPageContext): HTMLElement[] {
     state.doctorAsked = true;
     ctx.doctor.refresh();
   }
+  const distros = pageShown("machines", state.labs) ? machinesOn() : [];
+  if (!distros.some((m) => m.machine === state.agentsMachine)) state.agentsMachine = null;
+  const shown = distros.find((m) => m.machine === state.agentsMachine);
+  repaintAddAgent();
   return [
     el("h1", { text: t("Agents") }),
     el("p", {
       class: "lede",
       text: t("Every agent and provider in one place: what Vults watches in your flock, and what runs Zeca's chat."),
     }),
-    el("h2", { class: "settings-group-title", text: t("Agents on this computer") }),
-    ...agentCards(ctx),
-    // Grouped by machine: each WSL distro turned on, with its own agents and their state.
-    ...(pageShown("machines", state.labs) ? machinesOn().flatMap((m) => distroAgentsGroup(ctx, m)) : []),
-    ...apiSection(ctx),
-    disclosure(
-      t("What each agent can do"),
-      el("p", { class: "note", text: t("What each agent on this computer can do with Vults, used by the router and your policies.") }),
-      ctx.doctor.element,
-    ),
-  ];
+    checkedBar(ctx, !shown),
+    ...(distros.length ? [machineTabs(ctx, distros)] : []),
+    ...(shown ? distroAgentsGroup(ctx, shown) : agentCards(ctx, ctx.local, { groups: apiGroups(ctx), detail: (id) => apiDetail(ctx, id) })),
+    shown ? null : advanced(ctx),
+  ].filter((x): x is HTMLElement => x !== null);
 }

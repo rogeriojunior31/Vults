@@ -7,23 +7,8 @@ import { el } from "../../../dom";
 import { failure } from "../../../errors";
 import { t } from "../../../i18n";
 import { button } from "../pieces";
-import { dot, type Summary } from "../provider-status";
+import { dot, snapshotSummary } from "../provider-status";
 import type { SettingsPageContext } from "./context";
-
-export function snapshotSummary(s: ProviderSnapshot): Summary {
-  switch (s.state) {
-    case "missing":
-      return { dot: "off", headline: s.distro ? t("Not installed in {distro}.", { distro: s.distro }) : t("Not installed on this computer.") };
-    case "timed-out":
-      return { dot: "warn", headline: t("It did not answer in time.") };
-    case "failed":
-      return { dot: "warn", headline: t("It answered with an error.") };
-    case "signed-out":
-      return { dot: "warn", headline: t("Installed, not signed in.") };
-    default:
-      return s.signedIn ? { dot: "ok", headline: t("Signed in and ready.") } : { dot: "unknown", headline: t("Installed. Sign-in is checked in its own app.") };
-  }
-}
 
 const clock = (ms: number) => new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
@@ -45,8 +30,8 @@ export function agentStanding(ctx: SettingsPageContext, kind: string, distro: st
     return el("p", { class: "note agent-status", text: t("Checking where it stands…") });
   }
   const snap = state.providers.find((s) => s.id === kind && (s.distro ?? null) === distro);
-  const again = button(state.enginesLoading ? t("Checking…") : t("Check again"), () => ctx.checkEngines(true));
-  if (!snap) return el("div", { class: "agent-status" }, el("div", { class: "agent-status-row" }, el("div", { class: "row-about engine-state", text: t("Not checked yet.") }), el("div", { class: "engine-actions" }, again)));
+  // Checked again from the page header, once for every agent.
+  if (!snap) return el("div", { class: "agent-status" }, el("div", { class: "agent-status-row" }, el("div", { class: "row-about engine-state", text: t("Not checked yet.") }), el("div", { class: "engine-actions" })));
   const summary = snapshotSummary(snap);
   const login = AGENTS.find((a) => a.id === kind)?.signIn;
   // Its own sign-in where it says it is signed out, or where it has no way to say.
@@ -82,7 +67,7 @@ export function agentStanding(ctx: SettingsPageContext, kind: string, distro: st
         el("div", { class: "row-about engine-state" }, dot(summary.dot), el("span", { text: summary.headline })),
         el("div", { class: "agent-status-facts", text: facts(snap).join(" · ") }),
       ),
-      el("div", { class: "engine-actions" }, ...(signIn ? [signIn] : []), again),
+      el("div", { class: "engine-actions" }, ...(signIn ? [signIn] : [])),
     ),
     kept,
     state.enginesNote ? el("p", { class: "note", text: state.enginesNote }) : null,

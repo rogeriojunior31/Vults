@@ -1,0 +1,31 @@
+/* Settings → Agents (docs/dev/agents-ui-roadmap.md, phase 1): one list of agents and API providers,
+   the page's one Check again beside its title, machine tabs, and the detail in titled sections. */
+.agents-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); margin-top: var(--space-4); }
+.agents-bar .settings-group-title { margin: 0; }
+.checked-again { display: inline-flex; align-items: center; gap: var(--space-2); min-height: 28px; padding: 0 var(--space-3); font-size: var(--text-s); }
+.checked-again[aria-busy="true"] svg { animation: agents-spin 900ms linear infinite; }
+@keyframes agents-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .checked-again[aria-busy="true"] svg { animation: none; } }
+
+.segmented.machine-tabs { display: inline-flex; width: auto; max-width: 100%; }
+
+.detail-head { flex-direction: row; align-items: center; justify-content: space-between; gap: var(--space-4); }
+.detail-section { margin: var(--space-5) 0 var(--space-1); color: var(--fg-muted); font: 600 11px/1.4 var(--font); letter-spacing: .02em; text-transform: uppercase; }
+.agent-detail .agent-status { padding: var(--space-1) 0 var(--space-2); }
+.agent-detail .agent-capabilities { margin-top: var(--space-4); padding-top: var(--space-3); border-top: 1px solid var(--border); }
+.agent-detail .agent-capabilities .rows > .row { padding: var(--space-2) 0; }
+
+.agents-bar-actions { display: flex; align-items: center; gap: var(--space-2); }
+.add-agent-open { display: inline-flex; align-items: center; gap: var(--space-2); min-height: 28px; padding: 0 var(--space-3); font-size: var(--text-s); }
+
+/* Add agent (add-agent.ts): a two-column grid of tiles, then the setup's review, then the status. */
+.agent-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
+.agent-tile { position: relative; display: flex; align-items: center; gap: var(--space-3); min-height: 48px; padding: 0 var(--space-4); border: 1px solid var(--border); border-radius: 10px; background: color-mix(in srgb, var(--raised) 50%, transparent); color: var(--fg); font: 600 var(--text-m)/1.3 var(--font); text-align: left; cursor: pointer; transition: border-color var(--motion-fast) var(--ease-out), background-color var(--motion-fast) var(--ease-out); }
+.agent-tile:hover { background: var(--raised); }
+.agent-tile.on { border-color: var(--focus); background: var(--raised); box-shadow: inset 0 0 0 1px var(--focus); }
+.agent-tile-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.agent-tile-check { display: grid; flex: none; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--focus); color: var(--on-accent, #fff); }
+.add-agent-more { align-self: flex-start; display: inline-flex; align-items: center; gap: var(--space-2); }
+.add-agent-who { display: flex; align-items: center; gap: var(--space-3); font: 600 var(--text-l)/1.3 var(--font); }
+.add-agent .diff { max-height: 240px; overflow: auto; }
+@media (max-width: 480px) { .agent-tiles { grid-template-columns: 1fr; } }

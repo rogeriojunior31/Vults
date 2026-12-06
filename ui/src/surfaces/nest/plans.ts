@@ -276,6 +276,8 @@ function card(agent: Agent, view: Pick<UsageView, "windows" | "credits" | "plans
       said(reset.said[accountId(agent, machine)]));
   }
   const section = el("article", { class: "plan-card" }, head, el("div", { class: "plan-windows" }, ...body), resets);
+  // Its bars take the agent's color (usage.css), as the charts in Cost do.
+  section.dataset.agent = agent;
   section.dataset.agent = agent;
   if (machine) section.dataset.machine = machine;
   return section;

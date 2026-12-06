@@ -3,6 +3,7 @@
 //   node scripts/preview-settings.mjs <out-dir>
 // then open <out-dir>/settings.html#appearance (or #zeca, #chat, #agents, #dictationvoice…), or
 // shoot it with a headless Chromium. Nothing here reaches the network or the real app.
+// settings.html?lab=<id>#agents turns that Lab on (repeat it for more); ?loading keeps the agents unread.
 import { fileURLToPath } from "node:url";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -14,7 +15,7 @@ const ui = fileURLToPath(new URL("../ui/", import.meta.url));
 
 // The stand-in backend: every Bridge call answers with what a set-up computer would.
 const MOCK = `
-const settings = { questionAgents: false, antigravityApprovals: false, labs: {}, theme: document.documentElement.dataset.theme || "dark",
+const settings = { questionAgents: false, antigravityApprovals: false, labs: Object.fromEntries(new URLSearchParams(location.search).getAll("lab").map((id) => [id, true])), theme: document.documentElement.dataset.theme || "dark",
   history: true, sounds: true, volume: 50, autostart: true, foldAfter: 15, openOnHover: false, monitor: null, nowPlaying: false,
   codexUsage: true, claudeUsage: true, priceUpdates: false, nativeChat: true, chatFallback: null, dictationKeep: "30", dictationSound: true,
   dictationCommands: true, dictationCommandMedia: false, dictationCommandApps: false, dictationCommandOutput: false,
@@ -37,6 +38,8 @@ const fixtures = {
     { id: "gemini", label: "Google Gemini", local: false, hasKey: false, keyHint: "", defaultModel: "", model: "" },
     { id: "ollama", label: "Ollama", local: true, hasKey: false, keyHint: "", defaultModel: "", model: "" } ] },
   apiModels: ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"],
+  providerSnapshots: [],
+  providerRecheck: [],
   installStatus: { installed: true, hookReady: true, statusLine: "ours", configPath: "/home/me/.claude/settings.json" },
   voiceStatus: { ready: true, selected: "small", language: "pt", system: "pt", downloading: [], models: [
     { id: "base", label: "Base: fast, but weak outside English", size: 59707625, installed: false },
@@ -56,6 +59,8 @@ window.__TAURI_INTERNALS__ = { invoke: async () => ({}), transformCallback: () =
 export const Bridge = new Proxy({}, { get: (_o, name) => {
   if (typeof name !== "string") return undefined;
   if (name.startsWith("on")) return () => () => {};
+  // settings.html?loading#agents: the agents are never read, to see the page while it waits.
+  if (["installStatus", "agentsDoctor"].includes(name) && location.search.includes("loading")) return () => new Promise(() => {});
   return async () => (name in fixtures ? fixtures[name] : /^(list|load|read)/.test(name) ? [] : {});
 } });
 `;

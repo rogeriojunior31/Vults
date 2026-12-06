@@ -142,7 +142,8 @@ globalThis.settingsTestBridge = new Proxy({}, { get: (_obj, name) => {
       case "spendToday": budgetReads++; return { usd: 1, tokens: 100, budget: 2, subscription: true };
       case "budgetSet": writes.push([name, ...args]); return new Promise((resolve, reject) => pendingBudgets.push({ resolve, reject }));
       case "nestIsFull": return false;
-      case "monitors": case "policiesList": case "agentsDoctor": case "nestAudit": return [];
+      case "agentsDoctor": return [doctorRow("claude", "Claude Code", "/usr/bin/claude", "2.1.337 (Claude Code)", "ok")];
+      case "monitors": case "policiesList": case "nestAudit": return [];
       case "rulesList": return rulesView;
       case "machineProjectsList": return machineProjectsView;
       case "machineDoctor": return distroAnswer(name, args);
@@ -168,6 +169,7 @@ globalThis.settingsTestBridge = new Proxy({}, { get: (_obj, name) => {
         writes.push([name, ...args]);
         return {};
       case "apiProviders": return { selected: "example", providers: [{ id: "example", label: "Example", local: false, hasKey: false }] };
+      case "providerSnapshots": case "providerRecheck": return [];
       case "webSettings": return { on: false, engine: "brave", hasKey: false };
       case "commandCheck": return { status: "parsed", actions: [{ action: "focus", target: "api", value: null, status: "recognized", candidates: [] }] };
       case "voiceStatus": return { ready: globalThis.settingsTestVoiceReady ?? false, models: [
@@ -248,15 +250,22 @@ events.onSettings({ sounds: false });
 assert.equal(detail("The flock draws from").open, true);
 assert.equal(page().scrollTop, 125);
 await go("Agents");
+// One list for agents and API providers: an item shows its own detail, and nothing changes until a choice is clicked.
+const listItem = setting => page().querySelectorAll("button.provider-item").find(b => b.dataset.setting === setting);
+listItem("agent:claude").fire("click"); await tick();
+detail("What it can do").open = true;
+events.onSettings({ sounds: true });
+assert.equal(detail("What it can do").open, true, "An agent's capabilities stay open across a refresh");
+detail("What it can do").open = false;
+listItem("provider:example").fire("click"); await tick();
+assert.ok(!writes.some(w => w[0] === "apiProviderSet"), "Looking at a provider does not choose it");
 const key = page().querySelectorAll("input").find(n => n.type === "password" && n.dataset.setting.startsWith("Example API key"));
 assert.ok(key, "The existing key control remains available");
 key.value = "unsaved-example"; key.focus(); key.setSelectionRange(3, 9);
-detail("What each agent can do").open = true;
 events.onSettings({ sounds: true });
 assert.equal(document.activeElement.value, "unsaved-example", "An unrelated refresh preserves the focused draft");
 assert.equal(document.activeElement.selectionStart, 3);
 assert.equal(document.activeElement.selectionEnd, 9);
-assert.equal(detail("What each agent can do").open, true); detail("What each agent can do").open = false;
 const beforeMemoryNavigation = writes.length;
 events.onSettingsSection("chatmemory");await tick();
 assert.equal(location.hash,"chatmemory");
@@ -271,7 +280,8 @@ console.log("check-settings-ui: Memory deep link selects/focuses the existing se
 await go("Flock");
 assert.equal(detail("The flock draws from").open, true, "Disclosures stay open across navigation");
 await go("Agents");
-assert.equal(detail("What each agent can do").open, false, "The duplicate diagnostic list is disclosed on demand");
+listItem("agent:claude").fire("click"); await tick();
+assert.equal(detail("What it can do").open, false, "What an agent can do is disclosed on demand");
 await go("History and budget");
 assert.equal(page().querySelector(".week"), null);
 assert.equal(page().querySelector(".activity-grid"), null, "Settings does not duplicate the weekly dashboard");
@@ -1253,6 +1263,8 @@ console.log('check-settings-ui: a removal asks first, cancels by button or Escap
   const agents = name => page().querySelectorAll("div.machine-agents").find(n => n.dataset.machineAgents === `wsl:${name}`);
   const item = (name, agent) => agents(name).querySelectorAll("button.provider-item").find(b => b.querySelector(".provider-name").textContent === agent);
   const act = (name, label) => agents(name).querySelectorAll("button").find(b => b.textContent === label);
+  // The distro's own Check again (named for it), not the agent standing row's.
+  const recheck = name => agents(name).querySelectorAll("button").find(b => b.getAttribute("aria-label") === `Check ${name} again`);
   const groups = name => agents(name).querySelectorAll(".provider-group").map(g => g.textContent);
   const calls = kind => agentCalls.filter(c => c[0] === kind);
   const BACKUP = "/home/dev/.claude/settings.json.bak-20261201-000000Z";
@@ -1278,7 +1290,7 @@ console.log('check-settings-ui: a removal asks first, cancels by button or Escap
   assert.equal(section.querySelector(".agent-detail").querySelector(".path").textContent, "/home/dev/.claude/settings.json", "Its config is the distro's own path");
   assert.ok(!section.textContent.includes("In Zeca's chat"), "The chat's engines are this computer's: a distro's agent has no engine row");
   assert.ok(!section.textContent.includes("on this computer"), "Nothing in a distro's list speaks of this computer");
-  assert.equal(act("Arch", "Check again").getAttribute("aria-label"), "Check Arch again");
+  assert.equal(recheck("Arch").textContent, "Check again");
 
   // Install: the first click only prepares the review; the second writes, with that fingerprint.
   agentCalls.length = 0;
@@ -1298,7 +1310,7 @@ console.log('check-settings-ui: a removal asks first, cancels by button or Escap
   // Update: Check again asks the distro's shell afresh and reads every state again.
   distroAgents.outdated.add("claude");
   agentCalls.length = 0;
-  act("Arch", "Check again").fire("click"); await settle();
+  recheck("Arch").fire("click"); await settle();
   assert.deepEqual(calls("machineAgents"), [["machineAgents", "wsl:Arch", true]], "Check again asks the login shell again");
   assert.ok(item("Arch", "Claude Code").textContent.includes("Update available"));
   assert.ok(act("Arch", "Update hooks…").classList.contains("primary"), "An update is the step that is due");
@@ -1340,7 +1352,7 @@ console.log('check-settings-ui: a removal asks first, cancels by button or Escap
   // An older bridge: the page says it must be updated, and offers nothing to write.
   distroAgents.fail = { machineAgents: "machine:outdated" };
   agentCalls.length = 0;
-  act("Arch", "Check again").fire("click"); await settle();
+  recheck("Arch").fire("click"); await settle();
   const older = page().querySelectorAll("section.card.read-state").find(c => c.textContent.includes("is older than this app"));
   assert.ok(older, "An older bridge is said in words");
   assert.ok(older.textContent.includes("The copy of Vults inside this distro is older than this app, so its agents cannot be set up from here yet. It must be updated: turn the distro off and on again to copy this app's version into it."));
@@ -1354,15 +1366,15 @@ console.log('check-settings-ui: a removal asks first, cancels by button or Escap
 
   // A login shell that did not answer: said, since an agent may then be missed.
   distroAgents.login = false;
-  act("Arch", "Check again").fire("click"); await settle();
+  recheck("Arch").fire("click"); await settle();
   assert.ok(agents("Arch").textContent.includes("This distro's login shell did not answer, so only the usual folders were searched."));
   distroAgents.login = true;
-  act("Arch", "Check again").fire("click"); await settle();
+  recheck("Arch").fire("click"); await settle();
   assert.ok(!agents("Arch").textContent.includes("login shell did not answer"));
 
   // An agent with no Linux build is said as such for a distro, with nothing to install.
   distroAgents.unavailable = ["droid"];
-  act("Arch", "Check again").fire("click"); await settle();
+  recheck("Arch").fire("click"); await settle();
   assert.ok(groups("Arch").includes("Not available on Linux"), "Its own group, apart from what is only not found");
   assert.ok(item("Arch", "Factory Droid").textContent.includes("Not available on Linux"));
   item("Arch", "Factory Droid").fire("click"); await settle();
@@ -1370,7 +1382,7 @@ console.log('check-settings-ui: a removal asks first, cancels by button or Escap
   assert.ok(noBuild.textContent.includes("Factory Droid is not available on Linux, so it cannot run in a WSL distro. Nothing is installed for it here."));
   assert.equal(noBuild.querySelectorAll("button").length, 0, "and no button offers to install it");
   distroAgents.unavailable = [];
-  act("Arch", "Check again").fire("click"); await settle();
+  recheck("Arch").fire("click"); await settle();
   assert.ok(!groups("Arch").includes("Not available on Linux"));
 
   // The connection drops: its agents leave with it, and a new connection reads them again.
@@ -1393,13 +1405,24 @@ console.log('check-settings-ui: a removal asks first, cancels by button or Escap
   // calls, then each distro that is on, with its own state.
   await show([distro("Arch", connected), distro("Booting", { kind: "starting", attempt: 1 }), distro("Debian", { kind: "off" })]);
   await go("Agents"); await settle();
-  const panes = page().querySelectorAll(".provider-pane").map(p => p.dataset.agentsOf).filter(Boolean);
-  assert.deepEqual(panes, ["local", "wsl:Arch"], "This computer first, then the connected distro");
+  // One machine at a time, chosen by its tab: this computer first, then each distro that is on.
+  const panes = () => page().querySelectorAll(".provider-pane").map(p => p.dataset.agentsOf).filter(Boolean);
+  const tabs = () => page().querySelector("div.machine-tabs")?.querySelectorAll("button") ?? [];
+  const tab = name => tabs().find(b => b.textContent === name);
+  const names = tabs().map(b => b.textContent);
+  assert.equal(names[0], "This computer", "This computer's tab comes first");
+  assert.ok(names.includes("Arch") && names.includes("Booting"), "Each distro that is on has a tab");
+  assert.ok(!names.includes("Debian"), "A distro that is off has no tab");
+  assert.equal(tab("This computer").getAttribute("aria-pressed"), "true");
+  assert.deepEqual(panes(), ["local"], "This computer's list shows first");
   assert.ok(page().textContent.includes("Agents on this computer"));
-  assert.ok(agents("Arch").textContent.includes("Agents in Arch"), "The distro's group names it");
+  tab("Arch").fire("click"); await settle();
+  assert.deepEqual(panes(), ["wsl:Arch"], "A distro's tab shows its own list");
+  assert.ok(agents("Arch").textContent.includes("Agents in Arch"), "The distro's list names it");
+  tab("Booting").fire("click"); await settle();
   assert.ok(page().textContent.includes("Agents in Booting"), "A distro that is on and not connected is named too");
   assert.ok(page().textContent.includes("This distro is not connected right now, so its agents cannot be listed. Check its state in Settings → Machines."));
-  assert.ok(!page().textContent.includes("Agents in Debian"), "A distro that is off has no group");
+  tab("This computer").fire("click"); await settle();
 
   // A rule and a project of a distro are listed with it, and removed or changed by its machine.
   rulesView = [{ agent: "claude", cwd: "C:\\proj", tool: "Bash", target: "Bash · git status" },
