@@ -4180,4 +4180,11 @@ export default {
   "By {author} · {license} · version {commit}": "Por {author} · {license} · versión {commit}",
   "{n} skills: {names}": "{n} skills: {names}",
   "Packs come from GitHub at a pinned version, checked file by file, and only when you click. Only their text comes in: no scripts or hooks. Installed skills can then be pinned like your own.": "Los paquetes vienen de GitHub en una versión fijada, comprobados archivo por archivo, y solo cuando haces clic. Solo entra su texto: nada de scripts ni hooks. Una vez instaladas, las skills se pueden fijar como las tuyas.",
+  "Built in": "Integrada",
+  "Read skill {name}": "Leer la skill {name}",
+  "Formatted": "Con formato",
+  "Plain text": "Texto plano",
+  "Documents": "Documentos",
+  "Revision {revision}": "Revisión {revision}",
+  "The specialist opens a reference document only when the skill points to it.": "El especialista solo abre un documento de referencia cuando la skill lo indica.",
 } satisfies Record<string, string>;

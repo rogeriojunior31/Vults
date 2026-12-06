@@ -210,6 +210,7 @@ What changed in each release, newest first. Each release's notes on GitHub come 
 
 ### Changed
 
+- **Nest**: the tabs read **Flock**, **Specialists**, **Chat**, **Dictation**, **Connections** and **Activity** (Alt+1 to Alt+6 follow), each with a clearer icon. The usage strip under the Flock shows each plan with its maker's logo on a tile instead of a colored dot. A specialist's **Engine** is a choice of cards with each engine's logo, and each API or local provider is a card with its logo. **Read full skill** opens a skill in a dialog: when to use it, where it comes from, its text formatted or plain, and a pack's reference documents as tabs.
 - **Activity**: Claude's banked resets are asked for with Claude Code's user agent and installed version, which the endpoints answer them to; a read that finds nothing says why in the log.
 - **Activity**: Claude's banked resets follow **Claude usage** instead of a switch of their own, are read as soon as it turns on or on **Read again**, and nothing is read while it is off.
 - **Activity**: in Usage on this computer, Tokens is drawn as smooth stacked bands and Cost's columns rise when the chart opens.

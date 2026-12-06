@@ -7,8 +7,10 @@ import { SPECIES, speciesSet } from "../../character/flock";
 import { dress, LOOK_GROUPS } from "../../character/looks";
 import { Scene, FOCUS_SCENE } from "../../island/scene";
 import { icon } from "../../island/icons";
+import { brandTile } from "../../brands";
 import { importSkillFile, openSkillEditor, type SkillLibraryBackend } from "./skill-library";
 import { openSkillPacks } from "./skill-packs";
+import { openSkillReader } from "./skill-reader";
 import { specialistLiveState } from "./specialist-board";
 import { renderSpecialistDetail, type SpecialistDetailTab } from "./specialist-detail";
 import { budgetText, capsOf, openPromptPreviewModal, openTestSpecialistModal, renderCapsMatrix } from "./specialist-modals";
@@ -68,6 +70,26 @@ function select(label: string, options: [string, string][], value: string, chang
   input.value = value; input.addEventListener("change", () => change(input.value));
   return el("label", { class: "agent-preview-select" }, el("span", { text: label }), input);
 }
+/** One choice of several, each a card with its brand's mark: the engine, the provider. */
+let choiceSerial = 0;
+function choices(label: string, options: Array<[string, string, HTMLElement]>, value: string, change: (value: string) => void): HTMLFieldSetElement {
+  const name = `engine-choice-${++choiceSerial}`;
+  const set = el("fieldset", { class: "engine-choices" }, el("legend", { text: label })) as HTMLFieldSetElement;
+  set.setAttribute("aria-label", label);
+  for (const [id, text, mark] of options) {
+    const input = el("input") as HTMLInputElement; input.type = "radio"; input.name = name; input.value = id; input.checked = id === value;
+    input.addEventListener("change", () => { if (input.checked) change(id); });
+    set.append(el("label", { class: "engine-choice" }, input, mark, el("span", { text })));
+  }
+  return set;
+}
+/** The mark of an engine: its maker's, or for API and a local model what they are. */
+const engineMark = (id: string, name: string, size = 24) => {
+  if (id !== "api" && id !== "local") return brandTile(id, name, size);
+  const tile = el("span", { class: "brand-tile" }, icon(id === "api" ? "plug" : "terminal", Math.round(size * 0.6), 2));
+  tile.style.width = tile.style.height = `${size}px`; tile.setAttribute("aria-hidden", "true");
+  return tile;
+};
 /** Zeca, pinned first in the roster: his own card is his detail, and Settings stays his editor. */
 export interface ZecaLead { element: HTMLElement; on(): boolean; face(): HTMLCanvasElement; watch(change: () => void): void }
 const ZECA = "zeca";
@@ -155,7 +177,7 @@ export function createAgentWorkspace(presets: AgentProfile[], backend: AgentWork
     if (!agent) { draft.executor="claude"; draft.model=""; draft.effort=""; draft.provider="anthropic"; }
     skillQuery = ""; draftStart = JSON.stringify(draft); draw();
     // The first field is the one this page edits: the name, or on the defaults page the executor.
-    root.querySelector<HTMLElement>(onlyDefaults ? ".specialist-engine-fields select" : ".agent-preview-editor input")?.focus();
+    root.querySelector<HTMLElement>(onlyDefaults ? ".specialist-engine-fields input:checked" : ".agent-preview-editor input")?.focus();
   };
   const defaults = (agent: Example, modelField: HTMLLabelElement) => {
     // Only the built-in Developer and Reviewer can hold a repository connector.
@@ -165,13 +187,13 @@ export function createAgentWorkspace(presets: AgentProfile[], backend: AgentWork
     const effort = select(t("Default effort"), [["",t("Use the executor default")],["low",t("Low")],["medium",t("Medium")],["high",t("High")],["xhigh",t("Extra high")],["max",t("Maximum")]], agent.effort, value=>{agent.effort=value;});
     const paintProvider = () => {
       provider.replaceChildren(); effort.hidden=agent.executor==="api"||agent.executor==="local";
-      if (agent.executor === "api" || agent.executor === "local") provider.append(select(t("Provider"),
-        (agent.providers??[]).filter(p=>p.local===(agent.executor==="local")).map(p=>[p.id,p.label]), agent.provider, value => { agent.provider = value; }));
+      if (agent.executor === "api" || agent.executor === "local") provider.append(choices(t("Provider"),
+        (agent.providers??[]).filter(p=>p.local===(agent.executor==="local")).map(p=>[p.id, p.label, brandTile(p.id, p.label, 24)]), agent.provider, value => { agent.provider = value; }));
       capsHost.replaceChildren(renderCapsMatrix(agent.executor));
     };
     paintProvider();
     return el("fieldset", { class: "specialist-engine-fields" }, el("legend", { class: "sr-only", text: t("Conversation defaults") }),
-      select(t("Executor"), executors.map(([id, name]) => [id, id === "local" ? t("Local model") : name]), agent.executor, value => {
+      choices(t("Executor"), executors.map(([id, name]) => [id, id === "local" ? t("Local model") : name, engineMark(id, name)]), agent.executor, value => {
         agent.executor = value as Executor; agent.provider = value === "local" ? "ollama" : "anthropic"; agent.model = ""; paintProvider();
         const model = modelField.querySelector("input"); if (model) model.value = "";
       }), provider,
@@ -223,7 +245,7 @@ export function createAgentWorkspace(presets: AgentProfile[], backend: AgentWork
           el("label", {}, check, el("span", { class: "specialist-skill-text" }, el("strong", {}, el("span", { text: label(skill) }),
             ...(skill.library != null ? [el("span", { class: "specialist-skill-own", text: own(skill) ? t("Yours") : agent.skill_packs?.find(p => p.id === skill.source)?.title ?? skill.source ?? "" })] : kept.includes(skill) ? [el("span", { class: "specialist-skill-own", text: t("Kept copy") })] : [])),
             el("span", { class: "specialist-skill-snippet", text: about(skill) || fullText.replace(/\s+/g, " ").trim() }))),
-          el("div", { class: "specialist-skill-more" }, el("details", {}, el("summary", { text: t("Read full skill") }), el("pre", { class: "specialist-doc-viewer", text: fullText })),
+          el("div", { class: "specialist-skill-more" }, readButton(skill, kept.includes(skill)),
             ...(own(skill) && backend.library ? [editOwn(skill)] : [])));
         check.addEventListener("change", () => {
           agent.skills = check.checked ? [...agent.skills.filter(s => s.id !== skill.id), structuredClone(skill)] : agent.skills.filter(s => s.id !== skill.id);
@@ -246,6 +268,13 @@ export function createAgentWorkspace(presets: AgentProfile[], backend: AgentWork
     const open = (draft?: Partial<LibrarySkill>, imported = false, skill?: AgentSkill) => library && openSkillEditor({ backend: library, draft, imported, skill,
       onSaved: (catalog, name, created) => changed(catalog, name, created),
       onDeleted: (lib, name) => { agent.skill_catalog = lib.skills; agent.skill_packs = lib.packs; agent.skills = agent.skills.filter(s => s.id !== name); paint(); } });
+    function readButton(skill: AgentSkill, keptCopy: boolean) {
+      const tag = keptCopy ? t("Kept copy") : own(skill) ? t("Yours") : skill.library != null ? agent.skill_packs?.find(p => p.id === skill.source)?.title ?? skill.source ?? "" : t("Built in");
+      const read = el("button", { class: "btn secondary specialist-mini-btn", onclick: () => openSkillReader({ skill, title: label(skill), about: about(skill), tag }) },
+        icon("file", 12, 2), el("span", { text: t("Read full skill") }));
+      read.type = "button"; read.setAttribute("aria-label", t("Read skill {name}", { name: label(skill) }));
+      return read;
+    }
     function editOwn(skill: AgentSkill) {
       const edit = el("button", { class: "btn secondary specialist-mini-btn", onclick: () => open(undefined, false, skill) }, icon("pencil", 12, 2), el("span", { text: t("Edit") }));
       edit.type = "button"; edit.setAttribute("aria-label", t("Edit skill {name}", { name: skill.title }));
@@ -329,7 +358,8 @@ export function createAgentWorkspace(presets: AgentProfile[], backend: AgentWork
     const personality = chapter(t("Personality"), t("What this specialist does and how it answers. Tone, length and language add one line at the end of the instructions."), instructions, styleChips);
     // The engine is how it runs, not who it is: folded to one line, open only where it is all you edit.
     const engineLine = el("span", { class: "specialist-engine-line" });
-    const paintEngine = () => { engineLine.textContent = `${executorName(agent)} · ${agent.model.trim() || t("Default model")}`; };
+    const paintEngine = () => engineLine.replaceChildren(agent.executor === "api" || agent.executor === "local" ? brandTile(agent.provider, executorName(agent), 18) : engineMark(agent.executor, executorName(agent), 18),
+      el("span", { text: `${executorName(agent)} · ${agent.model.trim() || t("Default model")}` }));
     const engine = el("details", { class: "specialist-chapter specialist-engine" },
       el("summary", {}, icon("chevron", 14, 2), el("h2", { class: "specialist-chapter-title", text: t("Engine") }), engineLine), defaultFields(agent));
     engine.open = defaultsOnly; engine.addEventListener("change", paintEngine); engine.addEventListener("input", paintEngine); paintEngine();

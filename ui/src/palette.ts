@@ -69,8 +69,8 @@ export function paletteItems(c: PaletteContext): PaletteItem[] {
     : [];
   const tabs: [string, string][] = [
     ["flock", t("Open the Flock")],
-    ...(run ? ([["chat", t("Open the Chat")]] as [string, string][]) : []),
     ["specialists", t("Open Specialists")],
+    ...(run ? ([["chat", t("Open the Chat")]] as [string, string][]) : []),
     ["dictation", t("Open Dictation")],
     ["connections", t("Open Connections")],
     ["activity", t("Open Activity")],

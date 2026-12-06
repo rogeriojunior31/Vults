@@ -6,6 +6,7 @@ import { t, tk } from "../../i18n";
 import { icon, type IconName } from "../../island/icons";
 import { specialistLiveState } from "./specialist-board";
 import { capsOf, exportSpecialistProfile, openPromptPreviewModal, renderCapsMatrix } from "./specialist-modals";
+import { openSkillReader } from "./skill-reader";
 import { accessEffect } from "./specialist-trust";
 import type { AgentWorkspaceBackend } from "./agent-workspace";
 
@@ -415,6 +416,12 @@ export function renderSpecialistDetail(ctx: SpecialistDetailContext): HTMLElemen
     exportBtn.className = "btn secondary specialist-mini-btn";
     exportBtn.replaceChildren(icon("openOut", 12, 2), el("span", { text: t("Export .md") }));
 
+    // Read it whole in a dialog: formatted, and with the reference documents a pack's skill brings.
+    const source = agent.skill_catalog.find(c => c.id === activeSkill.id);
+    const readBtn = mkButton(t("Read full skill"), () => openSkillReader({ skill: activeSkill, title: t(activeSkill.title), about: aboutOf(activeSkill),
+      tag: !source ? t("Kept copy") : source.library == null ? t("Built in") : (source.source ?? "own") === "own" ? t("Yours") : agent.skill_packs?.find(p => p.id === source.source)?.title ?? source.source ?? "" }));
+    readBtn.className = "btn secondary specialist-mini-btn";
+    readBtn.replaceChildren(icon("file", 12, 2), el("span", { text: t("Read full skill") }));
     const reader = el(
       "section",
       { class: "specialist-skill-reader" },
@@ -431,7 +438,7 @@ export function renderSpecialistDetail(ctx: SpecialistDetailContext): HTMLElemen
               : t("Revision {revision} · {n} lines", { revision: activeSkill.revision, n: countLines(activeContent) }),
           }),
         ),
-        el("div", { class: "specialist-hub-card-tools" }, copyBtn, exportBtn),
+        el("div", { class: "specialist-hub-card-tools" }, readBtn, copyBtn, exportBtn),
       ),
       el("pre", { class: "specialist-doc-viewer is-tall", text: activeContent }),
     );

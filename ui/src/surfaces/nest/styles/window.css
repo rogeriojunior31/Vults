@@ -724,3 +724,12 @@ body.dictation-caption-open #nest { padding-bottom: var(--dictation-caption-spac
   overflow-y: auto;
   padding: 20px 24px 24px;
 }
+
+/* A brand's mark on a tile (brands.ts brandTile): usage strip, engine and provider choices. */
+.brand-tile {
+  flex: none; display: inline-grid; place-items: center;
+  border-radius: 28%; border: 1px solid var(--border);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--raised) 92%, #fff 8%), var(--raised));
+  box-shadow: 0 1px 2px color-mix(in srgb, #000 30%, transparent);
+}
+.brand-tile .brand-initials { background: none; }

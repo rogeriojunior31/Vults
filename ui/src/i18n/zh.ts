@@ -4180,4 +4180,11 @@ export default {
   "By {author} · {license} · version {commit}": "作者 {author} · {license} · 版本 {commit}",
   "{n} skills: {names}": "{n} 个技能:{names}",
   "Packs come from GitHub at a pinned version, checked file by file, and only when you click. Only their text comes in: no scripts or hooks. Installed skills can then be pinned like your own.": "技能包来自 GitHub 的固定版本,逐个文件校验,且只在你点击时下载。只引入文本:不含脚本或钩子。安装后,这些技能可以像你自己的技能一样固定。",
+  "Built in": "内置",
+  "Read skill {name}": "阅读技能 {name}",
+  "Formatted": "格式化",
+  "Plain text": "纯文本",
+  "Documents": "文档",
+  "Revision {revision}": "修订 {revision}",
+  "The specialist opens a reference document only when the skill points to it.": "只有当技能指向某个参考文档时,专家才会打开它。",
 } satisfies Record<string, string>;

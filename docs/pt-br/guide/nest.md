@@ -1,5 +1,5 @@
 # O Nest
-<!-- source: 77bf7c1c9e75 -->
+<!-- source: c91aba6fd47b -->
 
 O Nest é a janela do próprio Vults, para quando a ilha fica pequena: o bando inteiro, o
 chat, o que aconteceu e as suas conexões. Abra pelo ícone da bandeja (**Nest…**) ou pela
@@ -59,7 +59,7 @@ mantendo os controles do cabeçalho e o rodapé acessíveis.
 Quando há espaço, o cabeçalho conta o bando (*4 sessions*; quem precisa de você fica no badge da aba **Flock**) e traz a música que o seu player está tocando
 (com o Now playing ligado; anterior, tocar/pausar e próxima ao lado), a lua enquanto o não perturbe
 dura (um clique o encerra), a busca (a paleta, como **Ctrl+K**) e o menu de apresentação: ele mostra
-o tamanho em uso e traz os quatro tamanhos, cada um com o que é, e **Sounds**. O mesmo cabeçalho traz seis abas nesta ordem: **Bando**, **Chat**, **Especialistas**, **Ditado**,
+o tamanho em uso e traz os quatro tamanhos, cada um com o que é, e **Sounds**. O mesmo cabeçalho traz seis abas nesta ordem: **Bando**, **Especialistas**, **Chat**, **Ditado**,
 **Conexões** e **Atividade**. Elas mostram seus ícones, o número que precisa de você em **Flock** e as linhas dos conectores em **Connections**, e
 **Settings** à direita, que abre as Configurações como um diálogo sobre o Nest: o Nest escurece e
 fica como estava por baixo, e o botão de fechar, **Esc** ou um clique no Nest escurecido traz você de
@@ -393,7 +393,13 @@ Os acessórios são escolhas fixas, incluindo **Nenhum**, sem mudanças sazonais
 O cartão mostra a aparência salva após o salvamento. Em **Skills fixadas**, escolha entre as skills
 integradas e consulte seu conteúdo literal e sua revisão. Cada salvamento mantém o conteúdo
 selecionado nessa revisão imutável, e uma conversa futura vinculada poderá reter o mesmo snapshot.
-Skills fixadas não habilitam ferramentas.
+Skills fixadas não habilitam ferramentas. **Ler skill completa**, em cada linha de skill e na aba
+**Skills** de um especialista, abre a skill num diálogo para ler antes de fixá-la: quando usá-la, de
+onde ela vem (integrada, sua, de um pacote, uma cópia mantida), o texto formatado ou como texto puro,
+os documentos de referência que a skill de um pacote traz como abas ao lado dele, e **Copiar**. Em
+**Motor**, o motor é uma escolha de cartões, cada um com o logo de quem o faz (Claude Code, Codex,
+Antigravity, API, Modelo local), e com API ou um modelo local cada provedor também é um cartão com o
+logo dele.
 
 Os três modelos prontos já vêm prontos para trabalhar: **Desenvolvedor** planeja, mantém as mudanças
 focadas, as verifica e encontra a causa raiz de uma falha; **Revisor** relata só os defeitos que

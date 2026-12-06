@@ -81,3 +81,12 @@ export function brandMark(id: string, name: string, size = 16): HTMLElement | SV
   }
   return svg;
 }
+
+/** A brand's mark on its own small rounded tile, as an app icon reads: the same size and weight for
+ *  every brand, so a thin or pale mark still holds its own beside the others. */
+export function brandTile(id: string, name: string, size = 20): HTMLElement {
+  const tile = el("span", { class: "brand-tile" }, brandMark(id, name, Math.round(size * 0.64)));
+  tile.style.width = tile.style.height = `${size}px`;
+  tile.setAttribute("aria-hidden", "true");
+  return tile;
+}

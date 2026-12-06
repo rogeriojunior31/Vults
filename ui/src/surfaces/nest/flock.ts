@@ -1,7 +1,7 @@
 // Flock keeps core's selected session and permission owner across its wire, list and details.
 import { tintOf } from "../../agent-tint";
 import type { Answer, Diff, FlockPlace, Hush, ProjectPref, UsageWindow } from "../../bridge";
-import type { AgentKind, ApprovalView, SessionView, TouchedView, ViewModel } from "../../view.gen";
+import type { ApprovalView, SessionView, TouchedView, ViewModel } from "../../view.gen";
 import { el } from "../../dom";
 import { askKey, askedBy, machineLabel, machineSentence, sameSession, sessionKey } from "../../session-key";
 import { distroFailure } from "../../machine-errors";
@@ -16,6 +16,7 @@ import { agentName, sessionName, badgeOf, childLines, lastDiff, needsYou, questi
 import { isArmed, renderNestDecision, shortPath } from "../../cards/decision-card";
 import { allowsByKey, refuseAllowKey } from "../../island/allow-key";
 import { icon } from "../../island/icons";
+import { brandTile } from "../../brands";
 import { usageLabel, usageLevel } from "../../cost";
 import { DEADLINE_SOON_S, DEADLINE_URGENT_S, REQUEST_MS, paintClock, secondsLeft } from "../../deadline";
 import { createSessionStatusHolds } from "../../chat/status-hold";
@@ -88,15 +89,6 @@ export { needsYou };
 const named = (s: SessionView): string => s.named || s.title || sessionName(s);
 const said = (s: SessionView) => [s.project, s.title, s.roost, s.branch, agentName(s), statusText(s), s.step].filter(Boolean).join(" ").toLowerCase();
 
-const AGENT_COLOR: Record<AgentKind, string> = {
-  claude: "var(--agent-claude)",
-  codex: "var(--agent-codex)",
-  opencode: "var(--agent-opencode)",
-  qwen: "var(--agent-qwen)",
-  copilot: "var(--agent-copilot)",
-  other: "var(--agent-other)",
-};
-const colorOf = (agent: AgentKind) => AGENT_COLOR[agent] ?? AGENT_COLOR.other;
 /** A session's color: its agent, or the other tool it is by name, as its bird's band. */
 const sessionColor = (s: SessionView) => `var(--agent-${tintOf(s)}, var(--agent-other))`;
 /** The plans whose usage windows the app reads. */
@@ -1342,8 +1334,7 @@ export function createFlock(on: FlockActions & FlockAsk): {
         const span = (m: number) => (m >= 10080 ? t("7d") : t("5h"));
         usage.replaceChildren(
           ...[...byAgent].map(([agent, ws]) => {
-            const dot = el("span", { class: "agent-dot" });
-            dot.style.color = agent === "antigravity" ? "var(--agent-antigravity, var(--agent-other))" : colorOf(agent);
+            const dot = brandTile(agent, PLAN_NAME[agent] ?? agent, 20);
             return el(
               "div",
               { class: "plan" },

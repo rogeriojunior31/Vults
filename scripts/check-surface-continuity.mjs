@@ -1289,7 +1289,7 @@ console.log("check-surface-continuity: Week initial error/retry, retained recap 
 console.log("check-surface-continuity: Week export pending/duplicate guard, retained privacy, captured period, stale-result isolation, encoder/save failure retry, cancellation and accessible success");
 
 
-assert.deepEqual(NEST_TABS, ["flock", "chat", "specialists", "dictation", "connections", "activity"]);
+assert.deepEqual(NEST_TABS, ["flock", "specialists", "chat", "dictation", "connections", "activity"]);
 for (const zeca of [true, false]) {
   const tabs = NEST_TABS.filter(id => id !== "chat" || zeca);
   for (let n = 1; n <= 6; n++) {
@@ -2201,6 +2201,10 @@ console.log("check-surface-continuity: Quick picker arrows/Home/End, IME, explic
  document.body.replaceChildren(profiles.element);
  const click=text=>{const n=nodes(profiles.element).find(n=>n.tagName==="BUTTON"&&n.textContent===text);assert.ok(n,`Missing agent action ${text}`);n.click();};
  const field=label=>profiles.element.querySelector(`[aria-label="${label}"]`);
+ // The engine and the provider are radio cards: choosing one checks it and announces the change.
+ const radios=label=>nodes(field(label)).filter(n=>n.tagName==="INPUT");
+ const choose=(label,value)=>{const r=radios(label).find(n=>n.value===value);assert.ok(r,`Missing ${label} ${value}`);r.checked=true;r.fire("change");};
+ const chosen=label=>radios(label).find(n=>n.checked)?.value;
  const submit=()=>profiles.element.querySelector("form").fire("submit",{preventDefault(){}});
  assert.equal(reads.length,0);profiles.visible(true);profiles.visible(false);reads[0].resolve([fixture]);await tick();
  assert.equal(profiles.element.querySelectorAll(".agent-preview-card").length,0,"Retired reads cannot repaint hidden profiles");
@@ -2212,10 +2216,10 @@ console.log("check-surface-continuity: Quick picker arrows/Home/End, IME, explic
  click("Open specialist chat");click("Open specialist chat");await tick();assert.equal(opened,1);assert.ok(profiles.element.textContent.includes("Profile session unavailable."));
  profiles.updateAccess("developer","ask");assert.ok(profiles.element.textContent.includes("Asks first"),"A change from the Chat's menu shows in the detail");
  click("Conversation defaults");assert.equal(field("Specialist name"),null,"Built-in preferences do not copy or edit preset content");
- field("Executor").value="api";field("Executor").fire("change");assert.ok(field("Provider").options.some(p=>p.value==="xai"));
- field("Provider").value="xai";field("Provider").fire("change");submit();submit();assert.equal(states.length,1);
+ choose("Executor","api");assert.ok(radios("Provider").some(p=>p.value==="xai"));
+ choose("Provider","xai");submit();submit();assert.equal(states.length,1);
  assert.deepEqual(states[0].args,["developer",0,{action:"defaults",defaults:{executor:"api",provider:"xai",model:null}}]);
- states[0].reject("conflict");await tick();assert.equal(field("Provider").value,"xai","Conflicts preserve the draft");click("Cancel");
+ states[0].reject("conflict");await tick();assert.equal(chosen("Provider"),"xai","Conflicts preserve the draft");click("Cancel");
  const leave=nodes(document.body).find(n=>n.tagName==="DIALOG"&&n.classList?.contains("specialist-leave-dialog"));assert.ok(leave,"Cancelling a changed draft asks before it is lost");
  nodes(leave).find(n=>n.tagName==="BUTTON"&&n.textContent==="Discard and leave").click();await tick();
  click("Create a copy");assert.equal(field("Specialist name").value,"Developer copy");assert.equal(field("Access for this profile"),null,"Copies cannot inherit or silently grant full access");

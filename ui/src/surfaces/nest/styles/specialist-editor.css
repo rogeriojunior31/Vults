@@ -46,7 +46,7 @@ section.agent-preview .specialist-engine > summary::-webkit-details-marker { dis
 section.agent-preview .specialist-engine > summary > svg { flex: none; color: var(--fg-dim); transition: transform 160ms ease-out; }
 section.agent-preview .specialist-engine[open] > summary > svg { transform: rotate(90deg); }
 section.agent-preview .specialist-engine-line { min-width: 0; overflow-wrap: anywhere; color: var(--fg-dim); font-size: var(--text-s); }
-section.agent-preview .specialist-engine-fields { display: grid; gap: 12px; max-width: 460px; min-width: 0; margin: 4px 0 0; padding: 0; border: 0; }
+section.agent-preview .specialist-engine-fields { display: grid; gap: 12px; max-width: 720px; min-width: 0; margin: 4px 0 0; padding: 0; border: 0; }
 
 @media (max-width: 760px) {
   section.agent-preview .specialist-identity { gap: 16px; padding-bottom: 16px; }
@@ -92,3 +92,14 @@ section.agent-preview .specialist-skill-own {
 }
 section.agent-preview .specialist-skill-more { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
 section.agent-preview .specialist-skill-more > details { flex: 1; min-width: 0; }
+
+/* The engine and the provider: one card each, its brand's mark and name, the chosen one marked. */
+section.agent-preview .engine-choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin: 0; padding: 0; border: 0; min-width: 0; }
+section.agent-preview .engine-choices > legend { grid-column: 1 / -1; padding: 0; margin-bottom: 6px; font-size: 12px; font-weight: 600; color: var(--fg-dim); }
+section.agent-preview .engine-choice { position: relative; display: flex; align-items: center; gap: 10px; padding: 9px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--panel); cursor: pointer; font-size: 13px; font-weight: 550; transition: border-color .15s, background .15s; }
+section.agent-preview .engine-choice:hover { border-color: var(--border-hover); }
+section.agent-preview .engine-choice input { position: absolute; opacity: 0; pointer-events: none; }
+section.agent-preview .engine-choice:has(input:checked) { border-color: var(--fg); background: var(--raised); }
+section.agent-preview .engine-choice:has(input:focus-visible) { box-shadow: 0 0 0 2px var(--focus); }
+section.agent-preview .specialist-engine-line { display: inline-flex; align-items: center; gap: 8px; }
+section.agent-preview .agent-preview-select[hidden] { display: none; }

@@ -20,20 +20,20 @@ export type NestTab = "flock" | "chat" | "specialists" | "activity" | "connectio
 // Specialists is its own place: the Flock watches sessions, this tab manages who you talk to.
 export const NEST_TABS: NestTab[] = [
   "flock",
-  "chat",
   "specialists",
+  "chat",
   "dictation",
   "connections",
   "activity",
 ];
 
 const TAB_ICONS: Record<NestTab | "settings", IconName> = {
-  flock: "flock",
-  chat: "chat",
-  specialists: "bird",
-  activity: "list",
-  connections: "plug",
-  dictation: "mic",
+  flock: "birds",
+  chat: "messages",
+  specialists: "specialist",
+  activity: "pulse",
+  connections: "plugZap",
+  dictation: "voice",
   settings: "gear",
 };
 

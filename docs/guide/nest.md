@@ -61,7 +61,7 @@ bar's controls and the footer reachable.
 When there is room, the header counts the flock (*4 sessions*; who needs you is the **Flock** tab's badge) and holds the song your player is playing
 (with Now playing on; previous, play/pause and next beside it), the moon while do not disturb lasts
 (a click ends it), the search (the palette, as **Ctrl+K**) and the presentation menu: it names the
-size in use and holds the four sizes, each with what it is, and **Sounds**. The same header holds six tabs in this order: **Flock**, **Chat**, **Specialists**, **Dictation**,
+size in use and holds the four sizes, each with what it is, and **Sounds**. The same header holds six tabs in this order: **Flock**, **Specialists**, **Chat**, **Dictation**,
 **Connections** and **Activity**. They show their icons, the number that needs you on **Flock** and the connectors' rows on **Connections**, and
 **Settings** at the right, which opens Settings as a dialog over the Nest: the Nest dims and stays
 as it was under it, and the close button, **Esc** or a click on the dimmed Nest brings you back to
@@ -124,7 +124,13 @@ the flock. Accessories are fixed choices, including **None**, without seasonal c
 The card shows the saved appearance after saving. In **Pinned skills**, choose from the built-in
 skills and review their literal content and revision. Each profile save keeps the selected content
 with that immutable revision, and each specialist conversation keeps the exact profile and skill
-snapshot it began with. Pinned skills do not enable tools.
+snapshot it began with. Pinned skills do not enable tools. **Read full skill**, on each skill's row
+and in a specialist's **Skills** tab, opens the skill in a dialog to read before you pin it: when to
+use it, where it comes from (built in, yours, a pack's, a kept copy), its text formatted or as plain
+text, the reference documents a pack's skill brings as tabs beside it, and **Copy**. Under
+**Engine**, the engine is a choice of cards, each with its maker's logo (Claude Code, Codex,
+Antigravity, API, Local model), and with API or a local model each provider is a card with its logo
+too.
 
 The three templates come ready to work: **Developer** plans, keeps changes focused, verifies them and
 finds the root cause of a failure; **Reviewer** reports only defects it can back with a location and
