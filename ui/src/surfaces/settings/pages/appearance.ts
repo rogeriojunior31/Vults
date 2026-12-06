@@ -1,8 +1,8 @@
 import { Bridge, type Theme } from "../../../bridge";
 import { el } from "../../../dom";
 import { failure } from "../../../errors";
+import { icon } from "../../../island/icons";
 import { LANGUAGES as APP_LANGUAGES, t } from "../../../i18n";
-import { ISLAND_WIDTHS, restoreWidth, saveWidth } from "../../../island/geometry";
 import { DEFAULT_THEME, THEMES } from "../../../theme";
 import { CHAT_TEXT_SIZES, DEFAULT_CHAT_TEXT_SIZE, readChatTextSize, saveChatTextSize } from "../../../chat/text-size";
 import { row } from "../pieces";
@@ -45,6 +45,7 @@ function themeTiles(ctx: SettingsPageContext): HTMLElement {
       "button",
       { class: `theme-tile${on ? " on" : ""}`, onclick: () => choose(value) },
       themePreview(value),
+      on ? el("span", { class: "theme-check" }, icon("check", 12, 3)) : null,
       el("span", { class: "theme-name" }, el("span", { text: name }), value === DEFAULT_THEME ? el("span", { class: "theme-tag", text: t("Default") }) : null),
     );
     tile.setAttribute("aria-label", night ? label : name);
@@ -95,12 +96,38 @@ function themeTiles(ctx: SettingsPageContext): HTMLElement {
   return group;
 }
 
+/** The chat text size, each choice set in its own size. */
+function textSizeChoice(ctx: SettingsPageContext): HTMLElement {
+  const box = segmented(
+    CHAT_TEXT_SIZES.map((choice) => ({ value: choice.value, label: t(choice.label) })),
+    readChatTextSize(),
+    async (size) => {
+      saveChatTextSize(size);
+      ctx.render();
+    },
+  );
+  box.classList.add("text-size-choice");
+  return box;
+}
+
+/** A short exchange in the chat's own text size, so a choice shows before a chat is open. */
+function textSample(): HTMLElement {
+  const sample = el(
+    "div",
+    { class: "text-sample" },
+    el("p", { class: "text-sample-you", text: t("Can you fix the failing test?") }),
+    el("p", { class: "text-sample-zeca" }, el("span", { text: `${t("Done. The date was parsed in the wrong time zone; it now uses")} ` }), el("code", { text: "Date.UTC" }), document.createTextNode(".")),
+  );
+  sample.setAttribute("aria-hidden", "true");
+  return sample;
+}
+
 /** Settings → Appearance: how every window looks (t3code's Colors & themes, then Interface). */
 export function appearancePage(ctx: SettingsPageContext): HTMLElement[] {
   const { state } = ctx;
   return [
     el("h1", { text: t("Appearance") }),
-    el("p", { class: "lede", text: t("Colors, width and language for every window.") }),
+    el("p", { class: "lede", text: t("Colors, text size and language for every window.") }),
     el("h2", { class: "settings-group-title", text: t("Colors and themes") }),
     el(
       "section",
@@ -119,27 +146,9 @@ export function appearancePage(ctx: SettingsPageContext): HTMLElement[] {
       "section",
       { class: "card rows" },
       row(
-        t("Mini and Quick width"),
-        t("Shared width, limited to the available screen space."),
-        dropdown(
-          ISLAND_WIDTHS.map((value) => ({ value, label: value ? `${value} px` : t("Default") })),
-          restoreWidth(),
-          async (value) => {
-            if (!saveWidth(value)) throw new Error(t("Could not save the width. Choose it again to retry."));
-          },
-        ),
-      ),
-      row(
         t("Chat text size"),
         t("Text size for messages, code blocks and composer on this device."),
-        segmented(
-          CHAT_TEXT_SIZES.map((choice) => ({ value: choice.value, label: t(choice.label) })),
-          readChatTextSize(),
-          async (size) => {
-            saveChatTextSize(size);
-            ctx.render();
-          },
-        ),
+        textSizeChoice(ctx),
         {
           reset: {
             isDefault: () => readChatTextSize() === DEFAULT_CHAT_TEXT_SIZE,
@@ -151,6 +160,7 @@ export function appearancePage(ctx: SettingsPageContext): HTMLElement[] {
           },
         },
       ),
+      textSample(),
       row(
         t("Language"),
         t("For the island, settings, tray and notifications. System follows your desktop."),

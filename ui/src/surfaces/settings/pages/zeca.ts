@@ -12,11 +12,12 @@ import { dropdown, segmented } from "./controls";
 /** Zeca's looks, as crates/core/src/looks.rs names them. */
 const LOOKS = LOOK_GROUPS.flatMap((g) => g.looks);
 
-/** What Zeca remembers, and what may work on it: the Zeca page's last section (deep link
- *  `chatmemory`, from the Nest's Memory). */
+/** What Zeca remembers, and what may work on it: Settings → Memory (deep link `chatmemory`,
+ *  from the Nest's Memory). */
 function memorySection(ctx: SettingsPageContext): HTMLElement[] {
   const { state } = ctx;
-  const memoryTitle = el("h2", { class: "settings-group-title", text: t("Memory") });
+  // The page's title says Memory: this one stays for a reader and as the Nest link's focus target.
+  const memoryTitle = el("h2", { class: "settings-group-title", text: t("Journal and recall") });
   memoryTitle.dataset.chatSection = "memory";
   memoryTitle.dataset.setting = "chat-memory-heading";
   memoryTitle.tabIndex = -1;
@@ -40,38 +41,39 @@ function memorySection(ctx: SettingsPageContext): HTMLElement[] {
         ? [
             row(
               t("A summary of each day"),
-              t("Sends yesterday's journal to Claude Code's Haiku, on your subscription, for a summary. Up to 8 requests a day, logged locally."),
+              t("Sends yesterday's journal to Claude for a short summary, up to 8 times a day."),
               toggle(withDefault("journalSummary", state.journalSummary), async (on) => {
                 await Bridge.setJournalSummary(on);
                 state.journalSummary = on;
               }),
-              t("Once a day, Haiku (no tools) writes a short summary of the previous day for Zeca to recall. Only days since you turned this on; at most 8 requests a day, logged locally."),
+              t("Claude Code's Haiku, on your subscription and with no tools, writes it once a day for Zeca to recall. Only days since you turned this on; each request is logged locally."),
             ),
             row(
               t("Suggest what to remember"),
-              t("Sends the conversation you leave to Claude Code's Haiku, on your subscription, to suggest memories. Up to 20 requests a day; skips ones with outside content."),
+              t("Sends the conversation you leave to Claude to suggest memories, up to 20 times a day."),
               toggle(withDefault("memorySuggest", state.memorySuggest), async (on) => {
                 await Bridge.setMemorySuggest(on);
                 state.memorySuggest = on;
               }),
-              t("Haiku (no tools) proposes up to three facts from it; accept or decline each in the Memory beside the Nest's Chat. At most 20 requests a day, logged locally."),
+              t("Claude Code's Haiku, on your subscription and with no tools, proposes up to three facts from it; accept or decline each in the Room's Memory. It skips conversations with outside content; each request is logged locally."),
             ),
             row(
               t("Let Zeca sleep on it"),
-              t("At night, while idle, Claude Code's Haiku, on your subscription, proposes memory merges in the Nest. Up to 4 requests a day, logged locally."),
+              t("At night, while idle, Claude proposes memory merges for you to accept in the Room."),
               toggle(withDefault("sleep", state.sleep), async (on) => {
                 await Bridge.setSleep(on);
                 state.sleep = on;
               }),
-              t("Each night from 2 a.m., while idle, Zeca proposes removing duplicate facts. With this on, Haiku (no tools) also reads his memories and last week's summaries to propose merges, which wait in the Nest, and writes a short debrief."),
+              t("Each night from 2 a.m., while idle, Zeca proposes removing duplicate facts. With this on, Claude Code's Haiku (on your subscription, no tools, up to 4 requests a day) also reads his memories and last week's summaries to propose merges, which wait in the Room, and writes a short debrief."),
             ),
             row(
               t("Recall by meaning"),
-              t("Recall by meaning, not only words, with a local Ollama (nomic-embed-text). Nothing leaves this computer."),
+              t("Recall by meaning, not only words, with a local Ollama. Nothing leaves this computer."),
               toggle(withDefault("localEmbeddings", state.localEmbeddings), async (on) => {
                 await Bridge.setLocalEmbeddings(on);
                 state.localEmbeddings = on;
               }),
+              t("Uses Ollama's nomic-embed-text model on this computer."),
             ),
           ]
         : []),
@@ -97,6 +99,20 @@ function speakingChoice(ctx: SettingsPageContext): HTMLElement {
   box.setAttribute("aria-label", t("When Zeca speaks unasked"));
   box.classList.add("zeca-speaks");
   return box;
+}
+
+/** Zeca on or off: here and in General → Quick settings. */
+export function zecaOnRow(ctx: SettingsPageContext): HTMLElement {
+  const { state } = ctx;
+  return row(
+    t("Zeca on"),
+    t("Chats and listens. Off, Chat stops; the flock, cards and dictation keep working."),
+    toggle(state.zeca, async (on) => {
+      await Bridge.setZeca(on);
+      state.zeca = on;
+      ctx.render();
+    }),
+  );
 }
 
 export function zecaPage(ctx: SettingsPageContext): HTMLElement[] {
@@ -190,7 +206,7 @@ export function zecaPage(ctx: SettingsPageContext): HTMLElement[] {
   const species = SPECIES.find((x) => x.id === state.zecaSpecies);
   return [
     el("h1", { text: "Zeca" }),
-    el("p", { class: "lede", text: t("The bird who chats, listens and remembers. Choose who he is and how he looks.") }),
+    el("p", { class: "lede", text: t("The bird who chats, listens and remembers, and how he looks.") }),
     el(
       "section",
       { class: "card zeca-hero" },
@@ -208,15 +224,7 @@ export function zecaPage(ctx: SettingsPageContext): HTMLElement[] {
         el(
           "div",
           { class: "rows" },
-          row(
-            t("Zeca on"),
-            t("Chats and listens. Off, Chat stops; the flock, cards and dictation keep working."),
-            toggle(state.zeca, async (on) => {
-              await Bridge.setZeca(on);
-              state.zeca = on;
-              ctx.render();
-            }),
-          ),
+          zecaOnRow(ctx),
         ),
       ),
     ),
@@ -251,16 +259,24 @@ export function zecaPage(ctx: SettingsPageContext): HTMLElement[] {
         { class: "card rows" },
         row(
           t("When Zeca speaks unasked"),
-          t("News he brings on his own: what happened while you were away, last week's recap, a connection's alert. Cards always open the island."),
+          t("News he brings on his own, such as last week's recap. Cards always open the island."),
           speakingChoice(ctx),
           t("Now opens the island for at most 4 of these an hour, and never while a full-screen app is in front (on Windows; Linux can't tell). On your return keeps them for when you unlock the screen or end a pause, with last night's debrief. Never leaves them waiting in the island."),
         ),
       ),
-      ...memorySection(ctx),
       el("h2", { class: "settings-group-title", text: t("Species") }),
       el("p", { class: "note", text: t("The one you pick is Zeca on the island and in Chat.") }),
       ...group("new-world", t("Vultures of the Americas")),
       disclosure(t("Vultures of Africa, Europe and Asia"), ...group("old-world", t("Vultures of Africa, Europe and Asia")).slice(1)),
     ),
+  ];
+}
+
+/** Settings → Memory: what Zeca keeps, and what may work on it. */
+export function memoryPage(ctx: SettingsPageContext): HTMLElement[] {
+  return [
+    el("h1", { text: t("Memory") }),
+    el("p", { class: "lede", text: t("What Zeca keeps on this computer and what may read it; nothing leaves unless you turn that on.") }),
+    ...memorySection(ctx),
   ];
 }

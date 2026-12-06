@@ -351,3 +351,9 @@
   align-items: center;
   gap: 10px;
 }
+
+/* A step's fields hide by kind; .routine-field and .routine-days set display, which beat [hidden]. */
+.routine-editor [hidden] { display: none; }
+
+/* A field the task cannot be saved without carries a mark beside its name. */
+.routine-field:has(> [aria-required="true"]) > .routine-field-label::after { content: " *"; color: var(--error-text); }

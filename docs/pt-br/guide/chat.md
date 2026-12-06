@@ -1,5 +1,5 @@
 # Conversando com o Zeca
-<!-- source: 84a0cecd52d7 -->
+<!-- source: 44cacc630bd6 -->
 
 Os painéis laterais redimensionáveis seguem o ponteiro que iniciou o arraste, ignoram toques adicionais e encerram o arraste quando a janela perde o foco. O cancelamento preserva a largura atual e mantém os rascunhos. Quando o espaço limita um painel, o arraste e o redimensionamento pelo teclado partem da largura visível; reduzir apenas o espaço disponível não sobrescreve a largura salva. Os controles de redimensionar e recolher usam a mesma cor de foco de teclado que o restante do tema selecionado.
 
@@ -197,7 +197,8 @@ de novo; digitar ou atualizar o chat não repete continuamente a consulta que fa
 A escolha é lembrada por pasta e por motor: uma conversa nova naquela pasta começa com ela. Os
 padrões de um projeto, definidos na aba Projeto do painel lateral, vêm antes dela: uma conversa nova
 no projeto começa com o motor dele, e com o modelo e o esforço dele quando nenhuma escolha foi feita
-para aquela pasta e aquele motor. Ela também pode mudar no meio da conversa: o próximo turno roda com o novo modelo e esforço, e a
+para aquela pasta e aquele motor. **Settings → Projects** edita os mesmos padrões, em
+**Conversations in this project** de cada projeto local. Ela também pode mudar no meio da conversa: o próximo turno roda com o novo modelo e esforço, e a
 conversa continua; uma resposta que já está chegando mantém o que começou usando. O modelo do chat por API é escolhido em **Settings → Agents → API providers**.
 
 <a id="referencing-the-flock"></a>
@@ -388,7 +389,7 @@ mensagem leva então o que foi dito na conversa antiga, em resumo e até um oita
 modelo, como na troca de motor. A antiga continua como estava. O fork ou a continuação de um
 especialista continua dele, com as mesmas instruções fixadas e o mesmo isolamento.
 
-Uma conversa recebe como título a primeira mensagem. Com **Configurações → Chat e voz → Nomear
+Uma conversa recebe como título a primeira mensagem. Com **Configurações → Chat → Nomear
 conversas com um modelo** ligado (desligado até você ligar), uma conversa no Claude Code ganha um
 nome depois da primeira resposta, dado pelo motor com que ela já fala, que lê essa primeira mensagem
 e a resposta (1.500 caracteres de cada); **Gerar título de novo** no menu dela pede outro. Assim as
@@ -407,7 +408,7 @@ O que é salvo é o que o chat mostra: suas mensagens e os nomes dos arquivos qu
 respostas do Zeca, erros e paradas; nunca a resposta a um card (o log de auditoria guarda essas) e
 nunca uma regra *Always in this chat*, então uma conversa aberta de novo pergunta como uma nova
 perguntaria. As 200 mais recentes ficam guardadas, no mesmo `vults.sqlite` local do histórico de
-atividade; **Settings → History and budget → Clear history** apaga todas. Uma conversa cuja pasta sumiu não pode
+atividade; **Settings → Usage and budget → Clear history** apaga todas. Uma conversa cuja pasta sumiu não pode
 ser aberta de novo. Recentes as lista **Por dia** ou **Por projeto**: cada pasta encabeça as suas
 conversas, as cinco mais recentes primeiro, com **+** ao lado do nome para uma conversa nova ali. O título de um
 projeto também tem um alfinete, que mantém o projeto no topo, e um arquivar, que o tira da lista e o
@@ -442,7 +443,7 @@ Vults também a encerram; desligar o Zeca encerra as esperas das conversas dele,
 especialista. Ela só existe enquanto o Vults roda: reiniciar a esquece. Uma
 conversa que estiver respondendo quando o limite voltar fica como está.
 
-O mesmo Lab acrescenta **Settle idle conversations** em **Settings → Chat & voice** (*Never* até você
+O mesmo Lab acrescenta **Settle idle conversations** em **Settings → Agents → Advanced** (*Never* até você
 escolher 1, 3, 7, 14 ou 30 dias): uma conversa parada por esse tempo, sem turno rodando, libera o
 processo do motor dela, como o app-server do Codex que ela mantém. Nada é apagado, e a sua próxima
 mensagem ali retoma a sessão dela, como reabrir uma conversa faz.
@@ -532,7 +533,7 @@ Com a memória ligada, o que o Zeca lembra e o que ele recupera também entram: 
 ## Falando em vez de digitar
 
 O ditado independente tem suas páginas de configuração em **Ditado**. **Ditado > Voz** reúne
-o modelo e idioma falado compartilhados, com um link em Chat e voz. O ditado continua disponível
+o modelo e idioma falado compartilhados. O ditado continua disponível
 com o Zeca desligado.
 
 Ligue uma vez em **Ditado > Voz**: baixe um modelo (*Base* tem 60 MB e é rápido; *Small*
@@ -598,7 +599,7 @@ A atividade é salva localmente com a conversa, com segredos reconhecidos oculta
 quando reduzida. Reabrir mostra apenas o histórico: nunca repete um comando ou resposta de permissão.
 Solicitações em andamento mantêm seus detalhes completos ao alternar entre Quick e Ninho.
 
-**Permissões** ao lado da fila abre **Configurações → Chat e voz**. **Pergunta antes** pede
+**Permissões** ao lado da fila abre **Configurações → Aprovações → Cards do Zeca**. **Pergunta antes** pede
 aprovação para cada comando ou edição. Para reduzir repetições, escolha suas políticas aceitas ali;
 chamadas não cobertas e ações destrutivas continuam perguntando. **Sempre neste chat** cobre apenas
 a mesma chamada exata elegível até a conversa acabar. O Zeca recebe a orientação de preferir ferramentas
@@ -611,7 +612,7 @@ orientação não muda as verificações de permissão. Recolher um cartão nunc
 
 ![O Zeca pergunta no chat antes de rodar um comando](../../assets/island-chat-permission.png)
 
-![Settings, Chat & voice: a sua configuração do Claude Code e do Codex, quem responde os cards do Zeca (Asks first, Your policies, Full access), a memória e o provedor de API](../../assets/settings-chat.png)
+![Settings, Chat and voice: a sua configuração do Claude Code e do Codex, quem responde os cards do Zeca (Asks first, Your policies, Full access), a memória e o provedor de API](../../assets/settings-chat.png)
 
 - Ele lê arquivos daquela pasta livremente.
 - Todo comando e toda edição aparecem na conversa como um card igual ao da própria ilha: o que o Zeca
@@ -640,7 +641,7 @@ orientação não muda as verificações de permissão. Recolher um cartão nunc
 
 ### Quem responde os cards do Zeca
 
-**Settings → Chat & voice → Who answers Zeca's cards** escolhe, para toda conversa, na hora:
+**Settings → Approvals → Zeca's cards** escolhe, para toda conversa, na hora:
 
 - **Asks first** (o padrão): um card para cada chamada, como acima.
 - **Your policies**: as [políticas](approvals.md#policies) que você aceitou respondem as chamadas do
@@ -686,12 +687,12 @@ O chat roda o comando `claude` ou `codex` em que você já fez login, então ele
 assinatura e o Vults nunca lê suas credenciais. Os dois transmitem a resposta à medida que ela é
 escrita: o Claude por `claude -p`, o Codex por um único `codex app-server` de longa duração.
 
-**Settings → Chat & voice → Conversations** reúne com o que uma conversa nova começa. *New
+**Settings → Chat → New conversations** reúne com o que uma conversa nova começa. *New
 conversations start with* escolhe o motor que *New conversation* usa (Claude Code, Codex ou o seu
 provedor de API), ou o último usado; para Claude Code e Codex, *Its model* escolhe o modelo, a mesma
-escolha que o seletor de modelos do chat salva. *Who answers Zeca's cards* também fica ali.
+escolha que o seletor de modelos do chat salva.
 
-**Settings → Chat & voice → When a plan is at its limit** escolhe o motor com que uma conversa nova
+**Settings → Chat → When a plan runs out** escolhe o motor com que uma conversa nova
 começa enquanto o plano do Claude Code ou do Codex está esgotado (a janela de 5 horas ou semanal em
 100% até uma reinicialização ainda à frente): Claude Code, Codex ou o seu provedor de API, se estiver
 pronto e não estiver no próprio limite. O chat diz por quê (*Claude Code está no limite até 18:00,
@@ -714,7 +715,7 @@ de agente.
 
 Escolha por conversa no ícone de pessoa junto aos controles do chat: **Your setup** ou **Clean**,
 antes da primeira mensagem (a escolha também vira o padrão das próximas, como o interruptor em
-**Settings → Chat & voice → Your Claude Code and Codex setup**). No limpo, o Claude não lê nada
+**Settings → Chat → Setup → Your Claude Code and Codex setup**). No limpo, o Claude não lê nada
 disso, e o Codex começa numa pasta própria: nada do seu `config.toml`, servidores MCP, skills, hooks
 ou `AGENTS.md`, com o seu login guardado só na memória. Bom saber:
 
@@ -777,7 +778,7 @@ chat**, abaixo, lista os modelos dele.
 
 ### A web
 
-Com **Settings → Chat & voice → Web for Zeca** ligado, o chat por API pode buscar na web e ler páginas. As
+Com **Settings → Web → Web for Zeca** ligado, o chat por API pode buscar na web e ler páginas. As
 buscas vão para o Brave Search ou o Tavily com a sua própria chave (guardada no chaveiro), ou para
 um SearXNG que você roda. Desligado, o modelo nunca recebe nenhum dos dois.
 

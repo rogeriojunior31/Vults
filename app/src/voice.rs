@@ -282,7 +282,7 @@ pub fn voice_start(
         return Err("Zeca is off (Settings → Flock & Zeca).".into());
     }
     if !ready(&app) {
-        return Err("Choose a voice model in Settings → Chat & voice first.".into());
+        return Err("Choose a voice model in Settings → Dictation → Voice first.".into());
     }
     // Never waited on: this recording goes without it, the next one has it.
     tauri::async_runtime::spawn(fetch_vad());

@@ -1,5 +1,5 @@
 # A memória do Zeca
-<!-- source: 85dcf40a9b7f -->
+<!-- source: 302db401a1b2 -->
 
 O Zeca pode lembrar de você, dos seus projetos e do que os seus agentes fizeram. Essa memória fica
 desligada até você ligá-la, é guardada neste computador, e só você a escreve.
@@ -8,7 +8,7 @@ desligada até você ligá-la, é guardada neste computador, e só você a escre
 
 ## Ligando
 
-Ligue em **Settings → Zeca → Memory → Zeca's memory**. O app então mantém um diário no
+Ligue em **Settings → Memory → Zeca's memory**. O app então mantém um diário no
 `vults.sqlite` local por 90 dias: o tempo, os passos e as mudanças de cada turno dos agentes, a
 resposta de cada card com o comando ou caminho, e as linhas do chat do Zeca, com os segredos
 redigidos antes de qualquer coisa ser escrita. Os outros interruptores da seção aparecem quando
@@ -20,7 +20,7 @@ e o `/remember` é recusado. Desligá-la para a escrita e mantém o que já foi
 escrito.
 
 O que o Zeca lembra é um repositório git de pequenos arquivos Markdown em
-`~/.local/share/vults/memory/`, cada mudança um commit. **Settings → History and budget → Clear history**
+`~/.local/share/vults/memory/`, cada mudança um commit. **Settings → Usage and budget → Clear history**
 apaga o diário e o que vem dele, mas não essa pasta ([o que ele apaga](activity.md#the-history)):
 para apagar os fatos dele, apague-a.
 
@@ -72,7 +72,7 @@ palavras que falam com um modelo ou formatos de chave).
 
 ## O que ele faz sozinho
 
-Cada um é um interruptor em **Settings → Zeca → Memory**, desligado até você ligá-lo. O Haiku é o
+Cada um é um interruptor em **Settings → Memory**, desligado até você ligá-lo. O Haiku é o
 menor modelo do Claude Code, pelo seu `claude` e pela sua assinatura, sem ferramentas e sem nenhuma
 das suas configurações; cada chamada passa pelo portão de rede e pelo rastro local
 ([Segurança](../safety.md#every-request-vults-makes)).

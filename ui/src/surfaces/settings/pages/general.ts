@@ -5,7 +5,9 @@ import { labOn } from "../../../labs";
 import { openLinksRow } from "../open-links";
 import { button, row, toggle, withDefault } from "../pieces";
 import { createRestoreDefaults } from "../restore-defaults";
-import { usageRow } from "../usage-rows";
+import { foldRow, presenceRow } from "./island";
+import { dndRow, soundsRow } from "./sound";
+import { zecaOnRow } from "./zeca";
 import type { PriceOverride, SettingsPageContext } from "./context";
 import { dropdown, segmented } from "./controls";
 
@@ -221,11 +223,62 @@ function restoreDefaultsControl(ctx: SettingsPageContext): HTMLElement {
   return restoreDefaultsWidget.element;
 }
 
+/** The prices cost estimates use, and how long usage is kept: Settings → Usage and budget. */
+export function pricesSection(ctx: SettingsPageContext): HTMLElement[] {
+  const { state } = ctx;
+  return [
+      el("h2", { class: "settings-group-title", text: t("Prices") }),
+      el(
+        "section",
+        { class: "card rows" },
+        row(
+          t("Automatic model prices"),
+          t("Checks models.dev every 15 minutes; no session data is sent. Estimates use standard API prices, cached up to 24 hours."),
+          toggle(withDefault("priceUpdates", state.priceUpdates), async (on) => {
+            await Bridge.setPriceUpdates(on);
+            state.priceUpdates = on;
+            ctx.render();
+          }),
+        ),
+        priceCatalogRow(ctx),
+        row(
+          t("Keep usage for"),
+          t("How long Usage on this computer keeps the token counts it read from the agents' logs."),
+          dropdown<number>(
+            [30, 90, 180, 365].map((d) => ({ value: d, label: t("{n} days", { n: d }) })),
+            withDefault("usageKeepDays", state.usageKeepDays),
+            async (v) => {
+              await Bridge.setUsageKeep(v);
+              state.usageKeepDays = v;
+            },
+            (next, saved) =>
+              next < saved
+                ? { effect: t("Usage older than {n} days is erased within 10 minutes. This can't be undone.", { n: next }), confirm: t("Keep less") }
+                : null,
+          ),
+        ),
+        ...priceOverrideRows(ctx),
+      ),
+  ];
+}
+
 export function generalPage(ctx: SettingsPageContext): HTMLElement[] {
   const { state } = ctx;
   return [
     el("h1", { text: t("General") }),
-    el("p", { class: "lede", text: t("Startup, where links open, plan usage and the price list Vults uses for cost estimates.") }),
+    el("p", { class: "lede", text: t("What you change most, then startup, where links open, updates and defaults.") }),
+    // The switches Quick offers, in one place: each is the same row its own page has.
+    el("h2", { class: "settings-group-title", text: t("Quick settings") }),
+    el("section", { class: "card rows" }, zecaOnRow(ctx), soundsRow(ctx), dndRow(ctx), presenceRow(ctx), foldRow(ctx)),
+    // The same switches as their pages, not copies: say where the rest of each lives.
+    el(
+      "p",
+      { class: "quick-links" },
+      el("span", { text: t("Each one also lives on its own page, with the rest of its settings:") }),
+      ...([["zeca", t("Zeca")], ["sound", t("Sound and notifications")], ["island", t("Island")]] as const).map(([page, label]) =>
+        el("button", { text: label, onclick: () => ctx.choosePage(page) }),
+      ),
+    ),
     el("h2", { class: "settings-group-title", text: t("Startup") }),
     el(
       "section",
@@ -260,41 +313,6 @@ export function generalPage(ctx: SettingsPageContext): HTMLElement[] {
         await Bridge.setOpenLinks(to);
         state.openLinks = to;
       }),
-    ),
-    el("h2", { class: "settings-group-title", text: t("Usage and prices") }),
-    el(
-      "section",
-      { class: "card rows" },
-      usageRow(ctx, "codex"),
-      usageRow(ctx, "antigravity"),
-      usageRow(ctx, "claude"),
-      row(
-        t("Automatic model prices"),
-        t("Checks models.dev every 15 minutes; no session data is sent. Estimates use standard API prices, cached up to 24 hours."),
-        toggle(withDefault("priceUpdates", state.priceUpdates), async (on) => {
-          await Bridge.setPriceUpdates(on);
-          state.priceUpdates = on;
-          ctx.render();
-        }),
-      ),
-      priceCatalogRow(ctx),
-      row(
-        t("Keep usage for"),
-        t("How long Usage on this computer keeps the token counts it read from the agents' logs."),
-        dropdown<number>(
-          [30, 90, 180, 365].map((d) => ({ value: d, label: t("{n} days", { n: d }) })),
-          withDefault("usageKeepDays", state.usageKeepDays),
-          async (v) => {
-            await Bridge.setUsageKeep(v);
-            state.usageKeepDays = v;
-          },
-          (next, saved) =>
-            next < saved
-              ? { effect: t("Usage older than {n} days is erased within 10 minutes. This can't be undone.", { n: next }), confirm: t("Keep less") }
-              : null,
-        ),
-      ),
-      ...priceOverrideRows(ctx),
     ),
     ...updatesSection(ctx),
     el("h2", { class: "settings-group-title", text: t("Defaults") }),

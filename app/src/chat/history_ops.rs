@@ -369,8 +369,9 @@ pub async fn chat_mark(
 /// The projects the user pinned, archived or named, for *By project* in the conversation list.
 #[tauri::command]
 pub async fn chat_projects(window: tauri::Webview) -> Result<Vec<ProjectMark>, String> {
-    if window.label() != crate::NEST {
-        return Err("Projects are listed in the Nest.".into());
+    // Settings → Projects lists them too, beside each one's defaults.
+    if !matches!(window.label(), crate::NEST | crate::SETTINGS) {
+        return Err("Projects are listed in the Nest and Settings.".into());
     }
     super::store(|s| s.projects()).await.map(|list| {
         list.into_iter()

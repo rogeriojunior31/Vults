@@ -32,7 +32,7 @@ to dictation history.
 ## Summary and to-dos
 
 **Settings > Dictation > Meeting settings > Enable meeting summaries** (off by default) lets a model
-from **Settings > Chat & voice** read the transcript text, never the audio. After transcribing, open
+from the API provider chosen in **Settings > Agents** read the transcript text, never the audio. After transcribing, open
 **Summary** and choose **Generate summary**: a title, summary, key points and to-dos with owners and
 dates when they were said. Compare them with the transcript; a model can misread commitments.
 There are at most 20 summaries a day; provider charges may apply.

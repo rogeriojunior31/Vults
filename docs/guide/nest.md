@@ -86,8 +86,8 @@ your saved conversations, **New conversation** (with Zeca on) and every Settings
 never answers a card: a session that waits for you only leads to its card.
 
 Settings uses one page heading and groups related controls consistently. General's
-keyboard reference and Agents' capability diagnostics open on demand. Chat & voice
-keeps extended setup, access and API explanations beside their controls under **More**.
+keyboard reference and Agents' capability diagnostics open on demand. Chat
+keeps extended setup and API explanations beside their controls under **More**.
 Open explanations and the scroll position survive refreshes; a focused input keeps
 its unsaved text and selection during an unrelated update.
 
@@ -410,7 +410,7 @@ What this computer keeps, read only here:
   ([Zeca's memory](memory.md#project-memory)). **Preferences ↗** opens **Settings → Projects**.
 - **Log → Agents**: each finished turn of your agents, counts only. Search the loaded
   records by project, agent or status; **Clear filters** restores the list.
-- **Cost**: what the agents cost today and the **daily budget** set in **Settings → History and budget**,
+- **Cost**: what the agents cost today and the **daily budget** set in **Settings → Usage and budget**,
   your plans' usage windows and what the agents cost over the last two weeks, against that budget,
   and by roost. **Budget settings** opens the budget editor
   ([Cost and a daily budget](activity.md#cost-and-a-daily-budget)).

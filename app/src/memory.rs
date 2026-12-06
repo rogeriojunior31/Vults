@@ -174,7 +174,7 @@ pub async fn memory_command(
     let _recipient = state.companion_command(generation, folder.as_deref())?;
     if !crate::settings::memory(&app) {
         return Ok(Some(said(
-            "Turn on Zeca's memory in Settings, Chat & voice, first.",
+            "Turn on Zeca's memory in Settings, Memory, first.",
         )));
     }
     let (forget, rest) = (verb == "/forget", rest.trim().to_string());

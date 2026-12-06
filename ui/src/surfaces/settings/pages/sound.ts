@@ -48,13 +48,53 @@ function slider(ctx: SettingsPageContext, current: number, disabled: boolean): H
   return el("div", { class: "slider-box" }, input, shown);
 }
 
-/** Settings → Sound and notifications. */
-export function soundPage(ctx: SettingsPageContext): HTMLElement[] {
+/** Play sounds, with the projects that mute their own: here and in General → Quick settings. */
+export function soundsRow(ctx: SettingsPageContext): HTMLElement {
   const { state } = ctx;
   const mutedProjects = [
     ...Object.entries(state.projects ?? {}).filter(([, p]) => p.mute).map(([cwd]) => cwd),
     ...state.machineProjects.filter((p) => p.prefs.mute).map((p) => p.cwd),
   ];
+  return row(
+    t("Play sounds"),
+    t("8-bit blips when a session needs you, finishes or fails, and for connector news."),
+    toggle(withDefault("sounds", state.sounds), async (on) => {
+      await Bridge.setSounds(on);
+      state.sounds = on;
+      ctx.render();
+    }),
+    {
+      projectOverride: mutedProjects.length > 0
+        ? { projects: mutedProjects, onJump: () => ctx.choosePage("projects") }
+        : undefined,
+    },
+  );
+}
+
+/** Do not disturb, for a while: here and in General → Quick settings. */
+export function dndRow(ctx: SettingsPageContext): HTMLElement {
+  const { state } = ctx;
+  return row(
+    t("Do not disturb"),
+    state.dndUntil
+      ? t("On until {time}: no sounds, notifications or reminders. A card still opens the island with its sound.", { time: new Date(state.dndUntil * 1000).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" }) })
+      : t("No sounds or notifications for a while; it ends by itself. A card still opens the island with its sound."),
+    segmented(
+      [{ value: 0, label: t("Off") }, ...DND_CHOICES.map((m) => ({ value: m, label: m < 60 ? t("{n} min", { n: m }) : t("{n} h", { n: m / 60 }) }))],
+      // On, no length is marked: the time left is in the words.
+      state.dndUntil ? -1 : 0,
+      async (m) => {
+        await Bridge.setDnd(m || null);
+        state.dndUntil = m ? Math.floor(Date.now() / 1000) + m * 60 : null;
+        ctx.render();
+      },
+    ),
+  );
+}
+
+/** Settings → Sound and notifications. */
+export function soundPage(ctx: SettingsPageContext): HTMLElement[] {
+  const { state } = ctx;
   return [
     el("h1", { text: t("Sound and notifications") }),
     el("p", { class: "lede", text: t("What Vults plays and shows when an agent finishes, fails or needs you.") }),
@@ -62,25 +102,12 @@ export function soundPage(ctx: SettingsPageContext): HTMLElement[] {
     el(
       "section",
       { class: "card rows" },
-      row(
-        t("Play sounds"),
-        t("8-bit blips when a session needs you, finishes or fails, and for connector news."),
-        toggle(withDefault("sounds", state.sounds), async (on) => {
-          await Bridge.setSounds(on);
-          state.sounds = on;
-          ctx.render();
-        }),
-        {
-          projectOverride: mutedProjects.length > 0
-            ? { projects: mutedProjects, onJump: () => ctx.choosePage("projects") }
-            : undefined,
-        },
-      ),
+      soundsRow(ctx),
       row(
         t("Volume"),
         t("Sound volume. A cue plays when you release the slider."),
         slider(ctx, state.volume, !state.sounds),
-        { lockedReason: !state.sounds ? t("Turn on Play sounds to adjust volume.") : undefined },
+        { lockedReason: !state.sounds ? t("Turn on Play sounds to adjust volume.") : undefined, unlockedBy: t("Play sounds") },
       ),
       // On, but at 0%: nothing would be heard, and nothing else says why.
       ...(state.sounds && state.volume === 0
@@ -99,22 +126,7 @@ export function soundPage(ctx: SettingsPageContext): HTMLElement[] {
     el(
       "section",
       { class: "card rows" },
-      row(
-        t("Do not disturb"),
-        state.dndUntil
-          ? t("On until {time}: no sounds, notifications or reminders. A card still opens the island with its sound.", { time: new Date(state.dndUntil * 1000).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" }) })
-          : t("No sounds or notifications for a while; it ends by itself. A card still opens the island with its sound."),
-        segmented(
-          [{ value: 0, label: t("Off") }, ...DND_CHOICES.map((m) => ({ value: m, label: m < 60 ? t("{n} min", { n: m }) : t("{n} h", { n: m / 60 }) }))],
-          // On, no length is marked: the time left is in the words.
-          state.dndUntil ? -1 : 0,
-          async (m) => {
-            await Bridge.setDnd(m || null);
-            state.dndUntil = m ? Math.floor(Date.now() / 1000) + m * 60 : null;
-            ctx.render();
-          },
-        ),
-      ),
+      dndRow(ctx),
       row(
         t("Desktop notifications"),
         t("Panel only: a desktop notification when a session finishes, fails, goes quiet or a card waits."),

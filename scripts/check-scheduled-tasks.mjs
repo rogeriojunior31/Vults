@@ -182,7 +182,7 @@ assert.equal(outcomeWords(null), "Not run yet.");
   // New scheduled task in 6-step order with custom bird + card wait + continue mode.
   find(view.element, "button", "New scheduled task").fire("click");
   const allText = text(view.element);
-  for (const heading of ["1. What", "2. When", "3. Who does it", "4. The vulture", "5. Each run", "6. If it needs you"]) {
+  for (const heading of ["What", "When", "Who does it", "The vulture", "Each run", "If it needs you"]) {
     assert.ok(allText.includes(heading), `missing section ${heading}`);
   }
   const controls = () => nodes(view.element).filter(n => ["input", "textarea", "select"].includes(n.tag));

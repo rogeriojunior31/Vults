@@ -1,5 +1,5 @@
 # Atividade
-<!-- source: a498c99c5002 -->
+<!-- source: 43fded517d70 -->
 
 Week compara os números com a semana anterior do calendário, mostra os turnos registrados por
 agente e identifica os meses e dias da semana na grade anual. Uma base de comparação ausente ou
@@ -9,7 +9,7 @@ tela vazia. **History settings** abre Configurações; retenção e limpeza do h
 A imagem do resumo tem sua própria opção de exportação **Hide project names**.
 
 **Activity → Week** do Nest mostra o que os seus agentes fizeram: o resumo de uma semana e o último
-ano numa grade. **Settings → History and budget** mantém os controles de histórico e de orçamento diário
+ano numa grade. **Settings → Usage and budget** mantém os controles de histórico e de orçamento diário
 e um botão
 **Open Activity**; o resumo e o calendário ficam no Nest. Tudo é contado neste
 computador, a partir de um histórico local que o Vults guarda enquanto os seus agentes trabalham.
@@ -96,17 +96,17 @@ em todas as colunas. Dias mais antigos que **Keep usage for** aparecem hachurado
 *não guardado*: desconhecido, não zero. Em Custo, tokens sem preço são um toco hachurado e a
 leitura diz quantos são. Trocar o período mantém o gráfico anterior, esmaecido, até o novo ser lido.
 Uma tabela com os mesmos números fica disponível para leitores de tela. Os custos são preços de API para os mesmos tokens, por tipo (incluindo a escrita
-de cache de uma hora), a partir dos preços de modelos em **Settings → General → Usage and prices** (automáticos, ou os seus ali); um custo
+de cache de uma hora), a partir dos preços de modelos em **Settings → Usage and budget → Prices** (automáticos, ou os seus ali); um custo
 que um agente informou vale mais. Um modelo sem preço aparece como *sem preço* e nunca conta como
 grátis; sem nenhum preço, os números mostram tokens.
 
-Em **Settings → General → Usage and prices**, **Keep usage for** define por quanto tempo essas
+Em **Settings → Usage and budget → Prices**, **Keep usage for** define por quanto tempo essas
 contagens ficam (30, 90, 180 ou 365 dias), e **Your prices** dá preço a um modelo que o catálogo não
 conhece, ou um preço diferente: comparado a outro modelo do catálogo (um apelido), ou pelos seus dólares
 por milhão de tokens de entrada e de saída (e, se quiser, de leitura e escrita de cache). O seu preço
 vale mais que o do catálogo, e as suas tarifas funcionam com os preços automáticos desligados.
 
-**Configurar orçamento** abre **Settings → History and budget**, o único lugar para editar o orçamento diário.
+**Configurar orçamento** abre **Settings → Usage and budget**, o único lugar para editar o orçamento diário.
 Digite dólares, de $0,01 a $10.000, ou deixe vazio para não ter orçamento. Salvar desabilita os
 controles até a escrita terminar; uma falha mantém seu rascunho para outra tentativa.
 Em 80% o Vults avisa; quando acaba, avisa novamente e não inicia sessões novas até amanhã,
@@ -118,8 +118,8 @@ O Chat do Zeca, os resumos e o sono têm limites próprios e não entram neste o
 ## Planos
 
 **Activity → Plans** mostra cada plano que o Vults consegue ler, um cartão por provedor com a marca
-dele: o do Claude Code (com **Settings → General → Claude usage** ligado, ou pela linha de status
-de uma sessão) e o do Codex (com **Settings → General → Codex usage** ligado). O Vults pergunta às
+dele: o do Claude Code (com **Settings → Agents → Claude usage** ligado, ou pela linha de status
+de uma sessão) e o do Codex (com **Settings → Agents → Codex usage** ligado). O Vults pergunta às
 próprias CLIs, pelo portão de rede; para as janelas, nunca lê um login (os reinícios guardados do
 Claude, abaixo, são a única exceção). Cada cartão diz o nome do plano (Pro, Max,
 Plus…) quando a CLI informa, e quão recentes são os números: *Lido há 2 min*, *Da linha de status*,
@@ -141,7 +141,7 @@ de plano. Acima dos cartões, uma linha diz qual janela está mais perto do limi
 
 **Reinícios guardados.** Um reinício zera uma vez os limites atuais de um plano. O Codex informa
 quantos o seu plano guardou junto com a leitura de uso. O Claude Code não os informa, então a
-contagem do Claude é lida com **Settings → General → Claude usage** ligado: aí o Vults lê o login do Claude Code no próprio arquivo dele
+contagem do Claude é lida com **Settings → Agents → Claude usage** ligado: aí o Vults lê o login do Claude Code no próprio arquivo dele
 (`~/.claude/.credentials.json`) a cada chamada e o envia só para a Anthropic, sem nunca guardar nem
 registrar em log ([Segurança](../safety.md)). A contagem é lida quando o interruptor liga, em **Read again**, e no máximo a cada 30 minutos depois.
 
@@ -232,7 +232,7 @@ hora na memória, nunca em disco.
   guardado para o servidor MCP do
   Zeca, tudo de uma vez, deixando uma linha no log de
   auditoria: que você o limpou, e quando. O que fica: o que o Zeca lembra (os arquivos de memória
-  dele, **Settings → Zeca → Memory**), as políticas que você aceitou, os seus telefones
+  dele, **Settings → Memory**), as políticas que você aceitou, os seus telefones
   pareados, os custos registrados dos agentes, os totais medidos de ditado e o dicionário, as
   substituições, os trechos e os estilos por aplicativo mantidos pelo usuário, as admissões de cota da limpeza sem conteúdo e o recibo
   de um merge, rerun, cancelamento ou exclusão de branch no GitHub que o GitHub pode ter feito, para

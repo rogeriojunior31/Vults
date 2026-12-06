@@ -1,5 +1,5 @@
 # A ilha
-<!-- source: 0c6ec9a07231 -->
+<!-- source: cf422ec6fc41 -->
 
 A ilha fica pendurada na borda de cima da tela. No KDE Plasma, Hyprland, Sway e outros compositores
 com layer-shell, ela fica acima de todas as janelas, como um painel; no GNOME, é uma janela comum
@@ -133,7 +133,7 @@ Duas coisas a mantêm aberta até você terminar:
 Sem ninguém no fio por um minuto, a ilha **se esconde**. Leve o ponteiro ao meio da borda de cima da
 tela para trazê-la de volta.
 
-**Configurações > Geral > Aparência > Largura do Mini e Quick**, também disponível na engrenagem
+**Configurações > Ilha > Largura do Mini e Quick**, também disponível na engrenagem
 do Quick em **Geral**, oferece 560, 680 ou 760 pixels lógicos. Os dois controles editam a mesma
 preferência; uma alteração em um é refletida no outro. O fio do bando, as posições das aves, os
 nomes e os alvos das sessões acompanham juntos a largura medida do conteúdo, mantendo a escala original dos sprites. A escolha é compartilhada pelo Mini e todas as abas do Quick e restaurada ao reiniciar.
@@ -368,10 +368,10 @@ o *Gasto mensal* do Claude quando o uso extra está ligado, a janela mensal do C
 Go e o *Limite mensal de créditos* do Codex. Quando o Codex tem redefinições de limite guardadas,
 Records diz quantas restam e quando a próxima expira; o Vults só as mostra.
 
-- **Codex**: com **Settings → General → Codex usage** ligado, consultado a cada 5 minutos, só
+- **Codex**: com **Settings → Agents → Codex usage** ligado, consultado a cada 5 minutos, só
   leitura, nunca com a tela bloqueada. Chega à OpenAI pelo seu codex, então fica desligado numa
   instalação nova.
-- **Antigravity**: com **Settings → General → Antigravity usage** ligado, o `agy usage` é consultado a
+- **Antigravity**: com **Settings → Agents → Antigravity usage** ligado, o `agy usage` é consultado a
   cada poucos minutos, nunca com a tela bloqueada. Chega ao Google pelo seu agy, então fica desligado
   numa instalação nova; uma atualização o mantém ligado onde o agy estava instalado, como as versões
   anteriores liam.

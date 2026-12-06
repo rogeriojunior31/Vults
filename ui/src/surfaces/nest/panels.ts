@@ -52,6 +52,7 @@ export function sidePanel(
   };
   const apply = () => {
     tools.querySelector("strong")!.textContent = t(label);
+    if (panel.tagName === "NAV") panel.setAttribute("aria-label", t(label));
     handle.setAttribute("aria-label", t("Resize {panel}", { panel: t(label) }));
     handle.title = t("Drag to resize · double-click to reset");
     panel.style.setProperty("--panel-width", `${folded ? 48 : size}px`);

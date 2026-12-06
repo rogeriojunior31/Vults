@@ -294,7 +294,7 @@ assert.equal(detail("The flock draws from").open, true, "Disclosures stay open a
 await go("Agents");
 listItem("agent:claude").fire("click"); await tick();
 assert.equal(detail("What it can do").open, false, "What an agent can do is disclosed on demand");
-await go("History and budget");
+await go("Usage and budget");
 assert.equal(page().querySelector(".week"), null);
 assert.equal(page().querySelector(".activity-grid"), null, "Settings does not duplicate the weekly dashboard");
 assert.ok(page().textContent.includes("Keep a history"));
@@ -304,12 +304,12 @@ button("Clear history…").fire("click");
 assert.ok(page().textContent.includes("This can't be undone."));
 button("Cancel").fire("click");
 assert.deepEqual(writes, [], "Navigation, disclosures, draft restoration and cancel never write settings or clear history");
-for (const label of ["Zeca", "General", "Appearance", "Island", "Sound and notifications", "Keyboard shortcuts", "Dictation", "Approvals", "Projects", "Connection setup", "Phone", "Flock", "Labs", "About"]) {
+for (const label of ["Zeca", "General", "Appearance", "Island", "Sound and notifications", "Keyboard shortcuts", "Dictation", "Approvals", "Projects", "Repositories and issues", "Phone", "Flock", "Labs", "About"]) {
   await go(label);
   assert.equal(page().querySelectorAll("h1").length, 1, `${label} keeps one page heading`);
   assert.ok(page().querySelector(".settings-heading"));
 }
-await go("Connection setup");
+await go("Repositories and issues");
 assert.ok(page().textContent.includes("Last successful GitHub CLI account: maintainer on github.com."), "GitHub settings identify the last successful account and host from the connector poll");
 const gitlabCard = page().querySelectorAll("section.card").find(card => card.querySelector(".card-title")?.textContent === "GitLab");
 assert.ok(gitlabCard, "GitLab is an explicit registered connector");
@@ -378,11 +378,11 @@ assert.equal(widget().disabled, false);
 console.log("check-settings-ui: segmented selection and dropdown rollback survive pending repaint");
 
 // The real Settings entry owns budget writes; drafts and pending state survive repaint.
-await go("History and budget");
+await go("Usage and budget");
 const budgetInput = () => page().querySelector(".budget-input");
 assert.equal(budgetInput().value, "2");
 budgetInput().value = "5.25"; budgetInput().fire("input");
-await go("General"); await go("History and budget");
+await go("General"); await go("Usage and budget");
 assert.equal(budgetInput().value, "5.25", "Navigating back retains the unsaved budget");
 button("Save").fire("click"); await tick();
 assert.deepEqual(writes.at(-1), ["budgetSet", 525]);
@@ -699,15 +699,16 @@ assert.equal(confirmation(), undefined);
 // Settings is a dialog over the Nest: its close button returns to the Nest as it was.
 root.parentElement.querySelectorAll("button").find(b => b.className === "dialog-close").fire("click"); await tick();
 assert.equal(routes.at(-1), "closed", "The dialog's close button returns to the Nest");
-await go("Chat & voice");
-assert.equal(rowNamed("Language you speak"),undefined,"Chat links to the shared voice editor instead of duplicating it");
+await go("Chat");
+assert.equal(rowNamed("Language you speak"),undefined,"Chat keeps no voice rows: the voice model is Dictation's");
+assert.equal(rowNamed("Voice model and language"),undefined,"Nor a second voice entry: Dictation owns it");
 const workLogSelect = rowNamed("Work log")?.querySelector("select");
-assert.ok(workLogSelect, "Chat & voice includes the Work log visibility control");
+assert.ok(workLogSelect, "Chat includes the Work log visibility control");
 workLogSelect.value = "2"; workLogSelect.fire("change"); await tick();
 assert.deepEqual(writes.at(-1), ["setChatWorkLog", "errors"]);
 events.onSettings({ chatWorkLog: "zen" }); await tick();
 assert.equal(rowNamed("Work log")?.querySelector("select")?.value, "3", "Live settings delta updates Work log selection");
-button("Dictation settings").fire("click"); assert.equal(page().querySelector("h1").textContent, "Dictation");
+await go("Dictation"); assert.equal(page().querySelector("h1").textContent, "Dictation");
 assert.ok(root.querySelector(".settings-page-picker"), "Global Settings navigation stays available");
 await go("Keyboard shortcuts");
 assert.equal(rowNamed("Keep dictation history"), undefined, "General links to the single settings owner");
@@ -813,13 +814,13 @@ for (const lang of ["pt-BR", "es", "zh"]) {
 events.onSettings({lang:"en"});assert.ok(page().textContent.includes("Base: fast, but weak outside English"));
 console.log("check-settings-ui: retained Dictation configuration and localized voice-model descriptions");
 
-await go("Appearance");
+await go("Island");
 const widthPick = () => rowNamed("Mini and Quick width").querySelector("select");
 assert.equal(widthPick().value, "0");
 const priorWrites = writes.length;
 widthPick().value = "2"; widthPick().fire("change"); await tick();
 assert.equal(widthStorage.get("island-width"), "680");
-assert.equal(writes.length, priorWrites, "Appearance width uses shared presentation state, not privileged config writes");
+assert.equal(writes.length, priorWrites, "Island width uses shared presentation state, not privileged config writes");
 widthStorage.set("island-width", "760");
 for (const fn of windowEvents.storage ?? []) fn({ key: "island-width" });
 assert.equal(widthPick().value, "3", "Compact changes appear in General");
@@ -1007,7 +1008,7 @@ console.log('check-settings-ui: Gitea keeps drafts, clears tokens, serializes sa
 for (const [label, call, failed] of [
   ["Projects", "projectsList", "Could not show your project choices"],
   ["Phone", "phoneSettings", "Could not read the phone settings."],
-  ["Connection setup", "connectorsStatus", "Could not read which connections are on."],
+  ["Repositories and issues", "connectorsStatus", "Could not read which connections are on."],
 ]) {
   globalThis.failReads = new Set([call]);
   await go(label); await tick(); await tick();
@@ -1195,12 +1196,12 @@ console.log('check-settings-ui: a removal asks first, cancels by button or Escap
   assert.equal(ghOf("Arch").checked, true);
   assert.ok(card("Arch").textContent.includes("Connections use the GitHub CLI (gh) installed in this distro, with its own login, while the distro is connected."));
   // The connection that uses it says so, with the way back to this page.
-  await go("Connection setup"); await tick(); await tick();
+  await go("Repositories and issues"); await tick(); await tick();
   assert.ok(page().textContent.includes("Uses the GitHub CLI (gh) of the WSL distro Arch, with its own login, while that distro is connected. Change it in Settings → Machines."));
   await go("Machines"); await tick();
   ghOf("Arch").checked = false; ghOf("Arch").fire("change"); await tick(); await tick();
   assert.deepEqual(machineCalls.filter(c => c[0] === "machineGh").at(-1), ["machineGh", "wsl:Arch", false], "Turning it off is this computer's again");
-  await go("Connection setup"); await tick(); await tick();
+  await go("Repositories and issues"); await tick(); await tick();
   assert.ok(!page().textContent.includes("Uses the GitHub CLI (gh) of the WSL distro"), "With this computer's gh the connection says nothing new");
   await go("Machines"); await tick();
 
@@ -1214,7 +1215,7 @@ console.log('check-settings-ui: a removal asks first, cancels by button or Escap
   assert.deepEqual(machineCalls, [["machineGlab", "wsl:Arch", true]], "The GitLab choice names the distro, and only it");
   assert.equal(ghOf("Arch").checked, false, "gh's choice is untouched");
   assert.ok(card("Arch").textContent.includes("Connections use the GitLab CLI (glab) installed in this distro, with its own login, while the distro is connected."));
-  await go("Connection setup"); await tick(); await tick();
+  await go("Repositories and issues"); await tick(); await tick();
   assert.ok(page().textContent.includes("Uses the GitLab CLI (glab) of the WSL distro Arch, with its own login, while that distro is connected. Change it in Settings → Machines."));
   assert.ok(!page().textContent.includes("Uses the GitHub CLI (gh) of the WSL distro"), "GitHub's connection says nothing of it");
   await go("Machines"); await tick();
@@ -1508,7 +1509,7 @@ console.log('check-settings-ui: a removal asks first, cancels by button or Escap
   const titles = () => root.querySelectorAll(".settings-result").map(b => b.textContent);
   // A page is found by its own words, in English or the user's language, even with no row named so.
   field.value = "github"; field.fire("input"); await tick();
-  assert.ok(titles().some(x => x.startsWith("Connection setup")), "\"github\" finds the connections page");
+  assert.ok(titles().some(x => x.startsWith("Repositories and issues")), "\"github\" finds the connections page");
   field.value = "full access"; field.fire("input"); await tick();
   assert.ok(titles().some(x => x.startsWith("Approvals")), "\"full access\" finds Approvals");
   // A word matches only where a word starts: "tem" is not the end of "system".

@@ -24,6 +24,8 @@ export interface NestRoutinesApi {
    *  then draws its own title. */
   back?: () => void;
   onCount?: (count: number) => void;
+  /** Drawn above an empty list's words (Settings puts Zeca there). */
+  emptyArt?: () => HTMLElement;
 }
 
 function birdIcon(species: string, look: string): HTMLElement {
@@ -72,14 +74,38 @@ export function createNestRoutines(api: NestRoutinesApi): {
   reload: () => void;
   visible: (on: boolean) => void;
   relabel: () => void;
+  /** A task is open in the editor: closing the window would drop it. */
+  editing: () => boolean;
 } {
   const host = el("section", { class: "nest-routines" });
   host.setAttribute("aria-live", "polite");
+  // Esc closes an untouched editor first, wherever the focus is; a changed one lets Esc reach the
+  // window, which asks before dropping it.
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || event.defaultPrevented || !host.isConnected || !editing || openedAs.get(editing) !== JSON.stringify(editing)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    closeEditor();
+  });
+  // Back on the list, focus lands where the editor was opened from, not on the page's top.
+  const closeEditor = () => {
+    editing = null;
+    paint();
+    returnFocus();
+  };
+  const returnFocus = () => {
+    const from = openedFrom === null ? null : host.querySelector<HTMLElement>(`[data-edit-task="${openedFrom}"]`);
+    (from ?? host.querySelector<HTMLElement>(".btn.primary"))?.focus();
+  };
 
   let active = false;
   let state: { kind: "loading" } | { kind: "error" } | { kind: "ready"; data: RoutineList } = { kind: "loading" };
   let note = "";
   let editing: EditorDraft | null = null;
+  // The task whose Edit opened the editor (null for a new one), and whether a reload owes it focus.
+  let openedFrom: number | null = null;
+  let refocus = false;
+  const openedAs = new WeakMap<EditorDraft, string>();
   let pendingEditId: number | null = null;
   let confirmingDelete: number | null = null;
   const expanded = new Set<number>();
@@ -111,6 +137,10 @@ export function createNestRoutines(api: NestRoutinesApi): {
         }
         for (const id of expanded) loadRuns(id);
         paint();
+        if (refocus) {
+          refocus = false;
+          returnFocus();
+        }
       },
       () => {
         state = { kind: "error" };
@@ -176,9 +206,11 @@ export function createNestRoutines(api: NestRoutinesApi): {
     const editBtn = el("button", { class: "btn secondary", text: t("Edit"), onclick: () => {
       note = "";
       confirmingDelete = null;
+      openedFrom = task.id;
       editing = initialDraft(task, specialists);
       paint();
     } });
+    editBtn.dataset.editTask = String(task.id);
     editBtn.type = "button";
 
     const isExpanded = expanded.has(task.id);
@@ -241,14 +273,15 @@ export function createNestRoutines(api: NestRoutinesApi): {
       ? el("button", { class: "btn primary", text: t("New scheduled task"), onclick: () => {
           if (state.kind !== "ready") return;
           note = "";
+          openedFrom = null;
           editing = initialDraft(null, state.data.specialists);
           paint();
         } })
       : null;
     if (createBtn instanceof HTMLButtonElement) createBtn.type = "button";
 
-    // In the editor it always leads back to the list; on the list, only where there is a page to go back to.
-    const backBtn = editing || api.back ? el("button", {
+    // Only where there is a page to go back to; in Settings the editor's own Cancel leads back.
+    const backBtn = api.back ? el("button", {
       class: "btn secondary",
       text: editing ? t("Back to scheduled tasks") : t("Back to specialists"),
       onclick: () => {
@@ -292,6 +325,7 @@ export function createNestRoutines(api: NestRoutinesApi): {
         body.push(err);
       }
       if (editing && specialists.length) {
+        if (!openedAs.has(editing)) openedAs.set(editing, JSON.stringify(editing));
         editorHandle = renderRoutineEditor({
           draft: editing,
           specialists,
@@ -302,8 +336,8 @@ export function createNestRoutines(api: NestRoutinesApi): {
             fullAccessApply: (id, enable, fp) => api.fullAccessApply(id, enable, fp),
           },
           active: () => active,
-          onSaved: () => { editing = null; reload(); },
-          onCancel: () => { editing = null; paint(); },
+          onSaved: () => { editing = null; refocus = true; reload(); },
+          onCancel: closeEditor,
           onTaskUpdated: reload,
         });
         body.push(editorHandle.element);
@@ -331,6 +365,7 @@ export function createNestRoutines(api: NestRoutinesApi): {
           },
         ];
         body.push(el("div", { class: "routine-empty-state" },
+          api.emptyArt?.() ?? null,
           el("div", { class: "routine-empty-head" },
             el("strong", { text: t("No scheduled tasks yet.") }),
             el("p", { class: "note", text: t("Pick a starting template or create your own schedule.") }),
@@ -371,6 +406,7 @@ export function createNestRoutines(api: NestRoutinesApi): {
   paint();
   return {
     element: host,
+    editing: () => editing !== null && openedAs.get(editing) !== JSON.stringify(editing),
     open(editTaskId?: number) {
       active = true;
       note = "";

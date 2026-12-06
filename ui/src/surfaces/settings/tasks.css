@@ -1,0 +1,21 @@
+/* Settings → Scheduled tasks: the Room's list and editor sit flat in the page, at its width.
+   Inside a card they made a card in a card, centered at 514 px with 180 px fields. */
+#settings .card.tasks-card { padding: 0; border: 0; background: none; box-shadow: none; }
+#settings .tasks-card > .nest-routines { width: 100%; max-width: none; margin: 0; }
+#settings .tasks-card .routine-editor { gap: 18px; padding: 20px; background: var(--panel); }
+#settings .tasks-card .routine-section > h3,
+#settings .tasks-card .routine-section > h4 { margin: 0; font-size: var(--text-m); }
+
+/* Words get the editor's width; a date, a time and a number share one line. */
+#settings .tasks-card .routine-field > :is(input.field:not([type="checkbox"]), textarea.field, select.field) { width: 100%; max-width: none; }
+#settings .tasks-card .routine-field > textarea.field { min-height: 96px; resize: vertical; line-height: 1.5; }
+/* A title and a prompt are words, not code: the app's own face, as the rest of the page. */
+#settings .tasks-card .routine-field > :is(input.field[type="text"], input.field:not([type]), textarea.field) { font-family: var(--font); }
+#settings .tasks-card .routine-when-row > .routine-field { flex: 1 1 150px; }
+
+/* On the list the switch sits right above, so its off banner would say it twice; in the editor it says
+   why a new task will only run with Run now. */
+#settings .tasks-card .nest-routines:not(:has(.routine-editor)) .routine-switch-warn { display: none; }
+
+/* An example, not a value: placeholders read lighter than what you typed. */
+#settings .tasks-card .routine-field > :is(input, textarea)::placeholder { color: var(--fg-muted); opacity: 1; font-style: italic; }

@@ -121,7 +121,9 @@ function webRows(ctx: SettingsPageContext): HTMLElement[] {
         void ctx.refreshApi();
       });
   });
-  rows.push(row(t("Search engine"), t("Where searches go. SearXNG is one you run yourself."), engine));
+  // Off, nothing searches: the engine and its key wait for the switch that uses them.
+  const lock = w.on ? {} : { lockedReason: t("Turn on Web for Zeca to choose its engine and key."), unlockedBy: t("Web for Zeca") };
+  rows.push(row(t("Search engine"), t("Where searches go. SearXNG is one you run yourself."), engine, lock));
   if (w.engine === "searxng") {
     const input = document.createElement("input");
     input.className = "field";
@@ -150,7 +152,7 @@ function webRows(ctx: SettingsPageContext): HTMLElement[] {
     input.addEventListener("keydown", (e) => {
       if (e.key === "Enter") void save();
     });
-    rows.push(row(t("Your SearXNG"), t("Its address; it must answer in JSON (format=json)."), el("div", { class: "inline" }, input, saveBtn)));
+    rows.push(row(t("Your SearXNG"), t("Its address; it must answer in JSON (format=json)."), el("div", { class: "inline" }, input, saveBtn), lock));
   } else if (w.hasKey) {
     rows.push(
       row(
@@ -192,7 +194,7 @@ function webRows(ctx: SettingsPageContext): HTMLElement[] {
     input.addEventListener("keydown", (e) => {
       if (e.key === "Enter") void save();
     });
-    rows.push(row(t("Search key"), t("Kept in the system keyring and sent only to that engine."), el("div", { class: "inline" }, input, saveBtn)));
+    rows.push(row(t("Search key"), t("Kept in the system keyring and sent only to that engine."), el("div", { class: "inline" }, input, saveBtn), lock));
   }
   if (state.webMessage) rows.push(el("div", { class: "row" }, el("p", { class: `note${state.webMessage.error ? " error" : " ok"}`, text: state.webMessage.text })));
   return rows;
@@ -201,81 +203,19 @@ function webRows(ctx: SettingsPageContext): HTMLElement[] {
 export function chatPage(ctx: SettingsPageContext): HTMLElement[] {
   const { state } = ctx;
   return [
-    el("h1", { text: t("Chat & voice") }),
+    el("h1", { text: t("Chat") }),
     ...(state.zeca
       ? []
       : [el("div", { class: "inline" }, el("p", { class: "note", text: t("Chat and voice need Zeca. Turn him on in Zeca.") }), button(t("Zeca"), () => ctx.choosePage("zeca")))]),
     el("p", {
       class: "lede",
-      text: t("How Zeca's chat asks, searches the web and listens. Its agents and providers are in Agents."),
+      text: t("How Zeca's conversations start and run."),
     }),
     el("h2", { class: "settings-group-title", text: t("New conversations") }),
     el(
       "section",
       { class: "card rows" },
       ...newConversationRows(ctx),
-      row(
-        t("Who answers Zeca's cards"),
-        t("Choose who approves commands and edits. Every answer is audited."),
-        segmented<ChatAccess>(
-          [
-            { value: "ask", label: t("Asks first") },
-            { value: "accept-edits", label: t("Accept edits") },
-            { value: "policies", label: t("Your policies") },
-            { value: "full", label: t("Full access") },
-          ],
-          state.chatAccess,
-          async (v) => {
-            await Bridge.setChatAccess(v);
-            state.chatAccess = v;
-            state.askingFull = false;
-            state.accessNote = null;
-            ctx.render();
-          },
-          // Full access is asked first, below, with what it stops asking; nothing is saved by this click.
-          (v) => {
-            if (v !== "full") return true;
-            state.askingFull = true;
-            state.accessNote = null;
-            ctx.render();
-            document.querySelector<HTMLElement>(".access-confirm .btn")?.focus();
-            return false;
-          },
-        ),
-        t("Asks first: a card for every command or edit. Accept edits: safe edits in the project run without asking on supported engines. Your policies: your accepted policies answer, the rest asks. Full access: everything runs; only what a policy denies is refused."),
-        {
-          reset: {
-            field: "chatAccess",
-            current: state.chatAccess,
-            defaultLabel: t("Asks first"),
-            apply: async () => {
-              await Bridge.applySettingsPatch({ field: "chatAccess", value: "ask" });
-              state.chatAccess = "ask";
-              state.askingFull = false;
-              state.accessNote = null;
-              ctx.render();
-            },
-          },
-        },
-      ),
-      // What full access or engine clamping does sits right under its control, not under the next row.
-      ...(state.chatAccess === "accept-edits" && !chatCaps(state.chatEngine ?? "claude").acceptEdits
-        ? [el("p", { class: "note", text: t("{engine} does not support Accept edits; edits ask first.", { engine: state.chatEngine ?? "claude" }) })]
-        : []),
-      ...(state.askingFull && state.chatAccess !== "full"
-        ? [fullAccessConfirm(ctx, t("Full access runs commands, edits and network requests without asking, destructive ones too. Add deny lines to a policy for what must never run."))]
-        : state.chatAccess === "full"
-          ? [
-              el(
-                "div",
-                { class: "note warn with-icon access-warning" },
-                icon("warning", 14, 2),
-                el("span", { text: t("Full access runs commands, edits and network requests without asking, destructive ones too. Add deny lines to a policy for what must never run.") }),
-                button(t("Edit policies"), () => ctx.choosePage("approvals")),
-              ),
-            ]
-          : []),
-      ...(state.accessNote ? [el("p", { class: "note error", text: state.accessNote })] : []),
     ),
     el("h2", { class: "settings-group-title", text: t("When a plan runs out") }),
     el(
@@ -307,11 +247,12 @@ export function chatPage(ctx: SettingsPageContext): HTMLElement[] {
       { class: "card rows" },
       row(
         t("Name conversations with a model"),
-        t("After a Claude Code conversation's first reply, Claude's smallest model reads its first message and reply and names it. Off, a conversation keeps its first message as its title."),
+        t("Claude's smallest model names each Claude Code conversation after its first reply."),
         toggle(withDefault("chatTitles", state.chatTitles), async (on) => {
           await Bridge.setChatTitles(on);
           state.chatTitles = on;
         }),
+        t("It reads the first message and the reply. Off, a conversation keeps its first message as its title."),
       ),
       row(
         t("Work log"),
@@ -351,16 +292,84 @@ export function chatPage(ctx: SettingsPageContext): HTMLElement[] {
         },
       ),
     ),
-    ...(state.web ? [el("h2", { class: "settings-group-title", text: t("Web") }), el("section", { class: "card rows" }, ...webRows(ctx))] : []),
-    el("h2", { class: "settings-group-title", text: t("Voice") }),
-    el(
-      "section",
-      { class: "card rows" },
-      row(
-        t("Voice model and language"),
-        t("Dictation and Chat share one local model and spoken language. Manage both in Settings > Dictation > Voice input."),
-        button(t("Dictation settings"), () => ctx.chooseDictation("voice")),
+  ];
+}
+
+/** Settings → Web: Zeca's web search, its engine and key. */
+export function webPage(ctx: SettingsPageContext): HTMLElement[] {
+  const { state } = ctx;
+  return [
+    el("h1", { text: t("Web") }),
+    el("p", { class: "lede", text: t("Zeca searches and reads the web through the engine you choose, only when you turn it on.") }),
+    state.web ? el("section", { class: "card rows" }, ...webRows(ctx)) : el("p", { class: "note", text: t("Reading the web settings…") }),
+  ];
+}
+
+/** Who answers Zeca's cards: the chat's access, its full-access confirm and what each choice means.
+ *  Settings → Approvals, with the policies it may lean on. */
+export function accessRows(ctx: SettingsPageContext): HTMLElement[] {
+  const { state } = ctx;
+  return [
+    row(
+      t("Who answers Zeca's cards"),
+      t("Choose who approves commands and edits. Every answer is audited."),
+      segmented<ChatAccess>(
+        [
+          { value: "ask", label: t("Asks first"), icon: "inbox" },
+          { value: "accept-edits", label: t("Accept edits"), icon: "pencil" },
+          { value: "policies", label: t("Your policies"), icon: "list" },
+          { value: "full", label: t("Full access"), icon: "zap" },
+        ],
+        state.chatAccess,
+        async (v) => {
+          await Bridge.setChatAccess(v);
+          state.chatAccess = v;
+          state.askingFull = false;
+          state.accessNote = null;
+          ctx.render();
+        },
+        // Full access is asked first, below, with what it stops asking; nothing is saved by this click.
+        (v) => {
+          if (v !== "full") return true;
+          state.askingFull = true;
+          state.accessNote = null;
+          ctx.render();
+          document.querySelector<HTMLElement>(".access-confirm .btn")?.focus();
+          return false;
+        },
       ),
+      t("Asks first: a card for every command or edit. Accept edits: safe edits in the project run without asking on supported engines. Your policies: your accepted policies answer, the rest asks. Full access: everything runs; only what a policy denies is refused."),
+      {
+        reset: {
+          field: "chatAccess",
+          current: state.chatAccess,
+          defaultLabel: t("Asks first"),
+          apply: async () => {
+            await Bridge.applySettingsPatch({ field: "chatAccess", value: "ask" });
+            state.chatAccess = "ask";
+            state.askingFull = false;
+            state.accessNote = null;
+            ctx.render();
+          },
+        },
+      },
     ),
+    // What full access or engine clamping does sits right under its control, not under the next row.
+    ...(state.chatAccess === "accept-edits" && !chatCaps(state.chatEngine ?? "claude").acceptEdits
+      ? [el("p", { class: "note", text: t("{engine} does not support Accept edits; edits ask first.", { engine: state.chatEngine ?? "claude" }) })]
+      : []),
+    ...(state.askingFull && state.chatAccess !== "full"
+      ? [fullAccessConfirm(ctx, t("Full access runs commands, edits and network requests without asking, destructive ones too. Add deny lines to a policy for what must never run."))]
+      : state.chatAccess === "full"
+        ? [
+            el(
+              "div",
+              { class: "note warn with-icon access-warning" },
+              icon("warning", 14, 2),
+              el("span", { text: t("Full access runs commands, edits and network requests without asking, destructive ones too. Add deny lines to a policy for what must never run.") }),
+            ),
+          ]
+        : []),
+    ...(state.accessNote ? [el("p", { class: "note error", text: state.accessNote })] : []),
   ];
 }

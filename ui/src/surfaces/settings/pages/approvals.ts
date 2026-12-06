@@ -2,9 +2,9 @@ import { AGENTS as REGISTRY } from "../../../agents";
 import { Bridge } from "../../../bridge";
 import { el } from "../../../dom";
 import { t } from "../../../i18n";
-import { icon } from "../../../island/icons";
-import { button, confirmed, disclosure } from "../pieces";
+import { confirmed, disclosure } from "../pieces";
 import { policiesSection, policyCount } from "../policies";
+import { accessRows } from "./chat";
 import type { SettingsPageContext } from "./context";
 import { readState } from "./controls";
 
@@ -23,29 +23,16 @@ export function approvalsPage(ctx: SettingsPageContext): HTMLElement[] {
   const ruleCount = state.rules?.length;
   return [
     el("h1", { text: t("Approvals") }),
-    el("p", { class: "lede", text: t("What answers a card without asking you, and the latest answers.") }),
-    // What answers without a card is not only these rules: Zeca's chat access says so here too.
-    ...(state.chatAccess === "ask"
-      ? []
-      : [
-          el(
-            "div",
-            { class: "approvals-banner" },
-            icon("warning", 14, 2),
-            el("span", {
-              text:
-                state.chatAccess === "full"
-                  ? t("Full access: Zeca's chat runs commands and edits without a card. Only a policy's deny still refuses.")
-                  : t("Zeca's chat follows your policies: what they allow runs without a card."),
-            }),
-            button(t("Chat & voice"), () => ctx.choosePage("chat")),
-          ),
-        ]),
+    el("p", { class: "lede", text: t("Who answers Zeca's cards, what answers any card without asking you, and the latest answers.") }),
+    // Zeca's own cards first: what he may run without asking, then what answers anyone's.
+    el("h2", { class: "settings-group-title", text: t("Zeca's cards") }),
+    el("section", { class: "card rows" }, ...accessRows(ctx)),
     el("h2", { class: "settings-group-title", text: t("What answers without a card") }),
     group(
       "approvals-rules",
       ruleCount === undefined ? t("Always allowed") : t("Always allowed ({n})", { n: ruleCount }),
-      !!state.rulesNote || state.rulesFailed || ruleCount !== undefined,
+      // An empty fold stays shut: its count already says there is nothing in it.
+      !!state.rulesNote || state.rulesFailed || !!ruleCount,
       el("p", {
         class: "lede",
         text: t("What you allowed with Always on a card. Each covers only that exact command or file, agent and folder."),
@@ -95,7 +82,7 @@ export function approvalsPage(ctx: SettingsPageContext): HTMLElement[] {
               : el("section", { class: "card" }, el("p", { class: "note", text: t("No Always rule yet, so every agent permission asks. Choose Always on a card to make one.") })),
           ]),
     ),
-    group("approvals-policies", t("Policies ({n})", { n: policyCount() }), true, ...policiesSection(ctx.render, false)),
+    group("approvals-policies", t("Policies ({n})", { n: policyCount() }), policyCount() > 0, ...policiesSection(ctx.render, false)),
     // The rules come first: this page sets them. Every answer, with filters and search, is in
     // Activity's Audit; the last few stay here to show what the rules did.
     el("h2", { class: "settings-group-title", text: t("Latest answers") }),

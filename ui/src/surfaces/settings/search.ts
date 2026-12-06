@@ -88,13 +88,15 @@ let placeShown: (place: string) => boolean = () => true;
 export function setPlaceShown(shown: (place: string) => boolean): void { placeShown = shown; }
 
 /** Every place a page result opens, with the name it shows under (the page's own). */
-const PAGE_PLACES = ["zeca", "chat", "agents", "general", "appearance", "island", "sound", "shortcuts", "dictationvoice",
+const PAGE_PLACES = ["zeca", "memory", "web", "chat", "agents", "general", "appearance", "island", "sound", "shortcuts", "dictationvoice",
   "flock", "approvals", "projects", "activity", "connectors", "phone", "machines", "labs", "about"];
 
 /** Words a page is also found by, as people search for it. Proper names stay as they are. */
 const PAGE_TERMS: Record<string, string> = {
-  zeca: tk("companion, vulture, memory, look, outfit, species"),
-  chat: tk("chat, conversations, voice, full access, permissions, web search, model, engine"),
+  zeca: tk("companion, vulture, look, outfit, species"),
+  memory: tk("memory, journal, recall, remember, summary, sleep"),
+  web: tk("web, search, Brave, Tavily, SearXNG, internet"),
+  chat: tk("chat, conversations, voice, full access, permissions, model, engine"),
   agents: tk("agents, providers, hooks, API key, Claude Code, Codex, OpenCode, models"),
   general: tk("startup, updates, usage, prices, plan, keep awake"),
   appearance: tk("theme, dark, light, colors, language, width"),
@@ -214,10 +216,25 @@ export function createSettingsSearch(pageName: (place: string) => string, go: (r
     go(row);
   };
   const relabel = () => {
-    input.placeholder = t("Search settings");
+    // The keys that reach it from anywhere in the window, said where people look for search; short
+    // enough that the sidebar's width shows them whole.
+    input.placeholder = `${t("Search")}   Ctrl+F`;
+    input.setAttribute("aria-keyshortcuts", "Control+F /");
     input.setAttribute("aria-label", t("Search settings"));
   };
   relabel();
+  // The sidebar's pages: Up and Down move between them, Home and End go to the ends; Enter or Space
+  // opens one, as any button. Installed once, with the one search this window makes.
+  document.addEventListener("keydown", (event) => {
+    const at = (event.target as Element | null)?.closest?.(".sidebar .nav[data-page]");
+    if (!at || event.altKey || event.ctrlKey || event.metaKey) return;
+    const all = [...document.querySelectorAll<HTMLElement>(".sidebar .nav[data-page]")];
+    const i = all.indexOf(at as HTMLElement);
+    const next = event.key === "ArrowDown" ? all[i + 1] : event.key === "ArrowUp" ? all[i - 1] : event.key === "Home" ? all[0] : event.key === "End" ? all[all.length - 1] : undefined;
+    if (!next) return;
+    event.preventDefault();
+    next.focus();
+  });
   return {
     input,
     active: () => input.value.trim() !== "",

@@ -22,8 +22,7 @@ export function labsPage(ctx: SettingsPageContext): HTMLElement[] {
   });
   return [
     el("h1", { text: t("Labs") }),
-    el("p", { class: "lede", text: t("Beta features. Each stays off until you turn it on, and may change or break.") }),
-    el("h2", { class: "settings-group-title", text: t("Chat engines") }),
+    el("p", { class: "lede", text: t("Beta features, each off until you turn it on, that may change or break.") }),
     el("section", { class: "card rows" }, ...rows),
   ];
 }

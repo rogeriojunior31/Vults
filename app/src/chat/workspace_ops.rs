@@ -234,8 +234,9 @@ pub async fn chat_pick_folder(
 ) -> Result<Option<String>, String> {
     use std::sync::atomic::Ordering;
     use tauri_plugin_dialog::DialogExt;
-    if !crate::runtime::card_host(&window) {
-        return Err("The folder chooser belongs to the chat.".into());
+    // Settings → Projects adds a project folder with it too.
+    if !crate::runtime::card_host(&window) && window.label() != crate::SETTINGS {
+        return Err("The folder chooser belongs to the chat and Settings.".into());
     }
     // One chooser at a time, shared with the file chooser.
     if super::drop_ops::PICKING.swap(true, Ordering::SeqCst) {

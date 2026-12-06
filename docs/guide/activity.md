@@ -8,7 +8,7 @@ opens Settings; history retention and clearing stay there. The recap image has i
 **Hide project names** export option.
 
 The Nest's **Activity → Week** shows what your agents did: a week's recap and the last year as a
-grid. **Settings → History and budget** keeps the history and daily budget controls and an
+grid. **Settings → Usage and budget** keeps the history and daily budget controls and an
 **Open Activity** button; the recap and calendar have one home in the Nest. Activity is counted on this computer,
 from a local history that Vults keeps as your agents work.
 
@@ -87,16 +87,16 @@ hatched and read *not kept*: unknown, not zero. In Cost, tokens with no price ar
 and the readout says how many. Changing the period keeps the last chart, dimmed, until the new one
 is read. A table with the same figures is there for screen readers. Costs are API prices
 for the same tokens, by kind (the one-hour cache write included), from the model prices in
-**Settings → General → Usage and prices** (automatic, or your own prices there); a cost an agent reported wins. A model without a price says
+**Settings → Usage and budget → Prices** (automatic, or your own prices there); a cost an agent reported wins. A model without a price says
 *unpriced* and is never counted as free; with no prices at all the figures show tokens.
 
-In **Settings → General → Usage and prices**, **Keep usage for** sets how long these counts stay
+In **Settings → Usage and budget → Prices**, **Keep usage for** sets how long these counts stay
 (30, 90, 180 or 365 days), and **Your prices** prices a model the catalog doesn't know, or
 differently: like another model in the catalog (an alias), or by your own dollars per million
 tokens for input and output (and, optionally, cache reads and writes). Your price wins over the
 catalog's, and your own rates work with automatic prices off.
 
-**Budget settings** opens **Settings → History and budget**, the only place to edit the daily budget.
+**Budget settings** opens **Settings → Usage and budget**, the only place to edit the daily budget.
 Enter US dollars, from $0.01 to $10,000, or leave it empty for no budget. Saving disables the
 controls until the write finishes; a failed write keeps your draft for another attempt.
 At 80% Vults notifies you; once spent, it notifies you again and starts no new session until
@@ -106,8 +106,8 @@ Zeca's Chat, summaries and sleep have their own limits and are not counted in th
 ## Plans
 
 **Activity → Plans** shows each plan Vults can read, one card per provider with its mark: Claude
-Code's (with **Settings → General → Claude usage** on, or from a session's status line) and Codex's
-(with **Settings → General → Codex usage** on). Vults asks the CLIs themselves, through the network
+Code's (with **Settings → Agents → Claude usage** on, or from a session's status line) and Codex's
+(with **Settings → Agents → Codex usage** on). Vults asks the CLIs themselves, through the network
 gate; for the windows it never reads a sign-in (Claude's banked resets, below, are the one
 exception). Each card names the plan (Pro, Max, Plus…) when the CLI says it, and
 how fresh its figures are: *Read 2 min ago*, *From the status line*, or *Stale* when the last read
@@ -127,7 +127,7 @@ when it is at 70% or more, or runs out before its reset at this pace.
 
 **Banked resets.** A reset clears a plan's current limits once. Codex reports how many your plan
 has banked with its usage read. Claude Code does not report them, so Claude's count is read with
-**Settings → General → Claude usage** on: Vults then reads
+**Settings → Agents → Claude usage** on: Vults then reads
 Claude Code's sign-in from its own file (`~/.claude/.credentials.json`) for each call and sends it
 only to Anthropic, never storing or logging it ([Safety](../safety.md)). The count is read when the switch
 turns on, on **Read again**, and at most every 30 minutes after.
@@ -202,7 +202,7 @@ and is asked through `gh` once when the tab opens, then kept an hour in memory, 
   conversations, his journal, the day summaries and their recall data, the memory proposals and
   the sleep's runs, saved dictation transcripts and the snapshot of the flock kept for Zeca's MCP
   server, in one go, leaving one line in the audit log: that you cleared it, and when.
-  What stays: what Zeca remembers (his memory files, **Settings → Zeca → Memory**), the
+  What stays: what Zeca remembers (his memory files, **Settings → Memory**), the
   policies you accepted, your paired phones, recorded agent costs, measured dictation totals and
   the user-maintained dictionary, replacements, snippets and per-app styles, content-free clean-up quota admissions, and
   the receipt of a GitHub merge, rerun, cancel or branch deletion GitHub may have carried out, so

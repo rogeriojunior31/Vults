@@ -158,7 +158,7 @@ export function createRecent(on: RecentActions): { element: HTMLElement; refresh
       else { menuFor = null; renaming = null; confirming = null; withWorktree = false; }
     } catch (error) {
       actError = String(error).includes("off")
-        ? t("Turn on Name conversations with a model in Settings → Chat & voice.")
+        ? t("Turn on Name conversations with a model in Settings → Chat.")
         : t("Could not save this change. Try again.");
     } finally {
       acting = false;

@@ -32,19 +32,19 @@ import { AGENTS, agentsPage, newPanels, refresh } from "./pages/agents";
 import { distroAgentsSection } from "./pages/agents-distro";
 import { appearancePage } from "./pages/appearance";
 import { approvalsPage } from "./pages/approvals";
-import { chatPage } from "./pages/chat";
+import { chatPage, webPage } from "./pages/chat";
 import { connectorsPage } from "./pages/connectors";
 import type { AgentScope, SettingsPageContext, SettingsState } from "./pages/context";
 import { dictationPage, dictationTool } from "./pages/dictation";
 import { flockPage } from "./pages/flock";
-import { generalPage } from "./pages/general";
+import { generalPage, pricesSection } from "./pages/general";
 import { FOLD_CHOICES, islandPage } from "./pages/island";
 import { labsPage } from "./pages/labs";
 import { tasksPage } from "./pages/tasks";
 import { projectsPage } from "./pages/projects";
 import { shortcutsPage } from "./pages/shortcuts";
 import { soundPage } from "./pages/sound";
-import { zecaPage } from "./pages/zeca";
+import { memoryPage, zecaPage } from "./pages/zeca";
 import { phoneEvent, phonePage, refreshPhone } from "./phone";
 import { button, setDefaults } from "./pieces";
 import { policyEditing, refreshPolicies } from "./policies";
@@ -55,7 +55,7 @@ import { createWindowsPlayerAudio } from "./windows-player-audio";
 import { createWindowsShortcuts } from "./windows-shortcuts";
 
 const asked = (section: string): Page | null =>
-  section === "chatmemory" ? "zeca" : section === "dictationdiagnostics" ? "about" : dictationSetting(section) ? "dictation" : PAGES.find((p) => p.id === section)?.id ?? null;
+  section === "chatmemory" ? "memory" : section === "dictationdiagnostics" ? "about" : dictationSetting(section) ? "dictation" : PAGES.find((p) => p.id === section)?.id ?? null;
 
 const linkedRow = settingsRow(location.hash.slice(1));
 const linkedPlace = linkedRow?.place ?? location.hash.slice(1);
@@ -459,7 +459,7 @@ async function refreshApi(): Promise<void> {
   } catch {
     state.web = null;
   }
-  if (state.page === "chat" || state.page === "agents") render();
+  if (state.page === "chat" || state.page === "agents" || state.page === "web") render();
 }
 
 const dialogTitle = el("span", { class: "dialog-title" });
@@ -467,7 +467,7 @@ const dialogWarn = el("span", { class: "dialog-warn" });
 dialogWarn.setAttribute("role", "alert");
 dialogWarn.hidden = true;
 let closeArmed = false;
-const hasUnsavedDraft = () => policyEditing() || windowsShortcuts.pending() > 0;
+const hasUnsavedDraft = () => policyEditing() || windowsShortcuts.pending() > 0 || !!state.routinesList?.editing();
 const clearCloseWarn = () => {
   closeArmed = false;
   dialogWarn.textContent = "";
@@ -519,7 +519,7 @@ function chooseDictation(section: DictationSetting): void {
 function choosePage(next: Page, section?: "memory"): void {
   state.page = next;
   if (next === "shortcuts") void refreshVoice().catch(() => {});
-  state.chatSection = next === "zeca" ? section ?? null : null;
+  state.chatSection = next === "memory" ? section ?? null : null;
   state.navigated = true;
   location.hash = next === "dictation" ? `dictation${state.dictationSection}` : state.chatSection === "memory" ? "chatmemory" : next;
   state.apiMessage = null;
@@ -593,7 +593,7 @@ const dictationNavigation = createDictationNavigation(
 function navMark(nav: HTMLElement, id: Page): void {
   nav.querySelector(".nav-mark")?.remove();
   const label =
-    (id === "chat" || id === "approvals") && state.chatAccess === "full"
+    id === "approvals" && state.chatAccess === "full"
       ? t("Full access is on")
       : id === "shortcuts" && windowsShortcuts.pending() > 0
         ? t("Shortcuts not applied")
@@ -614,7 +614,7 @@ function render(): void {
   );
   const tool = state.page === "dictation" && dictationTool(ctx);
   const preferences = state.page === "dictation" && !tool;
-  const place = tool ? `dictation${state.dictationSection}` : state.page === "zeca" && state.chatSection === "memory" ? "chatmemory" : state.page;
+  const place = tool ? `dictation${state.dictationSection}` : state.page === "memory" && state.chatSection === "memory" ? "chatmemory" : state.page;
   if (state.page === "activity") budget.relabel();
   const currentScroll = root.querySelector("main.page")?.scrollTop ?? 0;
   const sidebarScroll = root.querySelector(".sidebar")?.scrollTop ?? 0;
@@ -655,17 +655,17 @@ function render(): void {
                 : state.page === "agents"
                   ? agentsPage(ctx)
                   : state.page === "chat"
-                    ? chatPage(ctx)
+                    ? chatPage(ctx) : state.page === "web" ? webPage(ctx) : state.page === "memory" ? memoryPage(ctx)
                     : state.page === "approvals"
                       ? approvalsPage(ctx)
                       : state.page === "projects" || state.page === "tasks"
                         ? (state.page === "tasks" ? tasksPage(ctx) : projectsPage(ctx))
                         : state.page === "activity"
                           ? [
-                              el("h1", { text: t("History and budget") }),
-                              el("p", { class: "lede", text: t("What Vults keeps on this computer, and how much it may spend a day.") }),
+                              el("h1", { text: t("Usage and budget") }),
+                              el("p", { class: "lede", text: t("How much Vults may spend a day, the prices its estimates use, and the history it keeps on this computer.") }),
                               el("h2", { class: "settings-group-title", text: t("Budget") }),
-                              budget.element,
+                              budget.element, ...pricesSection(ctx),
                               el("h2", { class: "settings-group-title", text: t("History") }),
                               historyCard(state.activity, { confirming: state.clearing }, activityActions),
                               el("div", { class: "actions" }, button(t("Open Activity in the Nest"), () => void Bridge.openNest("week"))),
@@ -711,7 +711,7 @@ function render(): void {
     ...(narrow ? [] : [settingsSearch.input]),
     ...(results && !narrow
       ? [results]
-      : GROUPS.flatMap((g) => [el("p", { class: "nav-group", text: t(g.label) }), ...PAGES.filter((p) => p.group === g.id && pageShown(p.id, state.labs)).map(navButton)])),
+      : GROUPS.flatMap((g) => [g.quiet ? (g.id === "basics" ? null : el("hr", { class: "nav-rule" })) : el("h3", { class: "nav-group", text: t(g.label) }), ...PAGES.filter((p) => p.group === g.id && pageShown(p.id, state.labs)).map(navButton)])),
   );
   const narrowSearch = narrow ? el("div", { class: "settings-narrow-search" }, settingsSearch.input, results) : null;
   sidePanel(nav, "settings", "Settings", 200, "left", 160, 280);
@@ -779,7 +779,7 @@ function render(): void {
     if (revealSearchTarget(main, target)) state.focusDestination = false;
   }
   if (state.focusDestination) {
-    const destination = state.page === "zeca" && state.chatSection === "memory" ? main.querySelector<HTMLElement>('[data-chat-section="memory"]') : null;
+    const destination = state.page === "memory" && state.chatSection === "memory" ? main.querySelector<HTMLElement>('[data-chat-section="memory"]') : null;
     destination?.scrollIntoView?.({ block: "start" });
     (destination ?? main).focus({ preventScroll: true });
     state.focusDestination = false;
@@ -882,7 +882,7 @@ if (state.page === "phone") void refreshPhone(renderPhone);
 Bridge.onPhone(phoneEvent);
 Bridge.onMachines(machinesEvent);
 watchWidth(() => {
-  if (state.page === "appearance") render();
+  if (state.page === "island") render();
 });
 
 void (Bridge.settingsDefaults?.() ?? Promise.resolve({})).then(

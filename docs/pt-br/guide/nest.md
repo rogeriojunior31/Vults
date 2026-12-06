@@ -1,5 +1,5 @@
 # O Nest
-<!-- source: 86b009f2309d -->
+<!-- source: 156ac1dd17d7 -->
 
 O Nest é a janela do próprio Vults, para quando a ilha fica pequena: o bando inteiro, o
 chat, o que aconteceu e as suas conexões. Abra pelo ícone da bandeja (**Nest…**) ou pela
@@ -85,8 +85,8 @@ cada página das Configurações. Ela nunca responde um card: uma sessão que es
 
 As Configurações usam um título por página e agrupam os controles relacionados de
 forma consistente. A referência de atalhos em Geral e o diagnóstico de capacidades
-em Agentes abrem sob demanda. Chat e voz mantém as explicações extensas de setup,
-acesso e API junto dos controles em **Mais**. Explicações abertas e a posição de
+em Agentes abrem sob demanda. Chat mantém as explicações extensas de setup
+e API junto dos controles em **Mais**. Explicações abertas e a posição de
 rolagem sobrevivem a atualizações; um campo focado mantém o texto ainda não salvo
 e sua seleção durante uma atualização não relacionada.
 
@@ -295,7 +295,7 @@ O que este computador guarda, só lido aqui:
 - **Registro → Agentes**: cada turno terminado dos seus agentes, só contagens. Busque nos registros
   carregados por projeto, agente ou estado; **Limpar filtros** restaura a lista.
 - **Cost**: quanto os agentes custaram hoje e o **orçamento diário** definido em
-  **Settings → History and budget**, as janelas de uso dos seus planos e o custo das últimas duas semanas,
+  **Settings → Usage and budget**, as janelas de uso dos seus planos e o custo das últimas duas semanas,
   frente a esse orçamento, e por roost. **Configurar orçamento** abre o editor do orçamento
   ([Custo e orçamento diário](activity.md#cost-and-a-daily-budget)).
 - **Registro → Zeca**: o trabalho do próprio Zeca, cada turno do chat com o modelo, os tokens e o custo, e

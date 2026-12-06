@@ -303,7 +303,7 @@ export function dictationSectionPage(ctx: SettingsPageContext, dictationSection:
       : []),
     ...(dictationSection === "voice"
       ? [
-          el("p", { class: "lede", text: t("Speak in another app. Transcription stays on this computer.") }),
+          el("p", { class: "lede", text: t("Speak in another app; transcription stays on this computer.") }),
           el("h2", { text: t("Model and language") }),
           el("section", { class: "card rows" }, ...voiceRows(ctx)),
           el("h2", { text: t("Microphone") }),

@@ -12,7 +12,7 @@ export interface MeetingSummaryBackend {
 }
 const errors = {
   quota: tk("The summary request limit or its local ledger blocked this attempt. Try later; restarting does not reset the limit."),
-  configuration: tk("The selected API model or key is unavailable. Check Chat & voice settings, then try again."),
+  configuration: tk("The selected API model or key is unavailable. Check it in Settings → Agents, then try again."),
   timeout: tk("Summary generation timed out. Your transcript is kept; you can try again."),
   provider: tk("The model could not complete this summary. Your transcript is kept; you can try again."),
   invalid: tk("The model returned notes that could not be validated. Your transcript is kept; you can try again."),
@@ -53,7 +53,7 @@ export function createMeetingSummary(api: MeetingSummaryBackend | undefined, con
     if (state.textContent !== label) state.textContent = label;
     destination.textContent = provider
       ? t("Transcript text goes to {provider} ({model}). No audio is sent.", { provider: provider.label, model: provider.model || t("Choose a model") })
-      : t("Choose an API provider and model in Chat & voice before enabling meeting summaries.");
+      : t("Choose an API provider and model in Settings → Agents before enabling meeting summaries.");
     destination.hidden = !on;
     policy.textContent = on ? t("Up to 20 attempts per rolling 24 hours, including local calls and failures. Provider charges may apply. Leaving Meetings discards unsaved transcript and notes. Notes never execute tasks.")
       : t("Enable summaries before recording. Opening settings leaves Meetings and discards this temporary transcript.");

@@ -107,7 +107,7 @@ truth when that theme changes. Keep `--agent-*` colors as agent identity.
   available screen and viewport without overwriting the saved preference or resizing
   the mapped surface. Mini stays 38 logical pixels high at every width; a wider choice must
   not make the resting bar taller. Selected Quick widths remain capped at 600 logical pixels
-  including zoom and inline dictation feedback. Settings > Appearance and Quick's General page
+  including zoom and inline dictation feedback. Settings > Island and Quick's General page
   edit the same shared width preference, with cross-view refresh and the same save-failure behavior. Native placement, display scaling and input behavior still need
   desktop acceptance.
 - Room/Full share one header row with their tab navigation. At narrow widths,
@@ -117,10 +117,24 @@ truth when that theme changes. Keep `--agent-*` colors as agent identity.
   folding keeps selection and drafts. Below 900 px, each page keeps its existing
   narrow navigation instead of showing a rail.
 - Permanent preferences stay behind the gear, one topic per page with titled sections
-  (t3code's arrangement): Your companion (Zeca: his portrait, switch, look, species and
-  memory; Chat & voice), Experience (General, Appearance, Island, Sound and notifications,
-  Keyboard shortcuts, Dictation, Flock), Work and System. A page leads with its title and
-  one sentence of scope; a section never repeats its page's name. Settings > Dictation is one page
+  (t3code's arrangement). The basics come first with no group title: General (opening with
+  Quick settings, the same switches Quick's own panel shows), Appearance, Island, Sound and
+  notifications, Keyboard shortcuts and Dictation. Then titled groups: Zeca and the flock (Zeca,
+  Memory, Flock, Web), Agents (Agents, Chat, Approvals, Scheduled tasks), Code (Projects,
+  Repositories and issues) and Connections (Machines, Phone). The system pages close the list
+  under a rule and no title: Usage and budget, Labs and About. Each setting lives on one page;
+  General's Quick settings reuse the same rows rather than copies. A page leads with its title
+  and one sentence of scope; a section never repeats its page's name.
+- A segmented choice may carry a Lucide icon beside each word. Four such choices sit under
+  their row's words at full width instead of beside them (Presence, who answers Zeca's cards).
+- Segmented when the choices are few (five at most), short and all worth seeing at once; a
+  select when the list is long or a choice erases something and must ask first (Keep usage
+  for). Arrows, Home and End move inside either.
+- A setting saves the moment it changes; only free text (a key, an address, a budget) waits for
+  its Save button, and then says Saved in its own row, under its words. A row whose switch is elsewhere is locked
+  with its reason, and the reason is a button to that switch.
+- Esc closes the innermost layer first (a preview, an untouched editor); only a changed editor
+  makes closing the window ask. Settings > Dictation is one page
   using the existing global Settings navigation, with Voice input, Recording, Text
   delivery, and History and privacy sections. Recognition and optional command,
   conversation, meeting and agent features use labeled disclosures on that page.
@@ -171,7 +185,7 @@ truth when that theme changes. Keep `--agent-*` colors as agent identity.
   End conversation visible. Empty command results show the actual bound key and
   a path to examples or shortcut configuration, even when history is off.
 - Voice input owns the shared Chat/dictation transcription model and spoken language;
-  Chat & voice links there. Do not duplicate preference editors. Returning to the
+  Chat has no voice editor of its own. Do not duplicate preference editors. Returning to the
   Dictation tab restores work, never a preference page.
 - Configuration pages still run in the privileged Settings webview. Work pages with
   transcripts remain in Nest; a visual tab never grants powers to another webview.
@@ -250,7 +264,7 @@ truth when that theme changes. Keep `--agent-*` colors as agent identity.
   Reactions communicate presence and never grant approval authority.
 - With Zeca off, preserve the independent flock, records, costs and other surfaces.
   New specialist Chat behavior must follow its agreed capability contract.
-- Memory-off guidance opens the Memory section of Settings > Zeca, with a return to
+- Memory-off guidance opens Settings > Memory, with a return to
   Memory in the Nest and no automatic activation.
   Unknown write or Undo failures describe an unconfirmed result; technical detail
   stays in a disclosure. Recovery refreshes the current memory without replaying

@@ -248,7 +248,7 @@ export const GITHUB_CONTROL_EFFECT: Record<string, string> = {
 
 /** Every sentence a `/remember` or `/forget` may say back (app/src/memory.rs). */
 export const MEMORY_SAID = new Set([
-  tk("Turn on Zeca's memory in Settings, Chat & voice, first."),
+  tk("Turn on Zeca's memory in Settings, Memory, first."),
   tk("Say what to remember: /remember followed by the fact."),
   tk("This conversation is not in a repository."),
   tk("Remembered."),

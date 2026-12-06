@@ -57,7 +57,7 @@ local trace. Off, tasks run only with **Run now**, which is your click.
 
 Nobody is at the window during a scheduled run, so it answers less than you would:
 
-- It has the access of who runs it, never more: Zeca's is the chat's (**Settings → Chat & voice**),
+- It has the access of who runs it, never more: Zeca's is the chat's (**Settings → Approvals → Zeca's cards**),
   a specialist's its own. One with **Full access** runs with
   **Your policies** instead, unless you explicitly allowed full access for that task by reviewing
   its diff and clicking **Confirm full access**. Giving a task full access never raises a

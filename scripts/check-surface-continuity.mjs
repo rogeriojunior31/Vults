@@ -1324,7 +1324,8 @@ for (const zeca of [true, false]) {
   const found = settingsRow(pages[0]);
   assert.deepEqual(found, { place: "chat", title: "Name conversations with a model" }, "the link names the row on its page");
   assert.equal(settingsRow(settingsRowLink(0)), SETTINGS_INDEX[0]);
-  for (const bad of ["chat", "general-0", "chat-99999", "chat-1x"]) assert.equal(settingsRow(bad), null, bad);
+  // General is the first page now: row 0 is its own, so "zeca-0" names a row that is not Zeca's.
+  for (const bad of ["chat", "zeca-0", "chat-99999", "chat-1x"]) assert.equal(settingsRow(bad), null, bad);
   assert.ok(withLabs({ wsl: true }).some(i => i.hint === "Settings · Machines"));
   // X3: the themes, but not the one in use.
   const switched = [];

@@ -1,5 +1,5 @@
 # Agentes no WSL
-<!-- source: 4c9761f63203 -->
+<!-- source: 71b87fa092a2 -->
 
 No Windows, o Vults também mostra os agentes que rodam dentro de uma distro do WSL 2: as sessões
 deles pousam na ilha com o nome da distro, os cards deles são respondidos pelo Windows, e o chat
@@ -153,7 +153,7 @@ escreve, dentro da distro, com um backup datado em `~/.vults/backups` da distro.
 ## Uso e planos
 
 Cada máquina tem as próprias contas. Com **Codex usage** ou **Claude usage** ligado em
-**Settings → General**, o Vults também pergunta às CLIs com login dentro de cada distro conectada,
+**Settings → Agents**, o Vults também pergunta às CLIs com login dentro de cada distro conectada,
 e **Activity → Plans** as mostra em cartões próprios, sob *Plans in the WSL distro {name}*. Um
 agente com login na mesma conta do Windows é lido e mostrado uma vez só, no cartão deste
 computador: o Vults distingue as duas por um hash do id da conta de cada lado, nunca pelo id em si.

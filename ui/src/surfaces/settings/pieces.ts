@@ -28,6 +28,8 @@ export interface SettingsRowResetOption {
 export interface SettingsRowOptions {
   more?: string;
   lockedReason?: string;
+  /** The title of the row whose switch lifts the lock: the note becomes a button to it. */
+  unlockedBy?: string;
   projectOverride?: boolean | ProjectOverrideOption;
   reset?: SettingsRowResetOption;
 }
@@ -279,6 +281,25 @@ export function row(
   const details = more ? el("details", { class: "row-more" }, summary, el("p", { text: more })) : null;
   const lockNote = locked && opts.lockedReason
     ? (() => {
+        const by = opts.unlockedBy;
+        if (by) {
+          const go = el("button", { class: "row-lock row-lock-go" }, icon("lock", 12, 2), el("span", { text: opts.lockedReason }), icon("arrowRight", 12, 2)) as HTMLButtonElement;
+          go.addEventListener("click", () => {
+            const owner = [...document.querySelectorAll<HTMLElement>(".row")].find((r) => r.querySelector(".row-title")?.textContent === by);
+            const target = owner?.querySelector<HTMLElement>("input, button:not(.row-lock-go), select");
+            const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+            owner?.scrollIntoView({ block: "center", behavior: calm ? "auto" : "smooth" });
+            target?.focus({ preventScroll: true });
+            // The search's landing pulse: the eye finds the switch, not only the focus.
+            if (owner) {
+              owner.classList.remove("row-search-pulse");
+              void owner.offsetWidth;
+              owner.classList.add("row-search-pulse");
+              window.setTimeout(() => owner.classList.remove("row-search-pulse"), 1600);
+            }
+          });
+          return go;
+        }
         const note = el("div", { class: "row-lock" }, icon("lock", 12, 2), el("span", { text: opts.lockedReason }));
         note.title = opts.lockedReason;
         note.setAttribute("role", "note");
@@ -287,6 +308,7 @@ export function row(
     : null;
   const reset = resetDefault(control, title, locked) ?? (opts.reset ? customResetButton(opts.reset, title, locked) : null);
   if (details) details.dataset.setting = title;
+  const wide = control.matches?.(".segmented.wide") ?? false;
   const rowEl = el(
     "div",
     { class: `row${locked ? " row-locked" : ""}` },
@@ -296,10 +318,12 @@ export function row(
       head,
       description,
       lockNote,
-      details,
+      wide ? null : details,
       feedback,
     ),
     reset ? el("div", { class: "row-end" }, reset, control) : control,
+    // Under a wide choice, More follows the choice rather than splitting it from its words.
+    wide ? details : null,
   );
   if (locked && opts.lockedReason) rowEl.dataset.lockedReason = opts.lockedReason;
   return rowEl;

@@ -1562,10 +1562,8 @@ export function createIsland(root: HTMLElement, actions: Actions): Island {
               actions.setFlock?.(f).catch(rereadSettings);
               render(raw);
             },
-            show: (page: QuickPage) => {
-              quickPage = page;
-              render(raw);
-            },
+            setSounds: (on: boolean) => { if (quickSettings) quickSettings = { ...quickSettings, sounds: on }; actions.setSounds(on); render(raw); },
+            show: (page: QuickPage) => { quickPage = page; render(raw); },
             open: (page?: string) => actions.openSettings(page),
           };
           const active = document.activeElement as HTMLElement | null;

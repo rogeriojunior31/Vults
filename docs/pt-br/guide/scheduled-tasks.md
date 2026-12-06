@@ -1,5 +1,5 @@
 # Tarefas agendadas
-<!-- source: e26907f7842a -->
+<!-- source: 9aae063ddcca -->
 
 Uma tarefa agendada é um prompt que o Zeca ou um dos seus especialistas roda num horário, sem
 janela aberta: uma revisão diária às 18:00, uma verificação a cada seis horas ou uma execução
@@ -67,8 +67,8 @@ seu clique.
 Ninguém está na janela durante uma execução agendada, então ela responde menos do que você
 responderia:
 
-- Ela tem o acesso de quem roda, nunca mais: o do Zeca é o do chat (**Configurações → Chat e
-  voz**), o de um especialista é o dele. Quem tem **Acesso total** roda
+- Ela tem o acesso de quem roda, nunca mais: o do Zeca é o do chat (**Configurações → Aprovações →
+  Cards do Zeca**), o de um especialista é o dele. Quem tem **Acesso total** roda
   com **Suas políticas**, a menos que você permita explicitamente acesso total para aquela tarefa
   revisando o diff e clicando em **Confirmar acesso total**. Dar acesso total a uma tarefa nunca
   aumenta quem roda com menos.

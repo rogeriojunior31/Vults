@@ -61,7 +61,7 @@ const island = createIsland(document.getElementById("island")!, {
   openSettings: (page) => void Bridge.openSettings(page),
   setSize: (size, tab) => void changeView(() => Bridge.setSize(size, tab)),
   quickSettings: () =>
-    Bridge.appSettings().then((s) => ({ presence: s.presence, foldAfter: s.foldAfter, history: s.history, zeca: s.zeca, flock: s.flock })),
+    Bridge.appSettings().then((s) => ({ presence: s.presence, foldAfter: s.foldAfter, history: s.history, zeca: s.zeca, sounds: s.sounds, flock: s.flock })),
   setHistory: (on) => Bridge.setHistory(on),
   setFlock: (f) => Bridge.setFlock(f),
   setZecaSetting: (on) => Bridge.setZeca(on),

@@ -1,5 +1,5 @@
 # Conectores
-<!-- source: ee274ecb4f77 -->
+<!-- source: 9ef4e142c71e -->
 
 No Nest, Connections mostra uma lista de triagem ao lado do detalhe selecionado. Marcas de
 repositório identificam as linhas, o detalhe mostra a barra de alterações e cada check, e
@@ -12,7 +12,7 @@ ligá-lo em **Settings → Connectors**.
 
 ## Gitea
 
-Em **Settings > Connection setup**, informe a URL base HTTPS da sua instância (incluindo porta ou
+Em **Settings > Repositories and issues**, informe a URL base HTTPS da sua instância (incluindo porta ou
 subpasta, por exemplo `https://git.example.com:8443/team/`) e um token com os escopos
 `read:user`, `read:issue` e `read:repository`, além de `read:actions` para repositórios com Actions.
 Não acrescente `/api/v1`. Salve a conexão e
@@ -62,7 +62,7 @@ própria real fica pendente até que uma instância esteja disponível.
 
 O conector do GitLab é somente leitura e oferece suporte ao **GitLab.com**. Instale a CLI do GitLab
 (`glab`), entre com `glab auth login --hostname gitlab.com` e ative **GitLab** em
-**Settings > Connection setup**. O Vults usa o login da CLI sem ler nem salvar seu token.
+**Settings > Repositories and issues**. O Vults usa o login da CLI sem ler nem salvar seu token.
 
 Uma consulta verifica seus merge requests abertos, pedidos da sua revisão e o pipeline de cada
 commit atual. Os detalhes incluem linhas adicionadas/removidas, quantidade de arquivos alterados,
@@ -97,7 +97,7 @@ inicia novas consultas. Os testes locais não comprovam a aceitação com uma co
 <a id="cached-gitlab-and-gitea-chat-reads"></a>
 ## Leituras em cache do GitLab e Gitea no chat
 
-Em **Settings > Connection setup**, no **What Zeca can do** do GitLab ou do Gitea, ligue **Read the
+Em **Settings > Repositories and issues**, no **What Zeca can do** do GitLab ou do Gitea, ligue **Read the
 latest board** (`gitlab_snapshot` ou `gitea_snapshot`) separadamente.
 Ambos vêm desligados e exigem o Zeca e o respectivo conector ligados. Chats por API do companheiro
 compatíveis e voz em tempo real leem o painel existente sem executar CLI, acessar o cofre, consultar
@@ -160,7 +160,7 @@ não existe.
 
 ### Verificar acesso
 
-Quando o GitHub não responde como você espera, **Settings → Connection setup → GitHub → Check
+Quando o GitHub não responde como você espera, **Settings → Repositories and issues → GitHub → Check
 access** pergunta ao `gh` qual conta ele usa e, se você digitar um repositório como `dono/nome`, o que
 essa conta pode fazer lá. Ele separa: `gh` não instalado, não conectado, um login que o GitHub recusou
 (expirado ou revogado), o limite de requisições, uma organização que exige login único (SSO), uma
@@ -314,7 +314,7 @@ no Linux), para que uma reinicialização não gere alertas de novo sobre novida
 <a id="what-zeca-can-do"></a>
 ### O que o Zeca pode fazer
 
-O que o Zeca pode fazer com cada conexão é escolhido em **Settings > Connection setup**, no **What
+O que o Zeca pode fazer com cada conexão é escolhido em **Settings > Repositories and issues**, no **What
 Zeca can do** de cada card; o botão de mesmo nome em Connections abre essa tela. **Read the latest
 board** (`github_snapshot`) lê o card da última sincronização sem fazer uma requisição e está disponível no
 Chat API e na voz em tempo real. Nos provedores compatíveis do Chat API, `github_account` identifica a

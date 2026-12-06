@@ -89,8 +89,8 @@ function gitlabMachineNote(ctx: SettingsPageContext): HTMLElement | null {
 export function connectorsPage(ctx: SettingsPageContext): HTMLElement[] {
   const { state } = ctx;
   return [
-    el("h1", { text: t("Connection setup") }),
-    el("p", { class: "lede", text: t("News from outside services on the island. Each one is off until you switch it on.") }),
+    el("h1", { text: t("Repositories and issues") }),
+    el("p", { class: "lede", text: t("News from outside services on the island, each off until you switch it on.") }),
     ...(state.presence === "paused"
       ? [el("div", { class: "inline" }, el("p", { class: "note", text: t("Paused: connectors do not check anything until you pick another presence in Island.") }), button(t("Island"), () => ctx.choosePage("island")))]
       : []),

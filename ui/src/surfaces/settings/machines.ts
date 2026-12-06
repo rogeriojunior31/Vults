@@ -122,7 +122,7 @@ function distroCard(m: MachineRow): HTMLElement {
     off.disabled = waiting;
     controls.push(off);
   } else if (kind !== "wsl1" && kind !== "missing") {
-    const on = button(t("Turn on"), () => void run(m.machine, () => Bridge.machineEnable(m.machine), t("Could not turn on this distro.")), true);
+    const on = button(t("Turn on"), () => void run(m.machine, () => Bridge.machineEnable(m.machine), t("Could not turn on this distro.")));
     on.setAttribute("aria-label", t("Turn on {name}", { name: m.name }));
     on.disabled = waiting;
     controls.push(on);

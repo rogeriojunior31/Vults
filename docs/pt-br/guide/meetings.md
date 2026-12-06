@@ -1,5 +1,5 @@
 # Reuniões
-<!-- source: a19b23b5c0e1 -->
+<!-- source: 8f3634e1ab74 -->
 
 Grave uma reunião, tanto o seu microfone quanto o que o computador toca, e receba uma transcrição
 local. Até quatro horas, no Linux, com o Zeca ligado ou desligado. Gravar e transcrever não fazem
@@ -39,7 +39,7 @@ ou adicionado ao histórico do ditado.
 ## Resumo e tarefas
 
 **Configurações > Ditado > Configurações de reuniões > Ativar resumos de reuniões** (desligado por
-padrão) deixa um modelo de **Configurações > Chat e voz** ler o texto da transcrição, nunca o áudio.
+padrão) deixa um modelo do provedor de API escolhido em **Configurações > Agentes** ler o texto da transcrição, nunca o áudio.
 Depois de transcrever, abra **Resumo** e escolha **Gerar resumo**: título, resumo, pontos principais e
 tarefas com responsáveis e prazos quando foram ditos. Compare com a transcrição; um modelo pode
 entender errado um compromisso. São no máximo 20 resumos por dia; o provedor pode cobrar.

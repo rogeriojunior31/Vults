@@ -65,7 +65,7 @@ export function phonePage(): HTMLElement[] {
     el("h1", { text: t("Phone") }),
     el("p", {
       class: "lede",
-      text: t("Answer cards from your phone when away. Approving needs your fingerprint or face; denying does not."),
+      text: t("Answer cards from your phone when away; approving needs your fingerprint or face."),
     }),
   ];
   if (!phone) {

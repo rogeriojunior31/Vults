@@ -24,7 +24,7 @@ import { AGENT_NAME } from "../../island/views";
 import type { CheckState, RowView, Said, ViewModel } from "../../view.gen";
 
 export interface ConnectionsActions {
-  /** Settings → Connection setup, where what Zeca may do with each connection is chosen. */
+  /** Settings → Repositories and issues, where what Zeca may do with each connection is chosen. */
   zecaSettings?: () => void;
   loadPlace?: () => Promise<ConnectionsPlace | null>;
   savePlace?: (place: ConnectionsPlace) => Promise<void>;

@@ -120,7 +120,7 @@ Two things keep it open until you are done:
 With nobody on the wire for a minute, the island **hides**. Move the pointer to the middle of the top
 edge of the screen to bring it back.
 
-**Settings > Appearance > Mini and Quick width**, also available in Quick's gear
+**Settings > Island > Mini and Quick width**, also available in Quick's gear
 under **General**, offers 560, 680 or 760 logical pixels. Both controls edit the same preference;
 a change in one is reflected in the other. The flock wire, bird positions, labels and
 session targets follow the measured content width together, keeping the sprites at their original scale.
@@ -331,9 +331,9 @@ the same answers also carry: a model's own weekly allowance (*Opus, weekly*), Cl
 when extra usage is on, a Free or Go plan's monthly Codex window and Codex's *Monthly credit limit*. When Codex has banked
 resets of its limit, Records says how many are left and when the next expires; Vults only shows them.
 
-- **Codex**: with **Settings → General → Codex usage** on, asked every 5 minutes, read-only, never
+- **Codex**: with **Settings → Agents → Codex usage** on, asked every 5 minutes, read-only, never
   while the screen is locked. It reaches OpenAI through your codex, so it is off on a new install.
-- **Antigravity**: with **Settings → General → Antigravity usage** on, `agy usage` is asked every few
+- **Antigravity**: with **Settings → Agents → Antigravity usage** on, `agy usage` is asked every few
   minutes, never while the screen is locked. It reaches Google through your agy, so it is off on a new
   install; an update keeps it on where agy was installed, as earlier versions read it.
 - **Claude Code** (Pro or Max): it reports usage only to a status line, so installing the hooks adds

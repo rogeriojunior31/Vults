@@ -186,6 +186,8 @@ export function renderRoutineEditor(opts: {
   const preview = vulturePreview();
   let busy = false;
   let error = "";
+  // The field the error is about: it is marked, the error sits under it, and it takes the focus.
+  let invalid: "name" | "prompt" | "profile" | "wait" | "date" | "time" | "hours" | "days" | null = null;
   let accessPreview: { enable: boolean; data: RoutineAccessPreview } | null = null;
   let accessBusy = false;
 
@@ -200,12 +202,16 @@ export function renderRoutineEditor(opts: {
     const name = el("input", { class: "field" });
     name.value = draft.name;
     name.maxLength = 80;
+    // Required, said to a reader and drawn as a mark; not the native attribute, whose bubble would
+    // replace the error under the field.
+    name.setAttribute("aria-required", "true");
     name.placeholder = t("Daily review");
     name.addEventListener("input", () => { draft.name = name.value; });
 
     const prompt = el("textarea", { class: "field" });
     prompt.value = draft.prompt;
     prompt.maxLength = 8000;
+    prompt.setAttribute("aria-required", "true");
     prompt.rows = 4;
     prompt.placeholder = t("Check today's commits and list anything that needs attention.");
     prompt.addEventListener("input", () => { draft.prompt = prompt.value; });
@@ -216,7 +222,7 @@ export function renderRoutineEditor(opts: {
     folder.addEventListener("input", () => { draft.folder = folder.value; });
 
     const what = el("section", { class: "routine-section" },
-      el("h3", { text: t("1. What") }),
+      el("h3", { text: t("What") }),
       labeled(t("Title"), name),
       labeled(t("Prompt"), prompt),
       labeled(t("Folder"), folder),
@@ -271,7 +277,7 @@ export function renderRoutineEditor(opts: {
     }
 
     const when = el("section", { class: "routine-section" },
-      el("h3", { text: t("2. When") }),
+      el("h3", { text: t("When") }),
       kindSelect,
       daysGroup,
       el("div", { class: "routine-when-row" }, dateField, timeField, hoursField),
@@ -290,7 +296,7 @@ export function renderRoutineEditor(opts: {
     const whoInfo = spec
       ? el("p", { class: "note", text: t("Engine: {engine} · Access: {access}", { engine: spec.engine, access: accessName(spec.access) }) })
       : null;
-    const who = el("section", { class: "routine-section" }, el("h3", { text: t("3. Who does it") }), whoSelect, whoInfo);
+    const who = el("section", { class: "routine-section" }, el("h3", { text: t("Who does it") }), whoSelect, whoInfo);
 
     const pick = (species: string, look: string) => {
       draft.species = species;
@@ -329,11 +335,10 @@ export function renderRoutineEditor(opts: {
     if (resetBird instanceof HTMLButtonElement) resetBird.type = "button";
     preview.show(draft.species, draft.look, active());
     // Zeca keeps his own bird: a task's vulture is a specialist's only (the run ignores it).
-    const vulture = draft.profile === "zeca" ? el("section", { class: "routine-section" },
-      el("h3", { text: t("4. The vulture") }),
-      el("p", { class: "note", text: t("Zeca keeps his own bird on every run.") }),
-    ) : el("section", { class: "routine-section" },
-      el("h3", { text: t("4. The vulture") }),
+    // Zeca's line sits under Who does it: a step with nothing to choose is not a step.
+    if (draft.profile === "zeca") who.append(el("p", { class: "note", text: t("Zeca keeps his own bird on every run.") }));
+    const vulture = draft.profile === "zeca" ? null : el("section", { class: "routine-section" },
+      el("h3", { text: t("The vulture") }),
       el("div", { class: "routine-vulture-row" },
         preview.element,
         el("div", { class: "routine-vulture-fields" },
@@ -349,7 +354,7 @@ export function renderRoutineEditor(opts: {
       ["new", t("A new conversation")],
       ["continue", t("Continue the last one")],
     ], draft.runMode, (val) => { draft.runMode = val === "continue" ? "continue" : "new"; });
-    const eachRun = el("section", { class: "routine-section" }, el("h3", { text: t("5. Each run") }), runModeSelect);
+    const eachRun = el("section", { class: "routine-section" }, el("h3", { text: t("Each run") }), runModeSelect);
 
     const waitInput = el("input", { class: "field" });
     waitInput.type = "number";
@@ -360,7 +365,7 @@ export function renderRoutineEditor(opts: {
 
     const effective = spec ? cappedAccess(spec.access, draft.fullAccess) : "ask";
     const capNote = spec?.access === "full" && !draft.fullAccess
-      ? t("Runs with Your policies (capped from Full access until you allow full access for this task).")
+      ? t("Who runs it has Full access, but this task runs with Your policies until you allow full access for it.")
       : effective === "full"
         ? t("Runs with Full access (destructive calls and agent questions still wait for you).")
         : effective === "policies"
@@ -436,7 +441,7 @@ export function renderRoutineEditor(opts: {
     }
 
     const needsYou = el("section", { class: "routine-section" },
-      el("h3", { text: t("6. If it needs you") }),
+      el("h3", { text: t("If it needs you") }),
       el("p", { class: "note", text: capNote }),
       labeled(t("Card wait deadline (minutes)"), waitInput),
       fullAccessBlock,
@@ -454,12 +459,24 @@ export function renderRoutineEditor(opts: {
     cancel.type = "button";
     cancel.disabled = busy || accessBusy;
 
+    const fields = { name, prompt, profile: whoSelect.querySelector("select") ?? whoSelect, wait: waitInput, date: dateInput, time: timeInput, hours: hoursInput, days: daysGroup } as const;
+    const bad = invalid ? fields[invalid] : null;
+    if (bad && error) {
+      const said = el("p", { class: "note error routine-field-error", text: error });
+      said.id = "routine-field-error";
+      said.setAttribute("role", "alert");
+      bad.setAttribute("aria-invalid", "true");
+      bad.setAttribute("aria-describedby", said.id);
+      (bad.closest(".routine-field") ?? bad).after(said);
+      errNode.hidden = true;
+      queueMicrotask(() => (bad.matches("input, textarea, select") ? bad : bad.querySelector<HTMLElement>("input"))?.focus());
+    }
     form.replaceChildren(
       el("h2", { text: draft.id === null ? t("New scheduled task") : t("Edit scheduled task") }),
       what,
       when,
       who,
-      vulture,
+      ...(vulture ? [vulture] : []),
       eachRun,
       needsYou,
       errNode,
@@ -467,24 +484,35 @@ export function renderRoutineEditor(opts: {
     );
   };
 
+  form.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+      e.preventDefault();
+      form.requestSubmit();
+    }
+  });
   form.addEventListener("submit", (e) => {
     e.preventDefault();
     if (busy) return;
-    if (!draft.name.trim() || !draft.prompt.trim() || !draft.profile) {
-      error = t("Give the task a name, a specialist and a prompt.");
-      paint();
-      return;
-    }
-    const wait = Number(draft.cardWaitMin);
-    if (!Number.isInteger(wait) || wait < 1 || wait > 1440) {
-      error = t("A card waits from 1 minute to a day.");
+    invalid = null;
+    // One message for the one field that needs it, in the order they are on the form.
+    if (!draft.name.trim() || !draft.prompt.trim()) {
+      invalid = !draft.name.trim() ? "name" : "prompt";
+      error = invalid === "name" ? t("Give the task a title.") : t("Write the prompt it runs.");
       paint();
       return;
     }
     let schedule = "";
+    // Every kind but every-N-hours shows At: a cleared time would store a schedule with no hour.
+    if (draft.kind !== "every" && !/^\d{2}:\d{2}$/.test(draft.time)) {
+      error = t("Choose when the task runs.");
+      invalid = "time";
+      paint();
+      return;
+    }
     if (draft.kind === "once") {
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(draft.date) || !/^\d{2}:\d{2}$/.test(draft.time)) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(draft.date)) {
         error = t("Choose when the task runs.");
+        invalid = "date";
         paint();
         return;
       }
@@ -493,6 +521,7 @@ export function renderRoutineEditor(opts: {
       const n = Number(draft.hours);
       if (!Number.isInteger(n) || n < 1 || n > 24) {
         error = t("Choose from 1 to 24 hours.");
+        invalid = "hours";
         paint();
         return;
       }
@@ -501,6 +530,7 @@ export function renderRoutineEditor(opts: {
       const picked = WEEKDAY_CHOICES.map(([id]) => id).filter((id) => draft.days.includes(id));
       if (!picked.length) {
         error = t("Choose at least one day of the week.");
+        invalid = "days";
         paint();
         return;
       }
@@ -509,6 +539,19 @@ export function renderRoutineEditor(opts: {
       schedule = `${draft.kind} ${draft.time}`;
     }
 
+    if (!draft.profile) {
+      invalid = "profile";
+      error = t("Choose who runs it.");
+      paint();
+      return;
+    }
+    const wait = Number(draft.cardWaitMin);
+    if (!Number.isInteger(wait) || wait < 1 || wait > 1440) {
+      error = t("A card waits from 1 minute to a day.");
+      invalid = "wait";
+      paint();
+      return;
+    }
     const spec = specialists.find((s) => s.id === draft.profile);
     const payload: NewRoutine = {
       name: draft.name.trim(),

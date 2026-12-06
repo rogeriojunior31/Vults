@@ -33,6 +33,35 @@
   opacity: 0.78;
 }
 
+/* A lock that can be lifted here: its note is the way to the switch. */
+.row-lock-go {
+  padding: 2px 6px;
+  margin-left: -6px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+
+.row-lock-go:hover {
+  background: var(--raised);
+  color: var(--fg);
+}
+
+.row-lock-go:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+/* A disabled main button reads as off, not as a lighter main button. */
+#settings .btn.primary:disabled {
+  opacity: 1;
+  background: var(--raised);
+  color: var(--fg-muted);
+  border-color: transparent;
+}
+
 .row-lock {
   display: inline-flex;
   align-items: center;
@@ -78,12 +107,27 @@
   font-weight: 600;
 }
 
+/* Current to default, by words and an arrow, not by red and green: nothing here is an error. */
 .restore-defaults-old {
-  color: var(--error-text);
+  color: var(--fg-dim);
 }
 
 .restore-defaults-new {
-  color: var(--ok);
+  color: var(--fg);
+}
+
+.restore-defaults-new::before {
+  content: "→ ";
+  color: var(--fg-muted);
+}
+
+.restore-defaults-pick {
+  width: 28px;
+}
+
+.restore-defaults-table tr.skipped td:not(.restore-defaults-pick) {
+  opacity: .5;
+  text-decoration: line-through;
 }
 
 .shortcut-when {
@@ -164,3 +208,6 @@ body.still :is(#settings .btn:not(:disabled), #settings .toggle::after) {
 body.still #settings .btn:not(:disabled):active {
   transform: none;
 }
+
+/* The preview takes focus on its first line so a screen reader starts there; it is not a control. */
+.restore-defaults-panel > p[tabindex="-1"]:focus { outline: none; }

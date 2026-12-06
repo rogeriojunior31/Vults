@@ -5,7 +5,7 @@ is kept on this computer, and only you write it.
 
 ## Turning it on
 
-Turn it on in **Settings → Zeca → Memory → Zeca's memory**. The app then keeps a journal in the
+Turn it on in **Settings → Memory → Zeca's memory**. The app then keeps a journal in the
 local `vults.sqlite` for 90 days: each agent turn's time, steps and changes, each card's answer with
 its command or path, and the lines of Zeca's chat, secrets redacted before anything is written.
 The section's other switches appear once this one is on.
@@ -15,7 +15,7 @@ the Nest's Chat shows only *Zeca's memory is off…*, **By project** shows no me
 refused. Turning it off stops the writing and keeps what was written.
 
 What Zeca remembers is a git repository of small Markdown files in `~/.local/share/vults/memory/`,
-each change a commit. **Settings → History and budget → Clear history** removes the journal and what derives
+each change a commit. **Settings → Usage and budget → Clear history** removes the journal and what derives
 from it, but not that folder ([what it removes](activity.md#the-history)): to erase his facts,
 delete it.
 
@@ -60,7 +60,7 @@ model, no key shapes).
 
 ## What he does on his own
 
-Each is a switch under **Settings → Zeca → Memory**, off until you turn it on. Haiku is Claude
+Each is a switch under **Settings → Memory**, off until you turn it on. Haiku is Claude
 Code's smallest model, through your `claude` and subscription, with no tools and none of your
 settings; each call goes through the network gate and the local trace
 ([Safety](../safety.md#every-request-vults-makes)).

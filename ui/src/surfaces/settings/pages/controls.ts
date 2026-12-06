@@ -52,7 +52,7 @@ export function fullAccessConfirm(ctx: SettingsPageContext, warning: string): HT
 }
 
 export function segmented<T>(
-  choices: { value: T; label: string }[],
+  choices: { value: T; label: string; icon?: Parameters<typeof icon>[0] }[],
   current: T,
   change: (v: T) => Promise<void>,
   gate?: (v: T) => boolean,
@@ -60,7 +60,7 @@ export function segmented<T>(
   const box = el("div", { class: "segmented" });
   const buttons = choices.map((c) => {
     const b = el("button", {
-      text: c.label,
+      ...(c.icon ? {} : { text: c.label }),
       onclick: () => {
         if (b.getAttribute("aria-pressed") === "true" || box.getAttribute("aria-busy") === "true") return;
         if (gate && !gate(c.value)) return;
@@ -69,13 +69,27 @@ export function segmented<T>(
         saveSetting(box, () => change(c.value), () => paint(before));
       },
     });
+    // An icon sits beside its words, never alone (DESIGN.md).
+    if (c.icon) b.append(icon(c.icon, 13, 2), el("span", { text: c.label }));
     return b;
   });
   box.append(...buttons);
+  // One Tab stop for the group: arrows move between its choices, Enter or Space picks one.
+  box.addEventListener("keydown", (event) => {
+    const step = event.key === "ArrowRight" || event.key === "ArrowDown" ? 1 : event.key === "ArrowLeft" || event.key === "ArrowUp" ? -1 : 0;
+    const at = buttons.indexOf(event.target as HTMLButtonElement);
+    const end = event.key === "Home" ? 0 : event.key === "End" ? buttons.length - 1 : -1;
+    if ((!step && end < 0) || at < 0) return;
+    event.preventDefault();
+    buttons[end >= 0 ? end : (at + step + buttons.length) % buttons.length].focus();
+  });
+  // Four choices with icons are too wide beside a row's words: the row puts them underneath.
+  if (choices.length >= 4 && choices.every((c) => c.icon)) box.classList.add("wide");
   const paint = (value: T) => {
     buttons.forEach((b, i) => {
       b.classList.toggle("on", choices[i].value === value);
       b.setAttribute("aria-pressed", String(choices[i].value === value));
+      b.tabIndex = choices[i].value === value ? 0 : -1;
     });
   };
   paint(current);

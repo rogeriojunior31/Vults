@@ -5,6 +5,7 @@ import { Bridge } from "../../../bridge";
 import { el } from "../../../dom";
 import { t } from "../../../i18n";
 import { createNestRoutines } from "../../nest/routines";
+import { zecaPerch } from "../empty-perch";
 import { row, toggle, withDefault } from "../pieces";
 import type { SettingsPageContext } from "./context";
 
@@ -23,6 +24,7 @@ export function tasksPage(ctx: SettingsPageContext): HTMLElement[] {
       fullAccessApply: Bridge.routineFullAccessApply,
       // Its conversations open in the Room, where they live.
       openConversation: async () => void Bridge.openNest("chat"),
+      emptyArt: () => zecaPerch("tasks"),
     });
     state.routinesList.reload();
   }
@@ -31,7 +33,7 @@ export function tasksPage(ctx: SettingsPageContext): HTMLElement[] {
     el("h1", { text: t("Scheduled tasks") }),
     el("p", {
       class: "lede",
-      text: t("Zeca or a specialist runs a prompt at the times you choose, with no window open. A run answers only what your policies cover; the rest waits for you as a card."),
+      text: t("Zeca or a specialist runs a prompt at the times you choose, with no window open."),
     }),
     el(
       "section",

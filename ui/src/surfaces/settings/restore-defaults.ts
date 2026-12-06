@@ -140,7 +140,11 @@ const FORMAT: Partial<Record<string, (value: never) => string>> = {
   openLinks: named([["system", tk("System browser")], ["preview", tk("Preview window")]]),
   widget: named([[null, tk("Off")], ["top-left", tk("Top left")], ["top-right", tk("Top right")], ["bottom-left", tk("Bottom left")], ["bottom-right", tk("Bottom right")]]),
   islandSpot: named([["top", tk("Top of the screen")], ["taskbar-center", tk("Taskbar, in the middle")], ["taskbar-status", tk("Taskbar, beside the status icons")]]),
-  monitor: (name: string | null) => name ?? t("Automatic"),
+  // Windows names a screen \\.\DISPLAY2; people know it as Screen 2.
+  monitor: (name: string | null) => {
+    const n = name?.match(/^\\\\\.\\DISPLAY(\d+)$/i)?.[1];
+    return name == null ? t("Automatic") : n ? t("Screen {n}", { n }) : name;
+  },
   theme: named(THEMES),
   language: (code: string | null) => (code === null ? t("System") : LANGUAGES.find((l) => l.code === code)?.name ?? code),
   chatEngine: engineName(tk("The last one used")),
@@ -260,6 +264,9 @@ export function createRestoreDefaults(port: RestoreDefaultsPort): {
     | { kind: "idle"; status?: string; error?: boolean }
     | { kind: "loading" }
     | { kind: "preview"; entries: SettingDiffEntry[]; busy: boolean; error: string | null } = { kind: "idle" };
+  // The rows left out of this restore, by label: all are in until the person unticks one.
+  let skipped = new Set<string>();
+  let focusPanel = false;
 
   const openPreview = async () => {
     if (stage.kind === "loading") return;
@@ -268,6 +275,8 @@ export function createRestoreDefaults(port: RestoreDefaultsPort): {
     try {
       const [cur, def] = await Promise.all([port.current(), port.defaults()]);
       stage = { kind: "preview", entries: diffSettings(cur, def), busy: false, error: null };
+      skipped = new Set();
+      focusPanel = true;
     } catch {
       stage = { kind: "idle", status: t("Could not read defaults right now. Try again."), error: true };
     }
@@ -277,22 +286,26 @@ export function createRestoreDefaults(port: RestoreDefaultsPort): {
   const applyAll = async () => {
     if (stage.kind !== "preview" || stage.busy || stage.entries.length === 0) return;
     const entries = stage.entries;
+    const chosen = entries.filter((entry) => !skipped.has(entry.label));
+    if (!chosen.length) return;
     stage = { kind: "preview", entries, busy: true, error: null };
     paint();
     let applied = 0;
     try {
-      for (const entry of entries) {
+      for (const entry of chosen) {
         await port.apply(entry.patch);
         applied++;
       }
       stage = { kind: "idle", status: t("Restored {n} settings to defaults.", { n: applied }), error: false };
       port.onRestored?.();
     } catch {
+      // What is restored stays restored; the preview keeps the rest, naming the one that failed.
+      const done = new Set(chosen.slice(0, applied).map((entry) => entry.label));
       stage = {
         kind: "preview",
-        entries: entries.slice(applied),
+        entries: entries.filter((entry) => !done.has(entry.label)),
         busy: false,
-        error: t("Could not restore every setting. Try again."),
+        error: t("Could not restore {name}. The settings before it were restored; try again for the rest.", { name: chosen[applied]?.label ?? "" }),
       };
     }
     paint();
@@ -322,6 +335,18 @@ export function createRestoreDefaults(port: RestoreDefaultsPort): {
     const panel = el("div", { class: "restore-defaults-panel" });
     panel.setAttribute("role", "region");
     panel.setAttribute("aria-label", t("Restore defaults preview"));
+    const close = () => {
+      stage = { kind: "idle" };
+      paint();
+      root.querySelector<HTMLElement>("[data-restore-defaults-trigger]")?.focus();
+    };
+    // Esc closes this preview, not the whole window.
+    panel.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape" || stage.kind !== "preview" || stage.busy) return;
+      event.preventDefault();
+      event.stopPropagation();
+      close();
+    });
     if (stage.entries.length === 0) {
       panel.append(
         el("p", { class: "note", text: t("Everything already matches the defaults.") }),
@@ -343,6 +368,7 @@ export function createRestoreDefaults(port: RestoreDefaultsPort): {
         el(
           "tr",
           {},
+          el("th", {}),
           el("th", { text: t("Setting") }),
           el("th", { text: t("Current") }),
           el("th", { text: t("Default") }),
@@ -351,35 +377,53 @@ export function createRestoreDefaults(port: RestoreDefaultsPort): {
       el(
         "tbody",
         {},
-        ...stage.entries.map((entry) =>
-          el(
+        ...stage.entries.map((entry) => {
+          const pick = el("input") as HTMLInputElement;
+          pick.type = "checkbox";
+          pick.checked = !skipped.has(entry.label);
+          pick.disabled = stage.kind === "preview" && stage.busy;
+          pick.setAttribute("aria-label", t("Restore {name}", { name: entry.label }));
+          pick.dataset.restorePick = entry.label;
+          pick.addEventListener("change", () => {
+            if (pick.checked) skipped.delete(entry.label);
+            else skipped.add(entry.label);
+            paint();
+            [...root.querySelectorAll<HTMLInputElement>("[data-restore-pick]")].find((box) => box.dataset.restorePick === entry.label)?.focus();
+          });
+          return el(
             "tr",
-            {},
+            { class: pick.checked ? "" : "skipped" },
+            el("td", { class: "restore-defaults-pick" }, pick),
             el("td", { text: entry.label }),
             el("td", { class: "restore-defaults-old", text: entry.currentValue }),
             el("td", { class: "restore-defaults-new", text: entry.defaultValue }),
-          ),
-        ),
+          );
+        }),
       ),
     );
+    const count = stage.entries.filter((entry) => !skipped.has(entry.label)).length;
     const confirm = el("button", {
       class: "btn danger",
-      text: stage.busy ? t("Restoring…") : t("Restore defaults"),
+      text: stage.busy ? t("Restoring…") : count === stage.entries.length ? t("Restore defaults") : t("Restore {n} settings", { n: count }),
       onclick: () => void applyAll(),
     }) as HTMLButtonElement;
-    confirm.disabled = stage.busy;
-    const cancel = button(t("Cancel"), () => {
-      stage = { kind: "idle" };
-      paint();
-    });
+    confirm.disabled = stage.busy || count === 0;
+    const cancel = button(t("Cancel"), close);
     cancel.disabled = stage.busy;
+    const lead = el("p", { class: "note", text: t("These settings differ from a fresh install. Untick any you want to keep:") });
+    lead.tabIndex = -1;
     panel.append(
-      el("p", { class: "note", text: t("These settings differ from a fresh install and will change:") }),
+      lead,
       table,
       ...(stage.error ? [el("p", { class: "note error", text: stage.error })] : []),
       el("div", { class: "actions" }, cancel, confirm),
     );
-    root.replaceChildren(start, panel);
+    // While the preview is open its own buttons act: the trigger would only open it again.
+    root.replaceChildren(panel);
+    if (focusPanel) {
+      focusPanel = false;
+      lead.focus();
+    }
   }
 
   paint();
