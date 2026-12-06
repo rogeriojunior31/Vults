@@ -14,7 +14,7 @@ export interface ProfilesRoutinesBackend extends Omit<NestRoutinesApi, "back" | 
 export function createProfiles(
   load: () => Promise<AgentProfile[]>,
   save?: AgentWorkspaceBackend["save"], setAccess?: AgentWorkspaceBackend["access"],
-  openChat?: (profile: AgentProfile) => void | Promise<void>, changed?: (profile: AgentProfile) => void,
+  openChat?: (profile: AgentProfile, draft?: string) => void | Promise<void>, changed?: (profile: AgentProfile) => void,
   setState?: AgentWorkspaceBackend["state"],
   setGithub?: AgentWorkspaceBackend["github"],
   setSnapshot?: AgentWorkspaceBackend["snapshot"],
@@ -76,7 +76,7 @@ export function createProfiles(
   const unavailable = () => Promise.reject("unavailable");
   const backend: AgentWorkspaceBackend = {
     save: save ?? unavailable, state: setState ?? unavailable, access: setAccess ?? unavailable, github: setGithub, snapshot: setSnapshot, check: setCheck,
-    open: async profile => { await openChat?.(profile); }, reload: refresh, changed: profile => changed?.(profile),
+    open: async (profile, draft) => { await openChat?.(profile, draft); }, reload: refresh, changed: profile => changed?.(profile),
     routinesButton: () => (routinesBackend?.labOn() ? routinesBtn : null),
     showSession: session => showSession?.(session),
   };

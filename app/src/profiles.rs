@@ -18,6 +18,8 @@ pub struct View {
     built_in: bool,
     skills: Vec<SkillSnapshot>,
     skill_catalog: Vec<vults_zeca::profiles::Skill>,
+    /// A template's task to try it on; empty for a user's own profile.
+    sample: String,
     access: crate::settings::ChatAccess,
     /// The specialist that checks this one's answers (SPEC-2); none when it is off.
     check: Option<String>,
@@ -40,6 +42,7 @@ impl From<Profile> for View {
             built_in: false,
             skills: p.skills,
             skill_catalog: vults_zeca::profiles::SKILLS.to_vec(),
+            sample: String::new(),
             access: crate::settings::ChatAccess::Ask,
             check: None,
             state: ProfileState::default(),
@@ -96,25 +99,36 @@ fn chat_page(window: &tauri::Webview) -> Result<(), String> {
     }
 }
 
+fn snapshot(skill: &vults_zeca::profiles::Skill) -> SkillSnapshot {
+    SkillSnapshot {
+        id: skill.id.into(),
+        revision: skill.revision,
+        title: skill.title.into(),
+        content: skill.content.into(),
+    }
+}
+
+/// The skills a template is pinned to, as a conversation with it snapshots them.
+pub(crate) fn preset_skills(preset: &vults_zeca::profiles::Profile) -> Vec<SkillSnapshot> {
+    preset
+        .skills
+        .iter()
+        .filter_map(|id| vults_zeca::profiles::skill(id))
+        .map(snapshot)
+        .collect()
+}
+
 fn skills(ids: Vec<String>) -> Result<Vec<SkillSnapshot>, String> {
     if ids.len() > 8 {
         return Err("invalid".into());
     }
     let mut result = Vec::with_capacity(ids.len());
     for id in ids {
-        let skill = vults_zeca::profiles::SKILLS
-            .iter()
-            .find(|skill| skill.id == id)
-            .ok_or("invalid")?;
+        let skill = vults_zeca::profiles::skill(&id).ok_or("invalid")?;
         if result.iter().any(|saved: &SkillSnapshot| saved.id == skill.id) {
             return Err("invalid".into());
         }
-        result.push(SkillSnapshot {
-            id: skill.id.into(),
-            revision: skill.revision,
-            title: skill.title.into(),
-            content: skill.content.into(),
-        });
+        result.push(snapshot(skill));
     }
     Ok(result)
 }
@@ -147,8 +161,9 @@ pub async fn agent_profiles(app: tauri::AppHandle, window: tauri::Webview) -> Re
                 look: "none".into(),
                 instructions: p.instructions.into(),
                 built_in: true,
-                skills: Vec::new(),
+                skills: preset_skills(p),
                 skill_catalog: vults_zeca::profiles::SKILLS.to_vec(),
+                sample: p.sample.into(),
                 access: crate::settings::specialist_chat_access(&app_for_access, p.id),
                 check: None,
                 state: ProfileState::default(),
@@ -451,5 +466,34 @@ mod tests {
             )
             .is_err()
         );
+    }
+
+    #[test]
+    fn a_template_brief_carries_its_pinned_skills_and_fits_the_store() {
+        for preset in vults_zeca::profiles::PRESETS {
+            let skills = preset_skills(&preset);
+            assert_eq!(skills.len(), preset.skills.len(), "{}", preset.id);
+            let snapshot = vults_store::profiles::Snapshot {
+                source: vults_store::profiles::Source::Preset {
+                    id: preset.id.into(),
+                    revision: preset.revision,
+                },
+                title: preset.title.into(),
+                about: preset.about.into(),
+                instructions: preset.instructions.into(),
+                species: preset.species.into(),
+                look: "none".into(),
+                skills: skills.clone(),
+            };
+            let brief = crate::chat::specialist_brief(&snapshot);
+            assert!(brief.starts_with(preset.instructions) && brief.len() <= 32768);
+            for skill in &skills {
+                assert!(brief.contains(&skill.content), "{} lacks {}", preset.id, skill.id);
+                assert!(skill.content.len() <= 8192 && skill.title.len() <= 120);
+            }
+            // A copy keeps them: the ids round-trip through the same validation the save uses.
+            let ids = preset.skills.iter().map(|id| id.to_string()).collect();
+            assert_eq!(super::skills(ids).unwrap(), skills);
+        }
     }
 }

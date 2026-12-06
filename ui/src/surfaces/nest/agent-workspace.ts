@@ -23,7 +23,8 @@ export interface AgentWorkspaceBackend {
   github?: (profile:string,version:number,enabled:boolean,repository:string)=>Promise<AgentGithubGrant>;
   snapshot?: typeof import("../../bridge").Bridge.setSpecialistSnapshot;
   check?: typeof import("../../bridge").Bridge.setSpecialistCheck;
-  open(profile: AgentProfile): Promise<void>;
+  /** Opens its chat; `draft` goes in the box, never sent. */
+  open(profile: AgentProfile, draft?: string): Promise<void>;
   changed(profile: AgentProfile): void;
   reload(): void;
   routinesButton?: () => HTMLElement | null;
@@ -204,15 +205,15 @@ export function createAgentWorkspace(presets: AgentProfile[], backend: AgentWork
     const paint = () => {
       paintCount();
       const pinned = (id: string) => agent.skills.some(s => s.id === id);
-      const found = agent.skill_catalog.filter(skill => `${t(skill.title)} ${t(skill.content)}`.toLocaleLowerCase().includes(skillQuery.toLocaleLowerCase()))
+      const found = agent.skill_catalog.filter(skill => `${t(skill.title)} ${skill.about ? t(skill.about) : ""} ${skill.content}`.toLocaleLowerCase().includes(skillQuery.toLocaleLowerCase()))
         .sort((a, b) => Number(pinned(b.id)) - Number(pinned(a.id)));
       content.replaceChildren(...found.map(skill => {
         const check = el("input"); check.type = "checkbox"; check.checked = pinned(skill.id); check.setAttribute("aria-label", t(skill.title));
-        const fullText = t(skill.content);
+        const fullText = skill.content;
         const row = el("li", { class: `specialist-skill-item${check.checked ? " is-selected" : ""}` },
           el("label", {}, check, el("span", { class: "specialist-skill-text" }, el("strong", { text: t(skill.title) }),
-            el("span", { class: "specialist-skill-snippet", text: fullText.replace(/\s+/g, " ").trim() }))),
-          el("details", {}, el("summary", { text: t("Read full skill") }), el("p", { text: fullText })));
+            el("span", { class: "specialist-skill-snippet", text: skill.about ? t(skill.about) : fullText.replace(/\s+/g, " ").trim() }))),
+          el("details", {}, el("summary", { text: t("Read full skill") }), el("pre", { class: "specialist-doc-viewer", text: fullText })));
         check.addEventListener("change", () => {
           agent.skills = check.checked ? [...agent.skills.filter(s => s.id !== skill.id), structuredClone(skill)] : agent.skills.filter(s => s.id !== skill.id);
           row.classList.toggle("is-selected", check.checked); paintCount();
@@ -361,12 +362,15 @@ export function createAgentWorkspace(presets: AgentProfile[], backend: AgentWork
       el("footer", { class: "agent-preview-save" }, error, save, unsaved, (() => { const c = button(t("Cancel"), () => { if(!pending) leave(() => {}); }); c.className = "btn secondary agent-cancel-btn"; return c; })(), el("div", { class: "specialist-save-tools" }, previewPromptBtn, testBtn)));
     return form;
   };
-  const openSpecialistChat = (agent: Example) => {
+  // A template brings its own task; the user's own specialist is asked to show how it would work.
+  const tryDraft = (agent: Example) => agent.sample ? t(agent.sample)
+    : t("Introduce yourself in a few lines: what you do, how you work, and which pinned skills you follow and when.");
+  const openSpecialistChat = (agent: Example, draft?: string) => {
     if (agent.archived) return;
     selected = agent.id;
     if (pending) return;
     busy(true); feedback.textContent = "";
-    void backend.open(agent).then(() => busy(false), error => { busy(false); feedback.textContent = String(error); });
+    void backend.open(agent, draft).then(() => busy(false), error => { busy(false); feedback.textContent = String(error); });
   };
   // The roster is the Nest's list and detail: who works for you at the left, the one picked at the right.
   const catalogue = () => {
@@ -421,6 +425,7 @@ export function createAgentWorkspace(presets: AgentProfile[], backend: AgentWork
         executorName,
         accessName,
         onOpenChat: openSpecialistChat,
+        onTry: agent => openSpecialistChat(agent, tryDraft(agent)),
         onShowSession: backend.showSession,
         onEdit: (target, onlyDefaults = false) => begin(target, onlyDefaults),
         onChangeState: changeState,

@@ -126,6 +126,16 @@ skills and review their literal content and revision. Each profile save keeps th
 with that immutable revision, and each specialist conversation keeps the exact profile and skill
 snapshot it began with. Pinned skills do not enable tools.
 
+The three templates come ready to work: **Developer** plans, keeps changes focused, verifies them and
+finds the root cause of a failure; **Reviewer** reports only defects it can back with a location and
+a failure path, walks the risky paths and orders its findings by severity; **Researcher** cites
+primary sources, separates facts from guesses and leads with the answer. Each skill is a short
+document of steps and a definition of done, pinned to the template that uses it and kept by
+**Create a copy**. A skill's row says when to use it; its full text is what the model reads, in
+English, as written. **Try it**, beside **Open specialist chat**, opens the chat with a sample task in
+the box (your own specialists get a request to introduce themselves and their skills); nothing is
+sent until you send it, so pick the project folder first.
+
 The profile catalog keeps the birds in a compact list beside the selected profile. Its animated
 bird greets you on click and follows your appearance choices in the editor; hidden pages stop
 animation, and reduced motion keeps it still. **Open specialist chat** and **Create a copy** sit

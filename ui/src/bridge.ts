@@ -658,7 +658,7 @@ export interface AgentProfileState { version: number; defaults: AgentDefaults; a
 export type AgentStateChange = { action: "defaults"; defaults: AgentDefaults } | { action: "archive"; archived: boolean };
 export interface AgentPreferenceEdit { version: number; defaults: AgentDefaults }
 export interface AgentProvider { id: string; label: string; local: boolean }
-export interface AgentSkill { id: string; revision: number; title: string; content: string }
+export interface AgentSkill { id: string; revision: number; title: string; content: string; /** When to use it; the catalog's only. */ about?: string }
 
 export interface AgentProfile {
   github?: AgentGithubGrant;
@@ -672,7 +672,7 @@ export interface AgentProfile {
   look: string;
   instructions: string;
   skills: AgentSkill[];
-  skill_catalog: AgentSkill[];
+  skill_catalog: AgentSkill[]; /** A template's task to try it on. */ sample?: string;
   access: ChatAccess; /** Who checks its answers before they go back (SPEC-2); none when off. */ check?: string | null;
   state?: AgentProfileState;
   providers?: AgentProvider[];

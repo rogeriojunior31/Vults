@@ -35,6 +35,8 @@ export interface SpecialistDetailContext {
   executorName: (agent: SpecialistDetailAgent) => string;
   accessName: (access: ChatAccess) => string;
   onOpenChat: (agent: SpecialistDetailAgent) => void;
+  /** Its chat, with a task to try it on in the box (sent only by the user). */
+  onTry: (agent: SpecialistDetailAgent) => void;
   /** The Flock, in front on this specialist's running session. */
   onShowSession?: (session: SessionView) => void;
   onEdit: (agent: SpecialistDetailAgent, defaultsOnly?: boolean) => void;
@@ -122,7 +124,14 @@ export function renderSpecialistDetail(ctx: SpecialistDetailContext): HTMLElemen
 
   const actionRow = el("div", { class: "specialist-hub-actions" }, primary);
   const moreActions: HTMLElement[] = [];
-  if (!agent.archived) actionRow.append(edit);
+  if (!agent.archived) {
+    const tryBtn = mkButton(t("Try it"), () => ctx.onTry(agent));
+    tryBtn.className = "btn secondary agent-detail-act specialist-try";
+    tryBtn.title = agent.sample ? t("Opens the chat with a sample task in the box. Nothing is sent until you send it.")
+      : t("Opens the chat with a short request to introduce itself. Nothing is sent until you send it.");
+    tryBtn.replaceChildren(icon("play", 13, 2), el("span", { text: t("Try it") }));
+    actionRow.append(tryBtn, edit);
+  }
   if (agent.built_in) {
     const defBtn = mkButton(t("Conversation defaults"), () => ctx.onEdit(agent, true));
     defBtn.className = "btn secondary agent-detail-act"; defBtn.dataset.previewDefaults = "true";
@@ -322,6 +331,8 @@ export function renderSpecialistDetail(ctx: SpecialistDetailContext): HTMLElemen
 
   // --- Tab 2: Skills (Master-Detail Reader built for large SKILL.md files) ---
   const skillsPanel = el("div", { class: "specialist-tab-panel" });
+  // When to use it, from the catalog: a pinned snapshot keeps only its text.
+  const aboutOf = (s: { id: string }) => { const about = agent.skill_catalog.find(c => c.id === s.id)?.about; return about ? t(about) : ""; };
   let skillFilter = "";
 
   const paintSkillsPane = () => {
@@ -351,7 +362,7 @@ export function renderSpecialistDetail(ctx: SpecialistDetailContext): HTMLElemen
     }
 
     const filtered = agent.skills.filter((s) =>
-      `${t(s.title)} ${t(s.content)}`.toLocaleLowerCase().includes(skillFilter.toLocaleLowerCase()),
+      `${t(s.title)} ${aboutOf(s)} ${s.content}`.toLocaleLowerCase().includes(skillFilter.toLocaleLowerCase()),
     );
     const activeSkill =
       filtered.find((s) => s.id === ctx.selectedSkillId) ?? filtered[0] ?? agent.skills[0];
@@ -388,12 +399,12 @@ export function renderSpecialistDetail(ctx: SpecialistDetailContext): HTMLElemen
       item.setAttribute("aria-pressed", String(s.id === activeSkill.id));
       item.replaceChildren(
         el("strong", { text: t(s.title) }),
-        el("small", { text: t(s.content).replace(/\s+/g, " ").trim() }),
+        el("small", { text: aboutOf(s) || s.content.replace(/\s+/g, " ").trim() }),
       );
       listCol.append(item);
     }
 
-    const activeContent = t(activeSkill.content);
+    const activeContent = activeSkill.content;
     const copyBtn = mkButton(t("Copy"), () => copyText(activeContent, copyBtn));
     copyBtn.className = "btn secondary specialist-mini-btn";
     copyBtn.replaceChildren(icon("copy", 12, 2), el("span", { text: t("Copy") }));

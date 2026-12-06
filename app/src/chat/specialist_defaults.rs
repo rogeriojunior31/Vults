@@ -30,7 +30,7 @@ pub(crate) async fn specialist_snapshot(profile: &str) -> Result<Snapshot, Strin
             instructions: preset.instructions.into(),
             species: preset.species.into(),
             look: "none".into(),
-            skills: Vec::new(),
+            skills: crate::profiles::preset_skills(preset),
         });
     }
     let id = profile

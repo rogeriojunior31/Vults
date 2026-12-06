@@ -102,8 +102,8 @@ export function openPromptPreviewModal(agent: SpecialistDetailAgent, opts: Promp
   const instructions = agent.built_in ? t(agent.instructions) : agent.instructions;
   const skillBlocks = agent.skills.map((s) => ({
     title: t(s.title),
-    content: t(s.content),
-    bytes: byteLen(t(s.content)),
+    content: s.content,
+    bytes: byteLen(s.content),
   }));
   const assembled = [instructions, ...skillBlocks.map((s) => `## ${s.title}\n${s.content}`)].join("\n\n");
   const totalBytes = byteLen(assembled);
@@ -296,7 +296,7 @@ export function exportSpecialistProfile(agent: SpecialistDetailAgent, name: stri
       id: s.id,
       title: t(s.title),
       revision: s.revision,
-      content: t(s.content),
+      content: s.content,
     })),
   };
   const slug = (name || "specialist").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "specialist";

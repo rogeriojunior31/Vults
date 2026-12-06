@@ -1,5 +1,5 @@
 # O Nest
-<!-- source: e18ff8ccae5f -->
+<!-- source: fef5a3495e4d -->
 
 O Nest é a janela do próprio Vults, para quando a ilha fica pequena: o bando inteiro, o
 chat, o que aconteceu e as suas conexões. Abra pelo ícone da bandeja (**Nest…**) ou pela
@@ -394,6 +394,17 @@ O cartão mostra a aparência salva após o salvamento. Em **Skills fixadas**, e
 integradas e consulte seu conteúdo literal e sua revisão. Cada salvamento mantém o conteúdo
 selecionado nessa revisão imutável, e uma conversa futura vinculada poderá reter o mesmo snapshot.
 Skills fixadas não habilitam ferramentas.
+
+Os três modelos prontos já vêm prontos para trabalhar: **Desenvolvedor** planeja, mantém as mudanças
+focadas, as verifica e encontra a causa raiz de uma falha; **Revisor** relata só os defeitos que
+sustenta com um local e um caminho de falha, percorre os caminhos arriscados e ordena os achados por
+gravidade; **Pesquisador** cita fontes primárias, separa fatos de suposições e começa pela resposta.
+Cada skill é um documento curto de passos e um critério de pronto, fixado no modelo que a usa e
+mantido por **Criar uma cópia**. A linha de uma skill diz quando usá-la; o texto completo é o que o
+modelo lê, em inglês, como foi escrito. **Testar**, ao lado de **Abrir chat do especialista**, abre o
+chat com uma tarefa de exemplo na caixa (seus próprios especialistas recebem um pedido para se
+apresentar e apresentar suas skills); nada é enviado até você enviar, então escolha antes a pasta do
+projeto.
 
 O catálogo mantém as aves numa lista compacta ao lado do perfil selecionado. A ave animada
 cumprimenta ao clicar e acompanha as escolhas de aparência no editor; páginas ocultas param a

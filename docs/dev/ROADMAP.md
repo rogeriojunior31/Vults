@@ -133,6 +133,7 @@ Specified in [next-foundation.md](next-foundation.md) §3. Strictly human-gated 
 - [ ] SPEC-4 · Ready-made repository specialists (*Night Shift*, *CI Fixer*, *PR Reviewer*, *PR Triage*, *Deps & Security*, *Issue Triage*, *Ship Log*, *Release Prep*, zero-AI *Prod Watch*): isolated git worktree, network off, results waiting as prepared-write cards for one click · P2 · L · Needs: S10–S12, SPEC-1
 - [ ] SPEC-5 · Per-specialist `ToolScope` (`native:` / `mcp:`) and `ConnectorScopes` (`read | write`), plus Routines v2 (`skip | queue` overlap with folded `missed` rows, XML-fenced `<previous-run>` continuity, zero-AI pre-checks, `after` chaining, 1 h / 4 h failure spacing, 1-line auditable `learns` notebook) · P2 · L · Needs: SPEC-1
 - [ ] SPEC-6 · Portable specialist and team Markdown folders (`specialist.md` / `team.md` + `skills/`): secret/history stripping, *Ask first* reset, schedules imported paused, private *Save as template* first · P2 · M · Needs: SPEC-3
+- [ ] SPEC-7 · Skills library: full templates with pinned skills and a *Try it* sample (a), your own skills in a local library used on demand, Claude Code through a per-session plugin folder (b), community packs pinned to a commit and hash through the network gate, text only, no scripts or hooks (c) · P1 · L · Needs: SPEC-2
 - [ ] LATER · Design pass first before scheduling: proposals from repeated denials (K5), Zeca as an ACP agent (K10), Studio library (UX9), scoped investigations (UX10) · P3
 
 ---

@@ -436,6 +436,7 @@ section.agent-preview .specialist-skills-list {
   flex-direction: column;
   gap: 6px;
   max-height: 410px;
+  overflow-x: hidden;
   overflow-y: auto;
 }
 
@@ -469,12 +470,16 @@ section.agent-preview .specialist-skill-row strong {
   color: var(--fg-bright);
 }
 
+/* When to use the skill, in two lines at most; a flex item shrinks to its text without max-width. */
 section.agent-preview .specialist-skill-row small {
+  max-width: 100%;
   font-size: 11px;
+  line-height: 1.4;
   color: var(--fg-dim);
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 /* The chosen row's tint lowers the dim line below AA; it reads in the body colour there. */
 section.agent-preview .specialist-skill-row[aria-pressed="true"] small { color: var(--fg); }
