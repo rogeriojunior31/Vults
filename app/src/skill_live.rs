@@ -61,8 +61,15 @@ pub(crate) fn current(id: &str) -> Option<(LibrarySkill, PathBuf)> {
         return None;
     }
     let found = |all: &[LibrarySkill]| all.iter().find(|s| s.name == id).cloned();
-    let skill = match LIVE.read().unwrap_or_else(PoisonError::into_inner).as_deref() {
-        Some(all) => found(all),
+    // The read guard is let go before `mirror` takes the write lock: held across the match, the
+    // first lookup after a start waited on itself, and every chat waited behind it.
+    let known = LIVE
+        .read()
+        .unwrap_or_else(PoisonError::into_inner)
+        .as_deref()
+        .map(found);
+    let skill = match known {
+        Some(skill) => skill,
         None => {
             let all = Store::open(&crate::history::dir()).ok()?.library_skills().ok()?;
             let skill = found(&all);
