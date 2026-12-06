@@ -122,9 +122,12 @@ profile**, back to this tab.
 In **Appearance**, choose a **Species** and an **Accessory**; the preview uses the same sprites as
 the flock. Accessories are fixed choices, including **None**, without seasonal changes.
 The card shows the saved appearance after saving. In **Pinned skills**, choose from the built-in
-skills and review their literal content and revision. Each profile save keeps the selected content
-with that immutable revision, and each specialist conversation keeps the exact profile and skill
-snapshot it began with. Pinned skills do not enable tools. **Read full skill**, on each skill's row
+skills and review their literal content and revision. A built-in skill is kept as saved with its
+revision. A skill from your library (yours or a pack's) lives in one place, a folder per skill in
+Vults' data, and a specialist uses it from there: on this computer Claude Code reaches it through a
+link (a symbolic link, or on Windows a junction), so editing your skill or updating its pack
+reaches every specialist that pinned it, in its next turn. A profile also saves a copy, which it
+keeps using if the skill leaves the library. Pinned skills do not enable tools. **Read full skill**, on each skill's row
 and in a specialist's **Skills** tab, opens the skill in a dialog to read before you pin it: when to
 use it, where it comes from (built in, yours, a pack's, a kept copy), its text formatted or as plain
 text, the reference documents a pack's skill brings as tabs beside it, and **Copy**. Under
@@ -165,8 +168,9 @@ hooks or plugin settings, and skills that need those are left out. A pack's skil
 logo as a tag and are pinned like your own; two packs may each have a skill of the same name, since
 a pack's skill is named with its pack first (`pstack-tdd`, `mattpocock-tdd`); they are not edited one by one. Each pack shows its author and
 license, and once installed **Read its license** shows the license (and NOTICE) kept with it. When a
-newer version of Vults pins a newer version of a pack, the pack says **Update available** and
-updates on a click. **Remove** takes its skills out of the library; a specialist that pinned one
+newer version of Vults pins a newer version of a pack, the pack says **Update available**.
+**Update** downloads the new version and shows what changes, file by file, as a diff; nothing changes
+until **Apply update** (**Cancel** leaves the pack as it was). **Remove** takes its skills out of the library; a specialist that pinned one
 keeps its copy. Reference documents load only where skills load on demand (Claude Code on this
 computer); elsewhere the brief names them.
 

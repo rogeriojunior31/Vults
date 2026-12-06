@@ -1,5 +1,5 @@
 # O Nest
-<!-- source: 518f7f16d985 -->
+<!-- source: 14e55efab3f9 -->
 
 O Nest é a janela do próprio Vults, para quando a ilha fica pequena: o bando inteiro, o
 chat, o que aconteceu e as suas conexões. Abra pelo ícone da bandeja (**Nest…**) ou pela
@@ -391,8 +391,12 @@ dele no Bando oferece **Perfil do especialista**, de volta a esta aba.
 Em **Aparência**, escolha uma **Espécie** e um **Acessório**; a prévia usa os mesmos sprites do bando.
 Os acessórios são escolhas fixas, incluindo **Nenhum**, sem mudanças sazonais.
 O cartão mostra a aparência salva após o salvamento. Em **Skills fixadas**, escolha entre as skills
-integradas e consulte seu conteúdo literal e sua revisão. Cada salvamento mantém o conteúdo
-selecionado nessa revisão imutável, e uma conversa futura vinculada poderá reter o mesmo snapshot.
+integradas e consulte seu conteúdo literal e sua revisão. Uma skill integrada fica como foi salva, com
+a revisão dela. Uma skill da sua biblioteca (sua ou de um pacote) existe num lugar só, uma pasta por
+skill nos dados do Vults, e o especialista a usa de lá: neste computador o Claude Code chega a ela
+por um link (um link simbólico, ou no Windows uma junction), então editar sua skill ou atualizar o
+pacote dela chega a todo especialista que a fixou, no próximo turno. O perfil também salva uma
+cópia, que ele continua usando se a skill sair da biblioteca.
 Skills fixadas não habilitam ferramentas. **Ler skill completa**, em cada linha de skill e na aba
 **Skills** de um especialista, abre a skill num diálogo para ler antes de fixá-la: quando usá-la, de
 onde ela vem (integrada, sua, de um pacote, uma cópia mantida), o texto formatado ou como texto puro,
@@ -438,7 +442,9 @@ disso ficam de fora. As skills de um pacote levam o nome e o logo dele como etiq
 como as suas; dois pacotes podem ter cada um uma skill de mesmo nome, porque a skill de um pacote
 leva o nome dele na frente (`pstack-tdd`, `mattpocock-tdd`); não se editam uma a uma. Cada pacote mostra autor e licença, e depois de instalado **Ler a
 licença** mostra a licença (e o NOTICE) guardada com ele. Quando uma versão mais nova do Vults fixa
-uma versão mais nova de um pacote, ele mostra **Atualização disponível** e atualiza com um clique.
+uma versão mais nova de um pacote, ele mostra **Atualização disponível**.
+**Atualizar** baixa a versão nova e mostra o que muda, arquivo por arquivo, como um diff; nada muda
+até **Aplicar atualização** (**Cancelar** deixa o pacote como estava).
 **Remover** tira as skills dele da biblioteca; um especialista que fixou uma mantém a cópia dele. Os
 documentos de referência só carregam onde as skills carregam sob demanda (o Claude Code neste
 computador); nos outros casos o brief cita os nomes deles.

@@ -4187,4 +4187,8 @@ export default {
   "Documents": "Documentos",
   "Revision {revision}": "Revisión {revision}",
   "The specialist opens a reference document only when the skill points to it.": "El especialista solo abre un documento de referencia cuando la skill lo indica.",
+  "Checking the update...": "Comprobando la actualización...",
+  "Apply update": "Aplicar actualización",
+  "What changes in version {commit}: every specialist that pinned these skills uses the new text.": "Qué cambia en la versión {commit}: cada especialista que fijó estas skills usa el texto nuevo.",
+  "Nothing in its skills changes in version {commit}.": "Nada cambia en sus skills en la versión {commit}.",
 } satisfies Record<string, string>;

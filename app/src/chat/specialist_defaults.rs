@@ -96,7 +96,19 @@ pub(crate) fn specialist_brief(profile: &Snapshot) -> vults_chat::skills::Brief 
         "\n\nPinned skills: load one with the Skill tool whenever its use applies, then follow it.\n",
     );
     let mut skills = Vec::with_capacity(profile.skills.len());
-    for skill in &profile.skills {
+    for kept in &profile.skills {
+        // A library skill follows the library: its current text, linked from its folder. One that
+        // left the library runs on the copy the profile saved.
+        let live = crate::profiles::skill_library::live::current(&kept.id);
+        let current = live.as_ref().map(|(l, _)| vults_store::profiles::SkillSnapshot {
+            id: kept.id.clone(),
+            revision: l.revision,
+            title: l.title.clone(),
+            about: l.about.clone(),
+            content: l.content.clone(),
+            files: l.files.clone(),
+        });
+        let skill = current.as_ref().unwrap_or(kept);
         text.push_str(&format!(
             "\n## {} (revision {})\n{}\n",
             skill.title, skill.revision, skill.content
@@ -127,6 +139,7 @@ pub(crate) fn specialist_brief(profile: &Snapshot) -> vults_chat::skills::Brief 
                 .iter()
                 .map(|f| (f.name.clone(), f.content.clone()))
                 .collect(),
+            linked: live.map(|(_, folder)| folder),
         });
     }
     vults_chat::skills::Brief {

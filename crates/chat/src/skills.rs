@@ -143,27 +143,98 @@ impl SkillDir {
             manifest.to_string(),
         )
         .map_err(fail)?;
+        std::fs::create_dir(dir.0.join("skills")).map_err(fail)?;
         for skill in skills {
             let folder = dir.0.join("skills").join(&skill.name);
-            std::fs::create_dir_all(&folder).map_err(fail)?;
-            // A JSON string is a YAML double-quoted scalar: the description can't break out.
-            let description = Value::from(skill.description.replace(['\n', '\r'], " ")).to_string();
-            let text = format!(
-                "---\nname: {}\ndescription: {description}\n---\n\n{}\n",
-                skill.name,
-                skill.content.trim_end()
-            );
-            std::fs::write(folder.join("SKILL.md"), text).map_err(fail)?;
-            for (name, text) in &skill.files {
-                std::fs::write(folder.join(name), text).map_err(fail)?;
+            // The library's folder when it has one; a copy when the link can't be made.
+            if let Some(target) = &skill.linked
+                && target.join("SKILL.md").is_file()
+                && link(target, &folder).is_ok()
+            {
+                continue;
             }
+            write_skill(&folder, skill).map_err(fail)?;
         }
         Ok(dir)
     }
 }
 
+/// One skill's folder: its `SKILL.md` under Vults' own frontmatter, and the references beside it.
+fn write_skill(folder: &Path, skill: &SkillDoc) -> std::io::Result<()> {
+    std::fs::create_dir_all(folder)?;
+    // A JSON string is a YAML double-quoted scalar: the description can't break out.
+    let description = Value::from(skill.description.replace(['\n', '\r'], " ")).to_string();
+    let text = format!(
+        "---\nname: {}\ndescription: {description}\n---\n\n{}\n",
+        skill.name,
+        skill.content.trim_end()
+    );
+    std::fs::write(folder.join("SKILL.md"), text)?;
+    for (name, text) in &skill.files {
+        std::fs::write(folder.join(name), text)?;
+    }
+    Ok(())
+}
+
+/// The skill library on disk: one folder per skill under `root`, each written whole beside the
+/// old one and swapped in, and the folders of skills no longer in it removed.
+pub fn write_library(root: &Path, skills: &[SkillDoc]) -> Result<(), String> {
+    let fail = |e: std::io::Error| format!("Can't write the skill library: {e}");
+    if !skills.iter().all(valid_doc) {
+        return Err("Can't write the skill library: a skill has an invalid name.".into());
+    }
+    std::fs::create_dir_all(root).map_err(fail)?;
+    for skill in skills {
+        let fresh = root.join(format!(".{}.new", skill.name));
+        let _ = std::fs::remove_dir_all(&fresh);
+        write_skill(&fresh, skill).map_err(fail)?;
+        let folder = root.join(&skill.name);
+        let _ = std::fs::remove_dir_all(&folder);
+        std::fs::rename(&fresh, &folder).map_err(fail)?;
+    }
+    let keep: std::collections::HashSet<&str> = skills.iter().map(|s| s.name.as_str()).collect();
+    for entry in std::fs::read_dir(root).map_err(fail)?.flatten() {
+        let name = entry.file_name();
+        if entry.path().is_dir() && !keep.contains(name.to_string_lossy().as_ref()) {
+            let _ = std::fs::remove_dir_all(entry.path());
+        }
+    }
+    Ok(())
+}
+
+/// A link at `at` to the folder `target`: a symlink, or on Windows without the right to make one
+/// a junction, which needs none.
+fn link(target: &Path, at: &Path) -> std::io::Result<()> {
+    #[cfg(unix)]
+    {
+        std::os::unix::fs::symlink(target, at)
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        if std::os::windows::fs::symlink_dir(target, at).is_ok() {
+            return Ok(());
+        }
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        let made = std::process::Command::new("cmd")
+            .args(["/D", "/C", "mklink", "/J"])
+            .arg(at)
+            .arg(target)
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .creation_flags(CREATE_NO_WINDOW)
+            .status()?;
+        if made.success() && at.join("SKILL.md").is_file() {
+            Ok(())
+        } else {
+            Err(std::io::Error::other("no junction"))
+        }
+    }
+}
+
 impl Drop for SkillDir {
     fn drop(&mut self) {
+        // remove_dir_all removes a symlink or junction itself, never what it points to.
         let _ = std::fs::remove_dir_all(&self.0);
     }
 }

@@ -4187,4 +4187,8 @@ export default {
   "Documents": "文档",
   "Revision {revision}": "修订 {revision}",
   "The specialist opens a reference document only when the skill points to it.": "只有当技能指向某个参考文档时,专家才会打开它。",
+  "Checking the update...": "正在检查更新...",
+  "Apply update": "应用更新",
+  "What changes in version {commit}: every specialist that pinned these skills uses the new text.": "版本 {commit} 的变化：每个固定了这些技能的专家都会使用新文本。",
+  "Nothing in its skills changes in version {commit}.": "版本 {commit} 中它的技能没有任何变化。",
 } satisfies Record<string, string>;

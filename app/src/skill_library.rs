@@ -1,6 +1,6 @@
 //! The Nest's skill library (SPEC-7b, SPEC-7c): the user's own skills and the community packs they
-//! installed, beside the built-in ones. Changing the library never changes a profile: a profile
-//! pins a copy of the text when it is saved.
+//! installed, beside the built-in ones. A profile that pins a library skill follows the library
+//! (`skill_live`); the copy it saves is what it keeps when the skill leaves the library.
 use serde::{Deserialize, Serialize};
 use vults_chat::skills::packs;
 use vults_store::{
@@ -8,6 +8,9 @@ use vults_store::{
     profiles::SkillSnapshot,
     skills::{LibrarySkill, SkillFile, SkillPack},
 };
+
+#[path = "skill_live.rs"]
+pub(crate) mod live;
 
 /// A skill a profile may pin: built in, or the user's own.
 #[derive(Serialize, Clone, Debug, PartialEq, Eq)]
@@ -46,6 +49,9 @@ pub struct PackView {
 pub struct Library {
     pub skills: Vec<CatalogSkill>,
     pub packs: Vec<PackView>,
+    /// What an update would change, after `PreviewPack`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub preview: Option<live::PackPreview>,
 }
 
 pub(crate) fn packs(store: &Store) -> Result<Vec<PackView>, vults_store::Error> {
@@ -69,6 +75,7 @@ fn library(store: &Store) -> Result<Library, vults_store::Error> {
     Ok(Library {
         skills: catalog(store)?,
         packs: packs(store)?,
+        preview: None,
     })
 }
 
@@ -157,15 +164,20 @@ pub enum LibraryEdit {
     Save { skill: LibrarySkill },
     /// Removes one; profiles that pinned it keep their copy.
     Delete { id: i64 },
-    /// Downloads a pack at the commit the catalog pins, or updates it to that commit.
+    /// Downloads a pack at the commit the catalog pins, or updates it to that commit: the download
+    /// a preview made, when it is that pack at that commit.
     InstallPack { id: String },
+    /// Downloads an update and shows what it changes, without applying it.
+    PreviewPack { id: String },
     /// Removes a pack and its skills; profiles that pinned one keep their copy.
     RemovePack { id: String },
 }
 
-/// Every file of a pack, each admitted by the gate and checked against its hash, into the library
-/// in one transaction: a pack comes in whole or not at all.
-async fn install(app: &tauri::AppHandle, id: &str) -> Result<(), String> {
+/// The last preview's download, applied without a second one when its click comes.
+static PENDING: std::sync::Mutex<Option<(Vec<LibrarySkill>, SkillPack)>> = std::sync::Mutex::new(None);
+
+/// Every file of a pack, each admitted by the gate and checked against its hash.
+async fn download(app: &tauri::AppHandle, id: &str) -> Result<(Vec<LibrarySkill>, SkillPack), String> {
     let pack = packs::pack(id).ok_or("invalid")?;
     let mut texts = std::collections::HashMap::new();
     for file in pack.files() {
@@ -210,9 +222,39 @@ async fn install(app: &tauri::AppHandle, id: &str) -> Result<(), String> {
         notice: pack.notice().map(text).unwrap_or_default(),
         installed_at: crate::traces::now_ms() / 1000,
     };
+    Ok((skills, record))
+}
+
+/// Into the library in one transaction: a pack comes in whole or not at all.
+async fn install(app: &tauri::AppHandle, id: &str) -> Result<(), String> {
+    let commit = packs::pack(id).ok_or("invalid")?.commit.clone();
+    let pending = PENDING
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .take()
+        .filter(|(_, pack)| pack.id == id && pack.commit == commit);
+    let (skills, record) = match pending {
+        Some(ready) => ready,
+        None => download(app, id).await?,
+    };
     tauri::async_runtime::spawn_blocking(move || open()?.skill_pack_install(&record, &skills).map_err(error))
         .await
         .map_err(|_| "storage".to_owned())?
+}
+
+/// Downloads an update and diffs it against the pack as installed; the download waits for its click.
+async fn preview(app: &tauri::AppHandle, id: &str) -> Result<live::PackPreview, String> {
+    let (skills, record) = download(app, id).await?;
+    let source = id.to_owned();
+    let old = tauri::async_runtime::spawn_blocking(move || open()?.library_skills().map_err(error))
+        .await
+        .map_err(|_| "storage".to_owned())??
+        .into_iter()
+        .filter(|s| s.source == source)
+        .collect::<Vec<_>>();
+    let shown = live::preview(id, &record.commit, &old, &skills);
+    *PENDING.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some((skills, record));
+    Ok(shown)
 }
 
 /// Saves or deletes one of the user's skills, or installs or removes a pack; the library as it then
@@ -224,6 +266,10 @@ pub async fn skill_library_edit(window: tauri::Webview, edit: LibraryEdit) -> Re
     if let LibraryEdit::InstallPack { id } = &edit {
         install(window.app_handle(), id).await?;
     }
+    let shown = match &edit {
+        LibraryEdit::PreviewPack { id } => Some(preview(window.app_handle(), id).await?),
+        _ => None,
+    };
     // A built-in skill's id is its own: a library skill of the same name would shadow it.
     if let LibraryEdit::Save { skill } = &edit
         && (vults_zeca::profiles::skill(&skill.name).is_some()
@@ -239,10 +285,15 @@ pub async fn skill_library_edit(window: tauri::Webview, edit: LibraryEdit) -> Re
             LibraryEdit::Save { skill } => store.library_skill_save(&skill).map(drop),
             LibraryEdit::Delete { id } => store.library_skill_delete(id),
             LibraryEdit::RemovePack { id } => store.skill_pack_remove(&id),
-            LibraryEdit::InstallPack { .. } => Ok(()),
+            LibraryEdit::InstallPack { .. } | LibraryEdit::PreviewPack { .. } => Ok(()),
         }
         .map_err(error)?;
-        library(&store).map_err(error)
+        // The folders a turn links to, rewritten from what the library now holds.
+        live::mirror(store.library_skills().map_err(error)?);
+        Ok(Library {
+            preview: shown,
+            ..library(&store).map_err(error)?
+        })
     })
     .await
     .map_err(|_| "storage".to_owned())?

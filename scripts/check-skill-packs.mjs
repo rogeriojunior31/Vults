@@ -1,5 +1,6 @@
 // Skill packs (SPEC-7c): the dialog offers Install, Update or Remove by what the library has, one
-// action at a time, Remove on a second click, and a failure in words. No desktop, no server.
+// action at a time, Remove on a second click, an update's diff before Apply update, and a failure
+// in words. No desktop, no server.
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 import { build } from "vite";
@@ -47,6 +48,7 @@ const calls = []; let settle;
 const backend = {
   installPack: id => { calls.push(["install", id]); return new Promise((ok, no) => { settle = { ok, no }; }); },
   removePack: id => { calls.push(["remove", id]); return new Promise((ok, no) => { settle = { ok, no }; }); },
+  previewPack: id => { calls.push(["preview", id]); return new Promise((ok, no) => { settle = { ok, no }; }); },
 };
 const changed = [];
 openSkillPacks({ backend, packs, onChanged: lib => changed.push(lib) });
@@ -84,8 +86,34 @@ await tick();
 assert.match(dialog().textContent, /did not match the pinned version, so nothing was installed/);
 assert.equal(changed.length, 1, "a failure changes nothing");
 press(rows()[2], "Update");
+assert.deepEqual(calls.at(-1), ["preview", "old"], "Update first shows what changes");
 settle.no("budget");
 await tick();
 assert.match(dialog().textContent, /download limit for skill packs is reached/);
+
+// The update's diff, then Apply update or Cancel; nothing is applied before the click.
+const now = [pack("fresh", "a".repeat(40)), packs[1], packs[2]];
+const preview = { id: "old", commit: "a".repeat(40), files: [
+  { path: "old-one/SKILL.md", status: "changed", diff: "--- old-one/SKILL.md\n+++ old-one/SKILL.md\n@@ -1 +1 @@\n-Red.\n+Red, then green.\n" },
+  { path: "old-two/SKILL.md", status: "added", diff: "--- old-two/SKILL.md\n+++ old-two/SKILL.md\n@@ -0,0 +1 @@\n+New.\n" }] };
+press(rows()[2], "Update");
+settle.ok({ skills: [], packs: now, preview });
+await tick();
+assert.match(rows()[2].textContent, /What changes in version aaaaaaa/);
+assert.match(rows()[2].textContent, /old-one\/SKILL\.md/);
+assert.match(rows()[2].textContent, /Red, then green\./, "the diff itself is shown");
+assert.deepEqual(buttons(rows()[2]).filter(b => b !== "Remove"), ["Apply update", "Cancel"], "Update waits for the click that applies it");
+press(rows()[2], "Cancel");
+assert.deepEqual(buttons(rows()[2]), ["Update", "Remove"], "Cancel applies nothing");
+assert.equal(calls.filter(c => c[0] === "install").length, 1);
+press(rows()[2], "Update");
+settle.ok({ skills: [], packs: now, preview });
+await tick();
+press(rows()[2], "Apply update");
+assert.deepEqual(calls.at(-1), ["install", "old"], "Apply update installs what was shown");
+settle.ok({ skills: [], packs: [now[0], now[1], pack("old", "a".repeat(40))] });
+await tick();
+assert.doesNotMatch(rows()[2].textContent, /What changes/, "once applied the diff goes");
+assert.deepEqual(buttons(rows()[2]), ["Remove"]);
 
 console.log("check-skill-packs: ok");

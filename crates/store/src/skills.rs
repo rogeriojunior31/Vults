@@ -1,6 +1,6 @@
 //! The user's skill library (SPEC-7b, SPEC-7c): skills they write or import, and community packs
-//! they installed. A profile pins a copy of the text, so changing the library never changes a saved
-//! profile or a conversation.
+//! they installed. A specialist follows the library (the app reads it at each turn); the copy a
+//! profile saves is what it keeps when a skill leaves the library.
 use rusqlite::{OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 

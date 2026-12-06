@@ -1,5 +1,5 @@
 // The user's own skills (SPEC-7b): write one, or import a SKILL.md, in a dialog over the editor.
-// Saving one changes no profile: a profile pins a copy of the text when it is saved.
+// A specialist that pinned one follows it: saving a new version reaches it in its next turn.
 import type { AgentSkill, LibrarySkill, SkillLibrary } from "../../bridge";
 import { el } from "../../dom";
 import { t, tk } from "../../i18n";
@@ -10,6 +10,8 @@ export interface SkillLibraryBackend {
   save(skill: LibrarySkill): Promise<SkillLibrary>;
   remove(id: number): Promise<SkillLibrary>;
   installPack(id: string): Promise<SkillLibrary>;
+  /** Downloads an update and returns what it changes, without applying it. */
+  previewPack(id: string): Promise<SkillLibrary>;
   removePack(id: string): Promise<SkillLibrary>;
 }
 

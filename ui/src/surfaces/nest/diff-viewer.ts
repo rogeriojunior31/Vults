@@ -201,8 +201,10 @@ export function renderDiffBlock(opts: {
   onPick: (next: PickedDiffRange | null) => void;
   onAskLines: (snippet: string, chip: ReviewChip) => void;
   onCommentChip?: (chip: ReviewChip) => void;
+  /** Only to read: no comment on a hunk (an update shown before it is applied). */
+  readOnly?: boolean;
 }): HTMLElement {
-  const { path, diff, diffIndex, layout, picked, onPick, onAskLines, onCommentChip } = opts;
+  const { path, diff, diffIndex, layout, picked, onPick, onAskLines, onCommentChip, readOnly } = opts;
   const lines = numberLines(diff);
   const isPicked = picked?.path === path && picked.diff === diffIndex;
   const inRange = (i: number) =>
@@ -233,7 +235,7 @@ export function renderDiffBlock(opts: {
       ...splitRows.map((row) => {
         if (row.kind === "hunk") {
           let commentBtn: HTMLElement | null = null;
-          if (row.to >= row.from) {
+          if (row.to >= row.from && !readOnly) {
             commentBtn = el("button", { class: "btn secondary diff-hunk-comment", text: t("Comment hunk") });
             commentBtn.addEventListener("click", (e) => {
               e.stopPropagation();
@@ -273,7 +275,7 @@ export function renderDiffBlock(opts: {
         if (l.kind === "hunk") {
           const bounds = commentHunkBounds(i);
           let commentBtn: HTMLElement | null = null;
-          if (bounds) {
+          if (bounds && !readOnly) {
             commentBtn = el("button", { class: "btn secondary diff-hunk-comment", text: t("Comment hunk") });
             commentBtn.addEventListener("click", (e) => {
               e.stopPropagation();

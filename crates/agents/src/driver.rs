@@ -177,6 +177,9 @@ pub struct SkillDoc {
     pub content: String,
     /// Reference files beside its text, `(file name, text)`: a plain `.md` name each.
     pub files: Vec<(String, String)>,
+    /// The library's folder of this skill, when it has one: a turn links to it instead of copying,
+    /// so the skill lives in one place and an update reaches every specialist that pinned it.
+    pub linked: Option<PathBuf>,
 }
 
 /// What an agent runs with: given when the driver is made, fixed for its conversation.
