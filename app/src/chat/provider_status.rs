@@ -76,6 +76,8 @@ fn merge(old: Option<&Snapshot>, new: Snapshot) -> Snapshot {
 
 static SNAPSHOTS: Mutex<BTreeMap<String, Snapshot>> = Mutex::new(BTreeMap::new());
 static WAKE: tokio::sync::Notify = tokio::sync::Notify::const_new();
+/// A distro turned on whose bridge did not answer the last check (not up yet, after a start).
+static UNREACHED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 fn file() -> std::path::PathBuf {
     crate::paths::data_dir().join("providers.json")
@@ -180,13 +182,18 @@ async fn check_here(app: &AppHandle) -> Vec<Snapshot> {
 }
 
 /// Asks every agent in one distro, through its bridge; its `PATH` is asked once for all.
-async fn check_distro(app: &AppHandle, machine: &MachineId) {
+/// False when its bridge did not answer.
+async fn check_distro(app: &AppHandle, machine: &MachineId) -> bool {
     let Some(distro) = machine.distro().map(str::to_owned) else {
-        return;
+        return true;
     };
-    let Ok(found) = crate::machines::chat::engines(app, machine).await else {
-        // A bridge that cannot be reached says nothing new: what was known stays.
-        return;
+    let found = match crate::machines::chat::engines(app, machine).await {
+        Ok(found) => found,
+        Err(e) => {
+            // A bridge that cannot be reached says nothing new: what was known stays.
+            tracing::info!(%machine, error = %e, "provider status: the distro did not answer");
+            return false;
+        }
     };
     let launcher = crate::machines::chat::DistroLauncher::new(app, machine.clone());
     let checks = vults_agents::registry::ALL.iter().map(|entry| {
@@ -199,6 +206,7 @@ async fn check_distro(app: &AppHandle, machine: &MachineId) {
     });
     let fresh = join_all(checks).await;
     record(app, Some(&distro), fresh);
+    true
 }
 
 fn distros(app: &AppHandle) -> Vec<MachineId> {
@@ -219,7 +227,8 @@ async fn check_all(app: &AppHandle) -> Vec<Snapshot> {
     let here = check_here(app);
     let machines = distros(app);
     let there = join_all(machines.iter().map(|m| check_distro(app, m)));
-    let (_, _) = tokio::join!(here, there);
+    let (_, reached) = tokio::join!(here, there);
+    UNREACHED.store(reached.contains(&false), std::sync::atomic::Ordering::Relaxed);
     all()
 }
 
@@ -248,7 +257,9 @@ pub(crate) fn start(app: &AppHandle) {
             if !crate::lock::locked(&app) {
                 check_all(&app).await;
             }
-            let failing = all().iter().any(|s| s.failed_ms.is_some());
+            // A failure kept over a good state, or a distro whose bridge is still coming up.
+            let failing = all().iter().any(|s| s.failed_ms.is_some())
+                || UNREACHED.load(std::sync::atomic::Ordering::Relaxed);
             let wait = if failing { RETRY } else { EVERY };
             let _ = tokio::time::timeout(wait, WAKE.notified()).await;
         }
