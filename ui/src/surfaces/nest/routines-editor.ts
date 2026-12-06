@@ -278,7 +278,7 @@ export function renderRoutineEditor(opts: {
       el("p", { class: "note", text: t("Times use your computer's local clock.") }),
     );
 
-    const whoSelect = selectControl(t("Specialist"), specialists.map((s) => [s.id, `${s.title} · ${s.engine}`]), draft.profile, (val) => {
+    const whoSelect = selectControl(t("Who runs it"), specialists.map((s) => [s.id, `${s.title} · ${s.engine}`]), draft.profile, (val) => {
       draft.profile = val;
       accessPreview = null;
       if (!draft.customBird) {
@@ -328,7 +328,11 @@ export function renderRoutineEditor(opts: {
       : null;
     if (resetBird instanceof HTMLButtonElement) resetBird.type = "button";
     preview.show(draft.species, draft.look, active());
-    const vulture = el("section", { class: "routine-section" },
+    // Zeca keeps his own bird: a task's vulture is a specialist's only (the run ignores it).
+    const vulture = draft.profile === "zeca" ? el("section", { class: "routine-section" },
+      el("h3", { text: t("4. The vulture") }),
+      el("p", { class: "note", text: t("Zeca keeps his own bird on every run.") }),
+    ) : el("section", { class: "routine-section" },
       el("h3", { text: t("4. The vulture") }),
       el("div", { class: "routine-vulture-row" },
         preview.element,
@@ -360,8 +364,8 @@ export function renderRoutineEditor(opts: {
       : effective === "full"
         ? t("Runs with Full access (destructive calls and agent questions still wait for you).")
         : effective === "policies"
-          ? t("Runs with Your policies (never higher than this specialist).")
-          : t("Runs with Asks first (never higher than this specialist).");
+          ? t("Runs with Your policies (never higher than who runs it).")
+          : t("Runs with Asks first (never higher than who runs it).");
 
     const fullAccessBlock = el("div", { class: "routine-full-access" });
     if (spec?.access === "full") {

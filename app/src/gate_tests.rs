@@ -132,18 +132,15 @@ fn realtime_receipts_settle_the_reserved_attempt_and_unknown_usage_keeps_its_cei
 }
 
 #[test]
-fn a_scheduled_run_needs_its_switch_and_the_lab_and_has_a_budget_of_its_own() {
+fn a_scheduled_run_needs_its_switch_and_has_a_budget_of_its_own() {
     let mut s = crate::settings::Settings::default();
     assert!(!switched_on(&s, ROUTINES), "off until the user turns it on");
     s.routines = true;
-    assert!(
-        !switched_on(&s, ROUTINES),
-        "the switch alone, without the Lab, opens nothing"
-    );
-    s.labs.insert("scheduled-tasks".into(), true);
     assert!(switched_on(&s, ROUTINES));
+    // The Lab it once was opens nothing on its own.
     s.routines = false;
-    assert!(!switched_on(&s, ROUTINES), "the Lab alone opens nothing either");
+    s.labs.insert("scheduled-tasks".into(), true);
+    assert!(!switched_on(&s, ROUTINES), "an old Lab key opens nothing");
     // No other feature's switch opens it, and no machine key borrows a budget.
     let mut other = crate::settings::Settings::default();
     other.connectors.insert(ROUTINES.into(), true);

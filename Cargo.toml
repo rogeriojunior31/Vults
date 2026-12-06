@@ -22,7 +22,8 @@ vults-chat = { path = "crates/chat" }
 vults-connectors = { path = "crates/connectors" }
 vults-secrets = { path = "crates/secrets" }
 vults-media = { path = "crates/media" }
-vults-voice = { path = "crates/voice" }
+# Each member picks its features: the app builds without whisper unless voice-whisper is on.
+vults-voice = { path = "crates/voice", default-features = false }
 vults-audio = { path = "crates/audio" }
 vults-dictation = { path = "crates/dictation" }
 vults-store = { path = "crates/store" }

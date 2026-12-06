@@ -20,7 +20,9 @@ export interface NestRoutinesApi {
   fullAccessApply(id: number, enable: boolean, fingerprint: string): Promise<void>;
   openConversation?: (profile: string, conversationId: number) => Promise<void>;
   openSettings?: () => void;
-  back: () => void;
+  /** Back to the Specialists page; none where the view is a page of its own (Settings), which
+   *  then draws its own title. */
+  back?: () => void;
   onCount?: (count: number) => void;
 }
 
@@ -245,21 +247,22 @@ export function createNestRoutines(api: NestRoutinesApi): {
       : null;
     if (createBtn instanceof HTMLButtonElement) createBtn.type = "button";
 
-    const backBtn = el("button", {
+    // In the editor it always leads back to the list; on the list, only where there is a page to go back to.
+    const backBtn = editing || api.back ? el("button", {
       class: "btn secondary",
       text: editing ? t("Back to scheduled tasks") : t("Back to specialists"),
       onclick: () => {
         if (editing) { editing = null; paint(); }
-        else api.back();
+        else api.back?.();
       },
-    });
-    backBtn.type = "button";
+    }) : null;
+    if (backBtn instanceof HTMLButtonElement) backBtn.type = "button";
 
-    const header = el("header", { class: "agent-preview-heading" },
-      el("div", {},
+    const header = el("header", { class: `agent-preview-heading${api.back ? "" : " routines-embedded"}` },
+      api.back ? el("div", {},
         el("h1", { text: t("Scheduled tasks") }),
-        el("p", { class: "note", text: t("Prompts your specialists run on a schedule, with no window open.") }),
-      ),
+        el("p", { class: "note", text: t("Prompts Zeca or your specialists run on a schedule, with no window open.") }),
+      ) : el("span"),
       createBtn,
       backBtn,
     );
@@ -305,7 +308,7 @@ export function createNestRoutines(api: NestRoutinesApi): {
         });
         body.push(editorHandle.element);
       } else if (!specialists.length) {
-        body.push(el("p", { class: "note", text: t("Create a specialist first: a scheduled task runs as one.") }));
+        body.push(el("p", { class: "note", text: t("Turn Zeca on or create a specialist first: a scheduled task runs as one of them.") }));
       } else if (!tasks.length) {
         const templates = [
           {

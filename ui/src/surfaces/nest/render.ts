@@ -776,8 +776,8 @@ export function createNest(
     if (activeProfile?.id === profile.id) activeProfile = profile;
     fillRecipients();
   }, backend.profileState, backend.profileGithub, backend.profileSnapshot, backend.routines ? {
-    ...backend.routines, labOn: () => !!labs["scheduled-tasks"], openSettings: () => backend.settings("chat"),
-    openConversation: async (profileId, convId) => { await openProfileChat(profileId); chat.openConversation(convId); },
+    ...backend.routines, openSettings: () => backend.settings("tasks"),
+    openConversation: async (profileId, convId) => { if (profileId === "zeca") { await selectRecipient(null); show("chat"); } else await openProfileChat(profileId); chat.openConversation(convId); },
   } : undefined, backend.profileCheck, backend.skillLibrary, backend.profileDelete);
   const zecaCard = createZecaCard({ setOn: on => backend.setZeca(on), look: () => backend.look(), memory: () => open("memory"),
     chat: () => { void selectRecipient(null).then(() => show("chat")); }, settings: () => backend.settings("zeca") }); profiles.link(zecaCard, s => { backend.flock.focus(s); show("flock"); });

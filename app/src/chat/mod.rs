@@ -19,6 +19,7 @@ mod models_ops;
 mod plan_ops;
 pub(crate) mod provider_status;
 mod routing;
+mod scheduled_ops;
 mod specialist_behind;
 mod specialist_defaults;
 mod specialist_delete;
@@ -57,6 +58,7 @@ pub(crate) use engine_ops::{idle_conversations, resume_turn, settle_idle, valid_
 pub(crate) use handoff_ops::{Scheduled, check_ready, delegate, delegates, scheduled, specialist_busy};
 #[cfg(any(target_os = "linux", windows))]
 pub(crate) use routing::voice_command;
+pub(crate) use scheduled_ops::{ZECA, scheduled_zeca};
 
 /// Whether a recording for `profile`'s conversation (Zeca's when none), made at `generation`,
 /// still belongs to it: its words never land in a conversation opened since.

@@ -11,9 +11,8 @@ use std::time::Duration;
 
 use serde::Serialize;
 use sha2::{Digest, Sha256};
-use tauri::{AppHandle, Emitter};
+use tauri::{AppHandle, Emitter, Manager};
 use vults_core::audit::{Act, Actor, Audit};
-use vults_core::labs::Lab;
 use vults_core::routines::{self, Due, Outcome, Schedule};
 use vults_store::profiles::ExecutionDefaults;
 use vults_store::routines::{NewTask, Task};
@@ -116,15 +115,13 @@ fn step(task: &Task, now: i64, running: bool, held: bool, busy: bool) -> Step {
 }
 
 async fn tick(app: &AppHandle) {
-    if !crate::settings::lab(app, Lab::ScheduledTasks) {
-        return;
-    }
     let Ok(tasks) = store(|s| s.scheduled_tasks()).await else {
         return;
     };
     let now = now_ms();
     for task in tasks {
-        let busy = crate::chat::specialist_busy(app, &task.profile);
+        // Zeca runs each task behind the windows, so only a specialist can be busy for one.
+        let busy = task.profile != crate::chat::ZECA && crate::chat::specialist_busy(app, &task.profile);
         let (id, running, held) = (task.id, has(&RUNNING, task.id), has(&HELD, task.id));
         let once = matches!(task.schedule, Schedule::Once { .. });
         match step(&task, now, running, held, busy) {
@@ -188,6 +185,9 @@ fn outcome(
     }
 }
 
+/// The longest a run may take before it is stopped.
+const MAX_RUN: Duration = Duration::from_secs(3 * 60 * 60);
+
 fn launch(app: &AppHandle, task: Task, planned: Option<i64>, request: Option<crate::gate::ConnectorRequest>) {
     mark(&RUNNING, task.id, true);
     let app = app.clone();
@@ -206,23 +206,44 @@ fn launch(app: &AppHandle, task: Task, planned: Option<i64>, request: Option<cra
         let run_id = started.as_ref().ok().copied();
         changed(&app);
         let timed_out = Arc::new(AtomicBool::new(false));
-        let run = crate::chat::scheduled(
-            &app,
-            &task.profile,
-            task.prompt.clone(),
-            task.folder.clone(),
-            crate::chat::Scheduled {
-                full_access: task.full_access,
-                card_wait: Duration::from_secs(u64::from(task.card_wait_min) * 60),
-                timed_out: timed_out.clone(),
-                species: task.species.clone(),
-                look: task.look.clone(),
-                continue_conversation,
-                run_id,
-            },
-        )
-        .await;
-        let (outcome, detail, conversation) = outcome(run, timed_out.load(Ordering::SeqCst));
+        let given = crate::chat::Scheduled {
+            full_access: task.full_access,
+            card_wait: Duration::from_secs(u64::from(task.card_wait_min) * 60),
+            timed_out: timed_out.clone(),
+            species: task.species.clone(),
+            look: task.look.clone(),
+            continue_conversation,
+            run_id,
+        };
+        let (prompt, folder) = (task.prompt.clone(), task.folder.clone());
+        let running = async {
+            if task.profile == crate::chat::ZECA {
+                crate::chat::scheduled_zeca(&app, prompt, folder, given).await
+            } else {
+                crate::chat::scheduled(&app, &task.profile, prompt, folder, given).await
+            }
+        };
+        // A hung engine never keeps a task running: past MAX_RUN its turn ends (the run's drop
+        // guard) and the run is timed out.
+        let run = tokio::time::timeout(MAX_RUN, running).await;
+        let over = run.is_err();
+        let run = run.unwrap_or_else(|_| {
+            Err(format!(
+                "The run took longer than {} hours.",
+                MAX_RUN.as_secs() / 3600
+            ))
+        });
+        let (outcome, detail, conversation) = match outcome(run, timed_out.load(Ordering::SeqCst) || over) {
+            (Outcome::TimedOut, None, c) if over => (
+                Outcome::TimedOut,
+                Some(format!(
+                    "The run took longer than {} hours.",
+                    MAX_RUN.as_secs() / 3600
+                )),
+                c,
+            ),
+            other => other,
+        };
         if let Some(request) = request {
             request.finish(outcome == Outcome::Done);
         }
@@ -312,14 +333,6 @@ pub(crate) fn routines_page<R: tauri::Runtime>(window: &tauri::Webview<R>) -> Re
     }
 }
 
-fn lab_on(app: &AppHandle) -> Result<(), String> {
-    if crate::settings::lab(app, Lab::ScheduledTasks) {
-        Ok(())
-    } else {
-        Err("Scheduled tasks are off (Settings → Labs).".into())
-    }
-}
-
 fn engine_name(defaults: &ExecutionDefaults) -> String {
     match defaults {
         ExecutionDefaults::Claude { .. } => "Claude Code".into(),
@@ -347,7 +360,6 @@ fn specialist_appearance(id: &str, custom: &[vults_store::profiles::Profile]) ->
 #[tauri::command]
 pub async fn routines_list(app: AppHandle, window: tauri::Webview) -> Result<List, String> {
     routines_page(&window)?;
-    lab_on(&app)?;
     let delegates = crate::chat::delegates().await;
     let ids: Vec<String> = delegates.iter().map(|(id, ..)| id.clone()).collect();
     let (tasks, custom, states) = store(move |s| {
@@ -371,9 +383,28 @@ pub async fn routines_list(app: AppHandle, window: tauri::Webview) -> Result<Lis
         Ok((out, custom, states))
     })
     .await?;
-    let specialists = delegates
-        .into_iter()
-        .map(|(id, title, _)| {
+    let zeca = {
+        let saved = app.state::<crate::settings::SettingsState>();
+        let saved = saved.0.lock().map_err(|_| "settings are busy")?;
+        Specialist {
+            id: crate::chat::ZECA.into(),
+            title: "Zeca".into(),
+            species: saved.zeca_species.clone(),
+            look: serde_json::to_value(saved.zeca_look)
+                .ok()
+                .and_then(|v| v.as_str().map(str::to_owned))
+                .unwrap_or_else(|| "none".into()),
+            engine: match saved.chat_engine.as_deref() {
+                Some("codex") => "Codex".into(),
+                Some("api") => "API".into(),
+                _ => "Claude Code".into(),
+            },
+            access: saved.chat_access,
+        }
+    };
+    let specialists = std::iter::once(zeca)
+        .filter(|_| crate::settings::zeca(&app))
+        .chain(delegates.into_iter().map(|(id, title, _)| {
             let (species, look) = specialist_appearance(&id, &custom);
             let engine = states
                 .get(&id)
@@ -388,7 +419,7 @@ pub async fn routines_list(app: AppHandle, window: tauri::Webview) -> Result<Lis
                 engine,
                 access,
             }
-        })
+        }))
         .collect();
     Ok(List {
         tasks: tasks
@@ -463,13 +494,16 @@ async fn validate_routine(routine: NewRoutine) -> Result<NewTask, String> {
         run_mode,
     } = routine;
     let schedule = Schedule::parse(&schedule).ok_or("Choose when the task runs.")?;
-    if !crate::chat::delegates()
-        .await
-        .iter()
-        .any(|(id, ..)| *id == profile)
+    let zeca = profile == crate::chat::ZECA;
+    if !zeca
+        && !crate::chat::delegates()
+            .await
+            .iter()
+            .any(|(id, ..)| *id == profile)
     {
         return Err("That specialist is unavailable.".into());
     }
+    let (species, look) = if zeca { (None, None) } else { (species, look) };
     validate_appearance(species.as_deref(), look.as_deref())?;
     let run_mode = run_mode
         .as_deref()
@@ -497,7 +531,6 @@ async fn validate_routine(routine: NewRoutine) -> Result<NewTask, String> {
 #[tauri::command]
 pub async fn routine_add(app: AppHandle, window: tauri::Webview, task: NewRoutine) -> Result<i64, String> {
     routines_page(&window)?;
-    lab_on(&app)?;
     let task = validate_routine(task).await?;
     let now = now_ms();
     let next = plan(task.schedule, now, now);
@@ -518,7 +551,6 @@ pub async fn routine_update(
     task: NewRoutine,
 ) -> Result<(), String> {
     routines_page(&window)?;
-    lab_on(&app)?;
     let existing = store(move |s| s.scheduled_task(id))
         .await?
         .ok_or("That task is gone.")?;
@@ -541,7 +573,6 @@ pub async fn routine_update(
 #[tauri::command]
 pub async fn routine_enable(app: AppHandle, window: tauri::Webview, id: i64, on: bool) -> Result<(), String> {
     routines_page(&window)?;
-    lab_on(&app)?;
     let task = store(move |s| s.scheduled_task(id))
         .await?
         .ok_or("That task is gone.")?;
@@ -565,11 +596,12 @@ pub async fn routine_enable(app: AppHandle, window: tauri::Webview, id: i64, on:
 #[tauri::command]
 pub async fn routine_run_now(app: AppHandle, window: tauri::Webview, id: i64) -> Result<(), String> {
     routines_page(&window)?;
-    lab_on(&app)?;
     let task = store(move |s| s.scheduled_task(id))
         .await?
         .ok_or("That task is gone.")?;
-    if has(&RUNNING, id) || crate::chat::specialist_busy(&app, &task.profile) {
+    if has(&RUNNING, id)
+        || (task.profile != crate::chat::ZECA && crate::chat::specialist_busy(&app, &task.profile))
+    {
         return Err("Its specialist is busy. Try again when it is done.".into());
     }
     launch(&app, task, None, None);
@@ -580,7 +612,6 @@ pub async fn routine_run_now(app: AppHandle, window: tauri::Webview, id: i64) ->
 #[tauri::command]
 pub async fn routine_delete(app: AppHandle, window: tauri::Webview, id: i64) -> Result<(), String> {
     routines_page(&window)?;
-    lab_on(&app)?;
     store(move |s| s.scheduled_task_delete(id)).await?;
     mark(&HELD, id, false);
     changed(&app);
@@ -589,9 +620,8 @@ pub async fn routine_delete(app: AppHandle, window: tauri::Webview, id: i64) -> 
 
 /// Recent runs of one scheduled task, newest first.
 #[tauri::command]
-pub async fn routine_runs(app: AppHandle, window: tauri::Webview, id: i64) -> Result<Vec<RunView>, String> {
+pub async fn routine_runs(window: tauri::Webview, id: i64) -> Result<Vec<RunView>, String> {
     routines_page(&window)?;
-    lab_on(&app)?;
     let (task, runs) = store(move |s| Ok((s.scheduled_task(id)?, s.scheduled_runs(id, 20)?))).await?;
     let task = task.ok_or("That task is gone.")?;
     Ok(runs
@@ -645,7 +675,19 @@ fn full_access_diff(
     (diff, fingerprint)
 }
 
+/// The access a task's runner has: the chat's for Zeca, else its specialist's.
+fn runner_access(app: &AppHandle, profile: &str) -> crate::settings::ChatAccess {
+    if profile == crate::chat::ZECA {
+        crate::settings::chat_access(app)
+    } else {
+        crate::settings::specialist_chat_access(app, profile)
+    }
+}
+
 async fn specialist_title_for(profile: &str) -> String {
+    if profile == crate::chat::ZECA {
+        return "Zeca".into();
+    }
     crate::chat::delegates()
         .await
         .into_iter()
@@ -662,16 +704,12 @@ pub async fn routine_full_access_preview(
     enable: bool,
 ) -> Result<AccessPreview, String> {
     routines_page(&window)?;
-    lab_on(&app)?;
     let task = store(move |s| s.scheduled_task(id))
         .await?
         .ok_or("That task is gone.")?;
-    let access = crate::settings::specialist_chat_access(&app, &task.profile);
+    let access = runner_access(&app, &task.profile);
     if enable && access != crate::settings::ChatAccess::Full {
-        return Err(
-            "Give this specialist Full access first: a task cannot have more access than its specialist."
-                .into(),
-        );
+        return Err("Give it Full access first: a task cannot have more access than who runs it.".into());
     }
     let title = specialist_title_for(&task.profile).await;
     let (diff, fingerprint) = full_access_diff(&task, &title, access, enable);
@@ -688,16 +726,12 @@ pub async fn routine_full_access_apply(
     fingerprint: String,
 ) -> Result<(), String> {
     routines_page(&window)?;
-    lab_on(&app)?;
     let task = store(move |s| s.scheduled_task(id))
         .await?
         .ok_or("That task is gone.")?;
-    let access = crate::settings::specialist_chat_access(&app, &task.profile);
+    let access = runner_access(&app, &task.profile);
     if enable && access != crate::settings::ChatAccess::Full {
-        return Err(
-            "Give this specialist Full access first: a task cannot have more access than its specialist."
-                .into(),
-        );
+        return Err("Give it Full access first: a task cannot have more access than who runs it.".into());
     }
     let title = specialist_title_for(&task.profile).await;
     let (_, expected) = full_access_diff(&task, &title, access, enable);

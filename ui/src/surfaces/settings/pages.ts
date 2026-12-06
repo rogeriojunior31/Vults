@@ -3,7 +3,7 @@ import { tk } from "../../i18n";
 import type { IconName } from "../../island/icons";
 import { labOn } from "../../labs";
 
-export type Page = "zeca" | "dictation" | "general" | "appearance" | "island" | "sound" | "shortcuts" | "agents" | "chat" | "approvals" | "projects" | "activity" | "connectors" | "phone" | "machines" | "flock" | "labs" | "about";
+export type Page = "zeca" | "dictation" | "general" | "appearance" | "island" | "sound" | "shortcuts" | "agents" | "chat" | "approvals" | "projects" | "tasks" | "activity" | "connectors" | "phone" | "machines" | "flock" | "labs" | "about";
 
 /** The sidebar's groups, in the prototype's order: how it feels, the work, the system. */
 export const GROUPS = [
@@ -28,6 +28,7 @@ export const PAGES: { id: Page; label: string; group: (typeof GROUPS)[number]["i
 
   { id: "approvals", label: tk("Approvals"), group: "work", icon: "check" },
   { id: "projects", label: tk("Projects"), group: "work", icon: "folder" },
+  { id: "tasks", label: tk("Scheduled tasks"), group: "work", icon: "clock" },
   { id: "activity", label: tk("History and budget"), group: "system", icon: "bars" },
   { id: "connectors", label: tk("Connection setup"), group: "system", icon: "plug" },
   { id: "phone", label: tk("Phone"), group: "system", icon: "phone" },

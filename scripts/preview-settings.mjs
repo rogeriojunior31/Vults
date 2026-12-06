@@ -39,6 +39,7 @@ const fixtures = {
     { id: "ollama", label: "Ollama", local: true, hasKey: false, keyHint: "", defaultModel: "", model: "" } ] },
   apiModels: ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"],
   providerSnapshots: [],
+  routinesList: { tasks: [], specialists: [{ id: "zeca", title: "Zeca", species: "atratus", look: "auto", engine: "Claude Code", access: "full" }], switch: false },
   providerRecheck: [],
   installStatus: { installed: true, hookReady: true, statusLine: "ours", configPath: "/home/me/.claude/settings.json" },
   voiceStatus: { ready: true, selected: "small", language: "pt", system: "pt", downloading: [], models: [

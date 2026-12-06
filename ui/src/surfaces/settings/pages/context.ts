@@ -42,7 +42,7 @@ import type { createMeetingSettings } from "../meeting-summary";
 import type { Page } from "../pages";
 import type { createQuestionAgents } from "../question-agents";
 import type { createRealtimeSettings } from "../realtime";
-import type { routinesSection } from "../routines";
+import type { createNestRoutines } from "../../nest/routines";
 import type { createWindowsPlayerAudio } from "../windows-player-audio";
 import type { createWindowsShortcuts } from "../windows-shortcuts";
 import type { createRecentAnswers } from "../../nest/records";
@@ -182,7 +182,7 @@ export interface SettingsState {
   sleep: boolean;
   zecaSpeaks: ZecaSpeaks;
   routinesSwitch: boolean;
-  routinesList: ReturnType<typeof routinesSection> | null;
+  routinesList: ReturnType<typeof createNestRoutines> | null;
   antigravityApprovals: boolean;
   labs: Record<string, boolean>;
   voice: VoiceStatus | null;

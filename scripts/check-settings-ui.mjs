@@ -109,6 +109,7 @@ globalThis.localStorage = { getItem: key => widthStorage.get(key) ?? null, setIt
 globalThis.window = { setInterval: () => 0, clearInterval() {}, setTimeout: () => 0, clearTimeout() {}, addEventListener(name, fn) { (windowEvents[name] ??= []).push(fn); } };
 globalThis.matchMedia = () => ({ matches: true, addEventListener() {} });
 globalThis.location = { hash: initialRoute ? `#${initialRoute}` : "#general" };
+globalThis.HTMLButtonElement ??= Element; globalThis.HTMLCanvasElement ??= Element;
 globalThis.Option = class extends Element {
   constructor(label, value, _default, selected) { super("option"); this.textContent = label; this.value = value; this.selected = selected; }
 };
@@ -170,6 +171,8 @@ globalThis.settingsTestBridge = new Proxy({}, { get: (_obj, name) => {
         return {};
       case "apiProviders": return { selected: "example", providers: [{ id: "example", label: "Example", local: false, hasKey: false }] };
       case "providerSnapshots": case "providerRecheck": return [];
+      case "routinesList": return { tasks: [], specialists: [{ id: "zeca", title: "Zeca", species: "atratus", look: "none", engine: "Claude Code", access: "ask" }], switch: false };
+      case "setRoutines": writes.push([name, ...args]); return;
       case "webSettings": return { on: false, engine: "brave", hasKey: false };
       case "commandCheck": return { status: "parsed", actions: [{ action: "focus", target: "api", value: null, status: "recognized", candidates: [] }] };
       case "voiceStatus": return { ready: globalThis.settingsTestVoiceReady ?? false, models: [
@@ -242,6 +245,15 @@ const dictationPage = async id => {
 const detail = label => page().querySelectorAll("details").find(n => n.dataset.setting === label);
 const button = label => page().querySelectorAll("button").find(n => n.textContent === label);
 assert.equal(root.querySelector(".page-kicker"), null, "Settings is not repeated above the page title");
+// Scheduled tasks is a page of its own, no Lab: its switch, then the Room's list ready to add one.
+await go("Scheduled tasks");
+await tick();
+assert.ok(page().textContent.includes("Scheduled runs"), "Settings → Scheduled tasks has the switch that lets runs start");
+assert.ok(page().textContent.includes("No scheduled tasks yet."), "The list is the Room's, with its templates to start from");
+assert.ok(page().textContent.includes("Morning PR brief"), "A template is one click from a new task");
+assert.ok(!page().textContent.includes("Back to specialists"), "No Back to a Specialists page Settings does not have");
+assert.ok(!page().textContent.includes("Settings → Labs"), "Scheduled tasks no longer points to Labs");
+console.log("check-settings-ui: Scheduled tasks is a Settings page with its switch and the Room's list and templates");
 await go("Flock");
 assert.equal(detail("The flock draws from").open, false);
 detail("The flock draws from").open = true;

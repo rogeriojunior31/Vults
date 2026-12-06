@@ -19,7 +19,7 @@ vults-protocol.workspace = true
 serde_json.workspace = true
 serde.workspace = true
 tokio = { workspace = true, optional = true }
-vults-voice = { workspace = true, optional = true }
+vults-voice = { workspace = true, optional = true, features = ["whisper"] }
 sha2 = "0.10"
 
 [features]

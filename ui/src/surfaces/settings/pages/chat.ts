@@ -7,7 +7,6 @@ import { t } from "../../../i18n";
 import { icon } from "../../../island/icons";
 import { labOn } from "../../../labs";
 import { button, confirmed, row, toggle, withDefault } from "../pieces";
-import { routinesSection } from "../routines";
 import type { SettingsPageContext } from "./context";
 import { dropdown, fullAccessConfirm, segmented } from "./controls";
 
@@ -82,36 +81,6 @@ function newConversationRows(ctx: SettingsPageContext): HTMLElement[] {
     );
   }
   return rows;
-}
-
-/** Scheduled tasks (Lab): the gate's switch for their runs, and the minimal list (S10 comes later). */
-function scheduledRows(ctx: SettingsPageContext): HTMLElement[] {
-  const { state } = ctx;
-  state.routinesList ??= routinesSection({
-    list: Bridge.routinesList,
-    add: Bridge.routineAdd,
-    enable: Bridge.routineEnable,
-    runNow: Bridge.routineRunNow,
-    remove: Bridge.routineDelete,
-  });
-  return [
-    el("h2", { class: "settings-group-title", text: t("Scheduled tasks") }),
-    el(
-      "section",
-      { class: "card rows" },
-      row(
-        t("Scheduled runs"),
-        t("Let scheduled tasks start on their own. Each run calls its specialist's engine on your behalf, at most 48 runs a day, each kept in the local trace."),
-        toggle(withDefault("routines", state.routinesSwitch), async (on) => {
-          await Bridge.setRoutines(on);
-          state.routinesSwitch = on;
-          state.routinesList?.reload();
-        }),
-        t("A run answers only what your policies cover, never with full access unless you chose it for that task. Anything else waits for you as a card, and a card nobody answers in time stops the run. Run now works with this off."),
-      ),
-      state.routinesList,
-    ),
-  ];
 }
 
 /** Zeca's web: off until turned on, an engine, its key or address. */
@@ -363,7 +332,6 @@ export function chatPage(ctx: SettingsPageContext): HTMLElement[] {
         t("All steps: shows every step, folded once a turn finishes. Hide succeeded: hides finished steps that succeeded, keeping running and failed steps visible. Errors only: shows failed steps and denials only. Zen: hides the work log, leaving replies and active decision cards."),
       ),
     ),
-    ...(labOn(state.labs, "scheduled-tasks") ? scheduledRows(ctx) : []),
     el("h2", { class: "settings-group-title", text: t("Setup") }),
     el(
       "section",

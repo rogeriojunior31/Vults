@@ -7,9 +7,7 @@ import { createAgentWorkspace, type AgentWorkspaceBackend, type ZecaLead } from 
 import { createNestRoutines, type NestRoutinesApi } from "./routines";
 import { viewState } from "./view-state";
 
-export interface ProfilesRoutinesBackend extends Omit<NestRoutinesApi, "back" | "onCount"> {
-  labOn: () => boolean;
-}
+export type ProfilesRoutinesBackend = Omit<NestRoutinesApi, "back" | "onCount">;
 
 export function createProfiles(
   load: () => Promise<AgentProfile[]>,
@@ -62,12 +60,12 @@ export function createProfiles(
     : null;
 
   const refreshCount = () => {
-    if (!routinesBackend?.labOn()) return;
+    if (!routinesBackend) return;
     void routinesBackend.list().then((list) => updateCount(list.tasks.length), () => {});
   };
 
   const openRoutines = (editTaskId?: number) => {
-    if (!routinesView || !routinesBackend?.labOn()) return;
+    if (!routinesView || !routinesBackend) return;
     routinesOpen = true;
     workspace?.visible(false);
     routinesView.visible(active);
@@ -79,11 +77,11 @@ export function createProfiles(
   const backend: AgentWorkspaceBackend = {
     save: save ?? unavailable, state: setState ?? unavailable, access: setAccess ?? unavailable, github: setGithub, snapshot: setSnapshot, check: setCheck, library, remove,
     open: async (profile, draft) => { await openChat?.(profile, draft); }, reload: refresh, changed: profile => changed?.(profile),
-    routinesButton: () => (routinesBackend?.labOn() ? routinesBtn : null),
+    routinesButton: () => (routinesBackend ? routinesBtn : null),
     showSession: session => showSession?.(session),
   };
   const draw = () => {
-    if (routinesOpen && routinesView && routinesBackend?.labOn()) {
+    if (routinesOpen && routinesView && routinesBackend) {
       workspace?.visible(false);
       routinesView.visible(active);
       element.replaceChildren(routinesView.element);
@@ -139,8 +137,7 @@ export function createProfiles(
       if (routinesOpen && routinesView && active) routinesView.reload();
     },
     labsChanged() {
-      if (!routinesBackend?.labOn()) routinesOpen = false;
-      else refreshCount();
+      refreshCount();
       workspace?.relabel();
       draw();
     },

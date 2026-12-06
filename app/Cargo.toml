@@ -26,7 +26,7 @@ vults-workspace.workspace = true
 vults-platform.workspace = true
 vults-chat.workspace = true
 vults-media.workspace = true
-vults-voice = { workspace = true, default-features = false, features = ["meeting-assets"] }
+vults-voice = { workspace = true, features = ["meeting-assets"] }
 vults-audio.workspace = true
 vults-dictation.workspace = true
 vults-store.workspace = true

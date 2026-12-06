@@ -93,7 +93,9 @@ pub(crate) async fn send(
         Origin::SpecialistWindow(_, generation, _) | Origin::Delegated(generation, ..) => {
             state.check_generation(*generation)?
         }
-        Origin::Resume(generation, None) => state.check_companion(*generation)?,
+        Origin::Resume(generation, None) | Origin::Scheduled(generation, _) => {
+            state.check_companion(*generation)?
+        }
         Origin::Resume(generation, Some(_)) => state.check_generation(*generation)?,
         #[cfg(any(target_os = "linux", windows))]
         Origin::Voice(_, generation) => state.check_companion(*generation)?,
@@ -395,7 +397,7 @@ pub(crate) async fn send(
         0
     };
     let to_windows = match &origin {
-        Origin::Resume(_, None) => app.state::<ChatHost>().is_front(&state),
+        Origin::Resume(_, None) | Origin::Scheduled(..) => app.state::<ChatHost>().is_front(&state),
         Origin::Resume(_, Some(profile)) => app.state::<SpecialistChatState>().is_front(profile, &state),
         _ => true,
     };
@@ -537,7 +539,7 @@ pub(crate) async fn send(
         let end = wire_end(stopped, error);
         crate::runtime::specialist(&app, run, vults_core::specialist::Event::Ended(end)).await;
     }
-    if let Origin::Delegated(_, _, kept) = &origin
+    if let Origin::Delegated(_, _, kept) | Origin::Scheduled(_, kept) = &origin
         && let Ok(mut kept) = kept.lock()
     {
         let (reply, error) = said.lock().map(|s| s.clone()).unwrap_or_default();

@@ -472,7 +472,7 @@ pub(crate) async fn resume_turn(app: &AppHandle, id: ConversationId, text: &str)
 }
 
 /// A saved conversation of `actor`'s, ready to go on, apart from the windows'.
-async fn behind_state(
+pub(crate) async fn behind_state(
     app: &AppHandle,
     c: &conversations::Conversation,
     actor: &ActorId,

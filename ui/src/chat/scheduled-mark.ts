@@ -62,7 +62,6 @@ export function outcomeWords(outcome: string | null): string {
 
 /** What the app answers when a change is refused: shown in the user's language. */
 export const REFUSALS = [
-  tk("Scheduled tasks are off (Settings → Labs)."),
   tk("Scheduled tasks are available in the Nest and Settings only."),
   tk("Choose when the task runs."),
   tk("Choose a date and time in the future."),

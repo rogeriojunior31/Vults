@@ -1,5 +1,5 @@
 # Segurança
-<!-- source: c724bd460745 -->
+<!-- source: 8923b6a3a2b8 -->
 
 O que o Vults promete:
 
@@ -17,8 +17,8 @@ O que o Vults promete:
   destrutiva (`rm -rf`, um push forçado) sempre pergunta: o card dela não oferece **Always**, e
   nenhuma regra, política ou acesso total a responde. Uma pergunta do Claude Code só é respondida com
   a escolha ou as palavras que você deu no card dela.
-- **Uma tarefa agendada nunca responde por você.** Com o Lab *Tarefas agendadas* ligado, uma
-  [tarefa agendada](guide/scheduled-tasks.md) roda o especialista dela sem janela aberta. A execução
+- **Uma tarefa agendada nunca responde por você.** Uma
+  [tarefa agendada](guide/scheduled-tasks.md) roda o Zeca ou o especialista dela sem janela aberta. A execução
   tem o acesso do especialista, nunca mais, e acesso total só quando você o deu também àquela
   tarefa; fora isso, só as suas políticas respondem. Uma chamada destrutiva e uma pergunta do agente
   sempre esperam por você como um card, e um card que ninguém responde a tempo (15 minutos) é
@@ -228,7 +228,7 @@ acesso ao app.
 | O título de uma conversa (**Settings → Chat & voice → Name conversations with a model**, desligado até você ligar) | O app, depois da primeira resposta de uma conversa no Claude Code, no Codex ou pela API, e você com *Name again*; pelo portão de rede (40 por dia). Só pelo motor com que a conversa já fala: as palavras dela não vão para nenhum lugar novo | O motor da conversa, lendo a primeira mensagem e a resposta (1.500 caracteres cada): o `claude` em que você entrou, o menor modelo dele, sem ferramentas e sem nenhuma das suas configurações; o seu `codex`, só leitura, sem hooks nem servidores MCP, sem ficar entre as sessões dele; ou o provedor e o modelo da API, com a chave do chaveiro | `crates/chat/src/summary.rs`, `app/src/titles.rs` |
 | Um embedding de um resumo do diário ou da sua mensagem, para lembrar (**Recall by meaning**, desligado até você ligar) | O app, na passada de hora em hora do diário para cada resumo sem um, e antes de cada mensagem do chat | Um Ollama em `127.0.0.1` com o `nomic-embed-text`, nunca por um proxy; nada sai do computador | `crates/chat/src/embed.rs`, `app/src/recall.rs` |
 | Sugestões de memória de uma conversa que você deixou (**Suggest what to remember**, desligado até você ligar) | O app, quando você começa uma conversa nova ou abre outra; pelo portão de rede (20 por dia), só com pelo menos 2 mensagens suas, nunca para uma que leu conteúdo de fora | O `claude` em que você entrou, o menor modelo dele, sem ferramentas e sem nenhuma das suas configurações; o que ele propõe espera o seu sim | `crates/chat/src/summary.rs`, `app/src/memory.rs` |
-| A execução de uma tarefa agendada (**Settings → Labs → Tarefas agendadas** e **Settings → Chat e voz → Execuções agendadas**, os dois desligados até você ligar) | O app, no horário da tarefa; ou você, com **Executar agora** | O prompt da tarefa vai para o próprio motor do especialista (a CLI dele ou o provedor de API), como se você o enviasse pela janela do especialista, com o acesso dele limitado como [Tarefas agendadas](guide/scheduled-tasks.md#what-a-run-may-do-without-you) explica; pelo portão de rede (48 execuções por dia), cada execução no rastro; **Executar agora** é o seu clique e não precisa de chave | `app/src/routines.rs`, `app/src/chat.rs` |
+| A execução de uma tarefa agendada (**Settings → Tarefas agendadas → Execuções agendadas**, desligado até você ligar) | O app, no horário da tarefa; ou você, com **Executar agora** | O prompt da tarefa vai para o próprio motor do Zeca ou do especialista (a CLI dele ou o provedor de API), como se você o enviasse pela janela do especialista, com o acesso dele limitado como [Tarefas agendadas](guide/scheduled-tasks.md#what-a-run-may-do-without-you) explica; pelo portão de rede (48 execuções por dia), cada execução no rastro; **Executar agora** é o seu clique e não precisa de chave | `app/src/routines.rs`, `app/src/chat.rs` |
 | O sono do Zeca (**Let Zeca sleep on it**, desligado até você ligar): o que ele lembra sobre você e entre projetos, e os resumos dos últimos 7 dias | O app, uma vez por dia a partir das 2h enquanto nada trabalha; pelo portão de rede (4 por dia) | O `claude` em que você entrou, o menor modelo dele, sem ferramentas e sem nenhuma das suas configurações; as junções dele esperam o seu sim | `app/src/sleep.rs`, `crates/chat/src/summary.rs` |
 | A verificação de um conector (GitHub, pelo `gh`) | O app, no seu próprio ritmo | O interruptor de cada conector em **Settings → Connectors**, pelo portão de rede (3.000 por dia). Com o Lab *Agents in WSL* ligado e a CLI do GitHub de uma distro escolhida em **Settings → Machines**, esta e todas as outras requisições pelo `gh` abaixo rodam o mesmo comando dentro dessa distro, no login que o `gh` tem lá; o portão, os limites e o rastro são os mesmos, e nenhum token é lido em nenhum dos lados | `crates/connectors/src/github.rs`, `app/src/machines/gh.rs` |
 | Consulta do conector GitLab.com (pelo `glab`) | O app, na própria agenda | Opção independente do GitLab em **Settings > Connection setup**, gate de rede (3.000 por dia), uma consulta limitada e somente leitura; autenticação pela CLI, sem leitura de tokens nem escritas remotas | `crates/connectors/src/gitlab.rs` |

@@ -251,8 +251,8 @@ pub fn switched_on(s: &crate::settings::Settings, feature: &str) -> bool {
     } else if feature == SLEEP {
         s.memory && s.sleep
     } else if feature == ROUTINES {
-        // Its own switch, and only while the Lab is on.
-        s.routines && vults_core::labs::on(&s.labs, vults_core::labs::Lab::ScheduledTasks)
+        // Its own switch in Settings → Scheduled tasks.
+        s.routines
     } else {
         s.connectors.get(feature).copied().unwrap_or(false)
     }

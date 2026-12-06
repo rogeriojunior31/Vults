@@ -1,4 +1,4 @@
-// Scheduled tasks (Lab `scheduled-tasks`): Settings minimal list, Nest Specialists -> Scheduled tasks
+// Scheduled tasks: Nest Specialists -> Scheduled tasks and Settings -> Scheduled tasks share one view
 // (list, 6-step editor, vulture override, Last runs, diffed full_access), Scheduled mark & Edit task. No browser.
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
@@ -89,93 +89,14 @@ const bundleModule = async (entry) => {
   return import(`data:text/javascript;base64,${Buffer.from(chunk.code).toString("base64")}`);
 };
 
-const { routinesSection, scheduleWords, outcomeWords } = await bundleModule(`${root}src/surfaces/settings/routines.ts`);
 const { createNestRoutines } = await bundleModule(`${root}src/surfaces/nest/routines.ts`);
-const { scheduledBadge, scheduledBanner } = await bundleModule(`${root}src/chat/scheduled-mark.ts`);
+const { scheduledBadge, scheduledBanner, scheduleWords, outcomeWords } = await bundleModule(`${root}src/chat/scheduled-mark.ts`);
 const { createRecent } = await bundleModule(`${root}src/surfaces/nest/recent.ts`);
 const { createProfiles } = await bundleModule(`${root}src/surfaces/nest/profiles.ts`);
 
 const settle = () => new Promise(resolve => setTimeout(resolve, 0));
 const text = node => node.textContent;
 const find = (host, tag, words) => nodes(host).find(n => n.tag === tag && text(n) === words);
-
-// 1. Settings minimal list.
-{
-  const said = [];
-  let reply = Promise.reject(new Error("offline"));
-  const task = {
-    id: 7, name: "Daily review", profile: "custom-1", prompt: "Review.", folder: null, schedule: "daily 18:00",
-    enabled: true, fullAccess: false, cardWaitMin: 15, species: null, look: null, runMode: "new",
-    nextMs: Date.UTC(2026, 11, 2, 21), lastMs: null, lastOutcome: "timed-out", lastDetail: null, running: false,
-  };
-  const specialists = [{ id: "custom-1", title: "Reviewer", species: "aura", look: "none", engine: "Claude Code", access: "policies" }];
-  let addReply = () => Promise.reject("That specialist is unavailable.");
-  const api = {
-    list: () => { said.push(["list"]); return reply; },
-    add: t => { said.push(["add", t]); return addReply(); },
-    enable: (id, on) => { said.push(["enable", id, on]); return Promise.resolve(); },
-    runNow: id => { said.push(["run", id]); return Promise.resolve(); },
-    remove: id => { said.push(["remove", id]); return Promise.resolve(); },
-  };
-  const host = routinesSection(api);
-  new Element("root").append(host);
-  assert.match(text(host), /Loading scheduled tasks/);
-  await settle();
-  assert.match(text(host), /Could not load the scheduled tasks\./);
-  reply = Promise.resolve({ tasks: [], specialists, switch: false });
-  find(host, "button", "Try again").fire("click");
-  await settle();
-  assert.match(text(host), /No scheduled tasks yet\./);
-  assert.match(text(host), /Scheduled runs is off: tasks run only with Run now\./);
-  find(host, "button", "Add task").fire("click");
-  await settle();
-  assert.match(text(host), /Give the task a name, a specialist and a prompt\./);
-
-  const inputs = () => nodes(host).filter(n => n.tag === "input" || n.tag === "textarea" || n.tag === "select");
-  let [name, , prompt] = inputs();
-  name.value = "Daily review"; name.fire("input");
-  prompt.value = "Review today's changes."; prompt.fire("input");
-  const kind = inputs().find(n => n.tag === "select" && nodes(n).some(o => o.value === "weekdays"));
-  kind.value = "weekdays"; kind.fire("change");
-  find(host, "button", "Add task").fire("click");
-  await settle(); await settle();
-  assert.deepEqual(said.find(s => s[0] === "add")[1], {
-    name: "Daily review", profile: "custom-1", prompt: "Review today's changes.", folder: null, schedule: "weekdays 09:00",
-  });
-  assert.match(text(host), /That specialist is unavailable\./);
-  [name, , prompt] = inputs();
-  assert.equal(name.value, "Daily review");
-  assert.equal(prompt.value, "Review today's changes.");
-
-  const every = inputs().find(n => n.tag === "select" && nodes(n).some(o => o.value === "every"));
-  every.value = "every"; every.fire("change");
-  const hours = inputs().find(n => n.type === "number");
-  hours.value = "30"; hours.fire("input");
-  find(host, "button", "Add task").fire("click");
-  await settle();
-  assert.match(text(host), /Choose from 1 to 24 hours\./);
-
-  reply = Promise.resolve({ tasks: [task], specialists, switch: true });
-  addReply = () => Promise.resolve(7);
-  hours.value = "6"; hours.fire("input");
-  find(host, "button", "Add task").fire("click");
-  await settle(); await settle();
-  assert.equal(said.filter(s => s[0] === "add").at(-1)[1].schedule, "every 6h");
-  assert.match(text(host), /Reviewer · Every day at 18:00 · Next run:/);
-  assert.match(text(host), /Last run stopped: nobody answered its card in time\./);
-  const toggle = nodes(host).find(n => n.tag === "input" && n.type === "checkbox");
-  toggle.checked = false; toggle.fire("change");
-  await settle();
-  assert.deepEqual(said.filter(s => s[0] === "enable").at(-1), ["enable", 7, false]);
-  find(host, "button", "Run now").fire("click");
-  await settle();
-  assert.deepEqual(said.filter(s => s[0] === "run").at(-1), ["run", 7]);
-  find(host, "button", "Delete").fire("click");
-  assert.ok(!said.some(s => s[0] === "remove"));
-  find(host, "button", "Delete task").fire("click");
-  await settle();
-  assert.deepEqual(said.filter(s => s[0] === "remove").at(-1), ["remove", 7]);
-}
 
 assert.equal(scheduleWords("weekdays 09:30"), "Weekdays at 09:30");
 assert.equal(scheduleWords("weekly mon,thu 09:00"), "Every Monday, Thursday at 09:00");
@@ -347,7 +268,6 @@ assert.equal(outcomeWords(null), "Not run yet.");
     }]),
     undefined, undefined, undefined, undefined, undefined, undefined, undefined,
     {
-      labOn: () => true,
       list: () => Promise.resolve({
         tasks: [{
           id: 11, name: "Nightly check", profile: "reviewer", prompt: "Inspect.", folder: null,
@@ -369,7 +289,7 @@ assert.equal(outcomeWords(null), "Not run yet.");
   assert.match(text(headerBtn), /Scheduled tasks1/);
   headerBtn.fire("click");
   await settle();
-  assert.match(text(profiles.element), /Prompts your specialists run on a schedule/);
+  assert.match(text(profiles.element), /Prompts Zeca or your specialists run on a schedule/);
 }
 
 console.log("check-scheduled-tasks: Settings + Specialists Scheduled tasks, vulture override, diffed full_access, Scheduled mark and Edit task");

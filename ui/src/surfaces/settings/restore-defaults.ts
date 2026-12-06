@@ -226,12 +226,15 @@ export function diffSettings(current: AppSettings, defaults: AppSettings): Setti
   const curLabs = current.labs ?? {};
   const defLabs = defaults.labs ?? {};
   for (const id of new Set([...Object.keys(curLabs), ...Object.keys(defLabs)])) {
+    const lab = LABS.find((l) => l.id === id);
+    // A graduated Lab's key stays in an old settings file, unread: there is nothing to restore.
+    if (!lab) continue;
     const cur = Boolean(curLabs[id]);
     const def = Boolean(defLabs[id]);
     if (cur !== def) {
       entries.push({
         id: `lab:${id}`,
-        label: t("Lab: {name}", { name: (() => { const lab = LABS.find((l) => l.id === id); return lab ? t(lab.name) : id; })() }),
+        label: t("Lab: {name}", { name: t(lab.name) }),
         currentValue: formatSettingValue(cur),
         defaultValue: formatSettingValue(def),
         patch: { field: "lab", value: { id, on: def } },

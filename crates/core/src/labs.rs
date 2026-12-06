@@ -24,9 +24,6 @@ pub enum Lab {
     /// Zeca hands a task to a specialist profile (`specialist_ask`, X11), after the user's click.
     /// Off, the tool is never offered.
     SpecialistAsk,
-    /// Scheduled tasks (section 5): a specialist runs a prompt on a schedule, with no window.
-    /// Off, the scheduler starts nothing and the list is not shown.
-    ScheduledTasks,
 }
 
 /// One row of Settings → Labs.
@@ -98,14 +95,6 @@ pub const LABS: &[Entry] = &[
         id: "specialist-ask",
         name: "Zeca hands tasks to specialists",
         about: "Let Zeca ask one of your specialist profiles to do a task. A card shows which specialist gets which task, and nothing runs until you allow it. The specialist works with its own engine and access, without Zeca's memory, and its answer comes back to Zeca. The guide's Chat page says how it works.",
-        restart: false,
-        requires: None,
-    },
-    Entry {
-        lab: Lab::ScheduledTasks,
-        id: "scheduled-tasks",
-        name: "Scheduled tasks",
-        about: "Let a specialist run a prompt on a schedule, with no window open. A run answers only what your policies cover; anything else waits for you as a card, and a card nobody answers in time stops the run. Runs also need Scheduled runs on in Settings, Privacy. The guide's Scheduled tasks page says how it works.",
         restart: false,
         requires: None,
     },
@@ -210,8 +199,7 @@ mod tests {
         // Zeca hands nothing to a specialist until chosen.
         assert!(!on(&chosen, Lab::SpecialistAsk));
         assert_eq!(Lab::of("specialist-ask"), Some(Lab::SpecialistAsk));
-        // No scheduled task runs until chosen.
-        assert!(!on(&chosen, Lab::ScheduledTasks));
-        assert_eq!(Lab::of("scheduled-tasks"), Some(Lab::ScheduledTasks));
+        // A graduated feature (scheduled tasks) is no Lab: its old key names nothing.
+        assert_eq!(Lab::of("scheduled-tasks"), None);
     }
 }

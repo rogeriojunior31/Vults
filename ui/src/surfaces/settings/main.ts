@@ -40,6 +40,7 @@ import { flockPage } from "./pages/flock";
 import { generalPage } from "./pages/general";
 import { FOLD_CHOICES, islandPage } from "./pages/island";
 import { labsPage } from "./pages/labs";
+import { tasksPage } from "./pages/tasks";
 import { projectsPage } from "./pages/projects";
 import { shortcutsPage } from "./pages/shortcuts";
 import { soundPage } from "./pages/sound";
@@ -657,8 +658,8 @@ function render(): void {
                     ? chatPage(ctx)
                     : state.page === "approvals"
                       ? approvalsPage(ctx)
-                      : state.page === "projects"
-                        ? projectsPage(ctx)
+                      : state.page === "projects" || state.page === "tasks"
+                        ? (state.page === "tasks" ? tasksPage(ctx) : projectsPage(ctx))
                         : state.page === "activity"
                           ? [
                               el("h1", { text: t("History and budget") }),
