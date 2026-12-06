@@ -16,6 +16,17 @@ CREATE TABLE library_skills (
     content TEXT NOT NULL
 );";
 
+/// Migration 47: a pack's skill is named with its pack first (`mattpocock-tdd`), so two packs can
+/// each have one of the same name. A name that already starts with it stays.
+pub(crate) const QUALIFIED: &str = "
+UPDATE library_skills SET name = source || '-' || name
+WHERE source <> 'own' AND name <> source AND substr(name, 1, length(source) + 1) <> source || '-';";
+
+/// A pack's skill carries its pack's id first: see [`QUALIFIED`].
+pub fn of_pack(pack: &str, name: &str) -> bool {
+    name == pack || name.strip_prefix(pack).is_some_and(|rest| rest.starts_with('-'))
+}
+
 /// Migration 46: where a skill came from (`own`, or a pack's id), the reference files beside it,
 /// and the packs installed, each with the commit it was taken from and its license kept.
 pub(crate) const PACKS: &str = "
@@ -284,7 +295,7 @@ impl Store {
         }
         for skill in skills {
             validate(skill)?;
-            if skill.source != pack.id {
+            if skill.source != pack.id || !of_pack(&pack.id, &skill.name) {
                 return Err(Error::Invalid("Invalid skill pack."));
             }
         }

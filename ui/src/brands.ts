@@ -3,6 +3,7 @@
 // or white mark takes the text's color so it reads on every theme. One without a mark here gets
 // its initials. Generated once from those sources; edit by hand only to add a brand.
 import { el } from "./dom";
+import { icon } from "./island/icons";
 
 type Mark = { viewBox: string; d?: string; color?: string | null; evenodd?: boolean; image?: string };
 
@@ -80,6 +81,27 @@ export function brandMark(id: string, name: string, size = 16): HTMLElement | SV
     svg.append(path);
   }
   return svg;
+}
+
+/** Each skill pack's own logo, as its repository publishes it: ui/src/assets/packs/<pack id>.png or
+ *  .svg. A file dropped there is all a pack needs to show it. */
+const PACK_LOGOS = import.meta.glob("./assets/packs/*.{svg,png}", { eager: true, query: "?url", import: "default" }) as Record<string, string>;
+
+/** A skill pack's logo filling the same tile as a brand's, in its own colors; a pack with no logo
+ *  gets the package icon. */
+export function packMark(id: string, name: string, size = 20): HTMLElement {
+  const found = Object.entries(PACK_LOGOS).find(([file]) => file.replace(/^.*\//, "").split(".")[0] === id);
+  const tile = el("span", { class: `brand-tile pack-tile${found ? " is-picture" : ""}` });
+  tile.style.width = tile.style.height = `${size}px`;
+  tile.setAttribute("aria-hidden", "true");
+  tile.title = name;
+  if (!found) tile.append(icon("package", Math.round(size * 0.6), 1.8));
+  else {
+    const img = el("img", { class: "pack-picture" }) as HTMLImageElement;
+    img.src = found[1]; img.alt = ""; img.decoding = "async";
+    tile.append(img);
+  }
+  return tile;
 }
 
 /** A brand's mark on its own small rounded tile, as an app icon reads: the same size and weight for

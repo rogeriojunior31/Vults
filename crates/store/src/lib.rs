@@ -206,6 +206,8 @@ const MIGRATIONS: &[&str] = &[
     skills::TABLE,
     // 46: community skill packs and the reference files beside a skill (SPEC-7c).
     skills::PACKS,
+    // 47: a pack's skills named with the pack first, so two packs can share a name.
+    skills::QUALIFIED,
 ];
 
 /// Migration 37: where each row came from, `local` (this computer) for all there was. The usage

@@ -14,6 +14,8 @@ export interface SkillReaderOptions {
   about: string;
   /** Where it comes from: built in, yours, a pack's name, a kept copy. */
   tag: string;
+  /** The pack's logo beside the tag, for a pack's skill. */
+  mark?: HTMLElement;
 }
 
 const kb = (text: string) => t("{n} KB", { n: (new TextEncoder().encode(text).length / 1024).toFixed(1) });
@@ -56,7 +58,7 @@ export function openSkillReader(o: SkillReaderOptions): void {
   tabList.setAttribute("role", "tablist");
   tabList.setAttribute("aria-label", t("Documents"));
   const head = el("div", { class: "skill-reader-head" },
-    el("div", { class: "skill-reader-meta" }, el("span", { class: "skill-reader-tag", text: o.tag }),
+    el("div", { class: "skill-reader-meta" }, el("span", { class: "skill-reader-tag" }, ...(o.mark ? [o.mark] : []), el("span", { text: o.tag })),
       el("span", { text: t("Revision {revision}", { revision: o.skill.revision }) })),
     ...(o.about ? [el("p", { class: "skill-reader-about" }, el("strong", { text: t("When to use it") }), el("span", { text: o.about }))] : []));
   const bar = el("div", { class: "skill-reader-bar" }, docs.length > 1 ? tabList : el("span"),

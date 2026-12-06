@@ -2,22 +2,33 @@ use super::*;
 
 #[test]
 fn the_catalog_is_pinned_and_safe_to_write() {
-    let mut names = std::collections::HashSet::new();
-    for pack in PACKS {
+    assert!(PACKS.len() >= 5, "packs/catalog.json parses");
+    let mut ids = std::collections::HashSet::new();
+    let mut packs = std::collections::HashSet::new();
+    for pack in PACKS.iter() {
+        assert!(packs.insert(pack.id.as_str()), "one pack per id: {}", pack.id);
         assert_eq!(pack.commit.len(), 40, "{}", pack.id);
         assert!(pack.commit.bytes().all(|b| b.is_ascii_hexdigit()));
-        for file in pack.files() {
-            assert_eq!(file.sha256.len(), 64, "{}", file.path);
+        let files = pack.files();
+        for file in &files {
+            assert_eq!(file.sha256.len(), 64, "a hash for {}", file.path);
             assert!(!file.path.contains("..") && !file.path.starts_with('/'));
             assert!(
-                file.path.ends_with(".md") || matches!(file.path, "LICENSE" | "NOTICE"),
+                file.path.ends_with(".md")
+                    || matches!(file.path.rsplit('/').next(), Some("LICENSE" | "NOTICE")),
                 "text only: {}",
                 file.path
             );
         }
-        for skill in pack.skills {
-            assert!(names.insert(skill.name), "one name across packs: {}", skill.name);
-            assert!(skill.text.path.ends_with(&format!("{}/SKILL.md", skill.name)));
+        // No stray hash: each one is a file the pack installs.
+        assert_eq!(files.len(), pack.sha256.len(), "{}", pack.id);
+        for skill in &pack.skills {
+            assert!(
+                ids.insert(pack.skill_id(&skill.name)),
+                "one id across packs: {}",
+                skill.name
+            );
+            assert!(skill.dir.ends_with(&format!("/{}", skill.name)) || skill.dir == skill.name);
             assert!(skill.files.len() <= 8);
         }
         assert_eq!(pack.license == "Apache-2.0", pack.notice.is_some(), "{}", pack.id);
@@ -26,13 +37,23 @@ fn the_catalog_is_pinned_and_safe_to_write() {
 }
 
 #[test]
+fn a_skill_takes_its_pack_id_first_unless_it_has_it() {
+    let pstack = pack("pstack").unwrap();
+    assert_eq!(pstack.skill_id("tdd"), "pstack-tdd");
+    let ponytail = pack("ponytail").unwrap();
+    assert_eq!(ponytail.skill_id("ponytail"), "ponytail");
+    assert_eq!(ponytail.skill_id("ponytail-review"), "ponytail-review");
+    assert_eq!(ponytail.skill_id("ponytailish"), "ponytail-ponytailish");
+}
+
+#[test]
 fn a_file_must_have_its_hash() {
-    let file = f(
-        "x.md",
-        "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824",
-    );
-    assert_eq!(verify(file, b"hello".to_vec()).unwrap(), "hello");
-    assert_eq!(verify(file, b"hello!".to_vec()), Err("mismatch".into()));
+    let file = PackFile {
+        path: "x.md".into(),
+        sha256: "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824".into(),
+    };
+    assert_eq!(verify(&file, b"hello".to_vec()).unwrap(), "hello");
+    assert_eq!(verify(&file, b"hello!".to_vec()), Err("mismatch".into()));
 }
 
 #[test]
@@ -69,14 +90,14 @@ fn a_skill_md_gives_its_title_about_and_text() {
 #[tokio::test]
 #[ignore = "network"]
 async fn every_pinned_file_downloads_and_fits() {
-    for pack in PACKS {
+    for pack in PACKS.iter() {
         for file in pack.files() {
-            fetch(&pack, file)
+            fetch(pack, &file)
                 .await
                 .unwrap_or_else(|e| panic!("{}: {e}", file.path));
         }
-        for skill in pack.skills {
-            let parsed = parse(skill.name, &fetch(&pack, skill.text).await.unwrap());
+        for skill in &pack.skills {
+            let parsed = parse(&skill.name, &fetch(pack, &pack.text(skill)).await.unwrap());
             assert!(
                 !parsed.about.is_empty() && parsed.content.len() <= 16 * 1024,
                 "{}",

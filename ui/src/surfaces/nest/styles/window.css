@@ -733,3 +733,5 @@ body.dictation-caption-open #nest { padding-bottom: var(--dictation-caption-spac
   box-shadow: 0 1px 2px color-mix(in srgb, #000 30%, transparent);
 }
 .brand-tile .brand-initials { background: none; }
+.pack-tile.is-picture { overflow: hidden; }
+.pack-tile .pack-picture { width: 100%; height: 100%; object-fit: cover; }

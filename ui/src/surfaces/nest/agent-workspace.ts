@@ -7,7 +7,7 @@ import { SPECIES, speciesSet } from "../../character/flock";
 import { dress, LOOK_GROUPS } from "../../character/looks";
 import { Scene, FOCUS_SCENE } from "../../island/scene";
 import { icon } from "../../island/icons";
-import { brandTile } from "../../brands";
+import { brandTile, packMark } from "../../brands";
 import { importSkillFile, openSkillEditor, type SkillLibraryBackend } from "./skill-library";
 import { openSkillPacks } from "./skill-packs";
 import { openSkillReader } from "./skill-reader";
@@ -243,7 +243,7 @@ export function createAgentWorkspace(presets: AgentProfile[], backend: AgentWork
         const fullText = skill.content;
         const row = el("li", { class: `specialist-skill-item${check.checked ? " is-selected" : ""}` },
           el("label", {}, check, el("span", { class: "specialist-skill-text" }, el("strong", {}, el("span", { text: label(skill) }),
-            ...(skill.library != null ? [el("span", { class: "specialist-skill-own", text: own(skill) ? t("Yours") : agent.skill_packs?.find(p => p.id === skill.source)?.title ?? skill.source ?? "" })] : kept.includes(skill) ? [el("span", { class: "specialist-skill-own", text: t("Kept copy") })] : [])),
+            ...(skill.library != null ? [el("span", { class: "specialist-skill-own" }, ...(own(skill) ? [] : [packMark(skill.source ?? "", packTitle(skill), 16)]), el("span", { text: own(skill) ? t("Yours") : packTitle(skill) }))] : kept.includes(skill) ? [el("span", { class: "specialist-skill-own", text: t("Kept copy") })] : [])),
             el("span", { class: "specialist-skill-snippet", text: about(skill) || fullText.replace(/\s+/g, " ").trim() }))),
           el("div", { class: "specialist-skill-more" }, readButton(skill, kept.includes(skill)),
             ...(own(skill) && backend.library ? [editOwn(skill)] : [])));
@@ -268,9 +268,12 @@ export function createAgentWorkspace(presets: AgentProfile[], backend: AgentWork
     const open = (draft?: Partial<LibrarySkill>, imported = false, skill?: AgentSkill) => library && openSkillEditor({ backend: library, draft, imported, skill,
       onSaved: (catalog, name, created) => changed(catalog, name, created),
       onDeleted: (lib, name) => { agent.skill_catalog = lib.skills; agent.skill_packs = lib.packs; agent.skills = agent.skills.filter(s => s.id !== name); paint(); } });
+    function packTitle(skill: AgentSkill) { return agent.skill_packs?.find(p => p.id === skill.source)?.title ?? skill.source ?? ""; }
     function readButton(skill: AgentSkill, keptCopy: boolean) {
-      const tag = keptCopy ? t("Kept copy") : own(skill) ? t("Yours") : skill.library != null ? agent.skill_packs?.find(p => p.id === skill.source)?.title ?? skill.source ?? "" : t("Built in");
-      const read = el("button", { class: "btn secondary specialist-mini-btn", onclick: () => openSkillReader({ skill, title: label(skill), about: about(skill), tag }) },
+      const ofPack = !keptCopy && !own(skill) && skill.library != null;
+      const tag = keptCopy ? t("Kept copy") : own(skill) ? t("Yours") : ofPack ? packTitle(skill) : t("Built in");
+      const read = el("button", { class: "btn secondary specialist-mini-btn", onclick: () => openSkillReader({ skill, title: label(skill), about: about(skill), tag,
+        mark: ofPack ? packMark(skill.source ?? "", tag, 18) : undefined }) },
         icon("file", 12, 2), el("span", { text: t("Read full skill") }));
       read.type = "button"; read.setAttribute("aria-label", t("Read skill {name}", { name: label(skill) }));
       return read;
@@ -286,7 +289,7 @@ export function createAgentWorkspace(presets: AgentProfile[], backend: AgentWork
         icon("file", 12, 2), el("span", { text: t("Import SKILL.md") })); b.type = "button"; return b; })(),
       (() => { const b = el("button", { class: "btn secondary specialist-mini-btn", onclick: () => openSkillPacks({ backend: library, packs: agent.skill_packs ?? [],
         onChanged: lib => { agent.skill_catalog = lib.skills; agent.skill_packs = lib.packs; libraryError.textContent = ""; paint(); } }) },
-        icon("inbox", 12, 2), el("span", { text: t("Skill packs") })); b.type = "button"; return b; })()) : null;
+        icon("package", 12, 2), el("span", { text: t("Skill packs") })); b.type = "button"; return b; })()) : null;
     const search = el("input"); search.type = "search"; search.value = skillQuery; search.placeholder = t("Search skills"); search.setAttribute("aria-label", t("Search skills"));
     search.addEventListener("input", () => { skillQuery = search.value; paint(); }); paint();
     return el("section", { class: "agent-preview-skills specialist-chapter" }, el("div", { class: "agent-preview-section-heading" }, el("h2", { class: "specialist-chapter-title", text: t("Pinned skills") }), count),

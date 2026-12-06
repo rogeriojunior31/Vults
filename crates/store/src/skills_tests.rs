@@ -108,16 +108,27 @@ fn names_and_texts_are_checked_before_writing() {
 #[test]
 fn a_pack_installs_whole_replaces_itself_and_is_removed_with_its_skills() {
     let mut s = Store::open(&crate::temp("library-packs")).unwrap();
-    let mine = s.library_skill_save(&skill("tdd")).unwrap();
+    let mine = s.library_skill_save(&skill("matt-tdd")).unwrap();
     // A name the user's own skill has refuses the whole pack: nothing of it comes in.
     assert!(
-        s.skill_pack_install(&pack("matt"), &[of("matt", "to-spec"), of("matt", "tdd")])
-            .is_err()
+        s.skill_pack_install(
+            &pack("matt"),
+            &[of("matt", "matt-to-spec"), of("matt", "matt-tdd")]
+        )
+        .is_err()
     );
     assert!(s.skill_packs().unwrap().is_empty());
     assert_eq!(s.library_skills().unwrap(), vec![mine.clone()]);
-    s.skill_pack_install(&pack("matt"), &[of("matt", "to-spec"), of("matt", "triage")])
-        .unwrap();
+    assert!(
+        s.skill_pack_install(&pack("matt"), &[of("matt", "to-spec")])
+            .is_err(),
+        "a pack's skill carries its pack's id first"
+    );
+    s.skill_pack_install(
+        &pack("matt"),
+        &[of("matt", "matt-to-spec"), of("matt", "matt-triage")],
+    )
+    .unwrap();
     let names = |s: &Store| {
         s.library_skills()
             .unwrap()
@@ -127,7 +138,11 @@ fn a_pack_installs_whole_replaces_itself_and_is_removed_with_its_skills() {
     };
     assert_eq!(
         names(&s),
-        [("tdd".into(), 1), ("to-spec".into(), 1), ("triage".into(), 1)]
+        [
+            ("matt-tdd".into(), 1),
+            ("matt-to-spec".into(), 1),
+            ("matt-triage".into(), 1)
+        ]
     );
     assert_eq!(s.library_skills().unwrap()[1].files[0].name, "mocking.md");
     // A pack's skill is not the user's to edit or delete one by one.
@@ -143,8 +158,9 @@ fn a_pack_installs_whole_replaces_itself_and_is_removed_with_its_skills() {
     // An update replaces it: a skill kept moves to its next revision, one dropped goes.
     let mut newer = pack("matt");
     newer.commit = "b".repeat(40);
-    s.skill_pack_install(&newer, &[of("matt", "to-spec")]).unwrap();
-    assert_eq!(names(&s), [("tdd".into(), 1), ("to-spec".into(), 2)]);
+    s.skill_pack_install(&newer, &[of("matt", "matt-to-spec")])
+        .unwrap();
+    assert_eq!(names(&s), [("matt-tdd".into(), 1), ("matt-to-spec".into(), 2)]);
     assert_eq!(s.skill_packs().unwrap()[0].commit, "b".repeat(40));
     s.skill_pack_remove("matt").unwrap();
     assert_eq!(s.library_skills().unwrap(), vec![mine]);
@@ -153,4 +169,25 @@ fn a_pack_installs_whole_replaces_itself_and_is_removed_with_its_skills() {
         s.skill_pack_install(&pack(OWN), &[]).is_err(),
         "never the user's own source"
     );
+}
+
+#[test]
+fn migration_47_names_a_pack_skill_with_its_pack_first() {
+    let s = Store::open(&crate::temp("library-qualified")).unwrap();
+    for (name, source) in [
+        ("tdd", "matt"),
+        ("matt-review", "matt"),
+        ("matt", "matt"),
+        ("tdd", OWN),
+    ] {
+        s.conn
+            .execute(
+                "INSERT INTO library_skills(name,revision,title,about,content,source) VALUES(?1,1,'T','A','C',?2)",
+                params![if source == OWN { "mine" } else { name }, source],
+            )
+            .unwrap();
+    }
+    s.conn.execute_batch(super::QUALIFIED).unwrap();
+    let names: Vec<String> = s.library_skills().unwrap().into_iter().map(|k| k.name).collect();
+    assert_eq!(names, ["matt", "matt-review", "matt-tdd", "mine"]);
 }

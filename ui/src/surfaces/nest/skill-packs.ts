@@ -4,6 +4,7 @@ import type { SkillLibrary, SkillPack } from "../../bridge";
 import { el } from "../../dom";
 import { t, tk } from "../../i18n";
 import { icon } from "../../island/icons";
+import { packMark } from "../../brands";
 import { openModalShell } from "./specialist-modals";
 import type { SkillLibraryBackend } from "./skill-library";
 
@@ -62,6 +63,7 @@ export function openSkillPacks(opts: SkillPacksOptions): void {
     const license = installed ? el("details", { class: "skill-pack-license" }, el("summary", { text: t("Read its license") }),
       el("pre", { class: "specialist-doc-viewer", text: [installed.license, installed.notice].filter(Boolean).join("\n\n") })) : null;
     return el("li", { class: `skill-pack${installed ? " is-installed" : ""}` },
+      packMark(pack.id, pack.title, 40),
       el("div", { class: "skill-pack-main" },
         el("div", { class: "skill-pack-title" }, el("strong", { text: pack.title }),
           ...(status ? [el("span", { class: `skill-pack-status${outdated ? " is-update" : ""}`, text: status })] : [])),
@@ -77,7 +79,7 @@ export function openSkillPacks(opts: SkillPacksOptions): void {
   const intro = el("p", { class: "note skill-pack-intro" },
     el("span", { text: t("Packs come from GitHub at a pinned version, checked file by file, and only when you click. Only their text comes in: no scripts or hooks. Installed skills can then be pinned like your own.") }));
   const done = el("button", { class: "btn secondary", text: t("Done") }); done.type = "button";
-  const shut = openModalShell(t("Skill packs"), "inbox", [intro, list, error], [el("span", { class: "specialist-modal-spacer" }), done]);
+  const shut = openModalShell(t("Skill packs"), "package", [intro, list, error], [el("span", { class: "specialist-modal-spacer" }), done]);
   const close = () => { shut(); opener?.focus?.({ preventScroll: true }); };
   done.addEventListener("click", close);
   done.focus();

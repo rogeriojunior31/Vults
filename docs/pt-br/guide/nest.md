@@ -1,5 +1,5 @@
 # O Nest
-<!-- source: c91aba6fd47b -->
+<!-- source: 518f7f16d985 -->
 
 O Nest é a janela do próprio Vults, para quando a ilha fica pequena: o bando inteiro, o
 chat, o que aconteceu e as suas conexões. Abra pelo ícone da bandeja (**Nest…**) ou pela
@@ -429,13 +429,14 @@ skills e configurações do Claude Code nunca são lidas. Os outros motores, e o
 distro WSL, leem todas as skills fixadas por inteiro.
 
 **Pacotes de skills** traz skills conhecidas da comunidade: Ponytail, as skills de Matt Pocock,
-Superpowers e Caveman. Cada pacote fica preso a uma versão, e cada arquivo que ele traz é conferido
+Superpowers, Caveman e pstack, cada um com o próprio logo (um pacote sem logo mostra um ícone de pacote). Cada pacote fica preso a uma versão, e cada arquivo que ele traz é conferido
 contra o hash que esta versão do Vults espera, então o que se instala é exatamente o que foi
 revisado. O download só acontece quando você clica em **Instalar** (uma requisição por arquivo pelo
 portão de rede, com limite diário). Só entra texto: o texto da skill e os documentos de referência
 ao lado dele, nunca os scripts, hooks ou configurações de plugin do pacote, e as skills que precisam
-disso ficam de fora. As skills de um pacote levam o nome dele como etiqueta e são fixadas como as
-suas; não se editam uma a uma. Cada pacote mostra autor e licença, e depois de instalado **Ler a
+disso ficam de fora. As skills de um pacote levam o nome e o logo dele como etiqueta e são fixadas
+como as suas; dois pacotes podem ter cada um uma skill de mesmo nome, porque a skill de um pacote
+leva o nome dele na frente (`pstack-tdd`, `mattpocock-tdd`); não se editam uma a uma. Cada pacote mostra autor e licença, e depois de instalado **Ler a
 licença** mostra a licença (e o NOTICE) guardada com ele. Quando uma versão mais nova do Vults fixa
 uma versão mais nova de um pacote, ele mostra **Atualização disponível** e atualiza com um clique.
 **Remover** tira as skills dele da biblioteca; um especialista que fixou uma mantém a cópia dele. Os

@@ -53,13 +53,13 @@ pub(crate) fn packs(store: &Store) -> Result<Vec<PackView>, vults_store::Error> 
     Ok(packs::PACKS
         .iter()
         .map(|p| PackView {
-            id: p.id,
-            title: p.title,
-            author: p.author,
+            id: &p.id,
+            title: &p.title,
+            author: &p.author,
             home: p.home(),
-            license: p.license,
-            commit: p.commit,
-            skills: p.skills.iter().map(|s| s.name).collect(),
+            license: &p.license,
+            commit: &p.commit,
+            skills: p.skills.iter().map(|s| s.name.as_str()).collect(),
             installed: installed.iter().find(|i| i.id == p.id).cloned(),
         })
         .collect())
@@ -170,19 +170,19 @@ async fn install(app: &tauri::AppHandle, id: &str) -> Result<(), String> {
     let mut texts = std::collections::HashMap::new();
     for file in pack.files() {
         let request = crate::gate::connector_request(app, crate::gate::SKILL_PACKS).ok_or("budget")?;
-        let result = packs::fetch(pack, file).await;
+        let result = packs::fetch(pack, &file).await;
         request.finish(result.is_ok());
         texts.insert(file.path, result?);
     }
-    let text = |f: packs::PackFile| texts.get(f.path).cloned().unwrap_or_default();
+    let text = |f: packs::PackFile| texts.get(&f.path).cloned().unwrap_or_default();
     let skills: Vec<LibrarySkill> = pack
         .skills
         .iter()
         .map(|s| {
-            let parsed = packs::parse(s.name, &text(s.text));
+            let parsed = packs::parse(&s.name, &text(pack.text(s)));
             LibrarySkill {
                 id: 0,
-                name: s.name.into(),
+                name: pack.skill_id(&s.name),
                 revision: 0,
                 about: if parsed.about.trim().is_empty() {
                     parsed.title.clone()
@@ -191,23 +191,23 @@ async fn install(app: &tauri::AppHandle, id: &str) -> Result<(), String> {
                 },
                 title: parsed.title,
                 content: parsed.content,
-                source: pack.id.into(),
-                files: s
-                    .files
-                    .iter()
+                source: pack.id.clone(),
+                files: pack
+                    .references(s)
+                    .into_iter()
                     .map(|(name, f)| SkillFile {
-                        name: (*name).into(),
-                        content: text(*f),
+                        name,
+                        content: text(f),
                     })
                     .collect(),
             }
         })
         .collect();
     let record = SkillPack {
-        id: pack.id.into(),
-        commit: pack.commit.into(),
-        license: text(pack.license_file),
-        notice: pack.notice.map(text).unwrap_or_default(),
+        id: pack.id.clone(),
+        commit: pack.commit.clone(),
+        license: text(pack.license_file()),
+        notice: pack.notice().map(text).unwrap_or_default(),
         installed_at: crate::traces::now_ms() / 1000,
     };
     tauri::async_runtime::spawn_blocking(move || open()?.skill_pack_install(&record, &skills).map_err(error))
@@ -226,7 +226,10 @@ pub async fn skill_library_edit(window: tauri::Webview, edit: LibraryEdit) -> Re
     }
     // A built-in skill's id is its own: a library skill of the same name would shadow it.
     if let LibraryEdit::Save { skill } = &edit
-        && vults_zeca::profiles::skill(&skill.name).is_some()
+        && (vults_zeca::profiles::skill(&skill.name).is_some()
+            || packs::PACKS
+                .iter()
+                .any(|p| vults_store::skills::of_pack(&p.id, &skill.name)))
     {
         return Err("taken".into());
     }
@@ -251,14 +254,14 @@ mod tests {
 
     #[test]
     fn no_pack_skill_shadows_a_built_in_one() {
-        for pack in packs::PACKS {
-            for skill in pack.skills {
-                assert!(
-                    vults_zeca::profiles::skill(skill.name).is_none(),
-                    "{}",
-                    skill.name
-                );
-                assert!(vults_store::skills::valid_name(skill.name));
+        let mut ids = std::collections::HashSet::new();
+        for pack in packs::PACKS.iter() {
+            for skill in &pack.skills {
+                let id = pack.skill_id(&skill.name);
+                assert!(vults_zeca::profiles::skill(&id).is_none(), "{id}");
+                assert!(vults_store::skills::valid_name(&id), "{id}");
+                assert!(vults_store::skills::of_pack(&pack.id, &id), "{id}");
+                assert!(ids.insert(id.clone()), "one id across packs: {id}");
             }
         }
     }
