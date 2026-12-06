@@ -195,16 +195,16 @@ async fn check_distro(app: &AppHandle, machine: &MachineId) -> bool {
             return false;
         }
     };
-    let launcher = crate::machines::chat::DistroLauncher::new(app, machine.clone());
-    let checks = vults_agents::registry::ALL.iter().map(|entry| {
-        let present = found.iter().any(|name| name == entry.command);
-        let launcher = launcher.clone();
-        async move {
-            let probed = probe::probe(&launcher, entry.id, Path::new("/tmp"), Some(present)).await;
-            snapshot(entry.id, machine.distro(), probed)
-        }
-    });
-    let fresh = join_all(checks).await;
+    // Only whether each one is there: a CLI started in the distro for its version or its
+    // sign-in stalled the app's link to the bridge (the whole app stopped answering), so none
+    // is started until that is understood.
+    let fresh = vults_agents::registry::ALL
+        .iter()
+        .map(|entry| {
+            let present = found.iter().any(|name| name == entry.command);
+            snapshot(entry.id, machine.distro(), probe::found(present))
+        })
+        .collect();
     record(app, Some(&distro), fresh);
     true
 }

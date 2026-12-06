@@ -40,6 +40,11 @@ pub struct Probed {
 }
 
 impl Probed {
+    /// Only whether it is there, nothing asked of it.
+    pub fn present(there: bool) -> Self {
+        Self::at(if there { State::Ready } else { State::Missing })
+    }
+
     fn missing() -> Self {
         Self::at(State::Missing)
     }
@@ -186,6 +191,11 @@ async fn version(launcher: &dyn Launcher, id: &str, program: &str, args: &[&str]
         detail: first_line(&err).or_else(|| first_line(&out)),
         ..Probed::at(State::Failed)
     }
+}
+
+/// Whether it is there, with nothing started: [`Probed::present`].
+pub fn found(there: bool) -> Probed {
+    Probed::present(there)
 }
 
 /// Where agent `id` stands on `launcher`'s machine, started in `dir` (a folder there; here,

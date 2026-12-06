@@ -1,5 +1,5 @@
 # Conversando com o Zeca
-<!-- source: fa3a30f4acc9 -->
+<!-- source: 84a0cecd52d7 -->
 
 Os painéis laterais redimensionáveis seguem o ponteiro que iniciou o arraste, ignoram toques adicionais e encerram o arraste quando a janela perde o foco. O cancelamento preserva a largura atual e mantém os rascunhos. Quando o espaço limita um painel, o arraste e o redimensionamento pelo teclado partem da largura visível; reduzir apenas o espaço disponível não sobrescreve a largura salva. Os controles de redimensionar e recolher usam a mesma cor de foco de teclado que o restante do tema selecionado.
 
@@ -742,8 +742,9 @@ instalado ou não, a versão, com login ou não (*Conectado e pronto.*, *Instala
 isso foi checado, com **Sign in** onde houver e **Check again**. O Vults pergunta ao próprio CLI de
 cada agente, na abertura, a cada cinco minutos e no **Check again**, e guarda o que sabia entre uma
 abertura e outra. Uma checagem que demora demais ou falha sobre uma resposta boa mantém essa resposta
-na tela, avisa que a última checagem falhou e pergunta de novo meio minuto depois. **In Zeca's chat**,
-abaixo, lista os modelos dele.
+na tela, avisa que a última checagem falhou e pergunta de novo meio minuto depois. Num distro do WSL,
+por enquanto, ele só diz se o agente está lá: nem a versão nem o login são perguntados lá. **In Zeca's
+chat**, abaixo, lista os modelos dele.
 
 | Provedor | Chave | Observações |
 |---|---|---|

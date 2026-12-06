@@ -678,7 +678,8 @@ signed in or not (*Signed in and ready.*, *Installed, not signed in.*) and when 
 **Sign in** where it has one and **Check again**. Vults asks each agent's CLI itself, at start, every
 five minutes and on **Check again**, and keeps what it last knew between starts. A check that times
 out or fails over a good answer keeps that answer on screen, says the last check failed, and asks
-again half a minute later. **In Zeca's chat** below lists its models.
+again half a minute later. In a WSL distro it only says whether the agent is there, for now: no
+version or sign-in is asked there. **In Zeca's chat** below lists its models.
 
 | Provider | Key | Notes |
 |---|---|---|
