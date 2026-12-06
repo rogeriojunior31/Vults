@@ -2218,7 +2218,7 @@ fn on_agent(state: &mut State, update: AgentUpdate, now: Instant, run_ended: boo
     if (agent_id.is_none() || session.cwd.is_none())
         && let Some(name) = cwd.as_deref().and_then(project_name)
     {
-        session.project = name;
+        session.project = view::project(name, &session.terminal);
         // Another folder may be another repository: the app reads it again.
         if session.cwd != cwd {
             session.repo = None;

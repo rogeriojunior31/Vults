@@ -1,5 +1,5 @@
 # A ilha
-<!-- source: 2cafe3b469e2 -->
+<!-- source: 0c6ec9a07231 -->
 
 A ilha fica pendurada na borda de cima da tela. No KDE Plasma, Hyprland, Sway e outros compositores
 com layer-shell, ela fica acima de todas as janelas, como um painel; no GNOME, é uma janela comum
@@ -425,7 +425,9 @@ direto no WezTerm continua na área de transferência.
 
 Quando não há nada para trazer, o card avisa. Uma sessão iniciada no terminal do VS Code ou do Cursor
 leva uma etiqueta **VS Code** ou **Cursor**, e o botão dela traz esse editor, no KDE e
-em sessões X11.
+em sessões X11. O Claude Desktop roda um Claude Code próprio para cada conversa, então cada conversa
+é uma sessão no bando: ela leva uma etiqueta **Claude Desktop**, e uma aberta sem pasta se chama
+*Claude Desktop*, e não pelo nome da pasta de rascunho do app.
 
 Os atalhos globais funcionam de qualquer janela:
 
