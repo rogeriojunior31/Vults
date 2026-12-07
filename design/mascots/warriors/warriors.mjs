@@ -127,8 +127,14 @@ function clean(raw) {
   parts.f16 = [...rest.slice(0, chest), ...rest.slice(chest - 1)];
   const [, x0, y0] = raw.clips.idle.frames[0].layers[0];
   const F = (part, ms, y = y0) => ({ ms, dx: 0, dy: 0, layers: [[part, x0, y]] });
+  // A drawn pose where some clip places it: the same offsets wherever it is reused.
+  const placed = (part) => Object.values(raw.clips).flatMap((c) => c.frames).flatMap((f) => f.layers).find(([p]) => p === part);
+  const P = (part, ms, dy = 0) => { const [, x, y] = placed(part); return { ms, dx: 0, dy, layers: [[part, x, y]] }; };
   const clips = {
     ...raw.clips,
+    // A file dragged over the chat: on guard and up on its toes, waiting for it to drop (Zeca's
+    // gape has the same beats). Without it the warrior stood idle while a bird gaped.
+    gape: { loop: true, frames: [P("f13", 500, -1), P("f13", 400), P("f1", 160), P("f13", 500, -1)] },
     idle: { loop: true, frames: [F("f0", 1400), F("f16", 900, y0 - 1), F("f0", 1600), F("f16", 800, y0 - 1), F("f0", 1200), F("f16", 1000, y0 - 1)] },
   };
   return { ...raw, palette: pal, parts, clips };
