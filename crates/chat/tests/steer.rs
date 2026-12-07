@@ -120,8 +120,10 @@ fn s2_has(sink: &Record, text: &str) -> bool {
 
 struct MockProc;
 impl Process for MockProc {
+    // No pid: a made-up one is signalled as a process group when the connection drops, and -1
+    // there is every process of the user (on CI, the runner itself).
     fn id(&self) -> Option<u32> {
-        Some(1)
+        None
     }
     fn wait(
         &mut self,
