@@ -1,5 +1,5 @@
 # O Nest
-<!-- source: 2eab31c996f7 -->
+<!-- source: 3b0cff91c391 -->
 
 O Nest é a janela do próprio Vults, para quando a ilha fica pequena: o bando inteiro, o
 chat, o que aconteceu e as suas conexões. Abra pelo ícone da bandeja (**Nest…**) ou pela
@@ -237,7 +237,7 @@ recusa. Um resultado atrasado preserva a digitação mais recente. Trocar de con
 microfone do chat e descarta transcrições atrasadas; o encaminhamento de um comando de voz não
 pode assumir uma conversa vazia criada depois.
 
-![O Chat no Nest: a saudação do Zeca com perguntas sugeridas, a lista de conversas e os seletores de modelo, acesso e pasta acima do campo de mensagem](../../assets/nest-chat.png)
+![O Chat no Nest: a saudação do Zeca com perguntas sugeridas, as conversas por dia e os seletores de motor, pasta e acesso no campo de mensagem](../../assets/nest-chat.png)
 
 As ações **Perguntar ao Zeca** no Bando, nas Conexões e na paleta de comandos conferem o
 destinatário atual antes de acrescentar uma pergunta. Elas preservam o texto do rascunho, os
@@ -367,7 +367,11 @@ Pesquisador. Ela é uma lista e seu detalhe, como o Bando: a lista à esquerda, 
 O Zeca é a primeira linha da lista; escolha-o para ligar ou desligar, ou abrir o chat, o visual, a
 memória ou a página dele nas Configurações. Depois vêm os seus especialistas e os modelos prontos,
 primeiro os que esperam por você, depois os que estão trabalhando, cada um com seu estado escrito;
-**Arquivados** abre os arquivados. A busca filtra a lista, e ↑/↓ andam por ela. Numa janela estreita
+**Arquivados** abre os arquivados.
+
+![A aba Especialistas: o Zeca primeiro, os seus especialistas e depois os modelos Developer, Reviewer e Researcher; o detalhe do Developer com as instruções, a atividade ao vivo e as skills fixadas](../../assets/nest-specialists.png)
+
+A busca filtra a lista, e ↑/↓ andam por ela. Numa janela estreita
 o detalhe fica abaixo da lista. Sair de um especialista com mudanças não salvas
 (Cancelar, outra aba, outro tamanho) pergunta antes: **Salvar e sair**, **Descartar e sair** ou
 **Continuar editando**.

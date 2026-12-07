@@ -98,6 +98,9 @@ It is a list and its detail, like the Flock: the list at the left, the one you p
 Zeca is the list's first row; pick him to turn him on or off, or open his chat, his look, his
 memory or his page in Settings. Your specialists follow, then the templates, those waiting for you
 first, then those at work, each with its state in words; **Archived** unfolds the archived ones.
+
+![The Specialists tab: Zeca first, your specialists, then the Developer, Reviewer and Researcher templates; the Developer's detail with its instructions, live activity and pinned skills](../assets/nest-specialists.png)
+
 Search filters the list, and ↑/↓ move through it. In a narrow window the detail sits below the list.
 Leaving a specialist with unsaved changes (Cancel, another tab, another size) asks first:
 **Save and leave**, **Discard and leave** or **Continue editing**.
@@ -355,7 +358,7 @@ check Zeca as their recipient and retain editable text on rejection. A late comm
 newer typing. Changing conversations cancels the chat microphone and discards late transcription;
 voice-command handoff cannot inherit a later empty conversation.
 
-![Chat in the Nest: Zeca's greeting with suggested questions, the conversations list, and the model, access and folder pickers above the composer](../assets/nest-chat.png)
+![Chat in the Nest: Zeca's greeting with suggested questions, the conversations by day, and the engine, folder and access pickers in the composer](../assets/nest-chat.png)
 
 **Ask Zeca** actions in Flock, Connections and the command palette check the current recipient
 before adding a question. They preserve draft text, attachments and source, including text typed

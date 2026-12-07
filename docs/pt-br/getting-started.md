@@ -1,5 +1,5 @@
 # Primeiros passos
-<!-- source: 7b2616d2d08f -->
+<!-- source: 157936056e9f -->
 
 <a id="install"></a>
 
@@ -94,7 +94,7 @@ Você vê o arquivo que vai mudar, o diff exato e um botão **Write the file**; 
 datado, e os hooks de outras ferramentas são mantidos. **Remove hooks…** tira só o que o Vults
 adicionou.
 
-![Settings, Agents: cada agente com o arquivo que o Vults alteraria e Install hooks](../assets/settings-agents.png)
+![Settings, Agents: cada agente neste computador ou em uma distro WSL com o seu estado, e o escolhido com o arquivo que o Vults altera, Reinstall hooks, o status e o uso do Claude](../assets/settings-agents.png)
 
 | Agente | Arquivo | Depois de instalar |
 |---|---|---|

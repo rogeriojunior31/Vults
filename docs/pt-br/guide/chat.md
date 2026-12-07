@@ -1,5 +1,5 @@
 # Conversando com o Zeca
-<!-- source: 3da6123ec4bf -->
+<!-- source: 55a0e78b31b5 -->
 
 Os painéis laterais redimensionáveis seguem o ponteiro que iniciou o arraste, ignoram toques adicionais e encerram o arraste quando a janela perde o foco. O cancelamento preserva a largura atual e mantém os rascunhos. Quando o espaço limita um painel, o arraste e o redimensionamento pelo teclado partem da largura visível; reduzir apenas o espaço disponível não sobrescreve a largura salva. Os controles de redimensionar e recolher usam a mesma cor de foco de teclado que o restante do tema selecionado.
 
@@ -612,7 +612,7 @@ orientação não muda as verificações de permissão. Recolher um cartão nunc
 
 ![O Zeca pergunta no chat antes de rodar um comando](../../assets/island-chat-permission.png)
 
-![Settings, Chat and voice: a sua configuração do Claude Code e do Codex, quem responde os cards do Zeca (Asks first, Your policies, Full access), a memória e o provedor de API](../../assets/settings-chat.png)
+![Settings, Chat: o motor com que as conversas novas começam, o que acontece quando um plano chega ao limite, nomear conversas, o registro de trabalho e a sua configuração do Claude Code e do Codex](../../assets/settings-chat.png)
 
 - Ele lê arquivos daquela pasta livremente.
 - Todo comando e toda edição aparecem na conversa como um card igual ao da própria ilha: o que o Zeca

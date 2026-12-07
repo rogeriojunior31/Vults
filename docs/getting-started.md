@@ -81,7 +81,7 @@ Open **Set up agents…** from the tray icon and click **Install hooks…** next
 file that will change, the exact diff, and a **Write the file** button; a dated backup is taken
 first, and hooks from other tools are kept. **Remove hooks…** takes out only what Vults added.
 
-![Settings, Agents: each agent with the file Vults would change and Install hooks](assets/settings-agents.png)
+![Settings, Agents: each agent on this computer or in a WSL distro with its state, and the one picked with the file Vults changes, Reinstall hooks, its status and Claude usage](assets/settings-agents.png)
 
 | Agent | File | After installing |
 |---|---|---|

@@ -1,5 +1,5 @@
 # Configurações e arquivos
-<!-- source: 85b9a7afc7fc -->
+<!-- source: e40ac319e680 -->
 
 **Search settings**, no topo da barra lateral das Configurações, acha uma linha ou uma página pelo
 começo de qualquer palavra do título ou das palavras que as pessoas usam para ela ("github",
@@ -56,7 +56,7 @@ retidos por etapa. Não acrescenta configuração persistente nem pede permissã
 | Chaveiro do sistema, serviço `io.github.rogeriojunior31.vults`, conta `dictation-keyboard-restore-token` | O token de restauração de teclado RemoteDesktop do ditado, quando há persistência; consumido uma vez, renovado após uma autorização e removido ao desligar a inserção. Nunca fica em arquivo nem é exposto a uma webview |
 | `~/.local/state/vults/logs/` | O log: um arquivo por dia, os últimos cinco são mantidos. Ele registra o que aconteceu (nomes de eventos, decisões, erros), nunca comandos, caminhos ou texto do chat |
 
-![Settings, General: largura, tema e idioma, depois sons, volume, tocando agora, não perturbe e notificações](../../assets/settings-general.png)
+![Settings, General: ajustes rápidos (Zeca ligado, sons, não perturbe, presença, quanto tempo a ilha fica aberta), depois a inicialização](../../assets/settings-general.png)
 
 <a id="where-things-live-windows"></a>
 

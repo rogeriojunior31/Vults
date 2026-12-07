@@ -566,7 +566,7 @@ does not change the permission checks. Collapsing a card never grants access.
 
 ![Zeca asks in the chat before running a command](../assets/island-chat-permission.png)
 
-![Settings, Chat and voice: your Claude Code and Codex setup, who answers Zeca's cards (Asks first, Your policies, Full access), memory and the API provider](../assets/settings-chat.png)
+![Settings, Chat: the engine new conversations start with, what happens when a plan is at its limit, naming conversations, the work log, and your Claude Code and Codex setup](../assets/settings-chat.png)
 
 - It reads files in that folder freely.
 - Every command and every edit shows up in the conversation as a card like the island's own: what
