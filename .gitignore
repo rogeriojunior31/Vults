@@ -10,3 +10,4 @@ app/gen/
 test-results/
 playwright-report/
 __pycache__/
+design/mascots/warriors/sheet.html

@@ -4,6 +4,10 @@ What changed in each release, newest first. Each release's notes on GitHub come 
 
 ## Unreleased
 
+### Changed
+
+- **Specialists**: the eight Vults Warriors are redrawn as pixel art: one body per warrior moved in whole pixels, so standing still they breathe and blink instead of flickering, with a larger head of their own species, clean color masses and a lighter line that keeps the dark ones visible on the island.
+
 ## 0.1.10 (2026-12-06)
 
 ### Fixed
