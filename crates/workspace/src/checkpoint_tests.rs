@@ -15,6 +15,8 @@ fn temp_repo(name: &str) -> PathBuf {
         assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
     };
     run(&["init", "-q", "-b", "main"]);
+    // A runner whose git turns LF into CRLF on checkout must not change what a restore reads.
+    run(&["config", "core.autocrlf", "false"]);
     std::fs::write(dir.join("kept.rs"), "fn kept() {}\n").unwrap();
     std::fs::write(dir.join(".gitignore"), "ignored/\n*.log\n").unwrap();
     run(&["add", "."]);
