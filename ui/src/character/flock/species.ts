@@ -920,6 +920,7 @@ export const SPECIES: Species[] = [
     iucn: "VU",
     length: [96, 115],
     span: [226, 260],
+    size: { rows: 6, cols: 3, span: 12, sun: 7 }, // the stockiest African Gyps, heavier than the griffon
     tall: true,
     neck: [3, "w", "H", "u"],
     palette: {
@@ -1289,10 +1290,10 @@ export const SPECIES: Species[] = [
       p: "#2a2522",
       L: "#b8bccc",
       l: "#8a8ea0",
-      g: "#3d3128",
+      g: "#57483b",
     },
     build(set) {
-      for (const p of BODIES) set.parts[p] = patch(set.parts[p], RUFF, "g");
+      for (const p of BODIES) set.parts[p] = patch(set.parts[p], RUFF.flatMap(([x, y]) => [[x, y], [x - 1, y], [x - 2, y]]), "g"); // the cowl
       set.clips.fly = soar(1, 3200);
       set.clips.idle = slow(set.clips.idle, 1.4);
     },

@@ -22,6 +22,7 @@ import {
 } from "./rig";
 import { SPECIES, sizeOf, type Species } from "./species";
 import { moments } from "./moments";
+import { OUTLINE, atLeast, luma, toward } from "../edge";
 
 export { SPECIES } from "./species";
 export type { Rig } from "./rig";
@@ -123,18 +124,6 @@ function darkRim(set: Rig): void {
 }
 /** Below this luminance a body's black outline is lost on the island. */
 const DARK_BODY = 0.17;
-/** The letters drawn on a bird's silhouette edge: the line and the dark hand's feather tips. */
-const OUTLINE = ["K", "z"] as const;
-/** The color lifted toward white, keeping its hue, until its luminance reaches `floor`. */
-function atLeast(hex: string, floor: number): string {
-  let out = hex;
-  for (let t = 0.02; luma(out) < floor && t <= 1; t += 0.02) out = toward(hex, 255, t);
-  return out;
-}
-function luma(hex: string): number {
-  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-}
 
 /** The shoulder's wing-flick is a small piece drawn on Zeca's own body. A species with a body of
  *  its own (a tall one, a slimmer or repainted one) has no such piece: laid over its back, Zeca's
@@ -160,12 +149,6 @@ const SHOULDER_ROWS = 6;
 const SHOULDER_COLS = 13;
 const sameGrid = (a: string[], b: string[]) => a.length === b.length && a.every((r, i) => r === b[i]);
 
-// The lit edge and the wing's shadow come from the body's color: a species without them would
-// draw Zeca's grey on a brown bird.
-function toward(hex: string, target: number, t: number): string {
-  const channel = (i: number) => Math.round(parseInt(hex.slice(i, i + 2), 16) * (1 - t) + target * t);
-  return "#" + [1, 3, 5].map((i) => channel(i).toString(16).padStart(2, "0")).join("");
-}
 // How far toward black the shadow goes, by the body's luminance: about 0.43 on a black bird and
 // 0.21 on a white one, where a mid-grey diagonal across the back read as a stripe, not a fold.
 function shade(hex: string): number {

@@ -6,6 +6,7 @@ What changed in each release, newest first. Each release's notes on GitHub come 
 
 ### Changed
 
+- **Flock**: on the Nest's dark grey panels the birds' outline turns black (lifted a step instead on black-bodied birds), so their edge no longer melts into the panel; on the island and in light themes nothing changes. The Cape vulture is stockier than the griffon, and the cinereous vulture wears its pale brown cowl.
 - **Flock**: species that differed only in color now differ in shape too: the Himalayan and cinereous vultures are the bulky giants they are, the slender-billed and white-rumped vultures are slimmer, and the lappet-faced vulture carries its massive bill.
 - **Flock**: no species' outline is darker than Zeca's any more, so the bearded, lappet-faced, king, turkey, Egyptian, palm-nut and hooded vultures, among others, keep their silhouette on the island's black instead of melting into it.
 - **Specialists**: the eight Vults Warriors look cleaner: stray pixels are gone, their colors sit in clean masses, their dark edges stay visible on the Nest's grey, and standing still they hold their drawing and breathe instead of flickering between poses. A file dragged over a warrior specialist's chat now gets a warrior on guard, waiting for it, as a bird gapes.

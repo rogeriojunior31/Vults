@@ -12,6 +12,7 @@ import { isLocal, sessionKey } from "../session-key";
 import { Bird, type Shot } from "../character/director";
 import { FrameCache, frameAt, type Clip, type Frame, type SpriteSet } from "../character/sprites";
 import { perchOf } from "../character/zeca";
+import { BandColors, groundOf } from "../character/edge";
 import { clipFor, emoteFor } from "./behavior";
 import { perchedSignature } from "../character/flock";
 import { behaviorOf, fidgetDelay, gestureOf, temperOf } from "../character/flock/temper";
@@ -150,14 +151,8 @@ export class Scene {
   /** One frame cache per species: frames are cached by object, and each set has its own. */
   private readonly caches = new Map<SpriteSet, FrameCache>();
   /** Cached between theme changes; style reads on every frame are expensive. */
-  private colors: ({ wire: string; remote: string; mark?: string } & Record<Tint, string>) | null = null;
-  /** One accent map per color, so a frame at 30 fps allocates none for the bands. */
-  private readonly accents = new Map<string, { A: string }>();
-  private accentOf(color: string): { A: string } {
-    let a = this.accents.get(color);
-    if (!a) this.accents.set(color, (a = { A: color }));
-    return a;
-  }
+  private colors: ({ wire: string; remote: string; mark?: string; ground: string | null } & Record<Tint, string>) | null = null;
+  private readonly accents = new BandColors();
   /** Off screen: birds still follow their sessions, but nothing is drawn. */
   private active = true;
 
@@ -694,12 +689,13 @@ export class Scene {
         wire: v("--wire", "#3a3a40"),
         remote: v("--fg-dim", "#9aa0aa"),
         mark: v("--mark", "#e2e6da"),
+        ground: groundOf(this.canvas),
         ...(Object.fromEntries(TINTS.map((tint) => [tint, v(`--agent-${tint}`, "")])) as Record<Tint, string>),
       };
     }
     const colors = this.colors;
     // Each bird's band in its agent's color; a tool the theme has no color for, "other"'s.
-    const accent = (f: Flock) => this.accentOf(colors[f.tint ?? f.agent] || colors.other);
+    const accent = (f: Flock) => this.accents.of(f.set, colors[f.tint ?? f.agent] || colors.other, colors.ground);
     const { wire, vults, zeca } = this.layout;
     ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
     ctx.fillStyle = colors.wire;
