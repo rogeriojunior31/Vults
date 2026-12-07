@@ -3,14 +3,14 @@
 use crate::NEST;
 
 #[derive(Default)]
-pub(crate) struct RecordQueries {
+struct RecordQueries {
     history: String,
     audit: String,
     projects: String,
 }
 
 impl RecordQueries {
-    pub(crate) fn query(&mut self, tab: &str, query: Option<String>) -> Result<String, String> {
+    fn query(&mut self, tab: &str, query: Option<String>) -> Result<String, String> {
         let kept = match tab {
             "history" => &mut self.history,
             "audit" => &mut self.audit,
@@ -70,7 +70,7 @@ pub(crate) struct FlockPlace {
 }
 
 impl FlockPlace {
-    pub(crate) fn validate(&self) -> Result<(), String> {
+    fn validate(&self) -> Result<(), String> {
         if self.query.chars().count() > 4096
             || !matches!(
                 self.detail.as_str(),
@@ -109,4 +109,76 @@ pub(crate) fn nest_flock_place<R: tauri::Runtime>(
         *kept = Some(place);
     }
     Ok(kept.clone())
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn flock_navigation_is_bounded_and_only_accepts_known_details() {
+        let mut place = super::FlockPlace {
+            query: "\u{754c}".repeat(4096),
+            only_needs: true,
+            status: None,
+            detail: "context".into(),
+            change: None,
+        };
+        assert!(place.validate().is_ok());
+        place.query.push('x');
+        assert!(place.validate().is_err());
+        place.query.clear();
+        for detail in ["session", "diff", "activity", "context", "zeca"] {
+            place.detail = detail.into();
+            assert!(place.validate().is_ok());
+        }
+        for status in ["working", "failed", "quiet"] {
+            place.status = Some(status.into());
+            assert!(place.validate().is_ok());
+        }
+        place.status = Some("unknown".into());
+        assert!(place.validate().is_err());
+        place.status = None;
+        place.detail = "unknown".into();
+        assert!(place.validate().is_err());
+        place.detail = "diff".into();
+        place.change = Some(super::FlockChange {
+            owner: "claude:one".into(),
+            step: 0,
+            focused: true,
+        });
+        assert!(place.validate().is_err());
+        place.change.as_mut().unwrap().step = 1;
+        assert!(place.validate().is_ok());
+        place.change.as_mut().unwrap().owner = "x".repeat(4097);
+        assert!(place.validate().is_err());
+        place.change.as_mut().unwrap().owner.clear();
+        assert!(place.validate().is_err());
+        let old: super::FlockPlace =
+            serde_json::from_str(r#"{"query":"Alpha","onlyNeeds":false,"detail":"diff"}"#).unwrap();
+        assert!(old.change.is_none());
+    }
+
+    #[test]
+    fn record_searches_survive_recreation_and_remain_separate_and_bounded() {
+        let mut searches = super::RecordQueries::default();
+        assert_eq!(searches.query("history", None).unwrap(), "");
+        searches.query("history", Some(" Alpha ".into())).unwrap();
+        searches.query("audit", Some("git status".into())).unwrap();
+        searches.query("projects", Some("feature/login".into())).unwrap();
+        assert_eq!(searches.query("history", None).unwrap(), " Alpha ");
+        assert_eq!(searches.query("audit", None).unwrap(), "git status");
+        assert_eq!(searches.query("projects", None).unwrap(), "feature/login");
+        assert!(searches.query("cost", Some("bad".into())).is_err());
+        searches.query("history", Some("\u{754c}".repeat(4096))).unwrap();
+        assert!(searches.query("history", Some("x".repeat(4097))).is_err());
+        assert_eq!(searches.query("history", None).unwrap(), "\u{754c}".repeat(4096));
+        searches.query("history", Some(String::new())).unwrap();
+        assert_eq!(searches.query("history", None).unwrap(), "");
+        assert_eq!(searches.query("audit", None).unwrap(), "git status");
+        assert_eq!(searches.query("projects", None).unwrap(), "feature/login");
+        assert!(searches.query("projects", Some("x".repeat(4097))).is_err());
+        assert_eq!(searches.query("projects", None).unwrap(), "feature/login");
+        searches.query("projects", Some(String::new())).unwrap();
+        assert_eq!(searches.query("projects", None).unwrap(), "");
+        assert_eq!(searches.query("audit", None).unwrap(), "git status");
+    }
 }
