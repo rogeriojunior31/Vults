@@ -96,6 +96,7 @@ export const SETTINGS_INDEX: { place: string; title: string }[] = [
   { place: "labs", title: "Qwen Code in the chat" },
   { place: "labs", title: "Copilot CLI in the chat" },
   { place: "labs", title: "Kimi Code in the chat" },
+  { place: "labs", title: "Grok Build in the chat" },
   { place: "labs", title: "Agents in WSL" },
   { place: "labs", title: "Preview window" },
   { place: "labs", title: "Resume after a usage limit" },

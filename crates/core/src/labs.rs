@@ -12,6 +12,8 @@ pub enum Lab {
     AcpCopilot,
     /// Kimi Code as a chat engine (ACP), not yet checked with a live turn.
     AcpKimi,
+    /// Grok Build as a chat engine (ACP), not yet checked with a live turn.
+    AcpGrok,
     /// Agents inside a WSL distro, through a bridge in the distro (docs/dev/wsl.md). Off, no
     /// `wsl.exe` is ever started.
     Wsl,
@@ -63,6 +65,14 @@ pub const LABS: &[Entry] = &[
         id: "acp-kimi",
         name: "Kimi Code in the chat",
         about: "Offer Kimi Code as an engine of Zeca's chat. It speaks the Agent Client Protocol and has not been checked with a live turn yet: a failed turn may look finished.",
+        restart: false,
+        requires: None,
+    },
+    Entry {
+        lab: Lab::AcpGrok,
+        id: "acp-grok",
+        name: "Grok Build in the chat",
+        about: "Offer Grok Build as an engine of Zeca's chat and of specialists. It speaks the Agent Client Protocol; a turn, a command's card and a specialist were checked with Grok Build 2.0.13. Sign in first with grok login in a terminal.",
         restart: false,
         requires: None,
     },
@@ -120,6 +130,7 @@ impl Lab {
             "qwen" => Some(Self::AcpQwen),
             "copilot" => Some(Self::AcpCopilot),
             "kimi" => Some(Self::AcpKimi),
+            "grok" => Some(Self::AcpGrok),
             _ => None,
         }
     }
@@ -187,6 +198,8 @@ mod tests {
         chosen.insert("acp-kimi".to_string(), true);
         assert!(on(&chosen, Lab::AcpKimi));
         assert_eq!(Lab::of_acp("kimi"), Some(Lab::AcpKimi));
+        assert!(!on(&chosen, Lab::AcpGrok));
+        assert_eq!(Lab::of_acp("grok"), Some(Lab::AcpGrok));
         assert_eq!(Lab::of_acp("opencode"), None, "a checked engine is not a lab");
         // WSL is off until chosen: nothing of it starts by itself.
         assert!(!on(&chosen, Lab::Wsl));

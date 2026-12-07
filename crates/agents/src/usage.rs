@@ -12,6 +12,7 @@ pub enum PlanAgent {
     Claude,
     Codex,
     Antigravity,
+    Grok,
 }
 
 impl PlanAgent {

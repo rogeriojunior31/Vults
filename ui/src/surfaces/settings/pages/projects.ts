@@ -2,7 +2,7 @@ import { Bridge, type ProjectPrefs } from "../../../bridge";
 import { SPECIES } from "../../../character/flock";
 import { el } from "../../../dom";
 import { t } from "../../../i18n";
-import { button, confirmed, toggle } from "../pieces";
+import { button, confirmed, summary, toggle } from "../pieces";
 import type { SettingsPageContext } from "./context";
 import { dropdown, readState } from "./controls";
 import { emptyState } from "../empty-perch";
@@ -37,7 +37,7 @@ function conversationDefaults(cwd: string): HTMLElement {
     editor.load(cwd);
     defaultsEditors.set(cwd, editor);
   }
-  const fold = el("details", { class: "row-more project-defaults" }, el("summary", { text: t("Conversations in this project") }), editor.element);
+  const fold = el("details", { class: "row-more project-defaults" }, summary(t("Conversations in this project")), editor.element);
   fold.open = openDefaults.has(cwd);
   fold.addEventListener("toggle", () => (fold.open ? openDefaults.add(cwd) : openDefaults.delete(cwd)));
   return fold;
@@ -84,7 +84,7 @@ export function projectsPage(ctx: SettingsPageContext): HTMLElement[] {
           el(
             "details",
             { class: "row-more" },
-            el("summary", { text: t("What each choice does") }),
+            summary(t("What each choice does")),
             el("p", { text: t("Muted: no sounds or notifications, except on cards. Pinned: shown first. Hidden: off the island, except its cards. Bird: one species for all its sessions, or Automatic.") }),
           ),
         ]

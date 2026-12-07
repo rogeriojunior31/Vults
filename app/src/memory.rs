@@ -173,9 +173,7 @@ pub async fn memory_command(
     let state = crate::chat::front(&app);
     let _recipient = state.companion_command(generation, folder.as_deref())?;
     if !crate::settings::memory(&app) {
-        return Ok(Some(said(
-            "Turn on Zeca's memory in Settings, Memory, first.",
-        )));
+        return Ok(Some(said("Turn on Zeca's memory in Settings, Memory, first.")));
     }
     let (forget, rest) = (verb == "/forget", rest.trim().to_string());
     let folder = folder.map(PathBuf::from).filter(|d| d.is_absolute());

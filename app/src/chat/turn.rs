@@ -44,7 +44,11 @@ pub(crate) async fn send(
     origin.check(&app)?;
     let reserved = origin.reserve(&state)?;
     #[cfg(any(target_os = "linux", windows))]
-    let voice_source = if let Some(chat) = &reserved {
+    // Only a voice command was aimed at the companion's draft; a specialist, a resume or a
+    // scheduled run also reserves the chat but runs on its own engine.
+    let voice_source = if origin.is_voice()
+        && let Some(chat) = &reserved
+    {
         let draft = state
             .read_slot(|slot| slot.draft.clone())
             .map_err(|_| "Chat draft is busy.")?;

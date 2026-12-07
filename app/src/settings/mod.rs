@@ -177,8 +177,7 @@ pub struct Settings {
     /// Seconds the open island waits, once the pointer leaves, before folding.
     #[serde(default = "fold_after")]
     pub fold_after: u32,
-    /// Hovering opens the island all the way, not only the pill. Off until the user turns it on
-    /// (from version 11).
+    /// Hovering opens the island all the way, not only the pill. Off until turned on (version 11).
     #[serde(default)]
     pub open_on_hover: bool,
     /// Permissions the user chose to always allow (exact tool and target, per project), on this
@@ -329,8 +328,7 @@ pub struct Settings {
     /// always sound; where the active window cannot be read, nothing changes.
     #[serde(default = "yes")]
     pub quiet_when_watching: bool,
-    /// The computer does not suspend while agents work (a logind `sleep` inhibitor; the screen
-    /// still locks).
+    /// The computer does not suspend while agents work (a logind `sleep` inhibitor; the screen still locks).
     #[serde(default = "yes")]
     pub keep_awake: bool,
     /// Zeca, the companion who chats and listens. Off, the flock still works (ADR 0005).
@@ -369,12 +367,10 @@ pub struct Settings {
     /// Keep the local history of agent turns, for Settings → Activity (from version 13).
     #[serde(default = "yes")]
     pub history: bool,
-    /// The Monday of the last week whose recap card was read, so it never comes back (from
-    /// version 14).
+    /// The Monday of the last week whose recap card was read, so it never comes back (version 14).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub recap_shown_week: Option<String>,
-    /// The language the app speaks (`en`, `pt-BR`, `es`, `zh`); absent follows the system (from
-    /// version 15).
+    /// The language the app speaks (`en`, `pt-BR`, `es`, `zh`); absent follows the system (version 15).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub language: Option<String>,
     #[serde(default)]
@@ -387,6 +383,9 @@ pub struct Settings {
     /// Read Antigravity's plan usage (`agy usage`) every few minutes, through the network gate.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub antigravity_usage: Option<bool>,
+    /// Read Grok Build's plan limit (`grok usage`) every few minutes, through the network gate.
+    #[serde(default)]
+    pub grok_usage: bool,
     /// Read Claude Code allowance through its native CLI, independently of statusLine.
     #[serde(default)]
     pub claude_usage: bool,
@@ -753,6 +752,7 @@ impl Default for Settings {
             theme: Theme::Dark,
             codex_usage: None,
             antigravity_usage: None,
+            grok_usage: false,
             claude_usage: false,
             claude_resets: false,
             price_updates: false,

@@ -16,6 +16,8 @@ mod dirs;
 pub mod driver;
 mod droid;
 mod gemini;
+mod grok;
+pub mod grok_usage;
 mod hermes;
 pub mod install;
 mod kimi;
@@ -57,6 +59,7 @@ pub use cursor::Cursor;
 pub use dirs::{DIR_VARS, Dirs, codex_home, set_shell_env, shell_env};
 pub use droid::Droid;
 pub use gemini::Gemini;
+pub use grok::Grok;
 pub use hermes::HERMES;
 pub use kimi::KIMI;
 pub use opencode::OPENCODE;
@@ -212,7 +215,7 @@ pub fn hook_command(hook_exe: &Path, agent: &str, event: &str) -> String {
 pub enum WindowsShell {
     /// `cmd /c`: Antigravity, Droid, Kimi, and Qwen started outside Git Bash.
     Cmd,
-    /// PowerShell: Cursor, and Copilot's `powershell` key.
+    /// PowerShell: Cursor, Grok, and Copilot's `powershell` key.
     PowerShell,
 }
 

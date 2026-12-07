@@ -297,6 +297,13 @@ pub(crate) fn specialist_from_defaults(
                 .ok_or("Antigravity is not available on this computer.")?;
             (Provider::Acp(agy.name), None)
         }
+        ExecutionDefaults::Grok { model, effort } => {
+            spec.model = model.clone();
+            spec.effort = effort.as_deref().and_then(vults_chat::Effort::parse);
+            let grok =
+                vults_chat::acp::agent("grok").ok_or("Grok Build is not available on this computer.")?;
+            (Provider::Acp(grok.name), None)
+        }
     };
     Chat::specialist_for(provider, spec, None, None, api, specialist_brief(profile))
 }
@@ -332,7 +339,9 @@ pub(crate) fn best_defaults(
             effort: effort(Provider::Codex, model.as_deref(), e),
             model: model.clone(),
         },
-        same @ (ExecutionDefaults::Api { .. } | ExecutionDefaults::Antigravity { .. }) => same.clone(),
+        same @ (ExecutionDefaults::Api { .. }
+        | ExecutionDefaults::Antigravity { .. }
+        | ExecutionDefaults::Grok { .. }) => same.clone(),
     }
 }
 
@@ -342,6 +351,13 @@ pub(crate) fn new_specialist(
     defaults: &vults_store::profiles::ExecutionDefaults,
     dir: PathBuf,
 ) -> Result<Chat, String> {
+    // Grok Build runs an agent only while its Lab is on, as it joins Zeca's chat: a saved choice
+    // outlives the Lab being turned off.
+    if matches!(defaults, vults_store::profiles::ExecutionDefaults::Grok { .. })
+        && !crate::settings::lab(app, vults_core::labs::Lab::AcpGrok)
+    {
+        return Err("Grok Build is in Labs: turn it on in Settings → Labs to use it for an agent.".into());
+    }
     if dir == paths::chat_dir() {
         std::fs::create_dir_all(&dir).map_err(|_| "Could not prepare the agent conversation folder.")?;
     }
@@ -365,7 +381,7 @@ fn filled_defaults(
     let (models, model, effort) = match defaults {
         D::Claude { model, effort } => (CLAUDE_MODELS.lock().ok().and_then(|m| m.clone()), model, effort),
         D::Codex { model, effort } => (CODEX_MODELS.lock().ok().and_then(|m| m.clone()), model, effort),
-        D::Api { .. } | D::Antigravity { .. } => return defaults.clone(),
+        D::Api { .. } | D::Antigravity { .. } | D::Grok { .. } => return defaults.clone(),
     };
     let pick = filled(
         crate::settings::Pick {

@@ -291,6 +291,17 @@ fn conversation_choices_preserve_the_draft_and_profile_and_fence_old_actions() {
     };
     let codex = specialist_from_defaults(&profile, &defaults, paths::chat_dir(), None).unwrap();
     assert_eq!(codex.provider(), Provider::Codex);
+    let grok = ExecutionDefaults::Grok {
+        model: None,
+        effort: None,
+    };
+    assert_eq!(
+        best_defaults(&grok, None),
+        grok,
+        "Grok Build keeps its own default model"
+    );
+    let grok = specialist_from_defaults(&profile, &grok, paths::chat_dir(), None).unwrap();
+    assert_eq!(grok.provider(), Provider::Acp("grok"));
     let directory = std::env::temp_dir().join(format!("vults-codex-profile-resume-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&directory);
     let mut store = vults_store::Store::open(&directory).unwrap();

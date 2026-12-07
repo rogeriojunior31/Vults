@@ -2330,11 +2330,11 @@ impl Chat {
 }
 
 fn specialist_ready(spec: &Spec, provider: Provider) -> bool {
-    // Antigravity keeps its own sign-in; no Zeca tools and the brief alone isolate it (AcpDriver).
-    (matches!(
-        provider,
-        Provider::Claude | Provider::ClaudeApi | Provider::Acp("antigravity")
-    ) || (provider == Provider::Codex && spec.state_dir.as_ref().is_some_and(|p| p.is_absolute())))
+    // Antigravity and Grok Build keep their own sign-in; no Zeca tools and the brief alone isolate
+    // them (AcpDriver, drivers::SPECIALIST_ACP).
+    (matches!(provider, Provider::Claude | Provider::ClaudeApi)
+        || matches!(provider, Provider::Acp(a) if drivers::SPECIALIST_ACP.contains(&a))
+        || (provider == Provider::Codex && spec.state_dir.as_ref().is_some_and(|p| p.is_absolute())))
         && spec.settings == Settings::Isolated
         && spec.mcp_config.is_none()
         && spec.add_dirs.is_empty()

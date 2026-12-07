@@ -1,5 +1,5 @@
 # Conversando com o Zeca
-<!-- source: 44cacc630bd6 -->
+<!-- source: 3da6123ec4bf -->
 
 Os painéis laterais redimensionáveis seguem o ponteiro que iniciou o arraste, ignoram toques adicionais e encerram o arraste quando a janela perde o foco. O cancelamento preserva a largura atual e mantém os rascunhos. Quando o espaço limita um painel, o arraste e o redimensionamento pelo teclado partem da largura visível; reduzir apenas o espaço disponível não sobrescreve a largura salva. Os controles de redimensionar e recolher usam a mesma cor de foco de teclado que o restante do tema selecionado.
 
@@ -820,8 +820,12 @@ Uma falha ao iniciar isoladamente nunca usa outro executor ou um caminho CLI sem
 Especialistas Antigravity rodam o agente Antigravity instalado via ACP, com o login dele. As instruções
 fixadas são as únicas instruções, a memória e as ferramentas do Zeca nunca são oferecidas, e a autorização
 de GitHub do perfil ainda não chega a ele.
+Especialistas Grok Build rodam o agente `grok` instalado via ACP do mesmo jeito, com o login dele
+(`grok login`), enquanto **Settings → Labs → Grok Build in the chat** estiver ligado: as instruções
+vão na primeira mensagem da conversa, a memória e as ferramentas do Zeca nunca são oferecidas, e com o
+Lab desligado um especialista Grok Build não começa e diz por quê.
 O botão do motor de um especialista abre o mesmo seletor do chat do Zeca: Claude Code, Codex,
-Antigravity e um provedor API configurado, cada um com seus modelos e esforço. Depois que a conversa
+Antigravity, Grok Build (com o Lab ligado) e um provedor API configurado, cada um com seus modelos e esforço. Depois que a conversa
 começa, um novo modelo ou esforço do mesmo motor vale para a próxima mensagem, com as mesmas instruções
 e a mesma sessão, e reabrir a conversa o mantém (um especialista via API mantém o modelo com que
 começou). Outro motor continua com as mesmas instruções e mensagens, a partir do que já foi dito; um

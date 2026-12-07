@@ -7,6 +7,7 @@
   --usage-codex: var(--agent-codex);
   --usage-opencode: var(--agent-opencode);
   --usage-antigravity: var(--agent-other);
+  --usage-grok: var(--agent-grok);
   --hatch: repeating-linear-gradient(135deg, color-mix(in srgb, var(--fg-muted) 38%, transparent) 0 1.5px, transparent 1.5px 6px);
 }
 [data-theme="light"] :is(.usage-page, .plans) { --usage-antigravity: #6a4fc8; }
@@ -166,6 +167,7 @@
 .plan-card[data-agent="claude"] { --plan-color: var(--usage-claude); }
 .plan-card[data-agent="codex"] { --plan-color: var(--usage-codex); }
 .plan-card[data-agent="antigravity"] { --plan-color: var(--usage-antigravity); }
+.plan-card[data-agent="grok"] { --plan-color: var(--usage-grok); }
 .plan-card .plan-bar { height: 12px; }
 .plan-card .plan-fill.normal { background: var(--plan-color); }
 .plan-card .plan-figure { font-size: 20px; font-weight: 650; letter-spacing: -.01em; }

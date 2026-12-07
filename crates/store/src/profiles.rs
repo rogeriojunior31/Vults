@@ -45,6 +45,12 @@ pub enum ExecutionDefaults {
         model: Option<String>,
         effort: Option<String>,
     },
+    /// Grok Build over ACP (`grok … agent stdio`), the same way. A new tag: older rows never
+    /// name it and keep reading as they were.
+    Grok {
+        model: Option<String>,
+        effort: Option<String>,
+    },
     Api {
         provider: String,
         model: Option<String>,
@@ -63,7 +69,8 @@ impl ExecutionDefaults {
         let (model, effort) = match self {
             Self::Claude { model, effort }
             | Self::Codex { model, effort }
-            | Self::Antigravity { model, effort } => (model, effort.as_deref()),
+            | Self::Antigravity { model, effort }
+            | Self::Grok { model, effort } => (model, effort.as_deref()),
             Self::Api { provider, model } => {
                 if provider.is_empty()
                     || provider.len() > 64
@@ -735,6 +742,24 @@ mod state_tests {
             )
             .is_err()
         );
+    }
+    #[test]
+    fn grok_defaults_round_trip_beside_older_rows() {
+        let dir = crate::temp("profile-state-grok");
+        let mut s = Store::open(&dir).unwrap();
+        let json = |d: &ExecutionDefaults| serde_json::to_string(d).unwrap();
+        let grok = r#"{"executor":"grok","model":"grok-code-fast-1","effort":"high"}"#;
+        let defaults = serde_json::from_str(grok).unwrap();
+        s.agent_profile_state_set("developer", 0, &StateChange::Defaults { defaults })
+            .unwrap();
+        // A row saved before Grok existed, written as the store wrote it then.
+        let older = r#"{"executor":"antigravity","model":null,"effort":"low"}"#;
+        let insert = "INSERT INTO agent_profile_state(profile_key,version,defaults,archived) VALUES('reviewer',1,?1,0)";
+        s.conn.execute(insert, [older]).unwrap();
+        drop(s);
+        let s = Store::open(&dir).unwrap();
+        assert_eq!(json(&s.agent_profile_state("developer").unwrap().defaults), grok);
+        assert_eq!(json(&s.agent_profile_state("reviewer").unwrap().defaults), older);
     }
     #[test]
     fn migration_adds_no_default_authority_and_keeps_existing_profiles() {

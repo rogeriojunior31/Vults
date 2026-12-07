@@ -336,6 +336,9 @@ resets of its limit, Records says how many are left and when the next expires; V
 - **Antigravity**: with **Settings → Agents → Antigravity usage** on, `agy usage` is asked every few
   minutes, never while the screen is locked. It reaches Google through your agy, so it is off on a new
   install; an update keeps it on where agy was installed, as earlier versions read it.
+- **Grok Build**: with **Settings → Agents → Grok usage** on, `grok usage` is asked every few minutes,
+  never while the screen is locked, for the plan's weekly limit. Grok asks its own service, so it is
+  off until you turn it on.
 - **Claude Code** (Pro or Max): it reports usage only to a status line, so installing the hooks adds
   one of ours, which runs yours if you have one ([how](../reference/settings.md#agent-configs-vults-edits)).
   The numbers arrive after a session's first reply.

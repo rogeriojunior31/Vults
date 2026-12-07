@@ -34,6 +34,7 @@ const PROVIDERS: [string, { name: string; color: string }][] = [
   ["codex", { name: "Codex", color: "var(--usage-codex)" }],
   ["antigravity", { name: "Antigravity", color: "var(--usage-antigravity)" }],
   ["opencode", { name: "OpenCode", color: "var(--usage-opencode)" }],
+  ["grok", { name: "Grok Build", color: "var(--usage-grok)" }],
 ];
 const ORDER = new Map(PROVIDERS.map(([id], i) => [id, i]));
 const KNOWN = new Map(PROVIDERS);

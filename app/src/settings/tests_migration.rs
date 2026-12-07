@@ -106,6 +106,7 @@ fn the_file_0_1_0_writes_loads_with_every_field() {
         theme: Theme::Dark,
         codex_usage: None,
         antigravity_usage: None,
+        grok_usage: false,
         claude_usage: false,
         claude_resets: false,
         price_updates: false,

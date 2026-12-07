@@ -18,6 +18,7 @@ Declarative capabilities generated from `crates/agents/src/caps.rs` and `crates/
 | `cursor` | Cursor | - | terminal | terminal | lines | - | - | - |
 | `droid` | Factory Droid | - | terminal | terminal | lines | - | - | - |
 | `kimi` | Kimi Code | acp | terminal | terminal | lines | - | - | - |
+| `grok` | Grok Build | acp | terminal | terminal | lines | - | - | - |
 
 ## Chat Driver Capabilities
 
@@ -30,6 +31,7 @@ Declarative capabilities generated from `crates/agents/src/caps.rs` and `crates/
 | `qwen` | Qwen Code | - | - | - | - | yes | yes | - | - |
 | `copilot` | Copilot CLI | - | - | - | - | yes | yes | - | - |
 | `kimi` | Kimi Code | - | - | - | - | yes | yes | - | - |
+| `grok` | Grok Build | - | - | - | - | yes | yes | - | - |
 | `api` | API Provider | - | - | - | - | - | - | - | yes |
 
 ## Surface Capabilities

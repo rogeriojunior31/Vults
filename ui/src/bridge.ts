@@ -200,7 +200,7 @@ export interface UpdateStatus {
 }
 
 export interface UsageWindow {
-  agent: AgentKind | "antigravity";
+  agent: AgentKind | "antigravity" | "grok";
   /** The window's length: 300 is 5 hours, 10080 a week. */
   minutes: number;
   used_percent: number;
@@ -421,7 +421,7 @@ export type TraceRow = {
 };
 /** How a plan's figures were last read. Epoch seconds; none is unknown, never zero. */
 export type PlanSource = {
-  agent: "claude" | "codex" | "antigravity";
+  agent: "claude" | "codex" | "antigravity" | "grok";
   on: boolean;
   plan: string | null;
   read_at: number | null;
@@ -907,7 +907,7 @@ export const Bridge = {
   /** Where the other sessions' birds are drawn from; their birds are drawn again at once. */
   setFlock: (flock: Flock) => Bridge.applySettingsPatch({ field: "flock", value: flock }),
   setNowPlaying: (on: boolean) => Bridge.applySettingsPatch({ field: "nowPlaying", value: on }),
-  setCodexUsage: (on: boolean) => Bridge.applySettingsPatch({ field: "codexUsage", value: on }), setAntigravityUsage: (on: boolean) => Bridge.applySettingsPatch({ field: "antigravityUsage", value: on }),
+  setCodexUsage: (on: boolean) => Bridge.applySettingsPatch({ field: "codexUsage", value: on }), setAntigravityUsage: (on: boolean) => Bridge.applySettingsPatch({ field: "antigravityUsage", value: on }), setGrokUsage: (on: boolean) => Bridge.applySettingsPatch({ field: "grokUsage", value: on }),
   setClaudeUsage: (on: boolean) => Bridge.applySettingsPatch({ field: "claudeUsage", value: on }),
   setClaudeResets: (on: boolean) => Bridge.applySettingsPatch({ field: "claudeResets", value: on }),
   setPriceUpdates: (on: boolean) => Bridge.applySettingsPatch({ field: "priceUpdates", value: on }),

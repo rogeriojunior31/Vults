@@ -1,6 +1,7 @@
 // Modals, capability matrix and safe profile export for the Specialists Studio.
 import type { ChatAccess } from "../../bridge";
 import { chatCaps } from "../../capabilities.gen";
+import { executorEngine } from "../../chat/executor";
 import { el } from "../../dom";
 import { locale, t } from "../../i18n";
 import { icon, type IconName } from "../../island/icons";
@@ -66,8 +67,8 @@ export function openModalShell(title: string, iconName: IconName, bodyNodes: HTM
 }
 
 /** Capability badges driven strictly by chatCaps() rather than executor names. */
-/** The capability row a profile's executor reads: a local model is an API, Antigravity an ACP agent. */
-export const capsOf = (executor: string) => chatCaps(executor === "local" ? "api" : executor === "antigravity" ? "acp:antigravity" : executor);
+/** The capability row a profile's executor reads: a local model is an API, Antigravity and Grok Build ACP agents. */
+export const capsOf = (executor: string) => chatCaps(executorEngine(executor));
 
 export function renderCapsMatrix(executor: string): HTMLElement {
   const caps = capsOf(executor);

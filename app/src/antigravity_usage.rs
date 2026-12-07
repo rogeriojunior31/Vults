@@ -9,7 +9,7 @@ use vults_agents::usage::Window;
 
 const USAGE_TIMEOUT: Duration = Duration::from_secs(10);
 
-fn search_paths() -> Option<OsString> {
+pub(crate) fn search_paths() -> Option<OsString> {
     vults_agents::shell_env()
         .into_iter()
         .find(|(k, _)| k.eq_ignore_ascii_case("PATH"))

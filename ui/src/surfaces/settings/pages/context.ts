@@ -106,6 +106,7 @@ export interface SettingsState {
   nowPlaying: boolean;
   codexUsage: boolean;
   antigravityUsage: boolean;
+  grokUsage: boolean;
   claudeUsage: boolean;
   priceUpdates: boolean;
   usageKeepDays: number;

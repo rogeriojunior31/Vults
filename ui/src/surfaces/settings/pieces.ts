@@ -334,8 +334,13 @@ export function settingsRow(spec: SettingsRow): HTMLElement {
   return row(spec.title, spec.about, spec.control, spec);
 }
 
+/** A fold's summary: the Lucide chevron, turned a quarter when open (as the Room's folds), then its words. */
+export function summary(text: string): HTMLElement {
+  return el("summary", {}, icon("chevron", 13, 2), el("span", { text }));
+}
+
 export function disclosure(title: string, ...content: HTMLElement[]): HTMLDetailsElement {
-  const details = el("details", { class: "settings-disclosure" }, el("summary", { text: title }), el("div", { class: "disclosure-body" }, ...content));
+  const details = el("details", { class: "settings-disclosure" }, summary(title), el("div", { class: "disclosure-body" }, ...content));
   details.dataset.setting = title;
   return details;
 }

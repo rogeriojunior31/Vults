@@ -68,12 +68,13 @@ Native validation example with synthetic totals; these figures are not the reade
 Subscription costs are shown at API prices; they are not an extra charge to your plan.
 Missing measurements stay unknown. Existing spend history remains readable.
 
-**Usage on this computer**, at the top, is what Claude Code, Codex, OpenCode and Antigravity used
-here, read every ten minutes from their own logs (`~/.claude/projects`, `~/.codex/sessions`) and
+**Usage on this computer**, at the top, is what Claude Code, Codex, OpenCode, Antigravity and Grok
+Build used here, read every ten minutes from their own logs (`~/.claude/projects`, `~/.codex/sessions`),
 databases (OpenCode's `opencode.db` in `~/.local/share/opencode`, one per Antigravity conversation in
-`~/.gemini/antigravity-cli/conversations`, opened read-only), sessions Vults never watched included.
+`~/.gemini/antigravity-cli/conversations`, opened read-only) and Grok's `usage.json` beside each
+session in `~/.grok/agent-host/sessions`, sessions Vults never watched included.
 OpenCode's models show as `<provider>/<model>` and are priced by that provider; Antigravity's Gemini
-models by Google. Only the token counts are kept (90 days); what was said stays in the agents' files
+models by Google, Grok's by xAI. Only the token counts are kept (90 days); what was said stays in the agents' files
 and nothing leaves the computer. Choose **Cost** or **Tokens** and 24 hours (by hour) or 7, 30 or 90 days
 (by day): the total, a chart, each provider's share, tiles for the tokens processed, cached and
 fresh input, output and what the cache saved, and a table by model with a bar for each model's share.
@@ -107,7 +108,8 @@ Zeca's Chat, summaries and sleep have their own limits and are not counted in th
 
 **Activity → Plans** shows each plan Vults can read, one card per provider with its mark: Claude
 Code's (with **Settings → Agents → Claude usage** on, or from a session's status line) and Codex's
-(with **Settings → Agents → Codex usage** on). Vults asks the CLIs themselves, through the network
+(with **Settings → Agents → Codex usage** on), and Antigravity's and Grok Build's with their own
+switches when installed. Vults asks the CLIs themselves, through the network
 gate; for the windows it never reads a sign-in (Claude's banked resets, below, are the one
 exception). Each card names the plan (Pro, Max, Plus…) when the CLI says it, and
 how fresh its figures are: *Read 2 min ago*, *From the status line*, or *Stale* when the last read

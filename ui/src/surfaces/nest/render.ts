@@ -1186,7 +1186,7 @@ export function createNest(
     commandContextChanged: dictationArea.commandContextChanged,
     meetingsErased: dictationArea.meetingsErased,
     spendChanged,
-    setZeca, setLabs: (on: Record<string, boolean>) => { labs = on; profiles.labsChanged(); },
+    setZeca, setLabs: (on: Record<string, boolean>) => { labs = on; profiles.labsChanged(on); },
     routinesChanged: () => profiles.routinesChanged(), open, current: currentPlace,
     setFull, setSound: head.setSound, setMedia: head.setMedia,
     setSpecies: (id) => { setZecaSpecies(id); foot.setSpecies(id); zecaCard.relabel(); paintPortrait(); },

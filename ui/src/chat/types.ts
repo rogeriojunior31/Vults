@@ -291,6 +291,8 @@ export const REFERENCE_ERRORS = new Set([
   tk("An API specialist works without a project. Start a new conversation to use it."),
   tk("This conversation already runs there."),
   tk("Antigravity is not available on this computer."),
+  tk("Grok Build is not available on this computer."),
+  tk("Grok Build is in Labs: turn it on in Settings → Labs to use it for an agent."),
   tk("That folder no longer exists. Choose another one."),
   tk("This Codex conversation belongs to another login or its local runtime is missing. Start a new conversation."),
   tk("Sign in to Codex with ChatGPT in your terminal, then try again."),

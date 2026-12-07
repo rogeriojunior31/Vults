@@ -119,6 +119,12 @@ pub fn antigravity_usage(app: &AppHandle) -> bool {
         .unwrap_or(false)
 }
 
+/// Is the Grok Build usage read (`grok usage`) switched on?
+pub fn grok_usage(app: &AppHandle) -> bool {
+    let state = app.state::<SettingsState>();
+    state.0.lock().is_ok_and(|s| s.grok_usage)
+}
+
 /// Independent opt-in: statusLine stays local and works even with this switch off.
 pub fn claude_usage(app: &AppHandle) -> bool {
     app.state::<SettingsState>()

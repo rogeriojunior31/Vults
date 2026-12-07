@@ -1,5 +1,5 @@
 # Atividade
-<!-- source: 43fded517d70 -->
+<!-- source: eae2eea6d9d5 -->
 
 Week compara os números com a semana anterior do calendário, mostra os turnos registrados por
 agente e identifica os meses e dias da semana na grade anual. Uma base de comparação ausente ou
@@ -77,12 +77,13 @@ Exemplo de validação nativa com totais sintéticos; esses números não são o
 planos ficam em [Planos](#plans). Custos de assinatura aparecem a preços de API; não são uma cobrança adicional do plano.
 Medições ausentes continuam desconhecidas. O histórico de gastos existente continua legível.
 
-**Uso neste computador**, no topo, é o que o Claude Code, o Codex, o OpenCode e o Antigravity usaram
-aqui, lido a cada dez minutos dos próprios logs (`~/.claude/projects`, `~/.codex/sessions`) e bancos
-de dados deles (o `opencode.db` do OpenCode em `~/.local/share/opencode`, um por conversa do
-Antigravity em `~/.gemini/antigravity-cli/conversations`, abertos só para leitura), incluindo sessões
+**Uso neste computador**, no topo, é o que o Claude Code, o Codex, o OpenCode, o Antigravity e o Grok
+Build usaram aqui, lido a cada dez minutos dos próprios logs (`~/.claude/projects`, `~/.codex/sessions`),
+bancos de dados (o `opencode.db` do OpenCode em `~/.local/share/opencode`, um por conversa do
+Antigravity em `~/.gemini/antigravity-cli/conversations`, abertos só para leitura) e do `usage.json`
+que o Grok guarda ao lado de cada sessão em `~/.grok/agent-host/sessions`, incluindo sessões
 que o Vults não acompanhou. Os modelos do OpenCode aparecem como `<provedor>/<modelo>` e têm o preço
-desse provedor; os modelos Gemini do Antigravity, o do Google. Só as contagens de tokens são
+desse provedor; os modelos Gemini do Antigravity, o do Google; os do Grok, o da xAI. Só as contagens de tokens são
 guardadas (90 dias); o que foi dito fica nos arquivos dos agentes e nada sai do computador. Escolha **Custo** ou **Tokens** e 24 horas (por hora)
 ou 7, 30 ou 90 dias (por dia): o total, um gráfico, a parte de cada provedor, blocos com os tokens
 processados, a entrada do cache e a nova, a saída e o que o cache economizou, e uma tabela por
@@ -119,7 +120,8 @@ O Chat do Zeca, os resumos e o sono têm limites próprios e não entram neste o
 
 **Activity → Plans** mostra cada plano que o Vults consegue ler, um cartão por provedor com a marca
 dele: o do Claude Code (com **Settings → Agents → Claude usage** ligado, ou pela linha de status
-de uma sessão) e o do Codex (com **Settings → Agents → Codex usage** ligado). O Vults pergunta às
+de uma sessão) e o do Codex (com **Settings → Agents → Codex usage** ligado), e os do Antigravity e
+do Grok Build com os próprios botões, quando instalados. O Vults pergunta às
 próprias CLIs, pelo portão de rede; para as janelas, nunca lê um login (os reinícios guardados do
 Claude, abaixo, são a única exceção). Cada cartão diz o nome do plano (Pro, Max,
 Plus…) quando a CLI informa, e quão recentes são os números: *Lido há 2 min*, *Da linha de status*,

@@ -220,6 +220,7 @@ function restoreDefaultsControl(ctx: SettingsPageContext): HTMLElement {
     apply: (patch) => Bridge.applySettingsPatch(patch),
     onRestored: () => { void ctx.refreshProjects(); },
   });
+  restoreDefaultsWidget.relabel();
   return restoreDefaultsWidget.element;
 }
 

@@ -31,6 +31,8 @@ pub const CLAUDE_USAGE: &str = "claude-usage";
 /// Antigravity's CLI usage probe (`agy usage --json`), at most 400 reads per day, behind
 /// **Antigravity usage**.
 pub const ANTIGRAVITY_USAGE: &str = "antigravity-usage";
+/// Grok Build's CLI usage probe (`grok usage --json`), at most 400 reads per day, behind **Grok usage**.
+pub const GROK_USAGE: &str = "grok-usage";
 /// Conditional public metadata refresh every 15 minutes, with room for manual refreshes.
 pub const MODEL_PRICES: &str = "model-prices";
 pub const USAGE_BUDGET: usize = 400;
@@ -167,7 +169,7 @@ pub fn budget(feature: &str) -> usize {
         return 0;
     };
     match feature {
-        USAGE | CLAUDE_USAGE | ANTIGRAVITY_USAGE => USAGE_BUDGET,
+        USAGE | CLAUDE_USAGE | ANTIGRAVITY_USAGE | GROK_USAGE => USAGE_BUDGET,
         CODEX_RESET | CLAUDE_RESET => RESET_BUDGET,
         CLAUDE_RESETS_READ => CLAUDE_RESETS_READ_BUDGET,
         MODEL_PRICES => 120,
@@ -223,6 +225,8 @@ pub fn switched_on(s: &crate::settings::Settings, feature: &str) -> bool {
         s.dictation_cleanup && s.dictation_cleanup_budget.is_some()
     } else if feature == ANTIGRAVITY_USAGE {
         s.antigravity_usage.unwrap_or(false)
+    } else if feature == GROK_USAGE {
+        s.grok_usage
     } else if feature == GITHUB_CHECK || feature == SKILL_PACKS {
         true
     } else if feature == MODEL_PRICES {
@@ -469,6 +473,7 @@ pub fn shared(app: &AppHandle) -> Arc<NetGate> {
             USAGE,
             CLAUDE_USAGE,
             ANTIGRAVITY_USAGE,
+            GROK_USAGE,
             CODEX_RESET,
             CLAUDE_RESETS_READ,
             CLAUDE_RESET,
@@ -571,7 +576,7 @@ fn request_span(connector: &str, ok: bool, start_ms: i64, end_ms: i64) -> Span {
 
 fn feature(key: &str) -> &'static str {
     match parts(key).0 {
-        USAGE | CLAUDE_USAGE | ANTIGRAVITY_USAGE | MODEL_PRICES | CLAUDE_RESETS_READ => "usage",
+        USAGE | CLAUDE_USAGE | ANTIGRAVITY_USAGE | GROK_USAGE | MODEL_PRICES | CLAUDE_RESETS_READ => "usage",
         CODEX_RESET | CLAUDE_RESET => "plan-reset",
         WEB => "web",
         PHONE => "phone",

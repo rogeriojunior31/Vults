@@ -2,6 +2,8 @@
 // in the brand's own color, and t3code's OpenAI and Antigravity marks (MIT; see NOTICE). A black
 // or white mark takes the text's color so it reads on every theme. One without a mark here gets
 // its initials. Generated once from those sources; edit by hand only to add a brand.
+// Factory Droid, Hermes, Groq and xAI keep their initials on purpose until an official mark and
+// its licence are checked; a hand-traced logo would not be the brand's own.
 import { el } from "./dom";
 import { icon } from "./island/icons";
 

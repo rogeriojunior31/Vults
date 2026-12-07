@@ -141,7 +141,7 @@ and in a specialist's **Skills** tab, opens the skill in a dialog to read before
 use it, where it comes from (built in, yours, a pack's, a kept copy), its text formatted or as plain
 text, the reference documents a pack's skill brings as tabs beside it, and **Copy**. Under
 **Engine**, the engine is a choice of cards, each with its maker's logo (Claude Code, Codex,
-Antigravity, API, Local model), and with API or a local model each provider is a card with its logo
+Antigravity, Grok Build while its Lab is on, API, Local model), and with API or a local model each provider is a card with its logo
 too.
 
 The three templates come ready to work: **Developer** plans, keeps changes focused, verifies them and

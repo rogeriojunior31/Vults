@@ -147,6 +147,35 @@ fn first_line(text: &str) -> Option<String> {
 
 /// Runs `program --version` there.
 async fn version(launcher: &dyn Launcher, id: &str, program: &str, args: &[&str], dir: &Path) -> Probed {
+    match run(launcher, id, program, args, dir).await {
+        Ok((out, err)) => Probed {
+            version: spec::parse_version(&out).or_else(|| spec::parse_version(&err)),
+            ..Probed::at(State::Ready)
+        },
+        Err(probed) => probed,
+    }
+}
+
+/// `grok whoami`'s answer: it exits 0 signed in or not, and says which. None when it said
+/// neither or failed.
+async fn whoami(launcher: &dyn Launcher, id: &str, program: &str, dir: &Path) -> Option<bool> {
+    let (out, err) = run(launcher, id, program, &["whoami"], dir).await.ok()?;
+    let said = format!("{out}\n{err}");
+    let said = said.trim();
+    if said.to_lowercase().contains("not logged in") {
+        return Some(false);
+    }
+    (!said.is_empty()).then_some(true)
+}
+
+/// What `program args` printed there (stdout and stderr) when it exited 0; else where it stands.
+async fn run(
+    launcher: &dyn Launcher,
+    id: &str,
+    program: &str,
+    args: &[&str],
+    dir: &Path,
+) -> Result<(String, String), Probed> {
     let mut cmd = launcher.command(program);
     cmd.args(args);
     if !launcher.is_local() {
@@ -158,12 +187,12 @@ async fn version(launcher: &dyn Launcher, id: &str, program: &str, args: &[&str]
     };
     let mut child = match launcher.start(&mut cmd, pipes).await {
         Ok(child) => child,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Probed::missing(),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Err(Probed::missing()),
         Err(e) => {
-            return Probed {
+            return Err(Probed {
                 detail: first_line(&e.to_string()),
                 ..Probed::at(State::Failed)
-            };
+            });
         }
     };
     let (out, err) = (child.stdout.take(), child.stderr.take());
@@ -173,24 +202,21 @@ async fn version(launcher: &dyn Launcher, id: &str, program: &str, args: &[&str]
     };
     let Ok((exit, out, err)) = tokio::time::timeout(deadline(id), said).await else {
         // Dropping the future dropped the child: the launcher ends it with the app's handle.
-        return Probed::at(State::TimedOut);
+        return Err(Probed::at(State::TimedOut));
     };
-    let out = String::from_utf8_lossy(&out);
-    let err = String::from_utf8_lossy(&err);
+    let out = String::from_utf8_lossy(&out).into_owned();
+    let err = String::from_utf8_lossy(&err).into_owned();
     let code = exit.ok().and_then(|e| e.code);
     if code == Some(0) {
-        return Probed {
-            version: spec::parse_version(&out).or_else(|| spec::parse_version(&err)),
-            ..Probed::at(State::Ready)
-        };
+        return Ok((out, err));
     }
     if spec::not_found(code, &err) || spec::not_found(code, &out) {
-        return Probed::missing();
+        return Err(Probed::missing());
     }
-    Probed {
+    Err(Probed {
         detail: first_line(&err).or_else(|| first_line(&out)),
         ..Probed::at(State::Failed)
-    }
+    })
 }
 
 /// Whether it is there, with nothing started: [`Probed::present`].
@@ -230,12 +256,12 @@ pub async fn probe(launcher: &dyn Launcher, id: &str, dir: &Path, found: Option<
     if probed.state != State::Ready {
         return probed;
     }
-    let provider = match spec.auth {
-        Auth::ClaudeStatus => crate::Provider::Claude,
-        Auth::CodexStatus => crate::Provider::Codex,
+    probed.signed_in = match spec.auth {
+        Auth::ClaudeStatus => crate::signed_in_on(launcher, crate::Provider::Claude, dir).await,
+        Auth::CodexStatus => crate::signed_in_on(launcher, crate::Provider::Codex, dir).await,
+        Auth::GrokWhoami => whoami(launcher, id, spec.program, dir).await,
         Auth::Unknown => return probed,
     };
-    probed.signed_in = crate::signed_in_on(launcher, provider, dir).await;
     if probed.signed_in == Some(false) {
         probed.state = State::SignedOut;
     }

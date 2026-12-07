@@ -9,6 +9,8 @@ pub enum Auth {
     ClaudeStatus,
     /// `codex login status`: "Logged in" on output or error.
     CodexStatus,
+    /// `grok whoami`: "Not logged in" when signed out (it exits 0 either way).
+    GrokWhoami,
     /// It has no command that says: its first turn tells.
     Unknown,
 }
@@ -45,6 +47,8 @@ pub fn probe(id: &str) -> Option<Probe> {
         // Both sign in with a device code in the terminal (their docs: `copilot login`, `kimi login`).
         "copilot" => (VERSION, Auth::Unknown, Some(&["copilot", "login"])),
         "kimi" => (VERSION, Auth::Unknown, Some(&["kimi", "login"])),
+        // `grok login` opens the browser; `grok whoami` prints "Not logged in" until then.
+        "grok" => (VERSION, Auth::GrokWhoami, Some(&["grok", "login"])),
         _ => (VERSION, Auth::Unknown, None),
     };
     Some(Probe {
@@ -119,6 +123,10 @@ mod tests {
         assert_eq!(
             parse_version("kimi, version 1.2.0-beta.1").as_deref(),
             Some("1.2.0-beta.1")
+        );
+        assert_eq!(
+            parse_version("grok 2.0.13 (c886b8920efa, public 1.0.104) [unified]").as_deref(),
+            Some("2.0.13")
         );
         assert_eq!(parse_version("Usage: tool [options]"), None);
         assert_eq!(parse_version(""), None);

@@ -1,5 +1,5 @@
 # A ilha
-<!-- source: cf422ec6fc41 -->
+<!-- source: fe42682735b4 -->
 
 A ilha fica pendurada na borda de cima da tela. No KDE Plasma, Hyprland, Sway e outros compositores
 com layer-shell, ela fica acima de todas as janelas, como um painel; no GNOME, é uma janela comum
@@ -375,6 +375,9 @@ Records diz quantas restam e quando a próxima expira; o Vults só as mostra.
   cada poucos minutos, nunca com a tela bloqueada. Chega ao Google pelo seu agy, então fica desligado
   numa instalação nova; uma atualização o mantém ligado onde o agy estava instalado, como as versões
   anteriores liam.
+- **Grok Build**: com **Settings → Agents → Grok usage** ligado, o `grok usage` é consultado a cada
+  poucos minutos, nunca com a tela bloqueada, pelo limite semanal do plano. O Grok pergunta ao serviço
+  dele, então fica desligado até você ligar.
 - **Claude Code** (Pro ou Max): ele só informa o uso a uma linha de status, então instalar os hooks
   acrescenta uma nossa, que roda a sua se você tiver uma ([como](../reference/settings.md#agent-configs-vults-edits)).
   Os números chegam depois da primeira resposta de uma sessão.

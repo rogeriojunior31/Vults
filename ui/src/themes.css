@@ -33,6 +33,7 @@
   --agent-cursor: #c7ccd6;
   --agent-droid: #a3e635;
   --agent-kimi: #67e8f9;
+  --agent-grok: #f5f5f4;
   --agent-hermes: #f87171;
   --agent-other: #a78bfa; /* any other tool, named with --agent */
   --zeca: #5cff9d;
@@ -104,7 +105,7 @@
   --ok: #137333; --warn: #885400; --error: #ba2537; --error-text: #af2034; --info: #006b82;
   --agent-claude: #a5482d; --agent-codex: #087d60; --agent-opencode: #a53072;
   --agent-qwen: #5044c1; --agent-copilot: #2268a9; --agent-other: #7750b0;
-  --agent-antigravity: #8a6a00; --agent-cursor: #5b6472; --agent-droid: #4d7c0f; --agent-kimi: #0e7490; --agent-hermes: #b91c1c; --zeca: #137333; --wire: #858b94;
+  --agent-antigravity: #8a6a00; --agent-cursor: #5b6472; --agent-droid: #4d7c0f; --agent-kimi: #0e7490; --agent-grok: #292524; --agent-hermes: #b91c1c; --zeca: #137333; --wire: #858b94;
   --selection: #c9d3e0;
   color-scheme: light;
 }

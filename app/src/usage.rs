@@ -12,6 +12,8 @@ use std::time::{Duration, Instant};
 
 #[path = "antigravity_usage.rs"]
 pub(crate) mod antigravity_usage;
+#[path = "grok_usage.rs"]
+pub(crate) mod grok_usage;
 
 use tauri::{AppHandle, Emitter, Manager};
 use vults_agents::usage::{Credits, PlanAgent, Window};
@@ -280,13 +282,18 @@ pub fn plans_on(app: &AppHandle, machine: &MachineId) -> Vec<PlanSource> {
     {
         list.push((PlanAgent::Antigravity, true, false));
     }
+    if machine.is_local()
+        && (grok_usage::grok_installed() || seen.contains_key(&(machine.clone(), PlanAgent::Grok)))
+    {
+        list.push((PlanAgent::Grok, crate::settings::grok_usage(app), false));
+    }
     list.into_iter()
         .filter(|(agent, _, _)| {
             machine.is_local()
                 || match agent {
                     PlanAgent::Claude => !same_account(machine, AgentKind::Claude),
                     PlanAgent::Codex => !same_account(machine, AgentKind::Codex),
-                    PlanAgent::Antigravity => false,
+                    PlanAgent::Antigravity | PlanAgent::Grok => false,
                 }
         })
         .map(|(agent, on, resets)| {
@@ -412,11 +419,13 @@ fn merge(old: &[Window], new: Vec<Window>, now: i64) -> Vec<Window> {
 static WAKE: tokio::sync::Notify = tokio::sync::Notify::const_new();
 static CLAUDE_WAKE: tokio::sync::Notify = tokio::sync::Notify::const_new();
 static ANTIGRAVITY_WAKE: tokio::sync::Notify = tokio::sync::Notify::const_new();
+static GROK_WAKE: tokio::sync::Notify = tokio::sync::Notify::const_new();
 
 pub fn wake() {
     WAKE.notify_one();
     CLAUDE_WAKE.notify_one();
     ANTIGRAVITY_WAKE.notify_one();
+    GROK_WAKE.notify_one();
     crate::usage_machines::wake();
 }
 
@@ -425,6 +434,7 @@ pub fn start(app: &AppHandle) {
     crate::chat::provider_status::start(app);
     start_claude(app);
     start_antigravity(app);
+    start_grok(app);
     crate::usage_machines::start(app);
     let app = app.clone();
     let gate = crate::gate::shared(&app);
@@ -479,6 +489,30 @@ fn start_antigravity(app: &AppHandle) {
             &ANTIGRAVITY_WAKE,
         )
         .await;
+    });
+}
+
+/// Grok Build's plan, behind **Grok usage**: `grok usage` asks Grok's own service.
+fn start_grok(app: &AppHandle) {
+    let app = app.clone();
+    let gate = crate::gate::shared(&app);
+    tauri::async_runtime::spawn(async move {
+        let read = || async {
+            let read = grok_usage::read().await;
+            match &read {
+                Ok(plan) => note_read(PlanAgent::Grok, "account", plan.name.clone(), false),
+                Err(_) => note_failed(PlanAgent::Grok, false),
+            }
+            read.map(|plan| plan.windows)
+        };
+        // A read that lands after the switch went off is dropped: off means no meters.
+        let keep = |windows| {
+            if crate::settings::grok_usage(&app) {
+                set(&app, PlanAgent::Grok, windows);
+            }
+        };
+        let skip = || locked(&app) || !crate::settings::grok_usage(&app) || !grok_usage::grok_installed();
+        run(&*gate, crate::gate::GROK_USAGE, skip, read, keep, &GROK_WAKE).await;
     });
 }
 

@@ -101,15 +101,20 @@ Every later phase draws with these. Nothing here changes what a page says.
   - selects as you move in the agent lists, while in the API list arrows only move and Enter or a click chooses.
 
   `pages.css` dropped to 1012 lines.
-- **Done, in part: P0.6.** `rows-v2.css` now uses roles instead of literal colors, and `.field` uses `--radius-control`. The disclosure chevron is still drawn in CSS.
+- **Done: P0.3.** A row stacks below 32 rem (was 460 px), the title is 13 px/500, the reset slot
+  20 px, and a disabled control carries its reason (`lockedReason`, a button to the switch that
+  lifts it). Above 32 rem the row stays a flex line, which lays out as t3code's `1fr auto`.
+- **Done: P0.4 and P0.5, with their users.** `segmented()`, `badge()` and the toggle are functions
+  in `pages/controls.ts` and `pieces.ts`; `ui/src/dialog.ts` and `ui/src/wizard.ts` came with W1.
+- **Done: P0.6.** Besides the roles and `--radius-control`, a fold's summary in Settings draws the
+  Lucide chevron, turned a quarter when open (`summary()` in `pieces.ts`); the CSS-drawn one is
+  left only for Room views shown inside Settings.
+- **Done: P0.7, by choice.** Factory Droid, Hermes, Groq and xAI keep their initials until an
+  official mark and its licence are checked (written in `ui/src/brands.ts`).
 - **Fixed along the way:**
   - `check-settings-ui.mjs` and `preview-settings.mjs` now answer `providerSnapshots` with a list.
   - The search index was regenerated.
   - An agent with no Linux build no longer shows a *Check again* with nothing to check.
-- **Open:**
-  - P0.3.
-  - P0.4 and P0.5: each is built with its first user (A6 and W1), so no piece lands unused.
-  - P0.7: needs the official marks.
 
 ## Phase 1: one Agents page
 
@@ -239,7 +244,9 @@ question.
   - *Install hooks* / *Install plugin* is the existing apply: diff seen, backup, click.
 - **W3: Sign in** shows the agent's status row (with *Sign in* when it is signed out). *Done* closes the wizard with the agent chosen in the list.
 
-**Not done:** the list's own `+` and footer row (the header button is the one way in). Installing from the wizard was not clicked in the app, to leave the agents' config files as they were. It is the same `installApply` the cards use, and the review was seen for Qwen Code. *Nothing to change* and step 3 were seen for Claude Code.
+The list itself now ends in a *+ Add agent* row on this computer's tab (`footer` in `ui/src/pane.ts`), beside the header's button.
+
+**Not done:** installing from the wizard was not clicked in the app, to leave the agents' config files as they were. It is the same `installApply` the cards use, and the review was seen for Qwen Code. *Nothing to change* and step 3 were seen for Claude Code.
 
 ## Phase 5: around the page
 

@@ -40,7 +40,7 @@ import { scheduledBanner } from "../chat/scheduled-mark";
 import { renderHistoryMenu } from "../chat/history-menu";
 import { activityOwner, askFrom, closeTurn } from "../chat/turn-messages";
 import { folderName, renderFolderMenu, specialistNotice } from "../chat/folder-menu";
-import type { ScheduleOrigin } from "../contracts"; import { executorProvider, fallsBackToCodex } from "../chat/executor"; import { joinVoice, setVoiceAll } from "../chat/voice-ready";
+import type { ScheduleOrigin } from "../contracts"; import { executorProvider, fallsBackToCodex, providerExecutor, specialistAcp } from "../chat/executor"; import { joinVoice, setVoiceAll } from "../chat/voice-ready";
 import { VoiceInput, type Voice } from "../chat/voice-input";
 import { createSteerController, isItemSteerable, STEER_HINT_SENTENCE, type QueuedChatItem } from "../chat/steer-controller";
 import {
@@ -2598,7 +2598,7 @@ export class ChatPanel {
 
   /** The API choice only while a key is saved (or while its conversation is open). */
   private providers(): ChatProvider[] {
-    if (this.opts.specialist) return ["claude", "codex", "acp:antigravity", ...(this.opts.specialist.providers?.length || this.provider === "api" ? ["api" as const] : [])];
+    if (this.opts.specialist) return ["claude", "codex", ...specialistAcp((this.engines?.acp ?? []).map(a => a.id), this.provider), ...(this.opts.specialist.providers?.length || this.provider === "api" ? ["api" as const] : [])];
     // The ACP agents installed here join the CLIs (OpenCode, Qwen Code…), the current one always.
     const acp: ChatProvider[] = (this.engines?.acp ?? []).map((a) => a.id);
     if (this.provider.startsWith("acp:") && !acp.includes(this.provider)) acp.push(this.provider);
@@ -2876,7 +2876,7 @@ export class ChatPanel {
     const current = this.specialistDefaults();
     const executor: AgentDefaults = p === "api"
       ? { executor: "api", provider: current.executor === "api" ? current.provider : providers[0]?.id ?? "", model: null }
-      : { executor: p === "codex" ? "codex" : p === "acp:antigravity" ? "antigravity" : "claude", model: next.model ?? null, effort: next.effort ?? null };
+      : { executor: providerExecutor(p), model: next.model ?? null, effort: next.effort ?? null };
     this.paintHead();
     if (!this.started) { this.specialistUseDefaults = false; this.specialistChoiceDraft = executor; return this.saveSpecialistChoice(); }
     try {

@@ -98,6 +98,8 @@ pub struct Public {
     pub codex_usage: bool,
     #[serde(rename = "antigravityUsage")]
     pub antigravity_usage: bool,
+    #[serde(rename = "grokUsage")]
+    pub grok_usage: bool,
     #[serde(rename = "claudeUsage")]
     pub claude_usage: bool,
     #[serde(rename = "claudeResets")]
@@ -232,6 +234,7 @@ fn public(s: Settings, autostart: bool) -> Public {
         now_playing: s.now_playing,
         codex_usage: s.codex_usage.unwrap_or(false),
         antigravity_usage: s.antigravity_usage.unwrap_or(false),
+        grok_usage: s.grok_usage,
         claude_usage: s.claude_usage,
         claude_resets: s.claude_resets,
         price_updates: s.price_updates,

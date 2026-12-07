@@ -2,7 +2,7 @@ import type { ApiProvider, DictationOutputLanguage, DictationStyle, SettingsChan
 import { OUTPUT_LANGUAGES, STYLES, styleCards, type CleanupSettings } from "../../dictation-styles";
 import { el } from "../../dom";
 import { t } from "../../i18n";
-import { button, row } from "./pieces";
+import { button, row, summary } from "./pieces";
 
 export interface CleanupBackend {
   load(): Promise<CleanupSettings>;
@@ -103,7 +103,7 @@ export function createCleanupSettings(api: CleanupBackend, providerSettings: () 
     const reload = button(t("Reload clean-up settings"), () => void refresh()); reload.dataset.styleControl = "reload"; (reload as HTMLButtonElement).disabled = loading || saving;
     const destination = provider ? t("Text and spelling/style context go to {provider} ({model}). No audio is sent.", { provider: provider.label, model: provider.model }) : t("Choose an API provider in Agents before enabling clean-up.");
     const providerLink = button(t("Agents"), providerSettings); providerLink.dataset.styleControl = "provider";
-    const processing = el("details", { class: "cleanup-processing" }, el("summary", { text: t("Processing and costs") }),
+    const processing = el("details", { class: "cleanup-processing" }, summary(t("Processing and costs")),
       el("p", { class: "hint", text: t("Off by default. Up to 2,000 requests per 24 hours; your provider may charge. If it fails, your local text stays.") }),
       el("p", { class: "hint", text: provider?.local ? t("The selected provider uses a local endpoint on this computer.") : t("With a cloud provider, dictated text leaves this computer when clean-up is enabled.") }));
     processing.dataset.setting = "cleanup-processing"; processing.open = processingExpanded;
@@ -128,7 +128,7 @@ export function createCleanupSettings(api: CleanupBackend, providerSettings: () 
         el("p", { class: "hint", text: t("If clean-up takes too long (4 s, 8 s to translate, 12 s for Prompt), your local text stays.") }));
       const defaults = el("section", { class: "dictation-style-defaults" }, el("h3", { text: t("Default style") }), el("p", { class: "hint style-default-scope", text: t("For apps without their own style. Agent sessions always use Prompt.") }), styleCards(true, data.dictationStyle, style => options({ dictationStyle: style })), el("p", { class: "hint", text: t("The examples illustrate each style; they are not generated previews.") }));
       defaults.setAttribute("aria-label", t("Default style"));
-      const details = el("details", { class: "settings-disclosure dictation-app-styles" }, el("summary", { text: t("Style per app") }));
+      const details = el("details", { class: "settings-disclosure dictation-app-styles" }, summary(t("Style per app")));
       details.dataset.setting = "Style per app"; details.dataset.styleControl = "apps"; details.open = expanded;
       details.addEventListener("toggle", () => { expanded = details.open; });
       const body = el("div", { class: "disclosure-body" }, el("p", { class: "hint", text: t("Defaults: As spoken in terminals and editors, Polished in mail, Natural in chats. Your app choices win; flock sessions keep Prompt.") }));

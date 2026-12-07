@@ -15,7 +15,7 @@ import { icon } from "../../island/icons";
 import { viewState } from "./view-state";
 
 type ResetAgent = "claude" | "codex";
-type Agent = ResetAgent | "antigravity";
+type Agent = ResetAgent | "antigravity" | "grok";
 
 export type PlansBackend = {
   load: () => Promise<UsageView>;
@@ -31,7 +31,7 @@ export type PlansBackend = {
 /** Whose accounts a card shows when they are not this computer's: a connected WSL distro. */
 type Where = { machine: string; name: string };
 
-const NAMES: Record<Agent, string> = { claude: "Claude Code", codex: "Codex", antigravity: "Antigravity" };
+const NAMES: Record<Agent, string> = { claude: "Claude Code", codex: "Codex", antigravity: "Antigravity", grok: "Grok Build" };
 /** After this long without a good read, figures are said to be stale even with no failure. */
 const STALE_AFTER = 30 * 60;
 
@@ -222,6 +222,9 @@ function card(agent: Agent, view: Pick<UsageView, "windows" | "credits" | "plans
   } else if (source && !source.on && agent === "claude") {
     body.push(viewState("empty", t("Claude usage is off"), t("Turn on Claude usage in Settings → General, or keep a Claude Code session open: its status line reports this plan too."),
       el("button", { class: "btn", text: t("Open Settings"), onclick: settings })));
+  } else if (source && !source.on && agent === "grok") {
+    body.push(viewState("empty", t("Grok usage is off"), t("Turn on Grok usage in Settings → Agents → Grok Build: Vults then asks grok for this plan every few minutes."),
+      el("button", { class: "btn", text: t("Open Settings"), onclick: () => b.settings("agents") })));
   } else if (source?.unsupported) {
     body.push(viewState("empty", t("This sign-in has no plan limits"), t("{name} is signed in with an API key, billed per token: there are no windows to show. Its cost is in Activity → Cost.", { name })));
   } else if (source?.failed_at || (source && !source.on)) {
@@ -369,10 +372,12 @@ export function createPlans(b: PlansBackend): { element: HTMLElement; refresh: (
     }
     const nowSec = Date.now() / 1000;
     const hasAntigravity = Boolean(view.plans?.some(p => p.agent === "antigravity") || view.windows.some(w => w.agent === "antigravity"));
+    const hasGrok = Boolean(view.plans?.some(p => p.agent === "grok") || view.windows.some(w => w.agent === "grok"));
     const cards = [
       card("claude", view, nowSec, b, reset),
       card("codex", view, nowSec, b, reset),
       ...(hasAntigravity ? [card("antigravity", view, nowSec, b, reset)] : []),
+      ...(hasGrok ? [card("grok", view, nowSec, b, reset)] : []),
     ];
     element.replaceChildren(head,
       ...(failed !== null ? [viewState("error", t("Could not load {name}.", { name: t("Plans") }), t("The last loaded view is kept and may be out of date."),

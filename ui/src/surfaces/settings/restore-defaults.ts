@@ -46,6 +46,7 @@ const SIMPLE_SPECS: SimpleSpec[] = [
   { prop: "history", label: tk("Keep a history"), patch: (value: boolean) => ({ field: "history", value }) },
   { prop: "codexUsage", label: tk("Codex usage"), patch: (value: boolean) => ({ field: "codexUsage", value }) },
   { prop: "antigravityUsage", label: tk("Antigravity usage"), patch: (value: boolean) => ({ field: "antigravityUsage", value }) },
+  { prop: "grokUsage", label: tk("Grok usage"), patch: (value: boolean) => ({ field: "grokUsage", value }) },
   { prop: "claudeUsage", label: tk("Claude usage"), patch: (value: boolean) => ({ field: "claudeUsage", value }) },
   { prop: "claudeResets", label: tk("Claude resets"), patch: (value: boolean) => ({ field: "claudeResets", value }) },
   { prop: "priceUpdates", label: tk("Automatic model prices"), patch: (value: boolean) => ({ field: "priceUpdates", value }) },
@@ -258,6 +259,8 @@ export interface RestoreDefaultsPort {
 export function createRestoreDefaults(port: RestoreDefaultsPort): {
   element: HTMLElement;
   reset: () => void;
+  /** Redraw its words in the current language; an open preview is left as it is. */
+  relabel: () => void;
 } {
   const root = el("div", { class: "restore-defaults" });
   let stage:
@@ -463,6 +466,9 @@ export function createRestoreDefaults(port: RestoreDefaultsPort): {
     reset: () => {
       stage = { kind: "idle" };
       paint();
+    },
+    relabel: () => {
+      if (stage.kind === "idle") paint();
     },
   };
 }

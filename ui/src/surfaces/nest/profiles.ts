@@ -33,6 +33,7 @@ export function createProfiles(
   let taskCount = 0;
   let zeca: ZecaLead | null = null;
   let showSession: ((session: SessionView) => void) | undefined;
+  let labs: Record<string, boolean> = {};
 
   const routinesLabel = el("span", { text: t("Scheduled tasks") });
   const routinesCount = el("span", { class: "agent-routines-count", text: "0" });
@@ -108,7 +109,7 @@ export function createProfiles(
       if (mine !== request) return;
       pending = false;
       if (workspace) workspace.update(rows);
-      else { workspace = createAgentWorkspace(rows, backend); workspace.updateSessions(lastSessions); if (zeca) workspace.setZeca(zeca); }
+      else { workspace = createAgentWorkspace(rows, backend); workspace.updateSessions(lastSessions); workspace.setLabs(labs); if (zeca) workspace.setZeca(zeca); }
       if (selected) { workspace.select(selected); selected = null; }
       rows.forEach(profile => changed?.(profile)); draw();
       refreshCount();
@@ -136,9 +137,10 @@ export function createProfiles(
       refreshCount();
       if (routinesOpen && routinesView && active) routinesView.reload();
     },
-    labsChanged() {
+    labsChanged(on: Record<string, boolean>) {
+      labs = on;
       refreshCount();
-      workspace?.relabel();
+      workspace?.setLabs(on);
       draw();
     },
     visible(on: boolean) {

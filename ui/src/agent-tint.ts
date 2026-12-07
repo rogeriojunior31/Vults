@@ -5,7 +5,7 @@ import type { SessionView } from "./view.gen";
  * reports by name (`agent_name`), each with its own `--agent-<tint>` color, so a Cursor bird and a
  * Kimi bird no longer share the violet of "any other tool".
  */
-export const TINTS = ["claude", "codex", "opencode", "qwen", "copilot", "antigravity", "cursor", "droid", "kimi", "hermes", "other"] as const;
+export const TINTS = ["claude", "codex", "opencode", "qwen", "copilot", "antigravity", "cursor", "droid", "kimi", "grok", "hermes", "other"] as const;
 export type Tint = (typeof TINTS)[number];
 
 export function tintOf(s: Pick<SessionView, "agent" | "agent_name">): Tint {

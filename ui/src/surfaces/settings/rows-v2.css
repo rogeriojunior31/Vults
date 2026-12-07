@@ -121,6 +121,12 @@
   color: var(--fg-muted);
 }
 
+/* A fold drawn with the Lucide chevron (pieces.ts summary()): the CSS-drawn one steps aside. */
+#settings .page details > summary:has(> svg:first-child)::before { content: none; }
+#settings .page details > summary > svg:first-child { flex: none; margin: 0 7px 1px 0; color: var(--fg-dim); vertical-align: middle; transition: transform 120ms ease-out; }
+#settings .page details[open] > summary > svg:first-child { transform: rotate(90deg); }
+@media (prefers-reduced-motion: reduce) { #settings .page details > summary > svg:first-child { transition: none; } }
+
 .restore-defaults-lead {
   display: flex;
   align-items: center;

@@ -1745,7 +1745,7 @@ console.log('check-surface-continuity: species keep their own ways within a temp
   const { readFileSync } = await import('node:fs');
   const themes = readFileSync(new URL('../ui/src/themes.css', import.meta.url), 'utf8');
   for (const tint of TINTS) assert.equal(themes.match(new RegExp(`--agent-${tint}:`, 'g'))?.length, 2, `${tint} has a color in the dark and the light theme`);
-  const named = ['antigravity', 'cursor', 'droid', 'kimi', 'hermes'];
+  const named = ['antigravity', 'cursor', 'droid', 'kimi', 'grok', 'hermes'];
   const colors = TINTS.map(tint => themes.match(new RegExp(`--agent-${tint}: (#[0-9a-f]+)`))[1]);
   assert.equal(new Set(colors).size, colors.length, 'No two agents share a color');
   assert.ok(named.every(n => TINTS.includes(n)));

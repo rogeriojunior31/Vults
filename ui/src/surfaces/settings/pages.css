@@ -980,7 +980,7 @@ select.field, input.field[type="number"], input.field[inputmode="decimal"] { fon
 .row-end { display: flex; align-items: center; gap: 8px; flex: none; max-width: 60%; }
 /* The cap moves to the wrapper: 60% of a wrapper sized by its content collapsed the select ("9."). */
 .row-end > .dropdown { max-width: 100%; min-width: 0; }
-#settings .reset-default { display: inline-grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 1px solid transparent; border-radius: 6px; background: none; color: var(--fg-dim); cursor: pointer; }
+#settings .reset-default { display: inline-grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 1px solid transparent; border-radius: 6px; background: none; color: var(--fg-dim); cursor: pointer; }
 #settings .reset-default:hover { color: var(--fg); border-color: var(--border); background: color-mix(in srgb, var(--fg) 6%, transparent); }
 #settings .reset-default:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 #settings .reset-default[hidden] { display: none; }

@@ -30,10 +30,11 @@ export const AGENTS: readonly AgentEntry[] = [
   { id: "cursor", name: "Cursor", kind: "other", setup: "hooks", run: "no", watch: true, answer: false, drive: "none" },
   { id: "droid", name: "Factory Droid", kind: "other", setup: "hooks", run: "no", watch: true, answer: false, drive: "none" },
   { id: "kimi", name: "Kimi Code", kind: "other", setup: "hooks", run: "acp", watch: true, answer: false, drive: "planned", signIn: "kimi login" },
+  { id: "grok", name: "Grok Build", kind: "other", setup: "hooks", run: "acp", watch: true, answer: false, drive: "planned", signIn: "grok login" },
   { id: "gemini", name: "Gemini CLI", kind: "other", setup: "remove-only", run: "no", watch: false, answer: false, drive: "none" },
 ];
 
 /** An agent the installer knows, by the name its hooks run with. */
-export type InstallAgent = "claude" | "codex" | "antigravity" | "opencode" | "hermes" | "qwen" | "copilot" | "cursor" | "droid" | "kimi" | "gemini";
+export type InstallAgent = "claude" | "codex" | "antigravity" | "opencode" | "hermes" | "qwen" | "copilot" | "cursor" | "droid" | "kimi" | "grok" | "gemini";
 /** An agent with a supported CLI execution mode. */
-export type Engine = "claude" | "codex" | "antigravity" | "opencode" | "qwen" | "copilot" | "kimi";
+export type Engine = "claude" | "codex" | "antigravity" | "opencode" | "qwen" | "copilot" | "kimi" | "grok";

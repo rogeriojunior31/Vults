@@ -100,7 +100,7 @@ body.dictation-caption-open { padding-bottom: var(--dictation-caption-space); }
 #settings .card.rows { gap: 0; padding: 0 20px; }
 #settings .row { min-width: 0; gap: 24px; padding: 16px 0; }
 #settings .row-text { flex: 1; min-width: 0; }
-#settings .row-title { font-size: var(--text-m); font-weight: 550; }
+#settings .row-title { font-size: var(--text-m); font-weight: 500; }
 /* The theme's row stacks its words over the gallery: the row's 24 px gap is for a control beside them. */
 #settings .theme-row { gap: 4px 0; }
 #settings .theme-row > .theme-tiles { margin-top: var(--space-3); }
@@ -182,7 +182,7 @@ body.still #settings .page-enter { animation: none; }
 /* A row puts its control under its text when the page itself is narrow (t3code's container
    query), not whenever the window is: beside a sidebar there is still room at 700 px. */
 #settings main.page { container-type: inline-size; }
-@container (max-width: 460px) {
+@container (max-width: 32rem) {
   #settings .row:not(:has(> input.toggle, > .keycaps, > .row-end > input.toggle)) { flex-direction: column; align-items: flex-start; gap: 12px; }
   #settings .row > .row-text + :last-child,
   #settings .row > code { max-width: 100%; }

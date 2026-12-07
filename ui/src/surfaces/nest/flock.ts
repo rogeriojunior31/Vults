@@ -92,7 +92,7 @@ const said = (s: SessionView) => [s.project, s.title, s.roost, s.branch, agentNa
 /** A session's color: its agent, or the other tool it is by name, as its bird's band. */
 const sessionColor = (s: SessionView) => `var(--agent-${tintOf(s)}, var(--agent-other))`;
 /** The plans whose usage windows the app reads. */
-const PLAN_NAME: Partial<Record<UsageWindow["agent"], string>> = { claude: "Claude", codex: "Codex", antigravity: "Antigravity" };
+const PLAN_NAME: Partial<Record<UsageWindow["agent"], string>> = { claude: "Claude", codex: "Codex", antigravity: "Antigravity", grok: "Grok" };
 
 /** What the session has cost at API prices, once it is a cent or more (the island's chip). */
 /** A session's local servers, each a button that opens it in the browser. One that does not

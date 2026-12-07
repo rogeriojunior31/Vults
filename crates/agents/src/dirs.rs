@@ -22,6 +22,8 @@ pub const DIR_VARS: &[&str] = &[
     "FACTORY_HOME_OVERRIDE",
     // Kimi Code's folder itself (`~/.kimi-code`).
     "KIMI_CODE_HOME",
+    // Grok Build's folder itself (`~/.grok`).
+    "GROK_HOME",
 ];
 
 #[derive(Debug, Clone)]

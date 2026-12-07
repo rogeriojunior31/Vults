@@ -367,7 +367,8 @@ pub(crate) fn validate_defaults(defaults: &ExecutionDefaults) -> Result<(), Stri
     let model = match defaults {
         ExecutionDefaults::Claude { model, effort }
         | ExecutionDefaults::Codex { model, effort }
-        | ExecutionDefaults::Antigravity { model, effort } => {
+        | ExecutionDefaults::Antigravity { model, effort }
+        | ExecutionDefaults::Grok { model, effort } => {
             if effort
                 .as_deref()
                 .is_some_and(|e| vults_chat::Effort::parse(e).is_none())
@@ -444,6 +445,13 @@ mod tests {
             validate_defaults(&ExecutionDefaults::Antigravity {
                 model: Some("gemini-3-pro".into()),
                 effort: Some("high".into()),
+            })
+            .is_ok()
+        );
+        assert!(
+            validate_defaults(&ExecutionDefaults::Grok {
+                model: Some("grok-code-fast-1".into()),
+                effort: None,
             })
             .is_ok()
         );

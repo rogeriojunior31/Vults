@@ -53,6 +53,9 @@ pub fn resumed_on(
     }
 }
 
+/// The ACP agents a specialist may run on.
+pub(crate) const SPECIALIST_ACP: [&str; 2] = ["antigravity", "grok"];
+
 /// A driver for an ACP agent by its key (`opencode`, `qwen`…; W10), going on with `session`
 /// when there is one.
 pub fn acp(name: &str, spec: Spec, session: Option<String>) -> Option<Box<dyn AgentDriver>> {
@@ -67,9 +70,11 @@ pub fn acp_on(
     session: Option<String>,
 ) -> Option<Box<dyn AgentDriver>> {
     let agent = crate::acp::agent(name)?;
-    // A specialist runs only where its isolation was checked: Antigravity takes the brief (appended
-    // or sent with the first prompt) and gets no Zeca tools; the other ACP agents are not vetted.
-    if spec.role == vults_agents::driver::Role::Specialist && agent.name != "antigravity" {
+    // A specialist runs only where its isolation was checked: Antigravity (brief appended, or sent
+    // with the first prompt) and Grok Build (no append capability: the brief goes in the first
+    // prompt) take the brief, and `mcp_servers` hands neither Zeca's tools for a specialist; the
+    // other ACP agents are not vetted.
+    if spec.role == vults_agents::driver::Role::Specialist && !SPECIALIST_ACP.contains(&agent.name) {
         return None;
     }
     Some(Box::new(crate::acp::AcpDriver::on(
@@ -468,25 +473,46 @@ mod tests {
     }
 
     #[test]
-    fn a_specialist_runs_on_antigravity_and_no_other_acp_agent() {
+    fn a_specialist_runs_on_antigravity_or_grok_and_no_other_acp_agent() {
         let spec = |brief: Option<&str>| Spec {
             role: vults_agents::driver::Role::Specialist,
             system_append: brief.map(str::to_owned),
             ..Spec::in_dir(std::env::temp_dir())
         };
-        let agy = crate::acp::agent("antigravity").expect("Antigravity is an ACP agent");
-        assert!(
-            resumed_on(
-                launch::local(),
-                crate::Provider::Acp(agy.name),
-                spec(Some("Review it.")),
-                None
-            )
-            .is_some()
-        );
-        // No brief, no specialist: it would run as a bare agent.
-        assert!(resumed_on(launch::local(), crate::Provider::Acp(agy.name), spec(None), None).is_none());
-        for other in crate::acp::agents().iter().filter(|a| a.name != "antigravity") {
+        for name in super::SPECIALIST_ACP {
+            let agent = crate::acp::agent(name).expect("a specialist's ACP engine is an ACP agent");
+            assert!(
+                resumed_on(
+                    launch::local(),
+                    crate::Provider::Acp(agent.name),
+                    spec(Some("Review it.")),
+                    None
+                )
+                .is_some(),
+                "{name} runs specialists"
+            );
+            // No brief, no specialist: it would run as a bare agent.
+            assert!(
+                resumed_on(
+                    launch::local(),
+                    crate::Provider::Acp(agent.name),
+                    spec(None),
+                    None
+                )
+                .is_none()
+            );
+        }
+        let refused: Vec<_> = crate::acp::agents()
+            .iter()
+            .filter(|a| !super::SPECIALIST_ACP.contains(&a.name))
+            .collect();
+        for kept_out in ["qwen", "copilot", "kimi", "opencode"] {
+            assert!(
+                refused.iter().any(|a| a.name == kept_out),
+                "{kept_out} stays refused"
+            );
+        }
+        for other in refused {
             assert!(
                 resumed_on(
                     launch::local(),

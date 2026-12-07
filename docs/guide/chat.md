@@ -749,8 +749,12 @@ failure never falls back to another executor or an unqualified CLI path.
 Antigravity specialists run the installed Antigravity agent over ACP with its own sign-in. The pinned
 instructions are its only instructions, Zeca's memory and tools are never offered, and the profile's
 GitHub grant does not reach it yet.
-A specialist's engine button opens the same picker as Zeca's chat: Claude Code, Codex, Antigravity
-and a configured API provider, each with its models and effort. Once the conversation has started, a
+Grok Build specialists run the installed `grok` agent over ACP the same way, with its own sign-in
+(`grok login`), while **Settings → Labs → Grok Build in the chat** is on: its brief goes in the
+conversation's first message, Zeca's memory and tools are never offered, and with the Lab off a Grok
+Build specialist does not start and says so.
+A specialist's engine button opens the same picker as Zeca's chat: Claude Code, Codex, Antigravity,
+Grok Build (with its Lab on) and a configured API provider, each with its models and effort. Once the conversation has started, a
 new model or effort of the same engine applies to the next message, with the same instructions and
 session, and reopening the conversation keeps it (an API specialist keeps the model it started with).
 Another engine goes on with the same instructions and messages, from what was said so far; an API one

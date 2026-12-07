@@ -385,42 +385,6 @@ fn tool_name(kind: &str, title: &str) -> String {
     }
 }
 
-/// A command's words as a shell would read them back: each part that needs it quoted.
-fn shell_words(parts: &[Value]) -> Option<String> {
-    let words: Vec<String> = parts
-        .iter()
-        .map(|p| p.as_str().map(str::to_string))
-        .collect::<Option<_>>()?;
-    let quoted: Vec<String> = words
-        .iter()
-        .map(|w| {
-            let plain = !w.is_empty()
-                && w.chars()
-                    .all(|c| c.is_ascii_alphanumeric() || "-_./=:,+@%".contains(c));
-            if plain {
-                w.clone()
-            } else {
-                format!("'{}'", w.replace('\'', "'\\''"))
-            }
-        })
-        .collect();
-    Some(quoted.join(" "))
-}
-
-/// The keys a command's input may hold besides its command and its folder: anything else could
-/// change what runs, unseen on the card.
-const COMMAND_KEYS: &[&str] = &[
-    "command",
-    "cmd",
-    "cwd",
-    "workdir",
-    "dir_path",
-    "directory",
-    "description",
-    "timeout",
-    "is_background",
-];
-
 /// The card for a permission, named whole: the command, or the file and its change, or the address.
 /// None when it can't be (no command, input it doesn't know, no file or more than one, a path that
 /// is not absolute, a move that writes where no card would say): the answer is then no, never a card
@@ -435,14 +399,14 @@ fn ask_of(call: &Value) -> Option<Ask> {
     };
     match call["kind"].as_str().unwrap_or_default() {
         "execute" => {
-            if raw
-                .as_object()
-                .is_some_and(|o| o.keys().any(|k| !COMMAND_KEYS.contains(&k.as_str())))
-            {
+            if !command::known(raw) {
                 return None;
             }
-            let command = field(&["command", "cmd"])
-                .or_else(|| raw["command"].as_array().and_then(|parts| shell_words(parts)))?;
+            let command = field(&["command", "cmd"]).or_else(|| {
+                raw["command"]
+                    .as_array()
+                    .and_then(|parts| command::shell_words(parts))
+            })?;
             (!command.trim().is_empty()).then_some(())?;
             Some(Ask {
                 id,
@@ -1481,6 +1445,9 @@ pub fn inside(dir: &Path, path: &str) -> bool {
     let root = std::fs::canonicalize(dir).unwrap_or_else(|_| dir.to_path_buf());
     real.starts_with(&root) && !git(&real)
 }
+
+#[path = "acp_command.rs"]
+mod command;
 
 #[cfg(test)]
 #[path = "acp_tests.rs"]

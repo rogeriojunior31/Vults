@@ -104,6 +104,7 @@ export const HOW: Partial<Record<InstallAgent, () => string>> = {
   cursor: () => t("One hooks file for the editor and cursor-agent; other hooks in it stay. Cursor asks permissions itself. Restart Cursor after installing."),
   droid: () => t("Hooks run in Droid's CLI; Droid asks permissions in its own prompt. Restart Droid after installing."),
   kimi: () => t("Hooks go in Kimi's config.toml, beside your settings; Kimi asks permissions itself. Restart Kimi after installing."),
+  grok: () => t("Vults adds its own file to ~/.grok/hooks/; Grok asks permissions itself. Restart Grok after installing."),
 };
 
 /** The card's title: the agent's mark and name, as in the list. */
@@ -384,6 +385,8 @@ export function agentCards(ctx: SettingsPageContext, scope: AgentScope = ctx.loc
       ctx.render();
     },
     detailClass: chosen ? "agent-detail" : undefined,
+    // This computer's list ends in the way to add one, as the header's button does.
+    footer: distro ? null : el("button", { class: "provider-add", onclick: () => openAddAgent(ctx) }, icon("plus", 14, 2), el("span", { text: t("Add agent") })),
     detail:
       extra && extraIds.includes(scope.selected ?? "")
         ? extra.detail(scope.selected!)

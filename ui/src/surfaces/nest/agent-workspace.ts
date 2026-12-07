@@ -18,8 +18,9 @@ import { budgetText, capsOf, openModalShell, openPromptPreviewModal, openTestSpe
 import { askLeave } from "./specialist-leave";
 import { renderTrust } from "./specialist-trust";
 import { faceCanvas } from "./face";
+import { labOn } from "../../labs";
 
-type Executor = "claude" | "codex" | "antigravity" | "api" | "local";
+type Executor = "claude" | "codex" | "antigravity" | "grok" | "api" | "local";
 type Example = AgentProfile & { archived: boolean; executor: Executor; model: string; provider: string; effort: string };
 export interface AgentWorkspaceBackend {
   save(edit: AgentProfileEdit, preferences: AgentPreferenceEdit): Promise<AgentProfile>;
@@ -54,7 +55,7 @@ const view = (profile: AgentProfile): Example => {
 const preferences = (agent: Example): AgentDefaults => agent.executor === "api" || agent.executor === "local"
   ? { executor: "api", provider: agent.provider, model: agent.model.trim() || null }
   : { executor: agent.executor, model: agent.model.trim() || null, effort: agent.effort || null };
-const executors: [Executor, string][] = [["claude", "Claude Code"], ["codex", "Codex"], ["antigravity", "Antigravity"], ["api", "API"], ["local", "Local model"]];
+const executors: [Executor, string][] = [["claude", "Claude Code"], ["codex", "Codex"], ["antigravity", "Antigravity"], ["grok", "Grok Build"], ["api", "API"], ["local", "Local model"]];
 const nameOf = (agent: Example) => agent.built_in ? t(agent.title) : agent.title;
 const executorName = (agent: Example) => agent.executor === "api" || agent.executor === "local" ? (agent.providers??[]).find(p=>p.id===agent.provider)?.label ?? agent.provider : executors.find(([id]) => id === agent.executor)![1];
 const accessName = (access: ChatAccess) => t(
@@ -109,6 +110,8 @@ export function createAgentWorkspace(presets: AgentProfile[], backend: AgentWork
   let query = "";
   let sessions: SessionView[] = [];
   let liveSeen = "";
+  // Grok Build is offered as an executor only while its Lab is on (a saved choice still shows).
+  let labs: Record<string, boolean> = {};
   let refreshCards: (() => void) | null = null;
   let detailTab: SpecialistDetailTab = "overview";
   // Narrow, the detail is its own view over the list; kept across repaints until Back.
@@ -209,7 +212,7 @@ export function createAgentWorkspace(presets: AgentProfile[], backend: AgentWork
     };
     paintProvider();
     return el("fieldset", { class: "specialist-engine-fields" }, el("legend", { class: "sr-only", text: t("Conversation defaults") }),
-      choices(t("Executor"), executors.map(([id, name]) => [id, id === "local" ? t("Local model") : name, engineMark(id, name)]), agent.executor, value => {
+      choices(t("Executor"), executors.filter(([id]) => id !== "grok" || agent.executor === "grok" || labOn(labs, "acp-grok")).map(([id, name]) => [id, id === "local" ? t("Local model") : name, engineMark(id, name)]), agent.executor, value => {
         agent.executor = value as Executor; agent.provider = value === "local" ? "ollama" : "anthropic"; agent.model = ""; paintProvider();
         const model = modelField.querySelector("input"); if (model) model.value = "";
       }), provider,
@@ -676,6 +679,7 @@ export function createAgentWorkspace(presets: AgentProfile[], backend: AgentWork
   function visible(on: boolean) { active = on; motion(); }
   draw();
   return { element: root, visible, relabel: draw,
+    setLabs(on: Record<string, boolean>) { labs = on; draw(); },
     setZeca(lead: ZecaLead) { zeca = lead; lead.watch(() => refreshCards?.()); if (!draft) draw(); },
     /** Only unsaved changes stop a leave; a draft left as it opened just closes. */
     beforeLeave(proceed: () => void) { if (dirty() && !pending) leave(proceed); else proceed(); },

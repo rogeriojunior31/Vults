@@ -6,9 +6,9 @@ import { labOn } from "../../labs";
 import { row, toggle, withDefault } from "./pieces";
 import type { SettingsPageContext } from "./pages/context";
 
-export type UsageAgent = "claude" | "codex" | "antigravity";
+export type UsageAgent = "claude" | "codex" | "antigravity" | "grok";
 
-export const hasUsage = (kind: string): kind is UsageAgent => kind === "claude" || kind === "codex" || kind === "antigravity";
+export const hasUsage = (kind: string): kind is UsageAgent => ["claude", "codex", "antigravity", "grok"].includes(kind);
 
 export function usageRow(ctx: SettingsPageContext, kind: UsageAgent): HTMLElement {
   const { state } = ctx;
@@ -32,6 +32,15 @@ export function usageRow(ctx: SettingsPageContext, kind: UsageAgent): HTMLElemen
       toggle(withDefault("antigravityUsage", state.antigravityUsage), async (on) => {
         await Bridge.setAntigravityUsage(on);
         state.antigravityUsage = on;
+      }),
+    );
+  if (kind === "grok")
+    return row(
+      t("Grok usage"),
+      t("Shows your Grok plan's weekly limit. Asks grok every few minutes, which reaches xAI. Off, nothing is asked."),
+      toggle(withDefault("grokUsage", state.grokUsage), async (on) => {
+        await Bridge.setGrokUsage(on);
+        state.grokUsage = on;
       }),
     );
   return row(

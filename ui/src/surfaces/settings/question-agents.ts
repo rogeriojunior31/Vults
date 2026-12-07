@@ -1,7 +1,7 @@
 import { el } from "../../dom";
 import { t } from "../../i18n";
 import type { InstallPreview, QuestionInstallStatus } from "../../bridge";
-import { button, diff, row } from "./pieces";
+import { button, diff, row, summary } from "./pieces";
 
 interface Backend {
   settings(): Promise<{ questionAgents: boolean }>;
@@ -99,7 +99,7 @@ export function createQuestionAgents(backend: Backend) {
         el("p", { class: "path", text: status.path }),
         el("p", { class: "note", text: status.error ? t("Could not read or safely edit this config. Check the file and try again.")
           : status.installed ? t("Installed") : t("Not installed") }));
-      if (status.error) section.append(el("details", {}, el("summary", { text: t("Technical details") }), el("pre", { text: status.error })));
+      if (status.error) section.append(el("details", {}, summary(t("Technical details")), el("pre", { text: status.error })));
       const action = button(status.installed ? t("Review removal…") : t("Review setup…"), () => void review(status.agent, !status.installed, status.machine));
       (action as HTMLButtonElement).disabled = !!status.error || busy || saving || loading || (!status.installed && (!known || !enabled));
       action.dataset.setting = `question-${id}`;

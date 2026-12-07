@@ -724,3 +724,12 @@ fn antigravity_usage_is_asked_only_with_its_switch() {
     settings.antigravity_usage = Some(true);
     assert!(switched_on(&settings, ANTIGRAVITY_USAGE));
 }
+
+#[test]
+fn grok_usage_is_asked_only_with_its_switch() {
+    let mut settings = crate::settings::Settings::default();
+    assert!(!switched_on(&settings, GROK_USAGE));
+    settings.grok_usage = true;
+    assert!(switched_on(&settings, GROK_USAGE));
+    assert_eq!(budget(GROK_USAGE), USAGE_BUDGET);
+}

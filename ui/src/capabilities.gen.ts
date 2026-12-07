@@ -30,6 +30,7 @@ export const CHAT_CAPS: Readonly<Record<string, ChatCaps>> = {
   "qwen": { planMode: false, acceptEdits: false, steer: false, replyWithText: false, mcpTools: true, sessionResume: true, subagents: false, titles: false },
   "copilot": { planMode: false, acceptEdits: false, steer: false, replyWithText: false, mcpTools: true, sessionResume: true, subagents: false, titles: false },
   "kimi": { planMode: false, acceptEdits: false, steer: false, replyWithText: false, mcpTools: true, sessionResume: true, subagents: false, titles: false },
+  "grok": { planMode: false, acceptEdits: false, steer: false, replyWithText: false, mcpTools: true, sessionResume: true, subagents: false, titles: false },
   "api": { planMode: false, acceptEdits: false, steer: false, replyWithText: false, mcpTools: false, sessionResume: false, subagents: false, titles: true },
 };
 

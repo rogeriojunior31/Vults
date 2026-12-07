@@ -56,6 +56,20 @@ fn an_edit_named_relative_and_absolute_is_one_file() {
 }
 
 #[test]
+fn grok_builds_command_with_its_shell_gets_a_card() {
+    // As Grok Build 2.0.13 asks (recorded over ACP): its shell named beside the command.
+    let call = |variant: &str| json!({"toolCallId":"c","kind":"execute","rawInput":{"variant":variant,"command":"node -e \"console.log(1)\"","description":"Print 1","is_background":false}});
+    let ask = ask_of(&call("Bash")).expect("asked");
+    assert_eq!(ask.tool, "Bash");
+    assert_eq!(ask.input["command"], "node -e \"console.log(1)\"");
+    assert!(ask_of(&call("PowerShell")).is_some());
+    assert!(
+        ask_of(&call("Zsh -c")).is_none(),
+        "a shell it doesn't know is no card"
+    );
+}
+
+#[test]
 fn a_refusal_for_a_login_is_told_apart() {
     assert!(wants_sign_in("Authentication required"));
     assert!(wants_sign_in("please log in with Google"));
@@ -341,7 +355,10 @@ fn every_agent_has_a_known_key() {
     }
     assert!(agent("claude").is_none());
     let keys: Vec<&str> = agents().iter().map(|a| a.name).collect();
-    assert_eq!(keys, ["antigravity", "opencode", "qwen", "copilot", "kimi"]);
+    assert_eq!(
+        keys,
+        ["antigravity", "opencode", "qwen", "copilot", "kimi", "grok"]
+    );
     // OpenCode asks before each tool only through the config handed to its process.
     assert!(agent("opencode").is_some_and(|a| a.env.iter().any(|(k, _)| *k == "OPENCODE_CONFIG_CONTENT")));
 }

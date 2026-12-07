@@ -1,5 +1,5 @@
 # O Nest
-<!-- source: 156ac1dd17d7 -->
+<!-- source: 2eab31c996f7 -->
 
 O Nest é a janela do próprio Vults, para quando a ilha fica pequena: o bando inteiro, o
 chat, o que aconteceu e as suas conexões. Abra pelo ícone da bandeja (**Nest…**) ou pela
@@ -411,7 +411,7 @@ Skills fixadas não habilitam ferramentas. **Ler skill completa**, em cada linha
 onde ela vem (integrada, sua, de um pacote, uma cópia mantida), o texto formatado ou como texto puro,
 os documentos de referência que a skill de um pacote traz como abas ao lado dele, e **Copiar**. Em
 **Motor**, o motor é uma escolha de cartões, cada um com o logo de quem o faz (Claude Code, Codex,
-Antigravity, API, Modelo local), e com API ou um modelo local cada provedor também é um cartão com o
+Antigravity, Grok Build enquanto o Lab dele estiver ligado, API, Modelo local), e com API ou um modelo local cada provedor também é um cartão com o
 logo dele.
 
 Os três modelos prontos já vêm prontos para trabalhar: **Desenvolvedor** planeja, mantém as mudanças

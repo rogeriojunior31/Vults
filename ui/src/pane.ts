@@ -34,6 +34,8 @@ export interface PaneOptions {
   listClass?: string;
   /** Nothing to list yet: muted rows stand in for the items. */
   loading?: boolean;
+  /** Below the items, outside their arrow keys: an action on the list itself (t3code's "+ Add"). */
+  footer?: HTMLElement | null;
 }
 
 export function listPane(o: PaneOptions): HTMLElement {
@@ -100,6 +102,7 @@ export function listPane(o: PaneOptions): HTMLElement {
     target.focus();
     if (follow) target.click();
   });
+  if (o.footer) list.append(o.footer);
   // A repaint draws a new list: it opens where the old one was scrolled, so the chosen item stays in view.
   list.addEventListener("scroll", () => scrolled.set(o.label, list.scrollTop));
   const kept = scrolled.get(o.label);

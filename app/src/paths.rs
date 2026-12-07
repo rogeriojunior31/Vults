@@ -172,6 +172,8 @@ fn cli_dirs(var: impl Fn(&str) -> Option<PathBuf>) -> Vec<PathBuf> {
                 .as_ref()
                 .map(|p| p.join("Programs").join("OpenAI").join("Codex").join("bin")),
             local.map(|p| p.join("agy").join("bin")),
+            // Grok Build's own installer.
+            profile.as_ref().map(|p| p.join(".grok").join("bin")),
         ]
     } else {
         let home = var("HOME");
@@ -185,6 +187,7 @@ fn cli_dirs(var: impl Fn(&str) -> Option<PathBuf>) -> Vec<PathBuf> {
             under(&[".bun", "bin"]),
             under(&[".cargo", "bin"]),
             under(&[".npm-global", "bin"]),
+            under(&[".grok", "bin"]),
             // Homebrew's and the system's own, where a desktop session's PATH may lack them.
             Some(PathBuf::from("/usr/local/bin")),
             Some(PathBuf::from("/opt/homebrew/bin")),
@@ -533,6 +536,7 @@ mod cli_path_tests {
         // A shim runs `mise`, which scoop keeps in its own shims.
         assert!(dirs.contains(&PathBuf::from(r"C:\Users\me\scoop\shims")));
         assert!(dirs.contains(&PathBuf::from(r"C:\Users\me\AppData\Local\agy\bin")));
+        assert!(dirs.contains(&PathBuf::from(r"C:\Users\me\.grok\bin")));
         assert!(dirs.contains(&PathBuf::from(
             r"C:\Users\me\AppData\Local\Programs\OpenAI\Codex\bin"
         )));

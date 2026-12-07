@@ -97,7 +97,7 @@ const PAGE_TERMS: Record<string, string> = {
   memory: tk("memory, journal, recall, remember, summary, sleep"),
   web: tk("web, search, Brave, Tavily, SearXNG, internet"),
   chat: tk("chat, conversations, voice, full access, permissions, model, engine"),
-  agents: tk("agents, providers, hooks, API key, Claude Code, Codex, OpenCode, models"),
+  agents: tk("agents, providers, hooks, API key, Claude Code, Codex, OpenCode, Grok Build, plan usage, models"),
   general: tk("startup, updates, usage, prices, plan, keep awake"),
   appearance: tk("theme, dark, light, colors, language, width"),
   island: tk("island, dock, Mini, Quick, fold, hover"),

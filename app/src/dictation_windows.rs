@@ -171,7 +171,8 @@ impl Backend for Native {
         None
     }
     fn start(&self, ticket: &Ticket) -> Result<Recording, String> {
-        let model = crate::settings::voice_model(&self.app).ok_or("Choose a voice model in Settings → Dictation → Voice.")?;
+        let model = crate::settings::voice_model(&self.app)
+            .ok_or("Choose a voice model in Settings → Dictation → Voice.")?;
         if !vults_voice::installed(&crate::voice::models_dir()).contains(&model.as_str()) {
             return Err("The selected voice model is not installed.".into());
         }

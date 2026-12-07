@@ -14,7 +14,7 @@ export type SpecialistDetailTab = "overview" | "skills" | "connections" | "acces
 
 export interface SpecialistDetailAgent extends AgentProfile {
   archived: boolean;
-  executor: "claude" | "codex" | "antigravity" | "api" | "local";
+  executor: "claude" | "codex" | "antigravity" | "grok" | "api" | "local";
   model: string;
   provider: string;
   effort: string;
