@@ -3,7 +3,7 @@ import type { NewRoutine, RoutineAccessPreview, RoutineList, RoutineRun, Routine
 import { el } from "../../dom";
 import { locale, t } from "../../i18n";
 import { nextRunWords, outcomeWords, refusal, scheduleWords } from "../../chat/scheduled-mark";
-import { specialistSpriteSet } from "../../character/warriors";
+import { specialistSpriteSet } from "../../character/specialist";
 import { drawFrame, frameAt } from "../../character/sprites";
 import { icon } from "../../island/icons";
 import { initialDraft, renderRoutineEditor, type EditorDraft } from "./routines-editor";

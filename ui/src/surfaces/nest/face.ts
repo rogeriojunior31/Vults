@@ -30,7 +30,7 @@ export function faceCanvas(set: SpriteSet, size = 48, className = "agent-preview
   canvas.setAttribute("aria-hidden", "true");
   if (right < 0) return canvas;
   const w = right - left + 1, h = bottom - top + 1;
-  // A bird's zoom for every face: a taller figure (a Warrior) is never shrunk to fit, it shows its
+  // A bird's zoom for every face: a taller figure is never shrunk to fit, it shows its
   // head and shoulders, the way a portrait crops; a wider one its front, where the head faces.
   const scale = Math.max(1, Math.floor(px / BIRD));
   const sw = Math.min(w, Math.floor(px / scale)), sh = Math.min(h, Math.floor(px / scale));

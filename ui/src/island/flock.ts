@@ -7,7 +7,7 @@ import type { SessionView } from "../bridge";
 import { sessionKey } from "../session-key";
 import { speciesSet, type Rig } from "../character/flock";
 import { dress } from "../character/looks";
-import { specialistSpriteSet } from "../character/warriors";
+import { specialistSpriteSet } from "../character/specialist";
 import type { SpriteSet } from "../character/sprites";
 
 let zeca = "atratus";

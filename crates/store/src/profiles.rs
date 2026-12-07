@@ -309,7 +309,6 @@ impl Snapshot {
 }
 
 fn appearance(species: &str, look: &str) -> Result<(), Error> {
-    // A Warrior is an outfit of its own (`vults_core::looks::Warrior`): it parses as one.
     let look =
         serde_json::from_value::<vults_core::looks::Outfit>(serde_json::Value::String(look.to_owned()));
     if (vults_core::flock::chosen(species).is_none() && species != vults_core::flock::KING)

@@ -42,7 +42,8 @@ export function edgeOn(palette: Record<string, string>, ground: string | null): 
  *  Read back through a one-pixel canvas: a color-mix() computes to color(srgb …), not rgb(). */
 export function groundOf(el: Element | null): string | null {
   const ctx = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
-  if (!ctx) return null;
+  // A canvas whose pixels cannot be read (a check's stand-in DOM) knows no ground.
+  if (typeof ctx?.getImageData !== "function") return null;
   for (; el; el = el.parentElement) {
     ctx.clearRect(0, 0, 1, 1);
     ctx.fillStyle = getComputedStyle(el).backgroundColor;

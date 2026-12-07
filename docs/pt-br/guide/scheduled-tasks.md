@@ -1,5 +1,5 @@
 # Tarefas agendadas
-<!-- source: e81033223438 -->
+<!-- source: 8d6ca675ade1 -->
 
 Uma tarefa agendada é um prompt que o Zeca ou um dos seus especialistas roda num horário, sem
 janela aberta: uma revisão diária às 18:00, uma verificação a cada seis horas ou uma execução
@@ -20,8 +20,7 @@ escolha **New scheduled task**. Sem nenhuma tarefa ainda, três modelos começam
 1. **O quê**: o título da tarefa, o prompt e uma pasta opcional (vazia usa o projeto de quem roda).
 2. **Quando**: **Uma vez**, **Todo dia**, **Dias úteis**, **Toda semana em…** ou **A cada N horas** (1 a 24).
 3. **Quem faz**: o Zeca, ou qualquer perfil de especialista, mostrando o motor e o nível de acesso.
-4. **O urubu**: **Vults** (uma espécie e um acessório) ou **Vults Warriors** (um dos oito
-   Warriors), com uma prévia animada ao vivo. Começa como o pássaro do
+4. **O urubu**: uma espécie e um acessório, com uma prévia animada ao vivo. Começa como o pássaro do
    próprio especialista; mudar aqui altera apenas esta tarefa. O Zeca mantém a própria ave.
 5. **Cada execução**: **Uma nova conversa** (padrão) ou **Continuar a última**.
 6. **Se precisar de você**: quanto tempo um card espera antes de parar a execução (1 a 1440 minutos,

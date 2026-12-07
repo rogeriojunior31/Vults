@@ -4,14 +4,16 @@ What changed in each release, newest first. Each release's notes on GitHub come 
 
 ## Unreleased
 
+### Removed
+
+- **Specialists**: the Vults Warriors are gone until they are redrawn. A specialist is always a bird again: the built-in Developer, Reviewer and Researcher wear their species with no accessory, and a profile or scheduled task saved with a Warrior keeps its species, bare.
+
 ### Changed
 
 - **Flock**: on the Nest's dark grey panels the birds' outline turns black (lifted a step instead on black-bodied birds), so their edge no longer melts into the panel; on the island and in light themes nothing changes. The Cape vulture is stockier than the griffon, and the cinereous vulture wears its pale brown cowl.
 - **Flock**: species that differed only in color now differ in shape too: the Himalayan and cinereous vultures are the bulky giants they are, the slender-billed and white-rumped vultures are slimmer, and the lappet-faced vulture carries its massive bill.
 - **Flock**: no species' outline is darker than Zeca's any more, so the bearded, lappet-faced, king, turkey, Egyptian, palm-nut and hooded vultures, among others, keep their silhouette on the island's black instead of melting into it.
-- **Specialists**: the portrait on a specialist's page and the faces in the list are sharp again: they were drawn larger and shrunk by the page, which blurred them; each is now drawn at the size it is shown, a whole number of screen pixels a sprite pixel, and a tall figure's face shows its head and shoulders.
-- **Specialists**: the Vults Warriors stay planted: searching is looking around where they stand instead of hopping between running strides, every pose of a clip played on the spot sits on the same legs so they no longer slide along the perch, and standing still they now and then shift their weight.
-- **Specialists**: the eight Vults Warriors look cleaner: stray pixels are gone, their colors sit in clean masses, their dark edges stay visible on the Nest's grey, and standing still they hold their drawing and breathe instead of flickering between poses. A file dragged over a warrior specialist's chat now gets a warrior on guard, waiting for it, as a bird gapes.
+- **Specialists**: the portrait on a specialist's page and the faces in the list are sharp again: they were drawn larger and shrunk by the page, which blurred them; each is now drawn at the size it is shown, a whole number of screen pixels a sprite pixel, and a face too wide for its box shows the side the head faces.
 
 ## 0.1.10 (2026-12-06)
 
